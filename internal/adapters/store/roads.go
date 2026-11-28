@@ -66,14 +66,16 @@ func (s *Store) Road(ctx context.Context, ref string) (roads.Road, error) {
 
 // situationColumns are the columns every situation read selects, in the
 // order scanSituation reads them, followed by its two question-dependent
-// columns: the position along the road and the distance.
+// columns: the position along the road and the distance. A situation's
+// start is the one it is shown with (shown_from: a situation not in force
+// yet, from the start it states ahead).
 // roadDelayMin is a situation's delay in whole minutes as the platform
 // states it, Math.round(delay_s / 60): half a minute rounds up. The
 // contract's delay_min truncates (100 s is 1 there, 2 on the platform).
 const roadDelayMin = `floor(e.delay_s / 60.0 + 0.5)::int`
 
 const situationColumns = `e.event_id, e.source_ref, e.event_kind, e.severity, e.road_ref, e.road_class,
-       e.direction, e.direction_label, st_y(e.location), st_x(e.location), e.valid_from, e.valid_to,
+       e.direction, e.direction_label, st_y(e.location), st_x(e.location), e.shown_from, e.valid_to,
        e.lanes_closed, e.lanes_total, ` + roadDelayMin + `, e.affected_length_m, e.headline, e.description,
        e.text_lang, e.changed_at, e.subtitle, coalesce(e.is_blocked, false)`
 
@@ -94,7 +96,7 @@ func situationFilter(w int) string {
 
 // eventRow is every column of trafficEvents a list read carries
 // forward, never state_code: a Land is looked up only where it is asked for.
-var eventRow = "e." + strings.Join(strings.Split("event_id, event_kind, severity, road_ref, road_class, direction, direction_label, location, valid_from, valid_to, lanes_closed, lanes_total, delay_min, affected_length_m, headline, description, text_lang, source_ref, origin_key, published_at, recorded_at, changed_at, withdrawn_at, record_class, subtitle, place_text, is_blocked, traffic_type, delay_s, source_refs, display_class, audience, confidentiality, origin_restriction", ", "), ", e.")
+var eventRow = "e." + strings.Join(strings.Split("event_id, event_kind, severity, road_ref, road_class, direction, direction_label, location, valid_from, valid_to, lanes_closed, lanes_total, delay_min, affected_length_m, headline, description, text_lang, source_ref, origin_key, published_at, recorded_at, changed_at, withdrawn_at, record_class, subtitle, place_text, is_blocked, traffic_type, delay_s, source_refs, display_class, audience, confidentiality, origin_restriction, shown_from", ", "), ", e.")
 
 // eventPermitted is rowRule over the traffic events aliased e.
 const eventPermitted = `e.display_class <> 'withhold' and (e.audience = 'public' or ` + ownKeyOn + `)`
@@ -124,9 +126,43 @@ const autobahnLand = `coalesce(e.land_code, contract_junction_land(st_pointonsur
 // gives the lamp no reason while it is not in force (it is still listed).
 const autobahnInForce = `not (coalesce(a.future, '') = 'true' or coalesce(not autobahn_validity_overlaps(a.lines, now(), now()), false))`
 
+// jamShaped is whether a traffic message (aliased e) is a jam by its
+// publisher's own type: some record of it states an abnormal traffic type
+// of stationary, queuing, slow or heavy traffic. A message typed abnormal
+// traffic with no such record is no jam: the publishers type standing
+// traffic orders and long roadworks so ("Dauerbaustelle", for months), and
+// those are restrictions, as the road status reads them.
+const jamShaped = `jsonb_path_exists(e.payload, '$.situationRecord[*] ? (@.abnormalTrafficType[*]."#text" like_regex "^(stationaryTraffic|queuingTraffic|slowTraffic|heavyTraffic)$")')`
+
 // autobahnStarted is the start an Autobahn message states, when it states
 // one as a time, else when it was seen.
 const autobahnStarted = `coalesce(case when a.starts ~ '^\d{4}-\d\d-\d\dT\d\d:\d\d' then a.starts::timestamptz end, a.observed_at)`
+
+// autobahnStatedStart is the first start an Autobahn message's description
+// states ("gültig: 03.12.26 20:00", "Beginn: 03.12.26 um 20:00"), in
+// Europe/Berlin time, as the motorway read reads it; null when it states
+// none it can read.
+const autobahnStatedStart = `(select case when ph is not null
+                    and pg_input_is_valid(format('20%s-%s-%s %s:%s', ph[3], ph[2], ph[1], ph[4], ph[5]), 'timestamp')
+               then format('20%s-%s-%s %s:%s', ph[3], ph[2], ph[1], ph[4], ph[5])::timestamp at time zone 'Europe/Berlin' end
+          from regexp_match(
+                 case when jsonb_typeof(a.lines) = 'array'
+                      then concat_ws(' ', a.lines->>0, a.lines->>1, a.lines->>2, a.lines->>3) end,
+                 '(?:gültig:|Beginn:)[[:space:]]*([0-9]{1,2})[.]([0-9]{1,2})[.](?:20)?([0-9]{2})[[:space:]]+(?:(?:um|von)[[:space:]]+)?([0-9]{1,2}):([0-9]{2})') as ph)`
+
+// autobahnShownFrom is the start an Autobahn message is shown with: while
+// it is not in force (autobahnInForce) and its description states a start
+// ahead of now, that start, so a closure announced for next week reads as
+// planned from then; else its start (autobahnStarted).
+const autobahnShownFrom = `case when not (` + autobahnInForce + `) and ` + autobahnStatedStart + ` > now()
+            then ` + autobahnStatedStart + ` else ` + autobahnStarted + ` end`
+
+// trafficShownFrom is the start a traffic message is shown with: while its
+// validity windows (valid_windows) hold now none, the next one's start, so a
+// night closure reads at noon as planned from the evening; else its start.
+const trafficShownFrom = `coalesce(case when e.valid_windows is not null and not e.valid_windows @> now()
+                     then (select min(lower(w.r)) from unnest(e.valid_windows) w(r) where lower(w.r) > now()) end,
+                coalesce(e.overall_start, e.first_seen_at))`
 
 // trafficEvents are the situations as the platform publishes them, read
 // from its tables as the read contract's situation reads them: the
@@ -137,7 +173,11 @@ const autobahnStarted = `coalesce(case when a.starts ~ '^\d{4}-\d\d-\d\dT\d\d:\d
 // newest is no longer published: a jam the sweep has stopped reporting is
 // gone, though no sweep of its kind has replaced it; each with its family's rule (excluded
 // families dropped, a message under a confidentiality withheld), the
-// columns of eventRow. An Autobahn message's start, blocking and
+// columns of eventRow, with the start each is shown with (shown_from,
+// autobahnShownFrom and trafficShownFrom) and a traffic message's validity
+// windows (valid_windows; null for an Autobahn message). A traffic message
+// typed abnormal traffic is a jam only by its publisher's type
+// (jamShaped), else a restriction. An Autobahn message's start, blocking and
 // description are fields of its provider message, which a sweep stores only
 // when it changed: a row without it takes those of the newest row of the
 // same message and the same message hash since the start of its UTC day.
@@ -199,13 +239,14 @@ b as (
          a.subtitle, null::text place_text,
          case a.blocked when 'true' then true when 'false' then false end is_blocked,
          a.abnormal_traffic_type traffic_type, case when a.delay_s >= 0 then a.delay_s end delay_s, null::text confidentiality,
-         a.land_code, ` + autobahnInForce + ` in_force
+         a.land_code, ` + autobahnInForce + ` in_force, null::tstzmultirange valid_windows,
+         ` + autobahnShownFrom + ` shown_from
   from autobahn a
   union all
   select 'datex:' || e.source_id || ':' || e.publication_id,
          case when e.event_type ~* '(maintenance|roadworks|construction)' then 'roadworks'
               when e.event_type ~* '(accident|unfall)' then 'accident'
-              when e.event_type ~* 'abnormaltraffic' then 'jam'
+              when e.event_type ~* 'abnormaltraffic' then case when ` + jamShaped + ` then 'jam' else 'restriction' end
               when e.event_type ~* '(weather|environment)' then 'weather'
               when e.event_type ~* '(closure|sperrung)' then 'closure'
               when e.event_type ~* '(speedmanagement|restriction|reroutingmanagement|carriagewayorlanemanagement|networkmanagement)' then 'restriction'
@@ -224,7 +265,8 @@ b as (
          coalesce(e.overall_start, e.first_seen_at), e.overall_end,
          null::int, null::int, null::int, null::int, coalesce(e.event_type, 'situation'), null::text, 'de',
          e.source_feed, e.publication_id, e.feed_ts, e.first_seen_at, e.updated_at, e.closed_at, 'traffic_message',
-         null::text, null::text, null::boolean, null::text, null::int, e.confidentiality, ` + landR + `, true
+         null::text, null::text, null::boolean, null::text, null::int, e.confidentiality, ` + landR + `, true, e.valid_windows,
+         ` + trafficShownFrom + `
   from road_events e
   where e.deleted_at is null` + inLandRE + `)
 select b.event_id, b.event_kind, b.severity, b.road_ref, b.road_class, b.direction, b.direction_label, b.location,
@@ -234,7 +276,7 @@ select b.event_id, b.event_kind, b.severity, b.road_ref, b.road_class, b.directi
        array[b.source_ref] source_refs,
        case when coalesce(b.confidentiality, 'noRestriction') <> 'noRestriction' then 'withhold'
             else coalesce(k.display_class, 'open') end display_class,
-       coalesce(k.audience, 'public') audience, b.confidentiality, k.origin_restriction, b.in_force, ` + state + `
+       coalesce(k.audience, 'public') audience, b.confidentiality, k.origin_restriction, b.in_force, b.valid_windows, b.shown_from, ` + state + `
 from b
 ` + eventRulePerRow + `
 where not coalesce(k.excluded, false))`
@@ -264,9 +306,10 @@ func filterArgs(f roads.Filter, families []string, now time.Time) []any {
 
 // nextChange is, over the rows (as x) a scope read selects that have not
 // ended at $2 (now), the earliest instant after now at which one starts or
-// ends: its start when it starts after now, else its end; null when none
-// does.
-const nextChange = `min(case when x.valid_from > $2 then x.valid_from else x.valid_to end)`
+// ends: its start when it starts after now, else its end, or sooner a bound
+// of one of its validity windows (x.window_change: a night closure's lamp
+// changes when its window opens); null when none does.
+const nextChange = `min(least(case when x.valid_from > $2 then x.valid_from else x.valid_to end, x.window_change))`
 
 // messagesSelect aggregates the lamp's view of every situation in the scope
 // as a JSON array of {"r": record, "k": kind, "h": headline, "s": subtitle,
@@ -282,17 +325,23 @@ func messagesSelect(in string) string {
 }
 
 // messagesAgg is the lamp's view of the situations of messagesFrom active
-// at $2, as messagesSelect aggregates it.
+// at $2, as messagesSelect aggregates it: begun, in force, and, when a
+// traffic message states validity windows, within one of them. A closure
+// published for a later night is listed and gives the lamp no reason
+// before its window opens.
 const messagesAgg = `jsonb_agg(distinct jsonb_build_object('r', e.record_class, 'k', e.event_kind, 'h', e.headline,
                                          's', e.subtitle, 't', e.description, 'p', e.place_text,
                                          'b', coalesce(e.is_blocked, false), 'y', e.traffic_type,
-                                         'ds', e.delay_s, 'd', ` + roadDelayMin + `)) filter (where e.valid_from <= $2 and e.in_force)`
+                                         'ds', e.delay_s, 'd', ` + roadDelayMin + `)) filter (where e.valid_from <= $2 and e.in_force
+                                         and (e.valid_windows is null or e.valid_windows @> $2::timestamptz))`
 
 // messagesFrom reads the situations of the families $1 that have not ended
 // at $2, with their Land when they may lie in the Land in (trafficEvents).
 func messagesFrom(in string) string {
 	return `from ` + trafficEventsOf(in) + ` e
-cross join lateral (select e.valid_from, e.valid_to) x
+cross join lateral (select e.valid_from, e.valid_to,
+                           (select min(b.at) from unnest(e.valid_windows) w(r)
+                            cross join lateral (values (lower(w.r)), (upper(w.r))) b(at) where b.at > $2) window_change) x
 where e.withdrawn_at is null
   and e.source_ref = any($1::text[])
   and ` + eventPermitted + `

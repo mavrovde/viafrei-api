@@ -31,9 +31,14 @@ func TestATrialReadWarmsThePoolBeforeTheBreakerCloses(t *testing.T) {
 	if _, err := st.Addresses(ctx, places.AddressQuery{Street: "Lindenufer", HouseNumber: "1", Limit: 1}, []string{"osm"}); err != nil {
 		t.Fatal(err)
 	}
-	want := store.RanReads()
-	if want == 0 {
-		t.Fatal("no named statement ran")
+	conn, err := pgx.Connect(ctx, db.ReaderURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(context.WithoutCancel(ctx)) }()
+	want, err := store.PreparableReads(ctx, conn)
+	if err != nil || want == 0 {
+		t.Fatalf("%d named statements that ran prepare here: %v", want, err)
 	}
 	tk, err := b.Allow()
 	if err != nil {

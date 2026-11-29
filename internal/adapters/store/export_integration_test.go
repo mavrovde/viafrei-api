@@ -4,6 +4,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"maps"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // HoldJunctionRead calls hold before each road's junction read of the
@@ -36,6 +38,21 @@ func (s *Store) WithWarm(f func(context.Context) error) *Store { s.warm = f; ret
 
 // RanReads counts the named statements this process has run.
 func RanReads() int { return len(ranList()) }
+
+// PreparableReads counts the statements that ran which c's database can
+// prepare: a twin over a newer release's object, run by a test on a
+// private copy that carries it, is skipped by the warm-up here.
+func PreparableReads(ctx context.Context, c *pgx.Conn) (int, error) {
+	n := 0
+	for _, st := range ranList() {
+		if _, err := c.Prepare(ctx, "", st.SQL); err == nil {
+			n++
+		} else if _, server := errors.AsType[*pgconn.PgError](err); !server {
+			return n, err
+		}
+	}
+	return n, nil
+}
 
 // PrepareOne is prepareAll of one statement of the given text.
 func PrepareOne(ctx context.Context, c *pgx.Conn, sql string) error {

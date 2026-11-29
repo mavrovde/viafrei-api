@@ -35,11 +35,14 @@ limit (select $6::int)`, "text", "text", "text", "text", "text[]", "int")
 // address whose house number ($3, its search form) is the address's or
 // that carry none, of the families $4 (ruledFamilies): each once, at its
 // distance from the nearest point, as the platform's objects at an address
-// read their candidates (mcp #193).
+// read their candidates (mcp #193). One with no house number of its own is
+// read only within places.AtAddressM, the nearest first before the cap, so
+// a dense block of such places never pushes the ones at the door out.
 var addressObjects = named("api_address_objects", `
 with fam as (`+ruledFamilies("(select $4::text[])")+`),
 pts as (select st_setsrid(st_makepoint(u.lon, u.lat), 4326)::geography g
         from unnest((select $1::float8[]), (select $2::float8[])) u(lon, lat))
+select y.* from (
 select distinct on (x.id) x.id, x.name, x.kind, x.street, x.house_number, x.postcode, x.place, x.lat, x.lon, x.d, x.source_id
 from pts cross join lateral (
   select 'osm:' || p.osm_type || p.osm_id id, p.name, p.category || '=' || p.category_value kind, p.street, p.house_number,
@@ -47,8 +50,10 @@ from pts cross join lateral (
   from osm_pois p, fam
   where p.closed_at is null and p.geom is not null and p.name is not null and p.source_id = any(fam.f)
     and st_dwithin(p.geom, pts.g, `+fmt.Sprint(places.SameDoorM)+`)
-    and (nullif(btrim(p.house_number), '') is null or lower(replace(p.house_number, ' ', '')) = (select $3::text))) x
-order by x.id, x.d
+    and case when nullif(btrim(p.house_number), '') is null then st_dwithin(p.geom, pts.g, `+fmt.Sprint(places.AtAddressM)+`)
+             else lower(replace(p.house_number, ' ', '')) = (select $3::text) end) x
+order by x.id, x.d) y
+order by y.d, y.id
 limit 500`, "float8[]", "float8[]", "text", "text[]")
 
 // addressNearest reads, for each point ($1 longitudes, $2 latitudes), the

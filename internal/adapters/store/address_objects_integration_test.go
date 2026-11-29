@@ -97,3 +97,32 @@ func TestAnAddressFoldsOneDoorAndNamesWhatIsMappedAtIt(t *testing.T) {
 		return err
 	})
 }
+
+// A dense block (review of mcp #193): 600 places with no house number of
+// their own between 40 and 140 m of Ostkai 5, none of them at the door,
+// named before (by id) the office that carries the address 100 m away and
+// the kiosk 10 m away. The read takes neither the loose places beyond
+// places.AtAddressM nor the cap's order by id: both are named.
+func TestADenseBlockKeepsWhatIsAtTheDoor(t *testing.T) {
+	st, _ := private(t,
+		`insert into public.osm_addresses (osm_type, osm_id, street, house_number, street_norm, house_number_norm, postcode, place, place_norm, geom, extract_date) values
+		   ('node', 9401, 'Ostkai', '5', 'ostkai', '5', '99997', 'Seeort', 'seeort', st_setsrid(st_makepoint(-26, 72), 4326)::geography, '2026-11-01')`,
+		`insert into public.osm_pois (osm_type, osm_id, name, name_norm, category, category_value, geom, source_id, extract_date)
+		 select 'node', 9410 + i, 'Stand ' || i, 'stand ' || i, 'shop', 'stall',
+		        st_setsrid(st_makepoint(-26, 72.00036 + i * 0.0000015), 4326)::geography, 'osm', '2026-11-01'
+		 from generate_series(0, 599) i`,
+		`insert into public.osm_pois (osm_type, osm_id, name, name_norm, category, category_value, street, house_number, geom, source_id, extract_date) values
+		   ('node', 99991, 'Hafenamt', 'hafenamt', 'office', 'government', 'Ostkai', '5', st_setsrid(st_makepoint(-26, 72.0009), 4326)::geography, 'osm', '2026-11-01'),
+		   ('node', 99992, 'Kiosk am Kai', 'kiosk am kai', 'shop', 'kiosk', null, null, st_setsrid(st_makepoint(-26, 71.99991), 4326)::geography, 'osm', '2026-11-01')`)
+	got, err := st.Addresses(bounded(t), places.AddressQuery{Street: "Ostkai", HouseNumber: "5", Postcode: "99997", Limit: 1}, []string{"osm"})
+	if err != nil || len(got) != 1 {
+		t.Fatalf("%d addresses: %v", len(got), err)
+	}
+	var names []string
+	for _, o := range got[0].Objects {
+		names = append(names, o.Name)
+	}
+	if !slices.Equal(names, []string{"Hafenamt", "Kiosk am Kai"}) {
+		t.Errorf("objects %v", names)
+	}
+}

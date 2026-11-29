@@ -70,15 +70,8 @@ func TestTheStopsStoredFoldAnswersAsTheFoldWorkedOut(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = conn.Close(context.WithoutCancel(ctx)) }()
-	// The column as viafrei-database 0.9.0 adds it: a plain column a
-	// trigger fills with contract_search_fold(name), filled once for the
-	// rows already there.
-	if _, err := conn.Exec(ctx, `alter table public.stops add column search_fold text;
-create function public.zz_stops_search_fold() returns trigger language plpgsql as $$
-begin new.search_fold := contract_search_fold(new.name); return new; end $$;
-create trigger zz_stops_search_fold before insert or update of name on public.stops
-  for each row execute function public.zz_stops_search_fold();
-update public.stops set search_fold = contract_search_fold(name)`); err != nil {
+	// The column as viafrei-database 0.9.0 adds it (storedFoldColumn).
+	if _, err := conn.Exec(ctx, storedFoldColumn); err != nil {
 		t.Fatal(err)
 	}
 	// The column without its index built is not taken: an index created
@@ -86,7 +79,7 @@ update public.stops set search_fold = contract_search_fold(name)`); err != nil {
 	if read(); store.StopsFolded(st) {
 		t.Fatal("the stored fold taken without its index")
 	}
-	if _, err := conn.Exec(ctx, `create index stops_search_fold_trgm on public.stops using gin (search_fold gin_trgm_ops) where deleted_at is null`); err != nil {
+	if _, err := conn.Exec(ctx, storedFoldIndex); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := conn.Exec(ctx, `update pg_index set indisvalid = false where indexrelid = 'public.stops_search_fold_trgm'::regclass`); err != nil {
@@ -106,6 +99,19 @@ update public.stops set search_fold = contract_search_fold(name)`); err != nil {
 		t.Errorf("worked out %+v, stored %+v", plain, folded)
 	}
 }
+
+// storedFoldColumn is stops.search_fold as viafrei-database 0.9.0 adds it:
+// a plain column a trigger fills with contract_search_fold(name), filled
+// once for the rows already there; storedFoldIndex is its index.
+const (
+	storedFoldColumn = `alter table public.stops add column search_fold text;
+create function public.zz_stops_search_fold() returns trigger language plpgsql as $$
+begin new.search_fold := contract_search_fold(new.name); return new; end $$;
+create trigger zz_stops_search_fold before insert or update of name on public.stops
+  for each row execute function public.zz_stops_search_fold();
+update public.stops set search_fold = contract_search_fold(name)`
+	storedFoldIndex = `create index stops_search_fold_trgm on public.stops using gin (search_fold gin_trgm_ops) where deleted_at is null`
+)
 
 // shortGramsMigration is the text the database lane adds to
 // viafrei-database 0.9.0 for mcp #196, run here on a private copy.

@@ -411,7 +411,41 @@ func TestFacilitiesAnswerAsTheirView(t *testing.T) {
 // TestEveryStationShapeAnswersAsTheView: a station search of each shape,
 // from fixture stations, read beside the view statement (the parity hook).
 func TestEveryStationShapeAnswersAsTheView(t *testing.T) {
-	st := seeded(t)
+	everyStationShape(t, seeded(t))
+}
+
+// TestEveryStationShapeAnswersAsTheViewOverTheStoredFold (mcp #210, #211,
+// #213): on a private copy that carries stops.search_fold and its index,
+// a station search of each shape and a station's EVA lookup read the twins
+// over the stored fold, each beside the view statement it twins (the
+// parity hook).
+func TestEveryStationShapeAnswersAsTheViewOverTheStoredFold(t *testing.T) {
+	st, pdb := private(t)
+	st.WithReferenceVersions(0) // the schema read again on every read
+	ctx := bounded(t)
+	conn, err := pdb.Owner(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(context.WithoutCancel(ctx)) }()
+	if _, err := conn.Exec(ctx, storedFoldColumn+";\n"+storedFoldIndex); err != nil {
+		t.Fatal(err)
+	}
+	everyStationShape(t, st)
+	if !store.StopsFolded(st) {
+		t.Fatal("the stored fold not taken")
+	}
+	var name string
+	owner(t, `select name from contract.stop_place where withdrawn_at is null and eva_no is not null order by stop_place_id limit 1`, &name)
+	if eva, err := st.Lookup(bounded(t), store.LookupStationEVA, name); err != nil || eva == "" {
+		t.Fatalf("%q: %q, %v", name, eva, err)
+	}
+}
+
+// everyStationShape searches st's stations in each shape, from the first
+// fixture station.
+func everyStationShape(t *testing.T, st *store.Store) {
+	t.Helper()
 	var fams []string
 	var name, code, area string
 	var lat, lon float64

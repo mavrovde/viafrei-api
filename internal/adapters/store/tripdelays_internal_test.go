@@ -79,3 +79,24 @@ func TestTheKeptOfficialCellsNeverGrowWithoutEnd(t *testing.T) {
 		t.Fatalf("after the 65th: %v", o.kept)
 	}
 }
+
+// TestThePreviousWindowRefusesADefinitionWithoutItsWindow: the trend's
+// count shifts the punctuality definition's window once; a definition
+// without it, or with it twice, panics instead of counting the live window
+// as the earlier one.
+func TestThePreviousWindowRefusesADefinitionWithoutItsWindow(t *testing.T) {
+	if got := previousWindow(punctualityOfArea); !strings.Contains(got, "d0.observed_at < (now() - '00:30:00'::interval)") || strings.Contains(got, "d0.observed_at <= now()") {
+		t.Fatalf("the window is not shifted: %s", got)
+	}
+	const w = "d0.observed_at >= (now() - '00:30:00'::interval) AND d0.observed_at <= now()"
+	for name, def := range map[string]string{"no window": "select 1", "two windows": w + " " + w} {
+		t.Run(name, func(t *testing.T) {
+			defer func() {
+				if r := recover(); r == nil || !strings.Contains(r.(string), "the previous window has no place") {
+					t.Fatalf("want the panic, got %v", r)
+				}
+			}()
+			previousWindow(def)
+		})
+	}
+}

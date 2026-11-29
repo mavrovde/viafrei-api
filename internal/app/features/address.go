@@ -28,6 +28,9 @@ func (s *Service) Addresses(ctx context.Context, key access.Record, q places.Add
 		var contributed []string
 		for _, a := range v {
 			contributed = append(contributed, a.Family)
+			for _, o := range a.Objects {
+				contributed = append(contributed, o.Family)
+			}
 		}
 		return v, contributed, err
 	})

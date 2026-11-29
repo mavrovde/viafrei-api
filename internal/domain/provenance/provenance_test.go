@@ -163,6 +163,38 @@ func TestAsOfIsTheOldestLiveFamily(t *testing.T) {
 	}
 }
 
+// A board read live from a source the register gives no threshold (DB's
+// train boards) beside a 00:57 timetable load states the live read's time,
+// not the load's (#305).
+func TestAsOfIsTheLiveBoardsNotTheTimetables(t *testing.T) {
+	req.Covers(t, "ENV-004")
+	board, timetable := at(2*time.Minute), at(9*time.Hour)
+	fams := []provenance.Family{
+		{Source: access.Source{Family: "db_timetables"}, NeverStale: true, DataAsOf: board},
+		{Source: access.Source{Family: "delfi_static"}, NeverStale: true, DataAsOf: timetable},
+	}
+	assess := func() []provenance.Freshness {
+		var fs []provenance.Freshness
+		for _, f := range fams {
+			fs = append(fs, f.Assess(now))
+		}
+		return fs
+	}
+	if got := provenance.AsOf(assess()); got == nil || !got.Equal(*timetable) {
+		t.Fatalf("AsOf unmarked = %v, want the oldest %v", got, timetable)
+	}
+	if got := provenance.MarkLive(fams, []string{"db_timetables", "elsewhere"}); &got[0] != &fams[0] || !fams[0].AnsweredLive || fams[1].AnsweredLive {
+		t.Fatalf("MarkLive = %+v", fams)
+	}
+	fs := assess()
+	if !fs[0].Live() || fs[1].Live() || !fs[0].AnsweredLive {
+		t.Errorf("Live of the marked board = %v, of the timetable = %v", fs[0].Live(), fs[1].Live())
+	}
+	if got := provenance.AsOf(fs); got == nil || !got.Equal(*board) {
+		t.Errorf("AsOf = %v, want the live board's %v", got, board)
+	}
+}
+
 func TestNotesAreDistinctAndOrdered(t *testing.T) {
 	req.Covers(t, "ENV-003")
 	fams := []provenance.Family{

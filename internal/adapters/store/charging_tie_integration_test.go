@@ -39,17 +39,17 @@ func TestChargingNearKeepsTheSitesTheNearestWalkKeeps(t *testing.T) {
 		plantSite("afir_alpha", "z", "50.5", "1"))
 	fams := families(t, st, "energy")
 	q := energy.Query{At: geo.Point{Lat: 50, Lon: 1}, RadiusM: 1500, Access: energy.FilterAll, Limit: 1}
-	got, more, _, err := st.ChargingNear(bounded(t), q, fams, now)
+	got, more, _, _, err := st.ChargingNear(bounded(t), q, fams, now)
 	if err != nil || len(got) != 1 || got[0].ID != "afir_alpha:tie-east" || got[0].DistanceM != 1003 || !more {
 		t.Fatalf("limit 1 at (50, 1): %+v, more %v, %v; want afir_alpha:tie-east at 1003 m and more", got, more, err)
 	}
 	q.Limit = 2
-	got, more, _, err = st.ChargingNear(bounded(t), q, fams, now)
+	got, more, _, _, err = st.ChargingNear(bounded(t), q, fams, now)
 	if err != nil || len(got) != 2 || got[0].ID != "afir_alpha:tie-north" || got[1].ID != "afir_alpha:tie-east" || more {
 		t.Fatalf("limit 2 at (50, 1): %+v, more %v, %v; want both, listed by the distance reported", got, more, err)
 	}
 	q = energy.Query{At: geo.Point{Lat: 50.5, Lon: 1}, RadiusM: 10, Access: energy.FilterAll, Limit: 1}
-	got, more, _, err = st.ChargingNear(bounded(t), q, fams, now)
+	got, more, _, _, err = st.ChargingNear(bounded(t), q, fams, now)
 	if err != nil || len(got) != 1 || got[0].ID != "afir_alpha:z" || !more {
 		t.Fatalf("limit 1 at one coordinate: %+v, more %v, %v; want afir_alpha:z and more", got, more, err)
 	}

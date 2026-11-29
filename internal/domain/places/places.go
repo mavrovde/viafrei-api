@@ -101,6 +101,10 @@ type Query struct {
 	At      *geo.Point
 	RadiusM int
 	Limit   int
+	// Region, when not empty, keeps only the places whose key of the
+	// region they lie in starts with it: a Land's two digits or a Kreis's
+	// five (the leading digits of the AGS).
+	Region string
 }
 
 // ErrNotFound means no place of a permitted family has the id.

@@ -97,7 +97,7 @@ type DB struct {
 	RoadStaleFor           time.Duration `koanf:"road_stale_for" default:"1h" validate:"min=1s,max=24h" desc:"How long the last read of the motorways' length, Länder and line, and of their junctions' Länder, still answers while the next reads fail; past it a request reads them itself (the junction Länder inside its own read), and fails if that fails. Never shorter than road_snapshot_ttl."`
 	ReferenceVersionsTTL   time.Duration `koanf:"reference_versions_ttl" default:"5m" validate:"min=0s,max=1h" desc:"How long the fingerprints of the source register, of the road lamp's reference rows and of the curated rules, which end a cached answer when those rows change, are reused. Every freshness versions read (cache.versions_ttl) checks the row versions of the register's, the coverage's and the rules' tables, never their content, and reads the fingerprints again when one changed; the location code list and the gazetteer the junctions' Länder are derived from, too large to check each time, and the sources registered outside the catalogue, end cached answers within this plus one read when they change. 0s reads the fingerprints on every versions read."`
 	FeedingSnapshotTTL     time.Duration `koanf:"feeding_snapshot_ttl" default:"10m" validate:"min=0s,max=1h" desc:"How often the families holding rows in each dataset an answer reads (fuel stations, zones, lorry rules, speed cameras, weather warnings, service alerts, sharing, road events) are read again, off the request path. An empty answer credits these, as the platform's tools credit their own sources, not every family of the domain. 0s reads them on every empty answer."`
-	FeedingStaleFor        time.Duration `koanf:"feeding_stale_for" default:"1h" validate:"min=1s,max=24h" desc:"How long the last read of the families of each dataset still answers while the next reads fail; past it a request reads them itself."`
+	FeedingStaleFor        time.Duration `koanf:"feeding_stale_for" default:"1h" validate:"min=1s,max=24h" desc:"How long the last read of the families of each dataset still answers while the next reads fail; past it a request reads them itself. Also how long ago a dataset may have been counted (control.family_holdings_datasets.checked_at) for its holdings to answer; past it its rows answer."`
 	SharedBudget           SharedBudget  `koanf:"shared_budget"`
 }
 
@@ -289,9 +289,10 @@ type BulkTier struct {
 
 // Admission holds the admission controller's settings.
 type Admission struct {
-	AgingAfter time.Duration `koanf:"aging_after" default:"500ms" validate:"min=0s,max=2s" desc:"A waiter older than this is promoted one tier, so no tier starves (RATE-010). 0s promotes every waiter at once."`
-	EWMAAlpha  float64       `koanf:"ewma_alpha" default:"0.2" validate:"min=0.01,max=1" desc:"Weight of the newest storage service time in the moving average the wait estimate uses (RATE-011)."`
-	ShedStatus int           `koanf:"shed_status" default:"429" validate:"oneof=429 503" desc:"HTTP status of an overloaded refusal: 429 or 503. The problem type is overloaded either way, with Retry-After."`
+	AgingAfter  time.Duration `koanf:"aging_after" default:"500ms" validate:"min=0s,max=2s" desc:"A waiter older than this is promoted one tier, so no tier starves (RATE-010). 0s promotes every waiter at once."`
+	EWMAAlpha   float64       `koanf:"ewma_alpha" default:"0.2" validate:"min=0.01,max=1" desc:"Weight of the newest storage service time in the moving average the wait estimate uses (RATE-011)."`
+	CutHalfLife time.Duration `koanf:"cut_half_life" default:"5s" validate:"min=0s,max=5m" desc:"Half-life of the hold time of the newest read a deadline cut: a refusal's Retry-After is never shorter than the queues take to drain at it. It never enters the wait estimate. 0s keeps Retry-After on the moving average alone."`
+	ShedStatus  int           `koanf:"shed_status" default:"429" validate:"oneof=429 503" desc:"HTTP status of an overloaded refusal: 429 or 503. The problem type is overloaded either way, with Retry-After."`
 }
 
 // Breaker holds the settings of the circuit breaker in front of storage

@@ -2,6 +2,7 @@ package httpapi_test
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -58,5 +59,28 @@ func TestStationPageAndStopBoardsRefusedWithTheFeaturesOff(t *testing.T) {
 	off := featureHandler(t, config.Defaults(), nil, nil)
 	for _, target := range []string{"/v1/stations/de:11000:900100003/page", "/v1/stop-boards?at=52.52,13.41"} {
 		assertProblem(t, do(t, off, http.MethodGet, target, bearer), 404, "feature-disabled")
+	}
+}
+
+// A Land's road conditions count its roads' situations elsewhere by road,
+// in road order, and an empty list when none (mcp #289 A8).
+func TestALandsRoadConditionsCountItsRoadsElsewhere(t *testing.T) {
+	f := everyAnswer()
+	f.conditions.Elsewhere = map[string]int{"A8": 3, "A3": 1}
+	w := do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/states/09/road-conditions", bearer)
+	if !strings.Contains(w.Body.String(), `"elsewhere":[{"road":"A3","situations":1},{"road":"A8","situations":3}]`) {
+		t.Errorf("%d %s", w.Code, w.Body.String())
+	}
+	f.conditions.Elsewhere = nil
+	if w = do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/states/09/road-conditions", bearer); !strings.Contains(w.Body.String(), `"elsewhere":[]`) {
+		t.Errorf("none: %s", w.Body.String())
+	}
+}
+
+// A closure says what it closes; any other situation says null (mcp #289).
+func TestASituationSaysWhatItsClosureCloses(t *testing.T) {
+	w := do(t, featureHandler(t, config.Defaults(), everyAnswer(), nil), http.MethodGet, "/v1/states/09/road-conditions", bearer)
+	if b := w.Body.String(); !strings.Contains(b, `"closureScope":"carriageway"`) || !strings.Contains(b, `"closureScope":null`) {
+		t.Errorf("%d %s", w.Code, b)
 	}
 }

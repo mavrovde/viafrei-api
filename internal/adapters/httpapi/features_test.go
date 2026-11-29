@@ -760,6 +760,11 @@ func TestChargingFilters(t *testing.T) {
 	if strings.Contains(body, `"inRadius"`) {
 		t.Errorf("an answer without inRadius states it: %s", body)
 	}
+	// The page counts the circle's sites (mcp #292).
+	f.charging.InRadiusAll = 37
+	if body = do(t, h, http.MethodGet, "/v1/charging-options?at=52.52,13.405&min_kw=350", bearer).Body.String(); !strings.Contains(body, `"total":37`) {
+		t.Errorf("no page total: %s", body)
+	}
 	n := 7
 	f.charging.InRadius = &n
 	if body = do(t, h, http.MethodGet, "/v1/charging-options?at=52.52,13.405&min_kw=350", bearer).Body.String(); !strings.Contains(body, `"inRadius":7`) {

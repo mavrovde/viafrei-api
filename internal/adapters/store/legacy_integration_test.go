@@ -16,9 +16,12 @@ import (
 var legacyReads = map[string]string{
 	// The main-station spellings ($11) are carried from the platform's
 	// station search on purpose (#526): "Berlin Hbf" finds "S+U Berlin
-	// Hauptbahnhof"; empty, the statement reads as the view did.
+	// Hauptbahnhof"; empty, the statement reads as the view did. The Land
+	// or Kreis ($12, mcp #291) the view did not know is carried too, on the
+	// region the view states; empty, the statement reads as the view did.
 	"api_places_page": `
-with here as (
+with region as (select $12::text r),
+here as (
   select case when $4::float8 is null then null
               else st_setsrid(st_makepoint($5::float8, $4::float8), 4326)::geography end g),
 hit as (
@@ -93,6 +96,7 @@ from (
   cross join here
   where ($3::text = '' or f.kind = $3::text)
     and (here.g is null or $6::int = 0 or st_dwithin(f.location::geography, here.g, $6::int, false))
+    and ((select r from region) = '' or left(f.region_code, length((select r from region))) = (select r from region))
   order by f.rank, f.prominence desc nulls last, dist nulls last, f.name, f.id
   limit $7) f
 order by f.rank, f.prominence desc nulls last, f.dist nulls last, f.name, f.id`,
@@ -399,7 +403,8 @@ where s.withdrawn_at is null
            and (r.stop_place_id = split_part(s.stop_place_id, ':', 1) || ':' || substring(s.origin_key from '` + dhidStation + `')
                 or (r.stop_place_id like split_part(s.stop_place_id, ':', 1) || ':' || substring(s.origin_key from '` + dhidStation + `') || ':%'
                     and r.stop_place_id ~<~ s.stop_place_id))))
-order by case when here.g is null and not (s.search_fold like $4::text || '%' or s.search_fold like any(array(select x || '%' from unnest($10::text[]) x))) then 1 else 0 end,
+order by case when here.g is null and $4::text <> '' and (s.search_fold = $4::text or s.search_fold = any($10::text[])) then 0
+              when here.g is null and not (s.search_fold like $4::text || '%' or s.search_fold like any(array(select x || '%' from unnest($10::text[]) x))) then 2 else 1 end,
          dist, s.name, ` + legacyTextTies + `, s.stop_place_id
 limit $6`
 

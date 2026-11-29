@@ -3,7 +3,9 @@
 package store
 
 import (
+	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
@@ -21,16 +23,36 @@ func legacyStatedM(col string) string {
 // legacyNeed is the view statement of the need with its kinds, its
 // parameters those of the need's named statement.
 func legacyNeed(need string, kinds []string) string {
-	return `select p.poi_id, p.name, p.category || '=' || p.category_value, p.street, p.house_number,
-       st_y(p.location), st_x(p.location),
-       round(st_distance(p.location::geography, st_setsrid(st_makepoint($1, $2), 4326)::geography))::int, p.source_ref
-from contract.poi p
-where p.category || '=' || p.category_value = any(array['` + strings.Join(kinds, "','") + `']) and p.name is not null
+	cond := `p.category || '=' || p.category_value = any(array['` + strings.Join(kinds, "','") + `']) and p.name is not null
   and not ('` + need + `' = 'money' and p.category_value = 'post_office' and p.name ~* '\m(dpd|hermes|gls|ups|fedex)\M')
   and st_dwithin(p.location::geography, st_setsrid(st_makepoint($1, $2), 4326)::geography, $3)
-  and p.source_ref = any($4) and ` + permitted("p") + `
-order by p.location::geography <-> st_setsrid(st_makepoint($1, $2), 4326)::geography, p.poi_id
-limit $5`
+  and p.source_ref = any($4) and ` + permitted("p")
+	// The radius places.PickNeed picks from the places shown, and the
+	// need's count within it, beside every row (mcp #294).
+	at := `st_setsrid(st_makepoint($1, $2), 4326)::geography`
+	base, enough := strconv.Itoa(places.NeedBaseM(need)), strconv.Itoa(places.NeedEnough)
+	return `with shown as (
+  select p.poi_id, p.name, p.category || '=' || p.category_value kind, p.street, p.house_number,
+         st_y(p.location) lat, st_x(p.location) lon,
+         round(st_distance(p.location::geography, ` + at + `))::int dm, p.source_ref,
+         p.location::geography <-> ` + at + ` knn
+  from contract.poi p
+  where ` + cond + `
+  order by p.location::geography <-> ` + at + `, p.poi_id
+  limit $5),
+r as (
+  select case when count(*) filter (where s.dm <= ` + base + `) >= ` + enough + ` then ` + base + `
+              when count(*) >= ` + enough + `
+                then least($3::int, greatest(` + base + `, ((select x.dm from shown x order by x.dm, x.name offset ` + enough + ` - 1 limit 1) + 999) / 1000 * 1000))
+              else $3::int end m
+  from shown s),
+t as (
+  select count(*)::int n, coalesce(array_agg(distinct p.source_ref order by p.source_ref), '{}')::text[] f
+  from contract.poi p, r
+  where ` + cond + ` and round(st_distance(p.location::geography, ` + at + `))::int <= r.m)
+select s.poi_id, s.name, s.kind, s.street, s.house_number, s.lat, s.lon, s.dm, s.source_ref, r.m, t.n, t.f
+from shown s, r, t
+order by s.knn, s.poi_id`
 }
 
 // legacyLamp is the view statement of the lamp's warnings under cond.
@@ -238,18 +260,38 @@ var legacyOpaque = regexp.MustCompile(`\(\(select (\$[0-9]+)::[a-z0-9_ \[\]]+\):
 // while that sweep is under 30 minutes old (today's motorway read): the
 // view keeps each road and kind's newest sweep of the last day, so its
 // Autobahn rows are kept only at their road's newest sweep, from the sweeps.
-const legacyTrafficEvents = `(select e.* from contract.traffic_event e
+//
+// The columns the view never had, the start a situation is shown with and
+// a closure's scope (added in this API: 2964053f, mcp #289), are taken from
+// today's read of the same situation at the statement's clock at, so the
+// frozen read compares every column the view has.
+func legacyTrafficEvents(at string) string {
+	return `(select e.*, n.shown_from, n.closure_scope from contract.traffic_event e
+  left join ` + trafficEvents("", at) + ` n on n.event_id = e.event_id
   where e.event_id not like 'autobahn:%'
      or (e.recorded_at > now() - interval '30 minutes'
          and e.recorded_at = (select max(s.observed_at) from autobahn_sweeps s
                               where s.road = e.road_ref and s.kind = any(array['warning', 'roadworks', 'closure', 'closure_entry_exit']))))`
+}
 
 // legacyEvents is the named statement name as the view statement read it:
 // its parameters plain, its situations the read contract's.
 func legacyEvents(name string) string {
 	sql := legacyOpaque.ReplaceAllString(namedStmts[name].SQL, "$1")
+	// Each match is marked first and expanded after, so the frozen
+	// situations' own read of today's (legacyTrafficEvents) is not matched
+	// again.
+	var marks []string
 	for _, in := range []string{"$3", "$8", ""} {
-		sql = strings.ReplaceAll(sql, trafficEvents(in), legacyTrafficEvents)
+		for _, at := range []string{"$2::timestamptz", "$3::timestamptz", "$5::timestamptz"} {
+			if strings.Contains(sql, trafficEvents(in, at)) {
+				sql = strings.ReplaceAll(sql, trafficEvents(in, at), fmt.Sprintf("{{legacy %d}}", len(marks)))
+				marks = append(marks, at)
+			}
+		}
+	}
+	for i, at := range marks {
+		sql = strings.ReplaceAll(sql, fmt.Sprintf("{{legacy %d}}", i), legacyTrafficEvents(at))
 	}
 	return sql
 }

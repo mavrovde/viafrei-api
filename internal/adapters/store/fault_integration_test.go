@@ -3,9 +3,11 @@
 package store_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"net"
 	"sync"
 	"testing"
@@ -33,7 +35,8 @@ var errInjected = errors.New("injected: the connection is lost")
 // a server stopping) and that no ended context can stand in for.
 type fault struct {
 	mu    sync.Mutex
-	at    int // the statement to fail, counted from 1; 0 disarmed
+	at    int    // the statement to fail, counted from 1; 0 disarmed
+	named string // or the named statement to fail, its first run
 	seen  int
 	fired bool
 }
@@ -41,7 +44,26 @@ type fault struct {
 func (f *fault) arm(at int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.at, f.seen, f.fired = at, 0, false
+	f.at, f.named, f.seen, f.fired = at, "", 0, false
+}
+
+// armNamed fails the first run of the named statement name.
+func (f *fault) armNamed(name string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.at, f.named, f.seen, f.fired = 0, name, 0, false
+}
+
+// bound tells whether a Bind of the prepared statement stmt is the armed
+// named one.
+func (f *fault) bound(stmt string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.named == "" || f.fired || stmt != f.named {
+		return false
+	}
+	f.fired = true
+	return true
 }
 
 // counted is how many statements were sent since arm; arm(-1) counts
@@ -93,9 +115,23 @@ func (c *faultConn) Write(b []byte) (int, error) {
 			_ = c.Close()
 			return 0, errInjected
 		}
+		if p[0] == 'B' && c.f.bound(bindStatement(p)) {
+			_ = c.Close()
+			return 0, errInjected
+		}
 		p = p[min(1+int(binary.BigEndian.Uint32(p[1:5])), len(p)):]
 	}
 	return c.Conn.Write(b)
+}
+
+// bindStatement is the prepared statement a Bind message names: after its
+// type and length, the portal's name and then the statement's, each ended
+// by a zero byte.
+func bindStatement(p []byte) string {
+	body := p[5:min(1+int(binary.BigEndian.Uint32(p[1:5])), len(p))]
+	_, rest, _ := bytes.Cut(body, []byte{0})
+	name, _, _ := bytes.Cut(rest, []byte{0})
+	return string(name)
 }
 
 // faulty opens a store of one connection on the package's database whose
@@ -168,27 +204,38 @@ func failEach(t *testing.T, st *store.Store, f *fault, name string, call func(co
 // statement, the first item's and the last's: the same statement each item,
 // so failing every one of them adds a reconnect a road and no case, and its
 // time grows with the square of the roads (TST-012: 4.9 s under -race).
+// The unfaulted read and each failed statement are subtests of their own,
+// each held to TST-012's bound on its own work: the four reads in one test
+// took 2.24 s on a stalled CI runner under -race (#160).
 func failEnds(t *testing.T, st *store.Store, f *fault, name string, call func(context.Context, *store.Store) error) {
 	t.Helper()
-	f.arm(-1)
-	ctx, cancel := context.WithTimeout(context.Background(), testBound)
-	err := call(ctx, st)
-	cancel()
-	n := f.counted()
-	f.arm(0)
-	if err != nil || n < 3 {
-		t.Fatalf("%s unfaulted: %d statements, %v (at least one item is needed)", name, n, err)
-	}
-	for _, k := range []int{1, 2, n} {
-		f.arm(k)
+	var n int
+	t.Run("unfaulted", func(t *testing.T) {
+		f.arm(-1)
 		ctx, cancel := context.WithTimeout(context.Background(), testBound)
 		err := call(ctx, st)
 		cancel()
-		fired := f.hasFired()
+		n = f.counted()
 		f.arm(0)
-		if !fired || err == nil {
-			t.Errorf("%s: statement %d of %d failed (%v) and the call answered %v", name, k, n, fired, err)
+		if err != nil || n < 3 {
+			t.Fatalf("%s unfaulted: %d statements, %v (at least one item is needed)", name, n, err)
 		}
+	})
+	if n < 3 {
+		return
+	}
+	for _, k := range []int{1, 2, n} {
+		t.Run(fmt.Sprintf("statement %d of %d", k, n), func(t *testing.T) {
+			f.arm(k)
+			ctx, cancel := context.WithTimeout(context.Background(), testBound)
+			err := call(ctx, st)
+			cancel()
+			fired := f.hasFired()
+			f.arm(0)
+			if !fired || err == nil {
+				t.Errorf("%s: statement %d of %d failed (%v) and the call answered %v", name, k, n, fired, err)
+			}
+		})
 	}
 }
 
@@ -219,7 +266,21 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// A Land with situations on a road that runs on in another, so its read
+	// runs to the count of its roads elsewhere.
+	busy, _ := busiest(t)
+	var land string
+	for l := 1; l <= 16 && land == ""; l++ {
+		p, err := seeded(t).SituationsNear(context.Background(), roads.AreaQuery{State: fmt.Sprintf("%02d", l), Filter: roads.Filter{MinSeverity: roads.SeverityInfo}, Limit: 5}, roads.Families{Roads: every}, busy)
+		if err == nil && len(p.Elsewhere) > 0 {
+			land = fmt.Sprintf("%02d", l)
+		}
+	}
 	for name, call := range map[string]func(context.Context, *store.Store) error{
+		"SituationsInState": func(ctx context.Context, s *store.Store) error {
+			_, err := s.SituationsNear(ctx, roads.AreaQuery{State: land, Filter: roads.Filter{MinSeverity: roads.SeverityInfo}, Limit: 5}, roads.Families{Roads: every}, busy)
+			return err
+		},
 		"PlacesCoverage": func(ctx context.Context, s *store.Store) error { _, err := s.PlacesCoverage(ctx, every); return err },
 		"Location": func(ctx context.Context, s *store.Store) error {
 			_, err := s.Location(ctx, places.LocationQuery{At: berlin}, every)
@@ -237,7 +298,10 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 			_, err := s.Junctions(ctx, places.NearbyQuery{At: berlin, RadiusM: 50000, Limit: 5}, every)
 			return err
 		},
+		// The schema's facts forgotten, so each read reads them again, a
+		// statement that fails the read too.
 		"Places": func(ctx context.Context, s *store.Store) error {
+			store.ForgetSchemaFacts(s)
 			_, _, err := s.Places(ctx, places.Query{Text: "a", Limit: 5}, every, every, every)
 			return err
 		},
@@ -246,7 +310,18 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 			return err
 		},
 		"Station": func(ctx context.Context, s *store.Store) error { _, err := s.Station(ctx, station, every); return err },
+		"Pois": func(ctx context.Context, s *store.Store) error {
+			store.ForgetSchemaFacts(s)
+			_, err := s.Pois(ctx, places.PoiQuery{Name: "ap"}, every)
+			return err
+		},
+		"Station EVA": func(ctx context.Context, s *store.Store) error {
+			store.ForgetSchemaFacts(s)
+			_, err := s.Lookup(ctx, store.LookupStationEVA, "Berlin")
+			return err
+		},
 		"Stations": func(ctx context.Context, s *store.Store) error {
+			store.ForgetSchemaFacts(s)
 			_, _, err := s.Stations(ctx, transit.Query{Text: "a", Limit: 5}, every)
 			return err
 		},
@@ -300,6 +375,48 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 		// Each read fails at each of its statements in turn, a reconnect
 		// each: one subtest per read (TST-012).
 		t.Run(name, func(t *testing.T) { failEach(t, st, f, name, call) })
+	}
+	// The schema's facts (api_schema_facts) failing fail each read that
+	// picks a statement by them, and the read after it answers.
+	for name, call := range map[string]func(context.Context, *store.Store) error{
+		"Pois": func(ctx context.Context, s *store.Store) error {
+			_, err := s.Pois(ctx, places.PoiQuery{Name: "ap"}, every)
+			return err
+		},
+		"Places": func(ctx context.Context, s *store.Store) error {
+			_, _, err := s.Places(ctx, places.Query{Text: town, Limit: 5}, every, every, every)
+			return err
+		},
+		"Stations": func(ctx context.Context, s *store.Store) error {
+			_, _, err := s.Stations(ctx, transit.Query{Text: town, Limit: 5}, every)
+			return err
+		},
+		"Station EVA": func(ctx context.Context, s *store.Store) error {
+			_, err := s.Lookup(ctx, store.LookupStationEVA, town)
+			return err
+		},
+		"Feeding": func(ctx context.Context, s *store.Store) error {
+			_, err := store.FeedingRows(ctx, s)
+			return err
+		},
+	} {
+		t.Run("schema facts/"+name, func(t *testing.T) {
+			store.ForgetSchemaFacts(st)
+			f.armNamed("api_schema_facts")
+			ctx, cancel := context.WithTimeout(context.Background(), testBound)
+			err := call(ctx, st)
+			cancel()
+			fired := f.hasFired()
+			f.arm(0)
+			if !fired || err == nil {
+				t.Errorf("the schema facts failed (%v) and the read answered %v", fired, err)
+			}
+			ctx, cancel = context.WithTimeout(context.Background(), testBound)
+			defer cancel()
+			if err := call(ctx, st); err != nil {
+				t.Errorf("the read after: %v", err)
+			}
+		})
 	}
 	t.Run("WarmRoads", func(t *testing.T) {
 		failEnds(t, st, f, "WarmRoads", func(ctx context.Context, s *store.Store) error { return s.WarmRoads(ctx) })

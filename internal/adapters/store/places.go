@@ -34,23 +34,23 @@ import (
 // where the view statement re-planned every call at about 230 ms. A text of
 // fewer than three letters has no trigram and reads every name (A7: 8.5 s
 // on prod, as before).
-var placesPage = named("api_places_page", `
+var placesPageText = `
 with here as (
   select case when (select $4::float8) is null then null
               else st_setsrid(st_makepoint((select $5::float8), (select $4::float8)), 4326)::geography end g),
 named_as as (
   select g.id, case when contract_search_fold(g.name) = any((select $2::text) || (select $11::text[])) then 0 else 1 end rank
   from gazetteer_places g
-  where `+foldStarts("contract_search_fold(g.name)")+` and `+placeHeld+`
+  where ` + foldStarts("contract_search_fold(g.name)") + ` and ` + placeHeld + `
   union all
   select g.id, case when contract_search_fold(g.name_en) = any((select $2::text) || (select $11::text[])) then 0 else 1 end
   from gazetteer_places g
-  where g.name_en is not null and `+foldStarts("contract_search_fold(g.name_en)")+` and `+placeHeld+`),
+  where g.name_en is not null and ` + foldStarts("contract_search_fold(g.name_en)") + ` and ` + placeHeld + `),
 found as (
-  `+placeRows("(select n.id, min(n.rank) rank from named_as n group by n.id)")+`
+  ` + placeRows("(select n.id, min(n.rank) rank from named_as n group by n.id)") + `
   union all
-  `+stopRows("case when contract_search_fold(s.name) = any((select $2::text) || (select $11::text[])) then 0 else 1 end",
-	foldStarts("contract_search_fold(s.name)"))+`
+  ` + stopRows("case when contract_search_fold(s.name) = any((select $2::text) || (select $11::text[])) then 0 else 1 end",
+	foldStarts("contract_search_fold(s.name)")) + `
   union all
   select r.road, r.road, 'motorway', pt.location, null, false, 'autobahn', 0, null, null, null, null, null
   from autobahn_roads r
@@ -58,26 +58,26 @@ found as (
     select coalesce((select t.geom::geometry(Point,4326) from tmc_locations t
                       where t.road_number = r.road and t.cid = 58 and t.tabcd = 1 and t.tcd = 1
                         and t.road_number ~ '^A[1-9][0-9]{0,2}$' and t.name is not null and t.geom is not null
-                        and 'bast_lcl' = any((select $9::text[])::text[]) and `+sourceRuled("'bast_lcl'")+`
+                        and 'bast_lcl' = any((select $9::text[])::text[]) and ` + sourceRuled("'bast_lcl'") + `
                       order by (((t.cid || ':') || t.tabcd) || ':') || t.lcd limit 1),
                     (select st_pointonsurface(c.line) from contract_road_shape(r.road) c(line, length_km, states))) location) pt
   where (select $10::text) <> '' and r.road = (select $10::text) and pt.location is not null and 'autobahn' = any((select $9::text[])::text[])
-    and `+sourceRuled("'autobahn'")+`),
-first as (`+placesPicked("found", "true")+`),
+    and ` + sourceRuled("'autobahn'") + `),
+first as (` + placesPicked("found", "true") + `),
 named_part as (
   select g.id
   from gazetteer_places g
-  where `+placesShort+` and `+foldHolds("contract_search_fold(g.name)")+` and `+notStartingPlace+` and `+placeHeld+`
+  where ` + placesShort + ` and ` + foldHolds("contract_search_fold(g.name)") + ` and ` + notStartingPlace + ` and ` + placeHeld + `
   union
   select g.id
   from gazetteer_places g
-  where `+placesShort+` and g.name_en is not null and `+foldHolds("contract_search_fold(g.name_en)")+`
-    and `+notStartingPlace+` and `+placeHeld+`),
+  where ` + placesShort + ` and g.name_en is not null and ` + foldHolds("contract_search_fold(g.name_en)") + `
+    and ` + notStartingPlace + ` and ` + placeHeld + `),
 found_part as (
-  `+placeRows("(select n.id, 2 rank from named_part n)")+`
+  ` + placeRows("(select n.id, 2 rank from named_part n)") + `
   union all
-  `+stopRows("2", placesShort+" and "+foldHolds("contract_search_fold(s.name)")+" and not "+foldStarts("contract_search_fold(s.name)"))+`),
-rest as (`+placesPicked("found_part", placesShort)+`)
+  ` + stopRows("2", placesShort+" and "+foldHolds("contract_search_fold(s.name)")+" and not "+foldStarts("contract_search_fold(s.name)")) + `),
+rest as (` + placesPicked("found_part", placesShort) + `)
 select f.id, f.name, f.kind, st_y(f.location), st_x(f.location),
        case when f.stop then (select a.ags from ags_regions a where a.ags = f.region_key)
             when f.region_key is not null then (select a.ags from ags_regions a
@@ -86,7 +86,7 @@ select f.id, f.name, f.kind, st_y(f.location), st_x(f.location),
        case when btrim(f.name_en) <> '' and f.name_en <> f.name then f.name_en end,
        f.part_of,
        (select min(m.name) from gazetteer_places m
-         where f.part_of is not null and m.admin_code = f.part_of and m.kind = 'city' and m.closed_at is null and m.source_id = '`+places.KreisFamily+`' and m.source_id = any($1::text[])),
+         where f.part_of is not null and m.admin_code = f.part_of and m.kind = 'city' and m.closed_at is null and m.source_id = '` + places.KreisFamily + `' and m.source_id = any($1::text[])),
        case when f.population > 0 then f.population end
 from (
   select id, name, kind, location, region_key, stop, source_ref, rank, prominence, official_key, name_en, part_of, population, dist from first
@@ -94,8 +94,18 @@ from (
   select id, name, kind, location, region_key, stop, source_ref, rank, prominence, official_key, name_en, part_of, population, dist from rest
   order by rank, prominence desc nulls last, dist nulls last, name, id
   limit (select $7::int)) f
-order by f.rank, f.prominence desc nulls last, f.dist nulls last, f.name, f.id`,
-	"text[]", "text", "text", "float8", "float8", "int", "int", "text[]", "text[]", "text", "text[]")
+order by f.rank, f.prominence desc nulls last, f.dist nulls last, f.name, f.id`
+
+// placesTypes are the place search's parameter types.
+var placesTypes = []string{"text[]", "text", "text", "float8", "float8", "int", "int", "text[]", "text[]", "text", "text[]", "text"}
+
+// placesPage is the place search (placesPageText); placesPageFolded its twin
+// over the stops' stored search fold (foldedStops), read where the database
+// carries it.
+var (
+	placesPage       = named("api_places_page", placesPageText, placesTypes...)
+	placesPageFolded = named("api_places_page_folded", foldedStops(placesPageText), placesTypes...)
+)
 
 // placeHeld is a gazetteer row g the place search may answer with: placed,
 // open, and of a family of $1, a junction of a roads family of $9, or a
@@ -173,6 +183,7 @@ func placesPicked(c, gate string) string {
   cross join here
   where ` + gate + ` and ((select $3::text) = '' or f.kind = (select $3::text))
     and (here.g is null or (select $6::int) = 0 or st_dwithin(f.location::geography, here.g, (select $6::int), false))
+    and ((select $12::text) = '' or left(f.region_key, length((select $12::text))) = (select $12::text))
   order by f.rank, f.prominence desc nulls last, dist nulls last, f.name, f.id
   limit (select $7::int)`
 }
@@ -196,7 +207,11 @@ func (s *Store) Places(ctx context.Context, q places.Query, families, stops, roa
 		lat, lon = &q.At.Lat, &q.At.Lon
 	}
 	out, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]places.Place, error) {
-		rows, _ := run(ctx, tx, placesPage, families, transit.Fold(q.Text), string(q.Kind), lat, lon, q.RadiusM, q.Limit+1, stops, roads, places.RoadForm(q.Text), spellingsOf(q.Text))
+		page, err := s.pick(ctx, tx, placesPage, placesPageFolded)
+		if err != nil {
+			return nil, err
+		}
+		rows, _ := run(ctx, tx, page, families, transit.Fold(q.Text), string(q.Kind), lat, lon, q.RadiusM, q.Limit+1, stops, roads, places.RoadForm(q.Text), spellingsOf(q.Text), q.Region)
 		ps, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (places.Place, error) {
 			var (
 				v    places.Place

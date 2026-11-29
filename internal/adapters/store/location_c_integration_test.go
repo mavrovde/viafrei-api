@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -67,11 +68,81 @@ func TestNeedPlacesReadsTheNeedsKinds(t *testing.T) {
 		t.Fatalf("the fixture's place of interest %s answers no need", kind)
 	}
 	got, err := seeded(t).NeedPlaces(bounded(t), places.NearbyQuery{At: at, Needs: append(slices.Clone(places.Needs), "no_such_need")}, every(t))
-	if err != nil || len(got) != len(places.Needs)+1 || len(got["no_such_need"]) != 0 {
+	if err != nil || len(got) != len(places.Needs)+1 || len(got["no_such_need"].Places) != 0 {
 		t.Fatalf("%v %v", got, err)
 	}
-	if ps := got[need]; len(ps) == 0 || ps[0].DistanceM != 0 || ps[0].Kind != kind {
-		t.Fatalf("%s: %+v", need, ps)
+	if f := got[need]; len(f.Places) == 0 || f.Places[0].DistanceM != 0 || f.Places[0].Kind != kind {
+		t.Fatalf("%s: %+v", need, f)
+	}
+	// Every place of the need is counted within the radius the pick takes,
+	// not only those read (mcp #294), with the families of those counted.
+	f := got[need]
+	pick := places.PickNeed(need, f)
+	if f.CountedM != pick.RadiusM || f.Total < len(f.Places) || !slices.Contains(f.Counted, f.Places[0].Family) {
+		t.Errorf("%s: counted %d within %d m (%v), the pick's radius %d", need, f.Total, f.CountedM, f.Counted, pick.RadiusM)
+	}
+	// The count is the need's open, named places of interest whose
+	// distance, rounded to the metre, is within the pick's radius, counted
+	// here with no index and no radius filter of the statement's.
+	if want := needCount(t, need, at, pick.RadiusM, every(t)); f.Total != want {
+		t.Errorf("%s: counted %d within %d m, the places there %d", need, f.Total, pick.RadiusM, want)
+	}
+}
+
+// needCount counts, apart from the statement, the need's open named places
+// of interest of families whose spheroid distance from at rounds to at most
+// m metres (money without the parcel services' post offices).
+func needCount(t *testing.T, need string, at geo.Point, m int, families []string) int {
+	t.Helper()
+	extra := ""
+	if need == "money" {
+		extra = ` and not (category_value = 'post_office' and name ~* '\m(dpd|hermes|gls|ups|fedex)\M')`
+	}
+	var n int
+	fixtureRow(t, fmt.Sprintf(`select count(*)::int from public.osm_pois
+		where closed_at is null and geom is not null and name is not null
+		  and category || '=' || category_value = any(%s::text[]) and source_id = any(%s::text[])
+		  and round(st_distance(geom, st_setsrid(st_makepoint(%v, %v), 4326)::geography))::int <= %d`+extra,
+		pgArray(places.NeedKinds[need]), pgArray(families), at.Lon, at.Lat, m), &n)
+	return n
+}
+
+// pgArray is list as a Postgres array literal, quoted.
+func pgArray(list []string) string {
+	q := make([]string, len(list))
+	for i, v := range list {
+		q[i] = `"` + strings.ReplaceAll(strings.ReplaceAll(v, `\`, `\\`), `"`, `\"`) + `"`
+	}
+	return "'{" + strings.ReplaceAll(strings.Join(q, ","), "'", "''") + "}'"
+}
+
+// TestANeedCountsItsEdgeOnTheSpheroid (N1): near 47.5 degrees north a
+// metre on the sphere is longer, north to south, than on the spheroid the
+// distance is shown on: a place of interest 2000.3 m north of the point
+// (2000 m, rounded) lies past 2000 m on the sphere, and is counted within
+// the 2000 m the pick takes.
+func TestANeedCountsItsEdgeOnTheSpheroid(t *testing.T) {
+	at := geo.Point{Lat: 47.5, Lon: 9.9}
+	from := fmt.Sprintf("st_setsrid(st_makepoint(%v, %v), 4326)::geography", at.Lon, at.Lat)
+	near := func(id int, m float64) string {
+		return fmt.Sprintf(`('node', %d, 'Apotheke %d', 'apotheke', 'amenity', 'pharmacy', st_project(%s, %v, 0), 'osm', current_date, now(), now())`, id, id, from, m)
+	}
+	st, cp := private(t,
+		`delete from public.osm_pois where st_dwithin(geom, `+from+`, 10000)`,
+		`insert into public.osm_pois (osm_type, osm_id, name, name_norm, category, category_value, geom, source_id, extract_date, first_seen_at, last_seen_at)
+		 values `+near(991001, 100)+`, `+near(991002, 150)+`, `+near(991003, 200)+`, `+near(991004, 2000.3))
+	var spheroid, sphere float64
+	ownerOf(t, cp, `select st_distance(geom, `+from+`), st_distance(geom, `+from+`, false) from public.osm_pois where osm_id = 991004`, &spheroid, &sphere)
+	if spheroid >= 2000.5 || sphere <= 2000 {
+		t.Fatalf("the edge place: %.2f m on the spheroid, %.2f m on the sphere", spheroid, sphere)
+	}
+	got, err := st.NeedPlaces(bounded(t), places.NearbyQuery{At: at, RadiusM: places.NeedMaxM, Needs: []string{"health"}}, every(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := got["health"]
+	if pick := places.PickNeed("health", f); pick.RadiusM != 2000 || f.CountedM != 2000 || f.Total != 4 {
+		t.Errorf("counted %d within %d m (the pick's %d), want 4 within 2000", f.Total, f.CountedM, pick.RadiusM)
 	}
 }
 

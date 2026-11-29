@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 )
 
@@ -100,6 +101,17 @@ func (s *Service) TrainBoard(ctx context.Context, key access.Record, q TrainBoar
 		}
 		return struct{}{}, contributed, nil
 	})
+	// The recorded board and the interchange's realtime rows are the live
+	// data the answer carries; the timetable under the interchange is a
+	// reference load and never lowers meta.asOf (#305).
+	var live []string
+	if out.Board != nil {
+		live = append(live, transit.TrainBoardFamily)
+	}
+	if out.Interchange != nil {
+		live = append(live, liveSources(out.Interchange.Departures)...)
+	}
+	meta.Families = provenance.MarkLive(meta.Families, live)
 	out.Meta = meta
 	return out, err
 }

@@ -97,14 +97,13 @@ func (h *settles) poke(all bool, ids ...string) {
 	}
 }
 
-// close stops the listener, if it runs.
+// close stops the listener, if it runs. A listener that never started is
+// marked done, so a second close returns too and does not wait for a loop
+// that never ran.
 func (h *settles) close() {
 	h.cancel()
-	started := true
-	h.once.Do(func() { started = false })
-	if started {
-		<-h.done
-	}
+	h.once.Do(func() { close(h.done) })
+	<-h.done
 }
 
 // loop keeps the connection open and listening until close.

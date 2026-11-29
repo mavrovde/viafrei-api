@@ -232,6 +232,10 @@
         {
           "name": "meta.page.limit",
           "value": "5"
+        },
+        {
+          "name": "meta.page.total",
+          "value": "2"
         }
       ]
     },
@@ -544,6 +548,10 @@
         {
           "name": "meta.page.limit",
           "value": "3"
+        },
+        {
+          "name": "meta.page.total",
+          "value": "2"
         }
       ]
     },
@@ -770,6 +778,10 @@
         {
           "name": "meta.page.limit",
           "value": "2"
+        },
+        {
+          "name": "meta.page.total",
+          "value": "2"
         }
       ]
     },
@@ -995,6 +1007,10 @@
         },
         {
           "name": "meta.page.limit",
+          "value": "2"
+        },
+        {
+          "name": "meta.page.total",
           "value": "2"
         }
       ]
@@ -3025,6 +3041,10 @@
           "value": "25000"
         },
         {
+          "name": "data.situations[datex:syn:ev-00011].closureScope",
+          "value": "null"
+        },
+        {
           "name": "data.situations[datex:syn:ev-00011].delayMin",
           "value": "null"
         },
@@ -3199,6 +3219,10 @@
           "value": "null"
         },
         {
+          "name": "data.situations[datex:syn:ev-00001].closureScope",
+          "value": "null"
+        },
+        {
           "name": "data.situations[datex:syn:ev-00001].delayMin",
           "value": "null"
         },
@@ -3288,6 +3312,10 @@
         },
         {
           "name": "data.situations[datex:syn:ev-00001].validity.untilLocal",
+          "value": "null"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00003].closureScope",
           "value": "null"
         },
         {
@@ -3383,6 +3411,10 @@
           "value": "null"
         },
         {
+          "name": "data.situations[datex:syn:ev-00020].closureScope",
+          "value": "null"
+        },
+        {
           "name": "data.situations[datex:syn:ev-00020].delayMin",
           "value": "null"
         },
@@ -3472,6 +3504,10 @@
         },
         {
           "name": "data.situations[datex:syn:ev-00020].validity.untilLocal",
+          "value": "null"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00022].closureScope",
           "value": "null"
         },
         {
@@ -3567,6 +3603,10 @@
           "value": "null"
         },
         {
+          "name": "data.situations[datex:syn:ev-00028].closureScope",
+          "value": "null"
+        },
+        {
           "name": "data.situations[datex:syn:ev-00028].delayMin",
           "value": "null"
         },
@@ -3656,6 +3696,10 @@
         },
         {
           "name": "data.situations[datex:syn:ev-00028].validity.untilLocal",
+          "value": "null"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00031].closureScope",
           "value": "null"
         },
         {
@@ -3751,6 +3795,10 @@
           "value": "null"
         },
         {
+          "name": "data.situations[datex:syn:ev-00032].closureScope",
+          "value": "null"
+        },
+        {
           "name": "data.situations[datex:syn:ev-00032].delayMin",
           "value": "null"
         },
@@ -3840,6 +3888,10 @@
         },
         {
           "name": "data.situations[datex:syn:ev-00032].validity.untilLocal",
+          "value": "null"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00033].closureScope",
           "value": "null"
         },
         {
@@ -4475,6 +4527,10 @@
         },
         {
           "name": "data.roadStatus",
+          "value": "null"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00028].closureScope",
           "value": "null"
         },
         {
@@ -5633,6 +5689,10 @@
           "value": "2026-02-26"
         },
         {
+          "name": "data.addresses[0].fromFirstM",
+          "value": "null"
+        },
+        {
           "name": "data.addresses[0].land",
           "value": "null"
         },
@@ -5645,8 +5705,40 @@
           "value": "7.89724"
         },
         {
+          "name": "data.addresses[0].mergedFrom.count",
+          "value": "1"
+        },
+        {
+          "name": "data.addresses[0].mergedFrom.points[0].distanceM",
+          "value": "0"
+        },
+        {
+          "name": "data.addresses[0].mergedFrom.points[0].location.lat",
+          "value": "47.60983"
+        },
+        {
+          "name": "data.addresses[0].mergedFrom.points[0].location.lon",
+          "value": "7.89724"
+        },
+        {
+          "name": "data.addresses[0].mergedFrom.points[0].osmType",
+          "value": "node"
+        },
+        {
+          "name": "data.addresses[0].mergedFrom.spreadM",
+          "value": "0"
+        },
+        {
           "name": "data.addresses[0].number",
           "value": "1"
+        },
+        {
+          "name": "data.addresses[0].objects",
+          "value": "[]"
+        },
+        {
+          "name": "data.addresses[0].osmType",
+          "value": "node"
         },
         {
           "name": "data.addresses[0].place",
@@ -6881,6 +6973,10 @@
           "value": "5000"
         },
         {
+          "name": "data.needs[0].total",
+          "value": "0"
+        },
+        {
           "name": "data.needs[0].widened",
           "value": "true"
         },
@@ -6925,6 +7021,10 @@
           "value": "5000"
         },
         {
+          "name": "data.needs[1].total",
+          "value": "1"
+        },
+        {
           "name": "data.needs[1].widened",
           "value": "true"
         },
@@ -6939,6 +7039,10 @@
         {
           "name": "data.needs[2].radiusM",
           "value": "5000"
+        },
+        {
+          "name": "data.needs[2].total",
+          "value": "0"
         },
         {
           "name": "data.needs[2].widened",
@@ -6957,6 +7061,10 @@
           "value": "5000"
         },
         {
+          "name": "data.needs[3].total",
+          "value": "0"
+        },
+        {
           "name": "data.needs[3].widened",
           "value": "true"
         },
@@ -6971,6 +7079,10 @@
         {
           "name": "data.needs[4].radiusM",
           "value": "5000"
+        },
+        {
+          "name": "data.needs[4].total",
+          "value": "0"
         },
         {
           "name": "data.needs[4].widened",
@@ -7022,6 +7134,10 @@
         {
           "name": "data.needs[0].radiusM",
           "value": "5000"
+        },
+        {
+          "name": "data.needs[0].total",
+          "value": "0"
         },
         {
           "name": "data.needs[0].widened",
@@ -7176,6 +7292,10 @@
         {
           "name": "meta.page.limit",
           "value": "20"
+        },
+        {
+          "name": "meta.page.total",
+          "value": "2"
         }
       ]
     },
@@ -7366,6 +7486,10 @@
         {
           "name": "meta.page.limit",
           "value": "5"
+        },
+        {
+          "name": "meta.page.total",
+          "value": "2"
         }
       ]
     },
@@ -7412,6 +7536,10 @@
         {
           "name": "meta.page.limit",
           "value": "20"
+        },
+        {
+          "name": "meta.page.total",
+          "value": "2"
         }
       ]
     },
@@ -7458,6 +7586,10 @@
         {
           "name": "meta.page.limit",
           "value": "3"
+        },
+        {
+          "name": "meta.page.total",
+          "value": "2"
         }
       ]
     },
@@ -8306,6 +8438,10 @@
           "value": "2026-04-13T00:00:00Z"
         },
         {
+          "name": "data.situations[datex:syn:bast-0001].closureScope",
+          "value": "null"
+        },
+        {
           "name": "data.situations[datex:syn:bast-0001].delayMin",
           "value": "null"
         },
@@ -8398,6 +8534,10 @@
           "value": "2026-04-04T00:00:00Z"
         },
         {
+          "name": "data.situations[datex:syn:bast-0002].closureScope",
+          "value": "null"
+        },
+        {
           "name": "data.situations[datex:syn:bast-0002].delayMin",
           "value": "null"
         },
@@ -8488,6 +8628,10 @@
         {
           "name": "data.situations[datex:syn:bast-0002].validity.untilLocal",
           "value": "2026-04-03T00:00:00Z"
+        },
+        {
+          "name": "data.situations[datex:syn:bast-0003].closureScope",
+          "value": "null"
         },
         {
           "name": "data.situations[datex:syn:bast-0003].delayMin",
@@ -9257,6 +9401,10 @@
           "value": "2026-04-30T22:00:00Z"
         },
         {
+          "name": "data.situations[datex:syn:bast-0001].closureScope",
+          "value": "null"
+        },
+        {
           "name": "data.situations[datex:syn:bast-0001].delayMin",
           "value": "null"
         },
@@ -9347,6 +9495,10 @@
         {
           "name": "data.situations[datex:syn:bast-0001].validity.untilLocal",
           "value": "2026-04-04T00:00:00Z"
+        },
+        {
+          "name": "data.situations[datex:syn:bast-0002].closureScope",
+          "value": "null"
         },
         {
           "name": "data.situations[datex:syn:bast-0002].delayMin",
@@ -9441,6 +9593,10 @@
           "value": "2026-04-03T00:00:00Z"
         },
         {
+          "name": "data.situations[datex:syn:bast-0003].closureScope",
+          "value": "null"
+        },
+        {
           "name": "data.situations[datex:syn:bast-0003].delayMin",
           "value": "null"
         },
@@ -9531,6 +9687,10 @@
         {
           "name": "data.situations[datex:syn:bast-0003].validity.untilLocal",
           "value": "2026-04-11T00:00:00Z"
+        },
+        {
+          "name": "data.situations[datex:syn:bast-0004].closureScope",
+          "value": "null"
         },
         {
           "name": "data.situations[datex:syn:bast-0004].delayMin",
@@ -9707,6 +9867,10 @@
           "value": "null"
         },
         {
+          "name": "data.situations[datex:syn:ev-00020].closureScope",
+          "value": "null"
+        },
+        {
           "name": "data.situations[datex:syn:ev-00020].delayMin",
           "value": "null"
         },
@@ -9796,6 +9960,10 @@
         },
         {
           "name": "data.situations[datex:syn:ev-00020].validity.untilLocal",
+          "value": "null"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00022].closureScope",
           "value": "null"
         },
         {
@@ -10135,6 +10303,18 @@
       "now": "2026-03-30T00:00:00Z",
       "facts": [
         {
+          "name": "data.elsewhere[0].road",
+          "value": "A101"
+        },
+        {
+          "name": "data.elsewhere[0].situations",
+          "value": "7"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00010].closureScope",
+          "value": "null"
+        },
+        {
           "name": "data.situations[datex:syn:ev-00010].delayMin",
           "value": "null"
         },
@@ -10227,6 +10407,10 @@
           "value": "null"
         },
         {
+          "name": "data.situations[datex:syn:ev-00011].closureScope",
+          "value": "null"
+        },
+        {
           "name": "data.situations[datex:syn:ev-00011].delayMin",
           "value": "null"
         },
@@ -10316,6 +10500,10 @@
         },
         {
           "name": "data.situations[datex:syn:ev-00011].validity.untilLocal",
+          "value": "null"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00033].closureScope",
           "value": "null"
         },
         {
@@ -10458,6 +10646,14 @@
       },
       "now": "2026-03-30T00:00:00Z",
       "facts": [
+        {
+          "name": "data.elsewhere",
+          "value": "[]"
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00011].closureScope",
+          "value": "null"
+        },
         {
           "name": "data.situations[datex:syn:ev-00011].delayMin",
           "value": "null"

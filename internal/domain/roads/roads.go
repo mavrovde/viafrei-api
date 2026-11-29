@@ -206,15 +206,27 @@ type Road struct {
 	States []string
 }
 
+// ClosureScope is what a closure closes, where its publisher says.
+type ClosureScope string
+
+// The closure scopes: a junction's entry or exit, or the carriageway.
+const (
+	ClosureRamp        ClosureScope = "ramp"
+	ClosureCarriageway ClosureScope = "carriageway"
+)
+
 // Situation is one thing that affects travel on a road.
 type Situation struct {
-	ID        string
-	Family    string
-	Kind      Kind
-	Severity  Severity
-	Road      *string
-	Class     Class
-	Direction Direction
+	// ClosureScope is, for a closure whose publisher says, whether it
+	// closes a junction's entry or exit or the carriageway; empty else.
+	ClosureScope ClosureScope
+	ID           string
+	Family       string
+	Kind         Kind
+	Severity     Severity
+	Road         *string
+	Class        Class
+	Direction    Direction
 	// Towards is the signed destination of the carriageway, as published.
 	Towards  *string
 	Location *geo.Point
@@ -533,6 +545,11 @@ type Page struct {
 	Warnings []Warning
 	// Sources are the freshness of every family read.
 	Sources []provenance.Family
+	// Elsewhere are, for a Land, by road (its reference without spaces), how
+	// many situations the list's filters keep in the other Länder (or in no
+	// Land) on each road the Land's own situations are on; nil for any other
+	// scope, empty when none.
+	Elsewhere map[string]int
 	// States are the codes of the states in scope, each once: the states of
 	// the road's junctions, or of the junctions within the radius, else of
 	// the junction nearest the position.

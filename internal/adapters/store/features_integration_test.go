@@ -189,7 +189,7 @@ where o.availability = 'reserved'
   and not exists (select 1 from contract.charge_point_state_observation n
                   where n.point_id = o.point_id and n.observed_at = o.observed_at and n.availability <> 'reserved')
 order by o.observed_at, p.point_id limit 1`, &site, &point, &at.Lat, &at.Lon, &observed)
-	sites, _, _, err := st.ChargingNear(bounded(t), energy.Query{At: at, RadiusM: 1, Access: energy.FilterAll, Limit: 100}, families(t, st, "energy"), observed)
+	sites, _, _, _, err := st.ChargingNear(bounded(t), energy.Query{At: at, RadiusM: 1, Access: energy.FilterAll, Limit: 100}, families(t, st, "energy"), observed)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -221,7 +221,7 @@ where o.availability = 'other' order by o.observed_at limit 1`, &id, &fam, &at.L
 	fams := families(t, st, "energy")
 	q := energy.Query{At: at, RadiusM: everywhere, Access: energy.FilterAll, Limit: 100}
 
-	sites, more, _, err := st.ChargingNear(bounded(t), q, fams, unknown)
+	sites, more, _, carried, err := st.ChargingNear(bounded(t), q, fams, unknown)
 	if err != nil || len(sites) == 0 {
 		t.Fatalf("read %d sites: %v", len(sites), err)
 	}
@@ -236,6 +236,20 @@ where o.availability = 'other' order by o.observed_at limit 1`, &id, &fam, &at.L
 	strict.MinKw, strict.Filter.Connector = 100_000, "none"
 	if n, err := st.ChargingInRadius(bounded(t), strict, fams); err != nil || n != inCircle || n < len(sites) {
 		t.Errorf("in radius %d, want %d (listed %d): %v", n, inCircle, len(sites), err)
+	}
+	// The list carries the same count on its own statement; a filtered list
+	// with a site carries the circle's count too, one listing none carries
+	// none.
+	if carried == nil || *carried != inCircle {
+		t.Errorf("the list carried %v, want %d", carried, inCircle)
+	}
+	filtered := q
+	filtered.MinKw = 1
+	if got, _, _, n, err := st.ChargingNear(bounded(t), filtered, fams, unknown); err != nil || len(got) == 0 || n == nil || *n != inCircle {
+		t.Errorf("a filtered list carried %v of %d sites, want %d: %v", n, len(got), inCircle, err)
+	}
+	if got, _, _, n, err := st.ChargingNear(bounded(t), strict, fams, unknown); err != nil || len(got) != 0 || n != nil {
+		t.Errorf("a list of none carried %v (%d sites): %v", n, len(got), err)
 	}
 	if n, err := st.ChargingInRadius(bounded(t), q, []string{fam}); err != nil || n == 0 || n > inCircle {
 		t.Errorf("one family: %d of %d, %v", n, inCircle, err)
@@ -271,16 +285,16 @@ where o.availability = 'other' order by o.observed_at limit 1`, &id, &fam, &at.L
 		t.Errorf("an unmapped state reads as other: %+v", a)
 	}
 
-	before, _, _, err := st.ChargingNear(bounded(t), q, fams, fixtures.ReferenceInstant.Add(-time.Second))
+	before, _, _, _, err := st.ChargingNear(bounded(t), q, fams, fixtures.ReferenceInstant.Add(-time.Second))
 	if err != nil || before[0].Points[0].Availability != nil {
 		t.Errorf("a report from after now was read: %v", err)
 	}
-	one, more, _, err := st.ChargingNear(bounded(t), energy.Query{At: at, RadiusM: everywhere, Access: energy.FilterAll, Limit: 1}, fams, unknown)
+	one, more, _, _, err := st.ChargingNear(bounded(t), energy.Query{At: at, RadiusM: everywhere, Access: energy.FilterAll, Limit: 1}, fams, unknown)
 	if err != nil || len(one) != 1 || more != (len(sites) > 1) || one[0].ID != id {
 		t.Errorf("limit 1: %d sites, more %v, %v", len(one), more, err)
 	}
 	for _, f := range []energy.AccessFilter{energy.FilterPublic, energy.FilterRestricted} {
-		got, _, _, err := st.ChargingNear(bounded(t), energy.Query{At: at, RadiusM: everywhere, Access: f, Limit: 100}, fams, unknown)
+		got, _, _, _, err := st.ChargingNear(bounded(t), energy.Query{At: at, RadiusM: everywhere, Access: f, Limit: 100}, fams, unknown)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -290,7 +304,7 @@ where o.availability = 'other' order by o.observed_at limit 1`, &id, &fam, &at.L
 			}
 		}
 	}
-	fast, _, _, err := st.ChargingNear(bounded(t), energy.Query{At: at, RadiusM: everywhere, Access: energy.FilterAll, MinKw: 150, Limit: 100}, fams, unknown)
+	fast, _, _, _, err := st.ChargingNear(bounded(t), energy.Query{At: at, RadiusM: everywhere, Access: energy.FilterAll, MinKw: 150, Limit: 100}, fams, unknown)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -316,7 +330,7 @@ where o.availability = 'other' order by o.observed_at limit 1`, &id, &fam, &at.L
 	owner(t, `select c.site_id, st_y(c.location), st_x(c.location) from contract.charging_site c join contract.charge_point p using (site_id)
 where c.source_ref = any('{`+strings.Join(fams, ",")+`}') group by 1, 2, 3
 having min(p.power_max_kw) < 150 and max(p.power_max_kw) >= 150 order by 1 limit 1`, &mixed, &mAt.Lat, &mAt.Lon)
-	kept, _, _, err := st.ChargingNear(bounded(t), energy.Query{At: mAt, RadiusM: 1, Access: energy.FilterAll, MinKw: 150, Limit: 100}, fams, unknown)
+	kept, _, _, _, err := st.ChargingNear(bounded(t), energy.Query{At: mAt, RadiusM: 1, Access: energy.FilterAll, MinKw: 150, Limit: 100}, fams, unknown)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -331,7 +345,7 @@ having min(p.power_max_kw) < 150 and max(p.power_max_kw) >= 150 order by 1 limit
 	if dropped == 0 {
 		t.Error("min_kw dropped no slower point of a kept site; the fixture no longer proves the point filter")
 	}
-	other, _, _, err := st.ChargingNear(bounded(t), q, []string{"park_alpha"}, unknown)
+	other, _, _, _, err := st.ChargingNear(bounded(t), q, []string{"park_alpha"}, unknown)
 	if err != nil || len(other) != 0 {
 		t.Errorf("another domain's family read %d sites: %v", len(other), err)
 	}
@@ -471,7 +485,7 @@ join contract.charge_point_state_observation o using (point_id)
 where o.source_ref = any(`+in+`) and c.withdrawn_at is null and c.source_ref = any(`+in+`)
 group by 1, 2, 3 having count(*) >= 2 order by 1 limit 1`, &id, &at.Lat, &at.Lon, &now)
 	q := energy.Query{At: at, RadiusM: 1, Access: energy.FilterAll, Limit: 1}
-	sites, _, next, err := st.ChargingNear(bounded(t), q, fams, now)
+	sites, _, next, _, err := st.ChargingNear(bounded(t), q, fams, now)
 	if err != nil || len(sites) != 1 || sites[0].ID != id {
 		t.Fatalf("read %+v: %v", sites, err)
 	}
@@ -481,7 +495,7 @@ where p.site_id = '`+id+`' and o.source_ref = any(`+in+`) and o.observed_at > '`
 	if next == nil || !next.Equal(want) || next.Location() != time.UTC {
 		t.Errorf("charging: next report %v, want %v", next, want)
 	}
-	if _, _, next, err := st.ChargingNear(bounded(t), q, fams, now.AddDate(10, 0, 0)); err != nil || next != nil {
+	if _, _, next, _, err := st.ChargingNear(bounded(t), q, fams, now.AddDate(10, 0, 0)); err != nil || next != nil {
 		t.Errorf("charging with no later report: %v, %v", next, err)
 	}
 
@@ -511,11 +525,11 @@ where exists (select 1 from contract.charge_point p join contract.charge_point_s
               where p.site_id = r2.b and o.source_ref = any(`+in+`) and o.observed_at > l.at)
 order by r2.a limit 1`, &near, &at.Lat, &at.Lon, &radius, &now, &far)
 	two := energy.Query{At: at, RadiusM: radius, Access: energy.FilterAll, Limit: 2}
-	if sites, _, next, err := st.ChargingNear(bounded(t), two, fams, now); err != nil || len(sites) != 2 || sites[0].ID != near || sites[1].ID != far || next == nil {
+	if sites, _, next, _, err := st.ChargingNear(bounded(t), two, fams, now); err != nil || len(sites) != 2 || sites[0].ID != near || sites[1].ID != far || next == nil {
 		t.Fatalf("limit 2 (%s, %s): %+v, next %v, %v", near, far, sites, next, err)
 	}
 	two.Limit = 1
-	if sites, more, next, err := st.ChargingNear(bounded(t), two, fams, now); err != nil || len(sites) != 1 || sites[0].ID != near || !more || next != nil {
+	if sites, more, next, _, err := st.ChargingNear(bounded(t), two, fams, now); err != nil || len(sites) != 1 || sites[0].ID != near || !more || next != nil {
 		t.Errorf("limit 1: %+v, more %v, next %v (the site past the limit), %v", sites, more, next, err)
 	}
 
@@ -568,7 +582,7 @@ func TestFeatureReadsReportStorageFaults(t *testing.T) {
 	if _, err := st.Provenance(ctx, []string{"x"}, "en"); err == nil {
 		t.Error("Provenance on an ended context succeeded")
 	}
-	if _, _, _, err := st.ChargingNear(ctx, energy.Query{Limit: 1}, []string{"x"}, time.Now()); err == nil {
+	if _, _, _, _, err := st.ChargingNear(ctx, energy.Query{Limit: 1}, []string{"x"}, time.Now()); err == nil {
 		t.Error("ChargingNear on an ended context succeeded")
 	}
 	if _, _, _, err := st.ParkingNear(ctx, parking.Query{Limit: 1}, []string{"x"}, nil, time.Now()); err == nil {

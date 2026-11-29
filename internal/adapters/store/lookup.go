@@ -45,7 +45,7 @@ limit 1`, "float8", "float8", "float8")
 // is $1, else the shortest whose folded name starts with it: a stop place
 // (a station, or a stop with no parent) of a live feed, its EVA number that
 // of the open DB station with its IFOPT, DB StaDa's first.
-var stationEVA = named("api_lookup_eva", `
+var stationEVAText = `
 select d.eva_no from stops s
 join feeds f on f.gtfs_feed_key = s.gtfs_feed_key
 cross join lateral (
@@ -56,7 +56,14 @@ where s.deleted_at is null and s.geom is not null and s.name is not null
   and contract_search_fold(s.name) like (select $1::text) || '%'
   and d.eva_no is not null
 order by contract_search_fold(s.name) = (select $1::text) desc, length(s.name), s.name, s.gtfs_feed_key || ':' || s.id
-limit 1`, "text")
+limit 1`
+
+// stationEVA is the EVA lookup (stationEVAText); stationEVAFolded its twin
+// over the stops' stored search fold (foldedStops).
+var (
+	stationEVA       = named("api_lookup_eva", stationEVAText, "text")
+	stationEVAFolded = named("api_lookup_eva_folded", foldedStops(stationEVAText), "text")
+)
 
 // gemeindeAGS reads the AGS of the Gemeinde of the position ($1 lon, $2
 // lat): the nearest open BKG municipality point with its eight-digit key
@@ -76,8 +83,8 @@ limit 1`, "float8", "float8", "float8")
 // nothing answers.
 func (s *Store) Lookup(ctx context.Context, name, value string) (string, error) {
 	var (
-		stmt stmt
-		args []any
+		stmt, twin stmt // twin: the stmt over the stops' stored fold, if any
+		args       []any
 	)
 	switch name {
 	case LookupStationEVA:
@@ -85,7 +92,7 @@ func (s *Store) Lookup(ctx context.Context, name, value string) (string, error) 
 		if folded == "" {
 			return "", nil
 		}
-		stmt, args = stationEVA, []any{folded}
+		stmt, twin, args = stationEVA, stationEVAFolded, []any{folded}
 	case LookupAGS:
 		lat, lon, ok := position(value)
 		if !ok {
@@ -102,6 +109,12 @@ func (s *Store) Lookup(ctx context.Context, name, value string) (string, error) 
 		return "", fmt.Errorf("store: no lookup %q", name)
 	}
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (string, error) {
+		if twin.Name != "" {
+			var err error
+			if stmt, err = s.pick(ctx, tx, stmt, twin); err != nil {
+				return "", err
+			}
+		}
 		rows, _ := run(ctx, tx, stmt, args...)
 		got, err := pgx.CollectRows(rows, pgx.RowTo[string])
 		if err != nil || len(got) == 0 {

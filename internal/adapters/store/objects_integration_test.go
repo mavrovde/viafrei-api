@@ -65,11 +65,11 @@ from contract.charging_site c join contract.charge_point p using (site_id)
 where c.withdrawn_at is null and c.display_class <> 'withhold' and c.audience = 'public'
   and p.display_class <> 'withhold' and p.audience = 'public'
 group by 1, 2 order by 3 desc, 1 limit 1`, &id, &fam, &points)
-	sites, more, _, err := st.ChargingNear(bounded(t), energy.Query{SiteID: id, Access: energy.FilterAll, Limit: 1}, []string{fam}, time.Now())
+	sites, more, _, _, err := st.ChargingNear(bounded(t), energy.Query{SiteID: id, Access: energy.FilterAll, Limit: 1}, []string{fam}, time.Now())
 	if err != nil || more || len(sites) != 1 || sites[0].ID != id || len(sites[0].Points) != points {
 		t.Fatalf("site %s with %d points: %+v more=%v %v", id, points, sites, more, err)
 	}
-	none, _, _, err := st.ChargingNear(bounded(t), energy.Query{SiteID: "no-such-site", Access: energy.FilterAll, Limit: 1}, []string{fam}, time.Now())
+	none, _, _, _, err := st.ChargingNear(bounded(t), energy.Query{SiteID: "no-such-site", Access: energy.FilterAll, Limit: 1}, []string{fam}, time.Now())
 	if err != nil || len(none) != 0 {
 		t.Errorf("unknown id: %+v %v", none, err)
 	}

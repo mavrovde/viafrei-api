@@ -157,7 +157,8 @@
       ],
       "page": {
         "limit": 2,
-        "hasMore": false
+        "hasMore": false,
+        "total": 2
       },
       "query": {
         "at": {

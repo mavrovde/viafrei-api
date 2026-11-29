@@ -72,6 +72,7 @@ type NeedBlock struct {
 	RadiusM int         `json:"radiusM" doc:"The radius read: the need's own, or wider when fewer than three were inside it."`
 	Widened bool        `json:"widened"`
 	Places  []NeedPlace `json:"places" doc:"Nearest first, at most five."`
+	Total   int         `json:"total" doc:"The places of the need within radiusM in all, of which places lists the nearest."`
 }
 
 // NearbyData is the data of listNearby: each asked category that is ok.
@@ -211,7 +212,7 @@ func nearbyEnvelope(s *server, ctx context.Context, a features.NearbyAnswer, q f
 		if !ok {
 			continue
 		}
-		b := NeedBlock{Need: c, RadiusM: p.RadiusM, Widened: p.Widened, Places: []NeedPlace{}}
+		b := NeedBlock{Need: c, RadiusM: p.RadiusM, Widened: p.Widened, Places: []NeedPlace{}, Total: p.Total}
 		for _, v := range p.Places {
 			b.Places = append(b.Places, NeedPlace{Name: v.Name, Kind: v.Kind, Street: v.Street, HouseNumber: v.HouseNumber,
 				Location: position(v.Location), DistanceM: tenthKm(v.DistanceM), SourceFamily: v.Family})

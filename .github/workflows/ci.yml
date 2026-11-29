@@ -110,7 +110,7 @@ jobs:
         # the test. Alone, each test competes only with its own package.
         run: |
           set -o pipefail
-          mapfile -t pkgs < <(go list ./... | grep -v '/internal/perf$')
+          mapfile -t pkgs < <(go list -tags integration ./... | grep -v '/internal/perf$')
           go test -race -p 1 -count=1 -tags integration -covermode=atomic -coverpkg=./... -coverprofile=coverage-integration.out -json "${pkgs[@]}" | tee test-integration.json | go run ./internal/testkit/gotestsum-lite
       - name: go test -tags integration (internal/perf alone, its budgets time the queries)
         run: |

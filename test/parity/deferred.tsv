@@ -10,6 +10,16 @@ D	getStationPage	missing	meta.attribution[db_timetables]	DB Timetables is credit
 D	listTransitDisruptions	missing	meta.attribution[delfi_rt_tu]	the fixture's register publishes the DELFI Trip Updates under the licence's id, the platform's under its source's key (tripupdates), which the API reads an area's punctuality under (#222); the question's key holds no tripupdates, so no punctuality is read or credited until the fixture's register is the platform's and the MCP side records again
 # C: correct extras the API states and credits.
 C	listSources	extra	data[*].staleAfterS	the register's stale threshold of a family
+C	listChargingOptions	extra	meta.page.total	the sites the key may read in the circle, every filter dropped, on every page (mcp #292: "5 of 37"); the platform states them only on an empty answer (data.inRadius)
+C	getMotorwayConditions	extra	data.situations[*].closureScope	whether a closure closes a ramp or the carriageway, null where it closes neither (mcp #289)
+C	listRoadConditions	extra	data.situations[*].closureScope	whether a closure closes a ramp or the carriageway, null where it closes neither (mcp #289)
+C	listStateRoadConditions	extra	data.situations[*].closureScope	whether a closure closes a ramp or the carriageway, null where it closes neither (mcp #289)
+C	listStateRoadConditions	extra	data.elsewhere	the Land's roads' situations outside the Land, counted per road (mcp #289 A8)
+C	listNearby	extra	data.needs[*].total	how many places of the need its radius holds (mcp #294)
+C	listAddresses	extra	data.addresses[*].fromFirstM	an address after the first states how far it lies from the first, null on the first (mcp #193 C3)
+C	listAddresses	extra	data.addresses[*].mergedFrom	one door mapped twice is one address, naming the points it was folded from (#193)
+C	listAddresses	extra	data.addresses[*].objects	what is mapped at the door (#193)
+C	listAddresses	extra	data.addresses[*].osmType	the OpenStreetMap element type of the address (#193)
 C	getStationPage	extra	data.sections[lifts]	the page's lift section, as the site shows it
 C	getStationPage	extra	data.sections[platforms]	the page's platform section, as the site shows it
 C	getStationPage	extra	data.sections[step_free_now]	the page's step-free section, as the site shows it

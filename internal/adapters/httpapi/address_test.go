@@ -22,7 +22,11 @@ func (f *fakeFeatures) Addresses(_ context.Context, key access.Record, q places.
 func TestAddressAnswer(t *testing.T) {
 	req.Covers(t, "ENV-040")
 	f := everyAnswer()
-	f.addresses = features.AddressAnswer{Addresses: []places.Address{{ID: "osm:node1", Street: sp("Hauptstraße"), Family: "src-alpha-places"}},
+	f.addresses = features.AddressAnswer{Addresses: []places.Address{{ID: "osm:node1", Street: sp("Hauptstraße"), Family: "src-alpha-places", OSMType: "node",
+		Points:  []places.AddressPoint{{OSMType: "node"}, {OSMType: "way", DistanceM: 9}},
+		SpreadM: 9,
+		Objects: []places.AddressObject{{Name: "Kommandantenhaus", AlsoNamed: []string{}, Kinds: []string{"building=house"}, DistanceM: 4, OwnAddress: true, Family: "src-alpha-places"}}},
+		{ID: "osm:node2", Street: sp("Hauptstraße"), Family: "src-alpha-places", OSMType: "node", FromFirstM: ip(300)}},
 		Meta: features.Answer[struct{}]{Families: []provenance.Family{transitFamily}, At: fixedNow}}
 	h := featureHandler(t, config.Defaults(), f, nil)
 	w := do(t, h, http.MethodGet, "/v1/addresses?q=Hauptstr.+12,+50667+K%C3%B6ln", bearer)
@@ -35,6 +39,13 @@ func TestAddressAnswer(t *testing.T) {
 	}
 	if !strings.Contains(body, `"street":"Hauptstraße"`) {
 		t.Errorf("answer lacks the street: %s", body)
+	}
+	// One door mapped twice is one address saying so, with what is mapped at it (mcp #193).
+	for _, want := range []string{`"osmType":"node"`, `"mergedFrom":{"count":2,"spreadM":9,"points":[{"osmType":"node"`, `"fromFirstM":null`, `"fromFirstM":300`,
+		`{"osmType":"way","location":{"lat":0,"lon":0},"distanceM":9}`, `"objects":[{"name":"Kommandantenhaus","alsoNamed":[],"kinds":["building=house"],"distanceM":4,"ownAddress":true`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("answer lacks %s: %s", want, body)
+		}
 	}
 	// The platform's address search states neither an identifier nor its reading of the typed text (docs/parity.md).
 	for _, unwanted := range []string{`"id":`, `"query":`} {

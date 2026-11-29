@@ -192,3 +192,11 @@ denylist	internal/adapters/store/place_candidates_plan_integration_test.go	-	own
 denylist	internal/adapters/store/lamp_in_force_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them seeds those tables
 denylist	internal/adapters/store/places_parts_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them seeds those tables
 denylist	internal/adapters/store/poi_order_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them seeds those tables
+denylist	internal/adapters/store/charging_status_sources_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+denylist	internal/adapters/store/road_lamp_window_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+vocabulary	internal/adapters/store/stations_round_integration_test.go	gtfs	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word
+denylist	internal/adapters/store/places_region_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+denylist	internal/adapters/store/road_closure_scope_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+denylist	internal/adapters/store/address_objects_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+denylist	internal/adapters/store/schema_facts_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+denylist	internal/adapters/store/testdata/0363_family_holdings.sql	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this copy of the database migration they are tested on (#169) names those tables

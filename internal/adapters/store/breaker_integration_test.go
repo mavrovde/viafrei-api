@@ -22,7 +22,12 @@ func TestTheBreakerRecoversThroughOneTrialRead(t *testing.T) {
 	ctx := bounded(t)
 	now := time.Now()
 	clock := func() time.Time { return now }
-	b := breaker.New(breaker.Settings{FailureThreshold: 1, Window: time.Minute, OpenFor: time.Minute, HalfOpenProbes: 1}, clock, nil)
+	closed := make(chan struct{}, 1)
+	b := breaker.New(breaker.Settings{FailureThreshold: 1, Window: time.Minute, OpenFor: time.Minute, HalfOpenProbes: 1}, clock, func(c breaker.Change) {
+		if c.To == breaker.Closed {
+			closed <- struct{}{}
+		}
+	})
 	// A wide reserve, so the statement timeout fires well before the
 	// client's deadline even on a loaded host.
 	st := openStore(t, ctx, "VFAPI_DEADLINE_RESERVE=400ms").WithBreaker(b)
@@ -43,7 +48,11 @@ func TestTheBreakerRecoversThroughOneTrialRead(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("trial read: %v", err)
 	}
-	if b.State() != breaker.Closed {
+	// It closes once the trial has warmed the pool (mcp #217), which
+	// deadline.request bounds, not the test's bound.
+	select {
+	case <-closed:
+	case <-time.After(warmWait):
 		t.Fatalf("breaker %v after a successful trial, want closed", b.State())
 	}
 

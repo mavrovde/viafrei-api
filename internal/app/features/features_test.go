@@ -48,6 +48,8 @@ type fake struct {
 	provErrOnCall                        int
 	sites                                []energy.Site
 	inRadius                             int
+	nearCount                            *int
+	inRadiusCalls                        int
 	inRadiusErr                          error
 	gotInRadius                          *energy.Query
 	parks                                []parking.Site
@@ -126,17 +128,18 @@ func (f *fake) Provenance(_ context.Context, fams []string, lang string) ([]prov
 	return out, nil
 }
 
-func (f *fake) ChargingNear(ctx context.Context, _ energy.Query, fams []string, at time.Time) ([]energy.Site, bool, *time.Time, error) {
+func (f *fake) ChargingNear(ctx context.Context, _ energy.Query, fams []string, at time.Time) ([]energy.Site, bool, *time.Time, *int, error) {
 	f.gotFamilies, f.gotNow = fams, at
 	if f.chDelay {
 		<-ctx.Done()
-		return nil, false, nil, ctx.Err()
+		return nil, false, nil, nil, ctx.Err()
 	}
-	return slices.Clone(f.sites), true, f.next, f.chErr
+	return slices.Clone(f.sites), true, f.next, f.nearCount, f.chErr
 }
 
 func (f *fake) ChargingInRadius(_ context.Context, q energy.Query, fams []string) (int, error) {
 	f.gotInRadius = &q
+	f.inRadiusCalls++
 	return f.inRadius, f.inRadiusErr
 }
 
@@ -242,7 +245,8 @@ var berlinZone, _ = time.LoadLocation("Europe/Berlin")
 
 // An empty charging answer states the sites of its circle, every filter
 // dropped, counted over the families the key may read; one that lists a site
-// states none and counts nothing. A failed count is the answer's error.
+// states none as inRadius but still counts them (mcp #292). A failed count
+// is the answer's error.
 func TestAnEmptyChargingAnswerCountsTheSitesOfItsCircle(t *testing.T) {
 	req.Covers(t, "FR-ENERGY-004")
 	ctx := context.Background()
@@ -252,13 +256,19 @@ func TestAnEmptyChargingAnswerCountsTheSitesOfItsCircle(t *testing.T) {
 	if err != nil || a.InRadius == nil || *a.InRadius != 12 || f.gotInRadius == nil || f.gotInRadius.RadiusM != 3000 || !slices.Equal(f.gotFamilies, []string{"e1"}) {
 		t.Errorf("empty: in radius %v, asked %+v over %v, %v", a.InRadius, f.gotInRadius, f.gotFamilies, err)
 	}
-	f = &fake{sites: []energy.Site{site("e1")}}
-	if a, err = service(f, nil).Charging(ctx, key("commercial", allScopes, everything...), q); err != nil || a.InRadius != nil || f.gotInRadius != nil {
-		t.Errorf("a site listed: in radius %v, asked %v, %v", a.InRadius, f.gotInRadius, err)
+	f = &fake{sites: []energy.Site{site("e1")}, inRadius: 37}
+	if a, err = service(f, nil).Charging(ctx, key("commercial", allScopes, everything...), q); err != nil || a.InRadius != nil || a.InRadiusAll != 37 || f.gotInRadius == nil {
+		t.Errorf("a site listed: in radius %v of %d, asked %v, %v", a.InRadius, a.InRadiusAll, f.gotInRadius, err)
 	}
 	f = &fake{inRadiusErr: errStore}
 	if _, err = service(f, nil).Charging(ctx, key("commercial", allScopes, everything...), q); !errors.Is(err, errStore) {
 		t.Errorf("a failed count: %v", err)
+	}
+	// The list's statement carried the count: no read apart.
+	carried := 41
+	f = &fake{sites: []energy.Site{site("e1")}, nearCount: &carried, inRadiusErr: errStore}
+	if a, err = service(f, nil).Charging(ctx, key("commercial", allScopes, everything...), q); err != nil || a.InRadiusAll != 41 || a.InRadius != nil || f.inRadiusCalls != 0 {
+		t.Errorf("carried: %d, in radius %v, %d counts apart, %v", a.InRadiusAll, a.InRadius, f.inRadiusCalls, err)
 	}
 }
 

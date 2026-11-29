@@ -29,7 +29,7 @@ type nbFake struct {
 	*fake
 	junctions  []places.Junction
 	gotJFams   []string
-	needs      map[string][]places.NeedPlace
+	needs      map[string]places.NeedFound
 	jErr, nErr error
 	gotNeeds   places.NearbyQuery
 	gotFuel    energy.FuelQuery
@@ -93,7 +93,7 @@ func (f *nbFake) Junctions(_ context.Context, q places.NearbyQuery, fams []strin
 	return places.Junctions{From: places.JunctionsFromOSM, Rows: f.junctions}, f.jErr
 }
 
-func (f *nbFake) NeedPlaces(_ context.Context, q places.NearbyQuery, _ []string) (map[string][]places.NeedPlace, error) {
+func (f *nbFake) NeedPlaces(_ context.Context, q places.NearbyQuery, _ []string) (map[string]places.NeedFound, error) {
 	f.gotNeeds = q
 	return f.needs, f.nErr
 }
@@ -116,7 +116,7 @@ func nbQuery(cats ...string) features.NearbyQuery {
 func TestNearbyEveryCategory(t *testing.T) {
 	req.Covers(t, "FR-PLACE-001", "SEC-030")
 	f := &nbFake{junctions: []places.Junction{{ID: "j1", Name: "Köln-Ost", Family: "pl", RoadBy: "r1"}},
-		needs: map[string][]places.NeedPlace{"food": {{ID: "o1", Name: "Café", DistanceM: 300, Family: "pl"}}}}
+		needs: map[string]places.NeedFound{"food": {Places: []places.NeedPlace{{ID: "o1", Name: "Café", DistanceM: 300, Family: "pl"}}, CountedM: 5000, Total: 7}}}
 	k := key("commercial", nbAll, "e1", "p1", "t1", "pl", "r1")
 	a, err := nbService(f).Nearby(context.Background(), k, nbQuery("fuel", "charging", "parking", "station", "junction", "food", "police"))
 	if err != nil {
@@ -134,7 +134,7 @@ func TestNearbyEveryCategory(t *testing.T) {
 	if f.gotFuel.Fuel != "e5" || f.gotFuel.Sort != "price" || f.gotFuel.Limit != 3 || f.gotFuel.Window != time.Hour {
 		t.Errorf("fuel asked %+v", f.gotFuel)
 	}
-	if p := a.Needs["food"]; len(p.Places) != 1 || p.RadiusM != 5000 || len(a.Needs["police"].Places) != 0 || len(f.gotNeeds.Needs) != 2 {
+	if p := a.Needs["food"]; len(p.Places) != 1 || p.RadiusM != 5000 || p.Total != 7 || len(a.Needs["police"].Places) != 0 || len(f.gotNeeds.Needs) != 2 {
 		t.Errorf("needs %+v asked %+v", a.Needs, f.gotNeeds)
 	}
 	for _, p := range a.Parts {
@@ -179,7 +179,7 @@ func TestNearbyRefusals(t *testing.T) {
 	if _, err := nbService(&nbFake{junctions: bad}).Nearby(context.Background(), k, nbQuery("junction")); !errors.Is(err, features.ErrGateViolation) {
 		t.Errorf("junction post-check: %v", err)
 	}
-	needs := map[string][]places.NeedPlace{"food": {{Family: "px"}}}
+	needs := map[string]places.NeedFound{"food": {Counted: []string{"px"}}}
 	if _, err := nbService(&nbFake{needs: needs}).Nearby(context.Background(), k, nbQuery("food")); !errors.Is(err, features.ErrGateViolation) {
 		t.Errorf("needs post-check: %v", err)
 	}

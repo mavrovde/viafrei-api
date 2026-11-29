@@ -97,7 +97,25 @@ func run(ctx context.Context, tx pgx.Tx, s stmt, args ...any) (pgx.Rows, error) 
 	if _, err := tx.Conn().Prepare(ctx, s.Name, s.SQL); err != nil {
 		return failedRows{err: err}, err
 	}
+	if _, seen := ran.Load(s.Name); !seen {
+		ran.Store(s.Name, s)
+	}
 	return tx.Query(ctx, s.Name, args...)
+}
+
+// ran holds every named statement this process has prepared, by name: what
+// a warm-up prepares (Store.Warm).
+var ran sync.Map
+
+// ranList is every statement in ran, ordered by name.
+func ranList() []stmt {
+	var out []stmt
+	ran.Range(func(_, v any) bool {
+		out = append(out, v.(stmt))
+		return true
+	})
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out
 }
 
 // failedRows are the rows of a statement that could not be prepared.

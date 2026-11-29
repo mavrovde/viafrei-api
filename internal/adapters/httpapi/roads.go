@@ -77,6 +77,7 @@ type RoadSituation struct {
 	TextLanguage   string        `json:"textLanguage" doc:"The language of headline and description (BCP 47)."`
 	Subtitle       *string       `json:"subtitle" nullable:"true" doc:"The publisher's second line, in textLanguage (on Autobahn GmbH messages the carriageway's direction); null when not published."`
 	Blocked        bool          `json:"blocked" doc:"Whether the publisher states the carriageway is blocked; false when it does not say."`
+	ClosureScope   *string       `json:"closureScope" nullable:"true" enum:"ramp,carriageway" doc:"For a closure, what it closes where the publisher says: ramp, a junction's entry or exit (the Autobahn GmbH's closures of an Anschlussstelle), or carriageway, the road itself. Null for any other kind, and for a closure whose publisher does not say (a traffic message's closure). Open enumeration."`
 	UpdatedAt      time.Time     `json:"updatedAt" doc:"When the situation last changed."`
 	UpdatedAtLocal string        `json:"updatedAtLocal" format:"date-time" doc:"updatedAt in Europe/Berlin time."`
 	Position       *RoadPosition `json:"position" doc:"Chainage along the road; null when the situation cannot be placed on its road, and on answers that are not about one road."`
@@ -89,7 +90,7 @@ func roadSituation(v roads.Situation) RoadSituation {
 		ID: v.ID, Kind: string(v.Kind), Severity: string(v.Severity), Road: v.Road, RoadType: string(v.Class),
 		Direction: string(v.Direction), DirectionText: v.Towards, Validity: timeWindow(v.From, v.Until),
 		DelayMin: v.DelayMin, LengthM: v.LengthM, Headline: v.Headline, Description: v.Description,
-		TextLanguage: v.TextLanguage, Subtitle: v.Subtitle, Blocked: v.Blocked,
+		TextLanguage: v.TextLanguage, Subtitle: v.Subtitle, Blocked: v.Blocked, ClosureScope: optional(string(v.ClosureScope)),
 		UpdatedAt: v.UpdatedAt.UTC(), UpdatedAtLocal: local(v.UpdatedAt),
 		DistanceM: v.DistanceM, SourceFamily: v.Family,
 	}
@@ -623,6 +624,22 @@ type StateConditionsData struct {
 	LampReasons []LampReason    `json:"lampReasons" doc:"Every reason of the lamp with how many give it, in lampReason's order (lampReason is the first); empty for green."`
 	Sight       []LampSight     `json:"sight" doc:"The sight of every group the lamp read; any group not fresh keeps the lamp from green (limited_sight)."`
 	Situations  []RoadSituation `json:"situations" doc:"Ordered by severity descending, then road, then id. A situation is in the Land of the nearest municipality centre (BKG, within 20 km) to its point; near a Land border that can be the neighbouring Land."`
+	Elsewhere   []RoadCount     `json:"elsewhere" doc:"For every road the Land's situations are on, how many situations the same filters keep on it outside the Land (in another Land, or placed in none), in road order; only roads with some are listed, empty for de and when none. They are counted, never listed: a Land question names the rest of its roads by count."`
+}
+
+// RoadCount is how many situations one road holds.
+type RoadCount struct {
+	Road       string `json:"road" example:"A8" doc:"The road reference without spaces."`
+	Situations int    `json:"situations" minimum:"1" doc:"How many situations the filters keep on it."`
+}
+
+// roadCounts are the counts in road order, never nil.
+func roadCounts(m map[string]int) []RoadCount {
+	out := make([]RoadCount, 0, len(m))
+	for _, r := range slices.Sorted(maps.Keys(m)) {
+		out = append(out, RoadCount{Road: r, Situations: m[r]})
+	}
+	return out
 }
 
 // StateConditionsQuery is meta.query of listStateRoadConditions.
@@ -670,7 +687,8 @@ func registerStateConditions(api huma.API, s *server, op huma.Operation) {
 		noteLamp(ctx, c)
 		out := &StateConditionsOutput{CacheControl: noStore}
 		out.Body.Data = StateConditionsData{State: q.State, Lamp: string(c.Lamp), LampReason: lampReason(c.Reason),
-			LampReasons: lampReasons(c), Sight: lampSight(c), Counts: familyCounts(c.Counts), Stamps: sourceStamps(c.Stamps, c.At), Situations: roadSituations(c.Items)}
+			LampReasons: lampReasons(c), Sight: lampSight(c), Counts: familyCounts(c.Counts), Stamps: sourceStamps(c.Stamps, c.At), Situations: roadSituations(c.Items),
+			Elsewhere: roadCounts(c.Elsewhere)}
 		out.Body.Meta.DataMeta = s.dataMeta(ctx, c.Families, c.At, c.Partial, partialDetail)
 		out.Body.Meta.Page = cursorPage(q.Limit, q.Offset, c.HasMore, len(c.Items))
 		out.Body.Meta.Query = StateConditionsQuery{State: q.State, FilterQuery: filterQuery(q.Filter), RoadClasses: types}

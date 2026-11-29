@@ -82,7 +82,7 @@ func poked(t *testing.T, p chan struct{}, what string) {
 	t.Helper()
 	select {
 	case <-p:
-	case <-time.After(2 * time.Second):
+	case <-time.After(hangGuard):
 		t.Fatalf("not poked: %s", what)
 	}
 }
@@ -94,10 +94,17 @@ func execd(t *testing.T, c *fakeConn, want string) {
 		if got != want {
 			t.Fatalf("exec %q, want %q", got, want)
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(hangGuard):
 		t.Fatalf("no exec, want %q", want)
 	}
 }
+
+// hangGuard only tells a listener that never acts from a slow one: every
+// wait of these tests is on an event the listener sends (the injected pause
+// is a millisecond), so a pass takes no wall-clock time and the guard is
+// never part of it. Two seconds failed on a stalled CI runner under -race
+// -shuffle (#160); a hang still fails, after this.
+const hangGuard = 30 * time.Second
 
 const listenSQL = `listen "live_refresh_settled"`
 
@@ -190,7 +197,7 @@ func TestTheFirstAskIsRegisteredBeforeTheListenerStarts(t *testing.T) {
 		if n != 1 {
 			t.Fatalf("the listener's first connection found %d asks, want the one that started it", n)
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(hangGuard):
 		t.Fatal("the listener never connected")
 	}
 }
@@ -199,6 +206,17 @@ func TestSettlesCloseWithoutAWait(t *testing.T) {
 	h := newSettles((&connector{}).connect, time.Millisecond)
 	h.close()
 	h.remove("1", make(chan struct{}))
+	// A second close of a listener that never started returns too (a
+	// store closed twice hung on it).
+	h.close()
+}
+
+// TestAnswerReserveIsTheConfiguredReserve: the store hands back the
+// reserve it was built with.
+func TestAnswerReserveIsTheConfiguredReserve(t *testing.T) {
+	if got := (&Store{reserve: 3 * time.Second}).AnswerReserve(); got != 3*time.Second {
+		t.Fatalf("AnswerReserve = %v, want 3s", got)
+	}
 }
 
 // TestCapWait: a wait stops the reserve short of the ask's deadline, and

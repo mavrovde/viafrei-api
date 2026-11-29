@@ -76,20 +76,45 @@ select s from f where s is not null) f`,
 // source rule, the first by priority, does not exclude them: the rule decided
 // once a family, after the rows are reduced to their distinct families
 // (materialised, so the planner does not test the rule on every row).
-var feedingRead = func() stmt {
+var feedingRead = named("api_feeding", feedingSQL(false))
+
+// feedingHoldings reads the same families, each dataset counted no earlier
+// than $1 (control.family_holdings_datasets.checked_at) from the holdings
+// viafrei-database 0.9.0 keeps (control.family_holdings, #169), and every
+// other dataset, stale or never counted, from its rows as feedingRead does
+// (a dataset taken from its holdings scans none of its rows: its arm is cut
+// by a one-time filter). The rule is decided as feedingRead decides it.
+var feedingHoldings = named("api_feeding_holdings", feedingSQL(true), "timestamptz")
+
+// feedingSQL is the families' read from the rows of every dataset, or, with
+// holdings, from the holdings of each dataset counted since $1 and from the
+// rows of the others.
+func feedingSQL(holdings bool) string {
 	sets := slices.Sorted(maps.Keys(datasetRows))
-	parts := make([]string, 0, len(sets))
+	parts := make([]string, 0, len(sets)+1)
+	with := ""
+	if holdings {
+		//nolint:misspell // materialized is the SQL keyword
+		with = `fresh as materialized (select c.dataset from control.family_holdings_datasets c where c.checked_at >= $1::timestamptz),
+`
+		parts = append(parts, `select h.dataset d, h.source_ref family, h.ruled from control.family_holdings h join fresh f on f.dataset = h.dataset`)
+	}
 	for _, d := range sets {
-		parts = append(parts, `select '`+string(d)+`'::text d, r.family, r.ruled from (
-`+datasetRows[d]+`) r(family, ruled)`)
+		part := `select '` + string(d) + `'::text d, r.family, r.ruled from (
+` + datasetRows[d] + `) r(family, ruled)`
+		if holdings {
+			part += `
+where not exists (select from fresh f where f.dataset = '` + string(d) + `')`
+		}
+		parts = append(parts, part)
 	}
 	//nolint:misspell // materialized is the SQL keyword
-	return named("api_feeding", `with r as materialized (select distinct r.d, r.family, r.ruled from (
-`+strings.Join(parts, "\nunion all\n")+`) r)
+	return `with ` + with + `r as materialized (select distinct r.d, r.family, r.ruled from (
+` + strings.Join(parts, "\nunion all\n") + `) r)
 select distinct r.d, r.family from r
 where not coalesce((select k.excluded from contract_source_rules k where r.ruled ~ k.pattern order by k.priority limit 1), false)
-order by 1, 2`)
-}()
+order by 1, 2`
+}
 
 // WithFeedingSnapshot answers Feeding from a read no older than staleFor,
 // which KeepFeeding renews every ttl; ttl 0 reads storage every time
@@ -148,10 +173,21 @@ func (s *Store) Feeding(ctx context.Context, dataset provenance.Dataset, familie
 
 // readFeeding reads which families hold rows in each dataset, whatever a key
 // may read: each answer intersects them with the families it was permitted.
+// The holdings answer where the database keeps them, else the rows.
 func (s *Store) readFeeding(ctx context.Context) ([]feeding, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]feeding, error) {
+		read, err := s.pickBy(ctx, tx, &s.facts.holdings, feedingRead, feedingHoldings)
+		if err != nil {
+			return nil, err
+		}
+		var args []any
+		if read.Name == feedingHoldings.Name {
+			// A dataset's holdings answer while they are no older than
+			// db.feeding_stale_for, as the snapshot of them does.
+			args = append(args, s.nowFn().Add(-s.holders.staleFor))
+		}
 		// A failed query surfaces through CollectRows.
-		rows, _ := run(ctx, tx, feedingRead)
+		rows, _ := run(ctx, tx, read, args...)
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (feeding, error) {
 			var v feeding
 			err := r.Scan(&v.dataset, &v.family)

@@ -4,6 +4,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"maps"
@@ -15,12 +16,69 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // HoldJunctionRead calls hold before each road's junction read of the
 // background road read (WarmRoads, KeepRoads), so a test can hold that read
 // part-way.
 func (s *Store) HoldJunctionRead(hold func()) { s.landsRead = hold }
+
+// StopsFolded reports what s last read of the stops' stored fold.
+func StopsFolded(s *Store) bool { return s.facts.folded.Load() }
+
+// PoisBigrams reports what s last read of the places' two-letter index.
+func PoisBigrams(s *Store) bool { return s.facts.bigrams.Load() }
+
+// ForgetSchemaFacts makes s read the schema's facts again on its next read.
+func ForgetSchemaFacts(s *Store) { s.facts.at.Store(0) }
+
+// HoldingsKept reports what s last read of the families' holdings (#169).
+func HoldingsKept(s *Store) bool { return s.facts.holdings.Load() }
+
+// FeedingRows reads which families hold rows in each dataset as s answers
+// it, each "dataset/family".
+func FeedingRows(ctx context.Context, s *Store) ([]string, error) {
+	items, err := s.readFeeding(ctx)
+	out := make([]string, 0, len(items))
+	for _, f := range items {
+		out = append(out, string(f.dataset)+"/"+f.family)
+	}
+	return out, err
+}
+
+// FeedingTexts are the two reads of the families' holdings: from the rows
+// and from control.family_holdings.
+func FeedingTexts() (rows, holdings string) { return feedingRead.SQL, feedingHoldings.SQL }
+
+// WithWarm replaces the warm-up of a trial read.
+func (s *Store) WithWarm(f func(context.Context) (Warmth, error)) *Store { s.warm = f; return s }
+
+// RanReads counts the named statements this process has run.
+func RanReads() int { return len(ranList()) }
+
+// JamShaped is whether a traffic message (aliased e) is a jam by its type.
+const JamShaped = jamShaped
+
+// PreparableReads counts the statements that ran which c's database can
+// prepare: a twin over a newer release's object, run by a test on a
+// private copy that carries it, is skipped by the warm-up here.
+func PreparableReads(ctx context.Context, c *pgx.Conn) (int, error) {
+	n := 0
+	for _, st := range ranList() {
+		if _, err := c.Prepare(ctx, "", st.SQL); err == nil {
+			n++
+		} else if _, server := errors.AsType[*pgconn.PgError](err); !server {
+			return n, err
+		}
+	}
+	return n, nil
+}
+
+// PrepareOne is prepareAll of one statement of the given text.
+func PrepareOne(ctx context.Context, c *pgx.Conn, sql string) error {
+	return prepareAll(ctx, c, []stmt{{Name: "api_warm_probe", SQL: sql}})
+}
 
 // WithReferenceVersions keeps the reference fingerprints of the versions read
 // for ttl while their probe stays (db.reference_versions_ttl).
@@ -200,11 +258,16 @@ var parity = flag.Bool("parity", false, "compare every named statement with the 
 // noPlatformRead are the named statements the platform has no statement
 // of, so none to compare with, each with its reason.
 var noPlatformRead = map[string]string{
-	"api_register_probe":         "the API's own probe of the row versions its register cache is read from; it answers no question",
-	"api_charging_feed_register": "the platform holds the charging feed register as code, not as a table it reads",
-	"api_stop_stations":          "the platform's route lists a station page's stops from the page, not the station pages around a stop; its rows are asserted on their own (TestStopStationIsTheStationThatListsIt)",
-	"api_state_events_english":   "the platform names a Land's events in German only; the English names are the API's own (lang=en)",
-	"api_location_land_area":     "the platform judges the Land and abroad from gazetteer points and an address scan; the Land areas' read is the API's own (#299), its rows asserted on their own (TestTheLandAndAbroadAreReadFromTheLandAreas)",
+	"api_schema_facts":              "the API's own read of the database's schema, of which reads it takes (stops.search_fold); it answers no question",
+	"api_register_probe":            "the API's own probe of the row versions its register cache is read from; it answers no question",
+	"api_charging_feed_register":    "the platform holds the charging feed register as code, not as a table it reads",
+	"api_stop_stations":             "the platform's route lists a station page's stops from the page, not the station pages around a stop; its rows are asserted on their own (TestStopStationIsTheStationThatListsIt)",
+	"api_state_events_english":      "the platform names a Land's events in German only; the English names are the API's own (lang=en)",
+	"api_address_objects":           "the platform reads what is mapped at an address in its own two OpenStreetMap statements, not through a view; its rows are asserted on their own (TestAnAddressFoldsOneDoorAndNamesWhatIsMappedAtIt)",
+	"api_address_nearest_door":      "the platform reads what is mapped at an address in its own two OpenStreetMap statements, not through a view; its rows are asserted on their own (TestAnAddressFoldsOneDoorAndNamesWhatIsMappedAtIt)",
+	"api_feeding_holdings":          "the families' holdings viafrei-database 0.9.0 keeps (#169), absent from the parity database; its rows are asserted equal to api_feeding's on a copy that keeps them (TestTheHoldingsCreditAsTheRowsDo)",
+	"api_area_punctuality_previous": "the frozen view holds an area's current 30 minutes only, not the window before (#222 item 1); its rows are asserted on their own (TestAnAreasTripDelaysAreReadUnderThePublishedFamily: 3 observed, 1 late) and were read on prod against an independent count",
+	"api_location_land_area":        "the platform judges the Land and abroad from gazetteer points and an address scan; the Land areas' read is the API's own (#299), its rows asserted on their own (TestTheLandAndAbroadAreReadFromTheLandAreas)",
 }
 
 // NoPlatformRead is why a named statement has no platform statement to
@@ -222,6 +285,11 @@ func ParityOn() bool { return *parity }
 func EnableParity() {
 	beside = func(ctx context.Context, tx pgx.Tx, s stmt, args []any) {
 		legacy, ok := legacyReads[s.Name]
+		if !ok {
+			// A twin over the stops' stored fold (foldedStops) or the
+			// places' two-letter index answers as the statement it twins.
+			legacy, ok = legacyReads[strings.TrimSuffix(strings.TrimSuffix(s.Name, "_folded"), "_bigrams")]
+		}
 		if !ok && noPlatformRead[s.Name] != "" {
 			return
 		}

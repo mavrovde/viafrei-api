@@ -139,9 +139,9 @@ func TestChargingPlacesFoldsReadsAndCredits(t *testing.T) {
 	}
 
 	// The register's release, when a register row is listed.
-	f = &cpFake{recs: cpRecords()[1:2]}
+	f = &cpFake{recs: cpRecords()[1:2], fake: &fake{inRadius: 9}}
 	if a, err = cpService(f).ChargingPlaces(context.Background(), k, features.PlaceQuery{At: cpCentre, RadiusM: 5000, Limit: 5}); err != nil ||
-		a.RegisterReleasedOn == nil || *a.RegisterReleasedOn != "2026-09-01" {
+		a.RegisterReleasedOn == nil || *a.RegisterReleasedOn != "2026-09-01" || a.InRadius != nil || a.InRadiusAll != 9 {
 		t.Errorf("the release: %+v %v", a, err)
 	}
 

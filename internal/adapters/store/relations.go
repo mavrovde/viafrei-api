@@ -664,7 +664,9 @@ const relStopPlace = `
          LIMIT 1) d ON true
   WHERE s.deleted_at IS NULL AND s.geom IS NOT NULL AND s.name IS NOT NULL AND (s.location_type = 1 OR COALESCE(s.location_type::integer, 0) = 0 AND s.parent_id IS NULL)`
 
-// relTrafficEvent is the platform's traffic event (kind v).
+// relTrafficEvent is the platform's traffic event (kind v), a traffic
+// message typed abnormal traffic a jam only by its publisher's type
+// (jamShaped), as trafficEvents reads it.
 const relTrafficEvent = `
  WITH newest AS (
          SELECT s.road,
@@ -768,7 +770,7 @@ const relTrafficEvent = `
                 CASE
                     WHEN e.event_type ~* '(maintenance|roadworks|construction)'::text THEN 'roadworks'::text
                     WHEN e.event_type ~* '(accident|unfall)'::text THEN 'accident'::text
-                    WHEN e.event_type ~* 'abnormaltraffic'::text THEN 'jam'::text
+                    WHEN e.event_type ~* 'abnormaltraffic'::text THEN CASE WHEN ` + jamShaped + ` THEN 'jam'::text ELSE 'restriction'::text END
                     WHEN e.event_type ~* '(weather|environment)'::text THEN 'weather'::text
                     WHEN e.event_type ~* '(closure|sperrung)'::text THEN 'closure'::text
                     WHEN e.event_type ~* '(speedmanagement|restriction|reroutingmanagement|carriagewayorlanemanagement|networkmanagement)'::text THEN 'restriction'::text

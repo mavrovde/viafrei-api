@@ -58,13 +58,22 @@ type DisruptionPunctuality struct {
 	AreaName         *string    `json:"name" nullable:"true"`
 	WindowMin        int        `json:"windowMin" doc:"The window the source counts over, in minutes."`
 	TripsObserved    int        `json:"observed" doc:"Trips with a delay report in the window."`
-	TripsLate        int        `json:"late" doc:"Of those, trips late at least once."`
+	TripsLate        int        `json:"late" doc:"Of those, trips late at least once, by more than lateOverMin minutes at a stop."`
+	LateOverMin      int        `json:"lateOverMin" doc:"The delay, in minutes, past which a trip counts late."`
 	TripsSkipping    int        `json:"tripsSkippingStops" doc:"Trips with at least one skipped stop."`
 	TripsUntimed     int        `json:"untimed" doc:"Trips reported without a delay to count."`
 	MedianWorstDelay *int       `json:"medianWorstDelaySeconds" nullable:"true" doc:"The median of each trip's worst delay in seconds; null when none."`
 	StopsSeen        int        `json:"stopsReporting"`
 	ObservedAt       *time.Time `json:"observedAt" nullable:"true" doc:"The newest report counted."`
 	SourceFamily     string     `json:"sourceFamily"`
+	// Previous is the trend's earlier count.
+	Previous *PunctualityWindow `json:"previous" doc:"The same count over the window of windowMin minutes before this one, for the trend; null when the source counted no trip in it."`
+}
+
+// PunctualityWindow is an area's trips observed and late in one window.
+type PunctualityWindow struct {
+	TripsObserved int `json:"observed" doc:"Trips with a delay report in the window."`
+	TripsLate     int `json:"late" doc:"Of those, trips late by more than lateOverMin minutes at a stop."`
 }
 
 // DisruptionData is the data of listTransitDisruptions.
@@ -164,7 +173,11 @@ func disruptionEnvelope(s *server, ctx context.Context, a features.DisruptionAns
 	if p := a.Punctuality; p != nil {
 		data.Punctuality = &DisruptionPunctuality{AreaLevel: p.AreaLevel, AreaCode: p.AreaCode, AreaName: p.AreaName, WindowMin: punctualityWindowMin,
 			TripsObserved: p.TripsObserved, TripsLate: p.TripsLate, TripsSkipping: p.TripsSkipping, TripsUntimed: p.TripsUntimed,
-			MedianWorstDelay: p.MedianWorstDelay, StopsSeen: p.StopsSeen, ObservedAt: utc(p.ObservedAt), SourceFamily: p.Family}
+			MedianWorstDelay: p.MedianWorstDelay, StopsSeen: p.StopsSeen, ObservedAt: utc(p.ObservedAt), SourceFamily: p.Family,
+			LateOverMin: transit.LateOverMin}
+		if w := p.Previous; w != nil {
+			data.Punctuality.Previous = &PunctualityWindow{TripsObserved: w.TripsObserved, TripsLate: w.TripsLate}
+		}
 	}
 	return DisruptionEnvelope{Data: data,
 		Meta:  PagedMeta{DataMeta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Page: Page{Limit: q.Limit, HasMore: a.AlertsTotal > len(a.Alerts)}},

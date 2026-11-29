@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -21,22 +22,33 @@ import (
 // cache settles on one generic plan and does not plan each call. That one
 // plan holds a branch for each way the match is asked (poiCandidates), and
 // only the branch the parameters name runs (a one-time filter on them).
-var poiMatch = namedOpaque("api_poi_match", `select 'osm:' || p.osm_type || p.osm_id poi_id, p.name, p.category, p.category_value, p.brand, p.operator,
+var poiMatchText = `select 'osm:' || p.osm_type || p.osm_id poi_id, p.name, p.category, p.category_value, p.brand, p.operator,
        p.street, p.house_number, p.postcode, p.place, st_y(p.geom::geometry), st_x(p.geom::geometry), p.distance_m,
        p.extract_date, p.source_id
 from (
-  select `+poiColumns+`, case when $3::float8 is null then null
+  select ` + poiColumns + `, case when $3::float8 is null then null
                    else round(st_distance(p.geom, st_setsrid(st_makepoint($3::float8, $4::float8), 4326)::geography))::int end distance_m
-  from `+poiCandidates+` p
+  from ` + poiCandidates + ` p
   where p.closed_at is null and p.geom is not null
     and ($2::text is null or p.place_norm = $2::text)
     and ($3::float8 is null or st_dwithin(p.geom, st_setsrid(st_makepoint($3::float8, $4::float8), 4326)::geography, $5::float8))
     and ($6::text is null or p.category = $6::text)
-    and p.source_id = any((`+ruledFamilies("$7::text[]")+`)::text[])) p
+    and p.source_id = any((` + ruledFamilies("$7::text[]") + `)::text[])) p
 order by case when $3::float8 is not null then p.distance_m end nulls last,
          case when p.name_norm = $1::text then 0 when p.name_norm like $1::text || '%' then 1 else 2 end,
          p.distance_m nulls last, similarity(p.name_norm, $1::text) desc, p.name, poi_id
-limit $8::int`, poiTypes...)
+limit $8::int`
+
+// poiMatch is the match (poiMatchText); poiMatchBigrams its twin whose
+// branch of a two-letter text anywhere reads the places' two-letter index
+// (poiShortIndexed), where the database carries it (mcp #196): a text of
+// fewer than three letters has no trigram, and the plain branch reads the
+// whole table (about 2 M rows, 0.9-2.9 s on prod for "dm").
+var (
+	poiMatch        = namedOpaque("api_poi_match", poiMatchText, poiTypes...)
+	poiMatchBigrams = namedOpaque("api_poi_match_bigrams",
+		strings.Replace(poiMatchText, poiShortScan, poiShortIndexed, 1), poiTypes...)
+)
 
 // poiCandidates are the places the match then filters, from the one branch
 // its parameters name: the town's places through its index; else those
@@ -64,10 +76,29 @@ const poiCandidates = `(
   select ` + poiColumns + ` from osm_pois p
   where $2::text is null and $3::float8 is null and length($1::text) >= 3 and p.closed_at is null
     and (p.name_norm like '%' || $1::text || '%' or lower(p.brand) like '%' || $1::text || '%')
-  union all
+  union all` + poiShortScan + `)`
+
+// poiShortScan is poiCandidates' branch of a text of fewer than three
+// letters anywhere: a read of the table.
+const poiShortScan = `
   select ` + poiColumns + ` from osm_pois p
   where $2::text is null and $3::float8 is null and length($1::text) < 3 and p.closed_at is null
-    and (strpos(p.name_norm, $1::text) > 0 or strpos(lower(p.brand), $1::text) > 0))`
+    and (strpos(p.name_norm, $1::text) > 0 or strpos(lower(p.brand), $1::text) > 0)`
+
+// poiShortIndexed is poiShortScan over the places' two-letter index: a text
+// of two letters is held by a name or brand exactly when it is one of their
+// two-letter parts (contract_bigrams, the expression the GIN index holds,
+// viafrei-database), so the index finds the same rows; a text of one letter
+// still reads the table.
+const poiShortIndexed = `
+  select ` + poiColumns + ` from osm_pois p
+  where $2::text is null and $3::float8 is null and length($1::text) = 2 and p.closed_at is null
+    and contract_bigrams(p.name_norm, lower(p.brand)) @> array[$1::text]
+    and (strpos(p.name_norm, $1::text) > 0 or strpos(lower(p.brand), $1::text) > 0)
+  union all
+  select ` + poiColumns + ` from osm_pois p
+  where $2::text is null and $3::float8 is null and length($1::text) < 2 and p.closed_at is null
+    and (strpos(p.name_norm, $1::text) > 0 or strpos(lower(p.brand), $1::text) > 0)`
 
 // poiColumns are the columns of a place the match reads.
 const poiColumns = `p.osm_type, p.osm_id, p.name, p.name_norm, p.category, p.category_value, p.brand, p.operator, p.street,
@@ -84,7 +115,11 @@ func (s *Store) Pois(ctx context.Context, q places.PoiQuery, families []string) 
 		if q.At != nil {
 			lon, lat = &q.At.Lon, &q.At.Lat
 		}
-		rows, _ := run(ctx, tx, poiMatch, places.NameFold(q.Name), nullText(places.NameFold(q.In)), lon, lat, float64(q.RadiusM),
+		match, err := s.pickBy(ctx, tx, &s.facts.bigrams, poiMatch, poiMatchBigrams)
+		if err != nil {
+			return nil, err
+		}
+		rows, _ := run(ctx, tx, match, places.NameFold(q.Name), nullText(places.NameFold(q.In)), lon, lat, float64(q.RadiusM),
 			nullText(q.Category), families, places.PoiReach+1)
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (places.Poi, error) {
 			var v places.Poi

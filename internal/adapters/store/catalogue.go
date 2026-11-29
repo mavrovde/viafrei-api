@@ -131,7 +131,7 @@ func motorwaysOf(name string, liveLand bool) stmt {
 	return opaqueNamed(name, `
 with es as materialized (
   select e.road_ref, count(*)::int as n, array_agg(distinct e.source_ref order by e.source_ref) as sources
-  from `+trafficEventsOf("")+` e
+  from `+trafficEventsOf("", "$5::timestamptz")+` e
   where e.source_ref = any($1) and `+eventPermitted+`
     and e.withdrawn_at is null and e.valid_from <= $5 and (e.valid_to is null or e.valid_to > $5)
   group by e.road_ref),

@@ -81,6 +81,12 @@ func TestThePasskeyLifecycleAgainstTheStore(t *testing.T) {
 	s := open(t)
 	ctx := bounded(t)
 	o := console.NewOwners(wire.ConsoleOwners(cfg(t)), s, nil, nil)
+	// The audit is read from this run's rows on: other tests, and earlier
+	// runs of this one (-count), audit as the same actors.
+	var since int64
+	if err := owner(t).QueryRow(ctx, `select coalesce(max(audit_id), 0) from access.audit`).Scan(&since); err != nil {
+		t.Fatal(err)
+	}
 	code, err := o.Offer(ctx, "alice", "tester")
 	if err != nil {
 		t.Fatal(err)
@@ -170,7 +176,7 @@ func TestThePasskeyLifecycleAgainstTheStore(t *testing.T) {
 
 	// Every action was audited; no audit row holds the code, its MAC or a key.
 	rows, _ := conn.Query(ctx, `select action, actor, coalesce(reason, ''), row_to_json(a)::text from access.audit a
-		where action like 'console_%' and (actor = 'tester' or actor = 'console:alice') order by audit_id`)
+		where audit_id > $1 and action like 'console_%' and (actor = 'tester' or actor = 'console:alice') order by audit_id`, since)
 	type row struct{ action, actor, reason, all string }
 	audit, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (row, error) {
 		var v row

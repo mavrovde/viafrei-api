@@ -38,7 +38,7 @@ type Charging interface {
 	// availability report of their points dated after now, if any.
 	// Availability reports are read from the given families only and never
 	// after now.
-	ChargingNear(ctx context.Context, q energy.Query, families []string, now time.Time) ([]energy.Site, bool, *time.Time, error)
+	ChargingNear(ctx context.Context, q energy.Query, families []string, now time.Time) ([]energy.Site, bool, *time.Time, *int, error)
 	// ChargingInRadius counts the sites of the given families within q's
 	// radius of q's position, every filter of q dropped.
 	ChargingInRadius(ctx context.Context, q energy.Query, families []string) (int, error)
@@ -178,6 +178,9 @@ type Answer[T any] struct {
 	// InRadius is, for a charging answer that lists no site, how many sites
 	// the key may read within the radius, every filter dropped; nil otherwise.
 	InRadius *int
+	// InRadiusAll is, for a charging answer, how many sites the key may read
+	// within the radius, every filter dropped, whether or not it lists any.
+	InRadiusAll int
 }
 
 // ErrGateViolation wraps access.ErrForbiddenItem: storage returned an item
@@ -282,17 +285,25 @@ func (s *Service) Charging(ctx context.Context, key access.Record, q energy.Quer
 	if err != nil {
 		return Answer[energy.Site]{}, err
 	}
-	a, err := s.chargingOf(ctx, gate, permitted, partial, q)
-	if err != nil || len(a.Items) > 0 {
+	a, counted, err := s.chargingCounted(ctx, gate, permitted, partial, q)
+	if err != nil {
 		return a, err
 	}
-	// An empty answer states the sites of the circle without its filters,
-	// as the platform's charging search says how many it knows there.
-	n, err := s.repos.Charging.ChargingInRadius(ctx, q, permitted)
-	if err != nil {
+	// Every answer states the sites of the circle without its filters
+	// (mcp #292: "5 of 37"); an empty one also as inRadius, as the
+	// platform's charging search says how many it knows there. The list's
+	// own statement carries the count; only a read that listed no site
+	// counts apart.
+	n := 0
+	if counted != nil {
+		n = *counted
+	} else if n, err = s.repos.Charging.ChargingInRadius(ctx, q, permitted); err != nil {
 		return Answer[energy.Site]{}, err
 	}
-	a.InRadius = &n
+	a.InRadiusAll = n
+	if len(a.Items) == 0 {
+		a.InRadius = &n
+	}
 	return a, nil
 }
 
@@ -307,29 +318,36 @@ func (s *Service) charging(ctx context.Context, reg []access.Terms, gate access.
 
 // chargingOf answers Charging over the families the gate permitted.
 func (s *Service) chargingOf(ctx context.Context, gate access.Gate, permitted []string, partial bool, q energy.Query) (Answer[energy.Site], error) {
+	a, _, err := s.chargingCounted(ctx, gate, permitted, partial, q)
+	return a, err
+}
+
+// chargingCounted is chargingOf with the read's count of the circle
+// (ChargingNear's inRadius).
+func (s *Service) chargingCounted(ctx context.Context, gate access.Gate, permitted []string, partial bool, q energy.Query) (Answer[energy.Site], *int, error) {
 	now := s.now()
 	read := q
 	if q.Filter.OnlyAvailable {
 		// The platform examines its nearest sites and keeps the free ones.
 		read.Limit = energy.OnlyAvailableScan
 	}
-	sites, more, next, err := s.repos.Charging.ChargingNear(ctx, read, permitted, now)
+	sites, more, next, counted, err := s.repos.Charging.ChargingNear(ctx, read, permitted, now)
 	if err != nil {
-		return Answer[energy.Site]{}, err
+		return Answer[energy.Site]{}, nil, err
 	}
 	contributed := siteFamilies(sites)
 	if err := gate.Check(contributed); err != nil {
-		return Answer[energy.Site]{}, err
+		return Answer[energy.Site]{}, nil, err
 	}
 	fams, err := s.creditsOf(ctx, contributed)
 	if err != nil {
-		return Answer[energy.Site]{}, err
+		return Answer[energy.Site]{}, nil, err
 	}
 	out := Answer[energy.Site]{Items: sites, HasMore: more, Families: fams, Partial: partial, At: now, NextReport: next}
 	if q.Filter.OnlyAvailable {
 		onlyAvailable(&out, q)
 	}
-	return out, nil
+	return out, counted, nil
 }
 
 func siteFamilies(sites []energy.Site) []string {

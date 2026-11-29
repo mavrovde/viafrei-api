@@ -2,6 +2,8 @@ package store
 
 import (
 	"context"
+	"fmt"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -28,15 +30,118 @@ where a.street_norm = (select $1::text) and a.house_number_norm = (select $2::te
 order by a.postcode is not distinct from (select $3::text) desc, address_id
 limit (select $6::int)`, "text", "text", "text", "text", "text[]", "int")
 
-// Addresses reads the addresses q names (features.Addresses).
+// addressObjects reads the named places of interest within
+// places.SameDoorM of the points ($1 longitudes, $2 latitudes) of one
+// address whose house number ($3, its search form) is the address's or
+// that carry none, of the families $4 (ruledFamilies): each once, at its
+// distance from the nearest point, as the platform's objects at an address
+// read their candidates (mcp #193). One with no house number of its own is
+// read only within places.AtAddressM, the nearest first before the cap, so
+// a dense block of such places never pushes the ones at the door out.
+var addressObjects = named("api_address_objects", `
+with fam as (`+ruledFamilies("(select $4::text[])")+`),
+pts as (select st_setsrid(st_makepoint(u.lon, u.lat), 4326)::geography g
+        from unnest((select $1::float8[]), (select $2::float8[])) u(lon, lat))
+select y.id, y.name, y.kind, y.street, y.house_number, y.postcode, y.place, y.lat, y.lon, y.d, y.source_id from (
+select distinct on (x.id) x.id, x.name, x.kind, x.street, x.house_number, x.postcode, x.place, x.lat, x.lon, x.d, x.source_id
+from pts cross join lateral (
+  select 'osm:' || p.osm_type || p.osm_id id, p.name, p.category || '=' || p.category_value kind, p.street, p.house_number,
+         p.postcode, p.place, st_y(p.geom::geometry) lat, st_x(p.geom::geometry) lon, st_distance(p.geom, pts.g) d, p.source_id
+  from osm_pois p, fam
+  where p.closed_at is null and p.geom is not null and p.name is not null and p.source_id = any(fam.f)
+    and st_dwithin(p.geom, pts.g, `+fmt.Sprint(places.SameDoorM)+`)
+    and case when nullif(btrim(p.house_number), '') is null then st_dwithin(p.geom, pts.g, `+fmt.Sprint(places.AtAddressM)+`)
+             else lower(replace(p.house_number, ' ', '')) = (select $3::text) end) x
+order by x.id, x.d) y
+order by y.d, y.id
+limit 500`, "float8[]", "float8[]", "text", "text[]")
+
+// addressNearest reads, for each point ($1 longitudes, $2 latitudes), the
+// street and house number (their search forms) of the nearest open
+// address within places.AtAddressM of the families $3: the address a
+// place with none of its own belongs to. A read of its own, handed points
+// as numbers, never joined to the places (ODbL: two OSM tables).
+var addressNearest = named("api_address_nearest_door", `
+with fam as (`+ruledFamilies("(select $3::text[])")+`)
+select u.ord::int, a.street_norm, a.house_number_norm
+from unnest((select $1::float8[]), (select $2::float8[])) with ordinality u(lon, lat, ord)
+cross join lateral (
+  select a.street_norm, a.house_number_norm from osm_addresses a, fam
+  where a.closed_at is null and a.geom is not null and a.source_id = any(fam.f)
+    and st_dwithin(a.geom, st_setsrid(st_makepoint(u.lon, u.lat), 4326)::geography, `+fmt.Sprint(places.AtAddressM)+`)
+  order by a.geom <-> st_setsrid(st_makepoint(u.lon, u.lat), 4326)::geography
+  limit 1) a
+order by 1`, "float8[]", "float8[]", "text[]")
+
+// Addresses reads the addresses q names (features.Addresses): the rows of
+// one door mapped more than once folded into one (places.FoldAddresses),
+// at most q.Limit after the fold, each with what is mapped at it
+// (places.ObjectsAt).
 func (s *Store) Addresses(ctx context.Context, q places.AddressQuery, families []string) ([]places.Address, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]places.Address, error) {
-		rows, _ := run(ctx, tx, addressExact, places.StreetFold(q.Street), places.HouseNumberFold(q.HouseNumber),
-			nullText(q.Postcode), nullText(places.NameFold(q.Place)), families, q.Limit)
-		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (places.Address, error) {
+		street, number := places.StreetFold(q.Street), places.HouseNumberFold(q.HouseNumber)
+		rows, _ := run(ctx, tx, addressExact, street, number,
+			nullText(q.Postcode), nullText(places.NameFold(q.Place)), families, q.Limit*places.AddressFetch)
+		read, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (places.Address, error) {
 			var v places.Address
 			err := r.Scan(&v.ID, &v.Street, &v.HouseNumber, &v.Postcode, &v.Place, &v.Land, &v.Location.Lat, &v.Location.Lon, &v.DataAsOf, &v.Family)
+			v.OSMType = osmType(v.ID)
 			return v, err
 		})
+		if err != nil {
+			return nil, err
+		}
+		out := places.FoldAddresses(read, q.Limit)
+		for i := range out {
+			if out[i].Objects, err = s.objectsAt(ctx, tx, out[i], street, number, families); err != nil {
+				return nil, err
+			}
+		}
+		return out, nil
 	})
+}
+
+// objectsAt reads what is mapped at the address a: the candidates around
+// its points, then, for those with no house number of their own, whether a
+// is their nearest address (street and number, the search forms).
+func (s *Store) objectsAt(ctx context.Context, tx pgx.Tx, a places.Address, street, number string, families []string) ([]places.AddressObject, error) {
+	lons, lats := make([]float64, len(a.Points)), make([]float64, len(a.Points))
+	for i, p := range a.Points {
+		lons[i], lats[i] = p.Location.Lon, p.Location.Lat
+	}
+	rows, _ := run(ctx, tx, addressObjects, lons, lats, number, families)
+	cs, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (places.AddressCandidate, error) {
+		var c places.AddressCandidate
+		err := r.Scan(&c.ID, &c.Name, &c.Kind, &c.Street, &c.HouseNumber, &c.Postcode, &c.Place, &c.Location.Lat, &c.Location.Lon, &c.DistanceM, &c.Family)
+		return c, err
+	})
+	if err != nil {
+		return nil, err
+	}
+	var loose []int
+	lons, lats = nil, nil
+	for i, c := range cs {
+		if c.Loose() && c.DistanceM <= places.AtAddressM {
+			loose = append(loose, i)
+			lons, lats = append(lons, c.Location.Lon), append(lats, c.Location.Lat)
+		}
+	}
+	if len(loose) > 0 {
+		rows, _ := run(ctx, tx, addressNearest, lons, lats, families)
+		var ord int
+		var st, hn *string
+		if _, err := pgx.ForEachRow(rows, []any{&ord, &st, &hn}, func() error {
+			cs[loose[ord-1]].NearestHere = st != nil && hn != nil && *st == street && *hn == number
+			return nil
+		}); err != nil {
+			return nil, err
+		}
+	}
+	return places.ObjectsAt(a, cs), nil
+}
+
+// osmType is the OpenStreetMap object type an id ("osm:" type number)
+// names.
+func osmType(id string) string {
+	return strings.TrimRight(strings.TrimPrefix(id, "osm:"), "0123456789")
 }

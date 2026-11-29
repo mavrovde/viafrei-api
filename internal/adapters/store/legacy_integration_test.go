@@ -17,8 +17,8 @@ var legacyReads = map[string]string{
 	// The main-station spellings ($11) are carried from the platform's
 	// station search on purpose (#526): "Berlin Hbf" finds "S+U Berlin
 	// Hauptbahnhof"; empty, the statement reads as the view did. The Land
-	// or Kreis ($12, mcp #291) the view did not know: it is taken and not
-	// read, so a parity case asks none.
+	// or Kreis ($12, mcp #291) the view did not know is carried too, on the
+	// region the view states; empty, the statement reads as the view did.
 	"api_places_page": `
 with region as (select $12::text r),
 here as (
@@ -96,6 +96,7 @@ from (
   cross join here
   where ($3::text = '' or f.kind = $3::text)
     and (here.g is null or $6::int = 0 or st_dwithin(f.location::geography, here.g, $6::int, false))
+    and ((select r from region) = '' or left(f.region_code, length((select r from region))) = (select r from region))
   order by f.rank, f.prominence desc nulls last, dist nulls last, f.name, f.id
   limit $7) f
 order by f.rank, f.prominence desc nulls last, f.dist nulls last, f.name, f.id`,

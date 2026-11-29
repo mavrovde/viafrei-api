@@ -13,33 +13,40 @@ import (
 // take a read that a newer viafrei-database release serves faster where
 // its object is there, and the read every release serves where it is not:
 // the stops' stored search fold (stops.search_fold, with its trigram
-// index; mcp #210, #211, #213). They are read again after
+// index; mcp #210, #211, #213) and the places' two-letter index
+// (contract_bigrams and its GIN index; mcp #196). They are read again after
 // db.reference_versions_ttl, so a migration is taken without a restart.
 type schemaFacts struct {
-	// at is when folded was read, in Unix nanoseconds; 0 never.
-	at     atomic.Int64
-	folded atomic.Bool
+	// at is when the facts were read, in Unix nanoseconds; 0 never.
+	at      atomic.Int64
+	folded  atomic.Bool
+	bigrams atomic.Bool
 }
 
-// schemaFactsRead reads whether the stops carry their stored search fold.
+// schemaFactsRead reads whether the stops carry their stored search fold,
+// and whether the places' two-letter index is there (its function and the
+// index over it).
 var schemaFactsRead = named("api_schema_facts", `select exists (
   select 1 from pg_attribute a
-  where a.attrelid = to_regclass('public.stops') and a.attname = 'search_fold' and not a.attisdropped)`)
+  where a.attrelid = to_regclass('public.stops') and a.attname = 'search_fold' and not a.attisdropped),
+  to_regprocedure('public.contract_bigrams(text,text)') is not null
+    and to_regclass('public.osm_pois_bigrams_gin') is not null`)
 
-// stopsFolded reports whether the stops carry their stored search fold,
-// read in tx when the last read is older than db.reference_versions_ttl.
-func (s *Store) stopsFolded(ctx context.Context, tx pgx.Tx) (bool, error) {
+// readFacts reads the schema's facts in tx when the last read is older
+// than db.reference_versions_ttl.
+func (s *Store) readFacts(ctx context.Context, tx pgx.Tx) error {
 	now := s.nowFn()
 	if at := s.facts.at.Load(); at != 0 && now.Sub(time.Unix(0, at)) < s.refs.ttl {
-		return s.facts.folded.Load(), nil
+		return nil
 	}
-	var folded bool
-	if err := runRow(ctx, tx, schemaFactsRead).Scan(&folded); err != nil {
-		return false, err
+	var folded, bigrams bool
+	if err := runRow(ctx, tx, schemaFactsRead).Scan(&folded, &bigrams); err != nil {
+		return err
 	}
 	s.facts.folded.Store(folded)
+	s.facts.bigrams.Store(bigrams)
 	s.facts.at.Store(now.UnixNano())
-	return folded, nil
+	return nil
 }
 
 // foldedStops is a read of the stops that takes their stored search fold
@@ -52,9 +59,16 @@ func foldedStops(sql string) string {
 
 // pick is folded when the stops carry their fold, else plain.
 func (s *Store) pick(ctx context.Context, tx pgx.Tx, plain, folded stmt) (stmt, error) {
-	ok, err := s.stopsFolded(ctx, tx)
-	if err != nil || !ok {
+	return s.pickBy(ctx, tx, &s.facts.folded, plain, folded)
+}
+
+// pickBy is twin when the fact holds, else plain.
+func (s *Store) pickBy(ctx context.Context, tx pgx.Tx, fact *atomic.Bool, plain, twin stmt) (stmt, error) {
+	if err := s.readFacts(ctx, tx); err != nil {
 		return plain, err
 	}
-	return folded, nil
+	if fact.Load() {
+		return twin, nil
+	}
+	return plain, nil
 }

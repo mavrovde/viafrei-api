@@ -79,3 +79,57 @@ func TestTheStopsStoredFoldAnswersAsTheFoldWorkedOut(t *testing.T) {
 		t.Errorf("worked out %+v, stored %+v", plain, folded)
 	}
 }
+
+// shortGramsMigration is the text the database lane adds to
+// viafrei-database 0.8.2 for mcp #196, run here on a private copy.
+const shortGramsMigration = `create function public.contract_bigrams(a text, b text) returns text[]
+  language sql immutable parallel safe as $$
+  select coalesce(array_agg(distinct substr(t, i, 2)), '{}'::text[])
+    from unnest(array[a, b]) t, generate_series(1, length(t) - 1) i $$;
+create index osm_pois_bigrams_gin on public.osm_pois using gin (public.contract_bigrams(name_norm, lower(brand))) where closed_at is null`
+
+// TestTheTwoLetterIndexAnswersAsTheScan (mcp #196): a place search of a
+// two-letter text anywhere reads the whole places table; once
+// viafrei-database adds the two-letter index (shortGramsMigration) it reads
+// the index instead, taken without a restart, with the same answers, a
+// one-letter text and a longer one too.
+func TestTheTwoLetterIndexAnswersAsTheScan(t *testing.T) {
+	st, pdb := private(t, poiOrderSeed...)
+	st.WithReferenceVersions(0)
+	read := func() map[string][]string {
+		t.Helper()
+		out := map[string][]string{}
+		for _, text := range []string{"ap", "ot", "a", "apo", "Löwen"} {
+			got, err := st.Pois(bounded(t), places.PoiQuery{Name: text}, []string{"osm"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, p := range got {
+				out[text] = append(out[text], p.ID)
+			}
+		}
+		return out
+	}
+	scan := read()
+	if len(scan["ap"]) != 3 || store.PoisBigrams(st) {
+		t.Fatalf("before the index: %v, indexed %v", scan, store.PoisBigrams(st))
+	}
+	ctx := bounded(t)
+	conn, err := pdb.Owner(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(context.WithoutCancel(ctx)) }()
+	if _, err := conn.Exec(ctx, shortGramsMigration); err != nil {
+		t.Fatal(err)
+	}
+	indexed := read()
+	if !store.PoisBigrams(st) {
+		t.Fatal("the two-letter index not taken")
+	}
+	for text, ids := range scan {
+		if !slices.Equal(ids, indexed[text]) {
+			t.Errorf("%q: scanned %v, indexed %v", text, ids, indexed[text])
+		}
+	}
+}

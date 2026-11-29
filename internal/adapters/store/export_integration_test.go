@@ -25,6 +25,9 @@ func (s *Store) HoldJunctionRead(hold func()) { s.landsRead = hold }
 // StopsFolded reports what s last read of the stops' stored fold.
 func StopsFolded(s *Store) bool { return s.facts.folded.Load() }
 
+// PoisBigrams reports what s last read of the places' two-letter index.
+func PoisBigrams(s *Store) bool { return s.facts.bigrams.Load() }
+
 // ForgetSchemaFacts makes s read the schema's facts again on its next read.
 func ForgetSchemaFacts(s *Store) { s.facts.at.Store(0) }
 
@@ -243,9 +246,9 @@ func EnableParity() {
 	beside = func(ctx context.Context, tx pgx.Tx, s stmt, args []any) {
 		legacy, ok := legacyReads[s.Name]
 		if !ok {
-			// A twin over the stops' stored fold (foldedStops) answers as
-			// the statement it twins.
-			legacy, ok = legacyReads[strings.TrimSuffix(s.Name, "_folded")]
+			// A twin over the stops' stored fold (foldedStops) or the
+			// places' two-letter index answers as the statement it twins.
+			legacy, ok = legacyReads[strings.TrimSuffix(strings.TrimSuffix(s.Name, "_folded"), "_bigrams")]
 		}
 		if !ok && noPlatformRead[s.Name] != "" {
 			return

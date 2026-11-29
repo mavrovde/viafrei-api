@@ -275,6 +275,11 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 			return err
 		},
 		"Station": func(ctx context.Context, s *store.Store) error { _, err := s.Station(ctx, station, every); return err },
+		"Pois": func(ctx context.Context, s *store.Store) error {
+			store.ForgetSchemaFacts(s)
+			_, err := s.Pois(ctx, places.PoiQuery{Name: "ap"}, every)
+			return err
+		},
 		"Station EVA": func(ctx context.Context, s *store.Store) error {
 			store.ForgetSchemaFacts(s)
 			_, err := s.Lookup(ctx, store.LookupStationEVA, "Berlin")

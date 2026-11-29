@@ -3,6 +3,7 @@
 package store
 
 import (
+	"fmt"
 	"regexp"
 	"strings"
 
@@ -21,14 +22,24 @@ func legacyStatedM(col string) string {
 // legacyNeed is the view statement of the need with its kinds, its
 // parameters those of the need's named statement.
 func legacyNeed(need string, kinds []string) string {
-	return `select p.poi_id, p.name, p.category || '=' || p.category_value, p.street, p.house_number,
-       st_y(p.location), st_x(p.location),
-       round(st_distance(p.location::geography, st_setsrid(st_makepoint($1, $2), 4326)::geography))::int, p.source_ref
-from contract.poi p
-where p.category || '=' || p.category_value = any(array['` + strings.Join(kinds, "','") + `']) and p.name is not null
+	cond := `p.category || '=' || p.category_value = any(array['` + strings.Join(kinds, "','") + `']) and p.name is not null
   and not ('` + need + `' = 'money' and p.category_value = 'post_office' and p.name ~* '\m(dpd|hermes|gls|ups|fedex)\M')
   and st_dwithin(p.location::geography, st_setsrid(st_makepoint($1, $2), 4326)::geography, $3)
-  and p.source_ref = any($4) and ` + permitted("p") + `
+  and p.source_ref = any($4) and ` + permitted("p")
+	// The need's counts within each whole kilometre, beside every row.
+	counts := make([]string, places.NeedMaxM/1000)
+	for i := range counts {
+		counts[i] = fmt.Sprintf("count(*) filter (where x.d <= %d)", (i+1)*1000)
+	}
+	return `with t as (
+  select array[` + strings.Join(counts, ", ") + `]::int[] w, coalesce(array_agg(distinct x.source_ref order by x.source_ref), '{}')::text[] f
+  from (select round(st_distance(p.location::geography, st_setsrid(st_makepoint($1, $2), 4326)::geography))::int d, p.source_ref
+        from contract.poi p where ` + cond + `) x)
+select p.poi_id, p.name, p.category || '=' || p.category_value, p.street, p.house_number,
+       st_y(p.location), st_x(p.location),
+       round(st_distance(p.location::geography, st_setsrid(st_makepoint($1, $2), 4326)::geography))::int, p.source_ref, t.w, t.f
+from contract.poi p, t
+where ` + cond + `
 order by p.location::geography <-> st_setsrid(st_makepoint($1, $2), 4326)::geography, p.poi_id
 limit $5`
 }

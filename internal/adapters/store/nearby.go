@@ -53,7 +53,10 @@ func needWhere(need string, kinds []string) string {
 // $5 through the GiST's nearest-neighbour scan (k) bound the distance, the
 // places within it are ordered by distance and id (shown), the radius
 // places.PickNeed picks from them is worked out (r), and the need's places
-// within that radius alone are counted (t), each row carrying the count.
+// within that radius alone are counted (t), each row carrying the count:
+// on the spheroid, as the distance shown is, a metre past the radius so the
+// index keeps every place whose distance rounds to it (the sphere's
+// shorter or longer metre would drop or add one at its edge).
 //
 //nolint:misspell // materialized is the SQL keyword
 func needStatement(need string, kinds []string) stmt {
@@ -86,7 +89,7 @@ t as materialized (
   select count(*)::int n, coalesce(array_agg(distinct p.source_id order by p.source_id), '{}')::text[] f
   from osm_pois p, r
   where `+where+`
-    and st_dwithin(p.geom, `+atPosition+`, r.m, false)
+    and st_dwithin(p.geom, `+atPosition+`, r.m + 1)
     and round(st_distance(p.geom, `+atPosition+`))::int <= r.m)
 select s.id, s.name, s.kind, s.street, s.house_number, s.lat, s.lon, s.dm, s.source_id, r.m, t.n, t.f
 from shown s, r, t

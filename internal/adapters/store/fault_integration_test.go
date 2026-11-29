@@ -231,7 +231,21 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// A Land with situations on a road that runs on in another, so its read
+	// runs to the count of its roads elsewhere.
+	busy, _ := busiest(t)
+	var land string
+	for l := 1; l <= 16 && land == ""; l++ {
+		p, err := seeded(t).SituationsNear(context.Background(), roads.AreaQuery{State: fmt.Sprintf("%02d", l), Filter: roads.Filter{MinSeverity: roads.SeverityInfo}, Limit: 5}, roads.Families{Roads: every}, busy)
+		if err == nil && len(p.Elsewhere) > 0 {
+			land = fmt.Sprintf("%02d", l)
+		}
+	}
 	for name, call := range map[string]func(context.Context, *store.Store) error{
+		"SituationsInState": func(ctx context.Context, s *store.Store) error {
+			_, err := s.SituationsNear(ctx, roads.AreaQuery{State: land, Filter: roads.Filter{MinSeverity: roads.SeverityInfo}, Limit: 5}, roads.Families{Roads: every}, busy)
+			return err
+		},
 		"PlacesCoverage": func(ctx context.Context, s *store.Store) error { _, err := s.PlacesCoverage(ctx, every); return err },
 		"Location": func(ctx context.Context, s *store.Store) error {
 			_, err := s.Location(ctx, places.LocationQuery{At: berlin}, every)

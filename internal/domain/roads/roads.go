@@ -533,6 +533,11 @@ type Page struct {
 	Warnings []Warning
 	// Sources are the freshness of every family read.
 	Sources []provenance.Family
+	// Elsewhere are, for a Land, by road (its reference without spaces), how
+	// many situations the list's filters keep in the other Länder (or in no
+	// Land) on each road the Land's own situations are on; nil for any other
+	// scope, empty when none.
+	Elsewhere map[string]int
 	// States are the codes of the states in scope, each once: the states of
 	// the road's junctions, or of the junctions within the radius, else of
 	// the junction nearest the position.

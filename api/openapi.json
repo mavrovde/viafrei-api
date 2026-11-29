@@ -8885,6 +8885,29 @@
         ],
         "type": "object"
       },
+      "RoadCount": {
+        "additionalProperties": false,
+        "properties": {
+          "road": {
+            "description": "The road reference without spaces.",
+            "examples": [
+              "A8"
+            ],
+            "type": "string"
+          },
+          "situations": {
+            "description": "How many situations the filters keep on it.",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "road",
+          "situations"
+        ],
+        "type": "object"
+      },
       "RoadForecastHour": {
         "additionalProperties": false,
         "properties": {
@@ -10461,6 +10484,13 @@
             },
             "type": "array"
           },
+          "elsewhere": {
+            "description": "For every road the Land's situations are on, how many situations the same filters keep on it outside the Land (in another Land, or placed in none), in road order; only roads with some are listed, empty for de and when none. They are counted, never listed: a Land question names the rest of its roads by count.",
+            "items": {
+              "$ref": "#/components/schemas/RoadCount"
+            },
+            "type": "array"
+          },
           "lamp": {
             "description": "The lamp over every situation of the Land and every official weather warning in force in its areas, by the rules of listRoadConditions.",
             "enum": [
@@ -10518,7 +10548,8 @@
           "lampReason",
           "lampReasons",
           "sight",
-          "situations"
+          "situations",
+          "elsewhere"
         ],
         "type": "object"
       },

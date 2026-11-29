@@ -61,6 +61,9 @@ type Conditions struct {
 	// Counts are, by family, how many situations the filters keep, before
 	// the limit (roads.Page.Counts).
 	Counts map[string]int
+	// Elsewhere are, for a Land, the situations kept on its roads outside
+	// it, by road (roads.Page.Elsewhere).
+	Elsewhere map[string]int
 	// Stamps are the Stand of every attributed family that has one
 	// (roads.Stamps), as the platform's road status states each source's.
 	Stamps []roads.Stamp
@@ -188,7 +191,7 @@ func (s *Service) conditions(ctx context.Context, key access.Record, ahead bool,
 		Answer: Answer[roads.Situation]{Items: p.Items, HasMore: p.HasMore, Families: attributed, Partial: partial, At: now,
 			ChangesAt: p.ChangesAt(now)},
 		Lamp: acc.Lamp, Reason: acc.Reason, Reasons: acc.Reasons, Sight: acc.Sight, Read: fams, Covering: p.Covering,
-		Counts: p.Counts, Stamps: roads.Stamps(attributed, p.Confirmations),
+		Counts: p.Counts, Elsewhere: p.Elsewhere, Stamps: roads.Stamps(attributed, p.Confirmations),
 	}, nil
 }
 

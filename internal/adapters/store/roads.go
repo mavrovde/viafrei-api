@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -522,6 +523,14 @@ type scope struct {
 	// other scope.
 	covering     stmt
 	coveringArgs []any
+	// elsewhere counts, over elsewhereArgs with the roads the list counted
+	// put in as the tenth, the situations the list's filters keep on those
+	// roads anywhere, by road; the list then counts its own by road too.
+	// Empty for any scope but a Land.
+	elsewhere     stmt
+	elsewhereArgs []any
+	// byRoad marks a list that also counts its situations by road.
+	byRoad bool
 }
 
 // coveringSelect reads which of the given families hold a situation that
@@ -539,12 +548,23 @@ where exists (select 1 from `+trafficEvents("")+` e
 type counted struct {
 	situation roads.Situation
 	counts    map[string]int
+	// byRoad are the kept situations by road, for a list that counts them.
+	byRoad map[string]int
 }
 
 // scanCounted reads a listed situation and the counts by family.
 func scanCounted(r pgx.CollectableRow) (counted, error) {
 	var c counted
 	s, err := scanSituationWith(r, &c.counts)
+	c.situation = s
+	return c, err
+}
+
+// scanCountedByRoad reads a listed situation, the counts by family and the
+// counts by road.
+func scanCountedByRoad(r pgx.CollectableRow) (counted, error) {
+	var c counted
+	s, err := scanSituationWith(r, &c.counts, &c.byRoad)
 	c.situation = s
 	return c, err
 }
@@ -615,17 +635,25 @@ func (s *Store) read(ctx context.Context, list stmt, listArgs []any, limit int, 
 		var (
 			out    = roads.Page{Confirmations: map[string]ampel.Confirmation{}}
 			stored []storedMessage
+			byRoad map[string]int
 		)
 		// The reads in order; the first that fails ends the snapshot.
 		for _, step := range []func() error{
 			func() (err error) {
 				res, _ := run(ctx, tx, list, listArgs...)
-				rows, err := pgx.CollectRows(res, scanCounted)
+				scan := scanCounted
+				if sc.byRoad {
+					scan = scanCountedByRoad
+				}
+				rows, err := pgx.CollectRows(res, scan)
 				// Every row carries the counts of the whole filtered set, the
 				// families past the limit too; none listed is none counted.
-				out.Items, out.Counts = make([]roads.Situation, len(rows)), map[string]int{}
+				out.Items, out.Counts, byRoad = make([]roads.Situation, len(rows)), map[string]int{}, map[string]int{}
 				for i, r := range rows {
 					out.Items[i], out.Counts = r.situation, r.counts
+					if r.byRoad != nil {
+						byRoad = r.byRoad
+					}
 				}
 				return err
 			},
@@ -670,6 +698,26 @@ func (s *Store) read(ctx context.Context, list stmt, listArgs []any, limit int, 
 					return nil
 				}
 				return scanOne(run(ctx, tx, sc.placed, sc.args...))(&out.Placed)
+			},
+			func() error {
+				if sc.elsewhere.Name == "" {
+					return nil
+				}
+				out.Elsewhere = map[string]int{}
+				if len(byRoad) == 0 {
+					return nil
+				}
+				var anywhere map[string]int
+				ref := slices.Sorted(maps.Keys(byRoad))
+				if err := scanOne(run(ctx, tx, sc.elsewhere, append(sc.elsewhereArgs[:9:9], append([]any{ref}, sc.elsewhereArgs[9:]...)...)...))(&anywhere); err != nil {
+					return err
+				}
+				for road, n := range anywhere {
+					if n > byRoad[road] {
+						out.Elsewhere[road] = n - byRoad[road]
+					}
+				}
+				return nil
 			},
 			func() error {
 				if sc.covering.Name == "" {
@@ -786,11 +834,27 @@ with answering as (
     and ($8 = 'de' or e.state_code = $8)
     and (e.road_class = any($9) or ($10 and not e.road_class = any($11))))
 select `+situationColumns+`, null::float8, null::int,
-       (select jsonb_object_agg(c.source_ref, c.n) from (select source_ref, count(*)::int n from answering group by source_ref) c)
+       (select jsonb_object_agg(c.source_ref, c.n) from (select source_ref, count(*)::int n from answering group by source_ref) c),
+       (select jsonb_object_agg(c.road, c.n) from (select `+fmt.Sprintf(canonicalRef, "road_ref")+` road, count(*)::int n from answering
+          where road_ref is not null group by 1) c)
 from answering e
 order by coalesce(array_position($6::text[], e.severity), 0) desc, e.road_ref, e.event_id
 limit $12 offset $15`,
 		"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "text", "text[]", "bool", "text[]", "int8", "timestamptz", "timestamptz", "int8")
+	// situationsOnRoadsAnywhere counts, by road, the situations the filters
+	// of situationsInStateList keep on the roads $10 wherever they lie, with
+	// no Land looked up ($8 and $9 the window, $11 to $13 the classes): less
+	// a Land's own on each, the situations its roads hold elsewhere
+	// (mcp #289 A8).
+	situationsOnRoadsAnywhere = opaqueNamed("api_roads_anywhere", `
+select coalesce(jsonb_object_agg(k.road, k.n), '{}') from (
+  select `+fmt.Sprintf(canonicalRef, "e.road_ref")+` road, count(*)::int n
+  from `+trafficEventsOf("")+` e
+  where `+situationFilter(8)+`
+    and e.road_ref is not null and `+fmt.Sprintf(canonicalRef, "e.road_ref")+` = any($10)
+    and (e.road_class = any($11) or ($12 and not e.road_class = any($13)))
+  group by 1) k`,
+		"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "timestamptz", "timestamptz", "text[]", "text[]", "bool", "text[]")
 )
 
 // The lamp's view of the situations by scope (messagesSelect: $1 families,
@@ -896,6 +960,9 @@ func (s *Store) situationsInState(ctx context.Context, q roads.AreaQuery, fams r
 	args := append(filterArgs(q.Filter, fams.Roads, now), q.State,
 		codes(classes), other, codes(roads.Classes[:len(roads.Classes)-1]), q.Limit+1)
 	start, end := q.Window(now)
+	// The country-wide count's arguments: the filter's, the window, then
+	// (the roads put in by the read) the classes.
+	elsewhere := append(append(slices.Clone(args[:7]), start, end), args[8:11]...)
 	args = append(args, start, end, q.Offset)
 	return s.read(ctx, situationsInStateList, args, q.Limit, fams, now, scope{
 		messages: messagesInState,
@@ -910,8 +977,20 @@ func (s *Store) situationsInState(ctx context.Context, q roads.AreaQuery, fams r
 		stateArgs:   []any{q.State},
 		// The Land form places every situation of the scope by its nearest
 		// municipality: the families that placed them are credited.
-		placed: placedInState,
+		placed:        placedInState,
+		byRoad:        true,
+		elsewhere:     elsewhereOf(q.State),
+		elsewhereArgs: elsewhere,
 	})
+}
+
+// elsewhereOf is the count of a Land's roads elsewhere: none for de, every
+// situation of which is in it.
+func elsewhereOf(state string) stmt {
+	if state == "de" {
+		return stmt{}
+	}
+	return situationsOnRoadsAnywhere
 }
 
 // Situation reads one published situation of the given families that is

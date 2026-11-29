@@ -179,8 +179,8 @@ func TestJudgePointsAndTallies(t *testing.T) {
 	if j.StaleBacklogReceivedAt != nil {
 		t.Errorf("a newer stale status without a backlog keeps one: %v", j.StaleBacklogReceivedAt)
 	}
-	if j.StaleStates != (StaleStates{Available: 1, Occupied: 3}) || !reflect.DeepEqual(j.StatusSources, []string{"s", "t"}) {
-		t.Errorf("StaleStates %+v, StatusSources %v", j.StaleStates, j.StatusSources)
+	if j.StaleStates != (StaleStates{Available: 1, Occupied: 3}) || !reflect.DeepEqual(j.StatusSources, []string{"s", "t"}) || !reflect.DeepEqual(j.LiveSources, []string{"s"}) {
+		t.Errorf("StaleStates %+v, StatusSources %v, LiveSources %v", j.StaleStates, j.StatusSources, j.LiveSources)
 	}
 	if j.PointAsOf[0] != nil || j.PointStatedAt[0] != nil || !j.PointAsOf[4].Equal(*ago(90 * time.Minute)) || !j.PointStatedAt[4].Equal(*ago(2 * time.Hour)) {
 		t.Errorf("PointAsOf %v, PointStatedAt %v", j.PointAsOf, j.PointStatedAt)

@@ -195,6 +195,88 @@ func TestAsOfIsTheLiveBoardsNotTheTimetables(t *testing.T) {
 	}
 }
 
+// With no live family, meta.asOf is the oldest of the families whose rows
+// the answer lists: a family that only labels them (a district's gazetteer)
+// keeps its own instant; when every family labels, all count (#305).
+func TestAsOfLeavesTheLabelsOut(t *testing.T) {
+	req.Covers(t, "ENV-004")
+	stops, gazetteer := at(time.Hour), at(9*24*time.Hour)
+	fams := []provenance.Family{
+		{Source: access.Source{Family: "delfi_static"}, NeverStale: true, DataAsOf: stops},
+		{Source: access.Source{Family: "gazetteer"}, NeverStale: true, DataAsOf: gazetteer},
+	}
+	assess := func() []provenance.Freshness {
+		var fs []provenance.Freshness
+		for _, f := range fams {
+			fs = append(fs, f.Assess(now))
+		}
+		return fs
+	}
+	if got := provenance.AsOf(assess()); got == nil || !got.Equal(*gazetteer) {
+		t.Fatalf("AsOf unmarked = %v, want the oldest %v", got, gazetteer)
+	}
+	if got := provenance.MarkLabels(fams, []string{"gazetteer", "delfi_static", "elsewhere"}, []string{"delfi_static"}); &got[0] != &fams[0] || fams[0].Labels || !fams[1].Labels {
+		t.Fatalf("MarkLabels = %+v", fams)
+	}
+	fs := assess()
+	if fs[0].Labels || !fs[1].Labels {
+		t.Errorf("Labels of the entries %+v", fs)
+	}
+	if got := provenance.AsOf(fs); got == nil || !got.Equal(*stops) {
+		t.Errorf("AsOf = %v, want the stops' %v", got, stops)
+	}
+	if got := provenance.AsOf(fs[1:]); got == nil || !got.Equal(*gazetteer) {
+		t.Errorf("AsOf of labels alone = %v, want %v", got, gazetteer)
+	}
+}
+
+// The round's answers (#305) on families shaped as production states them
+// (read 2026-11-29): each answer's meta.asOf before the labels and the live
+// reports were marked, and after.
+func TestAsOfOfTheRoundsAnswers(t *testing.T) {
+	req.Covers(t, "ENV-004")
+	never := func(fam string, asOf *time.Time) provenance.Family {
+		return provenance.Family{Source: access.Source{Family: fam}, NeverStale: true, DataAsOf: asOf}
+	}
+	daily := func(fam string, asOf *time.Time) provenance.Family {
+		return provenance.Family{Source: access.Source{Family: fam}, StaleAfter: 72 * time.Hour, DataAsOf: asOf}
+	}
+	asOf := func(fams []provenance.Family) *time.Time {
+		var fs []provenance.Freshness
+		for _, f := range fams {
+			fs = append(fs, f.Assess(now))
+		}
+		return provenance.AsOf(fs)
+	}
+	timetable, register, status := at(23*time.Hour), at(16*24*time.Hour), at(15*time.Hour)
+	// A station search: the timetable's stops, placed by a gazetteer with no
+	// instant. Unmarked the unknown label made asOf unknown; now the stops'.
+	stations := []provenance.Family{never("delfi_static", timetable), never("bkg_gvisys", nil)}
+	if got := asOf(stations); got != nil {
+		t.Errorf("stations unmarked: %v", got)
+	}
+	if got := asOf(provenance.MarkLabels(stations, []string{"bkg_gvisys"}, []string{"delfi_static"})); got == nil || !got.Equal(*timetable) {
+		t.Errorf("stations: %v, want the timetable's %v", got, timetable)
+	}
+	// A place search whose listed gazetteer states no instant: asOf stays
+	// unknown, as nothing is known of the oldest listed row.
+	pl := provenance.MarkLabels([]provenance.Family{never("geonames", nil), never("db_stada", timetable), never("bkg_gvisys", nil)},
+		[]string{"bkg_gvisys"}, []string{"geonames", "db_stada"})
+	if got := asOf(pl); got != nil {
+		t.Errorf("places: %v", got)
+	}
+	// Charging near a point: the site register's load and a status source
+	// whose states are all stale; both list sites, so the register's load
+	// stands, honestly. A fresh state makes the status source answer live.
+	charging := []provenance.Family{daily("afir_lichtblick_stat", status), daily("bnetza_lsr", register)}
+	if got := asOf(charging); got == nil || !got.Equal(*register) {
+		t.Errorf("charging, stale states: %v, want the register's %v", got, register)
+	}
+	if got := asOf(provenance.MarkLive(charging, []string{"afir_lichtblick_stat"})); got == nil || !got.Equal(*status) {
+		t.Errorf("charging, a fresh state: %v, want the status source's %v", got, status)
+	}
+}
+
 func TestNotesAreDistinctAndOrdered(t *testing.T) {
 	req.Covers(t, "ENV-003")
 	fams := []provenance.Family{

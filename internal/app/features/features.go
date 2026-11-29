@@ -347,7 +347,25 @@ func (s *Service) chargingCounted(ctx context.Context, gate access.Gate, permitt
 	if q.Filter.OnlyAvailable {
 		onlyAvailable(&out, q)
 	}
+	// Live are the families of the reports the answer states, not of the
+	// sites only examined (#305).
+	out.Families = provenance.MarkLive(out.Families, liveStatusFamilies(out.Items, now, StatusLimits(q.Filter.StatusMaxAge, out.Families)))
 	return out, counted, nil
+}
+
+// liveStatusFamilies are the families of the point reports the sites state
+// live at now (a report that says something, within its limit): meta.asOf
+// is taken over them, as a board's over its realtime source (#305).
+func liveStatusFamilies(sites []energy.Site, now time.Time, limit func(family string) time.Duration) []string {
+	var out []string
+	for _, site := range sites {
+		for _, p := range site.Points {
+			if a := p.Availability; a != nil && a.Says() && a.Live(now, limit(a.Family)) {
+				out = append(out, a.Family)
+			}
+		}
+	}
+	return out
 }
 
 func siteFamilies(sites []energy.Site) []string {

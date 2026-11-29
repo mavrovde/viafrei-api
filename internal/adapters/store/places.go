@@ -79,9 +79,7 @@ found_part as (
   ` + stopRows("2", placesShort+" and "+foldHolds("contract_search_fold(s.name)")+" and not "+foldStarts("contract_search_fold(s.name)")) + `),
 rest as (` + placesPicked("found_part", placesShort) + `)
 select f.id, f.name, f.kind, st_y(f.location), st_x(f.location),
-       case when f.stop then (select a.ags from ags_regions a where a.ags = f.region_key)
-            when f.region_key is not null then (select a.ags from ags_regions a
-              where a.ags = any(array[left(f.region_key, 5), left(f.region_key, 2)]) order by length(a.ags) desc limit 1) end,
+       ` + regionCode("f") + `,
        f.source_ref, f.dist, f.official_key,
        case when btrim(f.name_en) <> '' and f.name_en <> f.name then f.name_en end,
        f.part_of,
@@ -183,9 +181,20 @@ func placesPicked(c, gate string) string {
   cross join here
   where ` + gate + ` and ((select $3::text) = '' or f.kind = (select $3::text))
     and (here.g is null or (select $6::int) = 0 or st_dwithin(f.location::geography, here.g, (select $6::int), false))
-    and ((select $12::text) = '' or left(f.region_key, length((select $12::text))) = (select $12::text))
+    and ((select $12::text) = '' or left(` + regionCode("f") + `, length((select $12::text))) = (select $12::text))
   order by f.rank, f.prominence desc nulls last, dist nulls last, f.name, f.id
   limit (select $7::int)`
+}
+
+// regionCode is the region a candidate of the place search (alias f) lies
+// in, as the platform resolves it: a stop's key when it is a known region, a
+// place's Kreis or else its Land. The region the search is narrowed to ($12)
+// is matched against this code, as the view did, never against the raw key:
+// a stop whose key is no known region lies in none.
+func regionCode(f string) string {
+	return `case when ` + f + `.stop then (select a.ags from ags_regions a where a.ags = ` + f + `.region_key)
+            when ` + f + `.region_key is not null then (select a.ags from ags_regions a
+              where a.ags = any(array[left(` + f + `.region_key, 5), left(` + f + `.region_key, 2)]) order by length(a.ags) desc limit 1) end`
 }
 
 // kreisNames are the names of the districts of the five-digit keys $1 that

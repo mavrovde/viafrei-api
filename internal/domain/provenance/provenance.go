@@ -84,6 +84,11 @@ type Family struct {
 	// (a departure's realtime source, a recorded train board), whatever its
 	// register threshold: meta.asOf is taken over such families (#305).
 	AnsweredLive bool
+	// Labels marks a family that only names, places or labels the rows
+	// another family of the answer lists (a district's gazetteer, the
+	// station register's name of a timetable station): it keeps its own
+	// instant in meta.freshness and does not lower meta.asOf (#305).
+	Labels bool
 }
 
 // Freshness is one entry of meta.freshness (ENV-003).
@@ -97,6 +102,8 @@ type Freshness struct {
 	Stale       bool
 	// AnsweredLive is the family's Family.AnsweredLive.
 	AnsweredLive bool
+	// Labels is the family's Family.Labels.
+	Labels bool
 }
 
 // KnownCurrent is the instant up to which the family's data is known
@@ -116,7 +123,7 @@ func (f Family) KnownCurrent() *time.Time {
 // family with no instant is stale and has no age, unless it is never stale.
 // Data dated after now has the age zero: the age is never negative.
 func (f Family) Assess(now time.Time) Freshness {
-	out := Freshness{Family: f.Source.Family, Stale: !f.NeverStale, AnsweredLive: f.AnsweredLive}
+	out := Freshness{Family: f.Source.Family, Stale: !f.NeverStale, AnsweredLive: f.AnsweredLive, Labels: f.Labels}
 	if !f.NeverStale {
 		s := int64(f.StaleAfter / time.Second)
 		out.StaleAfterS = &s
@@ -159,6 +166,18 @@ func (f Freshness) Live() bool {
 	return f.AnsweredLive || (f.StaleAfterS != nil && *f.StaleAfterS <= LiveWithinS)
 }
 
+// MarkLabels sets Labels on the families named in labels that are not also
+// named in listed (a family that lists rows of its own is no label); fams
+// is changed in place and returned.
+func MarkLabels(fams []Family, labels, listed []string) []Family {
+	for i := range fams {
+		if f := fams[i].Source.Family; slices.Contains(labels, f) && !slices.Contains(listed, f) {
+			fams[i].Labels = true
+		}
+	}
+	return fams
+}
+
 // MarkLive sets AnsweredLive on the families named in live; fams is changed
 // in place and returned.
 func MarkLive(fams []Family, live []string) []Family {
@@ -171,14 +190,19 @@ func MarkLive(fams []Family, live []string) []Family {
 }
 
 // AsOf is meta.asOf (ENV-004): the oldest instant among the entries of the
-// live families, or among all entries when none is live, so a register's
-// load date never stands for an answer that carries live data (#297); nil
+// live families, or, when none is live, among the entries of the families
+// whose rows the answer lists (not Labels; all when every one labels), so
+// a register's load date never stands for an answer that carries live
+// data (#297), nor a label's for the rows it labels (#305); nil
 // when there is no entry or one of those has no instant, since nothing is
 // then known about the oldest. Each family's own instant stays in its
 // entry. A source that publishes only changes counts by its last good
 // read, not its last change (Family.KnownCurrent).
 func AsOf(fs []Freshness) *time.Time {
 	live := slices.DeleteFunc(slices.Clone(fs), func(f Freshness) bool { return !f.Live() })
+	if len(live) == 0 {
+		live = slices.DeleteFunc(slices.Clone(fs), func(f Freshness) bool { return f.Labels })
+	}
 	if len(live) == 0 {
 		live = fs
 	}

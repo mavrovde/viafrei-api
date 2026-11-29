@@ -213,11 +213,15 @@ func (s *Service) Places(ctx context.Context, key access.Record, q places.Query)
 	if err != nil {
 		return Answer[places.Place]{}, err
 	}
-	var contributed []string
+	var contributed, listed, labels []string
 	for _, p := range ps {
 		contributed = append(contributed, p.Family)
+		listed = append(listed, p.Family)
 		if p.KreisFamily != "" && !slices.Contains(contributed, p.KreisFamily) {
 			contributed = append(contributed, p.KreisFamily)
+		}
+		if p.KreisFamily != "" {
+			labels = append(labels, p.KreisFamily)
 		}
 	}
 	if err := gate.Check(contributed); err != nil {
@@ -229,5 +233,8 @@ func (s *Service) Places(ctx context.Context, key access.Record, q places.Query)
 	if err != nil {
 		return Answer[places.Place]{}, err
 	}
+	// The gazetteer that names a place's district labels it: its load
+	// does not stand for the places' own (#305).
+	fams = provenance.MarkLabels(fams, labels, listed)
 	return Answer[places.Place]{Items: ps, HasMore: more, Families: fams, Partial: partial, At: s.now()}, nil
 }

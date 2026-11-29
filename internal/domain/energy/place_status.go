@@ -269,8 +269,9 @@ type JudgedPoints struct {
 	// delivers a backlog: its newest receipt.
 	StaleBacklogReceivedAt *time.Time
 	StaleStates            StaleStates
-	// StatusSources are the status sources whose rows decided a state.
-	StatusSources []string
+	// StatusSources are the status sources whose rows decided a state;
+	// LiveSources those of them whose rows decided a fresh one.
+	StatusSources, LiveSources []string
 }
 
 func newer(a *time.Time, b time.Time) *time.Time {
@@ -305,6 +306,9 @@ func JudgePoints(points []PlacePoint, windows []StatusSource, liveness []SourceL
 		}
 		if r.kind != VerdictStale {
 			j.StatusAsOf = newer(j.StatusAsOf, r.asOf)
+			if !containsString(j.LiveSources, sr.Source) {
+				j.LiveSources = append(j.LiveSources, sr.Source)
+			}
 			continue
 		}
 		j.StaleStates = j.StaleStates.add(staleOf(r.reported))

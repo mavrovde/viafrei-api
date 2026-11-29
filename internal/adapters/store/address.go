@@ -42,7 +42,7 @@ var addressObjects = named("api_address_objects", `
 with fam as (`+ruledFamilies("(select $4::text[])")+`),
 pts as (select st_setsrid(st_makepoint(u.lon, u.lat), 4326)::geography g
         from unnest((select $1::float8[]), (select $2::float8[])) u(lon, lat))
-select y.* from (
+select y.id, y.name, y.kind, y.street, y.house_number, y.postcode, y.place, y.lat, y.lon, y.d, y.source_id from (
 select distinct on (x.id) x.id, x.name, x.kind, x.street, x.house_number, x.postcode, x.place, x.lat, x.lon, x.d, x.source_id
 from pts cross join lateral (
   select 'osm:' || p.osm_type || p.osm_id id, p.name, p.category || '=' || p.category_value kind, p.street, p.house_number,

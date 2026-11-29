@@ -3,11 +3,13 @@
 package store_test
 
 import (
+	"context"
 	"maps"
 	"slices"
 	"testing"
 	"time"
 
+	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
@@ -147,15 +149,11 @@ func TestTheLampsReferenceMovesWithWhatAJunctionsStateIsDerivedFrom(t *testing.T
 	}
 }
 
-// The trip delays of an area are read under the Trip Updates' family as the
-// register publishes it, like a board's figures: a key given the published
-// family is answered with them (they were stamped with the licence's id, a
-// family no key holds where the source owns its licence's row, and never
-// served). So is the area's punctuality (#222): stamped with the licence's
-// id, no area was ever answered with it.
-func TestAnAreasTripDelaysAreReadUnderThePublishedFamily(t *testing.T) {
-	const area = "09162"
-	st, _ := private(t, append([]string{
+// areaTripDelays are a Trip Updates source's rows for Kreis 09162: two
+// trips observed in the last half hour (one late) and three in the half hour
+// before (one late), with the source owning its licence's row.
+func areaTripDelays() []string {
+	return append([]string{
 		// A Trip Updates call seeded as the board test's: the seed then
 		// holds the Trip Updates source the register publishes.
 		`insert into vf_seed.departure (stop_place_id, stop_point_id, journey_id, call_order, line_name, transport_mode, planned_departure_at,
@@ -169,7 +167,48 @@ func TestAnAreasTripDelaysAreReadUnderThePublishedFamily(t *testing.T) {
 		`insert into public.transit_delays (observed_at, feed_ts, trip_id, stop_id, stop_sequence, delay_s, schedule_relationship, source)
 		 select now() - interval '45 minutes', now() - interval '45 minutes', v.trip, 'de:09162:1', 1, v.delay, 'SCHEDULED', 'delfi_rt_tu'
 		 from (values ('tu-prev-1', 400), ('tu-prev-2', 0), ('tu-prev-3', 120)) v(trip, delay)`,
-	}, tripUpdatesOwnTheirLicence...)...)
+	}, tripUpdatesOwnTheirLicence...)
+}
+
+// TestAnAreasPunctualityWindowFaultFailsTheRead: on a copy whose Land has
+// trips in both windows, the region watch reads its punctuality and the
+// window before, and a fault at each of its statements fails the read. The
+// shared database holds no such trips of its own, so the shared fault test
+// never reaches the window before.
+func TestAnAreasPunctualityWindowFaultFailsTheRead(t *testing.T) {
+	st, cp := private(t, areaTripDelays()...)
+	reg, err := st.Register(bounded(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fams []string
+	for _, r := range reg {
+		fams = append(fams, r.Family)
+	}
+	q := transit.DisruptionQuery{Area: "09", Limit: 5, Now: time.Now()}
+	if d, err := st.Disruptions(bounded(t), q, fams); err != nil || d.Punctuality == nil || d.Punctuality.Previous == nil {
+		t.Fatalf("the Land's punctuality and its window before are read: %+v, %v", d.Punctuality, err)
+	}
+	fst, f := faultyOn(t, cp.ReaderURL)
+	// The faults are a subtest of their own, held to TST-012's bound apart
+	// from the copy's setup.
+	t.Run("each statement", func(t *testing.T) {
+		failEach(t, fst, f, "Disruptions", func(ctx context.Context, s *store.Store) error {
+			_, err := s.Disruptions(ctx, q, fams)
+			return err
+		})
+	})
+}
+
+// The trip delays of an area are read under the Trip Updates' family as the
+// register publishes it, like a board's figures: a key given the published
+// family is answered with them (they were stamped with the licence's id, a
+// family no key holds where the source owns its licence's row, and never
+// served). So is the area's punctuality (#222): stamped with the licence's
+// id, no area was ever answered with it.
+func TestAnAreasTripDelaysAreReadUnderThePublishedFamily(t *testing.T) {
+	const area = "09162"
+	st, _ := private(t, areaTripDelays()...)
 	reg, err := st.Register(bounded(t))
 	if err != nil {
 		t.Fatal(err)

@@ -48,13 +48,20 @@ func TestPickNeedWidensAsThePlatformsCards(t *testing.T) {
 // never fewer than the places read inside it.
 func TestANeedsTotalCountsEveryPlaceInsideItsRadius(t *testing.T) {
 	req.Covers(t, "FR-PLACE-001")
-	p := places.PickNeed("food", places.NeedFound{Places: near(1, 2, 3, 4, 5, 6), Within: [5]int{41, 60, 70, 80, 90}})
+	p := places.PickNeed("food", places.NeedFound{Places: near(1, 2, 3, 4, 5, 6), CountedM: 1000, Total: 41})
 	if p.RadiusM != 1000 || len(p.Places) != 5 || p.Total != 41 {
 		t.Errorf("listed %d of %d within %d m", len(p.Places), p.Total, p.RadiusM)
 	}
-	p = places.PickNeed("food", places.NeedFound{Places: near(300, 1500, 2100), Within: [5]int{1, 2, 4, 4, 9}})
+	p = places.PickNeed("food", places.NeedFound{Places: near(300, 1500, 2100), CountedM: 3000, Total: 4})
 	if p.RadiusM != 3000 || p.Total != 4 {
 		t.Errorf("widened: listed %d of %d within %d m", len(p.Places), p.Total, p.RadiusM)
+	}
+	// A count in another radius is not this radius's.
+	if p = places.PickNeed("food", places.NeedFound{Places: near(300, 1500, 2100), CountedM: 5000, Total: 9}); p.Total != 3 {
+		t.Errorf("a count of another radius: total %d", p.Total)
+	}
+	if places.NeedBaseM("health") != 2000 || places.NeedBaseM("no_such_need") != 0 {
+		t.Error("the first radii")
 	}
 	if p = places.PickNeed("police", places.NeedFound{Places: near(100, 200)}); p.Total != 2 {
 		t.Errorf("no count read: total %d", p.Total)

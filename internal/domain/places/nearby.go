@@ -50,15 +50,20 @@ type NeedPlace struct {
 }
 
 // NeedFound is what a need's read found: its nearest places within
-// NeedMaxM, and how many places of its kinds lie within each whole
-// kilometre up to NeedMaxM (Within[0] within 1 km, the last within
-// NeedMaxM), every one counted, not only those read.
+// NeedMaxM, and how many places of its kinds lie within the radius it
+// counted in (CountedM, the radius PickNeed picks from those places), every
+// one counted, not only those read.
 type NeedFound struct {
-	Places []NeedPlace
-	Within [NeedMaxM / 1000]int
+	Places   []NeedPlace
+	CountedM int
+	Total    int
 	// Counted are the families of the places counted.
 	Counted []string
 }
+
+// NeedBaseM is a need's first radius; 0 for a need the platform does not
+// know.
+func NeedBaseM(need string) int { return needBaseM[need] }
 
 // NeedPick is a need's answer: the radius it was read in, whether that is
 // wider than its first one, the places inside, nearest first, and how
@@ -76,8 +81,10 @@ type NeedPick struct {
 // else the next whole kilometre that holds the NeedEnough-th, at most
 // NeedMaxM; nearest first, then by name, at most NeedRows.
 //
-// Total is the count within the radius picked, every radius a whole
-// kilometre; never fewer than the places listed.
+// Total is the count within the radius picked, as the read counted it in
+// that radius; never fewer than the places listed. A read that counted in
+// another radius (none: the read works the radius out as this does) gives
+// the places inside alone.
 func PickNeed(need string, read NeedFound) NeedPick {
 	found := slices.Clone(read.Places)
 	slices.SortStableFunc(found, func(a, b NeedPlace) int {
@@ -106,7 +113,10 @@ func PickNeed(need string, read NeedFound) NeedPick {
 			}
 		}
 	}
-	pick.Total = max(inside, read.Within[radius/1000-1])
+	pick.Total = inside
+	if read.CountedM == radius {
+		pick.Total = max(inside, read.Total)
+	}
 	return pick
 }
 

@@ -2,7 +2,7 @@ package store
 
 import (
 	"context"
-	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -16,10 +16,13 @@ import (
 // after a parcel service is no post office, as the platform's. Each need's
 // kinds are its statement's own literal list, so its plan reads the need's
 // own partial GiST (osm_pois_need_<need>_geom). Every row also carries
-// the need's counts (places.NeedFound.Within and Counted): how many of its
-// places lie within each whole kilometre up to $3 m, by the distance a
-// listed place shows, and the families of those counted, so an answer can
-// say how many of all it lists, in the same statement (mcp #294).
+// the need's count (places.NeedFound.CountedM, Total and Counted): the
+// radius places.PickNeed picks from the places read (the need's first
+// radius, a literal of its statement, when places.NeedEnough lie inside,
+// else the whole kilometre that holds the NeedEnough-th, at most $3), how
+// many of its places lie within it, by the distance a listed place shows,
+// and the families of those counted, so an answer can say how many of all
+// it lists, in the same statement and over that radius alone (mcp #294).
 var needPlaces = func() map[string]stmt {
 	out := map[string]stmt{}
 	for need, kinds := range places.NeedKinds {
@@ -46,43 +49,48 @@ func needWhere(need string, kinds []string) string {
 	return where
 }
 
-// withinKm counts the rows x within each whole kilometre up to
-// places.NeedMaxM.
-func withinKm() string {
-	cols := make([]string, places.NeedMaxM/1000)
-	for i := range cols {
-		cols[i] = fmt.Sprintf("count(*) filter (where x.d <= %d)", (i+1)*1000)
-	}
-	return strings.Join(cols, ", ")
-}
-
 // needStatement is the statement of the need with its kinds: the nearest
-// $5 through the GiST's nearest-neighbour scan (needNearest) bound the
-// distance, and the places within it are ordered by distance and id, each
-// with the need's counts (t, one scan of the need's places within $3 m).
+// $5 through the GiST's nearest-neighbour scan (k) bound the distance, the
+// places within it are ordered by distance and id (shown), the radius
+// places.PickNeed picks from them is worked out (r), and the need's places
+// within that radius alone are counted (t), each row carrying the count.
 //
 //nolint:misspell // materialized is the SQL keyword
 func needStatement(need string, kinds []string) stmt {
 	where := needWhere(need, kinds)
+	base := strconv.Itoa(places.NeedBaseM(need))
 	//nolint:misspell // materialized is the SQL keyword
 	return named("api_nearby_need_"+need, `
 with k as materialized (
   select p.geom <-> `+atPosition+` d from osm_pois p
   where `+where+`
   order by p.geom <-> `+atPosition+` limit (select $5::int8)),
+shown as materialized (
+  select 'osm:' || p.osm_type || p.osm_id id, p.name, p.category || '=' || p.category_value kind, p.street, p.house_number,
+         st_y(p.geom::geometry) lat, st_x(p.geom::geometry) lon, round(st_distance(p.geom, `+atPosition+`))::int dm, p.source_id,
+         p.geom <-> `+atPosition+` knn
+  from osm_pois p
+  where `+where+`
+    and st_dwithin(p.geom, `+atPosition+`, (select max(k.d) from k), false)
+    and p.geom <-> `+atPosition+` <= (select max(k.d) from k)
+  order by p.geom <-> `+atPosition+`, 'osm:' || p.osm_type || p.osm_id
+  limit (select $5::int8)),
+r as (
+  select case when count(*) filter (where s.dm <= `+base+`) >= `+strconv.Itoa(places.NeedEnough)+` then `+base+`
+              when count(*) >= `+strconv.Itoa(places.NeedEnough)+`
+                then least((select $3::float8)::int, greatest(`+base+`,
+                     ((select x.dm from shown x order by x.dm, x.name offset `+strconv.Itoa(places.NeedEnough-1)+` limit 1) + 999) / 1000 * 1000))
+              else (select $3::float8)::int end m
+  from shown s),
 t as materialized (
-  select array[`+withinKm()+`]::int[] w, coalesce(array_agg(distinct x.source_id order by x.source_id), '{}')::text[] f
-  from (select round(st_distance(p.geom, `+atPosition+`))::int d, p.source_id from osm_pois p
-        where `+where+`) x)
-select 'osm:' || p.osm_type || p.osm_id, p.name, p.category || '=' || p.category_value, p.street, p.house_number,
-       st_y(p.geom::geometry), st_x(p.geom::geometry), round(st_distance(p.geom, `+atPosition+`))::int, p.source_id,
-       t.w, t.f
-from osm_pois p, t
-where `+where+`
-  and st_dwithin(p.geom, `+atPosition+`, (select max(k.d) from k), false)
-  and p.geom <-> `+atPosition+` <= (select max(k.d) from k)
-order by p.geom <-> `+atPosition+`, 'osm:' || p.osm_type || p.osm_id
-limit (select $5::int8)`, "float8", "float8", "float8", "text[]", "int8")
+  select count(*)::int n, coalesce(array_agg(distinct p.source_id order by p.source_id), '{}')::text[] f
+  from osm_pois p, r
+  where `+where+`
+    and st_dwithin(p.geom, `+atPosition+`, r.m, false)
+    and round(st_distance(p.geom, `+atPosition+`))::int <= r.m)
+select s.id, s.name, s.kind, s.street, s.house_number, s.lat, s.lon, s.dm, s.source_id, r.m, t.n, t.f
+from shown s, r, t
+order by s.knn, s.id`, "float8", "float8", "float8", "text[]", "int8")
 }
 
 // junctionsOSM reads OpenStreetMap's motorway junction nodes within $3
@@ -144,21 +152,19 @@ func (s *Store) NeedPlaces(ctx context.Context, q places.NearbyQuery, families [
 				continue
 			}
 			rows, _ := run(ctx, tx, st, q.At.Lon, q.At.Lat, places.NeedMaxM, families, places.NeedRows)
-			// Every row carries the need's counts; no row is no place within
-			// the radius, so none counted.
-			var within []int
+			// Every row carries the need's count; no row is no place within
+			// the widest radius, so none counted.
 			f := places.NeedFound{}
 			ps, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (places.NeedPlace, error) {
 				var p places.NeedPlace
 				err := r.Scan(&p.ID, &p.Name, &p.Kind, &p.Street, &p.HouseNumber, &p.Location.Lat, &p.Location.Lon, &p.DistanceM, &p.Family,
-					&within, &f.Counted)
+					&f.CountedM, &f.Total, &f.Counted)
 				return p, err
 			})
 			if err != nil {
 				return nil, err
 			}
 			f.Places = ps
-			copy(f.Within[:], within)
 			out[n] = f
 		}
 		return out, nil

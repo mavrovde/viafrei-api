@@ -5,6 +5,7 @@ package store
 import (
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
@@ -26,22 +27,32 @@ func legacyNeed(need string, kinds []string) string {
   and not ('` + need + `' = 'money' and p.category_value = 'post_office' and p.name ~* '\m(dpd|hermes|gls|ups|fedex)\M')
   and st_dwithin(p.location::geography, st_setsrid(st_makepoint($1, $2), 4326)::geography, $3)
   and p.source_ref = any($4) and ` + permitted("p")
-	// The need's counts within each whole kilometre, beside every row.
-	counts := make([]string, places.NeedMaxM/1000)
-	for i := range counts {
-		counts[i] = fmt.Sprintf("count(*) filter (where x.d <= %d)", (i+1)*1000)
-	}
-	return `with t as (
-  select array[` + strings.Join(counts, ", ") + `]::int[] w, coalesce(array_agg(distinct x.source_ref order by x.source_ref), '{}')::text[] f
-  from (select round(st_distance(p.location::geography, st_setsrid(st_makepoint($1, $2), 4326)::geography))::int d, p.source_ref
-        from contract.poi p where ` + cond + `) x)
-select p.poi_id, p.name, p.category || '=' || p.category_value, p.street, p.house_number,
-       st_y(p.location), st_x(p.location),
-       round(st_distance(p.location::geography, st_setsrid(st_makepoint($1, $2), 4326)::geography))::int, p.source_ref, t.w, t.f
-from contract.poi p, t
-where ` + cond + `
-order by p.location::geography <-> st_setsrid(st_makepoint($1, $2), 4326)::geography, p.poi_id
-limit $5`
+	// The radius places.PickNeed picks from the places shown, and the
+	// need's count within it, beside every row (mcp #294).
+	at := `st_setsrid(st_makepoint($1, $2), 4326)::geography`
+	base, enough := strconv.Itoa(places.NeedBaseM(need)), strconv.Itoa(places.NeedEnough)
+	return `with shown as (
+  select p.poi_id, p.name, p.category || '=' || p.category_value kind, p.street, p.house_number,
+         st_y(p.location) lat, st_x(p.location) lon,
+         round(st_distance(p.location::geography, ` + at + `))::int dm, p.source_ref,
+         p.location::geography <-> ` + at + ` knn
+  from contract.poi p
+  where ` + cond + `
+  order by p.location::geography <-> ` + at + `, p.poi_id
+  limit $5),
+r as (
+  select case when count(*) filter (where s.dm <= ` + base + `) >= ` + enough + ` then ` + base + `
+              when count(*) >= ` + enough + `
+                then least($3::int, greatest(` + base + `, ((select x.dm from shown x order by x.dm, x.name offset ` + enough + ` - 1 limit 1) + 999) / 1000 * 1000))
+              else $3::int end m
+  from shown s),
+t as (
+  select count(*)::int n, coalesce(array_agg(distinct p.source_ref order by p.source_ref), '{}')::text[] f
+  from contract.poi p, r
+  where ` + cond + ` and round(st_distance(p.location::geography, ` + at + `))::int <= r.m)
+select s.poi_id, s.name, s.kind, s.street, s.house_number, s.lat, s.lon, s.dm, s.source_ref, r.m, t.n, t.f
+from shown s, r, t
+order by s.knn, s.poi_id`
 }
 
 // legacyLamp is the view statement of the lamp's warnings under cond.

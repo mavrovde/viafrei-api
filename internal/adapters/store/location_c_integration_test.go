@@ -73,11 +73,12 @@ func TestNeedPlacesReadsTheNeedsKinds(t *testing.T) {
 	if f := got[need]; len(f.Places) == 0 || f.Places[0].DistanceM != 0 || f.Places[0].Kind != kind {
 		t.Fatalf("%s: %+v", need, f)
 	}
-	// Every place of the need is counted at each kilometre, not only those
-	// read (mcp #294), with the families of those counted.
+	// Every place of the need is counted within the radius the pick takes,
+	// not only those read (mcp #294), with the families of those counted.
 	f := got[need]
-	if f.Within[0] < 1 || !slices.IsSorted(f.Within[:]) || f.Within[4] < len(f.Places) || !slices.Contains(f.Counted, f.Places[0].Family) {
-		t.Errorf("%s: within %v, counted %v", need, f.Within, f.Counted)
+	pick := places.PickNeed(need, f)
+	if f.CountedM != pick.RadiusM || f.Total < len(f.Places) || !slices.Contains(f.Counted, f.Places[0].Family) {
+		t.Errorf("%s: counted %d within %d m (%v), the pick's radius %d", need, f.Total, f.CountedM, f.Counted, pick.RadiusM)
 	}
 }
 

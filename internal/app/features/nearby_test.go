@@ -116,7 +116,7 @@ func nbQuery(cats ...string) features.NearbyQuery {
 func TestNearbyEveryCategory(t *testing.T) {
 	req.Covers(t, "FR-PLACE-001", "SEC-030")
 	f := &nbFake{junctions: []places.Junction{{ID: "j1", Name: "Köln-Ost", Family: "pl", RoadBy: "r1"}},
-		needs: map[string]places.NeedFound{"food": {Places: []places.NeedPlace{{ID: "o1", Name: "Café", DistanceM: 300, Family: "pl"}}, Within: [5]int{7, 7, 7, 7, 7}}}}
+		needs: map[string]places.NeedFound{"food": {Places: []places.NeedPlace{{ID: "o1", Name: "Café", DistanceM: 300, Family: "pl"}}, CountedM: 5000, Total: 7}}}
 	k := key("commercial", nbAll, "e1", "p1", "t1", "pl", "r1")
 	a, err := nbService(f).Nearby(context.Background(), k, nbQuery("fuel", "charging", "parking", "station", "junction", "food", "police"))
 	if err != nil {

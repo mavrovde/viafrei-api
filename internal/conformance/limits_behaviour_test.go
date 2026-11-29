@@ -150,6 +150,7 @@ func limitBehaviours() map[string]behaviour {
 		"tiers.critical.per_key_inflight":    {"2", admissionSettings},
 		"admission.aging_after":              {"1s", admissionSettings},
 		"admission.ewma_alpha":               {"0.5", admissionSettings},
+		"admission.cut_half_life":            {"1s", admissionSettings},
 		"admission.shed_status":              {"503", keyed},
 		"breaker.failure_threshold":          {"3", breakerSettings},
 		"breaker.window":                     {"1m", breakerSettings},

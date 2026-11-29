@@ -13,14 +13,14 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
 
-// statusFrom is a status report of the point evse by the status feed feed.
-func statusFrom(feed, evse, status, age string) string {
+// statusFrom is a status report of the point evse by the status source src.
+func statusFrom(src, evse, status, age string) string {
 	return `insert into public.charging_point_status (observed_at, evse_id, source_feed, raw, status)
-values (now() - interval '` + age + `', '` + evse + `', '` + feed + `', '{}', '` + status + `')`
+values (now() - interval '` + age + `', '` + evse + `', '` + src + `', '{}', '` + status + `')`
 }
 
 // Two operators' sites near one point with their live states from two
-// status feeds, one of them reporting for both operators' points: every
+// status sources, one of them reporting for both operators' points: every
 // status source the database holds is read, not one (#306).
 var statusSourcesSeed = []string{
 	`select vf_test.ensure_day('public.charging_point_status', now())`,
@@ -46,7 +46,7 @@ func TestChargingStatusIsReadFromEveryStatusSource(t *testing.T) {
 		Sources: []string{"afir_alpha", "afir_beta", "afir_zeta", "afir_alpha_stale"}}}
 	want := map[string]energy.Tally{"a1": {Available: 1, Total: 1}, "g1": {Occupied: 1, Total: 1}, "g2": {Available: 1, Total: 1}}
 
-	// One item a place: each place's live status, whichever feed sent it.
+	// One item a place: each place's live status, whichever source sent it.
 	a, err := placesService(st).ChargingPlaces(ctx, k, features.PlaceQuery{At: placesAt, RadiusM: 10000, Limit: 10})
 	if err != nil || len(a.Items) != 3 {
 		t.Fatalf("places %+v %v", a.Items, err)

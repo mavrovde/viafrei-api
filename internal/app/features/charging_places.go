@@ -8,6 +8,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 )
 
 // ChargingPlaces is the port to the place-grouped charging read: the
@@ -83,6 +84,9 @@ func (s *Service) ChargingPlaces(ctx context.Context, key access.Record, q Place
 	if a.Families, err = s.creditsOf(ctx, contributed); err != nil {
 		return PlacesAnswer{}, err
 	}
+	// A status source whose fresh state a place states answered live:
+	// meta.asOf is taken over it, not the register's load (#305).
+	a.Families = provenance.MarkLive(a.Families, liveStatusSources(a.Items))
 	n, err := s.repos.Charging.ChargingInRadius(ctx, energy.Query{At: q.At, RadiusM: q.RadiusM}, permitted)
 	if err != nil {
 		return PlacesAnswer{}, err
@@ -190,6 +194,18 @@ func (s *Service) relocated(ctx context.Context, recs []energy.PlaceRecord, reg 
 
 // placeFamilies are the families of the places' records and of the status
 // sources that decided a point.
+// liveStatusSources are the status sources whose rows decided a fresh
+// state of a place's point.
+func liveStatusSources(ps []energy.Place) []string {
+	var out []string
+	for _, p := range ps {
+		for _, m := range p.Members {
+			out = append(out, m.LiveSources...)
+		}
+	}
+	return out
+}
+
 func placeFamilies(ps []energy.Place) []string {
 	var out []string
 	for _, p := range ps {

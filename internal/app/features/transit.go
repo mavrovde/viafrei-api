@@ -64,6 +64,7 @@ func (s *Service) Stations(ctx context.Context, key access.Record, q transit.Que
 		return Answer[transit.Station]{}, err
 	}
 	contributed := make([]string, len(stations))
+	var labels []string
 	for i, st := range stations {
 		contributed[i] = st.Family
 		// A railway station is named as DB's station register names it
@@ -71,6 +72,7 @@ func (s *Service) Stations(ctx context.Context, key access.Record, q transit.Que
 		if q.Railway && st.RegisterName != nil && st.RegisterBy != nil && slices.Contains(permitted, *st.RegisterBy) {
 			stations[i].Name = *st.RegisterName
 			contributed = append(contributed, *st.RegisterBy)
+			labels = append(labels, *st.RegisterBy)
 		}
 	}
 	if err := gate.Check(contributed); err != nil {
@@ -86,10 +88,12 @@ func (s *Service) Stations(ctx context.Context, key access.Record, q transit.Que
 		for _, st := range stations {
 			if st.PlacedBy != nil && (len(stations) > 1 || st.InTown) {
 				contributed = append(contributed, *st.PlacedBy)
+				labels = append(labels, *st.PlacedBy)
 			}
 			// the gazetteer whose Gemeinde named the town
 			if st.TownBy != nil {
 				contributed = append(contributed, *st.TownBy)
+				labels = append(labels, *st.TownBy)
 			}
 		}
 	}
@@ -97,6 +101,14 @@ func (s *Service) Stations(ctx context.Context, key access.Record, q transit.Que
 	if err != nil {
 		return Answer[transit.Station]{}, err
 	}
+	// The register that names a station and the gazetteer that places it
+	// label the timetable's stations: their loads do not stand for the
+	// stations' own (#305).
+	listed := make([]string, len(stations))
+	for i, st := range stations {
+		listed[i] = st.Family
+	}
+	fams = provenance.MarkLabels(fams, labels, listed)
 	return Answer[transit.Station]{Items: stations, HasMore: more, Families: fams, Partial: partial, At: s.now()}, nil
 }
 

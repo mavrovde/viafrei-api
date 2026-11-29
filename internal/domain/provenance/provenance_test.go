@@ -195,6 +195,41 @@ func TestAsOfIsTheLiveBoardsNotTheTimetables(t *testing.T) {
 	}
 }
 
+// With no live family, meta.asOf is the oldest of the families whose rows
+// the answer lists: a family that only labels them (a district's gazetteer)
+// keeps its own instant; when every family labels, all count (#305).
+func TestAsOfLeavesTheLabelsOut(t *testing.T) {
+	req.Covers(t, "ENV-004")
+	stops, gazetteer := at(time.Hour), at(9*24*time.Hour)
+	fams := []provenance.Family{
+		{Source: access.Source{Family: "delfi_static"}, NeverStale: true, DataAsOf: stops},
+		{Source: access.Source{Family: "gazetteer"}, NeverStale: true, DataAsOf: gazetteer},
+	}
+	assess := func() []provenance.Freshness {
+		var fs []provenance.Freshness
+		for _, f := range fams {
+			fs = append(fs, f.Assess(now))
+		}
+		return fs
+	}
+	if got := provenance.AsOf(assess()); got == nil || !got.Equal(*gazetteer) {
+		t.Fatalf("AsOf unmarked = %v, want the oldest %v", got, gazetteer)
+	}
+	if got := provenance.MarkLabels(fams, []string{"gazetteer", "delfi_static", "elsewhere"}, []string{"delfi_static"}); &got[0] != &fams[0] || fams[0].Labels || !fams[1].Labels {
+		t.Fatalf("MarkLabels = %+v", fams)
+	}
+	fs := assess()
+	if fs[0].Labels || !fs[1].Labels {
+		t.Errorf("Labels of the entries %+v", fs)
+	}
+	if got := provenance.AsOf(fs); got == nil || !got.Equal(*stops) {
+		t.Errorf("AsOf = %v, want the stops' %v", got, stops)
+	}
+	if got := provenance.AsOf(fs[1:]); got == nil || !got.Equal(*gazetteer) {
+		t.Errorf("AsOf of labels alone = %v, want %v", got, gazetteer)
+	}
+}
+
 func TestNotesAreDistinctAndOrdered(t *testing.T) {
 	req.Covers(t, "ENV-003")
 	fams := []provenance.Family{

@@ -258,15 +258,16 @@ var parity = flag.Bool("parity", false, "compare every named statement with the 
 // noPlatformRead are the named statements the platform has no statement
 // of, so none to compare with, each with its reason.
 var noPlatformRead = map[string]string{
-	"api_schema_facts":           "the API's own read of the database's schema, of which reads it takes (stops.search_fold); it answers no question",
-	"api_register_probe":         "the API's own probe of the row versions its register cache is read from; it answers no question",
-	"api_charging_feed_register": "the platform holds the charging feed register as code, not as a table it reads",
-	"api_stop_stations":          "the platform's route lists a station page's stops from the page, not the station pages around a stop; its rows are asserted on their own (TestStopStationIsTheStationThatListsIt)",
-	"api_state_events_english":   "the platform names a Land's events in German only; the English names are the API's own (lang=en)",
-	"api_address_objects":        "the platform reads what is mapped at an address in its own two OpenStreetMap statements, not through a view; its rows are asserted on their own (TestAnAddressFoldsOneDoorAndNamesWhatIsMappedAtIt)",
-	"api_address_nearest_door":   "the platform reads what is mapped at an address in its own two OpenStreetMap statements, not through a view; its rows are asserted on their own (TestAnAddressFoldsOneDoorAndNamesWhatIsMappedAtIt)",
-	"api_feeding_holdings":       "the families' holdings viafrei-database 0.9.0 keeps (#169), absent from the parity database; its rows are asserted equal to api_feeding's on a copy that keeps them (TestTheHoldingsCreditAsTheRowsDo)",
-	"api_location_land_area":     "the platform judges the Land and abroad from gazetteer points and an address scan; the Land areas' read is the API's own (#299), its rows asserted on their own (TestTheLandAndAbroadAreReadFromTheLandAreas)",
+	"api_schema_facts":              "the API's own read of the database's schema, of which reads it takes (stops.search_fold); it answers no question",
+	"api_register_probe":            "the API's own probe of the row versions its register cache is read from; it answers no question",
+	"api_charging_feed_register":    "the platform holds the charging feed register as code, not as a table it reads",
+	"api_stop_stations":             "the platform's route lists a station page's stops from the page, not the station pages around a stop; its rows are asserted on their own (TestStopStationIsTheStationThatListsIt)",
+	"api_state_events_english":      "the platform names a Land's events in German only; the English names are the API's own (lang=en)",
+	"api_address_objects":           "the platform reads what is mapped at an address in its own two OpenStreetMap statements, not through a view; its rows are asserted on their own (TestAnAddressFoldsOneDoorAndNamesWhatIsMappedAtIt)",
+	"api_address_nearest_door":      "the platform reads what is mapped at an address in its own two OpenStreetMap statements, not through a view; its rows are asserted on their own (TestAnAddressFoldsOneDoorAndNamesWhatIsMappedAtIt)",
+	"api_feeding_holdings":          "the families' holdings viafrei-database 0.9.0 keeps (#169), absent from the parity database; its rows are asserted equal to api_feeding's on a copy that keeps them (TestTheHoldingsCreditAsTheRowsDo)",
+	"api_area_punctuality_previous": "the frozen view holds an area's current 30 minutes only, not the window before (#222 item 1); its rows are asserted on their own (TestAnAreasTripDelaysAreReadUnderThePublishedFamily: 3 observed, 1 late) and were read on prod against an independent count",
+	"api_location_land_area":        "the platform judges the Land and abroad from gazetteer points and an address scan; the Land areas' read is the API's own (#299), its rows asserted on their own (TestTheLandAndAbroadAreReadFromTheLandAreas)",
 }
 
 // NoPlatformRead is why a named statement has no platform statement to

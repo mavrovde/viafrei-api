@@ -54,18 +54,21 @@ func placesCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
 	var out [][]any
 	for _, q := range append(texts, "zzzz-nothing") {
 		out = append(out,
-			[]any{families, q, "", nil, nil, 0, 26, stops, roads, "", none},
-			[]any{families, q, "municipality", nil, nil, 0, 26, stops, roads, "", none},
-			[]any{families, q, "", berlin[0], berlin[1], 0, 6, stops, roads, "", none},
-			[]any{families, q, "", munich[0], munich[1], 50000, 26, stops, roads, "", none},
-			[]any{families[:1], q, "", nil, nil, 0, 26, []string{}, []string{"bast_lcl"}, "", none},
+			[]any{families, q, "", nil, nil, 0, 26, stops, roads, "", none, ""},
+			[]any{families, q, "municipality", nil, nil, 0, 26, stops, roads, "", none, ""},
+			[]any{families, q, "", berlin[0], berlin[1], 0, 6, stops, roads, "", none, ""},
+			[]any{families, q, "", munich[0], munich[1], 50000, 26, stops, roads, "", none, ""},
+			// Narrowed to a Land and to a Kreis (mcp #291).
+			[]any{families, q, "", nil, nil, 0, 26, stops, roads, "", none, "09"},
+			[]any{families, q, "", nil, nil, 0, 26, stops, roads, "", none, "09162"},
+			[]any{families[:1], q, "", nil, nil, 0, 26, []string{}, []string{"bast_lcl"}, "", none, ""},
 			// A main station's spellings alone find what the text does not.
-			[]any{families, "zzzz-nothing", "", nil, nil, 0, 26, stops, roads, "", []string{q, q + "hbf"}})
+			[]any{families, "zzzz-nothing", "", nil, nil, 0, 26, stops, roads, "", []string{q, q + "hbf"}, ""})
 	}
 	for _, m := range motorways {
 		out = append(out,
-			[]any{families, strings.ToLower(m), "", nil, nil, 0, 26, stops, roads, m, none},
-			[]any{families, strings.ToLower(m), "motorway", berlin[0], berlin[1], 0, 26, stops, []string{"bast_lcl"}, m, none})
+			[]any{families, strings.ToLower(m), "", nil, nil, 0, 26, stops, roads, m, none, ""},
+			[]any{families, strings.ToLower(m), "motorway", berlin[0], berlin[1], 0, 26, stops, []string{"bast_lcl"}, m, none, ""})
 	}
 	return out
 }

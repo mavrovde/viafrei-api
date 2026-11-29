@@ -178,6 +178,9 @@ type Answer[T any] struct {
 	// InRadius is, for a charging answer that lists no site, how many sites
 	// the key may read within the radius, every filter dropped; nil otherwise.
 	InRadius *int
+	// InRadiusAll is, for a charging answer, how many sites the key may read
+	// within the radius, every filter dropped, whether or not it lists any.
+	InRadiusAll int
 }
 
 // ErrGateViolation wraps access.ErrForbiddenItem: storage returned an item
@@ -283,16 +286,20 @@ func (s *Service) Charging(ctx context.Context, key access.Record, q energy.Quer
 		return Answer[energy.Site]{}, err
 	}
 	a, err := s.chargingOf(ctx, gate, permitted, partial, q)
-	if err != nil || len(a.Items) > 0 {
+	if err != nil {
 		return a, err
 	}
-	// An empty answer states the sites of the circle without its filters,
-	// as the platform's charging search says how many it knows there.
+	// Every answer states the sites of the circle without its filters
+	// (mcp #292: "5 of 37"); an empty one also as inRadius, as the
+	// platform's charging search says how many it knows there.
 	n, err := s.repos.Charging.ChargingInRadius(ctx, q, permitted)
 	if err != nil {
 		return Answer[energy.Site]{}, err
 	}
-	a.InRadius = &n
+	a.InRadiusAll = n
+	if len(a.Items) == 0 {
+		a.InRadius = &n
+	}
 	return a, nil
 }
 

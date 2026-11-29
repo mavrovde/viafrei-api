@@ -822,7 +822,7 @@
             "$ref": "#/components/schemas/Notes"
           },
           "page": {
-            "$ref": "#/components/schemas/Page"
+            "$ref": "#/components/schemas/ChargingPage"
           },
           "pricesPublished": {
             "$ref": "#/components/schemas/ChargingPricesPublished",
@@ -854,6 +854,32 @@
           "requestId",
           "generatedAt",
           "language"
+        ],
+        "type": "object"
+      },
+      "ChargingPage": {
+        "additionalProperties": false,
+        "properties": {
+          "hasMore": {
+            "description": "True when more items lie within the radius than were returned.",
+            "type": "boolean"
+          },
+          "limit": {
+            "description": "The limit applied.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "total": {
+            "description": "How many charging sites the key may read within the radius, every filter dropped (the platform's \"N charging sites in that circle\"), so an answer can say how many of them it lists; with group=place too, it counts sites, not places.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "limit",
+          "hasMore"
         ],
         "type": "object"
       },

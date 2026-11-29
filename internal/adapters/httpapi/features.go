@@ -594,11 +594,18 @@ type ChargingDropped struct {
 // ChargingMeta is the meta member of listChargingOptions.
 type ChargingMeta struct {
 	DataMeta
-	Page     Page                     `json:"page"`
+	Page     ChargingPage             `json:"page"`
 	Query    ChargingQuery            `json:"query"`
 	Dropped  *ChargingDropped         `json:"dropped,omitempty" doc:"With only_available: the examined sites left out."`
 	InRadius *int                     `json:"inRadius,omitempty" doc:"Only when data is empty: how many charging sites the key may read within the radius, every filter dropped (the platform's \"I know N charging sites in that circle\")."`
 	Prices   *ChargingPricesPublished `json:"pricesPublished,omitempty" doc:"Only with group=place: how many of the places listed publish a price per kWh (\"published for 3 of 5 only\")."`
+}
+
+// ChargingPage is the page of listChargingOptions: the limit, whether more
+// match, and the sites in the circle.
+type ChargingPage struct {
+	Page
+	Total int `json:"total" minimum:"0" doc:"How many charging sites the key may read within the radius, every filter dropped (the platform's \"N charging sites in that circle\"), so an answer can say how many of them it lists; with group=place too, it counts sites, not places."`
 }
 
 // ChargingEnvelope is the enveloped answer of listChargingOptions.
@@ -688,7 +695,7 @@ func registerCharging(api huma.API, s *server, op huma.Operation) {
 			Data: chargingSites(ctx, a, s.cfg.Charging.StatusMaxAge),
 			Meta: ChargingMeta{
 				DataMeta: s.dataMeta(ctx, a.Families, a.At, a.Partial, partialDetail),
-				Page:     Page{Limit: q.Limit, HasMore: a.HasMore},
+				Page:     ChargingPage{Page: Page{Limit: q.Limit, HasMore: a.HasMore}, Total: a.InRadiusAll},
 				Query: ChargingQuery{NearQuery: NearQuery{At: position(q.At), RadiusM: q.RadiusM}, MinKw: q.MinKw, Access: string(q.Access),
 					MaxKw: positive(q.Filter.MaxKw), Connector: q.Filter.Connector, Operator: q.Filter.OperatorKey, Conditions: q.Filter.Terms,
 					OnlyAvailable: q.Filter.OnlyAvailable},
@@ -713,7 +720,7 @@ func (s *server) chargingByPlace(ctx context.Context, in *ChargingInput) (*Charg
 		Data: data,
 		Meta: ChargingMeta{
 			DataMeta: s.dataMeta(ctx, a.Families, a.At, a.Partial, partialDetail),
-			Page:     Page{Limit: q.Limit, HasMore: a.HasMore},
+			Page:     ChargingPage{Page: Page{Limit: q.Limit, HasMore: a.HasMore}, Total: a.InRadiusAll},
 			Query: ChargingQuery{NearQuery: NearQuery{At: position(q.At), RadiusM: q.RadiusM}, MinKw: q.MinKw, Access: string(energy.FilterPublic),
 				Connector: q.Connector, OnlyAvailable: q.OnlyAvailable, Group: groupPlace},
 			Dropped:  chargingDropped(a.Dropped),

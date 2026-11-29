@@ -83,11 +83,12 @@ func (s *Service) ChargingPlaces(ctx context.Context, key access.Record, q Place
 	if a.Families, err = s.creditsOf(ctx, contributed); err != nil {
 		return PlacesAnswer{}, err
 	}
+	n, err := s.repos.Charging.ChargingInRadius(ctx, energy.Query{At: q.At, RadiusM: q.RadiusM}, permitted)
+	if err != nil {
+		return PlacesAnswer{}, err
+	}
+	a.InRadiusAll = n
 	if len(a.Items) == 0 {
-		n, err := s.repos.Charging.ChargingInRadius(ctx, energy.Query{At: q.At, RadiusM: q.RadiusM}, permitted)
-		if err != nil {
-			return PlacesAnswer{}, err
-		}
 		a.InRadius = &n
 	}
 	return a, nil

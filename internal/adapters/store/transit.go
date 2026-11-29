@@ -146,10 +146,10 @@ order by dist, s.name, s.stop_place_id`
 		if m&shapeText != 0 {
 			// A text search reads its stations by key first (keyed), and
 			// the rest of each station only for the page's own rows.
-			keys := func(match string) string {
+			keysOf := func(match, cols string) string {
 				return `
 select s.stop_place_id, s.name,
-       case when here.g is null then null else round(st_distance(s.location::geography, here.g))::int end dist
+       case when here.g is null then null else round(st_distance(s.location::geography, here.g))::int end dist` + cols + `
 from (` + stationKeys(m&(shapeCode|shapeRailway) != 0) + `) s, here
 where s.withdrawn_at is null
   and s.location is not null
@@ -157,6 +157,7 @@ where s.withdrawn_at is null
   and ` + permitted("s") + match + where + `
 order by dist, s.name, s.stop_place_id`
 			}
+			keys := func(match string) string { return keysOf(match, "") }
 			body = `,` + keyed("page", keys(""), "$6") + `
 ` + keyedPage("page", "k.dist, k.name", "$6")
 			if staged {
@@ -174,10 +175,14 @@ order by dist, s.name, s.stop_place_id`
 				// is then worked out once a stop, not three times (a stop
 				// that held "strasse" cost 34 µs a fold on prod, 79 601
 				// held it).
-				body = `,` + keyed("first", keys("\n  and "+stationStarts), "$6") + `,` +
+				// Of the starting ones, those whose name is the text come
+				// first (stationIs, worked out on the same rows), before the
+				// page's cut.
+				body = `,` + keyedExact("first", keysOf("\n  and "+stationStarts, ",\n       "+stationIs+" x"), "$6") + `,` +
 					keyed("rest", keys("\n  and (select count(*) from first) < $6::bigint\n  and "+stationHolds+
 						"\n  and not exists (select 1 from first f where f.stop_place_id = s.stop_place_id)"), "$6") + `,
-arms as (select 0 o, f.stop_place_id, f.name, f.dist from first f union all select 1 o, r.stop_place_id, r.name, r.dist from rest r)
+arms as (select case when f.x then 0 else 1 end o, f.stop_place_id, f.name, f.dist from first f
+         union all select 2 o, r.stop_place_id, r.name, r.dist from rest r)
 ` + keyedPage("arms", "k.o, k.dist, k.name", "$6")
 			}
 		}
@@ -223,8 +228,12 @@ func stationSpellingsOf(text string) []string {
 // or holds the folded text $4, or one of the main-station spellings $10 the
 // text gives (transit.MainStationSpellings): "Berlin Hbf" finds "S+U Berlin
 // Hauptbahnhof", the timetable's name of the station, as the platform's
-// station search does (#526).
+// station search does (#526). stationIs is one whose name is the text or one
+// of those spellings: it leads a search with no position, so "Leipzig Hbf"
+// answers the station of that name before the six "Leipzig, Hauptbahnhof/
+// ..." stops its name sorts after (#308).
 const (
+	stationIs     = `(s.search_fold = $4::text or s.search_fold = any($10::text[]))`
 	stationStarts = `(s.search_fold like $4::text || '%' or s.search_fold like any(array(select x || '%' from unnest($10::text[]) x)))`
 	stationHolds  = `(s.search_fold like '%' || $4::text || '%' or s.search_fold like any(array(select '%' || x || '%' from unnest($10::text[]) x)))`
 )
@@ -259,6 +268,17 @@ const (
 // in a total order (id last). Ordering the keys here by stationTies would
 // read the DB record and the calls of every key the text finds, which is
 // what keyed is there to avoid.
+// keyedExact is keyed over a select sel that also reads x, whether the
+// stop's name is the text (stationIs): those come first, before the cut.
+func keyedExact(name, sel, limit string) string {
+	return `
+` + name + ` as (select w.stop_place_id, w.name, w.dist, w.x from (
+  select k.stop_place_id, k.name, k.dist, k.x, rank() over (order by k.x desc, k.dist, k.name) r from (` + sel + `
+offset 0) k
+  where ` + ownStation("k.stop_place_id") + `) w
+where w.r <= ` + limit + `::bigint)`
+}
+
 func keyed(name, sel, limit string) string {
 	return `
 ` + name + ` as (select w.stop_place_id, w.name, w.dist from (

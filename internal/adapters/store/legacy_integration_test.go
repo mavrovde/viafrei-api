@@ -403,7 +403,8 @@ where s.withdrawn_at is null
            and (r.stop_place_id = split_part(s.stop_place_id, ':', 1) || ':' || substring(s.origin_key from '` + dhidStation + `')
                 or (r.stop_place_id like split_part(s.stop_place_id, ':', 1) || ':' || substring(s.origin_key from '` + dhidStation + `') || ':%'
                     and r.stop_place_id ~<~ s.stop_place_id))))
-order by case when here.g is null and not (s.search_fold like $4::text || '%' or s.search_fold like any(array(select x || '%' from unnest($10::text[]) x))) then 1 else 0 end,
+order by case when here.g is null and $4::text <> '' and (s.search_fold = $4::text or s.search_fold = any($10::text[])) then 0
+              when here.g is null and not (s.search_fold like $4::text || '%' or s.search_fold like any(array(select x || '%' from unnest($10::text[]) x))) then 2 else 1 end,
          dist, s.name, ` + legacyTextTies + `, s.stop_place_id
 limit $6`
 

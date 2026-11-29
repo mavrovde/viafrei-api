@@ -84,12 +84,15 @@ const situationColumns = `e.event_id, e.source_ref, e.event_kind, e.severity, e.
 // asked window, then the asked kinds and the severity floor. $1 families,
 // $3 kinds kept, $4 whether unmapped kinds are kept, $5 every mapped kind,
 // $6 the ordered severities, $7 the floor; $w and $w+1 the window's start
-// and end (both now for the situations in force now).
+// and end (both now for the situations in force now). The window is
+// half-open, as DayWindow gives it: a situation that ends at its start or
+// starts at its end does not overlap it (mcp #290 B5); one that started by
+// now always does.
 func situationFilter(w int) string {
 	return fmt.Sprintf(`e.withdrawn_at is null
   and e.source_ref = any($1)
   and `+eventPermitted+`
-  and e.valid_from <= greatest($2::timestamptz, $%[2]d) and (e.valid_to is null or e.valid_to > $%[1]d)
+  and (e.valid_from < $%[2]d or e.valid_from <= $2::timestamptz) and (e.valid_to is null or e.valid_to > $%[1]d)
   and (e.event_kind = any($3) or ($4 and not e.event_kind = any($5)))
   and coalesce(array_position($6::text[], e.severity), 0) >= $7`, w, w+1)
 }

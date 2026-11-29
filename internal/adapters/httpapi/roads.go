@@ -77,6 +77,7 @@ type RoadSituation struct {
 	TextLanguage   string        `json:"textLanguage" doc:"The language of headline and description (BCP 47)."`
 	Subtitle       *string       `json:"subtitle" nullable:"true" doc:"The publisher's second line, in textLanguage (on Autobahn GmbH messages the carriageway's direction); null when not published."`
 	Blocked        bool          `json:"blocked" doc:"Whether the publisher states the carriageway is blocked; false when it does not say."`
+	ClosureScope   *string       `json:"closureScope" nullable:"true" enum:"ramp,carriageway" doc:"For a closure, what it closes where the publisher says: ramp, a junction's entry or exit (the Autobahn GmbH's closures of an Anschlussstelle), or carriageway, the road itself. Null for any other kind, and for a closure whose publisher does not say (a traffic message's closure). Open enumeration."`
 	UpdatedAt      time.Time     `json:"updatedAt" doc:"When the situation last changed."`
 	UpdatedAtLocal string        `json:"updatedAtLocal" format:"date-time" doc:"updatedAt in Europe/Berlin time."`
 	Position       *RoadPosition `json:"position" doc:"Chainage along the road; null when the situation cannot be placed on its road, and on answers that are not about one road."`
@@ -89,7 +90,7 @@ func roadSituation(v roads.Situation) RoadSituation {
 		ID: v.ID, Kind: string(v.Kind), Severity: string(v.Severity), Road: v.Road, RoadType: string(v.Class),
 		Direction: string(v.Direction), DirectionText: v.Towards, Validity: timeWindow(v.From, v.Until),
 		DelayMin: v.DelayMin, LengthM: v.LengthM, Headline: v.Headline, Description: v.Description,
-		TextLanguage: v.TextLanguage, Subtitle: v.Subtitle, Blocked: v.Blocked,
+		TextLanguage: v.TextLanguage, Subtitle: v.Subtitle, Blocked: v.Blocked, ClosureScope: optional(string(v.ClosureScope)),
 		UpdatedAt: v.UpdatedAt.UTC(), UpdatedAtLocal: local(v.UpdatedAt),
 		DistanceM: v.DistanceM, SourceFamily: v.Family,
 	}

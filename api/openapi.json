@@ -9058,6 +9058,18 @@
             "description": "Whether the publisher states the carriageway is blocked; false when it does not say.",
             "type": "boolean"
           },
+          "closureScope": {
+            "description": "For a closure, what it closes where the publisher says: ramp, a junction's entry or exit (the Autobahn GmbH's closures of an Anschlussstelle), or carriageway, the road itself. Null for any other kind, and for a closure whose publisher does not say (a traffic message's closure). Open enumeration.",
+            "enum": [
+              "ramp",
+              "carriageway",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "delayMin": {
             "description": "The published delay in minutes; null when not published.",
             "format": "int64",
@@ -9307,6 +9319,7 @@
           "textLanguage",
           "subtitle",
           "blocked",
+          "closureScope",
           "updatedAt",
           "updatedAtLocal",
           "position",

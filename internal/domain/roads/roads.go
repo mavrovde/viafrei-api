@@ -206,15 +206,27 @@ type Road struct {
 	States []string
 }
 
+// ClosureScope is what a closure closes, where its publisher says.
+type ClosureScope string
+
+// The closure scopes: a junction's entry or exit, or the carriageway.
+const (
+	ClosureRamp        ClosureScope = "ramp"
+	ClosureCarriageway ClosureScope = "carriageway"
+)
+
 // Situation is one thing that affects travel on a road.
 type Situation struct {
-	ID        string
-	Family    string
-	Kind      Kind
-	Severity  Severity
-	Road      *string
-	Class     Class
-	Direction Direction
+	// ClosureScope is, for a closure whose publisher says, whether it
+	// closes a junction's entry or exit or the carriageway; empty else.
+	ClosureScope ClosureScope
+	ID           string
+	Family       string
+	Kind         Kind
+	Severity     Severity
+	Road         *string
+	Class        Class
+	Direction    Direction
 	// Towards is the signed destination of the carriageway, as published.
 	Towards  *string
 	Location *geo.Point

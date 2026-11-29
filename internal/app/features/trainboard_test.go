@@ -67,7 +67,7 @@ func TestTrainBoardIsServedOnlyWhileFresh(t *testing.T) {
 	}
 	b.board = &transit.TrainBoard{EVA: "8000105", FetchedAt: now.Add(-transit.TrainBoardFreshFor)}
 	if a, err = s.TrainBoard(features.WithLanguage(ctx, "de"), transitKey, boardQ); err != nil || a.Board == nil || !a.AsOf.Equal(b.board.FetchedAt) || f.gotLang != "de" ||
-		len(a.Meta.Families) != 1 || a.Meta.Families[0].Source.Family != transit.TrainBoardFamily {
+		len(a.Meta.Families) != 1 || a.Meta.Families[0].Source.Family != transit.TrainBoardFamily || !a.Meta.Families[0].AnsweredLive {
 		t.Fatalf("fresh: %+v %v", a, err)
 	}
 	b.board = &transit.TrainBoard{EVA: "8000105", FetchedAt: now.Add(-transit.TrainBoardFreshFor - time.Second)}
@@ -153,5 +153,11 @@ func TestTrainBoardCarriesTheInterchange(t *testing.T) {
 	a, err := boardService(&fake{}, b, rt).TrainBoard(context.Background(), k, boardQ)
 	if err != nil || a.Interchange == nil || len(a.Interchange.Departures) != 1 || len(a.Interchange.Lines) != 1 || len(a.Meta.Families) != 2 {
 		t.Fatalf("interchange %+v %v", a, err)
+	}
+	// The realtime family is live, the timetable under it a reference load (#305).
+	for _, f := range a.Meta.Families {
+		if f.AnsweredLive != (f.Source.Family == transit.TripUpdatesFamily) {
+			t.Errorf("family %s answeredLive %v", f.Source.Family, f.AnsweredLive)
+		}
 	}
 }

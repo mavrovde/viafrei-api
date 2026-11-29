@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 )
 
@@ -149,6 +150,7 @@ func (s *Service) Departures(ctx context.Context, key access.Record, q transit.D
 	if err != nil {
 		return Board{}, err
 	}
+	fams = provenance.MarkLive(fams, liveSources(b.Rows))
 	return Board{
 		Answer:  Answer[transit.Departure]{Items: b.Rows, HasMore: b.Matched > len(b.Rows), Families: fams, Partial: partial, At: s.now()},
 		Station: st, Matched: b.Matched, MatchedAll: b.MatchedAll, Dropped: b.Dropped, Reach: reach,
@@ -190,6 +192,11 @@ func (s *Service) StopBoards(ctx context.Context, key access.Record, q transit.S
 	if err != nil {
 		return StopBoards{}, err
 	}
+	var live []string
+	for _, b := range bs {
+		live = append(live, liveSources(b.Board.Rows)...)
+	}
+	fams = provenance.MarkLive(fams, live)
 	return StopBoards{Answer[transit.StopBoard]{Items: bs, Families: fams, Partial: partial, At: s.now()}}, nil
 }
 
@@ -263,6 +270,26 @@ func (s *Service) Facilities(ctx context.Context, key access.Record, q transit.F
 		Station: st, Active: l.Active, Inactive: l.Inactive, Unknown: l.Unknown,
 		Platforms: transit.PlatformsOf(plat), PlatformsAt: platAt,
 	}, nil
+}
+
+// liveSources are the realtime sources whose figures stand for rows (the
+// row's named source, else the family it is credited to while live): the
+// families meta.asOf is taken over (#305), not the timetable they overlay.
+func liveSources(rows []transit.Departure) []string {
+	var out []string
+	for _, d := range rows {
+		if !d.Live {
+			continue
+		}
+		src := d.Family
+		if d.Source != nil {
+			src = *d.Source
+		}
+		if !slices.Contains(out, src) {
+			out = append(out, src)
+		}
+	}
+	return out
 }
 
 // boardFamilies are the families a departure board answers from: the

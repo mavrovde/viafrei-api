@@ -80,6 +80,10 @@ type Family struct {
 	// the next Europe/Berlin new year for a filled year; zero when nothing
 	// was filled.
 	FilledUntil time.Time
+	// AnsweredLive marks a family whose live figures the answer carries
+	// (a departure's realtime source, a recorded train board), whatever its
+	// register threshold: meta.asOf is taken over such families (#305).
+	AnsweredLive bool
 }
 
 // Freshness is one entry of meta.freshness (ENV-003).
@@ -91,6 +95,8 @@ type Freshness struct {
 	// never stale.
 	StaleAfterS *int64
 	Stale       bool
+	// AnsweredLive is the family's Family.AnsweredLive.
+	AnsweredLive bool
 }
 
 // KnownCurrent is the instant up to which the family's data is known
@@ -110,7 +116,7 @@ func (f Family) KnownCurrent() *time.Time {
 // family with no instant is stale and has no age, unless it is never stale.
 // Data dated after now has the age zero: the age is never negative.
 func (f Family) Assess(now time.Time) Freshness {
-	out := Freshness{Family: f.Source.Family, Stale: !f.NeverStale}
+	out := Freshness{Family: f.Source.Family, Stale: !f.NeverStale, AnsweredLive: f.AnsweredLive}
 	if !f.NeverStale {
 		s := int64(f.StaleAfter / time.Second)
 		out.StaleAfterS = &s
@@ -145,9 +151,23 @@ func (f Family) TurnsStale() (time.Time, bool) {
 // whose data is as current as its last load.
 const LiveWithinS = 10800
 
-// Live says whether the entry is of a live family (LiveWithinS).
+// Live says whether the entry is of a live family (LiveWithinS), or of one
+// whose live figures the answer carries (AnsweredLive): a source with no
+// register threshold that the answer read live, such as DB's train boards,
+// is no reference load (#305).
 func (f Freshness) Live() bool {
-	return f.StaleAfterS != nil && *f.StaleAfterS <= LiveWithinS
+	return f.AnsweredLive || (f.StaleAfterS != nil && *f.StaleAfterS <= LiveWithinS)
+}
+
+// MarkLive sets AnsweredLive on the families named in live; fams is changed
+// in place and returned.
+func MarkLive(fams []Family, live []string) []Family {
+	for i := range fams {
+		if slices.Contains(live, fams[i].Source.Family) {
+			fams[i].AnsweredLive = true
+		}
+	}
+	return fams
 }
 
 // AsOf is meta.asOf (ENV-004): the oldest instant among the entries of the

@@ -208,7 +208,10 @@ func TestABoardAnswersTheTripUpdatesFamily(t *testing.T) {
 	req.Covers(t, "FR-TRANSIT-002")
 	at := now.Add(time.Minute)
 	f := &trFake{station: transit.Station{ID: "s", Family: "t1", StopIDs: []string{"s", "s:1"}}, calls: []transit.Departure{
-		{JourneyID: "a", StopPointID: "s:1", PlannedAt: at, Mode: "bus", RouteType: 3, Family: "t1", Families: []string{"t1", transit.TripUpdatesFamily}},
+		{JourneyID: "a", StopPointID: "s:1", PlannedAt: at, Mode: "bus", RouteType: 3, Family: "t1", Families: []string{"t1", transit.TripUpdatesFamily},
+			Live: true, Source: ptr(transit.TripUpdatesFamily)},
+		{JourneyID: "b", StopPointID: "s:1", PlannedAt: at.Add(time.Minute), Mode: "bus", RouteType: 3, Family: "t1", Families: []string{"t1", transit.TripUpdatesFamily},
+			Live: true, Source: ptr(transit.TripUpdatesFamily)},
 	}}
 	svc := trService(f)
 	f.reg = append(slices.Clone(trRegister), access.Terms{Family: transit.TripUpdatesFamily, Domain: "roads", UseClasses: all, Version: "v1"})
@@ -217,8 +220,14 @@ func TestABoardAnswersTheTripUpdatesFamily(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(f.gotFamilies, []string{"t1", transit.TripUpdatesFamily}) || len(b.Items) != 1 {
+	if !slices.Equal(f.gotFamilies, []string{"t1", transit.TripUpdatesFamily}) || len(b.Items) != 2 {
 		t.Errorf("asked %+v of %v: %+v", f.gotBoard, f.gotFamilies, b)
+	}
+	// The realtime source is live in meta.asOf, the timetable is not (#305).
+	for _, fam := range b.Families {
+		if fam.AnsweredLive != (fam.Source.Family == transit.TripUpdatesFamily) {
+			t.Errorf("family %s answeredLive %v", fam.Source.Family, fam.AnsweredLive)
+		}
 	}
 	// Filed under transit, it is answered once.
 	f.reg = append(slices.Clone(trRegister), access.Terms{Family: transit.TripUpdatesFamily, Domain: "transit", UseClasses: all, Version: "v1"})
@@ -256,11 +265,11 @@ func TestDeparturesRefusals(t *testing.T) {
 func TestStopBoardsAreGatedAndAttributed(t *testing.T) {
 	req.Covers(t, "FR-TRANSIT-002", "SEC-030")
 	f := &trFake{stopBoards: []transit.StopBoard{{Stop: transit.NearStop{StopNear: transit.StopNear{Root: "1:a", Family: "t1"}},
-		Board: transit.BoardAnswer{Rows: []transit.Departure{{Families: []string{"t1"}}}}}}}
+		Board: transit.BoardAnswer{Rows: []transit.Departure{{Families: []string{"t1"}}, {Live: true, Family: "t1", Families: []string{"t1"}}}}}}}
 	q := transit.StopBoardsQuery{RadiusM: 5000, Limit: 8, PerStop: 4}
 	a, err := trService(f).StopBoards(context.Background(), key("commercial", []access.Scope{"transit"}, "t1", "t2"), q)
 	if err != nil || f.gotStops.Limit != 8 || !slices.Equal(f.gotStopFams, []string{"t1"}) || len(a.Items) != 1 || !a.Partial ||
-		!a.At.Equal(now) || !slices.Equal(names(a.Families), []string{"t1"}) {
+		!a.At.Equal(now) || !slices.Equal(names(a.Families), []string{"t1"}) || !a.Families[0].AnsweredLive {
 		t.Errorf("%+v %v of %v: %v", a, f.gotStops, f.gotStopFams, err)
 	}
 	full := key("commercial", []access.Scope{"transit"}, "t1")

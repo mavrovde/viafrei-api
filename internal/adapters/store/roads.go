@@ -135,7 +135,13 @@ const autobahnInForce = `not (coalesce(a.future, '') = 'true' or coalesce(not au
 // traffic with no such record is no jam: the publishers type standing
 // traffic orders and long roadworks so ("Dauerbaustelle", for months), and
 // those are restrictions, as the road status reads them.
-const jamShaped = `jsonb_path_exists(e.payload, '$.situationRecord[*] ? (@.abnormalTrafficType[*]."#text" like_regex "^(stationaryTraffic|queuingTraffic|slowTraffic|heavyTraffic)$")')`
+// The road status's location filter (roadstatus_sql.go) reads the same
+// set, so a message the lamp counts as a jam is the one that list leaves
+// to the jam reads.
+const jamShaped = `jsonb_path_exists(e.payload, '$.situationRecord[*] ? (@.abnormalTrafficType[*]."#text" like_regex "` + jamTypes + `")')`
+
+// jamTypes are the abnormal traffic types (DATEX II) of a jam.
+const jamTypes = `^(stationaryTraffic|queuingTraffic|slowTraffic|heavyTraffic)$`
 
 // autobahnStarted is the start an Autobahn message states, when it states
 // one as a time, else when it was seen.

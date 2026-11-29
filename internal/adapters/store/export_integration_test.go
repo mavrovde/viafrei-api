@@ -39,6 +39,9 @@ func (s *Store) WithWarm(f func(context.Context) (Warmth, error)) *Store { s.war
 // RanReads counts the named statements this process has run.
 func RanReads() int { return len(ranList()) }
 
+// JamShaped is whether a traffic message (aliased e) is a jam by its type.
+const JamShaped = jamShaped
+
 // PreparableReads counts the statements that ran which c's database can
 // prepare: a twin over a newer release's object, run by a test on a
 // private copy that carries it, is skipped by the warm-up here.

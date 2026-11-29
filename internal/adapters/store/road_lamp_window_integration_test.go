@@ -3,12 +3,14 @@
 package store_test
 
 import (
+	"fmt"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/fixtures"
 )
@@ -155,5 +157,26 @@ func TestAnAnnouncedAutobahnClosureIsShownFromItsStatedStart(t *testing.T) {
 	}
 	if !slices.ContainsFunc(p.Messages, func(m roads.Message) bool { return m.Headline == "Jetzt" }) {
 		t.Error("the closure in force is no lamp message")
+	}
+}
+
+// TestAJamIsAJamByItsType: the lamp's jams and the road status's location
+// filter share one set of abnormal traffic types (jamTypes): stationary,
+// queuing, slow and heavy traffic are jams, any other type and a message
+// with none are not.
+func TestAJamIsAJamByItsType(t *testing.T) {
+	for typ, want := range map[string]bool{
+		"stationaryTraffic": true, "queuingTraffic": true, "slowTraffic": true, "heavyTraffic": true,
+		"unspecifiedAbnormalTraffic": false, "stationaryTrafficAhead": false, "": false,
+	} {
+		payload := `{"situationRecord": [{"abnormalTrafficType": [{"#text": "` + typ + `"}]}]}`
+		if typ == "" {
+			payload = `{"situationRecord": [{"roadMaintenanceType": [{"#text": "roadworks"}]}]}`
+		}
+		var got bool
+		owner(t, fmt.Sprintf(`select %s from (select '%s'::jsonb payload) e`, store.JamShaped, payload), &got)
+		if got != want {
+			t.Errorf("%q: a jam %v, want %v", typ, got, want)
+		}
 	}
 }

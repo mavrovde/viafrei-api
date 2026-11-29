@@ -91,6 +91,14 @@ where not coalesce((select k.excluded from contract_source_rules k where r.ruled
 order by 1, 2`)
 }()
 
+// feedingHoldings reads the same families from the holdings viafrei-database
+// 0.9.0 keeps (control.family_holdings, #169): one row per dataset and
+// family with the text its source rule is matched with, so no dataset's
+// rows are scanned; the rule decided as feedingRead decides it.
+var feedingHoldings = named("api_feeding_holdings", `select h.dataset, h.source_ref from control.family_holdings h
+where not coalesce((select k.excluded from contract_source_rules k where h.ruled ~ k.pattern order by k.priority limit 1), false)
+order by 1, 2`)
+
 // WithFeedingSnapshot answers Feeding from a read no older than staleFor,
 // which KeepFeeding renews every ttl; ttl 0 reads storage every time
 // (db.feeding_snapshot_ttl and db.feeding_stale_for).
@@ -148,10 +156,15 @@ func (s *Store) Feeding(ctx context.Context, dataset provenance.Dataset, familie
 
 // readFeeding reads which families hold rows in each dataset, whatever a key
 // may read: each answer intersects them with the families it was permitted.
+// The holdings answer where the database keeps them, else the rows.
 func (s *Store) readFeeding(ctx context.Context) ([]feeding, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]feeding, error) {
+		read, err := s.pickBy(ctx, tx, &s.facts.holdings, feedingRead, feedingHoldings)
+		if err != nil {
+			return nil, err
+		}
 		// A failed query surfaces through CollectRows.
-		rows, _ := run(ctx, tx, feedingRead)
+		rows, _ := run(ctx, tx, read)
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (feeding, error) {
 			var v feeding
 			err := r.Scan(&v.dataset, &v.family)

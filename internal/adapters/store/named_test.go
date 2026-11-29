@@ -26,14 +26,14 @@ var refusedReads = map[string]*regexp.Regexp{
 // payload (a jsonb path of literal keys, never the payload whole), whether
 // one is stored (is [not] null), the comparison of two payloads' hashes, a
 // jsonb path query of a literal path (the fields it names, never the payload
-// whole), and the platform's data status (the freshness the read contract
-// publishes).
+// whole), the platform's data status (the freshness the read contract
+// publishes) and the families each dataset holds (#169, granted to the reader).
 var allowedReads = []*regexp.Regexp{
 	regexp.MustCompile(`(?i)\bjsonb_path_(?:query|query_first|query_array|exists)\(\s*(?:[a-z_][a-z0-9_]*\.)?[a-z_][a-z0-9_]*\s*,\s*'[^']*'`),
 	regexp.MustCompile(`(?i)\b(?:[a-z_][a-z0-9_]*\.)?(?:raw|payload)(?:\s*(?:->>?|#>>?)\s*'[^']*')+`),
 	regexp.MustCompile(`(?i)\b(?:[a-z_][a-z0-9_]*\.)?(?:raw|payload)\s+is\s+(?:not\s+)?null\b`),
 	regexp.MustCompile(`(?i)\b[a-z_][a-z0-9_]*\.raw_hash\s*=\s*[a-z_][a-z0-9_]*\.raw_hash\b`),
-	regexp.MustCompile(`(?i)\bcontrol\.data_status\b`),
+	regexp.MustCompile(`(?i)\bcontrol\.(?:data_status|family_holdings)\b`),
 }
 
 // refusals names what of refusedReads the text sql reads.

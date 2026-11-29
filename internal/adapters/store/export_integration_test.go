@@ -33,6 +33,37 @@ func PoisBigrams(s *Store) bool { return s.facts.bigrams.Load() }
 // ForgetSchemaFacts makes s read the schema's facts again on its next read.
 func ForgetSchemaFacts(s *Store) { s.facts.at.Store(0) }
 
+// HoldingsKept reports what s last read of the families' holdings (#169).
+func HoldingsKept(s *Store) bool { return s.facts.holdings.Load() }
+
+// FeedingRows reads which families hold rows in each dataset as s answers
+// it, each "dataset/family".
+func FeedingRows(ctx context.Context, s *Store) ([]string, error) {
+	items, err := s.readFeeding(ctx)
+	out := make([]string, 0, len(items))
+	for _, f := range items {
+		out = append(out, string(f.dataset)+"/"+f.family)
+	}
+	return out, err
+}
+
+// FeedingTexts are the two reads of the families' holdings: from the rows
+// and from control.family_holdings.
+func FeedingTexts() (rows, holdings string) { return feedingRead.SQL, feedingHoldings.SQL }
+
+// HoldingsFill fills control.family_holdings from the rows of each dataset
+// (datasetRows), as the database's own refresh of them would.
+func HoldingsFill() string {
+	parts := []string{}
+	for _, d := range slices.Sorted(maps.Keys(datasetRows)) {
+		parts = append(parts, `select '`+string(d)+`'::text d, r.family, r.ruled from (
+`+datasetRows[d]+`) r(family, ruled)`)
+	}
+	return `insert into control.family_holdings (dataset, source_ref, ruled, checked_at)
+select distinct r.d, r.family, r.ruled, now() from (
+` + strings.Join(parts, "\nunion all\n") + `) r where r.family is not null`
+}
+
 // WithWarm replaces the warm-up of a trial read.
 func (s *Store) WithWarm(f func(context.Context) (Warmth, error)) *Store { s.warm = f; return s }
 
@@ -247,6 +278,7 @@ var noPlatformRead = map[string]string{
 	"api_state_events_english":   "the platform names a Land's events in German only; the English names are the API's own (lang=en)",
 	"api_address_objects":        "the platform reads what is mapped at an address in its own two OpenStreetMap statements, not through a view; its rows are asserted on their own (TestAnAddressFoldsOneDoorAndNamesWhatIsMappedAtIt)",
 	"api_address_nearest_door":   "the platform reads what is mapped at an address in its own two OpenStreetMap statements, not through a view; its rows are asserted on their own (TestAnAddressFoldsOneDoorAndNamesWhatIsMappedAtIt)",
+	"api_feeding_holdings":       "the families' holdings viafrei-database 0.9.0 keeps (#169), absent from the parity database; its rows are asserted equal to api_feeding's on a copy that keeps them (TestTheHoldingsCreditAsTheRowsDo)",
 	"api_location_land_area":     "the platform judges the Land and abroad from gazetteer points and an address scan; the Land areas' read is the API's own (#299), its rows asserted on their own (TestTheLandAndAbroadAreReadFromTheLandAreas)",
 }
 

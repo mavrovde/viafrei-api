@@ -14,13 +14,15 @@ import (
 // its object is there, and the read every release serves where it is not:
 // the stops' stored search fold (stops.search_fold, with its trigram
 // index; mcp #210, #211, #213) and the places' two-letter index
-// (contract_bigrams and its GIN index; mcp #196). They are read again after
+// (contract_bigrams and its GIN index; mcp #196), and the families each
+// dataset holds (control.family_holdings; #169). They are read again after
 // db.reference_versions_ttl, so a migration is taken without a restart.
 type schemaFacts struct {
 	// at is when the facts were read, in Unix nanoseconds; 0 never.
-	at      atomic.Int64
-	folded  atomic.Bool
-	bigrams atomic.Bool
+	at       atomic.Int64
+	folded   atomic.Bool
+	bigrams  atomic.Bool
+	holdings atomic.Bool
 }
 
 // The names viafrei-database 0.9.0 gives the objects (its migrations for
@@ -32,17 +34,20 @@ const (
 	stopsFoldIndex  = "public.stops_search_fold_trgm"
 	bigramsFunction = "public.contract_bigrams(text,text)"
 	bigramsIndex    = "public.osm_pois_bigrams_gin"
+	holdingsTable   = "control.family_holdings"
 )
 
 // schemaFactsRead reads whether the stops carry their stored search fold
 // with its trigram index, and whether the places' two-letter index is there
-// (its function and the index over it).
+// (its function and the index over it), and whether the families' holdings
+// are kept (their table; no index to wait for).
 var schemaFactsRead = named("api_schema_facts", `select
   exists (select from pg_attribute a
            where a.attrelid = to_regclass('public.stops') and a.attname = '`+stopsFoldColumn+`' and not a.attisdropped)
   and exists (select from pg_index i where i.indexrelid = to_regclass('`+stopsFoldIndex+`') and i.indisvalid and i.indisready),
   to_regprocedure('`+bigramsFunction+`') is not null
-  and exists (select from pg_index i where i.indexrelid = to_regclass('`+bigramsIndex+`') and i.indisvalid and i.indisready)`)
+  and exists (select from pg_index i where i.indexrelid = to_regclass('`+bigramsIndex+`') and i.indisvalid and i.indisready),
+  to_regclass('`+holdingsTable+`') is not null`)
 
 // readFacts reads the schema's facts in tx when the last read is older
 // than db.reference_versions_ttl.
@@ -51,13 +56,14 @@ func (s *Store) readFacts(ctx context.Context, tx pgx.Tx) error {
 	if at := s.facts.at.Load(); at != 0 && now.Sub(time.Unix(0, at)) < s.refs.ttl {
 		return nil
 	}
-	var folded, bigrams bool
-	if err := runRow(ctx, tx, schemaFactsRead).Scan(&folded, &bigrams); err != nil {
+	var folded, bigrams, holdings bool
+	if err := runRow(ctx, tx, schemaFactsRead).Scan(&folded, &bigrams, &holdings); err != nil {
 		return err
 	}
 	first := s.facts.at.Load() == 0
 	s.noteFact(first, &s.facts.folded, folded, "stops.search_fold", "api_stations_page_NN_folded, api_places_page_folded, api_lookup_eva_folded", "api_stations_page_NN, api_places_page, api_lookup_eva")
 	s.noteFact(first, &s.facts.bigrams, bigrams, "osm_pois_bigrams_gin", "api_poi_match_bigrams", "api_poi_match")
+	s.noteFact(first, &s.facts.holdings, holdings, holdingsTable, "api_feeding_holdings", "api_feeding")
 	s.facts.at.Store(now.UnixNano())
 	return nil
 }

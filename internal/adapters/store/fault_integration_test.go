@@ -395,6 +395,10 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 			_, err := s.Lookup(ctx, store.LookupStationEVA, town)
 			return err
 		},
+		"Feeding": func(ctx context.Context, s *store.Store) error {
+			_, err := store.FeedingRows(ctx, s)
+			return err
+		},
 	} {
 		t.Run("schema facts/"+name, func(t *testing.T) {
 			store.ForgetSchemaFacts(st)

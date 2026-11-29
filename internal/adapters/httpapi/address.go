@@ -43,11 +43,45 @@ type Address struct {
 	SourceFamily string   `json:"sourceFamily"`
 }
 
+// ListedAddress is an address of listAddresses: the address, what its
+// point was folded from and what is mapped at it (mcp #193).
+type ListedAddress struct {
+	Address
+	OSMType    string   `json:"osmType" enum:"node,way,relation" doc:"The OpenStreetMap object the point is: node (an address point), way or relation (an outline, usually the building; the point is its centre)."`
+	MergedFrom Merged   `json:"mergedFrom" doc:"The OpenStreetMap objects of this address folded into this one point: one door mapped more than once (street and number alike, postcode and town not contradicting, at most 150 m apart). A door mapped once has count 1 and spread 0."`
+	Objects    []Object `json:"objects" doc:"The named things OpenStreetMap maps at this address: those whose own tags carry it, then those with no house number of their own within 30 m whose nearest address it is; one name's rows folded. Empty, never null, when none."`
+}
+
+// Merged is what an address's point was folded from.
+type Merged struct {
+	Count   int           `json:"count" minimum:"1" doc:"How many OpenStreetMap objects were folded into the point."`
+	SpreadM int           `json:"spreadM" minimum:"0" doc:"The largest distance in metres of one of them from the point shown."`
+	Points  []MergedPoint `json:"points" doc:"Each object folded, the one shown included."`
+}
+
+// MergedPoint is one OpenStreetMap object an address point was folded from.
+type MergedPoint struct {
+	OSMType   string   `json:"osmType" enum:"node,way,relation" doc:"node, way or relation."`
+	Location  Position `json:"location"`
+	DistanceM int      `json:"distanceM" minimum:"0" doc:"Its distance in metres from the point shown."`
+}
+
+// Object is one named thing mapped at an address.
+type Object struct {
+	Name         string   `json:"name"`
+	AlsoNamed    []string `json:"alsoNamed" doc:"The other names its folded rows carry; empty when none."`
+	Kinds        []string `json:"kinds" doc:"Its OpenStreetMap kinds (key=value, such as building=house or office=ngo), in the order met."`
+	DistanceM    int      `json:"distanceM" minimum:"0" doc:"Its distance in metres from the nearest point of the address."`
+	OwnAddress   bool     `json:"ownAddress" doc:"Whether its own tags carry this address; false: it has no house number of its own and this is its nearest address."`
+	Location     Position `json:"location"`
+	SourceFamily string   `json:"sourceFamily"`
+}
+
 // AddressData is the data of listAddresses: the addresses, as the
 // platform's address search states them (no identifier, no reading of the
 // typed text: docs/parity.md).
 type AddressData struct {
-	Addresses []Address `json:"addresses"`
+	Addresses []ListedAddress `json:"addresses"`
 }
 
 // AddressEnvelope is the enveloped answer of listAddresses.
@@ -65,7 +99,7 @@ type AddressOutput struct {
 
 func registerAddress(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "An address"
-	op.Description = "The addresses OpenStreetMap maps for a typed street and house number in a postcode or a town, those in the postcode first. Needs the scope places."
+	op.Description = "The addresses OpenStreetMap maps for a typed street and house number in a postcode or a town, those in the postcode first; one door mapped more than once is one address (mergedFrom), and each names what is mapped at it (objects). Needs the scope places."
 	featureResponses(api, &op, "Not used by this operation.")
 	op.Extensions[counterpartExtension] = "address search"
 	huma.Register(api, op, func(ctx context.Context, in *AddressInput) (*AddressOutput, error) {
@@ -86,10 +120,19 @@ func registerAddress(api huma.API, s *server, op huma.Operation) {
 }
 
 func addressEnvelope(s *server, ctx context.Context, a features.AddressAnswer, q places.AddressQuery) AddressEnvelope {
-	data := AddressData{Addresses: make([]Address, len(a.Addresses))}
+	data := AddressData{Addresses: make([]ListedAddress, len(a.Addresses))}
 	for i, v := range a.Addresses {
-		data.Addresses[i] = Address{Street: v.Street, HouseNumber: v.HouseNumber, Postcode: v.Postcode, Place: v.Place, Land: v.Land,
-			Location: position(v.Location), DataAsOf: day(v.DataAsOf), SourceFamily: v.Family}
+		data.Addresses[i] = ListedAddress{Address: Address{Street: v.Street, HouseNumber: v.HouseNumber, Postcode: v.Postcode, Place: v.Place, Land: v.Land,
+			Location: position(v.Location), DataAsOf: day(v.DataAsOf), SourceFamily: v.Family}, OSMType: v.OSMType,
+			MergedFrom: Merged{Count: max(len(v.Points), 1), SpreadM: v.SpreadM, Points: make([]MergedPoint, len(v.Points))},
+			Objects:    make([]Object, len(v.Objects))}
+		for j, p := range v.Points {
+			data.Addresses[i].MergedFrom.Points[j] = MergedPoint{OSMType: p.OSMType, Location: position(p.Location), DistanceM: p.DistanceM}
+		}
+		for j, o := range v.Objects {
+			data.Addresses[i].Objects[j] = Object{Name: o.Name, AlsoNamed: o.AlsoNamed, Kinds: o.Kinds, DistanceM: o.DistanceM,
+				OwnAddress: o.OwnAddress, Location: position(o.Location), SourceFamily: o.Family}
+		}
 	}
 	return AddressEnvelope{Data: data,
 		Meta:  PagedMeta{DataMeta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Page: Page{Limit: q.Limit}},

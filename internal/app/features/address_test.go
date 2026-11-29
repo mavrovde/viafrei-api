@@ -33,7 +33,7 @@ func addressService(f *addressFake) *features.Service {
 func TestAddresses(t *testing.T) {
 	req.Covers(t, "SEC-030")
 	full := key("commercial", []access.Scope{"places"}, "f1")
-	a, err := addressService(&addressFake{v: []places.Address{{ID: "osm:node1", Family: "f1"}}}).Addresses(context.Background(), full, places.AddressQuery{Limit: 3})
+	a, err := addressService(&addressFake{v: []places.Address{{ID: "osm:node1", Family: "f1", Objects: []places.AddressObject{{Family: "f1"}}}}}).Addresses(context.Background(), full, places.AddressQuery{Limit: 3})
 	if err != nil || len(a.Addresses) != 1 || !a.Meta.At.Equal(now) {
 		t.Errorf("answer %+v %v", a, err)
 	}
@@ -41,8 +41,9 @@ func TestAddresses(t *testing.T) {
 		f    *addressFake
 		want error
 	}{
-		"read":       {&addressFake{err: errStore}, errStore},
-		"post-check": {&addressFake{v: []places.Address{{Family: "f2"}}}, features.ErrGateViolation},
+		"read":              {&addressFake{err: errStore}, errStore},
+		"post-check":        {&addressFake{v: []places.Address{{Family: "f2"}}}, features.ErrGateViolation},
+		"object post-check": {&addressFake{v: []places.Address{{Family: "f1", Objects: []places.AddressObject{{Family: "f2"}}}}}, features.ErrGateViolation},
 	} {
 		if _, err := addressService(c.f).Addresses(context.Background(), full, places.AddressQuery{Limit: 3}); !errors.Is(err, c.want) {
 			t.Errorf("%s: %v, want %v", name, err, c.want)

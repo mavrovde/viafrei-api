@@ -106,6 +106,16 @@ type Address struct {
 	// DistanceM is the distance from the position asked; nil when none was.
 	DistanceM *int
 	Family    string
+	// OSMType is the OpenStreetMap object the row is: node, way or
+	// relation (a way's or a relation's point is its outline's centre).
+	OSMType string
+	// Points are the objects one door mapped more than once was folded
+	// from (FoldAddresses), and SpreadM the largest distance of one from
+	// the point shown; one point, 0 m, for a door mapped once.
+	Points  []AddressPoint
+	SpreadM int
+	// Objects are the named things mapped at the address (ObjectsAt).
+	Objects []AddressObject
 }
 
 // The reaches of a description of a position, as on the platform: the

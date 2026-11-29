@@ -46,70 +46,6 @@
       }
     },
     "schemas": {
-      "Address": {
-        "additionalProperties": false,
-        "properties": {
-          "dataAsOf": {
-            "description": "The day of the OpenStreetMap extract (YYYY-MM-DD).",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "land": {
-            "description": "The Land; null when not known.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "location": {
-            "$ref": "#/components/schemas/Position"
-          },
-          "number": {
-            "description": "The house number; null when not mapped.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "place": {
-            "description": "The town; null when not mapped.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "postcode": {
-            "description": "The postcode; null when not mapped.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "sourceFamily": {
-            "type": "string"
-          },
-          "street": {
-            "description": "The street; null when not mapped.",
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "street",
-          "number",
-          "postcode",
-          "place",
-          "land",
-          "location",
-          "dataAsOf",
-          "sourceFamily"
-        ],
-        "type": "object"
-      },
       "AddressCoverage": {
         "additionalProperties": false,
         "properties": {
@@ -144,7 +80,7 @@
         "properties": {
           "addresses": {
             "items": {
-              "$ref": "#/components/schemas/Address"
+              "$ref": "#/components/schemas/ListedAddress"
             },
             "type": "array"
           }
@@ -3383,6 +3319,93 @@
         ],
         "type": "object"
       },
+      "ListedAddress": {
+        "additionalProperties": false,
+        "properties": {
+          "dataAsOf": {
+            "description": "The day of the OpenStreetMap extract (YYYY-MM-DD).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "land": {
+            "description": "The Land; null when not known.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "location": {
+            "$ref": "#/components/schemas/Position"
+          },
+          "mergedFrom": {
+            "$ref": "#/components/schemas/Merged",
+            "description": "The OpenStreetMap objects of this address folded into this one point: one door mapped more than once (street and number alike, postcode and town not contradicting, at most 150 m apart). A door mapped once has count 1 and spread 0."
+          },
+          "number": {
+            "description": "The house number; null when not mapped.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "objects": {
+            "description": "The named things OpenStreetMap maps at this address: those whose own tags carry it, then those with no house number of their own within 30 m whose nearest address it is; one name's rows folded. Empty, never null, when none.",
+            "items": {
+              "$ref": "#/components/schemas/Object"
+            },
+            "type": "array"
+          },
+          "osmType": {
+            "description": "The OpenStreetMap object the point is: node (an address point), way or relation (an outline, usually the building; the point is its centre).",
+            "enum": [
+              "node",
+              "way",
+              "relation"
+            ],
+            "type": "string"
+          },
+          "place": {
+            "description": "The town; null when not mapped.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "postcode": {
+            "description": "The postcode; null when not mapped.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceFamily": {
+            "type": "string"
+          },
+          "street": {
+            "description": "The street; null when not mapped.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "osmType",
+          "mergedFrom",
+          "objects",
+          "street",
+          "number",
+          "postcode",
+          "place",
+          "land",
+          "location",
+          "dataAsOf",
+          "sourceFamily"
+        ],
+        "type": "object"
+      },
       "LocationData": {
         "additionalProperties": false,
         "properties": {
@@ -4082,6 +4105,65 @@
           "distanceM",
           "sameZone",
           "sourceFamily"
+        ],
+        "type": "object"
+      },
+      "Merged": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "description": "How many OpenStreetMap objects were folded into the point.",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "points": {
+            "description": "Each object folded, the one shown included.",
+            "items": {
+              "$ref": "#/components/schemas/MergedPoint"
+            },
+            "type": "array"
+          },
+          "spreadM": {
+            "description": "The largest distance in metres of one of them from the point shown.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count",
+          "spreadM",
+          "points"
+        ],
+        "type": "object"
+      },
+      "MergedPoint": {
+        "additionalProperties": false,
+        "properties": {
+          "distanceM": {
+            "description": "Its distance in metres from the point shown.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Position"
+          },
+          "osmType": {
+            "description": "node, way or relation.",
+            "enum": [
+              "node",
+              "way",
+              "relation"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "osmType",
+          "location",
+          "distanceM"
         ],
         "type": "object"
       },
@@ -5984,6 +6066,54 @@
           "address",
           "location",
           "distanceM",
+          "sourceFamily"
+        ],
+        "type": "object"
+      },
+      "Object": {
+        "additionalProperties": false,
+        "properties": {
+          "alsoNamed": {
+            "description": "The other names its folded rows carry; empty when none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "distanceM": {
+            "description": "Its distance in metres from the nearest point of the address.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "kinds": {
+            "description": "Its OpenStreetMap kinds (key=value, such as building=house or office=ngo), in the order met.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Position"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ownAddress": {
+            "description": "Whether its own tags carry this address; false: it has no house number of its own and this is its nearest address.",
+            "type": "boolean"
+          },
+          "sourceFamily": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "alsoNamed",
+          "kinds",
+          "distanceM",
+          "ownAddress",
+          "location",
           "sourceFamily"
         ],
         "type": "object"
@@ -12704,7 +12834,7 @@
     },
     "/v1/addresses": {
       "get": {
-        "description": "The addresses OpenStreetMap maps for a typed street and house number in a postcode or a town, those in the postcode first. Needs the scope places.",
+        "description": "The addresses OpenStreetMap maps for a typed street and house number in a postcode or a town, those in the postcode first; one door mapped more than once is one address (mergedFrom), and each names what is mapped at it (objects). Needs the scope places.",
         "operationId": "listAddresses",
         "parameters": [
           {

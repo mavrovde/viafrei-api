@@ -33,7 +33,7 @@ var allowedReads = []*regexp.Regexp{
 	regexp.MustCompile(`(?i)\b(?:[a-z_][a-z0-9_]*\.)?(?:raw|payload)(?:\s*(?:->>?|#>>?)\s*'[^']*')+`),
 	regexp.MustCompile(`(?i)\b(?:[a-z_][a-z0-9_]*\.)?(?:raw|payload)\s+is\s+(?:not\s+)?null\b`),
 	regexp.MustCompile(`(?i)\b[a-z_][a-z0-9_]*\.raw_hash\s*=\s*[a-z_][a-z0-9_]*\.raw_hash\b`),
-	regexp.MustCompile(`(?i)\bcontrol\.(?:data_status|family_holdings)\b`),
+	regexp.MustCompile(`(?i)\bcontrol\.(?:data_status|family_holdings|family_holdings_datasets)\b`),
 }
 
 // refusals names what of refusedReads the text sql reads.

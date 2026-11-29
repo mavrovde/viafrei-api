@@ -51,19 +51,6 @@ func FeedingRows(ctx context.Context, s *Store) ([]string, error) {
 // and from control.family_holdings.
 func FeedingTexts() (rows, holdings string) { return feedingRead.SQL, feedingHoldings.SQL }
 
-// HoldingsFill fills control.family_holdings from the rows of each dataset
-// (datasetRows), as the database's own refresh of them would.
-func HoldingsFill() string {
-	parts := []string{}
-	for _, d := range slices.Sorted(maps.Keys(datasetRows)) {
-		parts = append(parts, `select '`+string(d)+`'::text d, r.family, r.ruled from (
-`+datasetRows[d]+`) r(family, ruled)`)
-	}
-	return `insert into control.family_holdings (dataset, source_ref, ruled, checked_at)
-select distinct r.d, r.family, r.ruled, now() from (
-` + strings.Join(parts, "\nunion all\n") + `) r where r.family is not null`
-}
-
 // WithWarm replaces the warm-up of a trial read.
 func (s *Store) WithWarm(f func(context.Context) (Warmth, error)) *Store { s.warm = f; return s }
 

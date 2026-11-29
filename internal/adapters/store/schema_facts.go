@@ -23,6 +23,10 @@ type schemaFacts struct {
 	folded   atomic.Bool
 	bigrams  atomic.Bool
 	holdings atomic.Bool
+	// holdingsParts are the holdings' parts last read (table, grant,
+	// counts, one bit each), so a change of why they are not taken is
+	// logged once.
+	holdingsParts atomic.Int32
 }
 
 // The names viafrei-database 0.9.0 gives the objects (its migrations for
@@ -35,19 +39,29 @@ const (
 	bigramsFunction = "public.contract_bigrams(text,text)"
 	bigramsIndex    = "public.osm_pois_bigrams_gin"
 	holdingsTable   = "control.family_holdings"
+	holdingsCounted = "control.family_holdings_datasets"
 )
 
 // schemaFactsRead reads whether the stops carry their stored search fold
 // with its trigram index, and whether the places' two-letter index is there
 // (its function and the index over it), and whether the families' holdings
-// are kept (their table; no index to wait for).
+// are kept and the reader may read them: the holdings and when each
+// dataset was counted (its checked_at), each granted to the reader (no
+// index to wait for). Each part of the holdings is read on its own, so a
+// missing grant is told apart from a missing table.
 var schemaFactsRead = named("api_schema_facts", `select
   exists (select from pg_attribute a
            where a.attrelid = to_regclass('public.stops') and a.attname = '`+stopsFoldColumn+`' and not a.attisdropped)
   and exists (select from pg_index i where i.indexrelid = to_regclass('`+stopsFoldIndex+`') and i.indisvalid and i.indisready),
   to_regprocedure('`+bigramsFunction+`') is not null
   and exists (select from pg_index i where i.indexrelid = to_regclass('`+bigramsIndex+`') and i.indisvalid and i.indisready),
-  to_regclass('`+holdingsTable+`') is not null`)
+  to_regclass('`+holdingsTable+`') is not null and to_regclass('`+holdingsCounted+`') is not null,
+  coalesce(has_table_privilege(to_regclass('`+holdingsTable+`'), 'select'), false),
+  case when exists (select from pg_attribute a
+                     where a.attrelid = to_regclass('`+holdingsCounted+`') and a.attname = 'checked_at' and not a.attisdropped)
+       then has_column_privilege(to_regclass('`+holdingsCounted+`'), 'dataset', 'select')
+            and has_column_privilege(to_regclass('`+holdingsCounted+`'), 'checked_at', 'select')
+       else false end`)
 
 // readFacts reads the schema's facts in tx when the last read is older
 // than db.reference_versions_ttl.
@@ -56,16 +70,30 @@ func (s *Store) readFacts(ctx context.Context, tx pgx.Tx) error {
 	if at := s.facts.at.Load(); at != 0 && now.Sub(time.Unix(0, at)) < s.refs.ttl {
 		return nil
 	}
-	var folded, bigrams, holdings bool
-	if err := runRow(ctx, tx, schemaFactsRead).Scan(&folded, &bigrams, &holdings); err != nil {
+	var folded, bigrams, kept, granted, counted bool
+	if err := runRow(ctx, tx, schemaFactsRead).Scan(&folded, &bigrams, &kept, &granted, &counted); err != nil {
 		return err
 	}
 	first := s.facts.at.Load() == 0
 	s.noteFact(first, &s.facts.folded, folded, "stops.search_fold", "api_stations_page_NN_folded, api_places_page_folded, api_lookup_eva_folded", "api_stations_page_NN, api_places_page, api_lookup_eva")
 	s.noteFact(first, &s.facts.bigrams, bigrams, "osm_pois_bigrams_gin", "api_poi_match_bigrams", "api_poi_match")
+	holdings := kept && granted && counted
 	s.noteFact(first, &s.facts.holdings, holdings, holdingsTable, "api_feeding_holdings", "api_feeding")
+	parts := bit(kept) | bit(granted)<<1 | bit(counted)<<2
+	if was := s.facts.holdingsParts.Swap(parts); (first || was != parts) && kept && !holdings {
+		s.log.Warn("store: the families' holdings are kept but not read: the reader may not read them, or no dataset states when it was counted; the credits are read from the rows",
+			"holdings_granted", granted, "checked_at_readable", counted)
+	}
 	s.facts.at.Store(now.UnixNano())
 	return nil
+}
+
+// bit is 1 for true.
+func bit(b bool) int32 {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 // noteFact keeps a schema fact's new value and logs, at its first read and

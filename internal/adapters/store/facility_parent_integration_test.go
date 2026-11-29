@@ -210,3 +210,35 @@ func TestPlatformsOfTheEVANumbers(t *testing.T) {
 		t.Errorf("another family: %+v %v", rows, err)
 	}
 }
+
+// #191 A2: the spellings a person types of Frankfurt's and Köln's main
+// stations, asked at limit 1 as the MCP server's train board asks, answer
+// the station of the EVA number, on rows as the timetable and the DB
+// station register store them: a stop of the same name with no EVA number
+// (a lower id) beside each station. "Frankfurt Hbf" and "Frankfurt
+// Hauptbahnhof" name no stop of the timetable; they answer through the
+// stations of the town "Frankfurt am Main" (stationsInTown), on the
+// gazetteer this fixture does not hold: read on prod (8000105, 2026-11-29).
+func TestTheMainStationsAnswerEverySpelling(t *testing.T) {
+	st, _ := private(t,
+		`insert into public.stops (gtfs_feed_key, id, name, geom, location_type)
+		 values (1, '000010900302', 'Frankfurt (Main) Hauptbahnhof', vf_test.point(null), 0),
+		        (1, 'de:06412:10', 'Frankfurt (Main) Hauptbahnhof', vf_test.point(null), 1),
+		        (1, '000000811201', 'Köln Hbf', vf_test.point(null), 0),
+		        (1, 'de:05315:11201', 'Köln Hbf', vf_test.point(null), 1) on conflict do nothing`,
+		`insert into public.db_stations (station_no, name, content_hash, first_seen_at, last_seen_at, updated_at, ifopt, source_id, eva_no)
+		 values ('1866', 'Frankfurt (Main) Hbf', 'test', now(), now(), now(), 'de:06412:10', 'db_stada', '8000105'),
+		        ('3320', 'Köln Hbf', 'test', now(), now(), now(), 'de:05315:11201', 'db_stada', '8000207')`)
+	fams := families(t, st, "transit")
+	for text, eva := range map[string]string{
+		"Frankfurt(Main)Hbf": "8000105", "Frankfurt (Main) Hbf": "8000105", "Frankfurt am Main Hauptbahnhof": "8000105",
+		"Köln Hbf": "8000207", "Koeln Hbf": "8000207", "Köln Hauptbahnhof": "8000207",
+	} {
+		for _, railway := range []bool{false, true} {
+			got, _, err := st.Stations(bounded(t), transit.Query{Text: text, Limit: 1, Railway: railway}, fams)
+			if err != nil || len(got) != 1 || got[0].EVA == nil || *got[0].EVA != eva {
+				t.Errorf("%q (railway %v): %+v, %v", text, railway, got, err)
+			}
+		}
+	}
+}

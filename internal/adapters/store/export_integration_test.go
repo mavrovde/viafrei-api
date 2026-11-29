@@ -22,6 +22,12 @@ import (
 // part-way.
 func (s *Store) HoldJunctionRead(hold func()) { s.landsRead = hold }
 
+// StopsFolded reports what s last read of the stops' stored fold.
+func StopsFolded(s *Store) bool { return s.facts.folded.Load() }
+
+// ForgetSchemaFacts makes s read the schema's facts again on its next read.
+func ForgetSchemaFacts(s *Store) { s.facts.at.Store(0) }
+
 // WithWarm replaces the warm-up of a trial read.
 func (s *Store) WithWarm(f func(context.Context) error) *Store { s.warm = f; return s }
 
@@ -211,6 +217,7 @@ var parity = flag.Bool("parity", false, "compare every named statement with the 
 // noPlatformRead are the named statements the platform has no statement
 // of, so none to compare with, each with its reason.
 var noPlatformRead = map[string]string{
+	"api_schema_facts":           "the API's own read of the database's schema, of which reads it takes (stops.search_fold); it answers no question",
 	"api_register_probe":         "the API's own probe of the row versions its register cache is read from; it answers no question",
 	"api_charging_feed_register": "the platform holds the charging feed register as code, not as a table it reads",
 	"api_stop_stations":          "the platform's route lists a station page's stops from the page, not the station pages around a stop; its rows are asserted on their own (TestStopStationIsTheStationThatListsIt)",
@@ -235,6 +242,11 @@ func ParityOn() bool { return *parity }
 func EnableParity() {
 	beside = func(ctx context.Context, tx pgx.Tx, s stmt, args []any) {
 		legacy, ok := legacyReads[s.Name]
+		if !ok {
+			// A twin over the stops' stored fold (foldedStops) answers as
+			// the statement it twins.
+			legacy, ok = legacyReads[strings.TrimSuffix(s.Name, "_folded")]
+		}
 		if !ok && noPlatformRead[s.Name] != "" {
 			return
 		}

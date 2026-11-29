@@ -263,7 +263,10 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 			_, err := s.Junctions(ctx, places.NearbyQuery{At: berlin, RadiusM: 50000, Limit: 5}, every)
 			return err
 		},
+		// The schema's facts forgotten, so each read reads them again, a
+		// statement that fails the read too.
 		"Places": func(ctx context.Context, s *store.Store) error {
+			store.ForgetSchemaFacts(s)
 			_, _, err := s.Places(ctx, places.Query{Text: "a", Limit: 5}, every, every, every)
 			return err
 		},
@@ -272,7 +275,13 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 			return err
 		},
 		"Station": func(ctx context.Context, s *store.Store) error { _, err := s.Station(ctx, station, every); return err },
+		"Station EVA": func(ctx context.Context, s *store.Store) error {
+			store.ForgetSchemaFacts(s)
+			_, err := s.Lookup(ctx, store.LookupStationEVA, "Berlin")
+			return err
+		},
 		"Stations": func(ctx context.Context, s *store.Store) error {
+			store.ForgetSchemaFacts(s)
 			_, _, err := s.Stations(ctx, transit.Query{Text: "a", Limit: 5}, every)
 			return err
 		},

@@ -103,8 +103,11 @@ func (s *Store) Station(ctx context.Context, id string, families []string) (tran
 // optional ran past 15 s on prod under its generic plan, where the asked
 // plan took 7 ms. Every shape takes all ten parameters (the unused ones in
 // a CTE the planner drops), so a caller sends the same arguments to each.
-var stationsPage = func() map[stationShape]stmt {
-	out := map[stationShape]stmt{}
+//
+// Each shape has a twin of the same text over the stops' stored search fold
+// (stationsPageFolded, foldedStops), read where the database carries it.
+var stationsPage, stationsPageFolded = func() (map[stationShape]stmt, map[stationShape]stmt) {
+	out, folded := map[stationShape]stmt{}, map[stationShape]stmt{}
 	for m := range stationShape(1 << 5) {
 		where := ""
 		staged := m&shapeText != 0 && m&shapeNear == 0
@@ -178,14 +181,16 @@ arms as (select 0 o, f.stop_place_id, f.name, f.dist from first f union all sele
 ` + keyedPage("arms", "k.o, k.dist, k.name", "$6")
 			}
 		}
-		out[m] = namedOpaque(fmt.Sprintf("api_stations_page_%02d", m), `
+		text := `
 with args as (select $1::text[], $2::double precision, $3::double precision, $4::text, $5::double precision, $6::bigint, $7::text, $8::boolean, $9::text, $10::text[]),
 here as (
   select case when $2::double precision is null then null
-              else st_setsrid(st_makepoint($3::double precision, $2::double precision), 4326)::geography end g)`+body,
-			"text[]", "double precision", "double precision", "text", "double precision", "bigint", "text", "boolean", "text", "text[]")
+              else st_setsrid(st_makepoint($3::double precision, $2::double precision), 4326)::geography end g)` + body
+		types := []string{"text[]", "double precision", "double precision", "text", "double precision", "bigint", "text", "boolean", "text", "text[]"}
+		out[m] = namedOpaque(fmt.Sprintf("api_stations_page_%02d", m), text, types...)
+		folded[m] = namedOpaque(fmt.Sprintf("api_stations_page_%02d_folded", m), foldedStops(text), types...)
 	}
-	return out
+	return out, folded
 }()
 
 // spellingsOf are the main-station spellings of a text, none as an empty
@@ -420,7 +425,12 @@ func (s *Store) Stations(ctx context.Context, q transit.Query, families []string
 	}
 	out, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]transit.Station, error) {
 		text := transit.Fold(q.Text)
-		rows, _ := run(ctx, tx, stationsPage[shapeOf(q, text)], families, lat, lon, text, q.RadiusM, q.Limit+1, q.Code, q.Railway, q.Area, stationSpellingsOf(q.Text))
+		shape := shapeOf(q, text)
+		page, err := s.pick(ctx, tx, stationsPage[shape], stationsPageFolded[shape])
+		if err != nil {
+			return nil, err
+		}
+		rows, _ := run(ctx, tx, page, families, lat, lon, text, q.RadiusM, q.Limit+1, q.Code, q.Railway, q.Area, stationSpellingsOf(q.Text))
 		return pgx.CollectRows(rows, stationRow)
 	})
 	if err == nil && len(out) == 0 && q.Code == "" && q.Area == "" {

@@ -16,9 +16,12 @@ import (
 var legacyReads = map[string]string{
 	// The main-station spellings ($11) are carried from the platform's
 	// station search on purpose (#526): "Berlin Hbf" finds "S+U Berlin
-	// Hauptbahnhof"; empty, the statement reads as the view did.
+	// Hauptbahnhof"; empty, the statement reads as the view did. The Land
+	// or Kreis ($12, mcp #291) the view did not know: it is taken and not
+	// read, so a parity case asks none.
 	"api_places_page": `
-with here as (
+with region as (select $12::text r),
+here as (
   select case when $4::float8 is null then null
               else st_setsrid(st_makepoint($5::float8, $4::float8), 4326)::geography end g),
 hit as (

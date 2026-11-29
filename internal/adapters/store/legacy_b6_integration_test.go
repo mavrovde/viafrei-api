@@ -35,10 +35,17 @@ sites as (
          row_number() over (order by n.d, n.source_ref, n.origin_key) rn
   from near n
   order by rn
-  limit $7)
+  limit $7),
+total as (
+  select count(*)::int n
+  from contract.charging_site c, here
+  where c.withdrawn_at is null
+    and (c.source_ref = any($3)) is true
+    and ` + permitted("c") + `
+    and st_dwithin(c.location::geography, here.g, $4))
 select s.site_id, s.source_ref, s.name, s.operator_name, s.access, s.lat, s.lon, s.dist,
        p.point_id, p.current_kind, p.power_max_kw::float8, o.availability, o.observed_at, o.source_ref,
-       nx.next_at
+       nx.next_at, (select t.n from total t)
 from sites s
 left join contract.charge_point p on p.site_id = s.site_id and ` + pointFilter + ` and ` + permitted("p") + `
 left join lateral (

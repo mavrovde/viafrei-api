@@ -48,6 +48,8 @@ type fake struct {
 	provErrOnCall                        int
 	sites                                []energy.Site
 	inRadius                             int
+	nearCount                            *int
+	inRadiusCalls                        int
 	inRadiusErr                          error
 	gotInRadius                          *energy.Query
 	parks                                []parking.Site
@@ -126,17 +128,18 @@ func (f *fake) Provenance(_ context.Context, fams []string, lang string) ([]prov
 	return out, nil
 }
 
-func (f *fake) ChargingNear(ctx context.Context, _ energy.Query, fams []string, at time.Time) ([]energy.Site, bool, *time.Time, error) {
+func (f *fake) ChargingNear(ctx context.Context, _ energy.Query, fams []string, at time.Time) ([]energy.Site, bool, *time.Time, *int, error) {
 	f.gotFamilies, f.gotNow = fams, at
 	if f.chDelay {
 		<-ctx.Done()
-		return nil, false, nil, ctx.Err()
+		return nil, false, nil, nil, ctx.Err()
 	}
-	return slices.Clone(f.sites), true, f.next, f.chErr
+	return slices.Clone(f.sites), true, f.next, f.nearCount, f.chErr
 }
 
 func (f *fake) ChargingInRadius(_ context.Context, q energy.Query, fams []string) (int, error) {
 	f.gotInRadius = &q
+	f.inRadiusCalls++
 	return f.inRadius, f.inRadiusErr
 }
 
@@ -260,6 +263,12 @@ func TestAnEmptyChargingAnswerCountsTheSitesOfItsCircle(t *testing.T) {
 	f = &fake{inRadiusErr: errStore}
 	if _, err = service(f, nil).Charging(ctx, key("commercial", allScopes, everything...), q); !errors.Is(err, errStore) {
 		t.Errorf("a failed count: %v", err)
+	}
+	// The list's statement carried the count: no read apart.
+	carried := 41
+	f = &fake{sites: []energy.Site{site("e1")}, nearCount: &carried, inRadiusErr: errStore}
+	if a, err = service(f, nil).Charging(ctx, key("commercial", allScopes, everything...), q); err != nil || a.InRadiusAll != 41 || a.InRadius != nil || f.inRadiusCalls != 0 {
+		t.Errorf("carried: %d, in radius %v, %d counts apart, %v", a.InRadiusAll, a.InRadius, f.inRadiusCalls, err)
 	}
 }
 

@@ -87,7 +87,9 @@ var termsHeld = `array_remove(array[
 // minimum power only those of at least that power) and their last
 // availability report from the same families. next is the earliest report
 // of those points dated after now, when one is: the answer changes then.
-func (s *Store) ChargingNear(ctx context.Context, q energy.Query, families []string, now time.Time) (sites []energy.Site, more bool, next *time.Time, err error) {
+// inRadius is ChargingInRadius's count of q, carried on the same statement
+// (mcp #292); nil when the read listed no site, as no row carried it.
+func (s *Store) ChargingNear(ctx context.Context, q energy.Query, families []string, now time.Time) (sites []energy.Site, more bool, next *time.Time, inRadius *int, err error) {
 	var accessCodes []string
 	for _, a := range q.Access.Codes() {
 		accessCodes = append(accessCodes, string(a))
@@ -109,6 +111,7 @@ func (s *Store) ChargingNear(ctx context.Context, q energy.Query, families []str
 		site  energy.Site
 		point *energy.ChargePoint
 		next  *time.Time
+		total int
 	}
 	rows, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]row, error) {
 		// One statement: the sites (one more than the limit, to tell whether
@@ -131,7 +134,7 @@ func (s *Store) ChargingNear(ctx context.Context, q energy.Query, families []str
 			)
 			err := r.Scan(&v.site.ID, &v.site.Family, &v.site.Name, &v.site.Operator, &access,
 				&v.site.Location.Lat, &v.site.Location.Lon, &v.site.DistanceM,
-				&pointID, &current, &power, &state, &observed, &family, &v.next)
+				&pointID, &current, &power, &state, &observed, &family, &v.next, &v.total)
 			v.site.Access = energy.MapAccess(access)
 			if pointID != nil {
 				v.point = &energy.ChargePoint{ID: *pointID, Current: energy.MapCurrent(current), MaxPowerKw: power}
@@ -142,7 +145,10 @@ func (s *Store) ChargingNear(ctx context.Context, q energy.Query, families []str
 			return v, err
 		})
 	})
-	for _, r := range rows {
+	for i, r := range rows {
+		if i == 0 {
+			inRadius = &r.total
+		}
 		if len(sites) == 0 || sites[len(sites)-1].ID != r.site.ID {
 			if len(sites) == q.Limit {
 				// The one site past the limit only tells that there are more.
@@ -161,7 +167,7 @@ func (s *Store) ChargingNear(ctx context.Context, q energy.Query, families []str
 		t := next.UTC()
 		next = &t
 	}
-	return sites, more, next, err
+	return sites, more, next, inRadius, err
 }
 
 // ChargingInRadius counts the sites of families within q's radius of q's
@@ -546,10 +552,15 @@ sites as (
          row_number() over (order by n.d, n.source_ref, n.origin_key) rn
   from near n
   order by rn
-  limit $7)
+  limit $7),
+total as (
+  select count(*)::int n
+  from ` + chargingSiteRows + ` c, here
+  where (c.source_feed = any((` + ruledFamilies("$3") + `)::text[])) is true
+    and st_dwithin(c.geom, here.g, $4))
 select s.site_id, s.source_ref, s.name, s.operator_name, s.access, s.lat, s.lon, s.dist,
        p.point_id, p.current_kind, p.power_max_kw::float8, o.availability, o.observed_at, o.source_ref,
-       nx.next_at
+       nx.next_at, (select t.n from total t)
 from sites s
 left join ` + chargePointRows + ` p on p.source_feed = s.source_ref and p.raw_site = s.origin_key and ` + pointFilter + `
 left join lateral (

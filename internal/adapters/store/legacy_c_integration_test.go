@@ -249,18 +249,38 @@ var legacyOpaque = regexp.MustCompile(`\(\(select (\$[0-9]+)::[a-z0-9_ \[\]]+\):
 // while that sweep is under 30 minutes old (today's motorway read): the
 // view keeps each road and kind's newest sweep of the last day, so its
 // Autobahn rows are kept only at their road's newest sweep, from the sweeps.
-const legacyTrafficEvents = `(select e.* from contract.traffic_event e
+//
+// The columns the view never had, the start a situation is shown with and
+// a closure's scope (added in this API: 2964053f, mcp #289), are taken from
+// today's read of the same situation at the statement's clock at, so the
+// frozen read compares every column the view has.
+func legacyTrafficEvents(at string) string {
+	return `(select e.*, n.shown_from, n.closure_scope from contract.traffic_event e
+  left join ` + trafficEvents("", at) + ` n on n.event_id = e.event_id
   where e.event_id not like 'autobahn:%'
      or (e.recorded_at > now() - interval '30 minutes'
          and e.recorded_at = (select max(s.observed_at) from autobahn_sweeps s
                               where s.road = e.road_ref and s.kind = any(array['warning', 'roadworks', 'closure', 'closure_entry_exit']))))`
+}
 
 // legacyEvents is the named statement name as the view statement read it:
 // its parameters plain, its situations the read contract's.
 func legacyEvents(name string) string {
 	sql := legacyOpaque.ReplaceAllString(namedStmts[name].SQL, "$1")
+	// Each match is marked first and expanded after, so the frozen
+	// situations' own read of today's (legacyTrafficEvents) is not matched
+	// again.
+	var marks []string
 	for _, in := range []string{"$3", "$8", ""} {
-		sql = strings.ReplaceAll(sql, trafficEvents(in), legacyTrafficEvents)
+		for _, at := range []string{"$2::timestamptz", "$3::timestamptz", "$5::timestamptz"} {
+			if strings.Contains(sql, trafficEvents(in, at)) {
+				sql = strings.ReplaceAll(sql, trafficEvents(in, at), fmt.Sprintf("{{legacy %d}}", len(marks)))
+				marks = append(marks, at)
+			}
+		}
+	}
+	for i, at := range marks {
+		sql = strings.ReplaceAll(sql, fmt.Sprintf("{{legacy %d}}", i), legacyTrafficEvents(at))
 	}
 	return sql
 }

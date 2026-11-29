@@ -197,7 +197,18 @@ const trafficShownFrom = `coalesce(case when e.valid_windows is not null and not
 // situation was written (land_code); an Autobahn row written before the
 // column was stored has none, and its Land is looked up by the same rule.
 // Without in, the Land is not read.
-func trafficEvents(in string) string {
+//
+// at is the read's clock, as the statement spells it ($2::timestamptz,
+// say): the newest sweep's 30 minutes, whether an Autobahn message is in
+// force and the start a message is shown with are judged at it, as the
+// rest of the statement is, not at the server's clock (now()).
+func trafficEvents(in, at string) string {
+	return strings.ReplaceAll(trafficEventsNow(in), "now()", at)
+}
+
+// trafficEventsNow is trafficEvents at the server's clock, now(), the one
+// word trafficEvents puts the read's clock for.
+func trafficEventsNow(in string) string {
 	state, landA, landR := `null::text state_code, null::text placement_source_ref`, `null::text`, `null::text`
 	inLand, inLandRE := ``, ``
 	if in != "" {
@@ -304,8 +315,8 @@ const eventRulePerRow = `left join lateral (select k.excluded, k.audience, k.dis
 // no rule and is left out by the statement's own filter on $1. On prod the
 // rule match per situation was most of the motorway list's and the lamps'
 // time (thousands of situations, a regular expression test each).
-func trafficEventsOf(in string) string {
-	return strings.Replace(trafficEvents(in), eventRulePerRow, rulesOfFamilies("b.source_ref"), 1)
+func trafficEventsOf(in, at string) string {
+	return strings.Replace(trafficEvents(in, at), eventRulePerRow, rulesOfFamilies("b.source_ref"), 1)
 }
 
 // trafficEventsOnRoads is trafficEventsOf for the situations of the roads
@@ -313,8 +324,8 @@ func trafficEventsOf(in string) string {
 // of those roads before it builds a situation, so a count over a few roads
 // does not build every situation in the country (mcp #289 A8). A motorway's
 // newest sweep is per road, so keeping its roads first changes none.
-func trafficEventsOnRoads(in string) string {
-	out := trafficEventsOf("")
+func trafficEventsOnRoads(in, at string) string {
+	out := trafficEventsOf("", at)
 	for _, r := range [][2]string{
 		{`where s.kind = any(array['warning', 'roadworks', 'closure', 'closure_entry_exit'])) x`,
 			`where s.kind = any(array['warning', 'roadworks', 'closure', 'closure_entry_exit'])
@@ -358,6 +369,14 @@ func messagesSelect(in string) string {
 // traffic message states validity windows, within one of them. A closure
 // published for a later night is listed and gives the lamp no reason
 // before its window opens.
+//
+// A traffic message's in_force is true, as the read contract's situations
+// state it, and its start and windows are judged here at $2; the lamp does
+// not read road_event_in_force, the road status's rule of a plan entry
+// (motorway_sql.go, planInForce): that rule reads the validity a plan
+// entry's payload states, which the situations the lamp aggregates do not
+// carry, and the parity tests hold the lamp to the read contract's
+// situations.
 const messagesAgg = `jsonb_agg(distinct jsonb_build_object('r', e.record_class, 'k', e.event_kind, 'h', e.headline,
                                          's', e.subtitle, 't', e.description, 'p', e.place_text,
                                          'b', coalesce(e.is_blocked, false), 'y', e.traffic_type,
@@ -367,7 +386,7 @@ const messagesAgg = `jsonb_agg(distinct jsonb_build_object('r', e.record_class, 
 // messagesFrom reads the situations of the families $1 that have not ended
 // at $2, with their Land when they may lie in the Land in (trafficEvents).
 func messagesFrom(in string) string {
-	return `from ` + trafficEventsOf(in) + ` e
+	return `from ` + trafficEventsOf(in, "$2::timestamptz") + ` e
 cross join lateral (select e.valid_from, e.valid_to,
                            (select min(b.at) from unnest(e.valid_windows) w(r)
                             cross join lateral (values (lower(w.r)), (upper(w.r))) b(at) where b.at > $2) window_change) x
@@ -561,7 +580,7 @@ type scope struct {
 // stored class, $3 now.
 var coveringSelect = opaqueNamed("api_road_covering", `select coalesce(array_agg(f order by f), '{}')
 from unnest($1::text[]) f
-where exists (select 1 from `+trafficEvents("")+` e
+where exists (select 1 from `+trafficEvents("", "$3::timestamptz")+` e
               where e.source_ref = f and e.withdrawn_at is null and e.road_class = $2
                 and (e.valid_to is null or e.valid_to > $3)
                 and `+eventPermitted+`)`, "text[]", "text", "timestamptz")
@@ -813,7 +832,7 @@ line as (
   from parts group by road_ref),
 answering as (
   select `+eventRow+`, line.km road_km, line.total road_total
-  from `+trafficEventsOf("")+` e left join line on true
+  from `+trafficEventsOf("", "$2::timestamptz")+` e left join line on true
   where `+situationFilter(12)+`
     and ($15 or exists (select 1 from road))
     and `+fmt.Sprintf(canonicalRef, "e.road_ref")+` = $8
@@ -845,7 +864,7 @@ limit $11 offset $14`,
 with here as (select st_setsrid(st_makepoint($9, $8), 4326)::geography g),
 answering as (
   select `+eventRow+`, round(st_distance(e.location::geography, here.g))::int dist
-  from `+trafficEventsOf("")+` e, here
+  from `+trafficEventsOf("", "$2::timestamptz")+` e, here
   where `+situationFilter(15)+`
     and e.location is not null
     and st_dwithin(e.location::geography, here.g, $10)
@@ -859,7 +878,7 @@ limit $14 offset $17`,
 	situationsInStateList = opaqueNamed("api_state_situations", `
 with answering as (
   select `+eventRow+`
-  from `+trafficEventsOf("$8")+` e
+  from `+trafficEventsOf("$8", "$2::timestamptz")+` e
   where `+situationFilter(13)+`
     and ($8 = 'de' or e.state_code = $8)
     and (e.road_class = any($9) or ($10 and not e.road_class = any($11))))
@@ -869,7 +888,7 @@ select `+situationColumns+`, null::float8, null::int,
           where road_ref is not null group by 1) c),
        (select coalesce(jsonb_object_agg(k.road, k.n), '{}') from (
           select `+fmt.Sprintf(canonicalRef, "e.road_ref")+` road, count(*)::int n
-          from `+trafficEventsOnRoads(listedRoads)+` e
+          from `+trafficEventsOnRoads(listedRoads, "$2::timestamptz")+` e
           where $8 <> 'de' and `+situationFilter(13)+`
             and e.road_ref is not null and `+fmt.Sprintf(canonicalRef, "e.road_ref")+` = any(`+listedRoads+`)
             and (e.road_class = any($9) or ($10 and not e.road_class = any($11)))
@@ -896,7 +915,7 @@ var (
 	// placedInState are the families that placed the Land's situations in
 	// it (over the messages' arguments), none for de.
 	placedInState = opaqueNamed("api_state_placed", `select coalesce(array_agg(distinct e.placement_source_ref order by e.placement_source_ref) filter (where e.placement_source_ref is not null), '{}')
-from `+trafficEventsOf("$3")+` e
+from `+trafficEventsOf("$3", "$2::timestamptz")+` e
 where $3 <> 'de' and e.state_code = $3 and e.withdrawn_at is null and e.source_ref = any($1)
   and `+eventPermitted+` and (e.valid_to is null or e.valid_to > $2)`, "text[]", "timestamptz", "text")
 )
@@ -905,7 +924,7 @@ where $3 <> 'de' and e.state_code = $3 and e.withdrawn_at is null and e.source_r
 // active or ended after $3.
 var situationByID = opaqueNamed("api_situation", `
 select `+situationColumns+`, null::float8, null::int
-from `+trafficEvents("")+` e
+from `+trafficEvents("", "$3::timestamptz")+` e
 where e.event_id = $1 and e.withdrawn_at is null and e.source_ref = any($2)
   and `+eventPermitted+`
   and (e.valid_to is null or e.valid_to > $3)`, "text", "text[]", "timestamptz")

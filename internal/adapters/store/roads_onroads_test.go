@@ -9,7 +9,7 @@ import (
 // messages each keep only the roads asked before a situation is built, so
 // a count over a Land's roads anywhere reads no other road (mcp #289 A8).
 func TestEachBranchKeepsOnlyTheRoadsAsked(t *testing.T) {
-	got := trafficEventsOnRoads("$99")
+	got := trafficEventsOnRoads("$99", "$2::timestamptz")
 	for _, want := range []string{
 		"upper(replace(s.road, ' ', '')) = any($99)) x",
 		"where e.deleted_at is null and upper(replace(e.road_number, ' ', '')) = any($99))",

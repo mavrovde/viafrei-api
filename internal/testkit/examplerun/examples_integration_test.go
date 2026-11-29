@@ -288,7 +288,10 @@ func equalJSON(a, b []byte) bool {
 
 // TestExamplesRunAgainstFixtures: every example's request is answered with
 // its documented status and exactly its documented body, and every operation
-// of the document has an example that was run (DX-003).
+// of the document has an example that was run (DX-003). Each example is a
+// test of its own, so the bound on one test (TST-012) judges one request,
+// not the whole set; they run one after the other, as the refresh examples
+// record into one shared store and fake refresher.
 func TestExamplesRunAgainstFixtures(t *testing.T) {
 	req.Covers(t, "DX-003", "TEST-003")
 	examples, err := api.ReadExamples(os.DirFS(filepath.Join(root, "api")))
@@ -298,29 +301,8 @@ func TestExamplesRunAgainstFixtures(t *testing.T) {
 	cfg, st := load(t)
 	ran := 0
 	for _, id := range slices.Sorted(maps.Keys(examples)) {
-		e := examples[id]
-		status, body := ask(t, cfg, st, e)
 		ran++
-		if *record {
-			var pretty bytes.Buffer
-			_ = json.Indent(&pretty, body, "", "  ")
-			e.Status, e.Response = status, pretty.Bytes()
-			out, err := e.Marshal()
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := os.WriteFile(filepath.Join(root, "api", "examples", id+".json"), out, 0o600); err != nil {
-				t.Fatal(err)
-			}
-			t.Logf("recorded %s: %s answered %d", id, e.Request, status)
-			continue
-		}
-		if status != e.Status {
-			t.Errorf("%s: %s answered %d, the example documents %d", id, e.Request, status, e.Status)
-		}
-		if !equalJSON(body, e.Response) {
-			t.Errorf("%s: the answer to %s drifted from api/examples/%s.json; re-record (docs/examples.md):\n%s", id, e.Request, id, body)
-		}
+		t.Run(id, func(t *testing.T) { runExample(t, cfg, st, id, examples[id]) })
 	}
 	if ran == 0 {
 		t.Fatal("no example was run")
@@ -333,6 +315,32 @@ func TestExamplesRunAgainstFixtures(t *testing.T) {
 		}
 	}
 	t.Logf("ran %d example(s) against fixture set %s/%d for %d operation(s): %s", ran, profile, seed, len(ops), strings.Join(ops, ", "))
+}
+
+// runExample asks example id's request and compares the answer with it, or,
+// under -examples.record, rewrites the example from the answer.
+func runExample(t *testing.T, cfg *config.Config, st *store.Store, id string, e api.Example) {
+	status, body := ask(t, cfg, st, e)
+	if *record {
+		var pretty bytes.Buffer
+		_ = json.Indent(&pretty, body, "", "  ")
+		e.Status, e.Response = status, pretty.Bytes()
+		out, err := e.Marshal()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, "api", "examples", id+".json"), out, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		t.Logf("recorded %s: %s answered %d", id, e.Request, status)
+		return
+	}
+	if status != e.Status {
+		t.Errorf("%s: %s answered %d, the example documents %d", id, e.Request, status, e.Status)
+	}
+	if !equalJSON(body, e.Response) {
+		t.Errorf("%s: the answer to %s drifted from api/examples/%s.json; re-record (docs/examples.md):\n%s", id, e.Request, id, body)
+	}
 }
 
 // TestADriftedExampleFails: an example whose body differs from the service's

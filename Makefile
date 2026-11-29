@@ -10,7 +10,7 @@ LDFLAGS   := -s -w \
 	-X github.com/mavrovde/viafrei-api/internal/buildinfo.version=$(VERSION) \
 	-X github.com/mavrovde/viafrei-api/internal/buildinfo.commit=$(COMMIT)
 
-.PHONY: build test test-integration coverage lint generate check-generated fixtures fixtures-verify catalogue report run clean \
+.PHONY: build test test-integration coverage lint openapi-lint local-round generate check-generated fixtures fixtures-verify catalogue report run clean \
 	image image-multiarch up down logs reset compose-test live-e2e docs docs-a11y docs-examples
 
 build: ## Build the binary into bin/
@@ -23,7 +23,7 @@ test: ## Unit and handler tests (no container runtime needed)
 # the queries, so they run alone: beside other packages' databases they
 # measure the machine's load, not the query (the budgets stay as they are).
 PERF_PKG = ./internal/perf
-NON_PERF = $$($(GO) list ./... | grep -v '/internal/perf$$')
+NON_PERF = $$($(GO) list -tags integration ./... | grep -v '/internal/perf$$')
 
 test-integration: ## Integration tests against a throwaway PostGIS (testcontainers); internal/perf alone after the rest
 	$(GO) test -race -count=1 -tags integration $(NON_PERF)
@@ -38,8 +38,15 @@ coverage: ## Unit + integration + perf + parity + boot profiles merged, gated at
 	$(GO) run ./internal/testkit/covergate -min 100 -exclusions test/coverage-exclusions.txt -o coverage.out \
 		coverage-unit.out coverage-integration.out coverage-perf.out coverage-parity.out coverage-boot.out
 
-lint: ## golangci-lint with the repository configuration
-	golangci-lint run ./...
+lint: ## golangci-lint with the repository configuration, over the integration tests too, as CI runs it
+	golangci-lint run --build-tags integration --timeout 5m ./...
+
+SPECTRAL = npm exec --yes --ignore-scripts --package=@stoplight/spectral-cli@6.17.0 -- spectral
+
+openapi-lint: ## Spectral over api/openapi.json, as CI runs it: a warning fails, and so does an example that does not validate
+	$(SPECTRAL) lint --ruleset .spectral.yaml --fail-severity warn api/openapi.json
+
+local-round: lint openapi-lint check-generated test coverage ## The full local round before a push: what the CI jobs check
 
 generate: ## Regenerate docs/configuration.md and api/openapi.json
 	$(GO) run ./cmd/viafrei-api config docs > docs/configuration.md

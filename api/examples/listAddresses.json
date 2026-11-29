@@ -26,7 +26,24 @@
             "lon": 7.897242
           },
           "dataAsOf": "2026-02-26",
-          "sourceFamily": "osm"
+          "sourceFamily": "osm",
+          "osmType": "node",
+          "mergedFrom": {
+            "count": 1,
+            "spreadM": 0,
+            "points": [
+              {
+                "osmType": "node",
+                "location": {
+                  "lat": 47.609833,
+                  "lon": 7.897242
+                },
+                "distanceM": 0
+              }
+            ]
+          },
+          "fromFirstM": null,
+          "objects": []
         }
       ]
     },

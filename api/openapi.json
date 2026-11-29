@@ -12911,7 +12911,24 @@
                               "lon": 7.897242
                             },
                             "dataAsOf": "2026-02-26",
-                            "sourceFamily": "osm"
+                            "sourceFamily": "osm",
+                            "osmType": "node",
+                            "mergedFrom": {
+                              "count": 1,
+                              "spreadM": 0,
+                              "points": [
+                                {
+                                  "osmType": "node",
+                                  "location": {
+                                    "lat": 47.609833,
+                                    "lon": 7.897242
+                                  },
+                                  "distanceM": 0
+                                }
+                              ]
+                            },
+                            "fromFirstM": null,
+                            "objects": []
                           }
                         ]
                       },
@@ -13793,7 +13810,8 @@
                         ],
                         "page": {
                           "limit": 2,
-                          "hasMore": false
+                          "hasMore": false,
+                          "total": 2
                         },
                         "query": {
                           "at": {
@@ -17881,6 +17899,7 @@
                             "textLanguage": "de",
                             "subtitle": null,
                             "blocked": false,
+                            "closureScope": null,
                             "updatedAt": "2026-03-29T23:57:30Z",
                             "updatedAtLocal": "2026-03-30T01:57:30+02:00",
                             "position": null,
@@ -17912,6 +17931,7 @@
                             "textLanguage": "de",
                             "subtitle": null,
                             "blocked": false,
+                            "closureScope": null,
                             "updatedAt": "2026-03-29T23:57:30Z",
                             "updatedAtLocal": "2026-03-30T01:57:30+02:00",
                             "position": null,
@@ -18698,7 +18718,8 @@
                             "need": "groceries",
                             "radiusM": 5000,
                             "widened": true,
-                            "places": []
+                            "places": [],
+                            "total": 0
                           },
                           {
                             "need": "health",
@@ -18717,13 +18738,15 @@
                                 "distanceM": 0,
                                 "sourceFamily": "osm"
                               }
-                            ]
+                            ],
+                            "total": 1
                           },
                           {
                             "need": "food",
                             "radiusM": 5000,
                             "widened": true,
-                            "places": []
+                            "places": [],
+                            "total": 0
                           }
                         ]
                       },
@@ -19138,7 +19161,7 @@
                         "requestId": "example-request-0001",
                         "generatedAt": "2026-03-30T00:00:00Z",
                         "language": "en",
-                        "asOf": null,
+                        "asOf": "2026-03-29T23:57:30Z",
                         "freshness": [
                           {
                             "family": "dortmund_parksensoren_bays",
@@ -20695,7 +20718,7 @@
                       "data": {
                         "name": "Matfienland",
                         "label": "Matfienland",
-                        "kind": "region",
+                        "kind": "state",
                         "location": {
                           "lat": 48.24375,
                           "lon": 7.01625
@@ -22752,6 +22775,7 @@
                             "textLanguage": "de",
                             "subtitle": null,
                             "blocked": false,
+                            "closureScope": null,
                             "updatedAt": "2026-03-29T23:57:30Z",
                             "updatedAtLocal": "2026-03-30T01:57:30+02:00",
                             "position": null,
@@ -23099,6 +23123,7 @@
                         "textLanguage": "de",
                         "subtitle": null,
                         "blocked": false,
+                        "closureScope": null,
                         "updatedAt": "2026-03-29T23:57:30Z",
                         "updatedAtLocal": "2026-03-30T01:57:30+02:00",
                         "position": null,
@@ -24606,6 +24631,7 @@
                             "textLanguage": "de",
                             "subtitle": null,
                             "blocked": false,
+                            "closureScope": null,
                             "updatedAt": "2026-03-29T23:57:30Z",
                             "updatedAtLocal": "2026-03-30T01:57:30+02:00",
                             "position": null,
@@ -24637,6 +24663,7 @@
                             "textLanguage": "de",
                             "subtitle": null,
                             "blocked": false,
+                            "closureScope": null,
                             "updatedAt": "2026-03-29T23:57:30Z",
                             "updatedAtLocal": "2026-03-30T01:57:30+02:00",
                             "position": null,
@@ -24668,10 +24695,17 @@
                             "textLanguage": "de",
                             "subtitle": null,
                             "blocked": false,
+                            "closureScope": null,
                             "updatedAt": "2026-03-29T23:57:30Z",
                             "updatedAtLocal": "2026-03-30T01:57:30+02:00",
                             "position": null,
                             "sourceFamily": "roads_alpha"
+                          }
+                        ],
+                        "elsewhere": [
+                          {
+                            "road": "A101",
+                            "situations": 7
                           }
                         ]
                       },
@@ -24679,7 +24713,7 @@
                         "requestId": "example-request-0001",
                         "generatedAt": "2026-03-30T00:00:00Z",
                         "language": "en",
-                        "asOf": null,
+                        "asOf": "2026-03-29T23:57:30Z",
                         "freshness": [
                           {
                             "family": "bkg_gvisys",
@@ -26569,7 +26603,7 @@
                         "requestId": "example-request-0001",
                         "generatedAt": "2026-03-30T00:00:00Z",
                         "language": "en",
-                        "asOf": "2026-03-29T12:00:00Z",
+                        "asOf": "2026-03-29T23:52:30Z",
                         "freshness": [
                           {
                             "family": "delfi_static",
@@ -28532,6 +28566,7 @@
                             "textLanguage": "de",
                             "subtitle": null,
                             "blocked": false,
+                            "closureScope": null,
                             "updatedAt": "2026-03-29T23:57:30Z",
                             "updatedAtLocal": "2026-03-30T01:57:30+02:00",
                             "position": null,

@@ -83,7 +83,7 @@ func TestTheHoldingsCreditAsTheRowsDo(t *testing.T) {
 	ms := func(sql string, args ...any) float64 {
 		t.Helper()
 		var plan []map[string]any
-		if err := conn.QueryRow(ctx, "explain (analyze, format json) "+sql, args...).Scan(&plan); err != nil {
+		if err := conn.QueryRow(ctx, "explain (analyze, format json) "+sql, args...).Scan(&plan); err != nil { //nolint:misspell // the SQL keyword
 			t.Fatal(err)
 		}
 		v, _ := plan[0]["Execution Time"].(float64)

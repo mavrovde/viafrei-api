@@ -19,7 +19,8 @@
           "need": "groceries",
           "radiusM": 5000,
           "widened": true,
-          "places": []
+          "places": [],
+          "total": 0
         },
         {
           "need": "health",
@@ -38,13 +39,15 @@
               "distanceM": 0,
               "sourceFamily": "osm"
             }
-          ]
+          ],
+          "total": 1
         },
         {
           "need": "food",
           "radiusM": 5000,
           "widened": true,
-          "places": []
+          "places": [],
+          "total": 0
         }
       ]
     },

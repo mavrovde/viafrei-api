@@ -240,7 +240,7 @@ func ReadValue[T any](ctx context.Context, s *Store, fn func(context.Context, pg
 		report = func(reached stage, err error) func() {
 			o := verdict(ctx, reached, err)
 			if o == breaker.Success && ticket.Trial() {
-				return func() { ticket.Done(s.warmedOnce(ticket.Generation())) }
+				return func() { ticket.Done(s.warmedOnce(ctx, ticket.Generation())) }
 			}
 			ticket.Done(o)
 			return nil
@@ -379,7 +379,7 @@ type warmFlight struct {
 // outcome rather than warming the pool again (db.breaker.half_open_probes
 // trials may succeed together). A warm-up that tells nothing (Ignored) is
 // not kept, so the generation's next trial warms again.
-func (s *Store) warmedOnce(gen uint64) breaker.Outcome {
+func (s *Store) warmedOnce(ctx context.Context, gen uint64) breaker.Outcome {
 	w := &s.warming
 	w.mu.Lock()
 	if f := w.cur; f != nil && f.gen == gen {
@@ -390,7 +390,7 @@ func (s *Store) warmedOnce(gen uint64) breaker.Outcome {
 	f := &warmFlight{gen: gen, done: make(chan struct{})}
 	w.cur = f
 	w.mu.Unlock()
-	f.out = s.warmed()
+	f.out = s.warmed(ctx)
 	if f.out == breaker.Ignored {
 		w.mu.Lock()
 		if w.cur == f {
@@ -415,10 +415,13 @@ func (s *Store) warmedOnce(gen uint64) breaker.Outcome {
 //   - One that storage refused (a connection not opened, or lost) is a
 //     failure, and the breaker opens again.
 //
+// The warm-up keeps ctx's values but not its end: it runs after the trial's
+// caller is answered, bounded on its own.
+//
 // Each warm-up is logged with what it warmed, at warn when it failed or was
 // cut.
-func (s *Store) warmed() breaker.Outcome {
-	ctx, cancel := context.WithTimeout(context.Background(), s.request)
+func (s *Store) warmed(ctx context.Context) breaker.Outcome {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.request)
 	defer cancel()
 	start := time.Now()
 	w, err := s.warm(ctx)

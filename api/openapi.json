@@ -21274,6 +21274,19 @@
             }
           },
           {
+            "description": "distance: by ascending distanceM across every page, nearest first, whatever the name; needs at. Around a position that is the order anyway; the parameter states it. Default: around a position by distance, else the name spelt as asked first.",
+            "explode": false,
+            "in": "query",
+            "name": "sort",
+            "schema": {
+              "description": "distance: by ascending distanceM across every page, nearest first, whatever the name; needs at. Around a position that is the order anyway; the parameter states it. Default: around a position by distance, else the name spelt as asked first.",
+              "enum": [
+                "distance"
+              ],
+              "type": "string"
+            }
+          },
+          {
             "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
             "example": "en",
             "in": "query",

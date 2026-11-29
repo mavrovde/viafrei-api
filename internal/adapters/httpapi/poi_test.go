@@ -42,7 +42,13 @@ func TestPoiAnswer(t *testing.T) {
 	if w = do(t, h, http.MethodGet, "/v1/pois?name=apotheke&in=Fulda", bearer); w.Code != http.StatusOK || f.gotPoi.At != nil || f.gotPoi.Limit != 10 || !strings.Contains(w.Body.String(), `"nextCursor":null`) {
 		t.Errorf("in a town: %d %s %+v", w.Code, w.Body.String(), f.gotPoi)
 	}
-	for _, bad := range []string{"name=x&in=Fulda", "name=apotheke&in=Fulda&at=50.9,6.9", "name=apotheke&cursor=50", "name=apotheke&at=99.5,6.9"} {
+	// sort=distance states the order around a position (the store's, nearest
+	// first across pages); without a position it is refused.
+	if w = do(t, h, http.MethodGet, "/v1/pois?name=apotheke&at=50.94,6.96&sort=distance", bearer); w.Code != http.StatusOK || f.gotPoi.At == nil {
+		t.Errorf("sort=distance: %d %s", w.Code, w.Body.String())
+	}
+	for _, bad := range []string{"name=x&in=Fulda", "name=apotheke&in=Fulda&at=50.9,6.9", "name=apotheke&cursor=50", "name=apotheke&at=99.5,6.9",
+		"name=apotheke&sort=distance", "name=apotheke&in=Fulda&sort=distance", "name=apotheke&at=50.9,6.9&sort=name"} {
 		assertProblem(t, do(t, h, http.MethodGet, "/v1/pois?"+bad, bearer), 400, "invalid-parameter")
 	}
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), nil, nil), http.MethodGet, "/v1/pois?name=apotheke", bearer), 404, "feature-disabled")

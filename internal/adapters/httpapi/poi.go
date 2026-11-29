@@ -28,6 +28,7 @@ type PoiInput struct {
 	Category string `query:"category" enum:"office,amenity,shop,tourism,healthcare,leisure,industrial,historic,natural,building" doc:"Only this OpenStreetMap family."`
 	Limit    int    `query:"limit" minimum:"1" maximum:"25" doc:"Matches per page, best first; default 10."`
 	Cursor   string `query:"cursor" pattern:"^[0-9]{1,2}$" doc:"The meta.page.nextCursor of the page before; omit for the first page."`
+	Sort     string `query:"sort" enum:"distance" doc:"distance: by ascending distanceM across every page, nearest first, whatever the name; needs at. Around a position that is the order anyway; the parameter states it. Default: around a position by distance, else the name spelt as asked first."`
 	point    *geo.Point
 	offset   int
 }
@@ -38,6 +39,9 @@ type PoiInput struct {
 func (p *PoiInput) Resolve(huma.Context) []error {
 	if p.In != "" && p.At != "" {
 		return []error{&huma.ErrorDetail{Location: "query.in", Message: "give in or at, not both", Value: p.In}}
+	}
+	if p.Sort != "" && p.At == "" {
+		return []error{&huma.ErrorDetail{Location: "query.sort", Message: "sort=distance needs at", Value: p.Sort}}
 	}
 	if p.At != "" {
 		pt, err := geo.ParsePoint(p.At)

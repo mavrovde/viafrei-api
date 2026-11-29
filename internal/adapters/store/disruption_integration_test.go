@@ -8,8 +8,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
+	"github.com/mavrovde/viafrei-api/internal/testkit/pgtest"
 )
 
 // plantLiveCalls plants, at the read contract's now, a station with a page
@@ -17,13 +19,19 @@ import (
 // a live estimated-timetable source one cancelled and two on time, and through the Trip
 // Updates two ticks of the station's quay, 15 and 2 minutes late. Its key
 // 09999 is no fixture area. The seed writes an estimated-timetable call with no delay,
-// so a late call of that kind is the database's own test's.
-func plantLiveCalls(t *testing.T) {
+// so a late call of that kind is the database's own test's. The rows go into
+// a copy of the seed of the test's own: in the shared database the station
+// would answer every other test's read of stops and places, the parity set's
+// place search among them, in whichever shard the two meet.
+func plantLiveCalls(t *testing.T) (*store.Store, *pgtest.DB) {
 	t.Helper()
-	plant(t, liveCalls[0])
-	if n := plant(t, liveCalls[1]); n != 5 {
+	st, cp := private(t, liveCalls...)
+	var n int
+	ownerOf(t, cp, `select count(*) from vf_seed.departure where stop_place_id = '1:de:09999:1'`, &n)
+	if n != 5 {
 		t.Fatalf("planted %d of 5", n)
 	}
+	return st, cp
 }
 
 // liveCalls are plantLiveCalls' statements: the station, then its five
@@ -60,10 +68,9 @@ func plant(t *testing.T, sql string) int64 {
 }
 
 func TestLiveCallsCountAsThePlatformCountsThem(t *testing.T) {
-	st := seeded(t)
-	plantLiveCalls(t)
+	st, cp := plantLiveCalls(t)
 	var fams []string
-	owner(t, `select array_agg(distinct source_ref order by source_ref) from contract.source`, &fams)
+	ownerOf(t, cp, `select array_agg(distinct source_ref order by source_ref) from contract.source`, &fams)
 	if !slices.Contains(fams, "delfi_siri_et_zz") {
 		t.Fatalf("the planted source is no family: %v", fams)
 	}

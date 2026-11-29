@@ -265,15 +265,15 @@ func TestAsOfOfTheRoundsAnswers(t *testing.T) {
 	if got := asOf(pl); got != nil {
 		t.Errorf("places: %v", got)
 	}
-	// Charging near a point: the site register's load and a status feed
+	// Charging near a point: the site register's load and a status source
 	// whose states are all stale; both list sites, so the register's load
-	// stands, honestly. A fresh state makes the status feed answer live.
+	// stands, honestly. A fresh state makes the status source answer live.
 	charging := []provenance.Family{daily("afir_lichtblick_stat", status), daily("bnetza_lsr", register)}
 	if got := asOf(charging); got == nil || !got.Equal(*register) {
 		t.Errorf("charging, stale states: %v, want the register's %v", got, register)
 	}
 	if got := asOf(provenance.MarkLive(charging, []string{"afir_lichtblick_stat"})); got == nil || !got.Equal(*status) {
-		t.Errorf("charging, a fresh state: %v, want the status feed's %v", got, status)
+		t.Errorf("charging, a fresh state: %v, want the status source's %v", got, status)
 	}
 }
 

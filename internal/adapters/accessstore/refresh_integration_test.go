@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -359,4 +360,30 @@ func TestRefreshRetentionRunsAtOnceAndOnItsInterval(t *testing.T) {
 	if err := owner(t).QueryRow(ctx, `select count(*) from live.refresh_askers where key_id = $1`, ids[0]).Scan(&left); err != nil || left != 0 {
 		t.Fatalf("%d askers left: %v", left, err)
 	}
+}
+
+// A round that fails while the job runs is reported as failed, and the job
+// goes on; only its stop ends it (#160).
+func TestAFailedRetentionRoundIsReported(t *testing.T) {
+	s := open(t)
+	s.Close()
+	ctx, stop := context.WithCancel(bounded(t))
+	got := make(chan error, 8)
+	done := make(chan struct{})
+	go func() {
+		s.RunRefreshRetention(ctx, time.Millisecond, func(_ int64, err error) {
+			select {
+			case got <- err:
+			default: // the test has read its two rounds
+			}
+		})
+		close(done)
+	}()
+	for range 2 {
+		if err := <-got; err == nil || !strings.Contains(err.Error(), "accessstore: prune refreshes") {
+			t.Errorf("a round on a closed pool reported %v", err)
+		}
+	}
+	stop()
+	<-done
 }

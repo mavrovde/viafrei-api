@@ -163,8 +163,10 @@ func TestLifecycleAgainstTheStore(t *testing.T) {
 		t.Fatalf("own key read back as %q: %v", r.Audience, err)
 	}
 	// A record that names no audience is stored as public.
-	bare := access.Record{ID: "Bare000000", Environment: access.Live, Plan: access.Plan{Name: plan},
-		MAC: access.MAC([]byte("x"), "Bare000000", "s"), ExpiresAt: time.Now().Add(time.Hour)}
+	// Its id is the run's own, so a run after it (-count) issues it anew.
+	bareID := fmt.Sprintf("Bare%06d", time.Now().UnixNano()%1_000_000)
+	bare := access.Record{ID: bareID, Environment: access.Live, Plan: access.Plan{Name: plan},
+		MAC: access.MAC([]byte("x"), bareID, "s"), ExpiresAt: time.Now().Add(time.Hour)}
 	if err := s.Issue(ctx, auth.Change{Action: auth.ActionIssue, KeyID: bare.ID, Actor: "tester", At: time.Now()}, bare, "l", "c"); err != nil {
 		t.Fatal(err)
 	}

@@ -210,13 +210,20 @@ func (s *Store) RunRefreshRetention(ctx context.Context, every time.Duration, re
 	for {
 		var n int64
 		err := s.pool.QueryRow(ctx, `select live.prune_refresh_requests(now() - make_interval(secs => $1))`, RefreshRetention.Seconds()).Scan(&n)
+		if ctx.Err() != nil {
+			// The job was stopped: a round its stop cut is no failed
+			// round, and none follows. The stop is judged here, once a
+			// round, and not in the wait: a tick and the stop that come
+			// together could pick the tick and run a round on a stopped
+			// context, reported as failed (#160).
+			return
+		}
 		if err != nil {
 			err = fmt.Errorf("accessstore: prune refreshes: %w", err)
 		}
 		report(n, err)
 		select {
 		case <-ctx.Done():
-			return
 		case <-t.C:
 		}
 	}

@@ -206,6 +206,17 @@ func TestSettlesCloseWithoutAWait(t *testing.T) {
 	h := newSettles((&connector{}).connect, time.Millisecond)
 	h.close()
 	h.remove("1", make(chan struct{}))
+	// A second close of a listener that never started returns too (a
+	// store closed twice hung on it).
+	h.close()
+}
+
+// TestAnswerReserveIsTheConfiguredReserve: the store hands back the
+// reserve it was built with.
+func TestAnswerReserveIsTheConfiguredReserve(t *testing.T) {
+	if got := (&Store{reserve: 3 * time.Second}).AnswerReserve(); got != 3*time.Second {
+		t.Fatalf("AnswerReserve = %v, want 3s", got)
+	}
 }
 
 // TestCapWait: a wait stops the reserve short of the ask's deadline, and

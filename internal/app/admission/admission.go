@@ -16,6 +16,7 @@ import (
 	"container/list"
 	"context"
 	"errors"
+	"math"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -77,6 +78,10 @@ type Settings struct {
 	Alpha float64
 	// Reserve is kept back from the deadline: a wait must leave it free.
 	Reserve time.Duration
+	// CutHalfLife is the half-life of the hold time of the reads a deadline
+	// cut: Retry-After is never shorter than the queues take to drain at it
+	// (RATE-011, #218). 0 keeps Retry-After on the moving average alone.
+	CutHalfLife time.Duration
 }
 
 // ErrOverloaded is the refusal of an overloaded controller; errors.As finds
@@ -249,6 +254,14 @@ type Controller struct {
 	perKey   map[string]int
 	queues   [tierCount]*list.List
 	ewma     time.Duration
+	// cut is the hold time of the newest unanswered read, a read a
+	// deadline cut or whose transaction could not be opened, as of cutAt;
+	// it halves every CutHalfLife after. It floors Retry-After only and
+	// never enters the wait estimate: a storm of cut reads tells the
+	// refused when storage will have room again without shedding healthy
+	// reads after the repair.
+	cut   time.Duration
+	cutAt time.Time
 }
 
 // New returns a controller with every permit free. now is the clock
@@ -295,7 +308,7 @@ func (c *Controller) AcquireRead(ctx context.Context) (release func(answered boo
 	estimate := c.estimate(ahead + 1)
 	if c.queues[caller.Tier].Len() > ts.QueueLen || budget <= 0 || estimate > budget {
 		c.queues[caller.Tier].Remove(w.elem)
-		r := c.refusal()
+		r := c.refusal(now)
 		c.mu.Unlock()
 		return nil, r
 	}
@@ -320,7 +333,7 @@ func (c *Controller) AcquireRead(ctx context.Context) (release func(answered boo
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	return nil, c.refusal()
+	return nil, c.refusal(c.now())
 }
 
 // ahead counts the waiters served before a new waiter of tier t: those
@@ -344,13 +357,27 @@ func (c *Controller) estimate(n int) time.Duration {
 }
 
 // refusal is the answer to a shed request: Retry-After is the time the
-// queues as they stand now take to drain.
-func (c *Controller) refusal() *Refusal {
+// queues as they stand now take to drain, at the moving average of service
+// time or, when longer, at the decayed hold time of the reads a deadline
+// cut (cutHold): during a storm of cut reads the average still holds its
+// value from before the storm (#218).
+func (c *Controller) refusal(now time.Time) *Refusal {
 	waiting := 0
 	for i := range c.queues {
 		waiting += c.queues[i].Len()
 	}
-	return &Refusal{RetryAfter: c.estimate(waiting + 1)}
+	n := time.Duration(waiting + 1)
+	return &Refusal{RetryAfter: max(c.estimate(waiting+1), n*c.cutHold(now)/time.Duration(c.s.Permits))}
+}
+
+// cutHold is the hold time of the newest cut read, halved for every
+// CutHalfLife since it was released, to the microsecond; 0 with no
+// half-life.
+func (c *Controller) cutHold(now time.Time) time.Duration {
+	if c.s.CutHalfLife <= 0 || c.cut == 0 {
+		return 0
+	}
+	return time.Duration(float64(c.cut) * math.Exp2(-float64(now.Sub(c.cutAt))/float64(c.s.CutHalfLife))).Round(time.Microsecond)
 }
 
 // effective is the tier a waiter counts as: one higher once it has waited
@@ -431,6 +458,7 @@ func (c *Controller) releaser(ctx context.Context, w *waiter) func(answered bool
 			addStorageTime(ctx, took)
 			switch {
 			case !answered:
+				c.cut, c.cutAt = max(took, c.cutHold(now)), now
 			case c.ewma == 0:
 				c.ewma = took
 			default:

@@ -51,10 +51,11 @@ func AdmissionSettings(cfg *config.Config) admission.Settings {
 			admission.Standard: {Reserved: t.Standard.Reserved, QueueLen: t.Standard.QueueLen, MaxWait: t.Standard.QueueMaxWait, MaxInflight: permits},
 			admission.Bulk:     {Reserved: t.Bulk.Reserved, QueueLen: t.Bulk.QueueLen, MaxWait: t.Bulk.QueueMaxWait, MaxInflight: t.Bulk.MaxInflight},
 		},
-		PerKey:     t.PerKeyInflight,
-		AgingAfter: cfg.Admission.AgingAfter,
-		Alpha:      cfg.Admission.EWMAAlpha,
-		Reserve:    cfg.Deadline.Reserve,
+		PerKey:      t.PerKeyInflight,
+		AgingAfter:  cfg.Admission.AgingAfter,
+		Alpha:       cfg.Admission.EWMAAlpha,
+		Reserve:     cfg.Deadline.Reserve,
+		CutHalfLife: cfg.Admission.CutHalfLife,
 	}
 }
 

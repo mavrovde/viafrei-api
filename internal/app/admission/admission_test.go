@@ -303,6 +303,79 @@ func TestARequestIsRefusedAtOnceWhenItsWaitWillNotFit(t *testing.T) {
 	}
 }
 
+// During a storm of reads a deadline cut, the moving average keeps its
+// value from before the storm (only answered reads enter it), so a refusal
+// would say come back in its 100 ms; the cut reads' hold time floors
+// Retry-After instead, halving every CutHalfLife, and never moves the wait
+// estimate: the next read that fits is still admitted (#218).
+func TestRetryAfterIsFlooredByTheReadsADeadlineCut(t *testing.T) {
+	req.Covers(t, "RATE-011")
+	clk := newClock()
+	s := settings(1)
+	s.Tiers[admission.Standard].MaxWait = time.Second
+	s.Tiers[admission.Standard].QueueLen = 0
+	s.CutHalfLife = 2 * time.Second
+	c := admission.New(s, clk.now)
+	r := acquire(t, c, as(admission.Standard, "a"))
+	clk.advance(100 * time.Millisecond)
+	r()
+	refused := func() time.Duration {
+		t.Helper()
+		// The holder takes no time and is not answered: it moves neither
+		// the average nor (being shorter) the floor.
+		hold, err := c.AcquireRead(as(admission.Standard, "a"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer hold(false)
+		_, err = c.AcquireRead(as(admission.Standard, "b"))
+		var refusal *admission.Refusal
+		if !errors.As(err, &refusal) {
+			t.Fatalf("not refused: %v", err)
+		}
+		return refusal.RetryAfter
+	}
+	if got := refused(); got != 100*time.Millisecond {
+		t.Fatalf("before the storm: retry after %v", got)
+	}
+	cut, err := c.AcquireRead(as(admission.Standard, "a"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	clk.advance(1600 * time.Millisecond)
+	cut(false)
+	if got := refused(); got != 1600*time.Millisecond {
+		t.Fatalf("in the storm: retry after %v", got)
+	}
+	if c.Snapshot().Average != 100*time.Millisecond {
+		t.Fatalf("a cut read entered the average: %v", c.Snapshot().Average)
+	}
+	// A shorter cut read does not lower the floor; the floor halves.
+	short, _ := c.AcquireRead(as(admission.Standard, "a"))
+	clk.advance(time.Millisecond)
+	short(false)
+	clk.advance(1999 * time.Millisecond)
+	if got := refused(); got != 800*time.Millisecond {
+		t.Fatalf("one half-life on: retry after %v", got)
+	}
+	clk.advance(time.Minute)
+	if got := refused(); got != 100*time.Millisecond {
+		t.Fatalf("after the storm: retry after %v", got)
+	}
+	// No half-life: the average alone.
+	s.CutHalfLife = 0
+	c = admission.New(s, clk.now)
+	r = acquire(t, c, as(admission.Standard, "a"))
+	clk.advance(100 * time.Millisecond)
+	r()
+	cut, _ = c.AcquireRead(as(admission.Standard, "a"))
+	clk.advance(time.Second)
+	cut(false)
+	if got := refused(); got != 100*time.Millisecond {
+		t.Fatalf("no half-life: retry after %v", got)
+	}
+}
+
 func TestAFullQueueShedsAndTheWaitIsBounded(t *testing.T) {
 	req.Covers(t, "RATE-012")
 	s := settings(1)

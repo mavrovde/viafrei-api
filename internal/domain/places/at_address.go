@@ -121,6 +121,10 @@ func FoldAddresses(rows []Address, limit int) []Address {
 				DistanceM: int(math.Round(geo.MetresBetween(kept.Location, m.Location)))}
 			kept.SpreadM = max(kept.SpreadM, kept.Points[i].DistanceM)
 		}
+		if len(out) > 0 {
+			d := int(math.Round(geo.MetresBetween(out[0].Location, kept.Location)))
+			kept.FromFirstM = &d
+		}
 		out = append(out, kept)
 	}
 	return out

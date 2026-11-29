@@ -44,7 +44,12 @@ func TestOneDoorMappedTwiceIsOneAddress(t *testing.T) {
 	if a := got[0]; a.ID != "w1" || len(a.Points) != 2 || a.SpreadM != 9 || a.Points[0].OSMType != "node" || a.Points[0].DistanceM != 9 || a.Points[1].DistanceM != 0 {
 		t.Errorf("folded %+v", a)
 	}
-	if a := got[1]; a.ID != "n2" || len(a.Points) != 1 || a.SpreadM != 0 {
+	// The far point says how far it lies from the first: 0.0028 degrees of
+	// latitude, 311 m (C3).
+	if got[0].FromFirstM != nil {
+		t.Errorf("the first states %d m from itself", *got[0].FromFirstM)
+	}
+	if a := got[1]; a.ID != "n2" || len(a.Points) != 1 || a.SpreadM != 0 || a.FromFirstM == nil || *a.FromFirstM != 311 {
 		t.Errorf("far point %+v", a)
 	}
 	if ids := []string{got[2].ID, got[3].ID, got[4].ID}; !slices.Equal(ids, []string{"n3", "n4", "n5"}) {

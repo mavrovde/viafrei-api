@@ -114,6 +114,10 @@ type Address struct {
 	// the point shown; one point, 0 m, for a door mapped once.
 	Points  []AddressPoint
 	SpreadM int
+	// FromFirstM is, for each address after the first FoldAddresses kept,
+	// how far in metres it lies from that first one (mcp #193 C3: the
+	// point 300 m away says where it is); nil for the first.
+	FromFirstM *int
 	// Objects are the named things mapped at the address (ObjectsAt).
 	Objects []AddressObject
 }

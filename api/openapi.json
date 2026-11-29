@@ -3329,6 +3329,15 @@
               "null"
             ]
           },
+          "fromFirstM": {
+            "description": "How far in metres this address lies from the first one listed: the same street and number mapped again further than one door spans (150 m) is an address of its own, saying where it is. Null for the first.",
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "land": {
             "description": "The Land; null when not known.",
             "type": [
@@ -3394,6 +3403,7 @@
         "required": [
           "osmType",
           "mergedFrom",
+          "fromFirstM",
           "objects",
           "street",
           "number",

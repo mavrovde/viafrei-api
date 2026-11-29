@@ -53,7 +53,12 @@ func TestAnAddressFoldsOneDoorAndNamesWhatIsMappedAtIt(t *testing.T) {
 	if one.ID != "osm:way9302" || one.OSMType != "way" || len(one.Points) != 2 || one.SpreadM != 9 || one.Points[0].OSMType != "node" {
 		t.Errorf("folded %+v", one)
 	}
-	if far := got[1]; far.ID != "osm:node9303" || len(far.Points) != 1 || far.SpreadM != 0 {
+	// The far one says how far it lies from the first: 0.0027 degrees of
+	// latitude north, 300 m.
+	if one.FromFirstM != nil {
+		t.Errorf("the first states %d m from itself", *one.FromFirstM)
+	}
+	if far := got[1]; far.ID != "osm:node9303" || len(far.Points) != 1 || far.SpreadM != 0 || far.FromFirstM == nil || *far.FromFirstM != 300 {
 		t.Errorf("far %+v", far)
 	}
 	// C7: the extract's day.

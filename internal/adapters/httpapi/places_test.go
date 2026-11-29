@@ -52,7 +52,20 @@ func TestPlacesAnswer(t *testing.T) {
 	if g := f.gotPlaces; w.Code != http.StatusOK || g.At != nil || g.RadiusM != 0 || g.Limit != 5 || q["kind"] != nil || q["at"] != nil {
 		t.Errorf("a name alone: %d %+v %v", w.Code, g, q)
 	}
-	for _, target := range []string{"/v1/places", "/v1/places?q=n", "/v1/places?q=nn&at=91,1", "/v1/places?q=nn&kind=city"} {
+	// A Land or a Kreis narrows the search (mcp #291); the Kreis is the
+	// finer and must lie in the Land.
+	w = do(t, h, http.MethodGet, "/v1/places?q=halle&state=15", bearer)
+	q, _ = meta(t, decode(t, w))["query"].(map[string]any)
+	if g := f.gotPlaces; w.Code != http.StatusOK || g.Region != "15" || q["state"] != "15" || q["kreis"] != nil {
+		t.Errorf("a Land: %d %+v %v", w.Code, g, q)
+	}
+	w = do(t, h, http.MethodGet, "/v1/places?q=halle&state=15&kreis=15002", bearer)
+	q, _ = meta(t, decode(t, w))["query"].(map[string]any)
+	if g := f.gotPlaces; w.Code != http.StatusOK || g.Region != "15002" || q["state"] != "15" || q["kreis"] != "15002" {
+		t.Errorf("a Kreis: %d %+v %v", w.Code, g, q)
+	}
+	for _, target := range []string{"/v1/places", "/v1/places?q=n", "/v1/places?q=nn&at=91,1", "/v1/places?q=nn&kind=city",
+		"/v1/places?q=nn&state=17", "/v1/places?q=nn&kreis=150", "/v1/places?q=nn&state=05&kreis=15002"} {
 		assertProblem(t, do(t, h, http.MethodGet, target, bearer), 400, "invalid-parameter")
 	}
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), nil, nil), http.MethodGet, "/v1/places?q=nn", bearer), 404, "feature-disabled")

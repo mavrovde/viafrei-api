@@ -7794,6 +7794,10 @@
               "null"
             ]
           },
+          "kreis": {
+            "description": "The Kreis asked for. Present when kreis is.",
+            "type": "string"
+          },
           "q": {
             "type": "string"
           },
@@ -7803,6 +7807,10 @@
               "integer",
               "null"
             ]
+          },
+          "state": {
+            "description": "The Land asked for. Present when state is.",
+            "type": "string"
           }
         },
         "required": [
@@ -19712,6 +19720,34 @@
               "maximum": 10,
               "minimum": 1,
               "type": "integer"
+            }
+          },
+          {
+            "description": "Only places in this Land, by its official key (01 to 16, 15 Sachsen-Anhalt), as districtCode starts: tells namesakes apart beyond the limit. Default: every Land.",
+            "explode": false,
+            "in": "query",
+            "name": "state",
+            "schema": {
+              "description": "Only places in this Land, by its official key (01 to 16, 15 Sachsen-Anhalt), as districtCode starts: tells namesakes apart beyond the limit. Default: every Land.",
+              "examples": [
+                "15"
+              ],
+              "pattern": "^(0[1-9]|1[0-6])$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only places in this Kreis or kreisfreie Stadt, by its five-digit official key (15002 Halle (Saale)), as districtCode starts. With state, it must lie in that Land. Default: every Kreis.",
+            "explode": false,
+            "in": "query",
+            "name": "kreis",
+            "schema": {
+              "description": "Only places in this Kreis or kreisfreie Stadt, by its five-digit official key (15002 Halle (Saale)), as districtCode starts. With state, it must lie in that Land. Default: every Kreis.",
+              "examples": [
+                "15002"
+              ],
+              "pattern": "^[0-9]{5}$",
+              "type": "string"
             }
           },
           {

@@ -95,7 +95,7 @@ from (
   order by rank, prominence desc nulls last, dist nulls last, name, id
   limit (select $7::int)) f
 order by f.rank, f.prominence desc nulls last, f.dist nulls last, f.name, f.id`,
-	"text[]", "text", "text", "float8", "float8", "int", "int", "text[]", "text[]", "text", "text[]")
+	"text[]", "text", "text", "float8", "float8", "int", "int", "text[]", "text[]", "text", "text[]", "text")
 
 // placeHeld is a gazetteer row g the place search may answer with: placed,
 // open, and of a family of $1, a junction of a roads family of $9, or a
@@ -173,6 +173,7 @@ func placesPicked(c, gate string) string {
   cross join here
   where ` + gate + ` and ((select $3::text) = '' or f.kind = (select $3::text))
     and (here.g is null or (select $6::int) = 0 or st_dwithin(f.location::geography, here.g, (select $6::int), false))
+    and ((select $12::text) = '' or left(f.region_key, length((select $12::text))) = (select $12::text))
   order by f.rank, f.prominence desc nulls last, dist nulls last, f.name, f.id
   limit (select $7::int)`
 }
@@ -196,7 +197,7 @@ func (s *Store) Places(ctx context.Context, q places.Query, families, stops, roa
 		lat, lon = &q.At.Lat, &q.At.Lon
 	}
 	out, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]places.Place, error) {
-		rows, _ := run(ctx, tx, placesPage, families, transit.Fold(q.Text), string(q.Kind), lat, lon, q.RadiusM, q.Limit+1, stops, roads, places.RoadForm(q.Text), spellingsOf(q.Text))
+		rows, _ := run(ctx, tx, placesPage, families, transit.Fold(q.Text), string(q.Kind), lat, lon, q.RadiusM, q.Limit+1, stops, roads, places.RoadForm(q.Text), spellingsOf(q.Text), q.Region)
 		ps, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (places.Place, error) {
 			var (
 				v    places.Place

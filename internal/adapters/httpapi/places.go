@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -21,11 +22,16 @@ type PlacesInput struct {
 	At      string `query:"at" pattern:"^-?[0-9]{1,3}(\\.[0-9]+)?,-?[0-9]{1,3}(\\.[0-9]+)?$" example:"53.55,10.0" doc:"A position to tell same-named places apart: lat,lon in decimal degrees (WGS 84). Every place then carries its distance from it."`
 	RadiusM int    `query:"radius_m" minimum:"1000" maximum:"200000" doc:"With at, keep only places within this many metres. Default: none dropped."`
 	Limit   int    `query:"limit" minimum:"1" maximum:"10" doc:"Most places to return, best match first; default 5."`
+	State   string `query:"state" pattern:"^(0[1-9]|1[0-6])$" example:"15" doc:"Only places in this Land, by its official key (01 to 16, 15 Sachsen-Anhalt), as districtCode starts: tells namesakes apart beyond the limit. Default: every Land."`
+	Kreis   string `query:"kreis" pattern:"^[0-9]{5}$" example:"15002" doc:"Only places in this Kreis or kreisfreie Stadt, by its five-digit official key (15002 Halle (Saale)), as districtCode starts. With state, it must lie in that Land. Default: every Kreis."`
 	point   *geo.Point
 }
 
 // Resolve reads the position (huma calls it after the schema checks).
 func (in *PlacesInput) Resolve(huma.Context) []error {
+	if in.State != "" && in.Kreis != "" && !strings.HasPrefix(in.Kreis, in.State) {
+		return []error{&huma.ErrorDetail{Location: "query.kreis", Message: "the Kreis does not lie in the Land state names", Value: in.Kreis}}
+	}
 	if in.At == "" {
 		return nil
 	}
@@ -55,6 +61,8 @@ type PlacesQuery struct {
 	Kind    *string   `json:"kind" nullable:"true"`
 	At      *Position `json:"at,omitempty" doc:"The position measured from. Present when at is."`
 	RadiusM *int      `json:"radiusM" nullable:"true"`
+	State   *string   `json:"state,omitempty" doc:"The Land asked for. Present when state is."`
+	Kreis   *string   `json:"kreis,omitempty" doc:"The Kreis asked for. Present when kreis is."`
 }
 
 // PlacesMeta is the meta member of listPlaces.
@@ -93,6 +101,13 @@ func registerPlaces(api huma.API, s *server, op huma.Operation) {
 		query := PlacesQuery{Q: in.Q}
 		if in.Kind != "" {
 			query.Kind = &in.Kind
+		}
+		q.Region = in.State
+		if in.State != "" {
+			query.State = &in.State
+		}
+		if in.Kreis != "" {
+			q.Region, query.Kreis = in.Kreis, &in.Kreis
 		}
 		if in.point != nil {
 			p := position(*in.point)

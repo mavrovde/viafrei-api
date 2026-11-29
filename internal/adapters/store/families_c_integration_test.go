@@ -165,6 +165,10 @@ func TestAnAreasTripDelaysAreReadUnderThePublishedFamily(t *testing.T) {
 		`insert into public.transit_delays (observed_at, feed_ts, trip_id, stop_id, stop_sequence, delay_s, schedule_relationship, source)
 		 select now() - interval '2 minutes', now() - interval '2 minutes', v.trip, 'de:09162:1', 1, v.delay, 'SCHEDULED', 'delfi_rt_tu'
 		 from (values ('tu-area-1', 900), ('tu-area-2', 60)) v(trip, delay)`,
+		// The half hour before: three trips, one late, the trend's count.
+		`insert into public.transit_delays (observed_at, feed_ts, trip_id, stop_id, stop_sequence, delay_s, schedule_relationship, source)
+		 select now() - interval '45 minutes', now() - interval '45 minutes', v.trip, 'de:09162:1', 1, v.delay, 'SCHEDULED', 'delfi_rt_tu'
+		 from (values ('tu-prev-1', 400), ('tu-prev-2', 0), ('tu-prev-3', 120)) v(trip, delay)`,
 	}, tripUpdatesOwnTheirLicence...)...)
 	reg, err := st.Register(bounded(t))
 	if err != nil {
@@ -192,6 +196,10 @@ func TestAnAreasTripDelaysAreReadUnderThePublishedFamily(t *testing.T) {
 	}
 	if p := d.Punctuality; p == nil || p.AreaCode != "09" || p.TripsObserved < 2 || p.TripsLate < 1 || p.Family != "tripupdates" || !slices.Equal(d.PunctualityRead, []string{"tripupdates"}) {
 		t.Errorf("punctuality %+v, read %v; want the Land's row, of tripupdates", p, d.PunctualityRead)
+	}
+	// The window before is counted alike, and only its own trips (#222).
+	if p := d.Punctuality; p == nil || p.Previous == nil || p.Previous.TripsObserved != 3 || p.Previous.TripsLate != 1 {
+		t.Errorf("previous window %+v; want 3 observed, 1 late", p)
 	}
 }
 

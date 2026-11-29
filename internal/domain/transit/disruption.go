@@ -37,7 +37,21 @@ type Punctuality struct {
 	StopsSeen        int
 	ObservedAt       *time.Time
 	Family           string
+	// Previous is the same area's count over the window before this one,
+	// from the same reports; nil when the source counted no trip in it.
+	Previous *PunctualityWindow
 }
+
+// PunctualityWindow is an area's trips observed and late in one window.
+type PunctualityWindow struct {
+	TripsObserved int
+	TripsLate     int
+}
+
+// LateOverMin is the delay, in minutes, past which the platform's
+// punctuality counts a trip late: late at one stop by more than five
+// minutes.
+const LateOverMin = 5
 
 // Disruptions are the service alerts in force of an area or line, at most
 // the limit with the count before it, and the area's punctuality.

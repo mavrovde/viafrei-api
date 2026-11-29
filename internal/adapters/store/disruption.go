@@ -91,6 +91,27 @@ where p.area_code = $1 and p.source_ref = any($2) and `+permitted("p")+`
 order by p.area_level
 limit 1`, "text", "text[]")
 
+// areaPunctualityPrevious reads the trips observed and late of the area $1,
+// of the families $2, over the window before the one areaPunctuality reads
+// (previousWindow), from the same reports: the trend's earlier count.
+var areaPunctualityPrevious = namedOpaque("api_area_punctuality_previous", `select p.trips_observed, p.trips_late
+from (`+strings.Replace(areaBound(relTransitPunctuality), punctualityOfArea, previousWindow(punctualityOfArea), 1)+`) p
+where p.area_code = $1 and p.source_ref = any($2) and `+permitted("p")+`
+order by p.area_level
+limit 1`, "text", "text[]")
+
+// previousWindow is the punctuality definition def over the 30 minutes
+// before its own (now less 60 to now less 30 minutes); it panics at init
+// when def no longer reads its window once, so the shift is never dropped
+// quietly.
+func previousWindow(def string) string {
+	const window = "d0.observed_at >= (now() - '00:30:00'::interval) AND d0.observed_at <= now()"
+	if n := strings.Count(def, window); n != 1 {
+		panic(fmt.Sprintf("store: the punctuality definition reads its window %d times, not once: the previous window has no place", n))
+	}
+	return strings.Replace(def, window, "d0.observed_at >= (now() - '01:00:00'::interval) AND d0.observed_at < (now() - '00:30:00'::interval)", 1)
+}
+
 // areaTrips counts the trips observed at the stops whose official key starts
 // with $1, and those more than $2 minutes late at one of them, of the
 // families $3: the platform's region watch count.
@@ -185,11 +206,22 @@ func (s *Store) Disruptions(ctx context.Context, q transit.DisruptionQuery, fami
 				&p.MedianWorstDelay, &p.StopsSeen, &p.ObservedAt, &p.Family)
 			return p, err
 		})
+		if err != nil {
+			return out, err
+		}
 		if len(ps) > 0 {
 			out.Punctuality = &ps[0]
+			var w transit.PunctualityWindow
+			switch err := runRow(ctx, tx, areaPunctualityPrevious, q.Area, families).Scan(&w.TripsObserved, &w.TripsLate); {
+			case errors.Is(err, pgx.ErrNoRows):
+			case err != nil:
+				return out, err
+			case w.TripsObserved > 0:
+				out.Punctuality.Previous = &w
+			}
 		}
-		if err != nil || q.LateOverMin <= 0 {
-			return out, err
+		if q.LateOverMin <= 0 {
+			return out, nil
 		}
 		var (
 			c  transit.TripCount

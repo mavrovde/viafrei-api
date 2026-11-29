@@ -1836,7 +1836,12 @@
                 "type": "string"
               },
               "late": {
-                "description": "Of those, trips late at least once.",
+                "description": "Of those, trips late at least once, by more than lateOverMin minutes at a stop.",
+                "format": "int64",
+                "type": "integer"
+              },
+              "lateOverMin": {
+                "description": "The delay, in minutes, past which a trip counts late.",
                 "format": "int64",
                 "type": "integer"
               },
@@ -1870,6 +1875,30 @@
                   "null"
                 ]
               },
+              "previous": {
+                "additionalProperties": false,
+                "description": "The same count over the window of windowMin minutes before this one, for the trend; null when the source counted no trip in it.",
+                "properties": {
+                  "late": {
+                    "description": "Of those, trips late by more than lateOverMin minutes at a stop.",
+                    "format": "int64",
+                    "type": "integer"
+                  },
+                  "observed": {
+                    "description": "Trips with a delay report in the window.",
+                    "format": "int64",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "observed",
+                  "late"
+                ],
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
               "sourceFamily": {
                 "type": "string"
               },
@@ -1900,12 +1929,14 @@
               "windowMin",
               "observed",
               "late",
+              "lateOverMin",
               "tripsSkippingStops",
               "untimed",
               "medianWorstDelaySeconds",
               "stopsReporting",
               "observedAt",
-              "sourceFamily"
+              "sourceFamily",
+              "previous"
             ],
             "type": [
               "object",
@@ -1957,7 +1988,12 @@
             "type": "string"
           },
           "late": {
-            "description": "Of those, trips late at least once.",
+            "description": "Of those, trips late at least once, by more than lateOverMin minutes at a stop.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "lateOverMin": {
+            "description": "The delay, in minutes, past which a trip counts late.",
             "format": "int64",
             "type": "integer"
           },
@@ -1991,6 +2027,30 @@
               "null"
             ]
           },
+          "previous": {
+            "additionalProperties": false,
+            "description": "The same count over the window of windowMin minutes before this one, for the trend; null when the source counted no trip in it.",
+            "properties": {
+              "late": {
+                "description": "Of those, trips late by more than lateOverMin minutes at a stop.",
+                "format": "int64",
+                "type": "integer"
+              },
+              "observed": {
+                "description": "Trips with a delay report in the window.",
+                "format": "int64",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "observed",
+              "late"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "sourceFamily": {
             "type": "string"
           },
@@ -2021,12 +2081,14 @@
           "windowMin",
           "observed",
           "late",
+          "lateOverMin",
           "tripsSkippingStops",
           "untimed",
           "medianWorstDelaySeconds",
           "stopsReporting",
           "observedAt",
-          "sourceFamily"
+          "sourceFamily",
+          "previous"
         ],
         "type": "object"
       },

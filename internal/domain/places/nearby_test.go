@@ -32,14 +32,32 @@ func TestPickNeedWidensAsThePlatformsCards(t *testing.T) {
 		"at most five":                   {"groceries", near(1, 2, 3, 4, 5, 6), 1000, false, 5},
 		"the base when the third is in":  {"lodging", near(100, 200, 1900), 2000, false, 3},
 	} {
-		p := places.PickNeed(c.need, c.found)
-		if p.RadiusM != c.radius || p.Widened != c.widened || len(p.Places) != c.shown || p.Need != c.need {
+		p := places.PickNeed(c.need, places.NeedFound{Places: c.found})
+		if p.RadiusM != c.radius || p.Widened != c.widened || len(p.Places) != c.shown || p.Need != c.need || p.Total < len(p.Places) {
 			t.Errorf("%s: %+v", name, p)
 		}
 	}
-	p := places.PickNeed("food", []places.NeedPlace{{Name: "b", DistanceM: 5}, {Name: "a", DistanceM: 5}})
+	p := places.PickNeed("food", places.NeedFound{Places: []places.NeedPlace{{Name: "b", DistanceM: 5}, {Name: "a", DistanceM: 5}}})
 	if p.Places[0].Name != "a" {
 		t.Errorf("a tie goes by name: %+v", p.Places)
+	}
+}
+
+// A need's total is every place within the radius picked, of which at most
+// five are listed (mcp #294: "5 of 41"): the count at that whole kilometre,
+// never fewer than the places read inside it.
+func TestANeedsTotalCountsEveryPlaceInsideItsRadius(t *testing.T) {
+	req.Covers(t, "FR-PLACE-001")
+	p := places.PickNeed("food", places.NeedFound{Places: near(1, 2, 3, 4, 5, 6), Within: [5]int{41, 60, 70, 80, 90}})
+	if p.RadiusM != 1000 || len(p.Places) != 5 || p.Total != 41 {
+		t.Errorf("listed %d of %d within %d m", len(p.Places), p.Total, p.RadiusM)
+	}
+	p = places.PickNeed("food", places.NeedFound{Places: near(300, 1500, 2100), Within: [5]int{1, 2, 4, 4, 9}})
+	if p.RadiusM != 3000 || p.Total != 4 {
+		t.Errorf("widened: listed %d of %d within %d m", len(p.Places), p.Total, p.RadiusM)
+	}
+	if p = places.PickNeed("police", places.NeedFound{Places: near(100, 200)}); p.Total != 2 {
+		t.Errorf("no count read: total %d", p.Total)
 	}
 }
 

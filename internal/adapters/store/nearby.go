@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -15,20 +16,18 @@ import (
 // after a parcel service is no post office, as the platform's. Each need's
 // kinds are its statement's own literal list, so its plan reads the need's
 // own partial GiST (osm_pois_need_<need>_geom).
-var needPlaces = func() map[string]stmt {
-	out := map[string]stmt{}
+var needPlaces, needTotals = func() (map[string]stmt, map[string]stmt) {
+	out, totals := map[string]stmt{}, map[string]stmt{}
 	for need, kinds := range places.NeedKinds {
 		out[need] = needStatement(need, kinds)
+		totals[need] = needTotal(need, kinds)
 	}
-	return out
+	return out, totals
 }()
 
-// needStatement is the statement of the need with its kinds: the nearest
-// $5 through the GiST's nearest-neighbour scan (needNearest) bound the
-// distance, and the places within it are ordered by distance and id.
-//
-//nolint:misspell // materialized is the SQL keyword
-func needStatement(need string, kinds []string) stmt {
+// needWhere is the filter of a need's places with its kinds: open, named,
+// placed, of the kinds, of the families $4, within $3 metres of ($1, $2).
+func needWhere(need string, kinds []string) string {
 	lits := make([]string, len(kinds))
 	for i, k := range kinds {
 		lits[i] = "'" + strings.ReplaceAll(k, "'", "''") + "'"
@@ -41,6 +40,37 @@ func needStatement(need string, kinds []string) stmt {
 		where += `
   and not (p.category_value = 'post_office' and p.name ~* '\m(dpd|hermes|gls|ups|fedex)\M')`
 	}
+	return where
+}
+
+// needTotal is the count statement of the need with its kinds: how many of
+// its places (needWhere) lie within each whole kilometre up to $3 metres,
+// by the distance a listed place shows (places.NeedFound.Within), and the
+// families of those counted, so an answer can say how many of all it lists.
+func needTotal(need string, kinds []string) stmt {
+	return named("api_nearby_need_total_"+need, `
+select array[`+withinKm()+`]::int[], coalesce(array_agg(distinct x.source_id), '{}')::text[]
+from (select round(st_distance(p.geom, `+atPosition+`))::int d, p.source_id from osm_pois p
+      where `+needWhere(need, kinds)+`) x`, "float8", "float8", "float8", "text[]")
+}
+
+// withinKm counts the rows x within each whole kilometre up to
+// places.NeedMaxM.
+func withinKm() string {
+	cols := make([]string, places.NeedMaxM/1000)
+	for i := range cols {
+		cols[i] = fmt.Sprintf("count(*) filter (where x.d <= %d)", (i+1)*1000)
+	}
+	return strings.Join(cols, ", ")
+}
+
+// needStatement is the statement of the need with its kinds: the nearest
+// $5 through the GiST's nearest-neighbour scan (needNearest) bound the
+// distance, and the places within it are ordered by distance and id.
+//
+//nolint:misspell // materialized is the SQL keyword
+func needStatement(need string, kinds []string) stmt {
+	where := needWhere(need, kinds)
 	//nolint:misspell // materialized is the SQL keyword
 	return named("api_nearby_need_"+need, `
 with k as materialized (
@@ -105,14 +135,14 @@ const junctionOverfetch = 4
 
 // NeedPlaces reads each need's places within places.NeedMaxM
 // (features.Nearby).
-func (s *Store) NeedPlaces(ctx context.Context, q places.NearbyQuery, families []string) (map[string][]places.NeedPlace, error) {
-	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (map[string][]places.NeedPlace, error) {
-		out := map[string][]places.NeedPlace{}
+func (s *Store) NeedPlaces(ctx context.Context, q places.NearbyQuery, families []string) (map[string]places.NeedFound, error) {
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (map[string]places.NeedFound, error) {
+		out := map[string]places.NeedFound{}
 		for _, n := range q.Needs {
 			st, ok := needPlaces[n]
 			if !ok {
 				// A need the platform does not know has no kinds, so no places.
-				out[n] = []places.NeedPlace{}
+				out[n] = places.NeedFound{Places: []places.NeedPlace{}}
 				continue
 			}
 			rows, _ := run(ctx, tx, st, q.At.Lon, q.At.Lat, places.NeedMaxM, families, places.NeedRows)
@@ -124,7 +154,13 @@ func (s *Store) NeedPlaces(ctx context.Context, q places.NearbyQuery, families [
 			if err != nil {
 				return nil, err
 			}
-			out[n] = ps
+			f := places.NeedFound{Places: ps}
+			var within []int
+			if err := runRow(ctx, tx, needTotals[n], q.At.Lon, q.At.Lat, places.NeedMaxM, families).Scan(&within, &f.Counted); err != nil {
+				return nil, err
+			}
+			copy(f.Within[:], within)
+			out[n] = f
 		}
 		return out, nil
 	})

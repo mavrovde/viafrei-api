@@ -5771,6 +5771,11 @@
             "format": "int64",
             "type": "integer"
           },
+          "total": {
+            "description": "The places of the need within radiusM in all, of which places lists the nearest.",
+            "format": "int64",
+            "type": "integer"
+          },
           "widened": {
             "type": "boolean"
           }
@@ -5779,7 +5784,8 @@
           "need",
           "radiusM",
           "widened",
-          "places"
+          "places",
+          "total"
         ],
         "type": "object"
       },

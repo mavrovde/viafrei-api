@@ -49,21 +49,37 @@ type NeedPlace struct {
 	Family      string
 }
 
+// NeedFound is what a need's read found: its nearest places within
+// NeedMaxM, and how many places of its kinds lie within each whole
+// kilometre up to NeedMaxM (Within[0] within 1 km, the last within
+// NeedMaxM), every one counted, not only those read.
+type NeedFound struct {
+	Places []NeedPlace
+	Within [NeedMaxM / 1000]int
+	// Counted are the families of the places counted.
+	Counted []string
+}
+
 // NeedPick is a need's answer: the radius it was read in, whether that is
-// wider than its first one, and the places inside, nearest first.
+// wider than its first one, the places inside, nearest first, and how
+// many are inside in all (Total), of which Places lists at most NeedRows.
 type NeedPick struct {
 	Need    string
 	RadiusM int
 	Widened bool
 	Places  []NeedPlace
+	Total   int
 }
 
 // PickNeed picks a need's places from those read within NeedMaxM, as the
 // platform's place cards: the first radius when NeedEnough are inside it,
 // else the next whole kilometre that holds the NeedEnough-th, at most
 // NeedMaxM; nearest first, then by name, at most NeedRows.
-func PickNeed(need string, found []NeedPlace) NeedPick {
-	found = slices.Clone(found)
+//
+// Total is the count within the radius picked, every radius a whole
+// kilometre; never fewer than the places listed.
+func PickNeed(need string, read NeedFound) NeedPick {
+	found := slices.Clone(read.Places)
 	slices.SortStableFunc(found, func(a, b NeedPlace) int {
 		return cmp.Or(cmp.Compare(a.DistanceM, b.DistanceM), strings.Compare(a.Name, b.Name))
 	})
@@ -81,11 +97,16 @@ func PickNeed(need string, found []NeedPlace) NeedPick {
 		radius = min(NeedMaxM, max(base, (found[NeedEnough-1].DistanceM+999)/1000*1000))
 	}
 	pick := NeedPick{Need: need, RadiusM: radius, Widened: radius > base, Places: []NeedPlace{}}
+	inside := 0
 	for _, p := range found {
-		if p.DistanceM <= radius && len(pick.Places) < NeedRows {
-			pick.Places = append(pick.Places, p)
+		if p.DistanceM <= radius {
+			inside++
+			if len(pick.Places) < NeedRows {
+				pick.Places = append(pick.Places, p)
+			}
 		}
 	}
+	pick.Total = max(inside, read.Within[radius/1000-1])
 	return pick
 }
 

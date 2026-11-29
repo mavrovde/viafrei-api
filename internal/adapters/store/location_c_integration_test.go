@@ -67,11 +67,17 @@ func TestNeedPlacesReadsTheNeedsKinds(t *testing.T) {
 		t.Fatalf("the fixture's place of interest %s answers no need", kind)
 	}
 	got, err := seeded(t).NeedPlaces(bounded(t), places.NearbyQuery{At: at, Needs: append(slices.Clone(places.Needs), "no_such_need")}, every(t))
-	if err != nil || len(got) != len(places.Needs)+1 || len(got["no_such_need"]) != 0 {
+	if err != nil || len(got) != len(places.Needs)+1 || len(got["no_such_need"].Places) != 0 {
 		t.Fatalf("%v %v", got, err)
 	}
-	if ps := got[need]; len(ps) == 0 || ps[0].DistanceM != 0 || ps[0].Kind != kind {
-		t.Fatalf("%s: %+v", need, ps)
+	if f := got[need]; len(f.Places) == 0 || f.Places[0].DistanceM != 0 || f.Places[0].Kind != kind {
+		t.Fatalf("%s: %+v", need, f)
+	}
+	// Every place of the need is counted at each kilometre, not only those
+	// read (mcp #294), with the families of those counted.
+	f := got[need]
+	if f.Within[0] < 1 || !slices.IsSorted(f.Within[:]) || f.Within[4] < len(f.Places) || !slices.Contains(f.Counted, f.Places[0].Family) {
+		t.Errorf("%s: within %v, counted %v", need, f.Within, f.Counted)
 	}
 }
 

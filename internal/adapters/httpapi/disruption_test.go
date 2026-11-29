@@ -28,7 +28,7 @@ func TestDisruptionsAnswer(t *testing.T) {
 			AlertsTotal: 2,
 			Punctuality: &transit.Punctuality{AreaLevel: "kreis", AreaCode: "05315", TripsObserved: 40, TripsLate: 4, Family: "src-alpha-transit",
 				Previous: &transit.PunctualityWindow{TripsObserved: 30, TripsLate: 2}},
-			Coverage:    &transit.AlertsCoverage{Covered: true, LookbackDays: 14, Lands: []transit.LandCoverage{{Land: "05", AlertsSeen: 3, LastSeenAt: &fixedNow}}},
+			Coverage: &transit.AlertsCoverage{Covered: true, LookbackDays: 14, Lands: []transit.LandCoverage{{Land: "05", AlertsSeen: 3, LastSeenAt: &fixedNow}}},
 		},
 		Meta: features.Answer[struct{}]{Families: []provenance.Family{transitFamily}, At: fixedNow},
 	}

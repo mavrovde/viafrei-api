@@ -20,7 +20,7 @@ type Nearby interface {
 	Junctions(ctx context.Context, q places.NearbyQuery, families []string) (places.Junctions, error)
 	// NeedPlaces returns, per need of q, the nearest places.NeedRows places
 	// of its kinds within places.NeedMaxM.
-	NeedPlaces(ctx context.Context, q places.NearbyQuery, families []string) (map[string][]places.NeedPlace, error)
+	NeedPlaces(ctx context.Context, q places.NearbyQuery, families []string) (map[string]places.NeedFound, error)
 }
 
 // The vehicle categories of the what-is-around answer, as the platform's:
@@ -187,13 +187,14 @@ func (s *Service) nearbyNeeds(ctx context.Context, key access.Record, q NearbyQu
 	}
 	nq := q.At
 	nq.Needs = needs
-	found, m, err := listed(ctx, s, key, "places", "", func(permitted []string) (map[string][]places.NeedPlace, []string, error) {
+	found, m, err := listed(ctx, s, key, "places", "", func(permitted []string) (map[string]places.NeedFound, []string, error) {
 		found, err := s.repos.Nearby.NeedPlaces(ctx, nq, permitted)
 		var contributed []string
-		for _, ps := range found {
-			for _, p := range ps {
+		for _, f := range found {
+			for _, p := range f.Places {
 				contributed = append(contributed, p.Family)
 			}
+			contributed = append(contributed, f.Counted...)
 		}
 		return found, contributed, err
 	})

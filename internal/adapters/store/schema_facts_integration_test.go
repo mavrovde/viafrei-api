@@ -70,7 +70,15 @@ func TestTheStopsStoredFoldAnswersAsTheFoldWorkedOut(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = conn.Close(context.WithoutCancel(ctx)) }()
-	if _, err := conn.Exec(ctx, `alter table public.stops add column search_fold text generated always as (contract_search_fold(name)) stored`); err != nil {
+	// The column as viafrei-database 0.9.0 adds it: a plain column a
+	// trigger fills with contract_search_fold(name), filled once for the
+	// rows already there.
+	if _, err := conn.Exec(ctx, `alter table public.stops add column search_fold text;
+create function public.zz_stops_search_fold() returns trigger language plpgsql as $$
+begin new.search_fold := contract_search_fold(new.name); return new; end $$;
+create trigger zz_stops_search_fold before insert or update of name on public.stops
+  for each row execute function public.zz_stops_search_fold();
+update public.stops set search_fold = contract_search_fold(name)`); err != nil {
 		t.Fatal(err)
 	}
 	// The column without its index built is not taken: an index created
@@ -100,7 +108,7 @@ func TestTheStopsStoredFoldAnswersAsTheFoldWorkedOut(t *testing.T) {
 }
 
 // shortGramsMigration is the text the database lane adds to
-// viafrei-database 0.8.2 for mcp #196, run here on a private copy.
+// viafrei-database 0.9.0 for mcp #196, run here on a private copy.
 const shortGramsMigration = `create function public.contract_bigrams(a text, b text) returns text[]
   language sql immutable parallel safe as $$
   select coalesce(array_agg(distinct substr(t, i, 2)), '{}'::text[])

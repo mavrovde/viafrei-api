@@ -23,7 +23,7 @@ type schemaFacts struct {
 	bigrams atomic.Bool
 }
 
-// The names viafrei-database 0.8.2 gives the objects (its migrations for
+// The names viafrei-database 0.9.0 gives the objects (its migrations for
 // mcp #196, #210, #211, #213): a fact holds only when each is there and its
 // index is built (valid and ready), so an index still being built
 // concurrently is not taken.
@@ -77,7 +77,7 @@ func (s *Store) noteFact(first bool, fact *atomic.Bool, now bool, name, twin, pl
 
 // foldedStops is a read of the stops that takes their stored search fold
 // for the fold the read works out a stop at a time: the same text
-// (viafrei-database generates the column from contract_search_fold(name)),
+// (a viafrei-database trigger fills the column with contract_search_fold(name)),
 // read from the row and its trigram index.
 func foldedStops(sql string) string {
 	return strings.ReplaceAll(sql, "contract_search_fold(s.name)", "s.search_fold")

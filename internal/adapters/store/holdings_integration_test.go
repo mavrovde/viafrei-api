@@ -24,10 +24,6 @@ import (
 //go:embed testdata/0363_family_holdings.sql
 var holdingsMigration string
 
-// holdingsGrant is what the reader needs of the datasets' counts beside
-// the grant 0363 makes on the holdings: when each dataset was counted.
-const holdingsGrant = `grant select (dataset, checked_at) on control.family_holdings_datasets to api_reader`
-
 // TestTheHoldingsCreditAsTheRowsDo (#169): without control.family_holdings
 // the credits are read from each dataset's rows; once viafrei-database
 // keeps the holdings (0363, its refresh run at the migration's end) they are
@@ -65,15 +61,16 @@ func TestTheHoldingsCreditAsTheRowsDo(t *testing.T) {
 		}
 	}
 	exec(holdingsMigration)
-	// Without the grant on when each dataset was counted, the holdings are
-	// not taken, and the log says why.
+	// Without the grant on when each dataset was counted (0363 makes it,
+	// revoked here), the holdings are not taken, and the log says why.
+	exec(`revoke select (dataset, checked_at) on control.family_holdings_datasets from api_reader`)
 	if got := read(); store.HoldingsKept(st) || !slices.Equal(got, fromRows) {
 		t.Fatalf("without the counts' grant: kept %v, %v", store.HoldingsKept(st), got)
 	}
 	if l := logs.String(); !strings.Contains(l, "holdings_granted=true checked_at_readable=false") {
 		t.Errorf("the missing grant not logged:\n%s", l)
 	}
-	exec(holdingsGrant)
+	exec(`grant select (dataset, checked_at) on control.family_holdings_datasets to api_reader`)
 	fromHoldings := read()
 	if !store.HoldingsKept(st) {
 		t.Fatal("the holdings not taken")

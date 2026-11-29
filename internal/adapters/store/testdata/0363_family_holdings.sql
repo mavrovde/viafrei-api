@@ -1,8 +1,8 @@
--- viafrei-database migration 0363 (family_holdings, viafrei-api #169), the database lane's text of
--- 2026-11-29, for the private copy of TestTheHoldingsCreditAsTheRowsDo until viafrei-database 0.9.0 is
--- pinned: its tables with their checks, the eight datasets' reads and family queries, and
--- control.family_holdings_refresh, which the migration runs at its end. Cut from it: the header comment and
--- the grants to the loaders' roles, which the test database does not have.
+-- viafrei-database migration 0363 (family_holdings, viafrei-api #169), the database lane's text at its
+-- d928f63 of 2026-11-29, for the private copy of TestTheHoldingsCreditAsTheRowsDo until viafrei-database
+-- 0.9.0 is pinned: its tables with their checks, the eight datasets' reads and family queries, the reader's
+-- grants, and control.family_holdings_refresh, which the migration runs at its end. Cut from it: the header
+-- comment and the grants to the loaders' roles, which the test database does not have.
 set local lock_timeout = '5s';
 
 create table if not exists control.family_holdings_datasets (
@@ -142,6 +142,9 @@ end $$;
 
 revoke all on function control.family_holdings_refresh(text[]) from public;
 grant select on table control.family_holdings to api_reader;
+-- The API reads each dataset's checked_at (a dataset holding no family still says when it was counted); the
+-- query text and the reads stay the loaders' and this file's.
+grant select (dataset, checked_at) on table control.family_holdings_datasets to api_reader;
 
 comment on function control.family_holdings_refresh(text[]) is 'Recount the source families of every answer dataset that reads any of the given relations (every dataset when NULL) and replace their rows of control.family_holdings, in the caller''s transaction; returns the number of datasets recounted. Called by each loader after it wrote (0363, viafrei-api #169).';
 

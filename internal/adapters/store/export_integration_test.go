@@ -22,6 +22,17 @@ import (
 // part-way.
 func (s *Store) HoldJunctionRead(hold func()) { s.landsRead = hold }
 
+// WithWarm replaces the warm-up of a trial read.
+func (s *Store) WithWarm(f func(context.Context) error) *Store { s.warm = f; return s }
+
+// RanReads counts the named statements this process has run.
+func RanReads() int { return len(ranList()) }
+
+// PrepareOne is prepareAll of one statement of the given text.
+func PrepareOne(ctx context.Context, c *pgx.Conn, sql string) error {
+	return prepareAll(ctx, c, []stmt{{Name: "api_warm_probe", SQL: sql}})
+}
+
 // WithReferenceVersions keeps the reference fingerprints of the versions read
 // for ttl while their probe stays (db.reference_versions_ttl).
 func (s *Store) WithReferenceVersions(ttl time.Duration) *Store { s.refs.ttl = ttl; return s }

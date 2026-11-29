@@ -89,7 +89,11 @@ func TestOpensAfterTheThresholdOfConsecutiveFailures(t *testing.T) {
 func TestASuccessResetsTheRun(t *testing.T) {
 	b, _, _ := newBreaker()
 	fail(t, b, 2)
-	admit(t, b).Done(breaker.Success)
+	closed := admit(t, b)
+	if closed.Trial() {
+		t.Fatal("a read admitted closed is a trial")
+	}
+	closed.Done(breaker.Success)
 	fail(t, b, 2)
 	if b.State() != breaker.Closed {
 		t.Fatal("a success did not reset the consecutive failures")
@@ -135,6 +139,9 @@ func TestHalfOpenAdmitsTheConfiguredTrials(t *testing.T) {
 	c.advance(15 * time.Second)
 	first := admit(t, b)
 	second := admit(t, b)
+	if !first.Trial() || !second.Trial() {
+		t.Fatal("a read admitted half-open is no trial")
+	}
 	r := refusal(t, b)
 	if r.State != breaker.HalfOpen || r.RetryAfter != 0 {
 		t.Fatalf("refusal %+v, want half-open with no wait", r)

@@ -14,6 +14,7 @@ import (
 	"runtime/debug"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -46,6 +47,8 @@ type Store struct {
 	reserve time.Duration
 	floor   time.Duration
 	nowFn   func() time.Time
+	// warm is Warm, the warm-up of a trial read (warmed); tests replace it.
+	warm    func(context.Context) error
 	admit   *admission.Controller
 	budget  SharedBudget
 	pace    pace
@@ -142,7 +145,7 @@ func Open(ctx context.Context, cfg *config.Config) (*Store, error) {
 
 // New wraps an existing pool.
 func New(pool *pgxpool.Pool, cfg *config.Config) *Store {
-	return &Store{
+	s := &Store{
 		pool:    pool,
 		request: cfg.Deadline.Request,
 		reserve: cfg.Deadline.Reserve,
@@ -155,6 +158,8 @@ func New(pool *pgxpool.Pool, cfg *config.Config) *Store {
 		holders: feedingSnapshot{ttl: cfg.DB.FeedingSnapshotTTL, staleFor: max(cfg.DB.FeedingSnapshotTTL, cfg.DB.FeedingStaleFor)},
 		refs:    references{ttl: cfg.DB.ReferenceVersionsTTL},
 	}
+	s.warm = s.Warm
+	return s
 }
 
 // Close closes the pool.
@@ -221,13 +226,23 @@ func ReadValue[T any](ctx context.Context, s *Store, fn func(context.Context, pg
 		ctx, cancel = context.WithTimeout(ctx, s.request)
 		defer cancel()
 	}
-	report := func(stage, error) {}
+	// report tells the breaker how the read went, or, for a trial read
+	// that storage answered, hands back what tells it once the pool is
+	// warm (warmed): the trial's caller is answered first.
+	report := func(stage, error) func() { return nil }
 	if s.breaker != nil {
 		ticket, err := s.breaker.Allow()
 		if err != nil {
 			return zero, fmt.Errorf("%w: %w", ErrUnavailable, err)
 		}
-		report = func(reached stage, err error) { ticket.Done(verdict(ctx, reached, err)) }
+		report = func(reached stage, err error) func() {
+			o := verdict(ctx, reached, err)
+			if o == breaker.Success && ticket.Trial() {
+				return func() { ticket.Done(s.warmed()) }
+			}
+			ticket.Done(o)
+			return nil
+		}
 	}
 	if _, ok := s.Budget(ctx); !ok {
 		report(refused, ErrDeadlineExhausted)
@@ -257,13 +272,16 @@ func ReadValue[T any](ctx context.Context, s *Store, fn func(context.Context, pg
 	go func() {
 		o := guarded(ctx, s, fn)
 		release(answered(ctx, o.reached, o.err))
-		report(o.reached, o.err)
+		after := report(o.reached, o.err)
 		select {
 		case done <- o:
 		case <-gone:
 			if o.panic != nil {
 				s.log.Error("store: a read panicked after its deadline had passed", "panic", o.panic.Value, "stack", string(o.panic.Stack))
 			}
+		}
+		if after != nil {
+			after()
 		}
 	}()
 	select {
@@ -338,6 +356,70 @@ const (
 	begun                // the transaction could not be opened
 	opened               // the transaction was opened: storage answered
 )
+
+// warmed is what a trial read that storage answered tells the breaker,
+// once the pool is warm (Warm, within deadline.request): until then the
+// breaker stays half-open, so the reads it lets through after it closes
+// find every connection open and the statements prepared, not a cold pool
+// whose first reads pay connect, prepare and plan (mcp #217). A warm-up
+// cut by its bound is a success, as far as it got: storage answered, only
+// slowly. One that storage refused (a connection not opened, or lost) is a
+// failure, and the breaker opens again.
+func (s *Store) warmed() breaker.Outcome {
+	ctx, cancel := context.WithTimeout(context.Background(), s.request)
+	defer cancel()
+	if err := s.warm(ctx); err != nil && ctx.Err() == nil {
+		return breaker.Failure
+	}
+	return breaker.Success
+}
+
+// Warm opens db.pool_max connections, every one the admitted reads can
+// hold, and prepares on each, side by side, every named statement this
+// process has run: the reads it serves, not the whole catalogue. A
+// statement the server refuses to prepare (a server error) is left to the
+// read that runs it, which answers that error; a connection that cannot be
+// opened or is lost is Warm's error, the connections already open warmed
+// all the same.
+func (s *Store) Warm(ctx context.Context) error {
+	n := int(s.pool.Config().MaxConns)
+	conns := make([]*pgxpool.Conn, 0, n)
+	defer func() {
+		for _, c := range conns {
+			c.Release()
+		}
+	}()
+	var opening error
+	for range n {
+		c, err := s.pool.Acquire(ctx)
+		if err != nil {
+			opening = fmt.Errorf("store: warm: %w", err)
+			break
+		}
+		conns = append(conns, c)
+	}
+	stmts := ranList()
+	errs := make([]error, len(conns))
+	var wg sync.WaitGroup
+	for i, c := range conns {
+		wg.Go(func() { errs[i] = prepareAll(ctx, c.Conn(), stmts) })
+	}
+	wg.Wait()
+	return errors.Join(append(errs, opening)...)
+}
+
+// prepareAll prepares stmts on c; a server error preparing one is not an
+// error of the warm-up (see Warm).
+func prepareAll(ctx context.Context, c *pgx.Conn, stmts []stmt) error {
+	for _, st := range stmts {
+		if _, err := c.Prepare(ctx, st.Name, st.SQL); err != nil {
+			if _, server := errors.AsType[*pgconn.PgError](err); !server {
+				return fmt.Errorf("store: warm: %s: %w", st.Name, err)
+			}
+		}
+	}
+	return nil
+}
 
 // verdict is what a read tells the breaker. A read refused before storage
 // was asked tells nothing; one whose transaction could not be opened is a

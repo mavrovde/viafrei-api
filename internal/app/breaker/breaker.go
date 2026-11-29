@@ -179,6 +179,10 @@ func (b *Breaker) allow() (*Ticket, error) {
 	}
 }
 
+// Trial reports whether the ticket is a trial read of a half-open
+// breaker, whose success closes it.
+func (t *Ticket) Trial() bool { return t.trial }
+
 // Done reports the read's outcome; only the first call counts.
 func (t *Ticket) Done(o Outcome) {
 	if t.done.Swap(true) {

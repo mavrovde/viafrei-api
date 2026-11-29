@@ -3,6 +3,7 @@
 package store_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/binary"
 	"errors"
@@ -34,7 +35,8 @@ var errInjected = errors.New("injected: the connection is lost")
 // a server stopping) and that no ended context can stand in for.
 type fault struct {
 	mu    sync.Mutex
-	at    int // the statement to fail, counted from 1; 0 disarmed
+	at    int    // the statement to fail, counted from 1; 0 disarmed
+	named string // or the named statement to fail, its first run
 	seen  int
 	fired bool
 }
@@ -42,7 +44,26 @@ type fault struct {
 func (f *fault) arm(at int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.at, f.seen, f.fired = at, 0, false
+	f.at, f.named, f.seen, f.fired = at, "", 0, false
+}
+
+// armNamed fails the first run of the named statement name.
+func (f *fault) armNamed(name string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.at, f.named, f.seen, f.fired = 0, name, 0, false
+}
+
+// bound tells whether a Bind of the prepared statement stmt is the armed
+// named one.
+func (f *fault) bound(stmt string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.named == "" || f.fired || stmt != f.named {
+		return false
+	}
+	f.fired = true
+	return true
 }
 
 // counted is how many statements were sent since arm; arm(-1) counts
@@ -94,9 +115,23 @@ func (c *faultConn) Write(b []byte) (int, error) {
 			_ = c.Close()
 			return 0, errInjected
 		}
+		if p[0] == 'B' && c.f.bound(bindStatement(p)) {
+			_ = c.Close()
+			return 0, errInjected
+		}
 		p = p[min(1+int(binary.BigEndian.Uint32(p[1:5])), len(p)):]
 	}
 	return c.Conn.Write(b)
+}
+
+// bindStatement is the prepared statement a Bind message names: after its
+// type and length, the portal's name and then the statement's, each ended
+// by a zero byte.
+func bindStatement(p []byte) string {
+	body := p[5:min(1+int(binary.BigEndian.Uint32(p[1:5])), len(p))]
+	_, rest, _ := bytes.Cut(body, []byte{0})
+	name, _, _ := bytes.Cut(rest, []byte{0})
+	return string(name)
 }
 
 // faulty opens a store of one connection on the package's database whose
@@ -340,6 +375,44 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 		// Each read fails at each of its statements in turn, a reconnect
 		// each: one subtest per read (TST-012).
 		t.Run(name, func(t *testing.T) { failEach(t, st, f, name, call) })
+	}
+	// The schema's facts (api_schema_facts) failing fail each read that
+	// picks a statement by them, and the read after it answers.
+	for name, call := range map[string]func(context.Context, *store.Store) error{
+		"Pois": func(ctx context.Context, s *store.Store) error {
+			_, err := s.Pois(ctx, places.PoiQuery{Name: "ap"}, every)
+			return err
+		},
+		"Places": func(ctx context.Context, s *store.Store) error {
+			_, _, err := s.Places(ctx, places.Query{Text: town, Limit: 5}, every, every, every)
+			return err
+		},
+		"Stations": func(ctx context.Context, s *store.Store) error {
+			_, _, err := s.Stations(ctx, transit.Query{Text: town, Limit: 5}, every)
+			return err
+		},
+		"Station EVA": func(ctx context.Context, s *store.Store) error {
+			_, err := s.Lookup(ctx, store.LookupStationEVA, town)
+			return err
+		},
+	} {
+		t.Run("schema facts/"+name, func(t *testing.T) {
+			store.ForgetSchemaFacts(st)
+			f.armNamed("api_schema_facts")
+			ctx, cancel := context.WithTimeout(context.Background(), testBound)
+			err := call(ctx, st)
+			cancel()
+			fired := f.hasFired()
+			f.arm(0)
+			if !fired || err == nil {
+				t.Errorf("the schema facts failed (%v) and the read answered %v", fired, err)
+			}
+			ctx, cancel = context.WithTimeout(context.Background(), testBound)
+			defer cancel()
+			if err := call(ctx, st); err != nil {
+				t.Errorf("the read after: %v", err)
+			}
+		})
 	}
 	t.Run("WarmRoads", func(t *testing.T) {
 		failEnds(t, st, f, "WarmRoads", func(ctx context.Context, s *store.Store) error { return s.WarmRoads(ctx) })

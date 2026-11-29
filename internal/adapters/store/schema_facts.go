@@ -23,14 +23,26 @@ type schemaFacts struct {
 	bigrams atomic.Bool
 }
 
-// schemaFactsRead reads whether the stops carry their stored search fold,
-// and whether the places' two-letter index is there (its function and the
-// index over it).
-var schemaFactsRead = named("api_schema_facts", `select exists (
-  select 1 from pg_attribute a
-  where a.attrelid = to_regclass('public.stops') and a.attname = 'search_fold' and not a.attisdropped),
-  to_regprocedure('public.contract_bigrams(text,text)') is not null
-    and to_regclass('public.osm_pois_bigrams_gin') is not null`)
+// The names viafrei-database 0.8.2 gives the objects (its migrations for
+// mcp #196, #210, #211, #213): a fact holds only when each is there and its
+// index is built (valid and ready), so an index still being built
+// concurrently is not taken.
+const (
+	stopsFoldColumn = "search_fold"
+	stopsFoldIndex  = "public.stops_search_fold_trgm"
+	bigramsFunction = "public.contract_bigrams(text,text)"
+	bigramsIndex    = "public.osm_pois_bigrams_gin"
+)
+
+// schemaFactsRead reads whether the stops carry their stored search fold
+// with its trigram index, and whether the places' two-letter index is there
+// (its function and the index over it).
+var schemaFactsRead = named("api_schema_facts", `select
+  exists (select from pg_attribute a
+           where a.attrelid = to_regclass('public.stops') and a.attname = '`+stopsFoldColumn+`' and not a.attisdropped)
+  and exists (select from pg_index i where i.indexrelid = to_regclass('`+stopsFoldIndex+`') and i.indisvalid and i.indisready),
+  to_regprocedure('`+bigramsFunction+`') is not null
+  and exists (select from pg_index i where i.indexrelid = to_regclass('`+bigramsIndex+`') and i.indisvalid and i.indisready)`)
 
 // readFacts reads the schema's facts in tx when the last read is older
 // than db.reference_versions_ttl.
@@ -43,10 +55,24 @@ func (s *Store) readFacts(ctx context.Context, tx pgx.Tx) error {
 	if err := runRow(ctx, tx, schemaFactsRead).Scan(&folded, &bigrams); err != nil {
 		return err
 	}
-	s.facts.folded.Store(folded)
-	s.facts.bigrams.Store(bigrams)
+	first := s.facts.at.Load() == 0
+	s.noteFact(first, &s.facts.folded, folded, "stops.search_fold", "api_stations_page_NN_folded, api_places_page_folded, api_lookup_eva_folded", "api_stations_page_NN, api_places_page, api_lookup_eva")
+	s.noteFact(first, &s.facts.bigrams, bigrams, "osm_pois_bigrams_gin", "api_poi_match_bigrams", "api_poi_match")
 	s.facts.at.Store(now.UnixNano())
 	return nil
+}
+
+// noteFact keeps a schema fact's new value and logs, at its first read and
+// whenever it changes, which statements serve the reads it picks for.
+func (s *Store) noteFact(first bool, fact *atomic.Bool, now bool, name, twin, plain string) {
+	if was := fact.Swap(now); !first && was == now {
+		return
+	}
+	serves := plain
+	if now {
+		serves = twin
+	}
+	s.log.Info("store: a schema fact was read", "fact", name, "present", now, "serves", serves)
 }
 
 // foldedStops is a read of the stops that takes their stored search fold

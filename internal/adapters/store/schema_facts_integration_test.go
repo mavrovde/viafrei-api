@@ -4,7 +4,9 @@ package store_test
 
 import (
 	"context"
+	"log/slog"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
@@ -71,6 +73,23 @@ func TestTheStopsStoredFoldAnswersAsTheFoldWorkedOut(t *testing.T) {
 	if _, err := conn.Exec(ctx, `alter table public.stops add column search_fold text generated always as (contract_search_fold(name)) stored`); err != nil {
 		t.Fatal(err)
 	}
+	// The column without its index built is not taken: an index created
+	// concurrently is not valid until it is built.
+	if read(); store.StopsFolded(st) {
+		t.Fatal("the stored fold taken without its index")
+	}
+	if _, err := conn.Exec(ctx, `create index stops_search_fold_trgm on public.stops using gin (search_fold gin_trgm_ops) where deleted_at is null`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Exec(ctx, `update pg_index set indisvalid = false where indexrelid = 'public.stops_search_fold_trgm'::regclass`); err != nil {
+		t.Fatal(err)
+	}
+	if read(); store.StopsFolded(st) {
+		t.Fatal("the stored fold taken over an index not valid")
+	}
+	if _, err := conn.Exec(ctx, `update pg_index set indisvalid = true where indexrelid = 'public.stops_search_fold_trgm'::regclass`); err != nil {
+		t.Fatal(err)
+	}
 	folded := read()
 	if !store.StopsFolded(st) {
 		t.Fatal("the stored fold not taken")
@@ -95,7 +114,8 @@ create index osm_pois_bigrams_gin on public.osm_pois using gin (public.contract_
 // one-letter text and a longer one too.
 func TestTheTwoLetterIndexAnswersAsTheScan(t *testing.T) {
 	st, pdb := private(t, poiOrderSeed...)
-	st.WithReferenceVersions(0)
+	var logs syncBuffer
+	st.WithReferenceVersions(0).WithLogger(slog.New(slog.NewTextHandler(&logs, nil)))
 	read := func() map[string][]string {
 		t.Helper()
 		out := map[string][]string{}
@@ -131,5 +151,12 @@ func TestTheTwoLetterIndexAnswersAsTheScan(t *testing.T) {
 		if !slices.Equal(ids, indexed[text]) {
 			t.Errorf("%q: scanned %v, indexed %v", text, ids, indexed[text])
 		}
+	}
+	// Logged at the first read and at the change, not at every read.
+	got := logs.String()
+	if strings.Count(got, "fact=osm_pois_bigrams_gin") != 2 ||
+		!strings.Contains(got, "fact=osm_pois_bigrams_gin present=false serves=api_poi_match") ||
+		!strings.Contains(got, "fact=osm_pois_bigrams_gin present=true serves=api_poi_match_bigrams") {
+		t.Errorf("the schema facts' log:\n%s", got)
 	}
 }

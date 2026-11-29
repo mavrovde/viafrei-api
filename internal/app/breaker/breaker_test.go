@@ -142,6 +142,9 @@ func TestHalfOpenAdmitsTheConfiguredTrials(t *testing.T) {
 	if !first.Trial() || !second.Trial() {
 		t.Fatal("a read admitted half-open is no trial")
 	}
+	if first.Generation() != second.Generation() {
+		t.Fatalf("the trials of one half-open period in generations %d and %d", first.Generation(), second.Generation())
+	}
 	r := refusal(t, b)
 	if r.State != breaker.HalfOpen || r.RetryAfter != 0 {
 		t.Fatalf("refusal %+v, want half-open with no wait", r)

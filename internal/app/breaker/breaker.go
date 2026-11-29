@@ -183,6 +183,10 @@ func (b *Breaker) allow() (*Ticket, error) {
 // breaker, whose success closes it.
 func (t *Ticket) Trial() bool { return t.trial }
 
+// Generation is the breaker's generation the ticket was admitted in: the
+// trials of one half-open period share it.
+func (t *Ticket) Generation() uint64 { return t.generation }
+
 // Done reports the read's outcome; only the first call counts.
 func (t *Ticket) Done(o Outcome) {
 	if t.done.Swap(true) {

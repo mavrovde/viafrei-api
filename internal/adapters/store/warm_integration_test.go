@@ -3,9 +3,13 @@
 package store_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
+	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -127,17 +131,27 @@ func closing(t *testing.T, in <-chan breaker.Change) <-chan breaker.Change {
 // a connection lost while preparing is an error.
 func TestWarmUpFailures(t *testing.T) {
 	ctx := bounded(t)
-	st := openStore(t, ctx)
+	st := openStore(t, ctx, "VFAPI_DB_POOL_MAX=4")
 	gone, cancel := context.WithCancel(ctx)
 	cancel()
-	if err := st.Warm(gone); err == nil {
-		t.Error("warm-up under an ended context succeeded")
+	if w, err := st.Warm(gone); err == nil || w.Conns != 0 {
+		t.Errorf("warm-up under an ended context: %+v, %v; want nothing warmed and its error", w, err)
+	}
+	// An acquire cut by the deadline warms nothing and says so.
+	cut, stop := context.WithDeadline(ctx, time.Now())
+	defer stop()
+	if w, err := st.Warm(cut); !errors.Is(err, context.DeadlineExceeded) || w.Conns != 0 {
+		t.Errorf("warm-up past its deadline: %+v, %v; want nothing warmed and the deadline", w, err)
 	}
 	start := time.Now()
-	if err := st.Warm(ctx); err != nil {
+	w, err := st.Warm(ctx)
+	if err != nil {
 		t.Fatal(err)
 	}
-	t.Logf("warm-up of the pool, %d statements a connection: %s", store.RanReads(), time.Since(start))
+	if w.Conns != 4 || w.Stmts != store.RanReads() {
+		t.Errorf("warmed %+v, want the 4 connections of the pool and the %d statements that ran", w, store.RanReads())
+	}
+	t.Logf("warm-up of the pool, %d statements a connection: %s", w.Stmts, time.Since(start))
 	conn, err := pgx.Connect(ctx, db.ReaderURL)
 	if err != nil {
 		t.Fatal(err)
@@ -156,31 +170,38 @@ func TestWarmUpFailures(t *testing.T) {
 
 // TestAWarmUpFailureReopensTheBreaker: while the pool warms the breaker
 // stays half-open and refuses; a warm-up that storage refused is the
-// trial's failure, and the breaker opens again; one cut by its bound is a
-// success.
+// trial's failure, and the breaker opens again; one cut by its bound after
+// it warmed a connection is a success; one cut before it warmed any (an
+// acquire the deadline cut) tells nothing, and the next trial warms again.
+// Each is logged with what it warmed, at warn when it ended early.
 func TestAWarmUpFailureReopensTheBreaker(t *testing.T) {
 	ctx := bounded(t)
 	now := time.Now()
 	changes := make(chan breaker.Change, 8)
 	b := breaker.New(breaker.Settings{FailureThreshold: 1, Window: time.Minute, OpenFor: time.Minute, HalfOpenProbes: 1},
 		func() time.Time { return now }, func(c breaker.Change) { changes <- c })
-	warming, verdict := make(chan struct{}), make(chan error)
-	st := openStore(t, ctx).WithBreaker(b).WithWarm(func(ctx context.Context) error {
-		warming <- struct{}{}
-		err := <-verdict
-		if errors.Is(err, context.DeadlineExceeded) {
-			<-ctx.Done() // the warm-up's own bound ran out
-		}
-		return err
-	})
-	trial := func(want breaker.State, warmErr error) {
+	type answer struct {
+		w   store.Warmth
+		err error
+	}
+	warming, verdict := make(chan struct{}), make(chan answer)
+	var logs syncBuffer
+	st := openStore(t, ctx).WithBreaker(b).WithLogger(slog.New(slog.NewTextHandler(&logs, nil))).
+		WithWarm(func(context.Context) (store.Warmth, error) {
+			warming <- struct{}{}
+			a := <-verdict
+			return a.w, a.err
+		})
+	open := func() {
 		t.Helper()
-		ctx := bounded(t)
-		tk, err := b.Allow()
-		if err == nil {
+		if tk, err := b.Allow(); err == nil {
 			tk.Done(breaker.Failure)
 		}
 		now = now.Add(time.Minute)
+	}
+	trial := func(a answer) {
+		t.Helper()
+		ctx := bounded(t)
 		if err := st.Read(ctx, func(context.Context, pgx.Tx) error { return nil }); err != nil {
 			t.Fatalf("trial read: %v", err)
 		}
@@ -188,7 +209,10 @@ func TestAWarmUpFailureReopensTheBreaker(t *testing.T) {
 		if err := st.Read(ctx, func(context.Context, pgx.Tx) error { return nil }); !errors.As(err, new(*breaker.Refusal)) {
 			t.Errorf("read while warming: %v, want the refusal", err)
 		}
-		verdict <- warmErr
+		verdict <- a
+	}
+	await := func(want breaker.State) {
+		t.Helper()
 		for {
 			select {
 			case c := <-changes:
@@ -200,6 +224,108 @@ func TestAWarmUpFailureReopensTheBreaker(t *testing.T) {
 			}
 		}
 	}
-	trial(breaker.Open, errors.New("storage refused"))
-	trial(breaker.Closed, context.DeadlineExceeded)
+	open()
+	trial(answer{store.Warmth{Conns: 1, Stmts: 4}, errors.New("storage refused")})
+	await(breaker.Open)
+	open()
+	trial(answer{store.Warmth{Conns: 1, Stmts: 4}, context.DeadlineExceeded})
+	await(breaker.Closed)
+	open()
+	// Nothing warmed before the bound: the breaker stays half-open and lets
+	// the next trial through, which warms again.
+	trial(answer{store.Warmth{}, context.DeadlineExceeded})
+	ok := false
+	for !ok {
+		select {
+		case c := <-changes:
+			if c.From == breaker.HalfOpen {
+				t.Fatalf("a warm-up that warmed nothing moved the breaker to %v", c.To)
+			}
+		case <-time.After(50 * time.Millisecond):
+			ok = b.State() == breaker.HalfOpen
+		}
+	}
+	trial(answer{store.Warmth{Conns: 4, Stmts: 4}, nil})
+	await(breaker.Closed)
+	got := logs.String()
+	for _, line := range []string{
+		`level=WARN msg="store: the pool's warm-up after a repair ended early" connections=1 statements=4`,
+		`outcome=failure err="storage refused"`,
+		`outcome=success err="context deadline exceeded"`,
+		`connections=0 statements=0`,
+		`outcome=ignored`,
+		`level=INFO msg="store: the pool is warm after a repair" connections=4 statements=4`,
+	} {
+		if !strings.Contains(got, line) {
+			t.Errorf("the warm-up's log lacks %q:\n%s", line, got)
+		}
+	}
+}
+
+// TestTheTrialsOfOneHalfOpenPeriodShareOneWarmUp (mcp #217): with
+// db.breaker.half_open_probes at its default, 2, both trials that succeed
+// together wait for one warm-up, and the breaker closes once.
+func TestTheTrialsOfOneHalfOpenPeriodShareOneWarmUp(t *testing.T) {
+	ctx := bounded(t)
+	now := time.Now()
+	changes := make(chan breaker.Change, 8)
+	b := breaker.New(breaker.Settings{FailureThreshold: 1, Window: time.Minute, OpenFor: time.Minute, HalfOpenProbes: 2},
+		func() time.Time { return now }, func(c breaker.Change) { changes <- c })
+	var calls atomic.Int32
+	release := make(chan struct{})
+	started := make(chan struct{}, 2)
+	st := openStore(t, ctx).WithBreaker(b).WithWarm(func(context.Context) (store.Warmth, error) {
+		calls.Add(1)
+		started <- struct{}{}
+		<-release
+		return store.Warmth{Conns: 3, Stmts: 1}, nil
+	})
+	tk, err := b.Allow()
+	if err != nil {
+		t.Fatal(err)
+	}
+	tk.Done(breaker.Failure)
+	<-changes // closed > open
+	now = now.Add(time.Minute)
+	for range 2 {
+		if err := st.Read(ctx, func(context.Context, pgx.Tx) error { return nil }); err != nil {
+			t.Fatalf("trial read: %v", err)
+		}
+	}
+	<-started
+	// The second trial's warm-up would have started by now.
+	select {
+	case <-started:
+		t.Fatal("a second warm-up started for the same half-open period")
+	case <-time.After(200 * time.Millisecond):
+	}
+	close(release)
+	closed := 0
+	for c := range closing(t, changes) {
+		if c.To == breaker.Closed {
+			closed++
+		}
+	}
+	if n := calls.Load(); n != 1 || closed != 1 {
+		t.Errorf("%d warm-ups, %d closings; want one of each", n, closed)
+	}
+}
+
+// syncBuffer is a bytes.Buffer safe for the logger's writes from the
+// read's goroutine.
+type syncBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (s *syncBuffer) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.Write(p)
+}
+
+func (s *syncBuffer) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.String()
 }

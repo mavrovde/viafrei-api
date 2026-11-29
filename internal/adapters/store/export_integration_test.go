@@ -34,7 +34,7 @@ func PoisBigrams(s *Store) bool { return s.facts.bigrams.Load() }
 func ForgetSchemaFacts(s *Store) { s.facts.at.Store(0) }
 
 // WithWarm replaces the warm-up of a trial read.
-func (s *Store) WithWarm(f func(context.Context) error) *Store { s.warm = f; return s }
+func (s *Store) WithWarm(f func(context.Context) (Warmth, error)) *Store { s.warm = f; return s }
 
 // RanReads counts the named statements this process has run.
 func RanReads() int { return len(ranList()) }

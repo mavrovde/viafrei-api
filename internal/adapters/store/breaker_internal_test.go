@@ -101,3 +101,16 @@ func TestAnsweredReadsAloneFeedTheEstimate(t *testing.T) {
 		}
 	}
 }
+
+// TestAWarmUpTallyCountsOnlyTheWarmedConnections: a connection lost while
+// its statements are prepared is the warm-up's error and not counted
+// warmed; one an acquire never opened is an error alone.
+func TestAWarmUpTallyCountsOnlyTheWarmedConnections(t *testing.T) {
+	var tl tally
+	tl.add(nil, true)
+	tl.add(errors.New("lost"), true)
+	tl.add(errors.New("not opened"), false)
+	if tl.warmed != 1 || len(tl.errs) != 2 {
+		t.Errorf("tally %d warmed, %v; want 1 and both errors", tl.warmed, tl.errs)
+	}
+}

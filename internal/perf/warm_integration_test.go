@@ -69,7 +69,7 @@ func TestTheFirstReadsAfterARepairFindAWarmPool(t *testing.T) {
 		if warm {
 			name = "warm pool"
 			start := time.Now()
-			if err := fresh.st.Warm(ctx); err != nil {
+			if _, err := fresh.st.Warm(ctx); err != nil {
 				t.Fatal(err)
 			}
 			t.Logf("warming %d connections took %s", concurrency, time.Since(start).Round(time.Millisecond))

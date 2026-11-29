@@ -244,7 +244,6 @@ func TestMotorwaysCountTheFamiliesOfEveryRoad(t *testing.T) {
 // neither the catalogue nor the frozen families statement.
 func TestMotorwaysNeverCountASituationOffTheRegister(t *testing.T) {
 	req.Covers(t, "NFR-PERF-001")
-	ctx := bounded(t)
 	now := time.Now()
 	var fams []string
 	owner(t, `select coalesce(array_agg(distinct source_ref order by source_ref), '{}') from contract.traffic_event`, &fams)
@@ -258,6 +257,9 @@ func TestMotorwaysNeverCountASituationOffTheRegister(t *testing.T) {
   from contract.traffic_event e
   where e.event_id = '`+fixtures.PlantedEvent("ev-u-kind")+`'`,
 		`update public.road_events set closed_at = now() - interval '2 hours' where feed_key = '`+lone+`' and road_number is distinct from 'A9999'`)
+	// The read's bound starts after the private copy is made: the copy's
+	// setup is no part of the read it bounds.
+	ctx := bounded(t)
 	pc, err := pgx.Connect(ctx, pdb.ReaderURL)
 	if err != nil {
 		t.Fatal(err)

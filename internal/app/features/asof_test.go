@@ -48,6 +48,21 @@ func TestChargingAsOfIsTheLiveReports(t *testing.T) {
 	}
 }
 
+// Only the free sites kept: a family is live by the reports of the sites
+// the answer states, not of a site it only examined and dropped (#305).
+func TestChargingOnlyAvailableAsOfIsTheKeptReports(t *testing.T) {
+	req.Covers(t, "ENV-004")
+	report := func(id, fam, by string, s energy.State) energy.Site {
+		return energy.Site{ID: id, Family: fam, Points: []energy.ChargePoint{{Availability: &energy.Availability{State: s, ObservedAt: now, Family: by}}}}
+	}
+	sites := []energy.Site{report("kept", "e2", "e1", energy.StateAvailable), report("dropped", "e1", "e2", energy.StateOccupied)}
+	q := energy.Query{Limit: 5, Filter: energy.Filter{OnlyAvailable: true, StatusMaxAge: time.Hour}}
+	a, err := service(&fake{sites: sites}, nil).Charging(context.Background(), key("consumer", allScopes, everything...), q)
+	if m := marked(a.Families); err != nil || len(a.Items) != 1 || !m["e1"][0] || m["e2"][0] {
+		t.Errorf("answered live %v, items %d, %v", m, len(a.Items), err)
+	}
+}
+
 // The charging places read states as answered live the status source whose
 // fresh state a place carries; with only a stale state, none (#305).
 func TestChargingPlacesAsOfIsTheLiveStatusSource(t *testing.T) {

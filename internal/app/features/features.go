@@ -343,11 +343,13 @@ func (s *Service) chargingCounted(ctx context.Context, gate access.Gate, permitt
 	if err != nil {
 		return Answer[energy.Site]{}, nil, err
 	}
-	fams = provenance.MarkLive(fams, liveStatusFamilies(sites, now, StatusLimits(q.Filter.StatusMaxAge, fams)))
 	out := Answer[energy.Site]{Items: sites, HasMore: more, Families: fams, Partial: partial, At: now, NextReport: next}
 	if q.Filter.OnlyAvailable {
 		onlyAvailable(&out, q)
 	}
+	// Live are the families of the reports the answer states, not of the
+	// sites only examined (#305).
+	out.Families = provenance.MarkLive(out.Families, liveStatusFamilies(out.Items, now, StatusLimits(q.Filter.StatusMaxAge, out.Families)))
 	return out, counted, nil
 }
 

@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"net"
 	"sync"
 	"testing"
@@ -168,27 +169,38 @@ func failEach(t *testing.T, st *store.Store, f *fault, name string, call func(co
 // statement, the first item's and the last's: the same statement each item,
 // so failing every one of them adds a reconnect a road and no case, and its
 // time grows with the square of the roads (TST-012: 4.9 s under -race).
+// The unfaulted read and each failed statement are subtests of their own,
+// each held to TST-012's bound on its own work: the four reads in one test
+// took 2.24 s on a stalled CI runner under -race (#160).
 func failEnds(t *testing.T, st *store.Store, f *fault, name string, call func(context.Context, *store.Store) error) {
 	t.Helper()
-	f.arm(-1)
-	ctx, cancel := context.WithTimeout(context.Background(), testBound)
-	err := call(ctx, st)
-	cancel()
-	n := f.counted()
-	f.arm(0)
-	if err != nil || n < 3 {
-		t.Fatalf("%s unfaulted: %d statements, %v (at least one item is needed)", name, n, err)
-	}
-	for _, k := range []int{1, 2, n} {
-		f.arm(k)
+	var n int
+	t.Run("unfaulted", func(t *testing.T) {
+		f.arm(-1)
 		ctx, cancel := context.WithTimeout(context.Background(), testBound)
 		err := call(ctx, st)
 		cancel()
-		fired := f.hasFired()
+		n = f.counted()
 		f.arm(0)
-		if !fired || err == nil {
-			t.Errorf("%s: statement %d of %d failed (%v) and the call answered %v", name, k, n, fired, err)
+		if err != nil || n < 3 {
+			t.Fatalf("%s unfaulted: %d statements, %v (at least one item is needed)", name, n, err)
 		}
+	})
+	if n < 3 {
+		return
+	}
+	for _, k := range []int{1, 2, n} {
+		t.Run(fmt.Sprintf("statement %d of %d", k, n), func(t *testing.T) {
+			f.arm(k)
+			ctx, cancel := context.WithTimeout(context.Background(), testBound)
+			err := call(ctx, st)
+			cancel()
+			fired := f.hasFired()
+			f.arm(0)
+			if !fired || err == nil {
+				t.Errorf("%s: statement %d of %d failed (%v) and the call answered %v", name, k, n, fired, err)
+			}
+		})
 	}
 }
 

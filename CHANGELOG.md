@@ -9,6 +9,14 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.1.1](https://github.com/mavrovde/viafrei-api/compare/v2.1.0...v2.1.1) (2026-11-29)
+
+
+### Fixed
+
+* mcp line release, the API side ([#314](https://github.com/mavrovde/viafrei-api/issues/314)) ([6617171](https://github.com/mavrovde/viafrei-api/commit/661717155edf582451194564453342a5d9fbd0e5))
+* **meta:** asOf over what charging, places and stations read live; Leipzig trams tested now and tomorrow ([#316](https://github.com/mavrovde/viafrei-api/issues/316)) ([c8d9303](https://github.com/mavrovde/viafrei-api/commit/c8d93033c32f9057055c17ae82b37d1430e43ff4))
+
 ## [2.1.0](https://github.com/mavrovde/viafrei-api/compare/v2.0.7...v2.1.0) (2026-11-27)
 
 

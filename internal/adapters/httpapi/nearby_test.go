@@ -70,6 +70,11 @@ func TestNearbyAnswer(t *testing.T) {
 		strings.Contains(body, `"osmFuel"`) {
 		t.Errorf("defaults: %d %s %+v", w.Code, body, f.gotNearby)
 	}
+	// pharmacy and cash_machine are needs of their own (mcp #294 B3).
+	if w = do(t, h, http.MethodGet, "/v1/nearby?at=50.94,6.96&categories=pharmacy,cash_machine", bearer); w.Code != http.StatusOK ||
+		!slices.Equal(f.gotNearby.Categories, []string{"pharmacy", "cash_machine"}) {
+		t.Errorf("the narrow needs: %d %+v", w.Code, f.gotNearby)
+	}
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/nearby?at=50.94,6.96&radius_m=16000", bearer), 400, "invalid-parameter")
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/nearby?at=50.94,6.96&categories=pizza", bearer), 400, "invalid-parameter")
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), nil, nil), http.MethodGet, "/v1/nearby?at=50.94,6.96", bearer), 404, "feature-disabled")

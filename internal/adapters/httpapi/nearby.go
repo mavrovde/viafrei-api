@@ -20,7 +20,7 @@ const nearbyDefaultRadiusM = 5000
 type NearbyInput struct {
 	AtPosition
 	RadiusM       int      `query:"radius_m" minimum:"1000" maximum:"15000" doc:"The vehicle categories' radius in metres (1000 to 15000); default 5000. A need uses its own radius."`
-	Categories    []string `query:"categories" enum:"fuel,charging,parking,station,junction,groceries,health,money,food,lodging,garage,police,toilets,safety" doc:"The categories, comma-separated. Default: fuel, charging, parking, station and junction. An everyday need (groceries to toilets) only when named, each in its own radius of 1 or 2 km, widened up to 5 km where fewer than three are near. safety, the former name of police and toilets, answers as both."`
+	Categories    []string `query:"categories" enum:"fuel,charging,parking,station,junction,groceries,health,money,food,lodging,garage,police,toilets,pharmacy,cash_machine,safety" doc:"The categories, comma-separated. Default: fuel, charging, parking, station and junction. An everyday need (groceries to cash_machine) only when named; pharmacy (OpenStreetMap's amenity=pharmacy and healthcare=pharmacy, a part of health) and cash_machine (amenity=atm, a part of money) are each a need of their own, each in its own radius of 1 or 2 km, widened up to 5 km where fewer than three are near. safety, the former name of police and toilets, answers as both."`
 	ChargingGroup string   `query:"charging_group" enum:"place" doc:"place: the charging sites one item a place, as listChargingOptions with group=place answers them (item.place), and data.chargingRegister when a register row is among them. Default: one item a site record."`
 }
 

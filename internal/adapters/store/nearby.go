@@ -33,13 +33,26 @@ var needPlaces = func() map[string]stmt {
 
 // needWhere is the filter of a need's places with its kinds: open, named,
 // placed, of the kinds, of the families $4, within $3 metres of ($1, $2).
+//
+// A narrow need (places.NeedWithin) carries the kinds of the need that
+// holds its own, the predicate of that need's partial GiST, and its own
+// kinds beside them: the planner reads a partial index only when the query
+// carries the index's own literal.
 func needWhere(need string, kinds []string) string {
-	lits := make([]string, len(kinds))
-	for i, k := range kinds {
-		lits[i] = "'" + strings.ReplaceAll(k, "'", "''") + "'"
+	kindsIn := func(kinds []string) string {
+		lits := make([]string, len(kinds))
+		for i, k := range kinds {
+			lits[i] = "'" + strings.ReplaceAll(k, "'", "''") + "'"
+		}
+		return `p.category || '=' || p.category_value = any(array[` + strings.Join(lits, ", ") + `])`
+	}
+	of := kindsIn(kinds)
+	if within := places.NeedWithin[need]; within != "" {
+		of = kindsIn(places.NeedKinds[within]) + `
+  and ` + of
 	}
 	where := `p.closed_at is null and p.geom is not null and p.name is not null
-  and p.category || '=' || p.category_value = any(array[` + strings.Join(lits, ", ") + `])
+  and ` + of + `
   and p.source_id = any((select $4::text[])::text[])
   and st_dwithin(p.geom, ` + atPosition + `, (select $3::float8), false)`
 	if need == "money" {

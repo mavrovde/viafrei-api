@@ -22,8 +22,11 @@ import (
 // it is inlined there; the city rows measure to the point themselves. Named
 // by both halves it was materialised and every open message of the country
 // was measured (Hamburg and Berlin at 3 km: from 11-20 ms to 430-955 ms on
-// prod). Enough messages are planted, spread over the country, that a scan
-// costs far more than the index.
+// prod). A hundred messages are planted, spread over the country, in one
+// statement, and only their table is analysed: the planner then takes the
+// index for the inlined point, and the materialised one cannot (the seed
+// alone already shows it; the planted rows keep that independent of the
+// seed's size, at a tenth of a second).
 func TestTheSituationsNearAPointTakeTheLocationIndex(t *testing.T) {
 	req.Covers(t, "NFR-PERF-001")
 	var sql string
@@ -38,9 +41,9 @@ func TestTheSituationsNearAPointTakeTheLocationIndex(t *testing.T) {
 	_, pdb := private(t, `insert into public.road_events (feed_key, source_id, publication_id, version, payload, event_type, road_number, geom,
     overall_start, overall_end, source_feed, feed_ts, first_seen_at, updated_at, last_seen_at)
   select 'plan', 'plan', 'p' || g, 1, '{}', 'MaintenanceWorks', 'L ' || g,
-    st_setsrid(st_makepoint(6 + (g % 900) / 100.0, 47.5 + (g / 900) / 4.0), 4326),
+    st_setsrid(st_makepoint(6 + (g % 10) * 0.9, 47.5 + (g / 10) * 0.7), 4326),
     now() - interval '1 day', now() + interval '1 day', 'plan', now(), now(), now(), now()
-  from generate_series(1, 30000) g`, `analyse public.road_events`)
+  from generate_series(1, 100) g`, `analyse public.road_events`)
 	ctx := bounded(t)
 	conn, err := pgx.Connect(ctx, pdb.OwnerURL)
 	if err != nil {

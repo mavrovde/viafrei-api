@@ -131,6 +131,11 @@ type Fake struct {
 	url    string
 	script Script
 	claims atomic.Int64
+	// byID counts the claims of each request; wake is closed and replaced
+	// at each claim, so AwaitClaim waits on an event, not on a clock.
+	mu     sync.Mutex
+	byID   map[string]int
+	wake   chan struct{}
 	cancel context.CancelFunc
 	done   chan struct{}
 	work   sync.WaitGroup
@@ -153,13 +158,50 @@ func Start(ctx context.Context, url string, script Script) (*Fake, error) {
 		return nil, fmt.Errorf("fakelive: %w", err)
 	}
 	run, cancel := context.WithCancel(context.WithoutCancel(ctx))
-	f := &Fake{url: url, script: script, cancel: cancel, done: make(chan struct{}), skipped: []string{}}
+	f := &Fake{url: url, script: script, cancel: cancel, done: make(chan struct{}), skipped: []string{}, byID: map[string]int{}, wake: make(chan struct{})}
 	go f.loop(run, listener)
 	return f, nil
 }
 
 // Claims is how many requests the fake has claimed.
 func (f *Fake) Claims() int64 { return f.claims.Load() }
+
+// ClaimsOf is how many times the fake has claimed the request id. A test
+// counts its own request's claims: the database is shared, and a request an
+// earlier test left pending is claimed by the next fake too.
+func (f *Fake) ClaimsOf(id string) int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.byID[id]
+}
+
+// AwaitClaim returns once the fake has claimed the request id, or ctx's
+// error when it ends first. A test waits for the claim itself, not for a
+// wait long enough for the fake to hear the insert.
+func (f *Fake) AwaitClaim(ctx context.Context, id string) error {
+	for {
+		f.mu.Lock()
+		n, wake := f.byID[id], f.wake
+		f.mu.Unlock()
+		if n > 0 {
+			return nil
+		}
+		select {
+		case <-wake:
+		case <-ctx.Done():
+			return fmt.Errorf("fakelive: request %s not claimed: %w", id, ctx.Err())
+		}
+	}
+}
+
+// record counts a claim of the request id and wakes the awaiting tests.
+func (f *Fake) record(id string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.byID[id]++
+	close(f.wake)
+	f.wake = make(chan struct{})
+}
 
 // Stop stops the fake once the settles under way are done, and returns
 // the first error it met, if any.
@@ -229,6 +271,7 @@ func (f *Fake) drain(ctx context.Context) error {
 			return err
 		}
 		f.claims.Add(1)
+		f.record(c.id)
 		f.work.Go(func() { f.fail(f.settle(ctx, c, o)) })
 	}
 }

@@ -3,11 +3,13 @@
 package store_test
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
+	"github.com/mavrovde/viafrei-api/internal/testkit/pgtest"
 )
 
 // Each statement opaque rewrote declares the types Postgres infers for it as
@@ -25,14 +27,19 @@ import (
 const wantOpaque = 93
 
 func TestEveryOpaqueReadDeclaresTheTypesPostgresInfers(t *testing.T) {
-	ctx := bounded(t)
+	// The private copy and its migration are set-up, bounded as set-up is;
+	// testBound bounds each read's prepare and type lookup alone. One
+	// testBound over the copy, the migration and all 186 prepares was a sum
+	// that ran out at a load average of 30, though no step hung.
+	setup, cancel := context.WithTimeout(context.Background(), pgtest.SetupBound)
+	defer cancel()
 	_, pdb := private(t)
-	conn, err := pdb.Owner(ctx)
+	conn, err := pdb.Owner(setup)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = conn.Close(ctx) }()
-	if _, err := conn.Exec(ctx, `alter table public.stops add column search_fold text;
+	defer func() { _ = conn.Close(context.Background()) }()
+	if _, err := conn.Exec(setup, `alter table public.stops add column search_fold text;
 `+shortGramsMigration); err != nil {
 		t.Fatal(err)
 	}
@@ -42,15 +49,15 @@ func TestEveryOpaqueReadDeclaresTheTypesPostgresInfers(t *testing.T) {
 	}
 	for i, r := range reads {
 		for j, text := range []string{r.SQL, r.Sent} {
+			ctx := bounded(t)
 			d, err := conn.Prepare(ctx, fmt.Sprintf("opaque_types_%d_%d", i, j), text)
 			if err != nil {
 				t.Fatalf("prepare %.80q: %v", text, err)
 			}
-			got := make([]string, len(d.ParamOIDs))
-			for k, oid := range d.ParamOIDs {
-				if err := conn.QueryRow(ctx, `select format_type($1, null)`, oid).Scan(&got[k]); err != nil {
-					t.Fatal(err)
-				}
+			// one round trip names every parameter's type, in order
+			var got []string
+			if err := conn.QueryRow(ctx, `select coalesce(array_agg(format_type(p.o, null) order by p.n), '{}') from unnest($1::oid[]) with ordinality as p(o, n)`, d.ParamOIDs).Scan(&got); err != nil {
+				t.Fatal(err)
 			}
 			if strings.Join(got, ",") != strings.Join(r.Types, ",") {
 				t.Errorf("%.80q: Postgres infers %v, declared %v", text, got, r.Types)

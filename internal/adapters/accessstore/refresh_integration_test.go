@@ -78,11 +78,26 @@ func ask(source, key, keyID string) refresh.New {
 // its own deadline: one deadline for all of them left the last ask less
 // than the answer reserve on a slower database, so its wait was cut to
 // nothing and it answered pending before the fake settled it.
+//
+// settled is an ask's deadline when the ask waits for its settle: past the
+// wait and its reserve, so the wait is not cut. The settle's poke ends the
+// wait, not its length, so a long wait is no guess at the load (a 1.2 s
+// one was).
+func settled(t *testing.T, s *accessstore.Store) (context.Context, time.Duration) {
+	t.Helper()
+	const wait = 10 * time.Second
+	ctx, cancel := context.WithTimeout(context.Background(), wait+s.AnswerReserve()+testBound)
+	t.Cleanup(cancel)
+	return ctx, wait
+}
+
+// The claims counted are each request's own: the database is shared, and a
+// request an earlier test left pending is claimed by this test's fake too.
 func TestARefreshSettlesByTheFakeAndAnswersItsAskers(t *testing.T) {
 	s := open(t)
 	f := fake(t)
 	ids := askers(t, s, 2)
-	const wait = 1200 * time.Millisecond
+	var firstID string
 
 	for _, c := range []struct {
 		key    string
@@ -95,10 +110,14 @@ func TestARefreshSettlesByTheFakeAndAnswersItsAskers(t *testing.T) {
 		{"ags:14612000", refresh.Failed, "the provider did not answer"},
 	} {
 		n := ask(fuel, c.key, ids[0])
-		r, err := s.Request(bounded(t), n, time.Time{}, wait)
+		ctx, wait := settled(t, s)
+		r, err := s.Request(ctx, n, time.Time{}, wait)
 		if err != nil || r.ID == "" || r.Source != fuel || r.State != c.state || r.Reason != c.reason || r.Reused ||
-			r.SettledAt == nil || !r.SettledAt.Equal(refreshAt) || !r.CreatedAt.Equal(refreshAt) || r.Position != nil {
-			t.Fatalf("%s: %+v %v", c.key, r, err)
+			r.SettledAt == nil || !r.SettledAt.Equal(refreshAt) || !r.CreatedAt.Equal(refreshAt) || r.Position != nil || f.ClaimsOf(r.ID) != 1 {
+			t.Fatalf("%s: %+v %v, %d claims of it; %s", c.key, r, err, f.ClaimsOf(r.ID), queue(t, f))
+		}
+		if firstID == "" {
+			firstID = r.ID
 		}
 		got, err := s.Refresh(bounded(t), r.ID, ids[0])
 		if err != nil || got.State != c.state {
@@ -130,21 +149,25 @@ func TestARefreshSettlesByTheFakeAndAnswersItsAskers(t *testing.T) {
 
 	// Inside the freshness window a settled refresh answers a new ask, and
 	// the new asker may read it; outside it a new refresh is made.
-	again, err := s.Request(bounded(t), first, refreshAt.Add(-time.Minute), wait)
-	if err != nil || again.State != refresh.Refreshed || !again.Reused || f.Claims() != 4 {
-		t.Fatalf("fresh: %+v %v", again, err)
+	// A reused request is the first one, claimed once and not again.
+	ctx, wait := settled(t, s)
+	again, err := s.Request(ctx, first, refreshAt.Add(-time.Minute), wait)
+	if err != nil || again.ID != firstID || again.State != refresh.Refreshed || !again.Reused || f.ClaimsOf(firstID) != 1 {
+		t.Fatalf("fresh: %+v %v, first %s, %d claims of it", again, err, firstID, f.ClaimsOf(firstID))
 	}
 	other := ask(fuel, "ags:09162000", ids[1])
-	shared, err := s.Request(bounded(t), other, refreshAt.Add(-time.Minute), wait)
-	if err != nil || shared.ID != again.ID || !shared.Reused || f.Claims() != 4 {
-		t.Fatalf("shared fresh: %+v %v, %d claims", shared, err, f.Claims())
+	ctx, wait = settled(t, s)
+	shared, err := s.Request(ctx, other, refreshAt.Add(-time.Minute), wait)
+	if err != nil || shared.ID != firstID || !shared.Reused || f.ClaimsOf(firstID) != 1 {
+		t.Fatalf("shared fresh: %+v %v, %d claims of it", shared, err, f.ClaimsOf(firstID))
 	}
 	if _, err := s.Refresh(bounded(t), shared.ID, ids[1]); err != nil {
 		t.Fatalf("the second asker reads it: %v", err)
 	}
-	newer, err := s.Request(bounded(t), ask(fuel, "ags:09162000", ids[1]), refreshAt.Add(time.Minute), wait)
-	if err != nil || newer.ID == shared.ID || newer.State != refresh.Refreshed || newer.Reused || f.Claims() != 5 {
-		t.Fatalf("stale: %+v %v, %d claims", newer, err, f.Claims())
+	ctx, wait = settled(t, s)
+	newer, err := s.Request(ctx, ask(fuel, "ags:09162000", ids[1]), refreshAt.Add(time.Minute), wait)
+	if err != nil || newer.ID == shared.ID || newer.State != refresh.Refreshed || newer.Reused || f.ClaimsOf(newer.ID) != 1 {
+		t.Fatalf("stale: %+v %v, %d claims of it", newer, err, f.ClaimsOf(newer.ID))
 	}
 }
 
@@ -158,16 +181,32 @@ func TestAnOpenRefreshAnswersPendingAtTheDeadline(t *testing.T) {
 	if err != nil || r.State != refresh.Pending || r.Position == nil || *r.Position < 1 || r.SettledAt != nil {
 		t.Fatalf("never: %+v %v", r, err)
 	}
-	// slow: claimed, running, at position 0; it settles after 3 s.
+	// slow: recorded, then claimed and running at position 0; it settles 3 s
+	// after the claim. The claim is awaited as the fake's event: a wait long
+	// enough for the fake to hear the insert is a guess at the load (a
+	// 300 ms one read it unclaimed at a load average of 24).
 	slow := ask(fuel, "ags:06412000", ids[0])
-	r, err = s.Request(bounded(t), slow, time.Time{}, 300*time.Millisecond)
-	if err != nil || r.State != refresh.Pending || r.Position == nil || *r.Position != 0 || r.Reused {
+	r, err = s.Request(bounded(t), slow, time.Time{}, 0)
+	if err != nil || r.State != refresh.Pending || r.Reused {
 		t.Fatalf("slow: %+v %v", r, err)
 	}
-	// No wait at all reads it as it stands; the second ask joined it.
 	slowID := r.ID
+	if err := f.AwaitClaim(bounded(t), slowID); err != nil {
+		t.Fatalf("slow: %v; %s", err, queue(t, f))
+	}
+	// The run leaves slow settled: a fake stopped mid-settle leaves it open,
+	// and a run after this one (-count) would join it instead of recording
+	// its own. This cleanup runs before the fake's stop (cleanups run last
+	// registered first).
+	t.Cleanup(func() {
+		ctx, wait := settled(t, s)
+		if r, err := s.Request(ctx, slow, time.Time{}, wait); err != nil || r.ID != slowID || r.State != refresh.Refreshed {
+			t.Errorf("slow at the end: %+v %v", r, err)
+		}
+	})
+	// No wait at all reads it as it stands; the second ask joined it.
 	r, err = s.Request(bounded(t), ask(fuel, "ags:06412000", ids[0]), time.Time{}, 0)
-	if err != nil || r.ID != slowID || r.State != refresh.Pending || !r.Reused || f.Claims() != 1 {
+	if err != nil || r.ID != slowID || r.State != refresh.Pending || r.Position == nil || *r.Position != 0 || !r.Reused || f.ClaimsOf(slowID) != 1 {
 		t.Fatalf("no wait: %+v %v", r, err)
 	}
 	// A cancelled ask is an error, not an answer, whether it was cancelled
@@ -233,10 +272,19 @@ func TestALostListenerIsOpenedAgain(t *testing.T) {
 		where usename = 'api_access' and query like '%listen "live_refresh_settled"%' and backend_start >= $1`, since).Scan(&lost); err != nil || lost != 1 {
 		t.Fatalf("%d listeners ended: %v", lost, err)
 	}
+	// The settle answers the ask by a poke of the reopened listener (its
+	// notification, or the poke every ask gets once it listens again), not
+	// by the wait running out: an answer before the whole wait has passed is
+	// that poke, whatever the load. The deadline is past the wait and its
+	// reserve, so the wait is not cut. The claims counted are this request's:
+	// a request an earlier test left pending is claimed by this fake too.
+	const wait = 10 * time.Second
+	ctx, cancel := context.WithTimeout(context.Background(), wait+s.AnswerReserve()+testBound)
+	defer cancel()
 	start := time.Now()
-	r, err = s.Request(bounded(t), ask(board, "8000209", ids[0]), time.Time{}, 5*time.Second)
-	if err != nil || r.State != refresh.Refreshed || time.Since(start) > 3*time.Second || f.Claims() != 1 {
-		t.Fatalf("after the loss: %+v %v after %s, %d claims", r, err, time.Since(start), f.Claims())
+	r, err = s.Request(ctx, ask(board, "8000209", ids[0]), time.Time{}, wait)
+	if took := time.Since(start); err != nil || r.State != refresh.Refreshed || took >= wait || f.ClaimsOf(r.ID) != 1 {
+		t.Fatalf("after the loss: %+v %v after %s, %d claims of it", r, err, took, f.ClaimsOf(r.ID))
 	}
 }
 
@@ -291,8 +339,10 @@ func TestConcurrentAsksShareOneRefresh(t *testing.T) {
 			t.Fatalf("asker %d: %+v %v; first %+v; %s", i, answers[i], errs[i], answers[0], queue(t, f))
 		}
 	}
-	if f.Claims() != 1 {
-		t.Fatalf("%d claims for one subject", f.Claims())
+	// This run's request, claimed once: a request an earlier test left
+	// pending is claimed by this fake too, so the fake's total proves nothing.
+	if f.ClaimsOf(answers[0].ID) != 1 {
+		t.Fatalf("%d claims for one subject", f.ClaimsOf(answers[0].ID))
 	}
 	var rows, linked int
 	if err := o.QueryRow(ctx, `select count(*) from live.refresh_requests where subject_key = '8000207' and id > $1`, before).Scan(&rows); err != nil || rows != 1 {
@@ -306,9 +356,14 @@ func TestConcurrentAsksShareOneRefresh(t *testing.T) {
 			t.Fatalf("asker %d reads it: %v", i, err)
 		}
 	}
-	other, err := s.Request(ctx, ask(board, "8000096", ids[0]), time.Time{}, 1200*time.Millisecond)
-	if err != nil || other.ID == answers[0].ID || f.Claims() != 2 {
-		t.Fatalf("another subject: %+v %v, %d claims", other, err, f.Claims())
+	// Another subject gets its own request and its own claim. The ask waits
+	// for the settle's poke, not within a wait's length: awaiting the claim
+	// alone left the request open when the fake stopped, and the next run
+	// (-count) joined it, so this fake never claimed it.
+	sctx, wait := settled(t, s)
+	other, err := s.Request(sctx, ask(board, "8000096", ids[0]), time.Time{}, wait)
+	if err != nil || other.ID == answers[0].ID || other.State != refresh.Refreshed || other.Reused || f.ClaimsOf(other.ID) != 1 {
+		t.Fatalf("another subject: %+v %v, %d claims of it; %s", other, err, f.ClaimsOf(other.ID), queue(t, f))
 	}
 }
 

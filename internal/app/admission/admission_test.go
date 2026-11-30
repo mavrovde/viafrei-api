@@ -104,6 +104,33 @@ func TestTierNames(t *testing.T) {
 	}
 }
 
+// TestAHeldPermitCountsUpToNow: a request answered while one of its reads
+// still holds its permit (a read cut at the deadline, its cancel still
+// landing) counts that read up to now, and its release adds it once.
+func TestAHeldPermitCountsUpToNow(t *testing.T) {
+	req.Covers(t, "RATE-014")
+	clk := newClock()
+	c := admission.New(settings(2), clk.now)
+	ctx := admission.WithTally(as(admission.Standard, "k"))
+	done := acquire(t, c, ctx)
+	clk.advance(30 * time.Millisecond)
+	done()
+	held := acquire(t, c, ctx)
+	clk.advance(50 * time.Millisecond)
+	if got := admission.StorageTime(ctx); got != 80*time.Millisecond {
+		t.Fatalf("storage time with a permit held 50ms after a 30ms read: %v, want 80ms", got)
+	}
+	clk.advance(20 * time.Millisecond)
+	if got := admission.StorageTime(ctx); got != 100*time.Millisecond {
+		t.Fatalf("a held permit counts up to now: %v, want 100ms", got)
+	}
+	held()
+	clk.advance(time.Second)
+	if got := admission.StorageTime(ctx); got != 100*time.Millisecond {
+		t.Fatalf("after its release the permit counts its 70ms once: %v, want 100ms", got)
+	}
+}
+
 func TestAPermitIsGrantedAndReleasedOnce(t *testing.T) {
 	req.Covers(t, "RATE-008")
 	clk := newClock()

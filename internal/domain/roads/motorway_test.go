@@ -264,3 +264,22 @@ func TestMotorwayJamExtent(t *testing.T) {
 		t.Errorf("jams %d", len(got))
 	}
 }
+
+// TestPoliceCountsCountTheTrafficMessagesByKind: the traffic messages by
+// kind, any other kind a report; the operator's events and a bridge's state
+// are not counted.
+func TestPoliceCountsCountTheTrafficMessagesByKind(t *testing.T) {
+	req.Covers(t, "FR-ROAD-003")
+	m := func(r roads.Record, k roads.Kind) roads.Message { return roads.Message{Record: r, Kind: k} }
+	got := roads.PoliceCountsOf([]roads.Message{
+		m(roads.RecordTrafficMessage, roads.KindJam), m(roads.RecordTrafficMessage, roads.KindClosure), m(roads.RecordTrafficMessage, roads.KindClosure),
+		m(roads.RecordTrafficMessage, roads.KindRestriction), m(roads.RecordTrafficMessage, roads.KindRoadworks), m(roads.RecordTrafficMessage, roads.KindAccident),
+		m(roads.RecordTrafficMessage, roads.KindOther), m(roads.RecordOperatorEvent, roads.KindJam), m(roads.RecordBridgeState, roads.KindClosure),
+	})
+	if want := (roads.PoliceCounts{Jams: 1, Closures: 2, Restrictions: 1, Roadworks: 1, Reports: 2}); got != want {
+		t.Errorf("got %+v, want %+v", got, want)
+	}
+	if got := roads.PoliceCountsOf(nil); got != (roads.PoliceCounts{}) {
+		t.Errorf("none: %+v", got)
+	}
+}

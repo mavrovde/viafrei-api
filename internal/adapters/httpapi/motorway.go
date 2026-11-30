@@ -6,8 +6,59 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
+
+// RoadWide is data.roadWide: the whole road's figures, whatever the page.
+type RoadWide struct {
+	AsOf      time.Time         `json:"asOf" doc:"The road operator's newest sweep of the road, which its counts are of."`
+	Jams      int               `json:"jams"`
+	Warnings  int               `json:"warnings"`
+	Closures  int               `json:"closures"`
+	Roadworks int               `json:"roadworks"`
+	Police    RoadWidePolice    `json:"police" doc:"The police and Land messages the lamp read in the scope (the road and direction), by kind; a bridge's state is not counted."`
+	Announced MotorwayAnnounced `json:"announced" doc:"The road operator's entries not yet in force: their counts and the earliest start."`
+	Measured  *RoadWideMeasured `json:"measured" doc:"The measured state at the road's counting sites in the last 30 minutes; null where no site measures the road or the key may not read it."`
+}
+
+// RoadWidePolice are the police and Land messages by kind.
+type RoadWidePolice struct {
+	Jams         int `json:"jams"`
+	Closures     int `json:"closures"`
+	Restrictions int `json:"restrictions"`
+	Roadworks    int `json:"roadworks"`
+	Reports      int `json:"reports" doc:"The messages of any other kind."`
+}
+
+// RoadWideMeasured is the measured state at the counting sites.
+type RoadWideMeasured struct {
+	Sites      int        `json:"sites"`
+	Standstill int        `json:"standstill"`
+	Slow       int        `json:"slow"`
+	Heavy      int        `json:"heavy"`
+	Free       int        `json:"free"`
+	LaneSites  int        `json:"laneSites" doc:"The sites whose state is measured per lane; 0 when the key may not read it."`
+	Near       []string   `json:"near" doc:"The places near the slow or standing sites, as the location register names them."`
+	MeasuredAt *time.Time `json:"measuredAt" nullable:"true"`
+}
+
+// roadWide is data.roadWide of c; nil without a motorway answer.
+func roadWide(c features.Conditions) *RoadWide {
+	m := c.Motorway
+	if m == nil {
+		return nil
+	}
+	k, p := m.Counts, c.Police
+	out := &RoadWide{AsOf: m.Tick, Jams: k.Jams, Warnings: k.Warnings, Closures: k.Closures, Roadworks: k.Roadworks,
+		Police:    RoadWidePolice{Jams: p.Jams, Closures: p.Closures, Restrictions: p.Restrictions, Roadworks: p.Roadworks, Reports: p.Reports},
+		Announced: MotorwayAnnounced{Closures: k.AnnouncedClosures, Roadworks: k.AnnouncedRoadworks, Reports: k.AnnouncedReports, From: k.AnnouncedFrom}}
+	if v := m.Measured; v != nil {
+		out.Measured = &RoadWideMeasured{Sites: v.Sites, Standstill: v.Standstill, Slow: v.Slow, Heavy: v.Heavy, Free: v.Free, LaneSites: v.LaneSites,
+			Near: append([]string{}, v.SlowNear...), MeasuredAt: v.MeasuredAt}
+	}
+	return out
+}
 
 // MotorwayBlock is data.motorway: the platform's motorway traffic answer.
 type MotorwayBlock struct {

@@ -4542,6 +4542,114 @@
               "null"
             ]
           },
+          "roadWide": {
+            "additionalProperties": false,
+            "description": "The whole road's figures as the platform's road-wide headline states them, on every page whatever limit and cursor ask: the road operator's counts at its newest sweep (as data.motorway.roadWide), the police and Land messages the lamp read in the scope by kind, the announced entries and the measured state. Null exactly when data.motorway is.",
+            "properties": {
+              "announced": {
+                "$ref": "#/components/schemas/MotorwayAnnounced",
+                "description": "The road operator's entries not yet in force: their counts and the earliest start."
+              },
+              "asOf": {
+                "description": "The road operator's newest sweep of the road, which its counts are of.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "closures": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "jams": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "measured": {
+                "additionalProperties": false,
+                "description": "The measured state at the road's counting sites in the last 30 minutes; null where no site measures the road or the key may not read it.",
+                "properties": {
+                  "free": {
+                    "format": "int64",
+                    "type": "integer"
+                  },
+                  "heavy": {
+                    "format": "int64",
+                    "type": "integer"
+                  },
+                  "laneSites": {
+                    "description": "The sites whose state is measured per lane; 0 when the key may not read it.",
+                    "format": "int64",
+                    "type": "integer"
+                  },
+                  "measuredAt": {
+                    "format": "date-time",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "near": {
+                    "description": "The places near the slow or standing sites, as the location register names them.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "sites": {
+                    "format": "int64",
+                    "type": "integer"
+                  },
+                  "slow": {
+                    "format": "int64",
+                    "type": "integer"
+                  },
+                  "standstill": {
+                    "format": "int64",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "sites",
+                  "standstill",
+                  "slow",
+                  "heavy",
+                  "free",
+                  "laneSites",
+                  "near",
+                  "measuredAt"
+                ],
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "police": {
+                "$ref": "#/components/schemas/RoadWidePolice",
+                "description": "The police and Land messages the lamp read in the scope (the road and direction), by kind; a bridge's state is not counted."
+              },
+              "roadworks": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "warnings": {
+                "format": "int64",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "asOf",
+              "jams",
+              "warnings",
+              "closures",
+              "roadworks",
+              "police",
+              "announced",
+              "measured"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "sight": {
             "description": "The sight of every group the lamp read; any group not fresh keeps the lamp from green (limited_sight).",
             "items": {
@@ -4574,6 +4682,7 @@
           "sourceStamps",
           "coverage",
           "situations",
+          "roadWide",
           "motorway",
           "roadStatus"
         ],
@@ -9968,6 +10077,40 @@
           "observedAt",
           "observedAtLocal",
           "sourceFamily"
+        ],
+        "type": "object"
+      },
+      "RoadWidePolice": {
+        "additionalProperties": false,
+        "properties": {
+          "closures": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "jams": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reports": {
+            "description": "The messages of any other kind.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "restrictions": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "roadworks": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "jams",
+          "closures",
+          "restrictions",
+          "roadworks",
+          "reports"
         ],
         "type": "object"
       },
@@ -17939,6 +18082,7 @@
                           }
                         ],
                         "motorway": null,
+                        "roadWide": null,
                         "roadStatus": null
                       },
                       "meta": {

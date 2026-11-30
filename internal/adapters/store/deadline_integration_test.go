@@ -148,6 +148,9 @@ func TestTheAnswerDoesNotWaitForASlowConnection(t *testing.T) {
 	took := time.Since(start)
 	free := c.Snapshot().Free
 	atAnswer := admission.StorageTime(short)
+	// A held permit counts up to the moment StorageTime reads it, after took
+	// was taken: the bound above is the clock read after the tally.
+	read := time.Since(start)
 	select {
 	case <-ran:
 	default:
@@ -173,8 +176,8 @@ func TestTheAnswerDoesNotWaitForASlowConnection(t *testing.T) {
 	// The request's log line and metering are written at the answer, while
 	// the permit is still held: the cut read counts up to then, not only
 	// once its goroutine gives the permit back.
-	if atAnswer < deadline-50*time.Millisecond || atAnswer > took {
-		t.Fatalf("storage time at the answer %s, want the cut read's %s (answer after %s)", atAnswer, deadline, took)
+	if atAnswer < deadline-50*time.Millisecond || atAnswer > read {
+		t.Fatalf("storage time at the answer %s, want the cut read's %s (read after %s)", atAnswer, deadline, read)
 	}
 	for c.Snapshot().Free != 1 {
 		if time.Since(start) > 1500*time.Millisecond {

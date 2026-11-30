@@ -3,6 +3,7 @@ package features_test
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -216,17 +217,10 @@ func TestRequestRefreshStoresAMotorwayAnchorAsItsLCLCode(t *testing.T) {
 	}
 }
 
-// liveRegistry is the fuel source as the live refresher's own registry holds
-// it, the file the API reads on a deployed instance: its subject schema
-// admits the stored public ids only, never a position or its flags.
-const liveRegistry = `{"schema": 1, "sources": [{
-  "id": "fuel-prices-de", "status": "enabled",
-  "subject": {"type": "object", "additionalProperties": false, "required": ["at"],
-    "properties": {"at": {"type": "string", "maxLength": 40, "pattern": "^(ags:[0-9]{8}|anchor:[0-9]{1,6})$"}}},
-  "subject_key": {"cases": [
-    {"match": {"at": "^ags:(?<ags>[0-9]{8})$"}, "emit": "ags:{ags}"},
-    {"match": {"at": "^anchor:(?<lcd>[0-9]{1,6})$"}, "emit": "anchor:{lcd}"}]},
-  "freshness_s": 1800, "deadline_ms": 1200, "max_wait_s": 600}]}`
+// liveRegistry is the repository's copy of the live refresher's own
+// registry, the file the API reads on a deployed instance: its subject
+// schema admits the stored public ids only, never a position or its flags.
+var liveRegistry = filepath.Join("..", "..", "..", "test", "live", "registry.json")
 
 // TestRequestRefreshChecksTheResolvedSubject: the stale fuel prices of
 // 2026-11-27 to 11-30. The MCP server and the site ask with a position
@@ -236,7 +230,7 @@ const liveRegistry = `{"schema": 1, "sources": [{
 // resolved, it is recorded under its Gemeinde or its motorway point.
 func TestRequestRefreshChecksTheResolvedSubject(t *testing.T) {
 	ctx := context.Background()
-	reg, err := livesources.Parse([]byte(liveRegistry))
+	reg, err := livesources.Load(liveRegistry, "")
 	if err != nil {
 		t.Fatal(err)
 	}

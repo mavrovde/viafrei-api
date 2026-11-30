@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/httpapi"
@@ -23,13 +24,20 @@ import (
 // db.pool_max connections open with every named statement prepared. Each
 // arm is a fresh pool of four connections, as after a repair, read by one
 // request of each near-class operation at the rig's concurrency, the first
-// reads after the repair: once cold, once after Warm. The figures are
-// logged; -perf.assert holds the warm arm's p95 to no more than the cold
-// arm's. Locally (macOS, the ci profile, 16 reads): cold p95 731-877 ms,
-// warm 326-339 ms; p50 164-270 against 104-110 ms; the warm-up of four
-// connections, of the statements the cold arm ran, 266 ms.
-// The first plans are still made on a warm pool, which the near class's
-// budget, a steady state's, does not cover.
+// reads after the repair: once cold, once after Warm.
+//
+// What is held is that claim itself, exactly: the warm arm's reads open no
+// connection and prepare no named statement on any connection. The cold
+// arm's reads must prepare some, or the check could not see one.
+//
+// The latencies are logged, not compared. Neither arm pays a connect: the
+// pool opens its four connections (pool_min) as it is made, and WarmRoads
+// reads on them before either arm. What the warm-up saves is the first
+// prepares, a few milliseconds, and n=16 makes p95 the slowest single read.
+// So warm p95 within cold p95 was a coin toss, not a measure: at the same
+// commit, with -count=20 -perf.assert, it failed 5 of 20 at a load of 4-6
+// and 6 of 20 under 16 CPU burners (CI: 89 against 107 ms one run, 103
+// against 89 ms the next, p50 28-33 ms in all four arms).
 func TestTheFirstReadsAfterARepairFindAWarmPool(t *testing.T) {
 	r := open(t)
 	budgets := loadBudgets(t, r.cfg.Deadline.Request)
@@ -44,7 +52,7 @@ func TestTheFirstReadsAfterARepairFindAWarmPool(t *testing.T) {
 	if len(targets) == 0 {
 		t.Fatal("no near-class request to measure")
 	}
-	arm := func(warm bool) perf.Result {
+	arm := func(warm bool) (perf.Result, int) {
 		t.Helper()
 		cfg := *r.cfg
 		cfg.DB.PoolMin, cfg.DB.PoolMax = concurrency, concurrency
@@ -74,12 +82,68 @@ func TestTheFirstReadsAfterARepairFindAWarmPool(t *testing.T) {
 			}
 			t.Logf("warming %d connections took %s", concurrency, time.Since(start).Round(time.Millisecond))
 		}
-		return perf.Measure(name, timed(t, fresh.handler(t, false), targets, len(targets), http.StatusOK, noValidator))
+		before, opened := prepared(t, ctx, pool), pool.Stat().NewConnsCount()
+		res := perf.Measure(name, timed(t, fresh.handler(t, false), targets, len(targets), http.StatusOK, noValidator))
+		if n := pool.Stat().NewConnsCount() - opened; warm && n != 0 {
+			t.Errorf("the first reads on a warm pool opened %d connection(s)", n)
+		}
+		return res, added(before, prepared(t, ctx, pool))
 	}
-	cold, warm := arm(false), arm(true)
-	t.Logf("%s", cold)
-	t.Logf("%s", warm)
-	if *assert && warm.P95 > cold.P95 {
-		t.Errorf("first reads on a warm pool: p95 %s, want within the cold pool's %s", warm.P95, cold.P95)
+	cold, coldPrepared := arm(false)
+	warm, warmPrepared := arm(true)
+	t.Logf("%s; the reads prepared %d named statement(s)", cold, coldPrepared)
+	t.Logf("%s; the reads prepared %d named statement(s)", warm, warmPrepared)
+	if coldPrepared == 0 {
+		t.Error("the first reads on a cold pool prepared nothing: the check cannot see a prepare")
 	}
+	if warmPrepared != 0 {
+		t.Errorf("the first reads on a warm pool prepared %d named statement(s), want none", warmPrepared)
+	}
+}
+
+// prepared is, by backend, the named statements prepared on each
+// connection of pool; pgx's own statement cache (stmtcache_) is left out,
+// as Warm prepares only the named ones. It first waits until every
+// connection is idle: with AfterRelease set (store.PoolConfig), a released
+// connection goes back to the pool from a goroutine of its own, so one just
+// released by Warm or a read may not be idle yet.
+func prepared(t *testing.T, ctx context.Context, pool *pgxpool.Pool) map[uint32]map[string]bool {
+	t.Helper()
+	for end := time.Now().Add(testBound); ; time.Sleep(time.Millisecond) {
+		if st := pool.Stat(); st.AcquiredConns() == 0 && st.IdleConns() == st.TotalConns() && st.TotalConns() > 0 {
+			break
+		}
+		if time.Now().After(end) {
+			t.Fatalf("the pool's connections were not all idle within %s: %+v", testBound, pool.Stat())
+		}
+	}
+	out := map[uint32]map[string]bool{}
+	for _, c := range pool.AcquireAllIdle(ctx) {
+		names, pid := map[string]bool{}, c.Conn().PgConn().PID()
+		rows, _ := c.Query(ctx, `select name from pg_prepared_statements where name not like 'stmtcache\_%'`)
+		got, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		c.Release()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, n := range got {
+			names[n] = true
+		}
+		out[pid] = names
+	}
+	return out
+}
+
+// added counts the statements of after that before did not hold on the
+// same backend: a backend new in after counts all of its own.
+func added(before, after map[uint32]map[string]bool) int {
+	n := 0
+	for pid, names := range after {
+		for name := range names {
+			if !before[pid][name] {
+				n++
+			}
+		}
+	}
+	return n
 }

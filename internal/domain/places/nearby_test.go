@@ -1,6 +1,7 @@
 package places_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
@@ -75,5 +76,30 @@ func TestRestAreasAreNoJunctions(t *testing.T) {
 		if got := places.IsRestAreaName(name); got != want {
 			t.Errorf("%s: %v", name, got)
 		}
+	}
+}
+
+// TestTheNarrowNeedsArePartsOfTheirNeeds: pharmacy and cash_machine (mcp
+// #294 B3) are needs of their own, each with the radius of the need whose
+// kinds hold all of its own (places.NeedWithin), read over that need's
+// index.
+func TestTheNarrowNeedsArePartsOfTheirNeeds(t *testing.T) {
+	want := map[string][]string{"pharmacy": {"amenity=pharmacy", "healthcare=pharmacy"}, "cash_machine": {"amenity=atm"}}
+	for need, kinds := range want {
+		if !slices.Contains(places.Needs, need) || !slices.Equal(places.NeedKinds[need], kinds) {
+			t.Errorf("%s: kinds %v, want %v (listed %v)", need, places.NeedKinds[need], kinds, slices.Contains(places.Needs, need))
+		}
+		within := places.NeedWithin[need]
+		for _, k := range kinds {
+			if !slices.Contains(places.NeedKinds[within], k) {
+				t.Errorf("%s: %s is no kind of %q", need, k, within)
+			}
+		}
+		if places.NeedBaseM(need) != places.NeedBaseM(within) {
+			t.Errorf("%s: radius %d, %s's %d", need, places.NeedBaseM(need), within, places.NeedBaseM(within))
+		}
+	}
+	if len(places.NeedWithin) != len(want) {
+		t.Errorf("narrow needs %v", places.NeedWithin)
 	}
 }

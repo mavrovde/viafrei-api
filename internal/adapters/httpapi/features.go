@@ -94,6 +94,8 @@ var nullableObjects = []struct{ schema, member string }{
 	{"MotorwayData", "motorway"},
 	{"MotorwayData", "roadStatus"},
 	{"MotorwayBlock", "measured"},
+	{"MotorwayData", "roadWide"},
+	{"RoadWide", "measured"},
 	{"MotorwayEntryView", "jam"},
 	{"MotorwayJam", "trend"},
 	{"MotorwayJam", "usual"},
@@ -963,7 +965,23 @@ type MotorwayParkingMeta struct {
 	DataMeta
 	Page  Page                 `json:"page"`
 	Query MotorwayParkingQuery `json:"query"`
+	Scope ParkingScope         `json:"scope" doc:"What the list keeps over every page, whatever limit asks."`
 	Terms []TermsOffer         `json:"terms,omitempty" doc:"The terms of the sites marked termsRequired, with their text: show it to the end user, and pass accept_terms only once the user accepts."`
+}
+
+// ParkingScope counts the sites a motorway's parking list keeps over every
+// page (#319).
+type ParkingScope struct {
+	Sites            int `json:"sites" minimum:"0" doc:"The sites the list keeps over every page, for the same filters. The count is over every page, while one page is judged alone: a page whose sites are all of a family that needs terms is answered empty, and its sites are still counted here (none at all when the whole road holds no other). It is read just after the list, so a report arriving between the two reads can make it differ from the pages by one tick."`
+	WithoutOccupancy int `json:"withoutOccupancy" minimum:"0" doc:"Those of the sites whose occupancy is null or states no free spaces (occupancy.free null). A site whose terms are not accepted is not listed, so it is not counted; a report held back until terms are accepted counts as none."`
+}
+
+// parkingScope is meta.scope of a road's parking answer.
+func parkingScope(v *parking.Scope) ParkingScope {
+	if v == nil {
+		return ParkingScope{}
+	}
+	return ParkingScope{Sites: v.Sites, WithoutOccupancy: v.WithoutOccupancy}
 }
 
 // MotorwayParkingEnvelope is the enveloped answer of listMotorwayParking.
@@ -996,7 +1014,7 @@ func registerMotorwayParking(api huma.API, s *server, op huma.Operation) {
 		data, _ := parkingSites(a)
 		return &MotorwayParkingOutput{CacheControl: noStore, Body: MotorwayParkingEnvelope{
 			Data:  data,
-			Meta:  MotorwayParkingMeta{DataMeta: meta.DataMeta, Page: meta.Page, Terms: meta.Terms, Query: MotorwayParkingQuery{Road: q.Road, ParkingFilterQuery: parkingFilterQuery(q)}},
+			Meta:  MotorwayParkingMeta{DataMeta: meta.DataMeta, Page: meta.Page, Terms: meta.Terms, Scope: parkingScope(a.Scope), Query: MotorwayParkingQuery{Road: q.Road, ParkingFilterQuery: parkingFilterQuery(q)}},
 			Links: s.selfLink(ctx),
 		}}, nil
 	})

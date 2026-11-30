@@ -976,3 +976,38 @@ func JamDetailsOf(jams []MotorwayEventRow, ticks []JamTickRow, usual []JamUsualR
 	}
 	return out
 }
+
+// PoliceCounts are the police and Land messages of a scope by kind, as the
+// platform's road-wide headline counts them beside the road operator's
+// (policeCountsText): from the very list the lamp read, so the headline and
+// the lamp read one list.
+type PoliceCounts struct {
+	Jams, Closures, Restrictions, Roadworks int
+	// Reports are the messages of any other kind.
+	Reports int
+}
+
+// PoliceCountsOf counts the traffic messages of msgs, the lamp's view of a
+// scope: the road operator's events are its own counts (MotorwayCounts) and
+// a bridge's state is a state, not a message, so neither is counted.
+func PoliceCountsOf(msgs []Message) PoliceCounts {
+	var n PoliceCounts
+	for _, m := range msgs {
+		if m.Record != RecordTrafficMessage {
+			continue
+		}
+		switch m.Kind {
+		case KindJam:
+			n.Jams++
+		case KindClosure:
+			n.Closures++
+		case KindRestriction:
+			n.Restrictions++
+		case KindRoadworks:
+			n.Roadworks++
+		default:
+			n.Reports++
+		}
+	}
+	return n
+}

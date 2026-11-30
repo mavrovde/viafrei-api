@@ -134,6 +134,9 @@ from contract.road`, &wantShapes)
 		if _, _, _, err := st.ParkingNear(ctx, parking.Query{Road: ref, Limit: 5}, listed, listed, time.Now()); err == nil {
 			t.Fatal("the parking read no road shapes from a closed pool")
 		}
+		if _, err := st.ParkingRoadScope(ctx, parking.Query{Road: ref}, listed, listed, nil, time.Now()); err == nil {
+			t.Fatal("the parking scope read no road shapes from a closed pool")
+		}
 	}
 }
 

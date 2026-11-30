@@ -779,6 +779,7 @@ func TestChargingFilters(t *testing.T) {
 func TestMotorwayParkingAnswer(t *testing.T) {
 	req.Covers(t, "FR-PARK-002", "SEC-030")
 	f := everyAnswer()
+	f.parking.Scope = &parking.Scope{Sites: 9, WithoutOccupancy: 4, Ungated: 8}
 	h := featureHandler(t, config.Defaults(), f, nil)
 	w := do(t, h, http.MethodGet, "/v1/motorways/a%207/parking-options?kind=rest_area&facilities=shower&limit=3", bearer)
 	if w.Code != http.StatusOK {
@@ -792,6 +793,10 @@ func TestMotorwayParkingAnswer(t *testing.T) {
 	q, _ := m["query"].(map[string]any)
 	if q["road"] != "A7" || q["kind"] != "rest_area" || q["freeMin"] != 0.0 {
 		t.Errorf("query %v", q)
+	}
+	// The scope is over every page, whatever limit asks (#319).
+	if sc, _ := m["scope"].(map[string]any); sc["sites"] != 9.0 || sc["withoutOccupancy"] != 4.0 || len(sc) != 2 {
+		t.Errorf("scope %v", m["scope"])
 	}
 	data, _ := body["data"].([]any)
 	if len(data) != 2 {

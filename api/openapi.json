@@ -4542,6 +4542,114 @@
               "null"
             ]
           },
+          "roadWide": {
+            "additionalProperties": false,
+            "description": "The whole road's figures as the platform's road-wide headline states them, on every page whatever limit and cursor ask: the road operator's counts at its newest sweep (as data.motorway.roadWide), the police and Land messages the lamp read in the scope by kind, the announced entries and the measured state. Null exactly when data.motorway is.",
+            "properties": {
+              "announced": {
+                "$ref": "#/components/schemas/MotorwayAnnounced",
+                "description": "The road operator's entries not yet in force: their counts and the earliest start."
+              },
+              "asOf": {
+                "description": "The road operator's newest sweep of the road, which its counts are of.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "closures": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "jams": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "measured": {
+                "additionalProperties": false,
+                "description": "The measured state at the road's counting sites in the last 30 minutes; null where no site measures the road or the key may not read it.",
+                "properties": {
+                  "free": {
+                    "format": "int64",
+                    "type": "integer"
+                  },
+                  "heavy": {
+                    "format": "int64",
+                    "type": "integer"
+                  },
+                  "laneSites": {
+                    "description": "The sites whose state is measured per lane; 0 when the key may not read it.",
+                    "format": "int64",
+                    "type": "integer"
+                  },
+                  "measuredAt": {
+                    "format": "date-time",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "near": {
+                    "description": "The places near the slow or standing sites, as the location register names them.",
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "sites": {
+                    "format": "int64",
+                    "type": "integer"
+                  },
+                  "slow": {
+                    "format": "int64",
+                    "type": "integer"
+                  },
+                  "standstill": {
+                    "format": "int64",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "sites",
+                  "standstill",
+                  "slow",
+                  "heavy",
+                  "free",
+                  "laneSites",
+                  "near",
+                  "measuredAt"
+                ],
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "police": {
+                "$ref": "#/components/schemas/RoadWidePolice",
+                "description": "The police and Land messages the lamp read in the scope (the road and direction), by kind; a bridge's state is not counted."
+              },
+              "roadworks": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "warnings": {
+                "format": "int64",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "asOf",
+              "jams",
+              "warnings",
+              "closures",
+              "roadworks",
+              "police",
+              "announced",
+              "measured"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "sight": {
             "description": "The sight of every group the lamp read; any group not fresh keeps the lamp from green (limited_sight).",
             "items": {
@@ -4574,6 +4682,7 @@
           "sourceStamps",
           "coverage",
           "situations",
+          "roadWide",
           "motorway",
           "roadStatus"
         ],
@@ -5120,6 +5229,10 @@
             "description": "The request id, equal to the X-Request-Id header.",
             "type": "string"
           },
+          "scope": {
+            "$ref": "#/components/schemas/ParkingScope",
+            "description": "What the list keeps over every page, whatever limit asks."
+          },
           "terms": {
             "description": "The terms of the sites marked termsRequired, with their text: show it to the end user, and pass accept_terms only once the user accepts.",
             "items": {
@@ -5138,6 +5251,7 @@
         "required": [
           "page",
           "query",
+          "scope",
           "asOf",
           "freshness",
           "attribution",
@@ -7494,6 +7608,28 @@
           "at",
           "radiusM",
           "freeMin"
+        ],
+        "type": "object"
+      },
+      "ParkingScope": {
+        "additionalProperties": false,
+        "properties": {
+          "sites": {
+            "description": "The sites the list keeps over every page, for the same filters. The count is over every page, while one page is judged alone: a page whose sites are all of a family that needs terms is answered empty, and its sites are still counted here (none at all when the whole road holds no other). It is read just after the list, so a report arriving between the two reads can make it differ from the pages by one tick.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "withoutOccupancy": {
+            "description": "Those of the sites whose occupancy is null or states no free spaces (occupancy.free null). A site whose terms are not accepted is not listed, so it is not counted; a report held back until terms are accepted counts as none.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sites",
+          "withoutOccupancy"
         ],
         "type": "object"
       },
@@ -9968,6 +10104,40 @@
           "observedAt",
           "observedAtLocal",
           "sourceFamily"
+        ],
+        "type": "object"
+      },
+      "RoadWidePolice": {
+        "additionalProperties": false,
+        "properties": {
+          "closures": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "jams": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reports": {
+            "description": "The messages of any other kind.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "restrictions": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "roadworks": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "jams",
+          "closures",
+          "restrictions",
+          "roadworks",
+          "reports"
         ],
         "type": "object"
       },
@@ -17939,6 +18109,7 @@
                           }
                         ],
                         "motorway": null,
+                        "roadWide": null,
                         "roadStatus": null
                       },
                       "meta": {
@@ -18409,6 +18580,10 @@
                           "limit": 2,
                           "hasMore": false
                         },
+                        "scope": {
+                          "sites": 1,
+                          "withoutOccupancy": 0
+                        },
                         "query": {
                           "road": "A101",
                           "freeMin": 0,
@@ -18649,12 +18824,12 @@
             }
           },
           {
-            "description": "The categories, comma-separated. Default: fuel, charging, parking, station and junction. An everyday need (groceries to toilets) only when named, each in its own radius of 1 or 2 km, widened up to 5 km where fewer than three are near. safety, the former name of police and toilets, answers as both.",
+            "description": "The categories, comma-separated. Default: fuel, charging, parking, station and junction. An everyday need (groceries to cash_machine) only when named; pharmacy (OpenStreetMap's amenity=pharmacy and healthcare=pharmacy, a part of health) and cash_machine (amenity=atm, a part of money) are each a need of their own, each in its own radius of 1 or 2 km, widened up to 5 km where fewer than three are near. safety, the former name of police and toilets, answers as both.",
             "explode": false,
             "in": "query",
             "name": "categories",
             "schema": {
-              "description": "The categories, comma-separated. Default: fuel, charging, parking, station and junction. An everyday need (groceries to toilets) only when named, each in its own radius of 1 or 2 km, widened up to 5 km where fewer than three are near. safety, the former name of police and toilets, answers as both.",
+              "description": "The categories, comma-separated. Default: fuel, charging, parking, station and junction. An everyday need (groceries to cash_machine) only when named; pharmacy (OpenStreetMap's amenity=pharmacy and healthcare=pharmacy, a part of health) and cash_machine (amenity=atm, a part of money) are each a need of their own, each in its own radius of 1 or 2 km, widened up to 5 km where fewer than three are near. safety, the former name of police and toilets, answers as both.",
               "items": {
                 "enum": [
                   "fuel",
@@ -18670,6 +18845,8 @@
                   "garage",
                   "police",
                   "toilets",
+                  "pharmacy",
+                  "cash_machine",
                   "safety"
                 ],
                 "type": "string"

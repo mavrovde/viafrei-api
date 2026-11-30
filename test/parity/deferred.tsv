@@ -40,6 +40,7 @@ C	listFuelOptions	extra	data[*].openingHoursAsOf	when the opening hours were rea
 C	listFuelOptions	extra	data[*].openingObservedAt	when the station was seen open
 C	getMotorwayConditions	extra	data.motorway	the motorway block of the answer
 C	getMotorwayConditions	extra	data.roadStatus	blind spot: the producer never projects the road status block, so these facts are not judged at all; the platform states the same rows in its answer text
+C	getMotorwayConditions	extra	data.roadWide	the whole road's figures (#319), the platform's road-wide headline as facts: the producer does not project them yet
 C	listStationFacilities	extra	data.facilities[*].nameShared	whether a unit's name is shared by another
 C	listStationFacilities	extra	data.facilities[*].stateExplanation	the operator's explanation of a unit's state
 C	listStationFacilities	extra	data.platforms	the station's platforms

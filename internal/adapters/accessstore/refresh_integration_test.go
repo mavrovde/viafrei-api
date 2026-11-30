@@ -173,6 +173,25 @@ func TestARefreshSettlesByTheFakeAndAnswersItsAskers(t *testing.T) {
 
 func TestAnOpenRefreshAnswersPendingAtTheDeadline(t *testing.T) {
 	s := open(t)
+	// slow (below) is claimed and waits 3 s to settle, longer than the test
+	// runs: the fake's stop ends that wait and leaves it open, and a run
+	// after this one (-count) would join it instead of recording its own.
+	// So its rows go, after the fake's stop: this cleanup is registered
+	// before the fake's, and cleanups run last registered first.
+	var slowID string
+	conn := owner(t)
+	t.Cleanup(func() {
+		if slowID == "" {
+			return
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), testBound)
+		defer cancel()
+		for _, q := range []string{`delete from live.refresh_askers where request_id = $1::bigint`, `delete from live.refresh_requests where id = $1::bigint`} {
+			if _, err := conn.Exec(ctx, q, slowID); err != nil {
+				t.Error(err)
+			}
+		}
+	})
 	f := fake(t)
 	ids := askers(t, s, 1)
 	// never: the fake leaves it pending, first in the queue of pending ones.
@@ -190,20 +209,10 @@ func TestAnOpenRefreshAnswersPendingAtTheDeadline(t *testing.T) {
 	if err != nil || r.State != refresh.Pending || r.Reused {
 		t.Fatalf("slow: %+v %v", r, err)
 	}
-	slowID := r.ID
+	slowID = r.ID
 	if err := f.AwaitClaim(bounded(t), slowID); err != nil {
 		t.Fatalf("slow: %v; %s", err, queue(t, f))
 	}
-	// The run leaves slow settled: a fake stopped mid-settle leaves it open,
-	// and a run after this one (-count) would join it instead of recording
-	// its own. This cleanup runs before the fake's stop (cleanups run last
-	// registered first).
-	t.Cleanup(func() {
-		ctx, wait := settled(t, s)
-		if r, err := s.Request(ctx, slow, time.Time{}, wait); err != nil || r.ID != slowID || r.State != refresh.Refreshed {
-			t.Errorf("slow at the end: %+v %v", r, err)
-		}
-	})
 	// No wait at all reads it as it stands; the second ask joined it.
 	r, err = s.Request(bounded(t), ask(fuel, "ags:06412000", ids[0]), time.Time{}, 0)
 	if err != nil || r.ID != slowID || r.State != refresh.Pending || r.Position == nil || *r.Position != 0 || !r.Reused || f.ClaimsOf(slowID) != 1 {

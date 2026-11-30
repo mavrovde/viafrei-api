@@ -9,6 +9,13 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.1.4](https://github.com/mavrovde/viafrei-api/compare/v2.1.3...v2.1.4) (2026-11-30)
+
+
+### Fixed
+
+* **refresh:** a position is resolved before the subject is checked against the live registry ([#326](https://github.com/mavrovde/viafrei-api/issues/326)) ([b6b0e42](https://github.com/mavrovde/viafrei-api/commit/b6b0e42eb9e0abd98ea61eae645723c1b00f978f))
+
 ## [2.1.3](https://github.com/mavrovde/viafrei-api/compare/v2.1.2...v2.1.3) (2026-11-30)
 
 

@@ -201,3 +201,5 @@ denylist	internal/adapters/store/address_objects_integration_test.go	-	owner dec
 denylist	internal/adapters/store/schema_facts_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/testdata/0363_family_holdings.sql	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this copy of the database migration they are tested on (#169) names those tables
 denylist	internal/adapters/store/parking_scope_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+vocabulary	internal/adapters/store/platformless_plans_integration_test.go	gtfs	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word
+denylist	internal/adapters/store/platformless_plans_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables

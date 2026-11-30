@@ -268,6 +268,7 @@ answers the same row.
 | A correlated subquery over a CTE per output row | affected stations (was 3 million row checks) | aggregate once, join |
 | Sorts of concatenated ids spilling to disk | energy summary | join on the key columns, aggregate before the join |
 | An index the platform drops | real-time departures: `(stop_ref, COALESCE(expected_dep, aimed_dep))` is to go | every real-time departure read bounds `aimed_dep` and is served by `(stop_ref, aimed_dep)`; none relies on the coalesce index |
+| A connection closed before a statement's sixth run | charging near, site addresses, register address (a few dozen calls an hour over the pool; 283 plans in 283 calls at a 30-minute connection lifetime) | `db.max_conn_lifetime` and `db.max_conn_idle` 12 h ([performance.md](../performance.md), Connection lifetime) |
 | Statistics drift after a large load | all | auto mode re-plans when the generic plan's cost rises above the custom plans'; the probes above are the baseline to compare against |
 
 ## Database items (for a viafrei-database release)

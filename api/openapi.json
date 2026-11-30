@@ -5229,6 +5229,10 @@
             "description": "The request id, equal to the X-Request-Id header.",
             "type": "string"
           },
+          "scope": {
+            "$ref": "#/components/schemas/ParkingScope",
+            "description": "What the list keeps over every page, whatever limit asks."
+          },
           "terms": {
             "description": "The terms of the sites marked termsRequired, with their text: show it to the end user, and pass accept_terms only once the user accepts.",
             "items": {
@@ -5247,6 +5251,7 @@
         "required": [
           "page",
           "query",
+          "scope",
           "asOf",
           "freshness",
           "attribution",
@@ -7603,6 +7608,28 @@
           "at",
           "radiusM",
           "freeMin"
+        ],
+        "type": "object"
+      },
+      "ParkingScope": {
+        "additionalProperties": false,
+        "properties": {
+          "sites": {
+            "description": "The sites the list keeps over every page, for the same filters.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "withoutOccupancy": {
+            "description": "Those of the sites whose occupancy is null or states no free spaces (occupancy.free null). A site whose terms are not accepted is not listed, so it is not counted; a report held back until terms are accepted counts as none.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sites",
+          "withoutOccupancy"
         ],
         "type": "object"
       },
@@ -18552,6 +18579,10 @@
                         "page": {
                           "limit": 2,
                           "hasMore": false
+                        },
+                        "scope": {
+                          "sites": 1,
+                          "withoutOccupancy": 0
                         },
                         "query": {
                           "road": "A101",

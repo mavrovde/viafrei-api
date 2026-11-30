@@ -88,6 +88,10 @@
         "limit": 2,
         "hasMore": false
       },
+      "scope": {
+        "sites": 1,
+        "withoutOccupancy": 0
+      },
       "query": {
         "road": "A101",
         "freeMin": 0,

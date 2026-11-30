@@ -55,6 +55,11 @@ type Parking interface {
 	// ParkingAround reads what q asks beside a parking list: the amenities
 	// near each site, OpenStreetMap's car parks and the road context.
 	ParkingAround(ctx context.Context, q parking.AroundQuery) (parking.AroundRead, error)
+	// ParkingRoadScope counts the sites q's road list keeps over every
+	// page: of the listed families, with occupancy read from the occupancy
+	// families only and never after now; Ungated counts those of a family
+	// not in gated.
+	ParkingRoadScope(ctx context.Context, q parking.Query, listed, occupancy, gated []string, now time.Time) (parking.Scope, error)
 }
 
 // Places is the port to the places store.
@@ -175,6 +180,9 @@ type Answer[T any] struct {
 	// Around is, for a parking answer, what it carries beside its list; nil
 	// when nothing beside it was asked.
 	Around *parking.Around
+	// Scope is, for a parking answer along a road, what its list keeps over
+	// every page; nil for a parking answer around a position.
+	Scope *parking.Scope
 	// InRadius is, for a charging answer that lists no site, how many sites
 	// the key may read within the radius, every filter dropped; nil otherwise.
 	InRadius *int
@@ -586,11 +594,42 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 	if err != nil {
 		return Answer[parking.Site]{}, err
 	}
+	scope, err := s.parkingScope(ctx, q, permitted, gated, now)
+	if err != nil {
+		return Answer[parking.Site]{}, err
+	}
 	// A publisher's warning about its live figures goes with a figure of
 	// its: without one, its condition is not shown.
 	unshown := slices.DeleteFunc(slices.Clone(parking.OccupancyCaveatFamilies), func(f string) bool { return slices.Contains(occupancy, f) })
 	fams = withholdConditions(withholdConditions(fams, pending), unshown)
-	return Answer[parking.Site]{Items: sites, HasMore: more, Families: fams, Partial: partial, Withheld: pending, Terms: terms, At: now, NextReport: next, Around: around}, nil
+	return Answer[parking.Site]{Items: sites, HasMore: more, Families: fams, Partial: partial, Withheld: pending, Terms: terms, At: now, NextReport: next, Around: around, Scope: scope}, nil
+}
+
+// parkingScope counts what a road's list keeps over every page (#319), as
+// the list keeps it: the sites of the permitted families only (a site whose
+// terms are not accepted is not listed), each with its report read from the
+// permitted families only, so a figure the terms hold back counts as none;
+// and none at all when no site of a family that needs no terms is kept, as
+// the list then names none. Nil for a read around a position.
+func (s *Service) parkingScope(ctx context.Context, q parking.Query, permitted []string, gated map[string]bool, now time.Time) (*parking.Scope, error) {
+	if q.Road == "" {
+		return nil, nil
+	}
+	terms := []string{}
+	for f, required := range gated {
+		if required {
+			terms = append(terms, f)
+		}
+	}
+	slices.Sort(terms)
+	v, err := s.repos.Parking.ParkingRoadScope(ctx, q, permitted, permitted, terms, now)
+	if err != nil {
+		return nil, err
+	}
+	if v.Ungated == 0 {
+		v = parking.Scope{}
+	}
+	return &v, nil
 }
 
 // parkingAround reads and composes what q asks beside the listed sites:

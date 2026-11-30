@@ -3,6 +3,7 @@ package features_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -37,6 +38,12 @@ var errStore = errors.New("store down")
 
 type fake struct {
 	regErr, provErr, chErr, pkErr, plErr error
+	// scope is what ParkingRoadScope counts; scopeErr fails it; gotScope are
+	// its listed, occupancy and gated families.
+	scope      parking.Scope
+	scopeErr   error
+	scopeCalls int
+	gotScope   [][]string
 	// around is what ParkingAround reads; aroundErr fails it; gotAround is
 	// the query it was asked.
 	around    parking.AroundRead
@@ -146,6 +153,12 @@ func (f *fake) ChargingInRadius(_ context.Context, q energy.Query, fams []string
 func (f *fake) ParkingNear(_ context.Context, _ parking.Query, listed, occ []string, at time.Time) ([]parking.Site, bool, *time.Time, error) {
 	f.gotListed, f.gotOccupancy, f.gotNow = listed, occ, at
 	return slices.Clone(f.parks), false, f.next, f.pkErr
+}
+
+func (f *fake) ParkingRoadScope(_ context.Context, q parking.Query, listed, occ, gated []string, at time.Time) (parking.Scope, error) {
+	f.scopeCalls++
+	f.gotScope = [][]string{listed, occ, gated}
+	return f.scope, f.scopeErr
 }
 
 func (f *fake) ParkingAround(_ context.Context, q parking.AroundQuery) (parking.AroundRead, error) {
@@ -694,5 +707,35 @@ func TestStatusLimits(t *testing.T) {
 		{Source: access.Source{Family: "short"}, StaleAfter: time.Minute}, {Source: access.Source{Family: "none"}, NeverStale: true}})
 	if limit("short") != time.Minute || limit("none") != time.Hour || limit("unknown") != 0 {
 		t.Errorf("limits %v %v %v", limit("short"), limit("none"), limit("unknown"))
+	}
+}
+
+func TestARoadParkingAnswerCountsItsScopeAsTheListKeepsIt(t *testing.T) {
+	req.Covers(t, "FR-PARK-002", "SEC-030")
+	ctx := context.Background()
+	f := &fake{parks: []parking.Site{{ID: "a", Family: "p1"}}, scope: parking.Scope{Sites: 7, WithoutOccupancy: 3, Ungated: 5}}
+	a, err := service(f, nil).Parking(ctx, key("commercial", allScopes, everything...), parking.Query{Road: "A7", Limit: 1})
+	if err != nil || a.Scope == nil || *a.Scope != f.scope {
+		t.Fatalf("scope %+v, %v", a.Scope, err)
+	}
+	// The pending family p2 is neither counted nor read for its reports;
+	// the gated families are the register's that need terms.
+	if want := [][]string{{"p1"}, {"p1"}, {"p2"}}; !reflect.DeepEqual(f.gotScope, want) {
+		t.Errorf("scope read over %v, want %v", f.gotScope, want)
+	}
+	// With no site of a family that needs no terms, the list names none
+	// and so does its count.
+	f.scope = parking.Scope{Sites: 2, WithoutOccupancy: 2}
+	if a, err = service(f, nil).Parking(ctx, key("commercial", allScopes, everything...), parking.Query{Road: "A7"}); err != nil || *a.Scope != (parking.Scope{}) {
+		t.Errorf("only gated sites: %+v, %v", a.Scope, err)
+	}
+	// Around a position there is no scope, and none is read.
+	f.scopeCalls = 0
+	if a, err = service(f, nil).Parking(ctx, key("commercial", allScopes, everything...), parking.Query{}); err != nil || a.Scope != nil || f.scopeCalls != 0 {
+		t.Errorf("around a position: %+v, %d reads, %v", a.Scope, f.scopeCalls, err)
+	}
+	f.scopeErr = errStore
+	if _, err = service(f, nil).Parking(ctx, key("commercial", allScopes, everything...), parking.Query{Road: "A7"}); !errors.Is(err, errStore) {
+		t.Errorf("a failed count: %v", err)
 	}
 }

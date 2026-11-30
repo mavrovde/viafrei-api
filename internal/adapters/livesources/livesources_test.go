@@ -23,7 +23,7 @@ import (
 // commit.
 var registryFile = filepath.Join("..", "..", "..", "test", "live", "registry.json")
 
-const registrySHA256 = "ac18d776d698217acde3f8cb53ea81592aa30b39e223e5ae6c7707ff299cc6a9"
+const registrySHA256 = "935e6a7d6bff30524c572191bb90927b01a339dd5032b5b34827dfe54023b594"
 
 func registry(t *testing.T) *livesources.Registry {
 	t.Helper()
@@ -75,7 +75,10 @@ func TestCheck(t *testing.T) {
 		want string // "" valid, "source", or the location refused
 	}{
 		{refresh.Ask{Source: fuel, Subject: map[string]any{"at": "ags:09162000"}}, ""},
-		{refresh.Ask{Source: fuel, Subject: map[string]any{"at": "pt:48.137,11.575", "snap": true}}, ""},
+		{refresh.Ask{Source: fuel, Subject: map[string]any{"at": "anchor:12345"}}, ""},
+		// A position is never admitted: the API resolves it before the check.
+		{refresh.Ask{Source: fuel, Subject: map[string]any{"at": "pt:48.137,11.575"}}, "subject.at"},
+		{refresh.Ask{Source: fuel, Subject: map[string]any{"at": "ags:09162000", "snap": true}}, "subject"},
 		{refresh.Ask{Source: fuel, Subject: map[string]any{"at": "Berlin"}}, "subject.at"},
 		{refresh.Ask{Source: fuel, Subject: nil}, "subject"},
 		{refresh.Ask{Source: fuel, Subject: map[string]any{"at": "ags:09162000", "x": 1.0}}, "subject"},
@@ -112,13 +115,8 @@ func TestKey(t *testing.T) {
 		want    string
 	}{
 		{fuel, map[string]any{"at": "ags:09162000"}, "ags:09162000"},
-		{fuel, map[string]any{"at": "ags:09162000", "snap": true}, "ags:09162000"},
 		// A motorway anchor as the API resolves it: its BASt LCL code.
-		{fuel, map[string]any{"at": "anchor:12345", "anchor": true}, "anchor:12345"},
-		// The registry's own cases for a position: never stored (Stored).
-		{fuel, map[string]any{"at": "pt:48.1371,11.5754", "anchor": true}, "cell:48.135,11.5725:false"},
-		{fuel, map[string]any{"at": "pt:48.1371,11.5754"}, "cell:48.135,11.5725:false"},
-		{fuel, map[string]any{"at": "pt:-0.001,0.001", "snap": true}, "cell:0,0:true"},
+		{fuel, map[string]any{"at": "anchor:12345"}, "anchor:12345"},
 		{board, map[string]any{"eva": "8000207"}, "8000207"},
 		{board, map[string]any{"name": "  Köln Hbf "}, "8000207"},
 	} {
@@ -142,6 +140,26 @@ func TestKey(t *testing.T) {
 	}
 	if _, err := r.Key(ctx, "nope", nil, lookup); !errors.Is(err, refresh.ErrSource) {
 		t.Errorf("unknown source: %v", err)
+	}
+	// A registry may still key a position by a grid cell (the grid and bool
+	// filters); the live refresher's own registry no longer does, so this
+	// one is inline. Such a key is never stored (Stored).
+	cells, err := livesources.Parse([]byte(`{"schema":1,"sources":[{"id":"s","status":"enabled","subject":{"type":"object"},"subject_key":{"cases":[
+	  {"match":{"at":"^pt:(?<lat>-?[0-9]{1,2}(\\.[0-9]{1,6})?),(?<lon>-?[0-9]{1,3}(\\.[0-9]{1,6})?)$"},"emit":"cell:{lat|grid:0.005},{lon|grid:0.0075}:{snap|bool}"}]}}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		subject map[string]any
+		want    string
+	}{
+		{map[string]any{"at": "pt:48.1371,11.5754", "anchor": true}, "cell:48.135,11.5725:false"},
+		{map[string]any{"at": "pt:48.1371,11.5754"}, "cell:48.135,11.5725:false"},
+		{map[string]any{"at": "pt:-0.001,0.001", "snap": true}, "cell:0,0:true"},
+	} {
+		if got, err := cells.Key(ctx, "s", c.subject, nil); err != nil || got != c.want {
+			t.Errorf("%v: %q, %v; want %q", c.subject, got, err, c.want)
+		}
 	}
 	grid, err := livesources.Parse([]byte(`{"schema":1,"sources":[{"id":"s","status":"enabled","subject":{"type":"object"},"subject_key":{"cases":[{"match":{"at":"^(?<x>.*)$"},"emit":"{x|grid:1}"}]}}]}`))
 	if err != nil {

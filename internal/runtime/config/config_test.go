@@ -44,6 +44,13 @@ func TestAPlaceAheadReadsTheCityRoadworksByDefault(t *testing.T) {
 			t.Errorf("roads.planned_place_families %v lacks %s", cfg.Roads.PlannedPlaceFamilies, f)
 		}
 	}
+	// A Land's list reads no city roadworks, so its families are the
+	// place's without them.
+	for _, f := range cfg.Roads.PlannedLandFamilies {
+		if !slices.Contains(cfg.Roads.PlannedPlaceFamilies, f) || f == "hh_bauweiser" || strings.HasSuffix(f, "_baustellen") {
+			t.Errorf("roads.planned_land_families holds %s", f)
+		}
+	}
 	for _, f := range cfg.Roads.PlannedFamilies {
 		if slices.Contains(cfg.Roads.PlannedPlaceFamilies, f) {
 			t.Errorf("roads.planned_place_families reads the motorway planning family %s", f)

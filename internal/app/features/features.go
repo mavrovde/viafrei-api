@@ -117,8 +117,8 @@ type PlannedWorks struct {
 	Motorway []string
 	// Federal are read on a federal road (B), State on a state road (L, S).
 	Federal, State []string
-	// Place are read around a position and in a Land.
-	Place []string
+	// Place are read around a position, Land in a Land.
+	Place, Land []string
 }
 
 // OnRoad are the families of planned works read on a road of class c.

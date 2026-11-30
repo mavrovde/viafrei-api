@@ -287,6 +287,9 @@ func behaviours() map[string]behaviour {
 		"roads.planned_place_families": {"alpha", func(t *testing.T, c *config.Config) string {
 			return fmt.Sprint(wire.FeatureSettings(c).PlannedWorks.Place)
 		}},
+		"roads.planned_land_families": {"alpha", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).PlannedWorks.Land)
+		}},
 		"weather.max_warnings": {"7", func(t *testing.T, c *config.Config) string {
 			return fmt.Sprint(wire.FeatureSettings(c).MaxWarnings)
 		}},

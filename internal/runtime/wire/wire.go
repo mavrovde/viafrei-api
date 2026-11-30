@@ -50,7 +50,7 @@ func FeatureSettings(cfg *config.Config) features.Settings {
 		PartDeadline:   cfg.Compose.PartDeadline,
 		EndedRetention: time.Duration(cfg.Roads.EndedRetentionH) * time.Hour,
 		PlannedWorks: features.PlannedWorks{Motorway: cfg.Roads.PlannedFamilies, Federal: cfg.Roads.PlannedFederalFamilies,
-			State: cfg.Roads.PlannedStateFamilies, Place: cfg.Roads.PlannedPlaceFamilies},
+			State: cfg.Roads.PlannedStateFamilies, Place: cfg.Roads.PlannedPlaceFamilies, Land: cfg.Roads.PlannedLandFamilies},
 		MaxWarnings: cfg.Weather.MaxWarnings,
 		LookAhead:   cfg.Weather.LookAhead,
 		Road: features.RoadReach{Stations: cfg.Weather.RoadStations, RadiusM: float64(cfg.Weather.RoadRadiusM),

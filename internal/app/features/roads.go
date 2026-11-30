@@ -217,12 +217,19 @@ func (s *Service) conditions(ctx context.Context, key access.Record, ahead bool,
 // missing, never an error of the roads question. An answer over a window
 // ahead reads none.
 func roadFamilies(reg []access.Terms, gate access.Gate, ahead bool, planned []string) (fams roads.Families, partial, weatherRead bool, err error) {
-	permitted, partial, err := gate.Answer(access.Answering(reg, "roads"))
+	answering := access.Answering(reg, "roads")
+	permitted, partial, err := gate.Answer(answering)
 	if err != nil {
 		return roads.Families{}, false, false, err
 	}
 	if ahead {
+		// Ahead, the question is the planned works': a family it does not
+		// read is no part of it, so only a planned family the key may not
+		// read leaves the answer partial.
 		permitted = slices.DeleteFunc(permitted, func(f string) bool { return !slices.Contains(planned, f) })
+		partial = slices.ContainsFunc(answering, func(f string) bool {
+			return slices.Contains(planned, f) && !slices.Contains(permitted, f)
+		})
 	}
 	w, wpartial, werr := gate.Answer(access.Answering(reg, "weather"))
 	weather, weatherRead := w, werr == nil && !wpartial
@@ -377,7 +384,11 @@ func (s *Service) roadStatus(ctx context.Context, key access.Record, c *Conditio
 // (FR-ROAD-006), with the lamp over every situation in the scope and every
 // weather warning in force there, as a Land's answer (q.State) has it.
 func (s *Service) RoadConditions(ctx context.Context, key access.Record, q roads.AreaQuery) (Conditions, error) {
-	return s.conditions(ctx, key, q.Ahead, s.set.PlannedWorks.Place, func(fams roads.Families, now time.Time) (roads.Page, error) {
+	planned := s.set.PlannedWorks.Place
+	if q.State != "" {
+		planned = s.set.PlannedWorks.Land
+	}
+	return s.conditions(ctx, key, q.Ahead, planned, func(fams roads.Families, now time.Time) (roads.Page, error) {
 		return s.repos.Roads.SituationsNear(ctx, q, fams, now)
 	})
 }

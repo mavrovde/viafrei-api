@@ -862,8 +862,8 @@ limit $11 offset $14`,
 		"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "text", "text", "text[]", "int8", "timestamptz", "timestamptz", "int8", "bool")
 	situationsNear = areaSituations("api_area_situations", `
   union all
-  select `+eventRow+`, round(st_distance(e.reach::geography, here.g))::int dist
-  from `+cityWorksNear+` e, here
+  select `+eventRow+`, round(st_distance(e.reach::geography, `+cityPoint+`::geography))::int dist
+  from `+cityWorksNear+` e
   where `+situationFilter(15)+`
     and (e.road_class = any($11) or ($12 and not e.road_class = any($13)))`)
 	situationsInStateList = opaqueNamed("api_state_situations", `
@@ -893,7 +893,10 @@ limit $12 offset $15`,
 // areaSituations is the statement name of the situations near a point
 // (situationsNear's arguments), the traffic situations and then the rows
 // city adds to them (the city roadworks, cityWorksNear), counted and
-// ordered as one list.
+// ordered as one list. The city rows measure to the asked point themselves:
+// here, named once, is inlined into the traffic situations' read, whose
+// radius test then takes the situations' location index; named twice it
+// would be materialised and that index lost.
 func areaSituations(name, city string) stmt {
 	return opaqueNamed(name, `
 with here as (select st_setsrid(st_makepoint($9, $8), 4326)::geography g),

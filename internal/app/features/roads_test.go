@@ -159,10 +159,10 @@ func roadService(f *roadFake) *features.Service {
 }
 
 // plannedWorks are the families of planned works of each class in the
-// tests: a motorway and a place read r2, a federal road r1, a state road
-// both (r9 is not in the register).
+// tests: a motorway and a place read r2, a federal road and a Land r1, a
+// state road both (r9 is not in the register).
 var plannedWorks = features.PlannedWorks{Motorway: []string{"r2", "r9"}, Federal: []string{"r1", "r9"},
-	State: []string{"r1", "r2"}, Place: []string{"r2", "r9"}}
+	State: []string{"r1", "r2"}, Place: []string{"r2", "r9"}, Land: []string{"r1", "r9"}}
 
 var (
 	roadsScope   = []access.Scope{"roads"}
@@ -342,6 +342,17 @@ func TestAWindowAheadReadsThePlannedWorksOfTheRoadsClass(t *testing.T) {
 			t.Errorf("%s over a window ahead read %+v, credits %v, lists %d: %v", c.road, f.gotFams, names(got.Families), len(got.Items), err)
 		}
 	}
+	// A place reads the place's families, a Land the Land's: a Land's list
+	// reads no city roadworks.
+	for _, c := range []struct {
+		q    roads.AreaQuery
+		want []string
+	}{{roads.AreaQuery{RadiusM: 900, Filter: roads.Filter{Ahead: true}}, []string{"r2"}}, {roads.AreaQuery{State: "02", Filter: roads.Filter{Ahead: true}}, []string{"r1"}}} {
+		f := &roadFake{}
+		if _, err := roadService(f).RoadConditions(context.Background(), k, c.q); err != nil || !slices.Equal(f.gotFams.Roads, c.want) {
+			t.Errorf("%+v over a window ahead read %+v: %v", c.q, f.gotFams, err)
+		}
+	}
 }
 
 // TestTheLampOfAWindowAheadSeesThePlannedWorks: the lamp of an answer over
@@ -375,6 +386,17 @@ func TestTheLampOfAWindowAheadSeesThePlannedWorks(t *testing.T) {
 		t.Fatal(err)
 	}
 	lit(t, "a family of planned works withheld", c, roads.LampAmber, roads.ReasonLimitedSight)
+	// A roads family the key may not read that is no family of planned works
+	// is no part of the question ahead: the federal road reads r1, the only
+	// planned family the register holds, and the lamp is green.
+	f = &roadFake{roadErr: roads.ErrUnknownRoad}
+	if c, err = roadService(f).MotorwayConditions(context.Background(), key("consumer", roadsScope, "r1"), roads.CorridorQuery{Road: "B27", Ahead: true}); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(f.gotFams.Roads, []string{"r1"}) || c.Partial {
+		t.Errorf("B27 ahead read %v, partial %v", f.gotFams.Roads, c.Partial)
+	}
+	lit(t, "a roads family withheld that is no planned family", c, roads.LampGreen, "")
 }
 
 // TestTheConditionsNearAPositionReadTheWeather: the lamp of the conditions

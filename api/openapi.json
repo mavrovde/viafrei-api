@@ -7615,7 +7615,7 @@
         "additionalProperties": false,
         "properties": {
           "sites": {
-            "description": "The sites the list keeps over every page, for the same filters.",
+            "description": "The sites the list keeps over every page, for the same filters. The count is over every page, while one page is judged alone: a page whose sites are all of a family that needs terms is answered empty, and its sites are still counted here (none at all when the whole road holds no other). It is read just after the list, so a report arriving between the two reads can make it differ from the pages by one tick.",
             "format": "int64",
             "minimum": 0,
             "type": "integer"

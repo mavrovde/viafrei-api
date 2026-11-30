@@ -972,7 +972,7 @@ type MotorwayParkingMeta struct {
 // ParkingScope counts the sites a motorway's parking list keeps over every
 // page (#319).
 type ParkingScope struct {
-	Sites            int `json:"sites" minimum:"0" doc:"The sites the list keeps over every page, for the same filters."`
+	Sites            int `json:"sites" minimum:"0" doc:"The sites the list keeps over every page, for the same filters. The count is over every page, while one page is judged alone: a page whose sites are all of a family that needs terms is answered empty, and its sites are still counted here (none at all when the whole road holds no other). It is read just after the list, so a report arriving between the two reads can make it differ from the pages by one tick."`
 	WithoutOccupancy int `json:"withoutOccupancy" minimum:"0" doc:"Those of the sites whose occupancy is null or states no free spaces (occupancy.free null). A site whose terms are not accepted is not listed, so it is not counted; a report held back until terms are accepted counts as none."`
 }
 

@@ -9,6 +9,15 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.1.2](https://github.com/mavrovde/viafrei-api/compare/v2.1.1...v2.1.2) (2026-11-30)
+
+
+### Fixed
+
+* a fresh ask joins the newest tied settle by numeric id; the refresh and opaque tests wait on events under load ([#322](https://github.com/mavrovde/viafrei-api/issues/322)) ([de70ac0](https://github.com/mavrovde/viafrei-api/commit/de70ac05afff9938d49f097ad14c4928215a52a3))
+* motorway conditions read the register twice, not three times; road-wide figures and a parking scope; pharmacy and cash_machine needs ([#320](https://github.com/mavrovde/viafrei-api/issues/320)) ([280eab2](https://github.com/mavrovde/viafrei-api/commit/280eab2ee8823305a26359cb24ab002741792802))
+* **store:** pooled connections live 12 hours, so the charging reads settle on their generic plans ([#323](https://github.com/mavrovde/viafrei-api/issues/323)) ([b80a837](https://github.com/mavrovde/viafrei-api/commit/b80a837ae07f0d7937076cb8131a1f9bc43abe8f))
+
 ## [2.1.1](https://github.com/mavrovde/viafrei-api/compare/v2.1.0...v2.1.1) (2026-11-29)
 
 

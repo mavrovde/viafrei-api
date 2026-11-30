@@ -5,6 +5,7 @@ package fakelive
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -229,5 +230,60 @@ func TestARequestBeingLinkedIsClaimed(t *testing.T) {
 	until(t, func() bool { return f.Claims() == 1 })
 	if err := f.Stop(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// A claim is awaited as an event and counted per request: a request of no
+// claim is awaited until its context ends, and a claimed one once.
+func TestAClaimIsAwaitedAndCountedPerRequest(t *testing.T) {
+	db, owner := fresh(t)
+	f := start(t, db.OwnerURL, `{"sources":{"fuel-prices-de":{"default":{"state":"refreshed"}}}}`)
+	ctx, cancel := context.WithTimeout(context.Background(), bound)
+	defer cancel()
+	ask(t, owner, "09162000")
+	var id string
+	if err := owner.QueryRow(ctx, `select id::text from live.refresh_requests where subject_key = 'ags:09162000'`).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.AwaitClaim(ctx, id); err != nil || f.ClaimsOf(id) != 1 {
+		t.Fatalf("await: %v, %d claims", err, f.ClaimsOf(id))
+	}
+	gone, drop := context.WithCancel(ctx)
+	drop()
+	if err := f.AwaitClaim(gone, "0"); !errors.Is(err, context.Canceled) || f.ClaimsOf("0") != 0 {
+		t.Fatalf("a request of no claim: %v", err)
+	}
+	if err := f.Stop(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A stop while a claimed request waits out its outcome's delay ends the
+// wait at once: the request is left claimed and unsettled, and the stop
+// reports no error.
+func TestAStopDuringTheDelayLeavesTheRequestUnsettled(t *testing.T) {
+	db, owner := fresh(t)
+	f := start(t, db.OwnerURL, `{"sources":{"fuel-prices-de":{"default":{"state":"refreshed","after_ms":60000}}}}`)
+	ctx, cancel := context.WithTimeout(context.Background(), bound)
+	defer cancel()
+	ask(t, owner, "09184000")
+	var id string
+	if err := owner.QueryRow(ctx, `select id::text from live.refresh_requests where subject_key = 'ags:09184000'`).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.AwaitClaim(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	began := time.Now()
+	if err := f.Stop(); err != nil {
+		t.Fatal(err)
+	}
+	if took := time.Since(began); took > bound {
+		t.Fatalf("the stop waited %v for the delay", took)
+	}
+	var claimed, settled bool
+	if err := owner.QueryRow(ctx, `select claimed_at is not null, settled_at is not null from live.refresh_requests where id = $1::bigint`, id).Scan(&claimed, &settled); err != nil ||
+		!claimed || settled {
+		t.Fatalf("after the stop: claimed %v, settled %v, %v", claimed, settled, err)
 	}
 }

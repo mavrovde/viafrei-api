@@ -291,7 +291,7 @@ func (f *Fake) claim(ctx context.Context, conn *pgx.Conn) (claimed, Outcome, boo
 			}
 			if err := tx.QueryRow(ctx, `select id::text, source, subject_key, subject::text, created_at from live.refresh_requests
 				where state = 'pending' and claimed_at is null and not id::text = any($1)
-				order by created_at, id for no key update skip locked limit 1`, f.skipped).Scan(&c.id, &c.source, &c.key, &c.subject, &c.createdAt); err != nil {
+				order by created_at, refresh_requests.id for no key update skip locked limit 1`, f.skipped).Scan(&c.id, &c.source, &c.key, &c.subject, &c.createdAt); err != nil {
 				return err
 			}
 			if o = f.script.outcome(c.source, c.key); o.State == Never {

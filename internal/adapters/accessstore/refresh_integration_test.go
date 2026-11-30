@@ -367,6 +367,41 @@ func TestConcurrentAsksShareOneRefresh(t *testing.T) {
 	}
 }
 
+// TestTheNewestOfTiedSettlesIsTheHighestID: two refreshes of one subject
+// settled at one instant answer a fresh ask with the higher id, compared
+// as a number: as text, 999999 ranked above 1000000.
+func TestTheNewestOfTiedSettlesIsTheHighestID(t *testing.T) {
+	s := open(t)
+	ids := askers(t, s, 1)
+	// The ids are fixed, so a run removes them before and after itself: a
+	// second run (-count=2) inserts them again.
+	tied := []int64{999999, 1000000}
+	conn := owner(t)
+	drop := func(ctx context.Context) {
+		for _, q := range []string{`delete from live.refresh_askers where request_id = any($1::bigint[])`, `delete from live.refresh_requests where id = any($1::bigint[])`} {
+			if _, err := conn.Exec(ctx, q, tied); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	drop(bounded(t))
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), testBound)
+		defer cancel()
+		drop(ctx)
+	})
+	for _, id := range tied {
+		if _, err := conn.Exec(bounded(t), `insert into live.refresh_requests (id, source, subject, subject_key, created_at, requested_by, claimed_at, state, settled_at)
+			overriding system value values ($1, $2, '{"at":"ags:08111000"}', 'ags:08111000', $3, 'site', $3, 'refreshed', $3)`, id, fuel, refreshAt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r, err := s.Request(bounded(t), ask(fuel, "ags:08111000", ids[0]), refreshAt.Add(-time.Minute), 0)
+	if err != nil || r.ID != "1000000" || !r.Reused {
+		t.Fatalf("tied settles: %+v %v", r, err)
+	}
+}
+
 func TestPruneRefreshesKeepsThirtyDays(t *testing.T) {
 	s := open(t)
 	ctx := bounded(t)

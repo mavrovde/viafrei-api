@@ -83,13 +83,17 @@ func (s *Store) Request(ctx context.Context, n refresh.New, freshSince time.Time
 // An open request seen by the insert's conflict can settle before it is
 // read; the next round then finds it fresh or records a new one, so the
 // loop ends but for a race of settles faster than a round trip.
+//
+// The newest is by settled_at, then by the numeric id: a bare "id" in the
+// order by names the select's text column, which ranked "8" above "21"
+// among settles of one instant.
 func join(ctx context.Context, conn *pgxpool.Pool, n refresh.New, freshSince time.Time) (string, bool, error) {
 	for {
 		var id string
 		if !freshSince.IsZero() {
 			err := conn.QueryRow(ctx, `select id::text from live.refresh_requests
 				where source = $1 and subject_key = $2 and state in ('refreshed', 'none_due') and settled_at >= $3
-				order by settled_at desc, id desc limit 1`, n.Source, n.SubjectKey, freshSince).Scan(&id)
+				order by settled_at desc, refresh_requests.id desc limit 1`, n.Source, n.SubjectKey, freshSince).Scan(&id)
 			if err == nil || !errors.Is(err, pgx.ErrNoRows) {
 				return id, true, err
 			}

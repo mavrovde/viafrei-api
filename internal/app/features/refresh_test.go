@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mavrovde/viafrei-api/internal/adapters/livesources"
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/refresh"
@@ -153,7 +154,8 @@ func TestRequestRefreshStoresAPositionAsItsGemeinde(t *testing.T) {
 	if _, err := s.RequestRefresh(ctx, own, refresh.Ask{Source: "fuel-prices-de", Subject: map[string]any{"at": "pt:48.137,11.575", "snap": true}}); err != nil {
 		t.Fatal(err)
 	}
-	if src.gotSubject["at"] != "ags:09162000" || src.gotSubject["snap"] != true || st.got.SubjectKey != "ags:09162000" ||
+	// The position's flag says nothing once it is resolved: it is not keyed.
+	if _, snap := src.gotSubject["snap"]; src.gotSubject["at"] != "ags:09162000" || snap || st.got.SubjectKey != "ags:09162000" ||
 		len(st.got.Subject) != 1 || st.got.Subject["at"] != "ags:09162000" {
 		t.Fatalf("keyed %v, stored %+v", src.gotSubject, st.got)
 	}
@@ -211,5 +213,62 @@ func TestRequestRefreshStoresAMotorwayAnchorAsItsLCLCode(t *testing.T) {
 	}
 	if _, err := s.RequestRefresh(ctx, own, refresh.Ask{Source: "fuel-prices-de", Subject: map[string]any{"at": "pt:2.0,2.0", "anchor": true}}); err == nil || errors.As(err, new(*refresh.SubjectError)) {
 		t.Error("a failed anchor lookup answered")
+	}
+}
+
+// liveRegistry is the fuel source as the live refresher's own registry holds
+// it, the file the API reads on a deployed instance: its subject schema
+// admits the stored public ids only, never a position or its flags.
+const liveRegistry = `{"schema": 1, "sources": [{
+  "id": "fuel-prices-de", "status": "enabled",
+  "subject": {"type": "object", "additionalProperties": false, "required": ["at"],
+    "properties": {"at": {"type": "string", "maxLength": 40, "pattern": "^(ags:[0-9]{8}|anchor:[0-9]{1,6})$"}}},
+  "subject_key": {"cases": [
+    {"match": {"at": "^ags:(?<ags>[0-9]{8})$"}, "emit": "ags:{ags}"},
+    {"match": {"at": "^anchor:(?<lcd>[0-9]{1,6})$"}, "emit": "anchor:{lcd}"}]},
+  "freshness_s": 1800, "deadline_ms": 1200, "max_wait_s": 600}]}`
+
+// TestRequestRefreshChecksTheResolvedSubject: the stale fuel prices of
+// 2026-11-27 to 11-30. The MCP server and the site ask with a position
+// (pt:lat,lon); the live refresher's registry admits only the public id it
+// resolves to. Checked as asked, every such ask was a 400 naming
+// body.subject.at and no fuel refresh was ever recorded; checked once
+// resolved, it is recorded under its Gemeinde or its motorway point.
+func TestRequestRefreshChecksTheResolvedSubject(t *testing.T) {
+	ctx := context.Background()
+	reg, err := livesources.Parse([]byte(liveRegistry))
+	if err != nil {
+		t.Fatal(err)
+	}
+	own := transitKey
+	own.Audience = access.AudienceOwn
+	st := &refreshStore{answer: refresh.Request{ID: "1", State: refresh.Pending}}
+	s := features.New(features.Repositories{}, features.Settings{}, func() time.Time { return now }).
+		WithRefreshes(features.Refreshes{Sources: reg, Store: st, Lookup: gemeinden, Wait: time.Millisecond})
+	for _, c := range []struct {
+		subject map[string]any
+		want    string
+	}{
+		{map[string]any{"at": "pt:48.137,11.575"}, "ags:09162000"},
+		{map[string]any{"at": "pt:48.137,11.575", "snap": true}, "ags:09162000"},
+		{map[string]any{"at": "pt:49.2648,12.9487", "anchor": true}, "anchor:12345"},
+		{map[string]any{"at": "ags:09162000"}, "ags:09162000"},
+	} {
+		st.requested = 0
+		if _, err := s.RequestRefresh(ctx, own, refresh.Ask{Source: "fuel-prices-de", Subject: c.subject}); err != nil || st.requested != 1 ||
+			st.got.SubjectKey != c.want || len(st.got.Subject) != 1 || st.got.Subject["at"] != c.want {
+			t.Errorf("%v: %v, %d recorded as %+v; want %s", c.subject, err, st.requested, st.got, c.want)
+		}
+	}
+	// What the schema refuses is still refused, naming the field, with
+	// nothing recorded: a value that is no position, and a flag beside a
+	// public id (no position was resolved, so the flag is the ask's own).
+	for _, subject := range []map[string]any{{"at": "pt:north"}, {"at": "ags:09162000", "snap": true}} {
+		st.requested = 0
+		var se *refresh.SubjectError
+		if _, err := s.RequestRefresh(ctx, own, refresh.Ask{Source: "fuel-prices-de", Subject: subject}); !errors.As(err, &se) || st.requested != 0 ||
+			!strings.HasPrefix(se.Location, "subject") {
+			t.Errorf("%v: %v, %d recorded; want a subject error", subject, err, st.requested)
+		}
 	}
 }

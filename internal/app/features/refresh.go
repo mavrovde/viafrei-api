@@ -104,11 +104,16 @@ func (s *Service) RequestRefresh(ctx context.Context, key access.Record, a refre
 	if err != nil {
 		return refresh.Request{}, err
 	}
-	if err := r.Sources.Check(a); err != nil {
-		return refresh.Request{}, err
-	}
+	// The registry is the live refresher's own: its subject schema admits
+	// the public ids a request stores (ags:<AGS>, anchor:<code>), never a
+	// position. So a position is resolved first and the resolved subject is
+	// what the schema checks; checked as asked, every pt: ask was refused
+	// with a 400 naming body.subject.at, and no fuel refresh was recorded.
 	subject, err := r.resolvePoints(ctx, a.Subject)
 	if err != nil {
+		return refresh.Request{}, err
+	}
+	if err := r.Sources.Check(refresh.Ask{Source: a.Source, Subject: subject}); err != nil {
 		return refresh.Request{}, err
 	}
 	subjectKey, err := r.Sources.Key(ctx, a.Source, subject, r.Lookup)
@@ -150,13 +155,21 @@ func Door(plan string) string {
 	return DoorDev
 }
 
+// positionFlags are the subject fields that only say how a position is
+// read (anchor: a motorway page's anchor; snap: the point as the nearest
+// area): once the position is resolved to a public id they say nothing, and
+// the registry's subject schema, which describes the stored subject, admits
+// none of them.
+var positionFlags = []string{"anchor", "snap"}
+
 // resolvePoints is the subject with each position (pt:lat,lon) replaced by
 // its public id: the BASt LCL code of the motorway point an anchor lies on
 // (anchor:<code>), else the AGS of its Gemeinde (ags:<8 digits>); the
-// position is never kept.
+// position is never kept, and once one is resolved its flags are dropped.
 func (r *Refreshes) resolvePoints(ctx context.Context, subject map[string]any) (map[string]any, error) {
 	out := make(map[string]any, len(subject))
 	anchor := subject["anchor"] == true
+	resolved := false
 	for field, v := range subject {
 		out[field] = v
 		str, _ := v.(string)
@@ -171,6 +184,7 @@ func (r *Refreshes) resolvePoints(ctx context.Context, subject map[string]any) (
 			}
 			if lclCode.MatchString(code) {
 				out[field] = "anchor:" + code
+				resolved = true
 				continue
 			}
 		}
@@ -185,6 +199,12 @@ func (r *Refreshes) resolvePoints(ctx context.Context, subject map[string]any) (
 			return nil, &refresh.SubjectError{Location: "subject." + field, Detail: "no Gemeinde answers this position"}
 		}
 		out[field] = "ags:" + ags
+		resolved = true
+	}
+	if resolved {
+		for _, f := range positionFlags {
+			delete(out, f)
+		}
 	}
 	return out, nil
 }

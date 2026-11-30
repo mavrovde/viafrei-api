@@ -860,21 +860,12 @@ order by case when e.event_kind = 'jam' then 0 when e.event_kind = 'closure' the
          e.delay_s desc nulls last, e.headline, e.origin_key, e.event_id
 limit $11 offset $14`,
 		"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "text", "text", "text[]", "int8", "timestamptz", "timestamptz", "int8", "bool")
-	situationsNear = opaqueNamed("api_area_situations", `
-with here as (select st_setsrid(st_makepoint($9, $8), 4326)::geography g),
-answering as (
-  select `+eventRow+`, round(st_distance(e.location::geography, here.g))::int dist
-  from `+trafficEventsOf("", "$2::timestamptz")+` e, here
+	situationsNear = areaSituations("api_area_situations", `
+  union all
+  select `+eventRow+`, round(st_distance(e.reach::geography, here.g))::int dist
+  from `+cityWorksNear+` e, here
   where `+situationFilter(15)+`
-    and e.location is not null
-    and st_dwithin(e.location::geography, here.g, $10)
-    and (e.road_class = any($11) or ($12 and not e.road_class = any($13))))
-select `+situationColumns+`, null::float8, e.dist,
-       (select jsonb_object_agg(c.source_ref, c.n) from (select source_ref, count(*)::int n from answering group by source_ref) c)
-from answering e
-order by coalesce(array_position($6::text[], e.severity), 0) desc, e.dist, e.event_id
-limit $14 offset $17`,
-		"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "float8", "float8", "float8", "text[]", "bool", "text[]", "int8", "timestamptz", "timestamptz", "int8")
+    and (e.road_class = any($11) or ($12 and not e.road_class = any($13)))`)
 	situationsInStateList = opaqueNamed("api_state_situations", `
 with answering as (
   select `+eventRow+`
@@ -898,6 +889,28 @@ order by coalesce(array_position($6::text[], e.severity), 0) desc, e.road_ref, e
 limit $12 offset $15`,
 		"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "text", "text[]", "bool", "text[]", "int8", "timestamptz", "timestamptz", "int8")
 )
+
+// areaSituations is the statement name of the situations near a point
+// (situationsNear's arguments), the traffic situations and then the rows
+// city adds to them (the city roadworks, cityWorksNear), counted and
+// ordered as one list.
+func areaSituations(name, city string) stmt {
+	return opaqueNamed(name, `
+with here as (select st_setsrid(st_makepoint($9, $8), 4326)::geography g),
+answering as (
+  select `+eventRow+`, round(st_distance(e.location::geography, here.g))::int dist
+  from `+trafficEventsOf("", "$2::timestamptz")+` e, here
+  where `+situationFilter(15)+`
+    and e.location is not null
+    and st_dwithin(e.location::geography, here.g, $10)
+    and (e.road_class = any($11) or ($12 and not e.road_class = any($13)))`+city+`)
+select `+situationColumns+`, null::float8, e.dist,
+       (select jsonb_object_agg(c.source_ref, c.n) from (select source_ref, count(*)::int n from answering group by source_ref) c)
+from answering e
+order by coalesce(array_position($6::text[], e.severity), 0) desc, e.dist, e.event_id
+limit $14 offset $17`,
+		"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "float8", "float8", "float8", "text[]", "bool", "text[]", "int8", "timestamptz", "timestamptz", "int8")
+}
 
 // The lamp's view of the situations by scope (messagesSelect: $1 families,
 // $2 now): on a road $3 the road, $4 the direction, $5 the compass

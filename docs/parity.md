@@ -302,13 +302,38 @@ nothing, so that family contributed nothing and neither side credits it.
   `roads.planned_state_families`), since a federal road crosses Länder and
   each Land publishes its own stretch, and a road of any other class as a
   motorway. Around a position and for a Land it reads the Land road
-  administrations' roadworks placed by a point
-  (`roads.planned_place_families`); the platform's answer for a place also
-  reads the city roadworks and Hamburg's Bauweiser, which the read contract's
-  situations do not hold, so they are not compared. A site changed at its
-  source's last check. The lamp of such an answer sees those families
-  alone: the weather and the traffic messages it does not read are no
-  limited sight of its question.
+  administrations' roadworks placed by a point and the city roadworks
+  around it (`roads.planned_place_families`). The lamp of such an answer
+  sees those families alone: the weather and the traffic messages it does
+  not read are no limited sight of its question.
+- **A place reads the city roadworks.** An answer around a position, with a
+  window and without, lists Hamburg's Bauweiser sites (open and released)
+  and the cities' and Länder's open roadworks portals (open, answerable and
+  affecting traffic) within the radius, of the families the key reads, each
+  credited to its own family, as the platform's place answer reads them. A
+  Bauweiser site runs by Berlin calendar day, from the start of its first
+  day to the end of its last, and the copies of one site (the same title,
+  point and days) are one; a portal's site runs from its start to its end
+  and is not listed once ended; a site that states no start is in force
+  since it was first seen; a closure its own words date is a closure only
+  inside that window. Its id is `roadworks:` and its family and site id;
+  its point is the site's anchor and its distance is measured to the drawn
+  site; it states no direction, lanes, delay or length, and a Bauweiser
+  site no road reference (the store holds none). They are read from the
+  stores' own tables with the filters of the views the platform reads them
+  through (a Bauweiser site open and released; a portal's site open,
+  answerable and affecting traffic), and with the families' rules as every
+  situation is. Not reproduced:
+  the platform's fold of one work two portals carry into one line with
+  both credited, and of a measure filed as sections into one line (each
+  copy is listed under its own family); which city sources speak for a
+  place (the platform's own reach and Gemeinde rule) and its note that a
+  stale covering source is not current, for which the lamp's freshness of
+  every family read stands; its order (nearest first: the API orders a
+  place's list by severity, then distance); the one situation by its id,
+  the lamp's traffic messages and a Land's list, which read the traffic
+  situations alone. A road's answer reads no city roadworks: the platform
+  reads them by a point alone, never by a road number.
 - **Placement credits BKG.** A Land's road conditions credit the family
   that placed its situations in the Land (the read contract's
   `placement_source_ref`, BKG's municipalities), and a station name that

@@ -18,6 +18,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/health"
 	"github.com/mavrovde/viafrei-api/internal/dbcontract"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
 	"github.com/mavrovde/viafrei-api/internal/runtime/logging"
 	"github.com/mavrovde/viafrei-api/internal/runtime/wire"
@@ -275,7 +276,19 @@ func behaviours() map[string]behaviour {
 			return wire.FeatureSettings(c).EndedRetention.String()
 		}},
 		"roads.planned_families": {"alpha", func(t *testing.T, c *config.Config) string {
-			return fmt.Sprint(wire.FeatureSettings(c).PlannedWorks)
+			return fmt.Sprint(wire.FeatureSettings(c).PlannedWorks.OnRoad(roads.ClassMotorway))
+		}},
+		"roads.planned_federal_families": {"alpha", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).PlannedWorks.OnRoad(roads.ClassFederal))
+		}},
+		"roads.planned_state_families": {"alpha", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).PlannedWorks.OnRoad(roads.ClassState))
+		}},
+		"roads.planned_place_families": {"alpha", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).PlannedWorks.Place)
+		}},
+		"roads.planned_land_families": {"alpha", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).PlannedWorks.Land)
 		}},
 		"weather.max_warnings": {"7", func(t *testing.T, c *config.Config) string {
 			return fmt.Sprint(wire.FeatureSettings(c).MaxWarnings)

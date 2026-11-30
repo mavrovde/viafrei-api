@@ -1,0 +1,100 @@
+package store
+
+// The city roadworks of a place, as the platform's place answers read them:
+// Hamburg's Bauweiser sites and the cities' and Länder's open roadworks
+// portals. The statement reads the stores' own tables and applies the
+// filters of the views the platform reads them through, as the API reads
+// every store: a Bauweiser site that is open and released
+// (hh_roadworks_live), a portal's site that is open, answerable and affects
+// traffic (opendata_roadworks_live); the same conditions are the predicates
+// of the stores' partial GiST indexes, which the radius test uses. The
+// families' rules (contract_source_rules: excluded, audience, display) are
+// applied as on every situation. Neither store holds a road reference a
+// road's answer could ask by, and the platform reads them by a point alone,
+// so only the list around a position (situationsNear) reads them.
+
+// cityPoint is the asked position of situationsNear ($9 lon, $8 lat).
+const cityPoint = `st_setsrid(st_makepoint($9, $8), 4326)`
+
+// cityBox is the bounding-box prefilter on a geometry column that lets the
+// planner use the store's partial GiST index (st_dwithin over a geography
+// cast cannot): the radius $10 in degrees of longitude at the asked
+// latitude on both axes, wider north to south, never narrower, the
+// platform's own prefilter.
+func cityBox(col string) string {
+	return col + ` && st_expand(` + cityPoint + `, $10 / 111320.0 / greatest(cos(radians($8)), 0.2))`
+}
+
+// cityClosure is whether a portal's site (aliased w) is a closure in the
+// asked window: it says it is one, and a closure its own words date
+// (closure_starts_at, closure_ends_at) is one only while that window
+// overlaps the asked one ($15, $16) and has not ended at $2, the
+// platform's rule.
+const cityClosure = `(w.closure
+     and (w.closure_ends_at is null or (w.closure_ends_at > $2 and w.closure_ends_at > $15))
+     and (w.closure_starts_at is null or w.closure_starts_at < $16))`
+
+// cityClass is a stored road reference's class, as a traffic message's is
+// read (trafficEvents).
+func cityClass(col string) string {
+	return `case when ` + col + ` ~ '^A ?[0-9]' then 'motorway' when ` + col + ` ~ '^B ?[0-9]' then 'federal'
+              when ` + col + ` ~ '^(L|S|St) ?[0-9]' then 'state' else 'other' end`
+}
+
+// cityWorksNear are the city roadworks of the families $1 within $10 metres
+// of the asked position, as situations: the columns of eventRow and reach,
+// the drawn geometry the radius and the distance are measured to (a
+// portal's site is drawn as its stretch and placed at its anchor point).
+//
+// A Bauweiser site runs by Berlin calendar day: from the start of its first
+// day to the end of its last, and the copies of one site (the same title,
+// point and days) are one, the first by id. A portal's site runs from its
+// start to its end, an instant (a day-precise publisher's last day is stored
+// as the start of the day after it); one ended at $2 is not listed. A site
+// that states no start is in force since it was first seen. Each keeps its
+// own family, the one credited for it.
+var cityWorksNear = `(select b.event_id, b.event_kind, b.severity, b.road_ref, b.road_class, b.direction, b.direction_label, b.location, b.valid_from, b.valid_to, b.lanes_closed, b.lanes_total, b.delay_min, b.affected_length_m, b.headline, b.description, b.text_lang, b.source_ref, b.origin_key, b.published_at, b.recorded_at, b.changed_at, b.withdrawn_at, b.record_class, b.subtitle, b.place_text, b.is_blocked, b.traffic_type, b.delay_s, b.reach,
+       array[b.source_ref] source_refs,
+       coalesce(k.display_class, 'open') display_class, coalesce(k.audience, 'public') audience,
+       null::text confidentiality, k.origin_restriction, b.valid_from shown_from, null::text closure_scope
+from (
+  select hh.event_id, hh.event_kind, hh.severity, hh.road_ref, hh.road_class, hh.direction, hh.direction_label, hh.location, hh.valid_from, hh.valid_to, hh.lanes_closed, hh.lanes_total, hh.delay_min, hh.affected_length_m, hh.headline, hh.description, hh.text_lang, hh.source_ref, hh.origin_key, hh.published_at, hh.recorded_at, hh.changed_at, hh.withdrawn_at, hh.record_class, hh.subtitle, hh.place_text, hh.is_blocked, hh.traffic_type, hh.delay_s, hh.reach from (
+    select distinct on (h.title, st_astext(h.geom), h.starts_on, h.ends_on)
+           'roadworks:' || h.source_feed || ':' || h.site_id event_id, 'roadworks' event_kind, 'lane_closed' severity,
+           null::text road_ref, 'other' road_class, 'unknown' direction, null::text direction_label, h.geom location,
+           coalesce(h.starts_on::timestamp at time zone 'Europe/Berlin', h.first_seen_at) valid_from,
+           (h.ends_on + 1)::timestamp at time zone 'Europe/Berlin' valid_to,
+           null::int lanes_closed, null::int lanes_total, null::int delay_min, null::int affected_length_m,
+           h.title headline, nullif(concat_ws(' · ', h.cause, h.scope), '') description, 'de' text_lang,
+           h.source_feed source_ref, h.site_id origin_key, h.provider_updated_at published_at, h.first_seen_at recorded_at,
+           coalesce(h.provider_updated_at, h.first_seen_at) changed_at, null::timestamptz withdrawn_at,
+           'traffic_message' record_class, null::text subtitle, null::text place_text, null::boolean is_blocked,
+           null::text traffic_type, null::int delay_s, h.geom::geometry reach
+    from hh_roadworks h
+    where h.closed_at is null and h.released
+      and h.source_feed = any($1)
+      and ` + cityBox("h.geom") + `
+      and st_dwithin(h.geom::geography, ` + cityPoint + `::geography, $10)
+    order by h.title, st_astext(h.geom), h.starts_on, h.ends_on, h.site_id) hh
+  union all
+  select 'roadworks:' || w.source_feed || ':' || w.site_id,
+         case when ` + cityClosure + ` then 'closure' when w.kind = 'roadworks' then 'roadworks'
+              when w.kind = 'event' then 'restriction' else 'other' end,
+         case when ` + cityClosure + ` then 'road_closed' when w.kind = 'roadworks' then 'lane_closed'
+              when w.kind = 'event' then 'minor' else 'other' end,
+         w.road_number, ` + cityClass("w.road_number") + `, 'unknown', null::text, w.anchor,
+         coalesce(w.starts_at, w.first_seen_at), w.ends_at,
+         null::int, null::int, null::int, null::int,
+         w.title, w.detail_text, 'de',
+         w.source_feed, w.site_id, w.provider_updated_at, w.first_seen_at,
+         coalesce(w.provider_updated_at, w.first_seen_at), null::timestamptz,
+         'traffic_message', null::text, w.place_text, ` + cityClosure + `,
+         null::text, null::int, w.geom
+  from opendata_roadworks w
+  where w.closed_at is null and w.answerable and w.affects_traffic
+    and w.source_feed = any($1)
+    and (w.ends_at is null or w.ends_at > $2)
+    and ` + cityBox("w.geom") + `
+    and st_dwithin(w.geom::geography, ` + cityPoint + `::geography, $10)) b
+` + rulesOfFamilies("b.source_ref") + `
+where not coalesce(k.excluded, false))`

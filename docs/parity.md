@@ -294,10 +294,54 @@ nothing, so that family contributed nothing and neither side credits it.
   instant per unit, as the platform's facilities check states them.
 - **A window ahead reads the planned works alone.** A road-conditions
   answer over a window ahead (`horizon_days`, or `from` and `to`) reads only
-  the families of planned works (`roads.planned_families`, BASt's planning
-  data and its twins) and no weather warning, as the platform's
-  roadworks-ahead answer reads the planning data alone; a site changed at
-  its source's last check.
+  the families of planned works of what it asks about, and no weather
+  warning, as the platform's roadworks-ahead answer reads each road class
+  from its own planning data: a motorway BASt's planning data and its twins
+  (`roads.planned_families`), a federal road and a state road the Länder's
+  roadworks families together (`roads.planned_federal_families`,
+  `roads.planned_state_families`), since a federal road crosses Länder and
+  each Land publishes its own stretch, and a road of any other class as a
+  motorway. Around a position it reads the Land road administrations'
+  roadworks placed by a point and the city roadworks around it
+  (`roads.planned_place_families`); for a Land it reads the same Land
+  road administrations' roadworks without the city roadworks
+  (`roads.planned_land_families`), since a Land's list reads no city
+  roadworks. The lamp of such an answer sees those families alone, and only
+  a family of them the key may not read leaves it partial: the weather, the
+  traffic messages and the other roads families it does not read are no
+  limited sight of its question.
+- **A place reads the city roadworks.** An answer around a position, with a
+  window and without, lists Hamburg's Bauweiser sites (open and released)
+  and the cities' and Länder's open roadworks portals (open, answerable and
+  affecting traffic) within the radius, of the families the key reads, each
+  credited to its own family, as the platform's place answer reads them. A
+  Bauweiser site runs by Berlin calendar day, from the start of its first
+  day to the end of its last, and the copies of one site (the same title,
+  point and days) are one; a portal's site runs from its start to its end
+  and is not listed once ended; a site that states no start is in force
+  since it was first seen; a closure its own words date is a closure only
+  inside that window, and one that starts after it is no closure of it.
+  Its id is `roadworks:` and its family and site id;
+  its point is the site's anchor and its distance is measured to the drawn
+  site; it states no direction, lanes, delay or length, and a Bauweiser
+  site no road reference (the store holds none). They are read from the
+  stores' own tables with the filters of the views the platform reads them
+  through (a Bauweiser site open and released; a portal's site open,
+  answerable and affecting traffic), and with the families' rules as every
+  situation is. Not reproduced:
+  the platform's fold of one work two portals carry into one line with
+  both credited, and of a measure filed as sections into one line (each
+  copy is listed under its own family); which city sources speak for a
+  place (the platform's own reach and Gemeinde rule) and its note that a
+  stale covering source is not current, for which the lamp's freshness of
+  every family read stands; its order (nearest first: the API orders a
+  place's list by severity, then distance); the one situation by its id,
+  the lamp's traffic messages and a Land's list, which read the traffic
+  situations alone; and the platform's note on a portal's dated closure
+  that begins at or after the window's end (`CLOSURE_AHEAD`, "Vollsperrung
+  ab …"): such a site is listed as the roadworks it is in the window, with
+  its closure dates in no field of its own. A road's answer reads no city roadworks: the platform
+  reads them by a point alone, never by a road number.
 - **Placement credits BKG.** A Land's road conditions credit the family
   that placed its situations in the Land (the read contract's
   `placement_source_ref`, BKG's municipalities), and a station name that

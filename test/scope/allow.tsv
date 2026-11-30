@@ -203,3 +203,6 @@ denylist	internal/adapters/store/testdata/0363_family_holdings.sql	-	owner decis
 denylist	internal/adapters/store/parking_scope_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 vocabulary	internal/adapters/store/platformless_plans_integration_test.go	gtfs	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word
 denylist	internal/adapters/store/platformless_plans_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+denylist	internal/adapters/store/roads_city.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/road_city_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them plants their rows
+denylist	internal/adapters/store/area_situations_plan_integration_test.go	-	owner decision 2026-11-23: the plan test of the list near a point plants the platform table it reads and names that table's location index

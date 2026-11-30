@@ -725,6 +725,10 @@ func TestMotorwayConditionsCarryTheMotorwayAnswer(t *testing.T) {
 	for _, r := range c.Reasons {
 		total += r.Count
 	}
+	// The police and Land messages the lamp read, counted by kind (#319).
+	if c.Police != (roads.PoliceCounts{Jams: 2}) {
+		t.Errorf("police %+v", c.Police)
+	}
 	if c.Motorway.LampReasonsTotal != total-1 {
 		t.Errorf("reasons %d of %d", c.Motorway.LampReasonsTotal, total)
 	}
@@ -811,5 +815,38 @@ func TestMotorwayConditionsCarryTheRoadStatus(t *testing.T) {
 	f.regCalls, f.regFailAt = 0, calls
 	if _, err = s.MotorwayConditions(ctx, k, roads.CorridorQuery{Road: "A8"}); !errors.Is(err, errStore) || f.gotRoadStatus != nil {
 		t.Errorf("failed register: %v", err)
+	}
+}
+
+// TestMotorwayConditionsAttributeOnceAfterTheSituations: a motorway's
+// answer with its motorway block and its road status reads the families'
+// provenance twice, the situations' and once for every family the answer
+// credits (#318: it read it once a part, three statements of the request's
+// one budget), and its failure ends the answer.
+func TestMotorwayConditionsAttributeOnceAfterTheSituations(t *testing.T) {
+	req.Covers(t, "FR-ROAD-003", "NFR-PERF-001")
+	ctx := context.Background()
+	reg := append(slices.Clone(roadRegister), access.Terms{Family: "autobahn", Domain: "roads", UseClasses: all, Version: "v1"},
+		access.Terms{Family: "routing_bab", Domain: "roads", UseClasses: all, Version: "v1"})
+	f := &roadFake{road: roads.Road{Ref: "A8", Class: roads.ClassMotorway}, sits: []roads.Situation{{ID: "a", Family: "r1"}},
+		motorway: roads.MotorwayRead{Tick: now},
+		roadStatus: roads.RoadStatusRead{Tick: now, Live: []roads.RoadStatusLiveRow{{Family: "autobahn", Road: "A8", Kind: "closure", ID: "x", Total: 1, Closed: 1}},
+			Strategies: []roads.StrategyRow{{Family: "routing_bab", NowInForce: true, EventType: ptr("generalNetworkManagement")}}}}
+	s := roadService(f)
+	f.reg = reg
+	k := key("commercial", roadsScope, "r1", "autobahn", "routing_bab")
+	c, err := s.MotorwayConditions(ctx, k, roads.CorridorQuery{Road: "A8", Limit: 3})
+	if err != nil || c.Motorway == nil || c.RoadStatus == nil {
+		t.Fatalf("%+v %+v %v", c.Motorway, c.RoadStatus, err)
+	}
+	if f.provCalls != 2 || !slices.Equal(f.gotProv[1], []string{"autobahn", "r1", "routing_bab"}) {
+		t.Errorf("provenance read %d times: %v", f.provCalls, f.gotProv)
+	}
+	if got := names(c.Families); !slices.Equal(got, []string{"autobahn", "r1", "routing_bab"}) {
+		t.Errorf("families %v", got)
+	}
+	f.provCalls, f.provErr, f.provErrOnCall = 0, errStore, 2
+	if _, err = s.MotorwayConditions(ctx, k, roads.CorridorQuery{Road: "A8"}); !errors.Is(err, errStore) || f.provCalls != 2 {
+		t.Errorf("failed attribution: %v after %d", err, f.provCalls)
 	}
 }

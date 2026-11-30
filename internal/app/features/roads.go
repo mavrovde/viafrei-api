@@ -75,6 +75,10 @@ type Conditions struct {
 	// tool gives it; nil for any other road, an area, a window ahead or a
 	// key that may not read the road operator's events.
 	Motorway *roads.MotorwayAnswer
+	// Police are the police and Land messages the lamp read, by kind
+	// (roads.PoliceCountsOf): over the lamp's scope, whatever the list's
+	// filters, limit and cursor keep.
+	Police roads.PoliceCounts
 	// RoadStatus is the road's status as the platform's road status by road
 	// number gives it; nil for an area or a key that may read none of its
 	// sources.
@@ -191,7 +195,7 @@ func (s *Service) conditions(ctx context.Context, key access.Record, ahead bool,
 		Answer: Answer[roads.Situation]{Items: p.Items, HasMore: p.HasMore, Families: attributed, Partial: partial, At: now,
 			ChangesAt: p.ChangesAt(now)},
 		Lamp: acc.Lamp, Reason: acc.Reason, Reasons: acc.Reasons, Sight: acc.Sight, Read: fams, Covering: p.Covering,
-		Counts: p.Counts, Elsewhere: p.Elsewhere, Stamps: roads.Stamps(attributed, p.Confirmations),
+		Counts: p.Counts, Elsewhere: p.Elsewhere, Stamps: roads.Stamps(attributed, p.Confirmations), Police: roads.PoliceCountsOf(p.Messages),
 	}, nil
 }
 
@@ -259,11 +263,27 @@ func (s *Service) MotorwayConditions(ctx context.Context, key access.Record, q r
 	if q.SituationsOnly {
 		return unregistered(c, q), nil
 	}
-	if err := s.motorway(ctx, &c, q); err != nil {
+	more, err := s.motorway(ctx, &c, q)
+	if err != nil {
 		return Conditions{}, err
 	}
-	if err := s.roadStatus(ctx, key, &c, q); err != nil {
+	answered, err := s.roadStatus(ctx, key, &c, q)
+	if err != nil {
 		return Conditions{}, err
+	}
+	// The motorway answer and the road status credit their families beside
+	// the situations' in one read of the register (#318): each read of it
+	// takes tens of milliseconds of the request's one budget.
+	if c.Motorway != nil || c.RoadStatus != nil {
+		names := make([]string, 0, len(c.Families)+len(more)+len(answered))
+		for _, f := range c.Families {
+			names = append(names, f.Source.Family)
+		}
+		names = append(append(names, more...), answered...)
+		slices.Sort(names)
+		if c.Families, err = s.attributed(ctx, slices.Compact(names)); err != nil {
+			return Conditions{}, err
+		}
 	}
 	return unregistered(c, q), nil
 }
@@ -284,18 +304,19 @@ func unregistered(c Conditions, q roads.CorridorQuery) Conditions {
 
 // motorway adds the platform's motorway answer to c: a registered
 // motorway, asked now, by a key that may read the road operator's events,
-// with a sweep in the last half hour.
-func (s *Service) motorway(ctx context.Context, c *Conditions, q roads.CorridorQuery) error {
+// with a sweep in the last half hour. It answers the families the answer
+// credits beside the situations' (MotorwayConditions attributes them).
+func (s *Service) motorway(ctx context.Context, c *Conditions, q roads.CorridorQuery) ([]string, error) {
 	if q.Unregistered || q.Ahead || c.Road.Class != roads.ClassMotorway {
-		return nil
+		return nil, nil
 	}
 	mq, ok := roads.MotorwayQueryOf(c.Road.Ref, q.Limit, c.At, c.Read.Roads)
 	if !ok {
-		return nil
+		return nil, nil
 	}
 	read, err := s.repos.Roads.Motorway(ctx, mq)
 	if err != nil || read.Tick.IsZero() {
-		return err
+		return nil, err
 	}
 	reasons := 0
 	for _, r := range c.Reasons {
@@ -303,24 +324,18 @@ func (s *Service) motorway(ctx context.Context, c *Conditions, q roads.CorridorQ
 	}
 	m := roads.MotorwayAnswerOf(read, reasons, c.At)
 	c.Motorway = &m
-	names := []string{roads.MotorwayFamily}
-	for _, f := range c.Families {
-		names = append(names, f.Source.Family)
-	}
-	names = append(names, m.Families...)
-	slices.Sort(names)
-	c.Families, err = s.attributed(ctx, slices.Compact(names))
-	return err
+	return append([]string{roads.MotorwayFamily}, m.Families...), nil
 }
 
 // roadStatus adds the platform's road status by road number to c: its
 // counts, its entries up to the limit, the sources that answered with their
 // stamps and, on a motorway, the switched strategies; over the window asked,
-// else the tool's three days.
-func (s *Service) roadStatus(ctx context.Context, key access.Record, c *Conditions, q roads.CorridorQuery) error {
+// else the tool's three days. It answers the families that answered
+// (MotorwayConditions attributes them).
+func (s *Service) roadStatus(ctx context.Context, key access.Record, c *Conditions, q roads.CorridorQuery) ([]string, error) {
 	_, gate, err := s.gate(ctx, key)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	permitted := slices.DeleteFunc(append(slices.Clone(roads.RoadStatusFamilies), roads.StrategyFamilies...), func(f string) bool { return !gate.Permits(f) })
 	until := time.Time{}
@@ -329,17 +344,13 @@ func (s *Service) roadStatus(ctx context.Context, key access.Record, c *Conditio
 	}
 	rq, ok := roads.RoadStatusQueryOf(c.Road.Ref, c.Road.Class, q.Limit, c.At, until, permitted)
 	if !ok {
-		return nil
+		return nil, nil
 	}
 	read, err := s.repos.Roads.RoadStatus(ctx, rq)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	a := roads.RoadStatusAnswerOf(rq, read)
-	names := make([]string, 0, len(c.Families)+len(a.Answered)+len(a.Strategies))
-	for _, f := range c.Families {
-		names = append(names, f.Source.Family)
-	}
 	answered := make([]string, 0, len(a.Answered)+len(a.Strategies))
 	for _, f := range a.Answered {
 		answered = append(answered, f.Family)
@@ -348,13 +359,10 @@ func (s *Service) roadStatus(ctx context.Context, key access.Record, c *Conditio
 		answered = append(answered, st.Family)
 	}
 	if err := gate.Check(answered); err != nil {
-		return err
+		return nil, err
 	}
 	c.RoadStatus = &a
-	names = append(names, answered...)
-	slices.Sort(names)
-	c.Families, err = s.attributed(ctx, slices.Compact(names))
-	return err
+	return answered, nil
 }
 
 // RoadConditions answers "what is happening on the roads near here" for key

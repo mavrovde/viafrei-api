@@ -22,6 +22,10 @@ type parkSeq struct {
 	kinds []string
 }
 
+func (p *parkSeq) ParkingRoadScope(context.Context, parking.Query, []string, []string, []string, time.Time) (parking.Scope, error) {
+	return parking.Scope{}, nil
+}
+
 func (p *parkSeq) ParkingNear(_ context.Context, q parking.Query, _, _ []string, _ time.Time) ([]parking.Site, bool, *time.Time, error) {
 	i := len(p.kinds)
 	p.kinds = append(p.kinds, q.Kind)

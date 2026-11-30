@@ -11,7 +11,7 @@ import (
 
 // Needs are the everyday needs of the platform's place cards, each answered
 // by the places of interest of its kinds (category=value).
-var Needs = []string{"groceries", "health", "money", "food", "lodging", "garage", "police", "toilets"}
+var Needs = []string{"groceries", "health", "money", "food", "lodging", "garage", "police", "toilets", "pharmacy", "cash_machine"}
 
 // NeedKinds are the kinds that answer each need, as the platform's.
 var NeedKinds = map[string][]string{
@@ -24,11 +24,19 @@ var NeedKinds = map[string][]string{
 	"garage":  {"shop=car_repair", "shop=tyres", "amenity=car_wash"},
 	"police":  {"amenity=police"},
 	"toilets": {"amenity=toilets"},
+	// The narrow needs (mcp #294 B3) are a part of a need's kinds: the
+	// pharmacies of health, the cash machines of money (NeedWithin).
+	"pharmacy":     {"amenity=pharmacy", "healthcare=pharmacy"},
+	"cash_machine": {"amenity=atm"},
 }
+
+// NeedWithin names, for a narrow need, the need whose kinds hold all of
+// its own: its places are read among that need's, over that need's index.
+var NeedWithin = map[string]string{"pharmacy": "health", "cash_machine": "money"}
 
 // needBaseM is each need's first radius; NeedMaxM the widest; a need is
 // widened until NeedEnough places are inside, NeedRows at most are shown.
-var needBaseM = map[string]int{"groceries": 1000, "health": 2000, "money": 1000, "food": 1000, "lodging": 2000, "garage": 2000, "police": 2000, "toilets": 2000}
+var needBaseM = map[string]int{"groceries": 1000, "health": 2000, "money": 1000, "food": 1000, "lodging": 2000, "garage": 2000, "police": 2000, "toilets": 2000, "pharmacy": 2000, "cash_machine": 1000}
 
 // The widening of a need, as the platform's.
 const (

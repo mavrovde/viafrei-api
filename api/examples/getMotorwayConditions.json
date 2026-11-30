@@ -183,6 +183,7 @@
         }
       ],
       "motorway": null,
+      "roadWide": null,
       "roadStatus": null
     },
     "meta": {

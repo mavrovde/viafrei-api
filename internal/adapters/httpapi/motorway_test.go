@@ -1,9 +1,11 @@
 package httpapi
 
 import (
+	"reflect"
 	"testing"
 	"time"
 
+	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
@@ -42,5 +44,37 @@ func TestMotorwayBlock(t *testing.T) {
 	}
 	if b = motorwayBlock(&roads.MotorwayAnswer{}); b.Measured != nil || b.PlannedNow == nil || b.Events == nil {
 		t.Errorf("bare %+v", b)
+	}
+}
+
+// TestRoadWide: data.roadWide carries the operator's counts at the sweep,
+// the police and Land messages by kind, the announced entries and the
+// measured state; none without a motorway answer, no measured state where
+// none measures (#319).
+func TestRoadWide(t *testing.T) {
+	req.Covers(t, "FR-ROAD-003")
+	if roadWide(features.Conditions{}) != nil {
+		t.Fatal("none")
+	}
+	now := time.Date(2026, 11, 25, 8, 0, 0, 0, time.UTC)
+	at := now.Add(time.Hour)
+	c := features.Conditions{Police: roads.PoliceCounts{Jams: 1, Closures: 2, Restrictions: 3, Roadworks: 4, Reports: 5},
+		Motorway: &roads.MotorwayAnswer{Tick: now, Counts: roads.MotorwayCounts{Jams: 6, Warnings: 7, Closures: 8, Roadworks: 9,
+			AnnouncedClosures: 10, AnnouncedRoadworks: 11, AnnouncedReports: 12, AnnouncedFrom: &at},
+			Measured: &roads.Measured{Sites: 13, Standstill: 14, Slow: 15, Heavy: 16, Free: 17, LaneSites: 18, MeasuredAt: &now}}}
+	w := roadWide(c)
+	want := RoadWide{AsOf: now, Jams: 6, Warnings: 7, Closures: 8, Roadworks: 9,
+		Police:    RoadWidePolice{Jams: 1, Closures: 2, Restrictions: 3, Roadworks: 4, Reports: 5},
+		Announced: MotorwayAnnounced{Closures: 10, Roadworks: 11, Reports: 12, From: &at}}
+	if m := w.Measured; m == nil || !reflect.DeepEqual(*m, RoadWideMeasured{Sites: 13, Standstill: 14, Slow: 15, Heavy: 16, Free: 17, LaneSites: 18, Near: []string{}, MeasuredAt: &now}) {
+		t.Errorf("measured %+v", w.Measured)
+	}
+	w.Measured = nil
+	if !reflect.DeepEqual(*w, want) {
+		t.Errorf("got %+v, want %+v", *w, want)
+	}
+	c.Motorway.Measured = nil
+	if w = roadWide(c); w.Measured != nil {
+		t.Errorf("unmeasured %+v", w.Measured)
 	}
 }

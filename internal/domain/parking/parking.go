@@ -126,6 +126,16 @@ func (s Site) Withheld() Site {
 	return s
 }
 
+// Scope counts the sites a road's list keeps over every page (#319): the
+// sites, those without a report of free spaces (none read, or one that
+// states none; a report held back until terms are accepted is none read),
+// and those of a family whose terms need no accepting.
+type Scope struct {
+	Sites            int
+	WithoutOccupancy int
+	Ungated          int
+}
+
 // Query asks for parking sites near a position, or along a motorway.
 type Query struct {
 	At      geo.Point

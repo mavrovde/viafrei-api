@@ -374,7 +374,55 @@ limit $11`
 var (
 	parkingNextNear, parkingNear = parkingStatements(false)
 	parkingNextRoad, parkingRoad = parkingStatements(true)
+	parkingRoadScope             = parkingScopeStatement()
 )
+
+// parkingScopeStatement counts what the road's list (parkingRoad) keeps
+// over every page, with its arguments but the limit, whose place the gated
+// families ($11) take: the sites, those without a report of free spaces
+// (none read, or one that states none), and those of a family not gated
+// (#319). It reads the list's own rows: the same filters, the same report
+// of each site, no order and no limit.
+func parkingScopeStatement() stmt {
+	where, _ := parkingWhere(parking.Query{Road: "road"})
+	sql := parkingHere + `
+select count(*)::int, (count(*) filter (where o.free_spaces is null))::int, (count(*) filter (where f.source_feed <> all($11)))::int
+from ` + parkingFacilities + ` f
+cross join here
+left join lateral (
+  select o.spaces_free free_spaces, o.observed_at, o.source_feed source_ref
+  from ` + parkingOccupancy(parkingKept("t", "source_feed", "$4")+` and `+parkingReading("t", "$7"), true) + ` o
+  order by o.observed_at desc
+  limit 1) o on true
+where f.closed_at is null and f.geom is not null
+  and ` + parkingKept("f", "source_feed", "$3") + `
+  and ` + shiftParams(where) + `
+  and ($6 <= 0 or (o.free_spaces >= $6 and (
+        select s.stale_after_s is null or o.observed_at >= $7 - make_interval(secs => s.stale_after_s)
+        from (` + parkingStale + `) s)))`
+	t := []string{"float8", "float8", "text[]", "text[]", "float8", "int", "timestamptz", "text", "text[]", "text", "text[]", "text"}
+	return named("api_parking_road_scope", opaqued(sql, t...), t...)
+}
+
+// ParkingRoadScope counts the sites q's road list keeps over every page
+// (parking.Scope): the sites of the families listed, those without a report
+// of free spaces read from the families occupancy, and those of a family
+// not in gated. A site whose report is read from a family whose terms are
+// not accepted (absent from occupancy) is read without one, so the count
+// reveals nothing the terms hold back.
+func (s *Store) ParkingRoadScope(ctx context.Context, q parking.Query, listed, occupancy, gated []string, now time.Time) (parking.Scope, error) {
+	shapes, err := s.roadShapes(ctx)
+	if err != nil {
+		return parking.Scope{}, err
+	}
+	line := shapes[q.Road].line
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (parking.Scope, error) {
+		var v parking.Scope
+		err := runRow(ctx, tx, parkingRoadScope, q.At.Lat, q.At.Lon, listed, occupancy, float64(q.RadiusM), q.FreeMin, now,
+			parkingKind(q), parkingAmenities(q), q.Road, gated, line).Scan(&v.Sites, &v.WithoutOccupancy, &v.Ungated)
+		return v, err
+	})
+}
 
 // parkingDistance is the distance column: the metres from the asked
 // position, or 0 along a road, where no point was asked.

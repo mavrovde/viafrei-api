@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
@@ -23,6 +24,29 @@ func TestDefaultsValidate(t *testing.T) {
 	if cfg.Deadline.Request.String() != "2s" {
 		t.Fatalf("deadline.request default = %s", cfg.Deadline.Request)
 	}
+}
+
+// TestPooledConnectionsLiveForHours: a connection and its prepared
+// statements live 12 hours by default, idle or not, so a statement asked a
+// few dozen times an hour reaches the five runs after which the plan cache
+// keeps its generic plan; 24 hours is the ceiling of both, and a lifetime
+// past the idle limit is refused.
+func TestPooledConnectionsLiveForHours(t *testing.T) {
+	req.Covers(t, "CFG-001")
+	cfg, err := config.Load(config.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.DB.MaxConnLifetime != 12*time.Hour || cfg.DB.MaxConnIdle != 12*time.Hour {
+		t.Errorf("db.max_conn_lifetime %s, db.max_conn_idle %s: want 12h each", cfg.DB.MaxConnLifetime, cfg.DB.MaxConnIdle)
+	}
+	if _, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_MAX_CONN_LIFETIME=24h", "VFAPI_DB_MAX_CONN_IDLE=24h"}}); err != nil {
+		t.Errorf("24h is allowed: %v", err)
+	}
+	_, err = config.Load(config.Options{Environ: []string{"VFAPI_DB_MAX_CONN_LIFETIME=25h", "VFAPI_DB_MAX_CONN_IDLE=25h"}})
+	assertRefused(t, err, "db.max_conn_lifetime:", "db.max_conn_idle:")
+	_, err = config.Load(config.Options{Environ: []string{"VFAPI_DB_MAX_CONN_LIFETIME=13h"}})
+	assertRefused(t, err, "db.max_conn_idle: 12h0m0s is shorter than db.max_conn_lifetime 13h0m0s")
 }
 
 func TestEveryKeyIsDeclaredCompletely(t *testing.T) {
@@ -152,7 +176,7 @@ func TestCrossFieldRules(t *testing.T) {
 	}})
 	assertRefused(t, err,
 		"db.pool_min: 5 is larger than db.pool_max 4",
-		"db.max_conn_idle: 10m0s is shorter than db.max_conn_lifetime 30m0s",
+		"db.max_conn_idle: 10m0s is shorter than db.max_conn_lifetime 12h0m0s",
 		"deadline.reserve:",
 		"health.ready_timeout:",
 		"db.statement_timeout_floor:",

@@ -287,6 +287,35 @@ a sequential scan is often the cheaper plan.
 choose how statements are prepared and how many prepared statements are
 kept per connection.
 
+**Connection lifetime.** `db.max_conn_lifetime` and `db.max_conn_idle` are
+12 hours by default. The default was 30 minutes until 2026-11-30, and that
+was too short for the plan cache. Postgres keeps a prepared statement's
+generic plan only after five custom plans of that statement on the same
+connection. Each closed connection takes its statements and their settled
+plans with it.
+
+The charging reads are asked a few dozen times an hour, spread over the
+pool. On prod at 30 minutes, the four pooled connections were 4 to 19
+minutes old, and a connection seldom ran a statement five times before it
+closed. As a result the reads were planned on nearly every call
+(`pg_stat_statements` plans/calls since 2026-11-14):
+
+- `api_charging_places_near`: 283/283, up to 1.4 s of planning;
+- `api_charging_site_addresses`: 384/1138;
+- `api_charging_register_address`: 234/247.
+
+In one session the same statement settles on its generic plan after the
+fifth run, plain or opaque, and plans in about 0.2 ms after that. The
+longer lifetime lets a connection reach those five runs, with
+`plan_cache_mode` left at `auto`.
+
+A long lifetime does not keep a broken connection. A read on a connection
+the server has closed fails, and the pool drops that connection when the
+read ends. The pool also pings a connection that has been idle for more
+than a second before handing it out. So a restart of the database costs at
+most one failed read per pooled connection, and each later read opens a new
+one. `TestThePoolReplacesAConnectionTheServerClosed` holds this.
+
 All keys named here are documented, with defaults and bounds, in
 [configuration.md](configuration.md). The conformance test
 `TestEveryKeyChangesBehaviour` proves that each key changes what the service

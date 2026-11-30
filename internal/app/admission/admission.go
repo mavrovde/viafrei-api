@@ -149,6 +149,18 @@ type Tally struct {
 
 	mu  sync.Mutex
 	cut string
+	// held is every permit of the request still held, by its number: a read
+	// cut by the deadline is answered before its goroutine gives the permit
+	// back (after the cancel lands), so the request's log line and its
+	// metering, written when the answer is, count it up to their own read.
+	held map[uint64]heldPermit
+	next uint64
+}
+
+// heldPermit is a permit a read still holds: since when, on whose clock.
+type heldPermit struct {
+	since time.Time
+	now   func() time.Time
 }
 
 // TallyOf is the tally of ctx (WithTally), or nil; a nil tally reads zero.
@@ -168,12 +180,46 @@ func (t *Tally) Wait() time.Duration {
 // Storage is the permit-held time, summed over the request's reads: it
 // includes opening each transaction, taking its slot and the Go work inside
 // the read, and exceeds the request's duration when reads run at the same
-// time.
+// time. A permit still held (a read the deadline cut, whose cancel is still
+// landing) counts up to now.
 func (t *Tally) Storage() time.Duration {
 	if t == nil {
 		return 0
 	}
-	return time.Duration(t.storage.Load())
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	d := time.Duration(t.storage.Load())
+	for _, h := range t.held {
+		d += h.now().Sub(h.since)
+	}
+	return d
+}
+
+// hold notes a permit granted at since on the clock now, and answers its
+// number for release; a nil tally notes nothing.
+func (t *Tally) hold(since time.Time, now func() time.Time) uint64 {
+	if t == nil {
+		return 0
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.held == nil {
+		t.held = map[uint64]heldPermit{}
+	}
+	t.next++
+	t.held[t.next] = heldPermit{since: since, now: now}
+	return t.next
+}
+
+// release moves permit n, held for took, from the held permits to the sum.
+func (t *Tally) release(n uint64, took time.Duration) {
+	if t == nil {
+		return
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	delete(t.held, n)
+	t.storage.Add(int64(took))
 }
 
 // Cut is the statement a deadline cut (NoteCut), or "".
@@ -222,12 +268,6 @@ func NoteCut(ctx context.Context, name string) {
 
 // CutStatement is the statement NoteCut recorded under ctx, or "".
 func CutStatement(ctx context.Context) string { return TallyOf(ctx).Cut() }
-
-func addStorageTime(ctx context.Context, d time.Duration) {
-	if t := TallyOf(ctx); t != nil {
-		t.storage.Add(int64(d))
-	}
-}
 
 func addWait(ctx context.Context, d time.Duration) {
 	if t := TallyOf(ctx); t != nil {
@@ -448,6 +488,8 @@ func (c *Controller) dispatch(now time.Time) {
 // the permit goes to the next waiter.
 func (c *Controller) releaser(ctx context.Context, w *waiter) func(answered bool) {
 	start := c.now()
+	tally := TallyOf(ctx)
+	held := tally.hold(start, c.now)
 	var once sync.Once
 	return func(answered bool) {
 		once.Do(func() {
@@ -455,7 +497,7 @@ func (c *Controller) releaser(ctx context.Context, w *waiter) func(answered bool
 			defer c.mu.Unlock()
 			now := c.now()
 			took := now.Sub(start)
-			addStorageTime(ctx, took)
+			tally.release(held, took)
 			switch {
 			case !answered:
 				c.cut, c.cutAt = max(took, c.cutHold(now)), now

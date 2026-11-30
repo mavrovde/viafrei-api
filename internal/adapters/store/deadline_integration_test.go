@@ -130,7 +130,7 @@ func TestTheAnswerDoesNotWaitForASlowConnection(t *testing.T) {
 		t.Fatalf("%d permits free before the slow read, want 1", free)
 	}
 	const deadline = 300 * time.Millisecond
-	short, cancel := context.WithTimeout(ctx, deadline)
+	short, cancel := context.WithTimeout(admission.WithTally(ctx), deadline)
 	defer cancel()
 	ran := make(chan struct{})
 	start := time.Now()
@@ -147,6 +147,10 @@ func TestTheAnswerDoesNotWaitForASlowConnection(t *testing.T) {
 	})
 	took := time.Since(start)
 	free := c.Snapshot().Free
+	atAnswer := admission.StorageTime(short)
+	// A held permit counts up to the moment StorageTime reads it, after took
+	// was taken: the bound above is the clock read after the tally.
+	read := time.Since(start)
 	select {
 	case <-ran:
 	default:
@@ -169,11 +173,20 @@ func TestTheAnswerDoesNotWaitForASlowConnection(t *testing.T) {
 	if free != 0 {
 		t.Fatalf("%d permits free at the early answer: the permit came back before the connection was abandoned", free)
 	}
+	// The request's log line and metering are written at the answer, while
+	// the permit is still held: the cut read counts up to then, not only
+	// once its goroutine gives the permit back.
+	if atAnswer < deadline-50*time.Millisecond || atAnswer > read {
+		t.Fatalf("storage time at the answer %s, want the cut read's %s (read after %s)", atAnswer, deadline, read)
+	}
 	for c.Snapshot().Free != 1 {
 		if time.Since(start) > 1500*time.Millisecond {
 			t.Fatal("the permit never came back after the connection was abandoned")
 		}
 		time.Sleep(10 * time.Millisecond)
+	}
+	if final := admission.StorageTime(short); final < atAnswer {
+		t.Fatalf("storage time fell from %s to %s when the permit came back", atAnswer, final)
 	}
 	// The next read gets a fresh connection: nothing is poisoned.
 	p.delay.Store(0)

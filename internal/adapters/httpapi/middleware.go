@@ -169,8 +169,9 @@ func (s *statusRecorder) Unwrap() http.ResponseWriter { return s.ResponseWriter 
 // request's time went: how long its reads waited for an admission permit
 // (admissionWaitMs), their permit-held time, summed over the request's
 // reads (storageMs: it includes opening each transaction, taking its slot
-// and the Go work inside the read, and exceeds durationMs when reads run
-// at the same time), and the named statement a read had started last when
+// and the Go work inside the read, exceeds durationMs when reads run at the
+// same time, and counts a read the deadline cut up to the answer, its
+// permit still held while the cancel lands), and the named statement a read had started last when
 // the request's deadline cut it, by the request's context or by the
 // statement timeout the read set from it (cutStatement, empty when no cut
 // read had started a statement), so a request answered at the deadline

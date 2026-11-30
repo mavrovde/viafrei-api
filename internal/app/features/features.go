@@ -14,6 +14,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
 // Register is the port to the source register.
@@ -106,6 +107,31 @@ type Repositories struct {
 	Bays        Bays
 }
 
+// PlannedWorks are the roads families of planned works an answer over a
+// window ahead reads, alone, as the platform's roadworks-ahead answer reads
+// each road class from its own families and a place from its own
+// (roads.planned_*families).
+type PlannedWorks struct {
+	// Motorway are read on a motorway, and on a road of any class but
+	// federal and state, which the platform reads as a motorway.
+	Motorway []string
+	// Federal are read on a federal road (B), State on a state road (L, S).
+	Federal, State []string
+	// Place are read around a position and in a Land.
+	Place []string
+}
+
+// OnRoad are the families of planned works read on a road of class c.
+func (p PlannedWorks) OnRoad(c roads.Class) []string {
+	switch c {
+	case roads.ClassFederal:
+		return p.Federal
+	case roads.ClassState:
+		return p.State
+	}
+	return p.Motorway
+}
+
 // Settings are the tunables of the use cases.
 type Settings struct {
 	// Language is the language of the texts of every answer.
@@ -114,9 +140,9 @@ type Settings struct {
 	PartDeadline time.Duration
 	// EndedRetention is how long an ended road situation still answers.
 	EndedRetention time.Duration
-	// PlannedWorks are the roads families of planned works: an answer over
-	// a window ahead reads only these.
-	PlannedWorks []string
+	// PlannedWorks are the roads families of planned works an answer over a
+	// window ahead reads, alone, by what it asks about.
+	PlannedWorks PlannedWorks
 	// MaxWarnings is the most warnings a weather answer lists.
 	MaxWarnings int
 	// LookAhead is how far ahead a weather answer lists the warnings

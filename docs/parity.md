@@ -294,10 +294,21 @@ nothing, so that family contributed nothing and neither side credits it.
   instant per unit, as the platform's facilities check states them.
 - **A window ahead reads the planned works alone.** A road-conditions
   answer over a window ahead (`horizon_days`, or `from` and `to`) reads only
-  the families of planned works (`roads.planned_families`, BASt's planning
-  data and its twins) and no weather warning, as the platform's
-  roadworks-ahead answer reads the planning data alone; a site changed at
-  its source's last check.
+  the families of planned works of what it asks about, and no weather
+  warning, as the platform's roadworks-ahead answer reads each road class
+  from its own planning data: a motorway BASt's planning data and its twins
+  (`roads.planned_families`), a federal road and a state road the Länder's
+  roadworks families together (`roads.planned_federal_families`,
+  `roads.planned_state_families`), since a federal road crosses Länder and
+  each Land publishes its own stretch, and a road of any other class as a
+  motorway. Around a position and for a Land it reads the Land road
+  administrations' roadworks placed by a point
+  (`roads.planned_place_families`); the platform's answer for a place also
+  reads the city roadworks and Hamburg's Bauweiser, which the read contract's
+  situations do not hold, so they are not compared. A site changed at its
+  source's last check. The lamp of such an answer sees those families
+  alone: the weather and the traffic messages it does not read are no
+  limited sight of its question.
 - **Placement credits BKG.** A Land's road conditions credit the family
   that placed its situations in the Land (the read contract's
   `placement_source_ref`, BKG's municipalities), and a station name that

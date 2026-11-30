@@ -88,13 +88,16 @@ type Conditions struct {
 // sights are the sight of every group the lamp reads (ampelOf's sight):
 // one entry per permitted roads family (missing without a freshness row or
 // data, stale past its threshold); one missing entry when a roads family
-// the key may not read was left out (partial); the weather warnings' sight,
+// the key may not read was left out (partial). An answer over a window
+// ahead (ahead) reads only the planned works, so its sight is theirs alone:
+// a group it does not read is not missing sight of its question. Otherwise
+// also the weather warnings' sight,
 // fresh only when the read answered (every weather family permitted and
 // read) and, for each weather family, a warning is held or the family is
 // current by its newest confirmation, missing otherwise; and the traffic
 // messages' sight of every state in scope, judged over the roads families
 // read that cover it (one missing entry when no state is in scope).
-func sights(p roads.Page, fams roads.Families, partial, weatherRead bool, now time.Time) []ampel.SightEntry {
+func sights(p roads.Page, fams roads.Families, partial, weatherRead, ahead bool, now time.Time) []ampel.SightEntry {
 	fresh := map[string]ampel.Sight{}
 	for _, f := range p.Sources {
 		fresh[f.Source.Family] = roads.SourceSight(f.Assess(now))
@@ -109,6 +112,9 @@ func sights(p roads.Page, fams roads.Families, partial, weatherRead bool, now ti
 	}
 	if partial {
 		out = append(out, ampel.SightEntry{Group: roads.GroupRoads, State: ampel.SightMissing})
+	}
+	if ahead {
+		return out
 	}
 	weather := ampel.SightMissing
 	if len(fams.Weather) > 0 {
@@ -133,14 +139,16 @@ func sights(p roads.Page, fams roads.Families, partial, weatherRead bool, now ti
 // and warning in the scope with the sight of every group read.
 //
 // An answer over a window ahead (ahead) reads only the families of planned
-// works (Settings.PlannedWorks) and no weather warning, as the platform's
-// roadworks-ahead answer reads the planning data alone.
-func (s *Service) conditions(ctx context.Context, key access.Record, ahead bool, read func(fams roads.Families, now time.Time) (roads.Page, error)) (Conditions, error) {
+// works asked about (planned: Settings.PlannedWorks of the road's class or
+// of a place) and no weather warning, as the platform's roadworks-ahead
+// answer reads the planned works of the road's class, or of a place, alone;
+// its lamp sees those families alone.
+func (s *Service) conditions(ctx context.Context, key access.Record, ahead bool, planned []string, read func(fams roads.Families, now time.Time) (roads.Page, error)) (Conditions, error) {
 	reg, gate, err := s.gate(ctx, key)
 	if err != nil {
 		return Conditions{}, err
 	}
-	fams, partial, weatherRead, err := roadFamilies(reg, gate, ahead, s.set.PlannedWorks)
+	fams, partial, weatherRead, err := roadFamilies(reg, gate, ahead, planned)
 	if err != nil {
 		return Conditions{}, err
 	}
@@ -190,7 +198,7 @@ func (s *Service) conditions(ctx context.Context, key access.Record, ahead bool,
 	if err != nil {
 		return Conditions{}, err
 	}
-	acc := roads.AccountOf(p.Messages, warningLevels(p), sights(p, fams, partial, weatherRead, now))
+	acc := roads.AccountOf(p.Messages, warningLevels(p), sights(p, fams, partial, weatherRead, ahead, now))
 	return Conditions{
 		Answer: Answer[roads.Situation]{Items: p.Items, HasMore: p.HasMore, Families: attributed, Partial: partial, At: now,
 			ChangesAt: p.ChangesAt(now)},
@@ -253,7 +261,7 @@ func (s *Service) MotorwayConditions(ctx context.Context, key access.Record, q r
 		return Conditions{}, err
 	}
 	q.Road = road.Ref
-	c, err := s.conditions(ctx, key, q.Ahead, func(fams roads.Families, now time.Time) (roads.Page, error) {
+	c, err := s.conditions(ctx, key, q.Ahead, s.set.PlannedWorks.OnRoad(road.Class), func(fams roads.Families, now time.Time) (roads.Page, error) {
 		return s.repos.Roads.SituationsOnRoad(ctx, q, fams, now)
 	})
 	if err != nil {
@@ -369,7 +377,7 @@ func (s *Service) roadStatus(ctx context.Context, key access.Record, c *Conditio
 // (FR-ROAD-006), with the lamp over every situation in the scope and every
 // weather warning in force there, as a Land's answer (q.State) has it.
 func (s *Service) RoadConditions(ctx context.Context, key access.Record, q roads.AreaQuery) (Conditions, error) {
-	return s.conditions(ctx, key, q.Ahead, func(fams roads.Families, now time.Time) (roads.Page, error) {
+	return s.conditions(ctx, key, q.Ahead, s.set.PlannedWorks.Place, func(fams roads.Families, now time.Time) (roads.Page, error) {
 		return s.repos.Roads.SituationsNear(ctx, q, fams, now)
 	})
 }

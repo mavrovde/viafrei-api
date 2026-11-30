@@ -155,8 +155,14 @@ func roadService(f *roadFake) *features.Service {
 	}
 	f.reg = roadRegister
 	return features.New(features.Repositories{Register: f, Roads: f},
-		features.Settings{Language: "en", EndedRetention: 24 * time.Hour, PlannedWorks: []string{"r2", "r9"}}, func() time.Time { return now })
+		features.Settings{Language: "en", EndedRetention: 24 * time.Hour, PlannedWorks: plannedWorks}, func() time.Time { return now })
 }
+
+// plannedWorks are the families of planned works of each class in the
+// tests: a motorway and a place read r2, a federal road r1, a state road
+// both (r9 is not in the register).
+var plannedWorks = features.PlannedWorks{Motorway: []string{"r2", "r9"}, Federal: []string{"r1", "r9"},
+	State: []string{"r1", "r2"}, Place: []string{"r2", "r9"}}
 
 var (
 	roadsScope   = []access.Scope{"roads"}
@@ -309,6 +315,66 @@ func TestAWindowAheadReadsThePlannedWorksAlone(t *testing.T) {
 	if _, err := roadService(w).RoadConditions(context.Background(), key("consumer", weatherScope, "r1", "r2", "w1"), q); err != nil || !slices.Equal(w.gotFams.Roads, []string{"r1", "r2"}) || w.gotFams.Weather == nil {
 		t.Errorf("a watch window read %+v: %v", w.gotFams, err)
 	}
+}
+
+// TestAWindowAheadReadsThePlannedWorksOfTheRoadsClass: a road's answer over
+// a window ahead reads the planned works of its class, as the platform's
+// roadworks-ahead answer reads an Autobahn from the motorway planning families
+// and a federal or Land road from the Länder's roadworks families; a road of
+// another class is read as a motorway. A B road's and an L road's works in
+// the window are listed and credited (the regression: they read the
+// motorway planning families alone and answered no roadworks).
+func TestAWindowAheadReadsThePlannedWorksOfTheRoadsClass(t *testing.T) {
+	req.Covers(t, "FR-ROAD-003")
+	k := key("consumer", weatherScope, "r1", "r2", "w1")
+	for _, c := range []struct {
+		road string
+		want []string
+	}{{"A8", []string{"r2"}}, {"B27", []string{"r1"}}, {"L1025", []string{"r1", "r2"}}, {"S296", []string{"r1", "r2"}}, {"K12", []string{"r2"}}} {
+		f := &roadFake{sits: []roads.Situation{{ID: "a", Family: c.want[0]}}}
+		if c.road == "A8" {
+			f.road = roads.Road{Ref: "A8", Class: roads.ClassMotorway, States: []string{"09"}}
+		} else {
+			f.roadErr = roads.ErrUnknownRoad
+		}
+		got, err := roadService(f).MotorwayConditions(context.Background(), k, roads.CorridorQuery{Road: c.road, Ahead: true})
+		if err != nil || !slices.Equal(f.gotFams.Roads, c.want) || f.gotFams.Weather != nil || !slices.Contains(names(got.Families), c.want[0]) || len(got.Items) != 1 {
+			t.Errorf("%s over a window ahead read %+v, credits %v, lists %d: %v", c.road, f.gotFams, names(got.Families), len(got.Items), err)
+		}
+	}
+}
+
+// TestTheLampOfAWindowAheadSeesThePlannedWorks: the lamp of an answer over
+// a window ahead judges the sight of the families it read, the planned
+// works, alone: the weather and the traffic messages it does not read are
+// no limited sight of its question. A stale family of planned works still
+// is.
+func TestTheLampOfAWindowAheadSeesThePlannedWorks(t *testing.T) {
+	req.Covers(t, "FR-ROAD-004")
+	k := key("consumer", weatherScope, "r1", "r2", "w1")
+	f := &roadFake{roadErr: roads.ErrUnknownRoad}
+	c, err := roadService(f).MotorwayConditions(context.Background(), k, roads.CorridorQuery{Road: "L1025", Ahead: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	lit(t, "fresh planned works, nothing in the window", c, roads.LampGreen, "")
+	if want := []ampel.SightEntry{{Group: roads.GroupRoads, State: ampel.SightFresh, Family: "r1"}, {Group: roads.GroupRoads, State: ampel.SightFresh, Family: "r2"}}; !slices.Equal(c.Sight, want) {
+		t.Errorf("the sight of a window ahead %+v, want %+v", c.Sight, want)
+	}
+	f = &roadFake{stale: []string{"r2"}}
+	if c, err = roadService(f).RoadConditions(context.Background(), k, roads.AreaQuery{RadiusM: 900, Filter: roads.Filter{Ahead: true}}); err != nil {
+		t.Fatal(err)
+	}
+	lit(t, "a stale family of planned works", c, roads.LampAmber, roads.ReasonLimitedSight)
+	if !slices.Equal(c.Sight, []ampel.SightEntry{{Group: roads.GroupRoads, State: ampel.SightStale, Family: "r2"}}) {
+		t.Errorf("the sight of a place's window ahead %+v", c.Sight)
+	}
+	// A key that may not read every family of planned works: limited sight.
+	f = &roadFake{roadErr: roads.ErrUnknownRoad}
+	if c, err = roadService(f).MotorwayConditions(context.Background(), key("commercial", roadsScope, "r1", "r2"), roads.CorridorQuery{Road: "L1025", Ahead: true}); err != nil {
+		t.Fatal(err)
+	}
+	lit(t, "a family of planned works withheld", c, roads.LampAmber, roads.ReasonLimitedSight)
 }
 
 // TestTheConditionsNearAPositionReadTheWeather: the lamp of the conditions

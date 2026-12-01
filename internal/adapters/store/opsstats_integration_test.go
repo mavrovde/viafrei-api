@@ -13,6 +13,22 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/opsstats"
 )
 
+// explainRecorder is the store as the keeper reads it, keeping each plan
+// the keeper's explain answered, so the test checks the keeper's own plans
+// and never explains a statement a second time.
+type explainRecorder struct {
+	opsstats.Reader
+	plans map[string]opsstats.Plan
+}
+
+func (r *explainRecorder) Explain(ctx context.Context, s opsstats.Statement) (opsstats.Plan, error) {
+	p, err := r.Reader.Explain(ctx, s)
+	if err == nil {
+		r.plans[s.Name] = p
+	}
+	return p, err
+}
+
 // TestTheStatementStatisticsAreTheDatabases (#340): every named statement
 // explains to a query identifier and a generic plan (AC1); the identifier of
 // the explain is the one the database keeps the prepared statement's
@@ -23,11 +39,12 @@ func TestTheStatementStatisticsAreTheDatabases(t *testing.T) {
 	// plants them, so every statement explains.
 	st, pdb := private(t, holdingsMigration, statementStatsGrant)
 	// Each read is bounded on its own, as the store bounds it; the test's
-	// bound covers the explain of every statement, twice.
+	// bound covers the explain of every statement, once.
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	ctx = store.WithTest(ctx, t)
-	k := opsstats.New(opsstats.Settings{SampleInterval: 1, PlanRefresh: 1, MaxWindow: 1 << 40}, st, nil, nil)
+	rec := &explainRecorder{Reader: st, plans: map[string]opsstats.Plan{}}
+	k := opsstats.New(opsstats.Settings{SampleInterval: 1, PlanRefresh: 1, MaxWindow: 1 << 40}, rec, nil, nil)
 	if err := k.ExplainAll(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -51,13 +68,12 @@ func TestTheStatementStatisticsAreTheDatabases(t *testing.T) {
 	if _, err := st.Explain(ctx, opsstats.Statement{Name: "two", SQL: "select 1; select 2"}); err == nil {
 		t.Fatal("two statements explained as one")
 	}
-	plans := map[string]opsstats.Plan{}
+	// Every statement's plan, as the keeper's one explain answered it.
+	plans := rec.plans
 	for _, s := range stmts {
-		p, err := st.Explain(ctx, s)
-		if err != nil || p.QueryID == 0 || len(p.Nodes) == 0 {
-			t.Fatalf("%s: %+v %v", s.Name, p, err)
+		if p, ok := plans[s.Name]; !ok || p.QueryID == 0 || len(p.Nodes) == 0 {
+			t.Fatalf("%s: %+v explained %v", s.Name, p, ok)
 		}
-		plans[s.Name] = p
 	}
 	if len(plans) < 100 {
 		t.Fatalf("%d named statements explained", len(plans))

@@ -28,6 +28,12 @@ type nowFake struct {
 	junctions        []live.Junction
 	junctionErr      error
 	junctionRoads    []string
+	police           []live.PoliceJamRow
+	policeErr        error
+	policeFamilies   []string
+	motorway         []live.MotorwayJamRow
+	motorwayErr      error
+	motorwayAsked    bool
 }
 
 func (f *nowFake) NowPunctuality(_ context.Context, families []string) ([]live.AreaRow, error) {

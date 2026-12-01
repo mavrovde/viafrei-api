@@ -27,6 +27,12 @@ type Now interface {
 	NowReportPlaces(ctx context.Context, events []now.Event) ([]now.NearRow, error)
 	// NowJunctions reads the named junctions of the motorways.
 	NowJunctions(ctx context.Context, roads []string) ([]now.Junction, error)
+	// NowJamsPolice reads the police sources' jam messages around the
+	// ten cities at at.
+	NowJamsPolice(ctx context.Context, families []string, at time.Time) ([]now.PoliceJamRow, error)
+	// NowJamsMotorway reads the road operator's jam warnings around the
+	// ten cities at at.
+	NowJamsMotorway(ctx context.Context, families []string, at time.Time) ([]now.MotorwayJamRow, error)
 }
 
 // The families the transit tiles credit beside the realtime reports: the
@@ -48,6 +54,7 @@ type NowTile struct {
 	Punctuality *now.PunctualityFigures
 	Stations    *now.StationFigures
 	Reports     *now.ReportsFigures
+	Jams        *now.JamsFigures
 }
 
 // NowAnswer is Germany now: the asked topics' tiles, in the topics' order,
@@ -102,6 +109,20 @@ func (s *Service) Now(ctx context.Context, key access.Record, topics []now.Topic
 				ctx, cancel := s.partContext(ctx)
 				defer cancel()
 				s.nowReports(ctx, t, permitted)
+			})
+			continue
+		}
+		if topic == now.Jams {
+			permitted, missing := split(append(slices.Clone(now.JamPoliceFamilies), now.JamMotorwayFamily, now.JamPlacesFamily)...)
+			t.Missing, t.Seen.StaleAfter = append(t.Missing, missing...), now.JamsStaleS*time.Second
+			if !slices.Contains(permitted, now.NationwideJamFamily) || !slices.Contains(permitted, now.JamPlacesFamily) {
+				t.Outcome = now.OutcomeWithheld
+				continue
+			}
+			wg.Go(func() {
+				ctx, cancel := s.partContext(ctx)
+				defer cancel()
+				s.nowJams(ctx, t, permitted)
 			})
 			continue
 		}
@@ -221,6 +242,29 @@ func (s *Service) nowReports(ctx context.Context, t *NowTile, permitted []string
 	if f.ExitSlugsShown() {
 		t.Sources = append(t.Sources, catalogue.ExitRegisterFamily)
 	}
+}
+
+// nowJams answers the jams tile from the permitted families: the police
+// sources' jams and, when permitted, the road operator's around the ten
+// cities. Without the nationwide relay current the tile counts nothing
+// and says so: no count is never an all-clear.
+func (s *Service) nowJams(ctx context.Context, t *NowTile, permitted []string) {
+	police := slices.DeleteFunc(slices.Clone(permitted), func(f string) bool { return !slices.Contains(now.JamPoliceFamilies, f) })
+	at := s.now()
+	rows, err := s.repos.Now.NowJamsPolice(ctx, police, at)
+	if t.Outcome = s.readOutcome(err); err != nil {
+		return
+	}
+	asked := slices.Contains(permitted, now.JamMotorwayFamily)
+	var motorway []now.MotorwayJamRow
+	if asked {
+		motorway, err = s.repos.Now.NowJamsMotorway(ctx, []string{now.JamMotorwayFamily}, at)
+		if t.Outcome = s.readOutcome(err); err != nil {
+			return
+		}
+	}
+	f, seen := now.BuildJams(rows, motorway, asked, t.Seen.StaleAfter)
+	t.Seen, t.Jams, t.Sources = seen, &f, f.Families
 }
 
 // creditedOf are the families a transit tile with figures credits, in the

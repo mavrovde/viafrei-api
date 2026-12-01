@@ -22,7 +22,7 @@ const (
 )
 
 // Topics are the topics in their documented order.
-var Topics = []Topic{Punctuality, Station, Reports}
+var Topics = []Topic{Punctuality, Station, Reports, Jams}
 
 // ErrUnknownTopic is the error of a topic Germany now does not answer.
 var ErrUnknownTopic = errors.New("now: unknown topic")

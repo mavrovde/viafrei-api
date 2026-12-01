@@ -62,7 +62,9 @@ func withoutTrafficEvents(sql string) string {
 		// the catalogue's road pages, which decide a situation in force as the platform does
 		roadPageInForce,
 		// the reports tile's national read, which derives fields from the payload and answers the listed columns
-		nowReportsRelation}
+		nowReportsRelation,
+		// the stored road operator item resolved, read by its named fields only
+		autobahnRawResolved}
 	for _, part := range append([]string{relTrafficEvent, before, after, landBefore, landAfter}, motorway...) {
 		sql = strings.ReplaceAll(sql, part, "")
 	}

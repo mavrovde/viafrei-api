@@ -282,7 +282,7 @@ func TestGermanyNowAnswersEachTileOnItsOwn(t *testing.T) {
 	if do(t, h, http.MethodGet, "/v1/germany/now?needs=station", bearer); len(f.objects.asked) != 1 || f.objects.asked[0] != now.Station {
 		t.Errorf("asked %v", f.objects.asked)
 	}
-	if do(t, h, http.MethodGet, "/v1/germany/now", bearer); len(f.objects.asked) != 3 {
+	if do(t, h, http.MethodGet, "/v1/germany/now", bearer); len(f.objects.asked) != 4 {
 		t.Errorf("by default %v", f.objects.asked)
 	}
 	if w := do(t, h, http.MethodGet, "/v1/germany/now?needs=fuel", bearer); w.Code != http.StatusUnprocessableEntity && w.Code != http.StatusBadRequest {
@@ -331,6 +331,39 @@ func TestGermanyNowAnswersTheReports(t *testing.T) {
 	}
 	if second["direction"] != nil || second["location"] != nil || second["what"] != nil || len(second["alsoSourceFamilies"].([]any)) != 0 {
 		t.Errorf("second %v", second)
+	}
+}
+
+// TestGermanyNowAnswersTheJams: each city's count and place, the longest
+// jams with their words, queue, delay and credits; times in UTC.
+func TestGermanyNowAnswersTheJams(t *testing.T) {
+	f := everyAnswer()
+	since := fixedNow.Add(-time.Hour).In(time.FixedZone("Berlin", 3600))
+	place, text, toward, queue, delay := "86276", "A100 Stau Richtung Wedding", "Wedding", 2.5, 300
+	f.objects.now = features.NowAnswer{Meta: features.Answer[struct{}]{Families: []provenance.Family{fresh}, At: fixedNow}, Tiles: []features.NowTile{
+		{Topic: now.Jams, Outcome: now.OutcomeOK, Cadence: time.Minute, Seen: now.Seen{At: fixedNow, StaleAfter: 30 * time.Minute},
+			Sources: []string{"nms_events", "bkg_gvisys"}, Missing: []string{}, Jams: &now.JamsFigures{Current: true, RVWD: true,
+				Cities: []now.JamCityCount{{Key: "berlin", PlaceID: &place, Count: 1}},
+				Longest: []now.JamShown{
+					{City: "berlin", Line: now.JamLine{Police: true, Family: "nms_events", Roads: []string{"A100"}, Where: text, Text: &text, Since: &since,
+						DistanceM: 900, Direction: &toward, QueueKm: &queue, DelayS: &delay, Also: []string{"traffic_bw"}}},
+					{City: "berlin", Line: now.JamLine{Family: "autobahn", Roads: []string{"A10"}, Where: "A10"}},
+				}}},
+	}}
+	h := featureHandler(t, config.Defaults(), f, nil)
+	w := do(t, h, http.MethodGet, "/v1/germany/now?needs=jams", bearer)
+	if w.Code != http.StatusOK || len(f.objects.asked) != 1 || f.objects.asked[0] != now.Jams {
+		t.Fatalf("status %d asked %v: %s", w.Code, f.objects.asked, w.Body)
+	}
+	fig := decode(t, w)["data"].(map[string]any)["topics"].(map[string]any)["jams"].(map[string]any)["figures"].(map[string]any)
+	city := fig["cities"].([]any)[0].(map[string]any)
+	longest := fig["longest"].([]any)
+	police, warning := longest[0].(map[string]any), longest[1].(map[string]any)
+	if fig["current"] != true || fig["radiusKm"] != 25.0 || fig["rvwd"] != true || city["placeId"] != "86276" || city["count"] != 1.0 ||
+		police["origin"] != "police" || police["since"] != "2026-03-29T00:30:00Z" || police["queueKm"] != 2.5 || police["direction"] != "Wedding" ||
+		police["alsoSourceFamilies"].([]any)[0] != "traffic_bw" || warning["origin"] != "autobahn" || warning["text"] != nil ||
+		len(warning["alsoSourceFamilies"].([]any)) != 0 || warning["since"] != nil {
+		t.Errorf("%v", fig)
 	}
 }
 

@@ -14,7 +14,7 @@ import (
 
 // NowInput is the input of getGermanyNow.
 type NowInput struct {
-	Needs []string `query:"needs" enum:"punctuality,station,reports" doc:"The tiles to answer, comma-separated. Default: every tile."`
+	Needs []string `query:"needs" enum:"punctuality,station,reports,jams" doc:"The tiles to answer, comma-separated. Default: every tile."`
 }
 
 // NowSeen is the newest figure behind a tile or an area.
@@ -149,11 +149,55 @@ type ReportsTile struct {
 	Figures        *NowReports `json:"figures,omitempty" doc:"Present when the outcome is ok."`
 }
 
+// NowJamCity is one city's jam count.
+type NowJamCity struct {
+	Key     string  `json:"key" doc:"berlin, hamburg, muenchen, koeln, frankfurt, duesseldorf, stuttgart, leipzig, dortmund, essen."`
+	PlaceID *string `json:"placeId" nullable:"true" doc:"The city's place, whose page its name links to; null when the gazetteer holds none."`
+	Count   int     `json:"count" doc:"The jams reported within the radius of the city's point: one jam can count in two cities."`
+}
+
+// NowJam is one of the longest jams.
+type NowJam struct {
+	City               string     `json:"city" doc:"The key of the city it is nearest to."`
+	Origin             string     `json:"origin" enum:"police,autobahn" doc:"police: a police traffic message; autobahn: a road operator jam warning no police message tells."`
+	SourceFamily       string     `json:"sourceFamily"`
+	AlsoSourceFamilies []string   `json:"alsoSourceFamilies" doc:"The other families that carry the same message, credited beside sourceFamily."`
+	Roads              []string   `json:"roads" doc:"The motorway or federal road numbers the message opens with; the warning's road."`
+	Where              string     `json:"where" doc:"Where, in the publisher's own words: the message's lines joined, or the warning's title and second line."`
+	Text               *string    `json:"text" nullable:"true" doc:"The police message as published; null for a road operator warning."`
+	Since              *time.Time `json:"since" nullable:"true"`
+	DistanceM          int        `json:"distanceM" doc:"From the city's point."`
+	Direction          *string    `json:"direction" nullable:"true" doc:"The direction the message's first line states."`
+	QueueKm            *float64   `json:"queueKm" nullable:"true" doc:"The queue the message states, in kilometres; null when it states none."`
+	DelaySeconds       *int       `json:"delaySeconds" nullable:"true" doc:"The road operator's delay for this jam, its own warning's or its twin's."`
+	JamType            *string    `json:"jamType" nullable:"true" doc:"The publisher's jam type. Open enumeration."`
+}
+
+// NowJams are the jams tile's figures.
+type NowJams struct {
+	Current  bool         `json:"current" doc:"The nationwide police source was checked inside its window; false is never an all-clear, and then cities and longest are empty."`
+	RadiusKm float64      `json:"radiusKm"`
+	RVWD     bool         `json:"rvwd" doc:"True when the Baden-Württemberg police source was asked: its note rides with its line."`
+	Cities   []NowJamCity `json:"cities" doc:"The ten largest cities, by population."`
+	Longest  []NowJam     `json:"longest" doc:"The longest jams, each once under its nearest city: the longest queue first, then the longer delay, then the nearer."`
+}
+
+// JamsTile is the jams topic's tile.
+type JamsTile struct {
+	Outcome        string   `json:"outcome" enum:"ok,empty,unavailable,timeout,withheld" doc:"ok: it has figures; empty: it was read and holds nothing to state (the site says so in words, never as 0); unavailable: its read failed; timeout: its read missed its deadline; withheld: the licence gate left nothing it may state. The other tiles answer either way."`
+	CadenceSeconds int64    `json:"cadenceSeconds" doc:"How often the tile's figure can change, in seconds: the interval the site asks it again in."`
+	Seen           NowSeen  `json:"seen" doc:"The newest figure behind the tile."`
+	Sources        []string `json:"sources" doc:"The source families the tile credits, in the order the site shows their lines; each has its attribution in meta.attribution, with the conditions its licence attaches."`
+	MissingSources []string `json:"missingSources" doc:"The source families the tile asked that did not answer; the figures leave them out."`
+	Figures        *NowJams `json:"figures,omitempty" doc:"Present when the outcome is ok."`
+}
+
 // NowTopics are the asked topics' tiles.
 type NowTopics struct {
 	Punctuality *PunctualityTile `json:"punctuality,omitempty"`
 	Station     *StationTile     `json:"station,omitempty"`
 	Reports     *ReportsTile     `json:"reports,omitempty"`
+	Jams        *JamsTile        `json:"jams,omitempty"`
 }
 
 // GermanyNowData is the data member of getGermanyNow.
@@ -176,7 +220,7 @@ type GermanyNowOutput struct {
 
 func registerGermanyNow(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "Germany now: the live tiles of the site's home"
-	op.Description = "Germany now in one answer, in codes and numbers: per topic regional public-transport punctuality (all sixteen Länder, the three cities with the most observed trips) and the eight main stations' punctuality, over the last 30 minutes of the realtime trip reports; and the ten road reports in force ranked as the site ranks them (closures, accidents, long jams, roadworks, jams, restrictions, warnings, then the longer delay and the newer start; one event published twice once, at most two a road), each with where it is in words and the exit pages of the junctions it names. Each tile is read on its own: one whose read fails or whose families are withheld says so in its outcome, and the others answer. Needs the scope site."
+	op.Description = "Germany now in one answer, in codes and numbers: per topic regional public-transport punctuality (all sixteen Länder, the three cities with the most observed trips) and the eight main stations' punctuality, over the last 30 minutes of the realtime trip reports; and the ten road reports in force ranked as the site ranks them (closures, accidents, long jams, roadworks, jams, restrictions, warnings, then the longer delay and the newer start; one event published twice once, at most two a road), each with where it is in words and the exit pages of the junctions it names; and the jams reported now within 25 km of the ten largest cities, each city's count and the longest jams, counted only while the nationwide police source is current. Each tile is read on its own: one whose read fails or whose families are withheld says so in its outcome, and the others answer. Needs the scope site."
 	featureResponses(api, &op, featureOffDoc)
 	huma.Register(api, op, func(ctx context.Context, in *NowInput) (*GermanyNowOutput, error) {
 		if err := s.featuresOff(ctx); err != nil {
@@ -219,6 +263,12 @@ func registerGermanyNow(api huma.API, s *server, op huma.Operation) {
 					tile.Figures = nowReports(*t.Reports, at)
 				}
 				data.Topics.Reports = tile
+			case now.Jams:
+				tile := &JamsTile{Outcome: string(t.Outcome), CadenceSeconds: cadence, Seen: seen, Sources: t.Sources, MissingSources: t.Missing}
+				if t.Outcome == now.OutcomeOK && t.Jams != nil {
+					tile.Figures = nowJams(*t.Jams)
+				}
+				data.Topics.Jams = tile
 			}
 		}
 		return &GermanyNowOutput{CacheControl: noStore, Body: GermanyNowEnvelope{
@@ -301,4 +351,27 @@ func utcOf(t *time.Time) *time.Time {
 	}
 	u := t.UTC()
 	return &u
+}
+
+func nowJams(f now.JamsFigures) *NowJams {
+	out := &NowJams{Current: f.Current, RadiusKm: now.JamRadiusM / 1000.0, RVWD: f.RVWD,
+		Cities: make([]NowJamCity, 0, len(f.Cities)), Longest: make([]NowJam, 0, len(f.Longest))}
+	for _, c := range f.Cities {
+		out.Cities = append(out.Cities, NowJamCity{Key: c.Key, PlaceID: c.PlaceID, Count: c.Count})
+	}
+	for _, j := range f.Longest {
+		l := j.Line
+		origin := "autobahn"
+		if l.Police {
+			origin = "police"
+		}
+		also := l.Also
+		if also == nil {
+			also = []string{}
+		}
+		out.Longest = append(out.Longest, NowJam{City: j.City, Origin: origin, SourceFamily: l.Family, AlsoSourceFamilies: also, Roads: l.Roads,
+			Where: l.Where, Text: l.Text, Since: utcOf(l.Since), DistanceM: l.DistanceM, Direction: l.Direction, QueueKm: l.QueueKm,
+			DelaySeconds: l.DelayS, JamType: l.JamType})
+	}
+	return out
 }

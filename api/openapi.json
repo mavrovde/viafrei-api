@@ -3244,6 +3244,57 @@
         ],
         "type": "object"
       },
+      "JamsTile": {
+        "additionalProperties": false,
+        "properties": {
+          "cadenceSeconds": {
+            "description": "How often the tile's figure can change, in seconds: the interval the site asks it again in.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "figures": {
+            "$ref": "#/components/schemas/NowJams",
+            "description": "Present when the outcome is ok."
+          },
+          "missingSources": {
+            "description": "The source families the tile asked that did not answer; the figures leave them out.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "outcome": {
+            "description": "ok: it has figures; empty: it was read and holds nothing to state (the site says so in words, never as 0); unavailable: its read failed; timeout: its read missed its deadline; withheld: the licence gate left nothing it may state. The other tiles answer either way.",
+            "enum": [
+              "ok",
+              "empty",
+              "unavailable",
+              "timeout",
+              "withheld"
+            ],
+            "type": "string"
+          },
+          "seen": {
+            "$ref": "#/components/schemas/NowSeen",
+            "description": "The newest figure behind the tile."
+          },
+          "sources": {
+            "description": "The source families the tile credits, in the order the site shows their lines; each has its attribution in meta.attribution, with the conditions its licence attaches.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "outcome",
+          "cadenceSeconds",
+          "seen",
+          "sources",
+          "missingSources"
+        ],
+        "type": "object"
+      },
       "KeyData": {
         "additionalProperties": false,
         "properties": {
@@ -6476,6 +6527,175 @@
         ],
         "type": "object"
       },
+      "NowJam": {
+        "additionalProperties": false,
+        "properties": {
+          "alsoSourceFamilies": {
+            "description": "The other families that carry the same message, credited beside sourceFamily.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "city": {
+            "description": "The key of the city it is nearest to.",
+            "type": "string"
+          },
+          "delaySeconds": {
+            "description": "The road operator's delay for this jam, its own warning's or its twin's.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "direction": {
+            "description": "The direction the message's first line states.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "distanceM": {
+            "description": "From the city's point.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "jamType": {
+            "description": "The publisher's jam type. Open enumeration.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "origin": {
+            "description": "police: a police traffic message; autobahn: a road operator jam warning no police message tells.",
+            "enum": [
+              "police",
+              "autobahn"
+            ],
+            "type": "string"
+          },
+          "queueKm": {
+            "description": "The queue the message states, in kilometres; null when it states none.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "roads": {
+            "description": "The motorway or federal road numbers the message opens with; the warning's road.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "since": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceFamily": {
+            "type": "string"
+          },
+          "text": {
+            "description": "The police message as published; null for a road operator warning.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "where": {
+            "description": "Where, in the publisher's own words: the message's lines joined, or the warning's title and second line.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "city",
+          "origin",
+          "sourceFamily",
+          "alsoSourceFamilies",
+          "roads",
+          "where",
+          "text",
+          "since",
+          "distanceM",
+          "direction",
+          "queueKm",
+          "delaySeconds",
+          "jamType"
+        ],
+        "type": "object"
+      },
+      "NowJamCity": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "description": "The jams reported within the radius of the city's point: one jam can count in two cities.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "key": {
+            "description": "berlin, hamburg, muenchen, koeln, frankfurt, duesseldorf, stuttgart, leipzig, dortmund, essen.",
+            "type": "string"
+          },
+          "placeId": {
+            "description": "The city's place, whose page its name links to; null when the gazetteer holds none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "placeId",
+          "count"
+        ],
+        "type": "object"
+      },
+      "NowJams": {
+        "additionalProperties": false,
+        "properties": {
+          "cities": {
+            "description": "The ten largest cities, by population.",
+            "items": {
+              "$ref": "#/components/schemas/NowJamCity"
+            },
+            "type": "array"
+          },
+          "current": {
+            "description": "The nationwide police source was checked inside its window; false is never an all-clear, and then cities and longest are empty.",
+            "type": "boolean"
+          },
+          "longest": {
+            "description": "The longest jams, each once under its nearest city: the longest queue first, then the longer delay, then the nearer.",
+            "items": {
+              "$ref": "#/components/schemas/NowJam"
+            },
+            "type": "array"
+          },
+          "radiusKm": {
+            "format": "double",
+            "type": "number"
+          },
+          "rvwd": {
+            "description": "True when the Baden-Württemberg police source was asked: its note rides with its line.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "current",
+          "radiusKm",
+          "rvwd",
+          "cities",
+          "longest"
+        ],
+        "type": "object"
+      },
       "NowMainStation": {
         "additionalProperties": false,
         "properties": {
@@ -6896,6 +7116,9 @@
       "NowTopics": {
         "additionalProperties": false,
         "properties": {
+          "jams": {
+            "$ref": "#/components/schemas/JamsTile"
+          },
           "punctuality": {
             "$ref": "#/components/schemas/PunctualityTile"
           },
@@ -17713,7 +17936,7 @@
     },
     "/v1/germany/now": {
       "get": {
-        "description": "Germany now in one answer, in codes and numbers: per topic regional public-transport punctuality (all sixteen Länder, the three cities with the most observed trips) and the eight main stations' punctuality, over the last 30 minutes of the realtime trip reports; and the ten road reports in force ranked as the site ranks them (closures, accidents, long jams, roadworks, jams, restrictions, warnings, then the longer delay and the newer start; one event published twice once, at most two a road), each with where it is in words and the exit pages of the junctions it names. Each tile is read on its own: one whose read fails or whose families are withheld says so in its outcome, and the others answer. Needs the scope site.",
+        "description": "Germany now in one answer, in codes and numbers: per topic regional public-transport punctuality (all sixteen Länder, the three cities with the most observed trips) and the eight main stations' punctuality, over the last 30 minutes of the realtime trip reports; and the ten road reports in force ranked as the site ranks them (closures, accidents, long jams, roadworks, jams, restrictions, warnings, then the longer delay and the newer start; one event published twice once, at most two a road), each with where it is in words and the exit pages of the junctions it names; and the jams reported now within 25 km of the ten largest cities, each city's count and the longest jams, counted only while the nationwide police source is current. Each tile is read on its own: one whose read fails or whose families are withheld says so in its outcome, and the others answer. Needs the scope site.",
         "operationId": "getGermanyNow",
         "parameters": [
           {
@@ -17727,7 +17950,8 @@
                 "enum": [
                   "punctuality",
                   "station",
-                  "reports"
+                  "reports",
+                  "jams"
                 ],
                 "type": "string"
               },

@@ -327,7 +327,9 @@ does.
 the service runs on its database, the executions, plannings, planning and
 execution time, rows, blocks read and temporary blocks over a window of up
 to `ops.max_window`, and the nodes of its generic plan with the relations
-it scans in full and their size.
+it scans in full, each with its size on disk and the planner's estimate
+of its rows (`pg_class.reltuples`; null while the relation was never
+analysed), so a gate can judge a full scan by the table's rows.
 
 - **Mapping a name to the statistics.** The database's statement
   statistics (`pg_stat_statements`) know a statement by its query

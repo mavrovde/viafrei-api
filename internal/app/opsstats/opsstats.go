@@ -77,8 +77,16 @@ type Reader interface {
 	// identifiers for the service's own role; an identifier the database
 	// holds no statistics for is absent.
 	Counters(ctx context.Context, ids []int64) (map[int64]Counters, error)
-	// RelationBytes answers the size on disk of each relation named.
-	RelationBytes(ctx context.Context, relations []string) (map[string]int64, error)
+	// RelationSizes answers the size of each relation named; a name that
+	// resolves to no relation is absent.
+	RelationSizes(ctx context.Context, relations []string) (map[string]Size, error)
+}
+
+// Size is a relation's size: on disk, and in rows as the planner estimates
+// them (nil when it holds no estimate: the relation was never analysed).
+type Size struct {
+	Bytes int64
+	Rows  *int64
 }
 
 // Settings configure a Keeper.
@@ -113,7 +121,7 @@ type Keeper struct {
 	names   []string
 	plans   map[string]Plan
 	failed  map[string]string
-	bytes   map[string]int64
+	sizes   map[string]Size
 	samples []sample
 }
 
@@ -122,7 +130,7 @@ func New(s Settings, r Reader, now func() time.Time, log *slog.Logger) *Keeper {
 	if now == nil {
 		now = time.Now
 	}
-	return &Keeper{s: s, r: r, now: now, log: log, plans: map[string]Plan{}, failed: map[string]string{}, bytes: map[string]int64{}}
+	return &Keeper{s: s, r: r, now: now, log: log, plans: map[string]Plan{}, failed: map[string]string{}, sizes: map[string]Size{}}
 }
 
 // ExplainAll explains every statement and keeps each plan; a statement that
@@ -155,10 +163,10 @@ func (k *Keeper) ExplainAll(ctx context.Context) error {
 		}
 	}
 	sort.Strings(rels)
-	var bytes map[string]int64
+	var sizes map[string]Size
 	if len(rels) > 0 {
 		var err error
-		if bytes, err = k.r.RelationBytes(ctx, rels); err != nil {
+		if sizes, err = k.r.RelationSizes(ctx, rels); err != nil {
 			errs = append(errs, err)
 		}
 	}
@@ -172,8 +180,8 @@ func (k *Keeper) ExplainAll(ctx context.Context) error {
 	for name, e := range failed {
 		k.failed[name] = e
 	}
-	for r, b := range bytes {
-		k.bytes[r] = b
+	for r, b := range sizes {
+		k.sizes[r] = b
 	}
 	return errors.Join(errs...)
 }
@@ -276,9 +284,9 @@ type Row struct {
 type Report struct {
 	From, To time.Time
 	Rows     []Row
-	// RelationBytes is the size of each relation a sequential scan of a
+	// RelationSizes is the size of each relation a sequential scan of a
 	// plan reads.
-	RelationBytes map[string]int64
+	RelationSizes map[string]Size
 }
 
 // Window answers the statistics of the newest window of at least d that the
@@ -303,9 +311,9 @@ func (k *Keeper) Window(d time.Duration) (Report, error) {
 		from = i
 	}
 	base := k.samples[from]
-	rep := Report{From: base.at, To: last.at, RelationBytes: map[string]int64{}}
-	for r, b := range k.bytes {
-		rep.RelationBytes[r] = b
+	rep := Report{From: base.at, To: last.at, RelationSizes: map[string]Size{}}
+	for r, b := range k.sizes {
+		rep.RelationSizes[r] = b
 	}
 	for _, name := range k.names {
 		row := Row{Name: name, ExplainError: k.failed[name]}

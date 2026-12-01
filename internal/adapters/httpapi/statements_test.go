@@ -62,6 +62,7 @@ type statementsBody struct {
 			SeqScans []struct {
 				Relation string
 				Bytes    *int64
+				Rows     *int64
 			}
 			ExplainError *string
 		}
@@ -70,6 +71,7 @@ type statementsBody struct {
 }
 
 func TestTheStatementStatsAnswerTheWindowFromMemory(t *testing.T) {
+	tRows := int64(12000)
 	from := time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)
 	f := &fakeStatements{rep: opsstats.Report{
 		From: from, To: from.Add(70 * time.Second),
@@ -78,7 +80,7 @@ func TestTheStatementStatsAnswerTheWindowFromMemory(t *testing.T) {
 				Delta: opsstats.Counters{Calls: 9, Plans: 1, PlanMs: 0.5, ExecMs: 12.25, Rows: 90, SharedBlocksRead: 3, TempBlocksRead: 4, TempBlocksWritten: 5}},
 			{Name: "api_b", ExplainError: "no plan"},
 		},
-		RelationBytes: map[string]int64{"public.t": 8192},
+		RelationSizes: map[string]opsstats.Size{"public.t": {Bytes: 8192, Rows: &tRows}},
 	}}
 	h := statementsHandler(t, f, access.ScopeOps)
 	w := do(t, h, http.MethodGet, "/v1/ops/statements?windowS=60", bearer)
@@ -98,7 +100,7 @@ func TestTheStatementStatsAnswerTheWindowFromMemory(t *testing.T) {
 		t.Fatalf("api_a: %+v", a)
 	}
 	if len(a.Plan) != 3 || a.Plan[0].Relation != nil || *a.Plan[1].Relation != "public.t" || len(a.SeqScans) != 2 ||
-		*a.SeqScans[0].Bytes != 8192 || a.SeqScans[1].Relation != "public.u" || a.SeqScans[1].Bytes != nil {
+		*a.SeqScans[0].Bytes != 8192 || *a.SeqScans[0].Rows != 12000 || a.SeqScans[1].Relation != "public.u" || a.SeqScans[1].Bytes != nil || a.SeqScans[1].Rows != nil {
 		t.Fatalf("api_a's plan: %+v %+v", a.Plan, a.SeqScans)
 	}
 	if c.QueryID != nil || c.Since != nil || c.Held || *c.ExplainError != "no plan" || len(c.Plan) != 0 || len(c.SeqScans) != 0 {

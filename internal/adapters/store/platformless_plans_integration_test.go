@@ -71,7 +71,7 @@ from (values (52.52::float8, 13.405::float8), (74.5, -19.5), (74.7, -19.7), (47.
 		}
 		return [][]any{{ids}, {[]int64{0}}}
 	},
-	"api_ops_relation_bytes": casesOf(`select array['public.stops', 'pg_catalog.pg_class', 'public.none']::text[] union all select '{}'::text[]`),
+	"api_ops_relation_sizes": casesOf(`select array['public.stops', 'pg_catalog.pg_class', 'public.none']::text[] union all select '{}'::text[]`),
 	// The road's parking scope over the road list's own arguments, the
 	// gated families ($11) in the limit's place.
 	"api_parking_road_scope": casesOf(`with fam as (select array_agg(distinct f) f from (select source_feed f from public.parking_facilities union select source_feed from public.parking_facilities_bysa
@@ -110,7 +110,7 @@ var platformlessDatabase = map[string]func(t *testing.T) string{
 	// The statement statistics, granted to the reader as the database
 	// release that serves the plan statistics grants them (#340).
 	"api_ops_statement_counters": platformlessCopy(statementStatsGrant),
-	"api_ops_relation_bytes":     platformlessCopy(statementStatsGrant),
+	"api_ops_relation_sizes":     platformlessCopy(statementStatsGrant),
 	// The doors of TestAnAddressFoldsOneDoorAndNamesWhatIsMappedAtIt.
 	"api_address_objects":      platformlessCopy(addressObjectsSeed...),
 	"api_address_nearest_door": platformlessCopy(addressObjectsSeed...),

@@ -26,13 +26,21 @@ select s.queryid, s.calls, s.plans, s.total_plan_time, s.total_exec_time, s.rows
    and s.toplevel
    and s.queryid = any($1::int8[])`, "int8[]")
 
-// relationBytes reads the size on disk of each named relation; a name that
-// resolves to none answers no row. No table is read: a join with pg_class
-// planned the generic plan dearer than a custom one, so the plan cache
-// never settled on it.
-var relationBytes = named("api_ops_relation_bytes", `
-select r.rel, pg_catalog.pg_table_size(pg_catalog.to_regclass(r.rel))
-  from unnest($1::text[]) r(rel)
+// relationSizes reads the size on disk of each named relation and the
+// planner's estimate of its rows (pg_class.reltuples; null for -1, a
+// relation never analysed); a name that resolves to none answers no row.
+// pg_class is asked once per name, by its oid index, in a scalar subquery.
+// The names are unnested from array(select ...), whose length no plan can
+// read: a custom plan read the length of the asked array, a generic one
+// assumes ten names, so with pg_class asked per name the generic plan was
+// dearer than the custom one for fewer names and the plan cache never
+// settled on it. Both plans now cost the same rows.
+var relationSizes = named("api_ops_relation_sizes", `
+select r.rel, pg_catalog.pg_table_size(pg_catalog.to_regclass(r.rel)),
+       (select case when c.reltuples >= 0 then c.reltuples::int8 end
+          from pg_catalog.pg_class c
+         where c.oid = pg_catalog.to_regclass(r.rel))
+  from unnest(array(select pg_catalog.unnest($1::text[]))) r(rel)
  where pg_catalog.to_regclass(r.rel) is not null`, "text[]")
 
 // Statements is every named statement the store runs on this database,
@@ -133,15 +141,16 @@ func (s *Store) Counters(ctx context.Context, ids []int64) (map[int64]opsstats.C
 	})
 }
 
-// RelationBytes answers the size on disk of each relation named.
-func (s *Store) RelationBytes(ctx context.Context, relations []string) (map[string]int64, error) {
-	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (map[string]int64, error) {
-		rows, _ := run(ctx, tx, relationBytes, relations)
-		out := map[string]int64{}
+// RelationSizes answers the size of each relation named.
+func (s *Store) RelationSizes(ctx context.Context, relations []string) (map[string]opsstats.Size, error) {
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (map[string]opsstats.Size, error) {
+		rows, _ := run(ctx, tx, relationSizes, relations)
+		out := map[string]opsstats.Size{}
 		var rel string
-		var b int64
-		_, err := pgx.ForEachRow(rows, []any{&rel, &b}, func() error {
-			out[rel] = b
+		var sz opsstats.Size
+		_, err := pgx.ForEachRow(rows, []any{&rel, &sz.Bytes, &sz.Rows}, func() error {
+			out[rel] = sz
+			sz.Rows = nil
 			return nil
 		})
 		return out, err

@@ -31,6 +31,7 @@ type PlanNode struct {
 type SeqScan struct {
 	Relation string `json:"relation" example:"public.stops" doc:"The schema-qualified relation scanned in full."`
 	Bytes    *int64 `json:"bytes" nullable:"true" doc:"Its size on disk at the last explain; null when unknown."`
+	Rows     *int64 `json:"rows" nullable:"true" doc:"Its rows as the planner estimates them (pg_class.reltuples) at the last explain; null when unknown: the relation was never analysed, or it is gone."`
 }
 
 // StatementRow is one named statement's statistics over the window.
@@ -95,7 +96,7 @@ func registerStatementStats(api huma.API, s *server, op huma.Operation) {
 		}
 		rows := make([]StatementRow, len(rep.Rows))
 		for i, r := range rep.Rows {
-			rows[i] = statementRow(r, rep.RelationBytes)
+			rows[i] = statementRow(r, rep.RelationSizes)
 		}
 		return &StatementStatsOutput{CacheControl: noStore, Body: StatementStatsEnvelope{
 			Data: StatementStatsData{
@@ -108,7 +109,7 @@ func registerStatementStats(api huma.API, s *server, op huma.Operation) {
 }
 
 // statementRow is one row of the report as the answer states it.
-func statementRow(r opsstats.Row, bytes map[string]int64) StatementRow {
+func statementRow(r opsstats.Row, sizes map[string]opsstats.Size) StatementRow {
 	d := r.Delta
 	out := StatementRow{Name: r.Name, Held: r.Held, Calls: d.Calls, Plans: d.Plans, PlanMs: d.PlanMs, ExecMs: d.ExecMs, Rows: d.Rows,
 		SharedBlocksRead: d.SharedBlocksRead, TempBlocksRead: d.TempBlocksRead, TempBlocksWritten: d.TempBlocksWritten,
@@ -135,8 +136,8 @@ func statementRow(r opsstats.Row, bytes map[string]int64) StatementRow {
 		out.Plan = append(out.Plan, node)
 		if n.Type == opsstats.SeqScan {
 			sc := SeqScan{Relation: n.Relation}
-			if b, ok := bytes[n.Relation]; ok {
-				sc.Bytes = &b
+			if z, ok := sizes[n.Relation]; ok {
+				sc.Bytes, sc.Rows = &z.Bytes, z.Rows
 			}
 			out.SeqScans = append(out.SeqScans, sc)
 		}

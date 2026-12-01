@@ -102,17 +102,35 @@ func TestTheStatementStatisticsAreTheDatabases(t *testing.T) {
 		t.Fatalf("the database counts %d calls, the store read %d before its last run", calls, after[id].Calls)
 	}
 	t.Logf("api_ops_statement_counters: %d calls, %d plans", calls, plansN)
-	// The sizes of the relations: a real one, a catalogue, none.
-	bytes, err := st.RelationBytes(ctx, []string{"public.stops", "pg_catalog.pg_class", "public.none"})
-	if err != nil {
+	// The sizes of the relations: a real one, a catalogue, none; the rows
+	// are the planner's estimate, none before a relation is analysed.
+	if _, err := conn.Exec(ctx, `create table public.ops_sizes_probe as select g from generate_series(1, 3) g`); err != nil {
 		t.Fatal(err)
 	}
-	var stops int64
-	if err := conn.QueryRow(ctx, `select pg_table_size('public.stops')`).Scan(&stops); err != nil {
+	sizesOf := func() (map[string]opsstats.Size, float32) {
+		t.Helper()
+		sizes, err := st.RelationSizes(ctx, []string{"public.stops", "pg_catalog.pg_class", "public.ops_sizes_probe", "public.none"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var stops int64
+		var tuples float32
+		if err := conn.QueryRow(ctx, `select pg_table_size('public.stops'), (select reltuples from pg_class where oid = 'public.ops_sizes_probe'::regclass)`).Scan(&stops, &tuples); err != nil {
+			t.Fatal(err)
+		}
+		if len(sizes) != 3 || sizes["public.stops"].Bytes != stops || sizes["pg_catalog.pg_class"].Bytes <= 0 || sizes["pg_catalog.pg_class"].Rows == nil {
+			t.Fatalf("sizes %v, stops %d", sizes, stops)
+		}
+		return sizes, tuples
+	}
+	if sizes, tuples := sizesOf(); tuples != -1 || sizes["public.ops_sizes_probe"].Rows != nil {
+		t.Fatalf("a relation never analysed: %v rows, reltuples %v", sizes["public.ops_sizes_probe"].Rows, tuples)
+	}
+	if _, err := conn.Exec(ctx, `analyse public.ops_sizes_probe`); err != nil {
 		t.Fatal(err)
 	}
-	if len(bytes) != 2 || bytes["public.stops"] != stops || bytes["pg_catalog.pg_class"] <= 0 {
-		t.Fatalf("sizes %v, stops %d", bytes, stops)
+	if sizes, tuples := sizesOf(); tuples != 3 || sizes["public.ops_sizes_probe"].Rows == nil || *sizes["public.ops_sizes_probe"].Rows != 3 {
+		t.Fatalf("an analysed relation: %v rows, reltuples %v", sizes["public.ops_sizes_probe"].Rows, tuples)
 	}
 	// Two samples make a window of every statement, the counters' own held.
 	for range 2 {

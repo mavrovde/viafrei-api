@@ -217,6 +217,7 @@ func principal(k *api.Key) auth.Principal {
 type exampleStatements struct{}
 
 func (exampleStatements) Window(time.Duration) (opsstats.Report, error) {
+	lorryRules := int64(1312)
 	return opsstats.Report{
 		From: now.Add(-time.Minute), To: now,
 		Rows: []opsstats.Row{
@@ -228,7 +229,7 @@ func (exampleStatements) Window(time.Duration) (opsstats.Report, error) {
 				Delta: opsstats.Counters{Calls: 7, Plans: 1, PlanMs: 0.82, ExecMs: 3.5, Rows: 140}},
 			{Name: "api_schema_facts", Since: now.Add(-time.Minute), Plan: &opsstats.Plan{QueryID: 7310428117254413312, Nodes: []opsstats.Node{{Type: "Result"}}}},
 		},
-		RelationBytes: map[string]int64{"public.lorry_rules": 106496},
+		RelationSizes: map[string]opsstats.Size{"public.lorry_rules": {Bytes: 106496, Rows: &lorryRules}},
 	}, nil
 }
 

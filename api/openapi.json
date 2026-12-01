@@ -10185,11 +10185,20 @@
               "public.stops"
             ],
             "type": "string"
+          },
+          "rows": {
+            "description": "Its rows as the planner estimates them (pg_class.reltuples) at the last explain; null when unknown: the relation was never analysed, or it is gone.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "required": [
           "relation",
-          "bytes"
+          "bytes",
+          "rows"
         ],
         "type": "object"
       },
@@ -19498,7 +19507,8 @@
                             "seqScans": [
                               {
                                 "relation": "public.lorry_rules",
-                                "bytes": 106496
+                                "bytes": 106496,
+                                "rows": 1312
                               }
                             ],
                             "explainError": null

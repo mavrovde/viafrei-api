@@ -21,7 +21,7 @@ type fake struct {
 	explainErr        map[string]error
 	counters          map[int64]opsstats.Counters
 	countErr          error
-	bytes             map[string]int64
+	sizes             map[string]opsstats.Size
 	bytesErr          error
 	asked             [][]int64
 	explains, samples int
@@ -54,13 +54,13 @@ func (f *fake) Counters(_ context.Context, ids []int64) (map[int64]opsstats.Coun
 	return out, nil
 }
 
-func (f *fake) RelationBytes(_ context.Context, rels []string) (map[string]int64, error) {
+func (f *fake) RelationSizes(_ context.Context, rels []string) (map[string]opsstats.Size, error) {
 	if f.bytesErr != nil {
 		return nil, f.bytesErr
 	}
-	out := map[string]int64{}
+	out := map[string]opsstats.Size{}
 	for _, r := range rels {
-		out[r] = f.bytes[r]
+		out[r] = f.sizes[r]
 	}
 	return out, nil
 }
@@ -75,6 +75,9 @@ type clock struct{ t time.Time }
 
 func (c *clock) now() time.Time { return c.t }
 
+// tRows is the planner's estimate of public.t.
+var tRows int64 = 12000
+
 func newFake() *fake {
 	return &fake{
 		stmts: []opsstats.Statement{{Name: "api_a", SQL: "select 1"}, {Name: "api_b", SQL: "select 2"}, {Name: "api_c", SQL: "select 3"}},
@@ -83,7 +86,7 @@ func newFake() *fake {
 			"api_b": {QueryID: 22, Nodes: []opsstats.Node{{Type: "Index Scan", Relation: "public.u"}, {Type: opsstats.SeqScan, Relation: "public.t"}}},
 		},
 		explainErr: map[string]error{"api_c": errors.New("no plan")},
-		bytes:      map[string]int64{"public.t": 8192},
+		sizes:      map[string]opsstats.Size{"public.t": {Bytes: 8192, Rows: &tRows}},
 	}
 }
 
@@ -137,8 +140,8 @@ func TestAWindowIsTheDeltaOfItsSamples(t *testing.T) {
 		if cr := rep.Rows[2]; cr.Name != "api_c" || cr.Plan != nil || cr.ExplainError != "no plan" {
 			t.Errorf("a statement never explained: %+v", cr)
 		}
-		if len(rep.RelationBytes) != 1 || rep.RelationBytes["public.t"] != 8192 {
-			t.Errorf("the scanned relations: %v", rep.RelationBytes)
+		if s := rep.RelationSizes["public.t"]; len(rep.RelationSizes) != 1 || s.Bytes != 8192 || s.Rows == nil || *s.Rows != 12000 {
+			t.Errorf("the scanned relations: %v", rep.RelationSizes)
 		}
 	}
 }

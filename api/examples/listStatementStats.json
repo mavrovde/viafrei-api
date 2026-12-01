@@ -70,7 +70,8 @@
           "seqScans": [
             {
               "relation": "public.lorry_rules",
-              "bytes": 106496
+              "bytes": 106496,
+              "rows": 1312
             }
           ],
           "explainError": null

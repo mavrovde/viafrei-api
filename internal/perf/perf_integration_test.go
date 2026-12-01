@@ -456,7 +456,6 @@ func (r *rig) statements(ctx context.Context, t *testing.T, conn *pgx.Conn) {
 	}
 	t.Cleanup(pool.Close)
 	set := wire.OpsSettings(r.cfg)
-	set.SampleInterval = time.Second
 	r.stats = opsstats.New(set, store.New(pool, r.cfg), nil, slog.Default())
 	if err := r.stats.ExplainAll(ctx); err != nil {
 		t.Fatal(err)

@@ -85,16 +85,7 @@ func TestNationalReadsEveryDomainsPart(t *testing.T) {
 		t.Fatalf("planted %d delays, want 3", n)
 	}
 	t.Cleanup(func() { change(t, freshDelaysGone) })
-	// The fixture states no capacity: a few sites of each table are given
-	// one, lorry spaces and spaces in all, so the sums are of something.
-	for _, table := range []string{"parking_facilities", "parking_facilities_bysa", "parking_facilities_odbl", "parking_facilities_sid"} {
-		if n := change(t, `update `+table+` set capacity_total = 10 + id % 7, capacity_truck = id % 5 where id % 2 = 0 and capacity_total is null and capacity_truck is null`); n == 0 && table == "parking_facilities" {
-			t.Fatalf("no %s to give a capacity", table)
-		}
-		t.Cleanup(func() {
-			change(t, `update `+table+` set capacity_total = null, capacity_truck = null where id % 2 = 0`)
-		})
-	}
+	plantParkingCapacities(t)
 	ctx := access.WithAudience(bounded(t), access.AudienceOwn)
 	var fams []string
 	owner(t, `select array_agg(distinct source_ref order by source_ref) from contract.source`, &fams)
@@ -139,12 +130,7 @@ func TestNationalReadsEveryDomainsPart(t *testing.T) {
 	var wantParked, wantSpaces int
 	owner(t, `select count(*)::int from contract.parking_facility f
 where f.withdrawn_at is null and f.display_class <> 'withhold' and f.location is not null`, &wantParked)
-	owner(t, `select coalesce(sum(case when p.kind = 'truck' then p.capacity_truck else p.capacity_total end), 0)::int
-from (select kind, capacity_total, capacity_truck, closed_at, confidentiality, geom from parking_facilities where deleted_at is null
-      union all select kind, capacity_total, capacity_truck, closed_at, confidentiality, geom from parking_facilities_bysa
-      union all select kind, capacity_total, capacity_truck, closed_at, confidentiality, geom from parking_facilities_odbl
-      union all select kind, capacity_total, capacity_truck, closed_at, confidentiality, geom from parking_facilities_sid) p
-where p.closed_at is null and p.geom is not null and coalesce(p.confidentiality, 'noRestriction') = 'noRestriction'`, &wantSpaces)
+	wantSpaces = parkingSpaces(t)
 	if parked != wantParked || spaces != wantSpaces || wantSpaces == 0 {
 		t.Errorf("parking: %d sites with %d spaces, the tables hold %d with %d", parked, spaces, wantParked, wantSpaces)
 	}

@@ -51,6 +51,23 @@ type MotorwayRow struct {
 	Exits        []MotorwayJunction `json:"exits,omitempty" doc:"With road: its junctions in number order."`
 	SourceFamily string             `json:"sourceFamily"`
 	Lamp         string             `json:"lamp" enum:"green,amber,red" doc:"Its motorway Ampel now, as getMotorwayConditions states it for the whole road."`
+	Counts       *MotorwayCounts    `json:"counts" doc:"Its situations in force now by the four kinds the motorway summary counts (written once per Autobahn GmbH sweep); null when the summary is not current (older than 30 minutes) or holds no row of it. The home's 'most affected' list ranks by closures + jams, then worstDelayS, then warnings, then roadworks."`
+	Ends         *MotorwayEnds      `json:"ends" doc:"Its two end junctions by their register names, in the order of the road (the location code list's chains laid end to end, spurs not counted as ends); null when the register holds fewer than two named junctions of it or both ends carry one name."`
+	WorstDelayS  *int               `json:"worstDelayS" nullable:"true" doc:"The longest delay, in seconds, a jam on it states now (the summary's worst item); null when none states one or the summary is not current."`
+}
+
+// MotorwayCounts are a motorway's situations now by kind.
+type MotorwayCounts struct {
+	Closures  int `json:"closures"`
+	Jams      int `json:"jams"`
+	Warnings  int `json:"warnings"`
+	Roadworks int `json:"roadworks"`
+}
+
+// MotorwayEnds are a motorway's two end junctions.
+type MotorwayEnds struct {
+	From string `json:"from"`
+	To   string `json:"to"`
 }
 
 // MotorwaysEnvelope is the enveloped answer of listMotorways.
@@ -85,7 +102,13 @@ func registerMotorways(api huma.API, s *server, op huma.Operation) {
 		out := make([]MotorwayRow, len(a.Motorways))
 		for i, m := range a.Motorways {
 			out[i] = MotorwayRow{Road: m.Road, Name: m.Name, LengthKm: m.LengthKm, States: append([]string{}, m.States...),
-				Junctions: m.Junctions, Situations: m.Situations, SourceFamily: m.Family, Lamp: string(m.Lamp)}
+				Junctions: m.Junctions, Situations: m.Situations, SourceFamily: m.Family, Lamp: string(m.Lamp), WorstDelayS: m.WorstDelayS}
+			if c := m.Counts; c != nil {
+				out[i].Counts = &MotorwayCounts{Closures: c.Closures, Jams: c.Jams, Warnings: c.Warnings, Roadworks: c.Roadworks}
+			}
+			if e := m.Ends; e != nil {
+				out[i].Ends = &MotorwayEnds{From: e.From, To: e.To}
+			}
 			for _, j := range m.Exits {
 				out[i].Exits = append(out[i].Exits, MotorwayJunction{ID: j.ID, Number: j.Number, Name: j.Name, Kind: j.Kind, State: j.State, Lat: j.Lat, Lon: j.Lon})
 			}

@@ -140,6 +140,9 @@ type Settings struct {
 	PartDeadline time.Duration
 	// EndedRetention is how long an ended road situation still answers.
 	EndedRetention time.Duration
+	// MotorwaySummaryFresh is how old the motorway summary may be and still
+	// count the motorways' situations now (roads.motorway_summary_fresh).
+	MotorwaySummaryFresh time.Duration
 	// PlannedWorks are the roads families of planned works an answer over a
 	// window ahead reads, alone, by what it asks about.
 	PlannedWorks PlannedWorks

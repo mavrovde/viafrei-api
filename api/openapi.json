@@ -5462,6 +5462,58 @@
       "MotorwayRow": {
         "additionalProperties": false,
         "properties": {
+          "counts": {
+            "additionalProperties": false,
+            "description": "Its situations in force now by the four kinds the motorway summary counts (written once per Autobahn GmbH sweep); null when the summary is not current (older than 30 minutes) or holds no row of it. The home's 'most affected' list ranks by closures + jams, then worstDelayS, then warnings, then roadworks.",
+            "properties": {
+              "closures": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "jams": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "roadworks": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "warnings": {
+                "format": "int64",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "closures",
+              "jams",
+              "warnings",
+              "roadworks"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "ends": {
+            "additionalProperties": false,
+            "description": "Its two end junctions by their register names, in the order of the road (the location code list's chains laid end to end, spurs not counted as ends); null when the register holds fewer than two named junctions of it or both ends carry one name.",
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "exits": {
             "description": "With road: its junctions in number order.",
             "items": {
@@ -5510,6 +5562,14 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "worstDelayS": {
+            "description": "The longest delay, in seconds, a jam on it states now (the summary's worst item); null when none states one or the summary is not current.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "required": [
@@ -5520,7 +5580,10 @@
           "junctions",
           "situations",
           "sourceFamily",
-          "lamp"
+          "lamp",
+          "counts",
+          "ends",
+          "worstDelayS"
         ],
         "type": "object"
       },

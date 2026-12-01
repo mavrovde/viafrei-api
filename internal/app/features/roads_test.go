@@ -724,6 +724,14 @@ func TestMotorwayCatalogueCredits(t *testing.T) {
 	if len(a.Motorways) != 2 || !slices.Equal(names(a.Meta.Families), []string{"r1"}) || len(a.Meta.Families[0].Notes) != 2 {
 		t.Errorf("answer %+v", a.Meta)
 	}
+	// The summary counts while it is as fresh as the settings allow.
+	if f.gotQ.SummaryFresh != 0 {
+		t.Errorf("summary freshness %v, the settings state none", f.gotQ.SummaryFresh)
+	}
+	fresh := features.New(features.Repositories{Register: f, Roads: f, Catalogue: f}, features.Settings{Language: "en", MotorwaySummaryFresh: 30 * time.Minute}, func() time.Time { return now })
+	if _, err := fresh.Motorways(context.Background(), key("commercial", []access.Scope{"roads"}, "r1", "r2"), roads.CatalogueQuery{Limit: 3}); err != nil || f.gotQ.SummaryFresh != 30*time.Minute {
+		t.Errorf("summary freshness %v: %v", f.gotQ.SummaryFresh, err)
+	}
 	a, err = s.Motorways(context.Background(), key("consumer", []access.Scope{"roads"}, "r1", "r2"), roads.CatalogueQuery{Limit: 3})
 	if err != nil || !slices.Equal(names(a.Meta.Families), []string{"r1", "r2"}) {
 		t.Errorf("a register the key may read is credited: %+v %v", a.Meta, err)

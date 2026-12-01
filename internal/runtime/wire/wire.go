@@ -46,9 +46,10 @@ func AuthSettings(cfg *config.Config) auth.Settings {
 // FeatureSettings reads the settings of the feature use cases.
 func FeatureSettings(cfg *config.Config) features.Settings {
 	return features.Settings{
-		Language:       Language,
-		PartDeadline:   cfg.Compose.PartDeadline,
-		EndedRetention: time.Duration(cfg.Roads.EndedRetentionH) * time.Hour,
+		Language:             Language,
+		PartDeadline:         cfg.Compose.PartDeadline,
+		EndedRetention:       time.Duration(cfg.Roads.EndedRetentionH) * time.Hour,
+		MotorwaySummaryFresh: cfg.Roads.MotorwaySummaryFresh,
 		PlannedWorks: features.PlannedWorks{Motorway: cfg.Roads.PlannedFamilies, Federal: cfg.Roads.PlannedFederalFamilies,
 			State: cfg.Roads.PlannedStateFamilies, Place: cfg.Roads.PlannedPlaceFamilies, Land: cfg.Roads.PlannedLandFamilies},
 		MaxWarnings: cfg.Weather.MaxWarnings,

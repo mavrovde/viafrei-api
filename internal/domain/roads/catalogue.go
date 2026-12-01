@@ -1,11 +1,16 @@
 package roads
 
+import "time"
+
 // CatalogueQuery asks for the motorways: all of them, those of one Land, or
 // one road with its junctions.
 type CatalogueQuery struct {
 	State string
 	Road  string
 	Limit int
+	// SummaryFresh is how old the motorway summary may be and still count
+	// a motorway's situations now; 0 counts none.
+	SummaryFresh time.Duration
 }
 
 // Motorway is one motorway of the catalogue.
@@ -24,11 +29,25 @@ type Motorway struct {
 	// Sources are the families of the situations it counts, the families
 	// an answer listing it credits.
 	Sources []string
+	// Ends are its two end junctions in the order of the road, nil when the
+	// register holds none.
+	Ends *Ends
+	// Counts are its situations now by the four kinds the motorway summary
+	// counts, nil when the summary is not current or holds no row of it;
+	// WorstDelayS the longest delay a jam on it states, nil when none does.
+	Counts      *SituationCounts
+	WorstDelayS *int
 	// Exits are its junctions in number order, when one road was asked for.
 	Exits []Junction
 	// Lamp is its motorway Ampel now, as its own conditions answer states
 	// it (LampOf over every situation on it and the warnings it crosses).
 	Lamp Lamp
+}
+
+// SituationCounts are a motorway's situations now by kind: closures, jams,
+// warnings and roadworks, as the motorway summary counts them.
+type SituationCounts struct {
+	Closures, Jams, Warnings, Roadworks int
 }
 
 // Junction is one numbered junction of a motorway.

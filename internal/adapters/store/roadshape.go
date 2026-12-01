@@ -7,12 +7,15 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
 // roadShape is what the read contract derives for one road from the BASt
 // location code list: its length, the Länder of its named junctions in road
 // order, and its line as hex EWKB (nil when the list holds no chain of the
-// road). The read contract computes them per road and per read (a chain walk
+// road), and its two end junctions in the order of the road (nil when it has
+// none). The read contract computes them per road and per read (a chain walk
 // over the list, milliseconds a road), so a read that selects them for every
 // road, or once per row it filters, pays that walk each time; they change
 // only when the list or the road register is reloaded.
@@ -21,6 +24,7 @@ type roadShape struct {
 	lengthKm *float64
 	states   []string
 	line     *string
+	ends     *roads.Ends
 }
 
 // roadSnapshot is the last read of every road's shape and when it was read.
@@ -84,6 +88,15 @@ from autobahn_roads r
 left join lateral contract_road_shape(r.road) l(line, length_km, states) on true
 order by r.road`)
 
+// roadPoints reads every point of the LCL's German motorways, by road and
+// code: what the order of each road is walked from (roads.RoadOrder).
+var roadPoints = named("api_road_points", `
+select t.road_number, t.lcd, t.tcd, t.stcd, coalesce(t.name, ''), coalesce(t.pos_off_lcd, 0),
+       st_y(t.geom::geometry), st_x(t.geom::geometry)
+from tmc_locations t
+where t.cid = 58 and t.tabcd = 1 and t.road_number ~ '^A[1-9][0-9]{0,2}$' and t.geom is not null
+order by 1, 2`)
+
 // roadJunctionLands reads the LCL's German motorway points with a name of
 // the road $1, each with its Land, the platform's (contract_junction_land:
 // the Land of the nearest municipality), by id.
@@ -101,11 +114,31 @@ func (s *Store) readRoadShapes(ctx context.Context) ([]roadShape, error) {
 		// A failed query surfaces through CollectRows (pgx returns it from
 		// rows.Err as well).
 		rows, _ := run(ctx, tx, roadShapes)
-		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (roadShape, error) {
+		shapes, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (roadShape, error) {
 			var v roadShape
 			err := r.Scan(&v.ref, &v.lengthKm, &v.states, &v.line)
 			return v, err
 		})
+		if err != nil {
+			return nil, err
+		}
+		// Each road's ends, from its points in the order of the road.
+		points := map[string][]roads.LCLPoint{}
+		rows, _ = run(ctx, tx, roadPoints)
+		var (
+			road string
+			p    roads.LCLPoint
+		)
+		if _, err := pgx.ForEachRow(rows, []any{&road, &p.Code, &p.Type, &p.Subtype, &p.Name, &p.Next, &p.Lat, &p.Lon}, func() error {
+			points[road] = append(points[road], p)
+			return nil
+		}); err != nil {
+			return nil, err
+		}
+		for i := range shapes {
+			shapes[i].ends = roads.EndsOf(points[shapes[i].ref])
+		}
+		return shapes, nil
 	})
 }
 

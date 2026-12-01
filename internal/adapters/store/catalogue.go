@@ -62,7 +62,10 @@ func (s *Store) Motorways(ctx context.Context, q roads.CatalogueQuery, families 
 		res, _ := run(ctx, tx, list, families, q.State, q.Road, q.Limit, now, inState)
 		ms, c, err := collectMotorways(res, shapes)
 		counted = c
-		if err != nil || q.Road == "" || len(ms) == 0 {
+		if err != nil || len(ms) == 0 {
+			return ms, err
+		}
+		if err := summaryCounts(ctx, tx, ms, families, now, q.SummaryFresh); err != nil || q.Road == "" {
 			return ms, err
 		}
 		res, _ = run(ctx, tx, exits, q.Road)
@@ -101,13 +104,59 @@ func collectMotorways(res pgx.Rows, shapes map[string]roadShape) ([]roads.Motorw
 		m.Road, m.Name, m.Junctions, m.Situations, m.Family = *road, *name, *junctions, *situations, *family
 		sh := shapes[m.Road]
 		// Never nil, as the view's coalesce(states, '{}') answered.
-		m.LengthKm, m.States = sh.lengthKm, append([]string{}, sh.states...)
+		m.LengthKm, m.States, m.Ends = sh.lengthKm, append([]string{}, sh.states...), sh.ends
 		ms = append(ms, m)
 	}
 	if err := res.Err(); err != nil {
 		return nil, nil, err
 	}
 	return ms, counted, nil
+}
+
+// motorwaySummary reads each motorway's summary row: its situations by kind
+// and its worst item's delay, when the summary's newest reading is at most
+// $3 seconds before $2, and Autobahn GmbH's family and the summary's
+// sources are families of $1 whose source rule gives their rows to the key
+// (ruledFamilies). The worker writes one row a motorway per sweep; a road
+// without a row is not counted.
+//
+//nolint:misspell // materialized is the SQL keyword
+var motorwaySummary = namedOpaque("api_motorway_summary", `
+with ruled as materialized (`+ruledFamilies("$1::text[]")+`),
+s as (select s.road, s.closures, s.jams, s.warnings, s.roadworks, s.worst, s.sources, max(s.read_at) over () newest
+      from motorway_summary s)
+select s.road, s.closures, s.jams, s.warnings, s.roadworks,
+       case when jsonb_typeof(s.worst->'delay_s') = 'number' then round((s.worst->>'delay_s')::numeric)::int end
+from s cross join ruled r
+where s.newest >= $2::timestamptz - make_interval(secs => $3::int) and s.newest <= $2::timestamptz
+  and 'autobahn' = any(r.f) and s.sources <@ r.f`, "text[]", "timestamp with time zone", "int4")
+
+// summaryCounts sets the counts and the worst delay of each motorway of ms
+// the motorway summary counts (motorwaySummary), while it is at most fresh
+// old.
+func summaryCounts(ctx context.Context, tx pgx.Tx, ms []roads.Motorway, families []string, now time.Time, fresh time.Duration) error {
+	at := map[string]int{}
+	for i, m := range ms {
+		at[m.Road] = i
+	}
+	res, _ := run(ctx, tx, motorwaySummary, families, now, int(fresh/time.Second))
+	var (
+		road  string
+		c     roads.SituationCounts
+		worst *int
+	)
+	_, err := pgx.ForEachRow(res, []any{&road, &c.Closures, &c.Jams, &c.Warnings, &c.Roadworks, &worst}, func() error {
+		if i, ok := at[road]; ok {
+			counts := c
+			ms[i].Counts, ms[i].WorstDelayS = &counts, nil
+			if worst != nil {
+				w := *worst
+				ms[i].WorstDelayS = &w
+			}
+		}
+		return nil
+	})
+	return err
 }
 
 // motorwaysOf reads the roads of the register, by length of reference then

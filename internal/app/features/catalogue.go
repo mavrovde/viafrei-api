@@ -40,6 +40,7 @@ func (s *Service) Motorways(ctx context.Context, key access.Record, q roads.Cata
 		// lists, when the key may read it. With no situation anywhere, the
 		// families consulted are named, and none of their conditions is
 		// carried (the platform's rule for an answer that states no row).
+		q.SummaryFresh = s.set.MotorwaySummaryFresh
 		ms, c, err := s.repos.Catalogue.Motorways(ctx, q, permitted, s.now())
 		counted = c
 		return ms, motorwayFamilies(ms, c, permitted), err

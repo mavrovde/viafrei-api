@@ -29,3 +29,30 @@ func TestListMotorwaysStatesARoadsJunctionsInNumberOrder(t *testing.T) {
 		t.Errorf("query %+v", f.gotCat)
 	}
 }
+
+func TestListMotorwaysCarriesItsCountsEndsAndWorstDelay(t *testing.T) {
+	delay := 1080
+	f := &fakeFeatures{motorways: features.MotorwaysAnswer{Motorways: []roads.Motorway{
+		{Road: "A7", Name: "A7", States: []string{}, Family: "autobahn", Lamp: roads.Lamp("red"),
+			Ends:   &roads.Ends{From: "Füssen", To: "Flensburg/Harrislee"},
+			Counts: &roads.SituationCounts{Closures: 12, Jams: 1, Warnings: 0, Roadworks: 79}, WorstDelayS: &delay},
+		{Road: "A9", Name: "A9", States: []string{}, Family: "autobahn", Lamp: roads.Lamp("green")},
+	}}}
+	body := decode(t, do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/motorways", bearer))
+	rows, _ := body["data"].([]any)
+	if len(rows) != 2 {
+		t.Fatalf("rows %v", body)
+	}
+	a7, a9 := rows[0].(map[string]any), rows[1].(map[string]any)
+	c, _ := a7["counts"].(map[string]any)
+	e, _ := a7["ends"].(map[string]any)
+	if c["closures"] != 12.0 || c["jams"] != 1.0 || c["warnings"] != 0.0 || c["roadworks"] != 79.0 || e["from"] != "Füssen" || e["to"] != "Flensburg/Harrislee" || a7["worstDelayS"] != 1080.0 {
+		t.Errorf("A7 %v", a7)
+	}
+	// Not counted, no ends, no delay: each is null, never left out.
+	for _, k := range []string{"counts", "ends", "worstDelayS"} {
+		if v, ok := a9[k]; !ok || v != nil {
+			t.Errorf("A9 %s: %v", k, a9)
+		}
+	}
+}

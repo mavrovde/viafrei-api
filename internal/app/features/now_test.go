@@ -29,9 +29,11 @@ type nowFake struct {
 	junctions        []live.Junction
 	junctionErr      error
 	junctionRoads    []string
+	junctionFamilies []string
 	police           []live.PoliceJamRow
 	policeErr        error
 	policeFamilies   []string
+	placeFamilies    []string
 	motorway         []live.MotorwayJamRow
 	motorwayErr      error
 	motorwayAsked    bool

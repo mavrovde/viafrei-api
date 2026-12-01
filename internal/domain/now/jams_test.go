@@ -104,7 +104,7 @@ func TestBuildJamsCountsAndRanks(t *testing.T) {
 	}
 	police = append(police, pj(3, "q1", "5 km Stau", 10), pj(3, "q2", "Stau", 30))
 	motorway := []MotorwayJamRow{jam(1, "w1", 100, n(600)), jam(1, "w2", 200, nil), jam(2, "w1", 50, n(600)), jam(2, "w3", 70, n(600))}
-	f, seen := BuildJams(police, motorway, true, time.Hour)
+	f, seen := BuildJams(police, JamPoliceFamilies, motorway, true, time.Hour)
 	if !f.Current || len(f.Cities) != 10 || f.Cities[0].Count != 2 || *f.Cities[0].PlaceID != "1" || f.Cities[1].Count != 2 || f.Cities[2].Count != 2 ||
 		f.Cities[3].Count != 0 || f.RVWD || !seen.At.Equal(checked) ||
 		!slices.Equal(f.Families, []string{"nms_events", "traffic_sh", "autobahn", "bkg_gvisys"}) {
@@ -122,14 +122,31 @@ func TestBuildJamsCountsAndRanks(t *testing.T) {
 	for i := range 20 {
 		many = append(many, jam(5, "x"+string(rune('a'+i)), i/2, nil))
 	}
-	if f, _ := BuildJams(police[:1], many, false, time.Hour); len(f.Longest) != JamCandidates || slices.Contains(f.Families, "autobahn") {
+	if f, _ := BuildJams(police[:1], JamPoliceFamilies, many, false, time.Hour); len(f.Longest) != JamCandidates || slices.Contains(f.Families, "autobahn") {
 		t.Errorf("%d longest, %v", len(f.Longest), f.Families)
 	}
+	bw := head
+	bw.CurrentFeeds = []string{"traffic_bw", "nms_events"}
+	if f, _ := BuildJams([]PoliceJamRow{bw}, []string{"nms_events"}, nil, false, time.Hour); !f.Current || f.RVWD ||
+		!slices.Equal(f.Families, []string{"nms_events", "bkg_gvisys"}) {
+		t.Errorf("a current source not asked is credited: %+v", f)
+	}
+	if f, _ := BuildJams([]PoliceJamRow{bw}, JamPoliceFamilies, nil, false, time.Hour); !f.RVWD {
+		t.Errorf("the asked note source %+v", f)
+	}
+	if f, _ := BuildJams([]PoliceJamRow{bw}, []string{"traffic_bw"}, nil, false, time.Hour); f.Current {
+		t.Errorf("the relay current but not asked %+v", f)
+	}
+	unplaced := bw
+	unplaced.PlaceID = nil
+	if f, _ := BuildJams([]PoliceJamRow{unplaced}, JamPoliceFamilies, nil, false, time.Hour); slices.Contains(f.Families, "bkg_gvisys") || f.Cities[0].PlaceID != nil {
+		t.Errorf("the gazetteer credited without a place %+v", f)
+	}
 	head.CurrentFeeds = []string{"traffic_bw"}
-	if f, seen := BuildJams([]PoliceJamRow{head}, nil, true, time.Hour); f.Current || len(f.Cities) != 0 || !seen.At.IsZero() {
+	if f, seen := BuildJams([]PoliceJamRow{head}, JamPoliceFamilies, nil, true, time.Hour); f.Current || len(f.Cities) != 0 || !seen.At.IsZero() {
 		t.Errorf("not current %+v", f)
 	}
-	if f, _ := BuildJams(nil, nil, true, time.Hour); f.Current {
+	if f, _ := BuildJams(nil, nil, nil, true, time.Hour); f.Current {
 		t.Error("current without a read")
 	}
 }

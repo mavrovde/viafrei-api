@@ -6,6 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
 	"github.com/mavrovde/viafrei-api/internal/domain/now"
 )
 
@@ -35,12 +36,8 @@ var nowReportsRelation = `with road as (
          null::int                   as delay_s,
          e.last_seen_at              as last_seen_at,
          null::jsonb                 as detail,
-         case when $6::boolean then coalesce(
-           jsonb_path_query_first(dp.p, '$.headerInformation.headerInformationExtension.EventName."#text"') #>> '{}',
-           jsonb_path_query_first(dp.p, '$.situationRecord.generalPublicComment ? (@.commentType."#text" == "locationDescriptor").comment.values.value."#text"') #>> '{}',
-           jsonb_path_query_first(dp.p, '$.situationRecord.groupOfLocations.**.roadName.values.value."#text"') #>> '{}'
-         ) end as place_text,
-         case when $6::boolean then jsonb_path_query_first(dp.p, '$.situationRecord.generalPublicComment ? (!exists(@.commentType) || @.commentType."#text" == "description").comment.values.value."#text"') #>> '{}' end as detail_text,
+         null::text as place_text,
+         null::text as detail_text,
          case when e.event_type = 'abnormalTraffic' then (
     jsonb_path_exists(dp.p, '$.situationRecord[*] ? (@.abnormalTrafficType[*]."#text" like_regex "^(stationaryTraffic|queuingTraffic|slowTraffic|heavyTraffic)$" && @.validity[*].validityStatus[*]."#text" == "active")')
     and not (coalesce(jsonb_path_query_first(dp.p, '$.situationRecord.generalPublicComment ? (!exists(@.commentType) || @.commentType."#text" == "description").comment.values.value."#text"') #>> '{}', '') ~* '(besteht nicht mehr|beseitigt|geräumt|wieder (frei|offen|in Betrieb|in Kraft|befahrbar|verfügbar|planmäßig)|normalisiert|aufgehoben|beendet|nicht mehr zu rechnen|kein Zeitverlust mehr|keine Verkehrsbehinderung mehr|störungsfreier Verkehr|gebessert|verbessert|repariert)' and coalesce(jsonb_path_query_first(dp.p, '$.situationRecord.generalPublicComment ? (!exists(@.commentType) || @.commentType."#text" == "description").comment.values.value."#text"') #>> '{}', '') !~* '(stau|stockend|zähfließend|dichter verkehr)')
@@ -49,58 +46,13 @@ var nowReportsRelation = `with road as (
          from (select jsonb_path_query_first(dp.p, '$.situationVersionTime."#text"') #>> '{}' as vt) x),
       e.first_seen_at) >= $1::timestamptz - make_interval(secs => 21600)) end as jam_record,
          case when e.event_type = 'abnormalTraffic' then coalesce(jsonb_path_query_first(dp.p, '$.situationRecord.generalPublicComment ? (!exists(@.commentType) || @.commentType."#text" == "description").comment.values.value."#text"') #>> '{}', '') ~* '(baustelle|bauarbeiten|arbeitsstelle|sanierung|instandsetzung|baumaßnahme|baumassnahme)' end as works_text,
-         case when $6::boolean and e.event_type = 'reroutingManagement' then (select string_agg(v.n, ', ' order by v.o) from (
-             select r.j #>> '{}' as n, min(r.o) as o
-               from jsonb_path_query(dp.p, '$.situationRecord[*] ? (@."@xsi:type" == "ReroutingManagement").alternativeRoute.**.roadNumber."#text"') with ordinality as r(j, o)
-              group by 1
-           ) v) end as detour_via,
-         case when $6::boolean and e.event_type = 'reroutingManagement' then jsonb_path_exists(dp.p, '$.situationRecord[*] ? (@."@xsi:type" == "ReroutingManagement" && exists(@.forVehiclesWithCharacteristicsOf))') end as detour_vehicles,
+         null::text as detour_via,
+         null::boolean as detour_vehicles,
          (case when e.feed_key in ('sperrinfosys_sn') then dp.p ->> 'twinOf' when e.feed_key in ('viz_berlin', 'roadworks_mv_planned', 'ald_14d', 'roadworks_akd', 'roadworks_he_gesammelt', 'traffic_nrw', 'traffic_nrw_einzel', 'traffic_hamburg') then (select o.publication_id from road_event_twins l join (select * from road_events where deleted_at is null) o on o.id = l.origin_id and o.closed_at is null and coalesce(o.confidentiality, 'noRestriction') = 'noRestriction' where l.twin_id = e.id) end) as twin_of,
-         case when $6::boolean then (coalesce(e.entry_static, jsonb_build_object(
-    'pri', coalesce(jsonb_path_query_first(dp.p, '$.situationRecord[0].groupOfLocations.**.alertCMethod4PrimaryPointLocation.alertCLocation.specificLocation."#text"'),
-                    jsonb_path_query_first(dp.p, '$.situationRecord[0].groupOfLocations.**.alertCMethod2PrimaryPointLocation.alertCLocation.specificLocation."#text"')),
-    'sec', coalesce(jsonb_path_query_first(dp.p, '$.situationRecord[0].groupOfLocations.**.alertCMethod4SecondaryPointLocation.alertCLocation.specificLocation."#text"'),
-                    jsonb_path_query_first(dp.p, '$.situationRecord[0].groupOfLocations.**.alertCMethod2SecondaryPointLocation.alertCLocation.specificLocation."#text"')),
-    'senses', jsonb_path_query_array(dp.p, '$.situationRecord[*].groupOfLocations.**.alertCDirectionCoded."#text"'),
-    'works', jsonb_path_query_first(dp.p, '$.situationRecord[0].generalPublicComment ? (@.commentExtension.commentExtended.commentType2."#text" == "roadworksType").comment.values.value."#text"'),
-    'line', jsonb_path_query_first(dp.p, '$.situationRecord[0].groupOfLocations.**.gmlLineString.posList."#text"')
-  )) || coalesce((
-    select jsonb_build_object('restricted', x.lanes_restricted, 'total', x.lanes_total, 'inuse', x.lanes_in_use, 'width', x.residual_width,
-                              'closed', x.closed_lanes, 'shoulder', x.hard_shoulder, 'speed', x.speed_limit, 'mgmt', x.mgmt_now, 'sensesNow', x.senses_now)
-      from (select f.*, (count(*) over ())::int as phases_now,
-           jsonb_agg(f.mgmt) over () as mgmt_now, jsonb_agg(f.senses) over () as senses_now
-      from (
-        select s.n, case when s.ps ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T' then (s.ps)::timestamptz end as phase_start, case when s.pe ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T' then (s.pe)::timestamptz end as phase_end,
-               s.lr as lanes_restricted, s.lt as lanes_total, s.lu as lanes_in_use, s.rw as residual_width,
-               s.hs as hard_shoulder, s.sl as speed_limit, s.cl as closed_lanes, s.mg as mgmt, s.se as senses
-          from jsonb_to_recordset(e.entry_records) as s(n bigint, ps text, pe text, lr text, lt text, lu int, rw text, hs text, sl text, cl jsonb, mg jsonb, se jsonb)
-        union all
-        select r.n,
-               case when r.rec -> 'validity' -> 0 -> 'validityTimeSpecification' -> 0 -> 'overallStartTime' -> 0 ->> '#text' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T' then (r.rec -> 'validity' -> 0 -> 'validityTimeSpecification' -> 0 -> 'overallStartTime' -> 0 ->> '#text')::timestamptz end as phase_start,
-               case when r.rec -> 'validity' -> 0 -> 'validityTimeSpecification' -> 0 -> 'overallEndTime' -> 0 ->> '#text' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}T' then (r.rec -> 'validity' -> 0 -> 'validityTimeSpecification' -> 0 -> 'overallEndTime' -> 0 ->> '#text')::timestamptz end as phase_end,
-               r.rec -> 'impact' -> 0 -> 'numberOfLanesRestricted' -> 0 ->> '#text' as lanes_restricted,
-               r.rec -> 'impact' -> 0 -> 'originalNumberOfLanes' -> 0 ->> '#text' as lanes_total,
-               nullif((select count(*) from jsonb_path_query(r.rec, '$.impact[0].impactExtension[0].impactExtended[0].laneRestriction[*].lane."#text"') l(v)
-                        where l.v #>> '{}' ~ '^lane[0-9]+$'), 0)::int as lanes_in_use,
-               r.rec -> 'impact' -> 0 -> 'residualRoadWidth' -> 0 ->> '#text' as residual_width,
-               r.rec -> 'impact' -> 0 -> 'impactExtension' -> 0 -> 'impactExtended' -> 0 -> 'hardShoulderStatus' -> 0 ->> '#text' as hard_shoulder,
-               r.rec -> 'operatorActionExtension' -> 0 -> 'operatorActionExtended' -> 0 -> 'mainSpeedLimit' -> 0 ->> '#text' as speed_limit,
-               jsonb_path_query_array(r.rec, '$.impact.**.closedLanes."#text"') as closed_lanes,
-               jsonb_path_query_array(r.rec, '$.roadOrCarriagewayOrLaneManagementType."#text"') as mgmt,
-               jsonb_path_query_array(r.rec, '$.groupOfLocations.**.alertCDirectionCoded."#text"') as senses
-          from jsonb_array_elements(case when e.entry_records is not null then '[]'::jsonb when jsonb_typeof(dp.p -> 'situationRecord') = 'array' then dp.p -> 'situationRecord' else '[]'::jsonb end) with ordinality as r(rec, n)
-      ) f
-     where (f.phase_start is null or f.phase_start <= $1::timestamptz)
-       and (f.phase_end   is null or f.phase_end   >= $1::timestamptz)
-     order by case when f.lanes_in_use is null and case when f.residual_width ~ '^[0-9]+([.][0-9]+)?$' then (f.residual_width)::numeric end = 0 then case when f.lanes_total ~ '^[0-9]+([.][0-9]+)?$' then (f.lanes_total)::numeric end
-                   when f.lanes_in_use is not null then case when f.lanes_total ~ '^[0-9]+([.][0-9]+)?$' then (f.lanes_total)::numeric end - f.lanes_in_use end desc nulls last,
-              case when f.lanes_restricted ~ '^[0-9]+([.][0-9]+)?$' then (f.lanes_restricted)::numeric end desc nulls last,
-              f.n
-     limit 1) x
-  ), '{}'::jsonb)) end as entry_facts
+         null::jsonb as entry_facts
     from (select * from road_events where deleted_at is null) e
    cross join lateral (
-     select case when $6::boolean and jsonb_typeof(e.payload) = 'object' then e.payload || '{}'::jsonb else e.payload end as p
+     select e.payload as p
      offset 0) dp
    where e.closed_at is null
      and e.feed_key = any((` + ruledFamilies("$2::text[]") + `)::text[])
@@ -204,7 +156,7 @@ autobahn as (
          case when k.payload ->> 'startTimestamp' ~ '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}'
               then (k.payload ->> 'startTimestamp')::timestamptz end as since,
          until, delay_s, last_seen_at,
-         case when $6::boolean and jsonb_typeof(k.payload->'description') = 'array' then k.payload->'description' end as detail,
+         null::jsonb as detail,
          null::text as place_text,
          null::text as detail_text,
          null::boolean as jam_record,
@@ -238,13 +190,12 @@ select u.*,
 // its cadences; and the road operator's items of its sweeps at most $3
 // seconds old, one per site, inside the validity their description states.
 // A start after $1 is not in force. At most $4 rows, the two halves
-// interleaved so neither can push the other out. $6 asks the place cards'
-// detail, which this read never does.
+// interleaved so neither can push the other out.
 var nowReports = named("api_now_reports", `
 select origin, source, source_id, source_key, event_type, abnormal_traffic_type, title, subtitle, road,
        referent_from, referent_to, extent, lon::float8, lat::float8, since, until, delay_s::int, last_seen_at, jam_record, works_text
 from (`+nowReportsRelation+`
-) r`, "timestamptz", "text[]", "int", "int", "float8", "boolean")
+) r`, "timestamptz", "text[]", "int", "int", "float8")
 
 // nowReportPlaces are the nearest named junction of each report's road to
 // its point within $4 metres ($1 longitudes, $2 latitudes, $3 roads, in
@@ -264,17 +215,19 @@ select q.ord::int, j.name, j.source_id, round(j.dist_m)::int, g.loaded
  order by q.ord`, "float8[]", "float8[]", "text[]", "float8")
 
 // nowJunctions are the named junctions of the motorways $1, as the
-// location-code list gives them, each road's in code order.
+// location-code list gives them when the families $2 hold it under the
+// source rules, each road's in code order.
 var nowJunctions = named("api_now_junctions", `
 select t.road_number, coalesce(t.junction_no, ''), btrim(t.name), coalesce(t.stcd, 0)::int
   from tmc_locations t
  where t.cid = 58 and t.tabcd = 1 and t.tcd = 1 and t.road_number = any($1::text[]) and coalesce(btrim(t.name), '') <> ''
- order by t.road_number, t.lcd`, "text[]")
+   and '`+catalogue.ExitRegisterFamily+`' = any((`+ruledFamilies("$2::text[]")+`)::text[])
+ order by t.road_number, t.lcd`, "text[]", "text[]")
 
 // NowReports reads the reports in force at at of the families.
 func (s *Store) NowReports(ctx context.Context, families []string, at time.Time) ([]now.ReportRow, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]now.ReportRow, error) {
-		rows, _ := run(ctx, tx, nowReports, at, families, now.ReportsAutobahnFreshS, now.ReportRows, float64(now.ReportsCheckedIntervals), false)
+		rows, _ := run(ctx, tx, nowReports, at, families, now.ReportsAutobahnFreshS, now.ReportRows, float64(now.ReportsCheckedIntervals))
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (now.ReportRow, error) {
 			var x now.ReportRow
 			err := r.Scan(&x.Origin, &x.Source, &x.SourceID, &x.SourceKey, &x.EventType, &x.AbnormalTrafficType, &x.Title, &x.Subtitle, &x.Road,
@@ -302,9 +255,9 @@ func (s *Store) NowReportPlaces(ctx context.Context, events []now.Event) ([]now.
 }
 
 // NowJunctions reads the named junctions of the motorways.
-func (s *Store) NowJunctions(ctx context.Context, roads []string) ([]now.Junction, error) {
+func (s *Store) NowJunctions(ctx context.Context, roads, families []string) ([]now.Junction, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]now.Junction, error) {
-		rows, _ := run(ctx, tx, nowJunctions, roads)
+		rows, _ := run(ctx, tx, nowJunctions, roads, families)
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (now.Junction, error) {
 			var x now.Junction
 			err := r.Scan(&x.Road, &x.No, &x.Name, &x.Subtype)

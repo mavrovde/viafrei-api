@@ -152,7 +152,7 @@ type ReportsTile struct {
 // NowJamCity is one city's jam count.
 type NowJamCity struct {
 	Key     string  `json:"key" doc:"berlin, hamburg, muenchen, koeln, frankfurt, duesseldorf, stuttgart, leipzig, dortmund, essen."`
-	PlaceID *string `json:"placeId" nullable:"true" doc:"The city's place, whose page its name links to; null when the gazetteer holds none."`
+	PlaceID *string `json:"placeId" nullable:"true" doc:"The city's place, whose page its name links to; null when the gazetteer holds none or its terms do not give it to the key."`
 	Count   int     `json:"count" doc:"The jams reported within the radius of the city's point: one jam can count in two cities."`
 }
 

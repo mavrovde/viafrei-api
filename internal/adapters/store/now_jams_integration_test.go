@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/now"
 )
 
 // jamPayload is a police message's record: a jam of kind, active by the
@@ -53,7 +54,7 @@ func TestNowReadsTheJamsAroundTheCities(t *testing.T) {
 		        (now() - interval '1 minute', 'A100', 'closure', 'c1', 'A100 | Kaiserdamm', 'Nord -> Süd',
 		         st_setsrid(st_makepoint(13.31, 52.51), 4326)::geography, 'autobahn', null, null)`)
 	ctx := access.WithAudience(bounded(t), access.AudienceOwn)
-	rows, err := st.NowJamsPolice(ctx, []string{"nms_events"}, time.Now())
+	rows, err := st.NowJamsPolice(ctx, []string{"nms_events"}, []string{"bkg_gvisys"}, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,5 +86,65 @@ func TestNowReadsTheJamsAroundTheCities(t *testing.T) {
 	}
 	if len(mw) != 10 || !slices.Equal(ids, []string{"w1"}) {
 		t.Errorf("warnings %v of %+v", ids, mw)
+	}
+}
+
+// TestJamsKeepTheSourceRules: the relay's, the road operator's and the
+// gazetteer's families each answer the jams tile while their source rule
+// gives them to the key: an own-audience family to its own audience only,
+// a withheld one to nobody; the gazetteer withheld alone leaves the jams
+// counted and names no place.
+func TestJamsKeepTheSourceRules(t *testing.T) {
+	st, cp := private(t,
+		`insert into public.feed_catalog (feed_key, provider, display_name, licence_id, cadence_s)
+		 select 'nms_events', 'p', 'nms_events', (select licence_id from public.feed_catalog limit 1), 300
+		 on conflict (feed_key) do update set cadence_s = 300, closed_at = null`,
+		`insert into control.feed_state (ledger, key, last_success_at, last_changed_at, updated_at) values ('feed', 'nms_events', now(), now(), now())
+		 on conflict (ledger, key) do update set last_success_at = excluded.last_success_at`,
+		`insert into public.gazetteer_places (kind, name, name_norm, source_id, external_id, admin_code, geom)
+		 values ('city', 'Testberlin', 'testberlin', 'bkg_gvisys', 'p-11000000', '11000000', vf_test.point(null))`,
+		policeJam("j1", "13.41", jamPayload("queuingTraffic", "active", "A100 2 km Stau")),
+		`insert into public.autobahn_events (observed_at, road, kind, ext_id, title, subtitle, geom, source, abnormal_traffic_type, delay_s)
+		 values (now() - interval '1 minute', 'A100', 'warning', 'w1', 'A100 | Dreieck Funkturm - Kaiserdamm', 'Nord -> Süd',
+		         st_setsrid(st_makepoint(13.3, 52.51), 4326)::geography, 'autobahn', 'QUEUING_TRAFFIC', 600)`)
+	at := time.Now()
+	type seen struct {
+		current, jam, place, warning bool
+	}
+	read := func(aud access.Audience) seen {
+		t.Helper()
+		ctx := access.WithAudience(bounded(t), aud)
+		rows, err := st.NowJamsPolice(ctx, []string{"nms_events"}, []string{"bkg_gvisys"}, at)
+		if err != nil || len(rows) != 10 {
+			t.Fatalf("%+v %v", rows, err)
+		}
+		mw, err := st.NowJamsMotorway(ctx, []string{"autobahn"}, at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return seen{current: slices.Contains(rows[0].CurrentFeeds, "nms_events"), jam: rows[0].Family != nil, place: rows[0].PlaceID != nil,
+			warning: slices.ContainsFunc(mw, func(r now.MotorwayJamRow) bool { return r.Family != nil })}
+	}
+	all, none := seen{true, true, true, true}, seen{}
+	if got := read(access.AudiencePublic); got != all {
+		t.Fatalf("before any rule %+v", got)
+	}
+	if rows, err := st.NowJamsPolice(access.WithAudience(bounded(t), access.AudienceOwn), []string{"nms_events"}, nil, at); err != nil || rows[0].PlaceID != nil {
+		t.Errorf("a place without the gazetteer asked %+v %v", rows, err)
+	}
+	plantRule(t, cp, -2, "^bkg_gvisys$", "public", "withhold")
+	if got := read(access.AudienceOwn); got != (seen{true, true, false, true}) {
+		t.Errorf("the gazetteer withheld %+v", got)
+	}
+	plantRule(t, cp, -3, "^(nms_events|autobahn|bkg_gvisys)$", "own", "open")
+	if got := read(access.AudiencePublic); got != none {
+		t.Errorf("own-audience families read by the public %+v", got)
+	}
+	if got := read(access.AudienceOwn); got != all {
+		t.Errorf("own-audience families read by their audience %+v", got)
+	}
+	plantRule(t, cp, -4, "^(nms_events|autobahn|bkg_gvisys)$", "public", "withhold")
+	if got := read(access.AudienceOwn); got != none {
+		t.Errorf("withheld families %+v", got)
 	}
 }

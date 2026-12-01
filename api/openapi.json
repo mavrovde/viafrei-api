@@ -6643,7 +6643,7 @@
             "type": "string"
           },
           "placeId": {
-            "description": "The city's place, whose page its name links to; null when the gazetteer holds none.",
+            "description": "The city's place, whose page its name links to; null when the gazetteer holds none or its terms do not give it to the key.",
             "type": [
               "string",
               "null"

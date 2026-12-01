@@ -22,8 +22,8 @@ func (f *nowFake) NowReportPlaces(_ context.Context, events []live.Event) ([]liv
 	return f.near, f.nearErr
 }
 
-func (f *nowFake) NowJunctions(_ context.Context, roads []string) ([]live.Junction, error) {
-	f.junctionRoads = roads
+func (f *nowFake) NowJunctions(_ context.Context, roads, families []string) ([]live.Junction, error) {
+	f.junctionRoads, f.junctionFamilies = roads, families
 	return f.junctions, f.junctionErr
 }
 
@@ -60,7 +60,7 @@ func TestReportsTileRanksAndPlacesTheReports(t *testing.T) {
 	}
 	r := a.Tiles[0]
 	if r.Outcome != live.OutcomeOK || len(r.Reports.Items) != 2 || !slices.Equal(f.reportFamilies, []string{"autobahn", "nms_events"}) ||
-		!slices.Equal(r.Sources, []string{"autobahn", "bast_lcl"}) || !slices.Equal(f.junctionRoads, []string{"A3", "A1"}) ||
+		!slices.Equal(r.Sources, []string{"autobahn", "bast_lcl"}) || !slices.Equal(f.junctionRoads, []string{"A3", "A1"}) || !slices.Equal(f.junctionFamilies, []string{"bast_lcl"}) ||
 		r.Seen.StaleAfter != 30*time.Minute || !r.Seen.At.Equal(now.Add(-time.Minute)) || f.placesAsked != 2 {
 		t.Fatalf("tile %+v families %v roads %v", r, f.reportFamilies, f.junctionRoads)
 	}

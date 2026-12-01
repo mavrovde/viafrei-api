@@ -16,7 +16,7 @@ const autobahnRawResolved = `cross join lateral (select autobahn_raw_resolve(e.r
 
 // nowJamsPolice are the police jam messages within $5 metres of each city
 // ($1 longitudes, $2 latitudes, in the tile's order; $9 their municipality
-// keys, whose gazetteer place each row names), as the current site
+// keys, whose place of the gazetteers $10 each row names), as the current site
 // renderer reads them: of the sources $3 checked within $7 of their
 // cadences at $4 (answered as the current ones, with their newest check),
 // open, publishable and in force at $4, a jam record active by the
@@ -33,7 +33,7 @@ with cur as (
        and (f.checked_at >= $4::timestamptz - make_interval(secs => $7::float8 * f.cadence_s) or (f.paused and f.checked_at is not null))
   )
   select c.ord::int as city, cur.keys as current_feeds, cur.checked_at,
-         (select g.id::text from gazetteer_places g where g.kind = 'city' and g.source_id = 'bkg_gvisys' and g.closed_at is null and g.admin_code = ($9::text[])[c.ord] order by g.id limit 1) as place_id,
+         (select g.id::text from gazetteer_places g where g.kind = 'city' and g.source_id = any((`+ruledFamilies("$10::text[]")+`)::text[]) and g.closed_at is null and g.admin_code = ($9::text[])[c.ord] order by g.id limit 1) as place_id,
          j.feed_key, j.publication_id, j.overall_start, j.version_at, j.lat::float8, j.lon::float8, j.distance_m, j.total_rows, j.jam_type, j.length_affected, j.detail_text
     from unnest($1::float8[], $2::float8[]) with ordinality as c(lon, lat, ord)
    cross join cur
@@ -77,11 +77,11 @@ with cur as (
   order by m.distance_m, m.version_at desc, m.publication_id
   limit $6::int
     ) j on true
-   order by c.ord, j.distance_m, j.version_at desc, j.publication_id`, "float8[]", "float8[]", "text[]", "timestamptz", "float8", "int", "float8", "float8", "text[]")
+   order by c.ord, j.distance_m, j.version_at desc, j.publication_id`, "float8[]", "float8[]", "text[]", "timestamptz", "float8", "int", "float8", "float8", "text[]", "text[]")
 
 // nowJamsAutobahn are the road operator's jam warnings within $3 metres of
 // each city ($1 longitudes, $2 latitudes) of the sources $5, at each road's
-// newest sweep of the half hour to $6, in force at $6, the segments of one
+// newest sweep of the $7 seconds to $6, in force at $6, the segments of one
 // site one jam; nearest first, at most $4 a city, each city's whole count
 // beside them. A city without one is one row without a warning.
 //
@@ -92,7 +92,7 @@ select c.ord::int as city, j.feed_key, j.road, j.ext_id, j.title, j.subtitle, j.
     left join lateral (
   with near as materialized (
     select e.road, e.geom from autobahn_events e
-     where e.observed_at > $6::timestamptz - interval '30 minutes' and e.observed_at <= $6::timestamptz and e.geom is not null
+     where e.observed_at > $6::timestamptz - make_interval(secs => $7::int) and e.observed_at <= $6::timestamptz and e.geom is not null
        and e.kind = 'warning' and e.abnormal_traffic_type = any(array['QUEUING_TRAFFIC', 'STATIONARY_TRAFFIC', 'SLOW_TRAFFIC', 'HEAVY_TRAFFIC']::text[])
        and e.geom::geometry && ST_Expand(ST_SetSRID(ST_MakePoint(c.lon, c.lat), 4326), $3::float8 / 60000.0)
   ),
@@ -102,7 +102,7 @@ select c.ord::int as city, j.feed_key, j.road, j.ext_id, j.title, j.subtitle, j.
   ),
   ticks as (
     select a.road, max(a.observed_at) as t from autobahn_events a
-     where a.road in (select road from roads) and a.observed_at > $6::timestamptz - interval '30 minutes' and a.observed_at <= $6::timestamptz
+     where a.road in (select road from roads) and a.observed_at > $6::timestamptz - make_interval(secs => $7::int) and a.observed_at <= $6::timestamptz
      group by a.road
   ),
   m as (
@@ -132,7 +132,7 @@ select c.ord::int as city, j.feed_key, j.road, j.ext_id, j.title, j.subtitle, j.
            ) as starts_at,
            coalesce(rr.raw->>'future', '') = 'true' as future
     offset 0) x where e.derived_future is null) s
-    cross join lateral (select (case when e.derived_site_key is not null and e.road = e.road then e.derived_site_key else md5((jsonb_build_array(
+    cross join lateral (select (case when e.derived_site_key is not null and e.road is not null then e.derived_site_key else md5((jsonb_build_array(
       e.road, e.kind, regexp_replace(e.ext_id, '[.]de[0-9]+$', ''),
       e.title, e.subtitle,
       case when coalesce(btrim(e.title), '') = '' and coalesce(btrim(e.subtitle), '') = '' then e.extent end,
@@ -180,7 +180,7 @@ select c.ord::int as city, j.feed_key, j.road, j.ext_id, j.title, j.subtitle, j.
   order by m.distance_m, m.delay_s desc nulls last, m.ext_id
   limit $4::int
     ) j on true
-   order by c.ord, j.distance_m, j.delay_s desc nulls last, j.ext_id`, "float8[]", "float8[]", "float8", "int", "text[]", "timestamptz")
+   order by c.ord, j.distance_m, j.delay_s desc nulls last, j.ext_id`, "float8[]", "float8[]", "float8", "int", "text[]", "timestamptz", "int")
 
 func jamPoints() (lons, lats []float64, ags []string) {
 	for _, c := range now.JamCities {
@@ -190,12 +190,12 @@ func jamPoints() (lons, lats []float64, ags []string) {
 }
 
 // NowJamsPolice reads the police jam messages around the cities of the
-// police sources families.
-func (s *Store) NowJamsPolice(ctx context.Context, families []string, at time.Time) ([]now.PoliceJamRow, error) {
+// police sources families, each city's place of the gazetteers places.
+func (s *Store) NowJamsPolice(ctx context.Context, families, places []string, at time.Time) ([]now.PoliceJamRow, error) {
 	lons, lats, ags := jamPoints()
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]now.PoliceJamRow, error) {
 		rows, _ := run(ctx, tx, nowJamsPolice, lons, lats, families, at, float64(now.JamRadiusM), now.JamRows,
-			float64(now.JamCheckedIntervals), float64(now.JamSilenceS), ags)
+			float64(now.JamCheckedIntervals), float64(now.JamSilenceS), ags, places)
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (now.PoliceJamRow, error) {
 			var x now.PoliceJamRow
 			var id *string
@@ -217,7 +217,7 @@ func (s *Store) NowJamsPolice(ctx context.Context, families []string, at time.Ti
 func (s *Store) NowJamsMotorway(ctx context.Context, families []string, at time.Time) ([]now.MotorwayJamRow, error) {
 	lons, lats, _ := jamPoints()
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]now.MotorwayJamRow, error) {
-		rows, _ := run(ctx, tx, nowJamsAutobahn, lons, lats, float64(now.JamRadiusM), now.JamRows, families, at)
+		rows, _ := run(ctx, tx, nowJamsAutobahn, lons, lats, float64(now.JamRadiusM), now.JamRows, families, at, now.JamSweepS)
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (now.MotorwayJamRow, error) {
 			var x now.MotorwayJamRow
 			var road, id *string

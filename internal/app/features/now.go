@@ -25,11 +25,12 @@ type Now interface {
 	// NowReportPlaces looks up the nearest named junction of each located
 	// event's road, in the events' order.
 	NowReportPlaces(ctx context.Context, events []now.Event) ([]now.NearRow, error)
-	// NowJunctions reads the named junctions of the motorways.
-	NowJunctions(ctx context.Context, roads []string) ([]now.Junction, error)
+	// NowJunctions reads the named junctions of the motorways, as the
+	// location-code list of the families gives them.
+	NowJunctions(ctx context.Context, roads, families []string) ([]now.Junction, error)
 	// NowJamsPolice reads the police sources' jam messages around the
 	// ten cities at at.
-	NowJamsPolice(ctx context.Context, families []string, at time.Time) ([]now.PoliceJamRow, error)
+	NowJamsPolice(ctx context.Context, families, places []string, at time.Time) ([]now.PoliceJamRow, error)
 	// NowJamsMotorway reads the road operator's jam warnings around the
 	// ten cities at at.
 	NowJamsMotorway(ctx context.Context, families []string, at time.Time) ([]now.MotorwayJamRow, error)
@@ -225,7 +226,7 @@ func (s *Service) nowReports(ctx context.Context, t *NowTile, permitted []string
 				roads = append(roads, *e.Road)
 			}
 		}
-		junctions, err := s.repos.Now.NowJunctions(ctx, roads)
+		junctions, err := s.repos.Now.NowJunctions(ctx, roads, []string{catalogue.ExitRegisterFamily})
 		if t.Outcome = s.readOutcome(err); err != nil {
 			return
 		}
@@ -251,7 +252,8 @@ func (s *Service) nowReports(ctx context.Context, t *NowTile, permitted []string
 func (s *Service) nowJams(ctx context.Context, t *NowTile, permitted []string) {
 	police := slices.DeleteFunc(slices.Clone(permitted), func(f string) bool { return !slices.Contains(now.JamPoliceFamilies, f) })
 	at := s.now()
-	rows, err := s.repos.Now.NowJamsPolice(ctx, police, at)
+	places := slices.DeleteFunc(slices.Clone(permitted), func(f string) bool { return f != now.JamPlacesFamily })
+	rows, err := s.repos.Now.NowJamsPolice(ctx, police, places, at)
 	if t.Outcome = s.readOutcome(err); err != nil {
 		return
 	}
@@ -263,13 +265,10 @@ func (s *Service) nowJams(ctx context.Context, t *NowTile, permitted []string) {
 			return
 		}
 	}
-	f, seen := now.BuildJams(rows, motorway, asked, t.Seen.StaleAfter)
+	f, seen := now.BuildJams(rows, police, motorway, asked, t.Seen.StaleAfter)
 	t.Seen, t.Jams, t.Sources = seen, &f, f.Families
 }
 
-// creditedOf are the families a transit tile with figures credits, in the
-// order the site shows their lines: the realtime reports, the timetable,
-// and the gazetteer when a city it names is shown.
 // slugFamilies are the register families the stations' slugs came from,
 // each once, of those the key may read (the read asks no other; a family
 // outside them is never credited).
@@ -283,6 +282,9 @@ func slugFamilies(rows []now.StationRow, permitted []string) []string {
 	return out
 }
 
+// creditedOf are the families a transit tile with figures credits, in the
+// order the site shows their lines: the realtime reports, the timetable,
+// and the gazetteer when a city it names is shown.
 func creditedOf(permitted []string, cities bool) []string {
 	out := []string{}
 	for _, f := range permitted {

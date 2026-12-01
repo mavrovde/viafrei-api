@@ -26,6 +26,9 @@ const (
 	// JamSilenceS is how long, in seconds, a police jam message may go
 	// without a new version and still be a jam of now.
 	JamSilenceS = 21600
+	// JamSweepS is how old, in seconds, the road operator's newest sweep
+	// of a road may be for its jam warnings to count.
+	JamSweepS = 1800
 	// JamsStaleS is the age, in seconds, past which the newest check of a
 	// jam source is stale.
 	JamsStaleS = 1800
@@ -314,10 +317,16 @@ func orMinus(v *float64) float64 {
 // listed once under its nearest city (longest queue, then the road
 // operator's delay, then nearness), the sources credited (the current
 // police sources, the road operator when asked, the gazetteer of the
-// points), seen at the newest check of a current source.
-func BuildJams(police []PoliceJamRow, motorway []MotorwayJamRow, motorwayAsked bool, staleAfter time.Duration) (JamsFigures, Seen) {
+// points when it names any), seen at the newest check of a current
+// source. A current source counts only when asked is among the police
+// sources the key asked for.
+func BuildJams(police []PoliceJamRow, asked []string, motorway []MotorwayJamRow, motorwayAsked bool, staleAfter time.Duration) (JamsFigures, Seen) {
 	f := JamsFigures{Cities: []JamCityCount{}, Longest: []JamShown{}, Families: []string{}}
-	if len(police) == 0 || !slices.Contains(police[0].CurrentFeeds, NationwideJamFamily) {
+	var current []string
+	if len(police) > 0 {
+		current = slices.DeleteFunc(slices.Clone(police[0].CurrentFeeds), func(s string) bool { return !slices.Contains(asked, s) })
+	}
+	if !slices.Contains(current, NationwideJamFamily) {
 		return f, Seen{StaleAfter: staleAfter}
 	}
 	head := police[0]
@@ -389,12 +398,14 @@ func BuildJams(police []PoliceJamRow, motorway []MotorwayJamRow, motorwayAsked b
 	for _, n := range ranked[:min(len(ranked), JamCandidates)] {
 		f.Longest = append(f.Longest, JamShown{City: n.city, Line: n.line})
 	}
-	f.Families = slices.Clone(head.CurrentFeeds)
+	f.Families = current
 	slices.Sort(f.Families)
 	if motorwayAsked {
 		f.Families = append(f.Families, JamMotorwayFamily)
 	}
-	f.Families = append(f.Families, JamPlacesFamily)
-	f.RVWD = slices.Contains(head.CurrentFeeds, JamRVWDFamily)
+	if slices.ContainsFunc(f.Cities, func(c JamCityCount) bool { return c.PlaceID != nil }) {
+		f.Families = append(f.Families, JamPlacesFamily)
+	}
+	f.RVWD = slices.Contains(current, JamRVWDFamily)
 	return f, seenAt(head.CheckedAt, staleAfter)
 }

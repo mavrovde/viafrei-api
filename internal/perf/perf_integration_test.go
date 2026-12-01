@@ -9,6 +9,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -30,6 +31,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/auth"
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/app/health"
+	"github.com/mavrovde/viafrei-api/internal/app/opsstats"
 	"github.com/mavrovde/viafrei-api/internal/buildinfo"
 	"github.com/mavrovde/viafrei-api/internal/dbcontract"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
@@ -221,6 +223,8 @@ type rig struct {
 	key     auth.Principal
 	own     auth.Principal
 	refresh features.Refreshes
+	// stats are the plan statistics, sampled twice before any request.
+	stats   *opsstats.Keeper
 	now     time.Time
 	targets map[string][]string
 }
@@ -266,7 +270,7 @@ func open(t *testing.T) *rig {
 	r.key = auth.Principal{Key: access.Record{
 		ID: "benchmarkk", Environment: access.Live, ExpiresAt: r.now.Add(24 * time.Hour),
 		Plan: access.Plan{Name: "benchmark", UseClass: "commercial", Tier: "standard", Sources: sources,
-			Scopes: []access.Scope{"places", "energy", "parking", "roads", "weather", "rules", "transit", "accessibility"}},
+			Scopes: []access.Scope{"places", "energy", "parking", "roads", "weather", "rules", "transit", "accessibility", access.ScopeOps}},
 	}}
 	// The own key (ViaFrei's own audience) asks what only an own key may:
 	// a refresh, and a fuel station's page (the fuel family is own-only).
@@ -428,7 +432,40 @@ func open(t *testing.T) *rig {
 	r.targets["pressure"] = []string{"/v1/pressure"}
 	r.targets["affected"] = []string{"/v1/affected-stations?limit=5", "/v1/affected-stations?limit=20"}
 	r.refreshes(ctx, t, conn)
+	r.statements(ctx, t, conn)
 	return r
+}
+
+// statements explains the named statements and samples their statistics
+// twice, as the service does from its start, so listStatementStats answers
+// a window. It reads over a pool of its own: its explains are not the
+// requests' statements, which the capture keeps. The service's role is
+// granted the statistics, as the operation needs the database to grant it.
+func (r *rig) statements(ctx context.Context, t *testing.T, conn *pgx.Conn) {
+	t.Helper()
+	if _, err := conn.Exec(ctx, "grant execute on function public.pg_stat_statements(boolean) to api_reader"); err != nil {
+		t.Fatal(err)
+	}
+	pc, err := store.PoolConfig(r.cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool, err := pgxpool.NewWithConfig(ctx, pc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	set := wire.OpsSettings(r.cfg)
+	set.SampleInterval = time.Second
+	r.stats = opsstats.New(set, store.New(pool, r.cfg), nil, slog.Default())
+	if err := r.stats.ExplainAll(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := r.stats.Sample(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 // refreshes wires the refresh store and the own key, and asks each subject
@@ -496,7 +533,7 @@ func (r *rig) handler(t *testing.T, cached bool) http.Handler {
 	deps := httpapi.Deps{
 		Config: &cfg, Build: buildinfo.Info{Version: "bench", Commit: "bench"}, ContractVersion: dbcontract.ContractVersion, Now: now,
 		Readiness: health.NewChecker(r.st, expected, cfg.Health.ReadyTimeout),
-		Auth:      keyAuth{r.key, r.own}, Sources: r.st, Versions: r.st,
+		Auth:      keyAuth{r.key, r.own}, Sources: r.st, Versions: r.st, Statements: r.stats,
 		Features: features.New(features.Repositories{Register: r.st, Charging: r.st, Parking: r.st, Places: r.st, Resolver: r.st, Roads: r.st, Weather: r.st, Rules: r.st, Transit: r.st, Fuel: r.st, Hydrogen: r.st, Speed: r.st, Sharing: r.st, Addresses: r.st, Pois: r.st, Locations: r.st, Disruptions: r.st, Nearby: r.st, Lorry: r.st, Catalogue: r.st, National: r.st, Affected: r.st, Coverage: r.st, States: r.st, TrainBoards: r.st, Bays: r.st}, wire.FeatureSettings(&cfg), now).WithRefreshes(r.refresh),
 	}
 	h, err := httpapi.NewHandler(deps)
@@ -527,6 +564,8 @@ func (r *rig) targetsOf(op string) []string {
 		return []string{"/v1/meta"}
 	case "getKey":
 		return []string{"/v1/key"}
+	case "listStatementStats":
+		return []string{"/v1/ops/statements", "/v1/ops/statements?windowS=300"}
 	case "listChargingOptions":
 		return r.targets["/v1/charging-options"]
 	case "listParkingOptions":

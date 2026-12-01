@@ -15,11 +15,12 @@ import (
 // list's family bast_lcl must be permitted, its names name the pages), and
 // it is listed when
 //
-//   - a facility is at it: a parking site of a family the map may draw (the
-//     road operator's rest areas and lorry parks, the national lorry-parking
-//     table, Bosch, Thiersheim, Christophorus), open, unrestricted, filed
+//   - a facility is at it: a parking site of a permitted family whose
+//     licence the map may draw (any but a share-alike one), open,
+//     unrestricted, not one for bicycles or sharing by its name, filed
 //     under the motorway or within 1 500 m of one of its location points,
-//     whose nearest named junction of that motorway (within 15 km) it is; or
+//     whose nearest named junction of that motorway (within 15 km) it is
+//     (a city's park and ride or car park counts as a rest area does); or
 //   - its LAST-SEEN DAY is today or yesterday (Europe/Berlin, at $2): a day
 //     sees a junction when that day's closing reading of the motorway (the
 //     newest sweep of each of the road operator's closure and roadworks
@@ -27,6 +28,13 @@ import (
 //     site there that has begun (not announced as future, its stated start
 //     not after the sweep), placed at the named junction nearest its point
 //     within 15 km.
+//
+// A motorway crossing or fork joining two or more motorways (their class 1
+// crossing and fork points paired by the same name within 3 km, or within
+// 200 m whatever their names, the pairs' connected sets) is one junction:
+// listed once, at the point of its lowest-numbered motorway (the lowest
+// code on a tie), with or without a reason there, and never at its other
+// points, whatever they hold.
 //
 // A jam is never a reason: it comes and goes within minutes. The last-seen
 // day replaces a held memory: a page listed for a reason seen in yesterday's
@@ -37,7 +45,7 @@ import (
 //
 //nolint:misspell // materialized is the SQL keyword
 var catalogueExits = named("api_catalogue_exits", `
-with j as materialized (
+with recursive j as materialized (
   select t.road_number as road, t.lcd, coalesce(t.junction_no, '') as no, btrim(t.name) as name
     from tmc_locations t
    where t.cid = 58 and t.tabcd = 1 and t.tcd = 1 and t.road_number ~ '^A[1-9][0-9]{0,2}$' and coalesce(btrim(t.name), '') <> ''
@@ -78,16 +86,39 @@ fac as materialized (
                         order by t.geom <-> st_pointonsurface(f.geom::geometry)::geography limit 1) x
    where f.closed_at is null and f.deleted_at is null and f.source_feed = any($1::text[])
      and coalesce(f.confidentiality, 'noRestriction') = 'noRestriction'
-     and f.attribution_id in ('autobahn', 'mobilithek_truckpark_static_geonutzv', 'mobilithek_park_bosch_static', 'mobilithek_park_bosch_dyn',
-                              'mobilithek_park_thiersheim_static', 'mobilithek_park_christophorus')),
+     and coalesce(f.name, '') !~* '(fahrrad|\mrad(park|station|garage|abstell)|\mbike|\mvelo\M|jelbi|sharing)'
+     and not exists (select 1 from contract_sources k
+                      where k.source_ref = f.attribution_id and k.licence_code ~* '(BY-SA|ODbL|Open Database License)')),
 r as (
   select l.road, l.lcd, l.family, l.since from live l
   union all
-  select f.road, f.lcd, f.family, null::timestamptz from fac f)
-select j.road, j.no, j.name, max(r.since) as since, array_agg(distinct r.family order by r.family) as families
+  select f.road, f.lcd, f.family, null::timestamptz from fac f),
+ixp as materialized (
+  select t.road_number || '|' || t.lcd as k, t.road_number as road, t.lcd, t.name as lcl_name, coalesce(btrim(t.name), '') <> '' as named, t.geom
+    from tmc_locations t
+   where t.cid = 58 and t.tabcd = 1 and t.tcd = 1 and t.stcd in (1, 2) and t.road_number ~ '^A[1-9][0-9]{0,2}$'
+     and 'bast_lcl' = any($1::text[])),
+ixe as materialized (
+  select a.k as a, b.road_number || '|' || b.lcd as b
+    from ixp a
+    join tmc_locations b on b.cid = 58 and b.tabcd = 1 and b.tcd = 1 and b.stcd in (1, 2) and b.road_number ~ '^A[1-9][0-9]{0,2}$'
+     and b.road_number <> a.road and st_dwithin(b.geom, a.geom, 3000) and (b.name = a.lcl_name or st_dwithin(b.geom, a.geom, 200))),
+ixr as (
+  select n.a, n.a as b from (select distinct e.a from ixe e) n
+  union
+  select x.a, e.b from ixr x join ixe e on e.a = x.b),
+ixc as materialized (
+  select x.a as k, (array_agg(p.k order by substr(p.road, 2)::int, p.lcd))[1] as canon, count(distinct p.road) as roads
+    from ixr x
+    join ixp p on p.k = x.b and p.named
+   group by x.a)
+select j.road, j.no, j.name, max(r.since) as since,
+       coalesce(array_agg(distinct r.family order by r.family) filter (where r.family is not null), '{}') as families
   from j
-  join r on r.road = j.road and r.lcd = j.lcd
- group by j.road, j.lcd, j.no, j.name
+  left join r on r.road = j.road and r.lcd = j.lcd
+  left join ixc x on x.k = j.road || '|' || j.lcd and x.roads >= 2
+ group by j.road, j.lcd, j.no, j.name, x.canon
+having (x.canon is null and count(r.family) > 0) or x.canon = j.road || '|' || j.lcd
  order by j.road, j.lcd`, "text[]", "timestamptz")
 
 // catalogueExitsPage is one page of the listed exit pages; the location-code

@@ -12,26 +12,56 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
 )
 
-// exitEvent is a road operator's row on the A98 at Berlin midnight today
+// exitNow is the instant the exits test reads at: noon in Berlin, so the
+// day it falls on never turns during the test.
+var exitNow = func() time.Time {
+	berlin, _ := time.LoadLocation("Europe/Berlin")
+	y, m, d := time.Now().In(berlin).Date()
+	return time.Date(y, m, d, 12, 0, 0, 0, berlin)
+}()
+
+// exitEvent is a road operator's row on road at Berlin midnight of exitNow
 // plus at (negative: before it), at longitude lon.
 func exitEvent(at, kind, id, lon, future string) string {
+	return exitEventOn("A98", at, kind, id, lon, future)
+}
+
+func exitEventOn(road, at, kind, id, lon, future string) string {
+	midnight := exitNow.Add(-12 * time.Hour).UTC().Format(time.RFC3339)
 	return `insert into public.autobahn_events (observed_at, road, kind, ext_id, title, subtitle, geom, source, derived_future)
-	 values ((date_trunc('day', now() at time zone 'Europe/Berlin') at time zone 'Europe/Berlin') + interval '` + at + `', 'A98', '` + kind + `', '` + id + `',
+	 values ('` + midnight + `'::timestamptz + interval '` + at + `', '` + road + `', '` + kind + `', '` + id + `',
 	         't', 's', st_setsrid(st_makepoint(` + lon + `, 47.5), 4326)::geography, 'autobahn', ` + future + `)`
 }
 
 // exitJunction is a location-code point of the A98 at longitude lon.
 func exitJunction(lcd, no, name, lon string) string {
-	return `(58, 1, ` + lcd + `, '22.0', 'P', 1, 3, 'A98', ` + no + `, '` + name + `', vf_test.point(st_setsrid(st_makepoint(` + lon + `, 47.5), 4326)))`
+	return exitPoint("A98", "3", lcd, no, name, lon)
+}
+
+// exitPoint is a location-code point of road, of subtype stcd (1 a
+// motorway crossing, 2 a motorway fork, 3 an exit), at longitude lon.
+func exitPoint(road, stcd, lcd, no, name, lon string) string {
+	return `(58, 1, ` + lcd + `, '22.0', 'P', 1, ` + stcd + `, '` + road + `', ` + no + `, '` + name + `', vf_test.point(st_setsrid(st_makepoint(` + lon + `, 47.5), 4326)))`
+}
+
+// exitPark is a parking facility id of family at longitude lon, named name.
+func exitPark(id, family, name, lon string) string {
+	return `insert into public.parking_facilities (id, source_feed, external_id, kind, name, road, geom, attribution_id, first_seen_at, updated_at)
+	 overriding system value values (` + id + `, '` + family + `', 'p-` + id + `', 'park_and_ride', '` + name + `', null,
+	 st_setsrid(st_makepoint(` + lon + `, 47.501), 4326), '` + family + `', now(), now())`
 }
 
 // TestExitsAreListedByTheirLastSeenDay: on one motorway, a junction with a
 // begun closure in today's reading, one with a roadworks site seen only in
 // yesterday's closing reading, one with a lorry park filed under the
-// motorway, are listed; one with only a site announced for later, one with
-// a site last seen the day before yesterday, one with only a jam, and an
-// unnamed junction are not. Without the location-code list nothing is
-// named; without the road operator's families its rows list nothing.
+// motorway, one with a city's park and ride near the road, are listed; one
+// with only a site announced for later, one with a site last seen the day
+// before yesterday, one with only a jam or a bicycle park, and an unnamed
+// junction are not. A motorway crossing joining two motorways is listed
+// once, at the lower-numbered motorway's point, with or without a reason
+// there; the other motorway's point is not, even with a begun closure.
+// Without the location-code list nothing is named; without the road
+// operator's families its rows list nothing.
 func TestExitsAreListedByTheirLastSeenDay(t *testing.T) {
 	st, _ := private(t,
 		`insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, junction_no, name, geom) values `+
@@ -40,7 +70,13 @@ func TestExitsAreListedByTheirLastSeenDay(t *testing.T) {
 				exitJunction("980003", "'3'", "Rheinfelden", "7.80"), exitJunction("980004", "'4'", "Schwörstadt", "7.90"),
 				exitJunction("980005", "'5'", "Bad Säckingen", "8.00"), exitJunction("980006", "'6'", "Murg", "8.10"),
 				exitJunction("980007", "null", "", "8.20"),
+				exitPoint("A98", "1", "980008", "'8'", "Hochrhein", "8.30"), exitPoint("A99", "1", "990008", "'9'", "Hochrhein", "8.301"),
 			}, ", "),
+		// a begun closure at the crossing's A99 point
+		exitEventOn("A99", "1 minute", "closure", "y8", "8.302", "false"),
+		// a city's park and ride near 4, a bicycle park near 6
+		exitPark("980004", "vrr_park_ride", "P+R Schwörstadt", "7.902"),
+		exitPark("980006", "vrr_park_ride", "Fahrradparkhaus Murg", "8.102"),
 		// today: a begun closure at 1, a site announced for later at 4, a jam at 6
 		exitEvent("1 minute", "closure", "x1", "7.601", "false"),
 		exitEvent("1 minute", "roadworks", "x4", "7.901", "true"),
@@ -56,7 +92,7 @@ func TestExitsAreListedByTheirLastSeenDay(t *testing.T) {
 	read := func(q catalogue.Query, families ...string) catalogue.Page {
 		t.Helper()
 		q.Kind = catalogue.Exits
-		p, err := st.Catalogue(ctx, q, families, time.Now())
+		p, err := st.Catalogue(ctx, q, families, exitNow)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -71,17 +107,24 @@ func TestExitsAreListedByTheirLastSeenDay(t *testing.T) {
 		}
 		return out
 	}
-	p := read(catalogue.Query{Limit: 500}, "autobahn", "bast_lcl")
-	if got, want := onA98(p), []string{"a98/exit-1-weil-am-rhein", "a98/exit-2-loerrach-sued", "a98/exit-3-rheinfelden"}; !slices.Equal(got, want) {
+	p := read(catalogue.Query{Limit: 500}, "autobahn", "bast_lcl", "vrr_park_ride")
+	if got, want := onA98(p), []string{"a98/exit-1-weil-am-rhein", "a98/exit-2-loerrach-sued", "a98/exit-3-rheinfelden",
+		"a98/exit-4-schwoerstadt", "a98/exit-8-hochrhein"}; !slices.Equal(got, want) {
 		t.Errorf("listed %v, want %v", got, want)
 	}
-	if !slices.Equal(p.Families, []string{"autobahn", "bast_lcl"}) || p.Total != len(p.Items) {
+	if slices.ContainsFunc(p.Items, func(e catalogue.Entry) bool { return strings.HasPrefix(e.Slug, "a99/") }) {
+		t.Errorf("the crossing's other point is listed: %v", p.Items)
+	}
+	if got := onA98(read(catalogue.Query{Limit: 500}, "autobahn", "bast_lcl")); slices.Contains(got, "a98/exit-4-schwoerstadt") {
+		t.Errorf("a park and ride of a family not permitted: %v", got)
+	}
+	if !slices.Equal(p.Families, []string{"autobahn", "bast_lcl", "vrr_park_ride"}) || p.Total != len(p.Items) {
 		t.Errorf("families %v total %d of %d", p.Families, p.Total, len(p.Items))
 	}
 	if p := read(catalogue.Query{Limit: 500}, "autobahn"); p.Total != 0 || len(p.Families) != 0 {
 		t.Errorf("without the location-code list: %+v", p)
 	}
-	if got := onA98(read(catalogue.Query{Limit: 500}, "truckpark_static", "bast_lcl")); len(got) != 0 {
+	if got := onA98(read(catalogue.Query{Limit: 500}, "truckpark_static", "bast_lcl")); !slices.Equal(got, []string{"a98/exit-8-hochrhein"}) {
 		t.Errorf("without the road operator's families: %v", got)
 	}
 	second := read(catalogue.Query{Limit: 1, Offset: 1}, "autobahn", "bast_lcl")

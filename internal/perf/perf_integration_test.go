@@ -456,6 +456,10 @@ func (r *rig) statements(ctx context.Context, t *testing.T, conn *pgx.Conn) {
 	}
 	t.Cleanup(pool.Close)
 	set := wire.OpsSettings(r.cfg)
+	// A positive interval switches the statistics on: Window answers ErrOff
+	// (404 feature-disabled) at zero. The keeper is never started, so the
+	// value only enables it; the two samples below are taken by hand.
+	set.SampleInterval = time.Second
 	r.stats = opsstats.New(set, store.New(pool, r.cfg), nil, slog.Default())
 	if err := r.stats.ExplainAll(ctx); err != nil {
 		t.Fatal(err)

@@ -144,6 +144,50 @@ front of storage. See [rate limits](rate-limits.md).
 Exit status: 0 done, 1 refused by the store, 2 a usage or input error, 78 a
 configuration error.
 
+### Scopes
+
+A plan's `-scopes` are any of `places`, `roads`, `energy`, `parking`,
+`transit`, `accessibility`, `weather`, `rules` and `history` (the feature
+families), `site` (the site's own reads: a whole page's data and the page
+lists of its sitemaps) and `ops` (the service's own operational figures).
+`site` and `ops` grant no source family: what a key receives is always its
+plan's `-sources` under the licence gate above.
+
+## The site's key
+
+The site reads the API with a key of its own, on a plan of its own, under
+the same licence gate as any other key; it has no other way in (every
+operation that answers data needs a key). The code knows no site key: the
+key, its plan and its quota are access-store data, so changing them is a
+`keys plan` or `keys move`, which reaches every instance within
+`auth.revocation_propagation`, never a build.
+
+```sh
+viafrei-api keys plan  -name site -use-class consumer -tier critical \
+                       -scopes places,roads,energy,parking,transit,accessibility,weather,rules,site \
+                       -sources <the families the site shows> \
+                       -rate R -burst B -quota-day D -actor ops
+viafrei-api keys issue -plan site -label "ViaFrei web" -contact ops@example.test -audience own -actor ops
+```
+
+Its quota is the plan's own, counted per key: a used-up MCP key leaves the
+site's quota intact, and the reverse. The one value to tune is
+`-quota-day`, set from a counted estimate:
+
+    D = pages a day × API requests a page × 2 (headroom)
+
+where pages a day is the busiest day the edge served and API requests a
+page the site's reads for its heaviest page type after its own cache. `-rate`
+and `-burst` follow the same count per second at the edge's busiest second.
+The month quota stays 0 (none), so the day quota is the only quota value.
+At exactly the quota the next request is refused `429 quota-exceeded` with
+`Retry-After` until the day's reset in `quota.reset_tz`.
+
+Under load the site's key and the MCP server's share the storage permits
+(see [rate limits](rate-limits.md), gate 4): on the critical tier each may
+hold `tiers.critical.per_key_inflight` permits, so size it to let both hold
+their share of `db.pool_max` at once.
+
 ## The owner console
 
 The same key lifecycle runs in a browser: the owner console, a small

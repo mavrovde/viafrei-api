@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -89,6 +90,23 @@ func TestEveryKeyedOperationDeclaresAtMostOneScope(t *testing.T) {
 	for _, op := range operations() {
 		if op.scope != "" && !op.keyed {
 			t.Errorf("%s declares a scope but needs no key", op.id)
+		}
+	}
+}
+
+// TestEveryDataOperationNeedsAKey: the site and every other caller reach
+// data through a key only (issue 335). The operations without a key are the
+// service's own probes, which answer no data of any source; a new keyless
+// operation fails here until it is named.
+func TestEveryDataOperationNeedsAKey(t *testing.T) {
+	req.Covers(t, "SEC-001")
+	probes := []string{"getHealth", "getReadiness", "getMeta", "getPressure"}
+	for _, op := range operations() {
+		if !op.keyed && !slices.Contains(probes, op.id) {
+			t.Errorf("%s answers without a key", op.id)
+		}
+		if op.scope != "" && !slices.Contains(access.Scopes, op.scope) {
+			t.Errorf("%s needs the scope %q, which no plan can hold", op.id, op.scope)
 		}
 	}
 }

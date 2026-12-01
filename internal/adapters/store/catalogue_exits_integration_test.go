@@ -4,6 +4,7 @@ package store_test
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -150,5 +151,92 @@ func TestExitsAreListedByTheirLastSeenDay(t *testing.T) {
 	plantRule(t, cp, 1, "^bast_lcl$", "public", "withhold")
 	if p := readAs(t, st, access.AudienceOwn, catalogue.Exits, fams, exitNow); p.Total != 0 || len(p.Families) != 0 {
 		t.Errorf("a withheld location-code list: %+v", p)
+	}
+}
+
+// exitRegister is a register row of the source id, of the licence label,
+// share-alike by the register's own word when sa.
+func exitRegister(id, label string, sa bool) string {
+	return `insert into public.source_register (source_id, attribution_text, source_url, licence_label, share_alike, share_alike_database,
+	                                    use_classes, consumer_answers_only, no_redistribution, register_version)
+	 values ('` + id + `', 'Test', 'https://example.org/` + id + `', '` + label + `', ` + strconv.FormatBool(sa) + `, false,
+	         array['consumer', 'non_commercial', 'commercial'], false, false, current_date)`
+}
+
+// exitParkOf is a parking facility id of family whose row names the
+// attribution source, at longitude lon.
+func exitParkOf(id, family, attribution, lon string) string {
+	return `insert into public.parking_facilities (id, source_feed, external_id, kind, name, road, geom, attribution_id, first_seen_at, updated_at)
+	 overriding system value values (` + id + `, '` + family + `', 'p-` + id + `', 'park_and_ride', 'P+R ` + id + `', null,
+	 st_setsrid(st_makepoint(` + lon + `, 47.501), 4326), '` + attribution + `', now(), now())`
+}
+
+// TestExitFacilitiesKeepTheRegistersLicence: a facility lists its junction
+// only when its family is registered, its licence not pending and not
+// share-alike by the register's predicate (the register's own word or the
+// licence code), and its row's attribution source, when registered, not
+// share-alike either.
+func TestExitFacilitiesKeepTheRegistersLicence(t *testing.T) {
+	st, _ := private(t,
+		exitRegister("vfr_open", "CC BY 4.0", false), exitRegister("vfr_sa", "CC BY-SA 4.0", false),
+		exitRegister("vfr_odbl", "ODbL 1.0", false), exitRegister("vfr_regsa", "Custom terms", true),
+		exitRegister("vfr_pend", "pending review", false),
+		`insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, junction_no, name, geom) values `+
+			strings.Join([]string{
+				exitPoint("A88", "3", "880001", "'1'", "Eins", "12.00"), exitPoint("A88", "3", "880002", "'2'", "Zwei", "12.10"),
+				exitPoint("A88", "3", "880003", "'3'", "Drei", "12.20"), exitPoint("A88", "3", "880004", "'4'", "Vier", "12.30"),
+				exitPoint("A88", "3", "880005", "'5'", "Fuenf", "12.40"), exitPoint("A88", "3", "880006", "'6'", "Sechs", "12.50"),
+				exitPoint("A88", "3", "880007", "'7'", "Sieben", "12.60"),
+			}, ", "),
+		exitParkOf("880001", "vfr_sa", "vfr_sa", "12.001"),
+		exitParkOf("880002", "vfr_open", "vfr_sa", "12.101"),
+		exitParkOf("880003", "vfr_regsa", "vfr_regsa", "12.201"),
+		exitParkOf("880004", "vfr_pend", "vfr_pend", "12.301"),
+		exitParkOf("880005", "vfr_unregistered", "vfr_unregistered", "12.401"),
+		exitParkOf("880006", "vfr_odbl", "vfr_odbl", "12.501"),
+		exitParkOf("880007", "vfr_open", "vfr_open", "12.601"))
+	fams := []string{"bast_lcl", "vfr_open", "vfr_sa", "vfr_odbl", "vfr_regsa", "vfr_pend", "vfr_unregistered"}
+	var got []string
+	for _, e := range readAs(t, st, access.AudienceOwn, catalogue.Exits, fams, exitNow).Items {
+		if strings.HasPrefix(e.Slug, "a88/") {
+			got = append(got, e.Slug)
+		}
+	}
+	if !slices.Equal(got, []string{"a88/exit-7-sieben"}) {
+		t.Errorf("listed %v, want only the open facility's junction", got)
+	}
+}
+
+// TestExitCrossingsPairByNameOrNearness: crossing points of three
+// motorways, two paired by their same name within 3 km and two by being
+// within 200 m whatever their names, are one junction at the lowest
+// motorway's point; points without a name are never paired by their empty
+// names, so two named crossings joined only through two unnamed points
+// stay two junctions, each listed for its own reason (a facility near).
+func TestExitCrossingsPairByNameOrNearness(t *testing.T) {
+	st, _ := private(t,
+		exitRegister("vfr_open", "CC BY 4.0", false),
+		exitParkOf("810001", "vfr_open", "vfr_open", "11.000"),
+		`insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, junction_no, name, geom) values `+
+			strings.Join([]string{
+				// the chain: A84 and A85 by name (750 m), A85 and A86 by nearness (110 m)
+				exitPoint("A84", "1", "840001", "'1'", "Kreuz Nord", "10.000"),
+				exitPoint("A85", "1", "850001", "'1'", "Kreuz Nord", "10.010"),
+				exitPoint("A86", "2", "860001", "'1'", "Dreieck Sued", "10.0115"),
+				// two named crossings, each near an unnamed point; the unnamed points 1 km apart
+				exitPoint("A81", "1", "810001", "'1'", "Alpha", "11.000"),
+				exitPoint("A82", "1", "820001", "null", "", "11.001"),
+				exitPoint("A83", "1", "830001", "null", "", "11.015"),
+				exitPoint("A80", "1", "800001", "'1'", "Beta", "11.016"),
+			}, ", "))
+	var got []string
+	for _, e := range readAs(t, st, access.AudienceOwn, catalogue.Exits, []string{"bast_lcl", "vfr_open"}, exitNow).Items {
+		if r, _, _ := strings.Cut(e.Slug, "/"); slices.Contains([]string{"a80", "a81", "a82", "a83", "a84", "a85", "a86"}, r) {
+			got = append(got, e.Slug)
+		}
+	}
+	slices.Sort(got)
+	if want := []string{"a80/exit-1-beta", "a81/exit-1-alpha", "a84/exit-1-kreuz-nord"}; !slices.Equal(got, want) {
+		t.Errorf("listed %v, want %v", got, want)
 	}
 }

@@ -16,7 +16,9 @@ import (
 // it is listed when
 //
 //   - a facility is at it: a parking site of a permitted family whose
-//     licence the map may draw (any but a share-alike one), open,
+//     licence the map may draw (registered, not pending and not
+//     share-alike by the register's predicate, nor its row's own
+//     attribution source when that is registered), open,
 //     unrestricted, not one for bicycles or sharing by its name, filed
 //     under the motorway or within 1 500 m of one of its location points,
 //     whose nearest named junction of that motorway (within 15 km) it is
@@ -30,8 +32,9 @@ import (
 //     within 15 km.
 //
 // A motorway crossing or fork joining two or more motorways (their class 1
-// crossing and fork points paired by the same name within 3 km, or within
-// 200 m whatever their names, the pairs' connected sets) is one junction:
+// crossing and fork points paired by the same non-empty name within 3 km,
+// or within 200 m whatever their names, the pairs' connected sets) is one
+// junction:
 // listed once, at the point of its lowest-numbered motorway (the lowest
 // code on a tie), with or without a reason there, and never at its other
 // points, whatever they hold.
@@ -87,8 +90,10 @@ fac as materialized (
    where f.closed_at is null and f.deleted_at is null and f.source_feed = any((`+ruledFamilies("$1::text[]")+`)::text[])
      and coalesce(f.confidentiality, 'noRestriction') = 'noRestriction'
      and coalesce(f.name, '') !~* '(fahrrad|\mrad(park|station|garage|abstell)|\mbike|\mvelo\M|jelbi|sharing)'
-     and not exists (select 1 from contract_sources k
-                      where k.source_ref = f.attribution_id and k.licence_code ~* '(BY-SA|ODbL|Open Database License)')),
+     and exists (select 1 from contract_sources k left join source_register g on g.source_id = k.register_id
+                  where k.source_ref = f.source_feed and coalesce(k.licence_code, '') !~* '^pending' and not `+shareAlike("k", "g")+`)
+     and not exists (select 1 from contract_sources k left join source_register g on g.source_id = k.register_id
+                      where k.source_ref = f.attribution_id and (coalesce(k.licence_code, '') ~* '^pending' or `+shareAlike("k", "g")+`))),
 r as (
   select l.road, l.lcd, l.family, l.since from live l
   union all
@@ -102,7 +107,7 @@ ixe as materialized (
   select a.k as a, b.road_number || '|' || b.lcd as b
     from ixp a
     join tmc_locations b on b.cid = 58 and b.tabcd = 1 and b.tcd = 1 and b.stcd in (1, 2) and b.road_number ~ '^A[1-9][0-9]{0,2}$'
-     and b.road_number <> a.road and st_dwithin(b.geom, a.geom, 3000) and (b.name = a.lcl_name or st_dwithin(b.geom, a.geom, 200))),
+     and b.road_number <> a.road and st_dwithin(b.geom, a.geom, 3000) and ((a.named and btrim(b.name) = btrim(a.lcl_name)) or st_dwithin(b.geom, a.geom, 200))),
 ixr as (
   select n.a, n.a as b from (select distinct e.a from ixe e) n
   union

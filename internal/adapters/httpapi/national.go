@@ -44,7 +44,7 @@ type FacilitySummary struct {
 
 // AreaPunctuality is one area's punctuality now.
 type AreaPunctuality struct {
-	Level        string   `json:"level" doc:"The area's level: state (a Land) or district (a kreisfreie Stadt or Kreis). Open enumeration."`
+	Level        string   `json:"level" enum:"all,land,city,kreis" doc:"The area's level: all (Germany, each trip counted once), land (a Land, code its two-digit key), city (a city, code its key) or kreis (a kreisfreie Stadt or Kreis, code its five-digit key). Open enumeration; treat an unknown value as an area of its own."`
 	Code         string   `json:"code" doc:"The area's official key."`
 	Name         *string  `json:"name" nullable:"true"`
 	Trips        int      `json:"trips" doc:"Trips observed."`

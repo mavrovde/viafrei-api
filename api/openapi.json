@@ -268,7 +268,13 @@
             ]
           },
           "level": {
-            "description": "The area's level: state (a Land) or district (a kreisfreie Stadt or Kreis). Open enumeration.",
+            "description": "The area's level: all (Germany, each trip counted once), land (a Land, code its two-digit key), city (a city, code its key) or kreis (a kreisfreie Stadt or Kreis, code its five-digit key). Open enumeration; treat an unknown value as an area of its own.",
+            "enum": [
+              "all",
+              "land",
+              "city",
+              "kreis"
+            ],
             "type": "string"
           },
           "medianDelayS": {

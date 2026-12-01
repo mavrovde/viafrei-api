@@ -139,7 +139,7 @@ func TestNationalSummarySortsTheSections(t *testing.T) {
 		{Section: national.SectionCharging, Key: "c", Family: "c", N: 2, M: &two},
 		{Section: national.SectionParking, Key: "truck", Family: "p", N: 7},
 		{Section: national.SectionFacilities, Key: "elevator/inactive", Family: "t", N: 2, M: &two},
-		{Section: national.SectionPunctuality, Key: "state:09", Name: &name, Family: "t", N: 40, M: &late, Mid: &delay},
+		{Section: national.SectionPunctuality, Key: "land:09", Name: &name, Family: "t", N: 40, M: &late, Mid: &delay},
 		{Section: national.SectionWarnings, Key: "2", Family: "w", N: 6, M: &two},
 		{Section: "other", Key: "x", Family: "x"},
 	}, Meta: features.Answer[struct{}]{Families: []provenance.Family{fresh}, At: fixedNow}}
@@ -156,7 +156,7 @@ func TestNationalSummarySortsTheSections(t *testing.T) {
 	fac := data["facilities"].([]any)[0].(map[string]any)
 	pun := data["punctuality"].([]any)[0].(map[string]any)
 	fuel := data["fuel"].([]any)[0].(map[string]any)
-	if fac["kind"] != "elevator" || fac["state"] != "inactive" || pun["level"] != "state" || pun["code"] != "09" || pun["late"] != 5.0 || fuel["cheapestEur"] != 1.599 {
+	if fac["kind"] != "elevator" || fac["state"] != "inactive" || pun["level"] != "land" || pun["code"] != "09" || pun["late"] != 5.0 || fuel["cheapestEur"] != 1.599 {
 		t.Errorf("fields: %v %v %v", fac, pun, fuel)
 	}
 	f.objects.national = features.NationalAnswer{Rows: []national.Row{{Section: national.SectionFuel, Key: "e5", Family: "f"}, {Section: national.SectionCharging, Family: "c"}}, Meta: f.objects.national.Meta}

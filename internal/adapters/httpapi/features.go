@@ -14,6 +14,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	refs "github.com/mavrovde/viafrei-api/internal/domain/catalogue"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
@@ -65,6 +66,7 @@ type Features interface {
 	Location(ctx context.Context, key access.Record, q places.LocationQuery) (features.LocationAnswer, error)
 	National(ctx context.Context, key access.Record, fuelWindow time.Duration) (features.NationalAnswer, error)
 	AffectedStations(ctx context.Context, key access.Record, limit int) ([]transit.Affected, features.Answer[struct{}], error)
+	CataloguePage(ctx context.Context, key access.Record, q refs.Query) (refs.Page, features.Answer[struct{}], error)
 	StateWarnings(ctx context.Context, key access.Record, land string) ([]weather.StateWarning, features.Answer[struct{}], error)
 	StateAlerts(ctx context.Context, key access.Record, land string, limit int) (features.StateAlertsAnswer, error)
 	PlacesCoverage(ctx context.Context, key access.Record) (places.Coverage, features.Answer[struct{}], error)

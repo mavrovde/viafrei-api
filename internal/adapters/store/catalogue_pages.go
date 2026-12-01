@@ -1,0 +1,292 @@
+package store
+
+import (
+	"context"
+	"slices"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
+)
+
+// The catalogue's reads: the pages of one kind, as the site's sitemaps and
+// its counts list them, each statement on the platform's tables.
+
+// catalogueStations are the station pages (the platform's station index):
+// every open register row ($1 its families) with a page slug, by its
+// current slug (the newest assigned), with the instant its record last
+// changed. A timetable station whose page exists only because an
+// underground OpenStreetMap station decided it is listed only when $1
+// holds that match's family. One row with the total and no page when the
+// page $2, $3 asks lies past the end.
+//
+//nolint:misspell // materialized is the SQL keyword
+var catalogueStations = namedOpaque("api_catalogue_stations", `
+with s as materialized (
+  select g.slug, s.updated_at, s.source_id,
+         (s.source_id = 'delfi_static' and s.ifopt is not null
+          and exists (select 1 from station_metro_osm m where m.dhid = s.ifopt and m.decisive)) osm
+  from db_stations s
+  join lateral (select g.slug from station_slugs g where g.station_no = s.station_no order by g.assigned_at desc, g.slug limit 1) g on true
+  where s.closed_at is null and s.source_id = any($1::text[])),
+k as materialized (select s.slug, s.updated_at, s.source_id, s.osm from s where not s.osm or 'osm_underground_stations' = any($1::text[])),
+p as (select k.slug, k.updated_at, k.source_id, k.osm from k order by k.slug collate "C" limit $2::int4 offset $3::int4)
+select t.n, p.slug, p.updated_at, p.source_id, coalesce(p.osm, false)
+from (select count(*)::int n from k) t
+left join p on true
+order by p.slug collate "C"`, "text[]", "int4", "int4")
+
+// cataloguePlaces are the place pages: the open Gemeinden of the BKG
+// gazetteer with at least 10,000 people, the 3,000 largest (the site's
+// place index), each by its stored page slug, when $1 holds the gazetteer's
+// family. A Gemeinde without a stored slug has no page.
+//
+//nolint:misspell // materialized is the SQL keyword
+var cataloguePlaces = namedOpaque("api_catalogue_places", `
+with g as materialized (
+  select g.admin_code
+  from gazetteer_places g
+  where `+keyedGemeinde+` and g.geom is not null and g.population >= 10000 and 'bkg_gvisys' = any($1::text[])
+  order by g.population desc, g.admin_code
+  limit 3000),
+k as materialized (select s.slug from g join place_slugs s on s.ags = g.admin_code),
+p as (select k.slug from k order by k.slug collate "C" limit $2::int4 offset $3::int4)
+select t.n, p.slug
+from (select count(*)::int n from k) t
+left join p on true
+order by p.slug collate "C"`, "text[]", "int4", "int4")
+
+// catalogueCharging are the charging pages: the newest generation of the
+// platform's charging page list (a place once, in its key order), of the
+// families $1, with the day each site's data last changed; the total is the
+// list's count of those families. Only the list's charging rows are read.
+//
+//nolint:misspell // materialized is the SQL keyword
+var catalogueCharging = namedOpaque("api_catalogue_charging", `
+with h as materialized (select h.generation, h.feed_counts from energy_page_key_heads h where h.kind = 'charging')
+select (select coalesce(sum(x.value::int), 0)::int from h cross join jsonb_each_text(h.feed_counts) x where x.key = any($1::text[])),
+       p.slug, p.day, p.source_feed
+from (select 1) one
+left join lateral (
+  select k.slug, k.day, k.source_feed, k.ord
+  from h join energy_page_keys k on k.kind = 'charging' and k.generation = h.generation
+  where k.source_feed = any($1::text[])
+  order by k.ord
+  limit $2::int4 offset $3::int4) p on true
+order by p.ord`, "text[]", "int4", "int4")
+
+// catalogueRoads are, per road key and family of $1, whether a situation is
+// active at $2 (open, in force, and its family checked within $4 of its
+// cadences), the newest end of an ended one and the newest first sighting
+// up to $2, over the publishable situations open or ended in the last $3
+// days: the inputs of the road page rule (catalogue.RoadIndexable).
+var catalogueRoads = named("api_catalogue_roads", `
+select road_ref_key(e.road_number), e.feed_key,
+       coalesce(bool_or(e.closed_at is null
+               and e.feed_key = any(array(
+                 select f.feed_key from feed_checks f
+                 where f.feed_key = any($1::text[])
+                   and (f.checked_at >= $2::timestamptz - make_interval(secs => $4::float8 * f.cadence_s) or (f.paused and f.checked_at is not null))))
+               and `+roadPageInForce+`), false),
+       max(case when e.closed_at is not null then least(e.closed_at, coalesce(e.overall_end, e.closed_at))
+                when e.overall_end is not null and e.overall_end <= $2::timestamptz then e.overall_end end),
+       max(e.first_seen_at) filter (where e.first_seen_at <= $2::timestamptz)
+from road_events e
+where e.deleted_at is null and e.road_number is not null
+  and e.feed_key = any($1::text[])
+  and coalesce(e.confidentiality, 'noRestriction') = 'noRestriction'
+  and (e.closed_at is null or e.closed_at >= $2::timestamptz - make_interval(days => $3::int4))
+  and (e.overall_end is null or e.overall_end >= $2::timestamptz - make_interval(days => $3::int4))
+group by 1, 2`, "text[]", "timestamptz", "int4", "float8")
+
+// roadPageInForce is the platform's rule of a situation in force at $2,
+// which reads the payload's validity to decide it; it never answers it.
+const roadPageInForce = `road_event_in_force(e.overall_start, e.overall_end, e.payload, e.valid_windows, $2::timestamptz)`
+
+// catalogueStatesTick is the newest motorway summary's tick, when $1 holds
+// the road operator's family: the instant the Land pages' traffic last
+// changed.
+var catalogueStatesTick = namedOpaque("api_catalogue_states_tick", `
+select max(s.tick) from motorway_summary s where 'autobahn' = any($1::text[])`, "text[]")
+
+// roadFreshCadences is how many of its cadences a family may be unchecked
+// and its situations still be active (the platform's freshness factor).
+const roadFreshCadences = 3.0
+
+// Catalogue reads one page of q.Kind's records of the families at now
+// (features.Pages).
+func (s *Store) Catalogue(ctx context.Context, q catalogue.Query, families []string, now time.Time) (catalogue.Page, error) {
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (catalogue.Page, error) {
+		switch q.Kind {
+		case catalogue.Stations:
+			return catalogueStationsPage(ctx, tx, q, families)
+		case catalogue.Places:
+			return cataloguePlacesPage(ctx, tx, q, families)
+		case catalogue.Charging:
+			return catalogueChargingPage(ctx, tx, q, families)
+		case catalogue.Roads:
+			return catalogueRoadsPage(ctx, tx, q, families, now)
+		case catalogue.States:
+			return catalogueStatesPage(ctx, tx, q, families)
+		}
+		return catalogue.Page{}, catalogue.ErrUnknownKind
+	})
+}
+
+func catalogueStationsPage(ctx context.Context, tx pgx.Tx, q catalogue.Query, families []string) (catalogue.Page, error) {
+	var (
+		p      catalogue.Page
+		slug   *string
+		at     *time.Time
+		family *string
+		osm    bool
+	)
+	rows, _ := run(ctx, tx, catalogueStations, families, q.Limit, q.Offset)
+	_, err := pgx.ForEachRow(rows, []any{&p.Total, &slug, &at, &family, &osm}, func() error {
+		if slug == nil {
+			return nil
+		}
+		p.Items = append(p.Items, catalogue.Entry{Slug: *slug, LastModified: at})
+		p.Families = append(p.Families, *family)
+		if osm {
+			p.Families = append(p.Families, "osm_underground_stations")
+		}
+		return nil
+	})
+	return paged(p, q), err
+}
+
+func cataloguePlacesPage(ctx context.Context, tx pgx.Tx, q catalogue.Query, families []string) (catalogue.Page, error) {
+	var (
+		p    catalogue.Page
+		slug *string
+	)
+	rows, _ := run(ctx, tx, cataloguePlaces, families, q.Limit, q.Offset)
+	_, err := pgx.ForEachRow(rows, []any{&p.Total, &slug}, func() error {
+		if slug != nil {
+			p.Items = append(p.Items, catalogue.Entry{Slug: *slug})
+			p.Families = append(p.Families, "bkg_gvisys")
+		}
+		return nil
+	})
+	return paged(p, q), err
+}
+
+func catalogueChargingPage(ctx context.Context, tx pgx.Tx, q catalogue.Query, families []string) (catalogue.Page, error) {
+	var (
+		p                  catalogue.Page
+		slug, day, feedKey *string
+	)
+	rows, _ := run(ctx, tx, catalogueCharging, families, q.Limit, q.Offset)
+	_, err := pgx.ForEachRow(rows, []any{&p.Total, &slug, &day, &feedKey}, func() error {
+		if slug == nil || feedKey == nil {
+			return nil
+		}
+		e := catalogue.Entry{Slug: *slug}
+		if day != nil {
+			if d, err := time.Parse(time.DateOnly, *day); err == nil {
+				e.LastModified = &d
+			}
+		}
+		p.Items = append(p.Items, e)
+		p.Families = append(p.Families, *feedKey)
+		return nil
+	})
+	return paged(p, q), err
+}
+
+func catalogueRoadsPage(ctx context.Context, tx pgx.Tx, q catalogue.Query, families []string, now time.Time) (catalogue.Page, error) {
+	var read []string
+	for _, f := range families {
+		if _, ok := catalogue.RoadPageFeeds[f]; ok {
+			read = append(read, f)
+		}
+	}
+	if len(read) == 0 {
+		return catalogue.Page{Items: []catalogue.Entry{}}, nil
+	}
+	type road struct {
+		indexable bool
+		stamp     time.Time
+		families  []string
+	}
+	floor := now.AddDate(0, 0, -catalogue.RoadRecentDays)
+	byID := map[string]*road{}
+	var (
+		key, family string
+		active      bool
+		ended, seen *time.Time
+	)
+	rows, _ := run(ctx, tx, catalogueRoads, read, now, catalogue.RoadRecentDays, roadFreshCadences)
+	_, err := pgx.ForEachRow(rows, []any{&key, &family, &active, &ended, &seen}, func() error {
+		id, ok := catalogue.RoadPageID(key, catalogue.RoadPageFeeds[family])
+		if !ok {
+			return nil
+		}
+		r := byID[id]
+		if r == nil {
+			r = &road{}
+			byID[id] = r
+		}
+		r.indexable = r.indexable || catalogue.RoadIndexable(active, ended, floor)
+		for _, t := range []*time.Time{seen, ended} {
+			if t != nil && !t.After(now) && t.After(r.stamp) {
+				r.stamp = *t
+			}
+		}
+		r.families = append(r.families, family)
+		key, family, ended, seen = "", "", nil, nil
+		return nil
+	})
+	if err != nil {
+		return catalogue.Page{}, err
+	}
+	var ids []string
+	for id, r := range byID {
+		if r.indexable {
+			ids = append(ids, id)
+		}
+	}
+	slices.Sort(ids)
+	p := catalogue.Page{Total: len(ids)}
+	for _, id := range ids[min(q.Offset, len(ids)):min(q.Offset+q.Limit, len(ids))] {
+		r := byID[id]
+		e := catalogue.Entry{Slug: id}
+		if !r.stamp.IsZero() {
+			at := r.stamp
+			e.LastModified = &at
+		}
+		p.Items = append(p.Items, e)
+		p.Families = append(p.Families, r.families...)
+	}
+	return paged(p, q), nil
+}
+
+func catalogueStatesPage(ctx context.Context, tx pgx.Tx, q catalogue.Query, families []string) (catalogue.Page, error) {
+	var tick *time.Time
+	if err := runRow(ctx, tx, catalogueStatesTick, families).Scan(&tick); err != nil {
+		return catalogue.Page{}, err
+	}
+	all := catalogue.LandSlugs
+	p := catalogue.Page{Total: len(all)}
+	for _, slug := range all[min(q.Offset, len(all)):min(q.Offset+q.Limit, len(all))] {
+		p.Items = append(p.Items, catalogue.Entry{Slug: slug, LastModified: tick})
+	}
+	if tick != nil {
+		p.Families = []string{"autobahn"}
+	}
+	return paged(p, q), nil
+}
+
+// paged sets whether a page follows, the items never nil, and each family
+// once, sorted.
+func paged(p catalogue.Page, q catalogue.Query) catalogue.Page {
+	if p.Items == nil {
+		p.Items = []catalogue.Entry{}
+	}
+	p.HasMore = q.Offset+len(p.Items) < p.Total
+	slices.Sort(p.Families)
+	p.Families = slices.Compact(p.Families)
+	return p
+}

@@ -105,6 +105,7 @@ type Repositories struct {
 	States      States
 	TrainBoards TrainBoards
 	Bays        Bays
+	Pages       Pages
 }
 
 // PlannedWorks are the roads families of planned works an answer over a

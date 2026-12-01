@@ -73,3 +73,14 @@ func registerAt(t *testing.T, id string) {
 		}
 	})
 }
+
+// grantPageLists lets the reader read the place slugs and the energy page
+// lists until the test ends, as the database's next release grants them
+// (the charging list to its charging rows only): the pinned image does not
+// yet.
+func grantPageLists(t *testing.T) {
+	t.Helper()
+	const tables = `place_slugs, energy_page_key_heads, energy_page_keys`
+	change(t, `grant select on `+tables+` to api_reader`)
+	t.Cleanup(func() { change(t, `revoke select on `+tables+` from api_reader`) })
+}

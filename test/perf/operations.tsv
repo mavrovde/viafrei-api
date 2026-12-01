@@ -40,6 +40,7 @@ getPressure	lookup
 listStatementStats	lookup
 getNationalSummary	composed
 listAffectedStations	composed
+listCatalogue	composed
 getPlacesCoverage	composed
 listStateWeatherWarnings	lookup
 listStateServiceAlerts	lookup

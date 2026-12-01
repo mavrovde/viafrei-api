@@ -2,6 +2,7 @@ package httpapi_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/url"
 	"testing"
@@ -17,6 +18,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/adapters/httpapi"
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 )
 
@@ -28,6 +30,8 @@ type objectsFake struct {
 	gotAge   time.Duration
 	national features.NationalAnswer
 	affected []transit.Affected
+	page     catalogue.Page
+	gotPage  catalogue.Query
 	gotLimit int
 	coverage places.Coverage
 }
@@ -179,6 +183,51 @@ func TestNationalSummarySortsTheSections(t *testing.T) {
 func (f *fakeFeatures) AffectedStations(_ context.Context, _ access.Record, limit int) ([]transit.Affected, features.Answer[struct{}], error) {
 	f.objects.gotLimit = limit
 	return f.objects.affected, f.objects.fuelMeta, f.err
+}
+
+func (f *fakeFeatures) CataloguePage(_ context.Context, key access.Record, q catalogue.Query) (catalogue.Page, features.Answer[struct{}], error) {
+	f.objects.gotPage = q
+	if q.Kind == catalogue.Charging && !key.Plan.Has("energy") {
+		return catalogue.Page{}, features.Answer[struct{}]{}, features.ErrScopeDenied
+	}
+	return f.objects.page, f.objects.fuelMeta, f.err
+}
+
+// TestCatalogueListsOneKindByCursor: the page of a kind with its total, a
+// cursor to the next page, null instants kept; an unknown kind, a limit
+// past the most and a cursor that is no number are refused.
+func TestCatalogueListsOneKindByCursor(t *testing.T) {
+	f := everyAnswer()
+	at := fixedNow
+	f.objects.page = catalogue.Page{Total: 3, HasMore: true, Items: []catalogue.Entry{{Slug: "aachen-hbf", LastModified: &at}, {Slug: "koeln-hbf"}}}
+	f.objects.fuelMeta = features.Answer[struct{}]{Families: []provenance.Family{fresh}, At: fixedNow}
+	h := featureHandler(t, config.Defaults(), f, nil)
+	w := do(t, h, http.MethodGet, "/v1/catalogue/stations?limit=2", bearer)
+	if w.Code != http.StatusOK || f.objects.gotPage != (catalogue.Query{Kind: catalogue.Stations, Limit: 2}) {
+		t.Fatalf("status %d query %+v: %s", w.Code, f.objects.gotPage, w.Body)
+	}
+	body := decode(t, w)
+	data := body["data"].(map[string]any)
+	items := data["items"].([]any)
+	if data["kind"] != "stations" || data["total"] != 3.0 || len(items) != 2 || items[0].(map[string]any)["slug"] != "aachen-hbf" ||
+		items[1].(map[string]any)["lastModified"] != nil {
+		t.Errorf("data %v", data)
+	}
+	if p := body["meta"].(map[string]any)["page"].(map[string]any); p["nextCursor"] != "2" || p["hasMore"] != true {
+		t.Errorf("page %v", p)
+	}
+	if do(t, h, http.MethodGet, "/v1/catalogue/stations?cursor=2", bearer); f.objects.gotPage != (catalogue.Query{Kind: catalogue.Stations, Limit: 50000, Offset: 2}) {
+		t.Errorf("cursor %+v", f.objects.gotPage)
+	}
+	for _, path := range []string{"/v1/catalogue/exits", "/v1/catalogue/stations?limit=50001", "/v1/catalogue/stations?cursor=x"} {
+		if w := do(t, h, http.MethodGet, path, bearer); w.Code != http.StatusUnprocessableEntity && w.Code != http.StatusBadRequest {
+			t.Errorf("%s: %d", path, w.Code)
+		}
+	}
+	f.err = errors.New("boom")
+	if w := do(t, h, http.MethodGet, "/v1/catalogue/roads", bearer); w.Code < 500 {
+		t.Errorf("a read error: %d", w.Code)
+	}
 }
 
 func TestAffectedStationsAreRanked(t *testing.T) {

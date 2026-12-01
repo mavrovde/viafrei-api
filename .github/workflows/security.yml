@@ -93,9 +93,14 @@ jobs:
           # matches these entries by name and ignores the version, so the
           # versions are held by scripts/docs-a11y-pins.sh in the CI docs
           # job: an upgrade fails there until this exception is reviewed.
-          # golang.org/x/sys is BSD-3-Clause plus the Go project's patent grant
-          # (LicenseRef-scancode-google-patent-license-golang): a grant, not a
-          # restriction, so it is allowed by name like every Go x/ module.
+          # golang.org/x/sys: the scanner reports its licence as BSD-3-Clause
+          # AND LicenseRef-scancode-google-patent-license-golang (the Go
+          # project's patent grant, a grant and not a restriction). The action
+          # ignores the version, so this allows every x/sys version; the
+          # licenses job (go-licenses, plain allow-list) still checks x/sys's
+          # licence on every run, which keeps this name-only entry narrow.
+          # sonarqube-scan-action: CI-only, never shipped; the version in its
+          # purl is not matched either.
           allow-dependencies-licenses: pkg:npm/pa11y@10.0.0, pkg:npm/pa11y-ci@5.0.0, pkg:githubactions/SonarSource/sonarqube-scan-action@8.4.1, pkg:golang/golang.org/x/sys
           comment-summary-in-pr: on-failure
 

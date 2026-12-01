@@ -97,7 +97,8 @@ func TestTheSitesQuotaIsItsOwn(t *testing.T) {
 	// the site key is refused at exactly its own quota.
 	useUp("the MCP key", mcp)
 	useUp("the site key beside a used-up MCP key", site)
-	// The reverse: a used-up site key leaves an MCP key's quota intact.
+	// The reverse, with a fresh MCP key (the first one is used up): a
+	// used-up site key leaves an MCP key's quota intact.
 	useUp("an MCP key beside a used-up site key", s.ownKeyOn(t, "mcp", quota))
 	refusedForQuota(t, "the used-up site key, still", s.get(t, site.Full))
 }
@@ -124,7 +125,9 @@ func TestTheSiteKeyIsUnderTheLicenceGate(t *testing.T) {
 
 // TestTheSiteKeyNeverLeaves is acceptance criterion 5: the site's key,
 // presented in both headers, answered and refused, appears in no log line,
-// no answer and no usage record; only its public id is recorded.
+// no answer and no usage record; only its public id is recorded. The API
+// has no metrics surface (no exporter, no metric labels), so the
+// criterion's "metric label" part holds with nothing to check.
 func TestTheSiteKeyNeverLeaves(t *testing.T) {
 	req.Covers(t, "SEC-012")
 	s := newLimitedStack(t, 0)
@@ -158,7 +161,13 @@ func TestTheSiteKeyNeverLeaves(t *testing.T) {
 			t.Errorf("the site key reached %s", where)
 		}
 	}
-	if !strings.Contains(s.log.String(), site.ID) && !strings.Contains(fmt.Sprintf("%+v", rows), site.ID) {
-		t.Error("the key's public id is recorded nowhere; the check above proves nothing")
+	// The checks above read a log that holds a line for every request, and
+	// usage records that name the key by its public id (the log names no
+	// key at all), so they read what the requests left behind.
+	if n := strings.Count(s.log.String(), `"path":"/v1/key"`); n != len(answers) {
+		t.Errorf("the log holds %d request lines for %d requests:\n%s", n, len(answers), s.log)
+	}
+	if rows[0].Key != site.ID {
+		t.Errorf("the usage names %q, not the key's public id", rows[0].Key)
 	}
 }

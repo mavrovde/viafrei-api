@@ -115,7 +115,6 @@ transaction.
 viafrei-api keys plan   -name standard -use-class commercial -tier standard -scopes roads,energy -sources src-a,src-b \
                         -rate 10 -burst 20 -quota-day 50000 -quota-month 1000000 -actor ops
 viafrei-api keys issue  -plan standard -label "Example GmbH" -contact ops@example.test -actor ops
-viafrei-api keys issue  -plan site -label "ViaFrei web" -contact ops@example.test -audience own -actor ops
 viafrei-api keys issue  -plan mcp -label "ViaFrei MCP" -contact ops@example.test -audience own -actor ops
 viafrei-api keys rotate -id <keyId> -actor ops          # the old secret stays valid for auth.rotation_overlap
 viafrei-api keys revoke -id <keyId> -reason "leaked" -actor ops
@@ -126,7 +125,9 @@ viafrei-api keys usage  -id <keyId> -hours 24           # usage per hour and ope
 
 An own key's plan names the service a refresh records as its requester:
 `site` and `mcp` are those services' own plans, and any other own plan (a
-development or test key) is recorded as `dev`.
+development or test key) is recorded as `dev`. The site's key is issued as
+[The site's key](#the-sites-key) shows; the MCP server's like it, on plan
+`mcp`.
 
 A key expires after `auth.default_expiry` unless `-expires` is given (at
 most 1 095 days). A key is for the public unless `-audience own` issues it
@@ -148,8 +149,9 @@ configuration error.
 
 A plan's `-scopes` are any of `places`, `roads`, `energy`, `parking`,
 `transit`, `accessibility`, `weather`, `rules` and `history` (the feature
-families), `site` (the site's own reads: a whole page's data and the page
-lists of its sitemaps) and `ops` (the service's own operational figures).
+families), `site` (reserved for the site's page endpoints: a whole page's
+data and the page lists of its sitemaps; no operation requires it yet) and
+`ops` (the service's own operational figures).
 `site` and `ops` grant no source family: what a key receives is always its
 plan's `-sources` under the licence gate above.
 

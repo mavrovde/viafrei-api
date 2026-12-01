@@ -27,9 +27,10 @@ type Peppers struct {
 // Scope is a feature family an operation needs (SEC-020).
 type Scope string
 
-// The two scopes that are not a feature family. ScopeSite is the site's own
-// reads (a whole page's data, the page lists of its sitemaps); ScopeOps is
-// the service's own operational figures. Neither grants a source family:
+// The two scopes that are not a feature family. ScopeSite is reserved for
+// the site's page endpoints (a whole page's data, the page lists of its
+// sitemaps; issue 100 on): no operation requires it yet. ScopeOps is the
+// service's own operational figures. Neither grants a source family:
 // what a key receives is still its plan's sources under the licence gate.
 const (
 	ScopeSite Scope = "site"

@@ -115,7 +115,6 @@ transaction.
 viafrei-api keys plan   -name standard -use-class commercial -tier standard -scopes roads,energy -sources src-a,src-b \
                         -rate 10 -burst 20 -quota-day 50000 -quota-month 1000000 -actor ops
 viafrei-api keys issue  -plan standard -label "Example GmbH" -contact ops@example.test -actor ops
-viafrei-api keys issue  -plan site -label "ViaFrei web" -contact ops@example.test -audience own -actor ops
 viafrei-api keys issue  -plan mcp -label "ViaFrei MCP" -contact ops@example.test -audience own -actor ops
 viafrei-api keys rotate -id <keyId> -actor ops          # the old secret stays valid for auth.rotation_overlap
 viafrei-api keys revoke -id <keyId> -reason "leaked" -actor ops
@@ -126,7 +125,9 @@ viafrei-api keys usage  -id <keyId> -hours 24           # usage per hour and ope
 
 An own key's plan names the service a refresh records as its requester:
 `site` and `mcp` are those services' own plans, and any other own plan (a
-development or test key) is recorded as `dev`.
+development or test key) is recorded as `dev`. The site's key is issued as
+[The site's key](#the-sites-key) shows; the MCP server's like it, on plan
+`mcp`.
 
 A key expires after `auth.default_expiry` unless `-expires` is given (at
 most 1 095 days). A key is for the public unless `-audience own` issues it
@@ -143,6 +144,51 @@ front of storage. See [rate limits](rate-limits.md).
 
 Exit status: 0 done, 1 refused by the store, 2 a usage or input error, 78 a
 configuration error.
+
+### Scopes
+
+A plan's `-scopes` are any of `places`, `roads`, `energy`, `parking`,
+`transit`, `accessibility`, `weather`, `rules` and `history` (the feature
+families), `site` (reserved for the site's page endpoints: a whole page's
+data and the page lists of its sitemaps; no operation requires it yet) and
+`ops` (the service's own operational figures).
+`site` and `ops` grant no source family: what a key receives is always its
+plan's `-sources` under the licence gate above.
+
+## The site's key
+
+The site reads the API with a key of its own, on a plan of its own, under
+the same licence gate as any other key; it has no other way in (every
+operation that answers data needs a key). The code knows no site key: the
+key, its plan and its quota are access-store data, so changing them is a
+`keys plan` or `keys move`, which reaches every instance within
+`auth.revocation_propagation`, never a build.
+
+```sh
+viafrei-api keys plan  -name site -use-class consumer -tier critical \
+                       -scopes places,roads,energy,parking,transit,accessibility,weather,rules,site \
+                       -sources <the families the site shows> \
+                       -rate R -burst B -quota-day D -actor ops
+viafrei-api keys issue -plan site -label "ViaFrei web" -contact ops@example.test -audience own -actor ops
+```
+
+Its quota is the plan's own, counted per key: a used-up MCP key leaves the
+site's quota intact, and the reverse. The one value to tune is
+`-quota-day`, set from a counted estimate:
+
+    D = pages a day × API requests a page × 2 (headroom)
+
+where pages a day is the busiest day the edge served and API requests a
+page the site's reads for its heaviest page type after its own cache. `-rate`
+and `-burst` follow the same count per second at the edge's busiest second.
+The month quota stays 0 (none), so the day quota is the only quota value.
+At exactly the quota the next request is refused `429 quota-exceeded` with
+`Retry-After` until the day's reset in `quota.reset_tz`.
+
+Under load the site's key and the MCP server's share the storage permits
+(see [rate limits](rate-limits.md), gate 4): on the critical tier each may
+hold `tiers.critical.per_key_inflight` permits, so size it to let both hold
+their share of `db.pool_max` at once.
 
 ## The owner console
 

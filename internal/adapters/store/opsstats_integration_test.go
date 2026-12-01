@@ -177,13 +177,22 @@ func TestTheStatementStatisticsAreTheDatabases(t *testing.T) {
 		if len(rep.Rows) != len(plans) {
 			t.Fatalf("%d rows for %d statements", len(rep.Rows), len(plans))
 		}
+		found := false
 		for _, r := range rep.Rows {
 			if r.Plan == nil || r.ExplainError != "" {
 				t.Errorf("%s: no plan (%s)", r.Name, r.ExplainError)
 			}
-			if r.Name == "api_ops_statement_counters" && (!r.Held || r.Delta.Calls != 1) {
-				t.Errorf("the counters' own statement over the window: %+v", r)
+			if r.Name == "api_ops_statement_counters" {
+				found = true
+				if !r.Held || r.Delta.Calls != 1 {
+					t.Errorf("the counters' own statement over the window: %+v", r)
+				}
 			}
+		}
+		// An empty plan set gives 0 rows for 0 statements; the counters'
+		// own row must be there for the window to have been read at all.
+		if !found {
+			t.Fatalf("no api_ops_statement_counters row among %d", len(rep.Rows))
 		}
 	})
 }

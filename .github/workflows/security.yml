@@ -41,13 +41,13 @@ jobs:
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version: "1.27.4" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
-      - uses: github/codeql-action/init@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+      - uses: github/codeql-action/init@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
         with:
           languages: go
           build-mode: manual
           queries: security-extended
       - run: go build ./... && go vet -tags integration ./...
-      - uses: github/codeql-action/analyze@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+      - uses: github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
         with:
           category: /language:go
 
@@ -69,7 +69,7 @@ jobs:
             -c 'git config --global --add safe.directory /repo && gitleaks git /repo --redact --verbose --exit-code 1 --report-format sarif --report-path /tmp/gitleaks.sarif'
       - name: Upload SARIF to code scanning
         if: always() && hashFiles('sarif/gitleaks.sarif') != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
         with:
           sarif_file: sarif/gitleaks.sarif
           category: gitleaks
@@ -93,7 +93,15 @@ jobs:
           # matches these entries by name and ignores the version, so the
           # versions are held by scripts/docs-a11y-pins.sh in the CI docs
           # job: an upgrade fails there until this exception is reviewed.
-          allow-dependencies-licenses: pkg:npm/pa11y@10.0.0, pkg:npm/pa11y-ci@5.0.0, pkg:githubactions/SonarSource/sonarqube-scan-action@8.4.1
+          # golang.org/x/sys: the scanner reports its licence as BSD-3-Clause
+          # AND LicenseRef-scancode-google-patent-license-golang (the Go
+          # project's patent grant, a grant and not a restriction). The action
+          # ignores the version, so this allows every x/sys version; the
+          # licenses job (go-licenses, plain allow-list) still checks x/sys's
+          # licence on every run, which keeps this name-only entry narrow.
+          # sonarqube-scan-action: CI-only, never shipped; the version in its
+          # purl is not matched either.
+          allow-dependencies-licenses: pkg:npm/pa11y@10.0.0, pkg:npm/pa11y-ci@5.0.0, pkg:githubactions/SonarSource/sonarqube-scan-action@8.4.1, pkg:golang/golang.org/x/sys
           comment-summary-in-pr: on-failure
 
   licenses:
@@ -144,7 +152,7 @@ jobs:
           retention-days: 30
       - name: Upload SARIF to code scanning
         if: always() && hashFiles('zap-report/zap.sarif') != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        uses: github/codeql-action/upload-sarif@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
         with:
           sarif_file: zap-report/zap.sarif
           category: zap

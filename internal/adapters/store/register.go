@@ -288,7 +288,7 @@ var sourcesRead = named("api_sources", `
 with `+sourceRows+`
 select s.source_ref, s.domain, s.publisher_name, s.attribution_text, s.licence_code,
        `+licenceURL("s.licence_code")+`,
-       s.licence_code ~* '(BY-SA|ODbL|Open Database License)', s.share_alike_offer_url, s.terms_page
+       s.share_alike_offer_url is not null, s.share_alike_offer_url, s.terms_page
 from src s
 where s.source_ref = any((select $1::text[])::text[]) and s.publisher_name is not null and s.licence_code is not null
 order by s.source_ref`, "text[]")

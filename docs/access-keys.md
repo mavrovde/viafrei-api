@@ -151,7 +151,8 @@ A plan's `-scopes` are any of `places`, `roads`, `energy`, `parking`,
 `transit`, `accessibility`, `weather`, `rules` and `history` (the feature
 families), `site` (reserved for the site's page endpoints: a whole page's
 data and the page lists of its sitemaps; no operation requires it yet) and
-`ops` (the service's own operational figures).
+`ops` (the service's own operational figures: `GET /v1/ops/statements`,
+see [Per-statement plan statistics](performance.md#per-statement-plan-statistics)).
 `site` and `ops` grant no source family: what a key receives is always its
 plan's `-sources` under the licence gate above.
 

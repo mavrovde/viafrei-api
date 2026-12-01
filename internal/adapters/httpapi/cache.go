@@ -521,8 +521,11 @@ func (b *bufferedContext) BodyWriter() io.Writer { return &b.body }
 // cacheable reports whether op is answered through the cache: the data
 // operations, which carry a scope.
 func cacheable(op *huma.Operation) bool {
-	_, ok := op.Metadata[scopeExtension]
-	return ok
+	scope, ok := op.Metadata[scopeExtension]
+	// The ops figures are the service's own, read from memory, and change
+	// with every sample, not with the data's versions: never stored, never
+	// validated (no-store).
+	return ok && scope != access.ScopeOps
 }
 
 // cache is the HTTP cache of the data operations (Performance-and-Caching).

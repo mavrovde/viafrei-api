@@ -56,6 +56,22 @@ var platformlessCases = map[string]func(t *testing.T, ctx context.Context, c *pg
 	"api_area_punctuality_previous": casesOf(`select a.a, ` + platformlessFamilies + ` from (values ('de'), ('08'), ('09'), ('11'), ('none')) a(a)`),
 	"api_location_land_area": casesOf(`select p.lat, p.lon, ` + platformlessFamilies + `
 from (values (52.52::float8, 13.405::float8), (74.5, -19.5), (74.7, -19.7), (47.0, 6.0)) p(lat, lon)`),
+	// The reader's own statements in this database, one run first so there
+	// is one, and an identifier no statement has.
+	"api_ops_statement_counters": func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
+		t.Helper()
+		var ids []int64
+		if _, err := c.Exec(ctx, `select 1`); err != nil {
+			t.Fatal(err)
+		}
+		if err := c.QueryRow(ctx, `select coalesce(array_agg(s.queryid order by s.queryid), '{}') from public.pg_stat_statements(false) s
+ where s.userid = (select oid from pg_catalog.pg_roles where rolname = current_user)
+   and s.dbid = (select oid from pg_catalog.pg_database where datname = current_database())`).Scan(&ids); err != nil {
+			t.Fatal(err)
+		}
+		return [][]any{{ids}, {[]int64{0}}}
+	},
+	"api_ops_relation_bytes": casesOf(`select array['public.stops', 'pg_catalog.pg_class', 'public.none']::text[] union all select '{}'::text[]`),
 	// The road's parking scope over the road list's own arguments, the
 	// gated families ($11) in the limit's place.
 	"api_parking_road_scope": casesOf(`with fam as (select array_agg(distinct f) f from (select source_feed f from public.parking_facilities union select source_feed from public.parking_facilities_bysa
@@ -91,6 +107,10 @@ var platformlessDatabase = map[string]func(t *testing.T) string{
 		_, pdb := private(t, holdingsMigration)
 		return pdb.ReaderURL
 	},
+	// The statement statistics, granted to the reader as the database
+	// release that serves the plan statistics grants them (#340).
+	"api_ops_statement_counters": platformlessCopy(statementStatsGrant),
+	"api_ops_relation_bytes":     platformlessCopy(statementStatsGrant),
 	// The doors of TestAnAddressFoldsOneDoorAndNamesWhatIsMappedAtIt.
 	"api_address_objects":      platformlessCopy(addressObjectsSeed...),
 	"api_address_nearest_door": platformlessCopy(addressObjectsSeed...),
@@ -188,3 +208,8 @@ func TestThePlatformlessStatementsSettleAndAnswerAsEitherPlan(t *testing.T) {
 		}
 	}
 }
+
+// statementStatsGrant lets the reader read the statement statistics, as the
+// database release that serves the plan statistics does (#340): until it is
+// pinned, the tests that read them grant it on a copy of their own.
+const statementStatsGrant = `grant execute on function public.pg_stat_statements(boolean) to api_reader`

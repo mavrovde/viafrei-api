@@ -73,6 +73,9 @@ type Deps struct {
 	Versions VersionReader
 	// Pressure says whether the reads are saturated; nil answers ok.
 	Pressure Pressure
+	// Statements answers the per-statement plan statistics; nil switches
+	// the operation off.
+	Statements StatementStats
 }
 
 type server struct {
@@ -91,6 +94,7 @@ type server struct {
 	results         *resultCache
 	versions        *versionCache
 	pressure        Pressure
+	statements      StatementStats
 }
 
 // surface names the listeners an operation is served on (#92): the public
@@ -166,6 +170,7 @@ func operations() []operation {
 		{id: "getTrainBoard", method: http.MethodGet, path: "/v1/train-boards/{eva}", tag: "transit", keyed: true, scope: "transit", register: registerTrainBoard},
 		{id: "createRefresh", method: http.MethodPost, path: "/v1/refreshes", tag: "live", keyed: true, register: registerCreateRefresh},
 		{id: "getRefresh", method: http.MethodGet, path: "/v1/refreshes/{id}", tag: "live", keyed: true, register: registerGetRefresh},
+		{id: "listStatementStats", method: http.MethodGet, path: "/v1/ops/statements", tag: "ops", keyed: true, scope: access.ScopeOps, register: registerStatementStats},
 		{id: "listStationFacilities", method: http.MethodGet, path: "/v1/stations/{stationId}/facilities", tag: "transit", keyed: true, scope: "transit", register: registerFacilities},
 	}
 }
@@ -284,6 +289,7 @@ func build(d Deps, extra []operation, surf surface) (http.Handler, func() []byte
 		keyGate:         d.Keys,
 		metering:        d.Meter,
 		pressure:        d.Pressure,
+		statements:      d.Statements,
 	}
 	if s.now == nil {
 		s.now = time.Now
@@ -384,6 +390,7 @@ func build(d Deps, extra []operation, surf surface) (http.Handler, func() []byte
 				{Name: "rules", Description: "The German driving rules."},
 				{Name: "transit", Description: "Stations, their departures, lifts and escalators."},
 				{Name: "live", Description: "On-demand refreshes of live sources, for ViaFrei's own callers."},
+				{Name: "ops", Description: "The service's own operational figures, for its operators."},
 			},
 		},
 		Formats:       huma.DefaultFormats,

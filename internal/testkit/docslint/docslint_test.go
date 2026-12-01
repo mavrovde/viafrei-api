@@ -85,6 +85,8 @@ func TestDocsLintCanSayNo(t *testing.T) {
 		"a data answer that is no envelope": {data, func(op map[string]any) {
 			okExample(op)["examples"] = map[string]any{"e": map[string]any{"value": []any{1}}}
 		}, "is not an enveloped object"},
+		// The ops figures carry no attribution only while their scope is ops.
+		"an ops answer under a data scope": {"/v1/ops/statements", func(op map[string]any) { op["x-required-scope"] = "energy" }, "carries no meta.attribution entry"},
 		"a single example instead of examples, without attribution": {data, func(op map[string]any) {
 			delete(okExample(op), "examples")
 			okExample(op)["example"] = map[string]any{"meta": map[string]any{}}

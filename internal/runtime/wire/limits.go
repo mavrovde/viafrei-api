@@ -8,6 +8,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/admission"
 	"github.com/mavrovde/viafrei-api/internal/app/breaker"
 	"github.com/mavrovde/viafrei-api/internal/app/metering"
+	"github.com/mavrovde/viafrei-api/internal/app/opsstats"
 	"github.com/mavrovde/viafrei-api/internal/app/ratelimit"
 	"github.com/mavrovde/viafrei-api/internal/domain/limits"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
@@ -78,4 +79,9 @@ func QuotaZone(cfg *config.Config) *time.Location {
 func MeteringSettings(cfg *config.Config) metering.Settings {
 	m := cfg.Metering
 	return metering.Settings{FlushInterval: m.FlushInterval, WriteTimeout: m.WriteTimeout, MaxCounters: m.MaxKeysBuffered}
+}
+
+// OpsSettings maps the ops section onto the plan statistics' keeper.
+func OpsSettings(cfg *config.Config) opsstats.Settings {
+	return opsstats.Settings{SampleInterval: cfg.Ops.SampleInterval, PlanRefresh: cfg.Ops.PlanRefresh, MaxWindow: cfg.Ops.MaxWindow}
 }

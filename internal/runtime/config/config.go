@@ -51,6 +51,7 @@ type Config struct {
 	Admission  Admission  `koanf:"admission"`
 	Breaker    Breaker    `koanf:"breaker"`
 	Metering   Metering   `koanf:"metering"`
+	Ops        Ops        `koanf:"ops"`
 	Cache      Cache      `koanf:"cache"`
 	Admin      Admin      `koanf:"admin"`
 	Callers    Callers    `koanf:"callers"`
@@ -314,6 +315,13 @@ type Metering struct {
 	MaxKeysBuffered int           `koanf:"max_keys_buffered" default:"100000" validate:"min=100,max=1000000" desc:"Largest number of (key, hour, operation) counters held between flushes; the counts of a new counter beyond it are dropped and the drop is logged."`
 	WriteTimeout    time.Duration `koanf:"write_timeout" default:"1s" validate:"min=100ms,max=10s" desc:"Deadline of one usage write; a failed write keeps its counts for the next flush."`
 	RetentionDays   int           `koanf:"retention_days" default:"400" validate:"min=30,max=1825" desc:"Days a usage record is kept; keys prune removes older ones."`
+}
+
+// Ops holds the settings of the per-statement plan statistics (issue 340).
+type Ops struct {
+	SampleInterval time.Duration `koanf:"sample_interval" default:"0s" validate:"omitempty,min=1s,max=60s" desc:"Interval of the samples of the statement statistics behind GET /v1/ops/statements; 0 switches the operation off (feature-disabled). Needs the database to grant the service's role the statement statistics."`
+	MaxWindow      time.Duration `koanf:"max_window" default:"300s" validate:"min=10s,max=1h" desc:"Longest window GET /v1/ops/statements answers; the samples of the last window are held in memory, one per ops.sample_interval."`
+	PlanRefresh    time.Duration `koanf:"plan_refresh" default:"15m" validate:"min=1m,max=24h" desc:"Interval of the explain of every named statement: their query identifiers and generic plans, and the size of every relation a plan scans in full."`
 }
 
 // Day is the length of the day counts of this configuration

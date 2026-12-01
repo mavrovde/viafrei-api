@@ -167,7 +167,7 @@ func limitBehaviours() map[string]behaviour {
 		"metering.retention_days":            {"90", authSettings},
 		"ops.sample_interval":                {"10s", opsSettings},
 		"ops.plan_refresh":                   {"1h", opsSettings},
-		"ops.max_window":                     {"10m", opsSettings},
+		"ops.max_window":                     {"2m", opsSettings},
 		"db.shared_budget.slots":             {"12", sharedBudget},
 		"db.shared_budget.lock_space":        {"42", sharedBudget},
 		"db.shared_budget.critical_reserved": {"0", sharedBudget},

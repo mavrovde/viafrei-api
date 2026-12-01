@@ -18,7 +18,7 @@ type StatementStats interface {
 
 // StatementStatsInput is the input of listStatementStats.
 type StatementStatsInput struct {
-	WindowS int `query:"windowS" minimum:"1" maximum:"3600" default:"60" doc:"The window in seconds, ending at the newest sample, held to ops.max_window (300 s by default): the answer covers the newest sampled window of at least this length, or the longest one held (window.from and window.to say which)."`
+	WindowS int `query:"windowS" minimum:"1" maximum:"300" default:"60" doc:"The window in seconds, ending at the newest sample, held to ops.max_window (300 s at most): the answer covers the newest sampled window of at least this length, or the longest one held (window.from and window.to say which)."`
 }
 
 // PlanNode is one node of a statement's generic plan.
@@ -37,6 +37,7 @@ type SeqScan struct {
 type StatementRow struct {
 	Name              string     `json:"name" example:"api_stop_board" doc:"The statement's stable name."`
 	QueryID           *string    `json:"queryId" nullable:"true" doc:"The query identifier the database keeps its statistics under, in decimal; null while the statement was never explained."`
+	Since             *time.Time `json:"since" nullable:"true" doc:"The sample this statement's figures are taken from: window.from, or a later sample when its query identifier was first sampled inside the window (its plan was explained anew to another identifier); null when only the newest sample asked for it, and then its figures are zero."`
 	Held              bool       `json:"held" doc:"Whether the database held statistics for the statement at the window's end; false: it never ran since they were reset, or its entry was evicted."`
 	Calls             int64      `json:"calls" doc:"Executions in the window, top level only."`
 	Plans             int64      `json:"plans" doc:"Times it was planned in the window, every planning counted: a prepared statement's first five runs on a connection are planned with their values (custom plans) before the plan cache weighs its generic plan, so a window that holds them counts them; a statement that then reuses its cached plan is not planned again. A gate on re-planning reads the window after warm-up."`
@@ -79,7 +80,7 @@ type StatementStatsOutput struct {
 
 func registerStatementStats(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "Per-statement plan statistics of the service's own statements"
-	op.Description = "For every named statement of the service: its executions, plannings, planning and execution time, rows, blocks read and temporary blocks over a window of up to ops.max_window (300 s by default), from the statement statistics the database keeps for the service's own role (top-level executions), and the nodes of its generic plan with the relations it scans in full. Answered from memory: the statistics are sampled every ops.sample_interval and the plans explained every ops.plan_refresh, so a call costs the database nothing. Holds no source data. Needs the ops scope."
+	op.Description = "For every named statement of the service: its executions, plannings, planning and execution time, rows, blocks read and temporary blocks over a window of up to ops.max_window (300 s at most), from the statement statistics the database keeps for the service's own role (top-level executions), and the nodes of its generic plan with the relations it scans in full. Answered from memory: the statistics are sampled every ops.sample_interval and the plans explained every ops.plan_refresh, so a call costs the database nothing. Holds no source data. Needs the ops scope."
 	featureResponses(api, &op, featureOffDoc)
 	huma.Register(api, op, func(ctx context.Context, in *StatementStatsInput) (*StatementStatsOutput, error) {
 		rep, err := opsstats.Report{}, opsstats.ErrOff
@@ -112,6 +113,10 @@ func statementRow(r opsstats.Row, bytes map[string]int64) StatementRow {
 	out := StatementRow{Name: r.Name, Held: r.Held, Calls: d.Calls, Plans: d.Plans, PlanMs: d.PlanMs, ExecMs: d.ExecMs, Rows: d.Rows,
 		SharedBlocksRead: d.SharedBlocksRead, TempBlocksRead: d.TempBlocksRead, TempBlocksWritten: d.TempBlocksWritten,
 		Plan: []PlanNode{}, SeqScans: []SeqScan{}}
+	if !r.Since.IsZero() {
+		since := r.Since.UTC()
+		out.Since = &since
+	}
 	if r.ExplainError != "" {
 		e := r.ExplainError
 		out.ExplainError = &e

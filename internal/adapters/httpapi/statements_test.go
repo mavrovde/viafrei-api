@@ -50,6 +50,7 @@ type statementsBody struct {
 		Statements []struct {
 			Name                                                string
 			QueryID                                             *string
+			Since                                               *time.Time
 			Held                                                bool
 			Calls, Plans, Rows                                  int64
 			PlanMs, ExecMs                                      float64
@@ -73,7 +74,7 @@ func TestTheStatementStatsAnswerTheWindowFromMemory(t *testing.T) {
 	f := &fakeStatements{rep: opsstats.Report{
 		From: from, To: from.Add(70 * time.Second),
 		Rows: []opsstats.Row{
-			{Name: "api_a", Held: true, Plan: &opsstats.Plan{QueryID: -7, Nodes: []opsstats.Node{{Type: "Limit"}, {Type: opsstats.SeqScan, Relation: "public.t"}, {Type: opsstats.SeqScan, Relation: "public.u"}}},
+			{Name: "api_a", Held: true, Since: from.Add(10 * time.Second), Plan: &opsstats.Plan{QueryID: -7, Nodes: []opsstats.Node{{Type: "Limit"}, {Type: opsstats.SeqScan, Relation: "public.t"}, {Type: opsstats.SeqScan, Relation: "public.u"}}},
 				Delta: opsstats.Counters{Calls: 9, Plans: 1, PlanMs: 0.5, ExecMs: 12.25, Rows: 90, SharedBlocksRead: 3, TempBlocksRead: 4, TempBlocksWritten: 5}},
 			{Name: "api_b", ExplainError: "no plan"},
 		},
@@ -92,7 +93,7 @@ func TestTheStatementStatsAnswerTheWindowFromMemory(t *testing.T) {
 		t.Fatalf("the window: %v %+v", f.asks, b.Data.Window)
 	}
 	a, c := b.Data.Statements[0], b.Data.Statements[1]
-	if a.Name != "api_a" || *a.QueryID != "-7" || !a.Held || a.Calls != 9 || a.Plans != 1 || a.PlanMs != 0.5 || a.ExecMs != 12.25 || a.Rows != 90 ||
+	if a.Name != "api_a" || *a.QueryID != "-7" || !a.Since.Equal(from.Add(10*time.Second)) || !a.Held || a.Calls != 9 || a.Plans != 1 || a.PlanMs != 0.5 || a.ExecMs != 12.25 || a.Rows != 90 ||
 		a.SharedBlocksRead != 3 || a.TempBlocksRead != 4 || a.TempBlocksWritten != 5 || a.ExplainError != nil {
 		t.Fatalf("api_a: %+v", a)
 	}
@@ -100,7 +101,7 @@ func TestTheStatementStatsAnswerTheWindowFromMemory(t *testing.T) {
 		*a.SeqScans[0].Bytes != 8192 || a.SeqScans[1].Relation != "public.u" || a.SeqScans[1].Bytes != nil {
 		t.Fatalf("api_a's plan: %+v %+v", a.Plan, a.SeqScans)
 	}
-	if c.QueryID != nil || c.Held || *c.ExplainError != "no plan" || len(c.Plan) != 0 || len(c.SeqScans) != 0 {
+	if c.QueryID != nil || c.Since != nil || c.Held || *c.ExplainError != "no plan" || len(c.Plan) != 0 || len(c.SeqScans) != 0 {
 		t.Fatalf("api_b: %+v", c)
 	}
 	// The default window, and one out of range.

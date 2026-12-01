@@ -96,6 +96,10 @@ type Settings struct {
 type sample struct {
 	at  time.Time
 	got map[int64]Counters
+	// asked are the identifiers the sample asked for: one asked and absent
+	// is a statement the statistics held no entry for (a zero base); one not
+	// asked was not yet explained, so the sample is no base for it.
+	asked map[int64]bool
 }
 
 // Keeper holds the plans and the samples.
@@ -196,7 +200,11 @@ func (k *Keeper) Sample(ctx context.Context) error {
 	at := k.now()
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	k.samples = append(k.samples, sample{at: at, got: got})
+	asked := make(map[int64]bool, len(ids))
+	for _, id := range ids {
+		asked[id] = true
+	}
+	k.samples = append(k.samples, sample{at: at, got: got, asked: asked})
 	// Keep the newest sample at or before at - MaxWindow, the base of the
 	// longest window, and every one after it.
 	drop := 0
@@ -253,6 +261,12 @@ type Row struct {
 	// Delta is the window's statistics; zero for a statement not run in
 	// it.
 	Delta Counters
+	// Since is the sample the statement's delta is taken from: the
+	// window's start (Report.From), or a later sample when no earlier one
+	// asked for its identifier (its plan was refreshed to a new identifier
+	// inside the window); zero when no sample before the newest asked for
+	// it, and then Delta is zero.
+	Since time.Time
 	// Held reports whether the database held statistics for the statement
 	// at the window's end.
 	Held bool
@@ -281,13 +295,14 @@ func (k *Keeper) Window(d time.Duration) (Report, error) {
 		return Report{}, ErrNoWindow
 	}
 	last := k.samples[len(k.samples)-1]
-	base := k.samples[0]
-	for _, s := range k.samples[:len(k.samples)-1] {
+	from := 0
+	for i, s := range k.samples[:len(k.samples)-1] {
 		if s.at.After(last.at.Add(-d)) {
 			break
 		}
-		base = s
+		from = i
 	}
+	base := k.samples[from]
 	rep := Report{From: base.at, To: last.at, RelationBytes: map[string]int64{}}
 	for r, b := range k.bytes {
 		rep.RelationBytes[r] = b
@@ -298,8 +313,16 @@ func (k *Keeper) Window(d time.Duration) (Report, error) {
 			row.Plan = &p
 			c, held := last.got[p.QueryID]
 			row.Held = held
-			if held {
-				row.Delta = c.sub(base.got[p.QueryID])
+			// The first sample of the window that asked for the identifier
+			// is the row's base: a sample that never asked is no zero base.
+			for _, s := range k.samples[from : len(k.samples)-1] {
+				if s.asked[p.QueryID] {
+					row.Since = s.at
+					if held {
+						row.Delta = c.sub(s.got[p.QueryID])
+					}
+					break
+				}
 			}
 		}
 		rep.Rows = append(rep.Rows, row)

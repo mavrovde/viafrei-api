@@ -251,3 +251,45 @@ func TestRunExplainsAndSamplesOnItsIntervals(t *testing.T) {
 		t.Fatalf("a failure after the end was logged: %s", log.String())
 	}
 }
+
+// A plan refreshed to a new identifier inside the window: the samples that
+// never asked for it are no zero base, so its lifetime counts are never
+// reported as the window's.
+func TestANewIdentifierCountsFromTheFirstSampleThatAskedForIt(t *testing.T) {
+	f, clk := newFake(), &clock{t: time.Date(2026, 12, 1, 12, 0, 0, 0, time.UTC)}
+	k := opsstats.New(on, f, clk.now, discard())
+	_ = k.ExplainAll(context.Background())
+	step := func(c map[int64]opsstats.Counters) {
+		f.set(c)
+		if err := k.Sample(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		clk.t = clk.t.Add(10 * time.Second)
+	}
+	start := clk.t
+	step(map[int64]opsstats.Counters{11: {Calls: 5}})
+	step(map[int64]opsstats.Counters{11: {Calls: 6}})
+	// The statement's plan moves to identifier 33, whose entry already
+	// holds 1000 calls.
+	f.plans["api_a"] = opsstats.Plan{QueryID: 33, Nodes: []opsstats.Node{{Type: "Result"}}}
+	_ = k.ExplainAll(context.Background())
+	step(map[int64]opsstats.Counters{33: {Calls: 1000}})
+	rep, err := k.Window(time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a := rep.Rows[0]; !a.Held || a.Delta != (opsstats.Counters{}) || !a.Since.IsZero() || !rep.From.Equal(start) {
+		t.Fatalf("asked by the newest sample only: %+v (window from %v)", a, rep.From)
+	}
+	refreshed := clk.t.Add(-10 * time.Second)
+	step(map[int64]opsstats.Counters{33: {Calls: 1004}})
+	rep, _ = k.Window(time.Minute)
+	if a := rep.Rows[0]; a.Delta != (opsstats.Counters{Calls: 4}) || !a.Since.Equal(refreshed) || !rep.From.Equal(start) {
+		t.Fatalf("from the first sample that asked: %+v since %v, want %v", a.Delta, a.Since, refreshed)
+	}
+	// A statement asked for from the window's start, absent then: a zero
+	// base, since the window's start.
+	if b := rep.Rows[1]; b.Held || !b.Since.Equal(start) {
+		t.Fatalf("an identifier asked and absent: %+v", b)
+	}
+}

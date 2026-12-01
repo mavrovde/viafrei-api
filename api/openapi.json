@@ -11251,6 +11251,14 @@
             "format": "int64",
             "type": "integer"
           },
+          "since": {
+            "description": "The sample this statement's figures are taken from: window.from, or a later sample when its query identifier was first sampled inside the window (its plan was explained anew to another identifier); null when only the newest sample asked for it, and then its figures are zero.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "tempBlocksRead": {
             "description": "Temporary blocks read in the window.",
             "format": "int64",
@@ -11265,6 +11273,7 @@
         "required": [
           "name",
           "queryId",
+          "since",
           "held",
           "calls",
           "plans",
@@ -19391,19 +19400,19 @@
     },
     "/v1/ops/statements": {
       "get": {
-        "description": "For every named statement of the service: its executions, plannings, planning and execution time, rows, blocks read and temporary blocks over a window of up to ops.max_window (300 s by default), from the statement statistics the database keeps for the service's own role (top-level executions), and the nodes of its generic plan with the relations it scans in full. Answered from memory: the statistics are sampled every ops.sample_interval and the plans explained every ops.plan_refresh, so a call costs the database nothing. Holds no source data. Needs the ops scope.",
+        "description": "For every named statement of the service: its executions, plannings, planning and execution time, rows, blocks read and temporary blocks over a window of up to ops.max_window (300 s at most), from the statement statistics the database keeps for the service's own role (top-level executions), and the nodes of its generic plan with the relations it scans in full. Answered from memory: the statistics are sampled every ops.sample_interval and the plans explained every ops.plan_refresh, so a call costs the database nothing. Holds no source data. Needs the ops scope.",
         "operationId": "listStatementStats",
         "parameters": [
           {
-            "description": "The window in seconds, ending at the newest sample, held to ops.max_window (300 s by default): the answer covers the newest sampled window of at least this length, or the longest one held (window.from and window.to say which).",
+            "description": "The window in seconds, ending at the newest sample, held to ops.max_window (300 s at most): the answer covers the newest sampled window of at least this length, or the longest one held (window.from and window.to say which).",
             "explode": false,
             "in": "query",
             "name": "windowS",
             "schema": {
               "default": 60,
-              "description": "The window in seconds, ending at the newest sample, held to ops.max_window (300 s by default): the answer covers the newest sampled window of at least this length, or the longest one held (window.from and window.to say which).",
+              "description": "The window in seconds, ending at the newest sample, held to ops.max_window (300 s at most): the answer covers the newest sampled window of at least this length, or the longest one held (window.from and window.to say which).",
               "format": "int64",
-              "maximum": 3600,
+              "maximum": 300,
               "minimum": 1,
               "type": "integer"
             }
@@ -19440,6 +19449,7 @@
                           {
                             "name": "api_lookup_eva",
                             "queryId": "4411982374410958301",
+                            "since": "2026-03-29T23:59:00Z",
                             "held": true,
                             "calls": 118,
                             "plans": 0,
@@ -19465,6 +19475,7 @@
                           {
                             "name": "api_lorry_rules",
                             "queryId": "-2093845712093847561",
+                            "since": "2026-03-29T23:59:30Z",
                             "held": true,
                             "calls": 7,
                             "plans": 1,
@@ -19495,6 +19506,7 @@
                           {
                             "name": "api_schema_facts",
                             "queryId": "7310428117254413312",
+                            "since": "2026-03-29T23:59:00Z",
                             "held": false,
                             "calls": 0,
                             "plans": 0,

@@ -320,7 +320,7 @@ type Metering struct {
 // Ops holds the settings of the per-statement plan statistics (issue 340).
 type Ops struct {
 	SampleInterval time.Duration `koanf:"sample_interval" default:"0s" validate:"omitempty,min=1s,max=60s" desc:"Interval of the samples of the statement statistics behind GET /v1/ops/statements; 0 switches the operation off (feature-disabled). Needs the database to grant the service's role the statement statistics."`
-	MaxWindow      time.Duration `koanf:"max_window" default:"300s" validate:"min=10s,max=1h" desc:"Longest window GET /v1/ops/statements answers; the samples of the last window are held in memory, one per ops.sample_interval."`
+	MaxWindow      time.Duration `koanf:"max_window" default:"300s" validate:"min=10s,max=300s" desc:"Longest window GET /v1/ops/statements answers; the samples of the last window are held in memory, one per ops.sample_interval."`
 	PlanRefresh    time.Duration `koanf:"plan_refresh" default:"15m" validate:"min=1m,max=24h" desc:"Interval of the explain of every named statement: their query identifiers and generic plans, and the size of every relation a plan scans in full."`
 }
 

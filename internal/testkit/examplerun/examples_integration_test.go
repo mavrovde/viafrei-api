@@ -220,13 +220,13 @@ func (exampleStatements) Window(time.Duration) (opsstats.Report, error) {
 	return opsstats.Report{
 		From: now.Add(-time.Minute), To: now,
 		Rows: []opsstats.Row{
-			{Name: "api_lookup_eva", Held: true, Plan: &opsstats.Plan{QueryID: 4411982374410958301, Nodes: []opsstats.Node{
+			{Name: "api_lookup_eva", Held: true, Since: now.Add(-time.Minute), Plan: &opsstats.Plan{QueryID: 4411982374410958301, Nodes: []opsstats.Node{
 				{Type: "Limit"}, {Type: "Index Scan", Relation: "public.stops"}}},
 				Delta: opsstats.Counters{Calls: 118, PlanMs: 0, ExecMs: 41.3, Rows: 118, SharedBlocksRead: 2}},
-			{Name: "api_lorry_rules", Held: true, Plan: &opsstats.Plan{QueryID: -2093845712093847561, Nodes: []opsstats.Node{
+			{Name: "api_lorry_rules", Held: true, Since: now.Add(-30 * time.Second), Plan: &opsstats.Plan{QueryID: -2093845712093847561, Nodes: []opsstats.Node{
 				{Type: "Sort"}, {Type: opsstats.SeqScan, Relation: "public.lorry_rules"}}},
 				Delta: opsstats.Counters{Calls: 7, Plans: 1, PlanMs: 0.82, ExecMs: 3.5, Rows: 140}},
-			{Name: "api_schema_facts", Plan: &opsstats.Plan{QueryID: 7310428117254413312, Nodes: []opsstats.Node{{Type: "Result"}}}},
+			{Name: "api_schema_facts", Since: now.Add(-time.Minute), Plan: &opsstats.Plan{QueryID: 7310428117254413312, Nodes: []opsstats.Node{{Type: "Result"}}}},
 		},
 		RelationBytes: map[string]int64{"public.lorry_rules": 106496},
 	}, nil

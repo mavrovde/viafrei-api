@@ -343,7 +343,10 @@ it scans in full and their size.
   database nothing. A window is the difference of two samples; a counter
   that fell (the statistics evicted and re-created the entry) counts
   wholly in the window. `held: false` is a statement the statistics hold
-  no entry for.
+  no entry for. A statement whose plan was explained anew to another query
+  identifier inside the window counts from the first sample that asked for
+  the new identifier (its `since`), never from a sample that did not ask
+  for it, so its lifetime counts never pass for the window's.
 - **Of each twin, the one served.** Of a statement and the twin a newer
   viafrei-database release serves faster, only the one the schema's facts
   pick is listed and explained.

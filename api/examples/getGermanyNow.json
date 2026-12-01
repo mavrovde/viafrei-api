@@ -48,6 +48,42 @@
           "missingSources": [
             "tripupdates"
           ]
+        },
+        "reports": {
+          "outcome": "withheld",
+          "cadenceSeconds": 60,
+          "seen": {
+            "at": null,
+            "ageS": null,
+            "staleAfterS": 1800,
+            "stale": true
+          },
+          "sources": [],
+          "missingSources": [
+            "autobahn",
+            "roadworks_bast",
+            "ald_14d",
+            "nms_events",
+            "bab_messages",
+            "bast_lcl"
+          ]
+        },
+        "jams": {
+          "outcome": "withheld",
+          "cadenceSeconds": 60,
+          "seen": {
+            "at": null,
+            "ageS": null,
+            "staleAfterS": 1800,
+            "stale": true
+          },
+          "sources": [],
+          "missingSources": [
+            "nms_events",
+            "traffic_bw",
+            "traffic_sh",
+            "autobahn"
+          ]
         }
       }
     },

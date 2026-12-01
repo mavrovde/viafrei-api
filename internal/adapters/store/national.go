@@ -88,7 +88,7 @@ f as (`+parkingCapacities+`)
 select 'parking', case f.kind when 'rest_area' then 'rest_area' when 'park_and_ride' then 'park_and_ride'
                               when 'truck' then 'truck_parking' else 'other' end,
        null::text, f.source_feed, count(*)::int,
-       nullif(sum(case when f.kind = 'truck' then f.capacity_truck else f.capacity_total end), 0)::int, null::float8, null::float8
+       sum(case when f.kind = 'truck' then f.capacity_truck else f.capacity_total end)::int, null::float8, null::float8
 from f
 where $2::timestamptz is not null
 group by 2, 4

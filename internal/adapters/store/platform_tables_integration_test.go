@@ -16,15 +16,20 @@ var parkingTables = []string{"parking_facilities", "parking_facilities_bysa", "p
 
 // plantParkingCapacities gives every second site of each parking table a
 // capacity, lorry spaces and spaces in all, until the test ends: the
-// fixture states none, so a sum of it would be of nothing.
+// fixture states none, so a sum of it would be of nothing. Only the sites
+// it gave one lose it again.
 func plantParkingCapacities(t *testing.T) {
 	t.Helper()
 	for _, table := range parkingTables {
-		if n := change(t, `update `+table+` set capacity_total = 10 + id % 7, capacity_truck = id % 5 where id % 2 = 0 and capacity_total is null and capacity_truck is null`); n == 0 && table == parkingTables[0] {
+		var ids []int64
+		owner(t, `with u as (update `+table+` set capacity_total = 10 + id % 7, capacity_truck = id % 5
+  where id % 2 = 0 and capacity_total is null and capacity_truck is null returning id)
+select coalesce(array_agg(u.id), '{}') from u`, &ids)
+		if len(ids) == 0 && table == parkingTables[0] {
 			t.Fatalf("no %s to give a capacity", table)
 		}
 		t.Cleanup(func() {
-			change(t, `update `+table+` set capacity_total = null, capacity_truck = null where id % 2 = 0`)
+			change(t, `update `+table+` set capacity_total = null, capacity_truck = null where id = any($1)`, ids)
 		})
 	}
 }

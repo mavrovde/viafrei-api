@@ -61,3 +61,38 @@ func TestExitEntriesAreOnePageEach(t *testing.T) {
 		t.Errorf("families %v", fams)
 	}
 }
+
+// TestRoadPageIDKeepsTheRoadKeyRule: a federal road is one page, a Land's
+// road its Land's; a key that is no B, L or S road of one to four digits
+// and at most one capital letter after them is no page, nor a Land's road
+// of an unknown Land.
+func TestRoadPageIDKeepsTheRoadKeyRule(t *testing.T) {
+	for _, c := range []struct {
+		key, land, want string
+		ok              bool
+	}{
+		{"B51", "05", "b51", true}, {"B96N", "12", "b96n", true}, {"L249", "05", "nw/l249", true}, {"S1234", "14", "sn/s1234", true},
+		{"L0", "05", "", false}, {"B12345", "05", "", false}, {"S1a", "14", "", false}, {"A1", "05", "", false}, {"", "05", "", false},
+		{"L", "05", "", false}, {"B9NN", "05", "", false}, {"L249", "17", "", false},
+	} {
+		if got, ok := catalogue.RoadPageID(c.key, c.land); got != c.want || ok != c.ok {
+			t.Errorf("RoadPageID(%q, %q) = %q, %v; want %q, %v", c.key, c.land, got, ok, c.want, c.ok)
+		}
+	}
+}
+
+// TestRoadIndexableOnBothSides: an active situation lists the road; an
+// ended one only when it ended at or after the floor.
+func TestRoadIndexableOnBothSides(t *testing.T) {
+	floor := time.Date(2026, 11, 24, 0, 0, 0, 0, time.UTC)
+	before, at := floor.Add(-time.Second), floor
+	for _, c := range []struct {
+		active bool
+		ended  *time.Time
+		want   bool
+	}{{true, nil, true}, {false, nil, false}, {false, &at, true}, {false, &before, false}, {true, &before, true}} {
+		if got := catalogue.RoadIndexable(c.active, c.ended, floor); got != c.want {
+			t.Errorf("RoadIndexable(%v, %v) = %v", c.active, c.ended, got)
+		}
+	}
+}

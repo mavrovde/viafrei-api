@@ -219,7 +219,7 @@ func TestCatalogueListsOneKindByCursor(t *testing.T) {
 	if p := body["meta"].(map[string]any)["page"].(map[string]any); p["nextCursor"] != "2" || p["hasMore"] != true {
 		t.Errorf("page %v", p)
 	}
-	if do(t, h, http.MethodGet, "/v1/catalogue/stations?cursor=2", bearer); f.objects.gotPage != (catalogue.Query{Kind: catalogue.Stations, Limit: 50000, Offset: 2}) {
+	if do(t, h, http.MethodGet, "/v1/catalogue/stations?cursor=2", bearer); f.objects.gotPage != (catalogue.Query{Kind: catalogue.Stations, Limit: 1000, Offset: 2}) {
 		t.Errorf("cursor %+v", f.objects.gotPage)
 	}
 	for _, path := range []string{"/v1/catalogue/junctions", "/v1/catalogue/stations?limit=50001", "/v1/catalogue/stations?cursor=x"} {
@@ -231,6 +231,8 @@ func TestCatalogueListsOneKindByCursor(t *testing.T) {
 	if w := do(t, h, http.MethodGet, "/v1/catalogue/roads", bearer); w.Code < 500 {
 		t.Errorf("a read error: %d", w.Code)
 	}
+	f.err = features.ErrScopeDenied
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/catalogue/charging", bearer), 403, "scope-denied")
 }
 
 func (f *fakeFeatures) Now(_ context.Context, _ access.Record, topics []now.Topic) (features.NowAnswer, error) {
@@ -239,9 +241,11 @@ func (f *fakeFeatures) Now(_ context.Context, _ access.Record, topics []now.Topi
 }
 
 // TestGermanyNowAnswersEachTileOnItsOwn: the asked tiles only, each with
-// its outcome, age and credits; figures only on an ok tile; a Land's age,
-// a city's none; an unknown tile refused; a key without the site scope
-// refused.
+// its outcome, age and credits; figures only on an ok tile (an ok station
+// tile with its stations); a Land's age, a city's none; an unknown tile
+// refused; a read error a 5xx; the reads' scope refusal a 403 (the
+// operation's own scope check comes first, in the server's operation
+// table).
 func TestGermanyNowAnswersEachTileOnItsOwn(t *testing.T) {
 	f := everyAnswer()
 	seenAt := fixedNow.Add(-2 * time.Minute)
@@ -288,10 +292,27 @@ func TestGermanyNowAnswersEachTileOnItsOwn(t *testing.T) {
 	if w := do(t, h, http.MethodGet, "/v1/germany/now?needs=fuel", bearer); w.Code != http.StatusUnprocessableEntity && w.Code != http.StatusBadRequest {
 		t.Errorf("fuel: %d", w.Code)
 	}
+	hbf, typical := "berlin-hbf", 4
+	f.objects.now.Tiles = []features.NowTile{{Topic: now.Station, Outcome: now.OutcomeOK, Cadence: time.Minute, Seen: land, Sources: []string{"tripupdates", "db_stada"}, Missing: []string{},
+		Stations: &now.StationFigures{Reporting: 1, Stations: []now.MainStation{
+			{Dhid: "de:11000:900003201", Name: "Berlin Hbf", Observed: 20, Late: 5, SharePct: 25, TypicalDelayMin: &typical, StopsKnown: 12, Slug: &hbf},
+			{Dhid: "de:02000:10950", Name: "Hamburg Hbf", Untimed: 9, Withheld: "untimed"}}}}}
+	st = decode(t, do(t, h, http.MethodGet, "/v1/germany/now?needs=station", bearer))["data"].(map[string]any)["topics"].(map[string]any)["station"].(map[string]any)
+	sf, _ := st["figures"].(map[string]any)
+	if st["outcome"] != "ok" || sf == nil || sf["reporting"] != 1.0 || sf["windowMinutes"] != 30.0 {
+		t.Fatalf("an ok station tile %v", st)
+	}
+	b, hh := sf["stations"].([]any)[0].(map[string]any), sf["stations"].([]any)[1].(map[string]any)
+	if b["slug"] != "berlin-hbf" || b["sharePct"] != 25.0 || b["typicalDelayMin"] != 4.0 || b["stopsKnown"] != 12.0 || b["withheld"] != nil ||
+		hh["withheld"] != "untimed" || hh["slug"] != nil || hh["typicalDelayMin"] != nil {
+		t.Errorf("stations %v", sf["stations"])
+	}
 	f.err = errors.New("boom")
 	if w := do(t, h, http.MethodGet, "/v1/germany/now", bearer); w.Code < 500 {
 		t.Errorf("a read error: %d", w.Code)
 	}
+	f.err = features.ErrScopeDenied
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/germany/now", bearer), 403, "scope-denied")
 }
 
 // TestGermanyNowAnswersTheReports: each ranked report with its words, its

@@ -1,12 +1,18 @@
 // Package catalogue is the domain of the reference records a client lists,
 // links or counts: the pages of one kind (stations, places, charging sites,
-// roads, Länder), each by its slug with the instant its data last changed.
+// roads, Länder, motorway exits), each by its slug with the instant its data
+// last changed.
 package catalogue
 
 import (
 	"errors"
+	"regexp"
+	"slices"
 	"strings"
 	"time"
+	"unicode"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 // Kind is a kind of reference record.
@@ -19,10 +25,11 @@ const (
 	Charging Kind = "charging"
 	Roads    Kind = "roads"
 	States   Kind = "states"
+	Exits    Kind = "exits"
 )
 
 // Kinds are the kinds the catalogue lists, in their documented order.
-var Kinds = []Kind{Stations, Places, Charging, Roads, States}
+var Kinds = []Kind{Stations, Places, Charging, Roads, States, Exits}
 
 // ErrUnknownKind is the error of a kind the catalogue does not list.
 var ErrUnknownKind = errors.New("catalogue: unknown kind")
@@ -119,3 +126,98 @@ func RoadIndexable(active bool, ended *time.Time, floor time.Time) bool {
 // RoadRecentDays is how far back an ended situation keeps a road page
 // listed, in days.
 const RoadRecentDays = 7
+
+// ExitRegisterFamily is the family of the location-code list whose named
+// junctions the exit pages are.
+const ExitRegisterFamily = "bast_lcl"
+
+// ExitRow is one motorway junction the exit rule lists: its motorway (A1),
+// its number and name as the location-code list gives them, the newest
+// start of a begun closure or roadworks site placed at it (nil when none
+// states one), and the families of the rows that listed it.
+type ExitRow struct {
+	Road, No, Name string
+	Since          *time.Time
+	Families       []string
+}
+
+// ExitEntries are the exit pages of rows, each once (two junctions of one
+// motorway with the same segment are one page, the first row's), in slug
+// order: <motorway>/<exit segment>, as the site's exit pages are addressed
+// under /autobahn/.
+func ExitEntries(rows []ExitRow) ([]Entry, []string) {
+	seen := map[string]int{}
+	var out []Entry
+	var fams []string
+	for _, r := range rows {
+		slug := strings.ToLower(r.Road) + "/" + ExitSlug(r.No, r.Name)
+		if i, ok := seen[slug]; ok {
+			if r.Since != nil && (out[i].LastModified == nil || r.Since.After(*out[i].LastModified)) {
+				out[i].LastModified = r.Since
+			}
+		} else {
+			seen[slug] = len(out)
+			out = append(out, Entry{Slug: slug, LastModified: r.Since})
+		}
+		fams = append(fams, r.Families...)
+	}
+	slices.SortFunc(out, func(a, b Entry) int { return strings.Compare(a.Slug, b.Slug) })
+	return out, fams
+}
+
+// slugMax is the longest a page slug segment is.
+const slugMax = 80
+
+// slugLetters are the letters a decomposition does not take apart, or takes
+// apart wrongly for German.
+var slugLetters = map[rune]string{
+	'ä': "ae", 'ö': "oe", 'ü': "ue", 'ß': "ss", 'ẞ': "ss",
+	'æ': "ae", 'œ': "oe", 'ø': "o", 'ł': "l", 'đ': "d", 'ð': "d", 'þ': "th", 'ı': "i", 'ŀ': "l", 'ħ': "h",
+}
+
+var (
+	slugOther  = regexp.MustCompile(`[^a-z0-9]+`)
+	exitNumber = regexp.MustCompile(`^[0-9]{1,3}[a-z]?$`)
+)
+
+// Slugify is a text as a page slug segment, as the site makes one: lower
+// case, the German letters spelled out, accents dropped, every other run
+// of characters one hyphen, no edge hyphen, cut at a hyphen to at most 80.
+func Slugify(text string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(text) {
+		if w, ok := slugLetters[r]; ok {
+			b.WriteString(w)
+		} else {
+			b.WriteRune(r)
+		}
+	}
+	var d strings.Builder
+	for _, r := range norm.NFKD.String(b.String()) {
+		if !unicode.Is(unicode.Mn, r) || r < 0x300 || r > 0x36f {
+			d.WriteRune(r)
+		}
+	}
+	s := strings.Trim(slugOther.ReplaceAllString(d.String(), "-"), "-")
+	if len(s) <= slugMax {
+		return s
+	}
+	cut := s[:slugMax+1]
+	if at := strings.LastIndex(cut, "-"); at > 0 {
+		return strings.TrimRight(cut[:at], "-")
+	}
+	return strings.TrimRight(s[:slugMax], "-")
+}
+
+// ExitSlug is a junction's exit page segment: exit-<number>-<name>, the
+// number only when it is one to three digits and a letter (exit-138-
+// nesselwang, exit-hamburg-elbinsel).
+func ExitSlug(no, name string) string {
+	n := Slugify(no)
+	if !exitNumber.MatchString(n) {
+		n = ""
+	} else {
+		n += "-"
+	}
+	return Slugify("exit-" + n + name)
+}

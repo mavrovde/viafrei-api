@@ -222,7 +222,7 @@ func TestCatalogueListsOneKindByCursor(t *testing.T) {
 	if do(t, h, http.MethodGet, "/v1/catalogue/stations?cursor=2", bearer); f.objects.gotPage != (catalogue.Query{Kind: catalogue.Stations, Limit: 50000, Offset: 2}) {
 		t.Errorf("cursor %+v", f.objects.gotPage)
 	}
-	for _, path := range []string{"/v1/catalogue/exits", "/v1/catalogue/stations?limit=50001", "/v1/catalogue/stations?cursor=x"} {
+	for _, path := range []string{"/v1/catalogue/junctions", "/v1/catalogue/stations?limit=50001", "/v1/catalogue/stations?cursor=x"} {
 		if w := do(t, h, http.MethodGet, path, bearer); w.Code != http.StatusUnprocessableEntity && w.Code != http.StatusBadRequest {
 			t.Errorf("%s: %d", path, w.Code)
 		}

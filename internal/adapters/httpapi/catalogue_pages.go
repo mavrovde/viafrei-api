@@ -14,7 +14,7 @@ import (
 
 // CatalogueInput is the input of listCatalogue.
 type CatalogueInput struct {
-	Kind   string `path:"kind" enum:"stations,places,charging,roads,states" example:"stations" doc:"The kind of record: stations (the station pages), places (the place pages), charging (the charging site pages), roads (the federal and Land road pages), states (the sixteen Land pages)."`
+	Kind   string `path:"kind" enum:"stations,places,charging,roads,states,exits" example:"stations" doc:"The kind of record: stations (the station pages), places (the place pages), charging (the charging site pages), roads (the federal and Land road pages), states (the sixteen Land pages), exits (the motorway exit pages, a1/exit-145-holz)."`
 	Limit  int    `query:"limit" minimum:"1" maximum:"50000" doc:"Most records; default 50000."`
 	Cursor string `query:"cursor" pattern:"^[0-9]{1,7}$" doc:"The meta.page.nextCursor of the page before; omit for the first page."`
 }
@@ -27,7 +27,7 @@ type CatalogueEntry struct {
 
 // CatalogueData is the data member of listCatalogue.
 type CatalogueData struct {
-	Kind  string           `json:"kind" enum:"stations,places,charging,roads,states"`
+	Kind  string           `json:"kind" enum:"stations,places,charging,roads,states,exits"`
 	Total int              `json:"total" doc:"How many records of the kind there are, of the families the key may read."`
 	Items []CatalogueEntry `json:"items" doc:"Stations, places and roads in slug order; charging sites in the list's key order; the Länder by their key."`
 }
@@ -53,7 +53,7 @@ type CatalogueOutput struct {
 
 func registerCatalogue(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "The reference records of one kind"
-	op.Description = "Every reference record of a kind by its page slug, with how many there are and when each one's data last changed: what a client lists, links or counts (the site's sitemaps, its station count). stations: the station register's open stations with a page; places: the Gemeinden with a place page (10,000 people or more, the 3,000 largest); charging: the charging site pages, a place once; roads: the federal and Land roads with a situation in force, or one ended in the last seven days; states: the sixteen Länder. Each kind needs its scope: stations transit, places places, charging energy, roads and states roads."
+	op.Description = "Every reference record of a kind by its page slug, with how many there are and when each one's data last changed: what a client lists, links or counts (the site's sitemaps, its station count). stations: the station register's open stations with a page; places: the Gemeinden with a place page (10,000 people or more, the 3,000 largest); charging: the charging site pages, a place once; roads: the federal and Land roads with a situation in force, or one ended in the last seven days; states: the sixteen Länder; exits: the motorway junctions (the location-code list's named junctions) whose exit page is indexable, read live: a junction with a parking facility the map may draw (rest area, lorry park), or one whose last-seen day is today or yesterday (Europe/Berlin), a day seeing it when that day's closing reading of the road operator's closure and roadworks lists holds a begun closure or roadworks site placed at it (never a jam, never a site announced for later); its lastModified is the newest stated start of those sites. Each kind needs its scope: stations transit, places places, charging energy, roads, states and exits roads (an exit's facilities count with the scope parking too)."
 	featureResponses(api, &op, featureOffDoc)
 	huma.Register(api, op, func(ctx context.Context, in *CatalogueInput) (*CatalogueOutput, error) {
 		if err := s.featuresOff(ctx); err != nil {

@@ -129,6 +129,8 @@ func (s *Store) Catalogue(ctx context.Context, q catalogue.Query, families []str
 			return catalogueRoadsPage(ctx, tx, q, families, now)
 		case catalogue.States:
 			return catalogueStatesPage(ctx, tx, q, families)
+		case catalogue.Exits:
+			return catalogueExitsPage(ctx, tx, q, families, now)
 		}
 		return catalogue.Page{}, catalogue.ErrUnknownKind
 	})

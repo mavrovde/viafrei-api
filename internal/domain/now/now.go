@@ -107,7 +107,9 @@ type StationRow struct {
 	StopsKnown, Observed, Late, Skipped, Untimed int
 	MedianWorstS                                 *int
 	Newest                                       *time.Time
-	Slug                                         *string
+	// Slug is the station page's slug, SlugFamily the family of the
+	// register's row it came from; both nil when the register names none.
+	Slug, SlugFamily *string
 }
 
 // Area is one area of the punctuality tile.

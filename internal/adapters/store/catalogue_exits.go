@@ -49,7 +49,7 @@ with recursive j as materialized (
   select t.road_number as road, t.lcd, coalesce(t.junction_no, '') as no, btrim(t.name) as name
     from tmc_locations t
    where t.cid = 58 and t.tabcd = 1 and t.tcd = 1 and t.road_number ~ '^A[1-9][0-9]{0,2}$' and coalesce(btrim(t.name), '') <> ''
-     and 'bast_lcl' = any($1::text[])),
+     and 'bast_lcl' = any((`+ruledFamilies("$1::text[]")+`)::text[])),
 d as (
   select k.n, (date_trunc('day', $2::timestamptz at time zone 'Europe/Berlin') - make_interval(days => k.n)) at time zone 'Europe/Berlin' as lo,
          least($2::timestamptz, (date_trunc('day', $2::timestamptz at time zone 'Europe/Berlin') - make_interval(days => k.n - 1)) at time zone 'Europe/Berlin') as hi
@@ -69,7 +69,7 @@ live as materialized (
                         where t.tcd = 1 and t.road_number ~ '^A[1-9][0-9]{0,2}$' and t.cid = 58 and t.tabcd = 1
                           and t.road_number = e.road and coalesce(btrim(t.name), '') <> '' and st_dwithin(t.geom, e.geom, 15000)
                         order by t.geom <-> e.geom limit 1) x
-   where e.source = any($1::text[]) and e.geom is not null
+   where e.source = any((`+ruledFamilies("$1::text[]")+`)::text[]) and e.geom is not null
      and not coalesce(e.derived_future, false) and coalesce(e.derived_starts_at <= e.observed_at, true)),
 fac as materialized (
   select distinct c.road, x.lcd, f.source_feed as family
@@ -84,7 +84,7 @@ fac as materialized (
                           and t.road_number = c.road and coalesce(btrim(t.name), '') <> ''
                           and st_dwithin(t.geom, st_pointonsurface(f.geom::geometry)::geography, 15000)
                         order by t.geom <-> st_pointonsurface(f.geom::geometry)::geography limit 1) x
-   where f.closed_at is null and f.deleted_at is null and f.source_feed = any($1::text[])
+   where f.closed_at is null and f.deleted_at is null and f.source_feed = any((`+ruledFamilies("$1::text[]")+`)::text[])
      and coalesce(f.confidentiality, 'noRestriction') = 'noRestriction'
      and coalesce(f.name, '') !~* '(fahrrad|\mrad(park|station|garage|abstell)|\mbike|\mvelo\M|jelbi|sharing)'
      and not exists (select 1 from contract_sources k
@@ -97,7 +97,7 @@ ixp as materialized (
   select t.road_number || '|' || t.lcd as k, t.road_number as road, t.lcd, t.name as lcl_name, coalesce(btrim(t.name), '') <> '' as named, t.geom
     from tmc_locations t
    where t.cid = 58 and t.tabcd = 1 and t.tcd = 1 and t.stcd in (1, 2) and t.road_number ~ '^A[1-9][0-9]{0,2}$'
-     and 'bast_lcl' = any($1::text[])),
+     and 'bast_lcl' = any((`+ruledFamilies("$1::text[]")+`)::text[])),
 ixe as materialized (
   select a.k as a, b.road_number || '|' || b.lcd as b
     from ixp a
@@ -136,10 +136,12 @@ func catalogueExitsPage(ctx context.Context, tx pgx.Tx, q catalogue.Query, famil
 		return catalogue.Page{}, err
 	}
 	all, fams := catalogue.ExitEntries(rows)
-	p := catalogue.Page{Total: len(all), Families: fams}
-	if len(all) > 0 {
+	p := catalogue.Page{Total: len(all), Items: all[min(q.Offset, len(all)):min(q.Offset+q.Limit, len(all))]}
+	for _, e := range p.Items {
+		p.Families = append(p.Families, fams[e.Slug]...)
+	}
+	if len(p.Items) > 0 {
 		p.Families = append(p.Families, catalogue.ExitRegisterFamily)
 	}
-	p.Items = all[min(q.Offset, len(all)):min(q.Offset+q.Limit, len(all))]
 	return paged(p, q), nil
 }

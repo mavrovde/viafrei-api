@@ -44,7 +44,8 @@ func TestSlugifyCutsALongWordAtEighty(t *testing.T) {
 }
 
 // TestExitEntriesAreOnePageEach: one entry per motorway and segment, in slug
-// order, its lastModified the newest stated start; every row's families.
+// order, its lastModified the newest stated start; each page with its own
+// rows' families.
 func TestExitEntriesAreOnePageEach(t *testing.T) {
 	a, b := time.Date(2026, 11, 1, 7, 0, 0, 0, time.UTC), time.Date(2026, 11, 20, 7, 0, 0, 0, time.UTC)
 	es, fams := catalogue.ExitEntries([]catalogue.ExitRow{
@@ -56,7 +57,7 @@ func TestExitEntriesAreOnePageEach(t *testing.T) {
 	if len(es) != 2 || es[0].Slug != "a1/exit-145-holz" || !es[0].LastModified.Equal(b) || es[1].Slug != "a7/exit-3-flensburg" || es[1].LastModified != nil {
 		t.Errorf("%+v", es)
 	}
-	if !slices.Contains(fams, "truckpark_static") || !slices.Contains(fams, "autobahn") {
+	if !slices.Equal(fams["a1/exit-145-holz"], []string{"autobahn", "truckpark_static"}) || !slices.Equal(fams["a7/exit-3-flensburg"], []string{"autobahn"}) {
 		t.Errorf("families %v", fams)
 	}
 }

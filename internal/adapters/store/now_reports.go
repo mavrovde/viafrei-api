@@ -16,7 +16,7 @@ import (
 // answers it: the statement around it answers the listed columns.
 //
 //nolint:misspell // materialized is the SQL keyword
-const nowReportsRelation = `with road as (
+var nowReportsRelation = `with road as (
   select 'road_event'::text          as origin,
          e.feed_key                  as source,
          e.publication_id            as source_key,
@@ -103,12 +103,12 @@ const nowReportsRelation = `with road as (
      select case when $6::boolean and jsonb_typeof(e.payload) = 'object' then e.payload || '{}'::jsonb else e.payload end as p
      offset 0) dp
    where e.closed_at is null
-     and e.feed_key = any($2::text[])
+     and e.feed_key = any((` + ruledFamilies("$2::text[]") + `)::text[])
      and coalesce(e.confidentiality, 'noRestriction') = 'noRestriction'
      and road_event_in_force_known(e.overall_start, e.overall_end, e.suspended, e.payload, e.valid_windows, $1::timestamptz)
      and e.feed_key = any(array(
        select f.feed_key from feed_checks f
-        where f.feed_key = any($2::text[])
+        where f.feed_key = any((` + ruledFamilies("$2::text[]") + `)::text[])
           and (f.checked_at >= $1::timestamptz - make_interval(secs => $5::float8 * f.cadence_s) or (f.paused and f.checked_at is not null))))
 ),
 autobahn_tick as (
@@ -135,7 +135,7 @@ autobahn_tick as (
     from autobahn_events a
    where a.observed_at <= $1::timestamptz
      and a.observed_at >  $1::timestamptz - make_interval(secs => $3::int)
-     and a.source = any($2::text[])
+     and a.source = any((` + ruledFamilies("$2::text[]") + `)::text[])
    order by a.road, a.ext_id, a.observed_at desc
 ),
 autobahn_owned as (

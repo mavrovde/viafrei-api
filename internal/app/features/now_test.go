@@ -18,6 +18,7 @@ type nowFake struct {
 	stations         []live.StationRow
 	areaErr, stErr   error
 	stationFamilies  []string
+	stationsAt       time.Time
 	punctualityAsked []string
 	reports          []live.ReportRow
 	reportErr        error
@@ -41,8 +42,8 @@ func (f *nowFake) NowPunctuality(_ context.Context, families []string) ([]live.A
 	return f.areas, f.areaErr
 }
 
-func (f *nowFake) NowStations(_ context.Context, families []string) ([]live.StationRow, error) {
-	f.stationFamilies = families
+func (f *nowFake) NowStations(_ context.Context, families []string, at time.Time) ([]live.StationRow, error) {
+	f.stationFamilies, f.stationsAt = families, at
 	return f.stations, f.stErr
 }
 
@@ -58,11 +59,12 @@ func TestGermanyNowTilesAnswerOnTheirOwn(t *testing.T) {
 		{Family: "db_stada", Domain: "transit", UseClasses: all, Version: "v1"},
 		{Family: "bkg_gvisys", Domain: "places", UseClasses: all, Version: "v1"}}
 	at := now.Add(-time.Minute)
-	berlin := "Berlin"
+	berlin, slugA, slugB, stada, elsewhere := "Berlin", "a-hbf", "b-hbf", "db_stada", "db_other"
 	f := &nowFake{fake: &fake{reg: reg},
 		areas: []live.AreaRow{{Level: "all", Area: "de", Observed: 40, Stops: 9}, {Level: "land", Area: "11", Observed: 30, Late: 3, Newest: &at},
 			{Level: "city", Area: "11000", Name: &berlin, Observed: 30, Late: 3}},
-		stations: []live.StationRow{{Ord: 2, Dhid: "b"}, {Ord: 1, Dhid: "a", Observed: 4, Late: 1, Newest: &at}}}
+		stations: []live.StationRow{{Ord: 2, Dhid: "b", Slug: &slugB, SlugFamily: &elsewhere}, {Ord: 3, Dhid: "c", Slug: &slugA, SlugFamily: &stada},
+			{Ord: 1, Dhid: "a", Observed: 4, Late: 1, Newest: &at, Slug: &slugA, SlugFamily: &stada}}}
 	s := features.New(features.Repositories{Register: f, Now: f},
 		features.Settings{Language: "en", NowCadence: time.Minute, NowStale: 15 * time.Minute, PartDeadline: time.Minute}, func() time.Time { return now })
 	site := []access.Scope{access.ScopeSite}
@@ -75,11 +77,13 @@ func TestGermanyNowTilesAnswerOnTheirOwn(t *testing.T) {
 		len(p.Punctuality.Cities) != 1 || *p.Punctuality.Trips != 40 || p.Punctuality.Stops != 9 || !p.Seen.At.Equal(at) || p.Cadence != time.Minute {
 		t.Errorf("punctuality %+v", p)
 	}
-	if st.Outcome != live.OutcomeOK || !slices.Equal(st.Sources, []string{"tripupdates", "delfi_static"}) || st.Stations.Stations[0].Dhid != "a" ||
-		st.Stations.Reporting != 1 || !slices.Equal(f.stationFamilies, []string{"db_stada", "delfi_static"}) || !slices.Equal(f.punctualityAsked, []string{"tripupdates"}) {
+	// The station tile credits the register family its slugs came from,
+	// once, and never one the key may not read.
+	if st.Outcome != live.OutcomeOK || !slices.Equal(st.Sources, []string{"tripupdates", "delfi_static", "db_stada"}) || st.Stations.Stations[0].Dhid != "a" ||
+		st.Stations.Reporting != 1 || !f.stationsAt.Equal(now) || !slices.Equal(f.stationFamilies, []string{"db_stada", "delfi_static"}) || !slices.Equal(f.punctualityAsked, []string{"tripupdates"}) {
 		t.Errorf("station %+v %v", st, f.stationFamilies)
 	}
-	if !slices.Equal(names(a.Meta.Families), []string{"bkg_gvisys", "delfi_static", "tripupdates"}) {
+	if !slices.Equal(names(a.Meta.Families), []string{"bkg_gvisys", "db_stada", "delfi_static", "tripupdates"}) {
 		t.Errorf("credits %v", names(a.Meta.Families))
 	}
 	// Without the gazetteer no city is named, and the tile says what it missed.

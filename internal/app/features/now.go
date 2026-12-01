@@ -17,9 +17,9 @@ import (
 type Now interface {
 	// NowPunctuality reads every area's punctuality of the families.
 	NowPunctuality(ctx context.Context, families []string) ([]now.AreaRow, error)
-	// NowStations reads the main stations' last half hour, each named by
-	// the register's rows of the families.
-	NowStations(ctx context.Context, families []string) ([]now.StationRow, error)
+	// NowStations reads the main stations' half hour up to at, each named
+	// by the register's rows of the families.
+	NowStations(ctx context.Context, families []string, at time.Time) ([]now.StationRow, error)
 	// NowReports reads the road reports in force at at of the families.
 	NowReports(ctx context.Context, families []string, at time.Time) ([]now.ReportRow, error)
 	// NowReportPlaces looks up the nearest named junction of each located
@@ -155,7 +155,7 @@ func (s *Service) Now(ctx context.Context, key access.Record, topics []now.Topic
 				}
 				t.Sources = creditedOf(permitted, len(p.Cities) > 0)
 			case now.Station:
-				rows, err := s.repos.Now.NowStations(ctx, stationFamilies)
+				rows, err := s.repos.Now.NowStations(ctx, stationFamilies, s.now())
 				if t.Outcome = s.readOutcome(err); err != nil {
 					return
 				}
@@ -165,7 +165,7 @@ func (s *Service) Now(ctx context.Context, key access.Record, topics []now.Topic
 					t.Outcome = now.OutcomeEmpty
 					return
 				}
-				t.Sources = creditedOf(permitted, false)
+				t.Sources = append(creditedOf(permitted, false), slugFamilies(rows, stationFamilies)...)
 			}
 		})
 	}
@@ -270,6 +270,19 @@ func (s *Service) nowJams(ctx context.Context, t *NowTile, permitted []string) {
 // creditedOf are the families a transit tile with figures credits, in the
 // order the site shows their lines: the realtime reports, the timetable,
 // and the gazetteer when a city it names is shown.
+// slugFamilies are the register families the stations' slugs came from,
+// each once, of those the key may read (the read asks no other; a family
+// outside them is never credited).
+func slugFamilies(rows []now.StationRow, permitted []string) []string {
+	out := []string{}
+	for _, r := range rows {
+		if r.SlugFamily != nil && slices.Contains(permitted, *r.SlugFamily) && !slices.Contains(out, *r.SlugFamily) {
+			out = append(out, *r.SlugFamily)
+		}
+	}
+	return out
+}
+
 func creditedOf(permitted []string, cities bool) []string {
 	out := []string{}
 	for _, f := range permitted {

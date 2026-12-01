@@ -977,7 +977,7 @@ cross join lateral (
   select s.station_no, s.name, s.source_id
   from db_stations s
   where s.ifopt = substring(regexp_replace(q.id, '^[0-9]+:', ''), '`+dhidOf+`') and s.closed_at is null
-    and s.source_id = any((select $2::text[])::text[])
+    and s.source_id = any((`+ruledFamilies("(select $2::text[])")+`)::text[])
     and exists (select 1 from station_slugs x where x.station_no = s.station_no)
   order by (s.source_id = 'db_stada') desc, s.station_no
   limit 1) s

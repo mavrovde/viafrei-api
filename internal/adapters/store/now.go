@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -27,18 +28,13 @@ order by p.area_level, p.area_code`, "text", "text[]")
 // reports at its stops (the platform's station punctuality: trips, not
 // reports; late past 300 s at least once; a trip whose timetable gives
 // every stop one time left out as untimed), in the stations' order (their
-// cities' population), each with its station page's slug from the
-// register's rows of the families $1.
+// cities' population), each with its station page's slug and the family
+// of the register's row it came from (rows of the families $1 the source
+// rules let the audience read), over the half hour up to $2.
 //
 //nolint:misspell // MATERIALIZED is the SQL keyword
 var nowStations = namedOpaque("api_now_stations", `SELECT s.ord, s.dhids[1] AS dhid, s.name, z.stops_known, z.trips_observed, z.trips_late, z.trips_skipped_stop,
-       z.trips_untimed, z.median_worst_delay_s, z.newest,
-       (SELECT g.slug
-          FROM db_stations r
-          JOIN LATERAL (SELECT g.slug FROM station_slugs g WHERE g.station_no = r.station_no ORDER BY g.assigned_at DESC, g.slug LIMIT 1) g ON true
-         WHERE r.ifopt = s.dhids[1] AND r.closed_at IS NULL AND r.source_id = ANY($1)
-         ORDER BY (r.source_id = 'db_stada') DESC, r.station_no
-         LIMIT 1) AS slug
+       z.trips_untimed, z.median_worst_delay_s, z.newest, reg.slug, reg.source_id
   FROM ( VALUES (1,ARRAY['de:11000:900003201'::text],'Berlin Hbf'::text), (2,ARRAY['de:02000:10950'::text],'Hamburg Hbf'::text),
                 (3,ARRAY['de:09162:100'::text],'München Hbf'::text), (4,ARRAY['de:05315:11201'::text],'Köln Hbf'::text),
                 (5,ARRAY['de:06412:10'::text],'Frankfurt (Main) Hbf'::text), (6,ARRAY['de:08111:6115'::text],'Stuttgart Hbf'::text),
@@ -51,7 +47,7 @@ var nowStations = namedOpaque("api_now_stations", `SELECT s.ord, s.dhids[1] AS d
          ), w AS MATERIALIZED (
           SELECT d.trip_id, d.delay_s, d.schedule_relationship, d.observed_at
             FROM transit_delays d
-           WHERE (d.stop_id IN ( SELECT ids.id FROM ids)) AND d.observed_at >= (now() - '00:30:00'::interval) AND d.observed_at <= now()
+           WHERE (d.stop_id IN ( SELECT ids.id FROM ids)) AND d.observed_at >= ($2::timestamptz - '00:30:00'::interval) AND d.observed_at <= $2::timestamptz
              AND d.source = 'delfi_rt_tu'::text AND (d.delay_s IS NOT NULL OR d.schedule_relationship = 'SKIPPED'::text)
          ), t0 AS (
           SELECT w.trip_id, bool_or(w.delay_s > 300) AS late, max(w.delay_s) AS worst,
@@ -71,7 +67,13 @@ var nowStations = namedOpaque("api_now_stations", `SELECT s.ord, s.dhids[1] AS d
          percentile_cont(0.5::double precision) WITHIN GROUP (ORDER BY (t.worst::double precision)) FILTER (WHERE t.timed AND NOT t.untimed)::integer AS median_worst_delay_s,
          max(t.newest) AS newest
     FROM t) z
- ORDER BY s.ord`, "text[]")
+  LEFT JOIN LATERAL (SELECT g.slug, r.source_id
+          FROM db_stations r
+          JOIN LATERAL (SELECT g.slug FROM station_slugs g WHERE g.station_no = r.station_no ORDER BY g.assigned_at DESC, g.slug LIMIT 1) g ON true
+         WHERE r.ifopt = s.dhids[1] AND r.closed_at IS NULL AND r.source_id = ANY((`+ruledFamilies("$1::text[]")+`)::text[])
+         ORDER BY (r.source_id = 'db_stada') DESC, r.station_no
+         LIMIT 1) reg ON true
+ ORDER BY s.ord`, "text[]", "timestamptz")
 
 // NowPunctuality reads every area's punctuality of the families
 // (features.Now).
@@ -88,12 +90,12 @@ func (s *Store) NowPunctuality(ctx context.Context, families []string) ([]now.Ar
 
 // NowStations reads the main stations' last half hour, each named by the
 // register's rows of the families (features.Now).
-func (s *Store) NowStations(ctx context.Context, families []string) ([]now.StationRow, error) {
+func (s *Store) NowStations(ctx context.Context, families []string, at time.Time) ([]now.StationRow, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]now.StationRow, error) {
-		rows, _ := run(ctx, tx, nowStations, families)
+		rows, _ := run(ctx, tx, nowStations, families, at)
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (now.StationRow, error) {
 			var x now.StationRow
-			err := r.Scan(&x.Ord, &x.Dhid, &x.Name, &x.StopsKnown, &x.Observed, &x.Late, &x.Skipped, &x.Untimed, &x.MedianWorstS, &x.Newest, &x.Slug)
+			err := r.Scan(&x.Ord, &x.Dhid, &x.Name, &x.StopsKnown, &x.Observed, &x.Late, &x.Skipped, &x.Untimed, &x.MedianWorstS, &x.Newest, &x.Slug, &x.SlugFamily)
 			return x, err
 		})
 	})

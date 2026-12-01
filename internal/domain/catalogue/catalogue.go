@@ -144,11 +144,11 @@ type ExitRow struct {
 // ExitEntries are the exit pages of rows, each once (two junctions of one
 // motorway with the same segment are one page, the first row's), in slug
 // order: <motorway>/<exit segment>, as the site's exit pages are addressed
-// under /autobahn/.
-func ExitEntries(rows []ExitRow) ([]Entry, []string) {
+// under /autobahn/; with the families of each page's rows, by its slug.
+func ExitEntries(rows []ExitRow) ([]Entry, map[string][]string) {
 	seen := map[string]int{}
 	var out []Entry
-	var fams []string
+	fams := map[string][]string{}
 	for _, r := range rows {
 		slug := strings.ToLower(r.Road) + "/" + ExitSlug(r.No, r.Name)
 		if i, ok := seen[slug]; ok {
@@ -159,7 +159,7 @@ func ExitEntries(rows []ExitRow) ([]Entry, []string) {
 			seen[slug] = len(out)
 			out = append(out, Entry{Slug: slug, LastModified: r.Since})
 		}
-		fams = append(fams, r.Families...)
+		fams[slug] = append(fams[slug], r.Families...)
 	}
 	slices.SortFunc(out, func(a, b Entry) int { return strings.Compare(a.Slug, b.Slug) })
 	return out, fams

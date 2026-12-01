@@ -4,6 +4,7 @@ package store_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 )
@@ -61,7 +62,7 @@ func TestNowReadsTheEightMainStations(t *testing.T) {
 	st := seeded(t)
 	ctx := access.WithAudience(bounded(t), access.AudienceOwn)
 	registerAt(t, "de:11000:900003201")
-	rows, err := st.NowStations(ctx, everyFamily(t))
+	rows, err := st.NowStations(ctx, everyFamily(t), time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,7 +72,7 @@ func TestNowReadsTheEightMainStations(t *testing.T) {
 	if slug, _ := registerName(t, rows[0].Dhid); slug == "" || rows[0].Slug == nil || *rows[0].Slug != slug {
 		t.Errorf("Berlin Hbf named %v, the register %q", rows[0].Slug, slug)
 	}
-	if rows, err := st.NowStations(ctx, nil); err != nil || len(rows) != 8 || rows[0].Slug != nil {
+	if rows, err := st.NowStations(ctx, nil, time.Now()); err != nil || len(rows) != 8 || rows[0].Slug != nil {
 		t.Errorf("of no register family: %+v %v", rows, err)
 	}
 }

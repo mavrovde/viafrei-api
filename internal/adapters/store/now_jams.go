@@ -29,7 +29,7 @@ with cur as (
     select coalesce(array_agg(f.feed_key order by f.feed_key), '{}'::text[]) as keys,
            max(f.checked_at) as checked_at
       from feed_checks f
-     where f.feed_key = any($3::text[])
+     where f.feed_key = any((`+ruledFamilies("$3::text[]")+`)::text[])
        and (f.checked_at >= $4::timestamptz - make_interval(secs => $7::float8 * f.cadence_s) or (f.paused and f.checked_at is not null))
   )
   select c.ord::int as city, cur.keys as current_feeds, cur.checked_at,
@@ -159,7 +159,7 @@ select c.ord::int as city, j.feed_key, j.road, j.ext_id, j.title, j.subtitle, j.
                               where b.t = '' and b.o > (select o from printed order by o offset 1 limit 1)), 2147483647))))::text)::uuid end) as site offset 0) k
     where e.kind = 'warning'
       and e.abnormal_traffic_type = any(array['QUEUING_TRAFFIC', 'STATIONARY_TRAFFIC', 'SLOW_TRAFFIC', 'HEAVY_TRAFFIC']::text[])
-      and e.source = any($5::text[])
+      and e.source = any((`+ruledFamilies("$5::text[]")+`)::text[])
       and e.geom is not null
       and ST_DWithin(e.geom, ST_SetSRID(ST_MakePoint(c.lon, c.lat), 4326)::geography, $3::float8)
       and not ((s.future or coalesce(s.starts_at > $6::timestamptz, false)) or (case

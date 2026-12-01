@@ -61,9 +61,12 @@ func exitPark(id, family, name, lon string) string {
 // once, at the lower-numbered motorway's point, with or without a reason
 // there; the other motorway's point is not, even with a begun closure.
 // Without the location-code list nothing is named; without the road
-// operator's families its rows list nothing.
+// operator's families its rows list nothing. A facility family under an
+// own-audience rule lists nothing for the public and its junction for its
+// own audience; the location-code list under a withhold rule lists
+// nothing for anyone.
 func TestExitsAreListedByTheirLastSeenDay(t *testing.T) {
-	st, _ := private(t,
+	st, cp := private(t,
 		`insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, junction_no, name, geom) values `+
 			strings.Join([]string{
 				exitJunction("980001", "'1'", "Weil am Rhein", "7.60"), exitJunction("980002", "'2'", "Lörrach-Süd", "7.70"),
@@ -130,5 +133,22 @@ func TestExitsAreListedByTheirLastSeenDay(t *testing.T) {
 	second := read(catalogue.Query{Limit: 1, Offset: 1}, "autobahn", "bast_lcl")
 	if len(second.Items) != 1 || second.Items[0].Slug != p.Items[1].Slug || second.HasMore != (p.Total > 2) {
 		t.Errorf("second page %+v", second)
+	}
+	// A page credits the families of its own entries only.
+	at4 := slices.IndexFunc(p.Items, func(e catalogue.Entry) bool { return e.Slug == "a98/exit-4-schwoerstadt" })
+	if one := read(catalogue.Query{Limit: 1, Offset: at4}, "autobahn", "bast_lcl", "vrr_park_ride"); !slices.Equal(one.Families, []string{"bast_lcl", "vrr_park_ride"}) {
+		t.Errorf("the park and ride's page credits %v", one.Families)
+	}
+	fams := []string{"autobahn", "bast_lcl", "vrr_park_ride"}
+	plantRule(t, cp, 2, "^vrr_park_ride$", "own", "open")
+	if got := onA98(readAs(t, st, access.AudiencePublic, catalogue.Exits, fams, exitNow)); slices.Contains(got, "a98/exit-4-schwoerstadt") {
+		t.Errorf("an own-audience facility family, read by the public: %v", got)
+	}
+	if got := onA98(readAs(t, st, access.AudienceOwn, catalogue.Exits, fams, exitNow)); !slices.Contains(got, "a98/exit-4-schwoerstadt") {
+		t.Errorf("an own-audience facility family, read by its audience: %v", got)
+	}
+	plantRule(t, cp, 1, "^bast_lcl$", "public", "withhold")
+	if p := readAs(t, st, access.AudienceOwn, catalogue.Exits, fams, exitNow); p.Total != 0 || len(p.Families) != 0 {
+		t.Errorf("a withheld location-code list: %+v", p)
 	}
 }

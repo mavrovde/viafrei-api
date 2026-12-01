@@ -29,8 +29,8 @@ with s as materialized (
           and exists (select 1 from station_metro_osm m where m.dhid = s.ifopt and m.decisive)) osm
   from db_stations s
   join lateral (select g.slug from station_slugs g where g.station_no = s.station_no order by g.assigned_at desc, g.slug limit 1) g on true
-  where s.closed_at is null and s.source_id = any($1::text[])),
-k as materialized (select s.slug, s.updated_at, s.source_id, s.osm from s where not s.osm or 'osm_underground_stations' = any($1::text[])),
+  where s.closed_at is null and s.source_id = any((`+ruledFamilies("$1::text[]")+`)::text[])),
+k as materialized (select s.slug, s.updated_at, s.source_id, s.osm from s where not s.osm or 'osm_underground_stations' = any((`+ruledFamilies("$1::text[]")+`)::text[])),
 p as (select k.slug, k.updated_at, k.source_id, k.osm from k order by k.slug collate "C" limit $2::int4 offset $3::int4)
 select t.n, p.slug, p.updated_at, p.source_id, coalesce(p.osm, false)
 from (select count(*)::int n from k) t
@@ -47,7 +47,7 @@ var cataloguePlaces = namedOpaque("api_catalogue_places", `
 with g as materialized (
   select g.admin_code
   from gazetteer_places g
-  where `+keyedGemeinde+` and g.geom is not null and g.population >= 10000 and 'bkg_gvisys' = any($1::text[])
+  where `+keyedGemeinde+` and g.geom is not null and g.population >= 10000 and 'bkg_gvisys' = any((`+ruledFamilies("$1::text[]")+`)::text[])
   order by g.population desc, g.admin_code
   limit 3000),
 k as materialized (select s.slug from g join place_slugs s on s.ags = g.admin_code),
@@ -65,13 +65,13 @@ order by p.slug collate "C"`, "text[]", "int4", "int4")
 //nolint:misspell // materialized is the SQL keyword
 var catalogueCharging = namedOpaque("api_catalogue_charging", `
 with h as materialized (select h.generation, h.feed_counts from energy_page_key_heads h where h.kind = 'charging')
-select (select coalesce(sum(x.value::int), 0)::int from h cross join jsonb_each_text(h.feed_counts) x where x.key = any($1::text[])),
+select (select coalesce(sum(x.value::int), 0)::int from h cross join jsonb_each_text(h.feed_counts) x where x.key = any((`+ruledFamilies("$1::text[]")+`)::text[])),
        p.slug, p.day, p.source_feed
 from (select 1) one
 left join lateral (
   select k.slug, k.day, k.source_feed, k.ord
   from h join energy_page_keys k on k.kind = 'charging' and k.generation = h.generation
-  where k.source_feed = any($1::text[])
+  where k.source_feed = any((`+ruledFamilies("$1::text[]")+`)::text[])
   order by k.ord
   limit $2::int4 offset $3::int4) p on true
 order by p.ord`, "text[]", "int4", "int4")
@@ -86,7 +86,7 @@ select road_ref_key(e.road_number), e.feed_key,
        coalesce(bool_or(e.closed_at is null
                and e.feed_key = any(array(
                  select f.feed_key from feed_checks f
-                 where f.feed_key = any($1::text[])
+                 where f.feed_key = any((`+ruledFamilies("$1::text[]")+`)::text[])
                    and (f.checked_at >= $2::timestamptz - make_interval(secs => $4::float8 * f.cadence_s) or (f.paused and f.checked_at is not null))))
                and `+roadPageInForce+`), false),
        max(case when e.closed_at is not null then least(e.closed_at, coalesce(e.overall_end, e.closed_at))
@@ -94,7 +94,7 @@ select road_ref_key(e.road_number), e.feed_key,
        max(e.first_seen_at) filter (where e.first_seen_at <= $2::timestamptz)
 from road_events e
 where e.deleted_at is null and e.road_number is not null
-  and e.feed_key = any($1::text[])
+  and e.feed_key = any((`+ruledFamilies("$1::text[]")+`)::text[])
   and coalesce(e.confidentiality, 'noRestriction') = 'noRestriction'
   and (e.closed_at is null or e.closed_at >= $2::timestamptz - make_interval(days => $3::int4))
   and (e.overall_end is null or e.overall_end >= $2::timestamptz - make_interval(days => $3::int4))
@@ -108,7 +108,7 @@ const roadPageInForce = `road_event_in_force(e.overall_start, e.overall_end, e.p
 // the road operator's family: the instant the Land pages' traffic last
 // changed.
 var catalogueStatesTick = namedOpaque("api_catalogue_states_tick", `
-select max(s.tick) from motorway_summary s where 'autobahn' = any($1::text[])`, "text[]")
+select max(s.tick) from motorway_summary s where 'autobahn' = any((`+ruledFamilies("$1::text[]")+`)::text[])`, "text[]")
 
 // roadFreshCadences is how many of its cadences a family may be unchecked
 // and its situations still be active (the platform's freshness factor).

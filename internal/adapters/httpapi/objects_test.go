@@ -133,11 +133,11 @@ func TestNationalSummarySortsTheSections(t *testing.T) {
 	name := "Bayern"
 	f := everyAnswer()
 	f.objects.national = features.NationalAnswer{Rows: []national.Row{
-		{Section: national.SectionSituations, Key: "closure", Family: "r", N: 3},
+		{Section: national.SectionSituations, Key: "closure", Family: "r", N: 3, M: &two},
 		{Section: national.SectionStates, Key: "09", Family: "r", N: 1},
 		{Section: national.SectionFuel, Key: "e10", Family: "f", N: 4, Low: &low, Mid: &mid},
 		{Section: national.SectionCharging, Key: "c", Family: "c", N: 2, M: &two},
-		{Section: national.SectionParking, Key: "truck", Family: "p", N: 7},
+		{Section: national.SectionParking, Key: "truck", Family: "p", N: 7, M: &late},
 		{Section: national.SectionFacilities, Key: "elevator/inactive", Family: "t", N: 2, M: &two},
 		{Section: national.SectionPunctuality, Key: "land:09", Name: &name, Family: "t", N: 40, M: &late, Mid: &delay},
 		{Section: national.SectionWarnings, Key: "2", Family: "w", N: 6, M: &two},
@@ -158,6 +158,14 @@ func TestNationalSummarySortsTheSections(t *testing.T) {
 	fuel := data["fuel"].([]any)[0].(map[string]any)
 	if fac["kind"] != "elevator" || fac["state"] != "inactive" || pun["level"] != "land" || pun["code"] != "09" || pun["late"] != 5.0 || fuel["cheapestEur"] != 1.599 {
 		t.Errorf("fields: %v %v %v", fac, pun, fuel)
+	}
+	// The motorway share is a situation row's alone, the spaces a parking
+	// row's alone: null on every other row.
+	sit := data["situations"].([]any)[0].(map[string]any)
+	sta := data["states"].([]any)[0].(map[string]any)
+	par := data["parking"].([]any)[0].(map[string]any)
+	if sit["onMotorways"] != 2.0 || sit["spaces"] != nil || sta["onMotorways"] != nil || sta["spaces"] != nil || par["spaces"] != 5.0 || par["onMotorways"] != nil {
+		t.Errorf("motorways and spaces: %v %v %v", sit, sta, par)
 	}
 	f.objects.national = features.NationalAnswer{Rows: []national.Row{{Section: national.SectionFuel, Key: "e5", Family: "f"}, {Section: national.SectionCharging, Family: "c"}}, Meta: f.objects.national.Meta}
 	w = do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/germany", bearer)

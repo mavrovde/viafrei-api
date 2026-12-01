@@ -26,7 +26,8 @@ type Row struct {
 	Name   *string
 	Family string
 	// N is the count; M a second count (charge points, stations, late
-	// trips, areas), nil when the section has none.
+	// trips, areas, the situations on motorways, a parking kind's spaces),
+	// nil when the section has none.
 	N int
 	M *int
 	// Low and Mid are a grade's cheapest and median current price, or an

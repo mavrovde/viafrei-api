@@ -382,3 +382,17 @@ column; one node computes the decompressed value).
 What stays is the paths' own walk of the large publications (the
 recursive `.**` paths); the texts could be stored at write time, as the
 entry facts are, which is a schema change.
+
+## Statements (site lane: Germany now, the exit pages)
+
+Prod, read only, 2026-12-02 (Berlin night): `PREPARE`, eight `EXECUTE`s,
+then `EXPLAIN (ANALYZE, BUFFERS)` of a ninth; the site's families. Every
+statement settled on its generic plan (4/5 after nine executions).
+
+| Statement | Time (ms) | Plans g/c | Buffers | Rows | Where the time goes |
+|-|-|-|-|-|-|
+| api_now_reports | 758 | 4/5 | 26 542 | 4 992 | the road operator's half, 684: the sweep's 18 133 rows to 3 033 items (148), each item's stored payload resolved and its sibling site key (~120), then the in-force and start derivation from each payload (~240 over 1 562 single items, 139 over 442 siblings); the publishers' half 22. Stored derived columns would replace the derivation: a schema change |
+| api_now_junctions | 2.1 | 4/5 | 590 | 908 (ten motorways) | the location-code list by road |
+| api_now_jams_police | 130 | 4/5 | 28 731 | ten cities | the messages in each city's radius, their payload paths |
+| api_now_jams_autobahn | 108 | 4/5 | 4 769 | ten cities | each city's roads' newest sweep, the site key per warning |
+| api_catalogue_exits | 648 | 4/5 | 89 290 | 1 679 | the facilities' nearest junction per motorway and the two days' closing sweeps placed at their junctions; the crossings' pairing |

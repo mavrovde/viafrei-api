@@ -351,6 +351,17 @@ it scans in full and their size.
   statistics through `pg_stat_statements(boolean)`, which the database
   grants it; the library is preloaded with `track_planning` on. Until the
   grant is there, keep `ops.sample_interval` at 0: the operation answers
-  `feature-disabled`. Each explain is a utility statement, so with
-  `pg_stat_statements.track_utility` on, every named statement adds one
-  entry of its own to the statistics, read once per `ops.plan_refresh`.
+  `feature-disabled`.
+- **What the explains cost the statistics.** Each explain is a utility
+  statement, so with `pg_stat_statements.track_utility` on, every named
+  statement the service lists adds one entry of its own to the statistics
+  (about 180 today, one per listed statement), each re-counted once per
+  `ops.plan_refresh`. Size `pg_stat_statements.max` with them in: an entry
+  evicted for want of room is a statement whose counters restart.
+- **Every planning is counted.** `plans` counts each planning the
+  statistics record: a prepared statement's first five runs on a
+  connection are planned with their values (custom plans) before the plan
+  cache weighs its generic plan, so a window that holds a connection's
+  warm-up counts them. A check that a statement reuses its cached plan
+  reads a window that starts after warm-up; after it, `plans` above zero
+  for a statement that ran is a re-planning.

@@ -39,7 +39,7 @@ type StatementRow struct {
 	QueryID           *string    `json:"queryId" nullable:"true" doc:"The query identifier the database keeps its statistics under, in decimal; null while the statement was never explained."`
 	Held              bool       `json:"held" doc:"Whether the database held statistics for the statement at the window's end; false: it never ran since they were reset, or its entry was evicted."`
 	Calls             int64      `json:"calls" doc:"Executions in the window, top level only."`
-	Plans             int64      `json:"plans" doc:"Times it was planned in the window: a prepared statement that reuses its cached plan is not planned again."`
+	Plans             int64      `json:"plans" doc:"Times it was planned in the window, every planning counted: a prepared statement's first five runs on a connection are planned with their values (custom plans) before the plan cache weighs its generic plan, so a window that holds them counts them; a statement that then reuses its cached plan is not planned again. A gate on re-planning reads the window after warm-up."`
 	PlanMs            float64    `json:"planMs" doc:"Planning time in the window, in milliseconds."`
 	ExecMs            float64    `json:"execMs" doc:"Execution time in the window, in milliseconds."`
 	Rows              int64      `json:"rows" doc:"Rows answered in the window."`

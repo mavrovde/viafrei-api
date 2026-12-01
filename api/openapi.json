@@ -11223,7 +11223,7 @@
             "type": "number"
           },
           "plans": {
-            "description": "Times it was planned in the window: a prepared statement that reuses its cached plan is not planned again.",
+            "description": "Times it was planned in the window, every planning counted: a prepared statement's first five runs on a connection are planned with their values (custom plans) before the plan cache weighs its generic plan, so a window that holds them counts them; a statement that then reuses its cached plan is not planned again. A gate on re-planning reads the window after warm-up.",
             "format": "int64",
             "type": "integer"
           },

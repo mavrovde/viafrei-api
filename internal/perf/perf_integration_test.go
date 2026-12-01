@@ -437,7 +437,7 @@ func open(t *testing.T) *rig {
 	r.targets["coverage"] = []string{"/v1/places/coverage", "/v1/places/coverage?lang=en"}
 	r.targets["pressure"] = []string{"/v1/pressure"}
 	r.targets["affected"] = []string{"/v1/affected-stations?limit=5", "/v1/affected-stations?limit=20"}
-	r.targets["now"] = []string{"/v1/germany/now", "/v1/germany/now?needs=station"}
+	r.targets["now"] = []string{"/v1/germany/now", "/v1/germany/now?needs=station", "/v1/germany/now?needs=reports"}
 	r.targets["catalogue"] = []string{"/v1/catalogue/stations", "/v1/catalogue/roads", "/v1/catalogue/states?limit=4", "/v1/catalogue/exits", "/v1/catalogue/places", "/v1/catalogue/charging?limit=100"}
 	r.refreshes(ctx, t, conn)
 	r.statements(ctx, t, conn)

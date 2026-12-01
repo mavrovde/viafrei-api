@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
 	"github.com/mavrovde/viafrei-api/internal/domain/now"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 )
@@ -19,6 +20,13 @@ type Now interface {
 	// NowStations reads the main stations' last half hour, each named by
 	// the register's rows of the families.
 	NowStations(ctx context.Context, families []string) ([]now.StationRow, error)
+	// NowReports reads the road reports in force at at of the families.
+	NowReports(ctx context.Context, families []string, at time.Time) ([]now.ReportRow, error)
+	// NowReportPlaces looks up the nearest named junction of each located
+	// event's road, in the events' order.
+	NowReportPlaces(ctx context.Context, events []now.Event) ([]now.NearRow, error)
+	// NowJunctions reads the named junctions of the motorways.
+	NowJunctions(ctx context.Context, roads []string) ([]now.Junction, error)
 }
 
 // The families the transit tiles credit beside the realtime reports: the
@@ -39,6 +47,7 @@ type NowTile struct {
 	Missing     []string
 	Punctuality *now.PunctualityFigures
 	Stations    *now.StationFigures
+	Reports     *now.ReportsFigures
 }
 
 // NowAnswer is Germany now: the asked topics' tiles, in the topics' order,
@@ -82,6 +91,20 @@ func (s *Service) Now(ctx context.Context, key access.Record, topics []now.Topic
 	for i, topic := range topics {
 		tiles[i] = NowTile{Topic: topic, Cadence: s.set.NowCadence, Seen: now.Seen{StaleAfter: stale}, Sources: []string{}, Missing: []string{}}
 		t := &tiles[i]
+		if topic == now.Reports {
+			permitted, missing := split(append(slices.Clone(now.ReportFamilies), catalogue.ExitRegisterFamily)...)
+			t.Missing, t.Seen.StaleAfter = append(t.Missing, missing...), now.ReportsStaleS*time.Second
+			if slices.Equal(permitted, []string{catalogue.ExitRegisterFamily}) || len(permitted) == 0 {
+				t.Outcome = now.OutcomeWithheld
+				continue
+			}
+			wg.Go(func() {
+				ctx, cancel := s.partContext(ctx)
+				defer cancel()
+				s.nowReports(ctx, t, permitted)
+			})
+			continue
+		}
 		permitted, missing := split(transit.TripUpdatesFamily, timetableFamily, gazetteerFamily)
 		if topic == now.Station {
 			permitted, missing = split(transit.TripUpdatesFamily, timetableFamily)
@@ -92,12 +115,8 @@ func (s *Service) Now(ctx context.Context, key access.Record, topics []now.Topic
 			continue
 		}
 		wg.Go(func() {
-			ctx := ctx
-			if s.set.PartDeadline > 0 {
-				var cancel context.CancelFunc
-				ctx, cancel = context.WithTimeout(ctx, s.set.PartDeadline)
-				defer cancel()
-			}
+			ctx, cancel := s.partContext(ctx)
+			defer cancel()
 			switch topic {
 			case now.Punctuality:
 				rows, err := s.repos.Now.NowPunctuality(ctx, []string{transit.TripUpdatesFamily})
@@ -141,6 +160,67 @@ func (s *Service) Now(ctx context.Context, key access.Record, topics []now.Topic
 		return NowAnswer{}, err
 	}
 	return NowAnswer{Tiles: tiles, Meta: Answer[struct{}]{Families: fams, Partial: partial, At: s.now()}}, nil
+}
+
+// partContext is ctx bounded by the part deadline, when one is set.
+func (s *Service) partContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	if s.set.PartDeadline > 0 {
+		return context.WithTimeout(ctx, s.set.PartDeadline)
+	}
+	return ctx, func() {}
+}
+
+// nowReports answers the reports tile from the permitted families: the
+// reports in force ranked, the nearest named junction looked up for the
+// located ones (a failed lookup costs the names, not the tile), and the
+// exit page of each junction a report names when the location-code list
+// is permitted.
+func (s *Service) nowReports(ctx context.Context, t *NowTile, permitted []string) {
+	families := slices.DeleteFunc(slices.Clone(permitted), func(f string) bool { return f == catalogue.ExitRegisterFamily })
+	rows, err := s.repos.Now.NowReports(ctx, families, s.now())
+	if t.Outcome = s.readOutcome(err); err != nil {
+		return
+	}
+	top := now.TopReports(rows)
+	var asked []now.Event
+	for _, e := range top {
+		if e.Located() {
+			asked = append(asked, e)
+		}
+	}
+	near := now.PlacesNear{Read: true}
+	if len(asked) > 0 {
+		if found, err := s.repos.Now.NowReportPlaces(ctx, asked); err == nil {
+			near = now.NearOf(asked, found)
+		} else {
+			near = now.PlacesNear{}
+		}
+	}
+	var exits *now.ExitIndex
+	if slices.Contains(permitted, catalogue.ExitRegisterFamily) {
+		var roads []string
+		for _, e := range top {
+			if e.Road != nil && !slices.Contains(roads, *e.Road) {
+				roads = append(roads, *e.Road)
+			}
+		}
+		junctions, err := s.repos.Now.NowJunctions(ctx, roads)
+		if t.Outcome = s.readOutcome(err); err != nil {
+			return
+		}
+		x := now.ExitIndexOf(junctions, catalogue.ExitSlug)
+		exits = &x
+	}
+	f, seen := now.BuildReports(top, near, exits, t.Seen.StaleAfter)
+	t.Seen, t.Reports = seen, &f
+	if len(f.Items) == 0 {
+		t.Outcome = now.OutcomeEmpty
+		return
+	}
+	t.Sources = f.ReportFamiliesShown()
+	if f.ExitSlugsShown() {
+		t.Sources = append(t.Sources, catalogue.ExitRegisterFamily)
+	}
 }
 
 // creditedOf are the families a transit tile with figures credits, in the

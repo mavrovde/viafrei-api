@@ -19,6 +19,15 @@ type nowFake struct {
 	areaErr, stErr   error
 	stationFamilies  []string
 	punctualityAsked []string
+	reports          []live.ReportRow
+	reportErr        error
+	reportFamilies   []string
+	near             []live.NearRow
+	nearErr          error
+	placesAsked      int
+	junctions        []live.Junction
+	junctionErr      error
+	junctionRoads    []string
 }
 
 func (f *nowFake) NowPunctuality(_ context.Context, families []string) ([]live.AreaRow, error) {
@@ -51,7 +60,7 @@ func TestGermanyNowTilesAnswerOnTheirOwn(t *testing.T) {
 	s := features.New(features.Repositories{Register: f, Now: f},
 		features.Settings{Language: "en", NowCadence: time.Minute, NowStale: 15 * time.Minute, PartDeadline: time.Minute}, func() time.Time { return now })
 	site := []access.Scope{access.ScopeSite}
-	a, err := s.Now(ctx, key("commercial", site, "tripupdates", "delfi_static", "db_stada", "bkg_gvisys"), live.Topics)
+	a, err := s.Now(ctx, key("commercial", site, "tripupdates", "delfi_static", "db_stada", "bkg_gvisys"), transitTopics)
 	if err != nil || len(a.Tiles) != 2 || a.Meta.Partial {
 		t.Fatalf("%+v %v", a, err)
 	}
@@ -75,31 +84,34 @@ func TestGermanyNowTilesAnswerOnTheirOwn(t *testing.T) {
 	}
 	// Each failure is its tile's.
 	f.areaErr, f.stations = context.DeadlineExceeded, []live.StationRow{{Ord: 1, Dhid: "a"}}
-	a, err = s.Now(ctx, key("commercial", site, "tripupdates", "delfi_static"), live.Topics)
+	a, err = s.Now(ctx, key("commercial", site, "tripupdates", "delfi_static"), transitTopics)
 	if err != nil || a.Tiles[0].Outcome != live.OutcomeTimeout || a.Tiles[1].Outcome != live.OutcomeEmpty || len(a.Tiles[1].Sources) != 0 {
 		t.Errorf("timeout and empty %+v %v", a.Tiles, err)
 	}
 	f.areaErr, f.areas = nil, nil
 	f.stErr = errors.New("boom")
-	a, _ = s.Now(ctx, key("commercial", site, "tripupdates"), live.Topics)
+	a, _ = s.Now(ctx, key("commercial", site, "tripupdates"), transitTopics)
 	if a.Tiles[0].Outcome != live.OutcomeEmpty || a.Tiles[1].Outcome != live.OutcomeUnavailable || len(a.Meta.Families) != 0 {
 		t.Errorf("empty and unavailable %+v", a.Tiles)
 	}
-	a, err = s.Now(ctx, key("commercial", site, "delfi_static"), live.Topics)
+	a, err = s.Now(ctx, key("commercial", site, "delfi_static"), transitTopics)
 	if err != nil || a.Tiles[0].Outcome != live.OutcomeWithheld || a.Tiles[1].Outcome != live.OutcomeWithheld || !a.Meta.Partial ||
 		!a.Tiles[0].Seen.Stale(now) || a.Tiles[0].Seen.StaleAfter != 15*time.Minute {
 		t.Errorf("withheld %+v %v", a.Tiles, err)
 	}
-	if _, err := s.Now(ctx, key("commercial", []access.Scope{"transit"}, "tripupdates"), live.Topics); !errors.Is(err, features.ErrScopeDenied) {
+	if _, err := s.Now(ctx, key("commercial", []access.Scope{"transit"}, "tripupdates"), transitTopics); !errors.Is(err, features.ErrScopeDenied) {
 		t.Errorf("without the site scope: %v", err)
 	}
 	f.stErr, f.stations = nil, []live.StationRow{{Ord: 1, Dhid: "a", Observed: 4, Late: 1, Newest: &at}}
 	f.provErr = errors.New("boom")
-	if _, err := s.Now(ctx, key("commercial", site, "tripupdates", "delfi_static"), live.Topics); err == nil {
+	if _, err := s.Now(ctx, key("commercial", site, "tripupdates", "delfi_static"), transitTopics); err == nil {
 		t.Error("a provenance error answered")
 	}
 	f.provErr, f.regErr = nil, errors.New("boom")
-	if _, err := s.Now(ctx, key("commercial", site, "tripupdates"), live.Topics); err == nil {
+	if _, err := s.Now(ctx, key("commercial", site, "tripupdates"), transitTopics); err == nil {
 		t.Error("a register error answered")
 	}
 }
+
+// transitTopics are the two transit tiles.
+var transitTopics = []live.Topic{live.Punctuality, live.Station}

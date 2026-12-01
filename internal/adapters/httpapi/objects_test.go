@@ -282,7 +282,7 @@ func TestGermanyNowAnswersEachTileOnItsOwn(t *testing.T) {
 	if do(t, h, http.MethodGet, "/v1/germany/now?needs=station", bearer); len(f.objects.asked) != 1 || f.objects.asked[0] != now.Station {
 		t.Errorf("asked %v", f.objects.asked)
 	}
-	if do(t, h, http.MethodGet, "/v1/germany/now", bearer); len(f.objects.asked) != 2 {
+	if do(t, h, http.MethodGet, "/v1/germany/now", bearer); len(f.objects.asked) != 3 {
 		t.Errorf("by default %v", f.objects.asked)
 	}
 	if w := do(t, h, http.MethodGet, "/v1/germany/now?needs=fuel", bearer); w.Code != http.StatusUnprocessableEntity && w.Code != http.StatusBadRequest {
@@ -291,6 +291,46 @@ func TestGermanyNowAnswersEachTileOnItsOwn(t *testing.T) {
 	f.err = errors.New("boom")
 	if w := do(t, h, http.MethodGet, "/v1/germany/now", bearer); w.Code < 500 {
 		t.Errorf("a read error: %d", w.Code)
+	}
+}
+
+// TestGermanyNowAnswersTheReports: each ranked report with its words, its
+// place and exit pages, its direction and point when the publisher gives
+// them, its age and its credits; times in UTC.
+func TestGermanyNowAnswersTheReports(t *testing.T) {
+	f := everyAnswer()
+	berlin := time.FixedZone("Berlin", 3600)
+	since, seen := fixedNow.Add(-time.Hour).In(berlin), fixedNow.Add(-time.Minute)
+	road, what, slug, lat, lon, delay := "A1", "Sperrung", "exit-1-holz", 50.5, 7.25, 600
+	f.objects.now = features.NowAnswer{Meta: features.Answer[struct{}]{Families: []provenance.Family{fresh}, At: fixedNow}, Tiles: []features.NowTile{
+		{Topic: now.Reports, Outcome: now.OutcomeOK, Cadence: time.Minute, Seen: now.Seen{At: seen, StaleAfter: 30 * time.Minute},
+			Sources: []string{"autobahn", "bast_lcl"}, Missing: []string{}, Reports: &now.ReportsFigures{Items: []now.Report{
+				{Rank: 1, Kind: "closure", What: &what, WhatVerbatim: "A1 Sperrung", Road: &road,
+					Place:     now.Place{Kind: now.PlaceJunction, Name: &what, ExitSlugs: []*string{&slug, nil}},
+					Direction: &now.Direction{From: "Nord", To: "Süd"}, Since: &since, DelayS: &delay,
+					Seen: now.Seen{At: seen, StaleAfter: 30 * time.Minute}, Family: "autobahn", Also: []string{"nms_events"}, Lat: &lat, Lon: &lon},
+				{Rank: 2, Kind: "jam", WhatVerbatim: "Stau", Place: now.Place{Kind: now.PlaceNone, ExitSlugs: []*string{}},
+					Seen: now.Seen{At: seen, StaleAfter: 30 * time.Minute}, Family: "nms_events", Also: []string{}},
+			}}},
+	}}
+	h := featureHandler(t, config.Defaults(), f, nil)
+	w := do(t, h, http.MethodGet, "/v1/germany/now?needs=reports", bearer)
+	if w.Code != http.StatusOK || len(f.objects.asked) != 1 || f.objects.asked[0] != now.Reports {
+		t.Fatalf("status %d asked %v: %s", w.Code, f.objects.asked, w.Body)
+	}
+	tile := decode(t, w)["data"].(map[string]any)["topics"].(map[string]any)["reports"].(map[string]any)
+	items := tile["figures"].(map[string]any)["items"].([]any)
+	first, second := items[0].(map[string]any), items[1].(map[string]any)
+	place := first["place"].(map[string]any)
+	slugs := place["exitSlugs"].([]any)
+	if tile["outcome"] != "ok" || len(items) != 2 || first["rank"] != 1.0 || first["what"] != "Sperrung" || first["delaySeconds"] != 600.0 ||
+		first["since"] != "2026-03-29T00:30:00Z" || first["until"] != nil || first["direction"].(map[string]any)["to"] != "Süd" ||
+		first["location"].(map[string]any)["lat"] != 50.5 || first["alsoSourceFamilies"].([]any)[0] != "nms_events" ||
+		first["seen"].(map[string]any)["ageS"] != 60.0 || place["kind"] != "junction" || len(slugs) != 2 || slugs[0] != "exit-1-holz" || slugs[1] != nil {
+		t.Errorf("first %v", first)
+	}
+	if second["direction"] != nil || second["location"] != nil || second["what"] != nil || len(second["alsoSourceFamilies"].([]any)) != 0 {
+		t.Errorf("second %v", second)
 	}
 }
 

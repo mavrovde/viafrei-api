@@ -6551,6 +6551,74 @@
         ],
         "type": "object"
       },
+      "NowPlace": {
+        "additionalProperties": false,
+        "properties": {
+          "exitSlugs": {
+            "description": "One per named end of the place, in the order its text names them (section: each end; note and junction: the one junction): the motorway exit page's path segment, null when no junction of that name on the road has one. Empty when the location-code list is not among the key's families.",
+            "items": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "type": "array"
+          },
+          "kind": {
+            "description": "section: the stretch the publisher names (text); note: the publisher's second line (text); junction: the nearest named junction of the road (name, metres); none: no place, and why.",
+            "enum": [
+              "section",
+              "note",
+              "junction",
+              "none"
+            ],
+            "type": "string"
+          },
+          "metres": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "why": {
+            "description": "For kind none: the publisher sent no point; no named junction is near; the lookup failed; no gazetteer is loaded; the publisher's licence does not let a junction name stand beside its report.",
+            "enum": [
+              "no_coordinates",
+              "no_place_nearby",
+              "lookup_unavailable",
+              "gazetteer_not_loaded",
+              "gazetteer_not_attributable",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "text",
+          "name",
+          "metres",
+          "why",
+          "exitSlugs"
+        ],
+        "type": "object"
+      },
       "NowPunctuality": {
         "additionalProperties": false,
         "properties": {
@@ -6597,6 +6665,168 @@
           "stops",
           "lands",
           "cities"
+        ],
+        "type": "object"
+      },
+      "NowReport": {
+        "additionalProperties": false,
+        "properties": {
+          "alsoSourceFamilies": {
+            "description": "The other families that publish the same event, credited beside sourceFamily.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "delaySeconds": {
+            "description": "The delay the publisher states, in seconds; null when none.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "direction": {
+            "additionalProperties": false,
+            "description": "The direction the publisher states; null when none.",
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "The situation kind: closure, accident, jam, roadworks, restriction, warning, other. Open enumeration.",
+            "type": "string"
+          },
+          "location": {
+            "additionalProperties": false,
+            "description": "Where it is; null when the publisher sends no point.",
+            "properties": {
+              "lat": {
+                "description": "Latitude in decimal degrees.",
+                "format": "double",
+                "maximum": 90,
+                "minimum": -90,
+                "type": "number"
+              },
+              "lon": {
+                "description": "Longitude in decimal degrees.",
+                "format": "double",
+                "maximum": 180,
+                "minimum": -180,
+                "type": "number"
+              }
+            },
+            "required": [
+              "lat",
+              "lon"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "place": {
+            "$ref": "#/components/schemas/NowPlace"
+          },
+          "rank": {
+            "description": "Its place in the ranking, 1 first.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "road": {
+            "examples": [
+              "A9"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "seen": {
+            "$ref": "#/components/schemas/NowSeen",
+            "description": "When the report was last seen current: the freshness of the claim, not of the event."
+          },
+          "since": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceFamily": {
+            "type": "string"
+          },
+          "until": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "what": {
+            "description": "What is happening, in the publisher's words with its internal references taken out; null when the title says nothing beyond the road.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "whatVerbatim": {
+            "description": "The publisher's title exactly as it arrived.",
+            "type": "string"
+          },
+          "whereRaw": {
+            "description": "Where, in the publisher's raw words (its extent or referents); null when none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "rank",
+          "kind",
+          "what",
+          "whatVerbatim",
+          "road",
+          "place",
+          "direction",
+          "whereRaw",
+          "since",
+          "until",
+          "delaySeconds",
+          "seen",
+          "sourceFamily",
+          "alsoSourceFamilies",
+          "location"
+        ],
+        "type": "object"
+      },
+      "NowReports": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "description": "The ranked reports, at most ten, at most two per road.",
+            "items": {
+              "$ref": "#/components/schemas/NowReport"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -6668,6 +6898,9 @@
         "properties": {
           "punctuality": {
             "$ref": "#/components/schemas/PunctualityTile"
+          },
+          "reports": {
+            "$ref": "#/components/schemas/ReportsTile"
           },
           "station": {
             "$ref": "#/components/schemas/StationTile"
@@ -9528,6 +9761,57 @@
         "required": [
           "source",
           "subject"
+        ],
+        "type": "object"
+      },
+      "ReportsTile": {
+        "additionalProperties": false,
+        "properties": {
+          "cadenceSeconds": {
+            "description": "How often the tile's figure can change, in seconds: the interval the site asks it again in.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "figures": {
+            "$ref": "#/components/schemas/NowReports",
+            "description": "Present when the outcome is ok."
+          },
+          "missingSources": {
+            "description": "The source families the tile asked that did not answer; the figures leave them out.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "outcome": {
+            "description": "ok: it has figures; empty: it was read and holds nothing to state (the site says so in words, never as 0); unavailable: its read failed; timeout: its read missed its deadline; withheld: the licence gate left nothing it may state. The other tiles answer either way.",
+            "enum": [
+              "ok",
+              "empty",
+              "unavailable",
+              "timeout",
+              "withheld"
+            ],
+            "type": "string"
+          },
+          "seen": {
+            "$ref": "#/components/schemas/NowSeen",
+            "description": "The newest figure behind the tile."
+          },
+          "sources": {
+            "description": "The source families the tile credits, in the order the site shows their lines; each has its attribution in meta.attribution, with the conditions its licence attaches.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "outcome",
+          "cadenceSeconds",
+          "seen",
+          "sources",
+          "missingSources"
         ],
         "type": "object"
       },
@@ -17429,7 +17713,7 @@
     },
     "/v1/germany/now": {
       "get": {
-        "description": "Germany now in one answer, in codes and numbers: per topic regional public-transport punctuality (all sixteen Länder, the three cities with the most observed trips) and the eight main stations' punctuality, over the last 30 minutes of the realtime trip reports. Each tile is read on its own: one whose read fails or whose families are withheld says so in its outcome, and the others answer. Needs the scope site.",
+        "description": "Germany now in one answer, in codes and numbers: per topic regional public-transport punctuality (all sixteen Länder, the three cities with the most observed trips) and the eight main stations' punctuality, over the last 30 minutes of the realtime trip reports; and the ten road reports in force ranked as the site ranks them (closures, accidents, long jams, roadworks, jams, restrictions, warnings, then the longer delay and the newer start; one event published twice once, at most two a road), each with where it is in words and the exit pages of the junctions it names. Each tile is read on its own: one whose read fails or whose families are withheld says so in its outcome, and the others answer. Needs the scope site.",
         "operationId": "getGermanyNow",
         "parameters": [
           {
@@ -17442,7 +17726,8 @@
               "items": {
                 "enum": [
                   "punctuality",
-                  "station"
+                  "station",
+                  "reports"
                 ],
                 "type": "string"
               },

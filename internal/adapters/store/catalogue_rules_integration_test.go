@@ -55,10 +55,6 @@ func ownerExec(t *testing.T, cp *pgtest.DB, sqls ...string) {
 	}
 }
 
-// pageListGrant lets the API read the page lists, as viafrei-database 0370
-// grants it.
-const pageListGrant = `grant select on public.place_slugs, public.energy_page_key_heads, public.energy_page_keys to api_reader`
-
 // readAs reads one catalogue page as audience; it fails the test on an
 // error.
 func readAs(t *testing.T, st *store.Store, aud access.Audience, kind catalogue.Kind, families []string, at time.Time) catalogue.Page {
@@ -188,7 +184,7 @@ func TestStationsKeepTheSourceRules(t *testing.T) {
 // own-audience rule lists nothing for the public, and under a withhold rule
 // nothing for anyone.
 func TestPlacesKeepTheirRuleAndTheSourceRules(t *testing.T) {
-	st, cp := private(t, pageListGrant)
+	st, cp := private(t)
 	at := time.Now()
 	fams := []string{"bkg_gvisys"}
 	before := readAs(t, st, access.AudiencePublic, catalogue.Places, fams, at).Total
@@ -247,7 +243,7 @@ func TestChargingKeepsTheSourceRules(t *testing.T) {
 		return `insert into public.energy_page_keys (kind, generation, ord, source_feed, item_id, slug, day)
 		 values ('` + kind + `', ` + strconv.Itoa(gen) + `, ` + strconv.Itoa(ord) + `, ` + fam + `, '` + slug + `', '` + slug + `', '2026-11-30')`
 	}
-	st, cp := private(t, pageListGrant,
+	st, cp := private(t,
 		head("charging", `{"vfr_charge": 2, "vfr_other": 1}`), head("fuel", `{"tankerkoenig": 5}`),
 		key("charging", 900, 1, "vfr_charge", "vfr-c1"), key("charging", 900, 2, "vfr_charge", "vfr-c2"),
 		key("charging", 900, 3, "vfr_other", "vfr-c3"), key("charging", 899, 1, "vfr_charge", "vfr-old"),

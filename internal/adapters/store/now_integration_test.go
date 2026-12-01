@@ -14,7 +14,6 @@ import (
 // each city with its place page's slug; nothing of another family.
 func TestNowReadsThePunctualityOfEveryArea(t *testing.T) {
 	st := seeded(t)
-	grantPageLists(t)
 	// Reports inside the half hour, and a kreisfreie Stadt with a place page.
 	change(t, freshDelays)
 	t.Cleanup(func() { change(t, freshDelaysGone) })

@@ -45,7 +45,7 @@ services:
   # gives the API's read-only role its password. It runs on every start and
   # changes nothing on a database already at the head.
   db-migrate:
-    image: ghcr.io/mavrovde/viafrei-database:0.7.0@sha256:617c85fcb0acae7d1d6a4e52c469d1dcfd9e4646f369256cfc77bdea2c43f85a
+    image: ghcr.io/mavrovde/viafrei-database:0.10.0@sha256:085ee067f5b44a6f57defeace57f2aed9522bde8351826bc2f49ce848c0fdc24
     depends_on:
       db:
         condition: service_healthy
@@ -97,7 +97,7 @@ services:
   # (`make reset` starts over). Not the source register: the migrations
   # write that themselves. The image must equal db-migrate's.
   db-seed:
-    image: ghcr.io/mavrovde/viafrei-database:0.7.0@sha256:617c85fcb0acae7d1d6a4e52c469d1dcfd9e4646f369256cfc77bdea2c43f85a
+    image: ghcr.io/mavrovde/viafrei-database:0.10.0@sha256:085ee067f5b44a6f57defeace57f2aed9522bde8351826bc2f49ce848c0fdc24
     depends_on:
       db-migrate:
         condition: service_completed_successfully

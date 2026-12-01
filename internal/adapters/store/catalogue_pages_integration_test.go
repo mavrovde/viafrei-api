@@ -54,7 +54,6 @@ func TestCatalogueStationsArePagedBySlug(t *testing.T) {
 // their order, and nothing of a family not permitted.
 func TestCatalogueStatesRoadsPlacesChargingRead(t *testing.T) {
 	st := seeded(t)
-	grantPageLists(t)
 	ctx := access.WithAudience(bounded(t), access.AudienceOwn)
 	fams := everyFamily(t)
 	states, err := st.Catalogue(ctx, catalogue.Query{Kind: catalogue.States, Limit: 50000}, fams, time.Now())

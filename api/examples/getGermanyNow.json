@@ -1,0 +1,76 @@
+{
+  "title": "Germany now: punctuality and the main stations",
+  "request": "/v1/germany/now",
+  "attribution": "Each tile is read from the families the key is entitled to and names the ones it credits in its sources, in the order the site shows their lines; every crediting family is listed in meta.attribution with its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. A family the key may not read is named in the tile's missingSources and in meta.warnings, never silently dropped.",
+  "key": {
+    "useClass": "consumer",
+    "scopes": [
+      "site",
+      "transit",
+      "places"
+    ],
+    "sources": [
+      "delfi_static",
+      "tripupdates",
+      "db_stada",
+      "bkg_gvisys"
+    ],
+    "audience": "own"
+  },
+  "status": 200,
+  "response": {
+    "data": {
+      "topics": {
+        "punctuality": {
+          "outcome": "withheld",
+          "cadenceSeconds": 60,
+          "seen": {
+            "at": null,
+            "ageS": null,
+            "staleAfterS": 900,
+            "stale": true
+          },
+          "sources": [],
+          "missingSources": [
+            "tripupdates"
+          ]
+        },
+        "station": {
+          "outcome": "withheld",
+          "cadenceSeconds": 60,
+          "seen": {
+            "at": null,
+            "ageS": null,
+            "staleAfterS": 900,
+            "stale": true
+          },
+          "sources": [],
+          "missingSources": [
+            "tripupdates"
+          ]
+        }
+      }
+    },
+    "meta": {
+      "requestId": "example-request-0001",
+      "generatedAt": "2026-03-30T00:00:00Z",
+      "language": "en",
+      "asOf": null,
+      "freshness": [],
+      "attribution": [],
+      "notes": {
+        "condition": [],
+        "purpose": []
+      },
+      "warnings": [
+        {
+          "code": "partial",
+          "detail": "A source family that could answer was withheld under the key's licence terms."
+        }
+      ]
+    },
+    "links": {
+      "self": "https://api.viafrei.de/v1/germany/now"
+    }
+  }
+}

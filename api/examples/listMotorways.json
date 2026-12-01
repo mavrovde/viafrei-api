@@ -29,7 +29,13 @@
         "junctions": 8,
         "situations": 0,
         "sourceFamily": "autobahn",
-        "lamp": "amber"
+        "lamp": "amber",
+        "counts": null,
+        "ends": {
+          "from": "Seirkieckwerder",
+          "to": "Diembrämwerder"
+        },
+        "worstDelayS": null
       },
       {
         "road": "A101",
@@ -44,7 +50,13 @@
         "junctions": 8,
         "situations": 8,
         "sourceFamily": "autobahn",
-        "lamp": "amber"
+        "lamp": "amber",
+        "counts": null,
+        "ends": {
+          "from": "Sausneskamp",
+          "to": "Beßdeitbrück"
+        },
+        "worstDelayS": null
       },
       {
         "road": "A102",
@@ -61,7 +73,13 @@
         "junctions": 8,
         "situations": 2,
         "sourceFamily": "autobahn",
-        "lamp": "amber"
+        "lamp": "amber",
+        "counts": null,
+        "ends": {
+          "from": "Mumgomtal",
+          "to": "Kierschulrode"
+        },
+        "worstDelayS": null
       }
     ],
     "meta": {

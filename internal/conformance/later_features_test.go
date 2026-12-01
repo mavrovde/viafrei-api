@@ -9,6 +9,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/now"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
@@ -102,6 +103,10 @@ func (laterFeatures) National(context.Context, access.Record, time.Duration) (fe
 
 func (laterFeatures) AffectedStations(context.Context, access.Record, int) ([]transit.Affected, features.Answer[struct{}], error) {
 	return nil, features.Answer[struct{}]{}, nil
+}
+
+func (laterFeatures) Now(context.Context, access.Record, []now.Topic) (features.NowAnswer, error) {
+	return features.NowAnswer{}, nil
 }
 
 func (laterFeatures) CataloguePage(context.Context, access.Record, catalogue.Query) (catalogue.Page, features.Answer[struct{}], error) {

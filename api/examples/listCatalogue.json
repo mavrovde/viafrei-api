@@ -1,0 +1,114 @@
+{
+  "title": "The site's Land pages",
+  "request": "/v1/catalogue/states",
+  "attribution": "Each entry is a page the key's families answer; every family the list is read from is listed in meta.attribution with its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+  "key": {
+    "useClass": "consumer",
+    "scopes": [
+      "roads"
+    ],
+    "sources": [
+      "roads_alpha"
+    ],
+    "audience": "own"
+  },
+  "status": 200,
+  "response": {
+    "data": {
+      "kind": "states",
+      "total": 16,
+      "items": [
+        {
+          "slug": "schleswig-holstein",
+          "lastModified": null
+        },
+        {
+          "slug": "hamburg",
+          "lastModified": null
+        },
+        {
+          "slug": "niedersachsen",
+          "lastModified": null
+        },
+        {
+          "slug": "bremen",
+          "lastModified": null
+        },
+        {
+          "slug": "nordrhein-westfalen",
+          "lastModified": null
+        },
+        {
+          "slug": "hessen",
+          "lastModified": null
+        },
+        {
+          "slug": "rheinland-pfalz",
+          "lastModified": null
+        },
+        {
+          "slug": "baden-wuerttemberg",
+          "lastModified": null
+        },
+        {
+          "slug": "bayern",
+          "lastModified": null
+        },
+        {
+          "slug": "saarland",
+          "lastModified": null
+        },
+        {
+          "slug": "berlin",
+          "lastModified": null
+        },
+        {
+          "slug": "brandenburg",
+          "lastModified": null
+        },
+        {
+          "slug": "mecklenburg-vorpommern",
+          "lastModified": null
+        },
+        {
+          "slug": "sachsen",
+          "lastModified": null
+        },
+        {
+          "slug": "sachsen-anhalt",
+          "lastModified": null
+        },
+        {
+          "slug": "thueringen",
+          "lastModified": null
+        }
+      ]
+    },
+    "meta": {
+      "requestId": "example-request-0001",
+      "generatedAt": "2026-03-30T00:00:00Z",
+      "language": "en",
+      "asOf": null,
+      "freshness": [],
+      "attribution": [],
+      "notes": {
+        "condition": [],
+        "purpose": []
+      },
+      "warnings": [
+        {
+          "code": "partial",
+          "detail": "A source family that could answer was withheld under the key's licence terms."
+        }
+      ],
+      "page": {
+        "limit": 50000,
+        "hasMore": false,
+        "nextCursor": null
+      }
+    },
+    "links": {
+      "self": "https://api.viafrei.de/v1/catalogue/states"
+    }
+  }
+}

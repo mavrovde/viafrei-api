@@ -182,8 +182,8 @@
           "sourceFamily": "roads_alpha"
         }
       ],
-      "motorway": null,
       "roadWide": null,
+      "motorway": null,
       "roadStatus": null
     },
     "meta": {

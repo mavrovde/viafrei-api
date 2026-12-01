@@ -66,10 +66,10 @@ var landISO = map[string]string{
 	"09": "by", "10": "sl", "11": "be", "12": "bb", "13": "mv", "14": "sn", "15": "st", "16": "th",
 }
 
-// RoadPageFeeds are the families whose situations the site's road pages
+// RoadPageFamilies are the families whose situations the site's road pages
 // read, each with the Land it covers: a Land's road (L, S) is that Land's
 // page, a federal road (B) one page for every Land.
-var RoadPageFeeds = map[string]string{
+var RoadPageFamilies = map[string]string{
 	"roadworks_ald_ni": "03", "roadworks_ald_sn": "14", "roadworks_ald_th": "16", "roadworks_nlstbv": "03",
 	"traffic_bw": "08", "traffic_sh": "01", "bemas_bw": "08", "roadworks_bayern": "09", "roadworks_mv": "13",
 	"traffic_lms_berlin": "11", "sperrinfosys_sn": "14", "roadworks_nrw_lvz": "05", "roadworks_mv_planned": "13",
@@ -77,7 +77,7 @@ var RoadPageFeeds = map[string]string{
 }
 
 // RoadPageID is the page slug of a road key (B51, L249, S177, B96N; the
-// database's road_ref_key) read from a feed of land: b51 for a federal
+// database's road_ref_key) read from a family of land: b51 for a federal
 // road, nw/l249 for a Land's road; false for a key that is no road page's.
 func RoadPageID(key, land string) (string, bool) {
 	if !roadPageKey(key) {

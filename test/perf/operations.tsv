@@ -41,6 +41,7 @@ listStatementStats	lookup
 getNationalSummary	composed
 listAffectedStations	composed
 listCatalogue	composed
+getGermanyNow	composed
 getPlacesCoverage	composed
 listStateWeatherWarnings	lookup
 listStateServiceAlerts	lookup

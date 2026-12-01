@@ -73,7 +73,11 @@ func registerCatalogue(api huma.API, s *server, op huma.Operation) {
 		}
 		items := make([]CatalogueEntry, len(p.Items))
 		for i, e := range p.Items {
-			items[i] = CatalogueEntry{Slug: e.Slug, LastModified: e.LastModified}
+			items[i] = CatalogueEntry{Slug: e.Slug}
+			if e.LastModified != nil {
+				t := e.LastModified.UTC()
+				items[i].LastModified = &t
+			}
 		}
 		return &CatalogueOutput{CacheControl: noStore, Body: CatalogueEnvelope{
 			Data: CatalogueData{Kind: in.Kind, Total: p.Total, Items: items},

@@ -88,10 +88,6 @@
         "limit": 2,
         "hasMore": false
       },
-      "scope": {
-        "sites": 1,
-        "withoutOccupancy": 0
-      },
       "query": {
         "road": "A101",
         "freeMin": 0,
@@ -99,6 +95,10 @@
         "facilities": [
           "toilet"
         ]
+      },
+      "scope": {
+        "sites": 1,
+        "withoutOccupancy": 0
       }
     },
     "links": {

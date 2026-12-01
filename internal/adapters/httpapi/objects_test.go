@@ -20,6 +20,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
+	"github.com/mavrovde/viafrei-api/internal/domain/now"
 )
 
 // objectsFake holds the answers of the by-id and national reads.
@@ -31,6 +32,8 @@ type objectsFake struct {
 	national features.NationalAnswer
 	affected []transit.Affected
 	page     catalogue.Page
+	now      features.NowAnswer
+	asked    []now.Topic
 	gotPage  catalogue.Query
 	gotLimit int
 	coverage places.Coverage
@@ -226,6 +229,67 @@ func TestCatalogueListsOneKindByCursor(t *testing.T) {
 	}
 	f.err = errors.New("boom")
 	if w := do(t, h, http.MethodGet, "/v1/catalogue/roads", bearer); w.Code < 500 {
+		t.Errorf("a read error: %d", w.Code)
+	}
+}
+
+func (f *fakeFeatures) Now(_ context.Context, _ access.Record, topics []now.Topic) (features.NowAnswer, error) {
+	f.objects.asked = topics
+	return f.objects.now, f.err
+}
+
+// TestGermanyNowAnswersEachTileOnItsOwn: the asked tiles only, each with
+// its outcome, age and credits; figures only on an ok tile; a Land's age,
+// a city's none; an unknown tile refused; a key without the site scope
+// refused.
+func TestGermanyNowAnswersEachTileOnItsOwn(t *testing.T) {
+	f := everyAnswer()
+	seenAt := fixedNow.Add(-2 * time.Minute)
+	nine := 9
+	berlin, slug := "Berlin", "berlin"
+	land := now.Seen{At: seenAt, StaleAfter: 15 * time.Minute}
+	f.objects.now = features.NowAnswer{Meta: features.Answer[struct{}]{Families: []provenance.Family{fresh}, At: fixedNow}, Tiles: []features.NowTile{
+		{Topic: now.Punctuality, Outcome: now.OutcomeOK, Cadence: time.Minute, Seen: land, Sources: []string{"tripupdates"}, Missing: []string{},
+			Punctuality: &now.PunctualityFigures{Reporting: 1, Trips: &nine, Stops: 4,
+				Lands:  []now.Area{{Code: "11", Observed: 9, Late: 1, SharePct: 11, Seen: &land}, {Code: "04", Untimed: 5, Withheld: "untimed", Seen: &now.Seen{StaleAfter: 15 * time.Minute}}},
+				Cities: []now.Area{{Code: "11000", Name: &berlin, Observed: 9, Slug: &slug}}}},
+		{Topic: now.Station, Outcome: now.OutcomeUnavailable, Cadence: time.Minute, Seen: now.Seen{StaleAfter: 15 * time.Minute}, Sources: []string{}, Missing: []string{"delfi_static"},
+			Stations: &now.StationFigures{}},
+	}}
+	h := featureHandler(t, config.Defaults(), f, nil)
+	w := do(t, h, http.MethodGet, "/v1/germany/now?needs=punctuality,station", bearer)
+	if w.Code != http.StatusOK || len(f.objects.asked) != 2 {
+		t.Fatalf("status %d asked %v: %s", w.Code, f.objects.asked, w.Body)
+	}
+	topics := decode(t, w)["data"].(map[string]any)["topics"].(map[string]any)
+	p := topics["punctuality"].(map[string]any)
+	if p["outcome"] != "ok" || p["cadenceSeconds"] != 60.0 || p["seen"].(map[string]any)["ageS"] != 120.0 || p["seen"].(map[string]any)["stale"] != false {
+		t.Errorf("punctuality %v", p)
+	}
+	fig := p["figures"].(map[string]any)
+	lands, cities := fig["lands"].([]any), fig["cities"].([]any)
+	if fig["windowMinutes"] != 30.0 || fig["trips"] != 9.0 || len(lands) != 2 || lands[1].(map[string]any)["withheld"] != "untimed" ||
+		lands[1].(map[string]any)["seen"].(map[string]any)["stale"] != true || lands[0].(map[string]any)["withheld"] != nil {
+		t.Errorf("figures %v", fig)
+	}
+	if c := cities[0].(map[string]any); c["slug"] != "berlin" || c["seen"] != nil || c["name"] != "Berlin" {
+		t.Errorf("city %v", c)
+	}
+	st := topics["station"].(map[string]any)
+	if _, has := st["figures"]; has || st["outcome"] != "unavailable" || st["seen"].(map[string]any)["at"] != nil || len(st["missingSources"].([]any)) != 1 {
+		t.Errorf("station %v", st)
+	}
+	if do(t, h, http.MethodGet, "/v1/germany/now?needs=station", bearer); len(f.objects.asked) != 1 || f.objects.asked[0] != now.Station {
+		t.Errorf("asked %v", f.objects.asked)
+	}
+	if do(t, h, http.MethodGet, "/v1/germany/now", bearer); len(f.objects.asked) != 2 {
+		t.Errorf("by default %v", f.objects.asked)
+	}
+	if w := do(t, h, http.MethodGet, "/v1/germany/now?needs=fuel", bearer); w.Code != http.StatusUnprocessableEntity && w.Code != http.StatusBadRequest {
+		t.Errorf("fuel: %d", w.Code)
+	}
+	f.err = errors.New("boom")
+	if w := do(t, h, http.MethodGet, "/v1/germany/now", bearer); w.Code < 500 {
 		t.Errorf("a read error: %d", w.Code)
 	}
 }

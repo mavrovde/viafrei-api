@@ -106,6 +106,7 @@ type Repositories struct {
 	TrainBoards TrainBoards
 	Bays        Bays
 	Pages       Pages
+	Now         Now
 }
 
 // PlannedWorks are the roads families of planned works an answer over a
@@ -159,6 +160,9 @@ type Settings struct {
 	Disabled []string
 	// IsTimeout reports whether a repository error means the time ran out.
 	IsTimeout func(error) bool
+	// NowCadence is how often a tile of Germany now can change, and
+	// NowStale the age past which its transit figures are stale.
+	NowCadence, NowStale time.Duration
 	// ReadsAtOnce is the most reads one answer runs at the same time: no
 	// more than the admission permits one key may hold (RATE-016). 0 runs
 	// them all at once.

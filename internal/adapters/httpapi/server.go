@@ -133,6 +133,7 @@ func operations() []operation {
 		{id: "getPlacesCoverage", method: http.MethodGet, path: "/v1/places/coverage", tag: "places", keyed: true, scope: "places", register: registerPlacesCoverage},
 		{id: "listAffectedStations", method: http.MethodGet, path: "/v1/affected-stations", tag: "transit", keyed: true, scope: "transit", register: registerAffected},
 		{id: "getNationalSummary", method: http.MethodGet, path: "/v1/germany", tag: "meta", keyed: true, register: registerNational},
+		{id: "getGermanyNow", method: http.MethodGet, path: "/v1/germany/now", tag: "meta", keyed: true, register: registerGermanyNow},
 		{id: "listCatalogue", method: http.MethodGet, path: "/v1/catalogue/{kind}", tag: "meta", keyed: true, register: registerCatalogue},
 		{id: "listSources", method: http.MethodGet, path: "/v1/sources", tag: "meta", keyed: true, register: registerSources},
 		{id: "listChargingOptions", method: http.MethodGet, path: "/v1/charging-options", tag: "energy", keyed: true, scope: "energy", register: registerCharging},

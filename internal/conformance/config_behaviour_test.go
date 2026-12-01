@@ -272,6 +272,12 @@ func behaviours() map[string]behaviour {
 		"compose.part_deadline": {"300ms", func(t *testing.T, c *config.Config) string {
 			return wire.FeatureSettings(c).PartDeadline.String()
 		}},
+		"compose.now_cadence": {"2m", func(t *testing.T, c *config.Config) string {
+			return wire.FeatureSettings(c).NowCadence.String()
+		}},
+		"compose.now_transit_stale": {"20m", func(t *testing.T, c *config.Config) string {
+			return wire.FeatureSettings(c).NowStale.String()
+		}},
 		"roads.ended_retention_h": {"6", func(t *testing.T, c *config.Config) string {
 			return wire.FeatureSettings(c).EndedRetention.String()
 		}},

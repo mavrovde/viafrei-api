@@ -59,6 +59,8 @@ func FeatureSettings(cfg *config.Config) features.Settings {
 		Disabled:    cfg.Sources.Disabled,
 		IsTimeout:   store.IsDeadline,
 		ReadsAtOnce: readsAtOnce(cfg),
+		NowCadence:  cfg.Compose.NowCadence,
+		NowStale:    cfg.Compose.NowStale,
 	}
 }
 

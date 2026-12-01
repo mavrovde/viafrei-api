@@ -12,6 +12,7 @@ column	api/openapi.json	observedAt	member name of a reported state fixed by Spec
 column	api/openapi.json	placeId	path parameter and meta.query member named by Spec: Resource Model, places; the resource vocabulary, not a storage name
 column	api/openapi.json	staleAfterS	member name of the freshness entry fixed by Spec: Common Envelope, meta.freshness; the envelope vocabulary, not a storage name
 column	api/openapi.json	worstDelayS	member name of the motorway row fixed by the site's final proposal for the motorway list (counts, ends, worstDelayS: the home's 'most affected' ranking); the resource vocabulary, not a storage name
+column	api/openapi.json	displayName	member name of the affected station fixed by the site's final proposal for the station board (slug, displayName: the station's register name); the resource vocabulary, not a storage name
 column	api/openapi.json	delayMin	member name of the road situation fixed by Spec: Endpoints, Roads, section 1 (delayMin, lengthM); the resource vocabulary, not a storage name
 column	api/openapi.json	road_class	query parameter of the conditions in an area fixed by Spec: Endpoints, Roads, section 5 (FR-ROAD-006); the resource vocabulary, not a storage name
 column	api/openapi.json	legalBasis	member name of a driving rule fixed by Spec: Endpoints, Weather, Rules and Composed, section 2 (rules[].legalBasis); the resource vocabulary, not a storage name
@@ -58,6 +59,8 @@ denylist	internal/adapters/store/catalogue.go	-	owner decision 2026-11-23: the s
 denylist	internal/adapters/store/coverage.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
 denylist	internal/adapters/store/families_c_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/town_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+denylist	internal/adapters/store/motorway_summary_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+denylist	internal/adapters/store/platform_tables_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/page_full_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/facility_parent_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/features.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them

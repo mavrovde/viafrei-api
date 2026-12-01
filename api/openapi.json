@@ -146,6 +146,13 @@
             "format": "int64",
             "type": "integer"
           },
+          "displayName": {
+            "description": "The station's name in DB's station register, as travellers know it (Berlin Friedrichstraße), where the stop's own name may differ (S+U Friedrichstr. Bhf (Berlin)); null when the register holds no station of it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "distanceM": {
             "description": "Distance from at, in metres; null when the question named no position.",
             "format": "int64",
@@ -204,6 +211,13 @@
           "name": {
             "type": "string"
           },
+          "slug": {
+            "description": "The station's page slug in DB's station register (berlin-friedrichstrasse), the newest assigned; null for a stop the register holds no station of.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "sourceFamily": {
             "description": "The source family of the item; its attribution is in meta.attribution.",
             "type": "string"
@@ -221,6 +235,8 @@
           "late",
           "alerts",
           "liftsOut",
+          "slug",
+          "displayName",
           "id",
           "name",
           "location",
@@ -13669,7 +13685,7 @@
     },
     "/v1/affected-stations": {
       "get": {
-        "description": "The stations ranked by what affects them now (the site's station board): departures of the next 60 minutes cancelled first, then late ones, then service alerts in force, then lifts and escalators out of service; a station with none is not listed. Needs the scope transit.",
+        "description": "The stations ranked by what affects them now (the site's station board): departures of the next 60 minutes cancelled first, then late ones, then service alerts in force, then lifts and escalators out of service; a station with none is not listed. Each names its page slug and register name where DB's station register holds it. The answer credits the realtime departures whose counts it states, the alerts it counts, the station families and the lift families the key may read. Needs the scope transit.",
         "operationId": "listAffectedStations",
         "parameters": [
           {

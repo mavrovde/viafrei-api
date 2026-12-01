@@ -230,8 +230,9 @@ func (f *afFake) AffectedStations(context.Context, []string, time.Time, int) ([]
 }
 
 // TestAffectedStationsCreditTheLifts: the board credits the lift families
-// the key may read, as the site's station board credits the station lifts
-// alone, and what contributed when it may read none.
+// the key may read and every family that contributed (the realtime
+// departures it counts among them), as the site's station board credits
+// the departures, the alerts and the lifts.
 func TestAffectedStationsCreditTheLifts(t *testing.T) {
 	ctx := context.Background()
 	f := &afFake{fake: &fake{reg: []access.Terms{{Family: "t1", Domain: "transit", UseClasses: all, Version: "v1"},
@@ -239,7 +240,7 @@ func TestAffectedStationsCreditTheLifts(t *testing.T) {
 		v: []transit.Affected{{Station: transit.Station{ID: "a", Family: "t1"}, Families: []string{"t1", "t2", "l1", "t1"}}}}
 	s := features.New(features.Repositories{Register: f, Affected: f}, features.Settings{Language: "en"}, func() time.Time { return now })
 	v, a, err := s.AffectedStations(ctx, key("commercial", []access.Scope{"transit", "accessibility"}, "t1", "t2", "l1"), 5)
-	if err != nil || len(v) != 1 || a.Partial || !slices.Equal(names(a.Families), []string{"l1"}) {
+	if err != nil || len(v) != 1 || a.Partial || !slices.Equal(names(a.Families), []string{"l1", "t1", "t2"}) {
 		t.Fatalf("%+v %+v %v", v, a, err)
 	}
 	// A family the key may not read in the answer is a gate violation.

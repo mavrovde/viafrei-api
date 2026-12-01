@@ -964,6 +964,50 @@ join (`+relStopPlace+`) s on s.origin_key = h.id and s.stop_place_id = (h.gtfs_f
 where s.withdrawn_at is null and s.location is not null and s.source_ref = any($1)
   and `+"s.display_class <> 'withhold' and (s.audience = 'public' or "+ownKeyOn+")", "text[]", "text[]")
 
+// affectedRecords are DB's register rows of the stations $1 (stop place ids)
+// name, of the families $2, as the platform's station board names its
+// stations (the station index): an open row with a page slug whose IFOPT is
+// the DHID of the stop place id, the StaDa row first, then by register
+// number; each with its current slug (the newest assigned), its name and its
+// family. A stop place without one is no row.
+var affectedRecords = named("api_affected_records", `
+select q.id, g.slug, s.name, s.source_id
+from unnest((select $1::text[])) q(id)
+cross join lateral (
+  select s.station_no, s.name, s.source_id
+  from db_stations s
+  where s.ifopt = substring(regexp_replace(q.id, '^[0-9]+:', ''), '`+dhidOf+`') and s.closed_at is null
+    and s.source_id = any((select $2::text[])::text[])
+    and exists (select 1 from station_slugs x where x.station_no = s.station_no)
+  order by (s.source_id = 'db_stada') desc, s.station_no
+  limit 1) s
+cross join lateral (select g.slug from station_slugs g where g.station_no = s.station_no order by g.assigned_at desc, g.slug limit 1) g`, "text[]", "text[]")
+
+// nameAffected sets the register slug and name of each station of out
+// that DB's register holds (affectedRecords), crediting its family.
+func nameAffected(ctx context.Context, tx pgx.Tx, families []string, out []transit.Affected) error {
+	if len(out) == 0 {
+		return nil
+	}
+	ids := make([]string, len(out))
+	at := make(map[string]int, len(out))
+	for i, a := range out {
+		ids[i], at[a.Station.ID] = a.Station.ID, i
+	}
+	var id, slug, name, family string
+	rows, _ := run(ctx, tx, affectedRecords, ids, families)
+	_, err := pgx.ForEachRow(rows, []any{&id, &slug, &name, &family}, func() error {
+		a := &out[at[id]]
+		sl, nm := slug, name
+		a.Slug, a.DisplayName = &sl, &nm
+		if !slices.Contains(a.Families, family) {
+			a.Families = append(a.Families, family)
+		}
+		return nil
+	})
+	return err
+}
+
 // affectedRef is what one ref (a stop place id or an IFOPT) is named by.
 type affectedRef struct {
 	alerts          map[string]bool
@@ -1001,7 +1045,8 @@ func (s *Store) AffectedStations(ctx context.Context, families []string, now tim
 			return cmp.Or(cmp.Compare(y.Cancelled, x.Cancelled), cmp.Compare(y.Late, x.Late), cmp.Compare(y.Alerts, x.Alerts),
 				cmp.Compare(y.LiftsOut, x.LiftsOut), cmp.Compare(x.Station.Name, y.Station.Name), cmp.Compare(x.Station.ID, y.Station.ID))
 		})
-		return out[:min(limit, len(out))], nil
+		out = out[:min(limit, len(out))]
+		return out, nameAffected(ctx, tx, families, out)
 	})
 }
 

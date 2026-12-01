@@ -181,6 +181,27 @@ cross join lateral (select planned_departure_at from contract.departure d where 
 	if len(got) == 0 {
 		t.Error("the fixture holds out-of-service lifts and cancellations; none was listed")
 	}
+	// Each station is named by DB's register where it holds the station:
+	// the fixture's one register station is moved onto the first listed.
+	registerAt(t, got[0].Station.ID)
+	if got, err = st.AffectedStations(ctx, fams, at, 50); err != nil {
+		t.Fatal(err)
+	}
+	named := 0
+	for _, a := range got {
+		slug, name := registerName(t, a.Station.ID)
+		switch {
+		case slug == "" && (a.Slug != nil || a.DisplayName != nil):
+			t.Errorf("%s: named %v %v, the register holds none", a.Station.ID, a.Slug, a.DisplayName)
+		case slug != "" && (a.Slug == nil || *a.Slug != slug || a.DisplayName == nil || *a.DisplayName != name):
+			t.Errorf("%s: named %v %v, the register holds %s %s", a.Station.ID, a.Slug, a.DisplayName, slug, name)
+		case slug != "":
+			named++
+		}
+	}
+	if named == 0 {
+		t.Error("no listed station is named by the register")
+	}
 	none, err := st.AffectedStations(ctx, []string{"no-such-family"}, at, 5)
 	if err != nil || len(none) != 0 {
 		t.Errorf("no family: %v %v", none, err)

@@ -9,6 +9,10 @@ type Affected struct {
 	Late      int
 	Alerts    int
 	LiftsOut  int
+	// Slug and DisplayName are the station's page slug and its name in DB's
+	// register (the name travellers know), nil when the register holds no
+	// station of it.
+	Slug, DisplayName *string
 	// Families are the families of the figures counted, the station's own
 	// first.
 	Families []string

@@ -183,7 +183,9 @@ func (f *fakeFeatures) AffectedStations(_ context.Context, _ access.Record, limi
 
 func TestAffectedStationsAreRanked(t *testing.T) {
 	f := everyAnswer()
-	f.objects.affected = []transit.Affected{{Station: transit.Station{ID: "st:1", Name: "Köln Hbf", Modes: []transit.Mode{"rail"}, Family: "t"}, Cancelled: 2, Late: 3, Alerts: 1, LiftsOut: 4}}
+	slug, display := "koeln-hbf", "Köln Hbf"
+	f.objects.affected = []transit.Affected{{Station: transit.Station{ID: "st:1", Name: "Köln Hbf Bstg", Modes: []transit.Mode{"rail"}, Family: "t"}, Cancelled: 2, Late: 3, Alerts: 1, LiftsOut: 4, Slug: &slug, DisplayName: &display},
+		{Station: transit.Station{ID: "st:2", Name: "Halt", Family: "t"}}}
 	f.objects.fuelMeta = features.Answer[struct{}]{Families: []provenance.Family{fresh}, At: fixedNow}
 	h := featureHandler(t, config.Defaults(), f, nil)
 	w := do(t, h, http.MethodGet, "/v1/affected-stations", bearer)
@@ -191,11 +193,17 @@ func TestAffectedStationsAreRanked(t *testing.T) {
 		t.Fatalf("status %d limit %d: %s", w.Code, f.objects.gotLimit, w.Body)
 	}
 	data, _ := decode(t, w)["data"].([]any)
-	if len(data) != 1 {
+	if len(data) != 2 {
 		t.Fatalf("data %v", data)
 	}
-	if s := data[0].(map[string]any); s["id"] != "st:1" || s["cancelled"] != 2.0 || s["late"] != 3.0 || s["alerts"] != 1.0 || s["liftsOut"] != 4.0 {
+	if s := data[0].(map[string]any); s["id"] != "st:1" || s["cancelled"] != 2.0 || s["late"] != 3.0 || s["alerts"] != 1.0 || s["liftsOut"] != 4.0 || s["slug"] != "koeln-hbf" || s["displayName"] != "Köln Hbf" {
 		t.Errorf("station %v", s)
+	}
+	// A stop the register holds no station of: both null, never left out.
+	if s := data[1].(map[string]any); s["slug"] != nil || s["displayName"] != nil || len(s) < 3 {
+		t.Errorf("unregistered %v", s)
+	} else if _, ok := s["slug"]; !ok {
+		t.Errorf("slug left out: %v", s)
 	}
 	if w := do(t, h, http.MethodGet, "/v1/affected-stations?limit=3", bearer); w.Code != http.StatusOK || f.objects.gotLimit != 3 {
 		t.Errorf("limit 3: %d %d", w.Code, f.objects.gotLimit)

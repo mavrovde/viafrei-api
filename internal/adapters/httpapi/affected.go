@@ -14,10 +14,12 @@ type AffectedInput struct {
 // AffectedStation is a station and what affects it now.
 type AffectedStation struct {
 	Station
-	Cancelled int `json:"cancelled" doc:"Its departures planned in the next 60 minutes that are cancelled."`
-	Late      int `json:"late" doc:"Its departures planned in the next 60 minutes 5 minutes late or more, not cancelled."`
-	Alerts    int `json:"alerts" doc:"Service alerts in force that name it."`
-	LiftsOut  int `json:"liftsOut" doc:"Its lifts and escalators out of service."`
+	Cancelled   int     `json:"cancelled" doc:"Its departures planned in the next 60 minutes that are cancelled."`
+	Late        int     `json:"late" doc:"Its departures planned in the next 60 minutes 5 minutes late or more, not cancelled."`
+	Alerts      int     `json:"alerts" doc:"Service alerts in force that name it."`
+	LiftsOut    int     `json:"liftsOut" doc:"Its lifts and escalators out of service."`
+	Slug        *string `json:"slug" nullable:"true" doc:"The station's page slug in DB's station register (berlin-friedrichstrasse), the newest assigned; null for a stop the register holds no station of."`
+	DisplayName *string `json:"displayName" nullable:"true" doc:"The station's name in DB's station register, as travellers know it (Berlin Friedrichstraße), where the stop's own name may differ (S+U Friedrichstr. Bhf (Berlin)); null when the register holds no station of it."`
 }
 
 // AffectedEnvelope is the enveloped answer of listAffectedStations.
@@ -35,7 +37,7 @@ type AffectedOutput struct {
 
 func registerAffected(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "The stations most affected now"
-	op.Description = "The stations ranked by what affects them now (the site's station board): departures of the next 60 minutes cancelled first, then late ones, then service alerts in force, then lifts and escalators out of service; a station with none is not listed. Needs the scope transit."
+	op.Description = "The stations ranked by what affects them now (the site's station board): departures of the next 60 minutes cancelled first, then late ones, then service alerts in force, then lifts and escalators out of service; a station with none is not listed. Each names its page slug and register name where DB's station register holds it. The answer credits the realtime departures whose counts it states, the alerts it counts, the station families and the lift families the key may read. Needs the scope transit."
 	featureResponses(api, &op, featureOffDoc)
 	huma.Register(api, op, func(ctx context.Context, in *AffectedInput) (*AffectedOutput, error) {
 		if err := s.featuresOff(ctx); err != nil {
@@ -51,7 +53,8 @@ func registerAffected(api huma.API, s *server, op huma.Operation) {
 		}
 		out := make([]AffectedStation, len(v))
 		for i, x := range v {
-			out[i] = AffectedStation{Station: station(x.Station), Cancelled: x.Cancelled, Late: x.Late, Alerts: x.Alerts, LiftsOut: x.LiftsOut}
+			out[i] = AffectedStation{Station: station(x.Station), Cancelled: x.Cancelled, Late: x.Late, Alerts: x.Alerts, LiftsOut: x.LiftsOut,
+				Slug: x.Slug, DisplayName: x.DisplayName}
 		}
 		return &AffectedOutput{CacheControl: noStore, Body: AffectedEnvelope{Data: out,
 			Meta: s.dataMeta(ctx, a.Families, a.At, a.Partial, partialDetail), Links: s.selfLink(ctx)}}, nil

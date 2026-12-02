@@ -16434,15 +16434,15 @@
                         "requestId": "example-request-0001",
                         "generatedAt": "2026-03-30T00:00:00Z",
                         "language": "en",
-                        "asOf": null,
+                        "asOf": "2026-10-22T00:00:00Z",
                         "freshness": [
                           {
                             "family": "viafrei_rules",
-                            "dataAsOf": null,
-                            "ageS": null,
+                            "dataAsOf": "2026-10-22T00:00:00Z",
+                            "ageS": 0,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": "2026-10-22T00:00:00Z"
                           }
                         ],
                         "attribution": [

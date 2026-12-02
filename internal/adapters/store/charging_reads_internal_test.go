@@ -18,5 +18,8 @@ func TestOnlyTheSitesChargingReadsReadPages(t *testing.T) {
 		if st.Name != want || pages != r.slugs || !r.slugs && strings.Contains(st.SQL, "pages") {
 			t.Errorf("%+v: %s, reads pages %v", r, st.Name, pages)
 		}
+		if geom := strings.Contains(st.SQL, "c.city, c.geom,") || strings.Contains(st.SQL, "n.city, n.geom,"); geom != r.slugs {
+			t.Errorf("%+v: carries the geometry for the page slug %v", r, geom)
+		}
 	}
 }

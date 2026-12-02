@@ -668,6 +668,10 @@ pages as materialized (
 		q = strings.Replace(q, "s.street, s.house_number, s.postcode, s.city, g.slug, p.connector_types",
 			"s.street, s.house_number, s.postcode, s.city, null::text, p.connector_types", 1)
 		q = strings.Replace(q, "left join pages g on g.source_ref = s.source_ref and g.lat = s.lat and g.lon = s.lon\n", "", 1)
+		// The geometry is carried only for the page slug; without it the
+		// reads keep the columns they had before page slugs, plus the address.
+		q = strings.Replace(q, "c.street, c.house_number, c.postcode, c.city, c.geom,", "c.street, c.house_number, c.postcode, c.city,", 1)
+		q = strings.Replace(q, "n.street, n.house_number, n.postcode, n.city, n.geom,", "n.street, n.house_number, n.postcode, n.city,", 1)
 	}
 	if byID {
 		// The site asked by its id, on the sites' key: the family before the

@@ -492,13 +492,18 @@ func TestArrivalsAreTheTripsArrivingFromElsewhere(t *testing.T) {
 // arrival; an estimated-timetable figure, which states a call's departure,
 // never makes an arrival live, though the departures board of the same call
 // takes it.
+//
+// The boards are read for the call's station, as the API reads them: a
+// platform's id is no station (the board answers it not found before it
+// reads a call), so a board read for one is outside what the parity
+// compares, and the frozen board, which reads a station's calls, has none.
 func TestArrivalsKeepOutWhatNoPassengerArrivesBy(t *testing.T) {
 	var (
-		journey, point, line string
-		order                int
-		arr, dep             time.Time
+		journey, point, place, line string
+		order                       int
+		arr, dep                    time.Time
 	)
-	if !fixtureRow(t, `select d.journey_id, d.stop_point_id, d.call_order, d.line_name, d.planned_arrival_at, d.planned_departure_at
+	if !fixtureRow(t, `select d.journey_id, d.stop_point_id, d.stop_place_id, d.call_order, d.line_name, d.planned_arrival_at, d.planned_departure_at
 		from public.stop_times s, contract.departure d
 		where d.stop_point_id like '1:%' and d.planned_arrival_at is not null and d.planned_departure_at is not null and d.line_name is not null
 		  and s.gtfs_feed_key = 1 and d.journey_id like '1:' || s.trip_id || ':%' and s.stop_sequence = d.call_order and s.deleted_at is null
@@ -506,7 +511,7 @@ func TestArrivalsKeepOutWhatNoPassengerArrivesBy(t *testing.T) {
 		              where pv.journey_id = d.journey_id and pv.call_order < d.call_order and pp.stop_place_id <> d.stop_place_id)
 		  and exists (select 1 from contract.scheduled_call nx join contract.stop_point np on np.stop_point_id = nx.stop_point_id
 		              where nx.journey_id = d.journey_id and nx.call_order > d.call_order and np.stop_place_id <> d.stop_place_id)
-		order by d.planned_arrival_at, d.journey_id limit 1`, &journey, &point, &order, &line, &arr, &dep) {
+		order by d.planned_arrival_at, d.journey_id limit 1`, &journey, &point, &place, &order, &line, &arr, &dep) {
 		dbAsk(t, "the fixtures hold no call arriving from elsewhere and going on: no arrival to plant on")
 	}
 	trip := strings.TrimPrefix(journey[:strings.LastIndex(journey, ":")], "1:")
@@ -515,7 +520,7 @@ func TestArrivalsKeepOutWhatNoPassengerArrivesBy(t *testing.T) {
 	fams := every(t)
 	board := func(st *store.Store, arrivals bool, at time.Time) (transit.Departure, bool) {
 		t.Helper()
-		rows, err := st.Departures(bounded(t), transit.DepartureQuery{StationID: point, From: at, Window: time.Minute, Limit: 15, Arrivals: arrivals}, fams)
+		rows, err := st.Departures(bounded(t), transit.DepartureQuery{StationID: place, From: at, Window: time.Minute, Limit: 15, Arrivals: arrivals}, fams)
 		if err != nil {
 			t.Fatal(err)
 		}

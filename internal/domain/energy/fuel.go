@@ -161,6 +161,11 @@ type FuelQuery struct {
 	// cache window.
 	Coverage bool
 	Fresh    time.Duration
+	// HideClosed leaves out of a list by price the stations whose asked
+	// grade's newest price came with a closed report: the site's answer
+	// (the scope site, api#345). Every other key's list ranks them as the
+	// MCP capability does.
+	HideClosed bool
 }
 
 // FuelAnswer is the stations shown and how many the open filter left out.
@@ -169,9 +174,9 @@ type FuelAnswer struct {
 	// Matched is how many stations the filters kept, before the limit.
 	Matched int
 	// DroppedClosed and DroppedUnknown count the stations the open filter
-	// left out: reported closed, and with no reported state. DroppedClosed
-	// also counts, by price, the stations whose asked grade's newest price
-	// came with a closed report.
+	// left out: reported closed, and with no reported state. With
+	// HideClosed, DroppedClosed also counts, by price, the stations whose
+	// asked grade's newest price came with a closed report.
 	DroppedClosed  int
 	DroppedUnknown int
 	// DroppedNotWholeDay counts the stations WholeDay left out.
@@ -220,12 +225,12 @@ func RankFuel(stations []FuelStation, q FuelQuery, now time.Time) FuelAnswer {
 				continue
 			}
 		}
-		// A list by price ranks the cheapest places to fill up now: a
-		// station whose asked grade's newest price came with a closed
-		// report has no price to fill up at, so it is left out and counted
-		// with the closed ones, never ranked among the cheapest nor taking
-		// a place of the limit (api#345).
-		if q.Sort == "price" && q.Fuel != "" {
+		// The site's list by price ranks the cheapest places to fill up
+		// now: a station whose asked grade's newest price came with a
+		// closed report has no price to fill up at there, so it is left out
+		// and counted with the closed ones, never ranked among the cheapest
+		// nor taking a place of the limit (api#345).
+		if q.HideClosed && q.Sort == "price" && q.Fuel != "" {
 			if state, _ := Reported([]FuelPrice{*s.Price(q.Fuel)}); state == "closed" {
 				out.DroppedClosed++
 				continue

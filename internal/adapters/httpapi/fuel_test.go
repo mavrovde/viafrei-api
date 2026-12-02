@@ -3,11 +3,11 @@ package httpapi_test
 import (
 	"context"
 	"net/http"
-	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/mavrovde/viafrei-api/internal/app/auth"
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
@@ -117,6 +117,44 @@ func TestFuelStationsAnswer(t *testing.T) {
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/fuel-options?at=50,8", bearer), 403, "source-not-permitted")
 }
 
+// TestFuelClosedStationsAreTheSitesRuleAlone: a key without the scope site
+// (the MCP's) is answered as before api#345, a closed station listed with
+// its prices by distance and with the asked grade's by price, and its list
+// is asked without HideClosed; the site's key asks with it and is shown the
+// closed station with no price.
+func TestFuelClosedStationsAreTheSitesRuleAlone(t *testing.T) {
+	closed := false
+	answer := func() *fakeFeatures {
+		f := everyAnswer()
+		f.fuel = features.FuelStations{Answer: features.Answer[energy.FuelStation]{Items: []energy.FuelStation{
+			{ID: "f1", DistanceM: 300, Hours: energy.Hours{AsOf: &fixedNow, Times: []energy.OpeningTime{{Text: "Mo", Start: "08:00", End: "09:00"}}},
+				Prices: []energy.FuelPrice{{Product: "e5", Price: 1.859, ObservedAt: fixedNow.Add(-10 * time.Minute), Open: &closed}, {Product: "diesel", Price: 1.7, ObservedAt: fixedNow}},
+				Family: "src-gamma-energy"},
+		}, At: fixedNow}}
+		return f
+	}
+	for _, c := range []struct {
+		name       string
+		p          auth.Principal
+		hide       bool
+		byDistance int
+		byPrice    int
+	}{{"no site", noSiteScopes(), false, 2, 1}, {"site", featureScopes(), true, 0, 0}} {
+		f := answer()
+		h := featureHandlerAs(t, config.Defaults(), f, nil, c.p)
+		data, _ := decode(t, do(t, h, http.MethodGet, "/v1/fuel-options?at=50.1,8.6", bearer))["data"].([]any)
+		s0, _ := data[0].(map[string]any)
+		if p, _ := s0["prices"].([]any); s0["openingState"] != "closed" || len(p) != c.byDistance || f.gotFuel.HideClosed != c.hide {
+			t.Errorf("%s, by distance: %v, asked hiding %v", c.name, s0, f.gotFuel.HideClosed)
+		}
+		data, _ = decode(t, do(t, h, http.MethodGet, "/v1/fuel-options?at=50.1,8.6&fuel=e5&sort=price", bearer))["data"].([]any)
+		s0, _ = data[0].(map[string]any)
+		if p, _ := s0["prices"].([]any); s0["openingState"] != "closed" || len(p) != c.byPrice || f.gotFuel.HideClosed != c.hide {
+			t.Errorf("%s, by price: %v, asked hiding %v", c.name, s0, f.gotFuel.HideClosed)
+		}
+	}
+}
+
 func TestFuelOpenAtAndWholeDay(t *testing.T) {
 	req.Covers(t, "FR-ENERGY-002", "ENV-040")
 	f := everyAnswer()
@@ -189,9 +227,7 @@ func TestFuelCoverageIsStated(t *testing.T) {
 // the parameter and the cap; a key with it (the site's) up to 25 within
 // 10 km, refused at 26 or beyond 10 km (api#345). The MCP's key keeps its 10.
 func TestFuelLimitBound(t *testing.T) {
-	noSite := featureScopes()
-	noSite.Key.Plan.Scopes = slices.DeleteFunc(slices.Clone(noSite.Key.Plan.Scopes), func(s access.Scope) bool { return s == access.ScopeSite })
-	consumer := featureHandlerAs(t, config.Defaults(), everyAnswer(), nil, noSite)
+	consumer := featureHandlerAs(t, config.Defaults(), everyAnswer(), nil, noSiteScopes())
 	site := featureHandler(t, config.Defaults(), everyAnswer(), nil)
 	for _, c := range []struct {
 		h          http.Handler

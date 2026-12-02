@@ -2728,7 +2728,7 @@
             "$ref": "#/components/schemas/Position"
           },
           "droppedClosed": {
-            "description": "Stations open_now left out as reported closed; by price, also those whose asked grade's newest price came with a closed report, never ranked among the cheapest.",
+            "description": "Stations open_now left out as reported closed; for a key with the scope site, by price, also those whose asked grade's newest price came with a closed report, never ranked among the cheapest.",
             "format": "int64",
             "type": "integer"
           },
@@ -2837,7 +2837,7 @@
             "type": "string"
           },
           "prices": {
-            "description": "The newest price per grade the station reported, by grade; empty when it reported none or openingState is closed (a closed station is shown with no price). Under sort=price, the asked grade's only.",
+            "description": "The newest price per grade the station reported, by grade; empty when it reported none, and for a key with the scope site when openingState is closed (the site shows a closed station no price). Under sort=price, the asked grade's only.",
             "items": {
               "$ref": "#/components/schemas/FuelPrice"
             },
@@ -2897,7 +2897,7 @@
             "type": "string"
           },
           "prices": {
-            "description": "Per grade, the newest price reported in the last 72 hours (the platform's held window), by grade; a grade with no price in it is left out, and current says whether a price is inside fuel.price_fresh. Empty when openingState is closed: a closed station is shown with no price.",
+            "description": "Per grade, the newest price reported in the last 72 hours (the platform's held window), by grade; a grade with no price in it is left out, and current says whether a price is inside fuel.price_fresh. For a key with the scope site, empty when openingState is closed: the site shows a closed station no price; every other key is shown its prices.",
             "items": {
               "$ref": "#/components/schemas/FuelPrice"
             },
@@ -16076,7 +16076,7 @@
             "schema": {
               "description": "A charging site's id, as listChargingOptions answers it, or its page's slug (ChargingSite.slug: operator, town and street, with a key where two pages would share them). A slug answers the site its place's page stands for, with that page's slug: another slug for it (a renamed operator or street, read by the key it ends with, or another record of its place) answers the site with its current slug. A slug no site carries is not found.",
               "examples": [
-                "cs-000001"
+                "afir_alpha:cs-01-0002"
               ],
               "maxLength": 200,
               "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F]+$",
@@ -16859,12 +16859,12 @@
             }
           },
           {
-            "description": "Most stations to return (1 to 10, the provider's terms cap a consumer list at 10; a client clamps a larger wish to 10); default 5. A key with the scope site may ask up to 25 within a radius of at most 10000, a bounded number of areas a minute.",
+            "description": "Most stations to return; default 5. A key without the scope site may ask 1 to 10 (the provider's terms cap a consumer list at 10): above 10 is a 400 naming query.limit. A key with the scope site may ask up to 25, within a radius of at most 10000 when above 10, a bounded number of such areas a minute (429 beyond).",
             "explode": false,
             "in": "query",
             "name": "limit",
             "schema": {
-              "description": "Most stations to return (1 to 10, the provider's terms cap a consumer list at 10; a client clamps a larger wish to 10); default 5. A key with the scope site may ask up to 25 within a radius of at most 10000, a bounded number of areas a minute.",
+              "description": "Most stations to return; default 5. A key without the scope site may ask 1 to 10 (the provider's terms cap a consumer list at 10): above 10 is a 400 naming query.limit. A key with the scope site may ask up to 25, within a radius of at most 10000 when above 10, a bounded number of such areas a minute (429 beyond).",
               "format": "int64",
               "maximum": 25,
               "minimum": 1,

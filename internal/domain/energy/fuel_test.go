@@ -52,20 +52,6 @@ func TestRankFuelIsThePlatformsSearch(t *testing.T) {
 			t.Errorf("%s: %v (%d), want %v (%d)", c.name, ids(got), got.Matched, c.want, c.n)
 		}
 	}
-	// By price, a station whose asked grade's newest price came with a
-	// closed report is left out and counted closed, however cheap; another
-	// grade's report, or an open one, ranks as before (api#345).
-	no := false
-	shut := slices.Clone(stations)
-	shut[1].Prices = []FuelPrice{{"e5", 1.1, cur, &no}}
-	shut[0].Prices = []FuelPrice{{"e5", 1.9, cur, &yes}, {"diesel", 1.7, cur, &no}}
-	byPrice := FuelQuery{Fuel: "e5", Sort: "price", Limit: 2, Window: 24 * time.Hour}
-	if got := RankFuel(shut, byPrice, now); !slices.Equal(ids(got), []string{"d", "a"}) || got.Matched != 4 || got.DroppedClosed != 1 {
-		t.Errorf("by price, reported closed: %v (%d), closed %d", ids(got), got.Matched, got.DroppedClosed)
-	}
-	if got := RankFuel(shut, FuelQuery{Fuel: "e5", Limit: 10}, now); got.Matched != 5 || got.DroppedClosed != 0 {
-		t.Errorf("by distance, reported closed is listed: %v closed %d", ids(got), got.DroppedClosed)
-	}
 	got := RankFuel(stations, FuelQuery{OpenNow: true, Limit: 10}, now)
 	if !slices.Equal(ids(got), []string{"a", "d", "e", "f"}) || got.DroppedClosed != 1 || got.DroppedUnknown != 1 {
 		t.Errorf("open now: %v closed %d unknown %d", ids(got), got.DroppedClosed, got.DroppedUnknown)
@@ -77,6 +63,44 @@ func TestRankFuelIsThePlatformsSearch(t *testing.T) {
 	}
 	if p := stations[0].Price("e10"); p != nil {
 		t.Errorf("no e10: %v", p)
+	}
+}
+
+// By price, the site's list (HideClosed) leaves out a station whose asked
+// grade's newest price came with a closed report, however cheap, and counts
+// it closed; every other key's list ranks it by its price, as the MCP
+// capability does, and a list by distance lists it either way (api#345).
+func TestRankFuelLeavesAClosedStationOutOfTheSitesPriceList(t *testing.T) {
+	req.Covers(t, "FR-ENERGY-001")
+	now := time.Date(2026, 3, 30, 12, 0, 0, 0, time.UTC)
+	cur := now.Add(-time.Hour)
+	yes, no := true, false
+	stations := []FuelStation{
+		{ID: "a", DistanceM: 100, Prices: []FuelPrice{{"e5", 1.9, cur, &yes}, {"diesel", 1.7, cur, &no}}},
+		{ID: "b", DistanceM: 200, Prices: []FuelPrice{{"e5", 1.1, cur, &no}}},
+		{ID: "d", DistanceM: 400, Prices: []FuelPrice{{"e5", 1.8, cur, nil}}},
+	}
+	ids := func(a FuelAnswer) []string {
+		out := []string{}
+		for _, s := range a.Stations {
+			out = append(out, s.ID)
+		}
+		return out
+	}
+	for _, c := range []struct {
+		name    string
+		q       FuelQuery
+		want    []string
+		matched int
+		closed  int
+	}{
+		{"the site by price", FuelQuery{Fuel: "e5", Sort: "price", Limit: 2, Window: 24 * time.Hour, HideClosed: true}, []string{"d", "a"}, 2, 1},
+		{"another key by price", FuelQuery{Fuel: "e5", Sort: "price", Limit: 2, Window: 24 * time.Hour}, []string{"b", "d"}, 3, 0},
+		{"the site by distance", FuelQuery{Fuel: "e5", Limit: 10, HideClosed: true}, []string{"a", "b", "d"}, 3, 0},
+	} {
+		if got := RankFuel(stations, c.q, now); !slices.Equal(ids(got), c.want) || got.Matched != c.matched || got.DroppedClosed != c.closed {
+			t.Errorf("%s: %v (%d), closed %d; want %v (%d), closed %d", c.name, ids(got), got.Matched, got.DroppedClosed, c.want, c.matched, c.closed)
+		}
 	}
 }
 

@@ -219,6 +219,14 @@ func featureHandler(t *testing.T, cfg *config.Config, f httpapi.Features, log *b
 	return featureHandlerAs(t, cfg, f, log, featureScopes())
 }
 
+// noSiteScopes is featureScopes without the scope site: the MCP's and every
+// other key but the site's.
+func noSiteScopes() auth.Principal {
+	p := featureScopes()
+	p.Key.Plan.Scopes = slices.DeleteFunc(slices.Clone(p.Key.Plan.Scopes), func(s access.Scope) bool { return s == access.ScopeSite })
+	return p
+}
+
 // featureHandlerAs is featureHandler for the key of p.
 func featureHandlerAs(t *testing.T, cfg *config.Config, f httpapi.Features, log *bytes.Buffer, p auth.Principal) http.Handler {
 	t.Helper()

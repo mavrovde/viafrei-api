@@ -604,10 +604,11 @@ type StateConditionsInput struct {
 	State string `path:"state" pattern:"^(0[1-9]|1[0-6]|de)$" example:"09" doc:"The Land's official code, 01 to 16 (09 Bayern), as listPlaces or describeLocation give it; de for the whole country (every situation held)."`
 	SituationFilters
 	SituationWindow
-	RoadClass []string `query:"road_class" enum:"motorway,federal,state,urban,other" doc:"Only situations on roads of these classes, comma-separated; motorway for a Land's motorways. Default: every class held."`
-	Limit     int      `query:"limit" minimum:"1" maximum:"100" doc:"Most situations to return. Default: pagination.default_limit."`
-	Cursor    string   `query:"cursor" pattern:"^[0-9]{1,4}$" doc:"The meta.page.nextCursor of the page before; omit for the first page."`
-	offset    int
+	RoadClass    []string `query:"road_class" enum:"motorway,federal,state,urban,other" doc:"Only situations on roads of these classes, comma-separated; motorway for a Land's motorways. Default: every class held."`
+	Limit        int      `query:"limit" minimum:"1" maximum:"100" doc:"Most situations to return. Default: pagination.default_limit."`
+	Cursor       string   `query:"cursor" pattern:"^[0-9]{1,4}$" doc:"The meta.page.nextCursor of the page before; omit for the first page."`
+	MinDurationH int      `query:"min_duration_h" minimum:"1" maximum:"8760" doc:"Only the situations whose publisher states an end that is still to come and lies at least this many hours after the earlier of their start and now (after now, when no start is given); an open end (none, or the publishers' 2099 sentinel) is not kept. With state=de, kinds=closure and min_duration_h=24: the long closures with a stated end in all of Germany. Default: every situation, whatever its end."`
+	offset       int
 }
 
 // Resolve reads the cursor and refuses a window that cannot be read.
@@ -648,7 +649,8 @@ func roadCounts(m map[string]int) []RoadCount {
 type StateConditionsQuery struct {
 	State string `json:"state"`
 	FilterQuery
-	RoadClasses []string `json:"roadClasses" doc:"The road classes asked for; empty for every class."`
+	RoadClasses  []string `json:"roadClasses" doc:"The road classes asked for; empty for every class."`
+	MinDurationH *int     `json:"minDurationH,omitempty" doc:"The least duration asked for, in hours; absent when none was."`
 }
 
 // StateConditionsEnvelope is the enveloped answer of listStateRoadConditions.
@@ -676,7 +678,8 @@ func registerStateConditions(api huma.API, s *server, op huma.Operation) {
 		if err := s.featuresOff(ctx); err != nil {
 			return nil, err
 		}
-		q := roads.AreaQuery{State: in.State, Filter: s.windowed(ctx, in.filter(), in.SituationWindow), Limit: s.limit(in.Limit), Offset: in.offset}
+		q := roads.AreaQuery{State: in.State, Filter: s.windowed(ctx, in.filter(), in.SituationWindow), Limit: s.limit(in.Limit), Offset: in.offset,
+			MinDuration: time.Duration(in.MinDurationH) * time.Hour}
 		types := []string{}
 		for _, c := range in.RoadClass {
 			q.Classes = append(q.Classes, roads.Class(c))
@@ -694,6 +697,9 @@ func registerStateConditions(api huma.API, s *server, op huma.Operation) {
 		out.Body.Meta.DataMeta = s.dataMeta(ctx, c.Families, c.At, c.Partial, partialDetail)
 		out.Body.Meta.Page = cursorPage(q.Limit, q.Offset, c.HasMore, len(c.Items))
 		out.Body.Meta.Query = StateConditionsQuery{State: q.State, FilterQuery: filterQuery(q.Filter), RoadClasses: types}
+		if in.MinDurationH > 0 {
+			out.Body.Meta.Query.MinDurationH = &in.MinDurationH
+		}
 		out.Body.Links = s.selfLink(ctx)
 		return out, nil
 	})

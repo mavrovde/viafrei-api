@@ -228,6 +228,21 @@ func TestRoadConditionsAnswer(t *testing.T) {
 		}
 	}
 	f.conditions.HasMore = false
+	// A Land's least duration is passed in hours and echoed; none is zero.
+	h := featureHandler(t, config.Defaults(), f, nil)
+	b := decode(t, do(t, h, http.MethodGet, "/v1/states/de/road-conditions?kinds=closure&min_duration_h=24", bearer))
+	if q, _ := meta(t, b)["query"].(map[string]any); f.gotArea.MinDuration != 24*time.Hour || q["minDurationH"] != 24.0 {
+		t.Errorf("asked %v, query %v", f.gotArea.MinDuration, q)
+	}
+	b = decode(t, do(t, h, http.MethodGet, "/v1/states/de/road-conditions", bearer))
+	if q, _ := meta(t, b)["query"].(map[string]any); f.gotArea.MinDuration != 0 || q["minDurationH"] != nil {
+		t.Errorf("unasked %v, query %v", f.gotArea.MinDuration, q)
+	}
+	for _, path := range []string{"/v1/states/de/road-conditions?min_duration_h=0", "/v1/states/de/road-conditions?min_duration_h=8761"} {
+		if w := do(t, h, http.MethodGet, path, bearer); w.Code != http.StatusBadRequest && w.Code != http.StatusUnprocessableEntity {
+			t.Errorf("%s: %d", path, w.Code)
+		}
+	}
 	do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/road-conditions?at=48.1,11.6", bearer)
 	if f.gotArea.Classes != nil || f.gotArea.RadiusM != 2000 || f.gotArea.Limit != 20 || f.gotArea.Offset != 0 {
 		t.Errorf("defaults %+v", f.gotArea)

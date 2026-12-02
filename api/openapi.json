@@ -12213,6 +12213,11 @@
             },
             "type": "array"
           },
+          "minDurationH": {
+            "description": "The least duration asked for, in hours; absent when none was.",
+            "format": "int64",
+            "type": "integer"
+          },
           "minSeverity": {
             "type": "string"
           },
@@ -27576,6 +27581,19 @@
               "description": "The meta.page.nextCursor of the page before; omit for the first page.",
               "pattern": "^[0-9]{1,4}$",
               "type": "string"
+            }
+          },
+          {
+            "description": "Only the situations whose publisher states an end that is still to come and lies at least this many hours after the earlier of their start and now (after now, when no start is given); an open end (none, or the publishers' 2099 sentinel) is not kept. With state=de, kinds=closure and min_duration_h=24: the long closures with a stated end in all of Germany. Default: every situation, whatever its end.",
+            "explode": false,
+            "in": "query",
+            "name": "min_duration_h",
+            "schema": {
+              "description": "Only the situations whose publisher states an end that is still to come and lies at least this many hours after the earlier of their start and now (after now, when no start is given); an open end (none, or the publishers' 2099 sentinel) is not kept. With state=de, kinds=closure and min_duration_h=24: the long closures with a stated end in all of Germany. Default: every situation, whatever its end.",
+              "format": "int64",
+              "maximum": 8760,
+              "minimum": 1,
+              "type": "integer"
             }
           },
           {

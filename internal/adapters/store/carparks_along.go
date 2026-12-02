@@ -41,10 +41,15 @@ select j.ord::int, o.osm_type || '/' || o.osm_id::text, o.name, o.street, o.hous
   ) o
  order by j.lcd, metres, 2`, "float8[]", "float8[]", "int[]", "float8", "int", "text", "text[]")
 
-// lcdOf is the location code of a junction id (cid:tabcd:lcd).
-func lcdOf(id string) int {
-	n, _ := strconv.Atoi(id[strings.LastIndexByte(id, ':')+1:])
-	return n
+// lcdOf is the location code of a junction id (cid:tabcd:lcd), parsed
+// within int32, the int[] element the statement binds; a code that does not
+// parse or does not fit is 0, which no junction carries.
+func lcdOf(id string) int32 {
+	n, err := strconv.ParseInt(id[strings.LastIndexByte(id, ':')+1:], 10, 32)
+	if err != nil {
+		return 0
+	}
+	return int32(n)
 }
 
 // CarParksAlong reads the junctions of road and OpenStreetMap's car parks
@@ -63,7 +68,7 @@ func (s *Store) CarParksAlong(ctx context.Context, road string, families []strin
 		}
 		lons, lats, lcds := make([]float64, len(exits)), make([]float64, len(exits)), make([]int32, len(exits))
 		for i, j := range exits {
-			lons[i], lats[i], lcds[i] = j.Lon, j.Lat, int32(lcdOf(j.ID)) //nolint:gosec // a location code is a five-digit LCL number
+			lons[i], lats[i], lcds[i] = j.Lon, j.Lat, lcdOf(j.ID)
 		}
 		rows, _ = run(ctx, tx, motorwayCarParks, lons, lats, lcds, float64(roads.CarParkJunctionM), roads.CarParksPerJunction, parking.OSMRestrictedNamePattern, families)
 		out.CarParks, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (roads.JunctionCarPark, error) {

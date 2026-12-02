@@ -15,6 +15,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/buildinfo"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
 	"github.com/mavrovde/viafrei-api/internal/domain/now"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
@@ -26,7 +27,15 @@ import (
 type nowCounting struct {
 	*fakeFeatures
 	reads atomic.Int32
+	pages atomic.Int32
 	clock *clock
+}
+
+func (n *nowCounting) CataloguePage(ctx context.Context, key access.Record, q catalogue.Query) (catalogue.Page, features.Answer[struct{}], error) {
+	n.pages.Add(1)
+	p, a, err := n.fakeFeatures.CataloguePage(ctx, key, q)
+	a.At = n.clock.now()
+	return p, a, err
 }
 
 func (n *nowCounting) Now(ctx context.Context, key access.Record, topics []now.Topic) (features.NowAnswer, error) {
@@ -131,5 +140,64 @@ func TestGermanyNowAndTheCatalogueNeedTheSiteScope(t *testing.T) {
 	}
 	if n.reads.Load() != 0 {
 		t.Fatalf("a refused key read Germany now %d times", n.reads.Load())
+	}
+}
+
+// TestGermanyNowEndsWhenATileTurnsStale: a tile whose figure turns stale
+// before its cadence ends bounds the answer by that instant: half a minute
+// left of its limit is a max-age of 30 s at most, and a read after 31 s.
+func TestGermanyNowEndsWhenATileTurnsStale(t *testing.T) {
+	req.Covers(t, "NFR-PERF-005")
+	h, n, c := nowRig(t, now.OutcomeOK, time.Minute, featureScopes())
+	n.objects.now.Tiles[0].Seen = now.Seen{At: fixedNow.Add(-29*time.Minute - 30*time.Second), StaleAfter: 30 * time.Minute}
+	const target = "/v1/germany/now?needs=station"
+	first := do(t, h, http.MethodGet, target, bearer)
+	if age := maxAge(first.Header().Get("Cache-Control")); first.Code != http.StatusOK || age <= 0 || age > 30 {
+		t.Fatalf("%d, Cache-Control %q: want a max-age within the 30 s left before the tile turns stale", first.Code, first.Header().Get("Cache-Control"))
+	}
+	c.add(31 * time.Second)
+	if w := do(t, h, http.MethodGet, target, bearer); w.Code != http.StatusOK || n.reads.Load() != 2 {
+		t.Fatalf("after the tile turned stale: %d, %d reads, want 2", w.Code, n.reads.Load())
+	}
+}
+
+// TestGermanyNowIsNeverServedStalePastItsCadence: with storage down, the
+// answer is not served stale once its tile's cadence has passed, though
+// its family's stale allowance would reach further: the cadence bounds it
+// whatever storage can do.
+func TestGermanyNowIsNeverServedStalePastItsCadence(t *testing.T) {
+	req.Covers(t, "NFR-PERF-005", "NFR-RES-004")
+	h, n, c := nowRig(t, now.OutcomeOK, time.Minute, featureScopes())
+	const target = "/v1/germany/now?needs=station"
+	if w := do(t, h, http.MethodGet, target, bearer); w.Code != http.StatusOK {
+		t.Fatalf("first: %d", w.Code)
+	}
+	c.add(61 * time.Second)
+	n.err = errFake
+	if w := do(t, h, http.MethodGet, target, bearer); w.Code != http.StatusServiceUnavailable || n.reads.Load() != 2 {
+		t.Fatalf("past the cadence with storage down: %d after %d reads, want 503 (no stale answer)", w.Code, n.reads.Load())
+	}
+}
+
+// TestACatalogueListChangingWithTheClockIsKeptNoLonger: a list that
+// changes with the clock alone (the exits at the next Berlin midnight, a
+// road page whose ended situation grows too old) is kept no longer than
+// that instant, though its family's domain would allow a day.
+func TestACatalogueListChangingWithTheClockIsKeptNoLonger(t *testing.T) {
+	req.Covers(t, "NFR-PERF-005")
+	h, n, c := nowRig(t, now.OutcomeOK, time.Minute, featureScopes())
+	n.objects.page = catalogue.Page{Total: 1, Items: []catalogue.Entry{{Slug: "a10/exit-27-falkensee"}}, ChangesAt: fixedNow.Add(20 * time.Second)}
+	n.objects.fuelMeta = n.objects.now.Meta
+	const target = "/v1/catalogue/exits"
+	first := do(t, h, http.MethodGet, target, bearer)
+	if age := maxAge(first.Header().Get("Cache-Control")); first.Code != http.StatusOK || age <= 0 || age > 20 {
+		t.Fatalf("%d, Cache-Control %q: want a max-age within the 20 s before the list changes", first.Code, first.Header().Get("Cache-Control"))
+	}
+	if do(t, h, http.MethodGet, target, bearer); n.pages.Load() != 1 {
+		t.Fatalf("the repeat was not served from the cache: %d reads", n.pages.Load())
+	}
+	c.add(21 * time.Second)
+	if do(t, h, http.MethodGet, target, bearer); n.pages.Load() != 2 {
+		t.Fatalf("after the list changed: %d reads, want 2", n.pages.Load())
 	}
 }

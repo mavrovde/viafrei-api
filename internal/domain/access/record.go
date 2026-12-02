@@ -29,7 +29,8 @@ type Scope string
 
 // The two scopes that are not a feature family. ScopeSite is reserved for
 // the site's page endpoints (a whole page's data, the page lists of its
-// sitemaps; issue 100 on): no operation requires it yet. ScopeOps is the
+// sitemaps; issue 100 on): Germany now and the catalogue require it, a
+// catalogue kind its own scope as well. ScopeOps is the
 // service's own operational figures. Neither grants a source family:
 // what a key receives is still its plan's sources under the licence gate.
 const (

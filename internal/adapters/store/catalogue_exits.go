@@ -148,7 +148,7 @@ func catalogueExitsPage(ctx context.Context, tx pgx.Tx, q catalogue.Query, famil
 		return catalogue.Page{}, err
 	}
 	all, fams := catalogue.ExitEntries(rows)
-	p := catalogue.Page{Total: len(all), Items: all[min(q.Offset, len(all)):min(q.Offset+q.Limit, len(all))]}
+	p := catalogue.Page{Total: len(all), Items: all[min(q.Offset, len(all)):min(q.Offset+q.Limit, len(all))], ChangesAt: catalogue.ExitsChangeAt(now)}
 	for _, e := range p.Items {
 		p.Families = append(p.Families, fams[e.Slug]...)
 	}

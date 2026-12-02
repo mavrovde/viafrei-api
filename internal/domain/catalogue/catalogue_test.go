@@ -96,3 +96,30 @@ func TestRoadIndexableOnBothSides(t *testing.T) {
 		}
 	}
 }
+
+// TestExitsChangeAtTheNextBerlinMidnight: the exit list changes at the next
+// midnight in Berlin, on a day of 23 hours as on any other.
+func TestExitsChangeAtTheNextBerlinMidnight(t *testing.T) {
+	berlin, _ := time.LoadLocation("Europe/Berlin")
+	for _, tc := range []struct{ at, want time.Time }{
+		{time.Date(2026, 3, 30, 0, 0, 0, 0, time.UTC), time.Date(2026, 3, 31, 0, 0, 0, 0, berlin)},
+		{time.Date(2026, 3, 29, 22, 30, 0, 0, time.UTC), time.Date(2026, 3, 31, 0, 0, 0, 0, berlin)},
+		{time.Date(2026, 3, 28, 22, 59, 0, 0, time.UTC), time.Date(2026, 3, 29, 0, 0, 0, 0, berlin)},
+	} {
+		if got := catalogue.ExitsChangeAt(tc.at); !got.Equal(tc.want) {
+			t.Errorf("ExitsChangeAt(%v) = %v, want %v", tc.at, got, tc.want)
+		}
+	}
+}
+
+// TestARoadLeavesWhenItsEndIsTooOld: a page listed by an ended situation
+// alone is listed up to RoadLeavesAt and not from it on.
+func TestARoadLeavesWhenItsEndIsTooOld(t *testing.T) {
+	ended := time.Date(2026, 3, 20, 9, 0, 0, 0, time.UTC)
+	leaves := catalogue.RoadLeavesAt(ended)
+	before := leaves.Add(-time.Nanosecond)
+	if !catalogue.RoadIndexable(false, &ended, before.AddDate(0, 0, -catalogue.RoadRecentDays)) || catalogue.RoadIndexable(false, &ended, leaves.AddDate(0, 0, -catalogue.RoadRecentDays)) {
+		t.Fatalf("listed until %v: rule at %v %v, at %v %v", leaves,
+			before, catalogue.RoadIndexable(false, &ended, before.AddDate(0, 0, -catalogue.RoadRecentDays)), leaves, catalogue.RoadIndexable(false, &ended, leaves.AddDate(0, 0, -catalogue.RoadRecentDays)))
+	}
+}

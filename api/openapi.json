@@ -24941,13 +24941,13 @@
                     "summary": "Refresh the fuel prices about a point, snapped to its Gemeinde: refreshed",
                     "value": {
                       "data": {
-                        "id": "1",
+                        "id": "5",
                         "source": "fuel-prices-de",
                         "state": "refreshed",
                         "createdAt": "2026-03-30T00:00:00Z",
                         "settledAt": "2026-03-30T00:00:00Z",
                         "reason": null,
-                        "reused": true,
+                        "reused": false,
                         "queue": null
                       },
                       "meta": {
@@ -24956,7 +24956,7 @@
                         "language": "en"
                       },
                       "links": {
-                        "self": "https://api.viafrei.de/v1/refreshes/1"
+                        "self": "https://api.viafrei.de/v1/refreshes/5"
                       }
                     }
                   },
@@ -24964,7 +24964,7 @@
                     "summary": "The area's refresh cap is reached: refused, with the reason",
                     "value": {
                       "data": {
-                        "id": "5",
+                        "id": "6",
                         "source": "fuel-prices-de",
                         "state": "refused",
                         "createdAt": "2026-03-30T00:00:00Z",
@@ -24979,7 +24979,7 @@
                         "language": "en"
                       },
                       "links": {
-                        "self": "https://api.viafrei.de/v1/refreshes/5"
+                        "self": "https://api.viafrei.de/v1/refreshes/6"
                       }
                     }
                   },
@@ -24987,55 +24987,9 @@
                     "summary": "Refresh a station's train board by its EVA number: refreshed",
                     "value": {
                       "data": {
-                        "id": "6",
-                        "source": "train-board-de",
-                        "state": "refreshed",
-                        "createdAt": "2026-03-30T00:00:00Z",
-                        "settledAt": "2026-03-30T00:00:00Z",
-                        "reason": null,
-                        "reused": false,
-                        "queue": null
-                      },
-                      "meta": {
-                        "requestId": "example-request-0001",
-                        "generatedAt": "2026-03-30T00:00:00Z",
-                        "language": "en"
-                      },
-                      "links": {
-                        "self": "https://api.viafrei.de/v1/refreshes/6"
-                      }
-                    }
-                  },
-                  "train-board-by-name": {
-                    "summary": "Refresh a station's train board by its name, resolved to its EVA number: refreshed",
-                    "value": {
-                      "data": {
-                        "id": "6",
-                        "source": "train-board-de",
-                        "state": "refreshed",
-                        "createdAt": "2026-03-30T00:00:00Z",
-                        "settledAt": "2026-03-30T00:00:00Z",
-                        "reason": null,
-                        "reused": true,
-                        "queue": null
-                      },
-                      "meta": {
-                        "requestId": "example-request-0001",
-                        "generatedAt": "2026-03-30T00:00:00Z",
-                        "language": "en"
-                      },
-                      "links": {
-                        "self": "https://api.viafrei.de/v1/refreshes/6"
-                      }
-                    }
-                  },
-                  "train-board-none-due": {
-                    "summary": "The station's board is inside its cache window: none_due",
-                    "value": {
-                      "data": {
                         "id": "7",
                         "source": "train-board-de",
-                        "state": "none_due",
+                        "state": "refreshed",
                         "createdAt": "2026-03-30T00:00:00Z",
                         "settledAt": "2026-03-30T00:00:00Z",
                         "reason": null,
@@ -25052,11 +25006,57 @@
                       }
                     }
                   },
+                  "train-board-by-name": {
+                    "summary": "Refresh a station's train board by its name, resolved to its EVA number: refreshed",
+                    "value": {
+                      "data": {
+                        "id": "7",
+                        "source": "train-board-de",
+                        "state": "refreshed",
+                        "createdAt": "2026-03-30T00:00:00Z",
+                        "settledAt": "2026-03-30T00:00:00Z",
+                        "reason": null,
+                        "reused": true,
+                        "queue": null
+                      },
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "en"
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/refreshes/7"
+                      }
+                    }
+                  },
+                  "train-board-none-due": {
+                    "summary": "The station's board is inside its cache window: none_due",
+                    "value": {
+                      "data": {
+                        "id": "8",
+                        "source": "train-board-de",
+                        "state": "none_due",
+                        "createdAt": "2026-03-30T00:00:00Z",
+                        "settledAt": "2026-03-30T00:00:00Z",
+                        "reason": null,
+                        "reused": false,
+                        "queue": null
+                      },
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "en"
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/refreshes/8"
+                      }
+                    }
+                  },
                   "train-board-refused": {
                     "summary": "No provider key: refused, with the reason",
                     "value": {
                       "data": {
-                        "id": "9",
+                        "id": "10",
                         "source": "train-board-de",
                         "state": "refused",
                         "createdAt": "2026-03-30T00:00:00Z",
@@ -25071,7 +25071,7 @@
                         "language": "en"
                       },
                       "links": {
-                        "self": "https://api.viafrei.de/v1/refreshes/9"
+                        "self": "https://api.viafrei.de/v1/refreshes/10"
                       }
                     }
                   }
@@ -25135,7 +25135,7 @@
                     "summary": "Not settled within the wait: 202 pending, behind the open ones",
                     "value": {
                       "data": {
-                        "id": "8",
+                        "id": "9",
                         "source": "train-board-de",
                         "state": "pending",
                         "createdAt": "2026-03-30T00:00:00Z",
@@ -25152,7 +25152,7 @@
                         "language": "en"
                       },
                       "links": {
-                        "self": "https://api.viafrei.de/v1/refreshes/8"
+                        "self": "https://api.viafrei.de/v1/refreshes/9"
                       }
                     }
                   }

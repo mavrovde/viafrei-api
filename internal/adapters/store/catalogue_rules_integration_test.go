@@ -310,6 +310,12 @@ func TestRoadsKeepTheirRuleAndTheSourceRules(t *testing.T) {
 	if got := roads(access.AudiencePublic); !slices.Equal(got, []string{"by/l9001", "by/l9002"}) || !stamped(access.AudiencePublic) {
 		t.Errorf("listed %v, Länder stamped %v", got, stamped(access.AudiencePublic))
 	}
+	// L9002 is listed by its situation that ended three days ago alone: the
+	// list changes with the clock when that end is seven days old, in four
+	// days, and no earlier (L9001's situation is in force).
+	if c := readAs(t, st, access.AudiencePublic, catalogue.Roads, fams, at).ChangesAt; c.Before(at.Add(4*24*time.Hour-time.Minute)) || c.After(at.Add(4*24*time.Hour+time.Minute)) {
+		t.Errorf("the road list changes at %v, want four days after %v", c, at)
+	}
 	plantRule(t, cp, 2, "^(roadworks_bayern|autobahn)$", "own", "open")
 	if got := roads(access.AudiencePublic); len(got) != 0 || stamped(access.AudiencePublic) {
 		t.Errorf("own-audience families, read by the public: %v, stamped %v", got, stamped(access.AudiencePublic))

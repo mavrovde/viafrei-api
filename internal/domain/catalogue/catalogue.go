@@ -48,6 +48,10 @@ type Page struct {
 	Items    []Entry
 	HasMore  bool
 	Families []string
+	// ChangesAt is the instant the list changes with the clock alone (a
+	// day's rows leaving the exit rule, an ended situation leaving the road
+	// rule); zero when only its data changes it.
+	ChangesAt time.Time
 }
 
 // Query asks one page of a kind: at most Limit records past Offset.
@@ -126,6 +130,24 @@ func RoadIndexable(active bool, ended *time.Time, floor time.Time) bool {
 // RoadRecentDays is how far back an ended situation keeps a road page
 // listed, in days.
 const RoadRecentDays = 7
+
+// berlin is the zone the exit rule's days are counted in.
+var berlin, _ = time.LoadLocation("Europe/Berlin")
+
+// ExitsChangeAt is when the exit list read at at changes with the clock
+// alone: the next midnight in Berlin, when yesterday's rows leave the rule
+// (it lists the junctions of today and yesterday).
+func ExitsChangeAt(at time.Time) time.Time {
+	d := at.In(berlin)
+	return time.Date(d.Year(), d.Month(), d.Day()+1, 0, 0, 0, 0, berlin)
+}
+
+// RoadLeavesAt is when a road page listed only by a situation that ended at
+// ended leaves the road rule: RoadRecentDays after it, as RoadIndexable
+// compares (the page is listed while ended is not before the floor).
+func RoadLeavesAt(ended time.Time) time.Time {
+	return ended.AddDate(0, 0, RoadRecentDays).Add(time.Nanosecond)
+}
 
 // ExitRegisterFamily is the family of the location-code list whose named
 // junctions the exit pages are.

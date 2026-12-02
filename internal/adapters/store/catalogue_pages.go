@@ -209,9 +209,10 @@ func catalogueRoadsPage(ctx context.Context, tx pgx.Tx, q catalogue.Query, famil
 		return catalogue.Page{Items: []catalogue.Entry{}}, nil
 	}
 	type road struct {
-		indexable bool
-		stamp     time.Time
-		families  []string
+		indexable, active bool
+		ended             *time.Time
+		stamp             time.Time
+		families          []string
 	}
 	floor := now.AddDate(0, 0, -catalogue.RoadRecentDays)
 	byID := map[string]*road{}
@@ -232,6 +233,11 @@ func catalogueRoadsPage(ctx context.Context, tx pgx.Tx, q catalogue.Query, famil
 			byID[id] = r
 		}
 		r.indexable = r.indexable || catalogue.RoadIndexable(active, ended, floor)
+		r.active = r.active || active
+		if ended != nil && (r.ended == nil || ended.After(*r.ended)) {
+			e := *ended
+			r.ended = &e
+		}
 		for _, t := range []*time.Time{seen, ended} {
 			if t != nil && !t.After(now) && t.After(r.stamp) {
 				r.stamp = *t
@@ -244,14 +250,24 @@ func catalogueRoadsPage(ctx context.Context, tx pgx.Tx, q catalogue.Query, famil
 	if err != nil {
 		return catalogue.Page{}, err
 	}
-	var ids []string
+	var (
+		ids     []string
+		changes time.Time
+	)
 	for id, r := range byID {
 		if r.indexable {
 			ids = append(ids, id)
 		}
+		// A page listed by an ended situation alone leaves the list when
+		// that end is RoadRecentDays old.
+		if r.indexable && !r.active && r.ended != nil {
+			if t := catalogue.RoadLeavesAt(*r.ended); changes.IsZero() || t.Before(changes) {
+				changes = t
+			}
+		}
 	}
 	slices.Sort(ids)
-	p := catalogue.Page{Total: len(ids)}
+	p := catalogue.Page{Total: len(ids), ChangesAt: changes}
 	for _, id := range ids[min(q.Offset, len(ids)):min(q.Offset+q.Limit, len(ids))] {
 		r := byID[id]
 		e := catalogue.Entry{Slug: id}

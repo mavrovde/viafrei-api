@@ -5,7 +5,7 @@
   "body": {
     "source": "fuel-prices-de",
     "subject": {
-      "at": "pt:48.137,11.575",
+      "at": "pt:51.338,12.378",
       "snap": true
     }
   },
@@ -19,13 +19,13 @@
   "status": 201,
   "response": {
     "data": {
-      "id": "1",
+      "id": "5",
       "source": "fuel-prices-de",
       "state": "refreshed",
       "createdAt": "2026-03-30T00:00:00Z",
       "settledAt": "2026-03-30T00:00:00Z",
       "reason": null,
-      "reused": true,
+      "reused": false,
       "queue": null
     },
     "meta": {
@@ -34,7 +34,7 @@
       "language": "en"
     },
     "links": {
-      "self": "https://api.viafrei.de/v1/refreshes/1"
+      "self": "https://api.viafrei.de/v1/refreshes/5"
     }
   }
 }

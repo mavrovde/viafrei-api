@@ -122,6 +122,11 @@ func TestExitsAreListedByTheirLastSeenDay(t *testing.T) {
 	if got := onA98(read(catalogue.Query{Limit: 500}, "autobahn", "bast_lcl")); slices.Contains(got, "a98/exit-4-schwoerstadt") {
 		t.Errorf("a park and ride of a family not permitted: %v", got)
 	}
+	// At the next midnight in Berlin yesterday's rows leave the rule: the
+	// list changes then with the clock alone.
+	if want := time.Date(exitNow.Year(), exitNow.Month(), exitNow.Day()+1, 0, 0, 0, 0, exitNow.Location()); !p.ChangesAt.Equal(want) {
+		t.Errorf("the list changes at %v, want the next Berlin midnight %v", p.ChangesAt, want)
+	}
 	if !slices.Equal(p.Families, []string{"autobahn", "bast_lcl", "vrr_park_ride"}) || p.Total != len(p.Items) {
 		t.Errorf("families %v total %d of %d", p.Families, p.Total, len(p.Items))
 	}

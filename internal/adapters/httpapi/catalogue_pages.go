@@ -71,6 +71,10 @@ func registerCatalogue(api huma.API, s *server, op huma.Operation) {
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}
+		// A list that changes with the clock alone is kept no longer.
+		if !p.ChangesAt.IsZero() {
+			noteChangesAt(ctx, p.ChangesAt)
+		}
 		items := make([]CatalogueEntry, len(p.Items))
 		for i, e := range p.Items {
 			items[i] = CatalogueEntry{Slug: e.Slug}

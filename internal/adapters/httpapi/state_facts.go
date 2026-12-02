@@ -33,7 +33,7 @@ type StateFactsData struct {
 	Neighbours []string       `json:"neighbours" doc:"The Länder it borders, by code."`
 	Cities     []StateTown    `json:"cities" doc:"Its ten most populous Gemeinden, the most populous first."`
 	// CitySituations tells why the cities' counts and lamps are null.
-	CitySituations string `json:"citySituations" enum:"read,not_permitted,not_fresh" doc:"Whether the cities carry their Autobahn GmbH situations: read; not_permitted when the key may not read them (meta.partial is then true); not_fresh when the Autobahn GmbH's listing was not confirmed recently enough, as the site's Land page then states none. With not_permitted or not_fresh every city's counts and lamp are null; read when no city is listed."`
+	CitySituations string `json:"citySituations" enum:"read,not_permitted,not_fresh" doc:"Whether the cities carry their Autobahn GmbH situations: read; not_permitted when the key may not read them (meta.partial is then true); not_fresh when the Autobahn GmbH's listing was not confirmed recently enough, as the site's Land page then states none. With not_permitted or not_fresh every city's counts and lamp are null; read when no city is listed and the key may read them."`
 }
 
 // StateFactsEnvelope is the enveloped answer of getStateFacts.

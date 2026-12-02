@@ -77,6 +77,11 @@ func TestALandsFactsNameItsTownsWithTheOperatorsSituations(t *testing.T) {
 	if a, err = s.StateFacts(ctx, full, "05"); err != nil || a.Situations != features.TownSituationsRead || a.Meta.Partial {
 		t.Fatalf("no town: %+v %v", a, err)
 	}
+	// No town listed and a key that may not read the situations: not permitted.
+	if a, err = s.StateFacts(ctx, key("commercial", []access.Scope{"places"}, places.KreisFamily, places.AreaFamily), "05"); err != nil ||
+		a.Situations != features.TownSituationsNotPermitted || !a.Meta.Partial {
+		t.Fatalf("no town, no operator: %+v %v", a, err)
+	}
 	f.towns.Towns, f.towns.Operator = towns, &ampel.Confirmation{At: &fresh}
 	// A key without the operator's family reads none of it, and says so.
 	if a, err = s.StateFacts(ctx, key("commercial", []access.Scope{"places"}, places.KreisFamily, places.AreaFamily), "05"); err != nil ||

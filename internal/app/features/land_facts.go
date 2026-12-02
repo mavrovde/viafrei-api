@@ -100,7 +100,8 @@ func (s *Service) StateFacts(ctx context.Context, key access.Record, state strin
 	case len(fams) == 0:
 		out.Situations = TownSituationsNotPermitted
 	case len(out.Towns) == 0:
-		// no town listed: nothing withheld, and no sight read
+		// no town listed and the key may read the situations: nothing
+		// withheld, and no sight read
 		out.Situations = TownSituationsRead
 	case read.Operator == nil || ampel.ConfirmedSight(read.Operator, now) != ampel.SightFresh:
 		out.Situations = TownSituationsNotFresh

@@ -99,7 +99,9 @@ func (g *gen) plantNow(at time.Time) {
 // nowRows are plantNow's rows no relation of the read contract carries,
 // written to the platform's tables as the platform's loaders write them:
 // Trip Updates reports with no planned timetable behind them (a call
-// observation is seeded only on a planned trip), the road operator's sweep
+// observation is seeded only on a planned trip, and seed_call_observation
+// coalesces a null delay to 0, which would turn the SKIPPED report below into
+// a timed trip), the road operator's sweep
 // (the contract's traffic view shows only the sweeps of the last day by the
 // database's own clock, not the service clock's), the road operator's named
 // junctions on their road, a police message with its message payload, and the

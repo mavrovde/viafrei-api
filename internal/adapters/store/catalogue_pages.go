@@ -80,8 +80,18 @@ order by p.ord`, "text[]", "integer", "integer")
 // active at $2 (open, in force, and its family checked within $4 of its
 // cadences), the newest end of an ended one and the newest first sighting
 // up to $2, over the publishable situations open or ended in the last $3
-// days: the inputs of the road page rule (catalogue.RoadIndexable).
+// days: the inputs of the road page rule (catalogue.RoadIndexable). The last
+// column is the next instant after $2 at which the clock alone changes one
+// of those inputs: an open situation's next valid_windows boundary, its
+// stated start or end still ahead, or its family's check turning older than
+// $4 of its cadences (a paused family's never turns).
+//
+//nolint:misspell // materialized is the SQL keyword
 var catalogueRoads = named("api_catalogue_roads", `
+with fresh as materialized (
+  select f.feed_key, f.checked_at + make_interval(secs => $4::float8 * f.cadence_s) until
+  from feed_checks f
+  where f.feed_key = any((`+ruledFamilies("$1::text[]")+`)::text[]) and not coalesce(f.paused, false))
 select road_ref_key(e.road_number), e.feed_key,
        coalesce(bool_or(e.closed_at is null
                and e.feed_key = any(array(
@@ -91,8 +101,15 @@ select road_ref_key(e.road_number), e.feed_key,
                and `+roadPageInForce+`), false),
        max(case when e.closed_at is not null then least(e.closed_at, coalesce(e.overall_end, e.closed_at))
                 when e.overall_end is not null and e.overall_end <= $2::timestamptz then e.overall_end end),
-       max(e.first_seen_at) filter (where e.first_seen_at <= $2::timestamptz)
+       max(e.first_seen_at) filter (where e.first_seen_at <= $2::timestamptz),
+       least(min(least(case when e.overall_start > $2::timestamptz then e.overall_start end,
+                       case when e.overall_end > $2::timestamptz then e.overall_end end,
+                       (select min(b.at) from unnest(e.valid_windows) w(r), lateral (values (lower(w.r)), (upper(w.r))) b(at)
+                        where b.at > $2::timestamptz)))
+               filter (where e.closed_at is null),
+             min(r.until) filter (where e.closed_at is null and r.until > $2::timestamptz))
 from road_events e
+left join fresh r on r.feed_key = e.feed_key
 where e.deleted_at is null and e.road_number is not null
   and e.feed_key = any((`+ruledFamilies("$1::text[]")+`)::text[])
   and coalesce(e.confidentiality, 'noRestriction') = 'noRestriction'
@@ -217,12 +234,18 @@ func catalogueRoadsPage(ctx context.Context, tx pgx.Tx, q catalogue.Query, famil
 	floor := now.AddDate(0, 0, -catalogue.RoadRecentDays)
 	byID := map[string]*road{}
 	var (
-		key, family string
-		active      bool
-		ended, seen *time.Time
+		key, family       string
+		active            bool
+		ended, seen, next *time.Time
+		changes           time.Time
 	)
 	rows, _ := run(ctx, tx, catalogueRoads, read, now, catalogue.RoadRecentDays, roadFreshCadences)
-	_, err := pgx.ForEachRow(rows, []any{&key, &family, &active, &ended, &seen}, func() error {
+	_, err := pgx.ForEachRow(rows, []any{&key, &family, &active, &ended, &seen, &next}, func() error {
+		// Any road's next clock-only change may add or drop a page, listed
+		// or not, so every row's counts.
+		if next != nil && next.After(now) && (changes.IsZero() || next.Before(changes)) {
+			changes = *next
+		}
 		id, ok := catalogue.RoadPageID(key, catalogue.RoadPageFamilies[family])
 		if !ok {
 			return nil
@@ -244,16 +267,13 @@ func catalogueRoadsPage(ctx context.Context, tx pgx.Tx, q catalogue.Query, famil
 			}
 		}
 		r.families = append(r.families, family)
-		key, family, ended, seen = "", "", nil, nil
+		key, family, ended, seen, next = "", "", nil, nil, nil
 		return nil
 	})
 	if err != nil {
 		return catalogue.Page{}, err
 	}
-	var (
-		ids     []string
-		changes time.Time
-	)
+	var ids []string
 	for id, r := range byID {
 		if r.indexable {
 			ids = append(ids, id)

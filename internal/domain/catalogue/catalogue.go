@@ -49,8 +49,9 @@ type Page struct {
 	HasMore  bool
 	Families []string
 	// ChangesAt is the instant the list changes with the clock alone (a
-	// day's rows leaving the exit rule, an ended situation leaving the road
-	// rule); zero when only its data changes it.
+	// day's rows leaving the exit rule; on the road rule an ended situation
+	// leaving it, a validity window or stated start or end passing, a
+	// family's check turning stale); zero when only its data changes it.
 	ChangesAt time.Time
 }
 

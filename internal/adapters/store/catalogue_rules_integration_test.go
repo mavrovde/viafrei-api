@@ -310,12 +310,6 @@ func TestRoadsKeepTheirRuleAndTheSourceRules(t *testing.T) {
 	if got := roads(access.AudiencePublic); !slices.Equal(got, []string{"by/l9001", "by/l9002"}) || !stamped(access.AudiencePublic) {
 		t.Errorf("listed %v, Länder stamped %v", got, stamped(access.AudiencePublic))
 	}
-	// L9002 is listed by its situation that ended three days ago alone: the
-	// list changes with the clock when that end is seven days old, in four
-	// days, and no earlier (L9001's situation is in force).
-	if c := readAs(t, st, access.AudiencePublic, catalogue.Roads, fams, at).ChangesAt; c.Before(at.Add(4*24*time.Hour-time.Minute)) || c.After(at.Add(4*24*time.Hour+time.Minute)) {
-		t.Errorf("the road list changes at %v, want four days after %v", c, at)
-	}
 	plantRule(t, cp, 2, "^(roadworks_bayern|autobahn)$", "own", "open")
 	if got := roads(access.AudiencePublic); len(got) != 0 || stamped(access.AudiencePublic) {
 		t.Errorf("own-audience families, read by the public: %v, stamped %v", got, stamped(access.AudiencePublic))
@@ -326,5 +320,61 @@ func TestRoadsKeepTheirRuleAndTheSourceRules(t *testing.T) {
 	plantRule(t, cp, 1, "^(roadworks_bayern|autobahn)$", "public", "withhold")
 	if got := roads(access.AudienceOwn); len(got) != 0 || stamped(access.AudienceOwn) {
 		t.Errorf("withheld families: %v, stamped %v", got, stamped(access.AudienceOwn))
+	}
+}
+
+// TestTheRoadListChangesWithTheClockAlone reads, one family at a time, the
+// instant each clock-only change of the road rule falls: an ended situation
+// turning too old, a validity window closing and the next one opening, a
+// stated start or end arriving, and a family's check turning stale. Each family but
+// the last is checked once a day, so its freshness ends three days on.
+func TestTheRoadListChangesWithTheClockAlone(t *testing.T) {
+	feed := func(key, checked string, cadence int) []string {
+		return []string{`insert into public.feed_catalog (feed_key, provider, display_name, licence_id, cadence_s)
+		 select '` + key + `', 'p', '` + key + `', (select licence_id from public.feed_catalog limit 1), ` + strconv.Itoa(cadence) + `
+		 on conflict (feed_key) do update set cadence_s = excluded.cadence_s, closed_at = null`,
+			`insert into control.feed_state (ledger, key, last_success_at, last_changed_at, updated_at) values ('feed', '` + key + `', ` + checked + `, now(), now())
+		 on conflict (ledger, key) do update set last_success_at = excluded.last_success_at`}
+	}
+	event := func(family, id, road, start, end, closed, windows string) string {
+		return `insert into public.road_events (feed_key, source_id, publication_id, version, payload, event_type, road_number, overall_start, overall_end, valid_windows, source_feed, first_seen_at, updated_at, last_seen_at, closed_at)
+		 values ('` + family + `', 'vfr', '` + id + `', 1, '{}', 'roadworks', '` + road + `', ` + start + `, ` + end + `, ` + windows + `, '` + family + `', now() - interval '20 days', now(), now(), ` + closed + `)`
+	}
+	const day = 24 * 60 * 60
+	var rows []string
+	for _, f := range []string{"roadworks_ald_ni", "roadworks_ald_sn", "roadworks_ald_th", "roadworks_nlstbv", "roadworks_bayern"} {
+		rows = append(rows, feed(f, "now()", day)...)
+	}
+	rows = append(rows, feed("roadworks_mv", "now() - interval '10 minutes'", 300)...)
+	rows = append(rows,
+		event("roadworks_ald_ni", "c1", "L9101", "now() - interval '10 days'", "null", "now() - interval '3 days'", "null"),
+		event("roadworks_ald_sn", "c2", "S9102", "now() - interval '1 day'", "null", "null",
+			`tstzmultirange(tstzrange(now() - interval '1 hour', now() + interval '2 hours'), tstzrange(now() + interval '5 hours', now() + interval '6 hours'))`),
+		event("roadworks_ald_th", "c3", "L9103", "now() - interval '1 day'", "null", "null",
+			`tstzmultirange(tstzrange(now() - interval '3 hours', now() - interval '1 hour'), tstzrange(now() + interval '5 hours', now() + interval '6 hours'))`),
+		event("roadworks_nlstbv", "c4", "L9104", "now() + interval '3 hours'", "null", "null", "null"),
+		event("roadworks_bayern", "c6", "L9106", "now() - interval '1 day'", "now() + interval '4 hours'", "null", "null"),
+		event("roadworks_mv", "c5", "L9105", "now() - interval '1 day'", "null", "null", "null"))
+	st, _ := private(t, rows...)
+	at := time.Now()
+	for _, c := range []struct {
+		family, why string
+		listed      bool
+		in          time.Duration
+	}{
+		{"roadworks_ald_ni", "its one situation ended three days ago and leaves the rule at seven", true, 4 * 24 * time.Hour},
+		{"roadworks_ald_sn", "its window in force closes", true, 2 * time.Hour},
+		{"roadworks_ald_th", "its next window opens", false, 5 * time.Hour},
+		{"roadworks_nlstbv", "its stated start arrives", false, 3 * time.Hour},
+		{"roadworks_bayern", "its stated end arrives and it turns from active to ended", true, 4 * time.Hour},
+		{"roadworks_mv", "its check, ten minutes old, turns older than three cadences of five minutes", true, 5 * time.Minute},
+	} {
+		p := readAs(t, st, access.AudiencePublic, catalogue.Roads, []string{c.family}, at)
+		if listed := len(p.Items) == 1; listed != c.listed {
+			t.Errorf("%s: listed %v (%v), want %v", c.family, listed, p.Items, c.listed)
+		}
+		if want := at.Add(c.in); p.ChangesAt.Before(want.Add(-time.Minute)) || p.ChangesAt.After(want.Add(time.Minute)) {
+			t.Errorf("%s: the list changes at %v, want %v on, when %s", c.family, p.ChangesAt, c.in, c.why)
+		}
 	}
 }

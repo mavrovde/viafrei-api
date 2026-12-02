@@ -235,6 +235,12 @@ func exclusionPattern(p string) *regexp.Regexp {
 // refuses that bundle until then, so the removal cannot be missed.
 const unprojectedReason = "a 0.5.0 parity member the MCP tool states and the pinned bundles predate: the platform's producer does not project it yet"
 
+// siteFieldsReason is why a field the site's pages read (the site-fields
+// batches) is not compared: the /v1 contract states it for the site, and no
+// bundle the MCP side produced holds it. The exclusion goes with the first
+// pinned bundle that states it.
+const siteFieldsReason = "Not compared until a bundle the MCP side produced carries it: a field the site's pages read, new in the /v1 contract; no bundle recorded so far holds it"
+
 // roadsCursorReason is why a road conditions page's cursor is not compared:
 // the platform's road status lists every message at once and has no cursor.
 const roadsCursorReason = "API-only: the platform's road status lists every message at once and has no cursor"
@@ -368,6 +374,18 @@ var Default = Rules{
 		{"data.situations[*].blocked", "", "listStateRoadConditions", unprojectedReason},
 		{"meta.page.nextCursor", "", "listRoadConditions", roadsCursorReason},
 		{"meta.page.nextCursor", "", "listStateRoadConditions", roadsCursorReason},
+		{"data[*].slug", "", "listStations", siteFieldsReason},
+		{"data.station.slug", "", "listStationDepartures", siteFieldsReason},
+		{"data.window.choices", "", "listStationDepartures", siteFieldsReason},
+		{"data.stops[*].slug", "", "listStopBoards", siteFieldsReason},
+		{"data[*].id", "", "listPois", siteFieldsReason},
+		{"data.roads", "", "listStateRoadConditions", siteFieldsReason},
+		{"data.situations[*].eventKey", "", "getMotorwayConditions", siteFieldsReason},
+		{"data.situations[*].state", "", "getMotorwayConditions", siteFieldsReason},
+		{"data.situations[*].eventKey", "", "listRoadConditions", siteFieldsReason},
+		{"data.situations[*].state", "", "listRoadConditions", siteFieldsReason},
+		{"data.situations[*].eventKey", "", "listStateRoadConditions", siteFieldsReason},
+		{"data.situations[*].state", "", "listStateRoadConditions", siteFieldsReason},
 	},
 	// The fixture's condition and purpose notes are synthetic register texts
 	// and the platform states its own register's (attributionReason): which

@@ -134,7 +134,7 @@ func (s *Service) nearbyPart(ctx context.Context, key access.Record, c string, q
 			}
 			return meta(a.Answer), err
 		}
-		a, err := s.Charging(ctx, key, energy.Query{At: at, RadiusM: r, Access: energy.FilterPublic, Limit: n})
+		a, err := s.Charging(ctx, key, energy.Query{At: at, RadiusM: r, Access: energy.FilterPublic, Limit: n, PageSlugs: key.Plan.Has(access.ScopeSite)})
 		if err == nil {
 			out.Charging = &a
 		}

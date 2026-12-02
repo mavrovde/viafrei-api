@@ -1318,7 +1318,7 @@
             "description": "Only with group=place: the place this item stands for. The item is then its first record, name is the place's label (its name and address, never a record id), and chargePoints are every record's points."
           },
           "slug": {
-            "description": "The slug of the site's charging page (operator, town, street, and a key where two pages would share them): the page of its place, one source's records at one coordinate, which stands for the least of their ids. getChargingSite takes it as chargingId and answers that record. null when no page slug is assigned, and always for a key without the scope site: the slug is read for the site's pages alone.",
+            "description": "The slug of the site's charging page (operator, town, street, and a key where two pages would share them): the page of its place, one source's records at one coordinate, which stands for the least of their ids. getChargingSite takes it as chargingId and answers that record. Filled for every key in group=place (the place's lead site); otherwise, on listChargingOptions, getChargingSite, listNearby and getPlaceOverview, only for a key with the scope site, since the slug is read for the site's pages alone, and null for every other key. null too when no page slug is assigned.",
             "type": [
               "string",
               "null"

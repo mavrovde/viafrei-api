@@ -749,3 +749,19 @@ func TestARoadParkingAnswerCountsItsScopeAsTheListKeepsIt(t *testing.T) {
 		t.Errorf("a failed count: %v", err)
 	}
 }
+
+// Only the site's key reads the charging sites' page slugs in the overview's
+// charging part; every other key reads none.
+func TestOverviewChargingReadsSlugsForTheSiteAlone(t *testing.T) {
+	for _, asSite := range []bool{false, true} {
+		scopes := slices.Clone(allScopes)
+		if asSite {
+			scopes = append(scopes, access.ScopeSite)
+		}
+		f := &fake{place: berlin, sites: []energy.Site{site("e1")}}
+		q := features.OverviewQuery{PlaceID: "pl-1", Needs: []features.Part{features.PartCharging}}
+		if _, err := service(f, nil).Overview(context.Background(), key("commercial", scopes, everything...), q); err != nil || f.gotSlugs != asSite {
+			t.Errorf("site %v: %v, slugs %v", asSite, err, f.gotSlugs)
+		}
+	}
+}

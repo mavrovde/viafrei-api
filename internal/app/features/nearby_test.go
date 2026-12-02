@@ -192,3 +192,18 @@ func TestNearbyRefusals(t *testing.T) {
 func (f *nbFake) FuelStation(context.Context, string, []string, time.Time, time.Duration) (energy.FuelStationPage, error) {
 	return energy.FuelStationPage{}, energy.ErrNotFound
 }
+
+// Only the site's key reads the charging sites' page slugs (a read of its
+// own); every other key's charging part reads none.
+func TestNearbyChargingReadsSlugsForTheSiteAlone(t *testing.T) {
+	for _, site := range []bool{false, true} {
+		scopes := slices.Clone(nbAll)
+		if site {
+			scopes = append(scopes, access.ScopeSite)
+		}
+		f := &nbFake{}
+		if _, err := nbService(f).Nearby(context.Background(), key("commercial", scopes, "e1"), nbQuery("charging")); err != nil || f.gotSlugs != site {
+			t.Errorf("site %v: %v, slugs %v", site, err, f.gotSlugs)
+		}
+	}
+}

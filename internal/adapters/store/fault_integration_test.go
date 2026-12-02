@@ -498,6 +498,19 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 			t.Errorf("api_situation failed (%v) and the read answered %v", fired, err)
 		}
 	})
+	// A road with no station along it reads whether the forecast is
+	// offered: that check failing fails the read.
+	t.Run("api_road_forecast_checked", func(t *testing.T) {
+		f.armNamed("api_road_forecast_checked")
+		ctx, cancel := context.WithTimeout(context.Background(), testBound)
+		defer cancel()
+		_, err := st.MotorwayRoadWeather(ctx, "A101", every, now, now.Add(-time.Hour), now.Add(24*time.Hour))
+		fired := f.hasFired()
+		f.arm(0)
+		if !fired || err == nil {
+			t.Errorf("api_road_forecast_checked failed (%v) and the read answered %v", fired, err)
+		}
+	})
 	t.Run("WarmRoads", func(t *testing.T) {
 		failEnds(t, st, f, "WarmRoads", func(ctx context.Context, s *store.Store) error { return s.WarmRoads(ctx) })
 	})

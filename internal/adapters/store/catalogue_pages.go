@@ -38,24 +38,25 @@ left join p on true
 order by p.slug collate "C"`, "text[]", "integer", "integer")
 
 // cataloguePlaces are the place pages: the open Gemeinden of the BKG
-// gazetteer with at least 10,000 people, the 3,000 largest (the site's
-// place index), each by its stored page slug, when $1 holds the gazetteer's
-// family. A Gemeinde without a stored slug has no page.
+// gazetteer with at least $4 people, the 3,000 largest (the site's place
+// index: 10,000 people), each by its stored page slug, the largest first,
+// when $1 holds the gazetteer's family. A Gemeinde without a stored slug has
+// no page.
 //
 //nolint:misspell // materialized is the SQL keyword
 var cataloguePlaces = namedOpaque("api_catalogue_places", `
 with g as materialized (
-  select g.admin_code
+  select g.admin_code, g.population
   from gazetteer_places g
-  where `+keyedGemeinde+` and g.geom is not null and g.population >= 10000 and 'bkg_gvisys' = any((`+ruledFamilies("$1::text[]")+`)::text[])
+  where `+keyedGemeinde+` and g.geom is not null and g.population >= $4::int4 and 'bkg_gvisys' = any((`+ruledFamilies("$1::text[]")+`)::text[])
   order by g.population desc, g.admin_code
   limit 3000),
-k as materialized (select s.slug from g join place_slugs s on s.ags = g.admin_code),
-p as (select k.slug from k order by k.slug collate "C" limit $2::int4 offset $3::int4)
+k as materialized (select s.slug, row_number() over (order by g.population desc, g.admin_code) o from g join place_slugs s on s.ags = g.admin_code),
+p as (select k.slug, k.o from k order by k.o limit $2::int4 offset $3::int4)
 select t.n, p.slug
 from (select count(*)::int n from k) t
 left join p on true
-order by p.slug collate "C"`, "text[]", "integer", "integer")
+order by p.o`, "text[]", "integer", "integer", "int4")
 
 // catalogueCharging are the charging pages: the newest generation of the
 // platform's charging page list (a place once, in its key order), of the
@@ -181,7 +182,7 @@ func cataloguePlacesPage(ctx context.Context, tx pgx.Tx, q catalogue.Query, fami
 		p    catalogue.Page
 		slug *string
 	)
-	rows, _ := run(ctx, tx, cataloguePlaces, families, q.Limit, q.Offset)
+	rows, _ := run(ctx, tx, cataloguePlaces, families, q.Limit, q.Offset, q.MinPopulation)
 	_, err := pgx.ForEachRow(rows, []any{&p.Total, &slug}, func() error {
 		if slug != nil {
 			p.Items = append(p.Items, catalogue.Entry{Slug: *slug})

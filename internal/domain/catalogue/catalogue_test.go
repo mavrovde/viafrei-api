@@ -62,6 +62,24 @@ func TestExitEntriesAreOnePageEach(t *testing.T) {
 	}
 }
 
+// TestExitEntriesComeByMotorwayThenInRoadOrder: A2 before A10, junction 9
+// before 10 and 10 before 10a, a junction without a number last on its
+// motorway.
+func TestExitEntriesComeByMotorwayThenInRoadOrder(t *testing.T) {
+	es, _ := catalogue.ExitEntries([]catalogue.ExitRow{
+		{Road: "A10", No: "10a", Name: "Ost"}, {Road: "A10", Name: "Dreieck Nord"}, {Road: "A10", No: "10", Name: "West"},
+		{Road: "A2", No: "12", Name: "Zwoelf"}, {Road: "A10", No: "9", Name: "Neun"}, {Road: "A2", No: "3", Name: "Drei"},
+	})
+	var got []string
+	for _, e := range es {
+		got = append(got, e.Slug)
+	}
+	want := []string{"a2/exit-3-drei", "a2/exit-12-zwoelf", "a10/exit-9-neun", "a10/exit-10-west", "a10/exit-10a-ost", "a10/" + catalogue.ExitSlug("", "Dreieck Nord")}
+	if !slices.Equal(got, want) {
+		t.Errorf("%v, want %v", got, want)
+	}
+}
+
 // TestRoadPageIDKeepsTheRoadKeyRule: a federal road is one page, a Land's
 // road its Land's; a key that is no B, L or S road of one to four digits
 // and at most one capital letter after them is no page, nor a Land's road

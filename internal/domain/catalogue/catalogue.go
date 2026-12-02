@@ -5,9 +5,11 @@
 package catalogue
 
 import (
+	"cmp"
 	"errors"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -60,7 +62,15 @@ type Query struct {
 	Kind   Kind
 	Limit  int
 	Offset int
+	// MinPopulation keeps the places of at least that many people (places
+	// only; 0 keeps every size, a caller not asked passes
+	// PlacesMinPopulation).
+	MinPopulation int
 }
+
+// PlacesMinPopulation is the place list's default floor: the site's place
+// index lists the Gemeinden of 10,000 people or more.
+const PlacesMinPopulation = 10000
 
 // LandSlugs are the sixteen Länder's page slugs, by their two-digit key
 // (01 Schleswig-Holstein to 16 Thüringen), as the site's Land pages name
@@ -165,15 +175,21 @@ type ExitRow struct {
 }
 
 // ExitEntries are the exit pages of rows, each once (two junctions of one
-// motorway with the same segment are one page, the first row's), in slug
-// order: <motorway>/<exit segment>, as the site's exit pages are addressed
-// under /autobahn/; with the families of each page's rows, by its slug.
+// motorway with the same segment are one page, the first row's), slugged
+// <motorway>/<exit segment> as the site's exit pages are addressed under
+// /autobahn/, by motorway number, then in road order (the junction number,
+// a junction without one last), then by slug; with the families of each
+// page's rows, by its slug.
 func ExitEntries(rows []ExitRow) ([]Entry, map[string][]string) {
 	seen := map[string]int{}
 	var out []Entry
+	keys := map[string]exitKey{}
 	fams := map[string][]string{}
 	for _, r := range rows {
 		slug := strings.ToLower(r.Road) + "/" + ExitSlug(r.No, r.Name)
+		if _, ok := keys[slug]; !ok {
+			keys[slug] = exitOrder(r)
+		}
 		if i, ok := seen[slug]; ok {
 			if r.Since != nil && (out[i].LastModified == nil || r.Since.After(*out[i].LastModified)) {
 				out[i].LastModified = r.Since
@@ -184,8 +200,41 @@ func ExitEntries(rows []ExitRow) ([]Entry, map[string][]string) {
 		}
 		fams[slug] = append(fams[slug], r.Families...)
 	}
-	slices.SortFunc(out, func(a, b Entry) int { return strings.Compare(a.Slug, b.Slug) })
+	slices.SortFunc(out, func(a, b Entry) int {
+		ka, kb := keys[a.Slug], keys[b.Slug]
+		if c := cmp.Compare(ka.road, kb.road); c != 0 {
+			return c
+		}
+		if c := cmp.Compare(ka.no, kb.no); c != 0 {
+			return c
+		}
+		if c := strings.Compare(ka.suffix, kb.suffix); c != 0 {
+			return c
+		}
+		return strings.Compare(a.Slug, b.Slug)
+	})
 	return out, fams
+}
+
+// exitKey is an exit page's place in the list: its motorway's number, its
+// junction's number (noNumber when it has none) and the number's letter.
+type exitKey struct {
+	road, no int
+	suffix   string
+}
+
+// noNumber sorts a junction without a number after every numbered one.
+const noNumber = 1 << 30
+
+func exitOrder(r ExitRow) exitKey {
+	k := exitKey{no: noNumber}
+	k.road, _ = strconv.Atoi(strings.TrimLeft(strings.ToUpper(r.Road), "A"))
+	if no := strings.ToLower(strings.TrimSpace(r.No)); exitNumber.MatchString(no) {
+		digits := strings.TrimRight(no, "abcdefghijklmnopqrstuvwxyz")
+		k.no, _ = strconv.Atoi(digits)
+		k.suffix = no[len(digits):]
+	}
+	return k
 }
 
 // slugMax is the longest a page slug segment is.

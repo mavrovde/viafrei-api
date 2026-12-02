@@ -70,11 +70,11 @@ func TestCatalogueStatesRoadsPlacesChargingRead(t *testing.T) {
 		t.Errorf("states without the road operator's family: %+v %v", unstamped, err)
 	}
 	for _, kind := range []catalogue.Kind{catalogue.Roads, catalogue.Places, catalogue.Charging} {
-		got, err := st.Catalogue(ctx, catalogue.Query{Kind: kind, Limit: 50000}, fams, time.Now())
+		got, err := st.Catalogue(ctx, catalogue.Query{Kind: kind, Limit: 50000, MinPopulation: catalogue.PlacesMinPopulation}, fams, time.Now())
 		if err != nil || got.Total < len(got.Items) || got.Items == nil {
 			t.Errorf("%s: %+v %v", kind, got, err)
 		}
-		if kind != catalogue.Charging && !slices.IsSortedFunc(got.Items, func(a, b catalogue.Entry) int { return strings.Compare(a.Slug, b.Slug) }) {
+		if kind == catalogue.Roads && !slices.IsSortedFunc(got.Items, func(a, b catalogue.Entry) int { return strings.Compare(a.Slug, b.Slug) }) {
 			t.Errorf("%s: not in slug order", kind)
 		}
 		none, err := st.Catalogue(ctx, catalogue.Query{Kind: kind, Limit: 5}, []string{"db_stada"}, time.Now())

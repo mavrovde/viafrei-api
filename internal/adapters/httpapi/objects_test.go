@@ -198,7 +198,8 @@ func (f *fakeFeatures) CataloguePage(_ context.Context, key access.Record, q cat
 
 // TestCatalogueListsOneKindByCursor: the page of a kind with its total, a
 // cursor to the next page, null instants kept; an unknown kind, a limit
-// past the most and a cursor that is no number are refused.
+// past the most, a cursor that is no number, a negative place floor and a
+// place floor on another kind are refused.
 func TestCatalogueListsOneKindByCursor(t *testing.T) {
 	f := everyAnswer()
 	at := fixedNow
@@ -222,7 +223,14 @@ func TestCatalogueListsOneKindByCursor(t *testing.T) {
 	if do(t, h, http.MethodGet, "/v1/catalogue/stations?cursor=2", bearer); f.objects.gotPage != (catalogue.Query{Kind: catalogue.Stations, Limit: 1000, Offset: 2}) {
 		t.Errorf("cursor %+v", f.objects.gotPage)
 	}
-	for _, path := range []string{"/v1/catalogue/junctions", "/v1/catalogue/stations?limit=50001", "/v1/catalogue/stations?cursor=x"} {
+	// The place floor: 10,000 when not asked, the asked one (0 too).
+	for path, floor := range map[string]int{"/v1/catalogue/places": catalogue.PlacesMinPopulation, "/v1/catalogue/places?min_population=0": 0, "/v1/catalogue/places?min_population=50000": 50000} {
+		if w := do(t, h, http.MethodGet, path, bearer); w.Code != http.StatusOK || f.objects.gotPage != (catalogue.Query{Kind: catalogue.Places, Limit: 1000, MinPopulation: floor}) {
+			t.Errorf("%s: %d %+v", path, w.Code, f.objects.gotPage)
+		}
+	}
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/catalogue/stations?min_population=10000", bearer), 400, "invalid-parameter")
+	for _, path := range []string{"/v1/catalogue/junctions", "/v1/catalogue/stations?limit=50001", "/v1/catalogue/stations?cursor=x", "/v1/catalogue/places?min_population=-1", "/v1/catalogue/roads?min_population=0"} {
 		if w := do(t, h, http.MethodGet, path, bearer); w.Code != http.StatusUnprocessableEntity && w.Code != http.StatusBadRequest {
 			t.Errorf("%s: %d", path, w.Code)
 		}

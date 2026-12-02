@@ -59,7 +59,7 @@ func ownerExec(t *testing.T, cp *pgtest.DB, sqls ...string) {
 // error.
 func readAs(t *testing.T, st *store.Store, aud access.Audience, kind catalogue.Kind, families []string, at time.Time) catalogue.Page {
 	t.Helper()
-	p, err := st.Catalogue(access.WithAudience(bounded(t), aud), catalogue.Query{Kind: kind, Limit: 50000}, families, at)
+	p, err := st.Catalogue(access.WithAudience(bounded(t), aud), catalogue.Query{Kind: kind, Limit: 50000, MinPopulation: catalogue.PlacesMinPopulation}, families, at)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,6 +174,41 @@ func TestStationsKeepTheSourceRules(t *testing.T) {
 	plantRule(t, cp, 1, "^osm_underground_stations$", "public", "withhold")
 	if got := stations(access.AudienceOwn, fams...); !slices.Equal(got, []string{"vfr-d"}) {
 		t.Errorf("a withheld underground match: %v", got)
+	}
+}
+
+// TestPlacesComeLargestFirstAboveTheirFloor: the places are listed by
+// population, the largest first, down to the floor asked: 10,000 people by
+// default, every size at 0.
+func TestPlacesComeLargestFirstAboveTheirFloor(t *testing.T) {
+	st, cp := private(t)
+	place := func(ags, pop string) string {
+		return `insert into public.gazetteer_places (kind, name, name_norm, source_id, external_id, admin_code, population, geom)
+		 values ('city', 'x', 'x', 'bkg_gvisys', 'vfr-` + ags + `', '` + ags + `', ` + pop + `, vf_test.point(null))`
+	}
+	ownerExec(t, cp,
+		place("99000011", "50000"), place("99000012", "2000000"), place("99000013", "9000"), place("99000014", "300"),
+		`insert into public.place_slugs (ags, slug, name, assigned_at) values
+		 ('99000011', 'vfr-a-mittel', 'x', now()), ('99000012', 'vfr-b-gross', 'x', now()), ('99000013', 'vfr-c-klein', 'x', now()), ('99000014', 'vfr-d-dorf', 'x', now())`)
+	read := func(floor int) []string {
+		p, err := st.Catalogue(access.WithAudience(bounded(t), access.AudiencePublic), catalogue.Query{Kind: catalogue.Places, Limit: 50000, MinPopulation: floor}, []string{"bkg_gvisys"}, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return slugsWith(p, "vfr-")
+	}
+	for _, c := range []struct {
+		floor int
+		want  []string
+	}{
+		{catalogue.PlacesMinPopulation, []string{"vfr-b-gross", "vfr-a-mittel"}},
+		{5000, []string{"vfr-b-gross", "vfr-a-mittel", "vfr-c-klein"}},
+		{0, []string{"vfr-b-gross", "vfr-a-mittel", "vfr-c-klein", "vfr-d-dorf"}},
+		{1000000, []string{"vfr-b-gross"}},
+	} {
+		if got := read(c.floor); !slices.Equal(got, c.want) {
+			t.Errorf("floor %d: %v, want %v", c.floor, got, c.want)
+		}
 	}
 }
 

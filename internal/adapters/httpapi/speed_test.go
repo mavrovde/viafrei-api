@@ -79,3 +79,45 @@ func TestSpeedCamerasNoneHeld(t *testing.T) {
 		t.Errorf("a webcam family credited: %s", body)
 	}
 }
+
+func (f *fakeFeatures) SpeedAlong(_ context.Context, key access.Record, q roads.SpeedAlongQuery) (features.SpeedAlongAnswer, error) {
+	f.gotKey, f.gotAlong = key, q
+	return f.speedAlong, f.err
+}
+
+func TestMotorwaySpeedCamerasPlaceEachAtItsJunction(t *testing.T) {
+	f := everyAnswer()
+	no := "12"
+	j := roads.Junction{ID: "58:1:100", Name: "Köln-Ost", Kind: "junction", Number: &no, Lat: 50.95, Lon: 7.05}
+	f.speedAlong = features.SpeedAlongAnswer{Road: "A3", OfficialTotal: 3, OSMTotal: 1, Notice: roads.SpeedNotice("de"),
+		Official: []roads.PlacedCamera{{SpeedCamera: roads.SpeedCamera{ID: "se:1", Kind: "fixed", Location: &geo.Point{Lat: 50.9, Lon: 7.0}, Family: "src-alpha-roads"}, Junction: &j}},
+		OSM:      []roads.PlacedCamera{{SpeedCamera: roads.SpeedCamera{ID: "osm:node1", Kind: "fixed", LocationText: sp("Blitzer"), Family: "src-alpha-roads"}}},
+		Meta:     features.Answer[struct{}]{Families: []provenance.Family{transitFamily}, At: fixedNow}}
+	h := featureHandler(t, config.Defaults(), f, nil)
+	w := do(t, h, http.MethodGet, "/v1/motorways/a%203/speed-cameras", bearer)
+	body := w.Body.String()
+	if w.Code != http.StatusOK || f.gotAlong.Road != "A3" || f.gotAlong.Limit != 200 {
+		t.Fatalf("status %d asked %+v: %s", w.Code, f.gotAlong, body)
+	}
+	for _, want := range []string{`"road":"A3"`, `"officialTotal":3`, `"osmTotal":1`, `"junction":{"id":"58:1:100"`, `"junction":null`, `"locationLabel":"Blitzer"`, `"hasMore":true`, "§ 23 Abs. 1c StVO"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("answer lacks %s: %s", want, body)
+		}
+	}
+	if w = do(t, h, http.MethodGet, "/v1/motorways/A3/speed-cameras?limit=5", bearer); w.Code != http.StatusOK || f.gotAlong.Limit != 5 {
+		t.Errorf("limit: %d %+v", w.Code, f.gotAlong)
+	}
+	f.speedAlong = features.SpeedAlongAnswer{Road: "A3", Notice: roads.SpeedNotice("de")}
+	body = do(t, h, http.MethodGet, "/v1/motorways/A3/speed-cameras", bearer).Body.String()
+	for _, want := range []string{`"official":[]`, `"osm":[]`, `"hasMore":false`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("none: lacks %s: %s", want, body)
+		}
+	}
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/motorways/A3/speed-cameras?limit=201", bearer), 400, "invalid-parameter")
+	assertProblem(t, do(t, featureHandler(t, config.Defaults(), nil, nil), http.MethodGet, "/v1/motorways/A3/speed-cameras", bearer), 404, "feature-disabled")
+	f.err = roads.ErrUnknownRoad
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/motorways/A999/speed-cameras", bearer), 404, "not-found")
+	f.err = access.ErrNonePermitted
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/motorways/A3/speed-cameras", bearer), 403, "source-not-permitted")
+}

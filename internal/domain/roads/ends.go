@@ -203,3 +203,43 @@ func spurIndexes(chains [][]LCLPoint) map[int]bool {
 func pointsApart(a, b LCLPoint) float64 {
 	return metresBetween(LatLon{a.Lat, a.Lon}, LatLon{b.Lat, b.Lon})
 }
+
+// Segments are a motorway's line as the platform's speed corridor takes it:
+// each pair of consecutive points of one of its chains (orderedChains) is a
+// segment from (Lon1, Lat1) to (Lon2, Lat2), and a chain of one point is a
+// segment of that point alone; in chain order.
+type Segments struct {
+	Lon1, Lat1, Lon2, Lat2 []float64
+}
+
+// Line is a motorway's line as the corridor reads that ask per point take
+// it: every point of its chains, as the platform's corridorOf flattens them.
+type Line struct {
+	Lons, Lats []float64
+}
+
+// LineOf is the line of a motorway's points.
+func LineOf(points []LCLPoint) Line {
+	var l Line
+	for _, chain := range orderedChains(points) {
+		for _, p := range chain {
+			l.Lons, l.Lats = append(l.Lons, p.Lon), append(l.Lats, p.Lat)
+		}
+	}
+	return l
+}
+
+// SegmentsOf are the segments of a motorway's points.
+func SegmentsOf(points []LCLPoint) Segments {
+	var s Segments
+	for _, chain := range orderedChains(points) {
+		if len(chain) == 1 {
+			chain = []LCLPoint{chain[0], chain[0]}
+		}
+		for k := 1; k < len(chain); k++ {
+			s.Lon1, s.Lat1 = append(s.Lon1, chain[k-1].Lon), append(s.Lat1, chain[k-1].Lat)
+			s.Lon2, s.Lat2 = append(s.Lon2, chain[k].Lon), append(s.Lat2, chain[k].Lat)
+		}
+	}
+	return s
+}

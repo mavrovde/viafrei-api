@@ -14,6 +14,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/domain/now"
+	"github.com/mavrovde/viafrei-api/internal/domain/parking"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 )
 
@@ -240,6 +241,26 @@ union all select 'A98', now(), now() - interval '1 day'`),
 	"api_motorway_warnings": casesOf(`select ` + platformlessFamilies + `, x.at, x.road, x.at + interval '12 hours', 20
   from (values ('2026-03-29 12:00Z'::timestamptz, 'A101'), (now(), 'A101'), ('2026-03-29 12:00Z'::timestamptz, 'A102')) x(at, road)
 union all select '{}'::text[], '2026-03-29 12:00Z'::timestamptz, 'A101', '2026-03-30 00:00Z'::timestamptz, 20`),
+	// the planted line at 500 m and 1 km, every family and none, a line far
+	// off, now and the seed's day
+	"api_charging_corridor": casesOf(`select l.lons, l.lats, m.m, 250::bigint, f.f, null::numeric, null::text[], '{afir_zeta,afir_alpha_stale}'::text[], 3600, v.t,
+  v.t - interval '48 hours', '{afir_alpha,afir_beta}'::text[], '{1,90}'::int[], '{}'::text[], '{}'::text[], '{afir_beta}'::text[], 50::float8
+  from (values ('{-30,-30,-30}'::float8[], '{70.000899,70.009,70.035973}'::float8[]), ('{-19.0}'::float8[], '{75.0}'::float8[])) l(lons, lats),
+       (values (500::float8), (1000::float8)) m(m),
+       (values ('{afir_alpha,afir_beta}'::text[]), ('{}'::text[])) f(f),
+       (values (now())) v(t)`),
+	// the planted junctions, of the family and none, and a junction far off
+	"api_motorway_car_parks": casesOf(`select j.lons, j.lats, j.lcds, 1000::float8, 3, '` + parking.OSMRestrictedNamePattern + `', f.f
+  from (values ('{10.0,10.1}'::float8[], '{48.0,48.0}'::float8[], '{950010,950011}'::int[]), ('{-19.0}'::float8[], '{75.0}'::float8[], '{1}'::int[])) j(lons, lats, lcds),
+       (values ('{osm}'::text[]), ('{}'::text[])) f(f)`),
+	// the planted line's corridor on the seed's day and today, every family
+	// and none, and a segment far off
+	"api_speed_official_along": casesOf(`select s.a, s.b, s.c, s.d, 500::float8, x.day, x.f, 200
+  from (values ('{9.0}'::float8[], '{47.5}'::float8[], '{9.1}'::float8[], '{47.5}'::float8[]), ('{-19.0}'::float8[], '{75.0}'::float8[], '{-19.0}'::float8[], '{75.0}'::float8[])) s(a, b, c, d),
+       (values ('2026-03-30'::date, array['speed_alpha', 'osm_speed_cameras']), (current_date, '{}'::text[])) x(day, f)`),
+	"api_speed_osm_along": casesOf(`select s.a, s.b, s.c, s.d, 500::float8, x.day, x.f, 200, x.cells
+  from (values ('{9.0}'::float8[], '{47.5}'::float8[], '{9.1}'::float8[], '{47.5}'::float8[]), ('{-19.0}'::float8[], '{75.0}'::float8[], '{-19.0}'::float8[], '{75.0}'::float8[])) s(a, b, c, d),
+       (values ('2026-03-30'::date, array['speed_alpha', 'osm_speed_cameras'], '{08999002}'::text[]), (current_date, '{}'::text[], '{}'::text[])) x(day, f, cells)`),
 	// the forecast checked, unchecked, of no family, its run along the road
 	// too old, and a road with no station
 	"api_road_forecast_checked": casesOf(`select x.f, x.at, x.road, 1000::float8, 60, x.oldest
@@ -333,6 +354,13 @@ var platformlessDatabase = map[string]func(t *testing.T) string{
 values ('A1', now(), now() - interval '1 minute', now() - interval '1 minute', 12, 1, 0, 79, '{"kind": "warning", "delay_s": 1080}', '{autobahn}'),
        ('A100', now(), now() - interval '1 minute', now() - interval '1 minute', 3, 0, 2, 5, '{"kind": "closure"}', '{autobahn}')`),
 	// a road's hours, as TestTheTimelineReadsTodaysHoursOfTheRoad plants them
+	// The A93 line and sites TestChargingCorridorReadsTheNearestSitesOfEachPoint plants.
+	"api_charging_corridor": platformlessCopy(corridorSeed...),
+	// The A95 junctions and car parks TestCarParksAlongReadsTheNearestAtEachJunction plants.
+	"api_motorway_car_parks": platformlessCopy(carParksSeed...),
+	// The A98 line and cameras TestSpeedAlongReadsTheCorridorOfTheLine plants.
+	"api_speed_official_along":  platformlessCopy(speedAlongSeed...),
+	"api_speed_osm_along":       platformlessCopy(speedAlongSeed...),
 	"api_motorway_road_weather": platformlessCopy(roadWeatherSeed...),
 	"api_road_forecast_checked": platformlessCopy(roadWeatherSeed...),
 	"api_motorway_timeline": platformlessCopy(`insert into public.autobahn_jam_hours (hour_start, road, jam_titles, jam_subtitles)

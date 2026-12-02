@@ -55,6 +55,9 @@ resolvePlace	composed
 getMotorwayTimeline	near
 listMotorwayWeatherWarnings	along
 listMotorwayRoadWeather	along
+listMotorwaySpeedCameras	along
+listMotorwayCarParks	along
+listMotorwayCharging	composed
 listMotorwayCrossings	composed
 getStateFacts	lookup
 listNeighbouringPlaces	lookup

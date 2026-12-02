@@ -233,6 +233,20 @@ func (exampleStatements) Window(time.Duration) (opsstats.Report, error) {
 	}, nil
 }
 
+// exampleSettings are the service's settings with each part of a composed
+// answer bounded by the test's own bound, not the service's sub-deadline: at
+// 800 ms a part read on a loaded machine (a cold statement, a new
+// connection) can miss it, and Germany now then answers that tile
+// "timeout", a drift a loaded full run shows and the same example alone
+// does not. An example documents the answer, not a race with the wall
+// clock: a part slower than the test's bound fails the test anyway
+// (TST-012), and the timeout outcome has its own tests in the features.
+func exampleSettings(cfg *config.Config) features.Settings {
+	set := wire.FeatureSettings(cfg)
+	set.PartDeadline = testBound
+	return set
+}
+
 // ask answers one example through the real handler, use cases and store.
 func ask(t *testing.T, cfg *config.Config, st *store.Store, e api.Example) (int, []byte) {
 	t.Helper()
@@ -241,7 +255,7 @@ func ask(t *testing.T, cfg *config.Config, st *store.Store, e api.Example) (int,
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc := features.New(features.Repositories{Register: st, Charging: st, Parking: st, Places: st, Resolver: st, Roads: st, Weather: st, Rules: st, Transit: st, Fuel: st, Hydrogen: st, Speed: st, Sharing: st, Addresses: st, Pois: st, Locations: st, Disruptions: st, Nearby: st, Lorry: st, Catalogue: st, National: st, Affected: st, Coverage: st, States: st, TrainBoards: st, Bays: st, Pages: st, Now: st, Motorways: st}, wire.FeatureSettings(cfg), clock)
+	svc := features.New(features.Repositories{Register: st, Charging: st, ChargingPlaces: st, Parking: st, Places: st, Resolver: st, Roads: st, Weather: st, Rules: st, Transit: st, Fuel: st, Hydrogen: st, Speed: st, Sharing: st, Addresses: st, Pois: st, Locations: st, Disruptions: st, Nearby: st, Lorry: st, Catalogue: st, National: st, Affected: st, Coverage: st, States: st, TrainBoards: st, Bays: st, Pages: st, Now: st, Motorways: st}, exampleSettings(cfg), clock)
 	refreshes, err := wire.Refreshes(cfg, writer(t, cfg), st.Lookup)
 	if err != nil {
 		t.Fatal(err)

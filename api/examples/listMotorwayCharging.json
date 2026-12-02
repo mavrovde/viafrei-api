@@ -1,0 +1,121 @@
+{
+  "title": "The charging sites along a motorway, each at its junction",
+  "request": "/v1/motorways/A101/charging",
+  "attribution": "Charging sites, their points and their status come from the source families of the energy domain the key is entitled to; the junctions are named from the location-code list, credited when a site is placed at one. Every answer lists each source family that contributed in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+  "key": {
+    "useClass": "commercial",
+    "scopes": [
+      "energy"
+    ],
+    "sources": [
+      "afir_alpha",
+      "afir_beta",
+      "chargepool_gamma",
+      "bast_lcl"
+    ]
+  },
+  "status": 200,
+  "response": {
+    "data": {
+      "road": "A101",
+      "sites": [
+        {
+          "siteId": "cs-a101",
+          "name": "Rastanlage Laden",
+          "operator": "Autobahn Strom",
+          "address": {
+            "street": null,
+            "number": null,
+            "postcode": null,
+            "city": null
+          },
+          "location": {
+            "lat": 50.838225,
+            "lon": 12.273215
+          },
+          "distanceM": 300,
+          "points": 1,
+          "maxPowerKw": 150,
+          "status": null,
+          "sourceEnded": false,
+          "lastPublishedAt": null,
+          "sourceFamily": "afir_alpha",
+          "alsoFamilies": [],
+          "junction": {
+            "id": "58:1:1001",
+            "number": "1",
+            "name": "Sausneskamp",
+            "kind": "junction",
+            "state": null,
+            "lat": 50.840925,
+            "lon": 12.273215
+          }
+        }
+      ]
+    },
+    "meta": {
+      "requestId": "example-request-0001",
+      "generatedAt": "2026-03-30T00:00:00Z",
+      "language": "en",
+      "asOf": "2026-03-29T23:55:00Z",
+      "freshness": [
+        {
+          "family": "afir_alpha",
+          "dataAsOf": "2026-03-29T23:55:00Z",
+          "ageS": 300,
+          "staleAfterS": 1800,
+          "stale": false,
+          "lastCheckedAt": "2026-03-29T23:55:00Z"
+        },
+        {
+          "family": "bast_lcl",
+          "dataAsOf": null,
+          "ageS": null,
+          "staleAfterS": 9007199254740991,
+          "stale": false,
+          "lastCheckedAt": null
+        }
+      ],
+      "attribution": [
+        {
+          "family": "afir_alpha",
+          "domain": "energy",
+          "publisher": "Kleber Datenwerk",
+          "text": "Synthetic data from family alpha, licence CC BY 4.0.",
+          "licence": "CC BY 4.0",
+          "licenceUrl": "https://licences.example/cc-by-4-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://alpha.example/terms/afir_alpha",
+          "sourceUrl": "https://alpha.example/terms/afir_alpha"
+        },
+        {
+          "family": "bast_lcl",
+          "domain": "roads",
+          "publisher": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+          "text": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+          "licence": "CC BY 4.0",
+          "licenceUrl": "https://licences.example/cc-by-4-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+          "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+        }
+      ],
+      "notes": {
+        "condition": [],
+        "purpose": []
+      },
+      "notesByFamily": {},
+      "warnings": [
+        {
+          "code": "partial",
+          "detail": "A source family that could answer was withheld under the key's licence terms."
+        }
+      ]
+    },
+    "links": {
+      "self": "https://api.viafrei.de/v1/motorways/A101/charging"
+    }
+  }
+}

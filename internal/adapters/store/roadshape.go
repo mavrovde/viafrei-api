@@ -27,6 +27,10 @@ type roadShape struct {
 	ends     *roads.Ends
 	// register is the road's junction register, its towns not read.
 	register roads.Register
+	// segments are the road's line as the corridor reads take it.
+	segments roads.Segments
+	// corridor is the road's points as the per-point corridor reads take them.
+	corridor roads.Line
 }
 
 // roadSnapshot is the last read of every road's shape and when it was read.
@@ -160,6 +164,8 @@ func (s *Store) readRoadShapes(ctx context.Context) ([]roadShape, error) {
 		for i := range shapes {
 			shapes[i].ends = roads.EndsOf(points[shapes[i].ref])
 			shapes[i].register = roads.RegisterOf(points[shapes[i].ref])
+			shapes[i].segments = roads.SegmentsOf(points[shapes[i].ref])
+			shapes[i].corridor = roads.LineOf(points[shapes[i].ref])
 		}
 		return shapes, nil
 	})

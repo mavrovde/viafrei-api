@@ -63,6 +63,9 @@ type Features interface {
 	ChargingSite(ctx context.Context, key access.Record, id string, statusMaxAge time.Duration) (features.Answer[energy.Site], error)
 	HydrogenStations(ctx context.Context, key access.Record, q energy.HydrogenQuery) (features.HydrogenStations, error)
 	SpeedCameras(ctx context.Context, key access.Record, q roads.SpeedQuery) (features.SpeedAnswer, error)
+	SpeedAlong(ctx context.Context, key access.Record, q roads.SpeedAlongQuery) (features.SpeedAlongAnswer, error)
+	CarParksAlong(ctx context.Context, key access.Record, road string) (features.CarParksAlongAnswer, error)
+	MotorwayCharging(ctx context.Context, key access.Record, road string) (features.MotorwayChargingAnswer, error)
 	Disruptions(ctx context.Context, key access.Record, q transit.DisruptionQuery) (features.DisruptionAnswer, error)
 	Nearby(ctx context.Context, key access.Record, q features.NearbyQuery) (features.NearbyAnswer, error)
 	Sharing(ctx context.Context, key access.Record, q transit.SharingQuery) (features.SharingAnswer, error)
@@ -103,6 +106,11 @@ var nullableObjects = []struct{ schema, member string }{
 	{"MotorwayWarning", "stretch"},
 	{"MotorwayWarning", "location"},
 	{"MotorwayRoadStation", "junction"},
+	{"MotorwaySpeedCamera", "junction"},
+	{"MotorwayCarPark", "junction"},
+	{"MotorwayChargingSite", "junction"},
+	{"MotorwayChargingSite", "status"},
+	{"MotorwaySpeedCamera", "location"},
 	{"NowArea", "seen"},
 	{"NowReport", "direction"},
 	{"NowReport", "location"},

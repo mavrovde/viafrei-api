@@ -4909,6 +4909,383 @@
         ],
         "type": "object"
       },
+      "MotorwayCarPark": {
+        "additionalProperties": false,
+        "properties": {
+          "distanceM": {
+            "description": "Distance from its junction, in metres.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "extractDate": {
+            "description": "The date of the OpenStreetMap extract the car park was read from.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "houseNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "OpenStreetMap's element (node/123, way/456).",
+            "type": "string"
+          },
+          "junction": {
+            "additionalProperties": false,
+            "description": "The junction it is listed at; null when the key may not read the junctions' register.",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "junction",
+                  "interchange",
+                  "triangle"
+                ],
+                "type": "string"
+              },
+              "lat": {
+                "format": "double",
+                "type": "number"
+              },
+              "lon": {
+                "format": "double",
+                "type": "number"
+              },
+              "name": {
+                "type": "string"
+              },
+              "number": {
+                "description": "The junction number as signed.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "state": {
+                "description": "The Land it lies in (two-digit key).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "number",
+              "name",
+              "kind",
+              "state",
+              "lat",
+              "lon"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "location": {
+            "$ref": "#/components/schemas/Position"
+          },
+          "name": {
+            "type": "string"
+          },
+          "street": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "street",
+          "houseNumber",
+          "location",
+          "distanceM",
+          "extractDate",
+          "junction"
+        ],
+        "type": "object"
+      },
+      "MotorwayCarParksData": {
+        "additionalProperties": false,
+        "properties": {
+          "carParks": {
+            "description": "By the road's junction order, then name in German order.",
+            "items": {
+              "$ref": "#/components/schemas/MotorwayCarPark"
+            },
+            "type": "array"
+          },
+          "road": {
+            "description": "The motorway, as the register names it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "road",
+          "carParks"
+        ],
+        "type": "object"
+      },
+      "MotorwayCarParksEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MotorwayCarParksData"
+          },
+          "links": {
+            "$ref": "#/components/schemas/Links"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/DataMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta",
+          "links"
+        ],
+        "type": "object"
+      },
+      "MotorwayChargingData": {
+        "additionalProperties": false,
+        "properties": {
+          "road": {
+            "description": "The motorway, as the register names it.",
+            "type": "string"
+          },
+          "sites": {
+            "description": "By the road's junction order (a site placed at none last), then name, else operator, in German order.",
+            "items": {
+              "$ref": "#/components/schemas/MotorwayChargingSite"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "road",
+          "sites"
+        ],
+        "type": "object"
+      },
+      "MotorwayChargingEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MotorwayChargingData"
+          },
+          "links": {
+            "$ref": "#/components/schemas/Links"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/DataMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta",
+          "links"
+        ],
+        "type": "object"
+      },
+      "MotorwayChargingSite": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "$ref": "#/components/schemas/ChargingAddress"
+          },
+          "alsoFamilies": {
+            "description": "The other families the site credits: the master sources whose copy of one of its points its own stands for, and the status sources whose reports decided a state; their attribution is in meta.attribution.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "distanceM": {
+            "description": "Distance from the nearest point of the motorway's line that found it, in metres.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "junction": {
+            "additionalProperties": false,
+            "description": "The junction nearest the site within 15 km, where the platform's page places it; null when none is, or the key may not read the junctions' register.",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "junction",
+                  "interchange",
+                  "triangle"
+                ],
+                "type": "string"
+              },
+              "lat": {
+                "format": "double",
+                "type": "number"
+              },
+              "lon": {
+                "format": "double",
+                "type": "number"
+              },
+              "name": {
+                "type": "string"
+              },
+              "number": {
+                "description": "The junction number as signed.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "state": {
+                "description": "The Land it lies in (two-digit key).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "number",
+              "name",
+              "kind",
+              "state",
+              "lat",
+              "lon"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "lastPublishedAt": {
+            "description": "With sourceEnded: when its source last published (UTC); null otherwise or when unknown.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "location": {
+            "$ref": "#/components/schemas/Position"
+          },
+          "maxPowerKw": {
+            "description": "The highest power of its points in kW; null when none is published.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "operator": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "points": {
+            "description": "Its charge points; null when none is published.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "siteId": {
+            "description": "The platform's key of the site within its source family.",
+            "type": "string"
+          },
+          "sourceEnded": {
+            "description": "Its source was ended by its publisher and answers until its window ends; its points carry no status.",
+            "type": "boolean"
+          },
+          "sourceFamily": {
+            "description": "The source family of the site; its attribution is in meta.attribution.",
+            "type": "string"
+          },
+          "status": {
+            "additionalProperties": false,
+            "description": "null: no point has a status (unknown, never 0).",
+            "properties": {
+              "free": {
+                "description": "Points reported available.",
+                "format": "int64",
+                "type": "integer"
+              },
+              "observedAt": {
+                "description": "When the newest status counted was last confirmed (UTC).",
+                "format": "date-time",
+                "type": "string"
+              },
+              "occupied": {
+                "description": "Points reported occupied.",
+                "format": "int64",
+                "type": "integer"
+              },
+              "outOfOrder": {
+                "description": "Points reported out of order.",
+                "format": "int64",
+                "type": "integer"
+              },
+              "stale": {
+                "description": "true: no point has a current status, and the counts are the last ones known, as of observedAt; possibly out of date.",
+                "type": "boolean"
+              },
+              "total": {
+                "description": "Every point of the place, those with no status included.",
+                "format": "int64",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "free",
+              "occupied",
+              "outOfOrder",
+              "total",
+              "observedAt",
+              "stale"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "siteId",
+          "name",
+          "operator",
+          "address",
+          "location",
+          "distanceM",
+          "points",
+          "maxPowerKw",
+          "status",
+          "sourceEnded",
+          "lastPublishedAt",
+          "sourceFamily",
+          "alsoFamilies",
+          "junction"
+        ],
+        "type": "object"
+      },
       "MotorwayCrossing": {
         "additionalProperties": false,
         "properties": {
@@ -6567,6 +6944,264 @@
           "counts",
           "ends",
           "worstDelayS"
+        ],
+        "type": "object"
+      },
+      "MotorwaySpeedCamera": {
+        "additionalProperties": false,
+        "properties": {
+          "dataAsOf": {
+            "description": "The day the list was published (YYYY-MM-DD); null when not known.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "direction": {
+            "description": "The direction checked; null when not published.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "enforces": {
+            "description": "What is enforced (speed, red light); null when not published.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "firstDay": {
+            "description": "An announced check's first day (YYYY-MM-DD); null otherwise.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "junction": {
+            "additionalProperties": false,
+            "description": "The junction nearest the location within 15 km, where the platform's page places it; null when none is, the location has no point, or the key may not read the junctions' register.",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "junction",
+                  "interchange",
+                  "triangle"
+                ],
+                "type": "string"
+              },
+              "lat": {
+                "format": "double",
+                "type": "number"
+              },
+              "lon": {
+                "format": "double",
+                "type": "number"
+              },
+              "name": {
+                "type": "string"
+              },
+              "number": {
+                "description": "The junction number as signed.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "state": {
+                "description": "The Land it lies in (two-digit key).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "number",
+              "name",
+              "kind",
+              "state",
+              "lat",
+              "lon"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "fixed, section_control, mobile_announced or measuring_site.",
+            "type": "string"
+          },
+          "lastDay": {
+            "description": "An announced check's last day (YYYY-MM-DD); null otherwise.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limitKmh": {
+            "description": "The limit enforced in km/h; null when not published.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "location": {
+            "additionalProperties": false,
+            "description": "The position; null for a street of a town list.",
+            "properties": {
+              "lat": {
+                "description": "Latitude in decimal degrees.",
+                "format": "double",
+                "maximum": 90,
+                "minimum": -90,
+                "type": "number"
+              },
+              "lon": {
+                "description": "Longitude in decimal degrees.",
+                "format": "double",
+                "maximum": 180,
+                "minimum": -180,
+                "type": "number"
+              }
+            },
+            "required": [
+              "lat",
+              "lon"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "locationLabel": {
+            "description": "The published location text, or OpenStreetMap's name; null when none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lorryLimitKmh": {
+            "description": "The limit enforced for lorries in km/h; null when not published.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "municipality": {
+            "description": "The town of an official list; null for OpenStreetMap's cameras.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceFamily": {
+            "type": "string"
+          },
+          "staleYear": {
+            "description": "The year of a publication over twelve months old; null otherwise.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "street": {
+            "description": "The street; null when not published.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "junction",
+          "id",
+          "kind",
+          "enforces",
+          "street",
+          "locationLabel",
+          "municipality",
+          "direction",
+          "limitKmh",
+          "lorryLimitKmh",
+          "firstDay",
+          "lastDay",
+          "dataAsOf",
+          "staleYear",
+          "location",
+          "sourceFamily"
+        ],
+        "type": "object"
+      },
+      "MotorwaySpeedData": {
+        "additionalProperties": false,
+        "properties": {
+          "official": {
+            "description": "The towns' official lists, as listSpeedCameras orders them.",
+            "items": {
+              "$ref": "#/components/schemas/MotorwaySpeedCamera"
+            },
+            "type": "array"
+          },
+          "officialTotal": {
+            "description": "Official locations along the motorway before the limit.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "osm": {
+            "description": "Fixed cameras OpenStreetMap maps (ODbL; its credit is in meta.attribution), by name; none in a municipality (the nearest official municipality point) whose fixed cameras an official list holds.",
+            "items": {
+              "$ref": "#/components/schemas/MotorwaySpeedCamera"
+            },
+            "type": "array"
+          },
+          "osmTotal": {
+            "description": "OpenStreetMap's cameras kept along the motorway before the limit.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "road": {
+            "description": "The motorway, as the register names it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "road",
+          "official",
+          "officialTotal",
+          "osm",
+          "osmTotal"
+        ],
+        "type": "object"
+      },
+      "MotorwaySpeedEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MotorwaySpeedData"
+          },
+          "links": {
+            "$ref": "#/components/schemas/Links"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PagedMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta",
+          "links"
         ],
         "type": "object"
       },
@@ -19254,8 +19889,8 @@
                         ],
                         "charging": [
                           {
-                            "sites": 14,
-                            "chargePoints": 36,
+                            "sites": 15,
+                            "chargePoints": 37,
                             "sourceFamily": "afir_alpha",
                             "register": false
                           }
@@ -22094,6 +22729,662 @@
         "x-required-scope": "roads"
       }
     },
+    "/v1/motorways/{road}/car-parks": {
+      "get": {
+        "description": "OpenStreetMap's car parks off one motorway, as the platform's motorway page lists them beside its parking sites: at each junction of the road's location codes the 3 nearest within 1 km that are named, not named for one group of users only (residents, staff, lorries, bicycles and the like) and open to the public by their access tags; two of one parking name within 150 m are one, the one read first (by the junctions' location codes, then distance). The page also drops a car park that is one of the parking sites it shows beside them (one within 75 m of such a site, or within 200 m of one of the same parking name); this list does not read those sites, so that cut is left to the client, by that rule, against the rows of listMotorwayParking it shows. The list is ODbL: its credit is in meta.attribution. An empty list credits no family. Needs the scope parking.",
+        "operationId": "listMotorwayCarParks",
+        "parameters": [
+          {
+            "description": "The motorway, case-insensitive, with an optional space (A3, a 3), as getMotorwayConditions takes it.",
+            "in": "path",
+            "name": "road",
+            "required": true,
+            "schema": {
+              "description": "The motorway, case-insensitive, with an optional space (A3, a 3), as getMotorwayConditions takes it.",
+              "examples": [
+                "A3"
+              ],
+              "maxLength": 5,
+              "pattern": "^[Aa] ?[0-9]{1,3}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "example": "en",
+            "in": "query",
+            "name": "lang",
+            "schema": {
+              "enum": [
+                "de",
+                "en"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "example": {
+                    "summary": "OpenStreetMap's car parks at a motorway's junctions",
+                    "value": {
+                      "data": {
+                        "road": "A101",
+                        "carParks": [
+                          {
+                            "id": "way/690001",
+                            "name": "Parkplatz Autobahn",
+                            "street": "Rastweg",
+                            "houseNumber": "1",
+                            "location": {
+                              "lat": 50.840925,
+                              "lon": 12.276215
+                            },
+                            "distanceM": 211,
+                            "extractDate": "2026-03-01",
+                            "junction": {
+                              "id": "58:1:1001",
+                              "number": "1",
+                              "name": "Sausneskamp",
+                              "kind": "junction",
+                              "state": null,
+                              "lat": 50.840925,
+                              "lon": 12.273215
+                            }
+                          }
+                        ]
+                      },
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "en",
+                        "asOf": null,
+                        "freshness": [
+                          {
+                            "family": "bast_lcl",
+                            "dataAsOf": null,
+                            "ageS": null,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": null
+                          },
+                          {
+                            "family": "osm",
+                            "dataAsOf": null,
+                            "ageS": null,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": null
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "bast_lcl",
+                            "domain": "roads",
+                            "publisher": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+                            "text": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+                          },
+                          {
+                            "family": "osm",
+                            "domain": "places",
+                            "publisher": "OSM-Standortdaten: © OpenStreetMap-Mitwirkende, ODbL 1.0",
+                            "text": "OSM-Standortdaten: © OpenStreetMap-Mitwirkende, ODbL 1.0",
+                            "licence": "ODbL 1.0",
+                            "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+                            "shareAlike": true,
+                            "shareAlikeOffer": "https://viafrei.de/impressum",
+                            "termsUrl": "https://www.openstreetmap.org/copyright",
+                            "sourceUrl": "https://www.openstreetmap.org/copyright"
+                          }
+                        ],
+                        "notes": {
+                          "condition": [],
+                          "purpose": []
+                        },
+                        "notesByFamily": {},
+                        "warnings": []
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/motorways/A101/car-parks"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/MotorwayCarParksEnvelope"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Age": {
+                "$ref": "#/components/headers/Age"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: If-None-Match names the answer's current ETag. Counts against the quota like any answer.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No key, or a key that is invalid, expired or revoked.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The key's plan lacks the operation's scope (scope-denied), or no source family that could answer is permitted to it (source-not-permitted, or terms-not-accepted when only the acceptance of terms is missing).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The operation is switched off on this instance (feature-disabled), or the road register holds no such motorway (not-found).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Refused by the key's rate (rate-limited), its quota (quota-exceeded) or the admission under load (overloaded; 503 when admission.shed_status says so).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "description": "Whole seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Storage did not answer in time (deadline-exhausted) or is unavailable (upstream-unavailable), or the admission refused the request under load (overloaded, when admission.shed_status is 503); retryable, with Retry-After. While storage cannot answer, a stored answer of the same request read no longer than the stale allowance of its domain (cache.stale_if_error) ago is sent instead, as a 200 with the served_stale warning and its Age.",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerKey": []
+          },
+          {
+            "headerKey": []
+          }
+        ],
+        "summary": "OpenStreetMap's car parks at a motorway's junctions",
+        "tags": [
+          "parking"
+        ],
+        "x-attribution": "The car parks come from OpenStreetMap (ODbL), the source family of places the key is entitled to; the junctions are named from the location-code list, credited when the key may read it and a car park is listed. Every answer lists each source family that contributed in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "curl",
+            "source": "curl -sS \"https://api.viafrei.de/v1/motorways/A101/car-parks\" \\\n  -H \"Authorization: Bearer $VIAFREI_API_KEY\""
+          }
+        ],
+        "x-example-request": "/v1/motorways/A101/car-parks",
+        "x-required-scope": "parking"
+      }
+    },
+    "/v1/motorways/{road}/charging": {
+      "get": {
+        "description": "The charging sites along one motorway, as the platform's motorway page lists them: listChargingOptions' site read with its circle replaced by the motorway's corridor, the four sites nearest each point of the motorway's location-code line within 1 km of it, of those the 250 nearest the line, a register copy of an operator's site hidden behind it as there, each site its own item with its points' status judged as listChargingOptions judges it, placed at its nearest junction within 15 km. An empty list credits no family. Needs the scope energy.",
+        "operationId": "listMotorwayCharging",
+        "parameters": [
+          {
+            "description": "The motorway, case-insensitive, with an optional space (A3, a 3), as getMotorwayConditions takes it.",
+            "in": "path",
+            "name": "road",
+            "required": true,
+            "schema": {
+              "description": "The motorway, case-insensitive, with an optional space (A3, a 3), as getMotorwayConditions takes it.",
+              "examples": [
+                "A3"
+              ],
+              "maxLength": 5,
+              "pattern": "^[Aa] ?[0-9]{1,3}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "example": "en",
+            "in": "query",
+            "name": "lang",
+            "schema": {
+              "enum": [
+                "de",
+                "en"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "example": {
+                    "summary": "The charging sites along a motorway, each at its junction",
+                    "value": {
+                      "data": {
+                        "road": "A101",
+                        "sites": [
+                          {
+                            "siteId": "cs-a101",
+                            "name": "Rastanlage Laden",
+                            "operator": "Autobahn Strom",
+                            "address": {
+                              "street": null,
+                              "number": null,
+                              "postcode": null,
+                              "city": null
+                            },
+                            "location": {
+                              "lat": 50.838225,
+                              "lon": 12.273215
+                            },
+                            "distanceM": 300,
+                            "points": 1,
+                            "maxPowerKw": 150,
+                            "status": null,
+                            "sourceEnded": false,
+                            "lastPublishedAt": null,
+                            "sourceFamily": "afir_alpha",
+                            "alsoFamilies": [],
+                            "junction": {
+                              "id": "58:1:1001",
+                              "number": "1",
+                              "name": "Sausneskamp",
+                              "kind": "junction",
+                              "state": null,
+                              "lat": 50.840925,
+                              "lon": 12.273215
+                            }
+                          }
+                        ]
+                      },
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "en",
+                        "asOf": "2026-03-29T23:55:00Z",
+                        "freshness": [
+                          {
+                            "family": "afir_alpha",
+                            "dataAsOf": "2026-03-29T23:55:00Z",
+                            "ageS": 300,
+                            "staleAfterS": 1800,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:55:00Z"
+                          },
+                          {
+                            "family": "bast_lcl",
+                            "dataAsOf": null,
+                            "ageS": null,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": null
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "afir_alpha",
+                            "domain": "energy",
+                            "publisher": "Kleber Datenwerk",
+                            "text": "Synthetic data from family alpha, licence CC BY 4.0.",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://alpha.example/terms/afir_alpha",
+                            "sourceUrl": "https://alpha.example/terms/afir_alpha"
+                          },
+                          {
+                            "family": "bast_lcl",
+                            "domain": "roads",
+                            "publisher": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+                            "text": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+                          }
+                        ],
+                        "notes": {
+                          "condition": [],
+                          "purpose": []
+                        },
+                        "notesByFamily": {},
+                        "warnings": [
+                          {
+                            "code": "partial",
+                            "detail": "A source family that could answer was withheld under the key's licence terms."
+                          }
+                        ]
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/motorways/A101/charging"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/MotorwayChargingEnvelope"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Age": {
+                "$ref": "#/components/headers/Age"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: If-None-Match names the answer's current ETag. Counts against the quota like any answer.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No key, or a key that is invalid, expired or revoked.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The key's plan lacks the operation's scope (scope-denied), or no source family that could answer is permitted to it (source-not-permitted, or terms-not-accepted when only the acceptance of terms is missing).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The operation is switched off on this instance (feature-disabled), or the road register holds no such motorway (not-found).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Refused by the key's rate (rate-limited), its quota (quota-exceeded) or the admission under load (overloaded; 503 when admission.shed_status says so).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "description": "Whole seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Storage did not answer in time (deadline-exhausted) or is unavailable (upstream-unavailable), or the admission refused the request under load (overloaded, when admission.shed_status is 503); retryable, with Retry-After. While storage cannot answer, a stored answer of the same request read no longer than the stale allowance of its domain (cache.stale_if_error) ago is sent instead, as a 200 with the served_stale warning and its Age.",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerKey": []
+          },
+          {
+            "headerKey": []
+          }
+        ],
+        "summary": "Charging sites along a motorway",
+        "tags": [
+          "energy"
+        ],
+        "x-attribution": "Charging sites, their points and their status come from the source families of the energy domain the key is entitled to; the junctions are named from the location-code list, credited when a site is placed at one. Every answer lists each source family that contributed in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "curl",
+            "source": "curl -sS \"https://api.viafrei.de/v1/motorways/A101/charging\" \\\n  -H \"Authorization: Bearer $VIAFREI_API_KEY\""
+          }
+        ],
+        "x-example-request": "/v1/motorways/A101/charging",
+        "x-required-scope": "energy"
+      }
+    },
     "/v1/motorways/{road}/conditions": {
       "get": {
         "description": "The active situations on one road, in the platform's motorway status order (jams, closures, the other reports, roadworks), with the lamp over every situation on the road in the asked direction and every official weather warning in force in an area the road crosses. MCP counterpart: road status, and, with a window (from, to), roadworks ahead on one road. A federal road, a Landesstraße or a Staatsstraße, or a motorway the road register lacks, is answered from the situations that name it, with data.coverage stating which families hold situations on roads of its class: no sites is a 200 with an empty list, never a 404. Needs the scope roads; the weather warnings are public and read for every key that may read the weather families, which the answer then credits; without them the lamp says its sight is limited.",
@@ -24354,6 +25645,411 @@
         ],
         "x-example-request": "/v1/motorways/A101/road-weather",
         "x-required-scope": "weather"
+      }
+    },
+    "/v1/motorways/{road}/speed-cameras": {
+      "get": {
+        "description": "For planning only (§ 23 Abs. 1c StVO): the speed check locations along one motorway, as the platform's motorway page lists them: listSpeedCameras' blocks, kinds and order with its area replaced by the motorway's corridor, every location within 500 m of a segment of the motorway's location-code line (two consecutive points of one chain), each placed at its nearest junction within 15 km. Needs the scope roads.",
+        "operationId": "listMotorwaySpeedCameras",
+        "parameters": [
+          {
+            "description": "The motorway, case-insensitive, with an optional space (A3, a 3), as getMotorwayConditions takes it.",
+            "in": "path",
+            "name": "road",
+            "required": true,
+            "schema": {
+              "description": "The motorway, case-insensitive, with an optional space (A3, a 3), as getMotorwayConditions takes it.",
+              "examples": [
+                "A3"
+              ],
+              "maxLength": 5,
+              "pattern": "^[Aa] ?[0-9]{1,3}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Most locations of each block; default 200, as the platform's motorway page reads them. Each block's total says how many the corridor holds.",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "description": "Most locations of each block; default 200, as the platform's motorway page reads them. Each block's total says how many the corridor holds.",
+              "format": "int64",
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "example": "en",
+            "in": "query",
+            "name": "lang",
+            "schema": {
+              "enum": [
+                "de",
+                "en"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "example": {
+                    "summary": "The speed checks along a motorway, each at its junction",
+                    "value": {
+                      "data": {
+                        "road": "A101",
+                        "official": [
+                          {
+                            "id": "se:790001",
+                            "kind": "measuring_site",
+                            "enforces": "speed",
+                            "street": "Autobahn",
+                            "locationLabel": null,
+                            "municipality": "Autobahngemeinde",
+                            "direction": null,
+                            "limitKmh": 120,
+                            "lorryLimitKmh": null,
+                            "firstDay": null,
+                            "lastDay": null,
+                            "dataAsOf": "2026-03-01",
+                            "staleYear": null,
+                            "location": {
+                              "lat": 50.843625,
+                              "lon": 12.273215
+                            },
+                            "sourceFamily": "speed_alpha",
+                            "junction": {
+                              "id": "58:1:1001",
+                              "number": "1",
+                              "name": "Sausneskamp",
+                              "kind": "junction",
+                              "state": null,
+                              "lat": 50.840925,
+                              "lon": 12.273215
+                            }
+                          }
+                        ],
+                        "officialTotal": 1,
+                        "osm": [
+                          {
+                            "id": "osm:node890001",
+                            "kind": "fixed",
+                            "enforces": "speed",
+                            "street": null,
+                            "locationLabel": "Blitzer Autobahn",
+                            "municipality": null,
+                            "direction": null,
+                            "limitKmh": 100,
+                            "lorryLimitKmh": null,
+                            "firstDay": null,
+                            "lastDay": null,
+                            "dataAsOf": "2026-03-01",
+                            "staleYear": null,
+                            "location": {
+                              "lat": 51.706599,
+                              "lon": 10.291756
+                            },
+                            "sourceFamily": "osm_speed_cameras",
+                            "junction": {
+                              "id": "58:1:1002",
+                              "number": "2",
+                              "name": "Scheirlauckingen",
+                              "kind": "junction",
+                              "state": null,
+                              "lat": 51.703899,
+                              "lon": 10.291756
+                            }
+                          }
+                        ],
+                        "osmTotal": 1
+                      },
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "en",
+                        "asOf": null,
+                        "freshness": [
+                          {
+                            "family": "bast_lcl",
+                            "dataAsOf": null,
+                            "ageS": null,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": null
+                          },
+                          {
+                            "family": "osm_speed_cameras",
+                            "dataAsOf": "2026-03-29T12:00:00Z",
+                            "ageS": 43200,
+                            "staleAfterS": 259200,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T12:00:00Z"
+                          },
+                          {
+                            "family": "speed_alpha",
+                            "dataAsOf": "2026-03-29T12:00:00Z",
+                            "ageS": 43200,
+                            "staleAfterS": 259200,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T12:00:00Z"
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "bast_lcl",
+                            "domain": "roads",
+                            "publisher": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+                            "text": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+                          },
+                          {
+                            "family": "osm_speed_cameras",
+                            "domain": "roads",
+                            "publisher": "Blitzer (OpenStreetMap): © OpenStreetMap-Mitwirkende, ODbL 1.0",
+                            "text": "Blitzer (OpenStreetMap): © OpenStreetMap-Mitwirkende, ODbL 1.0",
+                            "licence": "ODbL 1.0",
+                            "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+                            "shareAlike": true,
+                            "shareAlikeOffer": "https://viafrei.de/impressum",
+                            "termsUrl": "https://www.openstreetmap.org/copyright",
+                            "sourceUrl": "https://www.openstreetmap.org/copyright"
+                          },
+                          {
+                            "family": "speed_alpha",
+                            "domain": "roads",
+                            "publisher": "Blitzwerk Datenwerk",
+                            "text": "Synthetic data from family alpha, licence CC BY 4.0.",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://alpha.example/terms/speed_alpha",
+                            "sourceUrl": "https://alpha.example/terms/speed_alpha"
+                          }
+                        ],
+                        "notes": {
+                          "condition": [
+                            "Note on use (§ 23 Abs. 1c StVO): a person driving a vehicle may not, while driving, operate or use any technical device or app function that shows or disrupts traffic enforcement. This also applies to a passenger's smartphone if the driver benefits from it (OLG Karlsruhe). A violation costs €75 and one point in Flensburg. This information is meant only for planning before setting off or during a stop. The locations come from official and open sources and may be incomplete or out of date; mobile checks are possible at any time and anywhere. Always keep to the speed limit in force. Not legal advice."
+                          ],
+                          "purpose": []
+                        },
+                        "notesByFamily": {},
+                        "warnings": [
+                          {
+                            "code": "partial",
+                            "detail": "A source family that could answer was withheld under the key's licence terms."
+                          }
+                        ],
+                        "page": {
+                          "limit": 200,
+                          "hasMore": false
+                        }
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/motorways/A101/speed-cameras"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/MotorwaySpeedEnvelope"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Age": {
+                "$ref": "#/components/headers/Age"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: If-None-Match names the answer's current ETag. Counts against the quota like any answer.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No key, or a key that is invalid, expired or revoked.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The key's plan lacks the operation's scope (scope-denied), or no source family that could answer is permitted to it (source-not-permitted, or terms-not-accepted when only the acceptance of terms is missing).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The operation is switched off on this instance (feature-disabled), or the road register holds no such motorway (not-found).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Refused by the key's rate (rate-limited), its quota (quota-exceeded) or the admission under load (overloaded; 503 when admission.shed_status says so).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "description": "Whole seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Storage did not answer in time (deadline-exhausted) or is unavailable (upstream-unavailable), or the admission refused the request under load (overloaded, when admission.shed_status is 503); retryable, with Retry-After. While storage cannot answer, a stored answer of the same request read no longer than the stale allowance of its domain (cache.stale_if_error) ago is sent instead, as a 200 with the served_stale warning and its Age.",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerKey": []
+          },
+          {
+            "headerKey": []
+          }
+        ],
+        "summary": "Published speed check locations along a motorway",
+        "tags": [
+          "roads"
+        ],
+        "x-attribution": "Speed check locations within 500 m of the motorway come from the source families of the roads domain the key is entitled to; the junctions are named from the location-code list, credited when a camera is placed at one. Every answer lists each source family that contributed in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "curl",
+            "source": "curl -sS \"https://api.viafrei.de/v1/motorways/A101/speed-cameras\" \\\n  -H \"Authorization: Bearer $VIAFREI_API_KEY\""
+          }
+        ],
+        "x-example-request": "/v1/motorways/A101/speed-cameras",
+        "x-required-scope": "roads"
       }
     },
     "/v1/motorways/{road}/timeline": {

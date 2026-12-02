@@ -1,0 +1,60 @@
+package httpapi_test
+
+import (
+	"context"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/mavrovde/viafrei-api/internal/app/features"
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/energy"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+	"github.com/mavrovde/viafrei-api/internal/runtime/config"
+)
+
+func (f *fakeFeatures) MotorwayCharging(_ context.Context, key access.Record, road string) (features.MotorwayChargingAnswer, error) {
+	f.gotKey, f.gotCarRoad = key, road
+	return f.mcharging, f.err
+}
+
+func TestMotorwayChargingListsEachSiteAtItsJunction(t *testing.T) {
+	f := everyAnswer()
+	no := "12"
+	j := roads.Junction{ID: "58:1:100", Name: "Köln-Ost", Kind: "junction", Number: &no, Lat: 50.95, Lon: 7.05}
+	kw := 300.0
+	observed := fixedNow.Add(-time.Minute)
+	last := fixedNow.Add(-48 * time.Hour)
+	f.mcharging = features.MotorwayChargingAnswer{Road: "A3", Sites: []features.MotorwayChargingSite{
+		{Judged: energy.Judged{Record: energy.PlaceRecord{Source: "src-alpha-energy", SiteID: "s1", Name: sp("Rastanlage"), City: sp("Köln"),
+			Location: geo.Point{Lat: 50.951, Lon: 7.05}, DistanceM: 120.4, Points: []energy.PlacePoint{{PointKey: "p1"}, {PointKey: "p2"}}},
+			JudgedPoints: energy.JudgedPoints{States: []energy.Verdict{energy.VerdictAvailable, energy.VerdictOccupied}, StatusAsOf: &observed}, MaxPowerKw: &kw},
+			AlsoFamilies: []string{"st"}, Junction: &j},
+		{Judged: energy.Judged{Record: energy.PlaceRecord{Source: "src-alpha-energy", SiteID: "s2", Location: geo.Point{Lat: 52, Lon: 7}}, Ended: true}, LastBodyAt: &last},
+	}, Meta: features.Answer[struct{}]{Families: []provenance.Family{transitFamily}, At: fixedNow}}
+	h := featureHandler(t, config.Defaults(), f, nil)
+	w := do(t, h, http.MethodGet, "/v1/motorways/a%203/charging", bearer)
+	body := w.Body.String()
+	if w.Code != http.StatusOK || f.gotCarRoad != "A3" {
+		t.Fatalf("status %d asked %q: %s", w.Code, f.gotCarRoad, body)
+	}
+	for _, want := range []string{`"road":"A3"`, `"siteId":"s1"`, `"name":"Rastanlage"`, `"city":"Köln"`, `"distanceM":120`, `"points":2`, `"maxPowerKw":300`,
+		`"free":1`, `"occupied":1`, `"alsoFamilies":["st"]`, `"junction":{"id":"58:1:100"`, `"junction":null`, `"points":null`, `"status":null`,
+		`"sourceEnded":true`, `"lastPublishedAt":"` + last.UTC().Format(time.RFC3339) + `"`, `"alsoFamilies":[]`, `"lastPublishedAt":null`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("answer lacks %s: %s", want, body)
+		}
+	}
+	f.mcharging = features.MotorwayChargingAnswer{Road: "A3", Sites: []features.MotorwayChargingSite{}}
+	if body = do(t, h, http.MethodGet, "/v1/motorways/A3/charging", bearer).Body.String(); !strings.Contains(body, `"sites":[]`) {
+		t.Errorf("none: %s", body)
+	}
+	assertProblem(t, do(t, featureHandler(t, config.Defaults(), nil, nil), http.MethodGet, "/v1/motorways/A3/charging", bearer), 404, "feature-disabled")
+	f.err = roads.ErrUnknownRoad
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/motorways/A999/charging", bearer), 404, "not-found")
+	f.err = access.ErrNonePermitted
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/motorways/A3/charging", bearer), 403, "source-not-permitted")
+}

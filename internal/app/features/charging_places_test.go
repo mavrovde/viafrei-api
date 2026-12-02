@@ -3,6 +3,7 @@ package features_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
 
@@ -47,6 +49,16 @@ type cpFake struct {
 	lastBodies map[string]time.Time
 	lastErr    error
 	gotLast    [][]string
+	// exits are what ChargingCorridor answers beside recs, corrErr fails
+	// it, gotCorridor its road, radius and limit.
+	exits       []roads.Junction
+	corrErr     error
+	gotCorridor string
+}
+
+func (f *cpFake) ChargingCorridor(_ context.Context, road string, radiusM float64, limit int, _ energy.SourceRegister, _ time.Time) ([]energy.PlaceRecord, []roads.Junction, error) {
+	f.gotCorridor = fmt.Sprintf("%s %g %d", road, radiusM, limit)
+	return f.recs, f.exits, f.corrErr
 }
 
 func (f *cpFake) ChargingLastBodies(_ context.Context, keys []string) (map[string]time.Time, error) {

@@ -114,8 +114,11 @@ var placesKey = access.Record{Plan: access.Plan{Name: "t", UseClass: "commercial
 func TestChargingPlacesOnTheStore(t *testing.T) {
 	req.Covers(t, "FR-ENERGY-001", "FR-ENERGY-004")
 	st, _ := private(t, placesSeed...)
-	ctx := bounded(t)
-	a, err := placesService(st).ChargingPlaces(ctx, placesKey, features.PlaceQuery{At: placesAt, RadiusM: 10000, Limit: 10})
+	// Each read has a bound of its own, as a request has: the six reads
+	// under one 2 s bound took 0.81 to 1.07 s on an idle machine (on main
+	// and on this branch alike), and the last ran out of it in a loaded
+	// parity shard.
+	a, err := placesService(st).ChargingPlaces(bounded(t), placesKey, features.PlaceQuery{At: placesAt, RadiusM: 10000, Limit: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -181,7 +184,7 @@ func TestChargingPlacesOnTheStore(t *testing.T) {
 	}
 
 	// Three of the first five places publish a price.
-	five, err := placesService(st).ChargingPlaces(ctx, placesKey, features.PlaceQuery{At: placesAt, RadiusM: 10000, Limit: 5})
+	five, err := placesService(st).ChargingPlaces(bounded(t), placesKey, features.PlaceQuery{At: placesAt, RadiusM: 10000, Limit: 5})
 	if err != nil || len(five.Items) != 5 || !five.HasMore {
 		t.Fatalf("five: %d %v", len(five.Items), err)
 	}
@@ -196,24 +199,24 @@ func TestChargingPlacesOnTheStore(t *testing.T) {
 	}
 
 	// Only available: the free site alone; the rest counted.
-	free, err := placesService(st).ChargingPlaces(ctx, placesKey, features.PlaceQuery{At: placesAt, RadiusM: 10000, Limit: 5, OnlyAvailable: true})
+	free, err := placesService(st).ChargingPlaces(bounded(t), placesKey, features.PlaceQuery{At: placesAt, RadiusM: 10000, Limit: 5, OnlyAvailable: true})
 	if err != nil || len(free.Items) != 1 || free.Items[0].Members[0].Record.SiteID != "a1" || *free.Dropped != (energy.Dropped{NotFree: 1, Stale: 1, NoStatus: 6}) {
 		t.Errorf("only available: %+v %+v %v", free.Items, free.Dropped, err)
 	}
 	// A plug and a power: CCS from 100 kW.
-	fast, err := placesService(st).ChargingPlaces(ctx, placesKey, features.PlaceQuery{At: placesAt, RadiusM: 10000, Limit: 5, MinKw: 100, Connector: "ccs2"})
+	fast, err := placesService(st).ChargingPlaces(bounded(t), placesKey, features.PlaceQuery{At: placesAt, RadiusM: 10000, Limit: 5, MinKw: 100, Connector: "ccs2"})
 	if err != nil || len(fast.Items) != 1 || fast.Items[0].Members[0].Record.SiteID != "a1" || len(fast.Items[0].Members[0].Record.Points) != 1 {
 		t.Errorf("ccs from 100 kW: %+v %v", fast.Items, err)
 	}
 
 	// The site id is the key a charger watch takes back: the site by id.
-	site, err := placesService(st).ChargingSite(ctx, placesKey, "afir_alpha:"+byID["a1"].Members[0].Record.SiteID, time.Hour)
+	site, err := placesService(st).ChargingSite(bounded(t), placesKey, "afir_alpha:"+byID["a1"].Members[0].Record.SiteID, time.Hour)
 	if err != nil || len(site.Items) != 1 || site.Items[0].ID != "afir_alpha:a1" {
 		t.Errorf("the site by its id: %+v %v", site.Items, err)
 	}
 
 	// No site within the radius: none, and the circle's count, 0.
-	none, err := placesService(st).ChargingPlaces(ctx, placesKey, features.PlaceQuery{At: geo.Point{Lat: 60, Lon: -40}, RadiusM: 1000, Limit: 5})
+	none, err := placesService(st).ChargingPlaces(bounded(t), placesKey, features.PlaceQuery{At: geo.Point{Lat: 60, Lon: -40}, RadiusM: 1000, Limit: 5})
 	if err != nil || len(none.Items) != 0 || none.InRadius == nil || *none.InRadius != 0 {
 		t.Errorf("none: %+v %v", none, err)
 	}

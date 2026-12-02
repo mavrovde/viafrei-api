@@ -16,15 +16,79 @@
   "response": {
     "data": {
       "road": "A101",
-      "carParks": []
+      "carParks": [
+        {
+          "id": "way/690001",
+          "name": "Parkplatz Autobahn",
+          "street": "Rastweg",
+          "houseNumber": "1",
+          "location": {
+            "lat": 50.840925,
+            "lon": 12.276215
+          },
+          "distanceM": 211,
+          "extractDate": "2026-03-01",
+          "junction": {
+            "id": "58:1:1001",
+            "number": "1",
+            "name": "Sausneskamp",
+            "kind": "junction",
+            "state": null,
+            "lat": 50.840925,
+            "lon": 12.273215
+          }
+        }
+      ]
     },
     "meta": {
       "requestId": "example-request-0001",
       "generatedAt": "2026-03-30T00:00:00Z",
       "language": "en",
       "asOf": null,
-      "freshness": [],
-      "attribution": [],
+      "freshness": [
+        {
+          "family": "bast_lcl",
+          "dataAsOf": null,
+          "ageS": null,
+          "staleAfterS": 9007199254740991,
+          "stale": false,
+          "lastCheckedAt": null
+        },
+        {
+          "family": "osm",
+          "dataAsOf": null,
+          "ageS": null,
+          "staleAfterS": 9007199254740991,
+          "stale": false,
+          "lastCheckedAt": null
+        }
+      ],
+      "attribution": [
+        {
+          "family": "bast_lcl",
+          "domain": "roads",
+          "publisher": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+          "text": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+          "licence": "CC BY 4.0",
+          "licenceUrl": "https://licences.example/cc-by-4-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+          "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+        },
+        {
+          "family": "osm",
+          "domain": "places",
+          "publisher": "OSM-Standortdaten: © OpenStreetMap-Mitwirkende, ODbL 1.0",
+          "text": "OSM-Standortdaten: © OpenStreetMap-Mitwirkende, ODbL 1.0",
+          "licence": "ODbL 1.0",
+          "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+          "shareAlike": true,
+          "shareAlikeOffer": "https://viafrei.de/impressum",
+          "termsUrl": "https://www.openstreetmap.org/copyright",
+          "sourceUrl": "https://www.openstreetmap.org/copyright"
+        }
+      ],
       "notes": {
         "condition": [],
         "purpose": []

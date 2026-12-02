@@ -24,6 +24,15 @@ var corridorSeed = append(slices.Clone(placesSeed),
 	 (58, 1, 930003, '22.0', 'P', 1, 3, 'A93', '3', 'Kai', null, vf_test.point(st_setsrid(st_makepoint(-30, 70.035973), 4326)))`,
 	placeSite("afir_alpha", "a9", "Neun", "", "", "", "", "", "", "70.0092"),
 	placePoint("afir_alpha", "a9", "a9k1", "XX*NEU*E1", "iec62196T2", "11", "", "", ""),
+	// The register's (rank 90) copies of operator points: b1, 78 m from a1
+	// (beyond the twin radius), publishes a1's first EVSE; b2, 70 m from a7,
+	// publishes a7's point under its provider UUID. The copies are hidden,
+	// and the kept points stand in for the register's source.
+	placeSite("afir_beta", "b1", "Kopie Nord", "", "", "", "", "", "", "70.0016"),
+	placePoint("afir_beta", "b1", "b1k1", "XX*QPK*E1", "iec62196T2COMBO", "150", "", "", ""),
+	placeSite("afir_beta", "b2", "Kopie Kai", "", "", "", "", "", "", "70.0366"),
+	placePoint("afir_beta", "b2", "b2k1", "", "iec62196T2", "11", "", "", ""),
+	`update public.charging_points set provider_point_id = '0f8fad5b-d9cb-469f-a165-70867728950e' where point_key in ('a7k1', 'b2k1')`,
 )
 
 // Along a motorway the charging read takes the four sites nearest each
@@ -52,7 +61,18 @@ func TestChargingCorridorReadsTheNearestSitesOfEachPoint(t *testing.T) {
 	if want := []string{"a1", "a7", "r1", "r2", "a9", "r3"}; !slices.Equal(ids(), want) || len(exits) != 3 || exits[1].Name != "Berg" {
 		t.Fatalf("read %v (%d exits), want %v", ids(), len(exits), want)
 	}
-	if a1 := recs[0]; a1.DistanceM > 1 || len(a1.Points) != 2 || a1.AlsoFeeds == nil || len(a1.AlsoFeeds) != 0 {
+	// The kept points stand in for the register's copies: by EVSE (a1) and
+	// by provider UUID (a7); a site with no copy stands in for none.
+	also := map[string][]string{}
+	for _, r := range recs {
+		also[r.SiteID] = r.AlsoFeeds
+	}
+	for id, want := range map[string][]string{"a1": {"afir_beta"}, "a7": {"afir_beta"}, "a9": {}} {
+		if got, ok := also[id]; !ok || got == nil || !slices.Equal(got, want) {
+			t.Errorf("%s stands in for %v (read %v), want %v", id, got, ok, want)
+		}
+	}
+	if a1 := recs[0]; a1.DistanceM > 1 || len(a1.Points) != 2 {
 		t.Errorf("a1 %+v", a1)
 	}
 	if r2 := recs[3]; r2.DistanceM < 18 || r2.DistanceM > 21 {

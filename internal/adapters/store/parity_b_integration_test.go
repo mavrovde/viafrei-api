@@ -4,6 +4,7 @@ package store_test
 
 import (
 	"context"
+	"fmt"
 	"testing"
 
 	"github.com/jackc/pgx/v5"
@@ -94,30 +95,40 @@ from (` + weatherPoints + `) x, every,
 union all select '{}'::text[], now(), 52.52::float8, 13.405::float8, 0, '{}'::text[], true, every.e, 5::bigint, now() from every`
 
 // typedArray is an array column as the slice its statement parameter takes:
-// numbers as float8[] or int[], anything else (text, an empty array) as
-// text[].
-func typedArray(a []any) any {
-	if len(a) > 0 {
-		switch a[0].(type) {
-		case float64:
-			out := make([]float64, len(a))
-			for j, e := range a {
-				out[j], _ = e.(float64)
-			}
-			return out
-		case int32:
-			out := make([]int32, len(a))
-			for j, e := range a {
-				out[j], _ = e.(int32)
-			}
-			return out
+// text[] (or an empty array) as []string, float8[] as []float64, int[] as
+// []int32. Any other element, a null among them, is an error: a case must
+// never pass "" or 0 for a value it did not mean.
+func typedArray(a []any) (any, error) {
+	switch {
+	case len(a) == 0:
+		return []string{}, nil
+	case allOf[string](a):
+		return sliceOf[string](a), nil
+	case allOf[float64](a):
+		return sliceOf[float64](a), nil
+	case allOf[int32](a):
+		return sliceOf[int32](a), nil
+	}
+	return nil, fmt.Errorf("an array argument of %T elements (or with a null) has no parameter type here: %v", a[0], a)
+}
+
+// allOf is whether every element of a is a T.
+func allOf[T any](a []any) bool {
+	for _, e := range a {
+		if _, ok := e.(T); !ok {
+			return false
 		}
 	}
-	strs := make([]string, len(a))
-	for j, e := range a {
-		strs[j], _ = e.(string)
+	return true
+}
+
+// sliceOf is a, every element a T, as a []T.
+func sliceOf[T any](a []any) []T {
+	out := make([]T, len(a))
+	for i, e := range a {
+		out[i] = e.(T)
 	}
-	return strs
+	return out
 }
 
 // casesOf reads the argument sets of sql's rows.
@@ -130,12 +141,17 @@ func casesOf(sql string) func(t *testing.T, ctx context.Context, c *pgx.Conn) []
 		}
 		out, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) ([]any, error) {
 			v, err := r.Values()
+			if err != nil {
+				return nil, err
+			}
 			for i, x := range v {
 				if a, ok := x.([]any); ok {
-					v[i] = typedArray(a)
+					if v[i], err = typedArray(a); err != nil {
+						return nil, err
+					}
 				}
 			}
-			return v, err
+			return v, nil
 		})
 		if err != nil {
 			t.Fatal(err)

@@ -118,8 +118,8 @@
       ],
       "charging": [
         {
-          "sites": 14,
-          "chargePoints": 36,
+          "sites": 15,
+          "chargePoints": 37,
           "sourceFamily": "afir_alpha",
           "register": false
         }

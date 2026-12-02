@@ -19889,8 +19889,8 @@
                         ],
                         "charging": [
                           {
-                            "sites": 14,
-                            "chargePoints": 36,
+                            "sites": 15,
+                            "chargePoints": 37,
                             "sourceFamily": "afir_alpha",
                             "register": false
                           }
@@ -22731,7 +22731,7 @@
     },
     "/v1/motorways/{road}/car-parks": {
       "get": {
-        "description": "OpenStreetMap's car parks off one motorway, as the platform's motorway page lists them beside its parking sites: at each junction of the road's location codes the 3 nearest within 1 km that are named, not named for one group of users only (residents, staff, lorries, bicycles and the like) and open to the public by their access tags; two of one parking name within 150 m are one, the one read first (by the junctions' location codes, then distance). The list is ODbL: its credit is in meta.attribution. An empty list credits no family. Needs the scope parking.",
+        "description": "OpenStreetMap's car parks off one motorway, as the platform's motorway page lists them beside its parking sites: at each junction of the road's location codes the 3 nearest within 1 km that are named, not named for one group of users only (residents, staff, lorries, bicycles and the like) and open to the public by their access tags; two of one parking name within 150 m are one, the one read first (by the junctions' location codes, then distance). The page also drops a car park that is one of the parking sites it shows beside them (one within 75 m of such a site, or within 200 m of one of the same parking name); this list does not read those sites, so that cut is left to the client, by that rule, against the rows of listMotorwayParking it shows. The list is ODbL: its credit is in meta.attribution. An empty list credits no family. Needs the scope parking.",
         "operationId": "listMotorwayCarParks",
         "parameters": [
           {
@@ -22773,15 +22773,79 @@
                     "value": {
                       "data": {
                         "road": "A101",
-                        "carParks": []
+                        "carParks": [
+                          {
+                            "id": "way/690001",
+                            "name": "Parkplatz Autobahn",
+                            "street": "Rastweg",
+                            "houseNumber": "1",
+                            "location": {
+                              "lat": 50.840925,
+                              "lon": 12.276215
+                            },
+                            "distanceM": 211,
+                            "extractDate": "2026-03-01",
+                            "junction": {
+                              "id": "58:1:1001",
+                              "number": "1",
+                              "name": "Sausneskamp",
+                              "kind": "junction",
+                              "state": null,
+                              "lat": 50.840925,
+                              "lon": 12.273215
+                            }
+                          }
+                        ]
                       },
                       "meta": {
                         "requestId": "example-request-0001",
                         "generatedAt": "2026-03-30T00:00:00Z",
                         "language": "en",
                         "asOf": null,
-                        "freshness": [],
-                        "attribution": [],
+                        "freshness": [
+                          {
+                            "family": "bast_lcl",
+                            "dataAsOf": null,
+                            "ageS": null,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": null
+                          },
+                          {
+                            "family": "osm",
+                            "dataAsOf": null,
+                            "ageS": null,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": null
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "bast_lcl",
+                            "domain": "roads",
+                            "publisher": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+                            "text": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+                          },
+                          {
+                            "family": "osm",
+                            "domain": "places",
+                            "publisher": "OSM-Standortdaten: © OpenStreetMap-Mitwirkende, ODbL 1.0",
+                            "text": "OSM-Standortdaten: © OpenStreetMap-Mitwirkende, ODbL 1.0",
+                            "licence": "ODbL 1.0",
+                            "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+                            "shareAlike": true,
+                            "shareAlikeOffer": "https://viafrei.de/impressum",
+                            "termsUrl": "https://www.openstreetmap.org/copyright",
+                            "sourceUrl": "https://www.openstreetmap.org/copyright"
+                          }
+                        ],
                         "notes": {
                           "condition": [],
                           "purpose": []
@@ -23029,15 +23093,90 @@
                     "value": {
                       "data": {
                         "road": "A101",
-                        "sites": []
+                        "sites": [
+                          {
+                            "siteId": "cs-a101",
+                            "name": "Rastanlage Laden",
+                            "operator": "Autobahn Strom",
+                            "address": {
+                              "street": null,
+                              "number": null,
+                              "postcode": null,
+                              "city": null
+                            },
+                            "location": {
+                              "lat": 50.838225,
+                              "lon": 12.273215
+                            },
+                            "distanceM": 300,
+                            "points": 1,
+                            "maxPowerKw": 150,
+                            "status": null,
+                            "sourceEnded": false,
+                            "lastPublishedAt": null,
+                            "sourceFamily": "afir_alpha",
+                            "alsoFamilies": [],
+                            "junction": {
+                              "id": "58:1:1001",
+                              "number": "1",
+                              "name": "Sausneskamp",
+                              "kind": "junction",
+                              "state": null,
+                              "lat": 50.840925,
+                              "lon": 12.273215
+                            }
+                          }
+                        ]
                       },
                       "meta": {
                         "requestId": "example-request-0001",
                         "generatedAt": "2026-03-30T00:00:00Z",
                         "language": "en",
-                        "asOf": null,
-                        "freshness": [],
-                        "attribution": [],
+                        "asOf": "2026-03-29T23:55:00Z",
+                        "freshness": [
+                          {
+                            "family": "afir_alpha",
+                            "dataAsOf": "2026-03-29T23:55:00Z",
+                            "ageS": 300,
+                            "staleAfterS": 1800,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:55:00Z"
+                          },
+                          {
+                            "family": "bast_lcl",
+                            "dataAsOf": null,
+                            "ageS": null,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": null
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "afir_alpha",
+                            "domain": "energy",
+                            "publisher": "Kleber Datenwerk",
+                            "text": "Synthetic data from family alpha, licence CC BY 4.0.",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://alpha.example/terms/afir_alpha",
+                            "sourceUrl": "https://alpha.example/terms/afir_alpha"
+                          },
+                          {
+                            "family": "bast_lcl",
+                            "domain": "roads",
+                            "publisher": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+                            "text": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+                          }
+                        ],
                         "notes": {
                           "condition": [],
                           "purpose": []
@@ -25565,18 +25704,140 @@
                     "value": {
                       "data": {
                         "road": "A101",
-                        "official": [],
-                        "officialTotal": 0,
-                        "osm": [],
-                        "osmTotal": 0
+                        "official": [
+                          {
+                            "id": "se:790001",
+                            "kind": "measuring_site",
+                            "enforces": "speed",
+                            "street": "Autobahn",
+                            "locationLabel": null,
+                            "municipality": "Autobahngemeinde",
+                            "direction": null,
+                            "limitKmh": 120,
+                            "lorryLimitKmh": null,
+                            "firstDay": null,
+                            "lastDay": null,
+                            "dataAsOf": "2026-03-01",
+                            "staleYear": null,
+                            "location": {
+                              "lat": 50.843625,
+                              "lon": 12.273215
+                            },
+                            "sourceFamily": "speed_alpha",
+                            "junction": {
+                              "id": "58:1:1001",
+                              "number": "1",
+                              "name": "Sausneskamp",
+                              "kind": "junction",
+                              "state": null,
+                              "lat": 50.840925,
+                              "lon": 12.273215
+                            }
+                          }
+                        ],
+                        "officialTotal": 1,
+                        "osm": [
+                          {
+                            "id": "osm:node890001",
+                            "kind": "fixed",
+                            "enforces": "speed",
+                            "street": null,
+                            "locationLabel": "Blitzer Autobahn",
+                            "municipality": null,
+                            "direction": null,
+                            "limitKmh": 100,
+                            "lorryLimitKmh": null,
+                            "firstDay": null,
+                            "lastDay": null,
+                            "dataAsOf": "2026-03-01",
+                            "staleYear": null,
+                            "location": {
+                              "lat": 51.706599,
+                              "lon": 10.291756
+                            },
+                            "sourceFamily": "osm_speed_cameras",
+                            "junction": {
+                              "id": "58:1:1002",
+                              "number": "2",
+                              "name": "Scheirlauckingen",
+                              "kind": "junction",
+                              "state": null,
+                              "lat": 51.703899,
+                              "lon": 10.291756
+                            }
+                          }
+                        ],
+                        "osmTotal": 1
                       },
                       "meta": {
                         "requestId": "example-request-0001",
                         "generatedAt": "2026-03-30T00:00:00Z",
                         "language": "en",
                         "asOf": null,
-                        "freshness": [],
-                        "attribution": [],
+                        "freshness": [
+                          {
+                            "family": "bast_lcl",
+                            "dataAsOf": null,
+                            "ageS": null,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": null
+                          },
+                          {
+                            "family": "osm_speed_cameras",
+                            "dataAsOf": "2026-03-29T12:00:00Z",
+                            "ageS": 43200,
+                            "staleAfterS": 259200,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T12:00:00Z"
+                          },
+                          {
+                            "family": "speed_alpha",
+                            "dataAsOf": "2026-03-29T12:00:00Z",
+                            "ageS": 43200,
+                            "staleAfterS": 259200,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T12:00:00Z"
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "bast_lcl",
+                            "domain": "roads",
+                            "publisher": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+                            "text": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+                          },
+                          {
+                            "family": "osm_speed_cameras",
+                            "domain": "roads",
+                            "publisher": "Blitzer (OpenStreetMap): © OpenStreetMap-Mitwirkende, ODbL 1.0",
+                            "text": "Blitzer (OpenStreetMap): © OpenStreetMap-Mitwirkende, ODbL 1.0",
+                            "licence": "ODbL 1.0",
+                            "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+                            "shareAlike": true,
+                            "shareAlikeOffer": "https://viafrei.de/impressum",
+                            "termsUrl": "https://www.openstreetmap.org/copyright",
+                            "sourceUrl": "https://www.openstreetmap.org/copyright"
+                          },
+                          {
+                            "family": "speed_alpha",
+                            "domain": "roads",
+                            "publisher": "Blitzwerk Datenwerk",
+                            "text": "Synthetic data from family alpha, licence CC BY 4.0.",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://alpha.example/terms/speed_alpha",
+                            "sourceUrl": "https://alpha.example/terms/speed_alpha"
+                          }
+                        ],
                         "notes": {
                           "condition": [
                             "Note on use (§ 23 Abs. 1c StVO): a person driving a vehicle may not, while driving, operate or use any technical device or app function that shows or disrupts traffic enforcement. This also applies to a passenger's smartphone if the driver benefits from it (OLG Karlsruhe). A violation costs €75 and one point in Flensburg. This information is meant only for planning before setting off or during a stop. The locations come from official and open sources and may be incomplete or out of date; mobile checks are possible at any time and anywhere. Always keep to the speed limit in force. Not legal advice."

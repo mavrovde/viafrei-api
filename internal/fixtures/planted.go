@@ -146,6 +146,7 @@ func ExamplePlants(out io.Writer, profile string, seed uint64, contractVersion s
 	g.w.end()
 	g.w.write(roadWeatherRows(at))
 	g.w.write(crossingRows)
+	g.w.write(motorwayPageRows)
 	// The generated statements leave their review day to the column's
 	// default, the day the fixture is loaded, so a recorded driving-rules
 	// example would drift with the calendar. The examples state the topics'
@@ -194,3 +195,36 @@ func roadWeatherRows(at time.Time) string {
 		"       case when s = 'EX2' and h >= 3 then 4 else 1 end, 1.5 - h * 0.5, 2.0 - h * 0.4, 0, case when s = 'EX2' and h >= 3 then 0.3 else 0 end, 1\n" +
 		"  from unnest(array['EX1', 'EX2']) s, generate_series(-1, 24) h;\n"
 }
+
+// motorwayPageRows are what the examples' motorway page lists along
+// RoadWeatherRoad: an official measuring site 300 m north of its first
+// location-code point, an OpenStreetMap camera 300 m north of its second,
+// a public car park 210 m east of its first, and a charging site with one
+// point 300 m south of its first; the generated set places none near a
+// motorway. The charging site's family is registered as a site source of
+// rank 1: the generated set fills no charging source register, which only the
+// place-grouped and motorway charging reads take their site sources from.
+var motorwayPageRows = "-- Along " + RoadWeatherRoad + " (fixtures.motorwayPageRows).\n" +
+	"with p as (select lcd, st_x(geom::geometry) lon, st_y(geom::geometry) lat, row_number() over (order by lcd) n\n" +
+	"             from public.tmc_locations where cid = 58 and tabcd = 1 and road_number = " + str(RoadWeatherRoad) + " order by lcd limit 2)\n" +
+	"insert into public.speed_enforcement (id, source_feed, source_publisher, external_id, attribution_id, kind, enforces, geom, municipality, street,\n" +
+	"                                      max_speed_kmh, data_as_of, first_seen_at, last_seen_at)\n" +
+	"select 790001, 'speed_alpha', 'Test', '790001', 'speed_alpha', 'measuring_site', 'speed', st_setsrid(st_makepoint(p.lon, p.lat + 0.0027), 4326)::geography,\n" +
+	"       'Autobahngemeinde', 'Autobahn', 120, '2026-03-01', '2026-03-01T00:00:00Z', '2026-03-29T00:00:00Z' from p where p.n = 1;\n" +
+	"with p as (select lcd, st_x(geom::geometry) lon, st_y(geom::geometry) lat, row_number() over (order by lcd) n\n" +
+	"             from public.tmc_locations where cid = 58 and tabcd = 1 and road_number = " + str(RoadWeatherRoad) + " order by lcd limit 2)\n" +
+	"insert into public.osm_speed_cameras (osm_type, osm_id, enforces, geom, max_speed_kmh, name, source_id, extract_date, first_seen_at, last_seen_at)\n" +
+	"select 'node', 890001, 'speed', st_setsrid(st_makepoint(p.lon, p.lat + 0.0027), 4326)::geography, 100, 'Blitzer Autobahn', 'osm_speed_cameras',\n" +
+	"       '2026-03-01', '2026-03-01T00:00:00Z', '2026-03-29T00:00:00Z' from p where p.n = 2;\n" +
+	"insert into public.osm_pois (osm_type, osm_id, name, name_norm, category, category_value, street, house_number, geom, source_id, extract_date)\n" +
+	"select 'way', 690001, 'Parkplatz Autobahn', 'parkplatz autobahn', 'amenity', 'parking', 'Rastweg', '1',\n" +
+	"       st_setsrid(st_makepoint(st_x(t.geom::geometry) + 0.003, st_y(t.geom::geometry)), 4326)::geography, 'osm', '2026-03-01'\n" +
+	"  from public.tmc_locations t where t.cid = 58 and t.tabcd = 1 and t.road_number = " + str(RoadWeatherRoad) + " order by t.lcd limit 1;\n" +
+	"insert into public.charging_feed_register (feed_key, source_id, role, site_rank) values ('afir_alpha', 'afir_alpha', 'site', 1);\n" +
+	"insert into public.charging_sites (source_feed, site_id, name, operator, geom, first_seen_at, updated_at)\n" +
+	"select 'afir_alpha', 'cs-a101', 'Rastanlage Laden', 'Autobahn Strom',\n" +
+	"       st_setsrid(st_makepoint(st_x(t.geom::geometry), st_y(t.geom::geometry) - 0.0027), 4326)::geography, '2026-03-01T00:00:00Z', '2026-03-01T00:00:00Z'\n" +
+	"  from public.tmc_locations t where t.cid = 58 and t.tabcd = 1 and t.road_number = " + str(RoadWeatherRoad) + " order by t.lcd limit 1;\n" +
+	"insert into public.charging_points (source_feed, point_key, site_id, evse_id, current_type, max_power_kw, geom, connector_types)\n" +
+	"select s.source_feed, 'cs-a101-1', s.site_id, 'DE*SYN*EA101', 'DC', 150, s.geom, array['iec62196T2COMBO']\n" +
+	"  from public.charging_sites s where s.source_feed = 'afir_alpha' and s.site_id = 'cs-a101';\n"

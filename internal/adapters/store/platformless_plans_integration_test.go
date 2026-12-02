@@ -196,6 +196,9 @@ union all select '{}'::text[], ` + platformlessFamilies + ` union all select arr
 	// a road with junctions at the register's reach and floor, one with a
 	// floor of none, and a road the list does not hold
 	"api_road_junction_towns": casesOf(`select 'A101', 10000::float8, 10000 union all select 'A101', 10000::float8, 0 union all select 'A999', 10000::float8, 10000`),
+	// every road of the list, one road, a road the list does not hold, and none
+	"api_motorway_exits_every":      casesOf(`select '{A101,A102,A103,A104,A105}'::text[] union all select '{A101}' union all select '{A999}' union all select '{}'`),
+	"api_motorway_exits_every_warm": casesOf(`select '{A101,A102,A103,A104,A105}'::text[] union all select '{A101}' union all select '{A999}' union all select '{}'`),
 	// a road with interchanges (named, unnamed), one meeting no motorway,
 	// a road the list does not hold, and a reach of none
 	"api_motorway_crossings": casesOf(`select 'A97', 3000::float8, 200::float8 union all select 'A96', 3000::float8, 200::float8

@@ -6366,7 +6366,7 @@
             ]
           },
           "exits": {
-            "description": "With road: its junctions in number order.",
+            "description": "With road, or with_exits: its junctions in number order.",
             "items": {
               "$ref": "#/components/schemas/MotorwayJunction"
             },
@@ -21271,6 +21271,16 @@
               "maximum": 200,
               "minimum": 1,
               "type": "integer"
+            }
+          },
+          {
+            "description": "true: every motorway listed carries its junctions (exits) in number order, as one asked with road does, so one answer holds every motorway junction; what the platform's site search matches a typed junction name against. Without it, or false, only a road asked alone carries them.",
+            "explode": false,
+            "in": "query",
+            "name": "with_exits",
+            "schema": {
+              "description": "true: every motorway listed carries its junctions (exits) in number order, as one asked with road does, so one answer holds every motorway junction; what the platform's site search matches a typed junction name against. Without it, or false, only a road asked alone carries them.",
+              "type": "boolean"
             }
           },
           {

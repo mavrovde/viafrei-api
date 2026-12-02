@@ -13,7 +13,9 @@ type MotorwaysInput struct {
 	State string `query:"state" pattern:"^(0[1-9]|1[0-6])$" example:"09" doc:"Only the motorways that run through this Land (its key, 01 to 16)."`
 	Road  string `query:"road" maxLength:"6" pattern:"^[Aa] ?[0-9]{1,3}$" example:"A7" doc:"Only this motorway, with its junctions (exits) in number order."`
 	Limit int    `query:"limit" minimum:"1" maximum:"200" doc:"Most motorways; default 200 (every motorway)."`
-	road  string
+	// WithExits lists every motorway's junctions.
+	WithExits bool `query:"with_exits" doc:"true: every motorway listed carries its junctions (exits) in number order, as one asked with road does, so one answer holds every motorway junction; what the platform's site search matches a typed junction name against. Without it, or false, only a road asked alone carries them."`
+	road      string
 }
 
 // Resolve reads the road.
@@ -48,7 +50,7 @@ type MotorwayRow struct {
 	States       []string           `json:"states" doc:"The Länder it runs through (two-digit keys)."`
 	Junctions    int                `json:"junctions"`
 	Situations   int                `json:"situations" doc:"Its situations in force now (closures, roadworks, jams, ...)."`
-	Exits        []MotorwayJunction `json:"exits,omitempty" doc:"With road: its junctions in number order."`
+	Exits        []MotorwayJunction `json:"exits,omitempty" doc:"With road, or with_exits: its junctions in number order."`
 	SourceFamily string             `json:"sourceFamily"`
 	Lamp         string             `json:"lamp" enum:"green,amber,red" doc:"Its motorway Ampel now, as getMotorwayConditions states it for the whole road."`
 	Counts       *MotorwayCounts    `json:"counts" doc:"Its situations in force now by the four kinds the motorway summary counts (written once per Autobahn GmbH sweep); null when the summary is not current (older than the setting roads.motorway_summary_fresh, 30 minutes by default) or holds no row of it. The home's 'most affected' list ranks by closures + jams, then worstDelayS, then warnings, then roadworks."`
@@ -95,7 +97,7 @@ func registerMotorways(api huma.API, s *server, op huma.Operation) {
 		if limit == 0 {
 			limit = 200
 		}
-		a, err := s.features.Motorways(ctx, principalFrom(ctx).Key, roads.CatalogueQuery{State: in.State, Road: in.road, Limit: limit})
+		a, err := s.features.Motorways(ctx, principalFrom(ctx).Key, roads.CatalogueQuery{State: in.State, Road: in.road, Limit: limit, WithExits: in.WithExits})
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}

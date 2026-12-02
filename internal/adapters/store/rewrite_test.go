@@ -48,7 +48,7 @@ func TestRewriteExactlyPanicsOnAStaleRewrite(t *testing.T) {
 // columns stand.
 func TestTheArrivalsRewriteLeavesNoDepartureRule(t *testing.T) {
 	out := arrivalsOfWindow("$2", "$3")
-	for _, gone := range []string{siriPick, "fig.refused OR fig.feed IS NULL", "abs(sc.delay_s) > 21600 OR tu.delay_s", "COALESCE(pl.dep, pl.arr)", siriFresh} {
+	for _, gone := range []string{siriPick, "IS NULL AND sc.call_at IS NOT NULL AS no_forecast", "abs(sc.delay_s) > 21600 OR tu.delay_s", "COALESCE(pl.dep, pl.arr)", siriFresh} {
 		if strings.Contains(out, gone) {
 			t.Errorf("the arrivals' relation still holds %q", gone)
 		}

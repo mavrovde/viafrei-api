@@ -161,6 +161,7 @@ func (s *Service) conditions(ctx context.Context, key access.Record, ahead bool,
 	if err != nil {
 		return Conditions{}, err
 	}
+	registers := placedFor(gate, p.Items)
 	contributed := make([]string, 0, len(p.Items)+len(p.Warnings))
 	for _, v := range p.Items {
 		contributed = append(contributed, v.Family)
@@ -195,6 +196,7 @@ func (s *Service) conditions(ctx context.Context, key access.Record, ahead bool,
 	// A Land's answer credits the families that placed its situations in
 	// the Land, as the platform's Land form credits BKG.
 	consulted = append(consulted, p.Placed...)
+	consulted = append(consulted, registers...)
 	slices.Sort(consulted)
 	consulted = slices.Compact(consulted)
 	attributed, err := s.attributed(ctx, consulted)
@@ -418,15 +420,42 @@ func (s *Service) RoadSituation(ctx context.Context, key access.Record, id strin
 	if err := gate.Check([]string{sit.Family}); err != nil {
 		return Answer[roads.Situation]{}, err
 	}
-	fams, err := s.attributed(ctx, []string{sit.Family})
+	items := []roads.Situation{sit}
+	fams, err := s.attributed(ctx, append([]string{sit.Family}, placedFor(gate, items)...))
 	if err != nil {
 		return Answer[roads.Situation]{}, err
 	}
-	out := Answer[roads.Situation]{Items: []roads.Situation{sit}, Families: fams, At: now}
+	out := Answer[roads.Situation]{Items: items, Families: fams, At: now}
 	// An ended situation is answered until it leaves the retention.
 	if sit.Until != nil {
 		gone := sit.Until.Add(s.set.EndedRetention)
 		out.ChangesAt = &gone
 	}
 	return out, nil
+}
+
+// placedFor keeps in items what gate may read of where each situation lies
+// on its motorway's junction register: no junction for a key that may not
+// read the location-code points (CorridorFamily), no town for one that may
+// not read the municipalities (gazetteerFamily). It returns the families
+// that then name a junction or a town, to be credited, as the platform's
+// motorway page credits the BASt location code list and the BKG.
+func placedFor(gate access.Gate, items []roads.Situation) []string {
+	var out []string
+	for i := range items {
+		p := &items[i].Place
+		if !gate.Permits(CorridorFamily) {
+			*p = roads.Placement{}
+		}
+		if !gate.Permits(gazetteerFamily) {
+			p.Town = nil
+		}
+		if p.Placed() && !slices.Contains(out, CorridorFamily) {
+			out = append(out, CorridorFamily)
+		}
+		if p.Town != nil && !slices.Contains(out, gazetteerFamily) {
+			out = append(out, gazetteerFamily)
+		}
+	}
+	return out
 }

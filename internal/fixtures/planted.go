@@ -144,6 +144,8 @@ func ExamplePlants(out io.Writer, profile string, seed uint64, contractVersion s
 	}
 	g.plantNow(at)
 	g.w.end()
+	g.w.write(roadWeatherRows(at))
+	g.w.write(crossingRows)
 	// The generated statements leave their review day to the column's
 	// default, the day the fixture is loaded, so a recorded driving-rules
 	// example would drift with the calendar. The examples state the topics'
@@ -154,4 +156,41 @@ func ExamplePlants(out io.Writer, profile string, seed uint64, contractVersion s
 		return fmt.Errorf("fixtures: write: %w", err)
 	}
 	return nil
+}
+
+// CrossingRoad is the motorway that meets RoadWeatherRoad at its first
+// named interchange or triangle in the examples.
+const CrossingRoad = "A102"
+
+// crossingRows are a point of CrossingRoad of the kind and name of the
+// first named interchange or triangle of RoadWeatherRoad, 400 m east of it,
+// so the examples' crossings card lists one: the generated set holds no two
+// motorways that meet.
+var crossingRows = "-- " + CrossingRoad + " meets " + RoadWeatherRoad + " (fixtures.crossingRows).\n" +
+	"insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, junction_no, name, geom)\n" +
+	"select 58, 1, 990901, t.lcl_version, t.class, 1, t.stcd, " + str(CrossingRoad) + ", null, t.name,\n" +
+	"       st_setsrid(st_makepoint(round((st_x(t.geom::geometry) + 0.0055)::numeric, 6)::float8, st_y(t.geom::geometry)), 4326)::geography\n" +
+	"  from public.tmc_locations t where t.cid = 58 and t.tabcd = 1 and t.road_number = " + str(RoadWeatherRoad) + "\n" +
+	"   and t.tcd = 1 and t.stcd in (1, 2) and t.name is not null order by t.lcd limit 1;\n"
+
+// RoadWeatherRoad is the motorway the examples' road weather lies along.
+const RoadWeatherRoad = "A101"
+
+// roadWeatherRows are two road-weather stations beside the first two
+// location-code points of RoadWeatherRoad, 200 m north of each, with
+// forecast hours from an hour before at to 24 hours after of a run an hour
+// before at, the second slippery from the third hour; the forecast's check
+// is its register freshness (nowSources). The platform's tables carry
+// them, not the read contract's.
+func roadWeatherRows(at time.Time) string {
+	a := ts(at) + "::timestamptz"
+	return "-- The road weather along " + RoadWeatherRoad + " (fixtures.roadWeatherRows).\n" +
+		"insert into public.road_weather_stations (station_id, raw, source_id, name, segment_type, geom, position_source, inactive, source_feed, closed_at)\n" +
+		"select 'EX' || row_number() over (order by t.lcd), '{}', 'dwd_road', 'Glättemeldeanlage ' || row_number() over (order by t.lcd), 2,\n" +
+		"       st_setsrid(st_makepoint(st_x(t.geom::geometry), st_y(t.geom::geometry) + 0.0018), 4326)::geography, 'swsKatalog', false, 'dwd_road_catalogue', null\n" +
+		"  from (select lcd, geom from public.tmc_locations where cid = 58 and tabcd = 1 and road_number = " + str(RoadWeatherRoad) + " order by lcd limit 2) t;\n" +
+		"insert into public.road_weather_forecast (station_id, valid_at, run_at, source_id, rc, ts, tl, rrl1c, rrs1c, source_run_id)\n" +
+		"select s, " + a + " + make_interval(hours => h), " + a + " - interval '1 hour', 'dwd_road',\n" +
+		"       case when s = 'EX2' and h >= 3 then 4 else 1 end, 1.5 - h * 0.5, 2.0 - h * 0.4, 0, case when s = 'EX2' and h >= 3 then 0.3 else 0 end, 1\n" +
+		"  from unnest(array['EX1', 'EX2']) s, generate_series(-1, 24) h;\n"
 }

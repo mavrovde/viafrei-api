@@ -306,6 +306,15 @@ func behaviours() map[string]behaviour {
 		"weather.lookahead": {"6h0m0s", func(t *testing.T, c *config.Config) string {
 			return wire.FeatureSettings(c).LookAhead.String()
 		}},
+		"weather.motorway_lookahead": {"3h0m0s", func(t *testing.T, c *config.Config) string {
+			return wire.FeatureSettings(c).MotorwayLookAhead.String()
+		}},
+		"weather.motorway_run_stale": {"2h0m0s", func(t *testing.T, c *config.Config) string {
+			return wire.FeatureSettings(c).MotorwayRuns.Stale.String()
+		}},
+		"weather.motorway_run_unavailable": {"6h0m0s", func(t *testing.T, c *config.Config) string {
+			return wire.FeatureSettings(c).MotorwayRuns.Unavailable.String()
+		}},
 		"weather.road_stations": {"5", func(t *testing.T, c *config.Config) string {
 			return fmt.Sprint(wire.FeatureSettings(c).Road.Stations)
 		}},

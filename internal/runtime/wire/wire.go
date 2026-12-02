@@ -12,6 +12,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/auth"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/refresh"
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
 )
 
@@ -52,8 +53,10 @@ func FeatureSettings(cfg *config.Config) features.Settings {
 		MotorwaySummaryFresh: cfg.Roads.MotorwaySummaryFresh,
 		PlannedWorks: features.PlannedWorks{Motorway: cfg.Roads.PlannedFamilies, Federal: cfg.Roads.PlannedFederalFamilies,
 			State: cfg.Roads.PlannedStateFamilies, Place: cfg.Roads.PlannedPlaceFamilies, Land: cfg.Roads.PlannedLandFamilies},
-		MaxWarnings: cfg.Weather.MaxWarnings,
-		LookAhead:   cfg.Weather.LookAhead,
+		MaxWarnings:       cfg.Weather.MaxWarnings,
+		LookAhead:         cfg.Weather.LookAhead,
+		MotorwayLookAhead: cfg.Weather.MotorwayLookAhead,
+		MotorwayRuns:      roads.RoadWeatherRuns{Stale: cfg.Weather.MotorwayRunStale, Unavailable: cfg.Weather.MotorwayRunUnavailable},
 		Road: features.RoadReach{Stations: cfg.Weather.RoadStations, RadiusM: float64(cfg.Weather.RoadRadiusM),
 			Current: cfg.Weather.RoadCurrent, LookAhead: cfg.Weather.RoadLookAhead},
 		Disabled:    cfg.Sources.Disabled,

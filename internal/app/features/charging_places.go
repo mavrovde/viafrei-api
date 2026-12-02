@@ -2,6 +2,7 @@ package features
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"time"
 
@@ -25,6 +26,9 @@ type ChargingPlaces interface {
 	ChargingAtTownPoint(ctx context.Context, recs []energy.PlaceRecord) ([]int, error)
 	// ChargingAddresses reads the addresses of a record's address.
 	ChargingAddresses(ctx context.Context, rec energy.PlaceRecord) ([]energy.AddressHit, error)
+	// ChargingLastBodies reads when each of the sources keys last
+	// published a body; a source of none is not in the map.
+	ChargingLastBodies(ctx context.Context, keys []string) (map[string]time.Time, error)
 	// ChargingRegisterElsewhere reads which register records were filed
 	// under an address elsewhere.
 	ChargingRegisterElsewhere(ctx context.Context, recs []energy.PlaceRecord, reg energy.SourceRegister, now time.Time) (map[string]energy.Elsewhere, error)
@@ -96,6 +100,37 @@ func (s *Service) ChargingPlaces(ctx context.Context, key access.Record, q Place
 		a.InRadius = &n
 	}
 	return a, nil
+}
+
+// endedSources marks the sites whose source its publisher ended and that
+// still answer in its grace window (energy.EndSources), as the platform's
+// charging card does: their sources' register rows are read, and when one
+// ended, the day each last published. Nothing is read without a site or
+// without the place-grouped read wired.
+func (s *Service) endedSources(ctx context.Context, sites []energy.Site, now time.Time) error {
+	repo := s.repos.ChargingPlaces
+	if repo == nil || len(sites) == 0 {
+		return nil
+	}
+	var fams []string
+	for _, v := range sites {
+		fams = append(fams, v.Family)
+	}
+	slices.Sort(fams)
+	reg, err := repo.ChargingRegister(ctx, slices.Compact(fams))
+	if err != nil {
+		return err
+	}
+	ended := reg.Ended(now)
+	if len(ended) == 0 {
+		return nil
+	}
+	last, err := repo.ChargingLastBodies(ctx, slices.Sorted(maps.Keys(ended)))
+	if err != nil {
+		return err
+	}
+	energy.EndSources(sites, ended, last)
+	return nil
 }
 
 // chargingPlaces reads and folds the places of the families.

@@ -163,7 +163,73 @@ type Site struct {
 	// Slug is the page slug of its place (the record the platform's charging
 	// page of its source and coordinate stands for); nil when none is assigned.
 	Slug *string
+	// Bay is the tally of the on-street EV bays beside it whose sensors
+	// report; nil when none is near or none was read.
+	Bay *Bay
+	// Ended is set when its publisher ended its source and it still
+	// answers in the source's grace window; nil else.
+	Ended *SourceEnded
 }
+
+// SourceEnded is an ended source's answer: when it last published.
+type SourceEnded struct {
+	// LastBodyAt is the source's last body read; nil when none is known.
+	LastBodyAt *time.Time
+}
+
+// EndSources marks the sites of the sources ended (retired and answering
+// at now, SourceRegister.Ended), as the platform's charging card does: such
+// a site states where and what, never whether a point is free (no report
+// of any family stands for its points), carries no page slug and the date
+// its source last published (lastBody, by source), and yields endedYieldM
+// in the order, which stays by distance otherwise.
+func EndSources(sites []Site, ended map[string]bool, lastBody map[string]time.Time) {
+	for i := range sites {
+		s := &sites[i]
+		if !ended[s.Family] {
+			continue
+		}
+		s.Ended = &SourceEnded{}
+		if t, ok := lastBody[s.Family]; ok {
+			s.Ended.LastBodyAt = &t
+		}
+		s.Slug = nil
+		for k := range s.Points {
+			s.Points[k].Availability = nil
+		}
+	}
+	slices.SortStableFunc(sites, func(a, b Site) int { return a.rankM() - b.rankM() })
+}
+
+// rankM is the distance a site is ordered by: an ended source's yields.
+func (s Site) rankM() int {
+	if s.Ended != nil {
+		return s.DistanceM + endedYieldM
+	}
+	return s.DistanceM
+}
+
+// BayReachM is how near a site an on-street EV bay is its bay, as the
+// platform's charging card counts it (BAY_AT_CHARGER_M).
+const BayReachM = 25
+
+// Bay is the tally of the on-street EV bays beside a charging site whose
+// sensors report, as the platform's charging card counts them (tallyBays):
+// each bay counted at the site it is nearest to; a bay whose newest reading
+// is not current is unknown, never free.
+type Bay struct {
+	Sensors, Free, Occupied int
+	// AsOf is the newest current reading; nil when none is current.
+	AsOf *time.Time
+	// Until is when the oldest current reading stops being current; nil
+	// when none is current.
+	Until *time.Time
+	// Families are the families of the bays tallied.
+	Families []string
+}
+
+// Unknown is how many of the bays have no current reading.
+func (b Bay) Unknown() int { return b.Sensors - b.Free - b.Occupied }
 
 // Families returns the source family of the site and of every availability
 // report it carries that says something (Availability.Says): the families

@@ -44,6 +44,10 @@ func (f *nbFake) FuelNear(_ context.Context, q energy.FuelQuery, _ []string) ([]
 	return nil, nil
 }
 
+func (f *nbFake) FuelSlugs(context.Context, []string) (map[string]string, error) {
+	return nil, nil
+}
+
 func (f *nbFake) FuelCoverage(context.Context, energy.FuelQuery, []string, time.Time) (energy.FuelCoverage, error) {
 	return energy.FuelCoverage{}, nil
 }

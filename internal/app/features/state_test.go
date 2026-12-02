@@ -9,6 +9,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 	"github.com/mavrovde/viafrei-api/internal/domain/weather"
 )
@@ -23,6 +24,10 @@ type statesFake struct {
 	english      map[string]string
 	enErr        error
 	askedEnglish int
+	towns        places.LandTownsRead
+	gotCapitals  []string
+	gotReach     float64
+	townReads    int
 }
 
 func (f *statesFake) StateEventsEnglish(_ context.Context, _ string, _ []string, _ time.Time) (map[string]string, string, error) {

@@ -33,6 +33,14 @@ type fuFake struct {
 	osmErr   error
 	osmFams  []string
 	osmLimit int
+	slugs    map[string]string
+	slugErr  error
+	slugIDs  [][]string
+}
+
+func (f *fuFake) FuelSlugs(_ context.Context, ids []string) (map[string]string, error) {
+	f.slugIDs = append(f.slugIDs, ids)
+	return f.slugs, f.slugErr
 }
 
 func (f *fuFake) OSMFuelNear(_ context.Context, _ energy.FuelQuery, fams []string, limit int) ([]energy.OSMFuelStation, error) {
@@ -69,7 +77,7 @@ func TestFuelStationsAreRankedGatedAndAttributed(t *testing.T) {
 		{ID: "a", DistanceM: 1, Open: "open", Hours: saturday, Family: "f1"},
 		{ID: "b", DistanceM: 2, Open: "closed", Hours: allDay, Family: "f1"},
 		{ID: "c", DistanceM: 3, Hours: allDay, Family: "f1"},
-	}}
+	}, slugs: map[string]string{"a": "tanke-a", "b": "tanke-b"}}
 	a, err := fuService(f).FuelStations(context.Background(), key("commercial", []access.Scope{"energy"}, "f1", "f2"), energy.FuelQuery{OpenNow: true, Limit: 1})
 	if err != nil {
 		t.Fatal(err)
@@ -77,6 +85,18 @@ func TestFuelStationsAreRankedGatedAndAttributed(t *testing.T) {
 	if !slices.Equal(f.gotFams, []string{"f1"}) || len(a.Items) != 1 || a.Items[0].ID != "b" || !a.HasMore || a.Matched != 2 ||
 		a.DroppedClosed != 1 || !a.Partial || !a.At.Equal(now) || !slices.Equal(names(a.Families), []string{"f1"}) {
 		t.Errorf("answer %+v", a)
+	}
+	// The page slugs are read for the stations kept alone.
+	if len(f.slugIDs) != 1 || !slices.Equal(f.slugIDs[0], []string{"b"}) || a.Items[0].Slug == nil || *a.Items[0].Slug != "tanke-b" {
+		t.Errorf("slugs %v %v", f.slugIDs, a.Items[0].Slug)
+	}
+	a, err = fuService(f).FuelStations(context.Background(), key("commercial", []access.Scope{"energy"}, "f1"), energy.FuelQuery{Limit: 3})
+	if err != nil || len(a.Items) != 3 || a.Items[2].ID != "c" || a.Items[2].Slug != nil || len(f.slugIDs) != 2 {
+		t.Errorf("a station without a slug: %+v %v", a.Items, err)
+	}
+	f.stations = nil
+	if _, err = fuService(f).FuelStations(context.Background(), key("commercial", []access.Scope{"energy"}, "f1"), energy.FuelQuery{Limit: 3}); err != nil || len(f.slugIDs) != 2 {
+		t.Errorf("none kept, slugs read: %v %v", f.slugIDs, err)
 	}
 }
 
@@ -91,6 +111,7 @@ func TestFuelStationsRefusals(t *testing.T) {
 		"register":   {&fuFake{fake: &fake{regErr: errStore}}, full, errStore},
 		"none":       {&fuFake{}, key("commercial", []access.Scope{"energy"}, "f2"), access.ErrNonePermitted},
 		"read":       {&fuFake{readErr: errStore}, full, errStore},
+		"slug read":  {&fuFake{stations: []energy.FuelStation{{ID: "s", Family: "f1"}}, slugErr: errStore}, full, errStore},
 		"post-check": {&fuFake{stations: []energy.FuelStation{{Family: "f2"}}}, full, features.ErrGateViolation},
 		"provenance": {&fuFake{fake: &fake{provErr: errStore}}, full, errStore},
 		"osm read":   {&fuFake{osmErr: errStore}, key("commercial", []access.Scope{"energy", "places"}, "f1", "o1"), errStore},

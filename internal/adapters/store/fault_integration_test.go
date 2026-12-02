@@ -312,6 +312,21 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 			_, err := s.StationSlugs(ctx, []transit.SlugAsk{{ID: station}, {ID: "1:none", Name: "Berlin Hbf", At: &berlin}}, every)
 			return err
 		},
+		// at an instant a planted warning holds a junction of the road, so
+		// the read reaches the road's junctions too
+		"Motorway warnings": func(ctx context.Context, s *store.Store) error {
+			at := time.Date(2026, 3, 29, 12, 0, 0, 0, time.UTC)
+			_, err := s.MotorwayWarnings(ctx, "A101", every, at, at.Add(12*time.Hour), 20)
+			return err
+		},
+		"Motorway road weather": func(ctx context.Context, s *store.Store) error {
+			_, err := s.MotorwayRoadWeather(ctx, "A101", every, now, now.Add(-time.Hour), now.Add(24*time.Hour), now.Add(-24*time.Hour))
+			return err
+		},
+		"Motorway timeline": func(ctx context.Context, s *store.Store) error {
+			_, err := s.Timeline(ctx, "A1", now.Add(-24*time.Hour), now)
+			return err
+		},
 		"Junctions": func(ctx context.Context, s *store.Store) error {
 			_, err := s.Junctions(ctx, places.NearbyQuery{At: berlin, RadiusM: 50000, Limit: 5}, every)
 			return err
@@ -452,6 +467,50 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 			}
 		})
 	}
+	// A road's junction Länder and towns read cold, for the junction
+	// register its situations are placed on: either failing fails the read.
+	for _, name := range []string{"api_road_junction_lands", "api_road_junction_towns"} {
+		t.Run("placing/"+name, func(t *testing.T) {
+			f.armNamed(name)
+			ctx, cancel := context.WithTimeout(context.Background(), testBound)
+			defer cancel()
+			_, err := st.SituationsOnRoad(ctx, roads.CorridorQuery{Road: "A101", Direction: roads.DirectionBoth, Filter: roads.Filter{MinSeverity: roads.SeverityInfo}, Limit: 5}, roads.Families{Roads: every}, now)
+			fired := f.hasFired()
+			f.arm(0)
+			if !fired || err == nil {
+				t.Errorf("%s failed (%v) and the read answered %v", name, fired, err)
+			}
+		})
+	}
+	// One situation read by its id fails when its row read fails.
+	t.Run("Situation", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(context.Background(), testBound)
+		defer cancel()
+		page, err := st.SituationsOnRoad(ctx, roads.CorridorQuery{Road: "A101", Direction: roads.DirectionBoth, Filter: roads.Filter{MinSeverity: roads.SeverityInfo}, Limit: 1}, roads.Families{Roads: every}, now)
+		if err != nil || len(page.Items) == 0 {
+			t.Fatalf("no situation: %v", err)
+		}
+		f.armNamed("api_situation")
+		_, err = st.Situation(ctx, page.Items[0].ID, every, time.Time{})
+		fired := f.hasFired()
+		f.arm(0)
+		if !fired || err == nil {
+			t.Errorf("api_situation failed (%v) and the read answered %v", fired, err)
+		}
+	})
+	// A road with no station along it reads whether the forecast is
+	// offered: that check failing fails the read.
+	t.Run("api_road_forecast_checked", func(t *testing.T) {
+		f.armNamed("api_road_forecast_checked")
+		ctx, cancel := context.WithTimeout(context.Background(), testBound)
+		defer cancel()
+		_, err := st.MotorwayRoadWeather(ctx, "A101", every, now, now.Add(-time.Hour), now.Add(24*time.Hour), now.Add(-24*time.Hour))
+		fired := f.hasFired()
+		f.arm(0)
+		if !fired || err == nil {
+			t.Errorf("api_road_forecast_checked failed (%v) and the read answered %v", fired, err)
+		}
+	})
 	t.Run("WarmRoads", func(t *testing.T) {
 		failEnds(t, st, f, "WarmRoads", func(ctx context.Context, s *store.Store) error { return s.WarmRoads(ctx) })
 	})

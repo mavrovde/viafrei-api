@@ -25,7 +25,33 @@ func TestListMotorwaysStatesARoadsJunctionsInNumberOrder(t *testing.T) {
 	if row["lamp"] != "amber" || len(exits) != 1 || exits[0].(map[string]any)["number"] != "12" {
 		t.Errorf("row %v", row)
 	}
-	if f.gotCat.Road != "A3" || f.gotCat.Limit != 200 {
+	if f.gotCat.Road != "A3" || f.gotCat.Limit != 200 || f.gotCat.WithExits {
+		t.Errorf("query %+v", f.gotCat)
+	}
+}
+
+func TestListMotorwaysWithExitsAsksEveryRoadsJunctions(t *testing.T) {
+	no := "1"
+	f := &fakeFeatures{motorways: features.MotorwaysAnswer{Motorways: []roads.Motorway{
+		{Road: "A1", Name: "A1", States: []string{}, Family: "autobahn", Lamp: roads.Lamp("green"),
+			Exits: []roads.Junction{{ID: "j-1", Number: &no, Name: "Heiligenhafen-Ost", Kind: "junction", Lat: 54.3, Lon: 11.0}}},
+		{Road: "A2", Name: "A2", States: []string{}, Family: "autobahn", Lamp: roads.Lamp("green"),
+			Exits: []roads.Junction{{ID: "j-2", Name: "Oberhausen", Kind: "interchange", Lat: 51.5, Lon: 6.9}}},
+	}}}
+	body := decode(t, do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/motorways?with_exits=true", bearer))
+	rows, _ := body["data"].([]any)
+	if len(rows) != 2 || !f.gotCat.WithExits || f.gotCat.Road != "" {
+		t.Fatalf("rows %v, query %+v", body, f.gotCat)
+	}
+	for i, name := range []string{"Heiligenhafen-Ost", "Oberhausen"} {
+		exits, _ := rows[i].(map[string]any)["exits"].([]any)
+		if len(exits) != 1 || exits[0].(map[string]any)["name"] != name {
+			t.Errorf("row %d: %v", i, rows[i])
+		}
+	}
+	// false is the list without exits asked.
+	decode(t, do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/motorways?with_exits=false", bearer))
+	if f.gotCat.WithExits {
 		t.Errorf("query %+v", f.gotCat)
 	}
 }

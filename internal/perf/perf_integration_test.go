@@ -303,6 +303,7 @@ func open(t *testing.T) *rig {
 	}
 	for _, id := range ids {
 		r.targets["overview"] = append(r.targets["overview"], "/v1/places/"+id+"/overview")
+		r.targets["neighbours"] = append(r.targets["neighbours"], "/v1/places/"+id+"/neighbours")
 	}
 	// The road reads: each motorway's conditions, the conditions near each
 	// junction, and each situation in force at the benchmark's instant.
@@ -365,6 +366,12 @@ func open(t *testing.T) *rig {
 		"/v1/states/", "/road-conditions?road_class=motorway")
 	list("motorway-parking", "select replace(road_ref, ' ', '') from contract.road where road_ref like 'A%' order by 1 limit 40",
 		"/v1/motorways/", "/parking-options")
+	list("state-facts", "select distinct region_code from contract.admin_region where region_level = 'state' order by 1 limit 40",
+		"/v1/states/", "/facts")
+	// The motorway page's reads beside its conditions, for each motorway.
+	for key, suffix := range map[string]string{"timeline": "/timeline", "motorway-weather": "/weather", "road-weather": "/road-weather", "crossings": "/crossings"} {
+		list(key, "select replace(road_ref, ' ', '') from contract.road where road_ref like 'A%' order by 1 limit 40", "/v1/motorways/", suffix)
+	}
 	list("motorways", "select v from (values ('?limit=20'), ('?state=01'), ('?road=A100')) t(v)", "/v1/motorways", "")
 	list("sources", "select v from (values (''), ('?domain=places'), ('?domain=roads')) t(v)", "/v1/sources", "")
 	list("watch", "select replace(road_ref, ' ', '') from contract.road where road_ref like 'A%' order by 1 limit 40",
@@ -541,7 +548,7 @@ func (r *rig) handler(t *testing.T, cached bool) http.Handler {
 		Config: &cfg, Build: buildinfo.Info{Version: "bench", Commit: "bench"}, ContractVersion: dbcontract.ContractVersion, Now: now,
 		Readiness: health.NewChecker(r.st, expected, cfg.Health.ReadyTimeout),
 		Auth:      keyAuth{r.key, r.own}, Sources: r.st, Versions: r.st, Statements: r.stats,
-		Features: features.New(features.Repositories{Register: r.st, Charging: r.st, Parking: r.st, Places: r.st, Resolver: r.st, Roads: r.st, Weather: r.st, Rules: r.st, Transit: r.st, Fuel: r.st, Hydrogen: r.st, Speed: r.st, Sharing: r.st, Addresses: r.st, Pois: r.st, Locations: r.st, Disruptions: r.st, Nearby: r.st, Lorry: r.st, Catalogue: r.st, National: r.st, Affected: r.st, Coverage: r.st, States: r.st, TrainBoards: r.st, Bays: r.st, Pages: r.st, Now: r.st}, wire.FeatureSettings(&cfg), now).WithRefreshes(r.refresh),
+		Features: features.New(features.Repositories{Register: r.st, Charging: r.st, Parking: r.st, Places: r.st, Resolver: r.st, Roads: r.st, Weather: r.st, Rules: r.st, Transit: r.st, Fuel: r.st, Hydrogen: r.st, Speed: r.st, Sharing: r.st, Addresses: r.st, Pois: r.st, Locations: r.st, Disruptions: r.st, Nearby: r.st, Lorry: r.st, Catalogue: r.st, National: r.st, Affected: r.st, Coverage: r.st, States: r.st, TrainBoards: r.st, Bays: r.st, Pages: r.st, Now: r.st, Motorways: r.st}, wire.FeatureSettings(&cfg), now).WithRefreshes(r.refresh),
 	}
 	h, err := httpapi.NewHandler(deps)
 	if err != nil {
@@ -631,6 +638,18 @@ func (r *rig) targetsOf(op string) []string {
 		return r.targets["states"]
 	case "listMotorwayParking":
 		return r.targets["motorway-parking"]
+	case "getMotorwayTimeline":
+		return r.targets["timeline"]
+	case "listMotorwayWeatherWarnings":
+		return r.targets["motorway-weather"]
+	case "listMotorwayRoadWeather":
+		return r.targets["road-weather"]
+	case "listMotorwayCrossings":
+		return r.targets["crossings"]
+	case "getStateFacts":
+		return r.targets["state-facts"]
+	case "listNeighbouringPlaces":
+		return r.targets["neighbours"]
 	case "listMotorways":
 		return r.targets["motorways"]
 	case "listSources":

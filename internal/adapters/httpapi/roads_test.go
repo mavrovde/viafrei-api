@@ -296,8 +296,45 @@ func TestRoadSituationAnswer(t *testing.T) {
 		t.Fatalf("status %d, asked %q: %s", w.Code, f.gotSitID, w.Body)
 	}
 	data, _ := decode(t, w)["data"].(map[string]any)
-	if data["id"] != "ev-01-0001" || data["delayMin"] != 25.0 || data["lengthM"] != 1200.0 {
+	if data["id"] != "ev-01-0001" || data["delayMin"] != 25.0 || data["lengthM"] != 1200.0 || data["jamEnd"] != nil {
 		t.Errorf("data %v", data)
+	}
+	km, side, place := 2.5, "past", "AS Nord"
+	f.situation.Items[0].JamEnd = &roads.JamEnd{Text: "2,5 km hinter AS Nord", Km: &km, Side: &side, Place: &place}
+	w = do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/road-situations/ev-01-0001", bearer)
+	data, _ = decode(t, w)["data"].(map[string]any)
+	if e, _ := data["jamEnd"].(map[string]any); e["text"] != "2,5 km hinter AS Nord" || e["km"] != 2.5 || e["side"] != "past" || e["place"] != "AS Nord" {
+		t.Errorf("jamEnd %v", data["jamEnd"])
+	}
+	if pos, _ := data["position"].(map[string]any); pos["fromKm"] != 41.3 || pos["junctionFrom"] != nil || pos["junctionTo"] != nil || data["town"] != nil {
+		t.Errorf("unplaced: %v %v", pos, data["town"])
+	}
+	// Placed with no chainage (an answer not about one road): a position all
+	// the same.
+	f.situation.Items[0].AtKm = nil
+	// Placed between an AK with its number and an AD with none, with a town;
+	// then an AS and a point of no type, with no town.
+	no, slug := "85", "koeln-05315000"
+	f.situation.Items[0].Place = roads.Placement{
+		From: &roads.RegisterJunction{Name: "Köln-Ost", No: &no, Type: "AK"},
+		To:   &roads.RegisterJunction{Name: "Heumar", Type: "AD"},
+		Town: &roads.Town{ID: "7", AGS: "05315000", Name: "Köln", Slug: &slug},
+	}
+	w = do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/road-situations/ev-01-0001", bearer)
+	data, _ = decode(t, w)["data"].(map[string]any)
+	pos, _ := data["position"].(map[string]any)
+	if pos["fromKm"] != nil || pos["junctionFrom"] != "Köln-Ost" || pos["junctionFromNumber"] != "85" || pos["junctionFromKind"] != "interchange" ||
+		pos["junctionTo"] != "Heumar" || pos["junctionToNumber"] != nil || pos["junctionToKind"] != "triangle" {
+		t.Errorf("position %v", pos)
+	}
+	if town, _ := data["town"].(map[string]any); town["id"] != "7" || town["name"] != "Köln" || town["slug"] != slug {
+		t.Errorf("town %v", data["town"])
+	}
+	f.situation.Items[0].Place = roads.Placement{From: &roads.RegisterJunction{Name: "Nord", Type: "AS"}, To: &roads.RegisterJunction{Name: "Ende"}}
+	w = do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/road-situations/ev-01-0001", bearer)
+	data, _ = decode(t, w)["data"].(map[string]any)
+	if pos, _ := data["position"].(map[string]any); pos["junctionFromKind"] != "junction" || pos["junctionToKind"] != "junction" || data["town"] != nil {
+		t.Errorf("an AS and a point: %v %v", pos, data["town"])
 	}
 }
 

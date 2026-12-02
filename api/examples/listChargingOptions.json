@@ -71,7 +71,9 @@
           "number": null,
           "postcode": null,
           "city": null
-        }
+        },
+        "sourceEnded": null,
+        "bay": null
       },
       {
         "id": "afir_alpha:cs-01-0002",
@@ -134,7 +136,9 @@
           "number": null,
           "postcode": null,
           "city": null
-        }
+        },
+        "sourceEnded": null,
+        "bay": null
       }
     ],
     "meta": {

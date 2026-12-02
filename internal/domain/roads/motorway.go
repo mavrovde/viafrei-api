@@ -750,7 +750,27 @@ var (
 )
 
 func jamEndOf(d any) *JamEnd {
-	for _, l := range plainLines(d) {
+	return jamEndIn(plainLines(d))
+}
+
+// JamEndOf is where a jam ends, as the lines of its description (a
+// situation's description, one line a row) word it; nil when none does.
+func JamEndOf(description *string) *JamEnd {
+	if description == nil {
+		return nil
+	}
+	out := []string{}
+	for _, l := range strings.Split(*description, "\n") {
+		out = append(out, jsTrim(spacesRE.ReplaceAllString(l, " ")))
+	}
+	return jamEndIn(out)
+}
+
+// jamEndIn is where a jam ends, from its plain description lines: the first
+// place of a line's "zwischen X und Y", read apart where it says how far
+// past or before a place, or names a bare place.
+func jamEndIn(lines []string) *JamEnd {
+	for _, l := range lines {
 		m := endRE.FindStringSubmatch(l)
 		if m == nil {
 			continue

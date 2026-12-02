@@ -50,4 +50,9 @@ type RoadHour struct {
 	// the road-surface temperature; nil when not given.
 	Class        *int
 	SurfaceTempC *float64
+	// AirTempC is the forecast air temperature, and RainMm and SnowMm the
+	// liquid and the snow precipitation of the hour (kg/m², as issued);
+	// nil when not given or not read (the motorway's road weather reads
+	// them, the forecast at a position does not).
+	AirTempC, RainMm, SnowMm *float64
 }

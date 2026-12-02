@@ -1,0 +1,260 @@
+{
+  "title": "Today's jams on a motorway, hour by hour",
+  "request": "/v1/motorways/A101/timeline",
+  "attribution": "Today's hours come from the road operator's family of the roads domain, when the key is entitled to it. Every answer lists each source family that contributed in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+  "key": {
+    "useClass": "consumer",
+    "scopes": [
+      "roads"
+    ],
+    "sources": [
+      "autobahn"
+    ],
+    "audience": "own"
+  },
+  "status": 200,
+  "response": {
+    "data": {
+      "road": "A101",
+      "day": "2026-03-30",
+      "hours": [
+        {
+          "hour": 0,
+          "start": "2026-03-29T22:00:00Z",
+          "reached": true,
+          "observed": false,
+          "jams": 0,
+          "items": []
+        },
+        {
+          "hour": 1,
+          "start": "2026-03-29T23:00:00Z",
+          "reached": true,
+          "observed": false,
+          "jams": 0,
+          "items": []
+        },
+        {
+          "hour": 2,
+          "start": "2026-03-30T00:00:00Z",
+          "reached": true,
+          "observed": false,
+          "jams": 0,
+          "items": []
+        },
+        {
+          "hour": 3,
+          "start": "2026-03-30T01:00:00Z",
+          "reached": false,
+          "observed": false,
+          "jams": 0,
+          "items": []
+        },
+        {
+          "hour": 4,
+          "start": "2026-03-30T02:00:00Z",
+          "reached": false,
+          "observed": false,
+          "jams": 0,
+          "items": []
+        },
+        {
+          "hour": 5,
+          "start": "2026-03-30T03:00:00Z",
+          "reached": false,
+          "observed": false,
+          "jams": 0,
+          "items": []
+        },
+        {
+          "hour": 6,
+          "start": "2026-03-30T04:00:00Z",
+          "reached": false,
+          "observed": false,
+          "jams": 0,
+          "items": []
+        },
+        {
+          "hour": 7,
+          "start": "2026-03-30T05:00:00Z",
+          "reached": false,
+          "observed": false,
+          "jams": 0,
+          "items": []
+        },
+        {
+          "hour": 8,
+          "start": "2026-03-30T06:00:00Z",
+          "reached": false,
+          "observed": false,
+          "jams": 0,
+          "items": []
+        },
+        {
+          "hour": 9,
+          "start": "2026-03-30T07:00:00Z",
+          "reached": false,
+          "observed": false,
+          "jams": 0,
+          "items": []
+        },
+        {
+          "hour": 10,
+          "start": "2026-03-30T08:00:00Z",
+          "reached": false,
+          "observed": false,
+          "jams": 0,
+          "items": []
+        },
+        {
+          "hour": 11,
+          "start": "2026-03-30T09:00:00Z",
+          "reached": false,
+          "observed": false,
+          "jams": 0,
+          "items": []
+        },
+        {
+          "hour": 12,
+          "start": "2026-03-30T10:00:00Z",
+          "reached": false,
+          "observed": false,
+          "jams": 0,
+          "items": []
+        },
+        {
+          "hour": 13,
+          "start": "2026-03-30T11:00:00Z",
+          "reached": false,
+          "observed": false,
+          "jams": 0,
+          "items": []
+        },
+        {
+          "hour": 14,
+          "start": "2026-03-30T12:00:00Z",
+          "reached": false,
+          "observed": false,
+          "jams": 0,
+          "items": []
+        },
+        {
+          "hour": 15,
+          "start": "2026-03-30T13:00:00Z",
+          "reached": false,
+          "observed": false,
+          "jams": 0,
+          "items": []
+        },
+        {
+          "hour": 16,
+          "start": "2026-03-30T14:00:00Z",
+          "reached": false,
+          "observed": false,
+          "jams": 0,
+          "items": []
+        },
+        {
+          "hour": 17,
+          "start": "2026-03-30T15:00:00Z",
+          "reached": false,
+          "observed": false,
+          "jams": 0,
+          "items": []
+        },
+        {
+          "hour": 18,
+          "start": "2026-03-30T16:00:00Z",
+          "reached": false,
+          "observed": false,
+          "jams": 0,
+          "items": []
+        },
+        {
+          "hour": 19,
+          "start": "2026-03-30T17:00:00Z",
+          "reached": false,
+          "observed": false,
+          "jams": 0,
+          "items": []
+        },
+        {
+          "hour": 20,
+          "start": "2026-03-30T18:00:00Z",
+          "reached": false,
+          "observed": false,
+          "jams": 0,
+          "items": []
+        },
+        {
+          "hour": 21,
+          "start": "2026-03-30T19:00:00Z",
+          "reached": false,
+          "observed": false,
+          "jams": 0,
+          "items": []
+        },
+        {
+          "hour": 22,
+          "start": "2026-03-30T20:00:00Z",
+          "reached": false,
+          "observed": false,
+          "jams": 0,
+          "items": []
+        },
+        {
+          "hour": 23,
+          "start": "2026-03-30T21:00:00Z",
+          "reached": false,
+          "observed": false,
+          "jams": 0,
+          "items": []
+        }
+      ]
+    },
+    "meta": {
+      "requestId": "example-request-0001",
+      "generatedAt": "2026-03-30T00:00:00Z",
+      "language": "en",
+      "asOf": "2026-03-29T23:59:00Z",
+      "freshness": [
+        {
+          "family": "autobahn",
+          "dataAsOf": "2026-03-29T23:59:00Z",
+          "ageS": 60,
+          "staleAfterS": 180,
+          "stale": false,
+          "lastCheckedAt": "2026-03-29T23:59:00Z"
+        }
+      ],
+      "attribution": [
+        {
+          "family": "autobahn",
+          "domain": "roads",
+          "publisher": "Verkehrsdaten: Autobahn GmbH des Bundes",
+          "text": "Verkehrsdaten: Autobahn GmbH des Bundes",
+          "licence": "open data (Autobahn GmbH)",
+          "licenceUrl": "https://verkehr.autobahn.de",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://verkehr.autobahn.de",
+          "sourceUrl": "https://verkehr.autobahn.de"
+        }
+      ],
+      "notes": {
+        "condition": [],
+        "purpose": []
+      },
+      "notesByFamily": {},
+      "warnings": [
+        {
+          "code": "partial",
+          "detail": "A source family that could answer was withheld under the key's licence terms."
+        }
+      ]
+    },
+    "links": {
+      "self": "https://api.viafrei.de/v1/motorways/A101/timeline"
+    }
+  }
+}

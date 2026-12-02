@@ -240,7 +240,8 @@ type Situation struct {
 	Road      *string
 	Class     Class
 	Direction Direction
-	// Towards is the signed destination of the carriageway, as published.
+	// Towards is the signed destination of the carriageway, as published
+	// (the road operator's from its subtitle, OperatorTowards).
 	Towards  *string
 	Location *geo.Point
 	From     time.Time
@@ -268,6 +269,12 @@ type Situation struct {
 	// DistanceM is the distance from an asked position; nil when the
 	// question asked for none.
 	DistanceM *int
+	// JamEnd is, for a jam, where it ends as its description words it
+	// (JamEndOf); nil for any other kind or when no line says it.
+	JamEnd *JamEnd
+	// Place is where it lies on its motorway's junction register
+	// (PlaceSituation); not placed when it lies on none.
+	Place Placement
 }
 
 // Lamp sums up the situations of a road or an area: the platform's motorway

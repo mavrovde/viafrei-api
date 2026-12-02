@@ -25,6 +25,8 @@ type roadShape struct {
 	states   []string
 	line     *string
 	ends     *roads.Ends
+	// register is the road's junction register, its towns not read.
+	register roads.Register
 }
 
 // roadSnapshot is the last read of every road's shape and when it was read.
@@ -89,10 +91,11 @@ left join lateral contract_road_shape(r.road) l(line, length_km, states) on true
 order by r.road`)
 
 // roadPoints reads every point of the LCL's German motorways, by road and
-// code: what the order of each road is walked from (roads.RoadOrder).
+// code, with its junction number: what the order of each road is walked
+// from (roads.RoadOrder) and its register built from (roads.RegisterOf).
 var roadPoints = named("api_road_points", `
 select t.road_number, t.lcd, t.tcd, t.stcd, coalesce(t.name, ''), coalesce(t.pos_off_lcd, 0),
-       st_y(t.geom::geometry), st_x(t.geom::geometry)
+       st_y(t.geom::geometry), st_x(t.geom::geometry), t.junction_no
 from tmc_locations t
 where t.cid = 58 and t.tabcd = 1 and t.road_number ~ '^A[1-9][0-9]{0,2}$' and t.geom is not null
 order by 1, 2`)
@@ -106,6 +109,24 @@ from tmc_locations t
 where t.cid = 58 and t.tabcd = 1 and t.tcd = 1 and t.road_number ~ '^A[1-9][0-9]{0,2}$'
   and t.geom is not null and t.name is not null and t.road_number = (select $1::text)
 order by 1`, "text")
+
+// roadJunctionTowns reads the town of each of the LCL's German motorway
+// points with a name of the road $1 that has one, as the platform's
+// motorway register names it: the nearest open, keyed BKG Gemeinde of $3
+// people or more within $2 metres, with its id, key, name and place slug
+// (null when it has none); by location code.
+var roadJunctionTowns = named("api_road_junction_towns", `
+select t.lcd, w.id::text, w.admin_code, w.name, (select s.slug from place_slugs s where s.ags = w.admin_code)
+from tmc_locations t
+join lateral (
+  select g.id, g.admin_code, g.name from gazetteer_places g
+  where `+keyedGemeinde+` and g.geom is not null and g.population >= (select $3::int4)
+    and st_dwithin(g.geom, t.geom, (select $2::float8))
+  order by g.geom <-> t.geom
+  limit 1) w on true
+where t.cid = 58 and t.tabcd = 1 and t.tcd = 1 and t.road_number ~ '^A[1-9][0-9]{0,2}$'
+  and t.geom is not null and t.name is not null and t.road_number = (select $1::text)
+order by 1`, "text", "float8", "int4")
 
 // readRoadShapes reads every road's shape, whatever a key may read: each
 // read that uses a shape applies its own row rule to the road.
@@ -129,14 +150,16 @@ func (s *Store) readRoadShapes(ctx context.Context) ([]roadShape, error) {
 			road string
 			p    roads.LCLPoint
 		)
-		if _, err := pgx.ForEachRow(rows, []any{&road, &p.Code, &p.Type, &p.Subtype, &p.Name, &p.Next, &p.Lat, &p.Lon}, func() error {
+		if _, err := pgx.ForEachRow(rows, []any{&road, &p.Code, &p.Type, &p.Subtype, &p.Name, &p.Next, &p.Lat, &p.Lon, &p.No}, func() error {
 			points[road] = append(points[road], p)
+			p.No = nil
 			return nil
 		}); err != nil {
 			return nil, err
 		}
 		for i := range shapes {
 			shapes[i].ends = roads.EndsOf(points[shapes[i].ref])
+			shapes[i].register = roads.RegisterOf(points[shapes[i].ref])
 		}
 		return shapes, nil
 	})
@@ -147,6 +170,9 @@ func (s *Store) readRoadShapes(ctx context.Context) ([]roadShape, error) {
 type roadLands struct {
 	byJunction map[string]*string
 	states     []string
+	// towns are the towns of the junctions by location code; a junction
+	// near none has none.
+	towns map[int]*roads.Town
 }
 
 // junctionLands is the last background read of every road's junction Länder
@@ -220,24 +246,43 @@ func (s *Store) readRoadsAndLands(ctx context.Context) error {
 // readRoadLands reads the Land of every junction of road, whatever a key
 // may read: the reads that use them apply their own row rule.
 func (s *Store) readRoadLands(ctx context.Context, road string) (roadLands, error) {
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (roadLands, error) {
+		return roadLandsIn(ctx, tx, road)
+	})
+}
+
+// roadLandsIn reads the Land and the town of every junction of road in tx.
+func roadLandsIn(ctx context.Context, tx pgx.Tx, road string) (roadLands, error) {
 	type land struct {
 		id    string
 		state *string
 	}
-	ls, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]land, error) {
-		rows, _ := run(ctx, tx, roadJunctionLands, road)
-		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (land, error) {
-			var v land
-			err := r.Scan(&v.id, &v.state)
-			return v, err
-		})
+	rows, _ := run(ctx, tx, roadJunctionLands, road)
+	ls, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (land, error) {
+		var v land
+		err := r.Scan(&v.id, &v.state)
+		return v, err
 	})
-	out := roadLands{byJunction: make(map[string]*string, len(ls)), states: []string{}}
+	if err != nil {
+		return roadLands{}, err
+	}
+	out := roadLands{byJunction: make(map[string]*string, len(ls)), states: []string{}, towns: map[int]*roads.Town{}}
 	for _, l := range ls {
 		out.byJunction[l.id] = l.state
 		if l.state != nil && !slices.Contains(out.states, *l.state) {
 			out.states = append(out.states, *l.state)
 		}
 	}
+	var (
+		code int
+		t    roads.Town
+	)
+	rows, _ = run(ctx, tx, roadJunctionTowns, road, float64(roads.JunctionTownM), roads.JunctionTownMinPopulation)
+	_, err = pgx.ForEachRow(rows, []any{&code, &t.ID, &t.AGS, &t.Name, &t.Slug}, func() error {
+		town := t
+		out.towns[code] = &town
+		t.Slug = nil
+		return nil
+	})
 	return out, err
 }

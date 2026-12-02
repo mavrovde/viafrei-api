@@ -193,6 +193,68 @@ union all select '{}'::text[], ` + platformlessFamilies + ` union all select arr
 	"api_state_motorways": casesOf(`select f.f, v.t, l.l from (values ('{autobahn}'::text[]), ('{}'::text[])) f(f),
   (values (now()), (now() - interval '1 day')) v(t), (values ('de'), ('09'), ('11')) l(l)`),
 	"api_road_points": func(*testing.T, context.Context, *pgx.Conn) [][]any { return [][]any{{}} },
+	// a road with junctions at the register's reach and floor, one with a
+	// floor of none, and a road the list does not hold
+	"api_road_junction_towns": casesOf(`select 'A101', 10000::float8, 10000 union all select 'A101', 10000::float8, 0 union all select 'A999', 10000::float8, 10000`),
+	// around a town (by its slug's id and as a stop), floors, reaches and
+	// limits, and nowhere
+	"api_place_neighbours": casesOf(`select x.lon, 47.5::float8, i.i, p.p, r.r, l.l from (values (8.0::float8), (0::float8)) x(lon),
+  (values ((select g.id::text from gazetteer_places g where g.admin_code = '08998001' limit 1)), ('1:de:08:1'), ('')) i(i),
+  (values (20000), (0)) p(p), (values (60000::float8), (5000::float8)) r(r), (values (7), (1)) l(l)`),
+	// the towns' motorways: towns of each class, none, a key of none
+	"api_places_motorways": casesOf(`select a.a, 100000, 20000, 15000::float8, 8000::float8, 3000::float8 from (values ('{08998002,08998003}'::text[]), ('{08998004}'::text[]), ('{}'::text[]), ('{99999999}'::text[])) a(a)`),
+	// two chargers among the bays and one far, one far alone; now and later;
+	// the bays' family and none (chargingBaysCases)
+	"api_charging_bays": chargingBaysCases,
+	// sources of bodies, of none and unknown, one alone, none
+	"api_charging_last_bodies": casesOf(`select '{ended_alpha,ended_beta,never_read}'::text[] union all select '{ended_alpha}' union all select '{}'`),
+	// the slugs of stations of a slug and of none, no station, an unknown id
+	"api_fuel_slugs": casesOf(`select array(select f.id from fuel_stations f order by f.id limit 5) union all select '{}'::text[] union all select '{no-such-station}'::text[]`),
+	// a Land's ten largest with its capitals, one, a Land of no town, none
+	"api_land_towns": casesOf(`select '16', 10, '{16051000,16999011}'::text[] union all select '16', 1, '{}' union all select '99', 10, '{}' union all select '16', 0, '{}'`),
+	// the Land's towns at the seed's time and now, the operator and none,
+	// another Land, no town, and a reach of none
+	"api_land_town_situations": casesOf(`select f.f, v.t, l.l, a.a, m.m from (values ('2102-01-01T00:10:00Z'::timestamptz), (now())) v(t),
+  (values ('{autobahn}'::text[]), ('{}'::text[])) f(f), (values ('16'), ('15')) l(l),
+  (values ('{16999001,16999002}'::text[]), ('{}'::text[])) a(a), (values (20000::float8), (0::float8)) m(m)`),
+	// every road of the list, one road, a road the list does not hold, and none
+	"api_motorway_exits_every":      casesOf(`select '{A101,A102,A103,A104,A105}'::text[] union all select '{A101}' union all select '{A999}' union all select '{}'`),
+	"api_motorway_exits_every_warm": casesOf(`select '{A101,A102,A103,A104,A105}'::text[] union all select '{A101}' union all select '{A999}' union all select '{}'`),
+	// a road with interchanges (named, unnamed), one meeting no motorway,
+	// a road the list does not hold, and a reach of none
+	"api_motorway_crossings": casesOf(`select 'A97', 3000::float8, 200::float8 union all select 'A96', 3000::float8, 200::float8
+union all select 'A94', 3000::float8, 200::float8 union all select 'A999', 3000::float8, 200::float8 union all select 'A97', 0::float8, 0::float8`),
+	// the A96's and the A97's points of Kreuz Neun at the seed's time and
+	// now, every family and none, no point, and a reach of none
+	"api_crossing_lamp_messages": casesOf(`select f.f, v.t, q.r, q.c, m.m from (values ('2102-01-01T00:10:00Z'::timestamptz), (now())) v(t),
+  (select (` + platformlessFamilies + ` || '{autobahn}') f union all select '{}'::text[]) f,
+  (values ('{A96,A97}'::text[], '{960001,970002}'::text[]), ('{}'::text[], '{}'::text[])) q(r, c), (values (15000::float8), (0::float8)) m(m)`),
+	"api_crossing_lamp_warnings": casesOf(`select f.f, v.t, q.r, q.c, m.m from (values ('2102-01-01T00:10:00Z'::timestamptz), (now())) v(t),
+  (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
+  (values ('{A96,A97}'::text[], '{960001,970002}'::text[]), ('{}'::text[], '{}'::text[])) q(r, c), (values (15000::float8), (0::float8)) m(m)`),
+	// a day of a road's hourly ledger, a road with none, and an empty window
+	"api_motorway_timeline": casesOf(`select 'A98', now() - interval '1 day', now() union all select 'A97', now() - interval '1 day', now()
+union all select 'A98', now(), now() - interval '1 day'`),
+	// the road a planted warning holds a junction of, at its time and now;
+	// another road; one of no family
+	"api_motorway_warnings": casesOf(`select ` + platformlessFamilies + `, x.at, x.road, x.at + interval '12 hours', 20
+  from (values ('2026-03-29 12:00Z'::timestamptz, 'A101'), (now(), 'A101'), ('2026-03-29 12:00Z'::timestamptz, 'A102')) x(at, road)
+union all select '{}'::text[], '2026-03-29 12:00Z'::timestamptz, 'A101', '2026-03-30 00:00Z'::timestamptz, 20`),
+	// the forecast checked, unchecked, of no family, its run along the road
+	// too old, and a road with no station
+	"api_road_forecast_checked": casesOf(`select x.f, x.at, x.road, 1000::float8, 60, x.oldest
+  from (values (array['dwd_road_catalogue', 'dwd_road_forecast'], '2103-01-01 00:00Z'::timestamptz, 'A98', '2102-12-31 00:00Z'::timestamptz),
+               (array['dwd_road_catalogue', 'dwd_road_forecast'], '2103-01-01 00:06Z'::timestamptz, 'A98', '2102-12-31 00:00Z'::timestamptz),
+               (array['dwd_road_catalogue'], '2103-01-01 00:00Z'::timestamptz, 'A98', '2102-12-31 00:00Z'::timestamptz),
+               (array['dwd_road_catalogue', 'dwd_road_forecast'], '2103-01-01 00:00Z'::timestamptz, 'A98', '2103-01-01 00:00Z'::timestamptz),
+               (array['dwd_road_catalogue', 'dwd_road_forecast'], '2103-01-01 00:00Z'::timestamptz, 'A97', '2103-01-01 00:00Z'::timestamptz)) x(f, at, road, oldest)`),
+	// the planted stations' road at their time, the forecast unchecked, of
+	// no family, and another road
+	"api_motorway_road_weather": casesOf(`select x.f, x.road, 1000::float8, 60, x.at - interval '1 hour', x.at + interval '24 hours', x.at
+  from (values (array['dwd_road_catalogue', 'dwd_road_forecast'], 'A98', '2103-01-01 00:00Z'::timestamptz),
+               (array['dwd_road_catalogue', 'dwd_road_forecast'], 'A98', now()),
+               ('{}'::text[], 'A98', '2103-01-01 00:00Z'::timestamptz),
+               (array['dwd_road_catalogue', 'dwd_road_forecast'], 'A97', '2103-01-01 00:00Z'::timestamptz)) x(f, road, at)`),
 }
 
 // platformlessJamPoints are the jam cities' points and keys, as the jam
@@ -240,6 +302,27 @@ var platformlessDatabase = map[string]func(t *testing.T) string{
 		`insert into public.gazetteer_places (kind, name, name_norm, source_id, external_id, admin_code, geom)
 	 values ('city', 'Testmünchen', 'testmuenchen', 'bkg_gvisys', 'n-09162000', '09162000', vf_test.point(null))`,
 		`insert into place_slugs (ags, slug, name) values ('09162000', 'testmuenchen-now', 'Testmünchen') on conflict do nothing`),
+	// The interchanges, situations and warnings
+	// TestMotorwayCrossingsAreTheInterchangesOfTheRoad plants.
+	// The EV bays of TestTheEVBaysBesideChargersAreTalliedAtTheNearest.
+	"api_charging_bays": platformlessCopy(chargingBaysSeed...),
+	// The runs of TestAnEndedSourceLastPublishedAtItsNewestBody.
+	"api_charging_last_bodies": platformlessCopy(lastBodiesSeed...),
+	// Page slugs of three filling stations, as TestFuelPricesAreTheNewestConfirmation plants one.
+	"api_fuel_slugs": platformlessCopy(`insert into public.energy_page_slugs (kind, source_feed, item_id, slug, assigned_at)
+	 select 'fuel', '', x.id, 'tanke-' || x.n, now() from (select f.id, row_number() over (order by f.id) n from public.fuel_stations f order by f.id limit 3) x
+	 on conflict do nothing`),
+	"api_motorway_crossings":     platformlessCopy(crossingsSeed...),
+	"api_crossing_lamp_messages": platformlessCopy(crossingsSeed...),
+	"api_crossing_lamp_warnings": platformlessCopy(crossingsSeed...),
+	// The towns and junctions TestTheTownsAroundAPlaceAreAlongTheirNearestJunctions plants.
+	"api_place_neighbours": platformlessCopy(neighboursSeed...),
+	"api_places_motorways": platformlessCopy(neighboursSeed...),
+	// The towns and situations TestALandListsItsLargestTownsWithTheOperatorsSituations plants.
+	"api_land_towns":           platformlessCopy(landSeed...),
+	"api_land_town_situations": platformlessCopy(landSeed...),
+	// The towns TestSituationsArePlacedOnTheJunctionRegister plants.
+	"api_road_junction_towns": platformlessCopy(junctionTownsSeed...),
 	// The motorway situations TestALandCountsItsMotorwaysAndNamesEachSituationsLand plants.
 	"api_state_motorways": platformlessCopy(motorwaySeed[:3]...),
 	// The fixture's register stations carry no point: each takes its stop's.
@@ -249,6 +332,12 @@ var platformlessDatabase = map[string]func(t *testing.T) string{
 	"api_motorway_summary": platformlessCopy(`insert into public.motorway_summary (road, refreshed_at, read_at, tick, closures, jams, warnings, roadworks, worst, sources)
 values ('A1', now(), now() - interval '1 minute', now() - interval '1 minute', 12, 1, 0, 79, '{"kind": "warning", "delay_s": 1080}', '{autobahn}'),
        ('A100', now(), now() - interval '1 minute', now() - interval '1 minute', 3, 0, 2, 5, '{"kind": "closure"}', '{autobahn}')`),
+	// a road's hours, as TestTheTimelineReadsTodaysHoursOfTheRoad plants them
+	"api_motorway_road_weather": platformlessCopy(roadWeatherSeed...),
+	"api_road_forecast_checked": platformlessCopy(roadWeatherSeed...),
+	"api_motorway_timeline": platformlessCopy(`insert into public.autobahn_jam_hours (hour_start, road, jam_titles, jam_subtitles)
+select date_trunc('hour', now()) - make_interval(hours => h), 'A98', array['A98 | Stau'], array['']
+from generate_series(0, 23) h`),
 	"api_location_land_area": func(t *testing.T) string {
 		_, pdb := private(t, landArea(areaNames[0], 990101, -19.5, 74.5))
 		return pdb.ReaderURL
@@ -353,4 +442,18 @@ func TestThePlatformlessStatementsSettleAndAnswerAsEitherPlan(t *testing.T) {
 			t.Errorf("platformlessNoRows names %s, no platformless statement", name)
 		}
 	}
+}
+
+// chargingBaysCases are the plan cases of api_charging_bays: its float
+// arrays are bound as such, which casesOf's text arrays are not.
+func chargingBaysCases(*testing.T, context.Context, *pgx.Conn) [][]any {
+	var out [][]any
+	for _, at := range [][2][]float64{{{7.0, 7.0003, 8.0}, {50, 50, 50}}, {{8.0}, {50}}} {
+		for _, t := range []time.Time{time.Now(), time.Now().Add(4 * time.Hour)} {
+			for _, f := range [][]string{{"dortmund_parksensoren_bays"}, {}} {
+				out = append(out, []any{at[0], at[1], 25.0, t, 10800, f})
+			}
+		}
+	}
+	return out
 }

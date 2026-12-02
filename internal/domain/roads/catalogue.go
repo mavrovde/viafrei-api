@@ -8,6 +8,9 @@ type CatalogueQuery struct {
 	State string
 	Road  string
 	Limit int
+	// WithExits asks every motorway listed with its junctions, as one road
+	// asked alone carries them.
+	WithExits bool
 	// SummaryFresh is how old the motorway summary may be and still count
 	// a motorway's situations now; 0 counts none.
 	SummaryFresh time.Duration
@@ -37,7 +40,8 @@ type Motorway struct {
 	// WorstDelayS the longest delay a jam on it states, nil when none does.
 	Counts      *SituationCounts
 	WorstDelayS *int
-	// Exits are its junctions in number order, when one road was asked for.
+	// Exits are its junctions in number order, when one road was asked for
+	// or every road's (WithExits).
 	Exits []Junction
 	// Lamp is its motorway Ampel now, as its own conditions answer states
 	// it (LampOf over every situation on it and the warnings it crosses).

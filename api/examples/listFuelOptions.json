@@ -36,7 +36,9 @@
             "current": true
           }
         ],
-        "sourceFamily": "tankerkoenig_gamma"
+        "sourceFamily": "tankerkoenig_gamma",
+        "address": null,
+        "slug": null
       }
     ],
     "osmWithoutPrice": [],

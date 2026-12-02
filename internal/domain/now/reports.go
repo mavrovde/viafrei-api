@@ -733,3 +733,10 @@ func NearOf(asked []Event, rows []NearRow) PlacesNear {
 	}
 	return p
 }
+
+// TitleSection is the stretch a road operator's title names after its pipe
+// ("A565 | Bonn-Tannenbusch - Bonn-Endenich"), as titlePartsOf reads it;
+// nil when it names none.
+func TitleSection(road *string, title string) *string {
+	return titlePartsOf(road, title).Section
+}

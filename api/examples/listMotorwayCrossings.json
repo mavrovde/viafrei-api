@@ -1,0 +1,133 @@
+{
+  "title": "Where a motorway meets other motorways, each with its lamp at its own point",
+  "request": "/v1/motorways/A101/crossings",
+  "attribution": "The interchanges are read from the location-code list (BASt), credited when one is listed; each meeting motorway's lamp reads the roads families and weather warnings the key is entitled to, credited when a lamp is judged. Every answer lists each source family that contributed in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+  "key": {
+    "useClass": "commercial",
+    "scopes": [
+      "roads",
+      "weather"
+    ],
+    "sources": [
+      "roads_alpha",
+      "dwd_eta",
+      "bast_lcl"
+    ]
+  },
+  "status": 200,
+  "response": {
+    "data": [
+      {
+        "junction": {
+          "id": "58:1:1003",
+          "number": "3",
+          "name": "Gautminwerder",
+          "kind": "triangle",
+          "state": "10",
+          "lat": 52.566873,
+          "lon": 8.310296
+        },
+        "km": 0,
+        "roads": [
+          {
+            "road": "A102",
+            "junction": {
+              "id": "58:1:990901",
+              "number": null,
+              "name": "Gautminwerder",
+              "kind": "triangle",
+              "state": "10",
+              "lat": 52.566873,
+              "lon": 8.315796
+            },
+            "lamp": "amber"
+          }
+        ]
+      }
+    ],
+    "meta": {
+      "requestId": "example-request-0001",
+      "generatedAt": "2026-03-30T00:00:00Z",
+      "language": "en",
+      "asOf": "2026-03-29T23:57:30Z",
+      "freshness": [
+        {
+          "family": "bast_lcl",
+          "dataAsOf": null,
+          "ageS": null,
+          "staleAfterS": 9007199254740991,
+          "stale": false,
+          "lastCheckedAt": null
+        },
+        {
+          "family": "dwd_eta",
+          "dataAsOf": "2026-03-29T23:57:30Z",
+          "ageS": 150,
+          "staleAfterS": 900,
+          "stale": false,
+          "lastCheckedAt": "2026-03-29T23:57:30Z"
+        },
+        {
+          "family": "roads_alpha",
+          "dataAsOf": "2026-03-29T23:57:30Z",
+          "ageS": 150,
+          "staleAfterS": 900,
+          "stale": false,
+          "lastCheckedAt": "2026-03-29T23:57:30Z"
+        }
+      ],
+      "attribution": [
+        {
+          "family": "bast_lcl",
+          "domain": "roads",
+          "publisher": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+          "text": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+          "licence": "CC BY 4.0",
+          "licenceUrl": "https://licences.example/cc-by-4-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+          "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+        },
+        {
+          "family": "dwd_eta",
+          "domain": "weather",
+          "publisher": "Golmil Datenwerk",
+          "text": "Synthetic data from family eta, licence dl-de/by-2-0.",
+          "licence": "dl-de/by-2-0",
+          "licenceUrl": "https://licences.example/dl-de-by-2-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://eta.example/terms/dwd_eta",
+          "sourceUrl": "https://eta.example/terms/dwd_eta"
+        },
+        {
+          "family": "roads_alpha",
+          "domain": "roads",
+          "publisher": "Nimbruß Datenwerk",
+          "text": "Synthetic data from family alpha, licence CC BY 4.0.",
+          "licence": "CC BY 4.0",
+          "licenceUrl": "https://licences.example/cc-by-4-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://alpha.example/terms/roads_alpha",
+          "sourceUrl": "https://alpha.example/terms/roads_alpha"
+        }
+      ],
+      "notes": {
+        "condition": [],
+        "purpose": []
+      },
+      "notesByFamily": {},
+      "warnings": [
+        {
+          "code": "partial",
+          "detail": "A source family that could answer was withheld under the key's licence terms."
+        }
+      ]
+    },
+    "links": {
+      "self": "https://api.viafrei.de/v1/motorways/A101/crossings"
+    }
+  }
+}

@@ -89,6 +89,22 @@ func (laterFeatures) Motorways(context.Context, access.Record, roads.CatalogueQu
 	return features.MotorwaysAnswer{}, nil
 }
 
+func (laterFeatures) MotorwayRoadWeather(context.Context, access.Record, string) (features.MotorwayRoadWeatherAnswer, error) {
+	return features.MotorwayRoadWeatherAnswer{}, nil
+}
+
+func (laterFeatures) MotorwayCrossings(context.Context, access.Record, string) (features.CrossingsAnswer, error) {
+	return features.CrossingsAnswer{}, nil
+}
+
+func (laterFeatures) MotorwayWeather(context.Context, access.Record, string) (features.MotorwayWeatherAnswer, error) {
+	return features.MotorwayWeatherAnswer{}, nil
+}
+
+func (laterFeatures) MotorwayTimeline(context.Context, access.Record, string) (features.TimelineAnswer, error) {
+	return features.TimelineAnswer{}, nil
+}
+
 func (laterFeatures) FuelStation(context.Context, access.Record, string, time.Duration) (energy.FuelStationPage, features.Answer[struct{}], error) {
 	return energy.FuelStationPage{}, features.Answer[struct{}]{}, nil
 }
@@ -123,6 +139,14 @@ func (laterFeatures) WeatherCell(context.Context, access.Record, string, *geo.Po
 
 func (laterFeatures) StateWarnings(context.Context, access.Record, string) ([]weather.StateWarning, features.Answer[struct{}], error) {
 	return nil, features.Answer[struct{}]{}, nil
+}
+
+func (laterFeatures) PlaceNeighbours(context.Context, access.Record, string, roads.NeighboursQuery) (features.NeighboursAnswer, error) {
+	return features.NeighboursAnswer{}, nil
+}
+
+func (laterFeatures) StateFacts(context.Context, access.Record, string) (features.StateFactsAnswer, error) {
+	return features.StateFactsAnswer{}, nil
 }
 
 func (laterFeatures) StateAlerts(context.Context, access.Record, string, int) (features.StateAlertsAnswer, error) {

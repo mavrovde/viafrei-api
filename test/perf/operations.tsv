@@ -52,3 +52,9 @@ getRefresh	lookup
 listStopBoards	near
 getStationPage	composed
 resolvePlace	composed
+getMotorwayTimeline	near
+listMotorwayWeatherWarnings	along
+listMotorwayRoadWeather	along
+listMotorwayCrossings	composed
+getStateFacts	lookup
+listNeighbouringPlaces	lookup

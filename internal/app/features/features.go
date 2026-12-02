@@ -110,6 +110,8 @@ type Repositories struct {
 	Bays        Bays
 	Pages       Pages
 	Now         Now
+	// Motorways are the motorway page's own reads beside its conditions.
+	Motorways Motorways
 }
 
 // PlannedWorks are the roads families of planned works an answer over a
@@ -156,6 +158,11 @@ type Settings struct {
 	// LookAhead is how far ahead a weather answer lists the warnings
 	// starting later (weather.lookahead).
 	LookAhead time.Duration
+	// MotorwayLookAhead is how far ahead a motorway's weather card lists
+	// the warnings starting later (weather.motorway_lookahead).
+	MotorwayLookAhead time.Duration
+	// MotorwayRuns are the run ages a motorway's road weather judges.
+	MotorwayRuns roads.RoadWeatherRuns
 	// Road is the reach of the road-surface forecast of a weather answer
 	// (weather.road_*).
 	Road RoadReach
@@ -330,7 +337,7 @@ func (s *Service) Charging(ctx context.Context, key access.Record, q energy.Quer
 	if err != nil {
 		return Answer[energy.Site]{}, err
 	}
-	a, counted, err := s.chargingCounted(ctx, gate, permitted, partial, q)
+	a, counted, err := s.chargingCounted(ctx, reg, gate, permitted, partial, q)
 	if err != nil {
 		return a, err
 	}
@@ -358,18 +365,13 @@ func (s *Service) charging(ctx context.Context, reg []access.Terms, gate access.
 	if err != nil {
 		return Answer[energy.Site]{}, err
 	}
-	return s.chargingOf(ctx, gate, permitted, partial, q)
-}
-
-// chargingOf answers Charging over the families the gate permitted.
-func (s *Service) chargingOf(ctx context.Context, gate access.Gate, permitted []string, partial bool, q energy.Query) (Answer[energy.Site], error) {
-	a, _, err := s.chargingCounted(ctx, gate, permitted, partial, q)
+	a, _, err := s.chargingCounted(ctx, reg, gate, permitted, partial, q)
 	return a, err
 }
 
 // chargingCounted is chargingOf with the read's count of the circle
 // (ChargingNear's inRadius).
-func (s *Service) chargingCounted(ctx context.Context, gate access.Gate, permitted []string, partial bool, q energy.Query) (Answer[energy.Site], *int, error) {
+func (s *Service) chargingCounted(ctx context.Context, reg []access.Terms, gate access.Gate, permitted []string, partial bool, q energy.Query) (Answer[energy.Site], *int, error) {
 	now := s.now()
 	read := q
 	if q.Filter.OnlyAvailable {
@@ -378,6 +380,9 @@ func (s *Service) chargingCounted(ctx context.Context, gate access.Gate, permitt
 	}
 	sites, more, next, counted, err := s.repos.Charging.ChargingNear(ctx, read, permitted, now)
 	if err != nil {
+		return Answer[energy.Site]{}, nil, err
+	}
+	if err := s.endedSources(ctx, sites, now); err != nil {
 		return Answer[energy.Site]{}, nil, err
 	}
 	contributed := siteFamilies(sites)
@@ -391,6 +396,21 @@ func (s *Service) chargingCounted(ctx context.Context, gate access.Gate, permitt
 	out := Answer[energy.Site]{Items: sites, HasMore: more, Families: fams, Partial: partial, At: now, NextReport: next}
 	if q.Filter.OnlyAvailable {
 		onlyAvailable(&out, q)
+	}
+	// The EV bays beside the sites answered, credited when one is tallied.
+	bays, err := s.chargingBays(ctx, reg, gate, out.Items, now)
+	if err != nil {
+		return Answer[energy.Site]{}, nil, err
+	}
+	if len(bays) > 0 {
+		if err := gate.Check(bays); err != nil {
+			return Answer[energy.Site]{}, nil, err
+		}
+		credits, err := s.creditsOf(ctx, bays)
+		if err != nil {
+			return Answer[energy.Site]{}, nil, err
+		}
+		out.Families = append(out.Families, credits...)
 	}
 	// Live are the families of the reports the answer states, not of the
 	// sites only examined (#305).

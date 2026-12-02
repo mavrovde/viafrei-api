@@ -97,6 +97,10 @@ type FuelStation struct {
 	Hours  Hours
 	Prices []FuelPrice
 	Family string
+	// Address is its published address, as its page states it.
+	Address Address
+	// Slug is the page slug assigned to it; nil when none is.
+	Slug *string
 }
 
 // Price is the station's price for a grade, or nil.

@@ -278,3 +278,23 @@ func (f *fakeFeatures) Motorways(_ context.Context, _ access.Record, q roads.Cat
 	f.gotCat = q
 	return f.motorways, f.err
 }
+
+func (f *fakeFeatures) MotorwayRoadWeather(_ context.Context, _ access.Record, road string) (features.MotorwayRoadWeatherAnswer, error) {
+	f.gotMotorway = road
+	return f.mwRoad, f.err
+}
+
+func (f *fakeFeatures) MotorwayCrossings(_ context.Context, _ access.Record, road string) (features.CrossingsAnswer, error) {
+	f.gotMotorway = road
+	return f.mwCrossings, f.err
+}
+
+func (f *fakeFeatures) MotorwayWeather(_ context.Context, _ access.Record, road string) (features.MotorwayWeatherAnswer, error) {
+	f.gotMotorway = road
+	return f.mwWeather, f.err
+}
+
+func (f *fakeFeatures) MotorwayTimeline(_ context.Context, _ access.Record, road string) (features.TimelineAnswer, error) {
+	f.gotMotorway = road
+	return f.timeline, f.err
+}

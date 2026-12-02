@@ -19,13 +19,16 @@ import (
 // (fuel_prices) gain a row only when the price changes; a retracted price
 // (deleted_at) is not read. A family is read when its source
 // rule gives it to the key (ruledFamilies): Tankerkönig's prices only to an
-// own key.
+// own key. Each station carries its published address, as the platform's
+// fuel card names it; its page slug is read apart (fuelSlugs), for the
+// stations an answer keeps alone.
 var fuelNear = named("api_fuel_near", `
 with here as (select st_setsrid(st_makepoint((select $1::float8), (select $2::float8)), 4326)::geography g),
 fam as (`+ruledFamilies("(select $4::text[])")+`)
 select f.id, f.name, f.brand, st_y(f.geom::geometry), st_x(f.geom::geometry),
        round(st_distance(f.geom, here.g))::int, coalesce(f.source_feed, f.source), `+fuelHours+`,
-       coalesce(p.products, '{}'), coalesce(p.prices, '{}'), coalesce(p.observed, '{}'), coalesce(p.open, '{}')
+       coalesce(p.products, '{}'), coalesce(p.prices, '{}'), coalesce(p.observed, '{}'), coalesce(p.open, '{}'),
+       f.street, f.house_no, f.postcode, f.city
 from fuel_stations f
 cross join here
 cross join fam
@@ -41,6 +44,30 @@ where f.deleted_at is null and f.geom is not null
   and st_dwithin(f.geom, here.g, (select $3::float8))
 order by st_distance(f.geom, here.g), f.id
 limit (select $5::bigint)`, "float8", "float8", "float8", "text[]", "bigint")
+
+// fuelSlugs are the page slugs assigned to the filling stations $1 (a
+// station's page slug is keyed by its id alone, of no source), one primary-key
+// read each: read for the stations an answer keeps, not for every station
+// it ranks.
+var fuelSlugs = named("api_fuel_slugs", `
+select eps.item_id, eps.slug
+from energy_page_slugs eps
+where eps.kind = 'fuel' and eps.source_feed = '' and eps.item_id = any((select $1::text[])::text[])`, "text[]")
+
+// FuelSlugs reads the page slugs of the filling stations ids; a station
+// with none is not in the map.
+func (s *Store) FuelSlugs(ctx context.Context, ids []string) (map[string]string, error) {
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (map[string]string, error) {
+		rows, _ := run(ctx, tx, fuelSlugs, ids)
+		out := map[string]string{}
+		var id, slug string
+		_, err := pgx.ForEachRow(rows, []any{&id, &slug}, func() error {
+			out[id] = slug
+			return nil
+		})
+		return out, err
+	})
+}
 
 // fuelHours are a station's published hours with the time they were last
 // read from the provider, as today's fuel reads take them: hours never read
@@ -72,7 +99,8 @@ func (s *Store) FuelNear(ctx context.Context, q energy.FuelQuery, families []str
 				open     []*bool
 			)
 			err := r.Scan(&v.ID, &v.Name, &v.Brand, &v.Location.Lat, &v.Location.Lon, &v.DistanceM, &v.Family,
-				&v.Hours.WholeDay, &v.Hours.Times, &v.Hours.AsOf, &products, &prices, &observed, &open)
+				&v.Hours.WholeDay, &v.Hours.Times, &v.Hours.AsOf, &products, &prices, &observed, &open,
+				&v.Address.Street, &v.Address.HouseNumber, &v.Address.Postcode, &v.Address.City)
 			v.Prices = fuelPrices(products, prices, observed, open)
 			v.Open, v.OpenObservedAt = energy.Reported(v.Prices)
 			return v, err

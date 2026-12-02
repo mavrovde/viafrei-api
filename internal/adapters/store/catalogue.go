@@ -65,8 +65,11 @@ func (s *Store) Motorways(ctx context.Context, q roads.CatalogueQuery, families 
 		if err != nil || len(ms) == 0 {
 			return ms, err
 		}
-		if err := summaryCounts(ctx, tx, ms, families, now, q.SummaryFresh); err != nil || q.Road == "" {
+		if err := summaryCounts(ctx, tx, ms, families, now, q.SummaryFresh); err != nil || (q.Road == "" && !q.WithExits) {
 			return ms, err
+		}
+		if q.Road == "" {
+			return ms, allExits(ctx, tx, ms, lands)
 		}
 		res, _ = run(ctx, tx, exits, q.Road)
 		ms[0].Exits, err = pgx.CollectRows(res, func(r pgx.CollectableRow) (roads.Junction, error) {
@@ -245,6 +248,56 @@ var (
 	// the junction Länder read answers.
 	motorwayExitsWarm = exitsOf("api_motorway_exits_warm", `null::text`)
 )
+
+// everyExits reads the junctions of each road of $1, as exitsOf reads one
+// road's, by road; each with its Land (state). everyExitsWarm reads them
+// without it, which the junction Länder answer.
+var (
+	everyExits = named("api_motorway_exits_every", `
+select t.road_number, t.cid || ':' || t.tabcd || ':' || t.lcd, t.name,
+       case t.stcd when 1 then 'interchange' when 2 then 'triangle' else 'junction' end, t.junction_no, contract_junction_land(t.geom),
+       st_y(t.geom::geometry(Point,4326)), st_x(t.geom::geometry(Point,4326))
+from tmc_locations t
+where `+motorwayJunctions+` and t.road_number = any((select $1::text[])::text[])
+order by t.road_number, nullif(regexp_replace(coalesce(t.junction_no, ''), '[^0-9].*$', ''), '')::int nulls last, t.junction_no, 2`, "text[]")
+	everyExitsWarm = named("api_motorway_exits_every_warm", `
+select t.road_number, t.cid || ':' || t.tabcd || ':' || t.lcd, t.name,
+       case t.stcd when 1 then 'interchange' when 2 then 'triangle' else 'junction' end, t.junction_no, null::text,
+       st_y(t.geom::geometry(Point,4326)), st_x(t.geom::geometry(Point,4326))
+from tmc_locations t
+where `+motorwayJunctions+` and t.road_number = any((select $1::text[])::text[])
+order by t.road_number, nullif(regexp_replace(coalesce(t.junction_no, ''), '[^0-9].*$', ''), '')::int nulls last, t.junction_no, 2`, "text[]")
+)
+
+// allExits sets the junctions of every motorway of ms (WithExits), each
+// road's in number order, with the Land of each from the junction Länder
+// lands when they are current, else live; a road with none has none.
+func allExits(ctx context.Context, tx pgx.Tx, ms []roads.Motorway, lands map[string]roadLands) error {
+	refs := make([]string, len(ms))
+	at := make(map[string]int, len(ms))
+	for i, m := range ms {
+		refs[i], at[m.Road] = m.Road, i
+		ms[i].Exits = []roads.Junction{}
+	}
+	stmt := everyExits
+	if lands != nil {
+		stmt = everyExitsWarm
+	}
+	res, _ := run(ctx, tx, stmt, refs)
+	var (
+		road string
+		j    roads.Junction
+	)
+	_, err := pgx.ForEachRow(res, []any{&road, &j.ID, &j.Name, &j.Kind, &j.Number, &j.State, &j.Lat, &j.Lon}, func() error {
+		if lands != nil {
+			j.State = lands[road].byJunction[j.ID]
+		}
+		ms[at[road]].Exits = append(ms[at[road]].Exits, j)
+		j = roads.Junction{}
+		return nil
+	})
+	return err
+}
 
 // roadStates reads, for each road reference of $1 (upper case without
 // spaces), the Länder its junctions lie in, sorted, of the roads with a

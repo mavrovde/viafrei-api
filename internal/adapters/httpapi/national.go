@@ -6,6 +6,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/national"
 )
 
@@ -33,6 +34,7 @@ type ChargingFamilySummary struct {
 	Sites        int    `json:"sites"`
 	ChargePoints int    `json:"chargePoints"`
 	SourceFamily string `json:"sourceFamily"`
+	Register     bool   `json:"register" doc:"True for a periodic register (the Bundesnetzagentur's Ladesäulenregister, a monthly file) rather than a live source: the site's home leaves it out of its charging count, as one freshness window would show it stale most of every month."`
 }
 
 // FacilitySummary counts station lifts or escalators in one state.
@@ -128,7 +130,8 @@ func nationalData(rows []national.Row) NationalData {
 		case national.SectionFuel:
 			d.Fuel = append(d.Fuel, FuelGradeSummary{Fuel: r.Key, Stations: r.N, CheapestEur: deref(r.Low), MedianEur: deref(r.Mid), SourceFamily: r.Family})
 		case national.SectionCharging:
-			d.Charging = append(d.Charging, ChargingFamilySummary{Sites: r.N, ChargePoints: derefInt(r.M), SourceFamily: r.Family})
+			d.Charging = append(d.Charging, ChargingFamilySummary{Sites: r.N, ChargePoints: derefInt(r.M), SourceFamily: r.Family,
+				Register: r.Family == energy.RegisterFamily})
 		case national.SectionFacilities:
 			kind, state, _ := strings.Cut(r.Key, "/")
 			d.Facilities = append(d.Facilities, FacilitySummary{Kind: kind, State: state, Count: r.N, Stations: derefInt(r.M), SourceFamily: r.Family})

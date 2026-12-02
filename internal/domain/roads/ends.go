@@ -8,11 +8,13 @@ import (
 
 // LCLPoint is one point of a motorway in the BASt location code list: its
 // code, its type (1 a junction) and subtype, its name, its position and the
-// code of the next point in the positive direction (0 when none).
+// code of the next point in the positive direction (0 when none), and its
+// junction number in the register (nil when it has none).
 type LCLPoint struct {
 	Code, Type, Subtype, Next int
 	Name                      string
 	Lat, Lon                  float64
+	No                        *string
 }
 
 // Ends are a motorway's two end junctions by their register names, in the

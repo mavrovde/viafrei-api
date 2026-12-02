@@ -17,6 +17,9 @@ type Fuel interface {
 	// price per grade.
 	FuelNear(ctx context.Context, q energy.FuelQuery, families []string) ([]energy.FuelStation, error)
 	OSMFuelNear(ctx context.Context, q energy.FuelQuery, families []string, limit int) ([]energy.OSMFuelStation, error)
+	// FuelSlugs returns the page slug of each filling station of ids that
+	// has one, by id.
+	FuelSlugs(ctx context.Context, ids []string) (map[string]string, error)
 	// FuelStation returns the filling station with this id of the given
 	// families, with its newest price per grade reported in the held window
 	// up to now, or energy.ErrNotFound.
@@ -73,6 +76,23 @@ func (s *Service) FuelStations(ctx context.Context, key access.Record, q energy.
 	}
 	now := s.now()
 	a := energy.RankFuel(near, q, now)
+	// The page slugs of the stations kept, as the platform's fuel card links
+	// each to its page; read for them alone, not for every station ranked.
+	if len(a.Stations) > 0 {
+		ids := make([]string, len(a.Stations))
+		for i, st := range a.Stations {
+			ids[i] = st.ID
+		}
+		slugs, err := s.repos.Fuel.FuelSlugs(ctx, ids)
+		if err != nil {
+			return FuelStations{}, err
+		}
+		for i, st := range a.Stations {
+			if v, ok := slugs[st.ID]; ok {
+				a.Stations[i].Slug = &v
+			}
+		}
+	}
 	var cover *energy.FuelCoverage
 	if q.Coverage && (q.Sort == "price" || len(a.Stations) == 0) {
 		c, err := s.repos.Fuel.FuelCoverage(ctx, q, permitted, now)

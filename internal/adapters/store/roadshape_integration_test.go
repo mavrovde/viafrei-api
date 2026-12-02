@@ -113,6 +113,28 @@ from contract.road`, &wantShapes)
 		if gotExits != canonical(t, wantExits) {
 			t.Fatalf("%v: %s's exits %s, the view's %s", extra, ref, gotExits, wantExits)
 		}
+		// Every road with its exits (with_exits): each road's as it is
+		// answered alone, with their Länder.
+		every, _, err := st.Motorways(ctx, roads.CatalogueQuery{Limit: 500, WithExits: true}, nil, time.Now())
+		if err != nil || len(every) != len(all) {
+			t.Fatalf("%v: with exits: %d roads of %d, %v", extra, len(every), len(all), err)
+		}
+		listedExits := 0
+		for _, m := range every {
+			alone, _, err := st.Motorways(ctx, roads.CatalogueQuery{Road: m.Road, Limit: 1}, nil, time.Now())
+			if err != nil || len(alone) != 1 || m.Exits == nil {
+				t.Fatalf("%v: %s alone: %v %v", extra, m.Road, alone, err)
+			}
+			got, _ := json.Marshal(m.Exits)
+			want, _ := json.Marshal(append([]roads.Junction{}, alone[0].Exits...))
+			if string(got) != string(want) {
+				t.Fatalf("%v: %s's exits with every road %s, alone %s", extra, m.Road, got, want)
+			}
+			listedExits += len(m.Exits)
+		}
+		if listedExits == 0 {
+			t.Fatalf("%v: no exit listed", extra)
+		}
 		if _, _, _, err := st.ParkingNear(ctx, parking.Query{Road: ref, Limit: 5}, listed, listed, time.Now()); err != nil {
 			t.Fatalf("%v: the parking along %s: %v", extra, ref, err)
 		}

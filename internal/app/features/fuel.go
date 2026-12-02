@@ -2,6 +2,7 @@ package features
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
@@ -134,12 +135,22 @@ func (s *Service) FuelStation(ctx context.Context, key access.Record, id string,
 }
 
 // ChargingSite answers one charging site by its id for key, with its points
-// and their last reported availability (the site's own page). A family the
-// key may not read makes it not found.
+// and their last reported availability (the site's own page). An id
+// without a colon is a page slug: it answers the site its place's page
+// stands for (ChargingSiteOfSlug), whose slug the answer carries. A family
+// the key may not read makes it not found.
 func (s *Service) ChargingSite(ctx context.Context, key access.Record, id string, statusMaxAge time.Duration) (Answer[energy.Site], error) {
 	reg, gate, err := s.gate(ctx, key)
 	if err != nil {
 		return Answer[energy.Site]{}, err
+	}
+	if !strings.Contains(id, ":") {
+		if id, err = s.repos.Charging.ChargingSiteOfSlug(ctx, id); err != nil {
+			return Answer[energy.Site]{}, err
+		}
+		if id == "" {
+			return Answer[energy.Site]{}, energy.ErrNotFound
+		}
 	}
 	a, err := s.charging(ctx, reg, gate, energy.Query{SiteID: id, Access: energy.FilterAll, Limit: 1, Filter: energy.Filter{StatusMaxAge: statusMaxAge}})
 	if err == nil && len(a.Items) == 0 {

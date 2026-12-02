@@ -43,6 +43,9 @@ type Charging interface {
 	// ChargingInRadius counts the sites of the given families within q's
 	// radius of q's position, every filter of q dropped.
 	ChargingInRadius(ctx context.Context, q energy.Query, families []string) (int, error)
+	// ChargingSiteOfSlug is the id of the site a charging page slug names,
+	// the record its place's page stands for; "" when it names none.
+	ChargingSiteOfSlug(ctx context.Context, slug string) (string, error)
 }
 
 // Parking is the port to the parking store.

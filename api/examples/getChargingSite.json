@@ -36,13 +36,15 @@
           "availability": {
             "state": "available",
             "observedAt": "2026-03-29T23:52:00Z"
-          }
+          },
+          "connectors": []
         },
         {
           "id": "DE*SYN*E000021",
           "current": "ac",
           "maxPowerKw": 22,
-          "availability": null
+          "availability": null,
+          "connectors": []
         },
         {
           "id": "DE*SYN*E000022",
@@ -51,7 +53,8 @@
           "availability": {
             "state": "stale",
             "observedAt": "2026-03-29T18:49:58Z"
-          }
+          },
+          "connectors": []
         },
         {
           "id": "DE*SYN*E000023",
@@ -60,10 +63,18 @@
           "availability": {
             "state": "stale",
             "observedAt": "2026-03-29T07:19:35Z"
-          }
+          },
+          "connectors": []
         }
       ],
-      "sourceFamily": "afir_alpha"
+      "sourceFamily": "afir_alpha",
+      "slug": null,
+      "address": {
+        "street": null,
+        "number": null,
+        "postcode": null,
+        "city": null
+      }
     },
     "meta": {
       "requestId": "example-request-0001",

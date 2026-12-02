@@ -3,6 +3,7 @@ package httpapi_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"testing"
@@ -88,6 +89,28 @@ func TestChargingSiteByID(t *testing.T) {
 	data, _ := decode(t, w)["data"].(map[string]any)
 	if data["id"] != "cs-01-0000" || data["distanceM"] != 0.0 {
 		t.Fatalf("data %v", data)
+	}
+	// The page slug, the published address and each point's plugs, named
+	// once in the answer's language with the point's power.
+	kw := 150.0
+	f.charging.Items[0].Slug = sp("tanke-koeln-ludwigstr-6")
+	f.charging.Items[0].Address = energy.Address{Street: sp("Ludwigstr."), HouseNumber: sp("6"), City: sp("Köln")}
+	f.charging.Items[0].Points = []energy.ChargePoint{{ID: "p1", MaxPowerKw: &kw, ConnectorTypes: []string{"iec62196T2COMBO", "IEC62196T2COMBO", "iec62196T2"}}, {ID: "p2"}}
+	w = do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/charging-options/tanke-koeln-ludwigstr-6?lang=de", bearer)
+	data, _ = decode(t, w)["data"].(map[string]any)
+	addr, _ := data["address"].(map[string]any)
+	pts, _ := data["chargePoints"].([]any)
+	if f.objects.gotID != "tanke-koeln-ludwigstr-6" || data["slug"] != "tanke-koeln-ludwigstr-6" || addr["street"] != "Ludwigstr." || addr["number"] != "6" ||
+		addr["postcode"] != nil || addr["city"] != "Köln" || len(pts) != 2 {
+		t.Fatalf("asked %q, data %v", f.objects.gotID, data)
+	}
+	p0, _ := pts[0].(map[string]any)
+	p1, _ := pts[1].(map[string]any)
+	if got := fmt.Sprint(p0["connectors"]); got != "[map[count:1 powerKw:150 type:CCS2] map[count:1 powerKw:150 type:Typ 2]]" {
+		t.Errorf("plugs %s", got)
+	}
+	if got := fmt.Sprint(p1["connectors"]); got != "[]" {
+		t.Errorf("no plugs %s", got)
 	}
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), &fakeFeatures{err: energy.ErrNotFound}, nil), http.MethodGet, "/v1/charging-options/nope", bearer), 404, "not-found")
 	// A site's id is its family and the provider's key, as the list answers

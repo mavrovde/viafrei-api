@@ -225,6 +225,7 @@ func chargingPlaces(ctx context.Context, a features.PlacesAnswer) ([]ChargingSit
 			ID: lead.Record.Source + ":" + lead.Record.SiteID, Name: &label, Operator: lead.Record.Operator,
 			Location: position(lead.Record.Location), DistanceM: int(math.Round(lead.Record.DistanceM)),
 			Access: string(energy.AccessPublic), ChargePoints: []ChargePoint{}, SourceFamily: lead.Record.Source,
+			Slug: lead.Record.Slug, Address: *addressOf(lead.Record),
 		}
 		place := ChargingPlace{SiteID: lead.Record.SiteID, Address: addressOf(lead.Record), SourceEnded: lead.Ended,
 			Status: placeStatus(p), Price: placePrice(p), Connectors: placeConnectors(p, a.Lang)}
@@ -250,7 +251,8 @@ func chargingPlaces(ctx context.Context, a features.PlacesAnswer) ([]ChargingSit
 				}
 			}
 			for k, pt := range m.Record.Points {
-				cp := ChargePoint{ID: m.Record.Source + ":" + pt.PointKey, MaxPowerKw: pt.MaxPowerKw}
+				cp := ChargePoint{ID: m.Record.Source + ":" + pt.PointKey, MaxPowerKw: pt.MaxPowerKw,
+					Connectors: pointConnectors(energy.ChargePoint{MaxPowerKw: pt.MaxPowerKw, ConnectorTypes: pt.ConnectorTypes}, a.Lang)}
 				if pt.EvseID != nil {
 					cp.ID = *pt.EvseID
 				}

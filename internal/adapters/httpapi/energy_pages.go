@@ -79,7 +79,7 @@ func registerFuelStation(api huma.API, s *server, op huma.Operation) {
 
 // ChargingSiteInput is the input of getChargingSite.
 type ChargingSiteInput struct {
-	ID string `path:"chargingId" maxLength:"200" pattern:"^[^\\x00-\\x1F\\x7F-\\x9F]+$" example:"cs-000001" doc:"A charging site's id, as listChargingOptions answers it."`
+	ID string `path:"chargingId" maxLength:"200" pattern:"^[^\\x00-\\x1F\\x7F-\\x9F]+$" example:"cs-000001" doc:"A charging site's id, as listChargingOptions answers it, or its page's slug (ChargingSite.slug: operator, town and street, with a key where two pages would share them). A slug answers the site its place's page stands for, with that page's slug: another slug for it (a renamed operator or street, read by the key it ends with, or another record of its place) answers the site with its current slug. A slug no site carries is not found."`
 }
 
 // Resolve refuses an id that is not UTF-8: the pattern reads an invalid
@@ -107,7 +107,7 @@ type ChargingSiteOutput struct {
 
 func registerChargingSite(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "One charging site and its points"
-	op.Description = "One charging site by its id with its points and their last reported availability (the site's own page). distanceM is 0. A withdrawn site, or one of a source family the key may not read, is not found. Needs the scope energy."
+	op.Description = "One charging site by its id or its page's slug with its points, their plugs and their last reported availability, its address and its page's slug (the site's own page). distanceM is 0. A withdrawn site, or one of a source family the key may not read, is not found. Needs the scope energy."
 	op.Extensions[counterpartExtension] = "charging station search"
 	featureResponses(api, &op, "No charging site with this id (not-found), or the operation is switched off on this instance (feature-disabled).")
 	huma.Register(api, op, func(ctx context.Context, in *ChargingSiteInput) (*ChargingSiteOutput, error) {

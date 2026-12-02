@@ -706,6 +706,13 @@
               "null"
             ]
           },
+          "connectors": {
+            "description": "The point's plugs as its source publishes them, each named in the answer's language, with the point's power and a count of 1; empty when none is published (never inferred from the power).",
+            "items": {
+              "$ref": "#/components/schemas/ChargingConnector"
+            },
+            "type": "array"
+          },
           "current": {
             "description": "The current delivered; null when not published.",
             "enum": [
@@ -735,7 +742,8 @@
           "id",
           "current",
           "maxPowerKw",
-          "availability"
+          "availability",
+          "connectors"
         ],
         "type": "object"
       },
@@ -1272,6 +1280,10 @@
             ],
             "type": "string"
           },
+          "address": {
+            "$ref": "#/components/schemas/ChargingAddress",
+            "description": "The site's postal address as its operator publishes it; each part null when not published."
+          },
           "chargePoints": {
             "items": {
               "$ref": "#/components/schemas/ChargePoint"
@@ -1305,6 +1317,13 @@
             "$ref": "#/components/schemas/ChargingPlace",
             "description": "Only with group=place: the place this item stands for. The item is then its first record, name is the place's label (its name and address, never a record id), and chargePoints are every record's points."
           },
+          "slug": {
+            "description": "The slug of the site's charging page (operator, town, street, and a key where two pages would share them): the page of its place, one source's records at one coordinate, which stands for the least of their ids. getChargingSite takes it as chargingId and answers that record. null when no page slug is assigned.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "sourceFamily": {
             "description": "The source family of the item; its attribution is in meta.attribution.",
             "type": "string"
@@ -1322,7 +1341,9 @@
           "access",
           "summary",
           "chargePoints",
-          "sourceFamily"
+          "sourceFamily",
+          "slug",
+          "address"
         ],
         "type": "object"
       },
@@ -15685,7 +15706,8 @@
                               "availability": {
                                 "state": "available",
                                 "observedAt": "2026-03-29T23:55:00Z"
-                              }
+                              },
+                              "connectors": []
                             },
                             {
                               "id": "DE*SYN*E000011",
@@ -15694,7 +15716,8 @@
                               "availability": {
                                 "state": "occupied",
                                 "observedAt": "2026-03-29T23:48:00Z"
-                              }
+                              },
+                              "connectors": []
                             },
                             {
                               "id": "DE*SYN*E000012",
@@ -15703,10 +15726,18 @@
                               "availability": {
                                 "state": "stale",
                                 "observedAt": "2026-03-29T03:28:20Z"
-                              }
+                              },
+                              "connectors": []
                             }
                           ],
-                          "sourceFamily": "afir_alpha"
+                          "sourceFamily": "afir_alpha",
+                          "slug": null,
+                          "address": {
+                            "street": null,
+                            "number": null,
+                            "postcode": null,
+                            "city": null
+                          }
                         },
                         {
                           "id": "afir_alpha:cs-01-0002",
@@ -15731,13 +15762,15 @@
                               "availability": {
                                 "state": "available",
                                 "observedAt": "2026-03-29T23:52:00Z"
-                              }
+                              },
+                              "connectors": []
                             },
                             {
                               "id": "DE*SYN*E000021",
                               "current": "ac",
                               "maxPowerKw": 22,
-                              "availability": null
+                              "availability": null,
+                              "connectors": []
                             },
                             {
                               "id": "DE*SYN*E000022",
@@ -15746,7 +15779,8 @@
                               "availability": {
                                 "state": "stale",
                                 "observedAt": "2026-03-29T18:49:58Z"
-                              }
+                              },
+                              "connectors": []
                             },
                             {
                               "id": "DE*SYN*E000023",
@@ -15755,10 +15789,18 @@
                               "availability": {
                                 "state": "stale",
                                 "observedAt": "2026-03-29T07:19:35Z"
-                              }
+                              },
+                              "connectors": []
                             }
                           ],
-                          "sourceFamily": "afir_alpha"
+                          "sourceFamily": "afir_alpha",
+                          "slug": null,
+                          "address": {
+                            "street": null,
+                            "number": null,
+                            "postcode": null,
+                            "city": null
+                          }
                         }
                       ],
                       "meta": {
@@ -16015,16 +16057,16 @@
     },
     "/v1/charging-options/{chargingId}": {
       "get": {
-        "description": "One charging site by its id with its points and their last reported availability (the site's own page). distanceM is 0. A withdrawn site, or one of a source family the key may not read, is not found. Needs the scope energy.",
+        "description": "One charging site by its id or its page's slug with its points, their plugs and their last reported availability, its address and its page's slug (the site's own page). distanceM is 0. A withdrawn site, or one of a source family the key may not read, is not found. Needs the scope energy.",
         "operationId": "getChargingSite",
         "parameters": [
           {
-            "description": "A charging site's id, as listChargingOptions answers it.",
+            "description": "A charging site's id, as listChargingOptions answers it, or its page's slug (ChargingSite.slug: operator, town and street, with a key where two pages would share them). A slug answers the site its place's page stands for, with that page's slug: another slug for it (a renamed operator or street, read by the key it ends with, or another record of its place) answers the site with its current slug. A slug no site carries is not found.",
             "in": "path",
             "name": "chargingId",
             "required": true,
             "schema": {
-              "description": "A charging site's id, as listChargingOptions answers it.",
+              "description": "A charging site's id, as listChargingOptions answers it, or its page's slug (ChargingSite.slug: operator, town and street, with a key where two pages would share them). A slug answers the site its place's page stands for, with that page's slug: another slug for it (a renamed operator or street, read by the key it ends with, or another record of its place) answers the site with its current slug. A slug no site carries is not found.",
               "examples": [
                 "cs-000001"
               ],
@@ -16078,13 +16120,15 @@
                             "availability": {
                               "state": "available",
                               "observedAt": "2026-03-29T23:52:00Z"
-                            }
+                            },
+                            "connectors": []
                           },
                           {
                             "id": "DE*SYN*E000021",
                             "current": "ac",
                             "maxPowerKw": 22,
-                            "availability": null
+                            "availability": null,
+                            "connectors": []
                           },
                           {
                             "id": "DE*SYN*E000022",
@@ -16093,7 +16137,8 @@
                             "availability": {
                               "state": "stale",
                               "observedAt": "2026-03-29T18:49:58Z"
-                            }
+                            },
+                            "connectors": []
                           },
                           {
                             "id": "DE*SYN*E000023",
@@ -16102,10 +16147,18 @@
                             "availability": {
                               "state": "stale",
                               "observedAt": "2026-03-29T07:19:35Z"
-                            }
+                            },
+                            "connectors": []
                           }
                         ],
-                        "sourceFamily": "afir_alpha"
+                        "sourceFamily": "afir_alpha",
+                        "slug": null,
+                        "address": {
+                          "street": null,
+                          "number": null,
+                          "postcode": null,
+                          "city": null
+                        }
                       },
                       "meta": {
                         "requestId": "example-request-0001",

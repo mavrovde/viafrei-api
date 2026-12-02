@@ -62,19 +62,33 @@ func TestFuelStationByIDIsGatedAndAttributed(t *testing.T) {
 }
 
 func TestChargingSiteByIDReadsOneSite(t *testing.T) {
-	f := &fake{sites: []energy.Site{{ID: "s1", Family: "e1"}}}
+	f := &fake{sites: []energy.Site{{ID: "e1:s1", Family: "e1"}}}
 	s := service(f, nil)
 	k := key("commercial", allScopes, everything...)
-	a, err := s.ChargingSite(context.Background(), k, "s1", time.Hour)
-	if err != nil || len(a.Items) != 1 || a.HasMore || a.Partial {
-		t.Fatalf("site: %+v %v", a, err)
+	a, err := s.ChargingSite(context.Background(), k, "e1:s1", time.Hour)
+	if err != nil || len(a.Items) != 1 || a.HasMore || a.Partial || f.gotSiteID != "e1:s1" {
+		t.Fatalf("site: %+v %v, asked %q", a, err, f.gotSiteID)
 	}
-	f.sites = nil
-	if _, err := s.ChargingSite(context.Background(), k, "s1", time.Hour); !errors.Is(err, energy.ErrNotFound) {
+	// A slug reads the site it names; one naming none is not found, and a
+	// failed slug read surfaces.
+	f.slugs = map[string]string{"tanke-koeln-ludwigstr-6": "e1:s1"}
+	if _, err := s.ChargingSite(context.Background(), k, "tanke-koeln-ludwigstr-6", time.Hour); err != nil || f.gotSiteID != "e1:s1" {
+		t.Errorf("by slug: %v, asked %q", err, f.gotSiteID)
+	}
+	f.gotSiteID = ""
+	if _, err := s.ChargingSite(context.Background(), k, "no-such-page", time.Hour); !errors.Is(err, energy.ErrNotFound) || f.gotSiteID != "" {
+		t.Errorf("unknown slug: %v, asked %q", err, f.gotSiteID)
+	}
+	f.slugErr = errors.New("slug")
+	if _, err := s.ChargingSite(context.Background(), k, "tanke-koeln-ludwigstr-6", time.Hour); !errors.Is(err, f.slugErr) {
+		t.Errorf("slug error: %v", err)
+	}
+	f.slugErr, f.sites = nil, nil
+	if _, err := s.ChargingSite(context.Background(), k, "e1:s1", time.Hour); !errors.Is(err, energy.ErrNotFound) {
 		t.Errorf("no site: %v", err)
 	}
 	f.regErr = errors.New("boom")
-	if _, err := s.ChargingSite(context.Background(), k, "s1", time.Hour); err == nil {
+	if _, err := s.ChargingSite(context.Background(), k, "e1:s1", time.Hour); err == nil {
 		t.Error("register error must surface")
 	}
 }

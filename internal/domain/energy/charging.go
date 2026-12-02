@@ -143,6 +143,9 @@ type ChargePoint struct {
 	Current      *Current
 	MaxPowerKw   *float64
 	Availability *Availability
+	// ConnectorTypes are the plug values the source publishes for the point,
+	// as published.
+	ConnectorTypes []string
 }
 
 // Site is a charging site near the asked position.
@@ -155,6 +158,11 @@ type Site struct {
 	Location  geo.Point
 	DistanceM int
 	Points    []ChargePoint
+	// Address is the postal address its operator publishes.
+	Address Address
+	// Slug is the page slug of its place (the record the platform's charging
+	// page of its source and coordinate stands for); nil when none is assigned.
+	Slug *string
 }
 
 // Families returns the source family of the site and of every availability

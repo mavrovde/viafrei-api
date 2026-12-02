@@ -131,13 +131,16 @@ func (s *Store) ChargingNear(ctx context.Context, q energy.Query, families []str
 				power                   *float64
 				observed                *time.Time
 				family                  *string
+				plugs                   []string
 			)
+			a := &v.site.Address
 			err := r.Scan(&v.site.ID, &v.site.Family, &v.site.Name, &v.site.Operator, &access,
 				&v.site.Location.Lat, &v.site.Location.Lon, &v.site.DistanceM,
-				&pointID, &current, &power, &state, &observed, &family, &v.next, &v.total)
+				&pointID, &current, &power, &state, &observed, &family, &v.next, &v.total,
+				&a.Street, &a.HouseNumber, &a.Postcode, &a.City, &v.site.Slug, &plugs)
 			v.site.Access = energy.MapAccess(access)
 			if pointID != nil {
-				v.point = &energy.ChargePoint{ID: *pointID, Current: energy.MapCurrent(current), MaxPowerKw: power}
+				v.point = &energy.ChargePoint{ID: *pointID, Current: energy.MapCurrent(current), MaxPowerKw: power, ConnectorTypes: plugs}
 				if state != nil {
 					v.point.Availability = &energy.Availability{State: energy.MapState(*state), ObservedAt: observed.UTC(), Family: *family}
 				}
@@ -168,6 +171,27 @@ func (s *Store) ChargingNear(ctx context.Context, q energy.Query, families []str
 		next = &t
 	}
 	return sites, more, next, inRadius, err
+}
+
+// ChargingSiteOfSlug is the id of the charging site a page slug names
+// (chargingSlugOwner): its place's record, "" when the slug names none or
+// its key names more than one.
+func (s *Store) ChargingSiteOfSlug(ctx context.Context, slug string) (string, error) {
+	if !energy.IsPageSlug(slug) {
+		return "", nil
+	}
+	ids, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]string, error) {
+		res, _ := run(ctx, tx, chargingSlugOwner, slug, energy.PageKeyOfSlug(slug))
+		return pgx.CollectRows(res, func(r pgx.CollectableRow) (string, error) {
+			var feed, site string
+			err := r.Scan(&feed, &site)
+			return feed + ":" + site, err
+		})
+	})
+	if err != nil || len(ids) != 1 {
+		return "", err
+	}
+	return ids[0], nil
 }
 
 // ChargingInRadius counts the sites of families within q's radius of q's
@@ -576,12 +600,17 @@ func threshold(staleAfterS *int64) (time.Duration, bool) {
 // not take it as an index condition and read every site of the families
 // before the ring. Kept, they are listed by the distance the answer reports,
 // then id, as before; the one past the limit ($7, to tell that there are
-// more) stays last.
+// more) stays last. Each site carries its address and its place's page
+// slug (chargingPageSlug), read once a place of the kept sites; each point
+// its plugs as published.
+//
+//nolint:misspell // materialized is the SQL keyword
 func chargingSites(byID bool) stmt {
 	q := `
 with here as (select st_setsrid(st_makepoint($2, $1), 4326)::geography g),
 near as (
   select c.site_id, c.source_feed source_ref, c.name, c.operator_name, c.access, c.origin_key,
+         c.street, c.house_number, c.postcode, c.city, c.geom,
          st_y(c.geom::geometry) lat, st_x(c.geom::geometry) lon,
          round(st_distance(c.geom, here.g))::int dist,
          c.geom <-> here.g d
@@ -597,10 +626,15 @@ near as (
   fetch first $7 rows with ties),
 sites as (
   select n.site_id, n.source_ref, n.name, n.operator_name, n.access, n.lat, n.lon, n.dist, n.origin_key,
+         n.street, n.house_number, n.postcode, n.city, n.geom,
          row_number() over (order by n.d, n.source_ref, n.origin_key) rn
   from near n
   order by rn
   limit $7),
+pages as materialized (
+  select k.source_ref, k.lat, k.lon, ` + chargingPageSlug("k") + ` slug
+  from (select distinct on (n.source_ref, n.lat, n.lon) n.source_ref, n.lat, n.lon, n.geom, n.origin_key
+        from sites n order by n.source_ref, n.lat, n.lon, n.origin_key) k),
 total as (
   select count(*)::int n
   from ` + chargingSiteRows + ` c, here
@@ -608,8 +642,10 @@ total as (
     and st_dwithin(c.geom, here.g, $4))
 select s.site_id, s.source_ref, s.name, s.operator_name, s.access, s.lat, s.lon, s.dist,
        p.point_id, p.current_kind, p.power_max_kw::float8, o.availability, o.observed_at, o.source_ref,
-       nx.next_at, (select t.n from total t)
+       nx.next_at, (select t.n from total t),
+       s.street, s.house_number, s.postcode, s.city, g.slug, p.connector_types
 from sites s
+left join pages g on g.source_ref = s.source_ref and g.lat = s.lat and g.lon = s.lon
 left join ` + chargePointRows + ` p on p.source_feed = s.source_ref and p.raw_site = s.origin_key and ` + pointFilter + `
 left join lateral (
   select ` + chargeAvailability + ` availability, o.observed_at, o.source_feed source_ref
@@ -644,7 +680,8 @@ order by s.rn = $7, s.dist, s.site_id, p.point_id`
 // provider's id, joined by a colon.
 const chargingSiteRows = `(
   select s.source_feed || ':' || s.site_id site_id, s.source_feed, s.site_id origin_key, s.name, s.operator operator_name,
-         case when s.access_private then 'restricted' else 'public' end access, s.geom
+         case when s.access_private then 'restricted' else 'public' end access, s.geom,
+         s.street, s.house_number, s.postcode, s.city
   from charging_sites s
   where s.deleted_at is null and s.closed_at is null and s.geom is not null
     and coalesce(s.confidentiality, 'noRestriction') = 'noRestriction' and s.access_private is not true)`
@@ -656,7 +693,7 @@ const chargingSiteRows = `(
 const chargePointRows = `(
   select coalesce(p.evse_id, p.source_feed || ':' || p.point_key) point_id, p.source_feed, p.site_id raw_site,
          case when p.current_type ~* '^ac' then 'ac' when p.current_type ~* '^dc' then 'dc' when p.current_type is not null then 'other' end current_kind,
-         p.max_power_kw::numeric(7,2) power_max_kw,
+         p.max_power_kw::numeric(7,2) power_max_kw, p.connector_types,
          array_remove(array[
            case when p.connector_types && array['iec62196T2COMBO', 'iec62196T2Combo', 'iec62196t2combo', 'combo', 'ccs'] then 'ccs2' end,
            case when p.connector_types && array['iec62196T2', 'iec62196t2', 'type2'] then 'type2' end,
@@ -667,6 +704,59 @@ const chargePointRows = `(
          charging_register_free_of_charge(p.extras) free_of_charge, charging_register_parking(p.extras) parking_access
   from charging_points p
   where p.deleted_at is null and p.site_id is not null and coalesce(p.confidentiality, 'noRestriction') = 'noRestriction')`
+
+// chargingPageSlug is the page slug of the place of site n (its feed
+// source_ref, its provider id origin_key, its geom): the slug assigned to
+// the record the place stands for (chargingPlaceRecord).
+func chargingPageSlug(n string) string {
+	return `(select eps.slug from energy_page_slugs eps
+          where eps.kind = 'charging' and eps.source_feed = ` + n + `.source_ref
+            and eps.item_id = ` + chargingPlaceRecord(n+".source_ref", n+".geom", n+".origin_key") + `)`
+}
+
+// chargingPlaceRecord is the provider id of the record the platform's
+// charging page of one feed and coordinate stands for: the least among the
+// open, publishable records of feed at geom with an open point; self when
+// none is. The records there are read in id order and the first with an
+// open point is taken, so a coordinate holding many records reads their
+// points only up to that one. The feed and the coordinate are compared as
+// one row, so the read starts from the position, never from the feed.
+func chargingPlaceRecord(feed, geom, self string) string {
+	return `coalesce((
+              select c.site_id from (
+                select o.source_feed, o.site_id from charging_sites o
+                 where st_dwithin(o.geom, ` + geom + `, 1)
+                   and (row(o.source_feed, st_x(o.geom::geometry), st_y(o.geom::geometry))
+                        = row(` + feed + `, st_x(` + geom + `::geometry), st_y(` + geom + `::geometry))) is true
+                   and o.deleted_at is null and o.closed_at is null and o.access_private is not true
+                   and coalesce(o.confidentiality, 'noRestriction') = 'noRestriction'
+                 order by o.site_id offset 0) c
+               where exists (select 1 from charging_points q
+                              where q.source_feed = c.source_feed and q.site_id = c.site_id and q.deleted_at is null and q.closed_at is null
+                                and coalesce(q.confidentiality, 'noRestriction') = 'noRestriction')
+               limit 1), ` + self + `)`
+}
+
+// chargingSlugOwner is the record a charging page slug $1 names: the
+// record it is assigned to, else the one record of an open site whose page
+// key is $2 (a keyed address, its operator or street since renamed; "" for
+// none). Two records under one key answer both, and the caller names
+// neither. The record answered is its place's (chargingPageSlug's record).
+// A retired slug without a key is not read: the API's role may not read
+// the slug history.
+var chargingSlugOwner = named("api_charging_slug_owner", `
+with owner as (
+  select c.source_feed, c.item_id from energy_page_slugs c where c.kind = 'charging' and c.slug = $1::text),
+keyed as (
+  select s.source_feed, s.site_id item_id from charging_sites s
+   where not exists (select 1 from owner) and $2::text <> ''
+     and vf_page_key('charging:' || s.source_feed || ':' || s.site_id) = $2::text
+     and s.deleted_at is null and s.closed_at is null
+   limit 2),
+found as (select o.source_feed, o.item_id from owner o union all select k.source_feed, k.item_id from keyed k)
+select f.source_feed, coalesce((select `+chargingPlaceRecord("s.source_feed", "s.geom", "s.site_id")+`
+                                  from charging_sites s where s.source_feed = f.source_feed and s.site_id = f.item_id), f.item_id)
+from found f`, "text", "text")
 
 // chargeAvailability is a status report's state over charging_point_status
 // o, the platform's mapping.

@@ -101,16 +101,6 @@ func platformlessFamilyList(t *testing.T, ctx context.Context, c *pgx.Conn) []st
 // lacks, the reader URL of a private copy that plants them, as the
 // statement's own test does.
 var platformlessDatabase = map[string]func(t *testing.T) string{
-	// The holdings of viafrei-database 0363, as TestTheHoldingsCreditAsTheRowsDo
-	// runs them, until 0.9.0 is pinned.
-	"api_feeding_holdings": func(t *testing.T) string {
-		_, pdb := private(t, holdingsMigration)
-		return pdb.ReaderURL
-	},
-	// The statement statistics, granted to the reader as the database
-	// release that serves the plan statistics grants them (#340).
-	"api_ops_statement_counters": platformlessCopy(statementStatsGrant),
-	"api_ops_relation_sizes":     platformlessCopy(statementStatsGrant),
 	// The doors of TestAnAddressFoldsOneDoorAndNamesWhatIsMappedAtIt.
 	"api_address_objects":      platformlessCopy(addressObjectsSeed...),
 	"api_address_nearest_door": platformlessCopy(addressObjectsSeed...),
@@ -208,8 +198,3 @@ func TestThePlatformlessStatementsSettleAndAnswerAsEitherPlan(t *testing.T) {
 		}
 	}
 }
-
-// statementStatsGrant lets the reader read the statement statistics, as the
-// database release that serves the plan statistics does (#340): until it is
-// pinned, the tests that read them grant it on a copy of their own.
-const statementStatsGrant = `grant execute on function public.pg_stat_statements(boolean) to api_reader`

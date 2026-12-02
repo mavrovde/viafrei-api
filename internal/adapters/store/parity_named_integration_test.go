@@ -415,7 +415,8 @@ func TestEveryStationShapeAnswersAsTheView(t *testing.T) {
 }
 
 // TestEveryStationShapeAnswersAsTheViewOverTheStoredFold (mcp #210, #211,
-// #213): on a private copy that carries stops.search_fold and its index,
+// #213): on a private copy that carries stops.search_fold and its index
+// (0359, which the pinned release runs),
 // a station search of each shape and a station's EVA lookup read the twins
 // over the stored fold, each beside the view statement it twins (the
 // parity hook).
@@ -428,9 +429,6 @@ func TestEveryStationShapeAnswersAsTheViewOverTheStoredFold(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = conn.Close(context.WithoutCancel(ctx)) }()
-	if _, err := conn.Exec(ctx, storedFoldColumn+";\n"+storedFoldIndex); err != nil {
-		t.Fatal(err)
-	}
 	everyStationShape(t, st)
 	if !store.StopsFolded(st) {
 		t.Fatal("the stored fold not taken")

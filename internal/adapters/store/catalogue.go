@@ -129,7 +129,7 @@ select s.road, s.closures, s.jams, s.warnings, s.roadworks,
        case when jsonb_typeof(s.worst->'delay_s') = 'number' then round((s.worst->>'delay_s')::numeric)::int end
 from s cross join ruled r
 where s.newest >= $2::timestamptz - make_interval(secs => $3::int) and s.newest <= $2::timestamptz
-  and 'autobahn' = any(r.f) and s.sources <@ r.f`, "text[]", "timestamp with time zone", "int4")
+  and 'autobahn' = any(r.f) and s.sources <@ r.f`, "text[]", "timestamp with time zone", "integer")
 
 // summaryCounts sets the counts and the worst delay of each motorway of ms
 // the motorway summary counts (motorwaySummary), while it is at most fresh

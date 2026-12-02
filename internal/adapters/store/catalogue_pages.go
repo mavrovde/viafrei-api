@@ -35,7 +35,7 @@ p as (select k.slug, k.updated_at, k.source_id, k.osm from k order by k.slug col
 select t.n, p.slug, p.updated_at, p.source_id, coalesce(p.osm, false)
 from (select count(*)::int n from k) t
 left join p on true
-order by p.slug collate "C"`, "text[]", "int4", "int4")
+order by p.slug collate "C"`, "text[]", "integer", "integer")
 
 // cataloguePlaces are the place pages: the open Gemeinden of the BKG
 // gazetteer with at least 10,000 people, the 3,000 largest (the site's
@@ -55,7 +55,7 @@ p as (select k.slug from k order by k.slug collate "C" limit $2::int4 offset $3:
 select t.n, p.slug
 from (select count(*)::int n from k) t
 left join p on true
-order by p.slug collate "C"`, "text[]", "int4", "int4")
+order by p.slug collate "C"`, "text[]", "integer", "integer")
 
 // catalogueCharging are the charging pages: the newest generation of the
 // platform's charging page list (a place once, in its key order), of the
@@ -74,7 +74,7 @@ left join lateral (
   where k.source_feed = any((`+ruledFamilies("$1::text[]")+`)::text[])
   order by k.ord
   limit $2::int4 offset $3::int4) p on true
-order by p.ord`, "text[]", "int4", "int4")
+order by p.ord`, "text[]", "integer", "integer")
 
 // catalogueRoads are, per road key and family of $1, whether a situation is
 // active at $2 (open, in force, and its family checked within $4 of its

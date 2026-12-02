@@ -73,7 +73,7 @@ var nowStations = namedOpaque("api_now_stations", `SELECT s.ord, s.dhids[1] AS d
          WHERE r.ifopt = s.dhids[1] AND r.closed_at IS NULL AND r.source_id = ANY((`+ruledFamilies("$1::text[]")+`)::text[])
          ORDER BY (r.source_id = 'db_stada') DESC, r.station_no
          LIMIT 1) reg ON true
- ORDER BY s.ord`, "text[]", "timestamptz")
+ ORDER BY s.ord`, "text[]", "timestamp with time zone")
 
 // NowPunctuality reads every area's punctuality of the families
 // (features.Now).

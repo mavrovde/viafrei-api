@@ -102,12 +102,6 @@ func loadFixtures(ctx context.Context) error {
 		return err
 	}
 	defer func() { _ = conn.Close(context.WithoutCancel(ctx)) }()
-	// The place slugs and the energy page lists the catalogue reads, granted
-	// as the database's next release grants them; the pinned image does not
-	// yet.
-	if _, err = conn.Exec(ctx, "grant select on place_slugs, energy_page_key_heads, energy_page_keys to api_reader"); err != nil {
-		return err
-	}
 	_, err = conn.Exec(ctx, "analyze") //nolint:misspell // the SQL keyword
 	return err
 }

@@ -35,9 +35,9 @@ func (r *explainRecorder) Explain(ctx context.Context, s opsstats.Statement) (op
 // executions under, and the counters the store reads are the database's own
 // for the reader's role, top level (AC2); the sizes are the relations'.
 func TestTheStatementStatisticsAreTheDatabases(t *testing.T) {
-	// The holdings of viafrei-database 0363 are planted, as their own test
-	// plants them, so every statement explains.
-	st, pdb := private(t, holdingsMigration, statementStatsGrant)
+	// The pinned release keeps the holdings (0363) and grants the reader the
+	// statement statistics (0369), so every statement explains.
+	st, pdb := private(t)
 	// Each read is bounded on its own, as the store bounds it; the test's
 	// bound covers the explain of every statement, once.
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
@@ -61,13 +61,13 @@ func TestTheStatementStatisticsAreTheDatabases(t *testing.T) {
 	// The checks are subtests over the one setup and the one explain, so
 	// each one's time is its own.
 	t.Run("explained", func(t *testing.T) {
-		// Of each twin, the one this schema serves: the holdings are planted,
-		// the stops' stored fold is not (the pinned release lacks it).
+		// Of each twin, the one this schema serves: the pinned release
+		// carries the holdings (0363) and the stops' stored fold (0359).
 		served := map[string]bool{}
 		for _, s := range stmts {
 			served[s.Name] = true
 		}
-		if !served["api_feeding_holdings"] || served["api_feeding"] || served["api_lookup_eva_folded"] || !served["api_lookup_eva"] {
+		if !served["api_feeding_holdings"] || served["api_feeding"] || !served["api_lookup_eva_folded"] || served["api_lookup_eva"] {
 			t.Fatalf("the twins served: holdings %v, feeding %v, eva folded %v, eva %v", served["api_feeding_holdings"], served["api_feeding"], served["api_lookup_eva_folded"], served["api_lookup_eva"])
 		}
 		// A statement that does not parse, and one that is two.

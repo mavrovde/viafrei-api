@@ -80,7 +80,7 @@ var feedingRead = named("api_feeding", feedingSQL(false))
 
 // feedingHoldings reads the same families, each dataset counted no earlier
 // than $1 (control.family_holdings_datasets.checked_at) from the holdings
-// viafrei-database 0.9.0 keeps (control.family_holdings, #169), and every
+// viafrei-database keeps (control.family_holdings, 0363, #169), and every
 // other dataset, stale or never counted, from its rows as feedingRead does
 // (a dataset taken from its holdings scans none of its rows: its arm is cut
 // by a one-time filter). The rule is decided as feedingRead decides it.

@@ -17,11 +17,25 @@ import (
 // TestTheStopsStoredFoldAnswersAsTheFoldWorkedOut (mcp #210, #211, #213):
 // on a database without stops.search_fold the station, place and EVA reads
 // work out each stop's fold; once viafrei-database adds the stored column
-// (the migration's text, here run on a private copy) they read it instead,
-// taken without a restart, with the same answers.
+// (0359, which the pinned release runs: on a private copy its trigger and
+// index are dropped and the column emptied, then the trigger and index are
+// made again and the column filled by 0359's own procedure) they read it
+// instead, taken without a restart, with the same answers. The column itself
+// stays: the platform's stops_live view reads it (0364).
 func TestTheStopsStoredFoldAnswersAsTheFoldWorkedOut(t *testing.T) {
 	st, pdb := private(t)
 	st.WithReferenceVersions(0) // the schema read again on every read
+	ctx := bounded(t)
+	conn, err := pdb.Owner(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(context.WithoutCancel(ctx)) }()
+	// The pinned release's trigger and index are taken away and the column
+	// emptied first, so the reads start where an older release stands.
+	if _, err := conn.Exec(ctx, droppedFold); err != nil {
+		t.Fatal(err)
+	}
 	fams := families(t, st, "transit")
 	var name string
 	owner(t, `select name from stops where deleted_at is null and geom is not null and name is not null order by id limit 1`, &name)
@@ -64,14 +78,13 @@ func TestTheStopsStoredFoldAnswersAsTheFoldWorkedOut(t *testing.T) {
 	if store.StopsFolded(st) {
 		t.Fatal("folded before the column")
 	}
-	ctx := bounded(t)
-	conn, err := pdb.Owner(ctx)
-	if err != nil {
+	// The column filled as viafrei-database 0359 fills it (storedFoldTrigger,
+	// then its procedure, which commits a chunk at a time: a statement of
+	// its own).
+	if _, err := conn.Exec(ctx, storedFoldTrigger); err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = conn.Close(context.WithoutCancel(ctx)) }()
-	// The column as viafrei-database 0.9.0 adds it (storedFoldColumn).
-	if _, err := conn.Exec(ctx, storedFoldColumn); err != nil {
+	if _, err := conn.Exec(ctx, `call public.stops_search_fold_fill(5000)`); err != nil {
 		t.Fatal(err)
 	}
 	// The column without its index built is not taken: an index created
@@ -100,21 +113,32 @@ func TestTheStopsStoredFoldAnswersAsTheFoldWorkedOut(t *testing.T) {
 	}
 }
 
-// storedFoldColumn is stops.search_fold as viafrei-database 0.9.0 adds it:
-// a plain column a trigger fills with contract_search_fold(name), filled
-// once for the rows already there; storedFoldIndex is its index.
+// droppedFold takes away what viafrei-database 0359 adds to the stops but
+// the column: its trigger (first, so emptying the column fills nothing) and
+// its index, and the stored folds. The trigger's function and the fill
+// procedure stay, as storedFoldTrigger and the test use them.
+const droppedFold = `drop trigger stops_search_fold on public.stops;
+drop index public.stops_search_fold_trgm;
+update public.stops set search_fold = null`
+
+// storedFoldTrigger is stops.search_fold's trigger as viafrei-database 0359
+// makes it, which fills the column with contract_search_fold(name) at
+// write time; the procedure stops_search_fold_fill fills the rows already
+// there. storedFoldIndex is its index.
 const (
-	storedFoldColumn = `alter table public.stops add column search_fold text;
-create function public.zz_stops_search_fold() returns trigger language plpgsql as $$
-begin new.search_fold := contract_search_fold(new.name); return new; end $$;
-create trigger zz_stops_search_fold before insert or update of name on public.stops
-  for each row execute function public.zz_stops_search_fold();
-update public.stops set search_fold = contract_search_fold(name)`
+	storedFoldTrigger = `create trigger stops_search_fold before insert or update of name, search_fold on public.stops
+  for each row execute function public.stops_fill_search_fold()`
 	storedFoldIndex = `create index stops_search_fold_trgm on public.stops using gin (search_fold gin_trgm_ops) where deleted_at is null`
 )
 
-// shortGramsMigration is the text the database lane adds to
-// viafrei-database 0.9.0 for mcp #196, run here on a private copy.
+// droppedBigrams takes away the two-letter index viafrei-database 0362 adds
+// to the places: the index, then its function.
+const droppedBigrams = `drop index public.osm_pois_bigrams_gin;
+drop function public.contract_bigrams(text, text)`
+
+// shortGramsMigration is viafrei-database 0362 (mcp #196) with the index
+// built without concurrently, run here on a private copy after
+// droppedBigrams.
 const shortGramsMigration = `create function public.contract_bigrams(a text, b text) returns text[]
   language sql immutable parallel safe as $$
   select coalesce(array_agg(distinct substr(t, i, 2)), '{}'::text[])
@@ -123,13 +147,23 @@ create index osm_pois_bigrams_gin on public.osm_pois using gin (public.contract_
 
 // TestTheTwoLetterIndexAnswersAsTheScan (mcp #196): a place search of a
 // two-letter text anywhere reads the whole places table; once
-// viafrei-database adds the two-letter index (shortGramsMigration) it reads
-// the index instead, taken without a restart, with the same answers, a
-// one-letter text and a longer one too.
+// viafrei-database adds the two-letter index (0362, which the pinned release
+// runs: taken away here on a private copy, then added back as
+// shortGramsMigration) it reads the index instead, taken without a restart,
+// with the same answers, a one-letter text and a longer one too.
 func TestTheTwoLetterIndexAnswersAsTheScan(t *testing.T) {
 	st, pdb := private(t, poiOrderSeed...)
 	var logs syncBuffer
 	st.WithReferenceVersions(0).WithLogger(slog.New(slog.NewTextHandler(&logs, nil)))
+	ctx := bounded(t)
+	conn, err := pdb.Owner(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(context.WithoutCancel(ctx)) }()
+	if _, err := conn.Exec(ctx, droppedBigrams); err != nil {
+		t.Fatal(err)
+	}
 	read := func() map[string][]string {
 		t.Helper()
 		out := map[string][]string{}
@@ -148,12 +182,6 @@ func TestTheTwoLetterIndexAnswersAsTheScan(t *testing.T) {
 	if len(scan["ap"]) != 3 || store.PoisBigrams(st) {
 		t.Fatalf("before the index: %v, indexed %v", scan, store.PoisBigrams(st))
 	}
-	ctx := bounded(t)
-	conn, err := pdb.Owner(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = conn.Close(context.WithoutCancel(ctx)) }()
 	if _, err := conn.Exec(ctx, shortGramsMigration); err != nil {
 		t.Fatal(err)
 	}

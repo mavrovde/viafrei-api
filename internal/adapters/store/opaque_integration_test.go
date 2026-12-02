@@ -16,15 +16,17 @@ import (
 // written, so the rewrite changes no parameter's type, and pgx encodes every
 // value as before.
 //
-// The twins a schema fact picks read what a newer viafrei-database release
-// adds (the stops' stored fold, the places' two-letter index), so the reads
-// are prepared on a private copy that has them.
+// The twins a schema fact picks read what viafrei-database adds (the stops'
+// stored fold, 0359; the places' two-letter index, 0362), which the pinned
+// release carries.
 //
 // wantOpaque is the count of statements the package rewrites opaquely: the
 // 60 of 2.1.0 with the station pages' twins over the stored fold (mcp #210),
-// the place search over the two-letter index (mcp #196) and an area's
-// previous punctuality window (#227).
-const wantOpaque = 93
+// the place search over the two-letter index (mcp #196), an area's
+// previous punctuality window (#227), and the site's reads: a motorway's
+// summary, the catalogue's stations, places, charging sites and Land ticks,
+// and Germany now's punctuality and main stations.
+const wantOpaque = 100
 
 func TestEveryOpaqueReadDeclaresTheTypesPostgresInfers(t *testing.T) {
 	// The private copy and its migration are set-up, bounded as set-up is;
@@ -39,10 +41,6 @@ func TestEveryOpaqueReadDeclaresTheTypesPostgresInfers(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = conn.Close(context.Background()) }()
-	if _, err := conn.Exec(setup, `alter table public.stops add column search_fold text;
-`+shortGramsMigration); err != nil {
-		t.Fatal(err)
-	}
 	reads := store.OpaqueReads()
 	if len(reads) != wantOpaque {
 		t.Fatalf("%d opaque reads, want the %d the package rewrites", len(reads), wantOpaque)

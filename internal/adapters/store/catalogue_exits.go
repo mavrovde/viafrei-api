@@ -46,6 +46,13 @@ import (
 // Each row carries the newest stated start of its begun sites and the
 // families of the rows that listed it. $1 the permitted families, $2 now.
 //
+// The facility's licence follows the data steward's ruling of 2026-12-02:
+// the open parking families are not share-alike, and the attribution ids
+// the source register does not hold (19 on prod that day) are all
+// municipal or national-access-point parking publishers, so an attribution
+// id absent from the register does not keep a facility off the list; only
+// one registered as pending or share-alike does.
+//
 //nolint:misspell // materialized is the SQL keyword
 var catalogueExits = named("api_catalogue_exits", `
 with recursive j as materialized (

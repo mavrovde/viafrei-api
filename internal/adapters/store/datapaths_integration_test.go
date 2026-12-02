@@ -248,6 +248,13 @@ func private(t *testing.T, rows ...string) (*store.Store, *pgtest.DB) {
 			t.Fatalf("%s: %v", r, err)
 		}
 	}
+	// The families' holdings counted over the planted rows, as a loader
+	// counts them after it writes (viafrei-database 0363).
+	if len(rows) > 0 {
+		if _, err := conn.Exec(ctx, `select control.family_holdings_refresh(null)`); err != nil {
+			t.Fatal(err)
+		}
+	}
 	cfg, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_URL=" + cp.ReaderURL}, RequireSecrets: true})
 	if err != nil {
 		t.Fatal(err)

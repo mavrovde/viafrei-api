@@ -75,22 +75,26 @@ from (values (52.52::float8, 13.405::float8), (74.5, -19.5), (74.7, -19.7), (47.
 	},
 	"api_ops_relation_sizes": casesOf(`select array['public.stops', 'pg_catalog.pg_class', 'public.none']::text[] union all select '{}'::text[]`),
 	// The road's parking scope over the road list's own arguments, the
-	// gated families ($11) in the limit's place. Each road and line runs
-	// every variant, the clocks taken in turn over the variants rather than
-	// multiplied with them: both clocks run under both plans and the leaf
-	// stays inside TST-012's bound.
+	// gated families ($11) in the limit's place. Each (road, line) row runs
+	// every variant, the clocks taken in turn rather than multiplied with
+	// them: a row's ordinal plus a variant's picks the clock, so each
+	// variant runs under each clock over the rows (one clock on one row,
+	// the other on the next), both clocks run under both plans, and the leaf
+	// stays inside TST-012's bound. The ordinals follow an explicit order.
 	"api_parking_road_scope": casesOf(`with fam as (select array_agg(distinct f) f from (select source_feed f from public.parking_facilities union select source_feed from public.parking_facilities_bysa
        union select source_feed from public.parking_facilities_odbl union select source_feed from public.parking_facilities_sid) x),
 occ as (select array_agg(distinct f) f from (select source_feed f from public.parking_occupancy union select source_feed from public.parking_occupancy_odbl
        union select source_feed from public.parking_occupancy_sid) x),
 am as (select coalesce((select facilities[1:1] from public.parking_facilities where cardinality(facilities) > 0 limit 1), '{x}') a),
-pt as (select r.road, l.line from (select distinct road from public.parking_facilities where road is not null union select 'A0') r(road),
-       (select encode(st_asewkb(st_makeline(st_pointonsurface(geom::geometry) order by id)), 'hex') line from public.parking_facilities where geom is not null union all select null) l),
+pt as (select r.road, l.line, row_number() over (order by r.road, l.line nulls last) rn
+         from (select distinct road from public.parking_facilities where road is not null union select 'A0') r(road),
+              (select encode(st_asewkb(st_makeline(st_pointonsurface(geom::geometry) order by id)), 'hex') line from public.parking_facilities where geom is not null union all select null) l),
 t as (select row_number() over (order by t) - 1 i, count(*) over () n, t from (select now() t union select max(observed_at) - interval '1 second' from public.parking_occupancy) x)
 select 0::float8, 0::float8, fam.f, v.occ, 0::float8, v.free, t.t, v.k, v.am, pt.road, v.g, pt.line
-from pt, fam, occ, am, lateral (select x.*, row_number() over () o from (values (occ.f, 0, null::text, null::text[], '{}'::text[]), (occ.f, 1, null, null, '{}'), (occ.f, 0, 'truck', null, '{}'),
-  (occ.f, 0, null, am.a, '{}'), (occ.f, 0, null, null, fam.f[1:1]), ('{}'::text[], 0, null, null, '{}')) x(occ, free, k, am, g)) v
-join t on t.i = v.o % t.n`),
+from pt, fam, occ, am, lateral (values (1, occ.f, 0, null::text, null::text[], '{}'::text[]), (2, occ.f, 1, null, null, '{}'), (3, occ.f, 0, 'truck', null, '{}'),
+  (4, occ.f, 0, null, am.a, '{}'), (5, occ.f, 0, null, null, fam.f[1:1]), (6, '{}'::text[], 0, null, null, '{}')) v(o, occ, free, k, am, g), t
+where t.i = (pt.rn + v.o) % t.n
+order by pt.rn, v.o`),
 	// The site's pages' reads (each asserted by its own test, see
 	// store.NoPlatformRead), over the arguments their callers pass.
 	"api_affected_records": casesOf(`with f as (select ` + platformlessFamilies + ` f),

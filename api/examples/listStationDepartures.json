@@ -28,7 +28,8 @@
           "1:de:04002:2",
           "1:de:04002:2:1",
           "1:de:04002:2:2"
-        ]
+        ],
+        "slug": null
       },
       "window": {
         "from": "2026-03-30T00:00:00Z",
@@ -39,7 +40,8 @@
         "matchedAll": 0,
         "dropped": [],
         "timetableUntil": "2026-03-29T22:00:00Z",
-        "timetableLoadedAt": null
+        "timetableLoadedAt": null,
+        "choices": null
       },
       "departures": []
     },
@@ -76,6 +78,7 @@
         "condition": [],
         "purpose": []
       },
+      "notesByFamily": {},
       "warnings": [
         {
           "code": "partial",

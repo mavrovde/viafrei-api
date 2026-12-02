@@ -220,13 +220,26 @@ type Situation struct {
 	// ClosureScope is, for a closure whose publisher says, whether it
 	// closes a junction's entry or exit or the carriageway; empty else.
 	ClosureScope ClosureScope
-	ID           string
-	Family       string
-	Kind         Kind
-	Severity     Severity
-	Road         *string
-	Class        Class
-	Direction    Direction
+	// OriginKey is the publisher's own key of the record (an Autobahn
+	// item's identifier, a traffic message's publication id); empty when
+	// none is held.
+	OriginKey string
+	// State is the two-digit key of the Land the platform placed the
+	// situation in; nil when it placed it in none.
+	State *string
+	// EventKey is the platform's own key of the situation's event, stable
+	// across ticks: its source, the source record and the publisher's key
+	// (source:sourceId#sourceKey), as the platform keys the events of its
+	// road reads; nil for a situation of no such record (a city's
+	// roadworks) or without the publisher's key.
+	EventKey  *string
+	ID        string
+	Family    string
+	Kind      Kind
+	Severity  Severity
+	Road      *string
+	Class     Class
+	Direction Direction
 	// Towards is the signed destination of the carriageway, as published.
 	Towards  *string
 	Location *geo.Point
@@ -550,6 +563,10 @@ type Page struct {
 	// Land) on each road the Land's own situations are on; nil for any other
 	// scope, empty when none.
 	Elsewhere map[string]int
+	// Motorways are, for a Land, every motorway with an Autobahn GmbH
+	// situation in force in it, with those situations by kind, in road
+	// order, whatever the list's filters keep; nil for any other scope.
+	Motorways []MotorwayCount
 	// States are the codes of the states in scope, each once: the states of
 	// the road's junctions, or of the junctions within the radius, else of
 	// the junction nearest the position.
@@ -721,6 +738,10 @@ type AreaQuery struct {
 	// (OpenEndedYear), at least this long after the earlier of their start
 	// and now (after now when no start is stated); zero keeps every one.
 	MinDuration time.Duration
+	// MinAge, in the Land form, keeps only the situations in force for at
+	// least this long: a stated start at least this long before now; a
+	// situation without a stated start is not kept. Zero keeps every one.
+	MinAge time.Duration
 }
 
 // OpenEndedYear is the publishers' sentinel year of an open end: an end in

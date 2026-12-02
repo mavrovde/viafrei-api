@@ -85,7 +85,8 @@ select f.id, f.name, f.kind, st_y(f.location), st_x(f.location),
        f.part_of,
        (select min(m.name) from gazetteer_places m
          where f.part_of is not null and m.admin_code = f.part_of and m.kind = 'city' and m.closed_at is null and m.source_id = '` + places.KreisFamily + `' and m.source_id = any($1::text[])),
-       case when f.population > 0 then f.population end
+       case when f.population > 0 then f.population end,
+       (select s.slug from place_slugs s where f.kind = 'municipality' and s.ags = f.official_key)
 from (
   select id, name, kind, location, region_key, stop, source_ref, rank, prominence, official_key, name_en, part_of, population, dist from first
   union all
@@ -227,7 +228,7 @@ func (s *Store) Places(ctx context.Context, q places.Query, families, stops, roa
 				kind string
 			)
 			err := r.Scan(&v.ID, &v.Name, &kind, &v.Location.Lat, &v.Location.Lon, &v.RegionCode, &v.Family, &v.DistanceM, &v.OfficialKey, &v.NameEn,
-				&v.PartOfKey, &v.PartOf, &v.Population)
+				&v.PartOfKey, &v.PartOf, &v.Population, &v.Slug)
 			v.Kind = places.MapKind(kind)
 			return v, err
 		})

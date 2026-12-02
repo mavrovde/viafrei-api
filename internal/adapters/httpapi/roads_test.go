@@ -181,6 +181,7 @@ func TestRoadConditionsAnswer(t *testing.T) {
 	req.Covers(t, "FR-ROAD-006", "FR-ROAD-002")
 	f := everyAnswer()
 	f.conditions.Road = nil
+	f.conditions.Items[0].EventKey, f.conditions.Items[0].State = sp("autobahn:autobahn#ev-01"), sp("09")
 	w := do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/road-conditions?at=48.1,11.6&radius_m=5000&road_class=motorway,other&kinds=jam", bearer)
 	if w.Code != http.StatusOK {
 		t.Fatalf("status %d: %s", w.Code, w.Body)
@@ -195,6 +196,34 @@ func TestRoadConditionsAnswer(t *testing.T) {
 	s1, _ := sits[1].(map[string]any)
 	if area["radiusM"] != 5000.0 || s1["distanceM"] != 800.0 {
 		t.Errorf("data %v", data)
+	}
+	// A situation names its event key and Land; one of neither, null.
+	s0, _ := sits[0].(map[string]any)
+	if s0["eventKey"] != "autobahn:autobahn#ev-01" || s0["state"] != "09" {
+		t.Errorf("event key and Land: %v", s0)
+	}
+	for _, k := range []string{"eventKey", "state"} {
+		if v, ok := s1[k]; !ok || v != nil {
+			t.Errorf("%s of a bare situation: %v %v", k, v, ok)
+		}
+	}
+	f.conditions.Items[0].EventKey, f.conditions.Items[0].State = nil, nil
+	// A Land's answer counts its motorways in the order read; none is [].
+	f.conditions.Motorways = []roads.MotorwayCount{{Road: "A1", Counts: roads.SituationCounts{Closures: 1, Jams: 2, Warnings: 3, Roadworks: 4}}, {Road: "A3"}}
+	d, _ := decode(t, do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/states/05/road-conditions", bearer))["data"].(map[string]any)
+	rs, _ := d["roads"].([]any)
+	if len(rs) != 2 {
+		t.Fatalf("roads %v", d["roads"])
+	}
+	if r0, _ := rs[0].(map[string]any); r0["road"] != "A1" || r0["closures"] != 1.0 || r0["jams"] != 2.0 || r0["warnings"] != 3.0 || r0["roadworks"] != 4.0 {
+		t.Errorf("roads[0] %v", r0)
+	}
+	if r1, _ := rs[1].(map[string]any); r1["road"] != "A3" || r1["closures"] != 0.0 {
+		t.Errorf("roads[1] %v", r1)
+	}
+	f.conditions.Motorways = nil
+	if w := do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/states/05/road-conditions", bearer); !strings.Contains(w.Body.String(), `"roads":[]`) {
+		t.Errorf("no motorway: %s", w.Body)
 	}
 	// The counts per family, in family order, past the limit too.
 	f.conditions.Counts = map[string]int{"src-b": 7, "src-a": 2}
@@ -238,7 +267,17 @@ func TestRoadConditionsAnswer(t *testing.T) {
 	if q, _ := meta(t, b)["query"].(map[string]any); f.gotArea.MinDuration != 0 || q["minDurationH"] != nil {
 		t.Errorf("unasked %v, query %v", f.gotArea.MinDuration, q)
 	}
-	for _, path := range []string{"/v1/states/de/road-conditions?min_duration_h=0", "/v1/states/de/road-conditions?min_duration_h=8761"} {
+	// A Land's least age likewise.
+	b = decode(t, do(t, h, http.MethodGet, "/v1/states/05/road-conditions?kinds=closure&road_class=motorway&min_age_h=24", bearer))
+	if q, _ := meta(t, b)["query"].(map[string]any); f.gotArea.MinAge != 24*time.Hour || q["minAgeH"] != 24.0 {
+		t.Errorf("age asked %v, query %v", f.gotArea.MinAge, q)
+	}
+	b = decode(t, do(t, h, http.MethodGet, "/v1/states/05/road-conditions", bearer))
+	if q, _ := meta(t, b)["query"].(map[string]any); f.gotArea.MinAge != 0 || q["minAgeH"] != nil {
+		t.Errorf("age unasked %v, query %v", f.gotArea.MinAge, q)
+	}
+	for _, path := range []string{"/v1/states/de/road-conditions?min_duration_h=0", "/v1/states/de/road-conditions?min_duration_h=8761",
+		"/v1/states/de/road-conditions?min_age_h=0", "/v1/states/de/road-conditions?min_age_h=8761"} {
 		if w := do(t, h, http.MethodGet, path, bearer); w.Code != http.StatusBadRequest && w.Code != http.StatusUnprocessableEntity {
 			t.Errorf("%s: %d", path, w.Code)
 		}

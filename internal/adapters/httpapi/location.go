@@ -142,6 +142,7 @@ type LocationGemeinde struct {
 	Kreis        *string `json:"kreis" nullable:"true" doc:"The Kreis its key names; null when the gazetteer holds none."`
 	Bezirk       *string `json:"bezirk" nullable:"true" doc:"The Regierungsbezirk its key names; null where there is none."`
 	SourceFamily string  `json:"sourceFamily"`
+	Slug         *string `json:"slug" nullable:"true" doc:"The Gemeinde's place slug (koeln), as listCatalogue kind=places names it and getPlaceOverview takes it; null when the Gemeinde has no place page."`
 }
 
 func locationEnvelope(s *server, ctx context.Context, a features.LocationAnswer) LocationEnvelope {
@@ -150,7 +151,7 @@ func locationEnvelope(s *server, ctx context.Context, a features.LocationAnswer)
 		data.Junction = &LocationJunction{Name: j.Name, Road: j.Road, Number: j.Number, Location: position(j.Location), DistanceM: j.DistanceM, From: a.JunctionFrom, SourceFamily: j.Family}
 	}
 	if g := a.Gemeinde; g != nil {
-		data.Gemeinde = &LocationGemeinde{Name: g.Name, Code: g.Code, Inside: g.Inside, Kreis: g.Kreis, Bezirk: g.Bezirk, SourceFamily: g.Family}
+		data.Gemeinde = &LocationGemeinde{Name: g.Name, Code: g.Code, Inside: g.Inside, Kreis: g.Kreis, Bezirk: g.Bezirk, SourceFamily: g.Family, Slug: g.Slug}
 		data.GovernmentRegion = g.Bezirk
 	}
 	if p := a.Municipality; p != nil {

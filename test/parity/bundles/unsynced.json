@@ -15628,6 +15628,10 @@
           "value": "false"
         },
         {
+          "name": "data.sections[departures].departures[db_timetables:2026-03-30t00:03:50z:ice 571/0].origin",
+          "value": "null"
+        },
+        {
           "name": "data.sections[departures].departures[db_timetables:2026-03-30t00:03:50z:ice 571/0].plannedAt",
           "value": "2026-03-30T00:03:50Z"
         },
@@ -15708,6 +15712,10 @@
           "value": "false"
         },
         {
+          "name": "data.sections[departures].departures[db_timetables:2026-03-30t00:11:50z:re 1/0].origin",
+          "value": "null"
+        },
+        {
           "name": "data.sections[departures].departures[db_timetables:2026-03-30t00:11:50z:re 1/0].plannedAt",
           "value": "2026-03-30T00:11:50Z"
         },
@@ -15786,6 +15794,10 @@
         {
           "name": "data.sections[departures].departures[db_timetables:2026-03-30t00:19:50z:s 3/0].noForecast",
           "value": "false"
+        },
+        {
+          "name": "data.sections[departures].departures[db_timetables:2026-03-30t00:19:50z:s 3/0].origin",
+          "value": "null"
         },
         {
           "name": "data.sections[departures].departures[db_timetables:2026-03-30t00:19:50z:s 3/0].plannedAt",

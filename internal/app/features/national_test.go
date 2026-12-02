@@ -221,12 +221,13 @@ func TestNationalRefusals(t *testing.T) {
 
 type afFake struct {
 	*fake
-	v   []transit.Affected
-	err error
+	v        []transit.Affected
+	realtime []string
+	err      error
 }
 
-func (f *afFake) AffectedStations(context.Context, []string, time.Time, int) ([]transit.Affected, error) {
-	return f.v, f.err
+func (f *afFake) AffectedStations(context.Context, []string, time.Time, int) (transit.AffectedBoard, error) {
+	return transit.AffectedBoard{Stations: f.v, Realtime: f.realtime}, f.err
 }
 
 // TestAffectedStationsCreditTheLifts: the board credits the lift families
@@ -251,6 +252,13 @@ func TestAffectedStationsCreditTheLifts(t *testing.T) {
 	if _, a, err := s.AffectedStations(ctx, key("commercial", []access.Scope{"transit"}, "t1"), 5); err != nil || !a.Partial || !slices.Equal(names(a.Families), []string{"t1"}) {
 		t.Errorf("without the scope accessibility the answer is partial: %+v %v", a, err)
 	}
+	// The realtime families the counts read are credited with no station
+	// affected by them, so their stand is the board's.
+	f.v, f.realtime = nil, []string{"t2"}
+	if _, a, err := s.AffectedStations(ctx, key("commercial", []access.Scope{"transit"}, "t1", "t2"), 5); err != nil || !slices.Equal(names(a.Families), []string{"t2"}) {
+		t.Errorf("the realtime families: %+v %v", a, err)
+	}
+	f.realtime = nil
 	// A key that may read a lift family is credited with it, scope or none.
 	f.v = nil
 	if _, a, err := s.AffectedStations(ctx, key("commercial", []access.Scope{"transit"}, "t1", "l1"), 5); err != nil || !slices.Equal(names(a.Families), []string{"l1"}) {

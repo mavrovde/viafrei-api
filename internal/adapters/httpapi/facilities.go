@@ -15,7 +15,7 @@ const facilitiesDefaultLimit = 20
 
 // FacilitiesInput is the input of listStationFacilities.
 type FacilitiesInput struct {
-	StationID string `path:"stationId" minLength:"3" maxLength:"120" example:"1:de:05315:11201" doc:"The station id, as listStations answers it."`
+	StationID string `path:"stationId" minLength:"1" maxLength:"120" example:"1:de:05315:11201" doc:"The station: its id as listStations answers it, DB's register number, an EVA number or its station page slug (koeln-hbf), as listStations answers it and listCatalogue kind=stations names it, as getStationPage takes it; a slug the station had before a rename answers too, and a slug no station has had, or a number no register station has, is not found."`
 	Kind      string `query:"kind" enum:"elevator,escalator" doc:"Only lifts (elevator) or only escalators. Default: both."`
 	Limit     int    `query:"limit" minimum:"1" maximum:"50" doc:"Most facilities to return, out of service first; default 20. The counts in data.counts cover all of them."`
 }

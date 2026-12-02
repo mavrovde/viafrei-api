@@ -77,7 +77,7 @@ const roadDelayMin = `floor(e.delay_s / 60.0 + 0.5)::int`
 const situationColumns = `e.event_id, e.source_ref, e.event_kind, e.severity, e.road_ref, e.road_class,
        e.direction, e.direction_label, st_y(e.location), st_x(e.location), e.shown_from, e.valid_to,
        e.lanes_closed, e.lanes_total, ` + roadDelayMin + `, e.affected_length_m, e.headline, e.description,
-       e.text_lang, e.changed_at, e.subtitle, coalesce(e.is_blocked, false), e.closure_scope`
+       e.text_lang, e.changed_at, e.subtitle, coalesce(e.is_blocked, false), e.closure_scope, e.origin_key, e.state_code`
 
 // situationFilter is the condition every list read applies: an active,
 // published situation of the given families whose validity overlaps the
@@ -97,9 +97,41 @@ func situationFilter(w int) string {
   and coalesce(array_position($6::text[], e.severity), 0) >= $7`, w, w+1)
 }
 
-// eventRow is every column of trafficEvents a list read carries
-// forward, never state_code: a Land is looked up only where it is asked for.
-var eventRow = "e." + strings.Join(strings.Split("event_id, event_kind, severity, road_ref, road_class, direction, direction_label, location, valid_from, valid_to, lanes_closed, lanes_total, delay_min, affected_length_m, headline, description, text_lang, source_ref, origin_key, published_at, recorded_at, changed_at, withdrawn_at, record_class, subtitle, place_text, is_blocked, traffic_type, delay_s, source_refs, display_class, audience, confidentiality, origin_restriction, shown_from, closure_scope", ", "), ", e.")
+// autobahnPrefix and messagePrefix begin the id of an Autobahn GmbH item
+// and of a traffic message (trafficEventsOf).
+const (
+	autobahnPrefix = "autobahn:"
+	messagePrefix  = "datex:"
+)
+
+// eventKey is the platform's own key of the event of a situation id of the
+// family fam with the publisher's key origin (source:sourceId#sourceKey),
+// as the platform keys the events of its road reads: an Autobahn item's
+// source record is its source (the family), a traffic message's the record
+// its id names between the prefix and the publication id. Nil for an id of
+// no such record (a city's roadworks) or without the publisher's key.
+func eventKey(id, fam, origin string) *string {
+	if origin == "" || fam == "" {
+		return nil
+	}
+	var source string
+	switch {
+	case id == autobahnPrefix+origin:
+		source = fam
+	case strings.HasPrefix(id, messagePrefix) && strings.HasSuffix(id, ":"+origin):
+		source = strings.TrimSuffix(strings.TrimPrefix(id, messagePrefix), ":"+origin)
+	}
+	if source == "" {
+		return nil
+	}
+	k := fam + ":" + source + "#" + origin
+	return &k
+}
+
+// eventRow is every column of trafficEvents a list read carries forward.
+// state_code is the Land the platform stored with the situation, looked
+// up from its point only where a Land is asked for (trafficEvents' in).
+var eventRow = "e." + strings.Join(strings.Split("event_id, event_kind, severity, road_ref, road_class, direction, direction_label, location, valid_from, valid_to, lanes_closed, lanes_total, delay_min, affected_length_m, headline, description, text_lang, source_ref, origin_key, published_at, recorded_at, changed_at, withdrawn_at, record_class, subtitle, place_text, is_blocked, traffic_type, delay_s, source_refs, display_class, audience, confidentiality, origin_restriction, shown_from, closure_scope, state_code", ", "), ", e.")
 
 // eventPermitted is rowRule over the traffic events aliased e.
 const eventPermitted = `e.display_class <> 'withhold' and (e.audience = 'public' or ` + ownKeyOn + `)`
@@ -209,7 +241,9 @@ func trafficEvents(in, at string) string {
 // trafficEventsNow is trafficEvents at the server's clock, now(), the one
 // word trafficEvents puts the read's clock for.
 func trafficEventsNow(in string) string {
-	state, landA, landR := `null::text state_code, null::text placement_source_ref`, `null::text`, `null::text`
+	// Outside a Land's read the Land is the one stored with the row, never
+	// looked up: an Autobahn row's and a traffic message's land_code.
+	state, landA, landR := `b.land_code state_code, null::text placement_source_ref`, `e.land_code`, `e.land_code`
 	inLand, inLandRE := ``, ``
 	if in != "" {
 		state = `b.land_code state_code, case when b.land_code is not null then 'bkg_gvisys' end placement_source_ref`
@@ -573,6 +607,9 @@ type scope struct {
 	// elsewhere marks a Land's read that answers the situations its roads
 	// hold elsewhere: every Land but de.
 	elsewhere bool
+	// motorways is, for a Land's read, the Land (de: every Land) whose
+	// motorways are counted (stateMotorways); empty for any other scope.
+	motorways string
 }
 
 // coveringSelect reads which of the given families hold a situation that
@@ -633,10 +670,11 @@ func scanSituationWith(r pgx.CollectableRow, extra ...any) (roads.Situation, err
 	err := r.Scan(append([]any{&v.ID, &v.Family, &kind, &severity, &road, &class,
 		&direction, &v.Towards, &lat, &lon, &from, &until,
 		&lanesClosed, &lanesTotal, &delay, &length, &headline, &v.Description,
-		&lang, &updated, &v.Subtitle, &v.Blocked, &scope, &v.AtKm, &v.DistanceM}, extra...)...)
+		&lang, &updated, &v.Subtitle, &v.Blocked, &scope, &v.OriginKey, &v.State, &v.AtKm, &v.DistanceM}, extra...)...)
 	if scope != nil {
 		v.ClosureScope = roads.ClosureScope(*scope)
 	}
+	v.EventKey = eventKey(v.ID, v.Family, v.OriginKey)
 	s := &v
 	s.Kind, s.Severity, s.Class, s.Direction = roads.MapKind(kind), roads.MapSeverity(severity), roads.MapClass(class), roads.MapDirection(direction)
 	if road != nil {
@@ -761,6 +799,13 @@ func (s *Store) read(ctx context.Context, list stmt, listArgs []any, limit int, 
 				}
 				return nil
 			},
+			func() (err error) {
+				if sc.motorways == "" {
+					return nil
+				}
+				out.Motorways, err = stateMotorwayCounts(ctx, tx, fams.Roads, now, sc.motorways)
+				return err
+			},
 			func() error {
 				if sc.covering.Name == "" {
 					return nil
@@ -817,7 +862,8 @@ const listedRoads = `(select coalesce(array_agg(distinct upper(replace(a.road_re
 // mapped class, $14 the limit, $15 and $16 the window, $17 the offset; in a
 // Land $8 the Land, $9 to $11 the classes as near a point, $12 the limit,
 // $13 and $14 the window, $15 the offset, $16 the least duration in hours
-// (0 for none, stateLongEnough). A road's line is its shape
+// (0 for none, stateLongEnough), $17 the least age in hours (0 for none,
+// stateOldEnough). A road's line is its shape
 // (contract_road_shape), its parts in their stored order.
 var (
 	situationsOnRoad = opaqueNamed("api_road_situations", `with road as (
@@ -871,7 +917,7 @@ limit $11 offset $14`,
 with answering as (
   select `+eventRow+`
   from `+trafficEventsOf("$8", "$2::timestamptz")+` e
-  where `+situationFilter(13)+` and `+stateLongEnough+`
+  where `+situationFilter(13)+` and `+stateLongEnough+` and `+stateOldEnough+`
     and ($8 = 'de' or e.state_code = $8)
     and (e.road_class = any($9) or ($10 and not e.road_class = any($11))))
 select `+situationColumns+`, null::float8, null::int,
@@ -881,14 +927,14 @@ select `+situationColumns+`, null::float8, null::int,
        (select coalesce(jsonb_object_agg(k.road, k.n), '{}') from (
           select `+fmt.Sprintf(canonicalRef, "e.road_ref")+` road, count(*)::int n
           from `+trafficEventsOnRoads(listedRoads, "$2::timestamptz")+` e
-          where $8 <> 'de' and `+situationFilter(13)+` and `+stateLongEnough+`
+          where $8 <> 'de' and `+situationFilter(13)+` and `+stateLongEnough+` and `+stateOldEnough+`
             and e.road_ref is not null and `+fmt.Sprintf(canonicalRef, "e.road_ref")+` = any(`+listedRoads+`)
             and (e.road_class = any($9) or ($10 and not e.road_class = any($11)))
           group by 1) k)
 from answering e
 order by coalesce(array_position($6::text[], e.severity), 0) desc, e.road_ref, e.event_id
 limit $12 offset $15`,
-		"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "text", "text[]", "bool", "text[]", "int8", "timestamptz", "timestamptz", "int8", "int4")
+		"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "text", "text[]", "bool", "text[]", "int8", "timestamptz", "timestamptz", "int8", "int4", "int4")
 )
 
 // stateLongEnough is the Land list's duration filter ($16 hours, 0 for
@@ -898,6 +944,13 @@ limit $12 offset $15`,
 var stateLongEnough = `($16::int4 = 0 or (e.valid_to > $2::timestamptz
     and e.valid_to < make_timestamptz(` + strconv.Itoa(roads.OpenEndedYear) + `, 1, 1, 0, 0, 0, 'UTC')
     and e.valid_to >= least(coalesce(e.valid_from, $2::timestamptz), $2::timestamptz) + make_interval(hours => $16::int4)))`
+
+// stateOldEnough is the Land list's age filter ($17 hours, 0 for none): a
+// stated start at least $17 hours before $2; a situation with no stated
+// start is not kept (the platform's Land long-closure rule). An Autobahn
+// row that states no start as a time is dated by its newest sweep
+// (autobahnStarted), at most 30 minutes old, so it is not kept either.
+var stateOldEnough = `($17::int4 = 0 or e.valid_from <= $2::timestamptz - make_interval(hours => $17::int4))`
 
 // areaSituations is the statement name of the situations near a point
 // (situationsNear's arguments), the traffic situations and then the rows
@@ -1027,7 +1080,7 @@ func (s *Store) situationsInState(ctx context.Context, q roads.AreaQuery, fams r
 	args := append(filterArgs(q.Filter, fams.Roads, now), q.State,
 		codes(classes), other, codes(roads.Classes[:len(roads.Classes)-1]), q.Limit+1)
 	start, end := q.Window(now)
-	args = append(args, start, end, q.Offset, int(q.MinDuration/time.Hour))
+	args = append(args, start, end, q.Offset, int(q.MinDuration/time.Hour), int(q.MinAge/time.Hour))
 	return s.read(ctx, situationsInStateList, args, q.Limit, fams, now, scope{
 		messages: messagesInState,
 		args:     []any{fams.Roads, now, q.State},
@@ -1044,6 +1097,7 @@ func (s *Store) situationsInState(ctx context.Context, q roads.AreaQuery, fams r
 		placed:    placedInState,
 		byRoad:    true,
 		elsewhere: q.State != "de",
+		motorways: q.State,
 	})
 }
 

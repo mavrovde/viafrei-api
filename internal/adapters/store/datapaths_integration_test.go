@@ -302,7 +302,7 @@ func TestAffectedStationsCountAnAlertOnTheirStops(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := st.AffectedStations(access.WithAudience(bounded(t), access.AudienceOwn), fams, at, 500)
+	got, err := stationsOf(st.AffectedStations(access.WithAudience(bounded(t), access.AudienceOwn), fams, at, 500))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -378,6 +378,45 @@ func TestStationRecordAndAlerts(t *testing.T) {
 	if _, err := st.StationRecord(bounded(t), "99001", []string{"x"}); !errors.Is(err, transit.ErrNotFound) {
 		t.Errorf("another family: %v", err)
 	}
+	// A page slug names its station, the one it had before a rename too; a
+	// slug no station has had names none, of any case or shape.
+	for slug, want := range map[string]string{"teststadt-hbf": "99001", "teststadt-alt": "99001", "teststadt": "", "Teststadt-hbf": "", "99001": ""} {
+		no, err := st.StationOfSlug(bounded(t), slug)
+		if (want == "" && !errors.Is(err, transit.ErrNotFound)) || (want != "" && err != nil) || no != want {
+			t.Errorf("%q names %q, %v; want %q", slug, no, err, want)
+		}
+	}
+	// A stop place's slug is its register station's current one, read
+	// under the register's family alone; a stop place the register holds no
+	// station of has none.
+	slugs, err := st.StationSlugs(bounded(t), []transit.SlugAsk{{ID: "1:de:99999:1"}, {ID: "1:de:99999:2"}}, fams)
+	if err != nil || len(slugs) != 1 || slugs[0] != (transit.StationSlug{ID: "1:de:99999:1", Slug: "teststadt-hbf", Family: "db_stada"}) {
+		t.Errorf("slugs: %+v %v", slugs, err)
+	}
+	if slugs, err = st.StationSlugs(bounded(t), []transit.SlugAsk{{ID: "1:de:99999:1"}}, []string{"delfi_rt_sa"}); err != nil || len(slugs) != 0 {
+		t.Errorf("another family's slugs: %+v %v", slugs, err)
+	}
+	// Today's second rule: a stop the register holds no station of takes
+	// the slug of the nearest open register station within 400 m whose name
+	// names the same station; a near stop of another name, a stop of the
+	// name beyond 400 m and a stop with no position take none.
+	at := func(lat float64) *geo.Point { return &geo.Point{Lat: lat, Lon: 10} }
+	asks := []transit.SlugAsk{
+		{ID: "1:de:99999:7", Name: "Teststadt Hauptbahnhof", At: at(53.5009)}, // ~100 m
+		{ID: "1:de:99999:8", Name: "Teststadt Bremer Platz", At: at(53.5009)}, // ~100 m, another name
+		{ID: "1:de:99999:9", Name: "Teststadt Hbf", At: at(53.505)},           // ~560 m
+		{ID: "1:de:99999:10", Name: "Teststadt Hbf"},                          // no position
+		{ID: "1:de:99999:1", Name: "Teststadt Bremer Platz", At: at(53.5009)}, // the first rule's
+	}
+	slugs, err = st.StationSlugs(bounded(t), asks, fams)
+	want := []transit.StationSlug{{ID: "1:de:99999:1", Slug: "teststadt-hbf", Family: "db_stada"}, {ID: "1:de:99999:7", Slug: "teststadt-hbf", Family: "db_stada"}}
+	slices.SortFunc(slugs, func(a, b transit.StationSlug) int { return strings.Compare(a.ID, b.ID) })
+	if err != nil || !slices.Equal(slugs, want) {
+		t.Errorf("near named: %+v %v", slugs, err)
+	}
+	if slugs, err = st.StationSlugs(bounded(t), asks[:1], []string{"delfi_rt_sa"}); err != nil || len(slugs) != 0 {
+		t.Errorf("another family's near slugs: %+v %v", slugs, err)
+	}
 	rows, err := st.StationAlerts(bounded(t), transit.StationAlertsQuery{Now: time.Now(), IDs: []string{"de:99999:1"}, Lines: []string{"RE1"}, Kreis: []string{"02000"}}, fams)
 	if err != nil || len(rows) != 2 || rows[0].ID != "delfi_rt_sa:a1" || rows[1].MessageKey != "delfi_rt_sa:a1" ||
 		!slices.Equal(rows[0].CarriedBy, []string{"delfi_rt_sa", "delfi_siri_sx"}) {
@@ -398,4 +437,138 @@ func boardingCall(t *testing.T, where string) (station string, at time.Time) {
 		dbAsk(t, "contract.departure holds no boarding call with a later stop: no board lists a call")
 	}
 	return station, at
+}
+
+// A station's arrivals board lists the calls arriving in the window of trips
+// that called elsewhere before, each at its planned arrival and naming the
+// trip's first stop; a trip that starts at the station is no arrival.
+func TestArrivalsAreTheTripsArrivingFromElsewhere(t *testing.T) {
+	st, fams := seeded(t), every(t)
+	var (
+		station string
+		at      time.Time
+	)
+	if !fixtureRow(t, `select d.stop_place_id, d.planned_arrival_at from contract.departure d
+		where d.planned_arrival_at is not null and exists (select 1 from contract.scheduled_call pv join contract.stop_point pp on pp.stop_point_id = pv.stop_point_id
+		  where pv.journey_id = d.journey_id and pv.call_order < d.call_order and pp.stop_place_id <> d.stop_place_id)
+		order by d.planned_arrival_at, d.journey_id limit 1`, &station, &at) {
+		dbAsk(t, "contract.departure holds no arriving call with an earlier stop: no arrivals board lists a call")
+	}
+	q := transit.DepartureQuery{StationID: station, From: at, Window: time.Minute, Limit: 5, Arrivals: true}
+	as, err := st.Departures(bounded(t), q, fams)
+	if err != nil || len(as) == 0 {
+		t.Fatalf("%s at %s: %+v %v", station, at, as, err)
+	}
+	for _, a := range as {
+		var (
+			arrival time.Time
+			first   *string
+			order   int
+		)
+		owner(t, fmt.Sprintf(`select d.planned_arrival_at,
+		    (select nullif(btrim(p.name), '') from contract.scheduled_call c join contract.stop_point p on p.stop_point_id = c.stop_point_id
+		      where c.journey_id = d.journey_id order by c.call_order limit 1),
+		    (select min(c.call_order) from contract.scheduled_call c where c.journey_id = d.journey_id)
+		  from contract.departure d where d.journey_id = %s and d.stop_point_id = %s and d.call_order = %d`,
+			quoted([]string{a.JourneyID}), quoted([]string{a.StopPointID}), a.CallOrder), &arrival, &first, &order)
+		if !a.PlannedAt.Equal(arrival) || a.PlannedAt.Before(at) || !a.PlannedAt.Before(at.Add(time.Minute)) ||
+			a.Origin == nil || first == nil || *a.Origin != *first || a.CallOrder == order {
+			t.Errorf("%s/%d: arrives %s (planned %s), origin %v (first stop %v)", a.JourneyID, a.CallOrder, a.PlannedAt, arrival, deref(a.Origin), deref(first))
+		}
+	}
+	// the departures board of the same window reads no origin
+	ds, err := st.Departures(bounded(t), transit.DepartureQuery{StationID: station, From: at, Window: time.Minute, Limit: 5}, fams)
+	for _, d := range ds {
+		if d.Origin != nil {
+			t.Errorf("departure %s names an origin: %v", d.JourneyID, err)
+		}
+	}
+}
+
+// TestArrivalsKeepOutWhatNoPassengerArrivesBy: the arrivals board's three
+// rules, each planted on one arriving call the fixtures hold, one plant at
+// a time in one copy, so each fails this test when its rule is removed: a
+// call whose drop off is refused is no arrival; a trip that called nowhere
+// else before (it starts here) is no arrival; an estimated-timetable
+// figure, which states a call's departure, never makes an arrival live,
+// though the departures board of the same call takes it.
+//
+// The boards are read for the call's station, as the API reads them: a
+// platform's id is no station (the board answers it not found before it
+// reads a call), so a board read for one is outside what the parity
+// compares, and the frozen board, which reads a station's calls, has none.
+func TestArrivalsKeepOutWhatNoPassengerArrivesBy(t *testing.T) {
+	var (
+		journey, point, place, line string
+		order                       int
+		arr, dep                    time.Time
+	)
+	if !fixtureRow(t, `select d.journey_id, d.stop_point_id, d.stop_place_id, d.call_order, d.line_name, d.planned_arrival_at, d.planned_departure_at
+		from public.stop_times s, contract.departure d
+		where d.stop_point_id like '1:%' and d.planned_arrival_at is not null and d.planned_departure_at is not null and d.line_name is not null
+		  and s.gtfs_feed_key = 1 and d.journey_id like '1:' || s.trip_id || ':%' and s.stop_sequence = d.call_order and s.deleted_at is null
+		  and exists (select 1 from contract.scheduled_call pv join contract.stop_point pp on pp.stop_point_id = pv.stop_point_id
+		              where pv.journey_id = d.journey_id and pv.call_order < d.call_order and pp.stop_place_id <> d.stop_place_id)
+		  and exists (select 1 from contract.scheduled_call nx join contract.stop_point np on np.stop_point_id = nx.stop_point_id
+		              where nx.journey_id = d.journey_id and nx.call_order > d.call_order and np.stop_place_id <> d.stop_place_id)
+		order by d.planned_arrival_at, d.journey_id limit 1`, &journey, &point, &place, &order, &line, &arr, &dep) {
+		dbAsk(t, "the fixtures hold no call arriving from elsewhere and going on: no arrival to plant on")
+	}
+	trip := strings.TrimPrefix(journey[:strings.LastIndex(journey, ":")], "1:")
+	stop := strings.TrimPrefix(point, "1:")
+	call := fmt.Sprintf("gtfs_feed_key = 1 and trip_id = %s and stop_sequence", quoted([]string{trip}))
+	fams := every(t)
+	board := func(st *store.Store, arrivals bool, at time.Time) (transit.Departure, bool) {
+		t.Helper()
+		rows, err := st.Departures(bounded(t), transit.DepartureQuery{StationID: place, From: at, Window: time.Minute, Limit: 15, Arrivals: arrivals}, fams)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range rows {
+			if r.JourneyID == journey && r.CallOrder == order {
+				return r, true
+			}
+		}
+		return transit.Departure{}, false
+	}
+	// One copy holds the three plants, one after the other: the figure
+	// first, which keeps the call an arrival (so it is one before the other
+	// plants); then the refused drop off, undone before the trip is made to
+	// start here, so each of the two is alone when its board is read.
+	figured, cp := private(t,
+		`update control.feed_state set last_success_at = now() where ledger = 'feed' and key = 'delfi_sa_alpha'`,
+		fmt.Sprintf(`insert into public.delfi_siri_et_calls_latest (stop_ref, service_day, journey_ref, visit, source_feed, observed_at, line, aimed_dep, delay_s, recorded, cancelled, journey_cancelled)
+		 values (%s, %s, 'planted', 1, 'delfi_sa_alpha', now(), %s, '%s', 600, false, false, false)`,
+			quoted([]string{stop}), quoted([]string{dep.Format(time.DateOnly)}), quoted([]string{line}), dep.Format(time.RFC3339)))
+	if d, ok := board(figured, false, dep); !ok || !d.Live || d.DelayMin == nil || *d.DelayMin != 10 {
+		t.Fatalf("the planted figure is not the departure's: %+v %v", d, ok)
+	}
+	if a, ok := board(figured, true, arr); !ok || a.Live || a.DelayMin != nil {
+		t.Fatalf("%s/%d is no arrival at %s, or the estimated-timetable figure makes it live: %+v %v", journey, order, arr, a, ok)
+	}
+	ctx := bounded(t)
+	conn, err := cp.Owner(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(ctx) }()
+	plant := func(sql string) {
+		t.Helper()
+		if _, err := conn.Exec(ctx, sql); err != nil {
+			t.Fatalf("%s: %v", sql, err)
+		}
+	}
+	plant(fmt.Sprintf(`create temporary table drop_off as select drop_off_type from public.stop_times where %s = %d`, call, order))
+	plant(fmt.Sprintf(`update public.stop_times set drop_off_type = 1 where %s = %d`, call, order))
+	if _, ok := board(figured, true, arr); ok {
+		t.Error("a call whose drop off is refused is an arrival")
+	}
+	plant(fmt.Sprintf(`update public.stop_times set drop_off_type = (select drop_off_type from drop_off) where %s = %d`, call, order))
+	if _, ok := board(figured, true, arr); !ok {
+		t.Fatal("the restored call is no arrival")
+	}
+	plant(fmt.Sprintf(`update public.stop_times set deleted_at = now() where %s < %d`, call, order))
+	if _, ok := board(figured, true, arr); ok {
+		t.Error("a trip that starts at the station is an arrival")
+	}
 }

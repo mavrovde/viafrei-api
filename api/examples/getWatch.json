@@ -57,7 +57,9 @@
           "updatedAt": "2026-03-29T23:57:30Z",
           "updatedAtLocal": "2026-03-30T01:57:30+02:00",
           "position": null,
-          "sourceFamily": "roads_alpha"
+          "sourceFamily": "roads_alpha",
+          "eventKey": "roads_alpha:syn#ev-00011",
+          "state": "10"
         }
       ]
     },
@@ -94,6 +96,7 @@
         "condition": [],
         "purpose": []
       },
+      "notesByFamily": {},
       "warnings": [
         {
           "code": "partial",

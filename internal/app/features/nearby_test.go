@@ -72,6 +72,14 @@ func (f *nbFake) StationRecord(context.Context, string, []string) (transit.Stati
 	return transit.StationRecord{}, nil
 }
 
+func (f *nbFake) StationOfSlug(context.Context, string) (string, error) {
+	return "", transit.ErrNotFound
+}
+
+func (f *nbFake) StationSlugs(context.Context, []transit.SlugAsk, []string) ([]transit.StationSlug, error) {
+	return nil, nil
+}
+
 func (f *nbFake) StopStation(context.Context, string) (*transit.StopLink, error) {
 	return nil, nil
 }

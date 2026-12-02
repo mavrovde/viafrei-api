@@ -2,7 +2,14 @@
 
 package store_test
 
-import "github.com/mavrovde/viafrei-api/internal/domain/energy"
+import (
+	"context"
+	"testing"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/energy"
+)
 
 // The parity cases of the hydrogen, bay, lorry, POI and train-board
 // statements (namedCases).
@@ -34,9 +41,6 @@ select pt.lon, pt.lat, 100000::float8, v.fs from (select st_x(geom::geometry) lo
 		"api_charging_in_radius": `with fam as (select array_agg(distinct source_feed) f from public.charging_sites)
 select pt.lat, pt.lon, v.fs, v.r from (select st_y(geom::geometry) lat, st_x(geom::geometry) lon from public.charging_sites where geom is not null
   union all values (52.52::float8, 13.405::float8)) pt, fam, lateral (values (fam.f, 5000::float8), (fam.f, 50000), ('{}'::text[], 5000)) v(fs, r)`,
-		"api_place_by_id": `with fam as (select array_agg(distinct source_id) f from public.gazetteer_places)
-select i.id, v.fs, v.ss from (select id::text id from public.gazetteer_places union all values ('0'), ('x1'), ('99999999999999999999'), ('')) i, fam,
-  lateral (values (fam.f, '{}'::text[]), ('{}'::text[], '{}'::text[]), ('{}'::text[], fam.f)) v(fs, ss)`,
 		"api_freshness_versions": `select`,
 		"api_provenance": `select v.fs, l.l from (select array_agg(source_ref) fs from public.contract_sources union all select '{}'::text[]
        union all select array_agg(source_ref) from (select source_ref from public.contract_sources order by source_ref limit 3) x) v,
@@ -160,3 +164,50 @@ select ` + cols + ` from pt, t, lateral (select fam.f fs, occ.f occ, v.* from fa
   (5000, 1, null, null, 21)) v(r, free, k, am, l)
   union all select '{}'::text[], '{}'::text[], 5000, 0, null, null, 21) v`
 }
+
+// placeCases are the place read's cases: every gazetteer id, and place page
+// slugs, which the fixtures hold none of, so the cases plant them (a slug of
+// each keyed Gemeinde, and one of a key no Gemeinde has) and
+// remove them when the test ends; each under the families, none, and the
+// stop families alone.
+func placeCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
+	o, err := pgx.Connect(ctx, db.OwnerURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = o.Close(context.WithoutCancel(ctx)) }()
+	if _, err := o.Exec(ctx, `insert into public.place_slugs (ags, slug, name)
+  select g.admin_code, 'parity-' || translate(g.admin_code, '0123456789', 'abcdefghij'), g.name
+  from (select distinct on (admin_code) admin_code, name from public.gazetteer_places
+        where source_id = 'bkg_gvisys' and kind = 'city' and admin_code ~ '^[0-9]{8}$' order by admin_code, id) g
+  union all values ('99999999', 'parity-nowhere', 'Nirgendwo')`); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		o, err := pgx.Connect(context.WithoutCancel(ctx), db.OwnerURL)
+		if err == nil {
+			// the register keeps a slug for good (its trigger refuses a
+			// delete); the test's own slugs leave with the trigger off
+			_, err = o.Exec(context.WithoutCancel(ctx), `begin; set local session_replication_role = replica;
+  delete from public.place_slugs where slug like 'parity-%'; commit`)
+			_ = o.Close(context.WithoutCancel(ctx))
+		}
+		if err != nil {
+			t.Error(err)
+		}
+	})
+	ids := column(t, ctx, c, `select slug from public.place_slugs where slug like 'parity-%' order by slug`)
+	if len(ids) < 3 {
+		t.Fatal("no keyed Gemeinde to plant a place slug for: the slug cases prove nothing")
+	}
+	ids = append(ids, column(t, ctx, c, `select id::text from public.gazetteer_places order by id`)...)
+	ids = append(ids, "0", "x1", "99999999999999999999", "", "no-such-place")
+	families := column(t, ctx, c, `select distinct source_id from public.gazetteer_places`)
+	var out [][]any
+	for _, id := range ids {
+		out = append(out, []any{id, families, []string{}}, []any{id, []string{}, []string{}}, []any{id, []string{}, families})
+	}
+	return out
+}
+
+func init() { namedCases["api_place_by_id"] = placeCases }

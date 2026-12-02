@@ -35,6 +35,13 @@ type Transit interface {
 	// StationRecord returns DB's register row of the station id names;
 	// transit.ErrNotFound when none.
 	StationRecord(ctx context.Context, id string, families []string) (transit.StationRecord, error)
+	// StationOfSlug returns the register number of the station whose page
+	// slug, current or from before a rename, is slug; transit.ErrNotFound
+	// when none.
+	StationOfSlug(ctx context.Context, slug string) (string, error)
+	// StationSlugs returns the page slug of each stop place of ids that
+	// DB's register of the given families holds a station of.
+	StationSlugs(ctx context.Context, stops []transit.SlugAsk, families []string) ([]transit.StationSlug, error)
 	// StopStation returns the page of the stop id names under the nearest
 	// station page that lists it among the stops around it; nil when none
 	// does.
@@ -73,6 +80,22 @@ func (s *Service) Stations(ctx context.Context, key access.Record, q transit.Que
 			stations[i].Name = *st.RegisterName
 			contributed = append(contributed, *st.RegisterBy)
 			labels = append(labels, *st.RegisterBy)
+		}
+	}
+	asks := make([]transit.SlugAsk, len(stations))
+	for i, st := range stations {
+		asks[i] = transit.SlugAsk{ID: st.ID, Name: st.Name, At: &st.Location}
+	}
+	slugs, err := s.slugsOf(ctx, permitted, asks)
+	if err != nil {
+		return Answer[transit.Station]{}, err
+	}
+	for i := range stations {
+		if f := slugStation(&stations[i], slugs); f != "" {
+			contributed = append(contributed, f)
+			// The register that links a station's page labels it: its load
+			// date does not stand for the station's own (#305).
+			labels = append(labels, f)
 		}
 	}
 	if err := gate.Check(contributed); err != nil {
@@ -124,6 +147,8 @@ type Board struct {
 	Dropped    map[int]int
 	// Reach is how far the loaded timetable reaches.
 	Reach transit.Reach
+	// Choices are what each choice of the board's filters would keep.
+	Choices transit.BoardChoices
 }
 
 // Departures answers "what leaves this station" for key: the departures
@@ -138,7 +163,14 @@ func (s *Service) Departures(ctx context.Context, key access.Record, q transit.D
 	if err != nil {
 		return Board{}, err
 	}
+	if q.StationID, err = s.stopOfID(ctx, permitted, q.StationID); err != nil {
+		return Board{}, err
+	}
 	st, err := s.repos.Transit.Station(ctx, q.StationID, permitted)
+	if err != nil {
+		return Board{}, err
+	}
+	slugs, err := s.slugsOf(ctx, permitted, []transit.SlugAsk{{ID: st.ID, Name: st.Name, At: &st.Location}})
 	if err != nil {
 		return Board{}, err
 	}
@@ -150,10 +182,24 @@ func (s *Service) Departures(ctx context.Context, key access.Record, q transit.D
 	if err != nil {
 		return Board{}, err
 	}
-	b := transit.Board(calls, q)
-	contributed := []string{st.Family}
+	var place transit.Placement
+	var placedBy []string
+	if q.NeedsPlacement() {
+		if place, placedBy, err = s.placementOf(ctx, gate, reg, st); err != nil {
+			return Board{}, err
+		}
+	}
+	b := transit.PlacedBoard(calls, q, place)
+	contributed := append([]string{st.Family}, placedBy...)
+	listed := slices.Clone(contributed)
+	var labels []string
+	if f := slugStation(&st, slugs); f != "" {
+		contributed = append(contributed, f)
+		labels = append(labels, f)
+	}
 	for _, d := range b.Rows {
 		contributed = append(contributed, d.Families...)
+		listed = append(listed, d.Families...)
 	}
 	if err := gate.Check(contributed); err != nil {
 		return Board{}, err
@@ -162,11 +208,53 @@ func (s *Service) Departures(ctx context.Context, key access.Record, q transit.D
 	if err != nil {
 		return Board{}, err
 	}
+	// The register that links the station's page labels the board: its
+	// load date does not stand for the board's own (#305).
+	fams = provenance.MarkLabels(fams, labels, listed)
 	fams = provenance.MarkLive(fams, liveSources(b.Rows))
 	return Board{
 		Answer:  Answer[transit.Departure]{Items: b.Rows, HasMore: b.Matched > len(b.Rows), Families: fams, Partial: partial, At: s.now()},
-		Station: st, Matched: b.Matched, MatchedAll: b.MatchedAll, Dropped: b.Dropped, Reach: reach,
+		Station: st, Matched: b.Matched, MatchedAll: b.MatchedAll, Dropped: b.Dropped, Reach: reach, Choices: b.Choices,
 	}, nil
+}
+
+// placementOf reads what the board's places and step-free filter read of
+// a DB station (one with EVA numbers), as today's station board does: the
+// track register of its platforms in DB's station inventory, and the tracks
+// reachable step-free now by its platforms and lifts; with the families
+// they were read from. Nothing for a stop that is no DB station, or for a
+// key that may read no accessibility family (none permitted, or none whose
+// terms it accepted, the gate's two refusals): the placement is a part of
+// the board, never its condition.
+func (s *Service) placementOf(ctx context.Context, gate access.Gate, reg []access.Terms, st transit.Station) (transit.Placement, []string, error) {
+	if len(st.EVANumbers) == 0 {
+		return transit.Placement{}, nil, nil
+	}
+	permitted, _, err := gate.Answer(access.Answering(reg, "accessibility"))
+	if err != nil {
+		return transit.Placement{}, nil, nil
+	}
+	plat, err := s.repos.Transit.Platforms(ctx, st.EVANumbers, permitted)
+	if err != nil {
+		return transit.Placement{}, nil, err
+	}
+	stops := transit.PlatformsOf(plat)
+	p := transit.Placement{Tracks: transit.TrackRegister(stops)}
+	var by []string
+	if p.Tracks != nil {
+		for _, r := range plat {
+			by = append(by, r.Family)
+		}
+		units, err := s.repos.Transit.Facilities(ctx, st.ID, permitted, s.now())
+		if err != nil {
+			return transit.Placement{}, nil, err
+		}
+		p.StepFree = transit.StepFreeTracks(stops, units)
+		for _, u := range units {
+			by = append(by, u.Family)
+		}
+	}
+	return p, by, nil
 }
 
 // StopBoards is the stops around a position with their next departures.
@@ -190,11 +278,27 @@ func (s *Service) StopBoards(ctx context.Context, key access.Record, q transit.S
 	if err != nil {
 		return StopBoards{}, err
 	}
-	var contributed []string
-	for _, b := range bs {
+	asks := make([]transit.SlugAsk, len(bs))
+	for i, b := range bs {
+		asks[i] = transit.SlugAsk{ID: b.Stop.Root, Name: b.Stop.Name, At: &b.Stop.At}
+	}
+	slugs, err := s.slugsOf(ctx, permitted, asks)
+	if err != nil {
+		return StopBoards{}, err
+	}
+	var contributed, labels, listed []string
+	for i, b := range bs {
+		if sl, ok := slugs[b.Stop.Root]; ok {
+			v := sl.Slug
+			bs[i].Slug = &v
+			contributed = append(contributed, sl.Family)
+			labels = append(labels, sl.Family)
+		}
 		contributed = append(contributed, b.Stop.Family)
+		listed = append(listed, b.Stop.Family)
 		for _, d := range b.Board.Rows {
 			contributed = append(contributed, d.Families...)
+			listed = append(listed, d.Families...)
 		}
 	}
 	if err := gate.Check(contributed); err != nil {
@@ -208,6 +312,8 @@ func (s *Service) StopBoards(ctx context.Context, key access.Record, q transit.S
 	for _, b := range bs {
 		live = append(live, liveSources(b.Board.Rows)...)
 	}
+	// The register that links a stop's page labels the boards (#305).
+	fams = provenance.MarkLabels(fams, labels, listed)
 	fams = provenance.MarkLive(fams, live)
 	return StopBoards{Answer[transit.StopBoard]{Items: bs, Families: fams, Partial: partial, At: s.now()}}, nil
 }
@@ -238,6 +344,9 @@ func (s *Service) Facilities(ctx context.Context, key access.Record, q transit.F
 	}
 	permitted, partial, err := gate.Answer(access.Answering(reg, "accessibility"))
 	if err != nil {
+		return StationFacilities{}, err
+	}
+	if q.StationID, err = s.stopOfID(ctx, stations, q.StationID); err != nil {
 		return StationFacilities{}, err
 	}
 	st, err := s.repos.Transit.Station(ctx, q.StationID, stations)
@@ -323,4 +432,75 @@ func boardFamilies(reg []access.Terms) []string {
 	}
 	slices.Sort(out)
 	return out
+}
+
+// stationOfID is the station id names: the register number of the station
+// whose page slug it is (transit.IsStationSlug), as today's station page
+// resolves its path, else id itself. A slug no station has had is
+// transit.ErrNotFound.
+func (s *Service) stationOfID(ctx context.Context, id string) (string, error) {
+	if !transit.IsStationSlug(id) {
+		return id, nil
+	}
+	return s.repos.Transit.StationOfSlug(ctx, id)
+}
+
+// stopOfID is the stop place id names: the stop place of the register
+// station whose page slug, register number or EVA number it is (as the
+// station page resolves its id), read under the families the gate permitted
+// the answer, else id itself. A slug no station has had, a number no
+// register station of a permitted family has, or a station with no stop
+// place, is transit.ErrNotFound.
+func (s *Service) stopOfID(ctx context.Context, permitted []string, id string) (string, error) {
+	no := id
+	switch {
+	case transit.IsStationSlug(id):
+		var err error
+		if no, err = s.repos.Transit.StationOfSlug(ctx, id); err != nil {
+			return "", err
+		}
+	case !transit.IsStationNumber(id):
+		return id, nil
+	}
+	rec, err := s.repos.Transit.StationRecord(ctx, no, permitted)
+	if err != nil {
+		return "", err
+	}
+	if rec.StopPlaceID == nil {
+		return "", transit.ErrNotFound
+	}
+	return *rec.StopPlaceID, nil
+}
+
+// slugsOf reads the station page slug of each stop of stops, under the
+// register families (transit.RegisterFamilies) the gate permitted the
+// answer, as the site links a stop to its station's page: by id, with the
+// family each was read from (one of them). No register family permitted
+// reads none.
+func (s *Service) slugsOf(ctx context.Context, permitted []string, stops []transit.SlugAsk) (map[string]transit.StationSlug, error) {
+	register := slices.DeleteFunc(slices.Clone(permitted), func(f string) bool { return !slices.Contains(transit.RegisterFamilies, f) })
+	if len(stops) == 0 || len(register) == 0 {
+		return nil, nil
+	}
+	rows, err := s.repos.Transit.StationSlugs(ctx, stops, register)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]transit.StationSlug, len(rows))
+	for _, r := range rows {
+		out[r.ID] = r
+	}
+	return out, nil
+}
+
+// slugStation sets st's page slug from slugs and returns the family to
+// credit for it; "" when it has none.
+func slugStation(st *transit.Station, slugs map[string]transit.StationSlug) string {
+	sl, ok := slugs[st.ID]
+	if !ok {
+		return ""
+	}
+	v := sl.Slug
+	st.Slug = &v
+	return sl.Family
 }

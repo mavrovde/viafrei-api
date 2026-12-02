@@ -29,7 +29,12 @@ func (f *fakeFeatures) StopBoards(_ context.Context, _ access.Record, q transit.
 
 func (f *fakeFeatures) Departures(_ context.Context, key access.Record, q transit.DepartureQuery) (features.Board, error) {
 	f.gotKey, f.gotBoard = key, q
-	return f.board, f.err
+	b := f.board
+	if b.Choices.Names == nil {
+		// as the service's board always states them (transit.ChoicesOf)
+		b.Choices.Names = []string{}
+	}
+	return b, f.err
 }
 
 func TestDeparturesAnswer(t *testing.T) {
@@ -101,4 +106,66 @@ func TestDeparturesAnswer(t *testing.T) {
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/stations/sp-05-0001/departures?modes=tube", bearer), 400, "invalid-parameter")
 	f.err = transit.ErrNotFound
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/stations/nope-1/departures", bearer), 404, "not-found")
+}
+
+// TestDeparturesFiltersAndChoices: the board's filters reach the board as
+// asked (the name cleaned as today's board cleans it), and the choices and
+// an arrivals row's origin are stated as read.
+func TestDeparturesFiltersAndChoices(t *testing.T) {
+	req.Covers(t, "FR-TRANSIT-002")
+	f := everyAnswer()
+	f.board = features.Board{
+		Answer: features.Answer[transit.Departure]{Items: []transit.Departure{
+			{JourneyID: "t1", Mode: "rail", RouteType: 106, Line: sp("RE 5"), Origin: sp("Emmerich"), PlannedAt: fixedNow, Family: "src-alpha-transit"},
+		}, Families: []provenance.Family{transitFamily}, At: fixedNow},
+		Station: transit.Station{ID: "sp-05-0001", Name: "Köln Hbf"},
+		Matched: 1, MatchedAll: 3,
+		Choices: transit.BoardChoices{Total: 3, Travel: []transit.Count{{Value: "regional", N: 1}},
+			Places:       []transit.PlaceChoice{{Value: "b85", Kind: "stand", Key: "85", N: 1}},
+			Destinations: []transit.Count{{Value: "Emmerich", N: 1}}, Names: []string{"Emmerich"}, Issues: 1, StepFree: ip(0),
+			Dropped: &transit.PlaceChoice{Value: "s9"}},
+	}
+	h := featureHandler(t, config.Defaults(), f, nil)
+	w := do(t, h, http.MethodGet, "/v1/stations/sp-05-0001/departures?direction=arrivals&travel=regional&platform=b85&to=K%C3%B6ln%21%21&line=RE%20%205&issues=true&step_free=true&choices=true", bearer)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", w.Code, w.Body)
+	}
+	if g := f.gotBoard; !g.Arrivals || g.Filter != (transit.BoardFilter{Travel: "regional", Platform: "b85", To: "Köln", Line: "RE 5", Issues: true, StepFree: true}) || !g.Choices {
+		t.Errorf("asked %+v", g)
+	}
+	body := decode(t, w)
+	data := body["data"].(map[string]any)
+	c := data["window"].(map[string]any)["choices"].(map[string]any)
+	if c["total"] != 3.0 || c["issues"] != 1.0 || c["stepFree"] != 0.0 || c["dropped"].(map[string]any)["value"] != "s9" ||
+		c["places"].([]any)[0].(map[string]any)["kind"] != "stand" || c["destinations"].([]any)[0].(map[string]any)["name"] != "Emmerich" || c["travel"].([]any)[0].(map[string]any)["mode"] != "regional" {
+		t.Errorf("choices %v", c)
+	}
+	if o := data["departures"].([]any)[0].(map[string]any)["origin"]; o != "Emmerich" {
+		t.Errorf("origin %v", o)
+	}
+	for _, bad := range []string{"direction=up", "travel=ship", "platform=x1", "line=%2Bx", "to="} {
+		if w := do(t, h, http.MethodGet, "/v1/stations/sp-05-0001/departures?"+bad, bearer); w.Code != http.StatusBadRequest {
+			t.Errorf("%s: %d", bad, w.Code)
+		}
+	}
+	// without them the board asks departures, no filter
+	// (nor its choices: null)
+	w = do(t, h, http.MethodGet, "/v1/stations/sp-05-0001/departures", bearer)
+	if w.Code != http.StatusOK || f.gotBoard.Arrivals || f.gotBoard.Filter != (transit.BoardFilter{}) || f.gotBoard.Choices {
+		t.Errorf("unfiltered %+v", f.gotBoard)
+	}
+	if win := decode(t, w)["data"].(map[string]any)["window"].(map[string]any); win["choices"] != nil {
+		t.Errorf("choices unasked %v", win["choices"])
+	}
+	// a dropped place of a kind the station has states its kind and key;
+	// one of no kind (s9 above) states neither
+	if d := c["dropped"].(map[string]any); d["kind"] != nil || d["key"] != nil {
+		t.Errorf("dropped of no kind %v", d)
+	}
+	f.board.Choices.Dropped = &transit.PlaceChoice{Value: "1", Kind: "track", Key: "1"}
+	w = do(t, h, http.MethodGet, "/v1/stations/sp-05-0001/departures?travel=tram&platform=1&choices=true", bearer)
+	d := decode(t, w)["data"].(map[string]any)["window"].(map[string]any)["choices"].(map[string]any)["dropped"].(map[string]any)
+	if d["value"] != "1" || d["kind"] != "track" || d["key"] != "1" {
+		t.Errorf("dropped %v", d)
+	}
 }

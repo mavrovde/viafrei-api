@@ -90,6 +90,14 @@
           "For consumer information only (synthetic)."
         ]
       },
+      "notesByFamily": {
+        "tankerkoenig_gamma": {
+          "condition": [],
+          "purpose": [
+            "For consumer information only (synthetic)."
+          ]
+        }
+      },
       "warnings": []
     },
     "links": {

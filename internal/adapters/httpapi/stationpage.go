@@ -13,7 +13,7 @@ import (
 
 // StationPageInput asks for a station's page.
 type StationPageInput struct {
-	StationID  string `path:"stationId" minLength:"1" maxLength:"120" example:"1:de:02000:10950" doc:"The station: its id as listStations answers it, DB's register number or an EVA number."`
+	StationID  string `path:"stationId" minLength:"1" maxLength:"120" example:"1:de:02000:10950" doc:"The station: its id as listStations answers it, DB's register number, an EVA number or its station page slug (koeln-hbf), as listStations answers it and listCatalogue kind=stations names it; a slug the station had before a rename answers too, and a slug no station has had is not found."`
 	Departures int    `query:"departures" minimum:"1" maximum:"50" doc:"Most departures the departures section lists, earliest first; default 10."`
 }
 

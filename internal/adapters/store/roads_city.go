@@ -56,7 +56,7 @@ func cityClass(col string) string {
 var cityWorksNear = `(select b.event_id, b.event_kind, b.severity, b.road_ref, b.road_class, b.direction, b.direction_label, b.location, b.valid_from, b.valid_to, b.lanes_closed, b.lanes_total, b.delay_min, b.affected_length_m, b.headline, b.description, b.text_lang, b.source_ref, b.origin_key, b.published_at, b.recorded_at, b.changed_at, b.withdrawn_at, b.record_class, b.subtitle, b.place_text, b.is_blocked, b.traffic_type, b.delay_s, b.reach,
        array[b.source_ref] source_refs,
        coalesce(k.display_class, 'open') display_class, coalesce(k.audience, 'public') audience,
-       null::text confidentiality, k.origin_restriction, b.valid_from shown_from, null::text closure_scope
+       null::text confidentiality, k.origin_restriction, b.valid_from shown_from, null::text closure_scope, null::text state_code
 from (
   select hh.event_id, hh.event_kind, hh.severity, hh.road_ref, hh.road_class, hh.direction, hh.direction_label, hh.location, hh.valid_from, hh.valid_to, hh.lanes_closed, hh.lanes_total, hh.delay_min, hh.affected_length_m, hh.headline, hh.description, hh.text_lang, hh.source_ref, hh.origin_key, hh.published_at, hh.recorded_at, hh.changed_at, hh.withdrawn_at, hh.record_class, hh.subtitle, hh.place_text, hh.is_blocked, hh.traffic_type, hh.delay_s, hh.reach from (
     select distinct on (h.title, st_astext(h.geom), h.starts_on, h.ends_on)

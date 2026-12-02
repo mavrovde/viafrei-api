@@ -96,3 +96,24 @@ func TestFacilitiesAnswer(t *testing.T) {
 	f.err = transit.ErrNotFound
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/stations/sp-1/facilities", bearer), 404, "not-found")
 }
+
+// TestABoardAndFacilitiesTakeARegisterOrEVANumber: a register number of
+// one digit up to an EVA number is a valid stationId of both operations,
+// as getStationPage takes it, passed on as given; one no station has is
+// 404 not-found.
+func TestABoardAndFacilitiesTakeARegisterOrEVANumber(t *testing.T) {
+	req.Covers(t, "FR-TRANSIT-002", "FR-TRANSIT-003")
+	for _, id := range []string{"1", "1866", "8000207"} {
+		f := everyAnswer()
+		h := featureHandler(t, config.Defaults(), f, nil)
+		if w := do(t, h, http.MethodGet, "/v1/stations/"+id+"/departures", bearer); w.Code != http.StatusOK || f.gotBoard.StationID != id {
+			t.Errorf("departures %s: %d, asked %q", id, w.Code, f.gotBoard.StationID)
+		}
+		if w := do(t, h, http.MethodGet, "/v1/stations/"+id+"/facilities", bearer); w.Code != http.StatusOK || f.gotFacil.StationID != id {
+			t.Errorf("facilities %s: %d, asked %q", id, w.Code, f.gotFacil.StationID)
+		}
+		f.err = transit.ErrNotFound
+		assertProblem(t, do(t, h, http.MethodGet, "/v1/stations/"+id+"/departures", bearer), 404, "not-found")
+		assertProblem(t, do(t, h, http.MethodGet, "/v1/stations/"+id+"/facilities", bearer), 404, "not-found")
+	}
+}

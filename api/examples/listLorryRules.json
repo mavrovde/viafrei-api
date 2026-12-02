@@ -71,6 +71,14 @@
         ],
         "purpose": []
       },
+      "notesByFamily": {
+        "lorry_bast_langlkw": {
+          "condition": [
+            "The data make no claim to be complete or correct. They have no legal or official meaning either. The data are not suitable for navigation or similar purposes (our translation of the publisher's notice)."
+          ],
+          "purpose": []
+        }
+      },
       "warnings": [
         {
           "code": "partial",

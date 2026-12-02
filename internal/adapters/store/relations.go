@@ -1128,3 +1128,10 @@ where l.land = left($1::text, 2)
   and coalesce(a.confidentiality, 'noRestriction') = 'noRestriction'
   and a.source_feed = any($3::text[])
 group by l.land`
+
+// siriPick is the departure statement's choice of the estimated
+// timetable's figure for a call, which the arrivals board drops
+// (arrivalsOfWindow): it carries a departure and cannot speak for an
+// arrival.
+const siriPick = `WHEN sc.call_at IS NOT NULL AND (sc.cancelled OR abs(COALESCE(sc.delay_s, 0)) <= 21600) AND (sc.cancelled OR sc.delay_s IS NOT NULL) THEN 'siri'::text
+                    `

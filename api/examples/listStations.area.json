@@ -29,7 +29,8 @@
         "districtCode": "01002",
         "modes": [],
         "distanceM": null,
-        "sourceFamily": "delfi_static"
+        "sourceFamily": "delfi_static",
+        "slug": null
       },
       {
         "id": "1:de:01002:2",
@@ -44,7 +45,8 @@
         "districtCode": "01002",
         "modes": [],
         "distanceM": null,
-        "sourceFamily": "delfi_static"
+        "sourceFamily": "delfi_static",
+        "slug": null
       }
     ],
     "meta": {
@@ -100,6 +102,7 @@
         "condition": [],
         "purpose": []
       },
+      "notesByFamily": {},
       "warnings": [
         {
           "code": "partial",

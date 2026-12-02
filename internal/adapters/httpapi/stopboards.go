@@ -51,6 +51,7 @@ type StopBoard struct {
 	DistanceM  int         `json:"distanceM"`
 	Location   Position    `json:"location"`
 	Departures []Departure `json:"departures" doc:"Its departures as its board (listStationDepartures) shows them, at most per_stop; empty when none leaves in the window."`
+	Slug       *string     `json:"slug" nullable:"true" example:"koeln-hbf" doc:"The page slug of the DB station the stop is (DB StaDa): its current one, as the station page is reached by it (getStationPage, listStationDepartures and listStationFacilities take it as stationId); null for a stop that is no DB station."`
 }
 
 // StopBoardsWindow is the window the boards cover.
@@ -106,7 +107,7 @@ func registerStopBoards(api huma.API, s *server, op huma.Operation) {
 			Stops:  make([]StopBoard, len(a.Items))}
 		for i, b := range a.Items {
 			st := StopBoard{ID: b.Stop.Root, Name: b.Stop.Name, StopID: b.Stop.Root[strings.Index(b.Stop.Root, ":")+1:],
-				DistanceM: int(math.Round(b.Stop.Metres)), Location: position(b.Stop.At), Departures: make([]Departure, len(b.Board.Rows))}
+				DistanceM: int(math.Round(b.Stop.Metres)), Location: position(b.Stop.At), Departures: make([]Departure, len(b.Board.Rows)), Slug: b.Slug}
 			for j, d := range b.Board.Rows {
 				st.Departures[j] = departureRow(d)
 			}

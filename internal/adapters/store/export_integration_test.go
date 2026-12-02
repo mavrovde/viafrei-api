@@ -30,6 +30,9 @@ func StopsFolded(s *Store) bool { return s.facts.folded.Load() }
 // PoisBigrams reports what s last read of the places' two-letter index.
 func PoisBigrams(s *Store) bool { return s.facts.bigrams.Load() }
 
+// PoiRef is poiRef: the answer's id of a place of interest.
+func PoiRef(p string) string { return poiRef(p) }
+
 // ForgetSchemaFacts makes s read the schema's facts again on its next read.
 func ForgetSchemaFacts(s *Store) { s.facts.at.Store(0) }
 
@@ -272,12 +275,15 @@ var noPlatformRead = map[string]string{
 	"api_ops_relation_sizes":        "the API's own read of the size of the relations its plans scan (#340); it answers no question, its rows are asserted on their own (TestTheStatementStatisticsAreTheDatabases)",
 	"api_location_land_area":        "the platform judges the Land and abroad from gazetteer points and an address scan; the Land areas' read is the API's own (#299), its rows asserted on their own (TestTheLandAndAbroadAreReadFromTheLandAreas)",
 	"api_affected_records":          "a read the site's pages added in this API (each affected station's register slug and name); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestAffectedStationsAreRankedByWhatAffectsThem)",
+	"api_stations_near_named":       "a read the site's pages added in this API (the second slug rule: the nearest register station within 400 m that names the same station); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestStationRecordAndAlerts)",
 	"api_catalogue_charging":        "a read the site's pages added in this API (the charging pages of the catalogue); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestChargingKeepsTheSourceRules, TestCatalogueStatesRoadsPlacesChargingRead)",
 	"api_catalogue_exits":           "a read the site's pages added in this API (the exit pages of the catalogue); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestExitsAreListedByTheirLastSeenDay)",
 	"api_catalogue_places":          "a read the site's pages added in this API (the place pages of the catalogue); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestPlacesComeLargestFirstAboveTheirFloor, TestPlacesKeepTheirRuleAndTheSourceRules)",
 	"api_catalogue_roads":           "a read the site's pages added in this API (the road pages of the catalogue); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestRoadsKeepTheirRuleAndTheSourceRules, TestTheRoadListChangesWithTheClockAlone)",
 	"api_catalogue_states_tick":     "a read the site's pages added in this API (the Land pages' tick of the catalogue); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestCatalogueStatesRoadsPlacesChargingRead)",
 	"api_catalogue_stations":        "a read the site's pages added in this API (the station pages of the catalogue); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestCatalogueStationsArePagedBySlug, TestStationsKeepTheSourceRules)",
+	"api_board_arrivals":            "a read the site's pages added in this API (the arrivals board of a station, #350); the platform's departure relation states a call's arrival but not whether a passenger may leave the train there, so no view statement answers it; its rows are asserted on their own (TestArrivalsAreTheTripsArrivingFromElsewhere)",
+	"api_station_of_slug":           "a read the site's pages added in this API (the station a station page slug names, now or before a rename); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestStationRecordAndAlerts)",
 	"api_charging_slug_owner":       "a read the site's pages added in this API (the place record a charging page slug names); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestAChargingPageSlugNamesItsPlacesRecord)",
 	"api_motorway_summary":          "a read the site's pages added in this API (each motorway's summary row (counts, worst delay, ends)); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestMotorwaysCarryTheirEndsAndTheSummarysCounts)",
 	"api_now_jams_autobahn":         "a read the site's pages added in this API (Germany now's operator jams around the cities); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestNowReadsTheJamsAroundTheCities, TestJamsKeepTheSourceRules)",
@@ -287,6 +293,7 @@ var noPlatformRead = map[string]string{
 	"api_now_report_places":         "a read the site's pages added in this API (Germany now's nearest named junction of each report); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestNowReadsTheReportsInForce)",
 	"api_now_reports":               "a read the site's pages added in this API (Germany now's reports in force); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestNowReadsTheReportsInForce, TestNowReadsThePublishersMessagesInForce, TestReportsKeepTheSourceRules)",
 	"api_now_stations":              "a read the site's pages added in this API (Germany now's main stations' last half hour); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestNowReadsTheEightMainStations)",
+	"api_state_motorways":           "a read the site's pages added in this API (a Land's motorways by their situations in force); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestALandCountsItsMotorwaysAndNamesEachSituationsLand)",
 	"api_road_points":               "a read the site's pages added in this API (the motorway points a road's ends are read from); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestMotorwaysCarryTheirEndsAndTheSummarysCounts)",
 }
 

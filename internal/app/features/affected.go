@@ -12,8 +12,9 @@ import (
 // Affected is the port of the affected-stations board.
 type Affected interface {
 	// AffectedStations returns up to limit stations of the given families
-	// ranked by what affects them at now, a station with nothing left out.
-	AffectedStations(ctx context.Context, families []string, now time.Time, limit int) ([]transit.Affected, error)
+	// ranked by what affects them at now, a station with nothing left out,
+	// and the realtime families its departure counts read.
+	AffectedStations(ctx context.Context, families []string, now time.Time, limit int) (transit.AffectedBoard, error)
 }
 
 // AffectedStations answers which stations are most affected now for key (the
@@ -22,8 +23,10 @@ type Affected interface {
 // not counted and the answer is partial. It credits the lift families the
 // key may read (whether a lift is out or none) and every family that
 // contributed: the realtime departures whose cancelled and late counts it
-// states, the alerts it counts and the stations it names, as the site's
-// station board credits the departures, the alerts and the lifts.
+// states (every realtime family the counts read, whether or not a listed
+// station is affected, so their freshness is the board's stand), the
+// alerts it counts and the stations it names, as the site's station board
+// credits the departures, the alerts and the lifts.
 func (s *Service) AffectedStations(ctx context.Context, key access.Record, limit int) ([]transit.Affected, Answer[struct{}], error) {
 	reg, gate, err := s.gate(ctx, key)
 	if err != nil {
@@ -39,11 +42,12 @@ func (s *Service) AffectedStations(ctx context.Context, key access.Record, limit
 		lifts, liftsPartial = nil, true
 	}
 	permitted, partial = append(permitted, lifts...), partial || liftsPartial
-	v, err := s.repos.Affected.AffectedStations(ctx, permitted, s.now(), limit)
+	board, err := s.repos.Affected.AffectedStations(ctx, permitted, s.now(), limit)
 	if err != nil {
 		return nil, Answer[struct{}]{}, err
 	}
-	var contributed []string
+	v := board.Stations
+	contributed := slices.Clone(board.Realtime)
 	for _, a := range v {
 		contributed = append(contributed, a.Families...)
 	}

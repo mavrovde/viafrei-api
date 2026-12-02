@@ -12139,6 +12139,18 @@
       "now": "2026-03-30T00:00:00Z",
       "facts": [
         {
+          "name": "data[0].counts",
+          "value": "null"
+        },
+        {
+          "name": "data[0].ends.from",
+          "value": "Seirkieckwerder"
+        },
+        {
+          "name": "data[0].ends.to",
+          "value": "Diembrämwerder"
+        },
+        {
           "name": "data[0].junctions",
           "value": "8"
         },
@@ -12161,6 +12173,22 @@
         {
           "name": "data[0].states",
           "value": "[\"01\",\"06\",\"08\",\"10\",\"11\"]"
+        },
+        {
+          "name": "data[0].worstDelayS",
+          "value": "null"
+        },
+        {
+          "name": "data[1].counts",
+          "value": "null"
+        },
+        {
+          "name": "data[1].ends.from",
+          "value": "Sausneskamp"
+        },
+        {
+          "name": "data[1].ends.to",
+          "value": "Beßdeitbrück"
         },
         {
           "name": "data[1].junctions",
@@ -12187,6 +12215,22 @@
           "value": "[\"06\",\"07\",\"08\",\"10\"]"
         },
         {
+          "name": "data[1].worstDelayS",
+          "value": "null"
+        },
+        {
+          "name": "data[2].counts",
+          "value": "null"
+        },
+        {
+          "name": "data[2].ends.from",
+          "value": "Mumgomtal"
+        },
+        {
+          "name": "data[2].ends.to",
+          "value": "Kierschulrode"
+        },
+        {
           "name": "data[2].junctions",
           "value": "8"
         },
@@ -12209,6 +12253,22 @@
         {
           "name": "data[2].states",
           "value": "[\"03\",\"04\",\"07\",\"10\",\"11\",\"14\"]"
+        },
+        {
+          "name": "data[2].worstDelayS",
+          "value": "null"
+        },
+        {
+          "name": "data[3].counts",
+          "value": "null"
+        },
+        {
+          "name": "data[3].ends.from",
+          "value": "Zawickfeld"
+        },
+        {
+          "name": "data[3].ends.to",
+          "value": "Scheingpilhausen"
         },
         {
           "name": "data[3].junctions",
@@ -12235,6 +12295,22 @@
           "value": "[\"05\",\"07\",\"10\",\"12\",\"14\",\"15\"]"
         },
         {
+          "name": "data[3].worstDelayS",
+          "value": "null"
+        },
+        {
+          "name": "data[4].counts",
+          "value": "null"
+        },
+        {
+          "name": "data[4].ends.from",
+          "value": "Zingseimfeld"
+        },
+        {
+          "name": "data[4].ends.to",
+          "value": "Stöngreißau"
+        },
+        {
           "name": "data[4].junctions",
           "value": "8"
         },
@@ -12257,6 +12333,10 @@
         {
           "name": "data[4].states",
           "value": "[\"03\",\"07\",\"11\",\"12\",\"15\",\"16\"]"
+        },
+        {
+          "name": "data[4].worstDelayS",
+          "value": "null"
         },
         {
           "name": "meta.attribution[bast_lcl].family",
@@ -12319,6 +12399,18 @@
       },
       "now": "2026-03-30T00:00:00Z",
       "facts": [
+        {
+          "name": "data[0].counts",
+          "value": "null"
+        },
+        {
+          "name": "data[0].ends.from",
+          "value": "Seirkieckwerder"
+        },
+        {
+          "name": "data[0].ends.to",
+          "value": "Diembrämwerder"
+        },
         {
           "name": "data[0].exits[58:1:1].id",
           "value": "58:1:1"
@@ -12568,6 +12660,10 @@
           "value": "[\"01\",\"06\",\"08\",\"10\",\"11\"]"
         },
         {
+          "name": "data[0].worstDelayS",
+          "value": "null"
+        },
+        {
           "name": "meta.attribution[bast_lcl].family",
           "value": "bast_lcl"
         },
@@ -12629,6 +12725,18 @@
       "now": "2026-03-30T00:00:00Z",
       "facts": [
         {
+          "name": "data[0].counts",
+          "value": "null"
+        },
+        {
+          "name": "data[0].ends.from",
+          "value": "Seirkieckwerder"
+        },
+        {
+          "name": "data[0].ends.to",
+          "value": "Diembrämwerder"
+        },
+        {
           "name": "data[0].junctions",
           "value": "8"
         },
@@ -12651,6 +12759,10 @@
         {
           "name": "data[0].states",
           "value": "[\"01\",\"06\",\"08\",\"10\",\"11\"]"
+        },
+        {
+          "name": "data[0].worstDelayS",
+          "value": "null"
         },
         {
           "name": "meta.attribution[bast_lcl].family",
@@ -14158,8 +14270,16 @@
           "value": "other"
         },
         {
+          "name": "data.parking[0].onMotorways",
+          "value": "null"
+        },
+        {
           "name": "data.parking[0].sourceFamily",
           "value": "park_alpha"
+        },
+        {
+          "name": "data.parking[0].spaces",
+          "value": "null"
         },
         {
           "name": "data.parking[1].count",
@@ -14170,8 +14290,16 @@
           "value": "other"
         },
         {
+          "name": "data.parking[1].onMotorways",
+          "value": "null"
+        },
+        {
           "name": "data.parking[1].sourceFamily",
           "value": "park_beta"
+        },
+        {
+          "name": "data.parking[1].spaces",
+          "value": "null"
         },
         {
           "name": "data.parking[2].count",
@@ -14182,8 +14310,16 @@
           "value": "park_and_ride"
         },
         {
+          "name": "data.parking[2].onMotorways",
+          "value": "null"
+        },
+        {
           "name": "data.parking[2].sourceFamily",
           "value": "park_alpha"
+        },
+        {
+          "name": "data.parking[2].spaces",
+          "value": "null"
         },
         {
           "name": "data.parking[3].count",
@@ -14194,8 +14330,16 @@
           "value": "park_and_ride"
         },
         {
+          "name": "data.parking[3].onMotorways",
+          "value": "null"
+        },
+        {
           "name": "data.parking[3].sourceFamily",
           "value": "park_beta"
+        },
+        {
+          "name": "data.parking[3].spaces",
+          "value": "null"
         },
         {
           "name": "data.parking[4].count",
@@ -14206,8 +14350,16 @@
           "value": "rest_area"
         },
         {
+          "name": "data.parking[4].onMotorways",
+          "value": "null"
+        },
+        {
           "name": "data.parking[4].sourceFamily",
           "value": "park_alpha"
+        },
+        {
+          "name": "data.parking[4].spaces",
+          "value": "null"
         },
         {
           "name": "data.parking[5].count",
@@ -14218,8 +14370,16 @@
           "value": "rest_area"
         },
         {
+          "name": "data.parking[5].onMotorways",
+          "value": "null"
+        },
+        {
           "name": "data.parking[5].sourceFamily",
           "value": "park_beta"
+        },
+        {
+          "name": "data.parking[5].spaces",
+          "value": "null"
         },
         {
           "name": "data.punctuality",
@@ -14234,8 +14394,16 @@
           "value": "hazard"
         },
         {
+          "name": "data.situations[0].onMotorways",
+          "value": "14"
+        },
+        {
           "name": "data.situations[0].sourceFamily",
           "value": "roads_alpha"
+        },
+        {
+          "name": "data.situations[0].spaces",
+          "value": "null"
         },
         {
           "name": "data.situations[1].count",
@@ -14246,8 +14414,16 @@
           "value": "roadworks"
         },
         {
+          "name": "data.situations[1].onMotorways",
+          "value": "2"
+        },
+        {
           "name": "data.situations[1].sourceFamily",
           "value": "roads_alpha"
+        },
+        {
+          "name": "data.situations[1].spaces",
+          "value": "null"
         },
         {
           "name": "data.states[0].count",
@@ -14258,8 +14434,16 @@
           "value": "03"
         },
         {
+          "name": "data.states[0].onMotorways",
+          "value": "null"
+        },
+        {
           "name": "data.states[0].sourceFamily",
           "value": "roads_alpha"
+        },
+        {
+          "name": "data.states[0].spaces",
+          "value": "null"
         },
         {
           "name": "data.states[1].count",
@@ -14270,8 +14454,16 @@
           "value": "06"
         },
         {
+          "name": "data.states[1].onMotorways",
+          "value": "null"
+        },
+        {
           "name": "data.states[1].sourceFamily",
           "value": "roads_alpha"
+        },
+        {
+          "name": "data.states[1].spaces",
+          "value": "null"
         },
         {
           "name": "data.states[2].count",
@@ -14282,8 +14474,16 @@
           "value": "07"
         },
         {
+          "name": "data.states[2].onMotorways",
+          "value": "null"
+        },
+        {
           "name": "data.states[2].sourceFamily",
           "value": "roads_alpha"
+        },
+        {
+          "name": "data.states[2].spaces",
+          "value": "null"
         },
         {
           "name": "data.states[3].count",
@@ -14294,8 +14494,16 @@
           "value": "10"
         },
         {
+          "name": "data.states[3].onMotorways",
+          "value": "null"
+        },
+        {
           "name": "data.states[3].sourceFamily",
           "value": "roads_alpha"
+        },
+        {
+          "name": "data.states[3].spaces",
+          "value": "null"
         },
         {
           "name": "data.states[4].count",
@@ -14306,8 +14514,16 @@
           "value": "14"
         },
         {
+          "name": "data.states[4].onMotorways",
+          "value": "null"
+        },
+        {
           "name": "data.states[4].sourceFamily",
           "value": "roads_alpha"
+        },
+        {
+          "name": "data.states[4].spaces",
+          "value": "null"
         },
         {
           "name": "data.warnings[0].areas",

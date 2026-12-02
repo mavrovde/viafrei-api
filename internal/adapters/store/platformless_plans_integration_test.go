@@ -101,6 +101,10 @@ func platformlessFamilyList(t *testing.T, ctx context.Context, c *pgx.Conn) []st
 // lacks, the reader URL of a private copy that plants them, as the
 // statement's own test does.
 var platformlessDatabase = map[string]func(t *testing.T) string{
+	// The statement statistics on a copy no other test reads, so the
+	// counters do not move between the two plans' reads.
+	"api_ops_statement_counters": platformlessCopy(),
+	"api_ops_relation_sizes":     platformlessCopy(),
 	// The doors of TestAnAddressFoldsOneDoorAndNamesWhatIsMappedAtIt.
 	"api_address_objects":      platformlessCopy(addressObjectsSeed...),
 	"api_address_nearest_door": platformlessCopy(addressObjectsSeed...),

@@ -26,6 +26,9 @@ C	getStationPage	extra	data.sections[step_free_now]	the page's step-free section
 C	getStationPage	extra	data.sections[service_alerts]	the page's service-alert section, as the site shows it
 C	getStationPage	extra	data.sections[parking_charging]	the page's parking and charging section, as the site shows it
 C	listParkingOptions	extra	data[*].nearbyAmenities	the amenities near a site
+C	listMotorways	extra	data[*].counts	the count of a motorway's situations in force now by kind, null where the road operator states none
+C	listMotorways	extra	data[*].ends	the named junctions at either end of a motorway, as its location-code list orders them
+C	listMotorways	extra	data[*].worstDelayS	the worst delay a jam on the motorway states now, null where none does
 C	listMotorwayParking	extra	data[*].nearbyAmenities	the amenities near a site
 C	listMotorwayParking	extra	data[*].distanceM	a site's distance from the asked position
 C	getPlaceOverview	extra	data.parking.sites[*].nearbyAmenities	the amenities near a site

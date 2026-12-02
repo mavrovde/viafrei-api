@@ -19,8 +19,13 @@ How each statement is proved:
 - **Plans.** On prod, read only, with the host load at or under 20:
   `PREPARE`, eight `EXECUTE`s, `pg_prepared_statements` (generic/custom
   plans), `EXPLAIN (ANALYZE, BUFFERS)`, `DEALLOCATE`, one transaction per
-  statement. `3/5` below means the generic plan was chosen from the sixth
-  run: settled.
+  statement, under the settings a read starts with (`store.ReadSettings`:
+  `jit` off and, since 2026-12-02, `max_parallel_workers_per_gather = 0`).
+  `3/5` below means the generic plan was chosen from the sixth run:
+  settled. Figures recorded before 2026-12-02 were taken with parallel
+  workers allowed (the server's default, 2); the statements whose plan
+  that changed are listed in "Parallel query off" below, with their
+  figures again.
 
 ## Statements (lane A: stations, disruptions, national, readiness)
 
@@ -65,8 +70,8 @@ lookup, nearby, catalogue, roads, road shapes).
 ## Statements (lane B: features, fuel, hydrogen, sharing, bays, speed, lorry, POI, address, weather, coverage, freshness, register, train board)
 
 Each named statement of the store, proved on prod read-only (a repeatable
-read, read-only transaction as the API's role reads, `jit` off, statement
-timeout 15 s): prepared once, executed ten times with ten argument sets,
+read, read-only transaction as the API's role reads, `jit` off and, since
+2026-12-02, no parallel workers, statement timeout 15 s): prepared once, executed ten times with ten argument sets,
 then `pg_prepared_statements` read for the plans taken and the last
 execution explained with `analyze, buffers`. "Before" is the view statement
 it replaced, as `pg_stat_statements` held it on prod the same day (mean per
@@ -88,7 +93,7 @@ call). Times are per execution, after the first.
 | api_fuel_coverage | 120 ms mean | 5-58 ms (own key) | 5 / 5 | three index scans of `fuel_stations_geom_gist` (the held stations inlined, not materialised) |
 | api_fuel_by_id | under 1 ms | 1.6-12 ms (own key, cold) | 5 / 5 | the station key, then the price key |
 | api_address_exact | 1 ms mean | 0.3-400 ms (a common street in a large town the slowest) | 5 / 5 | index scan of `osm_addresses_street_number_place` |
-| api_coverage_kinds | (the place coverage, one read) | 270-680 ms | 5 / 5 | sequential scan of the gazetteer: a count of every place of the families, by design |
+| api_coverage_kinds | (the place coverage, one read) | 270-680 ms; since 2026-12-02 50-70 ms (see "Parallel query off") | 5 / 5; 3 / 5 since | was a sequential scan of the gazetteer; now one index scan of `gazetteer_places_source_id_external_id_key` per family, counted per stored kind |
 | api_coverage_lands | under 1 ms | 0.2-2.5 ms | 5 / 5 | bitmap index scan of `gazetteer_places_kind_rank` |
 | api_coverage_addresses | over 15 s | over 15 s (one execution, cancelled at the 15 s timeout) | - | the skip scan over the Land is an index scan of `osm_addresses_open_land`; each Land's newest extract is a bitmap heap scan of every open address of the Land and a sort by `extract_date` |
 
@@ -258,6 +263,44 @@ the nearest-neighbour scan into a sort of every address within the reach
 index's own order and then only the addresses at that distance, which
 answers the same row.
 
+## Parallel query off (2026-12-02)
+
+Every read starts with `max_parallel_workers_per_gather = 0` beside `jit`
+off (`store.ReadSettings`): a parallel plan starts worker backends under
+the API's role and application name beside the pooled connection, so
+`db.pool_max` would no longer bound the backends the API holds
+(NFR-CAP-002). Of the 278 named statements, 10 planned a Gather on prod
+with workers allowed (generic plan). Each was measured again on prod, read
+only, as `api_reader`, `jit` off, under `plan_cache_mode` auto: one
+transaction per statement and setting, `PREPARE`, eight to twelve
+`EXECUTE`s, the median of the last six (all after the plan settled),
+workers 2 against 0, one after the other in the same minutes; then
+`pg_prepared_statements` read. Arguments: every register family where the
+statement takes the families (as the lane measured them), and for
+`api_coverage_kinds` also the five places families the API passes.
+
+| statement | workers 2 (before) | workers 0, same statement | workers 0, this release | plans g/c at workers 0 | what changed |
+|-|-|-|-|-|-|
+| api_coverage_kinds (the five places families) | 97-145 ms | 128-221 ms | 63-70 ms | 3/5 | one index scan of the family key per family, counted per stored kind, instead of testing every place against the family list |
+| api_coverage_kinds (every register family) | 437-573 ms | 1 256-1 486 ms | 202 ms | 3/5 | as above |
+| api_stations_page_00_folded (no filter, 21) | 1 700-2 360 ms | 11-15 s | 702-716 ms | 3/5 (4/5 on a second run) | the page's keys read from the stops alone, the station's modes, DB record and placement only for the page (unnarrowedPage) |
+| api_stations_page_00 | 1 488 ms | (not run again) | 495 ms | 3/5 | as above |
+| api_stations_page_08_folded (railway) | 1 734-2 319 ms | 8 420 ms | 115 ms | 3/5 | as above, narrowed first to the stops a DB record with an EVA number names |
+| api_stations_page_08 | 1 497 ms | (not run again) | 60 ms | 3/5 | as above |
+| api_stations_page_16_folded (area 09) | 4 000-4 078 ms (no Gather) | 3 447 ms | 749 ms | 3/5 | as 00, the district key tested before the region is looked up |
+| api_stations_page_24_folded (area 09, railway) | 3 040-3 045 ms (no Gather) | 3 561 ms | 57 ms | 3/5 | as 08 and 16 |
+| api_location_abroad_family | 22 ms | 2.4 ms | 2.4 ms | 3/5 | none |
+| api_poi_match | 106 ms | 89 ms | 89 ms | 3/5 | none |
+| api_poi_match_bigrams | 132 ms | 81 ms | 81 ms | 3/5 | none |
+| api_stations_page_02 (text) | 98 ms | 56 ms | 56 ms | 3/5 | none |
+| api_stations_page_10 (text, railway) | 274 ms | 375 ms | 375 ms | 3/5 | none: the twin over the stored fold (`_10_folded`, 128 ms at 2, 109 ms at 0) is the one prod reads; this one serves a database without the fold |
+
+The workers-0 "same statement" figures of 00_folded and 08_folded (and the
+16 and 24 rows) were taken with the two transit families as the families;
+the other station rows with every register family; the workers-2 column
+holds both. An earlier pass with every family and the generic plan forced
+read 00_folded 1 731 against 2 573 ms and 08_folded 1 797 against 1 626 ms.
+
 ## Re-plan risks and what holds them
 
 | Risk | Where | What holds it |
@@ -280,6 +323,10 @@ answers the same row.
 - The drop of the real-time departures' coalesce index is coordinated: no API statement needs it.
 - The DB station register's EVA number has no index (8 800 rows, a scan of about 1 ms; not
   needed now).
+- The reader role (`api_reader`) carries no `max_parallel_workers_per_gather`
+  setting: every read sets it to 0 itself (`store.ReadSettings`); the role
+  setting, as another read-only role of the platform has it, would be a second guard for a
+  session that does not begin as a read does.
 
 ## Station text search: the ties of one name (#229 B)
 

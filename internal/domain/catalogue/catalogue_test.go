@@ -80,6 +80,23 @@ func TestExitEntriesComeByMotorwayThenInRoadOrder(t *testing.T) {
 	}
 }
 
+// TestExitEntriesOfOnePlaceInRoadOrderComeBySlug: two junctions of one
+// motorway the road order cannot tell apart (neither numbered, or the same
+// number under two names) come by their slug, whatever the rows' order.
+func TestExitEntriesOfOnePlaceInRoadOrderComeBySlug(t *testing.T) {
+	es, _ := catalogue.ExitEntries([]catalogue.ExitRow{
+		{Road: "A3", No: "7", Name: "Zell"}, {Road: "A3", Name: "Kreuz West"}, {Road: "A3", No: "7", Name: "Aach"}, {Road: "A3", Name: "Dreieck Ost"},
+	})
+	var got []string
+	for _, e := range es {
+		got = append(got, e.Slug)
+	}
+	want := []string{"a3/exit-7-aach", "a3/exit-7-zell", "a3/" + catalogue.ExitSlug("", "Dreieck Ost"), "a3/" + catalogue.ExitSlug("", "Kreuz West")}
+	if !slices.Equal(got, want) {
+		t.Errorf("%v, want %v", got, want)
+	}
+}
+
 // TestRoadPageIDKeepsTheRoadKeyRule: a federal road is one page, a Land's
 // road its Land's; a key that is no B, L or S road of one to four digits
 // and at most one capital letter after them is no page, nor a Land's road

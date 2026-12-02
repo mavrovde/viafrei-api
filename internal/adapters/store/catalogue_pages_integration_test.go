@@ -3,6 +3,7 @@
 package store_test
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -95,4 +96,13 @@ func everyFamily(t *testing.T) []string {
   union select jsonb_object_keys(feed_counts) from energy_page_key_heads
   union values ('bkg_gvisys'), ('osm_underground_stations'), ('autobahn')) x`, &fams)
 	return fams
+}
+
+// TestAnUnknownCatalogueKindIsRefused: a kind the catalogue does not list
+// answers ErrUnknownKind, never an empty page.
+func TestAnUnknownCatalogueKindIsRefused(t *testing.T) {
+	ctx := bounded(t)
+	if p, err := seeded(t).Catalogue(ctx, catalogue.Query{Kind: "motorways", Limit: 5}, []string{"autobahn"}, time.Now()); !errors.Is(err, catalogue.ErrUnknownKind) {
+		t.Errorf("%+v, %v", p, err)
+	}
 }

@@ -59,6 +59,10 @@ func TestFuelStationByIDIsGatedAndAttributed(t *testing.T) {
 	if _, _, err := s.FuelStation(context.Background(), k, "a", time.Hour); !errors.Is(err, boom) {
 		t.Errorf("register error: %v", err)
 	}
+	f.regErr, f.feedErr = nil, boom
+	if _, _, err := s.FuelStation(context.Background(), k, "a", time.Hour); !errors.Is(err, boom) {
+		t.Errorf("feeding error: %v", err)
+	}
 }
 
 func TestChargingSiteByIDReadsOneSite(t *testing.T) {

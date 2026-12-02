@@ -331,6 +331,8 @@ func TestRoadsKeepTheirRuleAndTheSourceRules(t *testing.T) {
 		event("roadworks_bayern", "r3", "L9003", "now() - interval '10 days'", "null", "now() - interval '8 days'"),
 		event("roadworks_bayern", "r4", "L9004", "now() + interval '1 day'", "now() + interval '2 days'", "null"),
 		event("roadworks_mv", "r5", "L9005", "now() - interval '1 hour'", "now() + interval '1 day'", "null"),
+		// A motorway's situation in a road family: a key no road page is.
+		event("roadworks_bayern", "r6", "A9", "now() - interval '1 hour'", "now() + interval '1 day'", "null"),
 		`insert into public.motorway_summary (road, refreshed_at, tick, closures, jams, warnings, roadworks) values ('A999', now(), now() + interval '1 minute', 0, 0, 0, 0)`)
 	st, cp := private(t, rows...)
 	at := time.Now()
@@ -344,6 +346,11 @@ func TestRoadsKeepTheirRuleAndTheSourceRules(t *testing.T) {
 	}
 	if got := roads(access.AudiencePublic); !slices.Equal(got, []string{"by/l9001", "by/l9002"}) || !stamped(access.AudiencePublic) {
 		t.Errorf("listed %v, Länder stamped %v", got, stamped(access.AudiencePublic))
+	}
+	for _, e := range readAs(t, st, access.AudiencePublic, catalogue.Roads, fams, at).Items {
+		if e.Slug == "" || strings.Contains(e.Slug, "a9") {
+			t.Errorf("the motorway's key is listed as a road page: %q", e.Slug)
+		}
 	}
 	plantRule(t, cp, 2, "^(roadworks_bayern|autobahn)$", "own", "open")
 	if got := roads(access.AudiencePublic); len(got) != 0 || stamped(access.AudiencePublic) {

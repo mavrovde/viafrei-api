@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
+	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
@@ -356,6 +357,18 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 			return err
 		},
 		"Topic": func(ctx context.Context, s *store.Store) error { _, err := s.Topic(ctx, "lez", "de"); return err },
+		"Catalogue roads": func(ctx context.Context, s *store.Store) error {
+			_, err := s.Catalogue(ctx, catalogue.Query{Kind: catalogue.Roads, Limit: 5}, every, now)
+			return err
+		},
+		"Catalogue states": func(ctx context.Context, s *store.Store) error {
+			_, err := s.Catalogue(ctx, catalogue.Query{Kind: catalogue.States, Limit: 5}, every, now)
+			return err
+		},
+		"Catalogue exits": func(ctx context.Context, s *store.Store) error {
+			_, err := s.Catalogue(ctx, catalogue.Query{Kind: catalogue.Exits, Limit: 5}, every, now)
+			return err
+		},
 		"Zones": func(ctx context.Context, s *store.Store) error {
 			_, err := s.Zones(ctx, rules.ZoneQuery{At: &berlin}, every, now)
 			return err

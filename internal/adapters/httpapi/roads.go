@@ -66,7 +66,7 @@ type RoadSituation struct {
 	Road           *string       `json:"road" nullable:"true" doc:"The road reference without spaces (A8); null when the situation is on no numbered road."`
 	RoadType       string        `json:"roadType" enum:"motorway,federal,state,urban,other" doc:"The class of the road. Open enumeration; treat an unknown value as other."`
 	Direction      string        `json:"direction" enum:"north,east,south,west,both,unknown" doc:"The affected carriageway."`
-	DirectionText  *string       `json:"directionText" nullable:"true" doc:"The signed destination of the carriageway, as published."`
+	DirectionText  *string       `json:"directionText" nullable:"true" doc:"The signed destination of the carriageway, as published; for the Autobahn GmbH, which publishes none, the destination its subtitle signs (Frankfurt -> Köln is Köln), as the platform's motorway page says Richtung Köln. Null when none is signed."`
 	Location       *Position     `json:"location" doc:"Where it is; null when not published."`
 	Validity       TimeWindow    `json:"validity"`
 	Lanes          *Lanes        `json:"lanes" doc:"Closed and total lanes; null when neither is published."`

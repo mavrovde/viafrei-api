@@ -11276,7 +11276,7 @@
             "type": "string"
           },
           "directionText": {
-            "description": "The signed destination of the carriageway, as published.",
+            "description": "The signed destination of the carriageway, as published; for the Autobahn GmbH, which publishes none, the destination its subtitle signs (Frankfurt -\u003e Köln is Köln), as the platform's motorway page says Richtung Köln. Null when none is signed.",
             "type": [
               "string",
               "null"

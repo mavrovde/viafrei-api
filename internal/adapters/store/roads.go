@@ -675,6 +675,11 @@ func scanSituationWith(r pgx.CollectableRow, extra ...any) (roads.Situation, err
 		v.ClosureScope = roads.ClosureScope(*scope)
 	}
 	v.EventKey = eventKey(v.ID, v.Family, v.OriginKey)
+	// The road operator publishes no direction label: its subtitle signs
+	// the destination, as the platform's motorway page reads it.
+	if v.Towards == nil && v.Family == roads.MotorwayFamily {
+		v.Towards = roads.OperatorTowards(v.Subtitle)
+	}
 	s := &v
 	s.Kind, s.Severity, s.Class, s.Direction = roads.MapKind(kind), roads.MapSeverity(severity), roads.MapClass(class), roads.MapDirection(direction)
 	if road != nil {

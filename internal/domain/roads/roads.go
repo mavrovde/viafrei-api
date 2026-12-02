@@ -240,7 +240,8 @@ type Situation struct {
 	Road      *string
 	Class     Class
 	Direction Direction
-	// Towards is the signed destination of the carriageway, as published.
+	// Towards is the signed destination of the carriageway, as published
+	// (the road operator's from its subtitle, OperatorTowards).
 	Towards  *string
 	Location *geo.Point
 	From     time.Time

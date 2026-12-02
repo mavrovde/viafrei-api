@@ -12260,7 +12260,7 @@
             "type": "array"
           },
           "roads": {
-            "description": "Every motorway with an Autobahn GmbH situation in force in the Land (placed by the Land rule of situations), with those situations by kind, in road order; empty when none, and when the key may not read the family autobahn. The Land's counts are their sum. Only the family autobahn is counted, and the request's filters do not change it.",
+            "description": "Every motorway with an Autobahn GmbH situation in force in the Land (placed by the Land rule of situations), with those situations by kind, in road order; empty when none, and when the key may not read the family autobahn. Their sum is the Land's Autobahn GmbH situations in force. Only the family autobahn is counted, and the request's filters do not change it.",
             "items": {
               "$ref": "#/components/schemas/StateRoad"
             },
@@ -14849,6 +14849,7 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "notesByFamily": {},
                         "warnings": [
                           {
                             "code": "partial",
@@ -15194,6 +15195,7 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "notesByFamily": {},
                         "warnings": [
                           {
                             "code": "partial",
@@ -15533,6 +15535,7 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "notesByFamily": {},
                         "warnings": [
                           {
                             "code": "partial",
@@ -16075,6 +16078,7 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "notesByFamily": {},
                         "warnings": [
                           {
                             "code": "partial",
@@ -16432,6 +16436,7 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "notesByFamily": {},
                         "warnings": []
                       },
                       "links": {
@@ -16771,6 +16776,7 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "notesByFamily": {},
                         "warnings": []
                       },
                       "links": {
@@ -17185,6 +17191,14 @@
                             "For consumer information only (synthetic)."
                           ]
                         },
+                        "notesByFamily": {
+                          "tankerkoenig_gamma": {
+                            "condition": [],
+                            "purpose": [
+                              "For consumer information only (synthetic)."
+                            ]
+                          }
+                        },
                         "warnings": [],
                         "page": {
                           "limit": 2,
@@ -17493,6 +17507,14 @@
                           "purpose": [
                             "For consumer information only (synthetic)."
                           ]
+                        },
+                        "notesByFamily": {
+                          "tankerkoenig_gamma": {
+                            "condition": [],
+                            "purpose": [
+                              "For consumer information only (synthetic)."
+                            ]
+                          }
                         },
                         "warnings": []
                       },
@@ -18007,6 +18029,14 @@
                           "purpose": [
                             "For consumer information only (synthetic)."
                           ]
+                        },
+                        "notesByFamily": {
+                          "tankerkoenig_gamma": {
+                            "condition": [],
+                            "purpose": [
+                              "For consumer information only (synthetic)."
+                            ]
+                          }
                         },
                         "warnings": [
                           {
@@ -18706,6 +18736,7 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "notesByFamily": {},
                         "warnings": [
                           {
                             "code": "partial",
@@ -19067,6 +19098,7 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "notesByFamily": {},
                         "warnings": [
                           {
                             "code": "partial",
@@ -19586,6 +19618,7 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "notesByFamily": {},
                         "warnings": [
                           {
                             "code": "partial",
@@ -19946,6 +19979,14 @@
                             "The data make no claim to be complete or correct. They have no legal or official meaning either. The data are not suitable for navigation or similar purposes (our translation of the publisher's notice)."
                           ],
                           "purpose": []
+                        },
+                        "notesByFamily": {
+                          "lorry_bast_langlkw": {
+                            "condition": [
+                              "The data make no claim to be complete or correct. They have no legal or official meaning either. The data are not suitable for navigation or similar purposes (our translation of the publisher's notice)."
+                            ],
+                            "purpose": []
+                          }
                         },
                         "warnings": [
                           {
@@ -20392,6 +20433,7 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "notesByFamily": {},
                         "warnings": [
                           {
                             "code": "partial",
@@ -20887,7 +20929,9 @@
                             "updatedAt": "2026-03-29T23:57:30Z",
                             "updatedAtLocal": "2026-03-30T01:57:30+02:00",
                             "position": null,
-                            "sourceFamily": "roads_alpha"
+                            "sourceFamily": "roads_alpha",
+                            "eventKey": "roads_alpha:syn#ev-00001",
+                            "state": null
                           },
                           {
                             "id": "datex:syn:ev-00003",
@@ -20919,7 +20963,9 @@
                             "updatedAt": "2026-03-29T23:57:30Z",
                             "updatedAtLocal": "2026-03-30T01:57:30+02:00",
                             "position": null,
-                            "sourceFamily": "roads_alpha"
+                            "sourceFamily": "roads_alpha",
+                            "eventKey": "roads_alpha:syn#ev-00003",
+                            "state": null
                           }
                         ],
                         "roadWide": null,
@@ -20979,6 +21025,7 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "notesByFamily": {},
                         "warnings": [
                           {
                             "code": "partial",
@@ -21384,6 +21431,7 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "notesByFamily": {},
                         "warnings": [
                           {
                             "code": "partial",
@@ -21774,6 +21822,7 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "notesByFamily": {},
                         "warnings": [
                           {
                             "code": "partial",
@@ -22505,6 +22554,7 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "notesByFamily": {},
                         "warnings": [
                           {
                             "code": "partial",
@@ -22917,6 +22967,7 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "notesByFamily": {},
                         "warnings": [
                           {
                             "code": "partial",
@@ -23316,6 +23367,7 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "notesByFamily": {},
                         "warnings": [
                           {
                             "code": "partial",
@@ -23764,6 +23816,7 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "notesByFamily": {},
                         "warnings": [
                           {
                             "code": "partial",
@@ -24054,6 +24107,7 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "notesByFamily": {},
                         "warnings": [
                           {
                             "code": "partial",
@@ -24408,6 +24462,7 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "notesByFamily": {},
                         "warnings": [
                           {
                             "code": "partial",
@@ -24768,6 +24823,7 @@
                     "value": {
                       "data": [
                         {
+                          "id": 1,
                           "name": "Pharmacy Pößfül",
                           "category": "amenity",
                           "kind": "pharmacy",
@@ -24819,6 +24875,7 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "notesByFamily": {},
                         "warnings": [
                           {
                             "code": "partial",
@@ -26075,7 +26132,9 @@
                             "updatedAtLocal": "2026-03-30T01:57:30+02:00",
                             "position": null,
                             "distanceM": 500,
-                            "sourceFamily": "roads_alpha"
+                            "sourceFamily": "roads_alpha",
+                            "eventKey": "roads_alpha:syn#ev-00011",
+                            "state": "10"
                           }
                         ]
                       },
@@ -26132,6 +26191,7 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "notesByFamily": {},
                         "warnings": [
                           {
                             "code": "partial",
@@ -26422,7 +26482,9 @@
                         "updatedAt": "2026-03-29T23:57:30Z",
                         "updatedAtLocal": "2026-03-30T01:57:30+02:00",
                         "position": null,
-                        "sourceFamily": "roads_alpha"
+                        "sourceFamily": "roads_alpha",
+                        "eventKey": "roads_alpha:syn#ev-00020",
+                        "state": null
                       },
                       "meta": {
                         "requestId": "example-request-0001",
@@ -26457,6 +26519,7 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "notesByFamily": {},
                         "warnings": []
                       },
                       "links": {
@@ -26780,6 +26843,7 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "notesByFamily": {},
                         "warnings": [
                           {
                             "code": "partial",
@@ -27144,6 +27208,7 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "notesByFamily": {},
                         "warnings": [
                           {
                             "code": "partial",
@@ -27469,6 +27534,7 @@
                           ],
                           "purpose": []
                         },
+                        "notesByFamily": {},
                         "warnings": [
                           {
                             "code": "partial",
@@ -27830,12 +27896,12 @@
             }
           },
           {
-            "description": "Only the situations in force for at least this many hours: a stated start at least this many hours before now; a situation with no stated start is not kept. With kinds=closure, road_class=motorway and min_age_h=24: a Land's full closures in force for more than a day. Default: every situation, whatever its start.",
+            "description": "Only the situations in force for at least this many hours: a stated start at least this many hours before now; a situation with no stated start is not kept. An Autobahn GmbH situation that states no start as a time is dated by the newest motorway sweep that read it, at most 30 minutes old, so it is not kept either. With kinds=closure, road_class=motorway and min_age_h=24: a Land's full closures in force for more than a day. Default: every situation, whatever its start.",
             "explode": false,
             "in": "query",
             "name": "min_age_h",
             "schema": {
-              "description": "Only the situations in force for at least this many hours: a stated start at least this many hours before now; a situation with no stated start is not kept. With kinds=closure, road_class=motorway and min_age_h=24: a Land's full closures in force for more than a day. Default: every situation, whatever its start.",
+              "description": "Only the situations in force for at least this many hours: a stated start at least this many hours before now; a situation with no stated start is not kept. An Autobahn GmbH situation that states no start as a time is dated by the newest motorway sweep that read it, at most 30 minutes old, so it is not kept either. With kinds=closure, road_class=motorway and min_age_h=24: a Land's full closures in force for more than a day. Default: every situation, whatever its start.",
               "format": "int64",
               "maximum": 8760,
               "minimum": 1,
@@ -27956,7 +28022,9 @@
                             "updatedAt": "2026-03-29T23:57:30Z",
                             "updatedAtLocal": "2026-03-30T01:57:30+02:00",
                             "position": null,
-                            "sourceFamily": "roads_alpha"
+                            "sourceFamily": "roads_alpha",
+                            "eventKey": "roads_alpha:syn#ev-00011",
+                            "state": "10"
                           },
                           {
                             "id": "datex:syn:ev-00033",
@@ -27988,7 +28056,9 @@
                             "updatedAt": "2026-03-29T23:57:30Z",
                             "updatedAtLocal": "2026-03-30T01:57:30+02:00",
                             "position": null,
-                            "sourceFamily": "roads_alpha"
+                            "sourceFamily": "roads_alpha",
+                            "eventKey": "roads_alpha:syn#ev-00033",
+                            "state": "10"
                           },
                           {
                             "id": "datex:syn:ev-00010",
@@ -28020,7 +28090,9 @@
                             "updatedAt": "2026-03-29T23:57:30Z",
                             "updatedAtLocal": "2026-03-30T01:57:30+02:00",
                             "position": null,
-                            "sourceFamily": "roads_alpha"
+                            "sourceFamily": "roads_alpha",
+                            "eventKey": "roads_alpha:syn#ev-00010",
+                            "state": "10"
                           }
                         ],
                         "elsewhere": [
@@ -28028,7 +28100,8 @@
                             "road": "A101",
                             "situations": 7
                           }
-                        ]
+                        ],
+                        "roads": []
                       },
                       "meta": {
                         "requestId": "example-request-0001",
@@ -28083,6 +28156,7 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "notesByFamily": {},
                         "warnings": [
                           {
                             "code": "partial",
@@ -28402,6 +28476,7 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "notesByFamily": {},
                         "warnings": [
                           {
                             "code": "partial",
@@ -28698,6 +28773,7 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "notesByFamily": {},
                         "warnings": [
                           {
                             "code": "partial",
@@ -29107,6 +29183,7 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "notesByFamily": {},
                         "warnings": [
                           {
                             "code": "partial",
@@ -29223,6 +29300,7 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "notesByFamily": {},
                         "warnings": [
                           {
                             "code": "partial",
@@ -29606,6 +29684,7 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "notesByFamily": {},
                         "warnings": [
                           {
                             "code": "partial",
@@ -29973,6 +30052,7 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "notesByFamily": {},
                         "warnings": [
                           {
                             "code": "partial",
@@ -30376,6 +30456,7 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "notesByFamily": {},
                         "warnings": [
                           {
                             "code": "partial",
@@ -30745,6 +30826,7 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "notesByFamily": {},
                         "warnings": [
                           {
                             "code": "partial",
@@ -31094,6 +31176,7 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "notesByFamily": {},
                         "warnings": [
                           {
                             "code": "partial",
@@ -31443,6 +31526,7 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "notesByFamily": {},
                         "warnings": [
                           {
                             "code": "partial",
@@ -31509,6 +31593,7 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "notesByFamily": {},
                         "warnings": [
                           {
                             "code": "partial",
@@ -31891,7 +31976,9 @@
                             "updatedAt": "2026-03-29T23:57:30Z",
                             "updatedAtLocal": "2026-03-30T01:57:30+02:00",
                             "position": null,
-                            "sourceFamily": "roads_alpha"
+                            "sourceFamily": "roads_alpha",
+                            "eventKey": "roads_alpha:syn#ev-00011",
+                            "state": "10"
                           }
                         ]
                       },
@@ -31928,6 +32015,7 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "notesByFamily": {},
                         "warnings": [
                           {
                             "code": "partial",
@@ -32288,6 +32376,7 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "notesByFamily": {},
                         "warnings": [
                           {
                             "code": "partial",

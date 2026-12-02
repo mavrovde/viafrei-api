@@ -96,6 +96,7 @@
         ],
         "purpose": []
       },
+      "notesByFamily": {},
       "warnings": [
         {
           "code": "partial",

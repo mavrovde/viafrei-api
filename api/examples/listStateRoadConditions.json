@@ -106,7 +106,9 @@
           "updatedAt": "2026-03-29T23:57:30Z",
           "updatedAtLocal": "2026-03-30T01:57:30+02:00",
           "position": null,
-          "sourceFamily": "roads_alpha"
+          "sourceFamily": "roads_alpha",
+          "eventKey": "roads_alpha:syn#ev-00011",
+          "state": "10"
         },
         {
           "id": "datex:syn:ev-00033",
@@ -138,7 +140,9 @@
           "updatedAt": "2026-03-29T23:57:30Z",
           "updatedAtLocal": "2026-03-30T01:57:30+02:00",
           "position": null,
-          "sourceFamily": "roads_alpha"
+          "sourceFamily": "roads_alpha",
+          "eventKey": "roads_alpha:syn#ev-00033",
+          "state": "10"
         },
         {
           "id": "datex:syn:ev-00010",
@@ -170,7 +174,9 @@
           "updatedAt": "2026-03-29T23:57:30Z",
           "updatedAtLocal": "2026-03-30T01:57:30+02:00",
           "position": null,
-          "sourceFamily": "roads_alpha"
+          "sourceFamily": "roads_alpha",
+          "eventKey": "roads_alpha:syn#ev-00010",
+          "state": "10"
         }
       ],
       "elsewhere": [
@@ -178,7 +184,8 @@
           "road": "A101",
           "situations": 7
         }
-      ]
+      ],
+      "roads": []
     },
     "meta": {
       "requestId": "example-request-0001",
@@ -233,6 +240,7 @@
         "condition": [],
         "purpose": []
       },
+      "notesByFamily": {},
       "warnings": [
         {
           "code": "partial",

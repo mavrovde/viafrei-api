@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 
@@ -27,7 +28,7 @@ var stateMotorways = opaqueNamed("api_state_motorways", `select `+canonicalMotor
        count(*) filter (where e.event_kind = 'jam')::int,
        count(*) filter (where e.event_kind = 'hazard')::int,
        count(*) filter (where e.event_kind = 'roadworks')::int
-from `+strings.Replace(trafficEventsOf("$3", "$2::timestamptz"), "where e.deleted_at is null", "where e.deleted_at is null and false", 1)+` e
+from `+replaceOnce(trafficEventsOf("$3", "$2::timestamptz"), "where e.deleted_at is null", "where e.deleted_at is null and false")+` e
 where e.withdrawn_at is null and e.source_ref = any($1) and `+eventPermitted+`
   and e.road_class = 'motorway' and e.road_ref is not null
   and ($3 = 'de' or e.state_code = $3)
@@ -35,6 +36,17 @@ where e.withdrawn_at is null and e.source_ref = any($1) and `+eventPermitted+`
   and e.event_kind = any(array['closure', 'jam', 'hazard', 'roadworks'])
 group by 1
 order by 1`, "text[]", "timestamptz", "text")
+
+// replaceOnce replaces old in s by repl, and panics unless s holds old
+// exactly once: a statement built at start whose text no longer holds what
+// it rewrites fails the start, never reads more rows than it should
+// (TestTheLandsMotorwaysReadTheAutobahnRowsAlone).
+func replaceOnce(s, old, repl string) string {
+	if n := strings.Count(s, old); n != 1 {
+		panic(fmt.Sprintf("store: %q found %d times, want once", old, n))
+	}
+	return strings.Replace(s, old, repl, 1)
+}
 
 // canonicalMotorway is the situation's road in its canonical form.
 const canonicalMotorway = `upper(replace(e.road_ref, ' ', ''))`

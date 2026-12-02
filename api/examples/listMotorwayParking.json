@@ -78,6 +78,7 @@
         "condition": [],
         "purpose": []
       },
+      "notesByFamily": {},
       "warnings": [
         {
           "code": "partial",

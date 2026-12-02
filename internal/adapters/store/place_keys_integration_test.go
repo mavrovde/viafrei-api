@@ -4,9 +4,12 @@ package store_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/national"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 )
 
@@ -55,6 +58,47 @@ func TestAPlaceNamesItsPageAndAPoiItsID(t *testing.T) {
 		ownerOf(t, cp, `select o.id from public.osm_pois o where `+store.PoiRef("o")+` = '`+p.ID+`'`, &want)
 		if p.Key != want || p.Key < 1 {
 			t.Errorf("%s: id %d, want %d", p.ID, p.Key, want)
+		}
+	}
+}
+
+// TestACitysPunctualityRowNamesItsPlacePage: on Germany now's transit part, a
+// kreisfreie Stadt's punctuality row (level city) names the place slug of
+// its Kreis key and 000; its Land's row, a Landkreis's row, and every
+// other, name none.
+func TestACitysPunctualityRowNamesItsPlacePage(t *testing.T) {
+	st, _ := private(t,
+		`insert into public.transit_delays (observed_at, feed_ts, trip_id, stop_id, stop_sequence, delay_s, schedule_relationship, source)
+		 select now() - interval '2 minutes', now() - interval '2 minutes', v.trip, v.stop, 1, v.delay, 'SCHEDULED', 'delfi_rt_tu'
+		 from (values ('q-1', 'de:09163:1', 600), ('q-2', 'de:09163:2', 30), ('q-3', 'de:09187:1', 60)) v(trip, stop, delay)`,
+		// a kreisfreie Stadt (its city row) and a Landkreis (its kreis row),
+		// each with a slug under its Kreis key and 000: the Landkreis's row
+		// names none all the same
+		`insert into public.gazetteer_places (kind, name, name_norm, source_id, external_id, admin_code, geom)
+		 values ('city', 'Testrosenheim', 'testrosenheim', 'bkg_gvisys', 'p-09163000', '09163000', vf_test.point(null)),
+		        ('district', 'Testkreis Rosenheim', 'testkreis rosenheim', 'bkg_gvisys', 'p-09187', '09187', vf_test.point(null))`,
+		`insert into public.place_slugs (ags, slug, name, assigned_at) values ('09163000', 'vfr-testrosenheim', 'Testrosenheim', now()),
+		        ('09187000', 'vfr-testkreis', 'Testkreis', now())`)
+	rows, err := st.National(access.WithAudience(bounded(t), access.AudienceOwn), "transit", []string{"tripupdates"}, time.Now(), 72*time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, r := range rows {
+		if r.Section != national.SectionPunctuality {
+			continue
+		}
+		got[r.Key] = "<nil>"
+		if r.Slug != nil {
+			got[r.Key] = *r.Slug
+		}
+	}
+	if got["city:09163"] != "vfr-testrosenheim" || got["land:09"] != "<nil>" || got["kreis:09187"] != "<nil>" {
+		t.Errorf("slugs %v", got)
+	}
+	for k, v := range got {
+		if k != "city:09163" && v != "<nil>" {
+			t.Errorf("%s names %s", k, v)
 		}
 	}
 }

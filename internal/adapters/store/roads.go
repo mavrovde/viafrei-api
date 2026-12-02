@@ -947,7 +947,9 @@ var stateLongEnough = `($16::int4 = 0 or (e.valid_to > $2::timestamptz
 
 // stateOldEnough is the Land list's age filter ($17 hours, 0 for none): a
 // stated start at least $17 hours before $2; a situation with no stated
-// start is not kept (the platform's Land long-closure rule).
+// start is not kept (the platform's Land long-closure rule). An Autobahn
+// row that states no start as a time is dated by its newest sweep
+// (autobahnStarted), at most 30 minutes old, so it is not kept either.
 var stateOldEnough = `($17::int4 = 0 or e.valid_from <= $2::timestamptz - make_interval(hours => $17::int4))`
 
 // areaSituations is the statement name of the situations near a point

@@ -610,7 +610,7 @@ type StateConditionsInput struct {
 	Limit        int      `query:"limit" minimum:"1" maximum:"100" doc:"Most situations to return. Default: pagination.default_limit."`
 	Cursor       string   `query:"cursor" pattern:"^[0-9]{1,4}$" doc:"The meta.page.nextCursor of the page before; omit for the first page."`
 	MinDurationH int      `query:"min_duration_h" minimum:"1" maximum:"8760" doc:"Only the situations whose publisher states an end that is still to come and lies at least this many hours after the earlier of their start and now (after now, when no start is given); an open end (none, or the publishers' 2099 sentinel) is not kept. With state=de, kinds=closure and min_duration_h=24: the long closures with a stated end in all of Germany. Default: every situation, whatever its end."`
-	MinAgeH      int      `query:"min_age_h" minimum:"1" maximum:"8760" doc:"Only the situations in force for at least this many hours: a stated start at least this many hours before now; a situation with no stated start is not kept. With kinds=closure, road_class=motorway and min_age_h=24: a Land's full closures in force for more than a day. Default: every situation, whatever its start."`
+	MinAgeH      int      `query:"min_age_h" minimum:"1" maximum:"8760" doc:"Only the situations in force for at least this many hours: a stated start at least this many hours before now; a situation with no stated start is not kept. An Autobahn GmbH situation that states no start as a time is dated by the newest motorway sweep that read it, at most 30 minutes old, so it is not kept either. With kinds=closure, road_class=motorway and min_age_h=24: a Land's full closures in force for more than a day. Default: every situation, whatever its start."`
 	offset       int
 }
 
@@ -631,7 +631,7 @@ type StateConditionsData struct {
 	Sight       []LampSight     `json:"sight" doc:"The sight of every group the lamp read; any group not fresh keeps the lamp from green (limited_sight)."`
 	Situations  []RoadSituation `json:"situations" doc:"Ordered by severity descending, then road, then id. A situation is in the Land of the nearest municipality centre (BKG, within 20 km) to its point; near a Land border that can be the neighbouring Land."`
 	Elsewhere   []RoadCount     `json:"elsewhere" doc:"For every road the Land's situations are on, how many situations the same filters keep on it outside the Land (in another Land, or placed in none), in road order; only roads with some are listed, empty for de and when none. They are counted, never listed: a Land question names the rest of its roads by count."`
-	Roads       []StateRoad     `json:"roads" doc:"Every motorway with an Autobahn GmbH situation in force in the Land (placed by the Land rule of situations), with those situations by kind, in road order; empty when none, and when the key may not read the family autobahn. The Land's counts are their sum. Only the family autobahn is counted, and the request's filters do not change it."`
+	Roads       []StateRoad     `json:"roads" doc:"Every motorway with an Autobahn GmbH situation in force in the Land (placed by the Land rule of situations), with those situations by kind, in road order; empty when none, and when the key may not read the family autobahn. Their sum is the Land's Autobahn GmbH situations in force. Only the family autobahn is counted, and the request's filters do not change it."`
 }
 
 // StateRoad is one motorway's Autobahn GmbH situations in force in a Land,

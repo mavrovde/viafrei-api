@@ -3881,6 +3881,13 @@
               "name": {
                 "type": "string"
               },
+              "number": {
+                "description": "Its number in the BASt Location Code List (A57 30 Köln-Ehrenfeld), credited to that list: stated where the list's points that name the junction lie on one motorway and give it one number; null for a junction of two motorways, one the list numbers nowhere near, or one from the gazetteer.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "road": {
                 "description": "The motorway it lies on; null for a junction off any motorway that can be named.",
                 "type": [
@@ -3895,6 +3902,7 @@
             "required": [
               "name",
               "road",
+              "number",
               "location",
               "distanceM",
               "from",

@@ -145,8 +145,9 @@ type Junction struct {
 	Location  geo.Point
 	DistanceM int
 	Family    string
-	// RoadBy is the family the road was read from when it is not the
-	// row's own (the LCL's, for an OpenStreetMap node); "" else.
+	// RoadBy is the family the road (and the number, JunctionNumber) was
+	// read from when it is not the row's own (the LCL's, for an
+	// OpenStreetMap node); "" else.
 	RoadBy string
 }
 

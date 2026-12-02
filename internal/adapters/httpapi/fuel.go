@@ -76,7 +76,7 @@ type FuelStation struct {
 	OpenObservedAt *time.Time `json:"openingObservedAt" nullable:"true" doc:"When the station reported the open state it reported, with a price (under sort=price, with the asked grade's price): the state openingState states under sort=price. Null when no observation stated one."`
 	// HoursAsOf is when the published hours were last read.
 	HoursAsOf    *time.Time  `json:"openingHoursAsOf" nullable:"true" doc:"When the station's published opening hours were last read from the provider. Null when never: then the station has no published hours and no claim of being open around the clock is made."`
-	Prices       []FuelPrice `json:"prices" doc:"The newest price per grade the station reported, by grade; empty when it reported none. Under sort=price, the asked grade's only."`
+	Prices       []FuelPrice `json:"prices" doc:"The newest price per grade the station reported, by grade; empty when it reported none or openingState is closed (a closed station is shown with no price). Under sort=price, the asked grade's only."`
 	SourceFamily string      `json:"sourceFamily" doc:"The source family of the item; its attribution is in meta.attribution."`
 }
 
@@ -168,10 +168,13 @@ func registerFuel(api huma.API, s *server, op huma.Operation) {
 		if q.Sort == "price" {
 			data = cheapest(a, data, q.Fuel)
 		}
+		for i := range data {
+			data[i].Prices = shownPrices(data[i].OpenState, data[i].Prices)
+		}
 		query := FuelQueryMeta{At: position(q.At), RadiusM: q.RadiusM, Sort: q.Sort, Matched: a.Matched,
 			DroppedClosed: a.DroppedClosed, DroppedUnknown: a.DroppedUnknown, DroppedNotWholeDay: a.DroppedNotWholeDay, OpenAt: a.OpenAt}
 		fuelCoverage(&query, a.Coverage, data, q.Fuel)
-		return &FuelOutput{CacheControl: noStore, Body: FuelEnvelope{
+		return &FuelOutput{CacheControl: privateNoStore, Body: FuelEnvelope{
 			Data: data, OSMWithoutPrice: osmFuelStations(a.OSMWithoutPrice),
 			Meta: FuelMeta{
 				DataMeta: s.dataMeta(ctx, a.Families, a.At, a.Partial, partialDetail),
@@ -225,6 +228,16 @@ func fuelStations(a features.FuelStations, window time.Duration) []FuelStation {
 			HoursAsOf: utc(st.Hours.AsOf), Prices: prices, SourceFamily: st.Family}
 	}
 	return data
+}
+
+// shownPrices are the prices a station is shown with: none when it is
+// stated closed (the steward's ruling of 2026-12-01, api#345: a closed
+// station gets no price), else all of them.
+func shownPrices(state string, prices []FuelPrice) []FuelPrice {
+	if state == "closed" {
+		return []FuelPrice{}
+	}
+	return prices
 }
 
 // cheapest restates a price-ordered answer as the platform's cheapest-fuel

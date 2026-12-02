@@ -273,7 +273,8 @@ func open(t *testing.T) *rig {
 			Scopes: []access.Scope{"places", "energy", "parking", "roads", "weather", "rules", "transit", "accessibility", access.ScopeSite, access.ScopeOps}},
 	}}
 	// The own key (ViaFrei's own audience) asks what only an own key may:
-	// a refresh, and a fuel station's page (the fuel family is own-only).
+	// a refresh, and fuel (the fuel family is own-only, for a consumer plan
+	// that holds the site scope: access.SiteOnly).
 	r.own = auth.Principal{Key: access.Record{
 		ID: "benchown00", Environment: access.Live, ExpiresAt: r.now.Add(24 * time.Hour), Audience: access.AudienceOwn,
 		Plan: access.Plan{Name: "dev", UseClass: "consumer", Tier: "standard", Sources: sources, Scopes: r.key.Key.Plan.Scopes},
@@ -696,7 +697,7 @@ func request(ctx context.Context, target string) *http.Request {
 	}
 	q := httptest.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	q.Header.Set("Authorization", "Bearer benchmark")
-	if strings.HasPrefix(target, "/v1/refreshes/") || strings.HasPrefix(target, "/v1/fuel-options/") {
+	if strings.HasPrefix(target, "/v1/refreshes/") || strings.HasPrefix(target, "/v1/fuel-options") {
 		q.Header.Set("Authorization", "Bearer "+ownBearer)
 	}
 	return q

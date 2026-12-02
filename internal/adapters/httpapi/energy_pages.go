@@ -32,7 +32,7 @@ type FuelStationData struct {
 	Location     Position      `json:"location"`
 	OpenState    string        `json:"openingState" doc:"open, closed or unknown now, read from the published opening hours: unknown when there are none or they cannot be read. Open enumeration."`
 	AroundClock  bool          `json:"aroundTheClock" doc:"True when the provider flags the station as open around the clock."`
-	Prices       []FuelPrice   `json:"prices" doc:"Per grade, the newest price reported in the last 72 hours (the platform's held window), by grade; a grade with no price in it is left out, and current says whether a price is inside fuel.price_fresh."`
+	Prices       []FuelPrice   `json:"prices" doc:"Per grade, the newest price reported in the last 72 hours (the platform's held window), by grade; a grade with no price in it is left out, and current says whether a price is inside fuel.price_fresh. Empty when openingState is closed: a closed station is shown with no price."`
 	SourceFamily string        `json:"sourceFamily"`
 }
 
@@ -67,10 +67,11 @@ func registerFuelStation(api huma.API, s *server, op huma.Operation) {
 			prices[i] = FuelPrice{Fuel: p.Product, PriceEur: p.Price, ReportedAt: p.ObservedAt.UTC(),
 				ReportedAtLocal: local(p.ObservedAt), Current: p.Current(a.At, s.cfg.Fuel.PriceFresh)}
 		}
-		return &FuelStationOutput{CacheControl: noStore, Body: FuelStationEnvelope{
+		state := st.OpenStateAt(a.At)
+		return &FuelStationOutput{CacheControl: privateNoStore, Body: FuelStationEnvelope{
 			Data: FuelStationData{ID: st.ID, Name: st.Name, Brand: st.Brand, Location: position(st.Location),
 				Address:   PostalAddress{Street: st.Address.Street, Number: st.Address.HouseNumber, Postcode: st.Address.Postcode, Place: st.Address.City},
-				OpenState: st.OpenStateAt(a.At), AroundClock: st.Hours.WholeDay != nil && *st.Hours.WholeDay, Prices: prices, SourceFamily: st.Family},
+				OpenState: state, AroundClock: st.Hours.WholeDay != nil && *st.Hours.WholeDay, Prices: shownPrices(state, prices), SourceFamily: st.Family},
 			Meta:  s.dataMeta(ctx, a.Families, a.At, a.Partial, partialDetail),
 			Links: s.selfLink(ctx),
 		}}, nil

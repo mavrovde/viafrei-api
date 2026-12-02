@@ -143,7 +143,7 @@ Cross-field rules: `db.pool_min` ≤ `db.pool_max`; `db.max_conn_idle` ≥ `db.m
 | `cache.versions_ttl` | `VFAPI_CACHE_VERSIONS_TTL` | duration | `1s` | 100ms to 60s | How long one read of the source families' freshness versions is reused to answer If-None-Match before the handler runs; the service reads them in the background, each read starting the TTL less the last read's duration and a tenth of the TTL after the last one, and a request reads them itself only when the last read is older. |
 | `cache.max_age.places` | `VFAPI_CACHE_MAX_AGE_PLACES` | duration | `24h` | 1s to 168h | max-age of place answers. |
 | `cache.max_age.roads` | `VFAPI_CACHE_MAX_AGE_ROADS` | duration | `60s` | 1s to 168h | max-age of road-condition answers. |
-| `cache.max_age.energy` | `VFAPI_CACHE_MAX_AGE_ENERGY` | duration | `60s` | 1s to 168h | max-age of charging and fuel answers. |
+| `cache.max_age.energy` | `VFAPI_CACHE_MAX_AGE_ENERGY` | duration | `60s` | 1s to 168h | max-age of charging and hydrogen answers (a fuel answer is never cached: private, no-store). |
 | `cache.max_age.parking` | `VFAPI_CACHE_MAX_AGE_PARKING` | duration | `60s` | 1s to 168h | max-age of parking answers. |
 | `cache.max_age.transit` | `VFAPI_CACHE_MAX_AGE_TRANSIT` | duration | `30s` | 1s to 168h | max-age of departure and disruption answers. |
 | `cache.max_age.accessibility` | `VFAPI_CACHE_MAX_AGE_ACCESSIBILITY` | duration | `60s` | 1s to 168h | max-age of accessibility answers. |
@@ -152,7 +152,7 @@ Cross-field rules: `db.pool_min` ≤ `db.pool_max`; `db.max_conn_idle` ≥ `db.m
 | `cache.max_age.default` | `VFAPI_CACHE_MAX_AGE_DEFAULT` | duration | `30s` | 1s to 168h | max-age of an answer from a domain not listed above. |
 | `cache.stale_if_error.places` | `VFAPI_CACHE_STALE_IF_ERROR_PLACES` | duration | `5m` | 0s to 1h | Stale allowance of place answers. |
 | `cache.stale_if_error.roads` | `VFAPI_CACHE_STALE_IF_ERROR_ROADS` | duration | `5m` | 0s to 1h | Stale allowance of road-condition answers. |
-| `cache.stale_if_error.energy` | `VFAPI_CACHE_STALE_IF_ERROR_ENERGY` | duration | `5m` | 0s to 1h | Stale allowance of charging and fuel answers. |
+| `cache.stale_if_error.energy` | `VFAPI_CACHE_STALE_IF_ERROR_ENERGY` | duration | `5m` | 0s to 1h | Stale allowance of charging and hydrogen answers (a fuel answer is never cached). |
 | `cache.stale_if_error.parking` | `VFAPI_CACHE_STALE_IF_ERROR_PARKING` | duration | `5m` | 0s to 1h | Stale allowance of parking answers. |
 | `cache.stale_if_error.transit` | `VFAPI_CACHE_STALE_IF_ERROR_TRANSIT` | duration | `5m` | 0s to 1h | Stale allowance of departure and disruption answers. |
 | `cache.stale_if_error.accessibility` | `VFAPI_CACHE_STALE_IF_ERROR_ACCESSIBILITY` | duration | `5m` | 0s to 1h | Stale allowance of accessibility answers. |

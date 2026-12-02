@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 )
 
 // Terms are the licence terms of one source family as the source register
@@ -90,7 +91,7 @@ func Decide(t Terms, plan Plan, audience Audience, accepted []string, disabled [
 	if t.Audience == AudienceOwn && audience != AudienceOwn {
 		return OwnAudienceOnly
 	}
-	if !slices.Contains(plan.Sources, t.Family) {
+	if !slices.Contains(plan.Sources, t.Family) || SiteOnly(t.Family) && !plan.Has(ScopeSite) {
 		return NotInPlan
 	}
 	if len(t.UseClasses) == 0 {
@@ -103,6 +104,15 @@ func Decide(t Terms, plan Plan, audience Audience, accepted []string, disabled [
 		return TermsNotAccepted
 	}
 	return Allowed
+}
+
+// SiteOnly reports whether family is read by the site's key alone: the
+// Tankerkönig fuel prices (MTS-K), which the data steward's ruling of
+// 2026-12-01 grants the site's own pages and withholds from every other key,
+// the MCP server's included. A plan that does not hold ScopeSite does not
+// hold such a family, whatever its sources list: NotInPlan.
+func SiteOnly(family string) bool {
+	return family == "tankerkoenig" || strings.HasPrefix(family, "tankerkoenig_")
 }
 
 // Gate is the result of the licence gate for one key: the families it may

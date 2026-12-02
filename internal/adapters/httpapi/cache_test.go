@@ -67,6 +67,7 @@ type countingFeatures struct {
 	calls     atomic.Int32
 	overviews atomic.Int32
 	parkCalls atomic.Int32
+	fuelCalls atomic.Int32
 	hold      chan struct{}
 	mu        sync.Mutex
 	now       func() time.Time
@@ -82,6 +83,13 @@ func (c *countingFeatures) Charging(ctx context.Context, key access.Record, q en
 	a, err := c.fakeFeatures.Charging(ctx, key, q)
 	a.At = c.now()
 	return a, err
+}
+
+func (c *countingFeatures) FuelStations(ctx context.Context, key access.Record, q energy.FuelQuery) (features.FuelStations, error) {
+	c.fuelCalls.Add(1)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.fakeFeatures.FuelStations(ctx, key, q)
 }
 
 func (c *countingFeatures) Parking(ctx context.Context, key access.Record, q parking.Query) (features.Answer[parking.Site], error) {
@@ -174,6 +182,35 @@ func (r *cacheRig) get(t *testing.T, header http.Header) *httptest.ResponseRecor
 		h[k] = vs
 	}
 	return do(t, r.h, http.MethodGet, chargingURL, h)
+}
+
+// A fuel answer is never kept (api#345): each request reads it, and it is
+// sent private, no-store, with no validator, where a charging answer of the
+// same versions is stored and validated.
+func TestAFuelAnswerIsNeverCached(t *testing.T) {
+	req.Covers(t, "NFR-PERF-005")
+	r := newCacheRig(t, config.Defaults(), "v1")
+	r.features.fuel = features.FuelStations{Answer: features.Answer[energy.FuelStation]{Families: r.features.charging.Families, At: fixedNow}}
+	for i := range 2 {
+		w := do(t, r.h, http.MethodGet, "/v1/fuel-options?at=52.52,13.405", http.Header{"Authorization": {"Bearer x"}})
+		if w.Code != http.StatusOK || w.Header().Get("Cache-Control") != "private, no-store" || w.Header().Get("ETag") != "" || w.Header().Get("Last-Modified") != "" {
+			t.Fatalf("fuel answer %d: %d %v", i, w.Code, w.Header())
+		}
+	}
+	if n := r.features.fuelCalls.Load(); n != 2 {
+		t.Errorf("two fuel requests read %d times", n)
+	}
+	r.features.objects.fuel = energy.FuelStationPage{FuelStation: energy.FuelStation{ID: "s1", Family: "src-alpha-energy"}}
+	r.features.objects.fuelMeta = features.Answer[struct{}]{Families: r.features.charging.Families, At: fixedNow}
+	for i := range 2 {
+		w := do(t, r.h, http.MethodGet, "/v1/fuel-options/s1", http.Header{"Authorization": {"Bearer x"}})
+		if w.Code != http.StatusOK || w.Header().Get("Cache-Control") != "private, no-store" || w.Header().Get("ETag") != "" {
+			t.Fatalf("station answer %d: %d %v %s", i, w.Code, w.Header(), w.Body)
+		}
+	}
+	if w := r.get(t, nil); w.Header().Get("ETag") == "" {
+		t.Errorf("the charging answer beside it is not cached: %v", w.Header())
+	}
 }
 
 func TestARepeatedRequestIsANotModified(t *testing.T) {

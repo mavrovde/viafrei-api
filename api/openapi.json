@@ -2837,7 +2837,7 @@
             "type": "string"
           },
           "prices": {
-            "description": "The newest price per grade the station reported, by grade; empty when it reported none. Under sort=price, the asked grade's only.",
+            "description": "The newest price per grade the station reported, by grade; empty when it reported none or openingState is closed (a closed station is shown with no price). Under sort=price, the asked grade's only.",
             "items": {
               "$ref": "#/components/schemas/FuelPrice"
             },
@@ -2897,7 +2897,7 @@
             "type": "string"
           },
           "prices": {
-            "description": "Per grade, the newest price reported in the last 72 hours (the platform's held window), by grade; a grade with no price in it is left out, and current says whether a price is inside fuel.price_fresh.",
+            "description": "Per grade, the newest price reported in the last 72 hours (the platform's held window), by grade; a grade with no price in it is left out, and current says whether a price is inside fuel.price_fresh. Empty when openingState is closed: a closed station is shown with no price.",
             "items": {
               "$ref": "#/components/schemas/FuelPrice"
             },
@@ -16993,43 +16993,16 @@
             },
             "description": "OK",
             "headers": {
-              "Age": {
-                "$ref": "#/components/headers/Age"
-              },
               "Cache-Control": {
-                "$ref": "#/components/headers/Cache-Control"
-              },
-              "ETag": {
-                "$ref": "#/components/headers/ETag"
-              },
-              "Last-Modified": {
-                "$ref": "#/components/headers/Last-Modified"
+                "schema": {
+                  "type": "string"
+                }
               },
               "RateLimit": {
                 "$ref": "#/components/headers/RateLimit"
               },
               "RateLimit-Policy": {
                 "$ref": "#/components/headers/RateLimit-Policy"
-              },
-              "Vary": {
-                "$ref": "#/components/headers/Vary"
-              }
-            }
-          },
-          "304": {
-            "description": "Not modified: If-None-Match names the answer's current ETag. Counts against the quota like any answer.",
-            "headers": {
-              "Cache-Control": {
-                "$ref": "#/components/headers/Cache-Control"
-              },
-              "ETag": {
-                "$ref": "#/components/headers/ETag"
-              },
-              "Last-Modified": {
-                "$ref": "#/components/headers/Last-Modified"
-              },
-              "Vary": {
-                "$ref": "#/components/headers/Vary"
               }
             }
           },
@@ -17310,43 +17283,16 @@
             },
             "description": "OK",
             "headers": {
-              "Age": {
-                "$ref": "#/components/headers/Age"
-              },
               "Cache-Control": {
-                "$ref": "#/components/headers/Cache-Control"
-              },
-              "ETag": {
-                "$ref": "#/components/headers/ETag"
-              },
-              "Last-Modified": {
-                "$ref": "#/components/headers/Last-Modified"
+                "schema": {
+                  "type": "string"
+                }
               },
               "RateLimit": {
                 "$ref": "#/components/headers/RateLimit"
               },
               "RateLimit-Policy": {
                 "$ref": "#/components/headers/RateLimit-Policy"
-              },
-              "Vary": {
-                "$ref": "#/components/headers/Vary"
-              }
-            }
-          },
-          "304": {
-            "description": "Not modified: If-None-Match names the answer's current ETag. Counts against the quota like any answer.",
-            "headers": {
-              "Cache-Control": {
-                "$ref": "#/components/headers/Cache-Control"
-              },
-              "ETag": {
-                "$ref": "#/components/headers/ETag"
-              },
-              "Last-Modified": {
-                "$ref": "#/components/headers/Last-Modified"
-              },
-              "Vary": {
-                "$ref": "#/components/headers/Vary"
               }
             }
           },

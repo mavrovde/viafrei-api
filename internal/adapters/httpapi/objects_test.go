@@ -76,6 +76,13 @@ func TestFuelStationByID(t *testing.T) {
 	if p1, _ := prices[1].(map[string]any); p1["current"] != false {
 		t.Errorf("a price two days old is held, not current: %v", p1)
 	}
+	// A station its hours have shut is shown with no price (api#345).
+	no := false
+	f.objects.fuel.Hours = energy.Hours{WholeDay: &no, AsOf: &fixedNow, Times: []energy.OpeningTime{{Text: "Mo", Start: "08:00", End: "09:00"}}}
+	data, _ = decode(t, do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/fuel-options/fu:1", bearer))["data"].(map[string]any)
+	if p, ok := data["prices"].([]any); data["openingState"] != "closed" || !ok || len(p) != 0 {
+		t.Errorf("closed: %v", data)
+	}
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), &fakeFeatures{err: energy.ErrNotFound}, nil), http.MethodGet, "/v1/fuel-options/nope", bearer), 404, "not-found")
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/fuel-options/a%20b", bearer), 400, "invalid-parameter")
 }

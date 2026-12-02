@@ -5,7 +5,8 @@
   "key": {
     "useClass": "consumer",
     "scopes": [
-      "energy"
+      "energy",
+      "site"
     ],
     "sources": [
       "tankerkoenig_gamma"

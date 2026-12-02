@@ -40,7 +40,7 @@ func TestFuelStationsAnswer(t *testing.T) {
 	}
 	h := featureHandler(t, config.Defaults(), f, nil)
 	w := do(t, h, http.MethodGet, "/v1/fuel-options?at=50.1,8.6&radius_m=10000&fuel=e5&brand=aral&name=nord&open_now=true&sort=name&limit=1", bearer)
-	if w.Code != http.StatusOK || w.Header().Get("Cache-Control") != "no-store" {
+	if w.Code != http.StatusOK || w.Header().Get("Cache-Control") != "private, no-store" {
 		t.Fatalf("status %d: %s", w.Code, w.Body)
 	}
 	// OpenStreetMap's stations without a price, beside the list
@@ -71,20 +71,29 @@ func TestFuelStationsAnswer(t *testing.T) {
 		t.Errorf("query %v", q)
 	}
 	// By price, the station is stated as the platform's cheapest-fuel search
-	// states it: the asked grade's price only, and the reported state.
+	// states it: the asked grade's price only, and the reported state; one
+	// that reported itself closed is shown with no price (api#345).
 	w = do(t, h, http.MethodGet, "/v1/fuel-options?at=50.1,8.6&fuel=e5&sort=price&limit=1", bearer)
 	data, _ = decode(t, w)["data"].([]any)
 	s0, _ = data[0].(map[string]any)
-	prices, _ = s0["prices"].([]any)
-	if p0, _ := prices[0].(map[string]any); len(prices) != 1 || p0["fuel"] != "e5" || s0["openingState"] != "closed" || f.gotFuel.Sort != "price" ||
+	if prices, _ = s0["prices"].([]any); prices == nil || len(prices) != 0 || s0["openingState"] != "closed" || f.gotFuel.Sort != "price" ||
 		s0["openingObservedAt"] != fixedNow.Add(-10*time.Minute).UTC().Format(time.RFC3339) {
-		t.Errorf("by price %v", s0)
+		t.Errorf("by price, closed %v", s0)
 	}
 	// the asked grade's price stated no state
 	f.fuel.Items[0].Prices[0].Open = nil
 	data, _ = decode(t, do(t, h, http.MethodGet, "/v1/fuel-options?at=50.1,8.6&fuel=e5&sort=price&limit=1", bearer))["data"].([]any)
-	if s0, _ = data[0].(map[string]any); s0["openingState"] != "unknown" || s0["openingObservedAt"] != nil {
+	s0, _ = data[0].(map[string]any)
+	prices, _ = s0["prices"].([]any)
+	if p0, _ := prices[0].(map[string]any); len(prices) != 1 || p0["fuel"] != "e5" || s0["openingState"] != "unknown" || s0["openingObservedAt"] != nil {
 		t.Errorf("by price, no reported state: %v", s0)
+	}
+	// by distance, a station its hours have shut is shown with no price
+	f.fuel.Items[0].Hours = energy.Hours{AsOf: &fixedNow}
+	f.fuel.Items[0].Hours.Times = []energy.OpeningTime{{Text: "Mo", Start: "08:00", End: "09:00"}}
+	data, _ = decode(t, do(t, h, http.MethodGet, "/v1/fuel-options?at=50.1,8.6", bearer))["data"].([]any)
+	if s0, _ = data[0].(map[string]any); s0["openingState"] != "closed" || len(s0["prices"].([]any)) != 0 {
+		t.Errorf("by distance, closed: %v", s0)
 	}
 	// no price of the asked grade: no reported state
 	f.fuel.Items[0].Prices = f.fuel.Items[0].Prices[1:]
@@ -99,7 +108,7 @@ func TestFuelStationsAnswer(t *testing.T) {
 	if g := f.gotFuel; g.RadiusM != 5000 || g.Limit != 5 || g.Sort != "distance" {
 		t.Errorf("defaults %+v", g)
 	}
-	for _, target := range []string{"/v1/fuel-options", "/v1/fuel-options?at=91,8", "/v1/fuel-options?at=50,8&sort=price", "/v1/fuel-options?at=50,8&radius_m=30000", "/v1/fuel-options?at=50,8&fuel=lpg"} {
+	for _, target := range []string{"/v1/fuel-options", "/v1/fuel-options?at=91,8", "/v1/fuel-options?at=50,8&sort=price", "/v1/fuel-options?at=50,8&radius_m=30000", "/v1/fuel-options?at=50,8&radius_m=25001", "/v1/fuel-options?at=50,8&limit=11", "/v1/fuel-options?at=50,8&fuel=lpg"} {
 		assertProblem(t, do(t, h, http.MethodGet, target, bearer), 400, "invalid-parameter")
 	}
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), nil, nil), http.MethodGet, "/v1/fuel-options?at=50,8", bearer), 404, "feature-disabled")

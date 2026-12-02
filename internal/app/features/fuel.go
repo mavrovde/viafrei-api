@@ -2,6 +2,7 @@ package features
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -44,6 +45,26 @@ type FuelStations struct {
 	OSMWithoutPrice []energy.OSMFuelStation
 }
 
+// fuelAnswering are the families a fuel answer is asked of: the energy
+// families that hold filling stations, and Tankerkönig's (access.SiteOnly)
+// whether it holds any now or not. A key that may read none of them is
+// refused (access.ErrNonePermitted, 403 source-not-permitted), never
+// answered empty: the steward's ruling of 2026-12-01 (api#345).
+func (s *Service) fuelAnswering(ctx context.Context, reg []access.Terms) ([]string, error) {
+	energyFams := access.Answering(reg, "energy")
+	fed, err := s.consultedIn(ctx, provenance.DatasetFuel, energyFams)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, f := range energyFams {
+		if slices.Contains(fed, f) || access.SiteOnly(f) {
+			out = append(out, f)
+		}
+	}
+	return out, nil
+}
+
 // FuelStations answers "where can I fill up near here" for key (FR-ENERGY),
 // ranked as energy.RankFuel ranks.
 func (s *Service) FuelStations(ctx context.Context, key access.Record, q energy.FuelQuery) (FuelStations, error) {
@@ -51,7 +72,11 @@ func (s *Service) FuelStations(ctx context.Context, key access.Record, q energy.
 	if err != nil {
 		return FuelStations{}, err
 	}
-	permitted, partial, err := gate.Answer(access.Answering(reg, "energy"))
+	answering, err := s.fuelAnswering(ctx, reg)
+	if err != nil {
+		return FuelStations{}, err
+	}
+	permitted, partial, err := gate.Answer(answering)
 	if err != nil {
 		return FuelStations{}, err
 	}
@@ -88,14 +113,9 @@ func (s *Service) FuelStations(ctx context.Context, key access.Record, q energy.
 	if err := gate.Check(contributed); err != nil {
 		return FuelStations{}, err
 	}
-	if len(contributed) == 0 {
-		// An empty answer credits the families of filling stations, not
-		// every energy family (charging, hydrogen), as the platform's fuel
-		// search credits its own sources.
-		if permitted, err = s.consultedIn(ctx, provenance.DatasetFuel, permitted); err != nil {
-			return FuelStations{}, err
-		}
-	}
+	// An empty answer credits the families of filling stations it was
+	// asked of (fuelAnswering), not every energy family (charging,
+	// hydrogen), as the platform's fuel search credits its own sources.
 	fams, err := s.provenanceOf(ctx, contributed, permitted)
 	if err != nil {
 		return FuelStations{}, err
@@ -115,7 +135,11 @@ func (s *Service) FuelStation(ctx context.Context, key access.Record, id string,
 	if err != nil {
 		return energy.FuelStationPage{}, Answer[struct{}]{}, err
 	}
-	permitted, _, err := gate.Answer(access.Answering(reg, "energy"))
+	answering, err := s.fuelAnswering(ctx, reg)
+	if err != nil {
+		return energy.FuelStationPage{}, Answer[struct{}]{}, err
+	}
+	permitted, _, err := gate.Answer(answering)
 	if err != nil {
 		return energy.FuelStationPage{}, Answer[struct{}]{}, err
 	}

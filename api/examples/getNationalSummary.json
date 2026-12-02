@@ -10,7 +10,8 @@
       "parking",
       "transit",
       "weather",
-      "accessibility"
+      "accessibility",
+      "site"
     ],
     "sources": [
       "roads_alpha",

@@ -358,7 +358,7 @@ type Cache struct {
 type CacheStaleIfError struct {
 	Places        time.Duration `koanf:"places" default:"5m" validate:"min=0s,max=1h" desc:"Stale allowance of place answers."`
 	Roads         time.Duration `koanf:"roads" default:"5m" validate:"min=0s,max=1h" desc:"Stale allowance of road-condition answers."`
-	Energy        time.Duration `koanf:"energy" default:"5m" validate:"min=0s,max=1h" desc:"Stale allowance of charging and fuel answers."`
+	Energy        time.Duration `koanf:"energy" default:"5m" validate:"min=0s,max=1h" desc:"Stale allowance of charging and hydrogen answers (a fuel answer is never cached)."`
 	Parking       time.Duration `koanf:"parking" default:"5m" validate:"min=0s,max=1h" desc:"Stale allowance of parking answers."`
 	Transit       time.Duration `koanf:"transit" default:"5m" validate:"min=0s,max=1h" desc:"Stale allowance of departure and disruption answers."`
 	Accessibility time.Duration `koanf:"accessibility" default:"5m" validate:"min=0s,max=1h" desc:"Stale allowance of accessibility answers."`
@@ -372,7 +372,7 @@ type CacheStaleIfError struct {
 type CacheMaxAge struct {
 	Places        time.Duration `koanf:"places" default:"24h" validate:"min=1s,max=168h" desc:"max-age of place answers."`
 	Roads         time.Duration `koanf:"roads" default:"60s" validate:"min=1s,max=168h" desc:"max-age of road-condition answers."`
-	Energy        time.Duration `koanf:"energy" default:"60s" validate:"min=1s,max=168h" desc:"max-age of charging and fuel answers."`
+	Energy        time.Duration `koanf:"energy" default:"60s" validate:"min=1s,max=168h" desc:"max-age of charging and hydrogen answers (a fuel answer is never cached: private, no-store)."`
 	Parking       time.Duration `koanf:"parking" default:"60s" validate:"min=1s,max=168h" desc:"max-age of parking answers."`
 	Transit       time.Duration `koanf:"transit" default:"30s" validate:"min=1s,max=168h" desc:"max-age of departure and disruption answers."`
 	Accessibility time.Duration `koanf:"accessibility" default:"60s" validate:"min=1s,max=168h" desc:"max-age of accessibility answers."`

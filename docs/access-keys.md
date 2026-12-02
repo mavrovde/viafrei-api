@@ -156,7 +156,15 @@ well) and
 `ops` (the service's own operational figures: `GET /v1/ops/statements`,
 see [Per-statement plan statistics](performance.md#per-statement-plan-statistics)).
 `site` and `ops` grant no source family: what a key receives is always its
-plan's `-sources` under the licence gate above.
+plan's `-sources` under the licence gate above. One family needs `site`
+besides: Tankerkönig's fuel prices (MTS-K) are the site's alone, under the
+data steward's conditions of 2026-12-01, so a plan without `site` does not
+hold the family whatever its `-sources` name (`not_in_plan`), and the MCP
+server's plan never reads fuel. A key that may read no fuel family is
+refused `403 source-not-permitted` by `listFuelOptions` and `getFuelStation`,
+never answered empty; their answers are sent `private, no-store` and never
+kept in the API's cache. The licence is re-checked every quarter and
+whenever Tankerkönig changes its terms or the MTS-K notes.
 
 ## The site's key
 
@@ -170,7 +178,7 @@ key, its plan and its quota are access-store data, so changing them is a
 ```sh
 viafrei-api keys plan  -name site -use-class consumer -tier critical \
                        -scopes places,roads,energy,parking,transit,accessibility,weather,rules,site \
-                       -sources <the families the site shows> \
+                       -sources <the families the site shows, tankerkoenig among them> \
                        -rate R -burst B -quota-day D -actor ops
 viafrei-api keys issue -plan site -label "ViaFrei web" -contact ops@example.test -audience own -actor ops
 ```

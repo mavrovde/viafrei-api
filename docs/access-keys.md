@@ -163,7 +163,9 @@ fuel prices (MTS-K): `listFuelOptions` lists at most 10 stations to any key
 (the stations the current site renderer considers around a page, stating
 only its own summary of them), within a radius of at most 10 000 m and at
 most `fuel.site_areas_per_minute` such areas a key a minute (`429
-rate-limited` beyond). A key that may read no fuel family is refused `403
+rate-limited` beyond; 60 by default). That count is kept in each
+replica's memory, so the ceiling holds per replica: n replicas allow n
+times it (production runs one). A key that may read no fuel family is refused `403
 source-not-permitted` by `listFuelOptions` and `getFuelStation`, never
 answered empty; their answers are sent `private, no-store` and never kept
 in the API's cache. The licence is re-checked every quarter and whenever

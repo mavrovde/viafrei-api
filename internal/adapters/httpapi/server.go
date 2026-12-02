@@ -93,6 +93,7 @@ type server struct {
 	metering        Meter
 	results         *resultCache
 	versions        *versionCache
+	fuelAreas       *areaCeiling
 	pressure        Pressure
 	statements      StatementStats
 }
@@ -300,6 +301,7 @@ func build(d Deps, extra []operation, surf surface) (http.Handler, func() []byte
 		s.at = s.now
 	}
 	s.results = newResultCache(d.Config.Cache)
+	s.fuelAreas = newAreaCeiling(d.Config.Fuel.SiteAreasPerMinute)
 	s.versions = &versionCache{reader: d.Versions, ttl: d.Config.Cache.VersionsTTL, now: s.now}
 	ops := append(operations(), extra...)
 	disabled := map[string]bool{}

@@ -235,13 +235,6 @@ func principal(c parity.Case) auth.Principal {
 	for _, s := range c.Key.Scopes {
 		k.Plan.Scopes = append(k.Plan.Scopes, access.Scope(s))
 	}
-	// A plan that names Tankerkönig's family is asked as the site's: only
-	// the site's key reads fuel (access.SiteOnly, the steward's ruling of
-	// 2026-12-01), and the questions, shared with the MCP side's producer,
-	// state the plan, not whose key it is.
-	if slices.ContainsFunc(k.Plan.Sources, access.SiteOnly) && !k.Plan.Has(access.ScopeSite) {
-		k.Plan.Scopes = append(k.Plan.Scopes, access.ScopeSite)
-	}
 	return auth.Principal{Key: k}
 }
 

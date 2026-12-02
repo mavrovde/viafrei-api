@@ -169,7 +169,9 @@ type FuelAnswer struct {
 	// Matched is how many stations the filters kept, before the limit.
 	Matched int
 	// DroppedClosed and DroppedUnknown count the stations the open filter
-	// left out: reported closed, and with no reported state.
+	// left out: reported closed, and with no reported state. DroppedClosed
+	// also counts, by price, the stations whose asked grade's newest price
+	// came with a closed report.
 	DroppedClosed  int
 	DroppedUnknown int
 	// DroppedNotWholeDay counts the stations WholeDay left out.
@@ -215,6 +217,17 @@ func RankFuel(stations []FuelStation, q FuelQuery, now time.Time) FuelAnswer {
 				continue
 			default:
 				out.DroppedUnknown++
+				continue
+			}
+		}
+		// A list by price ranks the cheapest places to fill up now: a
+		// station whose asked grade's newest price came with a closed
+		// report has no price to fill up at, so it is left out and counted
+		// with the closed ones, never ranked among the cheapest nor taking
+		// a place of the limit (api#345).
+		if q.Sort == "price" && q.Fuel != "" {
+			if state, _ := Reported([]FuelPrice{*s.Price(q.Fuel)}); state == "closed" {
+				out.DroppedClosed++
 				continue
 			}
 		}

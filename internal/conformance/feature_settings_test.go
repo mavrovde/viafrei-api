@@ -222,6 +222,30 @@ func fuelFresh(t *testing.T, c *config.Config) string {
 	return fmt.Sprint(body.Data[0].Prices[0].Current)
 }
 
+// siteScope authenticates every request as a key with the scope site.
+type siteScope struct{}
+
+func (siteScope) Authenticate(context.Context, string, string) (auth.Principal, error) {
+	return auth.Principal{Key: access.Record{ID: "site", Plan: access.Plan{Scopes: []access.Scope{"energy", access.ScopeSite}}}}, nil
+}
+
+// fuelSiteAreas is the status of a site key's second area of 11 stations in
+// one minute.
+func fuelSiteAreas(t *testing.T, c *config.Config) string {
+	t.Helper()
+	h, err := httpapi.NewHandler(httpapi.Deps{Config: c, ContractVersion: "0.1", Auth: siteScope{}, Features: &pricedFeatures{},
+		Now: func() time.Time { return time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC) }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var w *httptest.ResponseRecorder
+	for range 2 {
+		w = httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/v1/fuel-options?at=1,2&limit=11", nil))
+	}
+	return fmt.Sprint(w.Code)
+}
+
 // heldFeatures answers a filling station read by its id with the held
 // window it was asked with, as the station's name.
 type heldFeatures struct{ askedFeatures }

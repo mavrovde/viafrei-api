@@ -106,18 +106,18 @@ func TestFuelStationsRefusals(t *testing.T) {
 	}
 }
 
-// Tankerkönig's prices reach the site's key alone (api#345): the MCP
-// server's plan, energy without the site scope, is refused even when its
-// sources name the family, and so is a plan with charging only; the site's
-// plan reads it, though no station of it is held now (no feeding rows).
-func TestFuelIsTheSiteKeysAlone(t *testing.T) {
+// A fuel answer is asked of the energy families that hold filling stations:
+// a key that may read Tankerkönig (the MCP's and the site's) is answered,
+// one that may read none of them (charging only, or a public audience) is
+// refused, never answered empty (api#345).
+func TestFuelIsAskedOfTheFillingStationFamilies(t *testing.T) {
 	req.Covers(t, "SEC-030")
 	reg := []access.Terms{
 		{Family: "tankerkoenig", Domain: "energy", UseClasses: []access.UseClass{"consumer"}, Audience: access.AudienceOwn, Version: "v1"},
 		{Family: "c1", Domain: "energy", UseClasses: all, Version: "v1"},
 	}
 	svc := func(f *fuFake) *features.Service {
-		f.fake = &fake{reg: reg, feeding: map[provenance.Dataset][]string{provenance.DatasetFuel: {}}}
+		f.fake = &fake{reg: reg, feeding: map[provenance.Dataset][]string{provenance.DatasetFuel: {"tankerkoenig"}}}
 		return features.New(features.Repositories{Register: f, Fuel: f}, features.Settings{Language: "en"}, func() time.Time { return now })
 	}
 	own := func(scopes []access.Scope, sources ...string) access.Record {
@@ -126,7 +126,6 @@ func TestFuelIsTheSiteKeysAlone(t *testing.T) {
 		return k
 	}
 	for name, k := range map[string]access.Record{
-		"mcp":           own([]access.Scope{"energy"}, "tankerkoenig", "c1"),
 		"charging only": own([]access.Scope{"energy", access.ScopeSite}, "c1"),
 		"public site":   key("consumer", []access.Scope{"energy", access.ScopeSite}, "tankerkoenig"),
 	} {
@@ -138,10 +137,14 @@ func TestFuelIsTheSiteKeysAlone(t *testing.T) {
 			t.Errorf("%s, a station: %v", name, err)
 		}
 	}
-	f := &fuFake{}
-	if _, err := svc(f).FuelStations(context.Background(), own([]access.Scope{"energy", access.ScopeSite}, "tankerkoenig", "c1"), energy.FuelQuery{Limit: 5}); err != nil ||
-		!slices.Equal(f.gotFams, []string{"tankerkoenig"}) {
-		t.Errorf("the site: %v, read %v", err, f.gotFams)
+	for name, k := range map[string]access.Record{
+		"mcp":  own([]access.Scope{"energy"}, "tankerkoenig", "c1"),
+		"site": own([]access.Scope{"energy", access.ScopeSite}, "tankerkoenig", "c1"),
+	} {
+		f := &fuFake{}
+		if _, err := svc(f).FuelStations(context.Background(), k, energy.FuelQuery{Limit: 5}); err != nil || !slices.Equal(f.gotFams, []string{"tankerkoenig"}) {
+			t.Errorf("%s: %v, read %v", name, err, f.gotFams)
+		}
 	}
 }
 

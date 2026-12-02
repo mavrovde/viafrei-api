@@ -228,6 +228,8 @@ type Fuel struct {
 	PriceCurrent time.Duration `koanf:"price_current" default:"24h" validate:"min=5m,max=72h" desc:"How long a reported fuel price is ranked: a price this young is ranked by price, an older one is the last known price, listed after them and never ranked. The default is the MCP capability's own limit, 24 hours."`
 	PriceHeld    time.Duration `koanf:"price_held" default:"72h" validate:"min=1h,max=168h" desc:"How far back a filling station read by its id (getFuelStation) looks for each grade's newest price: the platform's held window (FUEL_PRICE_HELD_S), 72 hours by default. A grade with no price in it is left out."`
 	PriceFresh   time.Duration `koanf:"price_fresh" default:"30m" validate:"min=5m,max=6h" desc:"How long a reported fuel price is stated current (a price's current): the platform's price cache window (fuel.cache_fresh_s), 30 minutes by default. An older price is still listed and, inside price_current, ranked."`
+	// SiteAreasPerMinute bounds the site allowance of listFuelOptions.
+	SiteAreasPerMinute int `koanf:"site_areas_per_minute" default:"600" validate:"min=1,max=6000" desc:"How many fuel areas one key may read a minute with more than 10 stations, the allowance of a key with the scope site (up to 25 stations within 10 km); one more in the same minute is refused 429 rate-limited until the next minute. Reads of 10 stations or fewer are not counted."`
 }
 
 // Refresh holds the settings of the on-demand refreshes of live sources

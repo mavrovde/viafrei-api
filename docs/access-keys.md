@@ -156,15 +156,18 @@ well) and
 `ops` (the service's own operational figures: `GET /v1/ops/statements`,
 see [Per-statement plan statistics](performance.md#per-statement-plan-statistics)).
 `site` and `ops` grant no source family: what a key receives is always its
-plan's `-sources` under the licence gate above. One family needs `site`
-besides: Tankerkönig's fuel prices (MTS-K) are the site's alone, under the
-data steward's conditions of 2026-12-01, so a plan without `site` does not
-hold the family whatever its `-sources` name (`not_in_plan`), and the MCP
-server's plan never reads fuel. A key that may read no fuel family is
-refused `403 source-not-permitted` by `listFuelOptions` and `getFuelStation`,
-never answered empty; their answers are sent `private, no-store` and never
-kept in the API's cache. The licence is re-checked every quarter and
-whenever Tankerkönig changes its terms or the MTS-K notes.
+plan's `-sources` under the licence gate above. One allowance rides on
+`site`, under the data steward's conditions of 2026-12-01 for Tankerkönig's
+fuel prices (MTS-K): `listFuelOptions` lists at most 10 stations to any key
+(the provider's cap of a consumer list), and up to 25 to a key with `site`
+(the stations the current site renderer considers around a page, stating
+only its own summary of them), within a radius of at most 10 000 m and at
+most `fuel.site_areas_per_minute` such areas a key a minute (`429
+rate-limited` beyond). A key that may read no fuel family is refused `403
+source-not-permitted` by `listFuelOptions` and `getFuelStation`, never
+answered empty; their answers are sent `private, no-store` and never kept
+in the API's cache. The licence is re-checked every quarter and whenever
+Tankerkönig changes its terms or the MTS-K notes.
 
 ## The site's key
 
@@ -178,7 +181,7 @@ key, its plan and its quota are access-store data, so changing them is a
 ```sh
 viafrei-api keys plan  -name site -use-class consumer -tier critical \
                        -scopes places,roads,energy,parking,transit,accessibility,weather,rules,site \
-                       -sources <the families the site shows, tankerkoenig among them> \
+                       -sources <the families the site shows> \
                        -rate R -burst B -quota-day D -actor ops
 viafrei-api keys issue -plan site -label "ViaFrei web" -contact ops@example.test -audience own -actor ops
 ```

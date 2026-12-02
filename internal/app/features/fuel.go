@@ -2,7 +2,6 @@ package features
 
 import (
 	"context"
-	"slices"
 	"strings"
 	"time"
 
@@ -46,23 +45,11 @@ type FuelStations struct {
 }
 
 // fuelAnswering are the families a fuel answer is asked of: the energy
-// families that hold filling stations, and Tankerkönig's (access.SiteOnly)
-// whether it holds any now or not. A key that may read none of them is
+// families that hold filling stations. A key that may read none of them is
 // refused (access.ErrNonePermitted, 403 source-not-permitted), never
 // answered empty: the steward's ruling of 2026-12-01 (api#345).
 func (s *Service) fuelAnswering(ctx context.Context, reg []access.Terms) ([]string, error) {
-	energyFams := access.Answering(reg, "energy")
-	fed, err := s.consultedIn(ctx, provenance.DatasetFuel, energyFams)
-	if err != nil {
-		return nil, err
-	}
-	var out []string
-	for _, f := range energyFams {
-		if slices.Contains(fed, f) || access.SiteOnly(f) {
-			out = append(out, f)
-		}
-	}
-	return out, nil
+	return s.consultedIn(ctx, provenance.DatasetFuel, access.Answering(reg, "energy"))
 }
 
 // FuelStations answers "where can I fill up near here" for key (FR-ENERGY),

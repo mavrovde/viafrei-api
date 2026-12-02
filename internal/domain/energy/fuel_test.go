@@ -52,6 +52,20 @@ func TestRankFuelIsThePlatformsSearch(t *testing.T) {
 			t.Errorf("%s: %v (%d), want %v (%d)", c.name, ids(got), got.Matched, c.want, c.n)
 		}
 	}
+	// By price, a station whose asked grade's newest price came with a
+	// closed report is left out and counted closed, however cheap; another
+	// grade's report, or an open one, ranks as before (api#345).
+	no := false
+	shut := slices.Clone(stations)
+	shut[1].Prices = []FuelPrice{{"e5", 1.1, cur, &no}}
+	shut[0].Prices = []FuelPrice{{"e5", 1.9, cur, &yes}, {"diesel", 1.7, cur, &no}}
+	byPrice := FuelQuery{Fuel: "e5", Sort: "price", Limit: 2, Window: 24 * time.Hour}
+	if got := RankFuel(shut, byPrice, now); !slices.Equal(ids(got), []string{"d", "a"}) || got.Matched != 4 || got.DroppedClosed != 1 {
+		t.Errorf("by price, reported closed: %v (%d), closed %d", ids(got), got.Matched, got.DroppedClosed)
+	}
+	if got := RankFuel(shut, FuelQuery{Fuel: "e5", Limit: 10}, now); got.Matched != 5 || got.DroppedClosed != 0 {
+		t.Errorf("by distance, reported closed is listed: %v closed %d", ids(got), got.DroppedClosed)
+	}
 	got := RankFuel(stations, FuelQuery{OpenNow: true, Limit: 10}, now)
 	if !slices.Equal(ids(got), []string{"a", "d", "e", "f"}) || got.DroppedClosed != 1 || got.DroppedUnknown != 1 {
 		t.Errorf("open now: %v closed %d unknown %d", ids(got), got.DroppedClosed, got.DroppedUnknown)

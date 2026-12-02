@@ -2728,7 +2728,7 @@
             "$ref": "#/components/schemas/Position"
           },
           "droppedClosed": {
-            "description": "Stations open_now left out as reported closed.",
+            "description": "Stations open_now left out as reported closed; by price, also those whose asked grade's newest price came with a closed report, never ranked among the cheapest.",
             "format": "int64",
             "type": "integer"
           },
@@ -16859,14 +16859,14 @@
             }
           },
           {
-            "description": "Most stations to return (1 to 10, the provider's terms cap a consumer list at 10; a client clamps a larger wish to 10); default 5.",
+            "description": "Most stations to return (1 to 10, the provider's terms cap a consumer list at 10; a client clamps a larger wish to 10); default 5. A key with the scope site may ask up to 25 within a radius of at most 10000, a bounded number of areas a minute.",
             "explode": false,
             "in": "query",
             "name": "limit",
             "schema": {
-              "description": "Most stations to return (1 to 10, the provider's terms cap a consumer list at 10; a client clamps a larger wish to 10); default 5.",
+              "description": "Most stations to return (1 to 10, the provider's terms cap a consumer list at 10; a client clamps a larger wish to 10); default 5. A key with the scope site may ask up to 25 within a radius of at most 10000, a bounded number of areas a minute.",
               "format": "int64",
-              "maximum": 10,
+              "maximum": 25,
               "minimum": 1,
               "type": "integer"
             }
@@ -16954,12 +16954,7 @@
                             "For consumer information only (synthetic)."
                           ]
                         },
-                        "warnings": [
-                          {
-                            "code": "partial",
-                            "detail": "A source family that could answer was withheld under the key's licence terms."
-                          }
-                        ],
+                        "warnings": [],
                         "page": {
                           "limit": 2,
                           "hasMore": false

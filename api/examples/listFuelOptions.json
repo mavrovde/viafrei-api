@@ -5,8 +5,7 @@
   "key": {
     "useClass": "consumer",
     "scopes": [
-      "energy",
-      "site"
+      "energy"
     ],
     "sources": [
       "tankerkoenig_gamma"
@@ -76,12 +75,7 @@
           "For consumer information only (synthetic)."
         ]
       },
-      "warnings": [
-        {
-          "code": "partial",
-          "detail": "A source family that could answer was withheld under the key's licence terms."
-        }
-      ],
+      "warnings": [],
       "page": {
         "limit": 2,
         "hasMore": false

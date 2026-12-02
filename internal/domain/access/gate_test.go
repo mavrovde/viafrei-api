@@ -112,52 +112,6 @@ func TestGateOwnAudienceFamily(t *testing.T) {
 	}
 }
 
-// Tankerkönig's prices reach the site's key alone (the steward's ruling of
-// 2026-12-01): a plan without the site scope does not hold the family
-// whatever its sources say, and the site's plan holds it only for the use
-// class its terms permit.
-func TestGateSiteOnlyFamily(t *testing.T) {
-	req.Covers(t, "SEC-030")
-	reg := []access.Terms{
-		{Family: "tankerkoenig", UseClasses: []access.UseClass{"consumer"}, Audience: access.AudienceOwn},
-		{Family: "tankerkoenig_gamma", UseClasses: []access.UseClass{"consumer"}},
-		{Family: "alpha", UseClasses: access.UseClasses},
-	}
-	site := func(use access.UseClass, scopes ...access.Scope) access.Plan {
-		return access.Plan{Name: "p", UseClass: use, Scopes: scopes, Sources: []string{"tankerkoenig", "tankerkoenig_gamma", "alpha"}}
-	}
-	for name, c := range map[string]struct {
-		p    access.Plan
-		want access.Refusal
-	}{
-		"site":                  {site("consumer", "energy", access.ScopeSite), access.Allowed},
-		"site, commercial":      {site("commercial", "energy", access.ScopeSite), access.UseClassForbidden},
-		"energy only (MCP)":     {site("consumer", "energy"), access.NotInPlan},
-		"every other scope":     {site("consumer", "places", "roads", "energy", "parking", "transit", "accessibility", "weather", "rules", "history", access.ScopeOps), access.NotInPlan},
-		"site, not in its plan": {access.Plan{Name: "p", UseClass: "consumer", Scopes: []access.Scope{access.ScopeSite}, Sources: []string{"alpha"}}, access.NotInPlan},
-	} {
-		g := access.NewGate(reg, c.p, access.AudienceOwn, nil, nil)
-		for _, fam := range []string{"tankerkoenig", "tankerkoenig_gamma"} {
-			if got := g.Refused(fam); got != c.want {
-				t.Errorf("%s, %s: %q, want %q", name, fam, got, c.want)
-			}
-		}
-		if got := g.Refused("alpha"); got != access.Allowed && name != "site, not in its plan" {
-			t.Errorf("%s: alpha %q", name, got)
-		}
-	}
-	for _, fam := range []string{"tankerkoenig", "tankerkoenig_x"} {
-		if !access.SiteOnly(fam) {
-			t.Errorf("%s is the site's alone", fam)
-		}
-	}
-	for _, fam := range []string{"tankerkoenigx", "fuel_tankerkoenig", "alpha"} {
-		if access.SiteOnly(fam) {
-			t.Errorf("%s is not", fam)
-		}
-	}
-}
-
 // TestGateOrder holds the order of the rules: each family below breaks two
 // rules, and the refusal names the earlier one.
 func TestGateOrder(t *testing.T) {

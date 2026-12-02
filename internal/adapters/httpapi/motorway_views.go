@@ -239,3 +239,60 @@ func registerMotorwayRoadWeather(api huma.API, s *server, op huma.Operation) {
 			Meta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Links: s.selfLink(ctx)}}, nil
 	})
 }
+
+// ----------------------------------------------------------------- crossings
+
+// MotorwayCrossingRoad is one motorway an interchange meets.
+type MotorwayCrossingRoad struct {
+	Road     string           `json:"road" doc:"The motorway that meets the road here, without spaces."`
+	Junction MotorwayJunction `json:"junction" doc:"That motorway's own point of the interchange, as the location code list holds it: its id, number and name (empty when the list names it not) and its kind."`
+	Lamp     *string          `json:"lamp" nullable:"true" enum:"green,amber,red" doc:"That motorway's lamp at its point now, as the platform's page of that motorway states it for that one junction: by the rules of listRoadConditions, over its situations whose position lies nearest that junction (within 15 km) and the official weather warnings whose area holds a point of that motorway placed at it, with the sight of the families read in that junction's Land. Null when its point is no named junction of that motorway, as the platform's card shows no lamp there."`
+}
+
+// MotorwayCrossing is one interchange or triangle of a motorway.
+type MotorwayCrossing struct {
+	Junction MotorwayJunction       `json:"junction" doc:"The interchange (Autobahnkreuz) or triangle (Autobahndreieck) of the road."`
+	Km       *float64               `json:"km" nullable:"true" doc:"Its kilometre from the road's start, as the platform's motorway page measures it: along the location code list's points in road order, a gap between two pieces of the road not counted, a spur's junctions at the point it branches from; one decimal. Null when it lies on no piece of the road's line."`
+	Roads    []MotorwayCrossingRoad `json:"roads" doc:"The motorways that meet it, by road."`
+}
+
+// MotorwayCrossingsEnvelope is the enveloped answer of listMotorwayCrossings.
+type MotorwayCrossingsEnvelope struct {
+	Data  []MotorwayCrossing `json:"data" doc:"In road order."`
+	Meta  DataMeta           `json:"meta"`
+	Links Links              `json:"links"`
+}
+
+// MotorwayCrossingsOutput is the response of listMotorwayCrossings.
+type MotorwayCrossingsOutput struct {
+	CacheControl string `header:"Cache-Control"`
+	Body         MotorwayCrossingsEnvelope
+}
+
+func registerMotorwayCrossings(api huma.API, s *server, op huma.Operation) {
+	op.Summary = "Where a motorway meets other motorways"
+	op.Description = "The interchanges and triangles of one motorway, as the platform's motorway page lists them on its crossings card: in road order with each one's kilometre, each with the motorways that meet it there (an interchange or triangle point of another motorway of the same name within 3 km, or any within 200 m), each at its own point of the interchange with its lamp there now. The card is read from the location code list (BASt): a key that may not read it is refused (source-not-permitted). Credited are the list when an interchange is listed and, when a lamp is judged, the roads and weather families the lamps read. Needs the scope roads."
+	featureResponses(api, &op, motorwayNotFoundDoc)
+	huma.Register(api, op, func(ctx context.Context, in *MotorwayRoadInput) (*MotorwayCrossingsOutput, error) {
+		if err := s.featuresOff(ctx); err != nil {
+			return nil, err
+		}
+		a, err := s.features.MotorwayCrossings(ctx, principalFrom(ctx).Key, in.road)
+		if err != nil {
+			return nil, s.featureProblem(ctx, err)
+		}
+		out := make([]MotorwayCrossing, len(a.Crossings))
+		for i, c := range a.Crossings {
+			out[i] = MotorwayCrossing{Junction: motorwayJunction(c.Junction), Km: c.Km, Roads: make([]MotorwayCrossingRoad, len(c.Roads))}
+			for k, o := range c.Roads {
+				out[i].Roads[k] = MotorwayCrossingRoad{Road: o.Road, Junction: motorwayJunction(o.At)}
+				if o.Lamp != nil {
+					l := string(*o.Lamp)
+					out[i].Roads[k].Lamp = &l
+				}
+			}
+		}
+		return &MotorwayCrossingsOutput{CacheControl: noStore, Body: MotorwayCrossingsEnvelope{Data: out,
+			Meta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Links: s.selfLink(ctx)}}, nil
+	})
+}

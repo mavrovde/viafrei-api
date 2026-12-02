@@ -1,7 +1,9 @@
 package roads
 
 import (
+	"math"
 	"slices"
+	"strconv"
 	"testing"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
@@ -272,5 +274,42 @@ func TestPlaceSituation(t *testing.T) {
 		if got := names(PlaceSituation(r, c.s, MotorwayFamily)); got != c.want {
 			t.Errorf("%s: %v, want %v", c.name, got, c.want)
 		}
+	}
+}
+
+// A junction's kilometre is walked along the chains in road order: a gap
+// between two chains adds nothing, a point of no junction is counted, a
+// spur's junctions take the kilometre of the main point nearest its first
+// point; one decimal.
+func TestJunctionKmWalksTheChainsAndNotTheirGaps(t *testing.T) {
+	pt := func(code, next int, lat, lon float64) LCLPoint {
+		return LCLPoint{Code: code, Type: 1, Subtype: 3, Name: "J" + strconv.Itoa(code), Next: next, Lat: lat, Lon: lon}
+	}
+	unnamed := pt(2, 3, 50, 9.1)
+	unnamed.Name = ""
+	r := RegisterOf([]LCLPoint{
+		pt(1, 2, 50, 9.0), unnamed, pt(3, 4, 50, 9.2), pt(4, 0, 50, 9.3),
+		pt(10, 11, 50, 9.6), pt(11, 12, 50, 9.7), pt(12, 0, 50, 9.8),
+		// a spur of two points branching off beside 3, the later its far end
+		pt(20, 21, 50.001, 9.201), pt(21, 0, 50.02, 9.21),
+	})
+	step := metresBetween(LatLon{50, 9.0}, LatLon{50, 9.1}) / 1000
+	round := func(v float64) float64 { return math.Round(v*10) / 10 }
+	want := map[int]float64{1: 0, 3: round(2 * step), 4: round(3 * step), 10: round(3 * step), 11: round(4 * step), 12: round(5 * step), 20: round(2 * step), 21: round(2 * step)}
+	if len(r.Junctions) != len(want) {
+		t.Fatalf("junctions %+v", r.Junctions)
+	}
+	for _, j := range r.Junctions {
+		if j.Km == nil || *j.Km != want[j.Code] {
+			t.Errorf("%d: km %v, want %v", j.Code, j.Km, want[j.Code])
+		}
+	}
+	if *r.Junctions[1].Km != 14.3 {
+		t.Errorf("one decimal: %v", *r.Junctions[1].Km)
+	}
+	// only spurs: no main point to take a kilometre from; each chain is walked
+	only := RegisterOf([]LCLPoint{pt(1, 2, 50, 9.0), pt(2, 0, 50, 9.1)})
+	if *only.Junctions[1].Km != round(step) {
+		t.Errorf("a short road: %v", *only.Junctions[1].Km)
 	}
 }

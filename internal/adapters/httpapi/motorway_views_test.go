@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/weather"
@@ -100,4 +101,42 @@ func TestTheRoadWeatherCardStatesEachStationWithItsJunctionAndHours(t *testing.T
 	}
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), &fakeFeatures{err: roads.ErrUnknownRoad}, nil), http.MethodGet, "/v1/motorways/A999/road-weather", bearer), 404, "not-found")
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/motorways/B8/road-weather", bearer), 400, "invalid-parameter")
+}
+
+func TestTheCrossingsCardStatesEachMeetingMotorwayWithItsLamp(t *testing.T) {
+	km, red, no := 12.5, roads.LampRed, "85"
+	f := &fakeFeatures{mwCrossings: features.CrossingsAnswer{Road: "A3", Crossings: []roads.Crossing{{
+		Junction: roads.Junction{ID: "58:1:1", Number: &no, Name: "Frankfurter Kreuz", Kind: "interchange", Lat: 50.05, Lon: 8.6}, Km: &km,
+		Roads: []roads.CrossingRoad{
+			{Road: "A5", Code: 7, At: roads.Junction{ID: "58:1:7", Name: "Frankfurter Kreuz", Kind: "interchange"}, Lamp: &red},
+			{Road: "A66", Code: 8, At: roads.Junction{ID: "58:1:8", Kind: "triangle"}},
+		}}}}}
+	h := featureHandler(t, config.Defaults(), f, nil)
+	w := do(t, h, http.MethodGet, "/v1/motorways/a3/crossings", bearer)
+	if w.Code != http.StatusOK || f.gotMotorway != "A3" {
+		t.Fatalf("status %d, asked %q: %s", w.Code, f.gotMotorway, w.Body)
+	}
+	data := decode(t, w)["data"].([]any)
+	c := data[0].(map[string]any)
+	five, six := c["roads"].([]any)[0].(map[string]any), c["roads"].([]any)[1].(map[string]any)
+	if len(data) != 1 || c["km"] != 12.5 || c["junction"].(map[string]any)["number"] != "85" || c["junction"].(map[string]any)["kind"] != "interchange" ||
+		five["road"] != "A5" || five["lamp"] != "red" || five["junction"].(map[string]any)["id"] != "58:1:7" ||
+		six["road"] != "A66" || six["junction"].(map[string]any)["name"] != "" {
+		t.Errorf("answer %v", data)
+	}
+	if v, ok := six["lamp"]; !ok || v != nil {
+		t.Errorf("no lamp: %v", six)
+	}
+	f.mwCrossings.Crossings[0].Km = nil
+	c = decode(t, do(t, h, http.MethodGet, "/v1/motorways/A3/crossings", bearer))["data"].([]any)[0].(map[string]any)
+	if v, ok := c["km"]; !ok || v != nil {
+		t.Errorf("no km: %v", c)
+	}
+	f.mwCrossings = features.CrossingsAnswer{Road: "A3"}
+	if data := decode(t, do(t, h, http.MethodGet, "/v1/motorways/A3/crossings", bearer))["data"].([]any); len(data) != 0 {
+		t.Errorf("empty: %v", data)
+	}
+	assertProblem(t, do(t, featureHandler(t, config.Defaults(), &fakeFeatures{err: roads.ErrUnknownRoad}, nil), http.MethodGet, "/v1/motorways/A999/crossings", bearer), 404, "not-found")
+	assertProblem(t, do(t, featureHandler(t, config.Defaults(), &fakeFeatures{err: access.ErrNonePermitted}, nil), http.MethodGet, "/v1/motorways/A3/crossings", bearer), 403, "source-not-permitted")
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/motorways/B8/crossings", bearer), 400, "invalid-parameter")
 }

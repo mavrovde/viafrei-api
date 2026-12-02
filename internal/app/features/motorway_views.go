@@ -22,6 +22,10 @@ type Motorways interface {
 	// holds, and the road's junctions in number order.
 	MotorwayRoadWeather(ctx context.Context, road string, families []string, now, from, until time.Time) (roads.RoadWeatherRead, error)
 	MotorwayWarnings(ctx context.Context, road string, families []string, now, until time.Time, limit int) (roads.RoadWarnings, error)
+	// MotorwayCrossings returns the road's crossings in road order and the
+	// lamp page of every other motorway's named point of them, of the
+	// families fams at now.
+	MotorwayCrossings(ctx context.Context, road string, fams roads.Families, now time.Time) (roads.CrossingsRead, error)
 }
 
 // TimelineAnswer is today on a motorway, hour by hour, with its provenance.

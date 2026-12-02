@@ -145,6 +145,7 @@ func ExamplePlants(out io.Writer, profile string, seed uint64, contractVersion s
 	g.plantNow(at)
 	g.w.end()
 	g.w.write(roadWeatherRows(at))
+	g.w.write(crossingRows)
 	// The generated statements leave their review day to the column's
 	// default, the day the fixture is loaded, so a recorded driving-rules
 	// example would drift with the calendar. The examples state the topics'
@@ -156,6 +157,21 @@ func ExamplePlants(out io.Writer, profile string, seed uint64, contractVersion s
 	}
 	return nil
 }
+
+// CrossingRoad is the motorway that meets RoadWeatherRoad at its first
+// named interchange or triangle in the examples.
+const CrossingRoad = "A102"
+
+// crossingRows are a point of CrossingRoad of the kind and name of the
+// first named interchange or triangle of RoadWeatherRoad, 400 m east of it,
+// so the examples' crossings card lists one: the generated set holds no two
+// motorways that meet.
+var crossingRows = "-- " + CrossingRoad + " meets " + RoadWeatherRoad + " (fixtures.crossingRows).\n" +
+	"insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, junction_no, name, geom)\n" +
+	"select 58, 1, 990901, t.lcl_version, t.class, 1, t.stcd, " + str(CrossingRoad) + ", null, t.name,\n" +
+	"       st_setsrid(st_makepoint(round((st_x(t.geom::geometry) + 0.0055)::numeric, 6)::float8, st_y(t.geom::geometry)), 4326)::geography\n" +
+	"  from public.tmc_locations t where t.cid = 58 and t.tabcd = 1 and t.road_number = " + str(RoadWeatherRoad) + "\n" +
+	"   and t.tcd = 1 and t.stcd in (1, 2) and t.name is not null order by t.lcd limit 1;\n"
 
 // RoadWeatherRoad is the motorway the examples' road weather lies along.
 const RoadWeatherRoad = "A101"

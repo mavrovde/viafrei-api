@@ -147,6 +147,7 @@ func operations() []operation {
 		{id: "getMotorwayConditions", method: http.MethodGet, path: "/v1/motorways/{road}/conditions", tag: "roads", keyed: true, scope: "roads", register: registerMotorwayConditions},
 		{id: "getMotorwayTimeline", method: http.MethodGet, path: "/v1/motorways/{road}/timeline", tag: "roads", keyed: true, scope: "roads", register: registerMotorwayTimeline},
 		{id: "listMotorwayWeatherWarnings", method: http.MethodGet, path: "/v1/motorways/{road}/weather", tag: "weather", keyed: true, scope: "weather", register: registerMotorwayWeather},
+		{id: "listMotorwayCrossings", method: http.MethodGet, path: "/v1/motorways/{road}/crossings", tag: "roads", keyed: true, scope: "roads", register: registerMotorwayCrossings},
 		{id: "listMotorwayRoadWeather", method: http.MethodGet, path: "/v1/motorways/{road}/road-weather", tag: "weather", keyed: true, scope: "weather", register: registerMotorwayRoadWeather},
 		{id: "listRoadConditions", method: http.MethodGet, path: "/v1/road-conditions", tag: "roads", keyed: true, scope: "roads", register: registerRoadConditions},
 		{id: "listStateRoadConditions", method: http.MethodGet, path: "/v1/states/{state}/road-conditions", tag: "roads", keyed: true, scope: "roads", register: registerStateConditions},

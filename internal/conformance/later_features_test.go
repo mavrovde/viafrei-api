@@ -93,6 +93,10 @@ func (laterFeatures) MotorwayRoadWeather(context.Context, access.Record, string)
 	return features.MotorwayRoadWeatherAnswer{}, nil
 }
 
+func (laterFeatures) MotorwayCrossings(context.Context, access.Record, string) (features.CrossingsAnswer, error) {
+	return features.CrossingsAnswer{}, nil
+}
+
 func (laterFeatures) MotorwayWeather(context.Context, access.Record, string) (features.MotorwayWeatherAnswer, error) {
 	return features.MotorwayWeatherAnswer{}, nil
 }

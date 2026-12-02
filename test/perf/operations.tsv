@@ -55,3 +55,4 @@ resolvePlace	composed
 getMotorwayTimeline	near
 listMotorwayWeatherWarnings	along
 listMotorwayRoadWeather	along
+listMotorwayCrossings	along

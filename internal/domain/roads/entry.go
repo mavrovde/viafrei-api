@@ -23,8 +23,9 @@ type Town struct {
 
 // RegisterJunction is one named junction of a motorway's register: its
 // location code, its number in the register (nil when it has none), its
-// name, its type (AK, AD, AS; empty for another subtype), its point and its
-// town (nil when none is near or none was read).
+// name, its type (AK, AD, AS; empty for another subtype), its point, its
+// town (nil when none is near or none was read) and its kilometre along the
+// road (junctionKm; nil when it lies on no chain of the line).
 type RegisterJunction struct {
 	Code     int
 	No       *string
@@ -32,6 +33,7 @@ type RegisterJunction struct {
 	Type     string
 	Lat, Lon float64
 	Town     *Town
+	Km       *float64
 }
 
 // RegisterPoint is one location-code point of the register's line, with the
@@ -66,7 +68,9 @@ func RegisterOf(points []LCLPoint) Register {
 		index[p.Code] = len(out.Junctions)
 		out.Junctions = append(out.Junctions, RegisterJunction{Code: p.Code, No: p.No, Name: strings.TrimSpace(p.Name), Type: junctionType(p.Subtype), Lat: p.Lat, Lon: p.Lon})
 	}
-	for _, ch := range orderedChains(points) {
+	chains := orderedChains(points)
+	junctionKm(out.Junctions, index, chains)
+	for _, ch := range chains {
 		line := make([]RegisterPoint, len(ch))
 		for i, p := range ch {
 			j, ok := index[p.Code]
@@ -78,6 +82,56 @@ func RegisterOf(points []LCLPoint) Register {
 		out.Line = append(out.Line, line)
 	}
 	return out
+}
+
+// junctionKm sets each junction's kilometre as the platform's motorway page
+// measures it (junctionKm, its schematic kilometre): the distance walked
+// along the chains in road order, each chain's own length counted and the
+// gap between two chains not; a spur's junctions (spurIndexes) take the
+// kilometre of the main point nearest the spur's first point (a spur is one
+// beside a longer chain, so a main point is always there). One decimal.
+func junctionKm(js []RegisterJunction, index map[int]int, chains [][]LCLPoint) {
+	spurs := spurIndexes(chains)
+	type mainPoint struct {
+		p    LCLPoint
+		road float64
+	}
+	var (
+		onMain []mainPoint
+		road   float64
+	)
+	set := func(p LCLPoint, km float64) {
+		if j, ok := index[p.Code]; ok {
+			v := math.Round(km*10) / 10
+			js[j].Km = &v
+		}
+	}
+	for c, ch := range chains {
+		for k, p := range ch {
+			if k > 0 {
+				road += pointsApart(ch[k-1], p) / 1000
+			}
+			if spurs[c] {
+				continue
+			}
+			onMain = append(onMain, mainPoint{p, road})
+			set(p, road)
+		}
+	}
+	for c, ch := range chains {
+		if !spurs[c] {
+			continue
+		}
+		best, bestM := onMain[0], math.Inf(1)
+		for _, q := range onMain {
+			if m := pointsApart(ch[0], q.p); m < bestM {
+				best, bestM = q, m
+			}
+		}
+		for _, p := range ch {
+			set(p, best.road)
+		}
+	}
 }
 
 // junctionType is a junction's type by its subtype in the location code

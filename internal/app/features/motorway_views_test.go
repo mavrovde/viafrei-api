@@ -17,19 +17,22 @@ import (
 
 // motorwaysFake is the motorway page's reads beside its conditions.
 type motorwaysFake struct {
-	rows        []roads.TimelineRow
-	err         error
-	gotRoad     string
-	gotFrom     time.Time
-	gotUntil    time.Time
-	timelineHit int
-	warnings    roads.RoadWarnings
-	gotFams     []string
-	gotNow      time.Time
-	gotLimit    int
-	warningsHit int
-	roadWeather roads.RoadWeatherRead
-	gotRWFrom   time.Time
+	rows         []roads.TimelineRow
+	err          error
+	gotRoad      string
+	gotFrom      time.Time
+	gotUntil     time.Time
+	timelineHit  int
+	warnings     roads.RoadWarnings
+	gotFams      []string
+	gotNow       time.Time
+	gotLimit     int
+	warningsHit  int
+	roadWeather  roads.RoadWeatherRead
+	gotRWFrom    time.Time
+	crossings    roads.CrossingsRead
+	gotWeather   []string
+	crossingsHit int
 }
 
 func (m *motorwaysFake) MotorwayRoadWeather(_ context.Context, road string, fams []string, at, from, until time.Time) (roads.RoadWeatherRead, error) {
@@ -41,6 +44,12 @@ func (m *motorwaysFake) MotorwayWarnings(_ context.Context, road string, fams []
 	m.warningsHit++
 	m.gotRoad, m.gotFams, m.gotNow, m.gotUntil, m.gotLimit = road, fams, at, until, limit
 	return m.warnings, m.err
+}
+
+func (m *motorwaysFake) MotorwayCrossings(_ context.Context, road string, fams roads.Families, at time.Time) (roads.CrossingsRead, error) {
+	m.crossingsHit++
+	m.gotRoad, m.gotFams, m.gotWeather, m.gotNow = road, fams.Roads, fams.Weather, at
+	return m.crossings, m.err
 }
 
 func (m *motorwaysFake) Timeline(_ context.Context, road string, from, until time.Time) ([]roads.TimelineRow, error) {
@@ -191,5 +200,95 @@ func TestTheRoadWeatherCardListsTheStationsAlongTheRoadByJunction(t *testing.T) 
 	m.err, r.roadErr = nil, roads.ErrUnknownRoad
 	if _, err = s.MotorwayRoadWeather(ctx, k, "A999"); !errors.Is(err, roads.ErrUnknownRoad) {
 		t.Fatalf("unknown road: %v", err)
+	}
+}
+
+// crossingsOf3 is one interchange of the A3 meeting the A5 at its named
+// point 7 and the A66 at an unnamed point 8.
+func crossingsOf3() roads.CrossingsRead {
+	km := 12.5
+	return roads.CrossingsRead{
+		Crossings: []roads.Crossing{{Junction: roads.Junction{ID: "58:1:1", Name: "Frankfurter Kreuz"}, Km: &km, Roads: []roads.CrossingRoad{
+			{Road: "A5", Code: 7, At: roads.Junction{ID: "58:1:7", Name: "Frankfurter Kreuz"}},
+			{Road: "A66", Code: 8, At: roads.Junction{ID: "58:1:8"}},
+		}}},
+		Pages: map[roads.JunctionRef]roads.Page{{Road: "A5", Code: 7}: {Messages: []roads.Message{msg(roads.KindClosure, "Vollsperrung")}}},
+	}
+}
+
+func TestTheCrossingsCardLightsEachMeetingMotorwayAtItsOwnPoint(t *testing.T) {
+	r, m := &roadFake{road: roads.Road{Ref: "A3"}}, &motorwaysFake{crossings: crossingsOf3()}
+	s := motorwayViews(r, m)
+	ctx := context.Background()
+	k := key("commercial", []access.Scope{"weather", "roads"}, roads.MotorwayFamily, "r1", "w1", features.CorridorFamily)
+	a, err := s.MotorwayCrossings(ctx, k, "a3")
+	if err != nil || m.gotRoad != "A3" || !m.gotNow.Equal(now) || !slices.Equal(m.gotFams, []string{roads.MotorwayFamily, features.CorridorFamily, "r1"}) || !slices.Equal(m.gotWeather, []string{"w1"}) {
+		t.Fatalf("asked %+v: %v", m, err)
+	}
+	if a.Road != "A3" || len(a.Crossings) != 1 || *a.Crossings[0].Km != 12.5 || a.Meta.Partial || !a.Meta.At.Equal(now) {
+		t.Fatalf("answer %+v", a)
+	}
+	five, six := a.Crossings[0].Roads[0], a.Crossings[0].Roads[1]
+	if five.Lamp == nil || *five.Lamp != roads.LampRed || six.Lamp != nil {
+		t.Fatalf("lamps %+v %+v", five, six)
+	}
+	if !slices.Equal(famNames(a.Meta.Families), []string{roads.MotorwayFamily, features.CorridorFamily, "r1", "w1"}) {
+		t.Fatalf("families %v", famNames(a.Meta.Families))
+	}
+	// a quiet point of a family read: its own page, not another's
+	m.crossings.Pages = map[roads.JunctionRef]roads.Page{{Road: "A5", Code: 8}: m.crossings.Pages[roads.JunctionRef{Road: "A5", Code: 7}]}
+	if a, err = s.MotorwayCrossings(ctx, k, "A3"); err != nil || *a.Crossings[0].Roads[0].Lamp == roads.LampRed {
+		t.Fatalf("another point's page: %+v %v", a.Crossings[0].Roads[0], err)
+	}
+	// no point judged: only the list is credited
+	m.crossings = crossingsOf3()
+	m.crossings.Crossings[0].Roads = m.crossings.Crossings[0].Roads[1:]
+	if a, err = s.MotorwayCrossings(ctx, k, "A3"); err != nil || !slices.Equal(famNames(a.Meta.Families), []string{features.CorridorFamily}) {
+		t.Fatalf("unjudged: %v %v", famNames(a.Meta.Families), err)
+	}
+	// no crossing: nothing credited
+	m.crossings = roads.CrossingsRead{}
+	if a, err = s.MotorwayCrossings(ctx, k, "A3"); err != nil || len(a.Crossings) != 0 || len(a.Meta.Families) != 0 {
+		t.Fatalf("none: %+v %v", a, err)
+	}
+	// a partial key's lamp says so
+	m.crossings = crossingsOf3()
+	if a, err = s.MotorwayCrossings(ctx, key("commercial", []access.Scope{"roads"}, features.CorridorFamily), "A3"); err != nil || !a.Meta.Partial || len(m.gotWeather) != 0 {
+		t.Fatalf("partial: %+v %v", a.Meta, err)
+	}
+	// a key that may not read the list reads none, and the store is not asked
+	m.crossingsHit = 0
+	if _, err = s.MotorwayCrossings(ctx, key("commercial", []access.Scope{"roads", "weather"}, "r1", "w1"), "A3"); !errors.Is(err, access.ErrNonePermitted) || m.crossingsHit != 0 {
+		t.Fatalf("no list: %v, %d reads", err, m.crossingsHit)
+	}
+	m.err = errStore
+	if _, err = s.MotorwayCrossings(ctx, k, "A3"); !errors.Is(err, errStore) {
+		t.Fatalf("store: %v", err)
+	}
+	m.err = nil
+	for _, d := range []provenance.Dataset{provenance.DatasetRoadEvents, provenance.DatasetWarnings} {
+		r.feedErr, r.feedErrOn = errStore, d
+		if _, err = s.MotorwayCrossings(ctx, k, "A3"); !errors.Is(err, errStore) {
+			t.Fatalf("feeding %v: %v", d, err)
+		}
+	}
+	r.feedErr, r.provErr = nil, errStore
+	if _, err = s.MotorwayCrossings(ctx, k, "A3"); !errors.Is(err, errStore) {
+		t.Fatalf("provenance: %v", err)
+	}
+	r.provErr, r.regErr = nil, errStore
+	if _, err = s.MotorwayCrossings(ctx, k, "A3"); !errors.Is(err, errStore) {
+		t.Fatalf("register: %v", err)
+	}
+	// a register whose list answers no roads question: no roads family to read
+	r.regErr = nil
+	r.reg = []access.Terms{{Family: features.CorridorFamily, Domain: "places", UseClasses: all, Version: "v1"}}
+	if _, err = s.MotorwayCrossings(ctx, key("commercial", []access.Scope{"roads", "places"}, features.CorridorFamily), "A3"); err == nil || m.crossingsHit != 4 {
+		t.Fatalf("no roads family: %v, %d reads", err, m.crossingsHit)
+	}
+	r.reg = motorwayRegister
+	r.roadErr = roads.ErrUnknownRoad
+	if _, err = s.MotorwayCrossings(ctx, k, "A999"); !errors.Is(err, roads.ErrUnknownRoad) || m.crossingsHit != 4 {
+		t.Fatalf("unknown road: %v, %d reads", err, m.crossingsHit)
 	}
 }

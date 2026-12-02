@@ -196,6 +196,18 @@ union all select '{}'::text[], ` + platformlessFamilies + ` union all select arr
 	// a road with junctions at the register's reach and floor, one with a
 	// floor of none, and a road the list does not hold
 	"api_road_junction_towns": casesOf(`select 'A101', 10000::float8, 10000 union all select 'A101', 10000::float8, 0 union all select 'A999', 10000::float8, 10000`),
+	// a road with interchanges (named, unnamed), one meeting no motorway,
+	// a road the list does not hold, and a reach of none
+	"api_motorway_crossings": casesOf(`select 'A97', 3000::float8, 200::float8 union all select 'A96', 3000::float8, 200::float8
+union all select 'A94', 3000::float8, 200::float8 union all select 'A999', 3000::float8, 200::float8 union all select 'A97', 0::float8, 0::float8`),
+	// the A96's and the A97's points of Kreuz Neun at the seed's time and
+	// now, every family and none, no point, and a reach of none
+	"api_crossing_lamp_messages": casesOf(`select f.f, v.t, q.r, q.c, m.m from (values ('2102-01-01T00:10:00Z'::timestamptz), (now())) v(t),
+  (select (` + platformlessFamilies + ` || '{autobahn}') f union all select '{}'::text[]) f,
+  (values ('{A96,A97}'::text[], '{960001,970002}'::text[]), ('{}'::text[], '{}'::text[])) q(r, c), (values (15000::float8), (0::float8)) m(m)`),
+	"api_crossing_lamp_warnings": casesOf(`select f.f, v.t, q.r, q.c, m.m from (values ('2102-01-01T00:10:00Z'::timestamptz), (now())) v(t),
+  (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
+  (values ('{A96,A97}'::text[], '{960001,970002}'::text[]), ('{}'::text[], '{}'::text[])) q(r, c), (values (15000::float8), (0::float8)) m(m)`),
 	// a day of a road's hourly ledger, a road with none, and an empty window
 	"api_motorway_timeline": casesOf(`select 'A98', now() - interval '1 day', now() union all select 'A97', now() - interval '1 day', now()
 union all select 'A98', now(), now() - interval '1 day'`),
@@ -258,6 +270,11 @@ var platformlessDatabase = map[string]func(t *testing.T) string{
 		`insert into public.gazetteer_places (kind, name, name_norm, source_id, external_id, admin_code, geom)
 	 values ('city', 'Testmünchen', 'testmuenchen', 'bkg_gvisys', 'n-09162000', '09162000', vf_test.point(null))`,
 		`insert into place_slugs (ags, slug, name) values ('09162000', 'testmuenchen-now', 'Testmünchen') on conflict do nothing`),
+	// The interchanges, situations and warnings
+	// TestMotorwayCrossingsAreTheInterchangesOfTheRoad plants.
+	"api_motorway_crossings":     platformlessCopy(crossingsSeed...),
+	"api_crossing_lamp_messages": platformlessCopy(crossingsSeed...),
+	"api_crossing_lamp_warnings": platformlessCopy(crossingsSeed...),
 	// The towns TestSituationsArePlacedOnTheJunctionRegister plants.
 	"api_road_junction_towns": platformlessCopy(junctionTownsSeed...),
 	// The motorway situations TestALandCountsItsMotorwaysAndNamesEachSituationsLand plants.

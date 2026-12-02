@@ -42,6 +42,7 @@ type fakeFeatures struct {
 	timeline      features.TimelineAnswer
 	mwWeather     features.MotorwayWeatherAnswer
 	mwRoad        features.MotorwayRoadWeatherAnswer
+	mwCrossings   features.CrossingsAnswer
 	gotMotorway   string
 	gotCat        roads.CatalogueQuery
 	trainBoard    features.TrainBoardAnswer

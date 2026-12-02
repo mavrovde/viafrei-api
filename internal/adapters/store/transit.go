@@ -123,10 +123,14 @@ var stationsPage, stationsPageFolded = func() (map[stationShape]stmt, map[statio
 		if m&shapeRailway != 0 {
 			where += "\n  and s.eva_no is not null"
 		}
-		if m&shapeArea != 0 && m&shapeText == 0 {
+		// A search over stationKeys (a text, or one no index narrows,
+		// unnarrowedPage) tests the district key before it looks the region
+		// up: the same stops, the region read only for those in the area.
+		overKeys := m&shapeText != 0 || m&(shapeNear|shapeCode) == 0
+		if m&shapeArea != 0 && !overKeys {
 			where += "\n  and s.region_code like $9::text || '%'"
 		}
-		if m&shapeArea != 0 && m&shapeText != 0 {
+		if m&shapeArea != 0 && overKeys {
 			where += "\n  and s.area_key like $9::text || '%' and s.region_code is not null"
 		}
 		pick := func(match string) string {
@@ -143,6 +147,9 @@ where s.withdrawn_at is null
 order by dist, s.name, s.stop_place_id`
 		}
 		body := pick("") + "\nlimit $6::bigint"
+		if m&(shapeText|shapeNear|shapeCode) == 0 {
+			body = `,` + unnarrowedPage(where, m&shapeRailway != 0)
+		}
 		if m&shapeText != 0 {
 			// A text search reads its stations by key first (keyed), and
 			// the rest of each station only for the page's own rows.
@@ -197,6 +204,53 @@ here as (
 	}
 	return out, folded
 }()
+
+// unnarrowedPage is the page of a search that no index narrows (no text,
+// position or code: every station, or the railway stations, or those of a
+// region), the filters where over stationKeys: the page's keys are read
+// from the stops and their feeds alone, in the page's own order, and the
+// rest of each station (relStopPlace: its modes, DB record, placement) only
+// for those keys. Over relStopPlace whole, the transit modes and the DB
+// record were probed for every stop before the sort kept the page: about
+// 540 000 probes of each on prod. The order is the one pick reads in, so
+// the rows are the same.
+//
+// A railway search (withDB) is narrowed first to the stops an open DB
+// record with an EVA number names (railwayStops): the DB record the
+// filter then reads is probed for those alone, not for every stop.
+func unnarrowedPage(where string, withDB bool) string {
+	if withDB {
+		where = railwayStops + where
+	}
+	return `
+page as (
+select s.stop_place_id, s.name,
+       case when here.g is null then null else round(st_distance(s.location::geography, here.g))::int end dist
+from (` + stationKeys(withDB) + `) s, here
+where s.withdrawn_at is null
+  and s.location is not null
+  and s.source_ref = any($1::text[])
+  and ` + permitted("s") + where + `
+order by dist, s.name, s.stop_place_id
+limit $6::bigint)
+select p.stop_place_id, p.name, st_y(p.location) lat, st_x(p.location) lon, p.national_stop_code, p.region_code,
+       coalesce(p.modes, '{}') modes, p.source_ref, k.dist, p.placement_source_ref, p.eva_no, p.eva_numbers,
+       p.register_name, p.register_ref
+from page k
+cross join lateral (select s.stop_place_id, s.name, s.location, s.national_stop_code, s.region_code, s.modes, s.source_ref,
+                           s.placement_source_ref, s.eva_no, s.eva_numbers, s.register_name, s.register_ref
+                      from (` + relStopPlace + `) s
+                     where s.stop_place_id = k.stop_place_id
+                     limit 1) p
+order by k.dist, k.name, k.stop_place_id`
+}
+
+// railwayStops narrows a railway search to the stops an open DB record
+// with an EVA number names: a stop whose DB record (stationKeys' eva_no)
+// carries one is among them. The narrowing may hold more; the filter
+// s.eva_no is not null still decides.
+const railwayStops = `
+  and s.origin_key in (select x.ifopt from db_stations x where x.eva_no is not null and x.closed_at is null)`
 
 // spellingsOf are the main-station spellings of a text, none as an empty
 // list (a statement parameter is never null).
@@ -964,6 +1018,50 @@ join (`+relStopPlace+`) s on s.origin_key = h.id and s.stop_place_id = (h.gtfs_f
 where s.withdrawn_at is null and s.location is not null and s.source_ref = any($1)
   and `+"s.display_class <> 'withhold' and (s.audience = 'public' or "+ownKeyOn+")", "text[]", "text[]")
 
+// affectedRecords are DB's register rows of the stations $1 (stop place ids)
+// name, of the families $2, as the platform's station board names its
+// stations (the station index): an open row with a page slug whose IFOPT is
+// the DHID of the stop place id, the StaDa row first, then by register
+// number; each with its current slug (the newest assigned), its name and its
+// family. A stop place without one is no row.
+var affectedRecords = named("api_affected_records", `
+select q.id, g.slug, s.name, s.source_id
+from unnest((select $1::text[])) q(id)
+cross join lateral (
+  select s.station_no, s.name, s.source_id
+  from db_stations s
+  where s.ifopt = substring(regexp_replace(q.id, '^[0-9]+:', ''), '`+dhidOf+`') and s.closed_at is null
+    and s.source_id = any((`+ruledFamilies("(select $2::text[])")+`)::text[])
+    and exists (select 1 from station_slugs x where x.station_no = s.station_no)
+  order by (s.source_id = 'db_stada') desc, s.station_no
+  limit 1) s
+cross join lateral (select g.slug from station_slugs g where g.station_no = s.station_no order by g.assigned_at desc, g.slug limit 1) g`, "text[]", "text[]")
+
+// nameAffected sets the register slug and name of each station of out
+// that DB's register holds (affectedRecords), crediting its family.
+func nameAffected(ctx context.Context, tx pgx.Tx, families []string, out []transit.Affected) error {
+	if len(out) == 0 {
+		return nil
+	}
+	ids := make([]string, len(out))
+	at := make(map[string]int, len(out))
+	for i, a := range out {
+		ids[i], at[a.Station.ID] = a.Station.ID, i
+	}
+	var id, slug, name, family string
+	rows, _ := run(ctx, tx, affectedRecords, ids, families)
+	_, err := pgx.ForEachRow(rows, []any{&id, &slug, &name, &family}, func() error {
+		a := &out[at[id]]
+		sl, nm := slug, name
+		a.Slug, a.DisplayName = &sl, &nm
+		if !slices.Contains(a.Families, family) {
+			a.Families = append(a.Families, family)
+		}
+		return nil
+	})
+	return err
+}
+
 // affectedRef is what one ref (a stop place id or an IFOPT) is named by.
 type affectedRef struct {
 	alerts          map[string]bool
@@ -1001,7 +1099,8 @@ func (s *Store) AffectedStations(ctx context.Context, families []string, now tim
 			return cmp.Or(cmp.Compare(y.Cancelled, x.Cancelled), cmp.Compare(y.Late, x.Late), cmp.Compare(y.Alerts, x.Alerts),
 				cmp.Compare(y.LiftsOut, x.LiftsOut), cmp.Compare(x.Station.Name, y.Station.Name), cmp.Compare(x.Station.ID, y.Station.ID))
 		})
-		return out[:min(limit, len(out))], nil
+		out = out[:min(limit, len(out))]
+		return out, nameAffected(ctx, tx, families, out)
 	})
 }
 

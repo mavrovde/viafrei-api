@@ -73,3 +73,17 @@ func TestTheRequestLineSaysWhereTheTimeWent(t *testing.T) {
 		t.Errorf("durationMs is gone: %s", buf.String())
 	}
 }
+
+// TestTheRequestLineKeepsNoPosition: a fuel request's log line names the
+// path, never the query, so nothing of the area asked (the position, the
+// radius) is logged at any precision (api#345).
+func TestTheRequestLineKeepsNoPosition(t *testing.T) {
+	var buf bytes.Buffer
+	log := slog.New(slog.NewJSONHandler(&buf, nil))
+	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+	accessLog(log, time.Now)(ok).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/v1/fuel-options?at=50.93812,6.95934&radius_m=5000", nil))
+	if line := buf.String(); !bytes.Contains(buf.Bytes(), []byte(`"path":"/v1/fuel-options"`)) || bytes.Contains(buf.Bytes(), []byte("50.9")) ||
+		bytes.Contains(buf.Bytes(), []byte("6.95")) || bytes.Contains(buf.Bytes(), []byte("radius")) {
+		t.Errorf("the request line: %s", line)
+	}
+}

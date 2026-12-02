@@ -146,11 +146,13 @@ where closed_at is null and geom is not null and kind = 'junction'
   and source_id = any($4::text[])
 order by geom <-> st_point($1::float8, $2::float8)::geography
 limit $5::int8`,
-		"api_junction_roads_lcl": `select u.ord::int, p.road, p.name, p.d
+		// The junction number (junction_no) the read did not carry before is
+		// read from the same point's row, as the named statement reads it.
+		"api_junction_roads_lcl": `select u.ord::int, p.road, p.name, p.d, p.junction_no
 from unnest($1::float8[], $2::float8[]) with ordinality as u(lon, lat, ord)
 cross join lateral (
-  select m.road, m.name, st_distance(m.geom::geometry(Point,4326)::geography, st_setsrid(st_makepoint(u.lon, u.lat), 4326)::geography) d
-  from (select t.road_number road, t.name, t.geom from tmc_locations t
+  select m.road, m.name, m.junction_no, st_distance(m.geom::geometry(Point,4326)::geography, st_setsrid(st_makepoint(u.lon, u.lat), 4326)::geography) d
+  from (select t.road_number road, t.name, t.geom, t.junction_no from tmc_locations t
         where t.cid = 58 and t.tabcd = 1 and t.road_number ~ '^A[1-9][0-9]{0,2}$') m
   where 'bast_lcl' = any($3::text[]) and m.geom is not null
     and st_dwithin(m.geom::geometry(Point,4326)::geography, st_setsrid(st_makepoint(u.lon, u.lat), 4326)::geography, 1500)

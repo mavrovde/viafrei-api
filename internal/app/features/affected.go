@@ -20,8 +20,10 @@ type Affected interface {
 // site's station board), from the transit families it may read and, when it
 // has the scope accessibility, the lift families; without it the lifts are
 // not counted and the answer is partial. It credits the lift families the
-// key may read, as the site's station board credits the station lifts
-// alone; a key that may read none is credited with what contributed.
+// key may read (whether a lift is out or none) and every family that
+// contributed: the realtime departures whose cancelled and late counts it
+// states, the alerts it counts and the stations it names, as the site's
+// station board credits the departures, the alerts and the lifts.
 func (s *Service) AffectedStations(ctx context.Context, key access.Record, limit int) ([]transit.Affected, Answer[struct{}], error) {
 	reg, gate, err := s.gate(ctx, key)
 	if err != nil {
@@ -50,7 +52,7 @@ func (s *Service) AffectedStations(ctx context.Context, key access.Record, limit
 	if err := gate.Check(contributed); err != nil {
 		return nil, Answer[struct{}]{}, err
 	}
-	fams, err := s.provenanceOf(ctx, credited, contributed)
+	fams, err := s.provenanceOf(ctx, append(slices.Clone(credited), contributed...), nil)
 	if err != nil {
 		return nil, Answer[struct{}]{}, err
 	}

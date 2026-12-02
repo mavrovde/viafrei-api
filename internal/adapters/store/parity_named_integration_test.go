@@ -199,6 +199,11 @@ func namedParity(t *testing.T, ctx context.Context, byName map[string]store.Name
 			t.Fatal(err)
 		}
 		defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+		// The plan settings a read starts with, so the plans compared and
+		// settled are the ones the reads run.
+		if _, err := tx.Exec(ctx, store.ReadSettings); err != nil {
+			t.Fatal(err)
+		}
 		if _, err := tx.Exec(ctx, "select set_config('viafrei_api.own_key', $1, true)", own); err != nil {
 			t.Fatal(err)
 		}
@@ -409,13 +414,22 @@ func TestFacilitiesAnswerAsTheirView(t *testing.T) {
 }
 
 // TestEveryStationShapeAnswersAsTheView: a station search of each shape,
-// from fixture stations, read beside the view statement (the parity hook).
+// from fixture stations, read beside the view statement (the parity hook),
+// on a private copy without the stored fold's index (droppedFold): the
+// pinned viafrei-database carries the stored fold, so only there does the
+// store take the statements that work each stop's fold out, the reads of
+// a database before it.
 func TestEveryStationShapeAnswersAsTheView(t *testing.T) {
-	everyStationShape(t, seeded(t))
+	st, _ := private(t, droppedFold)
+	everyStationShape(t, st)
+	if store.StopsFolded(st) {
+		t.Fatal("the stored fold taken without its index")
+	}
 }
 
 // TestEveryStationShapeAnswersAsTheViewOverTheStoredFold (mcp #210, #211,
-// #213): on a private copy that carries stops.search_fold and its index,
+// #213): on a private copy that carries stops.search_fold and its index
+// (0359, which the pinned release runs),
 // a station search of each shape and a station's EVA lookup read the twins
 // over the stored fold, each beside the view statement it twins (the
 // parity hook).
@@ -428,9 +442,6 @@ func TestEveryStationShapeAnswersAsTheViewOverTheStoredFold(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = conn.Close(context.WithoutCancel(ctx)) }()
-	if _, err := conn.Exec(ctx, storedFoldColumn+";\n"+storedFoldIndex); err != nil {
-		t.Fatal(err)
-	}
 	everyStationShape(t, st)
 	if !store.StopsFolded(st) {
 		t.Fatal("the stored fold not taken")

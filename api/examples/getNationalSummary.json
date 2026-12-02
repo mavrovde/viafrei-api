@@ -30,39 +30,53 @@
         {
           "key": "hazard",
           "count": 14,
-          "sourceFamily": "roads_alpha"
+          "sourceFamily": "roads_alpha",
+          "spaces": null,
+          "onMotorways": 14
         },
         {
           "key": "roadworks",
           "count": 2,
-          "sourceFamily": "roads_alpha"
+          "sourceFamily": "roads_alpha",
+          "spaces": null,
+          "onMotorways": 2
         }
       ],
       "states": [
         {
           "key": "03",
           "count": 1,
-          "sourceFamily": "roads_alpha"
+          "sourceFamily": "roads_alpha",
+          "spaces": null,
+          "onMotorways": null
         },
         {
           "key": "06",
           "count": 1,
-          "sourceFamily": "roads_alpha"
+          "sourceFamily": "roads_alpha",
+          "spaces": null,
+          "onMotorways": null
         },
         {
           "key": "07",
           "count": 1,
-          "sourceFamily": "roads_alpha"
+          "sourceFamily": "roads_alpha",
+          "spaces": null,
+          "onMotorways": null
         },
         {
           "key": "10",
           "count": 3,
-          "sourceFamily": "roads_alpha"
+          "sourceFamily": "roads_alpha",
+          "spaces": null,
+          "onMotorways": null
         },
         {
           "key": "14",
           "count": 1,
-          "sourceFamily": "roads_alpha"
+          "sourceFamily": "roads_alpha",
+          "spaces": null,
+          "onMotorways": null
         }
       ],
       "fuel": [
@@ -113,17 +127,23 @@
         {
           "key": "other",
           "count": 6,
-          "sourceFamily": "park_alpha"
+          "sourceFamily": "park_alpha",
+          "spaces": null,
+          "onMotorways": null
         },
         {
           "key": "park_and_ride",
           "count": 4,
-          "sourceFamily": "park_alpha"
+          "sourceFamily": "park_alpha",
+          "spaces": null,
+          "onMotorways": null
         },
         {
           "key": "rest_area",
           "count": 3,
-          "sourceFamily": "park_alpha"
+          "sourceFamily": "park_alpha",
+          "spaces": null,
+          "onMotorways": null
         }
       ],
       "facilities": [

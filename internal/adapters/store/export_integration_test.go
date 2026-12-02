@@ -265,12 +265,29 @@ var noPlatformRead = map[string]string{
 	"api_state_events_english":      "the platform names a Land's events in German only; the English names are the API's own (lang=en)",
 	"api_address_objects":           "the platform reads what is mapped at an address in its own two OpenStreetMap statements, not through a view; its rows are asserted on their own (TestAnAddressFoldsOneDoorAndNamesWhatIsMappedAtIt)",
 	"api_address_nearest_door":      "the platform reads what is mapped at an address in its own two OpenStreetMap statements, not through a view; its rows are asserted on their own (TestAnAddressFoldsOneDoorAndNamesWhatIsMappedAtIt)",
-	"api_feeding_holdings":          "the families' holdings viafrei-database 0.9.0 keeps (#169), absent from the parity database; its rows are asserted equal to api_feeding's on a copy that keeps them (TestTheHoldingsCreditAsTheRowsDo)",
+	"api_feeding_holdings":          "the platform reads each dataset's families from its rows, never from the holdings viafrei-database keeps (0363, #169); its rows are asserted equal to api_feeding's (TestTheHoldingsCreditAsTheRowsDo)",
 	"api_area_punctuality_previous": "the frozen view holds an area's current 30 minutes only, not the window before (#222 item 1); its rows are asserted on their own (TestAnAreasTripDelaysAreReadUnderThePublishedFamily: 3 observed, 1 late) and were read on prod against an independent count",
 	"api_parking_road_scope":        "the platform counts no road's parking scope; the count is the API's own (#319), its rows asserted equal to the road list's own over every page (TestARoadsParkingScopeCountsWhatTheListKeeps)",
 	"api_ops_statement_counters":    "the API's own read of the statement statistics of its own statements (#340); it answers no question, its rows are asserted equal to the statistics' own (TestTheStatementStatisticsAreTheDatabases)",
 	"api_ops_relation_sizes":        "the API's own read of the size of the relations its plans scan (#340); it answers no question, its rows are asserted on their own (TestTheStatementStatisticsAreTheDatabases)",
 	"api_location_land_area":        "the platform judges the Land and abroad from gazetteer points and an address scan; the Land areas' read is the API's own (#299), its rows asserted on their own (TestTheLandAndAbroadAreReadFromTheLandAreas)",
+	"api_affected_records":          "a read the site's pages added in this API (each affected station's register slug and name); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestAffectedStationsAreRankedByWhatAffectsThem)",
+	"api_catalogue_charging":        "a read the site's pages added in this API (the charging pages of the catalogue); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestChargingKeepsTheSourceRules, TestCatalogueStatesRoadsPlacesChargingRead)",
+	"api_catalogue_exits":           "a read the site's pages added in this API (the exit pages of the catalogue); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestExitsAreListedByTheirLastSeenDay)",
+	"api_catalogue_places":          "a read the site's pages added in this API (the place pages of the catalogue); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestPlacesComeLargestFirstAboveTheirFloor, TestPlacesKeepTheirRuleAndTheSourceRules)",
+	"api_catalogue_roads":           "a read the site's pages added in this API (the road pages of the catalogue); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestRoadsKeepTheirRuleAndTheSourceRules, TestTheRoadListChangesWithTheClockAlone)",
+	"api_catalogue_states_tick":     "a read the site's pages added in this API (the Land pages' tick of the catalogue); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestCatalogueStatesRoadsPlacesChargingRead)",
+	"api_catalogue_stations":        "a read the site's pages added in this API (the station pages of the catalogue); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestCatalogueStationsArePagedBySlug, TestStationsKeepTheSourceRules)",
+	"api_charging_slug_owner":       "a read the site's pages added in this API (the place record a charging page slug names); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestAChargingPageSlugNamesItsPlacesRecord)",
+	"api_motorway_summary":          "a read the site's pages added in this API (each motorway's summary row (counts, worst delay, ends)); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestMotorwaysCarryTheirEndsAndTheSummarysCounts)",
+	"api_now_jams_autobahn":         "a read the site's pages added in this API (Germany now's operator jams around the cities); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestNowReadsTheJamsAroundTheCities, TestJamsKeepTheSourceRules)",
+	"api_now_jams_police":           "a read the site's pages added in this API (Germany now's police jam messages around the cities); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestNowReadsTheJamsAroundTheCities, TestJamsKeepTheSourceRules)",
+	"api_now_junctions":             "a read the site's pages added in this API (Germany now's named junctions of the reports' motorways); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestNowReadsTheReportsInForce)",
+	"api_now_punctuality":           "a read the site's pages added in this API (Germany now's punctuality of every area); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestNowReadsThePunctualityOfEveryArea)",
+	"api_now_report_places":         "a read the site's pages added in this API (Germany now's nearest named junction of each report); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestNowReadsTheReportsInForce)",
+	"api_now_reports":               "a read the site's pages added in this API (Germany now's reports in force); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestNowReadsTheReportsInForce, TestNowReadsThePublishersMessagesInForce, TestReportsKeepTheSourceRules)",
+	"api_now_stations":              "a read the site's pages added in this API (Germany now's main stations' last half hour); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestNowReadsTheEightMainStations)",
+	"api_road_points":               "a read the site's pages added in this API (the motorway points a road's ends are read from); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestMotorwaysCarryTheirEndsAndTheSummarysCounts)",
 }
 
 // NoPlatformRead is why a named statement has no platform statement to
@@ -390,6 +407,11 @@ func replay(ctx context.Context, conn *pgx.Conn, c parityCheck, onMiss func(Pari
 		parityMu.Lock()
 		defer parityMu.Unlock()
 		parityMisses = append(parityMisses, m)
+	}
+	// The plan settings a read starts with, so both plans compared are
+	// ones a read can run.
+	if _, err := tx.Exec(ctx, ReadSettings); err != nil {
+		return err
 	}
 	if _, err := tx.Exec(ctx, "select set_config('viafrei_api.own_key', $1, true)", c.own); err != nil {
 		return err

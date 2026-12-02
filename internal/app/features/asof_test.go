@@ -42,7 +42,7 @@ func TestChargingAsOfIsTheLiveReports(t *testing.T) {
 		t.Errorf("answered live %v", m)
 	}
 	// The site read, one site with its live report.
-	a, err = service(&fake{sites: []energy.Site{live}}, nil).ChargingSite(context.Background(), k, "a", time.Hour)
+	a, err = service(&fake{sites: []energy.Site{live}}, nil).ChargingSite(context.Background(), k, "e2:a", time.Hour)
 	if m := marked(a.Families); err != nil || !m["e2"][0] || m["e1"][0] {
 		t.Errorf("the site: answered live %v, %v", m, err)
 	}

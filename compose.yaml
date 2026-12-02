@@ -45,7 +45,7 @@ services:
   # gives the API's read-only role its password. It runs on every start and
   # changes nothing on a database already at the head.
   db-migrate:
-    image: ghcr.io/mavrovde/viafrei-database:0.7.0@sha256:617c85fcb0acae7d1d6a4e52c469d1dcfd9e4646f369256cfc77bdea2c43f85a
+    image: ghcr.io/mavrovde/viafrei-database:0.10.0@sha256:085ee067f5b44a6f57defeace57f2aed9522bde8351826bc2f49ce848c0fdc24
     depends_on:
       db:
         condition: service_healthy
@@ -95,9 +95,13 @@ services:
   # platform's tables, once, with the release's psql:
   # a database whose contract already lists a place is left as it is
   # (`make reset` starts over). Not the source register: the migrations
-  # write that themselves. The image must equal db-migrate's.
+  # write that themselves. The image must equal db-migrate's. A database
+  # just seeded is then analyzed, as pgtest's is: the API's first reads plan
+  # with the statistics a served database has, not with the planner's
+  # defaults for tables it has never seen (with those, the near reads chose
+  # parallel plans the analyzed database never does).
   db-seed:
-    image: ghcr.io/mavrovde/viafrei-database:0.7.0@sha256:617c85fcb0acae7d1d6a4e52c469d1dcfd9e4646f369256cfc77bdea2c43f85a
+    image: ghcr.io/mavrovde/viafrei-database:0.10.0@sha256:085ee067f5b44a6f57defeace57f2aed9522bde8351826bc2f49ce848c0fdc24
     depends_on:
       db-migrate:
         condition: service_completed_successfully
@@ -119,6 +123,7 @@ services:
           [ -n "$$sum" ] || { echo "/seed/manifest.json names no checksum" >&2; exit 1; }
           { cat /baseseed/base_seed.sql; echo "select vf_test.contract_seed_begin('seed.sql');"; sed 's/^insert into contract\./insert into vf_seed./' /seed/seed.sql; echo "select vf_test.contract_seed_end();"; } |
             psql -X -q -1 -v ON_ERROR_STOP=1 "$$DATABASE_URL" > /dev/null
+          psql -X -q -v ON_ERROR_STOP=1 -c analyze "$$DATABASE_URL"
           echo "fixtures seeded: $$sum"
         fi
     read_only: true

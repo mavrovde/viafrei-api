@@ -85,7 +85,11 @@ func TestLiveCallsCountAsThePlatformCountsThem(t *testing.T) {
 		if i < 0 {
 			t.Fatalf("not listed: %+v", got)
 		}
-		if a := got[i]; a.Cancelled != 1 || a.Late != 0 || a.Alerts != 0 || a.LiftsOut != 0 || !slices.Equal(a.Families, []string{"delfi_static", "delfi_siri_et_zz"}) {
+		// The planted station has its EVA number, so DB's register holds it
+		// (the seed writes it there): it is named by its slug and credits
+		// the register's family.
+		if a := got[i]; a.Cancelled != 1 || a.Late != 0 || a.Alerts != 0 || a.LiftsOut != 0 || !slices.Equal(a.Families, []string{"delfi_static", "delfi_siri_et_zz", "db_stada"}) ||
+			a.Slug == nil || a.DisplayName == nil || *a.DisplayName != "Testbahnhof Live" {
 			t.Errorf("counted %+v", a)
 		}
 		// without the source's family nothing names it

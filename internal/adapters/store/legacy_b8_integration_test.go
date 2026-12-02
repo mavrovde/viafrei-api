@@ -34,9 +34,11 @@ union all
 select 'c', f.source_ref::text, ` + confirmationVersion + ` from fresh f
 union all
 select 'p', '', ` + referenceProbe
+	// carried on purpose, as api_sources: share-alike is the register's one
+	// predicate, set exactly with the offer.
 	legacyReads["api_provenance"] = `
 select s.source_ref, s.domain, p.display_name, s.attribution_text, l.licence_name, l.licence_url,
-       l.share_alike, s.share_alike_offer_url, ` + legacyTermsPage + `, p.website, s.stale_after_s, f.data_as_of, f.confirmed_at,
+       s.share_alike_offer_url is not null, s.share_alike_offer_url, ` + legacyTermsPage + `, p.website, s.stale_after_s, f.data_as_of, f.confirmed_at,
        ` + familyVersion + `,
        array(select n.note_kind from contract.source_note n
              where n.source_ref = s.source_ref and n.lang = $2::text order by n.note_kind, n.body),

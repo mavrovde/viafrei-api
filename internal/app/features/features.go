@@ -43,6 +43,9 @@ type Charging interface {
 	// ChargingInRadius counts the sites of the given families within q's
 	// radius of q's position, every filter of q dropped.
 	ChargingInRadius(ctx context.Context, q energy.Query, families []string) (int, error)
+	// ChargingSiteOfSlug is the id of the site a charging page slug names,
+	// the record its place's page stands for; "" when it names none.
+	ChargingSiteOfSlug(ctx context.Context, slug string) (string, error)
 }
 
 // Parking is the port to the parking store.
@@ -105,6 +108,8 @@ type Repositories struct {
 	States      States
 	TrainBoards TrainBoards
 	Bays        Bays
+	Pages       Pages
+	Now         Now
 }
 
 // PlannedWorks are the roads families of planned works an answer over a
@@ -140,6 +145,9 @@ type Settings struct {
 	PartDeadline time.Duration
 	// EndedRetention is how long an ended road situation still answers.
 	EndedRetention time.Duration
+	// MotorwaySummaryFresh is how old the motorway summary may be and still
+	// count the motorways' situations now (roads.motorway_summary_fresh).
+	MotorwaySummaryFresh time.Duration
 	// PlannedWorks are the roads families of planned works an answer over a
 	// window ahead reads, alone, by what it asks about.
 	PlannedWorks PlannedWorks
@@ -155,6 +163,9 @@ type Settings struct {
 	Disabled []string
 	// IsTimeout reports whether a repository error means the time ran out.
 	IsTimeout func(error) bool
+	// NowCadence is how often a tile of Germany now can change, and
+	// NowStale the age past which its transit figures are stale.
+	NowCadence, NowStale time.Duration
 	// ReadsAtOnce is the most reads one answer runs at the same time: no
 	// more than the admission permits one key may hold (RATE-016). 0 runs
 	// them all at once.

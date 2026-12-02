@@ -107,6 +107,7 @@ func (s *Store) ChargingPlaceRecords(ctx context.Context, q energy.PlaceRead, re
 			for _, p := range ps {
 				v.Points = append(v.Points, energy.PlacePoint(p))
 			}
+			v.Slug = slug
 			return v, err
 		})
 	})

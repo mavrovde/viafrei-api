@@ -146,6 +146,13 @@
             "format": "int64",
             "type": "integer"
           },
+          "displayName": {
+            "description": "The station's name in DB's station register, as travellers know it (Berlin Friedrichstraße), where the stop's own name may differ (S+U Friedrichstr. Bhf (Berlin)); null when the register holds no station of it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "distanceM": {
             "description": "Distance from at, in metres; null when the question named no position.",
             "format": "int64",
@@ -204,6 +211,13 @@
           "name": {
             "type": "string"
           },
+          "slug": {
+            "description": "The station's page slug in DB's station register (berlin-friedrichstrasse), the newest assigned; null for a stop the register holds no station of.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "sourceFamily": {
             "description": "The source family of the item; its attribution is in meta.attribution.",
             "type": "string"
@@ -221,6 +235,8 @@
           "late",
           "alerts",
           "liftsOut",
+          "slug",
+          "displayName",
           "id",
           "name",
           "location",
@@ -268,7 +284,13 @@
             ]
           },
           "level": {
-            "description": "The area's level: state (a Land) or district (a kreisfreie Stadt or Kreis). Open enumeration.",
+            "description": "The area's level: all (Germany, each trip counted once), land (a Land, code its two-digit key), city (a city, code its key) or kreis (a kreisfreie Stadt or Kreis, code its five-digit key). Open enumeration; treat an unknown value as an area of its own.",
+            "enum": [
+              "all",
+              "land",
+              "city",
+              "kreis"
+            ],
             "type": "string"
           },
           "medianDelayS": {
@@ -508,6 +530,147 @@
         ],
         "type": "object"
       },
+      "CatalogueData": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "description": "Places by population, the largest first; the Länder by their official key; exits by motorway number, then in road order (the junction number; a junction without one last); stations and roads by slug; charging sites in the charging site list's key order.",
+            "items": {
+              "$ref": "#/components/schemas/CatalogueEntry"
+            },
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "stations",
+              "places",
+              "charging",
+              "roads",
+              "states",
+              "exits"
+            ],
+            "type": "string"
+          },
+          "total": {
+            "description": "How many records of the kind there are, of the families the key may read.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "total",
+          "items"
+        ],
+        "type": "object"
+      },
+      "CatalogueEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "lastModified": {
+            "description": "When the record's data last changed; null when unknown. A charging site's is the day (midnight UTC) its data last changed.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "slug": {
+            "description": "The record's slug (for a Land's road: \u003cland\u003e/\u003croad\u003e, nw/l249; for a junction: \u003cmotorway\u003e/\u003cjunction\u003e).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "lastModified"
+        ],
+        "type": "object"
+      },
+      "CatalogueEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/CatalogueData"
+          },
+          "links": {
+            "$ref": "#/components/schemas/Links"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/CatalogueMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta",
+          "links"
+        ],
+        "type": "object"
+      },
+      "CatalogueMeta": {
+        "additionalProperties": false,
+        "properties": {
+          "asOf": {
+            "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly), and those whose live figures the answer carries (a departure's realtime source, a recorded train board, a charge point's fresh status); when none is live, of the families whose rows the answer lists, not of one that only names or places them (a district's gazetteer, the station register's name). A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "attribution": {
+            "description": "One entry per contributing source family; clients displaying the data must show its text.",
+            "items": {
+              "$ref": "#/components/schemas/Attribution"
+            },
+            "type": "array"
+          },
+          "freshness": {
+            "description": "One entry per contributing source family.",
+            "items": {
+              "$ref": "#/components/schemas/FreshnessEntry"
+            },
+            "type": "array"
+          },
+          "generatedAt": {
+            "description": "When the service produced this body.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "language": {
+            "description": "The language of the texts in data (BCP 47).",
+            "type": "string"
+          },
+          "notes": {
+            "$ref": "#/components/schemas/Notes"
+          },
+          "page": {
+            "$ref": "#/components/schemas/CursorPage"
+          },
+          "requestId": {
+            "description": "The request id, equal to the X-Request-Id header.",
+            "type": "string"
+          },
+          "warnings": {
+            "description": "Warnings about this answer; empty when there is none.",
+            "items": {
+              "$ref": "#/components/schemas/DataWarning"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "page",
+          "asOf",
+          "freshness",
+          "attribution",
+          "notes",
+          "warnings",
+          "requestId",
+          "generatedAt",
+          "language"
+        ],
+        "type": "object"
+      },
       "ChargePoint": {
         "additionalProperties": false,
         "properties": {
@@ -543,6 +706,13 @@
               "null"
             ]
           },
+          "connectors": {
+            "description": "The point's plugs as its source publishes them, each named in the answer's language, with the point's power and a count of 1; empty when none is published (never inferred from the power).",
+            "items": {
+              "$ref": "#/components/schemas/ChargingConnector"
+            },
+            "type": "array"
+          },
           "current": {
             "description": "The current delivered; null when not published.",
             "enum": [
@@ -572,7 +742,8 @@
           "id",
           "current",
           "maxPowerKw",
-          "availability"
+          "availability",
+          "connectors"
         ],
         "type": "object"
       },
@@ -1109,6 +1280,10 @@
             ],
             "type": "string"
           },
+          "address": {
+            "$ref": "#/components/schemas/ChargingAddress",
+            "description": "The site's postal address as its operator publishes it; each part null when not published."
+          },
           "chargePoints": {
             "items": {
               "$ref": "#/components/schemas/ChargePoint"
@@ -1142,6 +1317,13 @@
             "$ref": "#/components/schemas/ChargingPlace",
             "description": "Only with group=place: the place this item stands for. The item is then its first record, name is the place's label (its name and address, never a record id), and chargePoints are every record's points."
           },
+          "slug": {
+            "description": "The slug of the site's charging page (operator, town, street, and a key where two pages would share them): the page of its place, one source's records at one coordinate, which stands for the least of their ids. getChargingSite takes it as chargingId and answers that record. Filled for every key in group=place (the place's lead site); otherwise, on every other operation that returns a charging site (listChargingOptions, getChargingSite, listNearby, getPlaceOverview and the charger watch), only for a key with the scope site, since the slug is read for the site's pages alone, and null for every other key. null too when no page slug is assigned.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "sourceFamily": {
             "description": "The source family of the item; its attribution is in meta.attribution.",
             "type": "string"
@@ -1159,7 +1341,9 @@
           "access",
           "summary",
           "chargePoints",
-          "sourceFamily"
+          "sourceFamily",
+          "slug",
+          "address"
         ],
         "type": "object"
       },
@@ -2544,7 +2728,7 @@
             "$ref": "#/components/schemas/Position"
           },
           "droppedClosed": {
-            "description": "Stations open_now left out as reported closed.",
+            "description": "Stations open_now left out as reported closed; for a key with the scope site, by price, also those whose asked grade's newest price came with a closed report, never ranked among the cheapest.",
             "format": "int64",
             "type": "integer"
           },
@@ -2653,7 +2837,7 @@
             "type": "string"
           },
           "prices": {
-            "description": "The newest price per grade the station reported, by grade; empty when it reported none. Under sort=price, the asked grade's only.",
+            "description": "The newest price per grade the station reported, by grade; empty when it reported none, and for a key with the scope site when openingState is closed (the site shows a closed station no price). Under sort=price, the asked grade's only.",
             "items": {
               "$ref": "#/components/schemas/FuelPrice"
             },
@@ -2713,7 +2897,7 @@
             "type": "string"
           },
           "prices": {
-            "description": "Per grade, the newest price reported in the last 72 hours (the platform's held window), by grade; a grade with no price in it is left out, and current says whether a price is inside fuel.price_fresh.",
+            "description": "Per grade, the newest price reported in the last 72 hours (the platform's held window), by grade; a grade with no price in it is left out, and current says whether a price is inside fuel.price_fresh. For a key with the scope site, empty when openingState is closed: the site shows a closed station no price; every other key is shown its prices.",
             "items": {
               "$ref": "#/components/schemas/FuelPrice"
             },
@@ -2741,6 +2925,39 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/FuelStationData"
+          },
+          "links": {
+            "$ref": "#/components/schemas/Links"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/DataMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta",
+          "links"
+        ],
+        "type": "object"
+      },
+      "GermanyNowData": {
+        "additionalProperties": false,
+        "properties": {
+          "topics": {
+            "$ref": "#/components/schemas/NowTopics",
+            "description": "Each asked topic's part."
+          }
+        },
+        "required": [
+          "topics"
+        ],
+        "type": "object"
+      },
+      "GermanyNowEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/GermanyNowData"
           },
           "links": {
             "$ref": "#/components/schemas/Links"
@@ -3045,6 +3262,57 @@
         "required": [
           "modes",
           "lines"
+        ],
+        "type": "object"
+      },
+      "JamsTile": {
+        "additionalProperties": false,
+        "properties": {
+          "cadenceSeconds": {
+            "description": "How often the tile's figure can change, in seconds: the interval the site asks it again in.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "figures": {
+            "$ref": "#/components/schemas/NowJams",
+            "description": "Present when the outcome is ok."
+          },
+          "missingSources": {
+            "description": "The source families the tile asked that did not answer; the figures leave them out.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "outcome": {
+            "description": "ok: it has figures; empty: it was read and holds nothing to state (the site says so in words, never as 0); unavailable: its read failed; timeout: its read missed its deadline; withheld: the licence gate left nothing it may state. The other tiles answer either way.",
+            "enum": [
+              "ok",
+              "empty",
+              "unavailable",
+              "timeout",
+              "withheld"
+            ],
+            "type": "string"
+          },
+          "seen": {
+            "$ref": "#/components/schemas/NowSeen",
+            "description": "The newest figure behind the tile."
+          },
+          "sources": {
+            "description": "The source families the tile credits, in the order the site shows their lines; each has its attribution in meta.attribution, with the conditions its licence attaches.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "outcome",
+          "cadenceSeconds",
+          "seen",
+          "sources",
+          "missingSources"
         ],
         "type": "object"
       },
@@ -3613,6 +3881,13 @@
               "name": {
                 "type": "string"
               },
+              "number": {
+                "description": "Its number in the BASt Location Code List (A57 30 Köln-Ehrenfeld), credited to that list: stated where the list's points that name the junction lie on one motorway and give it one number; null for a junction of two motorways, one the list numbers nowhere near, or one from the gazetteer.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "road": {
                 "description": "The motorway it lies on; null for a junction off any motorway that can be named.",
                 "type": [
@@ -3627,6 +3902,7 @@
             "required": [
               "name",
               "road",
+              "number",
               "location",
               "distanceM",
               "from",
@@ -5456,6 +5732,58 @@
       "MotorwayRow": {
         "additionalProperties": false,
         "properties": {
+          "counts": {
+            "additionalProperties": false,
+            "description": "Its situations in force now by the four kinds the motorway summary counts (written once per Autobahn GmbH sweep); null when the summary is not current (older than the setting roads.motorway_summary_fresh, 30 minutes by default) or holds no row of it. The home's 'most affected' list ranks by closures + jams, then worstDelayS, then warnings, then roadworks.",
+            "properties": {
+              "closures": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "jams": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "roadworks": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "warnings": {
+                "format": "int64",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "closures",
+              "jams",
+              "warnings",
+              "roadworks"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "ends": {
+            "additionalProperties": false,
+            "description": "Its two end junctions by their register names, in the order of the road (the location code list's chains laid end to end, spurs not counted as ends); null when the register holds fewer than two named junctions of it or both ends carry one name.",
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "exits": {
             "description": "With road: its junctions in number order.",
             "items": {
@@ -5504,6 +5832,14 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "worstDelayS": {
+            "description": "The longest delay, in seconds, a jam on it states now (the summary's worst item); null when none states one or the summary is not current.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "required": [
@@ -5514,7 +5850,10 @@
           "junctions",
           "situations",
           "sourceFamily",
-          "lamp"
+          "lamp",
+          "counts",
+          "ends",
+          "worstDelayS"
         ],
         "type": "object"
       },
@@ -6088,6 +6427,737 @@
           "condition",
           "purpose"
         ],
+        "type": "object"
+      },
+      "NowArea": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "description": "A Land's two-digit key, a Kreis's five-digit key.",
+            "type": "string"
+          },
+          "late": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "description": "A city's name as the gazetteer spells it; null for a Land, which the site names.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "observed": {
+            "description": "Trips observed.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "seen": {
+            "additionalProperties": false,
+            "description": "A Land's newest observation; null for a city.",
+            "properties": {
+              "ageS": {
+                "description": "meta.generatedAt minus at, in whole seconds; null when at is.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "at": {
+                "description": "When the figure was last seen current (UTC); null when never.",
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "stale": {
+                "description": "True when ageS is above staleAfterS, or at is null: show the value with its age and the stale mark, never as current.",
+                "type": "boolean"
+              },
+              "staleAfterS": {
+                "description": "The age above which the figure is stale.",
+                "format": "int64",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "at",
+              "ageS",
+              "staleAfterS",
+              "stale"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "sharePct": {
+            "description": "Whole percent of the observed trips that were late.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "skipped": {
+            "description": "Trips with a cancelled stop.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "slug": {
+            "description": "A city's place page slug; null for a Land.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stops": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "typicalDelayMin": {
+            "description": "The median of each trip's worst delay, whole minutes; null when no trip carried a delay.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "untimed": {
+            "description": "Trips left out because their timetable gives every stop one time.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "withheld": {
+            "description": "Why the share is not shown; null when it is.",
+            "enum": [
+              "untimed",
+              "implausible",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "observed",
+          "late",
+          "sharePct",
+          "skipped",
+          "typicalDelayMin",
+          "stops",
+          "untimed",
+          "withheld",
+          "seen",
+          "slug"
+        ],
+        "type": "object"
+      },
+      "NowJam": {
+        "additionalProperties": false,
+        "properties": {
+          "alsoSourceFamilies": {
+            "description": "The other families that carry the same message, credited beside sourceFamily.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "city": {
+            "description": "The key of the city it is nearest to.",
+            "type": "string"
+          },
+          "delaySeconds": {
+            "description": "The road operator's delay for this jam, its own warning's or its twin's.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "direction": {
+            "description": "The direction the message's first line states.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "distanceM": {
+            "description": "From the city's point.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "jamType": {
+            "description": "The publisher's jam type. Open enumeration.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "origin": {
+            "description": "police: a police traffic message; autobahn: a road operator jam warning no police message tells.",
+            "enum": [
+              "police",
+              "autobahn"
+            ],
+            "type": "string"
+          },
+          "queueKm": {
+            "description": "The queue the message states, in kilometres; null when it states none.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "roads": {
+            "description": "The motorway or federal road numbers the message opens with; the warning's road.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "since": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceFamily": {
+            "type": "string"
+          },
+          "text": {
+            "description": "The police message as published; null for a road operator warning.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "where": {
+            "description": "Where, in the publisher's own words: the message's lines joined, or the warning's title and second line.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "city",
+          "origin",
+          "sourceFamily",
+          "alsoSourceFamilies",
+          "roads",
+          "where",
+          "text",
+          "since",
+          "distanceM",
+          "direction",
+          "queueKm",
+          "delaySeconds",
+          "jamType"
+        ],
+        "type": "object"
+      },
+      "NowJamCity": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "description": "The jams reported within the radius of the city's point: one jam can count in two cities.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "key": {
+            "description": "berlin, hamburg, muenchen, koeln, frankfurt, duesseldorf, stuttgart, leipzig, dortmund, essen.",
+            "type": "string"
+          },
+          "placeId": {
+            "description": "The city's place, whose page its name links to; null when the gazetteer holds none or its terms do not give it to the key.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "placeId",
+          "count"
+        ],
+        "type": "object"
+      },
+      "NowJams": {
+        "additionalProperties": false,
+        "properties": {
+          "cities": {
+            "description": "The ten largest cities, by population.",
+            "items": {
+              "$ref": "#/components/schemas/NowJamCity"
+            },
+            "type": "array"
+          },
+          "current": {
+            "description": "The nationwide police source was checked inside its window; false is never an all-clear, and then cities and longest are empty.",
+            "type": "boolean"
+          },
+          "longest": {
+            "description": "The longest jams, each once under its nearest city: the longest queue first, then the longer delay, then the nearer.",
+            "items": {
+              "$ref": "#/components/schemas/NowJam"
+            },
+            "type": "array"
+          },
+          "radiusKm": {
+            "format": "double",
+            "type": "number"
+          },
+          "rvwd": {
+            "description": "True when the Baden-Württemberg police source was asked: its note rides with its line.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "current",
+          "radiusKm",
+          "rvwd",
+          "cities",
+          "longest"
+        ],
+        "type": "object"
+      },
+      "NowMainStation": {
+        "additionalProperties": false,
+        "properties": {
+          "dhid": {
+            "type": "string"
+          },
+          "late": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "observed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "sharePct": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "skipped": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "slug": {
+            "description": "The station page's slug on the site; null when the station has no page.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stopsKnown": {
+            "description": "Timetable stops the station resolves to; 0: the timetable holds none of its ids.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "typicalDelayMin": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "untimed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "withheld": {
+            "enum": [
+              "untimed",
+              "implausible",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "dhid",
+          "name",
+          "observed",
+          "late",
+          "sharePct",
+          "skipped",
+          "typicalDelayMin",
+          "untimed",
+          "stopsKnown",
+          "withheld",
+          "slug"
+        ],
+        "type": "object"
+      },
+      "NowPlace": {
+        "additionalProperties": false,
+        "properties": {
+          "exitSlugs": {
+            "description": "One per named end of the place, in the order its text names them (section: each end; note and junction: the one junction): the motorway exit page's path segment, null when no junction of that name on the road has one. Empty when the location-code list is not among the key's families.",
+            "items": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "type": "array"
+          },
+          "kind": {
+            "description": "section: the stretch the publisher names (text); note: the publisher's second line (text); junction: the nearest named junction of the road (name, metres); none: no place, and why.",
+            "enum": [
+              "section",
+              "note",
+              "junction",
+              "none"
+            ],
+            "type": "string"
+          },
+          "metres": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "why": {
+            "description": "For kind none: the publisher sent no point; no named junction is near; the lookup failed; no gazetteer is loaded; the publisher's licence does not let a junction name stand beside its report.",
+            "enum": [
+              "no_coordinates",
+              "no_place_nearby",
+              "lookup_unavailable",
+              "gazetteer_not_loaded",
+              "gazetteer_not_attributable",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "text",
+          "name",
+          "metres",
+          "why",
+          "exitSlugs"
+        ],
+        "type": "object"
+      },
+      "NowPunctuality": {
+        "additionalProperties": false,
+        "properties": {
+          "cities": {
+            "description": "The three kreisfreie Städte with the most observed trips.",
+            "items": {
+              "$ref": "#/components/schemas/NowArea"
+            },
+            "type": "array"
+          },
+          "lands": {
+            "description": "All sixteen Länder in key order, one with nothing reported included with zeros.",
+            "items": {
+              "$ref": "#/components/schemas/NowArea"
+            },
+            "type": "array"
+          },
+          "reporting": {
+            "description": "Länder that reported a trip.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "stops": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "trips": {
+            "description": "Distinct trips observed nationwide (a trip crossing a border once); null when unknown, never a sum of the Länder.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "windowMinutes": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "windowMinutes",
+          "reporting",
+          "trips",
+          "stops",
+          "lands",
+          "cities"
+        ],
+        "type": "object"
+      },
+      "NowReport": {
+        "additionalProperties": false,
+        "properties": {
+          "alsoSourceFamilies": {
+            "description": "The other families that publish the same event, credited beside sourceFamily.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "delaySeconds": {
+            "description": "The delay the publisher states, in seconds; null when none.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "direction": {
+            "additionalProperties": false,
+            "description": "The direction the publisher states; null when none.",
+            "properties": {
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "from",
+              "to"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "The situation kind: closure, accident, jam, roadworks, restriction, warning, other. Open enumeration.",
+            "type": "string"
+          },
+          "location": {
+            "additionalProperties": false,
+            "description": "Where it is; null when the publisher sends no point.",
+            "properties": {
+              "lat": {
+                "description": "Latitude in decimal degrees.",
+                "format": "double",
+                "maximum": 90,
+                "minimum": -90,
+                "type": "number"
+              },
+              "lon": {
+                "description": "Longitude in decimal degrees.",
+                "format": "double",
+                "maximum": 180,
+                "minimum": -180,
+                "type": "number"
+              }
+            },
+            "required": [
+              "lat",
+              "lon"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "place": {
+            "$ref": "#/components/schemas/NowPlace"
+          },
+          "rank": {
+            "description": "Its place in the ranking, 1 first.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "road": {
+            "examples": [
+              "A9"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "seen": {
+            "$ref": "#/components/schemas/NowSeen",
+            "description": "When the report was last seen current: the freshness of the claim, not of the event."
+          },
+          "since": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceFamily": {
+            "type": "string"
+          },
+          "until": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "what": {
+            "description": "What is happening, in the publisher's words with its internal references taken out; null when the title says nothing beyond the road.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "whatVerbatim": {
+            "description": "The publisher's title exactly as it arrived.",
+            "type": "string"
+          },
+          "whereRaw": {
+            "description": "Where, in the publisher's raw words (its extent or referents); null when none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "rank",
+          "kind",
+          "what",
+          "whatVerbatim",
+          "road",
+          "place",
+          "direction",
+          "whereRaw",
+          "since",
+          "until",
+          "delaySeconds",
+          "seen",
+          "sourceFamily",
+          "alsoSourceFamilies",
+          "location"
+        ],
+        "type": "object"
+      },
+      "NowReports": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "description": "The ranked reports, at most ten, at most two per road.",
+            "items": {
+              "$ref": "#/components/schemas/NowReport"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "NowSeen": {
+        "additionalProperties": false,
+        "properties": {
+          "ageS": {
+            "description": "meta.generatedAt minus at, in whole seconds; null when at is.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "at": {
+            "description": "When the figure was last seen current (UTC); null when never.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "stale": {
+            "description": "True when ageS is above staleAfterS, or at is null: show the value with its age and the stale mark, never as current.",
+            "type": "boolean"
+          },
+          "staleAfterS": {
+            "description": "The age above which the figure is stale.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "at",
+          "ageS",
+          "staleAfterS",
+          "stale"
+        ],
+        "type": "object"
+      },
+      "NowStations": {
+        "additionalProperties": false,
+        "properties": {
+          "reporting": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "stations": {
+            "description": "All eight, by the cities' population.",
+            "items": {
+              "$ref": "#/components/schemas/NowMainStation"
+            },
+            "type": "array"
+          },
+          "windowMinutes": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "windowMinutes",
+          "reporting",
+          "stations"
+        ],
+        "type": "object"
+      },
+      "NowTopics": {
+        "additionalProperties": false,
+        "properties": {
+          "jams": {
+            "$ref": "#/components/schemas/JamsTile"
+          },
+          "punctuality": {
+            "$ref": "#/components/schemas/PunctualityTile"
+          },
+          "reports": {
+            "$ref": "#/components/schemas/ReportsTile"
+          },
+          "station": {
+            "$ref": "#/components/schemas/StationTile"
+          }
+        },
         "type": "object"
       },
       "OSMCarPark": {
@@ -8744,6 +9814,57 @@
         ],
         "type": "object"
       },
+      "PunctualityTile": {
+        "additionalProperties": false,
+        "properties": {
+          "cadenceSeconds": {
+            "description": "How often the tile's figure can change, in seconds: the interval the site asks it again in.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "figures": {
+            "$ref": "#/components/schemas/NowPunctuality",
+            "description": "Present when the outcome is ok."
+          },
+          "missingSources": {
+            "description": "The source families the tile asked that did not answer; the figures leave them out.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "outcome": {
+            "description": "ok: it has figures; empty: it was read and holds nothing to state (the site says so in words, never as 0); unavailable: its read failed; timeout: its read missed its deadline; withheld: the licence gate left nothing it may state. The other tiles answer either way.",
+            "enum": [
+              "ok",
+              "empty",
+              "unavailable",
+              "timeout",
+              "withheld"
+            ],
+            "type": "string"
+          },
+          "seen": {
+            "$ref": "#/components/schemas/NowSeen",
+            "description": "The newest figure behind the tile."
+          },
+          "sources": {
+            "description": "The source families the tile credits, in the order the site shows their lines; each has its attribution in meta.attribution, with the conditions its licence attaches.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "outcome",
+          "cadenceSeconds",
+          "seen",
+          "sources",
+          "missingSources"
+        ],
+        "type": "object"
+      },
       "ReadinessBody": {
         "additionalProperties": false,
         "properties": {
@@ -8892,6 +10013,57 @@
         "required": [
           "source",
           "subject"
+        ],
+        "type": "object"
+      },
+      "ReportsTile": {
+        "additionalProperties": false,
+        "properties": {
+          "cadenceSeconds": {
+            "description": "How often the tile's figure can change, in seconds: the interval the site asks it again in.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "figures": {
+            "$ref": "#/components/schemas/NowReports",
+            "description": "Present when the outcome is ok."
+          },
+          "missingSources": {
+            "description": "The source families the tile asked that did not answer; the figures leave them out.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "outcome": {
+            "description": "ok: it has figures; empty: it was read and holds nothing to state (the site says so in words, never as 0); unavailable: its read failed; timeout: its read missed its deadline; withheld: the licence gate left nothing it may state. The other tiles answer either way.",
+            "enum": [
+              "ok",
+              "empty",
+              "unavailable",
+              "timeout",
+              "withheld"
+            ],
+            "type": "string"
+          },
+          "seen": {
+            "$ref": "#/components/schemas/NowSeen",
+            "description": "The newest figure behind the tile."
+          },
+          "sources": {
+            "description": "The source families the tile credits, in the order the site shows their lines; each has its attribution in meta.attribution, with the conditions its licence attaches.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "outcome",
+          "cadenceSeconds",
+          "seen",
+          "sources",
+          "missingSources"
         ],
         "type": "object"
       },
@@ -11070,6 +12242,11 @@
             },
             "type": "array"
           },
+          "minDurationH": {
+            "description": "The least duration asked for, in hours; absent when none was.",
+            "format": "int64",
+            "type": "integer"
+          },
           "minSeverity": {
             "type": "string"
           },
@@ -11593,6 +12770,57 @@
         ],
         "type": "object"
       },
+      "StationTile": {
+        "additionalProperties": false,
+        "properties": {
+          "cadenceSeconds": {
+            "description": "How often the tile's figure can change, in seconds: the interval the site asks it again in.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "figures": {
+            "$ref": "#/components/schemas/NowStations",
+            "description": "Present when the outcome is ok."
+          },
+          "missingSources": {
+            "description": "The source families the tile asked that did not answer; the figures leave them out.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "outcome": {
+            "description": "ok: it has figures; empty: it was read and holds nothing to state (the site says so in words, never as 0); unavailable: its read failed; timeout: its read missed its deadline; withheld: the licence gate left nothing it may state. The other tiles answer either way.",
+            "enum": [
+              "ok",
+              "empty",
+              "unavailable",
+              "timeout",
+              "withheld"
+            ],
+            "type": "string"
+          },
+          "seen": {
+            "$ref": "#/components/schemas/NowSeen",
+            "description": "The newest figure behind the tile."
+          },
+          "sources": {
+            "description": "The source families the tile credits, in the order the site shows their lines; each has its attribution in meta.attribution, with the conditions its licence attaches.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "outcome",
+          "cadenceSeconds",
+          "seen",
+          "sources",
+          "missingSources"
+        ],
+        "type": "object"
+      },
       "StationsEnvelope": {
         "additionalProperties": false,
         "properties": {
@@ -11915,14 +13143,32 @@
             "description": "What is counted: a situation kind, a Land's two-digit key, a parking kind, a warning level.",
             "type": "string"
           },
+          "onMotorways": {
+            "description": "Situation rows only: how many of the counted situations lie on a motorway (Bundesautobahn); null on every other row.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "sourceFamily": {
             "type": "string"
+          },
+          "spaces": {
+            "description": "Parking rows only: the spaces of the counted sites as the source publishes them (lorry spaces for truck_parking, all spaces for the other kinds); null when the source states no capacity, and on every other row.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "required": [
           "key",
           "count",
-          "sourceFamily"
+          "sourceFamily",
+          "spaces",
+          "onMotorways"
         ],
         "type": "object"
       },
@@ -13582,7 +14828,7 @@
     },
     "/v1/affected-stations": {
       "get": {
-        "description": "The stations ranked by what affects them now (the site's station board): departures of the next 60 minutes cancelled first, then late ones, then service alerts in force, then lifts and escalators out of service; a station with none is not listed. Needs the scope transit.",
+        "description": "The stations ranked by what affects them now (the site's station board): departures of the next 60 minutes cancelled first, then late ones, then service alerts in force, then lifts and escalators out of service; a station with none is not listed. Each names its page slug and register name where DB's station register holds it. The answer credits the realtime departures whose counts it states, the alerts it counts, the station families and the lift families the key may read. Needs the scope transit.",
         "operationId": "listAffectedStations",
         "parameters": [
           {
@@ -13638,7 +14884,9 @@
                           "cancelled": 0,
                           "late": 0,
                           "alerts": 0,
-                          "liftsOut": 1
+                          "liftsOut": 1,
+                          "slug": null,
+                          "displayName": null
                         },
                         {
                           "id": "1:de:15002:0",
@@ -13657,7 +14905,9 @@
                           "cancelled": 0,
                           "late": 0,
                           "alerts": 0,
-                          "liftsOut": 1
+                          "liftsOut": 1,
+                          "slug": null,
+                          "displayName": null
                         }
                       ],
                       "meta": {
@@ -13666,6 +14916,14 @@
                         "language": "en",
                         "asOf": "2026-03-29T23:52:30Z",
                         "freshness": [
+                          {
+                            "family": "delfi_static",
+                            "dataAsOf": "2026-03-29T12:00:00Z",
+                            "ageS": 43200,
+                            "staleAfterS": 259200,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T12:00:00Z"
+                          },
                           {
                             "family": "openstation_siri_fm",
                             "dataAsOf": "2026-03-29T23:52:30Z",
@@ -13676,6 +14934,18 @@
                           }
                         ],
                         "attribution": [
+                          {
+                            "family": "delfi_static",
+                            "domain": "transit",
+                            "publisher": "Fahrplandaten: DELFI e.V., CC BY 4.0, bearbeitet",
+                            "text": "Fahrplandaten: DELFI e.V., CC BY 4.0, bearbeitet",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://www.opendata-oepnv.de",
+                            "sourceUrl": "https://www.opendata-oepnv.de"
+                          },
                           {
                             "family": "openstation_siri_fm",
                             "domain": "accessibility",
@@ -13896,6 +15166,350 @@
         "x-required-scope": "transit"
       }
     },
+    "/v1/catalogue/{kind}": {
+      "get": {
+        "description": "Every reference record of a kind by its slug, with how many there are and when each one's data last changed: what a client lists, links or counts. stations: the station register's open stations that have a slug; places: the Gemeinden of at least min_population people (default 10,000) that have a slug, the 3,000 largest; charging: the charging sites of the charging site list, a site once; roads: the federal and Land roads with a situation in force, or one ended in the last seven days; states: the sixteen Länder; exits: the named junctions of the location-code list, read live, that have a parking facility (a rest area, lorry park, park and ride or car park of a permitted family whose licence is not share-alike; never a bicycle or sharing site), or a current closure or roadworks site: one placed at the junction in the road operator's closing reading of today or yesterday (Europe/Berlin), begun (never a jam, never a site announced for later); a motorway crossing or fork of several motorways is one junction, at its lowest-numbered motorway; its lastModified is the newest stated start of those sites. Items come in the order data.items states. Needs the scope site, and each kind its own scope: stations transit, places places, charging energy, roads, states and exits roads (an exit's facilities count with the scope parking too).",
+        "operationId": "listCatalogue",
+        "parameters": [
+          {
+            "description": "The kind of record: stations, places (Gemeinden), charging (charging sites), roads (federal and Land roads), states (the sixteen Länder), exits (motorway junctions, a1/exit-145-holz).",
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "description": "The kind of record: stations, places (Gemeinden), charging (charging sites), roads (federal and Land roads), states (the sixteen Länder), exits (motorway junctions, a1/exit-145-holz).",
+              "enum": [
+                "stations",
+                "places",
+                "charging",
+                "roads",
+                "states",
+                "exits"
+              ],
+              "examples": [
+                "stations"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Most records; default 1000.",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "description": "Most records; default 1000.",
+              "format": "int64",
+              "maximum": 50000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The meta.page.nextCursor of the page before; omit for the first page.",
+            "explode": false,
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "description": "The meta.page.nextCursor of the page before; omit for the first page.",
+              "pattern": "^[0-9]{1,7}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Places only: the Gemeinden of at least this many people, the 3,000 largest of them; default 10000 (the site's place index). Another kind refuses it with 400.",
+            "explode": false,
+            "in": "query",
+            "name": "min_population",
+            "schema": {
+              "description": "Places only: the Gemeinden of at least this many people, the 3,000 largest of them; default 10000 (the site's place index). Another kind refuses it with 400.",
+              "format": "int64",
+              "maximum": 10000000,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "example": "en",
+            "in": "query",
+            "name": "lang",
+            "schema": {
+              "enum": [
+                "de",
+                "en"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "example": {
+                    "summary": "The site's place pages, the largest Gemeinden of the gazetteer",
+                    "value": {
+                      "data": {
+                        "kind": "places",
+                        "total": 10,
+                        "items": [
+                          {
+                            "slug": "berlin",
+                            "lastModified": null
+                          },
+                          {
+                            "slug": "hamburg",
+                            "lastModified": null
+                          },
+                          {
+                            "slug": "muenchen",
+                            "lastModified": null
+                          }
+                        ]
+                      },
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "en",
+                        "asOf": null,
+                        "freshness": [
+                          {
+                            "family": "bkg_gvisys",
+                            "dataAsOf": null,
+                            "ageS": null,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": null
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "bkg_gvisys",
+                            "domain": "places",
+                            "publisher": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+                            "text": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+                            "licence": "dl-de/by-2-0",
+                            "licenceUrl": "https://licences.example/dl-de-by-2-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                          }
+                        ],
+                        "notes": {
+                          "condition": [],
+                          "purpose": []
+                        },
+                        "warnings": [
+                          {
+                            "code": "partial",
+                            "detail": "A source family that could answer was withheld under the key's licence terms."
+                          }
+                        ],
+                        "page": {
+                          "limit": 3,
+                          "hasMore": true,
+                          "nextCursor": "3"
+                        }
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/catalogue/places"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogueEnvelope"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Age": {
+                "$ref": "#/components/headers/Age"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: If-None-Match names the answer's current ETag. Counts against the quota like any answer.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No key, or a key that is invalid, expired or revoked.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The key's plan lacks the operation's scope (scope-denied), or no source family that could answer is permitted to it (source-not-permitted, or terms-not-accepted when only the acceptance of terms is missing).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The operation is switched off on this instance (feature-disabled).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Refused by the key's rate (rate-limited), its quota (quota-exceeded) or the admission under load (overloaded; 503 when admission.shed_status says so).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "description": "Whole seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Storage did not answer in time (deadline-exhausted) or is unavailable (upstream-unavailable), or the admission refused the request under load (overloaded, when admission.shed_status is 503); retryable, with Retry-After. While storage cannot answer, a stored answer of the same request read no longer than the stale allowance of its domain (cache.stale_if_error) ago is sent instead, as a 200 with the served_stale warning and its Age.",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerKey": []
+          },
+          {
+            "headerKey": []
+          }
+        ],
+        "summary": "The reference records of one kind",
+        "tags": [
+          "meta"
+        ],
+        "x-attribution": "Each entry is a page the key's families answer; every family the list is read from is listed in meta.attribution with its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "curl",
+            "source": "curl -sS \"https://api.viafrei.de/v1/catalogue/places?limit=3\" \\\n  -H \"Authorization: Bearer $VIAFREI_API_KEY\""
+          }
+        ],
+        "x-example-request": "/v1/catalogue/places?limit=3",
+        "x-required-scope": "site"
+      }
+    },
     "/v1/charging-options": {
       "get": {
         "description": "Charging sites within the radius of a position, nearest first, then by id, each with its points and their last reported availability. Needs the scope energy.",
@@ -14100,7 +15714,8 @@
                               "availability": {
                                 "state": "available",
                                 "observedAt": "2026-03-29T23:55:00Z"
-                              }
+                              },
+                              "connectors": []
                             },
                             {
                               "id": "DE*SYN*E000011",
@@ -14109,7 +15724,8 @@
                               "availability": {
                                 "state": "occupied",
                                 "observedAt": "2026-03-29T23:48:00Z"
-                              }
+                              },
+                              "connectors": []
                             },
                             {
                               "id": "DE*SYN*E000012",
@@ -14118,10 +15734,18 @@
                               "availability": {
                                 "state": "stale",
                                 "observedAt": "2026-03-29T03:28:20Z"
-                              }
+                              },
+                              "connectors": []
                             }
                           ],
-                          "sourceFamily": "afir_alpha"
+                          "sourceFamily": "afir_alpha",
+                          "slug": null,
+                          "address": {
+                            "street": null,
+                            "number": null,
+                            "postcode": null,
+                            "city": null
+                          }
                         },
                         {
                           "id": "afir_alpha:cs-01-0002",
@@ -14146,13 +15770,15 @@
                               "availability": {
                                 "state": "available",
                                 "observedAt": "2026-03-29T23:52:00Z"
-                              }
+                              },
+                              "connectors": []
                             },
                             {
                               "id": "DE*SYN*E000021",
                               "current": "ac",
                               "maxPowerKw": 22,
-                              "availability": null
+                              "availability": null,
+                              "connectors": []
                             },
                             {
                               "id": "DE*SYN*E000022",
@@ -14161,7 +15787,8 @@
                               "availability": {
                                 "state": "stale",
                                 "observedAt": "2026-03-29T18:49:58Z"
-                              }
+                              },
+                              "connectors": []
                             },
                             {
                               "id": "DE*SYN*E000023",
@@ -14170,10 +15797,18 @@
                               "availability": {
                                 "state": "stale",
                                 "observedAt": "2026-03-29T07:19:35Z"
-                              }
+                              },
+                              "connectors": []
                             }
                           ],
-                          "sourceFamily": "afir_alpha"
+                          "sourceFamily": "afir_alpha",
+                          "slug": null,
+                          "address": {
+                            "street": null,
+                            "number": null,
+                            "postcode": null,
+                            "city": null
+                          }
                         }
                       ],
                       "meta": {
@@ -14430,18 +16065,18 @@
     },
     "/v1/charging-options/{chargingId}": {
       "get": {
-        "description": "One charging site by its id with its points and their last reported availability (the site's own page). distanceM is 0. A withdrawn site, or one of a source family the key may not read, is not found. Needs the scope energy.",
+        "description": "One charging site by its id or its page's slug with its points, their plugs and their last reported availability, its address and, for a key with the scope site, its page's slug (the site's own page; null for any other key). distanceM is 0. A withdrawn site, or one of a source family the key may not read, is not found. Needs the scope energy.",
         "operationId": "getChargingSite",
         "parameters": [
           {
-            "description": "A charging site's id, as listChargingOptions answers it.",
+            "description": "A charging site's id, as listChargingOptions answers it, or its page's slug (ChargingSite.slug: operator, town and street, with a key where two pages would share them). A slug answers the site its place's page stands for, with that page's slug: another slug for it (a renamed operator or street, read by the key it ends with, or another record of its place) answers the site with its current slug. A slug no site carries is not found.",
             "in": "path",
             "name": "chargingId",
             "required": true,
             "schema": {
-              "description": "A charging site's id, as listChargingOptions answers it.",
+              "description": "A charging site's id, as listChargingOptions answers it, or its page's slug (ChargingSite.slug: operator, town and street, with a key where two pages would share them). A slug answers the site its place's page stands for, with that page's slug: another slug for it (a renamed operator or street, read by the key it ends with, or another record of its place) answers the site with its current slug. A slug no site carries is not found.",
               "examples": [
-                "cs-000001"
+                "afir_alpha:cs-01-0002"
               ],
               "maxLength": 200,
               "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F]+$",
@@ -14493,13 +16128,15 @@
                             "availability": {
                               "state": "available",
                               "observedAt": "2026-03-29T23:52:00Z"
-                            }
+                            },
+                            "connectors": []
                           },
                           {
                             "id": "DE*SYN*E000021",
                             "current": "ac",
                             "maxPowerKw": 22,
-                            "availability": null
+                            "availability": null,
+                            "connectors": []
                           },
                           {
                             "id": "DE*SYN*E000022",
@@ -14508,7 +16145,8 @@
                             "availability": {
                               "state": "stale",
                               "observedAt": "2026-03-29T18:49:58Z"
-                            }
+                            },
+                            "connectors": []
                           },
                           {
                             "id": "DE*SYN*E000023",
@@ -14517,10 +16155,18 @@
                             "availability": {
                               "state": "stale",
                               "observedAt": "2026-03-29T07:19:35Z"
-                            }
+                            },
+                            "connectors": []
                           }
                         ],
-                        "sourceFamily": "afir_alpha"
+                        "sourceFamily": "afir_alpha",
+                        "slug": null,
+                        "address": {
+                          "street": null,
+                          "number": null,
+                          "postcode": null,
+                          "city": null
+                        }
                       },
                       "meta": {
                         "requestId": "example-request-0001",
@@ -14865,15 +16511,15 @@
                         "requestId": "example-request-0001",
                         "generatedAt": "2026-03-30T00:00:00Z",
                         "language": "en",
-                        "asOf": null,
+                        "asOf": "2026-10-22T00:00:00Z",
                         "freshness": [
                           {
                             "family": "viafrei_rules",
-                            "dataAsOf": null,
-                            "ageS": null,
+                            "dataAsOf": "2026-10-22T00:00:00Z",
+                            "ageS": 0,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": "2026-10-22T00:00:00Z"
                           }
                         ],
                         "attribution": [
@@ -15213,14 +16859,14 @@
             }
           },
           {
-            "description": "Most stations to return (1 to 10, the provider's terms cap a consumer list at 10; a client clamps a larger wish to 10); default 5.",
+            "description": "Most stations to return; default 5. A key without the scope site may ask 1 to 10 (the provider's terms cap a consumer list at 10): above 10 is a 400 naming query.limit. A key with the scope site may ask up to 25, within a radius of at most 10000 when above 10, a bounded number of such areas a minute (429 beyond).",
             "explode": false,
             "in": "query",
             "name": "limit",
             "schema": {
-              "description": "Most stations to return (1 to 10, the provider's terms cap a consumer list at 10; a client clamps a larger wish to 10); default 5.",
+              "description": "Most stations to return; default 5. A key without the scope site may ask 1 to 10 (the provider's terms cap a consumer list at 10): above 10 is a 400 naming query.limit. A key with the scope site may ask up to 25, within a radius of at most 10000 when above 10, a bounded number of such areas a minute (429 beyond).",
               "format": "int64",
-              "maximum": 10,
+              "maximum": 25,
               "minimum": 1,
               "type": "integer"
             }
@@ -15308,12 +16954,7 @@
                             "For consumer information only (synthetic)."
                           ]
                         },
-                        "warnings": [
-                          {
-                            "code": "partial",
-                            "detail": "A source family that could answer was withheld under the key's licence terms."
-                          }
-                        ],
+                        "warnings": [],
                         "page": {
                           "limit": 2,
                           "hasMore": false
@@ -15347,43 +16988,16 @@
             },
             "description": "OK",
             "headers": {
-              "Age": {
-                "$ref": "#/components/headers/Age"
-              },
               "Cache-Control": {
-                "$ref": "#/components/headers/Cache-Control"
-              },
-              "ETag": {
-                "$ref": "#/components/headers/ETag"
-              },
-              "Last-Modified": {
-                "$ref": "#/components/headers/Last-Modified"
+                "schema": {
+                  "type": "string"
+                }
               },
               "RateLimit": {
                 "$ref": "#/components/headers/RateLimit"
               },
               "RateLimit-Policy": {
                 "$ref": "#/components/headers/RateLimit-Policy"
-              },
-              "Vary": {
-                "$ref": "#/components/headers/Vary"
-              }
-            }
-          },
-          "304": {
-            "description": "Not modified: If-None-Match names the answer's current ETag. Counts against the quota like any answer.",
-            "headers": {
-              "Cache-Control": {
-                "$ref": "#/components/headers/Cache-Control"
-              },
-              "ETag": {
-                "$ref": "#/components/headers/ETag"
-              },
-              "Last-Modified": {
-                "$ref": "#/components/headers/Last-Modified"
-              },
-              "Vary": {
-                "$ref": "#/components/headers/Vary"
               }
             }
           },
@@ -15664,43 +17278,16 @@
             },
             "description": "OK",
             "headers": {
-              "Age": {
-                "$ref": "#/components/headers/Age"
-              },
               "Cache-Control": {
-                "$ref": "#/components/headers/Cache-Control"
-              },
-              "ETag": {
-                "$ref": "#/components/headers/ETag"
-              },
-              "Last-Modified": {
-                "$ref": "#/components/headers/Last-Modified"
+                "schema": {
+                  "type": "string"
+                }
               },
               "RateLimit": {
                 "$ref": "#/components/headers/RateLimit"
               },
               "RateLimit-Policy": {
                 "$ref": "#/components/headers/RateLimit-Policy"
-              },
-              "Vary": {
-                "$ref": "#/components/headers/Vary"
-              }
-            }
-          },
-          "304": {
-            "description": "Not modified: If-None-Match names the answer's current ETag. Counts against the quota like any answer.",
-            "headers": {
-              "Cache-Control": {
-                "$ref": "#/components/headers/Cache-Control"
-              },
-              "ETag": {
-                "$ref": "#/components/headers/ETag"
-              },
-              "Last-Modified": {
-                "$ref": "#/components/headers/Last-Modified"
-              },
-              "Vary": {
-                "$ref": "#/components/headers/Vary"
               }
             }
           },
@@ -15880,39 +17467,53 @@
                           {
                             "key": "hazard",
                             "count": 14,
-                            "sourceFamily": "roads_alpha"
+                            "sourceFamily": "roads_alpha",
+                            "spaces": null,
+                            "onMotorways": 14
                           },
                           {
                             "key": "roadworks",
                             "count": 2,
-                            "sourceFamily": "roads_alpha"
+                            "sourceFamily": "roads_alpha",
+                            "spaces": null,
+                            "onMotorways": 2
                           }
                         ],
                         "states": [
                           {
                             "key": "03",
                             "count": 1,
-                            "sourceFamily": "roads_alpha"
+                            "sourceFamily": "roads_alpha",
+                            "spaces": null,
+                            "onMotorways": null
                           },
                           {
                             "key": "06",
                             "count": 1,
-                            "sourceFamily": "roads_alpha"
+                            "sourceFamily": "roads_alpha",
+                            "spaces": null,
+                            "onMotorways": null
                           },
                           {
                             "key": "07",
                             "count": 1,
-                            "sourceFamily": "roads_alpha"
+                            "sourceFamily": "roads_alpha",
+                            "spaces": null,
+                            "onMotorways": null
                           },
                           {
                             "key": "10",
                             "count": 3,
-                            "sourceFamily": "roads_alpha"
+                            "sourceFamily": "roads_alpha",
+                            "spaces": null,
+                            "onMotorways": null
                           },
                           {
                             "key": "14",
                             "count": 1,
-                            "sourceFamily": "roads_alpha"
+                            "sourceFamily": "roads_alpha",
+                            "spaces": null,
+                            "onMotorways": null
                           }
                         ],
                         "fuel": [
@@ -15963,17 +17564,23 @@
                           {
                             "key": "other",
                             "count": 6,
-                            "sourceFamily": "park_alpha"
+                            "sourceFamily": "park_alpha",
+                            "spaces": null,
+                            "onMotorways": null
                           },
                           {
                             "key": "park_and_ride",
                             "count": 4,
-                            "sourceFamily": "park_alpha"
+                            "sourceFamily": "park_alpha",
+                            "spaces": null,
+                            "onMotorways": null
                           },
                           {
                             "key": "rest_area",
                             "count": 3,
-                            "sourceFamily": "park_alpha"
+                            "sourceFamily": "park_alpha",
+                            "spaces": null,
+                            "onMotorways": null
                           }
                         ],
                         "facilities": [
@@ -16343,6 +17950,732 @@
           }
         ],
         "x-example-request": "/v1/germany"
+      }
+    },
+    "/v1/germany/now": {
+      "get": {
+        "description": "Germany now in one answer, in codes and numbers: per topic regional public-transport punctuality (all sixteen Länder, the three cities with the most observed trips) and the eight main stations' punctuality, over the last 30 minutes of the realtime trip reports; and the ten road reports in force ranked as the site ranks them (closures, accidents, long jams, roadworks, jams, restrictions, warnings, then the longer delay and the newer start; one event published twice once, at most two a road), each with where it is in words and the exit pages of the junctions it names; and the jams reported now within 25 km of the ten largest cities, each city's count and the longest jams, counted only while the nationwide police source is current. Each tile is read on its own: one whose read fails or whose families are withheld says so in its outcome, and the others answer. Needs the scope site.",
+        "operationId": "getGermanyNow",
+        "parameters": [
+          {
+            "description": "The tiles to answer, comma-separated. Default: every tile.",
+            "explode": false,
+            "in": "query",
+            "name": "needs",
+            "schema": {
+              "description": "The tiles to answer, comma-separated. Default: every tile.",
+              "items": {
+                "enum": [
+                  "punctuality",
+                  "station",
+                  "reports",
+                  "jams"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "example": "en",
+            "in": "query",
+            "name": "lang",
+            "schema": {
+              "enum": [
+                "de",
+                "en"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "example": {
+                    "summary": "Germany now: the main stations, the road reports and the jams",
+                    "value": {
+                      "data": {
+                        "topics": {
+                          "station": {
+                            "outcome": "ok",
+                            "cadenceSeconds": 60,
+                            "seen": {
+                              "at": "2026-03-29T23:57:00Z",
+                              "ageS": 180,
+                              "staleAfterS": 900,
+                              "stale": false
+                            },
+                            "sources": [
+                              "tripupdates",
+                              "delfi_static",
+                              "db_stada"
+                            ],
+                            "missingSources": [],
+                            "figures": {
+                              "windowMinutes": 30,
+                              "reporting": 1,
+                              "stations": [
+                                {
+                                  "dhid": "de:11000:900003201",
+                                  "name": "Berlin Hbf",
+                                  "observed": 3,
+                                  "late": 1,
+                                  "sharePct": 33,
+                                  "skipped": 1,
+                                  "typicalDelayMin": 2,
+                                  "untimed": 0,
+                                  "stopsKnown": 1,
+                                  "withheld": null,
+                                  "slug": "seed-eflplnoldhfj"
+                                },
+                                {
+                                  "dhid": "de:02000:10950",
+                                  "name": "Hamburg Hbf",
+                                  "observed": 0,
+                                  "late": 0,
+                                  "sharePct": 0,
+                                  "skipped": 0,
+                                  "typicalDelayMin": null,
+                                  "untimed": 0,
+                                  "stopsKnown": 0,
+                                  "withheld": null,
+                                  "slug": null
+                                },
+                                {
+                                  "dhid": "de:09162:100",
+                                  "name": "München Hbf",
+                                  "observed": 0,
+                                  "late": 0,
+                                  "sharePct": 0,
+                                  "skipped": 0,
+                                  "typicalDelayMin": null,
+                                  "untimed": 0,
+                                  "stopsKnown": 0,
+                                  "withheld": null,
+                                  "slug": null
+                                },
+                                {
+                                  "dhid": "de:05315:11201",
+                                  "name": "Köln Hbf",
+                                  "observed": 0,
+                                  "late": 0,
+                                  "sharePct": 0,
+                                  "skipped": 0,
+                                  "typicalDelayMin": null,
+                                  "untimed": 0,
+                                  "stopsKnown": 0,
+                                  "withheld": null,
+                                  "slug": null
+                                },
+                                {
+                                  "dhid": "de:06412:10",
+                                  "name": "Frankfurt (Main) Hbf",
+                                  "observed": 0,
+                                  "late": 0,
+                                  "sharePct": 0,
+                                  "skipped": 0,
+                                  "typicalDelayMin": null,
+                                  "untimed": 0,
+                                  "stopsKnown": 0,
+                                  "withheld": null,
+                                  "slug": null
+                                },
+                                {
+                                  "dhid": "de:08111:6115",
+                                  "name": "Stuttgart Hbf",
+                                  "observed": 0,
+                                  "late": 0,
+                                  "sharePct": 0,
+                                  "skipped": 0,
+                                  "typicalDelayMin": null,
+                                  "untimed": 0,
+                                  "stopsKnown": 0,
+                                  "withheld": null,
+                                  "slug": null
+                                },
+                                {
+                                  "dhid": "de:05111:18235",
+                                  "name": "Düsseldorf Hbf",
+                                  "observed": 0,
+                                  "late": 0,
+                                  "sharePct": 0,
+                                  "skipped": 0,
+                                  "typicalDelayMin": null,
+                                  "untimed": 0,
+                                  "stopsKnown": 0,
+                                  "withheld": null,
+                                  "slug": null
+                                },
+                                {
+                                  "dhid": "de:14713:8010205",
+                                  "name": "Leipzig Hbf",
+                                  "observed": 0,
+                                  "late": 0,
+                                  "sharePct": 0,
+                                  "skipped": 0,
+                                  "typicalDelayMin": null,
+                                  "untimed": 0,
+                                  "stopsKnown": 0,
+                                  "withheld": null,
+                                  "slug": null
+                                }
+                              ]
+                            }
+                          },
+                          "reports": {
+                            "outcome": "ok",
+                            "cadenceSeconds": 60,
+                            "seen": {
+                              "at": "2026-03-29T23:59:00Z",
+                              "ageS": 60,
+                              "staleAfterS": 1800,
+                              "stale": false
+                            },
+                            "sources": [
+                              "autobahn",
+                              "bast_lcl"
+                            ],
+                            "missingSources": [
+                              "roadworks_bast",
+                              "ald_14d",
+                              "bab_messages"
+                            ],
+                            "figures": {
+                              "items": [
+                                {
+                                  "rank": 1,
+                                  "kind": "closure",
+                                  "what": null,
+                                  "whatVerbatim": "A10 | AS Falkensee - AS Berlin-Spandau",
+                                  "road": "A10",
+                                  "place": {
+                                    "kind": "section",
+                                    "text": "AS Falkensee - AS Berlin-Spandau",
+                                    "name": null,
+                                    "metres": null,
+                                    "why": null,
+                                    "exitSlugs": [
+                                      "exit-27-falkensee",
+                                      "exit-28-berlin-spandau"
+                                    ]
+                                  },
+                                  "direction": {
+                                    "from": "Dreieck Havelland",
+                                    "to": "Dreieck Oranienburg"
+                                  },
+                                  "whereRaw": null,
+                                  "since": null,
+                                  "until": null,
+                                  "delaySeconds": null,
+                                  "seen": {
+                                    "at": "2026-03-29T23:59:00Z",
+                                    "ageS": 60,
+                                    "staleAfterS": 1800,
+                                    "stale": false
+                                  },
+                                  "sourceFamily": "autobahn",
+                                  "alsoSourceFamilies": [],
+                                  "location": {
+                                    "lat": 52.568,
+                                    "lon": 13.115
+                                  }
+                                },
+                                {
+                                  "rank": 2,
+                                  "kind": "jam",
+                                  "what": null,
+                                  "whatVerbatim": "A10 | AS Berlin-Spandau - AS Falkensee",
+                                  "road": "A10",
+                                  "place": {
+                                    "kind": "section",
+                                    "text": "AS Berlin-Spandau - AS Falkensee",
+                                    "name": null,
+                                    "metres": null,
+                                    "why": null,
+                                    "exitSlugs": [
+                                      "exit-28-berlin-spandau",
+                                      "exit-27-falkensee"
+                                    ]
+                                  },
+                                  "direction": {
+                                    "from": "Dreieck Oranienburg",
+                                    "to": "Dreieck Havelland"
+                                  },
+                                  "whereRaw": null,
+                                  "since": null,
+                                  "until": null,
+                                  "delaySeconds": 900,
+                                  "seen": {
+                                    "at": "2026-03-29T23:59:00Z",
+                                    "ageS": 60,
+                                    "staleAfterS": 1800,
+                                    "stale": false
+                                  },
+                                  "sourceFamily": "autobahn",
+                                  "alsoSourceFamilies": [],
+                                  "location": {
+                                    "lat": 52.565,
+                                    "lon": 13.125
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          "jams": {
+                            "outcome": "ok",
+                            "cadenceSeconds": 60,
+                            "seen": {
+                              "at": "2026-03-29T23:59:00Z",
+                              "ageS": 60,
+                              "staleAfterS": 1800,
+                              "stale": false
+                            },
+                            "sources": [
+                              "nms_events",
+                              "autobahn",
+                              "bkg_gvisys"
+                            ],
+                            "missingSources": [
+                              "traffic_bw",
+                              "traffic_sh"
+                            ],
+                            "figures": {
+                              "current": true,
+                              "radiusKm": 25,
+                              "rvwd": false,
+                              "cities": [
+                                {
+                                  "key": "berlin",
+                                  "placeId": "3",
+                                  "count": 1
+                                },
+                                {
+                                  "key": "hamburg",
+                                  "placeId": "52",
+                                  "count": 0
+                                },
+                                {
+                                  "key": "muenchen",
+                                  "placeId": "53",
+                                  "count": 0
+                                },
+                                {
+                                  "key": "koeln",
+                                  "placeId": "54",
+                                  "count": 0
+                                },
+                                {
+                                  "key": "frankfurt",
+                                  "placeId": "55",
+                                  "count": 0
+                                },
+                                {
+                                  "key": "duesseldorf",
+                                  "placeId": "56",
+                                  "count": 0
+                                },
+                                {
+                                  "key": "stuttgart",
+                                  "placeId": "57",
+                                  "count": 0
+                                },
+                                {
+                                  "key": "leipzig",
+                                  "placeId": "58",
+                                  "count": 0
+                                },
+                                {
+                                  "key": "dortmund",
+                                  "placeId": "59",
+                                  "count": 0
+                                },
+                                {
+                                  "key": "essen",
+                                  "placeId": "60",
+                                  "count": 0
+                                }
+                              ],
+                              "longest": [
+                                {
+                                  "city": "berlin",
+                                  "origin": "police",
+                                  "sourceFamily": "nms_events",
+                                  "alsoSourceFamilies": [],
+                                  "roads": [
+                                    "A10"
+                                  ],
+                                  "where": "A10 Berliner Ring Richtung Dreieck Havelland, zwischen Berlin-Spandau und Falkensee 2 km Stau",
+                                  "text": "A10 Berliner Ring Richtung Dreieck Havelland, zwischen Berlin-Spandau und Falkensee 2 km Stau",
+                                  "since": "2026-03-29T23:00:00Z",
+                                  "distanceM": 18623,
+                                  "direction": "Dreieck Havelland, zwischen Berlin-Spandau und Falkensee 2 km Stau",
+                                  "queueKm": 2,
+                                  "delaySeconds": 900,
+                                  "jamType": "queuingTraffic"
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "en",
+                        "asOf": "2026-03-29T23:59:00Z",
+                        "freshness": [
+                          {
+                            "family": "autobahn",
+                            "dataAsOf": "2026-03-29T23:59:00Z",
+                            "ageS": 60,
+                            "staleAfterS": 180,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                          },
+                          {
+                            "family": "bast_lcl",
+                            "dataAsOf": null,
+                            "ageS": null,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": null
+                          },
+                          {
+                            "family": "bkg_gvisys",
+                            "dataAsOf": null,
+                            "ageS": null,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": null
+                          },
+                          {
+                            "family": "db_stada",
+                            "dataAsOf": null,
+                            "ageS": null,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": null
+                          },
+                          {
+                            "family": "delfi_static",
+                            "dataAsOf": "2026-03-29T12:00:00Z",
+                            "ageS": 43200,
+                            "staleAfterS": 259200,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T12:00:00Z"
+                          },
+                          {
+                            "family": "nms_events",
+                            "dataAsOf": "2026-03-29T23:59:00Z",
+                            "ageS": 60,
+                            "staleAfterS": 900,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                          },
+                          {
+                            "family": "tripupdates",
+                            "dataAsOf": "2026-03-29T23:59:00Z",
+                            "ageS": 60,
+                            "staleAfterS": 180,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "autobahn",
+                            "domain": "roads",
+                            "publisher": "Verkehrsdaten: Autobahn GmbH des Bundes",
+                            "text": "Verkehrsdaten: Autobahn GmbH des Bundes",
+                            "licence": "open data (Autobahn GmbH)",
+                            "licenceUrl": "https://verkehr.autobahn.de",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://verkehr.autobahn.de",
+                            "sourceUrl": "https://verkehr.autobahn.de"
+                          },
+                          {
+                            "family": "bast_lcl",
+                            "domain": "roads",
+                            "publisher": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+                            "text": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+                          },
+                          {
+                            "family": "bkg_gvisys",
+                            "domain": "places",
+                            "publisher": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+                            "text": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+                            "licence": "dl-de/by-2-0",
+                            "licenceUrl": "https://licences.example/dl-de-by-2-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                          },
+                          {
+                            "family": "db_stada",
+                            "domain": "transit",
+                            "publisher": "Bahnhofsdaten: Deutsche Bahn AG, DB API Marketplace, CC BY 4.0, bearbeitet",
+                            "text": "Bahnhofsdaten: Deutsche Bahn AG, DB API Marketplace, CC BY 4.0, bearbeitet",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://developers.deutschebahn.com",
+                            "sourceUrl": "https://developers.deutschebahn.com"
+                          },
+                          {
+                            "family": "delfi_static",
+                            "domain": "transit",
+                            "publisher": "Fahrplandaten: DELFI e.V., CC BY 4.0, bearbeitet",
+                            "text": "Fahrplandaten: DELFI e.V., CC BY 4.0, bearbeitet",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://www.opendata-oepnv.de",
+                            "sourceUrl": "https://www.opendata-oepnv.de"
+                          },
+                          {
+                            "family": "nms_events",
+                            "domain": "roads",
+                            "publisher": "nms_events",
+                            "text": "Synthetic data under the key nms_events, licence dl-de/zero-2-0.",
+                            "licence": "dl-de/zero-2-0",
+                            "licenceUrl": "https://licences.example/dl-de-zero-2-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://nms-events.example/terms",
+                            "sourceUrl": "https://nms-events.example/terms"
+                          },
+                          {
+                            "family": "tripupdates",
+                            "domain": "transit",
+                            "publisher": "tripupdates",
+                            "text": "Synthetic data under the key tripupdates, licence CC BY-SA 4.0.",
+                            "licence": "CC BY-SA 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-sa-4-0",
+                            "shareAlike": true,
+                            "shareAlikeOffer": "https://viafrei.de/impressum",
+                            "termsUrl": "https://tripupdates.example/terms",
+                            "sourceUrl": "https://tripupdates.example/terms"
+                          }
+                        ],
+                        "notes": {
+                          "condition": [],
+                          "purpose": []
+                        },
+                        "warnings": [
+                          {
+                            "code": "partial",
+                            "detail": "A source family that could answer was withheld under the key's licence terms."
+                          }
+                        ]
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/germany/now"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/GermanyNowEnvelope"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Age": {
+                "$ref": "#/components/headers/Age"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: If-None-Match names the answer's current ETag. Counts against the quota like any answer.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No key, or a key that is invalid, expired or revoked.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The key's plan lacks the operation's scope (scope-denied), or no source family that could answer is permitted to it (source-not-permitted, or terms-not-accepted when only the acceptance of terms is missing).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The operation is switched off on this instance (feature-disabled).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Refused by the key's rate (rate-limited), its quota (quota-exceeded) or the admission under load (overloaded; 503 when admission.shed_status says so).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "description": "Whole seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Storage did not answer in time (deadline-exhausted) or is unavailable (upstream-unavailable), or the admission refused the request under load (overloaded, when admission.shed_status is 503); retryable, with Retry-After. While storage cannot answer, a stored answer of the same request read no longer than the stale allowance of its domain (cache.stale_if_error) ago is sent instead, as a 200 with the served_stale warning and its Age.",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerKey": []
+          },
+          {
+            "headerKey": []
+          }
+        ],
+        "summary": "Germany now: the live tiles of the site's home",
+        "tags": [
+          "meta"
+        ],
+        "x-attribution": "Each tile is read from the families the key is entitled to and names the ones it credits in its sources, in the order the site shows their lines; every crediting family is listed in meta.attribution with its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. A family the key may not read is named in the tile's missingSources and in meta.warnings, never silently dropped.",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "curl",
+            "source": "curl -sS \"https://api.viafrei.de/v1/germany/now?needs=station,reports,jams\" \\\n  -H \"Authorization: Bearer $VIAFREI_API_KEY\""
+          }
+        ],
+        "x-example-request": "/v1/germany/now?needs=station,reports,jams",
+        "x-required-scope": "site"
       }
     },
     "/v1/hydrogen-options": {
@@ -17734,6 +20067,24 @@
                     "value": {
                       "data": [
                         {
+                          "road": "A10",
+                          "name": "A10",
+                          "kilometres": null,
+                          "states": [
+                            "11"
+                          ],
+                          "junctions": 3,
+                          "situations": 0,
+                          "sourceFamily": "autobahn",
+                          "lamp": "amber",
+                          "counts": null,
+                          "ends": {
+                            "from": "Dreieck Havelland",
+                            "to": "Berlin-Spandau"
+                          },
+                          "worstDelayS": null
+                        },
+                        {
                           "road": "A100",
                           "name": "A100",
                           "kilometres": null,
@@ -17747,7 +20098,13 @@
                           "junctions": 8,
                           "situations": 0,
                           "sourceFamily": "autobahn",
-                          "lamp": "amber"
+                          "lamp": "amber",
+                          "counts": null,
+                          "ends": {
+                            "from": "Seirkieckwerder",
+                            "to": "Diembrämwerder"
+                          },
+                          "worstDelayS": null
                         },
                         {
                           "road": "A101",
@@ -17762,24 +20119,13 @@
                           "junctions": 8,
                           "situations": 8,
                           "sourceFamily": "autobahn",
-                          "lamp": "amber"
-                        },
-                        {
-                          "road": "A102",
-                          "name": "A102",
-                          "kilometres": null,
-                          "states": [
-                            "14",
-                            "10",
-                            "11",
-                            "07",
-                            "04",
-                            "03"
-                          ],
-                          "junctions": 8,
-                          "situations": 2,
-                          "sourceFamily": "autobahn",
-                          "lamp": "amber"
+                          "lamp": "amber",
+                          "counts": null,
+                          "ends": {
+                            "from": "Sausneskamp",
+                            "to": "Beßdeitbrück"
+                          },
+                          "worstDelayS": null
                         }
                       ],
                       "meta": {
@@ -18345,8 +20691,8 @@
                             "sourceFamily": "roads_alpha"
                           }
                         ],
-                        "motorway": null,
                         "roadWide": null,
+                        "motorway": null,
                         "roadStatus": null
                       },
                       "meta": {
@@ -18817,10 +21163,6 @@
                           "limit": 2,
                           "hasMore": false
                         },
-                        "scope": {
-                          "sites": 1,
-                          "withoutOccupancy": 0
-                        },
                         "query": {
                           "road": "A101",
                           "freeMin": 0,
@@ -18828,6 +21170,10 @@
                           "facilities": [
                             "toilet"
                           ]
+                        },
+                        "scope": {
+                          "sites": 1,
+                          "withoutOccupancy": 0
                         }
                       },
                       "links": {
@@ -20990,7 +23336,7 @@
                           },
                           {
                             "kind": "municipality",
-                            "count": 75,
+                            "count": 85,
                             "englishNames": 6,
                             "newestLoad": "2026-03-29T22:15:32Z",
                             "sourceFamily": "bkg_gvisys"
@@ -25237,6 +27583,19 @@
               "description": "The meta.page.nextCursor of the page before; omit for the first page.",
               "pattern": "^[0-9]{1,4}$",
               "type": "string"
+            }
+          },
+          {
+            "description": "Only the situations whose publisher states an end that is still to come and lies at least this many hours after the earlier of their start and now (after now, when no start is given); an open end (none, or the publishers' 2099 sentinel) is not kept. With state=de, kinds=closure and min_duration_h=24: the long closures with a stated end in all of Germany. Default: every situation, whatever its end.",
+            "explode": false,
+            "in": "query",
+            "name": "min_duration_h",
+            "schema": {
+              "description": "Only the situations whose publisher states an end that is still to come and lies at least this many hours after the earlier of their start and now (after now, when no start is given); an open end (none, or the publishers' 2099 sentinel) is not kept. With state=de, kinds=closure and min_duration_h=24: the long closures with a stated end in all of Germany. Default: every situation, whatever its end.",
+              "format": "int64",
+              "maximum": 8760,
+              "minimum": 1,
+              "type": "integer"
             }
           },
           {

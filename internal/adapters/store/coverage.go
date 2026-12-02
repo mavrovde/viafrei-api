@@ -15,11 +15,21 @@ const placeKind = `case g.kind when 'city' then 'municipality' when 'district' t
 
 // coverageKinds counts the places of the families ($1) per family and kind:
 // rows, when the newest was last loaded, and those with an English name.
+// Each family's places are read by the family's key (the gazetteer's
+// (source_id, external_id) index), one family at a time, and counted per
+// stored kind; the few groups are then mapped to the platform's kind and
+// summed. Read with the family list as a filter instead, every place of
+// the gazetteer was tested against the list (390 000 on prod, the places
+// families' own about 96 000 of them), 130-220 ms with no parallel worker
+// against 50-70 ms by the key (2026-12-02); with the register's every
+// family 1.1-1.9 s against 150-240 ms.
 var coverageKinds = named("api_coverage_kinds", `
-select g.source_id, `+placeKind+` kind,
-       count(*)::int, max(g.last_seen_at), count(*) filter (where g.name_en is not null)::int
-from gazetteer_places g
-where g.geom is not null and g.closed_at is null and g.source_id = any((select $1::text[])::text[])
+select f.f, `+placeKind+` kind, sum(g.n)::int, max(g.newest), sum(g.english)::int
+from (select distinct x from unnest((select $1::text[])::text[]) x) f(f)
+cross join lateral (select p.kind, count(*) n, max(p.last_seen_at) newest, count(p.name_en) english
+                      from gazetteer_places p
+                     where p.source_id = f.f and p.geom is not null and p.closed_at is null
+                     group by p.kind) g
 group by 1, 2
 order by 1, 2`, "text[]")
 

@@ -2,6 +2,7 @@ package features
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
@@ -43,6 +44,14 @@ type FuelStations struct {
 	OSMWithoutPrice []energy.OSMFuelStation
 }
 
+// fuelAnswering are the families a fuel answer is asked of: the energy
+// families that hold filling stations. A key that may read none of them is
+// refused (access.ErrNonePermitted, 403 source-not-permitted), never
+// answered empty: the steward's ruling of 2026-12-01 (api#345).
+func (s *Service) fuelAnswering(ctx context.Context, reg []access.Terms) ([]string, error) {
+	return s.consultedIn(ctx, provenance.DatasetFuel, access.Answering(reg, "energy"))
+}
+
 // FuelStations answers "where can I fill up near here" for key (FR-ENERGY),
 // ranked as energy.RankFuel ranks.
 func (s *Service) FuelStations(ctx context.Context, key access.Record, q energy.FuelQuery) (FuelStations, error) {
@@ -50,7 +59,11 @@ func (s *Service) FuelStations(ctx context.Context, key access.Record, q energy.
 	if err != nil {
 		return FuelStations{}, err
 	}
-	permitted, partial, err := gate.Answer(access.Answering(reg, "energy"))
+	answering, err := s.fuelAnswering(ctx, reg)
+	if err != nil {
+		return FuelStations{}, err
+	}
+	permitted, partial, err := gate.Answer(answering)
 	if err != nil {
 		return FuelStations{}, err
 	}
@@ -87,14 +100,9 @@ func (s *Service) FuelStations(ctx context.Context, key access.Record, q energy.
 	if err := gate.Check(contributed); err != nil {
 		return FuelStations{}, err
 	}
-	if len(contributed) == 0 {
-		// An empty answer credits the families of filling stations, not
-		// every energy family (charging, hydrogen), as the platform's fuel
-		// search credits its own sources.
-		if permitted, err = s.consultedIn(ctx, provenance.DatasetFuel, permitted); err != nil {
-			return FuelStations{}, err
-		}
-	}
+	// An empty answer credits the families of filling stations it was
+	// asked of (fuelAnswering), not every energy family (charging,
+	// hydrogen), as the platform's fuel search credits its own sources.
 	fams, err := s.provenanceOf(ctx, contributed, permitted)
 	if err != nil {
 		return FuelStations{}, err
@@ -114,7 +122,11 @@ func (s *Service) FuelStation(ctx context.Context, key access.Record, id string,
 	if err != nil {
 		return energy.FuelStationPage{}, Answer[struct{}]{}, err
 	}
-	permitted, _, err := gate.Answer(access.Answering(reg, "energy"))
+	answering, err := s.fuelAnswering(ctx, reg)
+	if err != nil {
+		return energy.FuelStationPage{}, Answer[struct{}]{}, err
+	}
+	permitted, _, err := gate.Answer(answering)
 	if err != nil {
 		return energy.FuelStationPage{}, Answer[struct{}]{}, err
 	}
@@ -134,14 +146,25 @@ func (s *Service) FuelStation(ctx context.Context, key access.Record, id string,
 }
 
 // ChargingSite answers one charging site by its id for key, with its points
-// and their last reported availability (the site's own page). A family the
-// key may not read makes it not found.
+// and their last reported availability (the site's own page). An id
+// without a colon is a page slug: it answers the site its place's page
+// stands for (ChargingSiteOfSlug), whose slug the answer carries. A family
+// the key may not read makes it not found.
 func (s *Service) ChargingSite(ctx context.Context, key access.Record, id string, statusMaxAge time.Duration) (Answer[energy.Site], error) {
 	reg, gate, err := s.gate(ctx, key)
 	if err != nil {
 		return Answer[energy.Site]{}, err
 	}
-	a, err := s.charging(ctx, reg, gate, energy.Query{SiteID: id, Access: energy.FilterAll, Limit: 1, Filter: energy.Filter{StatusMaxAge: statusMaxAge}})
+	if !strings.Contains(id, ":") {
+		if id, err = s.repos.Charging.ChargingSiteOfSlug(ctx, id); err != nil {
+			return Answer[energy.Site]{}, err
+		}
+		if id == "" {
+			return Answer[energy.Site]{}, energy.ErrNotFound
+		}
+	}
+	a, err := s.charging(ctx, reg, gate, energy.Query{SiteID: id, Access: energy.FilterAll, Limit: 1, Filter: energy.Filter{StatusMaxAge: statusMaxAge},
+		PageSlugs: key.Plan.Has(access.ScopeSite)})
 	if err == nil && len(a.Items) == 0 {
 		err = energy.ErrNotFound
 	}

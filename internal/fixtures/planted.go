@@ -118,7 +118,8 @@ type Report struct {
 // Land a junction lies in is covered by the first fresh roads source of
 // family alpha (the generated set carries no message coverage), and each of
 // reports is a report of its point made Age before at, credited to the
-// point's own source. An unknown point is an error.
+// point's own source. An unknown point is an error. It also writes what
+// Germany now reads at at (plantNow).
 func ExamplePlants(out io.Writer, profile string, seed uint64, contractVersion string, at time.Time, reports []Report) error {
 	g, _, err := generate(io.Discard, profile, seed, contractVersion)
 	if err != nil {
@@ -141,6 +142,7 @@ func ExamplePlants(out io.Writer, profile string, seed uint64, contractVersion s
 			g.w.row(str(r.Point), ts(at.Add(-r.Age)), str(r.State), str(src))
 		}
 	}
+	g.plantNow(at)
 	g.w.end()
 	// The generated statements leave their review day to the column's
 	// default, the day the fixture is loaded, so a recorded driving-rules

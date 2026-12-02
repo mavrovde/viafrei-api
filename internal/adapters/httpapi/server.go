@@ -93,6 +93,7 @@ type server struct {
 	metering        Meter
 	results         *resultCache
 	versions        *versionCache
+	fuelAreas       *areaCeiling
 	pressure        Pressure
 	statements      StatementStats
 }
@@ -133,6 +134,8 @@ func operations() []operation {
 		{id: "getPlacesCoverage", method: http.MethodGet, path: "/v1/places/coverage", tag: "places", keyed: true, scope: "places", register: registerPlacesCoverage},
 		{id: "listAffectedStations", method: http.MethodGet, path: "/v1/affected-stations", tag: "transit", keyed: true, scope: "transit", register: registerAffected},
 		{id: "getNationalSummary", method: http.MethodGet, path: "/v1/germany", tag: "meta", keyed: true, register: registerNational},
+		{id: "getGermanyNow", method: http.MethodGet, path: "/v1/germany/now", tag: "meta", keyed: true, scope: "site", register: registerGermanyNow},
+		{id: "listCatalogue", method: http.MethodGet, path: "/v1/catalogue/{kind}", tag: "meta", keyed: true, scope: "site", register: registerCatalogue},
 		{id: "listSources", method: http.MethodGet, path: "/v1/sources", tag: "meta", keyed: true, register: registerSources},
 		{id: "listChargingOptions", method: http.MethodGet, path: "/v1/charging-options", tag: "energy", keyed: true, scope: "energy", register: registerCharging},
 		{id: "listParkingBays", method: http.MethodGet, path: "/v1/parking-bays", tag: "parking", keyed: true, scope: "parking", register: registerParkingBays},
@@ -298,6 +301,7 @@ func build(d Deps, extra []operation, surf surface) (http.Handler, func() []byte
 		s.at = s.now
 	}
 	s.results = newResultCache(d.Config.Cache)
+	s.fuelAreas = newAreaCeiling(d.Config.Fuel.SiteAreasPerMinute)
 	s.versions = &versionCache{reader: d.Versions, ttl: d.Config.Cache.VersionsTTL, now: s.now}
 	ops := append(operations(), extra...)
 	disabled := map[string]bool{}

@@ -30,8 +30,28 @@
       "now": "2026-03-30T00:00:00Z",
       "facts": [
         {
+          "name": "data[afir_alpha:cs-01-0001].address.city",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].address.number",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].address.postcode",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].address.street",
+          "value": "null"
+        },
+        {
           "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].availability",
           "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].connectors",
+          "value": "[]"
         },
         {
           "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].id",
@@ -50,6 +70,10 @@
           "value": "stale"
         },
         {
+          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].connectors",
+          "value": "[]"
+        },
+        {
           "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].id",
           "value": "de*syn*e000011"
         },
@@ -64,6 +88,10 @@
         {
           "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.state",
           "value": "stale"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].connectors",
+          "value": "[]"
         },
         {
           "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].id",
@@ -98,6 +126,10 @@
           "value": "Löckbrau Strom"
         },
         {
+          "name": "data[afir_alpha:cs-01-0001].slug",
+          "value": "null"
+        },
+        {
           "name": "data[afir_alpha:cs-01-0001].sourceFamily",
           "value": "afir_alpha"
         },
@@ -114,12 +146,32 @@
           "value": "150"
         },
         {
+          "name": "data[afir_alpha:cs-01-0002].address.city",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].address.number",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].address.postcode",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].address.street",
+          "value": "null"
+        },
+        {
           "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000020].availability.observedAt",
           "value": "2026-03-29T19:36:17Z"
         },
         {
           "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000020].availability.state",
           "value": "stale"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000020].connectors",
+          "value": "[]"
         },
         {
           "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000020].id",
@@ -132,6 +184,10 @@
         {
           "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].availability",
           "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].connectors",
+          "value": "[]"
         },
         {
           "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].id",
@@ -150,6 +206,10 @@
           "value": "stale"
         },
         {
+          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].connectors",
+          "value": "[]"
+        },
+        {
           "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].id",
           "value": "de*syn*e000022"
         },
@@ -164,6 +224,10 @@
         {
           "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].availability.state",
           "value": "stale"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].connectors",
+          "value": "[]"
         },
         {
           "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].id",
@@ -196,6 +260,10 @@
         {
           "name": "data[afir_alpha:cs-01-0002].operator",
           "value": "Raungul Strom"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].slug",
+          "value": "null"
         },
         {
           "name": "data[afir_alpha:cs-01-0002].sourceFamily",
@@ -260,12 +328,32 @@
       "now": "2026-03-30T00:00:00Z",
       "facts": [
         {
+          "name": "data.address.city",
+          "value": "null"
+        },
+        {
+          "name": "data.address.number",
+          "value": "null"
+        },
+        {
+          "name": "data.address.postcode",
+          "value": "null"
+        },
+        {
+          "name": "data.address.street",
+          "value": "null"
+        },
+        {
           "name": "data.chargePoints[de*syn*e000020].availability.observedAt",
           "value": "2026-03-29T19:36:17Z"
         },
         {
           "name": "data.chargePoints[de*syn*e000020].availability.state",
           "value": "stale"
+        },
+        {
+          "name": "data.chargePoints[de*syn*e000020].connectors",
+          "value": "[]"
         },
         {
           "name": "data.chargePoints[de*syn*e000020].id",
@@ -278,6 +366,10 @@
         {
           "name": "data.chargePoints[de*syn*e000021].availability",
           "value": "null"
+        },
+        {
+          "name": "data.chargePoints[de*syn*e000021].connectors",
+          "value": "[]"
         },
         {
           "name": "data.chargePoints[de*syn*e000021].id",
@@ -296,6 +388,10 @@
           "value": "stale"
         },
         {
+          "name": "data.chargePoints[de*syn*e000022].connectors",
+          "value": "[]"
+        },
+        {
           "name": "data.chargePoints[de*syn*e000022].id",
           "value": "de*syn*e000022"
         },
@@ -310,6 +406,10 @@
         {
           "name": "data.chargePoints[de*syn*e000023].availability.state",
           "value": "stale"
+        },
+        {
+          "name": "data.chargePoints[de*syn*e000023].connectors",
+          "value": "[]"
         },
         {
           "name": "data.chargePoints[de*syn*e000023].id",
@@ -342,6 +442,10 @@
         {
           "name": "data.operator",
           "value": "Raungul Strom"
+        },
+        {
+          "name": "data.slug",
+          "value": "null"
         },
         {
           "name": "data.sourceFamily",
@@ -394,8 +498,28 @@
       "now": "2026-03-30T00:00:00Z",
       "facts": [
         {
+          "name": "data[afir_alpha:cs-01-0001].address.city",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].address.number",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].address.postcode",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].address.street",
+          "value": "null"
+        },
+        {
           "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].availability",
           "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].connectors",
+          "value": "[]"
         },
         {
           "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].id",
@@ -414,6 +538,10 @@
           "value": "stale"
         },
         {
+          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].connectors",
+          "value": "[]"
+        },
+        {
           "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].id",
           "value": "de*syn*e000011"
         },
@@ -428,6 +556,10 @@
         {
           "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.state",
           "value": "stale"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].connectors",
+          "value": "[]"
         },
         {
           "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].id",
@@ -462,6 +594,10 @@
           "value": "Löckbrau Strom"
         },
         {
+          "name": "data[afir_alpha:cs-01-0001].slug",
+          "value": "null"
+        },
+        {
           "name": "data[afir_alpha:cs-01-0001].sourceFamily",
           "value": "afir_alpha"
         },
@@ -478,12 +614,32 @@
           "value": "150"
         },
         {
+          "name": "data[afir_alpha:cs-01-0002].address.city",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].address.number",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].address.postcode",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].address.street",
+          "value": "null"
+        },
+        {
           "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].availability.observedAt",
           "value": "2026-03-29T18:49:58Z"
         },
         {
           "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].availability.state",
           "value": "stale"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].connectors",
+          "value": "[]"
         },
         {
           "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].id",
@@ -516,6 +672,10 @@
         {
           "name": "data[afir_alpha:cs-01-0002].operator",
           "value": "Raungul Strom"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].slug",
+          "value": "null"
         },
         {
           "name": "data[afir_alpha:cs-01-0002].sourceFamily",
@@ -576,8 +736,28 @@
       "now": "2026-03-29T21:50:00Z",
       "facts": [
         {
+          "name": "data[afir_alpha:cs-01-0001].address.city",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].address.number",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].address.postcode",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].address.street",
+          "value": "null"
+        },
+        {
           "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].availability",
           "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].connectors",
+          "value": "[]"
         },
         {
           "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].id",
@@ -596,6 +776,10 @@
           "value": "stale"
         },
         {
+          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].connectors",
+          "value": "[]"
+        },
+        {
           "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].id",
           "value": "de*syn*e000011"
         },
@@ -610,6 +794,10 @@
         {
           "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.state",
           "value": "stale"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].connectors",
+          "value": "[]"
         },
         {
           "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].id",
@@ -644,6 +832,10 @@
           "value": "Löckbrau Strom"
         },
         {
+          "name": "data[afir_alpha:cs-01-0001].slug",
+          "value": "null"
+        },
+        {
           "name": "data[afir_alpha:cs-01-0001].sourceFamily",
           "value": "afir_alpha"
         },
@@ -660,12 +852,32 @@
           "value": "150"
         },
         {
+          "name": "data[afir_alpha:cs-01-0002].address.city",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].address.number",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].address.postcode",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].address.street",
+          "value": "null"
+        },
+        {
           "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000020].availability.observedAt",
           "value": "2026-03-29T19:36:17Z"
         },
         {
           "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000020].availability.state",
           "value": "stale"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000020].connectors",
+          "value": "[]"
         },
         {
           "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000020].id",
@@ -678,6 +890,10 @@
         {
           "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].availability",
           "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].connectors",
+          "value": "[]"
         },
         {
           "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].id",
@@ -696,6 +912,10 @@
           "value": "stale"
         },
         {
+          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].connectors",
+          "value": "[]"
+        },
+        {
           "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].id",
           "value": "de*syn*e000022"
         },
@@ -710,6 +930,10 @@
         {
           "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].availability.state",
           "value": "stale"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].connectors",
+          "value": "[]"
         },
         {
           "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].id",
@@ -742,6 +966,10 @@
         {
           "name": "data[afir_alpha:cs-01-0002].operator",
           "value": "Raungul Strom"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].slug",
+          "value": "null"
         },
         {
           "name": "data[afir_alpha:cs-01-0002].sourceFamily",
@@ -806,8 +1034,28 @@
       "now": "2026-03-29T22:10:00Z",
       "facts": [
         {
+          "name": "data[afir_alpha:cs-01-0001].address.city",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].address.number",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].address.postcode",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].address.street",
+          "value": "null"
+        },
+        {
           "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].availability",
           "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].connectors",
+          "value": "[]"
         },
         {
           "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].id",
@@ -826,6 +1074,10 @@
           "value": "stale"
         },
         {
+          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].connectors",
+          "value": "[]"
+        },
+        {
           "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].id",
           "value": "de*syn*e000011"
         },
@@ -840,6 +1092,10 @@
         {
           "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.state",
           "value": "stale"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].connectors",
+          "value": "[]"
         },
         {
           "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].id",
@@ -874,6 +1130,10 @@
           "value": "Löckbrau Strom"
         },
         {
+          "name": "data[afir_alpha:cs-01-0001].slug",
+          "value": "null"
+        },
+        {
           "name": "data[afir_alpha:cs-01-0001].sourceFamily",
           "value": "afir_alpha"
         },
@@ -890,12 +1150,32 @@
           "value": "150"
         },
         {
+          "name": "data[afir_alpha:cs-01-0002].address.city",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].address.number",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].address.postcode",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].address.street",
+          "value": "null"
+        },
+        {
           "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000020].availability.observedAt",
           "value": "2026-03-29T19:36:17Z"
         },
         {
           "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000020].availability.state",
           "value": "stale"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000020].connectors",
+          "value": "[]"
         },
         {
           "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000020].id",
@@ -908,6 +1188,10 @@
         {
           "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].availability",
           "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].connectors",
+          "value": "[]"
         },
         {
           "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].id",
@@ -926,6 +1210,10 @@
           "value": "stale"
         },
         {
+          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].connectors",
+          "value": "[]"
+        },
+        {
           "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].id",
           "value": "de*syn*e000022"
         },
@@ -940,6 +1228,10 @@
         {
           "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].availability.state",
           "value": "stale"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].connectors",
+          "value": "[]"
         },
         {
           "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].id",
@@ -972,6 +1264,10 @@
         {
           "name": "data[afir_alpha:cs-01-0002].operator",
           "value": "Raungul Strom"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].slug",
+          "value": "null"
         },
         {
           "name": "data[afir_alpha:cs-01-0002].sourceFamily",
@@ -7198,8 +7494,28 @@
       "now": "2026-03-30T00:00:00Z",
       "facts": [
         {
+          "name": "data[afir_alpha:cs-01-0001].address.city",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].address.number",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].address.postcode",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].address.street",
+          "value": "null"
+        },
+        {
           "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].availability",
           "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].connectors",
+          "value": "[]"
         },
         {
           "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].id",
@@ -7218,6 +7534,10 @@
           "value": "stale"
         },
         {
+          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].connectors",
+          "value": "[]"
+        },
+        {
           "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].id",
           "value": "de*syn*e000011"
         },
@@ -7232,6 +7552,10 @@
         {
           "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.state",
           "value": "stale"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].connectors",
+          "value": "[]"
         },
         {
           "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].id",
@@ -7264,6 +7588,10 @@
         {
           "name": "data[afir_alpha:cs-01-0001].operator",
           "value": "Löckbrau Strom"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].slug",
+          "value": "null"
         },
         {
           "name": "data[afir_alpha:cs-01-0001].sourceFamily",
@@ -7328,8 +7656,28 @@
       "now": "2026-03-30T00:00:00Z",
       "facts": [
         {
+          "name": "data[afir_alpha:cs-01-0001].address.city",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].address.number",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].address.postcode",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].address.street",
+          "value": "null"
+        },
+        {
           "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].availability",
           "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].connectors",
+          "value": "[]"
         },
         {
           "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].id",
@@ -7346,6 +7694,10 @@
         {
           "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.state",
           "value": "stale"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].connectors",
+          "value": "[]"
         },
         {
           "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].id",
@@ -7380,6 +7732,10 @@
           "value": "Löckbrau Strom"
         },
         {
+          "name": "data[afir_alpha:cs-01-0001].slug",
+          "value": "null"
+        },
+        {
           "name": "data[afir_alpha:cs-01-0001].sourceFamily",
           "value": "afir_alpha"
         },
@@ -7396,8 +7752,28 @@
           "value": "50"
         },
         {
+          "name": "data[afir_alpha:cs-01-0002].address.city",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].address.number",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].address.postcode",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].address.street",
+          "value": "null"
+        },
+        {
           "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].availability",
           "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].connectors",
+          "value": "[]"
         },
         {
           "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].id",
@@ -7416,6 +7792,10 @@
           "value": "stale"
         },
         {
+          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].connectors",
+          "value": "[]"
+        },
+        {
           "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].id",
           "value": "de*syn*e000022"
         },
@@ -7430,6 +7810,10 @@
         {
           "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].availability.state",
           "value": "stale"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].connectors",
+          "value": "[]"
         },
         {
           "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].id",
@@ -7462,6 +7846,10 @@
         {
           "name": "data[afir_alpha:cs-01-0002].operator",
           "value": "Raungul Strom"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].slug",
+          "value": "null"
         },
         {
           "name": "data[afir_alpha:cs-01-0002].sourceFamily",
@@ -10159,6 +10547,22 @@
       "now": "2026-03-30T00:00:00Z",
       "facts": [
         {
+          "name": "data.charging.sites[afir_alpha:cs-16-0047].address.city",
+          "value": "null"
+        },
+        {
+          "name": "data.charging.sites[afir_alpha:cs-16-0047].address.number",
+          "value": "null"
+        },
+        {
+          "name": "data.charging.sites[afir_alpha:cs-16-0047].address.postcode",
+          "value": "null"
+        },
+        {
+          "name": "data.charging.sites[afir_alpha:cs-16-0047].address.street",
+          "value": "null"
+        },
+        {
           "name": "data.charging.sites[afir_alpha:cs-16-0047].id",
           "value": "afir_alpha:cs-16-0047"
         },
@@ -10179,6 +10583,10 @@
           "value": "Zisgom Strom"
         },
         {
+          "name": "data.charging.sites[afir_alpha:cs-16-0047].slug",
+          "value": "null"
+        },
+        {
           "name": "data.charging.sites[afir_alpha:cs-16-0047].sourceFamily",
           "value": "afir_alpha"
         },
@@ -10193,6 +10601,22 @@
         {
           "name": "data.charging.sites[afir_alpha:cs-16-0047].summary.maxPowerKw",
           "value": "11"
+        },
+        {
+          "name": "data.charging.sites[afir_zeta:cs-16-0046].address.city",
+          "value": "null"
+        },
+        {
+          "name": "data.charging.sites[afir_zeta:cs-16-0046].address.number",
+          "value": "null"
+        },
+        {
+          "name": "data.charging.sites[afir_zeta:cs-16-0046].address.postcode",
+          "value": "null"
+        },
+        {
+          "name": "data.charging.sites[afir_zeta:cs-16-0046].address.street",
+          "value": "null"
         },
         {
           "name": "data.charging.sites[afir_zeta:cs-16-0046].id",
@@ -10213,6 +10637,10 @@
         {
           "name": "data.charging.sites[afir_zeta:cs-16-0046].operator",
           "value": "Stößgrir Strom"
+        },
+        {
+          "name": "data.charging.sites[afir_zeta:cs-16-0046].slug",
+          "value": "null"
         },
         {
           "name": "data.charging.sites[afir_zeta:cs-16-0046].sourceFamily",
@@ -12139,6 +12567,18 @@
       "now": "2026-03-30T00:00:00Z",
       "facts": [
         {
+          "name": "data[0].counts",
+          "value": "null"
+        },
+        {
+          "name": "data[0].ends.from",
+          "value": "Seirkieckwerder"
+        },
+        {
+          "name": "data[0].ends.to",
+          "value": "Diembrämwerder"
+        },
+        {
           "name": "data[0].junctions",
           "value": "8"
         },
@@ -12161,6 +12601,22 @@
         {
           "name": "data[0].states",
           "value": "[\"01\",\"06\",\"08\",\"10\",\"11\"]"
+        },
+        {
+          "name": "data[0].worstDelayS",
+          "value": "null"
+        },
+        {
+          "name": "data[1].counts",
+          "value": "null"
+        },
+        {
+          "name": "data[1].ends.from",
+          "value": "Sausneskamp"
+        },
+        {
+          "name": "data[1].ends.to",
+          "value": "Beßdeitbrück"
         },
         {
           "name": "data[1].junctions",
@@ -12187,6 +12643,22 @@
           "value": "[\"06\",\"07\",\"08\",\"10\"]"
         },
         {
+          "name": "data[1].worstDelayS",
+          "value": "null"
+        },
+        {
+          "name": "data[2].counts",
+          "value": "null"
+        },
+        {
+          "name": "data[2].ends.from",
+          "value": "Mumgomtal"
+        },
+        {
+          "name": "data[2].ends.to",
+          "value": "Kierschulrode"
+        },
+        {
           "name": "data[2].junctions",
           "value": "8"
         },
@@ -12209,6 +12681,22 @@
         {
           "name": "data[2].states",
           "value": "[\"03\",\"04\",\"07\",\"10\",\"11\",\"14\"]"
+        },
+        {
+          "name": "data[2].worstDelayS",
+          "value": "null"
+        },
+        {
+          "name": "data[3].counts",
+          "value": "null"
+        },
+        {
+          "name": "data[3].ends.from",
+          "value": "Zawickfeld"
+        },
+        {
+          "name": "data[3].ends.to",
+          "value": "Scheingpilhausen"
         },
         {
           "name": "data[3].junctions",
@@ -12235,6 +12723,22 @@
           "value": "[\"05\",\"07\",\"10\",\"12\",\"14\",\"15\"]"
         },
         {
+          "name": "data[3].worstDelayS",
+          "value": "null"
+        },
+        {
+          "name": "data[4].counts",
+          "value": "null"
+        },
+        {
+          "name": "data[4].ends.from",
+          "value": "Zingseimfeld"
+        },
+        {
+          "name": "data[4].ends.to",
+          "value": "Stöngreißau"
+        },
+        {
           "name": "data[4].junctions",
           "value": "8"
         },
@@ -12257,6 +12761,10 @@
         {
           "name": "data[4].states",
           "value": "[\"03\",\"07\",\"11\",\"12\",\"15\",\"16\"]"
+        },
+        {
+          "name": "data[4].worstDelayS",
+          "value": "null"
         },
         {
           "name": "meta.attribution[bast_lcl].family",
@@ -12319,6 +12827,18 @@
       },
       "now": "2026-03-30T00:00:00Z",
       "facts": [
+        {
+          "name": "data[0].counts",
+          "value": "null"
+        },
+        {
+          "name": "data[0].ends.from",
+          "value": "Seirkieckwerder"
+        },
+        {
+          "name": "data[0].ends.to",
+          "value": "Diembrämwerder"
+        },
         {
           "name": "data[0].exits[58:1:1].id",
           "value": "58:1:1"
@@ -12568,6 +13088,10 @@
           "value": "[\"01\",\"06\",\"08\",\"10\",\"11\"]"
         },
         {
+          "name": "data[0].worstDelayS",
+          "value": "null"
+        },
+        {
           "name": "meta.attribution[bast_lcl].family",
           "value": "bast_lcl"
         },
@@ -12629,6 +13153,18 @@
       "now": "2026-03-30T00:00:00Z",
       "facts": [
         {
+          "name": "data[0].counts",
+          "value": "null"
+        },
+        {
+          "name": "data[0].ends.from",
+          "value": "Seirkieckwerder"
+        },
+        {
+          "name": "data[0].ends.to",
+          "value": "Diembrämwerder"
+        },
+        {
           "name": "data[0].junctions",
           "value": "8"
         },
@@ -12651,6 +13187,10 @@
         {
           "name": "data[0].states",
           "value": "[\"01\",\"06\",\"08\",\"10\",\"11\"]"
+        },
+        {
+          "name": "data[0].worstDelayS",
+          "value": "null"
         },
         {
           "name": "meta.attribution[bast_lcl].family",
@@ -14158,8 +14698,16 @@
           "value": "other"
         },
         {
+          "name": "data.parking[0].onMotorways",
+          "value": "null"
+        },
+        {
           "name": "data.parking[0].sourceFamily",
           "value": "park_alpha"
+        },
+        {
+          "name": "data.parking[0].spaces",
+          "value": "null"
         },
         {
           "name": "data.parking[1].count",
@@ -14170,8 +14718,16 @@
           "value": "other"
         },
         {
+          "name": "data.parking[1].onMotorways",
+          "value": "null"
+        },
+        {
           "name": "data.parking[1].sourceFamily",
           "value": "park_beta"
+        },
+        {
+          "name": "data.parking[1].spaces",
+          "value": "null"
         },
         {
           "name": "data.parking[2].count",
@@ -14182,8 +14738,16 @@
           "value": "park_and_ride"
         },
         {
+          "name": "data.parking[2].onMotorways",
+          "value": "null"
+        },
+        {
           "name": "data.parking[2].sourceFamily",
           "value": "park_alpha"
+        },
+        {
+          "name": "data.parking[2].spaces",
+          "value": "null"
         },
         {
           "name": "data.parking[3].count",
@@ -14194,8 +14758,16 @@
           "value": "park_and_ride"
         },
         {
+          "name": "data.parking[3].onMotorways",
+          "value": "null"
+        },
+        {
           "name": "data.parking[3].sourceFamily",
           "value": "park_beta"
+        },
+        {
+          "name": "data.parking[3].spaces",
+          "value": "null"
         },
         {
           "name": "data.parking[4].count",
@@ -14206,8 +14778,16 @@
           "value": "rest_area"
         },
         {
+          "name": "data.parking[4].onMotorways",
+          "value": "null"
+        },
+        {
           "name": "data.parking[4].sourceFamily",
           "value": "park_alpha"
+        },
+        {
+          "name": "data.parking[4].spaces",
+          "value": "null"
         },
         {
           "name": "data.parking[5].count",
@@ -14218,8 +14798,16 @@
           "value": "rest_area"
         },
         {
+          "name": "data.parking[5].onMotorways",
+          "value": "null"
+        },
+        {
           "name": "data.parking[5].sourceFamily",
           "value": "park_beta"
+        },
+        {
+          "name": "data.parking[5].spaces",
+          "value": "null"
         },
         {
           "name": "data.punctuality",
@@ -14234,8 +14822,16 @@
           "value": "hazard"
         },
         {
+          "name": "data.situations[0].onMotorways",
+          "value": "14"
+        },
+        {
           "name": "data.situations[0].sourceFamily",
           "value": "roads_alpha"
+        },
+        {
+          "name": "data.situations[0].spaces",
+          "value": "null"
         },
         {
           "name": "data.situations[1].count",
@@ -14246,8 +14842,16 @@
           "value": "roadworks"
         },
         {
+          "name": "data.situations[1].onMotorways",
+          "value": "2"
+        },
+        {
           "name": "data.situations[1].sourceFamily",
           "value": "roads_alpha"
+        },
+        {
+          "name": "data.situations[1].spaces",
+          "value": "null"
         },
         {
           "name": "data.states[0].count",
@@ -14258,8 +14862,16 @@
           "value": "03"
         },
         {
+          "name": "data.states[0].onMotorways",
+          "value": "null"
+        },
+        {
           "name": "data.states[0].sourceFamily",
           "value": "roads_alpha"
+        },
+        {
+          "name": "data.states[0].spaces",
+          "value": "null"
         },
         {
           "name": "data.states[1].count",
@@ -14270,8 +14882,16 @@
           "value": "06"
         },
         {
+          "name": "data.states[1].onMotorways",
+          "value": "null"
+        },
+        {
           "name": "data.states[1].sourceFamily",
           "value": "roads_alpha"
+        },
+        {
+          "name": "data.states[1].spaces",
+          "value": "null"
         },
         {
           "name": "data.states[2].count",
@@ -14282,8 +14902,16 @@
           "value": "07"
         },
         {
+          "name": "data.states[2].onMotorways",
+          "value": "null"
+        },
+        {
           "name": "data.states[2].sourceFamily",
           "value": "roads_alpha"
+        },
+        {
+          "name": "data.states[2].spaces",
+          "value": "null"
         },
         {
           "name": "data.states[3].count",
@@ -14294,8 +14922,16 @@
           "value": "10"
         },
         {
+          "name": "data.states[3].onMotorways",
+          "value": "null"
+        },
+        {
           "name": "data.states[3].sourceFamily",
           "value": "roads_alpha"
+        },
+        {
+          "name": "data.states[3].spaces",
+          "value": "null"
         },
         {
           "name": "data.states[4].count",
@@ -14306,8 +14942,16 @@
           "value": "14"
         },
         {
+          "name": "data.states[4].onMotorways",
+          "value": "null"
+        },
+        {
           "name": "data.states[4].sourceFamily",
           "value": "roads_alpha"
+        },
+        {
+          "name": "data.states[4].spaces",
+          "value": "null"
         },
         {
           "name": "data.warnings[0].areas",

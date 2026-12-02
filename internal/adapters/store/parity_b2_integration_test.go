@@ -26,9 +26,11 @@ select pt.lon, pt.lat, 100000::float8, v.fs from (select st_x(geom::geometry) lo
 		"api_register":       `select`,
 		"api_sources": `select f from (select array_agg(source_ref) f from public.contract_sources union all select '{}'::text[]
        union all select array_agg(source_ref) from (select source_ref from public.contract_sources order by source_ref limit 3) x) v`,
-		"api_terms_texts":    `select f from (select array_agg(terms_gate) f from public.source_terms union all select '{}'::text[] union all select '{nope}') v`,
-		"api_charging_near":  chargingCases(false),
-		"api_charging_by_id": chargingCases(true),
+		"api_terms_texts":          `select f from (select array_agg(terms_gate) f from public.source_terms union all select '{}'::text[] union all select '{nope}') v`,
+		"api_charging_near":        chargingCases(false),
+		"api_charging_by_id":       chargingCases(true),
+		"api_charging_near_pages":  chargingCases(false),
+		"api_charging_by_id_pages": chargingCases(true),
 		"api_charging_in_radius": `with fam as (select array_agg(distinct source_feed) f from public.charging_sites)
 select pt.lat, pt.lon, v.fs, v.r from (select st_y(geom::geometry) lat, st_x(geom::geometry) lon from public.charging_sites where geom is not null
   union all values (52.52::float8, 13.405::float8)) pt, fam, lateral (values (fam.f, 5000::float8), (fam.f, 50000), ('{}'::text[], 5000)) v(fs, r)`,

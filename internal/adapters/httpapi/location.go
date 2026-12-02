@@ -127,6 +127,7 @@ func registerLocation(api huma.API, s *server, op huma.Operation) {
 type LocationJunction struct {
 	Name         string   `json:"name"`
 	Road         *string  `json:"road" nullable:"true" doc:"The motorway it lies on; null for a junction off any motorway that can be named."`
+	Number       *string  `json:"number" nullable:"true" doc:"Its number in the BASt Location Code List (A57 30 Köln-Ehrenfeld), credited to that list: stated where the list's points that name the junction lie on one motorway and give it one number; null for a junction of two motorways, one the list numbers nowhere near, or one from the gazetteer."`
 	Location     Position `json:"location"`
 	DistanceM    int      `json:"distanceM"`
 	From         string   `json:"from" enum:"osm,gazetteer" doc:"osm, or gazetteer when no OpenStreetMap junction node is within reach: the gazetteer's points are sparse, so one beyond 15 km may not be the nearest there is."`
@@ -146,7 +147,7 @@ type LocationGemeinde struct {
 func locationEnvelope(s *server, ctx context.Context, a features.LocationAnswer) LocationEnvelope {
 	data := LocationData{District: locationPlace(a.District), State: locationPlace(a.State), MayLieOutsideGermany: a.MayLieAbroad, Zone: locationZone(a.Zone, a.ZoneAnswer)}
 	if j := a.Junction; j != nil {
-		data.Junction = &LocationJunction{Name: j.Name, Road: j.Road, Location: position(j.Location), DistanceM: j.DistanceM, From: a.JunctionFrom, SourceFamily: j.Family}
+		data.Junction = &LocationJunction{Name: j.Name, Road: j.Road, Number: j.Number, Location: position(j.Location), DistanceM: j.DistanceM, From: a.JunctionFrom, SourceFamily: j.Family}
 	}
 	if g := a.Gemeinde; g != nil {
 		data.Gemeinde = &LocationGemeinde{Name: g.Name, Code: g.Code, Inside: g.Inside, Kreis: g.Kreis, Bezirk: g.Bezirk, SourceFamily: g.Family}

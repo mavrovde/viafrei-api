@@ -5,6 +5,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
 )
 
 // The energy objects read by their id: a filling station with its prices and
@@ -32,7 +34,7 @@ type FuelStationData struct {
 	Location     Position      `json:"location"`
 	OpenState    string        `json:"openingState" doc:"open, closed or unknown now, read from the published opening hours: unknown when there are none or they cannot be read. Open enumeration."`
 	AroundClock  bool          `json:"aroundTheClock" doc:"True when the provider flags the station as open around the clock."`
-	Prices       []FuelPrice   `json:"prices" doc:"Per grade, the newest price reported in the last 72 hours (the platform's held window), by grade; a grade with no price in it is left out, and current says whether a price is inside fuel.price_fresh."`
+	Prices       []FuelPrice   `json:"prices" doc:"Per grade, the newest price reported in the last 72 hours (the platform's held window), by grade; a grade with no price in it is left out, and current says whether a price is inside fuel.price_fresh. For a key with the scope site, empty when openingState is closed: the site shows a closed station no price; every other key is shown its prices."`
 	SourceFamily string        `json:"sourceFamily"`
 }
 
@@ -58,7 +60,8 @@ func registerFuelStation(api huma.API, s *server, op huma.Operation) {
 		if err := s.featuresOff(ctx); err != nil {
 			return nil, err
 		}
-		st, a, err := s.features.FuelStation(ctx, principalFrom(ctx).Key, in.ID, s.cfg.Fuel.PriceHeld)
+		key := principalFrom(ctx).Key
+		st, a, err := s.features.FuelStation(ctx, key, in.ID, s.cfg.Fuel.PriceHeld)
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}
@@ -67,10 +70,11 @@ func registerFuelStation(api huma.API, s *server, op huma.Operation) {
 			prices[i] = FuelPrice{Fuel: p.Product, PriceEur: p.Price, ReportedAt: p.ObservedAt.UTC(),
 				ReportedAtLocal: local(p.ObservedAt), Current: p.Current(a.At, s.cfg.Fuel.PriceFresh)}
 		}
-		return &FuelStationOutput{CacheControl: noStore, Body: FuelStationEnvelope{
+		state := st.OpenStateAt(a.At)
+		return &FuelStationOutput{CacheControl: privateNoStore, Body: FuelStationEnvelope{
 			Data: FuelStationData{ID: st.ID, Name: st.Name, Brand: st.Brand, Location: position(st.Location),
 				Address:   PostalAddress{Street: st.Address.Street, Number: st.Address.HouseNumber, Postcode: st.Address.Postcode, Place: st.Address.City},
-				OpenState: st.OpenStateAt(a.At), AroundClock: st.Hours.WholeDay != nil && *st.Hours.WholeDay, Prices: prices, SourceFamily: st.Family},
+				OpenState: state, AroundClock: st.Hours.WholeDay != nil && *st.Hours.WholeDay, Prices: shownPrices(key.Plan.Has(access.ScopeSite), state, prices), SourceFamily: st.Family},
 			Meta:  s.dataMeta(ctx, a.Families, a.At, a.Partial, partialDetail),
 			Links: s.selfLink(ctx),
 		}}, nil
@@ -79,7 +83,7 @@ func registerFuelStation(api huma.API, s *server, op huma.Operation) {
 
 // ChargingSiteInput is the input of getChargingSite.
 type ChargingSiteInput struct {
-	ID string `path:"chargingId" maxLength:"200" pattern:"^[^\\x00-\\x1F\\x7F-\\x9F]+$" example:"cs-000001" doc:"A charging site's id, as listChargingOptions answers it."`
+	ID string `path:"chargingId" maxLength:"200" pattern:"^[^\\x00-\\x1F\\x7F-\\x9F]+$" example:"afir_alpha:cs-01-0002" doc:"A charging site's id, as listChargingOptions answers it, or its page's slug (ChargingSite.slug: operator, town and street, with a key where two pages would share them). A slug answers the site its place's page stands for, with that page's slug: another slug for it (a renamed operator or street, read by the key it ends with, or another record of its place) answers the site with its current slug. A slug no site carries is not found."`
 }
 
 // Resolve refuses an id that is not UTF-8: the pattern reads an invalid
@@ -107,7 +111,7 @@ type ChargingSiteOutput struct {
 
 func registerChargingSite(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "One charging site and its points"
-	op.Description = "One charging site by its id with its points and their last reported availability (the site's own page). distanceM is 0. A withdrawn site, or one of a source family the key may not read, is not found. Needs the scope energy."
+	op.Description = "One charging site by its id or its page's slug with its points, their plugs and their last reported availability, its address and, for a key with the scope site, its page's slug (the site's own page; null for any other key). distanceM is 0. A withdrawn site, or one of a source family the key may not read, is not found. Needs the scope energy."
 	op.Extensions[counterpartExtension] = "charging station search"
 	featureResponses(api, &op, "No charging site with this id (not-found), or the operation is switched off on this instance (feature-disabled).")
 	huma.Register(api, op, func(ctx context.Context, in *ChargingSiteInput) (*ChargingSiteOutput, error) {

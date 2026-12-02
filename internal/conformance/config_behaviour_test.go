@@ -241,24 +241,25 @@ func behaviours() map[string]behaviour {
 		"admin.rp_id": {"example.test", func(t *testing.T, c *config.Config) string {
 			return wire.ConsoleWeb(c).RPID
 		}},
-		"admin.rp_name":            {"Another console", consoleSettings},
-		"admin.session_ttl":        {"30m", consoleSettings},
-		"admin.challenge_ttl":      {"2m", consoleSettings},
-		"admin.confirm_ttl":        {"5m", consoleSettings},
-		"admin.enrolment_ttl":      {"1h", consoleSettings},
-		"admin.signin_limit":       {"3", consoleSettings},
-		"admin.signin_window":      {"10m", consoleSettings},
-		"admin.max_pending":        {"8", consoleSettings},
-		"admin.max_sessions":       {"2", consoleSettings},
-		"admin.audit_page":         {"20", consoleSettings},
-		"geo.default_radius_m":     {"750", featureAsk("/v1/charging-options?at=1,2")},
-		"pagination.default_limit": {"7", featureAsk("/v1/parking-options?at=1,2")},
-		"compose.per_part_limit":   {"3", featureAsk("/v1/places/pl-1/overview")},
-		"charging.status_max_age":  {"5m", chargingState},
-		"fuel.price_current":       {"1h", fuelWindow},
-		"fuel.price_fresh":         {"1h", fuelFresh},
-		"fuel.price_held":          {"24h", fuelHeld},
-		"refresh.wait":             {"300ms", refreshWait},
+		"admin.rp_name":              {"Another console", consoleSettings},
+		"admin.session_ttl":          {"30m", consoleSettings},
+		"admin.challenge_ttl":        {"2m", consoleSettings},
+		"admin.confirm_ttl":          {"5m", consoleSettings},
+		"admin.enrolment_ttl":        {"1h", consoleSettings},
+		"admin.signin_limit":         {"3", consoleSettings},
+		"admin.signin_window":        {"10m", consoleSettings},
+		"admin.max_pending":          {"8", consoleSettings},
+		"admin.max_sessions":         {"2", consoleSettings},
+		"admin.audit_page":           {"20", consoleSettings},
+		"geo.default_radius_m":       {"750", featureAsk("/v1/charging-options?at=1,2")},
+		"pagination.default_limit":   {"7", featureAsk("/v1/parking-options?at=1,2")},
+		"compose.per_part_limit":     {"3", featureAsk("/v1/places/pl-1/overview")},
+		"charging.status_max_age":    {"5m", chargingState},
+		"fuel.price_current":         {"1h", fuelWindow},
+		"fuel.price_fresh":           {"1h", fuelFresh},
+		"fuel.price_held":            {"24h", fuelHeld},
+		"fuel.site_areas_per_minute": {"1", fuelSiteAreas},
+		"refresh.wait":               {"300ms", refreshWait},
 		"refresh.answer_reserve": {"100ms", func(t *testing.T, c *config.Config) string {
 			s, err := accessstore.Open(context.Background(), c)
 			if err != nil {
@@ -272,8 +273,17 @@ func behaviours() map[string]behaviour {
 		"compose.part_deadline": {"300ms", func(t *testing.T, c *config.Config) string {
 			return wire.FeatureSettings(c).PartDeadline.String()
 		}},
+		"compose.now_cadence": {"2m", func(t *testing.T, c *config.Config) string {
+			return wire.FeatureSettings(c).NowCadence.String()
+		}},
+		"compose.now_transit_stale": {"20m", func(t *testing.T, c *config.Config) string {
+			return wire.FeatureSettings(c).NowStale.String()
+		}},
 		"roads.ended_retention_h": {"6", func(t *testing.T, c *config.Config) string {
 			return wire.FeatureSettings(c).EndedRetention.String()
+		}},
+		"roads.motorway_summary_fresh": {"45m", func(t *testing.T, c *config.Config) string {
+			return wire.FeatureSettings(c).MotorwaySummaryFresh.String()
 		}},
 		"roads.planned_families": {"alpha", func(t *testing.T, c *config.Config) string {
 			return fmt.Sprint(wire.FeatureSettings(c).PlannedWorks.OnRoad(roads.ClassMotorway))

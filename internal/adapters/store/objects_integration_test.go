@@ -85,6 +85,7 @@ func TestNationalReadsEveryDomainsPart(t *testing.T) {
 		t.Fatalf("planted %d delays, want 3", n)
 	}
 	t.Cleanup(func() { change(t, freshDelaysGone) })
+	plantParkingCapacities(t)
 	ctx := access.WithAudience(bounded(t), access.AudienceOwn)
 	var fams []string
 	owner(t, `select array_agg(distinct source_ref order by source_ref) from contract.source`, &fams)
@@ -95,6 +96,7 @@ func TestNationalReadsEveryDomainsPart(t *testing.T) {
 	owner(t, `select max(observed_at) from contract.fuel_price_observation`, &newest)
 	at := newest.Add(time.Minute)
 	seen := map[string]bool{}
+	var parked, motorways, situations, spaces int
 	for _, d := range national.Domains {
 		rows, err := st.National(ctx, d, fams, at, 72*time.Hour)
 		if err != nil {
@@ -102,6 +104,18 @@ func TestNationalReadsEveryDomainsPart(t *testing.T) {
 		}
 		for _, r := range rows {
 			seen[r.Section] = true
+			switch {
+			case r.Section == national.SectionParking:
+				parked += r.N
+				if r.M != nil {
+					spaces += *r.M
+				}
+			case r.Section == national.SectionSituations && r.M != nil && *r.M <= r.N:
+				situations += r.N
+				motorways += *r.M
+			case r.Section == national.SectionSituations:
+				t.Errorf("situations without their motorway count: %+v", r)
+			}
 			if r.N < 0 || r.Family == "" {
 				t.Errorf("%s: %+v", d, r)
 			}
@@ -109,6 +123,24 @@ func TestNationalReadsEveryDomainsPart(t *testing.T) {
 				t.Errorf("fuel: %+v", r)
 			}
 		}
+	}
+	// The parking sites are the platform's parking facilities the key may
+	// read, counted on the tables themselves; their spaces are what the
+	// tables hold, lorry spaces for lorry parking.
+	var wantParked, wantSpaces int
+	owner(t, `select count(*)::int from contract.parking_facility f
+where f.withdrawn_at is null and f.display_class <> 'withhold' and f.location is not null`, &wantParked)
+	wantSpaces = parkingSpaces(t)
+	if parked != wantParked || spaces != wantSpaces || wantSpaces == 0 {
+		t.Errorf("parking: %d sites with %d spaces, the tables hold %d with %d", parked, spaces, wantParked, wantSpaces)
+	}
+	// The situations on a motorway are those of the motorway class.
+	var wantMotorways int
+	owner(t, `select count(*)::int from contract.traffic_event e where e.road_class = 'motorway' and e.withdrawn_at is null
+and e.display_class <> 'withhold' and e.valid_from <= '`+at.Format(time.RFC3339Nano)+`'::timestamptz
+and (e.valid_to is null or e.valid_to > '`+at.Format(time.RFC3339Nano)+`'::timestamptz)`, &wantMotorways)
+	if motorways != wantMotorways || situations == 0 {
+		t.Errorf("%d of %d situations on motorways, the events hold %d", motorways, situations, wantMotorways)
 	}
 	for _, s := range []string{national.SectionFuel, national.SectionCharging, national.SectionParking, national.SectionPunctuality} {
 		if !seen[s] {
@@ -148,6 +180,27 @@ cross join lateral (select planned_departure_at from contract.departure d where 
 	}
 	if len(got) == 0 {
 		t.Error("the fixture holds out-of-service lifts and cancellations; none was listed")
+	}
+	// Each station is named by DB's register where it holds the station:
+	// the fixture's one register station is moved onto the first listed.
+	registerAt(t, got[0].Station.ID)
+	if got, err = st.AffectedStations(ctx, fams, at, 50); err != nil {
+		t.Fatal(err)
+	}
+	named := 0
+	for _, a := range got {
+		slug, name := registerName(t, a.Station.ID)
+		switch {
+		case slug == "" && (a.Slug != nil || a.DisplayName != nil):
+			t.Errorf("%s: named %v %v, the register holds none", a.Station.ID, a.Slug, a.DisplayName)
+		case slug != "" && (a.Slug == nil || *a.Slug != slug || a.DisplayName == nil || *a.DisplayName != name):
+			t.Errorf("%s: named %v %v, the register holds %s %s", a.Station.ID, a.Slug, a.DisplayName, slug, name)
+		case slug != "":
+			named++
+		}
+	}
+	if named == 0 {
+		t.Error("no listed station is named by the register")
 	}
 	none, err := st.AffectedStations(ctx, []string{"no-such-family"}, at, 5)
 	if err != nil || len(none) != 0 {

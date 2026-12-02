@@ -11,6 +11,8 @@ column	api/openapi.json	dataAsOf	member name of the freshness entry fixed by Spe
 column	api/openapi.json	observedAt	member name of a reported state fixed by Spec: Resource Model, observations; the resource vocabulary, not a storage name
 column	api/openapi.json	placeId	path parameter and meta.query member named by Spec: Resource Model, places; the resource vocabulary, not a storage name
 column	api/openapi.json	staleAfterS	member name of the freshness entry fixed by Spec: Common Envelope, meta.freshness; the envelope vocabulary, not a storage name
+column	api/openapi.json	worstDelayS	member name of the motorway row fixed by the site's final proposal for the motorway list (counts, ends, worstDelayS: the home's 'most affected' ranking); the resource vocabulary, not a storage name
+column	api/openapi.json	displayName	member name of the affected station fixed by the site's final proposal for the station board (slug, displayName: the station's register name); the resource vocabulary, not a storage name
 column	api/openapi.json	delayMin	member name of the road situation fixed by Spec: Endpoints, Roads, section 1 (delayMin, lengthM); the resource vocabulary, not a storage name
 column	api/openapi.json	road_class	query parameter of the conditions in an area fixed by Spec: Endpoints, Roads, section 5 (FR-ROAD-006); the resource vocabulary, not a storage name
 column	api/openapi.json	legalBasis	member name of a driving rule fixed by Spec: Endpoints, Weather, Rules and Composed, section 2 (rules[].legalBasis); the resource vocabulary, not a storage name
@@ -54,10 +56,23 @@ column	api/openapi.json	stopIds	member name of a board station, the stops the de
 denylist	internal/adapters/store/address.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
 denylist	internal/adapters/store/bays.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
 denylist	internal/adapters/store/catalogue.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/catalogue_exits.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/catalogue_exits_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+denylist	internal/adapters/store/now_reports.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/now_reports_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+denylist	internal/adapters/store/now_jams.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/now_jams_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+denylist	internal/adapters/store/catalogue_pages.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/now.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/now_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+denylist	internal/adapters/store/catalogue_pages_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/coverage.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
 denylist	internal/adapters/store/families_c_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/town_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+denylist	internal/adapters/store/motorway_summary_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+denylist	internal/adapters/store/platform_tables_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/page_full_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+denylist	internal/adapters/store/stations_area_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/facility_parent_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/features.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
 denylist	internal/adapters/store/feeding.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
@@ -100,11 +115,13 @@ denylist	internal/adapters/store/weather_cell.go	-	owner decision 2026-11-23: th
 denylist	internal/testkit/baseseed/base_seed.sql	-	the test seed writes the platform's tables the store reads
 vocabulary	internal/adapters/store/features.go	feed	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word
 vocabulary	internal/adapters/store/freshness.go	feed	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word
+vocabulary	internal/adapters/store/now_jams_integration_test.go	feed	owner decision 2026-11-23: the platform's source-check ledger this test seeds names its rows by this word
 vocabulary	internal/adapters/store/lookup.go	feed	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word
 vocabulary	internal/adapters/store/lookup.go	feeds	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word
 vocabulary	internal/adapters/store/lookup.go	gtfs	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word
 vocabulary	internal/adapters/store/named_test.go	datex	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word
 vocabulary	internal/adapters/store/named_test.go	gtfs	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word
+vocabulary	internal/adapters/store/now.go	gtfs	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word
 vocabulary	internal/adapters/store/national.go	datex	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word
 vocabulary	internal/adapters/store/national.go	feed	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word
 vocabulary	internal/adapters/store/parity_named_integration_test.go	feeds	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word
@@ -158,6 +175,7 @@ denylist	internal/adapters/store/trainboard_stored_integration_test.go	-	owner d
 vocabulary	internal/adapters/store/trainboard_stored_integration_test.go	feed	owner decision 2026-11-23: the platform's table and column names this test's seed rows write carry this word
 column	api/openapi.json	siteId	member name of a charging place fixed by the MCP charging answer (its sites[].siteId, the id a charger watch takes back); the resource vocabulary, not a storage name
 denylist	internal/adapters/store/charging_places_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/charging_slug_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
 denylist	internal/adapters/store/places_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
 denylist	internal/adapters/store/charging_places_sql.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
 vocabulary	internal/adapters/store/charging_places.go	feed	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word
@@ -195,14 +213,19 @@ denylist	internal/adapters/store/poi_order_integration_test.go	-	owner decision 
 denylist	internal/adapters/store/charging_status_sources_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/road_lamp_window_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 vocabulary	internal/adapters/store/stations_round_integration_test.go	gtfs	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word
+vocabulary	internal/adapters/store/stations_area_integration_test.go	gtfs	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word
 denylist	internal/adapters/store/places_region_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/road_closure_scope_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/address_objects_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/schema_facts_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
-denylist	internal/adapters/store/testdata/0363_family_holdings.sql	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this copy of the database migration they are tested on (#169) names those tables
 denylist	internal/adapters/store/parking_scope_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 vocabulary	internal/adapters/store/platformless_plans_integration_test.go	gtfs	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word
+vocabulary	internal/adapters/store/catalogue_rules_integration_test.go	feed	owner decision 2026-11-23: the platform's source-check ledger this test seeds names its rows by this word
 denylist	internal/adapters/store/platformless_plans_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/roads_city.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
 denylist	internal/adapters/store/road_city_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them plants their rows
 denylist	internal/adapters/store/area_situations_plan_integration_test.go	-	owner decision 2026-11-23: the plan test of the list near a point plants the platform table it reads and names that table's location index
+denylist	internal/adapters/store/catalogue_rules_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+vocabulary	internal/adapters/store/now_reports_integration_test.go	feed	owner decision 2026-11-23: the platform's source-check ledger this test seeds names its rows by this word
+denylist	internal/fixtures/planted_now.go	-	owner decision 2026-11-23: the rows Germany now reads that no relation of the read contract carries are written to the platform's tables directly (the reasons are in nowRows), so this file names them
+denylist	internal/testkit/examplerun/now_integration_test.go	-	owner decision 2026-11-23: the live punctuality is read by the database's own clock, so this test plants its reports in the platform's table directly and names it

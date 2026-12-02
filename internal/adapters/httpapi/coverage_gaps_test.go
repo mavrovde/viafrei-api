@@ -54,10 +54,11 @@ func TestFuelStationsStateTheOpeningAtTheAnswersInstant(t *testing.T) {
 	}
 }
 
-// A station's page and the stop boards are refused with the features off.
+// A station's page, the stop boards, the catalogue and Germany now are
+// refused with the features off.
 func TestStationPageAndStopBoardsRefusedWithTheFeaturesOff(t *testing.T) {
 	off := featureHandler(t, config.Defaults(), nil, nil)
-	for _, target := range []string{"/v1/stations/de:11000:900100003/page", "/v1/stop-boards?at=52.52,13.41"} {
+	for _, target := range []string{"/v1/stations/de:11000:900100003/page", "/v1/stop-boards?at=52.52,13.41", "/v1/catalogue/stations", "/v1/germany/now"} {
 		assertProblem(t, do(t, off, http.MethodGet, target, bearer), 404, "feature-disabled")
 	}
 }

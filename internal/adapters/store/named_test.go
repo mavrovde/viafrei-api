@@ -58,7 +58,13 @@ func withoutTrafficEvents(sql string) string {
 	landBefore, landAfter, _ := strings.Cut(trafficEventsOfFamilies, rulesOfFamilies("b.source_ref"))
 	// the motorway answer's sweep rows and plan rule, which derive fields from the payload
 	motorway := []string{motorwaySweepRows("$3", "true"), motorwaySweepRows("$6", "true"), planInForce,
-		motorwaySweepRows("$10", "$11::boolean"), planSuspended, strategyPayloadColumn, strategyPayloadOnce}
+		motorwaySweepRows("$10", "$11::boolean"), planSuspended, strategyPayloadColumn, strategyPayloadOnce,
+		// the catalogue's road pages, which decide a situation in force as the platform does
+		roadPageInForce,
+		// the reports tile's national read, which derives fields from the payload and answers the listed columns
+		nowReportsRelation,
+		// the stored road operator item resolved, read by its named fields only
+		autobahnRawResolved}
 	for _, part := range append([]string{relTrafficEvent, before, after, landBefore, landAfter}, motorway...) {
 		sql = strings.ReplaceAll(sql, part, "")
 	}
@@ -98,7 +104,8 @@ func TestTheTwinRuleAnswersNoOperatorWords(t *testing.T) {
 // row, a contract view or a column the platform keeps from the API.
 //
 // The traffic events relation alone (and its form with the rules matched
-// per family, and the motorway answer's sweep rows and plan rule) reads the
+// per family, the motorway answer's sweep rows and plan rule, and the
+// catalogue's road page rule, the reports tile's national read) reads the
 // Autobahn payload, to derive an event's fields from
 // it as the platform does; it never answers it.
 func TestNamedStatementsReadNoRefusedColumn(t *testing.T) {

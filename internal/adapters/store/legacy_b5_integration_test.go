@@ -9,9 +9,12 @@ func init() {
 select source_ref, domain, use_classes, acceptance_required,
        coalesce(terms_gate, register_version::text, ''), audience, coalesce(hold_reason, '')
 from contract.source order by source_ref`
+	// carried on purpose: a family is share-alike by the register's one
+	// predicate, its own word or its licence code, exactly when its offer is
+	// set (the share-alike fix of this API); the view read the licence alone.
 	legacyReads["api_sources"] = `
 select s.source_ref, s.domain, p.display_name, s.attribution_text, l.licence_name, l.licence_url,
-       l.share_alike, s.share_alike_offer_url, ` + legacyTermsPage + `
+       s.share_alike_offer_url is not null, s.share_alike_offer_url, ` + legacyTermsPage + `
 from contract.source s
 join contract.publisher p using (publisher_id)
 join contract.licence l using (licence_code)

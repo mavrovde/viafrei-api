@@ -1,0 +1,85 @@
+{
+  "title": "The site's place pages, the largest Gemeinden of the gazetteer",
+  "request": "/v1/catalogue/places?limit=3",
+  "attribution": "Each entry is a page the key's families answer; every family the list is read from is listed in meta.attribution with its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+  "key": {
+    "useClass": "consumer",
+    "scopes": [
+      "site",
+      "places"
+    ],
+    "sources": [
+      "bkg_gvisys"
+    ],
+    "audience": "own"
+  },
+  "status": 200,
+  "response": {
+    "data": {
+      "kind": "places",
+      "total": 10,
+      "items": [
+        {
+          "slug": "berlin",
+          "lastModified": null
+        },
+        {
+          "slug": "hamburg",
+          "lastModified": null
+        },
+        {
+          "slug": "muenchen",
+          "lastModified": null
+        }
+      ]
+    },
+    "meta": {
+      "requestId": "example-request-0001",
+      "generatedAt": "2026-03-30T00:00:00Z",
+      "language": "en",
+      "asOf": null,
+      "freshness": [
+        {
+          "family": "bkg_gvisys",
+          "dataAsOf": null,
+          "ageS": null,
+          "staleAfterS": 9007199254740991,
+          "stale": false,
+          "lastCheckedAt": null
+        }
+      ],
+      "attribution": [
+        {
+          "family": "bkg_gvisys",
+          "domain": "places",
+          "publisher": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+          "text": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+          "licence": "dl-de/by-2-0",
+          "licenceUrl": "https://licences.example/dl-de-by-2-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+          "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+        }
+      ],
+      "notes": {
+        "condition": [],
+        "purpose": []
+      },
+      "warnings": [
+        {
+          "code": "partial",
+          "detail": "A source family that could answer was withheld under the key's licence terms."
+        }
+      ],
+      "page": {
+        "limit": 3,
+        "hasMore": true,
+        "nextCursor": "3"
+      }
+    },
+    "links": {
+      "self": "https://api.viafrei.de/v1/catalogue/places"
+    }
+  }
+}

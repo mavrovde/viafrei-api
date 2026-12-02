@@ -13,6 +13,10 @@ import (
 
 const noStore = "no-store"
 
+// privateNoStore is the Cache-Control of a fuel answer: no cache, shared or
+// private, may keep it (the steward's ruling of 2026-12-01, api#345).
+const privateNoStore = "private, no-store"
+
 // HealthBody is the liveness answer.
 type HealthBody struct {
 	Status string `json:"status" enum:"ok" doc:"Always ok when the process answers."`

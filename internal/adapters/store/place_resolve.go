@@ -273,7 +273,7 @@ func (r resolveReads) LCLNear(ctx context.Context, lons, lats []float64) ([][]pl
 			ord int
 			p   places.LCLPoint
 		)
-		_, err := pgx.ForEachRow(rows, []any{&ord, &p.Road, &p.Name, &p.DistanceM}, func() error {
+		_, err := pgx.ForEachRow(rows, []any{&ord, &p.Road, &p.Name, &p.DistanceM, &p.Number}, func() error {
 			near[ord-1] = append(near[ord-1], p)
 			return nil
 		})

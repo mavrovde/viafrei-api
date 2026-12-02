@@ -31,6 +31,31 @@ func TestAJunctionNodeLiesOnTheRoadItsNameAgreesWith(t *testing.T) {
 	}
 }
 
+// A node's number is the one the LCL points agreeing with its name give it
+// on one motorway; two motorways, two numbers, a road read only from the
+// nearest point, or no number state none.
+func TestAJunctionNodeTakesTheNumberItsAgreeingPointsGive(t *testing.T) {
+	s := func(v string) *string { return &v }
+	for _, c := range []struct {
+		name string
+		near []LCLPoint
+		want string
+	}{
+		{"Köln-Ehrenfeld", []LCLPoint{{Road: "A57", Name: s("Köln-Lövenich"), DistanceM: 200, Number: s("29")},
+			{Road: "A57", Name: s("AS Köln-Ehrenfeld"), DistanceM: 300, Number: s(" 30 ")}, {Road: "A57", Name: s("Köln-Ehrenfeld"), DistanceM: 400}}, "30"},
+		{"Kreuz Hilden", []LCLPoint{{Road: "A3", Name: s("Hilden"), DistanceM: 100, Number: s("19")}, {Road: "A46", Name: s("Kreuz Hilden"), DistanceM: 200, Number: s("27")}}, ""},
+		{"Hilden", []LCLPoint{{Road: "A3", Name: s("Hilden"), DistanceM: 100, Number: s("19")}, {Road: "A3", Name: s("Hilden"), DistanceM: 150, Number: s("19a")}}, ""},
+		{"Steinhausen", []LCLPoint{{Road: "A94", Name: s("München-Ost"), DistanceM: 400, Number: s("4")}}, ""},
+		{"Hafen", []LCLPoint{{Road: "A1", Name: s("Hafen"), DistanceM: 600}, {Road: "A1", Name: nil, DistanceM: 700, Number: s("5")}}, ""},
+		{"", []LCLPoint{{Road: "A1", Name: s("A1"), DistanceM: 600, Number: s("1")}}, ""},
+	} {
+		got := JunctionNumber(c.name, c.near)
+		if (got == nil) != (c.want == "") || got != nil && *got != c.want {
+			t.Errorf("%s: %v, want %q", c.name, got, c.want)
+		}
+	}
+}
+
 // Same-named nodes within the bound are one junction, the first kept; an
 // unnamed node is never a twin.
 func TestSameNamedJunctionNodesAreOne(t *testing.T) {

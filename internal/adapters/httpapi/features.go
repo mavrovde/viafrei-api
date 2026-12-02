@@ -14,8 +14,10 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	refs "github.com/mavrovde/viafrei-api/internal/domain/catalogue"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/now"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
@@ -65,6 +67,8 @@ type Features interface {
 	Location(ctx context.Context, key access.Record, q places.LocationQuery) (features.LocationAnswer, error)
 	National(ctx context.Context, key access.Record, fuelWindow time.Duration) (features.NationalAnswer, error)
 	AffectedStations(ctx context.Context, key access.Record, limit int) ([]transit.Affected, features.Answer[struct{}], error)
+	CataloguePage(ctx context.Context, key access.Record, q refs.Query) (refs.Page, features.Answer[struct{}], error)
+	Now(ctx context.Context, key access.Record, topics []now.Topic) (features.NowAnswer, error)
 	StateWarnings(ctx context.Context, key access.Record, land string) ([]weather.StateWarning, features.Answer[struct{}], error)
 	StateAlerts(ctx context.Context, key access.Record, land string, limit int) (features.StateAlertsAnswer, error)
 	PlacesCoverage(ctx context.Context, key access.Record) (places.Coverage, features.Answer[struct{}], error)
@@ -88,9 +92,14 @@ const schemaPrefix = "#/components/schemas/"
 
 var nullableObjects = []struct{ schema, member string }{
 	{"ChargePoint", "availability"},
+	{"NowArea", "seen"},
+	{"NowReport", "direction"},
+	{"NowReport", "location"},
 	{"ChargingPlace", "address"},
 	{"ChargingPlace", "status"},
 	{"ChargingPlace", "price"},
+	{"MotorwayRow", "counts"},
+	{"MotorwayRow", "ends"},
 	{"MotorwayData", "motorway"},
 	{"MotorwayData", "roadStatus"},
 	{"MotorwayBlock", "measured"},
@@ -545,10 +554,11 @@ type Availability struct {
 
 // ChargePoint is one point of a charging site.
 type ChargePoint struct {
-	ID           string        `json:"id"`
-	Current      *string       `json:"current" nullable:"true" enum:"ac,dc,other" doc:"The current delivered; null when not published."`
-	MaxPowerKw   *float64      `json:"maxPowerKw" nullable:"true" doc:"The point's highest power in kW; null when not published."`
-	Availability *Availability `json:"availability" doc:"The last report; null when none is published, or when the last one says nothing (its state unknown or not a known code)."`
+	ID           string              `json:"id"`
+	Current      *string             `json:"current" nullable:"true" enum:"ac,dc,other" doc:"The current delivered; null when not published."`
+	MaxPowerKw   *float64            `json:"maxPowerKw" nullable:"true" doc:"The point's highest power in kW; null when not published."`
+	Availability *Availability       `json:"availability" doc:"The last report; null when none is published, or when the last one says nothing (its state unknown or not a known code)."`
+	Connectors   []ChargingConnector `json:"connectors" doc:"The point's plugs as its source publishes them, each named in the answer's language, with the point's power and a count of 1; empty when none is published (never inferred from the power)."`
 }
 
 // ChargingSummary sums up a site.
@@ -570,6 +580,8 @@ type ChargingSite struct {
 	ChargePoints []ChargePoint   `json:"chargePoints"`
 	SourceFamily string          `json:"sourceFamily" doc:"The source family of the item; its attribution is in meta.attribution."`
 	Place        *ChargingPlace  `json:"place,omitempty" doc:"Only with group=place: the place this item stands for. The item is then its first record, name is the place's label (its name and address, never a record id), and chargePoints are every record's points."`
+	Slug         *string         `json:"slug" nullable:"true" doc:"The slug of the site's charging page (operator, town, street, and a key where two pages would share them): the page of its place, one source's records at one coordinate, which stands for the least of their ids. getChargingSite takes it as chargingId and answers that record. Filled for every key in group=place (the place's lead site); otherwise, on every other operation that returns a charging site (listChargingOptions, getChargingSite, listNearby, getPlaceOverview and the charger watch), only for a key with the scope site, since the slug is read for the site's pages alone, and null for every other key. null too when no page slug is assigned."`
+	Address      ChargingAddress `json:"address" doc:"The site's postal address as its operator publishes it; each part null when not published."`
 }
 
 // ChargingQuery is meta.query of listChargingOptions.
@@ -636,9 +648,12 @@ func chargingSites(ctx context.Context, a features.Answer[energy.Site], maxAge t
 			ID: v.ID, Name: v.Name, Operator: v.Operator, Location: position(v.Location), DistanceM: v.DistanceM,
 			Access: string(v.Access), ChargePoints: []ChargePoint{}, SourceFamily: v.Family,
 			Summary: ChargingSummary{ChargePoints: sum.ChargePoints, AvailableNow: sum.AvailableNow, MaxPowerKw: sum.MaxPowerKw},
+			Slug:    v.Slug,
+			Address: ChargingAddress{Street: v.Address.Street, Number: v.Address.HouseNumber, Postcode: v.Address.Postcode, City: v.Address.City},
 		}
+		lang := answerLanguage(ctx)
 		for _, p := range v.Points {
-			cp := ChargePoint{ID: p.ID, MaxPowerKw: p.MaxPowerKw}
+			cp := ChargePoint{ID: p.ID, MaxPowerKw: p.MaxPowerKw, Connectors: pointConnectors(p, lang)}
 			if p.Current != nil {
 				c := string(*p.Current)
 				cp.Current = &c
@@ -656,6 +671,19 @@ func chargingSites(ctx context.Context, a features.Answer[energy.Site], maxAge t
 			item.ChargePoints = append(item.ChargePoints, cp)
 		}
 		out[i] = item
+	}
+	return out
+}
+
+// pointConnectors are a point's plugs, each named once in lang, with the
+// point's power.
+func pointConnectors(p energy.ChargePoint, lang string) []ChargingConnector {
+	out := []ChargingConnector{}
+	for _, c := range p.ConnectorTypes {
+		l := energy.ConnectorLabel(c, lang)
+		if connectorIndex(out, l) < 0 {
+			out = append(out, ChargingConnector{Type: l, PowerKw: p.MaxPowerKw, Count: 1})
+		}
 	}
 	return out
 }
@@ -689,7 +717,9 @@ func registerCharging(api huma.API, s *server, op huma.Operation) {
 		q := energy.Query{At: in.point, RadiusM: s.radius(in.RadiusM), MinKw: in.MinKw, Access: energy.AccessFilter(in.Access), Limit: s.limit(in.Limit),
 			Filter: energy.Filter{Connector: in.Connector, MaxKw: in.MaxKw, OperatorKey: in.operatorKey, Terms: in.Conditions,
 				OnlyAvailable: in.OnlyAvailable, StatusMaxAge: s.cfg.Charging.StatusMaxAge}}
-		a, err := s.features.Charging(ctx, principalFrom(ctx).Key, q)
+		key := principalFrom(ctx).Key
+		q.PageSlugs = key.Plan.Has(access.ScopeSite)
+		a, err := s.features.Charging(ctx, key, q)
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}

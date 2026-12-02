@@ -270,10 +270,12 @@ func open(t *testing.T) *rig {
 	r.key = auth.Principal{Key: access.Record{
 		ID: "benchmarkk", Environment: access.Live, ExpiresAt: r.now.Add(24 * time.Hour),
 		Plan: access.Plan{Name: "benchmark", UseClass: "commercial", Tier: "standard", Sources: sources,
-			Scopes: []access.Scope{"places", "energy", "parking", "roads", "weather", "rules", "transit", "accessibility", access.ScopeOps}},
+			Scopes: []access.Scope{"places", "energy", "parking", "roads", "weather", "rules", "transit", "accessibility", access.ScopeSite, access.ScopeOps}},
 	}}
 	// The own key (ViaFrei's own audience) asks what only an own key may:
-	// a refresh, and a fuel station's page (the fuel family is own-only).
+	// a refresh, and fuel, the list and a station's page: the fuel family
+	// is own-only, and a key that may read no fuel family is refused the
+	// list too (api#345), where it was answered empty before.
 	r.own = auth.Principal{Key: access.Record{
 		ID: "benchown00", Environment: access.Live, ExpiresAt: r.now.Add(24 * time.Hour), Audience: access.AudienceOwn,
 		Plan: access.Plan{Name: "dev", UseClass: "consumer", Tier: "standard", Sources: sources, Scopes: r.key.Key.Plan.Scopes},
@@ -431,6 +433,8 @@ func open(t *testing.T) *rig {
 	r.targets["coverage"] = []string{"/v1/places/coverage", "/v1/places/coverage?lang=en"}
 	r.targets["pressure"] = []string{"/v1/pressure"}
 	r.targets["affected"] = []string{"/v1/affected-stations?limit=5", "/v1/affected-stations?limit=20"}
+	r.targets["now"] = []string{"/v1/germany/now", "/v1/germany/now?needs=station", "/v1/germany/now?needs=reports", "/v1/germany/now?needs=jams"}
+	r.targets["catalogue"] = []string{"/v1/catalogue/stations", "/v1/catalogue/roads", "/v1/catalogue/states?limit=4", "/v1/catalogue/exits", "/v1/catalogue/places", "/v1/catalogue/charging?limit=100"}
 	r.refreshes(ctx, t, conn)
 	r.statements(ctx, t, conn)
 	return r
@@ -537,7 +541,7 @@ func (r *rig) handler(t *testing.T, cached bool) http.Handler {
 		Config: &cfg, Build: buildinfo.Info{Version: "bench", Commit: "bench"}, ContractVersion: dbcontract.ContractVersion, Now: now,
 		Readiness: health.NewChecker(r.st, expected, cfg.Health.ReadyTimeout),
 		Auth:      keyAuth{r.key, r.own}, Sources: r.st, Versions: r.st, Statements: r.stats,
-		Features: features.New(features.Repositories{Register: r.st, Charging: r.st, Parking: r.st, Places: r.st, Resolver: r.st, Roads: r.st, Weather: r.st, Rules: r.st, Transit: r.st, Fuel: r.st, Hydrogen: r.st, Speed: r.st, Sharing: r.st, Addresses: r.st, Pois: r.st, Locations: r.st, Disruptions: r.st, Nearby: r.st, Lorry: r.st, Catalogue: r.st, National: r.st, Affected: r.st, Coverage: r.st, States: r.st, TrainBoards: r.st, Bays: r.st}, wire.FeatureSettings(&cfg), now).WithRefreshes(r.refresh),
+		Features: features.New(features.Repositories{Register: r.st, Charging: r.st, Parking: r.st, Places: r.st, Resolver: r.st, Roads: r.st, Weather: r.st, Rules: r.st, Transit: r.st, Fuel: r.st, Hydrogen: r.st, Speed: r.st, Sharing: r.st, Addresses: r.st, Pois: r.st, Locations: r.st, Disruptions: r.st, Nearby: r.st, Lorry: r.st, Catalogue: r.st, National: r.st, Affected: r.st, Coverage: r.st, States: r.st, TrainBoards: r.st, Bays: r.st, Pages: r.st, Now: r.st}, wire.FeatureSettings(&cfg), now).WithRefreshes(r.refresh),
 	}
 	h, err := httpapi.NewHandler(deps)
 	if err != nil {
@@ -653,6 +657,10 @@ func (r *rig) targetsOf(op string) []string {
 		return r.targets["pressure"]
 	case "listAffectedStations":
 		return r.targets["affected"]
+	case "listCatalogue":
+		return r.targets["catalogue"]
+	case "getGermanyNow":
+		return r.targets["now"]
 	case "createRefresh":
 		return r.targets["create-refresh"]
 	case "getRefresh":
@@ -690,7 +698,7 @@ func request(ctx context.Context, target string) *http.Request {
 	}
 	q := httptest.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	q.Header.Set("Authorization", "Bearer benchmark")
-	if strings.HasPrefix(target, "/v1/refreshes/") || strings.HasPrefix(target, "/v1/fuel-options/") {
+	if strings.HasPrefix(target, "/v1/refreshes/") || strings.HasPrefix(target, "/v1/fuel-options") {
 		q.Header.Set("Authorization", "Bearer "+ownBearer)
 	}
 	return q

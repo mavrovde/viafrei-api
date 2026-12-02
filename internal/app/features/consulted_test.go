@@ -20,7 +20,8 @@ import (
 // hold rows of the dataset it read, not every family of the domain: an empty fuel
 // answer credits no charging family, as the platform's fuel search credits
 // its own sources; one that found a station credits that station's family.
-// A failed read of the feeding families is the answer's error.
+// A fuel answer reads the feeding families once, for the families it is
+// asked of. A failed read of the feeding families is the answer's error.
 func TestAnEmptyAnswerCreditsOnlyTheFamiliesOfItsDataset(t *testing.T) {
 	req.Covers(t, "FR-ENERGY-001")
 	ctx := context.Background()
@@ -30,8 +31,9 @@ func TestAnEmptyAnswerCreditsOnlyTheFamiliesOfItsDataset(t *testing.T) {
 	if err != nil || !slices.Equal(names(a.Families), []string{"f2"}) || !slices.Equal(f.gotFeeding, []provenance.Dataset{provenance.DatasetFuel}) {
 		t.Errorf("empty fuel answer: credited %v, asked %v, %v", names(a.Families), f.gotFeeding, err)
 	}
-	f = &fuFake{fake: &fake{feeding: map[provenance.Dataset][]string{}}, stations: []energy.FuelStation{{ID: "a", Family: "f1"}}}
-	if a, err = fuService(f).FuelStations(ctx, energyKey, energy.FuelQuery{Limit: 5}); err != nil || !slices.Equal(names(a.Families), []string{"f1"}) || f.gotFeeding != nil {
+	f = &fuFake{fake: &fake{feeding: map[provenance.Dataset][]string{provenance.DatasetFuel: {"f1", "f2"}}}, stations: []energy.FuelStation{{ID: "a", Family: "f1"}}}
+	if a, err = fuService(f).FuelStations(ctx, energyKey, energy.FuelQuery{Limit: 5}); err != nil || !slices.Equal(names(a.Families), []string{"f1"}) ||
+		!slices.Equal(f.gotFeeding, []provenance.Dataset{provenance.DatasetFuel}) {
 		t.Errorf("a station found: credited %v, asked %v, %v", names(a.Families), f.gotFeeding, err)
 	}
 	f = &fuFake{fake: &fake{feedErr: errStore}}

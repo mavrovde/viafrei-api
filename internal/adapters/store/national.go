@@ -41,10 +41,11 @@ where not coalesce(k.excluded, false) and coalesce(k.display_class, 'open') <> '
 var nationalSQL = map[string]stmt{
 	"roads": namedOpaque("api_national_roads", `
 with e as materialized (
-  select e.event_kind, e.state_code, e.source_ref
+  select e.event_kind, e.state_code, e.source_ref, e.road_class
   from (`+trafficEventsOfFamilies+`) e
   where `+nationalInForce+`)
-select 'situations', e.event_kind, null::text, e.source_ref, count(*)::int, null::int, null::float8, null::float8
+select 'situations', e.event_kind, null::text, e.source_ref, count(*)::int,
+       (count(*) filter (where e.road_class = 'motorway'))::int, null::float8, null::float8
 from e
 group by 2, 4
 union all
@@ -82,9 +83,14 @@ cross join lateral (
 where x.n > 0 and r.feed = any($1)
 order by 1, 2, 4`, "text[]", "timestamp with time zone", "integer"),
 	"parking": namedOpaque("api_national_parking", `
-select 'parking', f.parking_kind, null::text, f.source_ref, count(*)::int, null::int, null::float8, null::float8
-from (`+relParkingFacility+`) f
-where f.withdrawn_at is null and f.source_ref = any($1) and `+permitted("f")+` and $2::timestamptz is not null
+with rules as materialized (`+sourceRules+`),
+f as (`+parkingCapacities+`)
+select 'parking', case f.kind when 'rest_area' then 'rest_area' when 'park_and_ride' then 'park_and_ride'
+                              when 'truck' then 'truck_parking' else 'other' end,
+       null::text, f.source_feed, count(*)::int,
+       sum(case when f.kind = 'truck' then f.capacity_truck else f.capacity_total end)::int, null::float8, null::float8
+from f
+where $2::timestamptz is not null
 group by 2, 4
 order by 1, 2, 4`, "text[]", "timestamp with time zone"),
 	"transit": namedOpaque("api_national_transit", `
@@ -122,6 +128,27 @@ where w.withdrawn_at is null and w.message_status <> 'cancelled' and w.source_re
   and w.valid_from <= $2 and (w.valid_to is null or w.valid_to > $2)
 group by 2, 4
 order by 1, 2, 4`, "text[]", "timestamp with time zone"),
+}
+
+// parkingCapacities are the parking sites the national picture counts, of
+// the families the rules permit, with their capacities: the open sites of
+// the four parking tables (the platform's parking facility), less a site
+// whose source restricts it (confidentiality), read on the tables
+// themselves, the rules matched once per source. A site's spaces are its
+// lorry spaces when it is lorry parking, else its spaces in all.
+var parkingCapacities = strings.Join([]string{
+	parkingCapacitiesOf("parking_facilities", "p.deleted_at is null and "),
+	parkingCapacitiesOf("parking_facilities_bysa", ""),
+	parkingCapacitiesOf("parking_facilities_odbl", ""),
+	parkingCapacitiesOf("parking_facilities_sid", ""),
+}, "\n  union all\n")
+
+func parkingCapacitiesOf(table, live string) string {
+	return `select p.kind, p.source_feed, p.capacity_total, p.capacity_truck
+  from ` + table + ` p
+  where ` + live + `p.closed_at is null and p.geom is not null
+    and coalesce(p.confidentiality, 'noRestriction') = 'noRestriction'
+    and p.source_feed in (select r.feed from rules r)`
 }
 
 // chargingSiteShown is a charging site the national picture counts. A

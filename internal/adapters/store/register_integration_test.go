@@ -406,3 +406,31 @@ func TestRegisterSnapshotTTL(t *testing.T) {
 		})
 	}
 }
+
+// TestShareAlikeIsTheRegistersPredicate: the sources and the provenance
+// read a family as share-alike by the register's one predicate, the
+// register's own word or the licence code, so a family whose register row
+// says share-alike under a licence code that does not name it is
+// share-alike, with its offer; an open one is neither.
+func TestShareAlikeIsTheRegistersPredicate(t *testing.T) {
+	st, _ := private(t, exitRegister("vfr_regsa", "Custom terms", true), exitRegister("vfr_open", "CC BY 4.0", false),
+		exitRegister("vfr_sa", "CC BY-SA 4.0", false))
+	ctx := access.WithAudience(bounded(t), access.AudienceOwn)
+	fams := []string{"vfr_open", "vfr_regsa", "vfr_sa"}
+	want := map[string]bool{"vfr_open": false, "vfr_regsa": true, "vfr_sa": true}
+	src, err := st.Sources(ctx, fams)
+	if err != nil || len(src) != 3 {
+		t.Fatalf("%+v %v", src, err)
+	}
+	prov, err := st.Provenance(ctx, fams, "en")
+	if err != nil || len(prov) != 3 {
+		t.Fatalf("%+v %v", prov, err)
+	}
+	for i, s := range src {
+		for _, v := range []access.Source{s, prov[i].Source} {
+			if v.ShareAlike != want[v.Family] || (v.ShareAlikeOffer != nil) != want[v.Family] {
+				t.Errorf("%s: share-alike %v, offer %v", v.Family, v.ShareAlike, v.ShareAlikeOffer)
+			}
+		}
+	}
+}

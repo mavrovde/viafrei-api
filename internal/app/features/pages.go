@@ -1,0 +1,67 @@
+package features
+
+import (
+	"context"
+	"slices"
+	"time"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
+)
+
+// Pages is the port of the catalogue of reference records.
+type Pages interface {
+	// Catalogue returns one page of q.Kind's records of families at now.
+	Catalogue(ctx context.Context, q catalogue.Query, families []string, now time.Time) (catalogue.Page, error)
+}
+
+// pageScopes are the scope and register domain each kind is read under:
+// the stations of the transit register, the place pages of the
+// gazetteer, the charging pages of the energy families, the road pages of
+// the roads families and the Land pages' instant of the road operator's.
+var pageScopes = map[catalogue.Kind]access.Scope{
+	catalogue.Stations: "transit",
+	catalogue.Places:   "places",
+	catalogue.Charging: "energy",
+	catalogue.Roads:    "roads",
+	catalogue.States:   "roads",
+	catalogue.Exits:    "roads",
+}
+
+// CataloguePage answers one page of a kind's records for key, from the
+// families of the kind's domain it may read (the scope of the kind
+// required), crediting the families whose records the page lists.
+func (s *Service) CataloguePage(ctx context.Context, key access.Record, q catalogue.Query) (catalogue.Page, Answer[struct{}], error) {
+	scope, ok := pageScopes[q.Kind]
+	if !ok {
+		return catalogue.Page{}, Answer[struct{}]{}, catalogue.ErrUnknownKind
+	}
+	if !key.Plan.Has(scope) {
+		return catalogue.Page{}, Answer[struct{}]{}, ErrScopeDenied
+	}
+	answering := func(reg []access.Terms) []string { return access.Answering(reg, string(scope)) }
+	if q.Kind == catalogue.Exits {
+		answering = func(reg []access.Terms) []string { return exitFamilies(reg, key) }
+	}
+	return listedFrom(ctx, s, key, answering, "", true, func(permitted []string) (catalogue.Page, []string, error) {
+		p, err := s.repos.Pages.Catalogue(ctx, q, permitted, s.now())
+		return p, p.Families, err
+	})
+}
+
+// exitFamilies are the families the exit pages are read from: the roads
+// families (the road operator's closures and roadworks), the parking
+// families when the key's plan has the scope parking (the facilities at a
+// junction), and the location-code list that names the junctions.
+func exitFamilies(reg []access.Terms, key access.Record) []string {
+	out := access.Answering(reg, "roads")
+	if key.Plan.Has("parking") {
+		out = append(out, access.Answering(reg, "parking")...)
+	}
+	for _, t := range reg {
+		if t.Family == catalogue.ExitRegisterFamily && !slices.Contains(out, t.Family) {
+			out = append(out, t.Family)
+		}
+	}
+	return out
+}

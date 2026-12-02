@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mavrovde/viafrei-api/internal/app/auth"
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
@@ -40,7 +41,7 @@ func TestFuelStationsAnswer(t *testing.T) {
 	}
 	h := featureHandler(t, config.Defaults(), f, nil)
 	w := do(t, h, http.MethodGet, "/v1/fuel-options?at=50.1,8.6&radius_m=10000&fuel=e5&brand=aral&name=nord&open_now=true&sort=name&limit=1", bearer)
-	if w.Code != http.StatusOK || w.Header().Get("Cache-Control") != "no-store" {
+	if w.Code != http.StatusOK || w.Header().Get("Cache-Control") != "private, no-store" {
 		t.Fatalf("status %d: %s", w.Code, w.Body)
 	}
 	// OpenStreetMap's stations without a price, beside the list
@@ -71,20 +72,29 @@ func TestFuelStationsAnswer(t *testing.T) {
 		t.Errorf("query %v", q)
 	}
 	// By price, the station is stated as the platform's cheapest-fuel search
-	// states it: the asked grade's price only, and the reported state.
+	// states it: the asked grade's price only, and the reported state; one
+	// that reported itself closed is shown with no price (api#345).
 	w = do(t, h, http.MethodGet, "/v1/fuel-options?at=50.1,8.6&fuel=e5&sort=price&limit=1", bearer)
 	data, _ = decode(t, w)["data"].([]any)
 	s0, _ = data[0].(map[string]any)
-	prices, _ = s0["prices"].([]any)
-	if p0, _ := prices[0].(map[string]any); len(prices) != 1 || p0["fuel"] != "e5" || s0["openingState"] != "closed" || f.gotFuel.Sort != "price" ||
+	if prices, _ = s0["prices"].([]any); prices == nil || len(prices) != 0 || s0["openingState"] != "closed" || f.gotFuel.Sort != "price" ||
 		s0["openingObservedAt"] != fixedNow.Add(-10*time.Minute).UTC().Format(time.RFC3339) {
-		t.Errorf("by price %v", s0)
+		t.Errorf("by price, closed %v", s0)
 	}
 	// the asked grade's price stated no state
 	f.fuel.Items[0].Prices[0].Open = nil
 	data, _ = decode(t, do(t, h, http.MethodGet, "/v1/fuel-options?at=50.1,8.6&fuel=e5&sort=price&limit=1", bearer))["data"].([]any)
-	if s0, _ = data[0].(map[string]any); s0["openingState"] != "unknown" || s0["openingObservedAt"] != nil {
+	s0, _ = data[0].(map[string]any)
+	prices, _ = s0["prices"].([]any)
+	if p0, _ := prices[0].(map[string]any); len(prices) != 1 || p0["fuel"] != "e5" || s0["openingState"] != "unknown" || s0["openingObservedAt"] != nil {
 		t.Errorf("by price, no reported state: %v", s0)
+	}
+	// by distance, a station its hours have shut is shown with no price
+	f.fuel.Items[0].Hours = energy.Hours{AsOf: &fixedNow}
+	f.fuel.Items[0].Hours.Times = []energy.OpeningTime{{Text: "Mo", Start: "08:00", End: "09:00"}}
+	data, _ = decode(t, do(t, h, http.MethodGet, "/v1/fuel-options?at=50.1,8.6", bearer))["data"].([]any)
+	if s0, _ = data[0].(map[string]any); s0["openingState"] != "closed" || len(s0["prices"].([]any)) != 0 {
+		t.Errorf("by distance, closed: %v", s0)
 	}
 	// no price of the asked grade: no reported state
 	f.fuel.Items[0].Prices = f.fuel.Items[0].Prices[1:]
@@ -99,12 +109,50 @@ func TestFuelStationsAnswer(t *testing.T) {
 	if g := f.gotFuel; g.RadiusM != 5000 || g.Limit != 5 || g.Sort != "distance" {
 		t.Errorf("defaults %+v", g)
 	}
-	for _, target := range []string{"/v1/fuel-options", "/v1/fuel-options?at=91,8", "/v1/fuel-options?at=50,8&sort=price", "/v1/fuel-options?at=50,8&radius_m=30000", "/v1/fuel-options?at=50,8&fuel=lpg"} {
+	for _, target := range []string{"/v1/fuel-options", "/v1/fuel-options?at=91,8", "/v1/fuel-options?at=50,8&sort=price", "/v1/fuel-options?at=50,8&radius_m=30000", "/v1/fuel-options?at=50,8&radius_m=25001", "/v1/fuel-options?at=50,8&limit=26", "/v1/fuel-options?at=50,8&limit=11&radius_m=10001", "/v1/fuel-options?at=50,8&fuel=lpg"} {
 		assertProblem(t, do(t, h, http.MethodGet, target, bearer), 400, "invalid-parameter")
 	}
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), nil, nil), http.MethodGet, "/v1/fuel-options?at=50,8", bearer), 404, "feature-disabled")
 	f.err = access.ErrNonePermitted
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/fuel-options?at=50,8", bearer), 403, "source-not-permitted")
+}
+
+// TestFuelClosedStationsAreTheSitesRuleAlone: a key without the scope site
+// (the MCP's) is answered as before api#345, a closed station listed with
+// its prices by distance and with the asked grade's by price, and its list
+// is asked without HideClosed; the site's key asks with it and is shown the
+// closed station with no price.
+func TestFuelClosedStationsAreTheSitesRuleAlone(t *testing.T) {
+	closed := false
+	answer := func() *fakeFeatures {
+		f := everyAnswer()
+		f.fuel = features.FuelStations{Answer: features.Answer[energy.FuelStation]{Items: []energy.FuelStation{
+			{ID: "f1", DistanceM: 300, Hours: energy.Hours{AsOf: &fixedNow, Times: []energy.OpeningTime{{Text: "Mo", Start: "08:00", End: "09:00"}}},
+				Prices: []energy.FuelPrice{{Product: "e5", Price: 1.859, ObservedAt: fixedNow.Add(-10 * time.Minute), Open: &closed}, {Product: "diesel", Price: 1.7, ObservedAt: fixedNow}},
+				Family: "src-gamma-energy"},
+		}, At: fixedNow}}
+		return f
+	}
+	for _, c := range []struct {
+		name       string
+		p          auth.Principal
+		hide       bool
+		byDistance int
+		byPrice    int
+	}{{"no site", noSiteScopes(), false, 2, 1}, {"site", featureScopes(), true, 0, 0}} {
+		f := answer()
+		h := featureHandlerAs(t, config.Defaults(), f, nil, c.p)
+		data, _ := decode(t, do(t, h, http.MethodGet, "/v1/fuel-options?at=50.1,8.6", bearer))["data"].([]any)
+		s0, _ := data[0].(map[string]any)
+		if p, _ := s0["prices"].([]any); s0["openingState"] != "closed" || len(p) != c.byDistance || f.gotFuel.HideClosed != c.hide {
+			t.Errorf("%s, by distance: %v, asked hiding %v", c.name, s0, f.gotFuel.HideClosed)
+		}
+		data, _ = decode(t, do(t, h, http.MethodGet, "/v1/fuel-options?at=50.1,8.6&fuel=e5&sort=price", bearer))["data"].([]any)
+		s0, _ = data[0].(map[string]any)
+		if p, _ := s0["prices"].([]any); s0["openingState"] != "closed" || len(p) != c.byPrice || f.gotFuel.HideClosed != c.hide {
+			t.Errorf("%s, by price: %v, asked hiding %v", c.name, s0, f.gotFuel.HideClosed)
+		}
+	}
 }
 
 func TestFuelOpenAtAndWholeDay(t *testing.T) {
@@ -174,20 +222,64 @@ func TestFuelCoverageIsStated(t *testing.T) {
 	}
 }
 
-// TestFuelLimitBound: the contract's maximum (10) is answered, one beyond it
-// is a 400 naming the parameter; the minimum likewise.
+// TestFuelLimitBound: a key without the scope site is answered up to the
+// provider's consumer cap (10) and refused one beyond it with a 400 naming
+// the parameter and the cap; a key with it (the site's) up to 25 within
+// 10 km, refused at 26 or beyond 10 km (api#345). The MCP's key keeps its 10.
 func TestFuelLimitBound(t *testing.T) {
-	h := featureHandler(t, config.Defaults(), everyAnswer(), nil)
+	consumer := featureHandlerAs(t, config.Defaults(), everyAnswer(), nil, noSiteScopes())
+	site := featureHandler(t, config.Defaults(), everyAnswer(), nil)
 	for _, c := range []struct {
-		limit string
-		code  int
-	}{{"1", 200}, {"10", 200}, {"0", 400}, {"11", 400}, {"100", 400}} {
-		w := do(t, h, http.MethodGet, "/v1/fuel-options?at=50.1,8.6&limit="+c.limit, bearer)
+		h          http.Handler
+		query      string
+		code       int
+		param, max string
+	}{
+		{consumer, "limit=1", 200, "", ""},
+		{consumer, "limit=10&radius_m=25000", 200, "", ""},
+		{consumer, "limit=0", 400, "limit", ""},
+		{consumer, "limit=11", 400, "limit", "10"},
+		{consumer, "limit=25&radius_m=5000", 400, "limit", "10"},
+		{site, "limit=10&radius_m=25000", 200, "", ""},
+		{site, "limit=11", 200, "", ""},
+		{site, "limit=25&radius_m=10000", 200, "", ""},
+		{site, "limit=26", 400, "limit", "25"},
+		{site, "limit=11&radius_m=10001", 400, "radius_m", "10000"},
+		{site, "limit=100", 400, "limit", "25"},
+	} {
+		w := do(t, c.h, http.MethodGet, "/v1/fuel-options?at=50.1,8.6&"+c.query, bearer)
 		if w.Code != c.code {
-			t.Errorf("limit=%s: status %d, want %d: %s", c.limit, w.Code, c.code, w.Body)
+			t.Errorf("%s: status %d, want %d: %s", c.query, w.Code, c.code, w.Body)
 		}
-		if c.code == 400 && (!strings.Contains(w.Body.String(), "limit") || !strings.Contains(w.Body.String(), "10") && c.limit != "0") {
-			t.Errorf("limit=%s: the problem names neither the parameter nor the maximum: %s", c.limit, w.Body)
+		if c.code == 400 && (!strings.Contains(w.Body.String(), "query."+c.param) || !strings.Contains(w.Body.String(), c.max)) {
+			t.Errorf("%s: the problem names neither the parameter nor the maximum: %s", c.query, w.Body)
+		}
+	}
+}
+
+// TestFuelSiteAreasAreBoundedPerMinute: a key reads at most
+// fuel.site_areas_per_minute areas a minute with more than 10 stations; one
+// more is refused 429 rate-limited with the wait to the next minute, before
+// anything is read, while a list of 10 or fewer is never counted (api#345).
+func TestFuelSiteAreasAreBoundedPerMinute(t *testing.T) {
+	cfg := config.Defaults()
+	cfg.Fuel.SiteAreasPerMinute = 2
+	f := everyAnswer()
+	h := featureHandler(t, cfg, f, nil)
+	for i := range 2 {
+		if w := do(t, h, http.MethodGet, "/v1/fuel-options?at=50.1,8.6&limit=25&radius_m=10000", bearer); w.Code != http.StatusOK {
+			t.Fatalf("area %d: %d %s", i+1, w.Code, w.Body)
+		}
+	}
+	f.gotFuel = energy.FuelQuery{}
+	w := do(t, h, http.MethodGet, "/v1/fuel-options?at=50.1,8.6&limit=11", bearer)
+	assertProblem(t, w, http.StatusTooManyRequests, "rate-limited")
+	if w.Header().Get("Retry-After") == "" || f.gotFuel.Limit != 0 {
+		t.Errorf("refused: Retry-After %q, read %+v", w.Header().Get("Retry-After"), f.gotFuel)
+	}
+	for _, q := range []string{"limit=10", "limit=5&radius_m=25000"} {
+		if w := do(t, h, http.MethodGet, "/v1/fuel-options?at=50.1,8.6&"+q, bearer); w.Code != http.StatusOK {
+			t.Errorf("%s past the ceiling: %d", q, w.Code)
 		}
 	}
 }

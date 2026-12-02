@@ -4,12 +4,15 @@ import (
 	"context"
 	"math"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
+	"github.com/mavrovde/viafrei-api/internal/domain/limits"
 )
 
 // The filling-station operation (FR-ENERGY).
@@ -19,6 +22,20 @@ import (
 const (
 	fuelDefaultRadiusM = 5000
 	fuelDefaultLimit   = 5
+	// fuelConsumerLimit is the most stations one list may hold for a key:
+	// the provider's terms cap a consumer list at 10.
+	fuelConsumerLimit = 10
+	// siteFuelLimit is the most stations one list may hold for a key with
+	// the scope site (api#345, the data steward's ruling of 2026-12-01): the
+	// current site renderer considers this many stations around a page
+	// (its FUEL_STATIONS_CONSIDERED, 25) and states only its own summary of
+	// them, never the list. The allowance holds only inside
+	// siteFuelRadiusM, and the areas a key reads with it are bounded per
+	// minute (fuel.site_areas_per_minute).
+	siteFuelLimit = 25
+	// siteFuelRadiusM is the widest radius a list of more than
+	// fuelConsumerLimit stations may cover.
+	siteFuelRadiusM = 10000
 )
 
 // FuelInput is the input of listFuelOptions.
@@ -32,15 +49,24 @@ type FuelInput struct {
 	OpenAt   string `query:"open_at" maxLength:"16" pattern:"^([0-9]{4}-[0-9]{2}-[0-9]{2}[T ])?[0-9]{1,2}:[0-9]{2}$" example:"23:30" doc:"Only stations whose published opening hours have them open at that time in Germany (Europe/Berlin): 23:30 is the next time the clock shows 23:30, 2026-09-30 06:15 that date and time. Not with open_now. A station whose hours are unknown or unreadable is counted in meta.query.droppedUnknown, never guessed open."`
 	WholeDay bool   `query:"whole_day" doc:"Only stations the provider flags as open around the clock; meta.query.droppedNotWholeDay counts the others."`
 	Sort     string `query:"sort" enum:"distance,price,name" doc:"distance (default, nearest first), price (every current price cheapest first, then the last known prices nearest first; needs fuel) or name (alphabetical, as German sorts it)."`
-	Limit    int    `query:"limit" minimum:"1" maximum:"10" doc:"Most stations to return (1 to 10, the provider's terms cap a consumer list at 10; a client clamps a larger wish to 10); default 5."`
+	Limit    int    `query:"limit" minimum:"1" maximum:"25" doc:"Most stations to return; default 5. A key without the scope site may ask 1 to 10 (the provider's terms cap a consumer list at 10): above 10 is a 400 naming query.limit. A key with the scope site may ask up to 25, within a radius of at most 10000 when above 10, a bounded number of such areas a minute (429 beyond)."`
 }
 
-// Resolve reads the position and requires fuel with sort=price.
+// Resolve reads the position, requires fuel with sort=price, and holds the
+// limit to the key's: 10, or with the scope site 25 within 10 km.
 func (in *FuelInput) Resolve(ctx huma.Context) []error {
 	if errs := in.AtPosition.Resolve(ctx); errs != nil {
 		return errs
 	}
 	var errs []error
+	if in.Limit > fuelConsumerLimit {
+		switch {
+		case !principalFrom(ctx.Context()).Key.Plan.Has(access.ScopeSite):
+			errs = append(errs, &huma.ErrorDetail{Location: "query.limit", Message: "expected limit to be at most 10, the provider's terms' cap of a consumer list", Value: in.Limit})
+		case in.RadiusM > siteFuelRadiusM:
+			errs = append(errs, &huma.ErrorDetail{Location: "query.radius_m", Message: "a list of more than 10 stations covers a radius of at most 10000", Value: in.RadiusM})
+		}
+	}
 	if in.Sort == "price" && in.Fuel == "" {
 		errs = append(errs, &huma.ErrorDetail{Location: "query.fuel", Message: "fuel is required with sort=price"})
 	}
@@ -76,7 +102,7 @@ type FuelStation struct {
 	OpenObservedAt *time.Time `json:"openingObservedAt" nullable:"true" doc:"When the station reported the open state it reported, with a price (under sort=price, with the asked grade's price): the state openingState states under sort=price. Null when no observation stated one."`
 	// HoursAsOf is when the published hours were last read.
 	HoursAsOf    *time.Time  `json:"openingHoursAsOf" nullable:"true" doc:"When the station's published opening hours were last read from the provider. Null when never: then the station has no published hours and no claim of being open around the clock is made."`
-	Prices       []FuelPrice `json:"prices" doc:"The newest price per grade the station reported, by grade; empty when it reported none. Under sort=price, the asked grade's only."`
+	Prices       []FuelPrice `json:"prices" doc:"The newest price per grade the station reported, by grade; empty when it reported none, and for a key with the scope site when openingState is closed (the site shows a closed station no price). Under sort=price, the asked grade's only."`
 	SourceFamily string      `json:"sourceFamily" doc:"The source family of the item; its attribution is in meta.attribution."`
 }
 
@@ -86,7 +112,7 @@ type FuelQueryMeta struct {
 	RadiusM            int        `json:"radiusM"`
 	Sort               string     `json:"sort"`
 	Matched            int        `json:"matched" doc:"Stations the filters kept; more than listed when meta.page.hasMore."`
-	DroppedClosed      int        `json:"droppedClosed" doc:"Stations open_now left out as reported closed."`
+	DroppedClosed      int        `json:"droppedClosed" doc:"Stations open_now left out as reported closed; for a key with the scope site, by price, also those whose asked grade's newest price came with a closed report, never ranked among the cheapest."`
 	DroppedUnknown     int        `json:"droppedUnknown" doc:"Stations open_now left out as of unknown state, or open_at as of unknown or unreadable hours."`
 	DroppedNotWholeDay int        `json:"droppedNotWholeDay" doc:"Stations whole_day left out."`
 	OpenAt             *time.Time `json:"openAt,omitempty" doc:"The instant open_at named."`
@@ -160,7 +186,15 @@ func registerFuel(api huma.API, s *server, op huma.Operation) {
 		if q.Sort == "" {
 			q.Sort = "distance"
 		}
-		a, err := s.features.FuelStations(ctx, principalFrom(ctx).Key, q)
+		key := principalFrom(ctx).Key
+		site := key.Plan.Has(access.ScopeSite)
+		q.HideClosed = site
+		if q.Limit > fuelConsumerLimit {
+			if retry, ok := s.fuelAreas.take(key.ID, s.now()); !ok {
+				return nil, newProblem(ctx, SlugRateLimited, "The key's areas a minute with more than 10 filling stations are used up.", limits.Seconds(retry))
+			}
+		}
+		a, err := s.features.FuelStations(ctx, key, q)
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}
@@ -168,10 +202,13 @@ func registerFuel(api huma.API, s *server, op huma.Operation) {
 		if q.Sort == "price" {
 			data = cheapest(a, data, q.Fuel)
 		}
+		for i := range data {
+			data[i].Prices = shownPrices(site, data[i].OpenState, data[i].Prices)
+		}
 		query := FuelQueryMeta{At: position(q.At), RadiusM: q.RadiusM, Sort: q.Sort, Matched: a.Matched,
 			DroppedClosed: a.DroppedClosed, DroppedUnknown: a.DroppedUnknown, DroppedNotWholeDay: a.DroppedNotWholeDay, OpenAt: a.OpenAt}
 		fuelCoverage(&query, a.Coverage, data, q.Fuel)
-		return &FuelOutput{CacheControl: noStore, Body: FuelEnvelope{
+		return &FuelOutput{CacheControl: privateNoStore, Body: FuelEnvelope{
 			Data: data, OSMWithoutPrice: osmFuelStations(a.OSMWithoutPrice),
 			Meta: FuelMeta{
 				DataMeta: s.dataMeta(ctx, a.Families, a.At, a.Partial, partialDetail),
@@ -227,6 +264,18 @@ func fuelStations(a features.FuelStations, window time.Duration) []FuelStation {
 	return data
 }
 
+// shownPrices are the prices a station is shown with: to the site (the
+// scope site) none when it is stated closed (the steward's ruling of
+// 2026-12-01, api#345: the site shows a closed station no price), else all
+// of them; every other key is shown all of them, as the MCP capability
+// lists a closed station with its price.
+func shownPrices(site bool, state string, prices []FuelPrice) []FuelPrice {
+	if site && state == "closed" {
+		return []FuelPrice{}
+	}
+	return prices
+}
+
 // cheapest restates a price-ordered answer as the platform's cheapest-fuel
 // search states it: each station with the asked grade's price only, and the
 // opening state the station reported with that price and when, not the
@@ -257,4 +306,48 @@ func openStateInstant(a features.FuelStations) time.Time {
 		return *a.OpenAt
 	}
 	return a.At
+}
+
+// areaCeiling bounds, per key, the fuel areas read at the site allowance
+// (more than fuelConsumerLimit stations) in one minute: a fixed window per
+// key, kept in memory, so a key cannot sweep the country's prices at 25
+// stations a read (api#345).
+type areaCeiling struct {
+	per int
+	mu  sync.Mutex
+	win map[string]areaWindow
+}
+
+// areaWindow is one key's count in the minute that started at start.
+type areaWindow struct {
+	start time.Time
+	n     int
+}
+
+func newAreaCeiling(per int) *areaCeiling {
+	return &areaCeiling{per: per, win: map[string]areaWindow{}}
+}
+
+// take counts one area of key at now; when the minute's are used up it
+// counts nothing and returns the wait until the next minute.
+func (c *areaCeiling) take(key string, now time.Time) (time.Duration, bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	start := now.Truncate(time.Minute)
+	w := c.win[key]
+	if !w.start.Equal(start) {
+		// a new minute: the windows of minutes past are dropped with it
+		for k, o := range c.win {
+			if o.start.Before(start) {
+				delete(c.win, k)
+			}
+		}
+		w = areaWindow{start: start}
+	}
+	if w.n >= c.per {
+		return start.Add(time.Minute).Sub(now), false
+	}
+	w.n++
+	c.win[key] = w
+	return 0, true
 }

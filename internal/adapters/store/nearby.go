@@ -124,17 +124,23 @@ limit (select $5::int8)`, "float8", "float8", "float8", "text[]", "int8")
 
 // junctionRoads reads, for each node ($1 longitudes, $2 latitudes), the
 // five nearest LCL motorway points within places.LCLReachM, of the family
-// bast_lcl where $3 holds it, as today's JUNCTION_ROAD_LCL.
+// bast_lcl where $3 holds it, as today's JUNCTION_ROAD_LCL, with each
+// point's junction number (places.JunctionNumber). The column is read as
+// stored (geography(Point,4326) already): cast, it kept the distance test
+// and the order out of tmc_locations_motorway_points_gist, and the read
+// walked all of the list's motorway points per node (prod 2026-12-02,
+// four nodes: 16 400 buffers, 43 ms; read as stored 14 buffers, 0.27 ms,
+// the same rows).
 var junctionRoads = named("api_junction_roads_lcl", `
-select u.ord::int, p.road, p.name, p.d
+select u.ord::int, p.road, p.name, p.d, p.junction_no
 from unnest((select $1::float8[]), (select $2::float8[])) with ordinality u(lon, lat, ord)
 cross join lateral (
-  select m.road_number road, m.name, st_distance(m.geom::geometry(Point,4326)::geography, st_setsrid(st_makepoint(u.lon, u.lat), 4326)::geography) d
+  select m.road_number road, m.name, m.junction_no, st_distance(m.geom, st_setsrid(st_makepoint(u.lon, u.lat), 4326)::geography) d
   from tmc_locations m
   where m.cid = 58 and m.tabcd = 1 and m.road_number ~ '^A[1-9][0-9]{0,2}$' and m.geom is not null
     and 'bast_lcl' = any((select $3::text[])::text[])
-    and st_dwithin(m.geom::geometry(Point,4326)::geography, st_setsrid(st_makepoint(u.lon, u.lat), 4326)::geography, 1500)
-  order by m.geom::geometry(Point,4326)::geography <-> st_setsrid(st_makepoint(u.lon, u.lat), 4326)::geography
+    and st_dwithin(m.geom, st_setsrid(st_makepoint(u.lon, u.lat), 4326)::geography, 1500)
+  order by m.geom <-> st_setsrid(st_makepoint(u.lon, u.lat), 4326)::geography
   limit 5) p
 order by u.ord, p.d`, "float8[]", "float8[]", "text[]")
 
@@ -251,13 +257,14 @@ func junctionRoadsOf(ctx context.Context, tx pgx.Tx, js []places.Junction, famil
 		ord int
 		p   places.LCLPoint
 	)
-	_, err := pgx.ForEachRow(rows, []any{&ord, &p.Road, &p.Name, &p.DistanceM}, func() error {
+	_, err := pgx.ForEachRow(rows, []any{&ord, &p.Road, &p.Name, &p.DistanceM, &p.Number}, func() error {
 		near[ord-1] = append(near[ord-1], p)
 		return nil
 	})
 	for i := range js {
 		if r := places.JunctionRoad(js[i].Name, near[i]); r != nil {
 			js[i].Road, js[i].RoadBy = r, "bast_lcl"
+			js[i].Number = places.JunctionNumber(js[i].Name, near[i])
 		}
 	}
 	return err

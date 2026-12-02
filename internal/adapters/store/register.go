@@ -230,7 +230,7 @@ func sourceCTE(full bool) string {
 	return `src as (
   select s.source_ref, d.domain, s.licence_code, s.attribution_text, s.terms_url, s.publisher_name,
          coalesce(nullif(s.terms_url, ''), g.source_url) terms_page,
-         case when g.share_alike or s.licence_code ~* '(BY-SA|ODbL|Open Database License)' then 'https://viafrei.de/impressum' end share_alike_offer_url,
+         case when ` + shareAlike("s", "g") + ` then 'https://viafrei.de/impressum' end share_alike_offer_url,
          s.acceptance_required,
          case when coalesce(k.display_class, 'open') = 'open' then coalesce(g.use_classes, '{}')
               else array(select u.u from unnest(coalesce(g.use_classes, '{}')) u(u) where u.u = 'consumer') end use_classes,
@@ -242,6 +242,15 @@ func sourceCTE(full bool) string {
   left join lateral (select k.excluded, k.display_class, k.audience, k.terms_gate, k.hold_reason, k.origin_restriction
                        from contract_source_rules k where s.source_ref ~ k.pattern order by k.priority limit 1) k on true
   where not coalesce(k.excluded, false) and coalesce(s.licence_code, '') !~* '^pending')`
+}
+
+// shareAlike is the register's predicate of a share-alike source: its
+// register row says so, or its licence code names a share-alike licence;
+// k is the contract_sources row, g its source_register row (either may be
+// null, and is then not share-alike by that half). A pending licence is
+// no licence: the readers refuse it beside this predicate.
+func shareAlike(k, g string) string {
+	return `(coalesce(` + g + `.share_alike, false) or coalesce(` + k + `.licence_code, '') ~* '(BY-SA|ODbL|Open Database License)')`
 }
 
 // sourceRows is sourceCTE without the freshness and review columns.
@@ -279,7 +288,7 @@ var sourcesRead = named("api_sources", `
 with `+sourceRows+`
 select s.source_ref, s.domain, s.publisher_name, s.attribution_text, s.licence_code,
        `+licenceURL("s.licence_code")+`,
-       s.licence_code ~* '(BY-SA|ODbL|Open Database License)', s.share_alike_offer_url, s.terms_page
+       s.share_alike_offer_url is not null, s.share_alike_offer_url, s.terms_page
 from src s
 where s.source_ref = any((select $1::text[])::text[]) and s.publisher_name is not null and s.licence_code is not null
 order by s.source_ref`, "text[]")

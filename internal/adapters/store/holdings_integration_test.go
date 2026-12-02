@@ -4,7 +4,6 @@ package store_test
 
 import (
 	"context"
-	_ "embed"
 	"log/slog"
 	"slices"
 	"strings"
@@ -15,22 +14,15 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 )
 
-// holdingsMigration is viafrei-database's migration 0363 (testdata names
-// what was cut from it), run on a private copy until viafrei-database
-// 0.9.0 is pinned: the database's own family queries count the holdings,
-// so the credits from them are compared with the API's rows, not with
-// themselves.
-//
-//go:embed testdata/0363_family_holdings.sql
-var holdingsMigration string
-
-// TestTheHoldingsCreditAsTheRowsDo (#169): without control.family_holdings
-// the credits are read from each dataset's rows; once viafrei-database
-// keeps the holdings (0363, its refresh run at the migration's end) they are
-// read from them instead, taken without a restart, row for row the same as
-// the rows, in a fraction of the time. A dataset counted longer ago than
+// TestTheHoldingsCreditAsTheRowsDo (#169): where the reader cannot read
+// control.family_holdings the credits are read from each dataset's rows;
+// where it can (viafrei-database 0363, which the pinned release runs) they
+// are read from the holdings instead, taken without a restart, row for row
+// the same as the rows, in a fraction of the time. The database's own family
+// queries count the holdings, so the credits from them are compared with the
+// API's rows, not with themselves. A dataset counted longer ago than
 // db.feeding_stale_for, or never counted, answers from its rows; a missing
-// grant falls back to the rows and says so.
+// grant or table falls back to the rows and says so.
 func TestTheHoldingsCreditAsTheRowsDo(t *testing.T) {
 	st, pdb := private(t)
 	var logs syncBuffer
@@ -44,10 +36,6 @@ func TestTheHoldingsCreditAsTheRowsDo(t *testing.T) {
 		}
 		return got
 	}
-	fromRows := read()
-	if len(fromRows) == 0 || store.HoldingsKept(st) {
-		t.Fatalf("before the holdings: %d families, kept %v", len(fromRows), store.HoldingsKept(st))
-	}
 	ctx := bounded(t)
 	conn, err := pdb.Owner(ctx)
 	if err != nil {
@@ -60,7 +48,18 @@ func TestTheHoldingsCreditAsTheRowsDo(t *testing.T) {
 			t.Fatalf("%.60s: %v", sql, err)
 		}
 	}
-	exec(holdingsMigration)
+	// The holdings are counted over the seed's rows (baseseed, as a loader
+	// counts them after it writes); the reader's grant on them taken away,
+	// the first read answers from the rows and says why.
+	exec(`revoke select on control.family_holdings from api_reader`)
+	fromRows := read()
+	if len(fromRows) == 0 || store.HoldingsKept(st) {
+		t.Fatalf("without the holdings' grant: %d families, kept %v", len(fromRows), store.HoldingsKept(st))
+	}
+	if l := logs.String(); !strings.Contains(l, "holdings_granted=false") {
+		t.Errorf("the missing holdings' grant not logged:\n%s", l)
+	}
+	exec(`grant select on control.family_holdings to api_reader`)
 	// Without the grant on when each dataset was counted (0363 makes it,
 	// revoked here), the holdings are not taken, and the log says why.
 	exec(`revoke select (dataset, checked_at) on control.family_holdings_datasets from api_reader`)
@@ -113,12 +112,9 @@ func TestTheHoldingsCreditAsTheRowsDo(t *testing.T) {
 	if got := read(); !slices.Equal(got, fromRows) {
 		t.Errorf("uncounted: %v, want the rows %v", got, fromRows)
 	}
-	// The holdings' grant revoked: the rows answer, and the log says so.
-	exec(`revoke select on control.family_holdings from api_reader`)
+	// The holdings gone, as before 0363: the rows answer.
+	exec(`drop table control.family_holdings`)
 	if got := read(); store.HoldingsKept(st) || !slices.Equal(got, fromRows) {
-		t.Errorf("revoked: kept %v, %v", store.HoldingsKept(st), got)
-	}
-	if l := logs.String(); !strings.Contains(l, "holdings_granted=false") {
-		t.Errorf("the revoked grant not logged:\n%s", l)
+		t.Errorf("without the holdings' table: kept %v, %v", store.HoldingsKept(st), got)
 	}
 }

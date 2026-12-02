@@ -2,6 +2,8 @@ package httpapi_test
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"testing"
@@ -17,7 +19,9 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/adapters/httpapi"
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
+	"github.com/mavrovde/viafrei-api/internal/domain/now"
 )
 
 // objectsFake holds the answers of the by-id and national reads.
@@ -28,6 +32,10 @@ type objectsFake struct {
 	gotAge   time.Duration
 	national features.NationalAnswer
 	affected []transit.Affected
+	page     catalogue.Page
+	now      features.NowAnswer
+	asked    []now.Topic
+	gotPage  catalogue.Query
 	gotLimit int
 	coverage places.Coverage
 }
@@ -68,6 +76,18 @@ func TestFuelStationByID(t *testing.T) {
 	if p1, _ := prices[1].(map[string]any); p1["current"] != false {
 		t.Errorf("a price two days old is held, not current: %v", p1)
 	}
+	// A station its hours have shut is shown to the site with no price
+	// (api#345), to every other key with its prices, as before.
+	no := false
+	f.objects.fuel.Hours = energy.Hours{WholeDay: &no, AsOf: &fixedNow, Times: []energy.OpeningTime{{Text: "Mo", Start: "08:00", End: "09:00"}}}
+	data, _ = decode(t, do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/fuel-options/fu:1", bearer))["data"].(map[string]any)
+	if p, ok := data["prices"].([]any); data["openingState"] != "closed" || !ok || len(p) != 0 {
+		t.Errorf("closed, the site: %v", data)
+	}
+	data, _ = decode(t, do(t, featureHandlerAs(t, config.Defaults(), f, nil, noSiteScopes()), http.MethodGet, "/v1/fuel-options/fu:1", bearer))["data"].(map[string]any)
+	if p, _ := data["prices"].([]any); data["openingState"] != "closed" || len(p) != 2 {
+		t.Errorf("closed, a key without site: %v", data)
+	}
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), &fakeFeatures{err: energy.ErrNotFound}, nil), http.MethodGet, "/v1/fuel-options/nope", bearer), 404, "not-found")
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/fuel-options/a%20b", bearer), 400, "invalid-parameter")
 }
@@ -81,6 +101,28 @@ func TestChargingSiteByID(t *testing.T) {
 	data, _ := decode(t, w)["data"].(map[string]any)
 	if data["id"] != "cs-01-0000" || data["distanceM"] != 0.0 {
 		t.Fatalf("data %v", data)
+	}
+	// The page slug, the published address and each point's plugs, named
+	// once in the answer's language with the point's power.
+	kw := 150.0
+	f.charging.Items[0].Slug = sp("tanke-koeln-ludwigstr-6")
+	f.charging.Items[0].Address = energy.Address{Street: sp("Ludwigstr."), HouseNumber: sp("6"), City: sp("Köln")}
+	f.charging.Items[0].Points = []energy.ChargePoint{{ID: "p1", MaxPowerKw: &kw, ConnectorTypes: []string{"iec62196T2COMBO", "IEC62196T2COMBO", "iec62196T2"}}, {ID: "p2"}}
+	w = do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/charging-options/tanke-koeln-ludwigstr-6?lang=de", bearer)
+	data, _ = decode(t, w)["data"].(map[string]any)
+	addr, _ := data["address"].(map[string]any)
+	pts, _ := data["chargePoints"].([]any)
+	if f.objects.gotID != "tanke-koeln-ludwigstr-6" || data["slug"] != "tanke-koeln-ludwigstr-6" || addr["street"] != "Ludwigstr." || addr["number"] != "6" ||
+		addr["postcode"] != nil || addr["city"] != "Köln" || len(pts) != 2 {
+		t.Fatalf("asked %q, data %v", f.objects.gotID, data)
+	}
+	p0, _ := pts[0].(map[string]any)
+	p1, _ := pts[1].(map[string]any)
+	if got := fmt.Sprint(p0["connectors"]); got != "[map[count:1 powerKw:150 type:CCS2] map[count:1 powerKw:150 type:Typ 2]]" {
+		t.Errorf("plugs %s", got)
+	}
+	if got := fmt.Sprint(p1["connectors"]); got != "[]" {
+		t.Errorf("no plugs %s", got)
 	}
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), &fakeFeatures{err: energy.ErrNotFound}, nil), http.MethodGet, "/v1/charging-options/nope", bearer), 404, "not-found")
 	// A site's id is its family and the provider's key, as the list answers
@@ -133,13 +175,13 @@ func TestNationalSummarySortsTheSections(t *testing.T) {
 	name := "Bayern"
 	f := everyAnswer()
 	f.objects.national = features.NationalAnswer{Rows: []national.Row{
-		{Section: national.SectionSituations, Key: "closure", Family: "r", N: 3},
+		{Section: national.SectionSituations, Key: "closure", Family: "r", N: 3, M: &two},
 		{Section: national.SectionStates, Key: "09", Family: "r", N: 1},
 		{Section: national.SectionFuel, Key: "e10", Family: "f", N: 4, Low: &low, Mid: &mid},
 		{Section: national.SectionCharging, Key: "c", Family: "c", N: 2, M: &two},
-		{Section: national.SectionParking, Key: "truck", Family: "p", N: 7},
+		{Section: national.SectionParking, Key: "truck", Family: "p", N: 7, M: &late},
 		{Section: national.SectionFacilities, Key: "elevator/inactive", Family: "t", N: 2, M: &two},
-		{Section: national.SectionPunctuality, Key: "state:09", Name: &name, Family: "t", N: 40, M: &late, Mid: &delay},
+		{Section: national.SectionPunctuality, Key: "land:09", Name: &name, Family: "t", N: 40, M: &late, Mid: &delay},
 		{Section: national.SectionWarnings, Key: "2", Family: "w", N: 6, M: &two},
 		{Section: "other", Key: "x", Family: "x"},
 	}, Meta: features.Answer[struct{}]{Families: []provenance.Family{fresh}, At: fixedNow}}
@@ -156,8 +198,16 @@ func TestNationalSummarySortsTheSections(t *testing.T) {
 	fac := data["facilities"].([]any)[0].(map[string]any)
 	pun := data["punctuality"].([]any)[0].(map[string]any)
 	fuel := data["fuel"].([]any)[0].(map[string]any)
-	if fac["kind"] != "elevator" || fac["state"] != "inactive" || pun["level"] != "state" || pun["code"] != "09" || pun["late"] != 5.0 || fuel["cheapestEur"] != 1.599 {
+	if fac["kind"] != "elevator" || fac["state"] != "inactive" || pun["level"] != "land" || pun["code"] != "09" || pun["late"] != 5.0 || fuel["cheapestEur"] != 1.599 {
 		t.Errorf("fields: %v %v %v", fac, pun, fuel)
+	}
+	// The motorway share is a situation row's alone, the spaces a parking
+	// row's alone: null on every other row.
+	sit := data["situations"].([]any)[0].(map[string]any)
+	sta := data["states"].([]any)[0].(map[string]any)
+	par := data["parking"].([]any)[0].(map[string]any)
+	if sit["onMotorways"] != 2.0 || sit["spaces"] != nil || sta["onMotorways"] != nil || sta["spaces"] != nil || par["spaces"] != 5.0 || par["onMotorways"] != nil {
+		t.Errorf("motorways and spaces: %v %v %v", sit, sta, par)
 	}
 	f.objects.national = features.NationalAnswer{Rows: []national.Row{{Section: national.SectionFuel, Key: "e5", Family: "f"}, {Section: national.SectionCharging, Family: "c"}}, Meta: f.objects.national.Meta}
 	w = do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/germany", bearer)
@@ -173,9 +223,219 @@ func (f *fakeFeatures) AffectedStations(_ context.Context, _ access.Record, limi
 	return f.objects.affected, f.objects.fuelMeta, f.err
 }
 
+func (f *fakeFeatures) CataloguePage(_ context.Context, key access.Record, q catalogue.Query) (catalogue.Page, features.Answer[struct{}], error) {
+	f.objects.gotPage = q
+	if q.Kind == catalogue.Charging && !key.Plan.Has("energy") {
+		return catalogue.Page{}, features.Answer[struct{}]{}, features.ErrScopeDenied
+	}
+	return f.objects.page, f.objects.fuelMeta, f.err
+}
+
+// TestCatalogueListsOneKindByCursor: the page of a kind with its total, a
+// cursor to the next page, null instants kept; an unknown kind, a limit
+// past the most, a cursor that is no number, a negative place floor and a
+// place floor on another kind are refused.
+func TestCatalogueListsOneKindByCursor(t *testing.T) {
+	f := everyAnswer()
+	at := fixedNow
+	f.objects.page = catalogue.Page{Total: 3, HasMore: true, Items: []catalogue.Entry{{Slug: "aachen-hbf", LastModified: &at}, {Slug: "koeln-hbf"}}}
+	f.objects.fuelMeta = features.Answer[struct{}]{Families: []provenance.Family{fresh}, At: fixedNow}
+	h := featureHandler(t, config.Defaults(), f, nil)
+	w := do(t, h, http.MethodGet, "/v1/catalogue/stations?limit=2", bearer)
+	if w.Code != http.StatusOK || f.objects.gotPage != (catalogue.Query{Kind: catalogue.Stations, Limit: 2}) {
+		t.Fatalf("status %d query %+v: %s", w.Code, f.objects.gotPage, w.Body)
+	}
+	body := decode(t, w)
+	data := body["data"].(map[string]any)
+	items := data["items"].([]any)
+	if data["kind"] != "stations" || data["total"] != 3.0 || len(items) != 2 || items[0].(map[string]any)["slug"] != "aachen-hbf" ||
+		items[1].(map[string]any)["lastModified"] != nil {
+		t.Errorf("data %v", data)
+	}
+	if p := body["meta"].(map[string]any)["page"].(map[string]any); p["nextCursor"] != "2" || p["hasMore"] != true {
+		t.Errorf("page %v", p)
+	}
+	if do(t, h, http.MethodGet, "/v1/catalogue/stations?cursor=2", bearer); f.objects.gotPage != (catalogue.Query{Kind: catalogue.Stations, Limit: 1000, Offset: 2}) {
+		t.Errorf("cursor %+v", f.objects.gotPage)
+	}
+	// The place floor: 10,000 when not asked, the asked one (0 too).
+	for path, floor := range map[string]int{"/v1/catalogue/places": catalogue.PlacesMinPopulation, "/v1/catalogue/places?min_population=0": 0, "/v1/catalogue/places?min_population=50000": 50000} {
+		if w := do(t, h, http.MethodGet, path, bearer); w.Code != http.StatusOK || f.objects.gotPage != (catalogue.Query{Kind: catalogue.Places, Limit: 1000, MinPopulation: floor}) {
+			t.Errorf("%s: %d %+v", path, w.Code, f.objects.gotPage)
+		}
+	}
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/catalogue/stations?min_population=10000", bearer), 400, "invalid-parameter")
+	for _, path := range []string{"/v1/catalogue/junctions", "/v1/catalogue/stations?limit=50001", "/v1/catalogue/stations?cursor=x", "/v1/catalogue/places?min_population=-1", "/v1/catalogue/roads?min_population=0"} {
+		if w := do(t, h, http.MethodGet, path, bearer); w.Code != http.StatusUnprocessableEntity && w.Code != http.StatusBadRequest {
+			t.Errorf("%s: %d", path, w.Code)
+		}
+	}
+	f.err = errors.New("boom")
+	if w := do(t, h, http.MethodGet, "/v1/catalogue/roads", bearer); w.Code < 500 {
+		t.Errorf("a read error: %d", w.Code)
+	}
+	f.err = features.ErrScopeDenied
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/catalogue/charging", bearer), 403, "scope-denied")
+}
+
+func (f *fakeFeatures) Now(_ context.Context, _ access.Record, topics []now.Topic) (features.NowAnswer, error) {
+	f.objects.asked = topics
+	return f.objects.now, f.err
+}
+
+// TestGermanyNowAnswersEachTileOnItsOwn: the asked tiles only, each with
+// its outcome, age and credits; figures only on an ok tile (an ok station
+// tile with its stations); a Land's age, a city's none; an unknown tile
+// refused; a read error a 5xx; the reads' scope refusal a 403 (the
+// operation's own scope check comes first, in the server's operation
+// table).
+func TestGermanyNowAnswersEachTileOnItsOwn(t *testing.T) {
+	f := everyAnswer()
+	seenAt := fixedNow.Add(-2 * time.Minute)
+	nine := 9
+	berlin, slug := "Berlin", "berlin"
+	land := now.Seen{At: seenAt, StaleAfter: 15 * time.Minute}
+	f.objects.now = features.NowAnswer{Meta: features.Answer[struct{}]{Families: []provenance.Family{fresh}, At: fixedNow}, Tiles: []features.NowTile{
+		{Topic: now.Punctuality, Outcome: now.OutcomeOK, Cadence: time.Minute, Seen: land, Sources: []string{"tripupdates"}, Missing: []string{},
+			Punctuality: &now.PunctualityFigures{Reporting: 1, Trips: &nine, Stops: 4,
+				Lands:  []now.Area{{Code: "11", Observed: 9, Late: 1, SharePct: 11, Seen: &land}, {Code: "04", Untimed: 5, Withheld: "untimed", Seen: &now.Seen{StaleAfter: 15 * time.Minute}}},
+				Cities: []now.Area{{Code: "11000", Name: &berlin, Observed: 9, Slug: &slug}}}},
+		{Topic: now.Station, Outcome: now.OutcomeUnavailable, Cadence: time.Minute, Seen: now.Seen{StaleAfter: 15 * time.Minute}, Sources: []string{}, Missing: []string{"delfi_static"},
+			Stations: &now.StationFigures{}},
+	}}
+	h := featureHandler(t, config.Defaults(), f, nil)
+	w := do(t, h, http.MethodGet, "/v1/germany/now?needs=punctuality,station", bearer)
+	if w.Code != http.StatusOK || len(f.objects.asked) != 2 {
+		t.Fatalf("status %d asked %v: %s", w.Code, f.objects.asked, w.Body)
+	}
+	topics := decode(t, w)["data"].(map[string]any)["topics"].(map[string]any)
+	p := topics["punctuality"].(map[string]any)
+	if p["outcome"] != "ok" || p["cadenceSeconds"] != 60.0 || p["seen"].(map[string]any)["ageS"] != 120.0 || p["seen"].(map[string]any)["stale"] != false {
+		t.Errorf("punctuality %v", p)
+	}
+	fig := p["figures"].(map[string]any)
+	lands, cities := fig["lands"].([]any), fig["cities"].([]any)
+	if fig["windowMinutes"] != 30.0 || fig["trips"] != 9.0 || len(lands) != 2 || lands[1].(map[string]any)["withheld"] != "untimed" ||
+		lands[1].(map[string]any)["seen"].(map[string]any)["stale"] != true || lands[0].(map[string]any)["withheld"] != nil {
+		t.Errorf("figures %v", fig)
+	}
+	if c := cities[0].(map[string]any); c["slug"] != "berlin" || c["seen"] != nil || c["name"] != "Berlin" {
+		t.Errorf("city %v", c)
+	}
+	st := topics["station"].(map[string]any)
+	if _, has := st["figures"]; has || st["outcome"] != "unavailable" || st["seen"].(map[string]any)["at"] != nil || len(st["missingSources"].([]any)) != 1 {
+		t.Errorf("station %v", st)
+	}
+	if do(t, h, http.MethodGet, "/v1/germany/now?needs=station", bearer); len(f.objects.asked) != 1 || f.objects.asked[0] != now.Station {
+		t.Errorf("asked %v", f.objects.asked)
+	}
+	if do(t, h, http.MethodGet, "/v1/germany/now", bearer); len(f.objects.asked) != 4 {
+		t.Errorf("by default %v", f.objects.asked)
+	}
+	if w := do(t, h, http.MethodGet, "/v1/germany/now?needs=fuel", bearer); w.Code != http.StatusUnprocessableEntity && w.Code != http.StatusBadRequest {
+		t.Errorf("fuel: %d", w.Code)
+	}
+	hbf, typical := "berlin-hbf", 4
+	f.objects.now.Tiles = []features.NowTile{{Topic: now.Station, Outcome: now.OutcomeOK, Cadence: time.Minute, Seen: land, Sources: []string{"tripupdates", "db_stada"}, Missing: []string{},
+		Stations: &now.StationFigures{Reporting: 1, Stations: []now.MainStation{
+			{Dhid: "de:11000:900003201", Name: "Berlin Hbf", Observed: 20, Late: 5, SharePct: 25, TypicalDelayMin: &typical, StopsKnown: 12, Slug: &hbf},
+			{Dhid: "de:02000:10950", Name: "Hamburg Hbf", Untimed: 9, Withheld: "untimed"}}}}}
+	st = decode(t, do(t, h, http.MethodGet, "/v1/germany/now?needs=station", bearer))["data"].(map[string]any)["topics"].(map[string]any)["station"].(map[string]any)
+	sf, _ := st["figures"].(map[string]any)
+	if st["outcome"] != "ok" || sf == nil || sf["reporting"] != 1.0 || sf["windowMinutes"] != 30.0 {
+		t.Fatalf("an ok station tile %v", st)
+	}
+	b, hh := sf["stations"].([]any)[0].(map[string]any), sf["stations"].([]any)[1].(map[string]any)
+	if b["slug"] != "berlin-hbf" || b["sharePct"] != 25.0 || b["typicalDelayMin"] != 4.0 || b["stopsKnown"] != 12.0 || b["withheld"] != nil ||
+		hh["withheld"] != "untimed" || hh["slug"] != nil || hh["typicalDelayMin"] != nil {
+		t.Errorf("stations %v", sf["stations"])
+	}
+	f.err = errors.New("boom")
+	if w := do(t, h, http.MethodGet, "/v1/germany/now", bearer); w.Code < 500 {
+		t.Errorf("a read error: %d", w.Code)
+	}
+	f.err = features.ErrScopeDenied
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/germany/now", bearer), 403, "scope-denied")
+}
+
+// TestGermanyNowAnswersTheReports: each ranked report with its words, its
+// place and exit pages, its direction and point when the publisher gives
+// them, its age and its credits; times in UTC.
+func TestGermanyNowAnswersTheReports(t *testing.T) {
+	f := everyAnswer()
+	berlin := time.FixedZone("Berlin", 3600)
+	since, seen := fixedNow.Add(-time.Hour).In(berlin), fixedNow.Add(-time.Minute)
+	road, what, slug, lat, lon, delay := "A1", "Sperrung", "exit-1-holz", 50.5, 7.25, 600
+	f.objects.now = features.NowAnswer{Meta: features.Answer[struct{}]{Families: []provenance.Family{fresh}, At: fixedNow}, Tiles: []features.NowTile{
+		{Topic: now.Reports, Outcome: now.OutcomeOK, Cadence: time.Minute, Seen: now.Seen{At: seen, StaleAfter: 30 * time.Minute},
+			Sources: []string{"autobahn", "bast_lcl"}, Missing: []string{}, Reports: &now.ReportsFigures{Items: []now.Report{
+				{Rank: 1, Kind: "closure", What: &what, WhatVerbatim: "A1 Sperrung", Road: &road,
+					Place:     now.Place{Kind: now.PlaceJunction, Name: &what, ExitSlugs: []*string{&slug, nil}},
+					Direction: &now.Direction{From: "Nord", To: "Süd"}, Since: &since, DelayS: &delay,
+					Seen: now.Seen{At: seen, StaleAfter: 30 * time.Minute}, Family: "autobahn", Also: []string{"nms_events"}, Lat: &lat, Lon: &lon},
+				{Rank: 2, Kind: "jam", WhatVerbatim: "Stau", Place: now.Place{Kind: now.PlaceNone, ExitSlugs: []*string{}},
+					Seen: now.Seen{At: seen, StaleAfter: 30 * time.Minute}, Family: "nms_events", Also: []string{}},
+			}}},
+	}}
+	h := featureHandler(t, config.Defaults(), f, nil)
+	w := do(t, h, http.MethodGet, "/v1/germany/now?needs=reports", bearer)
+	if w.Code != http.StatusOK || len(f.objects.asked) != 1 || f.objects.asked[0] != now.Reports {
+		t.Fatalf("status %d asked %v: %s", w.Code, f.objects.asked, w.Body)
+	}
+	tile := decode(t, w)["data"].(map[string]any)["topics"].(map[string]any)["reports"].(map[string]any)
+	items := tile["figures"].(map[string]any)["items"].([]any)
+	first, second := items[0].(map[string]any), items[1].(map[string]any)
+	place := first["place"].(map[string]any)
+	slugs := place["exitSlugs"].([]any)
+	if tile["outcome"] != "ok" || len(items) != 2 || first["rank"] != 1.0 || first["what"] != "Sperrung" || first["delaySeconds"] != 600.0 ||
+		first["since"] != "2026-03-29T00:30:00Z" || first["until"] != nil || first["direction"].(map[string]any)["to"] != "Süd" ||
+		first["location"].(map[string]any)["lat"] != 50.5 || first["alsoSourceFamilies"].([]any)[0] != "nms_events" ||
+		first["seen"].(map[string]any)["ageS"] != 60.0 || place["kind"] != "junction" || len(slugs) != 2 || slugs[0] != "exit-1-holz" || slugs[1] != nil {
+		t.Errorf("first %v", first)
+	}
+	if second["direction"] != nil || second["location"] != nil || second["what"] != nil || len(second["alsoSourceFamilies"].([]any)) != 0 {
+		t.Errorf("second %v", second)
+	}
+}
+
+// TestGermanyNowAnswersTheJams: each city's count and place, the longest
+// jams with their words, queue, delay and credits; times in UTC.
+func TestGermanyNowAnswersTheJams(t *testing.T) {
+	f := everyAnswer()
+	since := fixedNow.Add(-time.Hour).In(time.FixedZone("Berlin", 3600))
+	place, text, toward, queue, delay := "86276", "A100 Stau Richtung Wedding", "Wedding", 2.5, 300
+	f.objects.now = features.NowAnswer{Meta: features.Answer[struct{}]{Families: []provenance.Family{fresh}, At: fixedNow}, Tiles: []features.NowTile{
+		{Topic: now.Jams, Outcome: now.OutcomeOK, Cadence: time.Minute, Seen: now.Seen{At: fixedNow, StaleAfter: 30 * time.Minute},
+			Sources: []string{"nms_events", "bkg_gvisys"}, Missing: []string{}, Jams: &now.JamsFigures{Current: true, RVWD: true,
+				Cities: []now.JamCityCount{{Key: "berlin", PlaceID: &place, Count: 1}},
+				Longest: []now.JamShown{
+					{City: "berlin", Line: now.JamLine{Police: true, Family: "nms_events", Roads: []string{"A100"}, Where: text, Text: &text, Since: &since,
+						DistanceM: 900, Direction: &toward, QueueKm: &queue, DelayS: &delay, Also: []string{"traffic_bw"}}},
+					{City: "berlin", Line: now.JamLine{Family: "autobahn", Roads: []string{"A10"}, Where: "A10"}},
+				}}},
+	}}
+	h := featureHandler(t, config.Defaults(), f, nil)
+	w := do(t, h, http.MethodGet, "/v1/germany/now?needs=jams", bearer)
+	if w.Code != http.StatusOK || len(f.objects.asked) != 1 || f.objects.asked[0] != now.Jams {
+		t.Fatalf("status %d asked %v: %s", w.Code, f.objects.asked, w.Body)
+	}
+	fig := decode(t, w)["data"].(map[string]any)["topics"].(map[string]any)["jams"].(map[string]any)["figures"].(map[string]any)
+	city := fig["cities"].([]any)[0].(map[string]any)
+	longest := fig["longest"].([]any)
+	police, warning := longest[0].(map[string]any), longest[1].(map[string]any)
+	if fig["current"] != true || fig["radiusKm"] != 25.0 || fig["rvwd"] != true || city["placeId"] != "86276" || city["count"] != 1.0 ||
+		police["origin"] != "police" || police["since"] != "2026-03-29T00:30:00Z" || police["queueKm"] != 2.5 || police["direction"] != "Wedding" ||
+		police["alsoSourceFamilies"].([]any)[0] != "traffic_bw" || warning["origin"] != "autobahn" || warning["text"] != nil ||
+		len(warning["alsoSourceFamilies"].([]any)) != 0 || warning["since"] != nil {
+		t.Errorf("%v", fig)
+	}
+}
+
 func TestAffectedStationsAreRanked(t *testing.T) {
 	f := everyAnswer()
-	f.objects.affected = []transit.Affected{{Station: transit.Station{ID: "st:1", Name: "Köln Hbf", Modes: []transit.Mode{"rail"}, Family: "t"}, Cancelled: 2, Late: 3, Alerts: 1, LiftsOut: 4}}
+	slug, display := "koeln-hbf", "Köln Hbf"
+	f.objects.affected = []transit.Affected{{Station: transit.Station{ID: "st:1", Name: "Köln Hbf Bstg", Modes: []transit.Mode{"rail"}, Family: "t"}, Cancelled: 2, Late: 3, Alerts: 1, LiftsOut: 4, Slug: &slug, DisplayName: &display},
+		{Station: transit.Station{ID: "st:2", Name: "Halt", Family: "t"}}}
 	f.objects.fuelMeta = features.Answer[struct{}]{Families: []provenance.Family{fresh}, At: fixedNow}
 	h := featureHandler(t, config.Defaults(), f, nil)
 	w := do(t, h, http.MethodGet, "/v1/affected-stations", bearer)
@@ -183,11 +443,17 @@ func TestAffectedStationsAreRanked(t *testing.T) {
 		t.Fatalf("status %d limit %d: %s", w.Code, f.objects.gotLimit, w.Body)
 	}
 	data, _ := decode(t, w)["data"].([]any)
-	if len(data) != 1 {
+	if len(data) != 2 {
 		t.Fatalf("data %v", data)
 	}
-	if s := data[0].(map[string]any); s["id"] != "st:1" || s["cancelled"] != 2.0 || s["late"] != 3.0 || s["alerts"] != 1.0 || s["liftsOut"] != 4.0 {
+	if s := data[0].(map[string]any); s["id"] != "st:1" || s["cancelled"] != 2.0 || s["late"] != 3.0 || s["alerts"] != 1.0 || s["liftsOut"] != 4.0 || s["slug"] != "koeln-hbf" || s["displayName"] != "Köln Hbf" {
 		t.Errorf("station %v", s)
+	}
+	// A stop the register holds no station of: both null, never left out.
+	if s := data[1].(map[string]any); s["slug"] != nil || s["displayName"] != nil || len(s) < 3 {
+		t.Errorf("unregistered %v", s)
+	} else if _, ok := s["slug"]; !ok {
+		t.Errorf("slug left out: %v", s)
 	}
 	if w := do(t, h, http.MethodGet, "/v1/affected-stations?limit=3", bearer); w.Code != http.StatusOK || f.objects.gotLimit != 3 {
 		t.Errorf("limit 3: %d %d", w.Code, f.objects.gotLimit)

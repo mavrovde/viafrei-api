@@ -241,8 +241,11 @@ where starts_with(t.area_code, $1) and case when t.source_ref = 'delfi_rt_tu' th
 	"api_line_in_timetable": `select exists (select 1 from contract.transit_line l where l.source_ref = any($2) and ` + permitted("l") + `),
        coalesce((select array_agg(distinct l.source_ref order by l.source_ref) from contract.transit_line l
                   where upper(regexp_replace(l.line_name, '\s+', '', 'g')) = $1::text and l.source_ref = any($2) and ` + permitted("l") + `), '{}')`,
+	// The motorway share of a kind (onMotorways) the view's rows carry as
+	// their road class: counted on them as the named statement counts it.
 	"api_national_roads": `
-select 'situations', e.event_kind, null::text, e.source_ref, count(*)::int, null::int, null::float8, null::float8
+select 'situations', e.event_kind, null::text, e.source_ref, count(*)::int,
+       (count(*) filter (where e.road_class = 'motorway'))::int, null::float8, null::float8
 from contract.traffic_event e
 where ` + nationalInForce + `
 group by 2, 4
@@ -271,8 +274,21 @@ left join contract.charge_point p on p.site_id = c.site_id and ` + permitted("p"
 where c.withdrawn_at is null and c.source_ref = any($1) and ` + permitted("c") + `
 group by 2, 4
 order by 1, 2, 4`,
+	// The spaces the view never had (spaces) are read from the platform's
+	// own parking rows of the same family and kind (parkingCapacities), as
+	// the named statement sums them, so the frozen read still compares the
+	// counts the view has.
+	//
+	//nolint:misspell // materialized is the SQL keyword
 	"api_national_parking": `
-select 'parking', f.parking_kind, null::text, f.source_ref, count(*)::int, null::int, null::float8, null::float8
+with rules as materialized (` + sourceRules + `)
+select 'parking', f.parking_kind, null::text, f.source_ref, count(*)::int,
+       (select nullif(sum(case when c.kind = 'truck' then c.capacity_truck else c.capacity_total end), 0)::int
+        from (` + parkingCapacities + `) c
+        where c.source_feed = f.source_ref
+          and case c.kind when 'rest_area' then 'rest_area' when 'park_and_ride' then 'park_and_ride'
+                          when 'truck' then 'truck_parking' else 'other' end = f.parking_kind),
+       null::float8, null::float8
 from contract.parking_facility f
 where f.withdrawn_at is null and f.source_ref = any($1) and ` + permitted("f") + ` and $2::timestamptz is not null
 group by 2, 4
@@ -368,7 +384,7 @@ var (
 
 func init() {
 	legacyReads["api_stations_in_towns"] = legacyStationsInTowns
-	legacyReads["api_stations_in_towns_railway"] = strings.Replace(legacyStationsInTowns, "order by s.name", "and s.eva_no is not null\norder by s.name", 1)
+	legacyReads["api_stations_in_towns_railway"] = replaceOnce(legacyStationsInTowns, "order by s.name", "and s.eva_no is not null\norder by s.name")
 	for m := range 1 << 5 {
 		legacyReads[fmt.Sprintf("api_stations_page_%02d", m)] = legacyStationsPage
 	}

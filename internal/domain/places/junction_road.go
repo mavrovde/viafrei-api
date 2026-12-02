@@ -37,6 +37,9 @@ type LCLPoint struct {
 	Road      string
 	Name      *string
 	DistanceM float64
+	// Number is the point's junction number in the list; nil when it has
+	// none.
+	Number *string
 }
 
 // JunctionRoad is the motorway an OpenStreetMap junction node lies on, as
@@ -70,6 +73,45 @@ func JunctionRoad(name string, near []LCLPoint) *string {
 		return &near[0].Road
 	}
 	return nil
+}
+
+// JunctionNumber is the number the BASt Location Code List gives the
+// junction node name, read from the LCL points near it: stated only where
+// the points whose name agrees with the node's (as JunctionRoad reads them)
+// lie on one motorway and give it one number. A junction of two motorways
+// (a number on each), one whose road is only the nearest point's, or one
+// the list gives no number has none: nil.
+func JunctionNumber(name string, near []LCLPoint) *string {
+	core := junctionCoreFold(name)
+	if core == "" {
+		return nil
+	}
+	var road, number string
+	for _, c := range near {
+		if c.Name == nil {
+			continue
+		}
+		other := junctionCoreFold(*c.Name)
+		if other == "" || !strings.Contains(other, core) && !strings.Contains(core, other) {
+			continue
+		}
+		if road != "" && c.Road != road {
+			return nil
+		}
+		road = c.Road
+		if c.Number == nil || strings.TrimSpace(*c.Number) == "" {
+			continue
+		}
+		n := strings.TrimSpace(*c.Number)
+		if number != "" && n != number {
+			return nil
+		}
+		number = n
+	}
+	if number == "" {
+		return nil
+	}
+	return &number
 }
 
 func contains(xs []string, x string) bool {

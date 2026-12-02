@@ -716,7 +716,16 @@ type AreaQuery struct {
 	// Offset is how many situations of the order the page skips (the
 	// cursor of the page before).
 	Offset int
+	// MinDuration, in the Land form, keeps only the situations whose
+	// publisher states an end still to come, not the open-ended sentinel
+	// (OpenEndedYear), at least this long after the earlier of their start
+	// and now (after now when no start is stated); zero keeps every one.
+	MinDuration time.Duration
 }
+
+// OpenEndedYear is the publishers' sentinel year of an open end: an end in
+// it or after it states none.
+const OpenEndedYear = 2099
 
 // KnownClasses returns the mapped classes the query keeps, and whether it
 // keeps the classes that cannot be mapped. No classes keeps every class.

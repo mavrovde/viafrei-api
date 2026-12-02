@@ -1,0 +1,111 @@
+package httpapi
+
+import (
+	"context"
+	"errors"
+	"strconv"
+	"time"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/mavrovde/viafrei-api/internal/app/features"
+	refs "github.com/mavrovde/viafrei-api/internal/domain/catalogue"
+)
+
+// CatalogueInput is the input of listCatalogue.
+type CatalogueInput struct {
+	Kind   string `path:"kind" enum:"stations,places,charging,roads,states,exits" example:"stations" doc:"The kind of record: stations, places (Gemeinden), charging (charging sites), roads (federal and Land roads), states (the sixteen Länder), exits (motorway junctions, a1/exit-145-holz)."`
+	Limit  int    `query:"limit" minimum:"1" maximum:"50000" doc:"Most records; default 1000."`
+	Cursor string `query:"cursor" pattern:"^[0-9]{1,7}$" doc:"The meta.page.nextCursor of the page before; omit for the first page."`
+	// MinPopulation is places only; another kind refuses it.
+	MinPopulation int `query:"min_population" minimum:"0" maximum:"10000000" doc:"Places only: the Gemeinden of at least this many people, the 3,000 largest of them; default 10000 (the site's place index). Another kind refuses it with 400."`
+	minPopulation int
+}
+
+// Resolve refuses min_population on any kind but places and sets the place
+// floor, the default when not asked.
+func (in *CatalogueInput) Resolve(ctx huma.Context) []error {
+	asked := ctx.Query("min_population") != ""
+	switch {
+	case in.Kind != string(refs.Places) && asked:
+		return []error{&huma.ErrorDetail{Location: "query.min_population", Message: "only kind places takes min_population", Value: in.MinPopulation}}
+	case in.Kind != string(refs.Places):
+	case asked:
+		in.minPopulation = in.MinPopulation
+	default:
+		in.minPopulation = refs.PlacesMinPopulation
+	}
+	return nil
+}
+
+// CatalogueEntry is one record of a kind.
+type CatalogueEntry struct {
+	Slug         string     `json:"slug" doc:"The record's slug (for a Land's road: <land>/<road>, nw/l249; for a junction: <motorway>/<junction>)."`
+	LastModified *time.Time `json:"lastModified" nullable:"true" doc:"When the record's data last changed; null when unknown. A charging site's is the day (midnight UTC) its data last changed."`
+}
+
+// CatalogueData is the data member of listCatalogue.
+type CatalogueData struct {
+	Kind  string           `json:"kind" enum:"stations,places,charging,roads,states,exits"`
+	Total int              `json:"total" doc:"How many records of the kind there are, of the families the key may read."`
+	Items []CatalogueEntry `json:"items" doc:"Places by population, the largest first; the Länder by their official key; exits by motorway number, then in road order (the junction number; a junction without one last); stations and roads by slug; charging sites in the charging site list's key order."`
+}
+
+// CatalogueMeta is the meta member of listCatalogue.
+type CatalogueMeta struct {
+	DataMeta
+	Page CursorPage `json:"page"`
+}
+
+// CatalogueEnvelope is the enveloped answer of listCatalogue.
+type CatalogueEnvelope struct {
+	Data  CatalogueData `json:"data"`
+	Meta  CatalogueMeta `json:"meta"`
+	Links Links         `json:"links"`
+}
+
+// CatalogueOutput is the response of listCatalogue.
+type CatalogueOutput struct {
+	CacheControl string `header:"Cache-Control"`
+	Body         CatalogueEnvelope
+}
+
+func registerCatalogue(api huma.API, s *server, op huma.Operation) {
+	op.Summary = "The reference records of one kind"
+	op.Description = "Every reference record of a kind by its slug, with how many there are and when each one's data last changed: what a client lists, links or counts. stations: the station register's open stations that have a slug; places: the Gemeinden of at least min_population people (default 10,000) that have a slug, the 3,000 largest; charging: the charging sites of the charging site list, a site once; roads: the federal and Land roads with a situation in force, or one ended in the last seven days; states: the sixteen Länder; exits: the named junctions of the location-code list, read live, that have a parking facility (a rest area, lorry park, park and ride or car park of a permitted family whose licence is not share-alike; never a bicycle or sharing site), or a current closure or roadworks site: one placed at the junction in the road operator's closing reading of today or yesterday (Europe/Berlin), begun (never a jam, never a site announced for later); a motorway crossing or fork of several motorways is one junction, at its lowest-numbered motorway; its lastModified is the newest stated start of those sites. Items come in the order data.items states. Needs the scope site, and each kind its own scope: stations transit, places places, charging energy, roads, states and exits roads (an exit's facilities count with the scope parking too)."
+	featureResponses(api, &op, featureOffDoc)
+	huma.Register(api, op, func(ctx context.Context, in *CatalogueInput) (*CatalogueOutput, error) {
+		if err := s.featuresOff(ctx); err != nil {
+			return nil, err
+		}
+		limit := in.Limit
+		if limit == 0 {
+			limit = 1000
+		}
+		offset, _ := strconv.Atoi(in.Cursor)
+		p, a, err := s.features.CataloguePage(ctx, principalFrom(ctx).Key, refs.Query{Kind: refs.Kind(in.Kind), Limit: limit, Offset: offset, MinPopulation: in.minPopulation})
+		if errors.Is(err, features.ErrScopeDenied) {
+			return nil, newProblem(ctx, SlugScopeDenied, "The key's plan does not include the scope of "+in.Kind+".", 0)
+		}
+		if err != nil {
+			return nil, s.featureProblem(ctx, err)
+		}
+		// A list that changes with the clock alone is kept no longer.
+		if !p.ChangesAt.IsZero() {
+			noteChangesAt(ctx, p.ChangesAt)
+		}
+		items := make([]CatalogueEntry, len(p.Items))
+		for i, e := range p.Items {
+			items[i] = CatalogueEntry{Slug: e.Slug}
+			if e.LastModified != nil {
+				t := e.LastModified.UTC()
+				items[i].LastModified = &t
+			}
+		}
+		return &CatalogueOutput{CacheControl: noStore, Body: CatalogueEnvelope{
+			Data: CatalogueData{Kind: in.Kind, Total: p.Total, Items: items},
+			Meta: CatalogueMeta{DataMeta: s.dataMeta(ctx, a.Families, a.At, a.Partial, partialDetail),
+				Page: cursorPage(limit, offset, p.HasMore, len(items))},
+			Links: s.selfLink(ctx)}}, nil
+	})
+}

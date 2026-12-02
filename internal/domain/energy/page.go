@@ -1,6 +1,9 @@
 package energy
 
-import "errors"
+import (
+	"errors"
+	"regexp"
+)
 
 // ErrNotFound is a filling station or charging site no permitted family
 // holds, or one withdrawn.
@@ -18,4 +21,36 @@ type Address struct {
 type FuelStationPage struct {
 	FuelStation
 	Address Address
+}
+
+// SlugMax is the longest page slug.
+const SlugMax = 80
+
+// pageSlug is a page slug's shape: lower-case words of letters and digits
+// joined by single hyphens.
+var pageSlug = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
+
+// internalID is a run of five or more digits: a path holding one names an
+// internal id (a postcode, a numeric key), never a page.
+var internalID = regexp.MustCompile(`[0-9]{5,}`)
+
+// pageKey is the ten-letter key a keyed slug ends with.
+var pageKey = regexp.MustCompile(`(?:^|-)([a-z]{10})$`)
+
+// IsPageSlug tells whether s can be a page slug at all: the shape, at most
+// SlugMax characters, no internal id.
+func IsPageSlug(s string) bool {
+	return len(s) <= SlugMax && pageSlug.MatchString(s) && !internalID.MatchString(s)
+}
+
+// PageKeyOfSlug is the ten-letter key a keyed slug ends with; "" when it
+// ends with none.
+func PageKeyOfSlug(s string) string {
+	if !IsPageSlug(s) {
+		return ""
+	}
+	if m := pageKey.FindStringSubmatch(s); m != nil {
+		return m[1]
+	}
+	return ""
 }

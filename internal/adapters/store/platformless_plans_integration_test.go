@@ -8,10 +8,12 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
+	"github.com/mavrovde/viafrei-api/internal/domain/now"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 )
 
@@ -73,18 +75,98 @@ from (values (52.52::float8, 13.405::float8), (74.5, -19.5), (74.7, -19.7), (47.
 	},
 	"api_ops_relation_sizes": casesOf(`select array['public.stops', 'pg_catalog.pg_class', 'public.none']::text[] union all select '{}'::text[]`),
 	// The road's parking scope over the road list's own arguments, the
-	// gated families ($11) in the limit's place.
+	// gated families ($11) in the limit's place. Each (road, line) row runs
+	// every variant, the clocks taken in turn rather than multiplied with
+	// them: a row's ordinal plus a variant's picks the clock, so each
+	// variant runs under each clock over the rows (one clock on one row,
+	// the other on the next), both clocks run under both plans, and the leaf
+	// stays inside TST-012's bound. The ordinals follow an explicit order.
 	"api_parking_road_scope": casesOf(`with fam as (select array_agg(distinct f) f from (select source_feed f from public.parking_facilities union select source_feed from public.parking_facilities_bysa
        union select source_feed from public.parking_facilities_odbl union select source_feed from public.parking_facilities_sid) x),
 occ as (select array_agg(distinct f) f from (select source_feed f from public.parking_occupancy union select source_feed from public.parking_occupancy_odbl
        union select source_feed from public.parking_occupancy_sid) x),
 am as (select coalesce((select facilities[1:1] from public.parking_facilities where cardinality(facilities) > 0 limit 1), '{x}') a),
-pt as (select r.road, l.line from (select distinct road from public.parking_facilities where road is not null union select 'A0') r(road),
-       (select encode(st_asewkb(st_makeline(st_pointonsurface(geom::geometry) order by id)), 'hex') line from public.parking_facilities where geom is not null union all select null) l),
-t as (select now() t union select max(observed_at) - interval '1 second' from public.parking_occupancy)
+pt as (select r.road, l.line, row_number() over (order by r.road, l.line nulls last) rn
+         from (select distinct road from public.parking_facilities where road is not null union select 'A0') r(road),
+              (select encode(st_asewkb(st_makeline(st_pointonsurface(geom::geometry) order by id)), 'hex') line from public.parking_facilities where geom is not null union all select null) l),
+t as (select row_number() over (order by t) - 1 i, count(*) over () n, t from (select now() t union select max(observed_at) - interval '1 second' from public.parking_occupancy) x)
 select 0::float8, 0::float8, fam.f, v.occ, 0::float8, v.free, t.t, v.k, v.am, pt.road, v.g, pt.line
-from pt, t, fam, occ, am, lateral (values (occ.f, 0, null::text, null::text[], '{}'::text[]), (occ.f, 1, null, null, '{}'), (occ.f, 0, 'truck', null, '{}'),
-  (occ.f, 0, null, am.a, '{}'), (occ.f, 0, null, null, fam.f[1:1]), ('{}'::text[], 0, null, null, '{}')) v(occ, free, k, am, g)`),
+from pt, fam, occ, am, lateral (values (1, occ.f, 0, null::text, null::text[], '{}'::text[]), (2, occ.f, 1, null, null, '{}'), (3, occ.f, 0, 'truck', null, '{}'),
+  (4, occ.f, 0, null, am.a, '{}'), (5, occ.f, 0, null, null, fam.f[1:1]), (6, '{}'::text[], 0, null, null, '{}')) v(o, occ, free, k, am, g), t
+where t.i = (pt.rn + v.o) % t.n
+order by pt.rn, v.o`),
+	// The site's pages' reads (each asserted by its own test, see
+	// store.NoPlatformRead), over the arguments their callers pass.
+	"api_affected_records": casesOf(`with f as (select ` + platformlessFamilies + ` f),
+i as (select coalesce(array_agg('1:' || x.ifopt order by x.ifopt), '{}') || '{1:none}'::text[] i
+        from (select distinct ifopt from public.db_stations where ifopt is not null order by 1 limit 12) x)
+select i.i, f.f from i, f union all select i.i, '{}'::text[] from i`),
+	"api_catalogue_charging": casesOf(`select f.f, v.l, v.o from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
+  (values (50, 0), (1, 1), (5, 1000000)) v(l, o)`),
+	"api_catalogue_exits": func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
+		fams := platformlessFamilyList(t, ctx, c)
+		return [][]any{{fams, exitNow}, {fams, time.Now()}, {fams, exitNow.Add(-400 * 24 * time.Hour)}, {[]string{}, exitNow}}
+	},
+	"api_catalogue_places": casesOf(`select f.f, v.l, v.o, v.p from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
+  (values (50, 0, 0), (5, 0, 100000), (5, 100000, 0)) v(l, o, p)`),
+	"api_catalogue_roads": casesOf(`select f.f, v.t, v.d, v.c from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
+  (values (now(), 30, 3.0::float8), (now() - interval '1 day', 1, 1.0::float8)) v(t, d, c)`),
+	"api_catalogue_states_tick": casesOf(`select ` + platformlessFamilies + ` union all select '{}'::text[]`),
+	"api_catalogue_stations": casesOf(`select f.f, v.l, v.o from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
+  (values (50, 0), (1, 1), (5, 1000000)) v(l, o)`),
+	"api_charging_slug_owner": casesOf(`(select c.slug, ''::text from public.energy_page_slugs c where c.kind = 'charging' order by c.slug limit 3)
+union all (select 'none', vf_page_key('charging:' || s.source_feed || ':' || s.site_id) from public.charging_sites s
+            where s.deleted_at is null and s.closed_at is null order by s.source_feed, s.site_id limit 2)
+union all select 'none', ''`),
+	"api_motorway_summary": casesOf(`select ` + platformlessFamilies + `, now(), 1800 union all select ` + platformlessFamilies + `, now(), 1000000000
+union all select '{}'::text[], now(), 1000000000`),
+	"api_now_jams_autobahn": func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
+		lons, lats, _ := platformlessJamPoints()
+		fams := platformlessFamilyList(t, ctx, c)
+		out := [][]any{}
+		for _, at := range []time.Time{time.Now(), time.Now().Add(-24 * time.Hour)} {
+			out = append(out, []any{lons, lats, float64(now.JamRadiusM), now.JamRows, fams, at, now.JamSweepS})
+		}
+		return append(out, []any{lons, lats, float64(now.JamRadiusM), now.JamRows, []string{}, time.Now(), now.JamSweepS})
+	},
+	"api_now_jams_police": func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
+		lons, lats, ags := platformlessJamPoints()
+		fams := platformlessFamilyList(t, ctx, c)
+		out := [][]any{}
+		for _, at := range []time.Time{time.Now(), time.Now().Add(-24 * time.Hour)} {
+			out = append(out, []any{lons, lats, fams, at, float64(now.JamRadiusM), now.JamRows,
+				float64(now.JamCheckedIntervals), float64(now.JamSilenceS), ags, fams})
+		}
+		return out
+	},
+	"api_now_junctions": casesOf(`select array['A97', 'A100', 'A0'], ` + platformlessFamilies + `
+union all select '{}'::text[], ` + platformlessFamilies + ` union all select array['A97'], '{}'::text[]`),
+	"api_now_punctuality": casesOf(`select a.a, f.f from (values ('de'), ('none')) a(a),
+  (select ` + platformlessFamilies + ` f union all select '{tripupdates}'::text[] union all select '{}'::text[]) f`),
+	"api_now_report_places": func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
+		lons, lats, _ := platformlessJamPoints()
+		roads := make([]string, len(lons))
+		for i := range roads {
+			roads[i] = []string{"A1", "A3", "A7", "A9", "A99"}[i%5]
+		}
+		return [][]any{{lons, lats, roads, float64(now.JunctionNearM)},
+			{[]float64{9.001, 9.101, 9.5}, []float64{47.6, 47.6, 47.6}, []string{"A97", "A97", "A96"}, float64(now.JunctionNearM)},
+			{[]float64{}, []float64{}, []string{}, float64(now.JunctionNearM)}}
+	},
+	"api_now_reports": casesOf(`select v.t, f.f, ` + "1800, 5000, 3.0::float8" + ` from (values (now()), (now() - interval '1 day')) v(t),
+  (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f`),
+	"api_now_stations": casesOf(`select f.f, v.t from (values (now()), (now() - interval '1 day')) v(t),
+  (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f`),
+	"api_road_points": func(*testing.T, context.Context, *pgx.Conn) [][]any { return [][]any{{}} },
+}
+
+// platformlessJamPoints are the jam cities' points and keys, as the jam
+// reads pass them.
+func platformlessJamPoints() (lons, lats []float64, ags []string) {
+	for _, c := range now.JamCities {
+		lons, lats, ags = append(lons, c.Lon), append(lats, c.Lat), append(ags, c.AGS)
+	}
+	return lons, lats, ags
 }
 
 // platformlessFamilyList is every family the register holds.
@@ -101,20 +183,32 @@ func platformlessFamilyList(t *testing.T, ctx context.Context, c *pgx.Conn) []st
 // lacks, the reader URL of a private copy that plants them, as the
 // statement's own test does.
 var platformlessDatabase = map[string]func(t *testing.T) string{
-	// The holdings of viafrei-database 0363, as TestTheHoldingsCreditAsTheRowsDo
-	// runs them, until 0.9.0 is pinned.
-	"api_feeding_holdings": func(t *testing.T) string {
-		_, pdb := private(t, holdingsMigration)
-		return pdb.ReaderURL
-	},
-	// The statement statistics, granted to the reader as the database
-	// release that serves the plan statistics grants them (#340).
-	"api_ops_statement_counters": platformlessCopy(statementStatsGrant),
-	"api_ops_relation_sizes":     platformlessCopy(statementStatsGrant),
+	// The statement statistics on a copy no other test reads, so the
+	// counters do not move between the two plans' reads.
+	"api_ops_statement_counters": platformlessCopy(),
+	"api_ops_relation_sizes":     platformlessCopy(),
 	// The doors of TestAnAddressFoldsOneDoorAndNamesWhatIsMappedAtIt.
 	"api_address_objects":      platformlessCopy(addressObjectsSeed...),
 	"api_address_nearest_door": platformlessCopy(addressObjectsSeed...),
 	// A Land's area, as TestTheLandAndAbroadAreReadFromTheLandAreas plants it.
+	// The rows of the site's pages' reads that the shared fixture lacks,
+	// as each read's own test plants them.
+	"api_catalogue_exits":   platformlessCopy(exitsSeed...),
+	"api_now_jams_autobahn": platformlessCopy(nowJamsSeed...),
+	"api_now_jams_police":   platformlessCopy(nowJamsSeed...),
+	"api_now_reports":       platformlessCopy(nowReportsSeed...),
+	"api_now_junctions":     platformlessCopy(nowReportsSeed...),
+	"api_now_report_places": platformlessCopy(nowReportsSeed...),
+	// Reports inside the half hour and a city with its place page, as
+	// TestNowReadsThePunctualityOfEveryArea plants them.
+	"api_now_punctuality": platformlessCopy(freshDelays,
+		`insert into public.gazetteer_places (kind, name, name_norm, source_id, external_id, admin_code, geom)
+	 values ('city', 'Testmünchen', 'testmuenchen', 'bkg_gvisys', 'n-09162000', '09162000', vf_test.point(null))`,
+		`insert into place_slugs (ags, slug, name) values ('09162000', 'testmuenchen-now', 'Testmünchen') on conflict do nothing`),
+	// A summary of two roads, as TestMotorwaysCarryTheirEndsAndTheSummarysCounts plants it.
+	"api_motorway_summary": platformlessCopy(`insert into public.motorway_summary (road, refreshed_at, read_at, tick, closures, jams, warnings, roadworks, worst, sources)
+values ('A1', now(), now() - interval '1 minute', now() - interval '1 minute', 12, 1, 0, 79, '{"kind": "warning", "delay_s": 1080}', '{autobahn}'),
+       ('A100', now(), now() - interval '1 minute', now() - interval '1 minute', 3, 0, 2, 5, '{"kind": "closure"}', '{autobahn}')`),
 	"api_location_land_area": func(t *testing.T) string {
 		_, pdb := private(t, landArea(areaNames[0], 990101, -19.5, 74.5))
 		return pdb.ReaderURL
@@ -171,6 +265,11 @@ func TestThePlatformlessStatementsSettleAndAnswerAsEitherPlan(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+			// The plan settings a read starts with, so the plans settled and
+			// compared are the ones the reads run.
+			if _, err := tx.Exec(ctx, store.ReadSettings); err != nil {
+				t.Fatal(err)
+			}
 			if _, err := tx.Exec(ctx, "set local statement_timeout = '1min'"); err != nil {
 				t.Fatal(err)
 			}
@@ -181,20 +280,27 @@ func TestThePlatformlessStatementsSettleAndAnswerAsEitherPlan(t *testing.T) {
 				t.Error(err)
 			}
 			rows := 0
-			for _, args := range argSets {
-				var want []string
-				for _, plan := range []string{"force_custom_plan", "force_generic_plan"} {
-					if _, err := tx.Exec(ctx, "set local plan_cache_mode = "+plan); err != nil {
-						t.Fatal(err)
-					}
-					got := collect(t, ctx, tx, name, args)
-					if plan == "force_custom_plan" {
-						want = got
-					} else if !reflect.DeepEqual(got, want) {
-						t.Errorf("%v: the generic plan's rows\n %q\nthe custom plan's\n %q", args, got, want)
-					}
+			// Under the public audience and under the key's own, as the
+			// parity replays each run under its own (rowRule).
+			for _, own := range []string{"off", "on"} {
+				if _, err := tx.Exec(ctx, "select set_config('viafrei_api.own_key', $1, true)", own); err != nil {
+					t.Fatal(err)
 				}
-				rows += len(want)
+				for _, args := range argSets {
+					var want []string
+					for _, plan := range []string{"force_custom_plan", "force_generic_plan"} {
+						if _, err := tx.Exec(ctx, "set local plan_cache_mode = "+plan); err != nil {
+							t.Fatal(err)
+						}
+						got := collect(t, ctx, tx, name, args)
+						if plan == "force_custom_plan" {
+							want = got
+						} else if !reflect.DeepEqual(got, want) {
+							t.Errorf("own key %s, %v: the generic plan's rows\n %q\nthe custom plan's\n %q", own, args, got, want)
+						}
+					}
+					rows += len(want)
+				}
 			}
 			if rows == 0 && platformlessNoRows[name] == "" {
 				t.Error("no case answered a row: the check proves nothing")
@@ -208,8 +314,3 @@ func TestThePlatformlessStatementsSettleAndAnswerAsEitherPlan(t *testing.T) {
 		}
 	}
 }
-
-// statementStatsGrant lets the reader read the statement statistics, as the
-// database release that serves the plan statistics does (#340): until it is
-// pinned, the tests that read them grant it on a copy of their own.
-const statementStatsGrant = `grant execute on function public.pg_stat_statements(boolean) to api_reader`

@@ -210,18 +210,32 @@ func everyAnswer() *fakeFeatures {
 
 func featureScopes() auth.Principal {
 	p := principal("commercial")
-	p.Key.Plan.Scopes = []access.Scope{"places", "energy", "parking", "roads", "weather", "rules", "transit", access.ScopeOps}
+	p.Key.Plan.Scopes = []access.Scope{"places", "energy", "parking", "roads", "weather", "rules", "transit", access.ScopeSite, access.ScopeOps}
 	return p
 }
 
 func featureHandler(t *testing.T, cfg *config.Config, f httpapi.Features, log *bytes.Buffer) http.Handler {
+	t.Helper()
+	return featureHandlerAs(t, cfg, f, log, featureScopes())
+}
+
+// noSiteScopes is featureScopes without the scope site: the MCP's and every
+// other key but the site's.
+func noSiteScopes() auth.Principal {
+	p := featureScopes()
+	p.Key.Plan.Scopes = slices.DeleteFunc(slices.Clone(p.Key.Plan.Scopes), func(s access.Scope) bool { return s == access.ScopeSite })
+	return p
+}
+
+// featureHandlerAs is featureHandler for the key of p.
+func featureHandlerAs(t *testing.T, cfg *config.Config, f httpapi.Features, log *bytes.Buffer, p auth.Principal) http.Handler {
 	t.Helper()
 	d := httpapi.Deps{
 		Config: cfg, Build: buildinfo.Info{Version: "t", Commit: "c"}, ContractVersion: "0.1",
 		// The wall clock is a day off the answers' clock, so every instant an
 		// answer states proves it was computed at At (clock.fixed_now, #165).
 		Now: func() time.Time { return fixedNow.Add(24 * time.Hour) }, At: func() time.Time { return fixedNow },
-		Auth: &fakeAuth{p: featureScopes()}, Sources: &fakeSources{register: fixtureRegister},
+		Auth: &fakeAuth{p: p}, Sources: &fakeSources{register: fixtureRegister},
 	}
 	if f != nil {
 		d.Features = f
@@ -269,7 +283,7 @@ func TestChargingOptionsAnswer(t *testing.T) {
 	if w.Code != http.StatusOK || w.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("status %d, cache %q: %s", w.Code, w.Header().Get("Cache-Control"), w.Body)
 	}
-	if !reflect.DeepEqual(f.gotCharge, energy.Query{At: geo.Point{Lat: 52.52, Lon: 13.405}, RadiusM: 2000, Access: energy.FilterPublic, Limit: 20, Filter: chargeFilter}) || f.gotKey.ID != "abcdefghij" {
+	if !reflect.DeepEqual(f.gotCharge, energy.Query{At: geo.Point{Lat: 52.52, Lon: 13.405}, RadiusM: 2000, Access: energy.FilterPublic, Limit: 20, Filter: chargeFilter, PageSlugs: true}) || f.gotKey.ID != "abcdefghij" {
 		t.Errorf("asked %+v for %q", f.gotCharge, f.gotKey.ID)
 	}
 	body := decode(t, w)
@@ -312,8 +326,24 @@ func TestChargingOptionsAnswer(t *testing.T) {
 	}
 
 	do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/charging-options?at=-1.5,-2&radius_m=500&limit=3&min_kw=50&access=all", bearer)
-	if !reflect.DeepEqual(f.gotCharge, energy.Query{At: geo.Point{Lat: -1.5, Lon: -2}, RadiusM: 500, MinKw: 50, Access: energy.FilterAll, Limit: 3, Filter: chargeFilter}) {
+	if !reflect.DeepEqual(f.gotCharge, energy.Query{At: geo.Point{Lat: -1.5, Lon: -2}, RadiusM: 500, MinKw: 50, Access: energy.FilterAll, Limit: 3, Filter: chargeFilter, PageSlugs: true}) {
 		t.Errorf("asked %+v", f.gotCharge)
+	}
+}
+
+// TestChargingOptionsReadSlugsForTheSiteAlone: the site's key asks the read
+// with the page slugs, every other key without them, so no other key's read
+// pays for the site's pages.
+func TestChargingOptionsReadSlugsForTheSiteAlone(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		p    auth.Principal
+		want bool
+	}{{"site", featureScopes(), true}, {"no site", noSiteScopes(), false}} {
+		f := everyAnswer()
+		if w := do(t, featureHandlerAs(t, config.Defaults(), f, nil, c.p), http.MethodGet, "/v1/charging-options?at=50.1,8.6", bearer); w.Code != http.StatusOK || f.gotCharge.PageSlugs != c.want {
+			t.Errorf("%s: %d, slugs %v", c.name, w.Code, f.gotCharge.PageSlugs)
+		}
 	}
 }
 

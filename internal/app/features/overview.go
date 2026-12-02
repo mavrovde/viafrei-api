@@ -149,7 +149,7 @@ func (s *Service) runPart(ctx context.Context, key access.Record, reg []access.T
 	pctx, cancel := context.WithTimeout(ctx, s.set.PartDeadline)
 	defer cancel()
 	if part == PartCharging {
-		a, err := s.charging(pctx, reg, gate, energy.Query{At: place.Location, RadiusM: q.RadiusM, Access: energy.FilterPublic, Limit: q.PerPartLimit})
+		a, err := s.charging(pctx, reg, gate, energy.Query{At: place.Location, RadiusM: q.RadiusM, Access: energy.FilterPublic, Limit: q.PerPartLimit, PageSlugs: key.Plan.Has(access.ScopeSite)})
 		if err != nil {
 			return nil, nil, false, err
 		}

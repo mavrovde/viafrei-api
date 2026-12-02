@@ -38,6 +38,12 @@ var errStore = errors.New("store down")
 
 type fake struct {
 	regErr, provErr, chErr, pkErr, plErr error
+	// slugs are the site ids of ChargingSiteOfSlug; slugErr fails it;
+	// gotSiteID is the site id ChargingNear was asked.
+	slugs     map[string]string
+	slugErr   error
+	gotSiteID string
+	gotSlugs  bool
 	// scope is what ParkingRoadScope counts; scopeErr fails it; gotScope are
 	// its listed, occupancy and gated families.
 	scope      parking.Scope
@@ -135,8 +141,8 @@ func (f *fake) Provenance(_ context.Context, fams []string, lang string) ([]prov
 	return out, nil
 }
 
-func (f *fake) ChargingNear(ctx context.Context, _ energy.Query, fams []string, at time.Time) ([]energy.Site, bool, *time.Time, *int, error) {
-	f.gotFamilies, f.gotNow = fams, at
+func (f *fake) ChargingNear(ctx context.Context, q energy.Query, fams []string, at time.Time) ([]energy.Site, bool, *time.Time, *int, error) {
+	f.gotFamilies, f.gotNow, f.gotSiteID, f.gotSlugs = fams, at, q.SiteID, q.PageSlugs
 	if f.chDelay {
 		<-ctx.Done()
 		return nil, false, nil, nil, ctx.Err()
@@ -148,6 +154,10 @@ func (f *fake) ChargingInRadius(_ context.Context, q energy.Query, fams []string
 	f.gotInRadius = &q
 	f.inRadiusCalls++
 	return f.inRadius, f.inRadiusErr
+}
+
+func (f *fake) ChargingSiteOfSlug(_ context.Context, slug string) (string, error) {
+	return f.slugs[slug], f.slugErr
 }
 
 func (f *fake) ParkingNear(_ context.Context, _ parking.Query, listed, occ []string, at time.Time) ([]parking.Site, bool, *time.Time, error) {
@@ -737,5 +747,21 @@ func TestARoadParkingAnswerCountsItsScopeAsTheListKeepsIt(t *testing.T) {
 	f.scopeErr = errStore
 	if _, err = service(f, nil).Parking(ctx, key("commercial", allScopes, everything...), parking.Query{Road: "A7"}); !errors.Is(err, errStore) {
 		t.Errorf("a failed count: %v", err)
+	}
+}
+
+// Only the site's key reads the charging sites' page slugs in the overview's
+// charging part; every other key reads none.
+func TestOverviewChargingReadsSlugsForTheSiteAlone(t *testing.T) {
+	for _, asSite := range []bool{false, true} {
+		scopes := slices.Clone(allScopes)
+		if asSite {
+			scopes = append(scopes, access.ScopeSite)
+		}
+		f := &fake{place: berlin, sites: []energy.Site{site("e1")}}
+		q := features.OverviewQuery{PlaceID: "pl-1", Needs: []features.Part{features.PartCharging}}
+		if _, err := service(f, nil).Overview(context.Background(), key("commercial", scopes, everything...), q); err != nil || f.gotSlugs != asSite {
+			t.Errorf("site %v: %v, slugs %v", asSite, err, f.gotSlugs)
+		}
 	}
 }

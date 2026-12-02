@@ -11,6 +11,14 @@ D	listTransitDisruptions	missing	meta.attribution[delfi_rt_tu]	the fixture's reg
 # C: correct extras the API states and credits.
 C	listSources	extra	data[*].staleAfterS	the register's stale threshold of a family
 C	listChargingOptions	extra	meta.page.total	the sites the key may read in the circle, every filter dropped, on every page (mcp #292: "5 of 37"); the platform states them only on an empty answer (data.inRadius)
+C	listChargingOptions	extra	data[*].slug	the slug of the site's charging page, the page of its place (the web's charging page proposal of 2026-12-01)
+C	listChargingOptions	extra	data[*].address	the site's postal address as its operator publishes it (the web's charging page proposal of 2026-12-01)
+C	listChargingOptions	extra	data[*].chargePoints[*].connectors	a point's plugs as published, each with the point's power (the web's charging page proposal of 2026-12-01)
+C	getChargingSite	extra	data.slug	the slug of the site's charging page, the page of its place (the web's charging page proposal of 2026-12-01)
+C	getChargingSite	extra	data.address	the site's postal address as its operator publishes it (the web's charging page proposal of 2026-12-01)
+C	getChargingSite	extra	data.chargePoints[*].connectors	a point's plugs as published, each with the point's power (the web's charging page proposal of 2026-12-01)
+C	getPlaceOverview	extra	data.charging.sites[*].slug	the slug of the site's charging page, the page of its place (the web's charging page proposal of 2026-12-01)
+C	getPlaceOverview	extra	data.charging.sites[*].address	the site's postal address as its operator publishes it (the web's charging page proposal of 2026-12-01)
 C	getMotorwayConditions	extra	data.situations[*].closureScope	whether a closure closes a ramp or the carriageway, null where it closes neither (mcp #289)
 C	listRoadConditions	extra	data.situations[*].closureScope	whether a closure closes a ramp or the carriageway, null where it closes neither (mcp #289)
 C	listStateRoadConditions	extra	data.situations[*].closureScope	whether a closure closes a ramp or the carriageway, null where it closes neither (mcp #289)
@@ -26,6 +34,9 @@ C	getStationPage	extra	data.sections[step_free_now]	the page's step-free section
 C	getStationPage	extra	data.sections[service_alerts]	the page's service-alert section, as the site shows it
 C	getStationPage	extra	data.sections[parking_charging]	the page's parking and charging section, as the site shows it
 C	listParkingOptions	extra	data[*].nearbyAmenities	the amenities near a site
+C	listMotorways	extra	data[*].counts	the count of a motorway's situations in force now by kind, null where the road operator states none
+C	listMotorways	extra	data[*].ends	the named junctions at either end of a motorway, as its location-code list orders them
+C	listMotorways	extra	data[*].worstDelayS	the worst delay a jam on the motorway states now, null where none does
 C	listMotorwayParking	extra	data[*].nearbyAmenities	the amenities near a site
 C	listMotorwayParking	extra	data[*].distanceM	a site's distance from the asked position
 C	getPlaceOverview	extra	data.parking.sites[*].nearbyAmenities	the amenities near a site

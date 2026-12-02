@@ -27,11 +27,14 @@ var contractInsert = regexp.MustCompile(`(?m)^insert into contract\.`)
 // Script is the whole seed of rows, named name, as one script to run in one
 // transaction: the staging tables and their triggers, the one-seed guard,
 // the rows (a row written to contract.<relation> at a line's start goes to
-// vf_seed.<relation>), and the read-back of each row through a contract view
-// that still exists.
+// vf_seed.<relation>), the read-back of each row through a contract view
+// that still exists, and the count of the families each dataset holds
+// (control.family_holdings_refresh), as every loader runs it after it
+// writes.
 func Script(name, rows string) string {
 	return triggers + "\nselect vf_test.contract_seed_begin('" + strings.ReplaceAll(name, "'", "''") + "');\n" +
-		contractInsert.ReplaceAllString(rows, "insert into vf_seed.") + "\nselect vf_test.contract_seed_end();\n"
+		contractInsert.ReplaceAllString(rows, "insert into vf_seed.") + "\nselect vf_test.contract_seed_end();\n" +
+		"select control.family_holdings_refresh(null);\n"
 }
 
 // Triggers is the seed's staging tables and their triggers alone, to

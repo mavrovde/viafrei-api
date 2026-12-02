@@ -14,6 +14,8 @@ type SummaryCount struct {
 	Key          string `json:"key" doc:"What is counted: a situation kind, a Land's two-digit key, a parking kind, a warning level."`
 	Count        int    `json:"count"`
 	SourceFamily string `json:"sourceFamily"`
+	Spaces       *int   `json:"spaces" nullable:"true" doc:"Parking rows only: the spaces of the counted sites as the source publishes them (lorry spaces for truck_parking, all spaces for the other kinds); null when the source states no capacity, and on every other row."`
+	OnMotorways  *int   `json:"onMotorways" nullable:"true" doc:"Situation rows only: how many of the counted situations lie on a motorway (Bundesautobahn); null on every other row."`
 }
 
 // FuelGradeSummary is one grade's current prices across Germany, of one
@@ -44,7 +46,7 @@ type FacilitySummary struct {
 
 // AreaPunctuality is one area's punctuality now.
 type AreaPunctuality struct {
-	Level        string   `json:"level" doc:"The area's level: state (a Land) or district (a kreisfreie Stadt or Kreis). Open enumeration."`
+	Level        string   `json:"level" enum:"all,land,city,kreis" doc:"The area's level: all (Germany, each trip counted once), land (a Land, code its two-digit key), city (a city, code its key) or kreis (a kreisfreie Stadt or Kreis, code its five-digit key). Open enumeration; treat an unknown value as an area of its own."`
 	Code         string   `json:"code" doc:"The area's official key."`
 	Name         *string  `json:"name" nullable:"true"`
 	Trips        int      `json:"trips" doc:"Trips observed."`
@@ -115,10 +117,12 @@ func nationalData(rows []national.Row) NationalData {
 		count := SummaryCount{Key: r.Key, Count: r.N, SourceFamily: r.Family}
 		switch r.Section {
 		case national.SectionSituations:
+			count.OnMotorways = r.M
 			d.Situations = append(d.Situations, count)
 		case national.SectionStates:
 			d.States = append(d.States, count)
 		case national.SectionParking:
+			count.Spaces = r.M
 			d.Parking = append(d.Parking, count)
 		case national.SectionFuel:
 			d.Fuel = append(d.Fuel, FuelGradeSummary{Fuel: r.Key, Stations: r.N, CheapestEur: deref(r.Low), MedianEur: deref(r.Mid), SourceFamily: r.Family})

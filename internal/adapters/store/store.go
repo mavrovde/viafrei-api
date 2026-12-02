@@ -618,6 +618,24 @@ func held(alias string) string { return permitted(alias) + " and " + fmt.Sprintf
 // reason: a held row is never read.
 const heldRule = `%[1]s.hold_reason is null`
 
+// ReadSettings are the plan settings every read transaction starts with
+// (transact), and the ones the plan proofs set before they plan a
+// statement (the parity, the platformless statements), so a proof plans as
+// a read does.
+//
+// JIT is off (see transact). Parallel query is off: a parallel plan starts
+// worker backends under the same role and application name beside the
+// pooled connection, so one connection would hold up to 1 +
+// max_parallel_workers_per_gather backends and db.pool_max would no longer
+// bound what the API holds on storage (NFR-CAP-002). The reader role's own
+// settings in the platform's database do not turn it off. The API sets it
+// here rather than waiting for the role to carry it: it ships with the
+// statements it changes the plans of, in this repository's release, and
+// its tests (TestReadsStartNoParallelWorkers) hold it, on every database
+// the API is pointed at, whatever its role settings say. A role setting in
+// viafrei-database would be a second guard, never a replacement.
+const ReadSettings = "set local jit = off; set local max_parallel_workers_per_gather = 0"
+
 // transact runs fn in one read-only transaction whose statement timeout is
 // what is left of the budget, and says how far it got towards storage.
 func transact[T any](ctx context.Context, s *Store, fn func(context.Context, pgx.Tx) (T, error)) (v T, reached stage, err error) {
@@ -637,8 +655,9 @@ func transact[T any](ctx context.Context, s *Store, fn func(context.Context, pgx
 	// jit_above_cost (PostGIS functions are costed high, so a corridor read
 	// over a few rows does) spent over two seconds compiling for a millisecond
 	// of execution, so the read ran out of its deadline before it started.
+	// Parallel query is off (ReadSettings).
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{
-		BeginQuery: "begin transaction isolation level repeatable read read only; set local jit = off; set local statement_timeout = " + strconv.FormatInt(budget.Milliseconds(), 10) +
+		BeginQuery: "begin transaction isolation level repeatable read read only; " + ReadSettings + "; set local statement_timeout = " + strconv.FormatInt(budget.Milliseconds(), 10) +
 			"; set local " + ownKeySetting + " = " + ownKey(ctx),
 	})
 	if err != nil {

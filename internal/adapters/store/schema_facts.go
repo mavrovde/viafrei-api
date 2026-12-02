@@ -29,8 +29,9 @@ type schemaFacts struct {
 	holdingsParts atomic.Int32
 }
 
-// The names viafrei-database 0.9.0 gives the objects (its migrations for
-// mcp #196, #210, #211, #213): a fact holds only when each is there and its
+// The names viafrei-database gives the objects (its migrations 0359, 0362
+// and 0363, for mcp #196, #210, #211, #213 and #169; the pinned release runs
+// them all): a fact holds only when each is there and its
 // index is built (valid and ready), so an index still being built
 // concurrently is not taken.
 const (

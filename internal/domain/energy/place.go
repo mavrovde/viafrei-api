@@ -185,6 +185,9 @@ type PlaceRecord struct {
 	// Reported is the point the operator published, where the record was
 	// placed at its address instead.
 	Reported *geo.Point
+	// Slug is the page slug of the record's place; nil when none is
+	// assigned.
+	Slug *string
 }
 
 // Key is the record's source and id.

@@ -10,6 +10,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
 
@@ -93,9 +94,56 @@ func TestFuelStationsRefusals(t *testing.T) {
 		"post-check": {&fuFake{stations: []energy.FuelStation{{Family: "f2"}}}, full, features.ErrGateViolation},
 		"provenance": {&fuFake{fake: &fake{provErr: errStore}}, full, errStore},
 		"osm read":   {&fuFake{osmErr: errStore}, key("commercial", []access.Scope{"energy", "places"}, "f1", "o1"), errStore},
+		// A key that may read only energy families without filling
+		// stations (charging) is refused, never answered empty.
+		"no fuel family": {&fuFake{fake: &fake{feeding: map[provenance.Dataset][]string{provenance.DatasetFuel: {"f2"}}}},
+			key("commercial", []access.Scope{"energy", "places"}, "f1", "o1"), access.ErrNonePermitted},
+		"feeding": {&fuFake{fake: &fake{feedErr: errStore}}, full, errStore},
 	} {
 		if _, err := fuService(c.f).FuelStations(context.Background(), c.k, energy.FuelQuery{Limit: 5}); !errors.Is(err, c.want) {
 			t.Errorf("%s: %v, want %v", name, err, c.want)
+		}
+	}
+}
+
+// A fuel answer is asked of the energy families that hold filling stations:
+// a key that may read Tankerkönig (the MCP's and the site's) is answered,
+// one that may read none of them (charging only, or a public audience) is
+// refused, never answered empty (api#345).
+func TestFuelIsAskedOfTheFillingStationFamilies(t *testing.T) {
+	req.Covers(t, "SEC-030")
+	reg := []access.Terms{
+		{Family: "tankerkoenig", Domain: "energy", UseClasses: []access.UseClass{"consumer"}, Audience: access.AudienceOwn, Version: "v1"},
+		{Family: "c1", Domain: "energy", UseClasses: all, Version: "v1"},
+	}
+	svc := func(f *fuFake) *features.Service {
+		f.fake = &fake{reg: reg, feeding: map[provenance.Dataset][]string{provenance.DatasetFuel: {"tankerkoenig"}}}
+		return features.New(features.Repositories{Register: f, Fuel: f}, features.Settings{Language: "en"}, func() time.Time { return now })
+	}
+	own := func(scopes []access.Scope, sources ...string) access.Record {
+		k := key("consumer", scopes, sources...)
+		k.Audience = access.AudienceOwn
+		return k
+	}
+	for name, k := range map[string]access.Record{
+		"charging only": own([]access.Scope{"energy", access.ScopeSite}, "c1"),
+		"public site":   key("consumer", []access.Scope{"energy", access.ScopeSite}, "tankerkoenig"),
+	} {
+		f := &fuFake{}
+		if _, err := svc(f).FuelStations(context.Background(), k, energy.FuelQuery{Limit: 5}); !errors.Is(err, access.ErrNonePermitted) || f.gotFams != nil {
+			t.Errorf("%s: %v, read %v", name, err, f.gotFams)
+		}
+		if _, _, err := svc(&fuFake{}).FuelStation(context.Background(), k, "s1", time.Hour); !errors.Is(err, access.ErrNonePermitted) {
+			t.Errorf("%s, a station: %v", name, err)
+		}
+	}
+	for name, k := range map[string]access.Record{
+		"mcp":  own([]access.Scope{"energy"}, "tankerkoenig", "c1"),
+		"site": own([]access.Scope{"energy", access.ScopeSite}, "tankerkoenig", "c1"),
+	} {
+		f := &fuFake{}
+		if _, err := svc(f).FuelStations(context.Background(), k, energy.FuelQuery{Limit: 5}); err != nil || !slices.Equal(f.gotFams, []string{"tankerkoenig"}) {
+			t.Errorf("%s: %v, read %v", name, err, f.gotFams)
 		}
 	}
 }

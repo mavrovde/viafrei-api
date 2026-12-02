@@ -520,12 +520,17 @@ func (b *bufferedContext) BodyWriter() io.Writer { return &b.body }
 
 // cacheable reports whether op is answered through the cache: the data
 // operations, which carry a scope.
+// uncachedOperations are the data operations the cache never stores.
+var uncachedOperations = []string{"listFuelOptions", "getFuelStation"}
+
 func cacheable(op *huma.Operation) bool {
 	scope, ok := op.Metadata[scopeExtension]
 	// The ops figures are the service's own, read from memory, and change
 	// with every sample, not with the data's versions: never stored, never
-	// validated (no-store).
-	return ok && scope != access.ScopeOps
+	// validated (no-store). Fuel answers are kept out of the shared cache
+	// by the steward's ruling of 2026-12-01 (api#345): each is read for the
+	// request it answers and sent private, no-store.
+	return ok && scope != access.ScopeOps && !slices.Contains(uncachedOperations, op.OperationID)
 }
 
 // cache is the HTTP cache of the data operations (Performance-and-Caching).

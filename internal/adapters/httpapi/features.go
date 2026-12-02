@@ -317,6 +317,20 @@ type Notes struct {
 	Purpose   []string `json:"purpose" doc:"Purposes the data may only be used for; show them with the data."`
 }
 
+// notesByFamily are the families' licence notes, each family's own, for
+// every family with one; never nil.
+func notesByFamily(fams []provenance.Family) map[string]Notes {
+	out := map[string]Notes{}
+	for _, f := range fams {
+		one := []provenance.Family{f}
+		n := Notes{Condition: provenance.Notes(one, provenance.Condition), Purpose: provenance.Notes(one, provenance.Purpose)}
+		if len(n.Condition)+len(n.Purpose) > 0 {
+			out[f.Source.Family] = n
+		}
+	}
+	return out
+}
+
 // DataWarning is one entry of meta.warnings of a data answer.
 type DataWarning struct {
 	Code   string `json:"code" enum:"partial,data_stale,served_stale" doc:"Stable warning code; clients tolerate codes they do not know."`
@@ -330,7 +344,9 @@ type DataMeta struct {
 	Freshness   []FreshnessEntry `json:"freshness" doc:"One entry per contributing source family."`
 	Attribution []Attribution    `json:"attribution" doc:"One entry per contributing source family; clients displaying the data must show its text."`
 	Notes       Notes            `json:"notes"`
-	Warnings    []DataWarning    `json:"warnings" doc:"Warnings about this answer; empty when there is none."`
+	// NotesByFamily is additive: notes as before, split by family.
+	NotesByFamily map[string]Notes `json:"notesByFamily" doc:"The licence notes of meta.notes split by the source family each belongs to, so a client prints a note beside that family's attribution; one entry per family that has a note, empty when none has. A note the answer itself adds (a dated caveat of the answer) is in meta.notes only."`
+	Warnings      []DataWarning    `json:"warnings" doc:"Warnings about this answer; empty when there is none."`
 }
 
 // Page is the paging member of a list answer.
@@ -355,7 +371,8 @@ const (
 )
 
 func (s *server) dataMeta(ctx context.Context, fams []provenance.Family, at time.Time, partial bool, partialText string) DataMeta {
-	m := DataMeta{ResponseMeta: s.envelopeMeta(ctx), Freshness: []FreshnessEntry{}, Attribution: []Attribution{}, Warnings: []DataWarning{}}
+	m := DataMeta{ResponseMeta: s.envelopeMeta(ctx), Freshness: []FreshnessEntry{}, Attribution: []Attribution{}, Warnings: []DataWarning{},
+		NotesByFamily: notesByFamily(fams)}
 	noteFamilies(ctx, fams)
 	var fs []provenance.Freshness
 	for _, f := range fams {

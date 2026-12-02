@@ -33,6 +33,10 @@ type Row struct {
 	// Low and Mid are a grade's cheapest and median current price, or an
 	// area's median delay in seconds (Mid).
 	Low, Mid *float64
+	// Slug is, on a punctuality row of a kreisfreie Stadt (level city), its
+	// place page's slug (the Gemeinde of its Kreis key and 000); nil on
+	// every other row and section.
+	Slug *string
 }
 
 // Families are the families of rows, each once, in order of first

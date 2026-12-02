@@ -417,6 +417,12 @@ func TestParkingOptionsAnswer(t *testing.T) {
 	if c, _ := notes["condition"].([]any); len(c) != 1 {
 		t.Errorf("condition notes %v", notes)
 	}
+	// The same note, split by its family: only a family with a note.
+	by, _ := m["notesByFamily"].(map[string]any)
+	own, _ := by[terms.Source.Family].(map[string]any)
+	if c, _ := own["condition"].([]any); len(by) != 1 || len(c) != 1 || c[0] != terms.Notes[0].Text {
+		t.Errorf("notes by family %v", by)
+	}
 	q, _ := m["query"].(map[string]any)
 	if fs, _ := q["facilities"].([]any); q["freeMin"] != 2.0 || q["kind"] != "truck" || len(fs) != 2 {
 		t.Errorf("query %v", q)

@@ -66,6 +66,9 @@ type Place struct {
 	// Population is the place's population where the gazetteer holds one
 	// above zero; nil else.
 	Population *int
+	// Slug is, for a municipality with a place page, that page's slug (the
+	// place slug of its eight-digit key); nil for any other place.
+	Slug *string
 }
 
 // GemeindeKey is the key the place's Kreis is named from: its own official

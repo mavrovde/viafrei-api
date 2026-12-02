@@ -89,7 +89,10 @@ select f.id, f.name, f.kind, st_y(f.location), st_x(f.location), f.region_code, 
        (select min(m.name) from contract.place m
          where f.part_of is not null and m.official_key = f.part_of and m.place_kind = 'municipality' and m.withdrawn_at is null
            and m.source_ref = '` + places.KreisFamily + `' and m.source_ref = any($1::text[]) and ` + permitted("m") + `),
-       case when f.population > 0 then f.population end
+       case when f.population > 0 then f.population end,
+       -- the place page's slug the view never had, read from the place
+       -- slugs of the municipality's key, as the named statement reads it
+       (select s.slug from public.place_slugs s where f.kind = 'municipality' and s.ags = f.official_key)
 from (
   select f.*, case when here.g is null then null else round(st_distance(f.location::geography, here.g, false))::int end dist
   from found f
@@ -295,7 +298,10 @@ group by 2, 4
 order by 1, 2, 4`,
 	"api_national_transit": `
 select 'punctuality', p.area_level || ':' || p.area_code, p.area_name, case when p.source_ref = 'delfi_rt_tu' then 'tripupdates' else p.source_ref end, p.trips_observed, p.trips_late,
-       null, p.median_worst_delay_s::float8
+       null, p.median_worst_delay_s::float8,
+       -- a kreisfreie Stadt's place slug the view never had, from the place
+       -- slugs, as the named statement reads it
+       (select s.slug from public.place_slugs s where p.area_level = 'city' and s.ags = p.area_code || '000')
 from contract.transit_punctuality p
 where case when p.source_ref = 'delfi_rt_tu' then 'tripupdates' else p.source_ref end = any($1) and ` + permitted("p") + ` and $2::timestamptz is not null
 order by 1, 2, 4`,

@@ -64,6 +64,9 @@ type Conditions struct {
 	// Elsewhere are, for a Land, the situations kept on its roads outside
 	// it, by road (roads.Page.Elsewhere).
 	Elsewhere map[string]int
+	// Motorways are, for a Land, its motorways' Autobahn GmbH situations
+	// in force by kind (roads.Page.Motorways).
+	Motorways []roads.MotorwayCount
 	// Stamps are the Stand of every attributed family that has one
 	// (roads.Stamps), as the platform's road status states each source's.
 	Stamps []roads.Stamp
@@ -203,7 +206,7 @@ func (s *Service) conditions(ctx context.Context, key access.Record, ahead bool,
 		Answer: Answer[roads.Situation]{Items: p.Items, HasMore: p.HasMore, Families: attributed, Partial: partial, At: now,
 			ChangesAt: p.ChangesAt(now)},
 		Lamp: acc.Lamp, Reason: acc.Reason, Reasons: acc.Reasons, Sight: acc.Sight, Read: fams, Covering: p.Covering,
-		Counts: p.Counts, Elsewhere: p.Elsewhere, Stamps: roads.Stamps(attributed, p.Confirmations), Police: roads.PoliceCountsOf(p.Messages),
+		Counts: p.Counts, Elsewhere: p.Elsewhere, Motorways: p.Motorways, Stamps: roads.Stamps(attributed, p.Confirmations), Police: roads.PoliceCountsOf(p.Messages),
 	}, nil
 }
 

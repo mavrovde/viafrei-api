@@ -338,7 +338,8 @@ select gem.pref = 1, gem.admin_code, gem.name,
        (select r.name from gazetteer_places r
          where r.closed_at is null and r.source_id = 'bkg_gvisys' and r.kind = 'admin' and r.admin_code = left(gem.admin_code, 3)
          limit 1),
-       gem.source_id
+       gem.source_id,
+       (select s.slug from place_slugs s where s.ags = gem.admin_code)
 from gem
 where gem.source_id = any((select $6::text[])::text[])`, "text", "float8", "float8", "float8", "float8", "text[]")
 
@@ -356,7 +357,7 @@ func gemeinde(ctx context.Context, tx pgx.Tx, q places.LocationQuery, addr *plac
 	rows, _ := run(ctx, tx, gemeindeAt, town, q.At.Lon, q.At.Lat, float64(places.GemeindeByNameM), float64(places.GemeindeNearestM), families)
 	gs, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (places.Gemeinde, error) {
 		var g places.Gemeinde
-		err := r.Scan(&g.Inside, &g.Code, &g.Name, &g.Kreis, &g.Bezirk, &g.Family)
+		err := r.Scan(&g.Inside, &g.Code, &g.Name, &g.Kreis, &g.Bezirk, &g.Family, &g.Slug)
 		return g, err
 	})
 	return first(gs), err

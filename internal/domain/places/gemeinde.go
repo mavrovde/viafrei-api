@@ -24,6 +24,9 @@ type Gemeinde struct {
 	Kreis  *string
 	Bezirk *string
 	Family string
+	// Slug is the Gemeinde's place slug (its place page); nil when it has
+	// none.
+	Slug *string
 }
 
 // GemeindeFold is a town's name folded as the gazetteer's name_norm, the

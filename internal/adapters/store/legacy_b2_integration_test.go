@@ -14,11 +14,14 @@ func legacyHydrogenVehicle(n string) string {
 	return `($` + n + `::text is null or exists (select 1 from jsonb_array_elements(h.refill) p where p->>'solution' like '%' || $` + n + `::text))`
 }
 
-const legacyPoi = `select p.poi_id, p.name, p.category, p.category_value, p.brand, p.operator_name, p.street, p.house_number,
+var legacyPoi = `select p.poi_id, p.name, p.category, p.category_value, p.brand, p.operator_name, p.street, p.house_number,
        p.postcode, p.place_name, st_y(p.location), st_x(p.location),
        case when $3::float8 is null then null
             else round(st_distance(p.location::geography, st_setsrid(st_makepoint($3::float8, $4::float8), 4326)::geography))::int end as distance_m,
-       p.data_as_of, p.source_ref
+       p.data_as_of, p.source_ref,
+       -- the platform's own id the view never had, read from the same
+       -- record's row, as the named statement reads it
+       ` + legacyPoiKey + `
 from contract.poi p
 where (p.name_fold like '%' || $1::text || '%' or lower(p.brand) like '%' || $1::text || '%')
   and ($2::text is null or p.place_fold = $2::text)

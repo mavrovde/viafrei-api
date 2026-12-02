@@ -53,6 +53,7 @@ type AreaPunctuality struct {
 	Late         *int     `json:"late" nullable:"true" doc:"Trips observed late."`
 	MedianDelayS *float64 `json:"medianDelayS" nullable:"true" doc:"The median of each trip's worst delay, seconds."`
 	SourceFamily string   `json:"sourceFamily"`
+	Slug         *string  `json:"slug" nullable:"true" doc:"On a kreisfreie Stadt's row (level city): the town's place slug, the key of its place record as listCatalogue kind=places names it and getPlaceOverview takes it (koeln); null on every other row, and when the town has no place page."`
 }
 
 // WarningSummary counts the weather warnings in force at one level.
@@ -133,7 +134,7 @@ func nationalData(rows []national.Row) NationalData {
 			d.Facilities = append(d.Facilities, FacilitySummary{Kind: kind, State: state, Count: r.N, Stations: derefInt(r.M), SourceFamily: r.Family})
 		case national.SectionPunctuality:
 			level, code, _ := strings.Cut(r.Key, ":")
-			d.Punctuality = append(d.Punctuality, AreaPunctuality{Level: level, Code: code, Name: r.Name, Trips: r.N, Late: r.M, MedianDelayS: r.Mid, SourceFamily: r.Family})
+			d.Punctuality = append(d.Punctuality, AreaPunctuality{Level: level, Code: code, Name: r.Name, Trips: r.N, Late: r.M, MedianDelayS: r.Mid, SourceFamily: r.Family, Slug: r.Slug})
 		case national.SectionWarnings:
 			d.Warnings = append(d.Warnings, WarningSummary{Level: r.Key, Count: r.N, Areas: derefInt(r.M), SourceFamily: r.Family})
 		}

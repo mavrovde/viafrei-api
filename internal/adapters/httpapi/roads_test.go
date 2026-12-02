@@ -238,7 +238,17 @@ func TestRoadConditionsAnswer(t *testing.T) {
 	if q, _ := meta(t, b)["query"].(map[string]any); f.gotArea.MinDuration != 0 || q["minDurationH"] != nil {
 		t.Errorf("unasked %v, query %v", f.gotArea.MinDuration, q)
 	}
-	for _, path := range []string{"/v1/states/de/road-conditions?min_duration_h=0", "/v1/states/de/road-conditions?min_duration_h=8761"} {
+	// A Land's least age likewise.
+	b = decode(t, do(t, h, http.MethodGet, "/v1/states/05/road-conditions?kinds=closure&road_class=motorway&min_age_h=24", bearer))
+	if q, _ := meta(t, b)["query"].(map[string]any); f.gotArea.MinAge != 24*time.Hour || q["minAgeH"] != 24.0 {
+		t.Errorf("age asked %v, query %v", f.gotArea.MinAge, q)
+	}
+	b = decode(t, do(t, h, http.MethodGet, "/v1/states/05/road-conditions", bearer))
+	if q, _ := meta(t, b)["query"].(map[string]any); f.gotArea.MinAge != 0 || q["minAgeH"] != nil {
+		t.Errorf("age unasked %v, query %v", f.gotArea.MinAge, q)
+	}
+	for _, path := range []string{"/v1/states/de/road-conditions?min_duration_h=0", "/v1/states/de/road-conditions?min_duration_h=8761",
+		"/v1/states/de/road-conditions?min_age_h=0", "/v1/states/de/road-conditions?min_age_h=8761"} {
 		if w := do(t, h, http.MethodGet, path, bearer); w.Code != http.StatusBadRequest && w.Code != http.StatusUnprocessableEntity {
 			t.Errorf("%s: %d", path, w.Code)
 		}

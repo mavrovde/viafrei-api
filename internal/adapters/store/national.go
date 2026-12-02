@@ -95,7 +95,8 @@ group by 2, 4
 order by 1, 2, 4`, "text[]", "timestamp with time zone"),
 	"transit": namedOpaque("api_national_transit", `
 select 'punctuality', p.area_level || ':' || p.area_code, p.area_name, p.source_ref, p.trips_observed, p.trips_late,
-       null, p.median_worst_delay_s::float8
+       null, p.median_worst_delay_s::float8,
+       (select s.slug from place_slugs s where p.area_level = 'city' and s.ags = p.area_code || '000')
 from (`+relTransitPunctuality+`) p
 where p.source_ref = any($1) and `+permitted("p")+` and $2::timestamptz is not null
 order by 1, 2, 4`, "text[]", "timestamp with time zone"),
@@ -246,7 +247,12 @@ func (s *Store) National(ctx context.Context, domain string, families []string, 
 		rows, _ := run(ctx, tx, sql, args...)
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (national.Row, error) {
 			var v national.Row
-			err := r.Scan(&v.Section, &v.Key, &v.Name, &v.Family, &v.N, &v.M, &v.Low, &v.Mid)
+			dest := []any{&v.Section, &v.Key, &v.Name, &v.Family, &v.N, &v.M, &v.Low, &v.Mid}
+			if domain == "transit" {
+				// the transit rows carry a city's place slug (nationalSQL)
+				dest = append(dest, &v.Slug)
+			}
+			err := r.Scan(dest...)
 			return v, err
 		})
 	})

@@ -1355,7 +1355,10 @@ func init() {
     from feed_checks f
     left join control.data_status d on d.ledger = 'feed' and d.key = f.feed_key
    where f.feed_key = any((array[$1::text])::text[])) m`
-	legacyReads["api_location_gemeinde"] = `select m.pref = 1, m.admin_code, m.name, m.kreis, m.bezirk, m.source_id from (
+	// The Gemeinde's place slug the read did not carry is read from the
+	// place slugs of its key, as the named statement reads it.
+	legacyReads["api_location_gemeinde"] = `select m.pref = 1, m.admin_code, m.name, m.kreis, m.bezirk, m.source_id,
+       (select s.slug from place_slugs s where s.ags = m.admin_code) from (
   with pt as (select ST_SetSRID(ST_MakePoint($2, $3), 4326)::geography as g),
   gem as (
     select * from (
@@ -3682,3 +3685,7 @@ select b.eva_nos, b.read_at, b.degraded, b.covers_until, b.departures
    order by u.trip_id, u.stop_sequence nulls first
    limit 5000`
 }
+
+// legacyPoiKey is, for the view's place of interest p, the platform's own
+// id of the same record (its open row), the id the view never had.
+var legacyPoiKey = `(select o.id from public.osm_pois o where ` + poiRef("o") + ` = p.poi_id and o.closed_at is null limit 1)`

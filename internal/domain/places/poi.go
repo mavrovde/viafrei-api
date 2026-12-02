@@ -15,6 +15,9 @@ const PoiReach = 50
 
 // Poi is a place of interest OpenStreetMap maps.
 type Poi struct {
+	// Key is the platform's own stable id of the place of interest, as its
+	// place search keys it (poi:<id>).
+	Key           int64
 	ID            string
 	Name          *string
 	Category      string

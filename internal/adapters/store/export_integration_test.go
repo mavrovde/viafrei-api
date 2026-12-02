@@ -30,6 +30,9 @@ func StopsFolded(s *Store) bool { return s.facts.folded.Load() }
 // PoisBigrams reports what s last read of the places' two-letter index.
 func PoisBigrams(s *Store) bool { return s.facts.bigrams.Load() }
 
+// PoiRef is poiRef: the answer's id of a place of interest.
+func PoiRef(p string) string { return poiRef(p) }
+
 // ForgetSchemaFacts makes s read the schema's facts again on its next read.
 func ForgetSchemaFacts(s *Store) { s.facts.at.Store(0) }
 
@@ -287,6 +290,7 @@ var noPlatformRead = map[string]string{
 	"api_now_report_places":         "a read the site's pages added in this API (Germany now's nearest named junction of each report); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestNowReadsTheReportsInForce)",
 	"api_now_reports":               "a read the site's pages added in this API (Germany now's reports in force); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestNowReadsTheReportsInForce, TestNowReadsThePublishersMessagesInForce, TestReportsKeepTheSourceRules)",
 	"api_now_stations":              "a read the site's pages added in this API (Germany now's main stations' last half hour); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestNowReadsTheEightMainStations)",
+	"api_state_motorways":           "a read the site's pages added in this API (a Land's motorways by their situations in force); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestALandCountsItsMotorwaysAndNamesEachSituationsLand)",
 	"api_road_points":               "a read the site's pages added in this API (the motorway points a road's ends are read from); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestMotorwaysCarryTheirEndsAndTheSummarysCounts)",
 }
 

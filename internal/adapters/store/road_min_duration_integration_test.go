@@ -52,3 +52,40 @@ func TestALandKeepsTheLongSituationsAsked(t *testing.T) {
 		t.Errorf("no least duration keeps %v, want all six", got)
 	}
 }
+
+// TestALandKeepsTheOldSituationsAsked: with a least age of 24 hours the
+// Land list keeps a closure whose stated start lies 24 hours or more before
+// now and leaves out a younger one; without one it keeps both.
+func TestALandKeepsTheOldSituationsAsked(t *testing.T) {
+	st, _ := private(t, `insert into vf_seed.traffic_event (event_id, event_kind, road_ref, road_class, location, valid_from, valid_to, source_ref,
+    origin_key, published_at, recorded_at, changed_at)
+  select v.id, 'closure', 'L 1027', 'state', e.location, now() + v.f::interval, now() + interval '2 days',
+    e.source_ref, substr(v.id, 11), now() - interval '1 minute', now() - interval '1 minute', now() - interval '1 minute'
+  from vf_seed.traffic_event e,
+    (values ('`+fixtures.PlantedEvent("ev-ma-old")+`', '-30 hours'),
+            ('`+fixtures.PlantedEvent("ev-ma-day")+`', '-24 hours -1 minute'),
+            ('`+fixtures.PlantedEvent("ev-ma-young")+`', '-2 hours')) v(id, f)
+  where e.event_id = '`+fixtures.PlantedEvent("ev-u-kind")+`'`)
+	fams := roads.Families{Roads: families(t, st, "roads")}
+	read := func(least time.Duration) []string {
+		p, err := st.SituationsNear(bounded(t), roads.AreaQuery{State: "de", Filter: roads.Filter{Kinds: []roads.Kind{roads.KindClosure}, MinSeverity: roads.SeverityInfo},
+			Limit: 10000, MinAge: least}, fams, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, id := range ids(p.Items) {
+			if strings.Contains(id, "ev-ma-") {
+				out = append(out, id[strings.Index(id, "ev-ma-"):])
+			}
+		}
+		slices.Sort(out)
+		return out
+	}
+	if got := read(24 * time.Hour); !slices.Equal(got, []string{"ev-ma-day", "ev-ma-old"}) {
+		t.Errorf("24 hours keeps %v", got)
+	}
+	if got := read(0); len(got) != 3 {
+		t.Errorf("no least age keeps %v, want all three", got)
+	}
+}

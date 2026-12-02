@@ -229,3 +229,5 @@ denylist	internal/adapters/store/catalogue_rules_integration_test.go	-	owner dec
 vocabulary	internal/adapters/store/now_reports_integration_test.go	feed	owner decision 2026-11-23: the platform's source-check ledger this test seeds names its rows by this word
 denylist	internal/fixtures/planted_now.go	-	owner decision 2026-11-23: the rows Germany now reads that no relation of the read contract carries are written to the platform's tables directly (the reasons are in nowRows), so this file names them
 denylist	internal/testkit/examplerun/now_integration_test.go	-	owner decision 2026-11-23: the live punctuality is read by the database's own clock, so this test plants its reports in the platform's table directly and names it
+denylist	internal/adapters/store/place_keys_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them plants their rows
+denylist	internal/adapters/store/roads_land_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them plants their rows

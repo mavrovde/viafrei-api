@@ -61,6 +61,7 @@ func (p *PoiInput) Resolve(huma.Context) []error {
 
 // Poi is a place of interest of an answer.
 type Poi struct {
+	ID           int64    `json:"id" minimum:"1" doc:"The place of interest's stable id, the key a client links it by (poi:<id>), as the platform's place search keys it."`
 	Name         *string  `json:"name" nullable:"true" doc:"The name; null when not mapped."`
 	Category     string   `json:"category" doc:"The OpenStreetMap family."`
 	Kind         *string  `json:"kind" nullable:"true" doc:"The value in the family (pharmacy, hotel); null when not mapped."`
@@ -129,7 +130,7 @@ func registerPois(api huma.API, s *server, op huma.Operation) {
 func poiEnvelope(s *server, ctx context.Context, a features.PoiAnswer, q places.PoiQuery) PoiEnvelope {
 	data := make([]Poi, len(a.Pois))
 	for i, p := range a.Pois {
-		data[i] = Poi{Name: p.Name, Category: p.Category, Kind: p.CategoryValue, Brand: p.Brand, Operator: p.Operator,
+		data[i] = Poi{ID: p.Key, Name: p.Name, Category: p.Category, Kind: p.CategoryValue, Brand: p.Brand, Operator: p.Operator,
 			Street: p.Street, Number: p.HouseNumber, Postcode: p.Postcode, Place: p.Place, Location: position(p.Location),
 			DistanceM: p.DistanceM, DataAsOf: day(p.DataAsOf), SourceFamily: p.Family}
 	}

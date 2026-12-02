@@ -22,9 +22,9 @@ import (
 // cache settles on one generic plan and does not plan each call. That one
 // plan holds a branch for each way the match is asked (poiCandidates), and
 // only the branch the parameters name runs (a one-time filter on them).
-var poiMatchText = `select 'osm:' || p.osm_type || p.osm_id poi_id, p.name, p.category, p.category_value, p.brand, p.operator,
+var poiMatchText = `select ` + poiRef("p") + ` poi_id, p.name, p.category, p.category_value, p.brand, p.operator,
        p.street, p.house_number, p.postcode, p.place, st_y(p.geom::geometry), st_x(p.geom::geometry), p.distance_m,
-       p.extract_date, p.source_id
+       p.extract_date, p.source_id, p.id
 from (
   select ` + poiColumns + `, case when $3::float8 is null then null
                    else round(st_distance(p.geom, st_setsrid(st_makepoint($3::float8, $4::float8), 4326)::geography))::int end distance_m
@@ -102,7 +102,13 @@ const poiShortIndexed = `
 
 // poiColumns are the columns of a place the match reads.
 const poiColumns = `p.osm_type, p.osm_id, p.name, p.name_norm, p.category, p.category_value, p.brand, p.operator, p.street,
-         p.house_number, p.postcode, p.place, p.place_norm, p.geom, p.extract_date, p.source_id, p.closed_at`
+         p.house_number, p.postcode, p.place, p.place_norm, p.geom, p.extract_date, p.source_id, p.closed_at, p.id`
+
+// poiRef is the answer's id of the place of interest p: osm:, its
+// OpenStreetMap type and its id.
+func poiRef(p string) string {
+	return `'osm:' || ` + p + `.osm_type || ` + p + `.osm_id`
+}
 
 // poiTypes are the match's parameter types.
 var poiTypes = []string{"text", "text", "double precision", "double precision", "double precision", "text", "text[]", "integer"}
@@ -124,7 +130,7 @@ func (s *Store) Pois(ctx context.Context, q places.PoiQuery, families []string) 
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (places.Poi, error) {
 			var v places.Poi
 			err := r.Scan(&v.ID, &v.Name, &v.Category, &v.CategoryValue, &v.Brand, &v.Operator, &v.Street, &v.HouseNumber,
-				&v.Postcode, &v.Place, &v.Location.Lat, &v.Location.Lon, &v.DistanceM, &v.DataAsOf, &v.Family)
+				&v.Postcode, &v.Place, &v.Location.Lat, &v.Location.Lon, &v.DistanceM, &v.DataAsOf, &v.Family, &v.Key)
 			return v, err
 		})
 	})

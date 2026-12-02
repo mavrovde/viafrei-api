@@ -22,7 +22,7 @@ func (f *fakeFeatures) Pois(_ context.Context, key access.Record, q places.PoiQu
 func TestPoiAnswer(t *testing.T) {
 	req.Covers(t, "ENV-040")
 	f := everyAnswer()
-	f.pois = features.PoiAnswer{Pois: []places.Poi{{ID: "osm:node1", Name: sp("Adler Apotheke"), Category: "amenity", DistanceM: ip(120), Family: "src-alpha-places"}},
+	f.pois = features.PoiAnswer{Pois: []places.Poi{{Key: 330001, ID: "osm:node1", Name: sp("Adler Apotheke"), Category: "amenity", DistanceM: ip(120), Family: "src-alpha-places"}},
 		Total: 12, Meta: features.Answer[struct{}]{Families: []provenance.Family{transitFamily}, At: fixedNow}}
 	h := featureHandler(t, config.Defaults(), f, nil)
 	w := do(t, h, http.MethodGet, "/v1/pois?name=apotheke&at=50.94,6.96&category=amenity&limit=1&cursor=10", bearer)

@@ -83,6 +83,8 @@ type RoadSituation struct {
 	Position       *RoadPosition `json:"position" doc:"Chainage along the road; null when the situation cannot be placed on its road, and on answers that are not about one road."`
 	DistanceM      *int          `json:"distanceM,omitempty" doc:"Distance from the asked position in metres. Present on the conditions near a position."`
 	SourceFamily   string        `json:"sourceFamily" doc:"The source family of the item; its attribution is in meta.attribution."`
+	EventKey       *string       `json:"eventKey" nullable:"true" doc:"The platform's own key of the event, stable across ticks: its source, the source record and the publisher's key (source:sourceId#sourceKey), as the platform keys its road events. A client that keeps a permalink to an event hashes it. Null for a situation of no such record (a city's roadworks)."`
+	State          *string       `json:"state" nullable:"true" doc:"The two-digit key of the Land the situation lies in: the Land the platform placed it in from its point (the nearest municipality centre, as listStateRoadConditions places them), stored with the situation, or looked up on a Land's answer. Null when it is placed in none."`
 }
 
 func roadSituation(v roads.Situation) RoadSituation {
@@ -92,7 +94,7 @@ func roadSituation(v roads.Situation) RoadSituation {
 		DelayMin: v.DelayMin, LengthM: v.LengthM, Headline: v.Headline, Description: v.Description,
 		TextLanguage: v.TextLanguage, Subtitle: v.Subtitle, Blocked: v.Blocked, ClosureScope: optional(string(v.ClosureScope)),
 		UpdatedAt: v.UpdatedAt.UTC(), UpdatedAtLocal: local(v.UpdatedAt),
-		DistanceM: v.DistanceM, SourceFamily: v.Family,
+		DistanceM: v.DistanceM, SourceFamily: v.Family, EventKey: v.EventKey, State: v.State,
 	}
 	if v.AtKm != nil {
 		out.Position = &RoadPosition{FromKm: v.AtKm}
@@ -608,6 +610,7 @@ type StateConditionsInput struct {
 	Limit        int      `query:"limit" minimum:"1" maximum:"100" doc:"Most situations to return. Default: pagination.default_limit."`
 	Cursor       string   `query:"cursor" pattern:"^[0-9]{1,4}$" doc:"The meta.page.nextCursor of the page before; omit for the first page."`
 	MinDurationH int      `query:"min_duration_h" minimum:"1" maximum:"8760" doc:"Only the situations whose publisher states an end that is still to come and lies at least this many hours after the earlier of their start and now (after now, when no start is given); an open end (none, or the publishers' 2099 sentinel) is not kept. With state=de, kinds=closure and min_duration_h=24: the long closures with a stated end in all of Germany. Default: every situation, whatever its end."`
+	MinAgeH      int      `query:"min_age_h" minimum:"1" maximum:"8760" doc:"Only the situations in force for at least this many hours: a stated start at least this many hours before now; a situation with no stated start is not kept. With kinds=closure, road_class=motorway and min_age_h=24: a Land's full closures in force for more than a day. Default: every situation, whatever its start."`
 	offset       int
 }
 
@@ -628,6 +631,26 @@ type StateConditionsData struct {
 	Sight       []LampSight     `json:"sight" doc:"The sight of every group the lamp read; any group not fresh keeps the lamp from green (limited_sight)."`
 	Situations  []RoadSituation `json:"situations" doc:"Ordered by severity descending, then road, then id. A situation is in the Land of the nearest municipality centre (BKG, within 20 km) to its point; near a Land border that can be the neighbouring Land."`
 	Elsewhere   []RoadCount     `json:"elsewhere" doc:"For every road the Land's situations are on, how many situations the same filters keep on it outside the Land (in another Land, or placed in none), in road order; only roads with some are listed, empty for de and when none. They are counted, never listed: a Land question names the rest of its roads by count."`
+	Roads       []StateRoad     `json:"roads" doc:"Every motorway with an Autobahn GmbH situation in force in the Land (placed by the Land rule of situations), with those situations by kind, in road order; empty when none, and when the key may not read the family autobahn. The Land's counts are their sum. Only the family autobahn is counted, and the request's filters do not change it."`
+}
+
+// StateRoad is one motorway's Autobahn GmbH situations in force in a Land,
+// by kind.
+type StateRoad struct {
+	Road      string `json:"road" example:"A1" doc:"The motorway reference without spaces."`
+	Closures  int    `json:"closures" doc:"Closures, of the carriageway or of a junction's entry or exit."`
+	Jams      int    `json:"jams" doc:"Jams: warnings of queuing, stationary, slow or heavy traffic."`
+	Warnings  int    `json:"warnings" doc:"Every other warning."`
+	Roadworks int    `json:"roadworks"`
+}
+
+// stateRoads are the Land's motorway counts, never nil.
+func stateRoads(list []roads.MotorwayCount) []StateRoad {
+	out := make([]StateRoad, len(list))
+	for i, m := range list {
+		out[i] = StateRoad{Road: m.Road, Closures: m.Counts.Closures, Jams: m.Counts.Jams, Warnings: m.Counts.Warnings, Roadworks: m.Counts.Roadworks}
+	}
+	return out
 }
 
 // RoadCount is how many situations one road holds.
@@ -651,6 +674,7 @@ type StateConditionsQuery struct {
 	FilterQuery
 	RoadClasses  []string `json:"roadClasses" doc:"The road classes asked for; empty for every class."`
 	MinDurationH *int     `json:"minDurationH,omitempty" doc:"The least duration asked for, in hours; absent when none was."`
+	MinAgeH      *int     `json:"minAgeH,omitempty" doc:"The least age asked for, in hours; absent when none was."`
 }
 
 // StateConditionsEnvelope is the enveloped answer of listStateRoadConditions.
@@ -679,7 +703,7 @@ func registerStateConditions(api huma.API, s *server, op huma.Operation) {
 			return nil, err
 		}
 		q := roads.AreaQuery{State: in.State, Filter: s.windowed(ctx, in.filter(), in.SituationWindow), Limit: s.limit(in.Limit), Offset: in.offset,
-			MinDuration: time.Duration(in.MinDurationH) * time.Hour}
+			MinDuration: time.Duration(in.MinDurationH) * time.Hour, MinAge: time.Duration(in.MinAgeH) * time.Hour}
 		types := []string{}
 		for _, c := range in.RoadClass {
 			q.Classes = append(q.Classes, roads.Class(c))
@@ -693,12 +717,15 @@ func registerStateConditions(api huma.API, s *server, op huma.Operation) {
 		out := &StateConditionsOutput{CacheControl: noStore}
 		out.Body.Data = StateConditionsData{State: q.State, Lamp: string(c.Lamp), LampReason: lampReason(c.Reason),
 			LampReasons: lampReasons(c), Sight: lampSight(c), Counts: familyCounts(c.Counts), Stamps: sourceStamps(c.Stamps, c.At), Situations: roadSituations(c.Items),
-			Elsewhere: roadCounts(c.Elsewhere)}
+			Elsewhere: roadCounts(c.Elsewhere), Roads: stateRoads(c.Motorways)}
 		out.Body.Meta.DataMeta = s.dataMeta(ctx, c.Families, c.At, c.Partial, partialDetail)
 		out.Body.Meta.Page = cursorPage(q.Limit, q.Offset, c.HasMore, len(c.Items))
 		out.Body.Meta.Query = StateConditionsQuery{State: q.State, FilterQuery: filterQuery(q.Filter), RoadClasses: types}
 		if in.MinDurationH > 0 {
 			out.Body.Meta.Query.MinDurationH = &in.MinDurationH
+		}
+		if in.MinAgeH > 0 {
+			out.Body.Meta.Query.MinAgeH = &in.MinAgeH
 		}
 		out.Body.Links = s.selfLink(ctx)
 		return out, nil

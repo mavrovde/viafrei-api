@@ -283,22 +283,25 @@ statement takes the families (as the lane measured them), and for
 |-|-|-|-|-|-|
 | api_coverage_kinds (the five places families) | 97-145 ms | 128-221 ms | 63-70 ms | 3/5 | one index scan of the family key per family, counted per stored kind, instead of testing every place against the family list |
 | api_coverage_kinds (every register family) | 437-573 ms | 1 256-1 486 ms | 202 ms | 3/5 | as above |
-| api_stations_page_00_folded (no filter, 21) | 1 700-2 360 ms | 11-15 s | 702-716 ms | 3/5 (4/5 on a second run) | the page's keys read from the stops alone, the station's modes, DB record and placement only for the page (unnarrowedPage) |
-| api_stations_page_00 | 1 488 ms | (not run again) | 495 ms | 3/5 | as above |
-| api_stations_page_08_folded (railway) | 1 734-2 319 ms | 8 420 ms | 115 ms | 3/5 | as above, narrowed first to the stops a DB record with an EVA number names |
-| api_stations_page_08 | 1 497 ms | (not run again) | 60 ms | 3/5 | as above |
-| api_stations_page_16_folded (area 09) | 4 000-4 078 ms (no Gather) | 3 447 ms | 749 ms | 3/5 | as 00, the district key tested before the region is looked up |
-| api_stations_page_24_folded (area 09, railway) | 3 040-3 045 ms (no Gather) | 3 561 ms | 57 ms | 3/5 | as 08 and 16 |
+| api_stations_page_00_folded (no filter, 21) | 1 700-2 360 ms | 11-15 s (a) | 536 ms (a); 702-716 ms (b) | 3/5 (4/5 on a second run) | the page's keys read from the stops alone, the station's modes, DB record and placement only for the page (unnarrowedPage) |
+| api_stations_page_00 | 1 488 ms | (not run again) | 495 ms (b) | 3/5 | as above |
+| api_stations_page_08_folded (railway) | 1 734-2 319 ms | 8 420 ms (a) | 186 ms (a); 115 ms (b) | 3/5 | as above, narrowed first to the stops a DB record with an EVA number names |
+| api_stations_page_08 | 1 497 ms | (not run again) | 60 ms (b) | 3/5 | as above |
+| api_stations_page_16_folded (area 09) | 4 000-4 078 ms (no Gather) | 3 447 ms (a) | 744 ms (a); 749 ms (b) | 3/5 | as 00, the district key tested before the region is looked up |
+| api_stations_page_24_folded (area 09, railway) | 3 040-3 045 ms (no Gather) | 3 561 ms (a) | 51 ms (a); 57 ms (b) | 3/5 | as 08 and 16 |
 | api_location_abroad_family | 22 ms | 2.4 ms | 2.4 ms | 3/5 | none |
 | api_poi_match | 106 ms | 89 ms | 89 ms | 3/5 | none |
 | api_poi_match_bigrams | 132 ms | 81 ms | 81 ms | 3/5 | none |
 | api_stations_page_02 (text) | 98 ms | 56 ms | 56 ms | 3/5 | none |
 | api_stations_page_10 (text, railway) | 274 ms | 375 ms | 375 ms | 3/5 | none: the twin over the stored fold (`_10_folded`, 128 ms at 2, 109 ms at 0) is the one prod reads; this one serves a database without the fold |
 
-The workers-0 "same statement" figures of 00_folded and 08_folded (and the
-16 and 24 rows) were taken with the two transit families as the families;
-the other station rows with every register family; the workers-2 column
-holds both. An earlier pass with every family and the generic plan forced
+The station pages' families: (a) the two transit families, the only ones
+that hold stops (`delfi_static`, `mobilithek_connect_gtfs`); (b) every
+register family. Both select the same stops; the longer list costs its
+test per stop. The workers-0 "same statement" figures of the folded pages
+are (a); "this release" was measured with (b) first and again with (a),
+the median of the last six of eight, so before and after compare the same
+arguments; the workers-2 column holds both. An earlier pass with every family and the generic plan forced
 read 00_folded 1 731 against 2 573 ms and 08_folded 1 797 against 1 626 ms.
 
 ## Re-plan risks and what holds them
@@ -327,6 +330,24 @@ read 00_folded 1 731 against 2 573 ms and 08_folded 1 797 against 1 626 ms.
   setting: every read sets it to 0 itself (`store.ReadSettings`); the role
   setting, as another read-only role of the platform has it, would be a second guard for a
   session that does not begin as a read does.
+- The unfiltered and area station pages (`api_stations_page_00_folded`,
+  536-716 ms, and `_16_folded`, 744-749 ms) still read every station row
+  of the stops (537 880 on prod; 100 527 of them pass the test of area 09)
+  and keep 21 by a top-N sort: the scan and the sort are 852 of 853 ms and
+  967 of 968 ms in one EXPLAIN ANALYZE, the 21 stations' own reads about
+  1 ms. Proposal: a partial btree on the stops' name, then the station key
+  (the expression of `stops_contract_stop_point`), under the page's
+  station predicate (`deleted_at is null and geom is not null and name is
+  not null and (location_type = 1 or coalesce(location_type, 0) = 0 and
+  parent_id is null)`). It holds the page's order, so the unfiltered page
+  reads its first 21 entries (expected a few ms against 536-716 ms). An
+  area page reads entries until 21 are in the area: about 110 for a Land
+  like 09, but up to the whole index for a small district, which could be
+  slower than today's scan; the area shapes need their own measurement
+  before they use it. The API's part: these shapes order by `dist`,
+  always null without a position, and must order by the name and the key
+  alone for the index to serve them (same rows, same order). Not
+  measured: prod has no hypothetical-index extension.
 
 ## Station text search: the ties of one name (#229 B)
 

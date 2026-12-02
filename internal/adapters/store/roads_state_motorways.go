@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"strings"
 
@@ -22,13 +21,13 @@ const autobahnFamily = "autobahn"
 // $1 is the Autobahn family when the key may read it, else empty. In force
 // is the motorway pages' rule: begun, not ended and not announced for later
 // or outside its validity windows (in_force). Only the Autobahn rows are
-// read: the traffic messages' branch keeps none.
+// read: the traffic messages' branch is cut out (autobahnEventsOf).
 var stateMotorways = opaqueNamed("api_state_motorways", `select `+canonicalMotorway+` road,
        count(*) filter (where e.event_kind = 'closure')::int,
        count(*) filter (where e.event_kind = 'jam')::int,
        count(*) filter (where e.event_kind = 'hazard')::int,
        count(*) filter (where e.event_kind = 'roadworks')::int
-from `+replaceOnce(trafficEventsOf("$3", "$2::timestamptz"), "where e.deleted_at is null", "where e.deleted_at is null and false")+` e
+from `+autobahnEventsOf("$3", "$2::timestamptz")+` e
 where e.withdrawn_at is null and e.source_ref = any($1) and `+eventPermitted+`
   and e.road_class = 'motorway' and e.road_ref is not null
   and ($3 = 'de' or e.state_code = $3)
@@ -37,15 +36,28 @@ where e.withdrawn_at is null and e.source_ref = any($1) and `+eventPermitted+`
 group by 1
 order by 1`, "text[]", "timestamptz", "text")
 
-// replaceOnce replaces old in s by repl, and panics unless s holds old
-// exactly once: a statement built at start whose text no longer holds what
-// it rewrites fails the start, never reads more rows than it should
-// (TestTheLandsMotorwaysReadTheAutobahnRowsAlone).
-func replaceOnce(s, old, repl string) string {
-	if n := strings.Count(s, old); n != 1 {
-		panic(fmt.Sprintf("store: %q found %d times, want once", old, n))
+// autobahnEventsOf is trafficEventsOf with the Autobahn GmbH's rows alone:
+// the traffic messages' branch and its union are cut out, not kept with no
+// row. A union keeps the planner from leaving out the columns the reading
+// statement never reads, so each Autobahn row built every one of them; the
+// Land's motorway counts over Germany read 361 to 385 ms on prod against
+// 428 to 465 ms with the branch kept empty (2026-12-02, same rows and
+// buffers).
+func autobahnEventsOf(in, at string) string {
+	return cutMessagesBranch(trafficEventsOf(in, at))
+}
+
+// cutMessagesBranch cuts the traffic messages' branch and its union out of
+// the traffic events s, and panics unless s holds that one branch after the
+// Autobahn rows: a statement built at start whose text no longer holds
+// what it cuts fails the start, never reads more rows than it should.
+func cutMessagesBranch(s string) string {
+	const last = "\n  from autobahn a"
+	from, to := strings.Index(s, last+"\n  union all\n")+len(last), strings.Index(s, ")\nselect b.event_id")
+	if from < len(last) || to < from || strings.Count(s, "\n  union all\n") != 1 {
+		panic("the traffic events have no single messages branch to cut")
 	}
-	return strings.Replace(s, old, repl, 1)
+	return s[:from] + s[to:]
 }
 
 // canonicalMotorway is the situation's road in its canonical form.

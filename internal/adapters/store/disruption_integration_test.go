@@ -77,9 +77,14 @@ func TestLiveCallsCountAsThePlatformCountsThem(t *testing.T) {
 	ctx := access.WithAudience(bounded(t), access.AudienceOwn)
 
 	t.Run("a station with a cancellation and nothing else is listed", func(t *testing.T) {
-		got, err := st.AffectedStations(ctx, fams, time.Now(), 500)
+		board, err := st.AffectedStations(ctx, fams, time.Now(), 500)
 		if err != nil {
 			t.Fatal(err)
+		}
+		got := board.Stations
+		// the counts' realtime family is named, the board's credit and stand
+		if !slices.Contains(board.Realtime, "delfi_siri_et_zz") {
+			t.Errorf("the realtime families %v", board.Realtime)
 		}
 		i := slices.IndexFunc(got, func(a transit.Affected) bool { return a.Station.ID == "1:de:09999:1" })
 		if i < 0 {
@@ -94,7 +99,8 @@ func TestLiveCallsCountAsThePlatformCountsThem(t *testing.T) {
 		}
 		// without the source's family nothing names it
 		none, err := st.AffectedStations(ctx, slices.DeleteFunc(slices.Clone(fams), func(f string) bool { return f == "delfi_siri_et_zz" }), time.Now(), 500)
-		if err != nil || slices.ContainsFunc(none, func(a transit.Affected) bool { return a.Station.ID == "1:de:09999:1" }) {
+		if err != nil || slices.ContainsFunc(none.Stations, func(a transit.Affected) bool { return a.Station.ID == "1:de:09999:1" }) ||
+			slices.Contains(none.Realtime, "delfi_siri_et_zz") {
 			t.Errorf("listed without its source: %v", err)
 		}
 	})
@@ -120,4 +126,9 @@ func TestLiveCallsCountAsThePlatformCountsThem(t *testing.T) {
 			t.Errorf("without the Trip Updates' family: %+v %v", d.Trips, err)
 		}
 	})
+}
+
+// stationsOf is the stations of an affected board read.
+func stationsOf(b transit.AffectedBoard, err error) ([]transit.Affected, error) {
+	return b.Stations, err
 }

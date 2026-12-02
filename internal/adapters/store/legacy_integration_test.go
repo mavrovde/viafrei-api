@@ -208,7 +208,11 @@ with d as (
   select station_ifopt, sum(c)::int as c, sum(l)::int as l from f group by 1 having sum(c) + sum(l) > 0
 )
 select s.station_ifopt, s.c, s.l, (select array_agg(distinct d.source_ref order by d.source_ref) from d where d.station_ifopt = s.station_ifopt)
-from s`,
+from s
+-- the families of every call counted, the row the named statement added
+-- (the realtime families the board's counts read), from the same rows
+union all
+select null, 0, 0, coalesce((select array_agg(distinct d.source_ref order by d.source_ref) from d), '{}')`,
 	"api_affected_places": `
 select r.ref, s.stop_place_id, s.name, st_y(s.location), st_x(s.location), s.national_stop_code, s.region_code, coalesce(s.modes, '{}'), s.source_ref
 from unnest($2::text[]) r(ref)

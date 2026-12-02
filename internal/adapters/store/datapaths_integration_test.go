@@ -302,7 +302,7 @@ func TestAffectedStationsCountAnAlertOnTheirStops(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := st.AffectedStations(access.WithAudience(bounded(t), access.AudienceOwn), fams, at, 500)
+	got, err := stationsOf(st.AffectedStations(access.WithAudience(bounded(t), access.AudienceOwn), fams, at, 500))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -15060,7 +15060,7 @@
     },
     "/v1/affected-stations": {
       "get": {
-        "description": "The stations ranked by what affects them now (the site's station board): departures of the next 60 minutes cancelled first, then late ones, then service alerts in force, then lifts and escalators out of service; a station with none is not listed. Each names its page slug and register name where DB's station register holds it. The answer credits the realtime departures whose counts it states, the alerts it counts, the station families and the lift families the key may read. Needs the scope transit.",
+        "description": "The stations ranked by what affects them now (the site's station board): departures of the next 60 minutes cancelled first, then late ones, then service alerts in force, then lifts and escalators out of service; a station with none is not listed. Each names its page slug and register name where DB's station register holds it. The answer credits the realtime departure families its counts read (each with its freshness, the board's stand, whether or not a listed station is affected by it), the alerts it counts, the station families and the lift families the key may read. Needs the scope transit.",
         "operationId": "listAffectedStations",
         "parameters": [
           {

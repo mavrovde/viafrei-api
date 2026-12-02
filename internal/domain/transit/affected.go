@@ -17,3 +17,12 @@ type Affected struct {
 	// first.
 	Families []string
 }
+
+// AffectedBoard is the station board: the affected stations, and the
+// realtime families its departure counts read (every family a call of the
+// hour came from, a listed station affected by it or not), which the board
+// credits and whose stand is the board's.
+type AffectedBoard struct {
+	Stations []Affected
+	Realtime []string
+}

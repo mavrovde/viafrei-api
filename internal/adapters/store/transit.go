@@ -879,7 +879,9 @@ group by 1`, "text[]")
 // cancelled or late, of the families ($1), as the platform's board counts
 // them: per station, minute and line the sources are folded (the most
 // cancelled, and as late the most cancelled or late less the most
-// cancelled), then summed per station; with the sources read.
+// cancelled), then summed per station; with the sources read. One more
+// row, its station null, names the families of every call counted, the
+// stations listed or not: the realtime families the board's counts read.
 // The sums and the sources are read in one aggregate per station: a join of
 // two aggregates of d was planned as a loop over one for each row of the
 // other.
@@ -897,7 +899,9 @@ with d as (
   select station_ifopt, 0, 0, source_ref from d
 )
 select station_ifopt, sum(c)::int, sum(l)::int, array_agg(distinct src order by src) filter (where src is not null)
-from u group by 1 having sum(c) + sum(l) > 0`, "text[]")
+from u group by 1 having sum(c) + sum(l) > 0
+union all
+select null, 0, 0, coalesce((select array_agg(distinct d.source_ref order by d.source_ref) from d), '{}')`, "text[]")
 
 // stationDisruptionOfHour is the platform's station disruption relation
 // with the calls of the hour read by one probe of the refs' index per ref,
@@ -1062,6 +1066,10 @@ func nameAffected(ctx context.Context, tx pgx.Tx, families []string, out []trans
 	return err
 }
 
+// affectedRealtime is the key of affectedRefs' entry that holds the
+// realtime families the counts read (the calls' row with no station).
+const affectedRealtime = ""
+
 // affectedRef is what one ref (a stop place id or an IFOPT) is named by.
 type affectedRef struct {
 	alerts          map[string]bool
@@ -1076,16 +1084,23 @@ type affectedRef struct {
 // name, then id. A station is listed when it has a departure of the next
 // hour cancelled or late, or an alert in force or a lift out of service
 // names it. The departures are counted by the read contract at the instant
-// of the read.
-func (s *Store) AffectedStations(ctx context.Context, families []string, now time.Time, limit int) ([]transit.Affected, error) {
-	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]transit.Affected, error) {
+// of the read. Beside the stations it answers the realtime families the
+// counts read, every family a call of the hour came from, whether or not
+// a listed station is affected.
+func (s *Store) AffectedStations(ctx context.Context, families []string, now time.Time, limit int) (transit.AffectedBoard, error) {
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (transit.AffectedBoard, error) {
 		by, err := affectedRefs(ctx, tx, families, now)
 		if err != nil {
-			return nil, err
+			return transit.AffectedBoard{}, err
+		}
+		var realtime []string
+		if r := by[affectedRealtime]; r != nil {
+			realtime = r.fams
+			delete(by, affectedRealtime)
 		}
 		stations, err := affectedPlacesOf(ctx, tx, families, by)
 		if err != nil {
-			return nil, err
+			return transit.AffectedBoard{}, err
 		}
 		out := make([]transit.Affected, 0, len(stations))
 		for _, a := range stations {
@@ -1100,7 +1115,7 @@ func (s *Store) AffectedStations(ctx context.Context, families []string, now tim
 				cmp.Compare(y.LiftsOut, x.LiftsOut), cmp.Compare(x.Station.Name, y.Station.Name), cmp.Compare(x.Station.ID, y.Station.ID))
 		})
 		out = out[:min(limit, len(out))]
-		return out, nameAffected(ctx, tx, families, out)
+		return transit.AffectedBoard{Stations: out, Realtime: realtime}, nameAffected(ctx, tx, families, out)
 	})
 }
 
@@ -1135,10 +1150,17 @@ func affectedRefs(ctx context.Context, tx pgx.Tx, families []string, now time.Ti
 	}); err != nil {
 		return nil, err
 	}
-	var cancelled, late int
+	var (
+		cancelled, late int
+		station         *string
+	)
 	rows, _ = run(ctx, tx, affectedCalls, families)
-	_, err := pgx.ForEachRow(rows, []any{&ref, &cancelled, &late, &fams}, func() error {
-		n := at(ref)
+	_, err := pgx.ForEachRow(rows, []any{&station, &cancelled, &late, &fams}, func() error {
+		if station == nil {
+			at(affectedRealtime).fams = slices.Clone(fams)
+			return nil
+		}
+		n := at(*station)
 		n.cancelled, n.late, n.fams = cancelled, late, append(n.fams, fams...)
 		return nil
 	})

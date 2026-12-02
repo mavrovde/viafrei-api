@@ -92,7 +92,7 @@ func TestGermanyNowAnswersEveryTopicOnTheFixture(t *testing.T) {
 // TestEveryCatalogueKindAnswersOnTheFixture: each kind of the catalogue
 // answers 200 on the fixture set, to a key with the site scope and every
 // scope and family the register holds; the kinds the fixture's families
-// feed list entries (the stations, the gazetteer's place pages, the Länder,
+// supply list entries (the stations, the gazetteer's place pages, the Länder,
 // the location-code list's exits). The charging page list and the Länder's
 // road families are not planted: those kinds answer empty.
 func TestEveryCatalogueKindAnswersOnTheFixture(t *testing.T) {

@@ -18,7 +18,7 @@ var nowSources = []struct {
 	uses                 []string
 	cadenceS             int
 }{
-	// DELFI's GTFS-RT Trip Updates: share-alike, not for commercial use.
+	// DELFI's realtime Trip Updates: share-alike, not for commercial use.
 	{"tripupdates", "transit", "CC BY-SA 4.0", []string{"consumer", "non_commercial"}, 60},
 	// The police traffic messages relayed nationwide.
 	{"nms_events", "roads", "dl-de/zero-2-0", []string{"consumer", "non_commercial", "commercial"}, 300},
@@ -88,12 +88,22 @@ func (g *gen) plantNow(at time.Time) {
 		}
 		g.w.row(str(fmt.Sprintf("58:1:%d", 990001+i)), str(NowRoad), str(num(i+26)), str(j.name), str(kind), point(j.at), null)
 	}
+	// The main station in the first timetable, in DB's station register
+	// (which gives it its slug).
+	g.w.begin("stop_place", "stop_place_id", "name", "location", "source_ref", "municipality_name")
+	g.w.row(str("1:"+NowStation), str("Berlin Hbf"), point(lonLat{13.369545, 52.525592}), str("delfi_static"), str("Berlin"))
 	g.w.end()
 	g.w.write(nowRows(at))
 }
 
-// nowRows are plantNow's rows the read contract has no relation for,
-// written to the platform's tables as the platform's loaders write them.
+// nowRows are plantNow's rows no relation of the read contract carries,
+// written to the platform's tables as the platform's loaders write them:
+// Trip Updates reports with no planned timetable behind them (a call
+// observation is seeded only on a planned trip), the road operator's sweep
+// (the contract's traffic view shows only the sweeps of the last day by the
+// database's own clock, not the service clock's), the road operator's named
+// junctions on their road, a police message with its message payload, and the
+// Gemeinden with their population and place page slugs.
 func nowRows(at time.Time) string {
 	t := func(m int) string { return ts(at.Add(-time.Duration(m) * time.Minute)) }
 	pt := func(lon, lat float64) string {
@@ -106,11 +116,7 @@ func nowRows(at time.Time) string {
 	var b strings.Builder
 	w := func(parts ...string) { b.WriteString(strings.Join(parts, "")) }
 	w("-- Germany now (fixtures.plantNow).\n")
-	// The main station's stop in the first timetable, in DB's station
-	// register (which gives it its slug), and its reports of the half hour.
-	w("insert into public.stops (gtfs_feed_key, id, name, geom, location_type) values (1, ", str(NowStation), ", 'Berlin Hbf', ",
-		pt(13.369545, 52.525592), "::geography, 1);\n")
-	w("select vf_test.ensure_station(", str(NowStation), ", 'Berlin Hbf');\n")
+	// The main station's reports of the half hour.
 	w("select vf_test.ensure_day('public.transit_delays', ", t(20), ");\n")
 	w("insert into public.transit_delays (observed_at, feed_ts, trip_id, stop_id, stop_sequence, delay_s, schedule_relationship, source) values\n")
 	for i, d := range []struct {

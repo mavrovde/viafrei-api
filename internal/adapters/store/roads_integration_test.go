@@ -990,25 +990,31 @@ func TestASituationStatesItsSubtitleAndBlock(t *testing.T) {
 	req.Covers(t, "FR-ROAD-002")
 	said, unsaid, signed := "autobahn:ev-said", "autobahn:ev-unsaid", "autobahn:ev-signed"
 	st, _ := private(t, `insert into vf_seed.traffic_event (event_id, event_kind, road_ref, road_class, location, valid_from,
-    headline, source_ref, origin_key, recorded_at, changed_at, subtitle, is_blocked)
-  select v.id, 'jam', 'A101', 'motorway', e.location, '2102-01-01T00:00:00Z',
-    'Stau', 'autobahn', v.origin, '2102-01-01T00:00:00Z', '2102-01-01T00:00:00Z', v.subtitle, v.blocked
+    headline, source_ref, origin_key, recorded_at, changed_at, subtitle, is_blocked, description)
+  select v.id, v.kind, 'A101', 'motorway', e.location, '2102-01-01T00:00:00Z',
+    'Stau', 'autobahn', v.origin, '2102-01-01T00:00:00Z', '2102-01-01T00:00:00Z', v.subtitle, v.blocked, v.lines
   from contract.traffic_event e,
-    (values ('`+said+`', 'ev-said', 'Richtung Nord', true), ('`+unsaid+`', 'ev-unsaid', null, null),
-            ('`+signed+`', 'ev-signed', ' Frankfurt -> Köln', null)) v(id, origin, subtitle, blocked)
+    (values ('`+said+`', 'ev-said', 'Richtung Nord', true, e'Stau\nA101: zwischen 2,5 km hinter AS Nord und AS Süd', 'jam'),
+            ('`+unsaid+`', 'ev-unsaid', null, null, null, 'jam'),
+            ('`+signed+`', 'ev-signed', ' Frankfurt -> Köln', null, 'zwischen AS Nord und AS Süd', 'closure')) v(id, origin, subtitle, blocked, lines, kind)
   where e.event_id = '`+fixtures.PlantedEvent("ev-u-kind")+`'`)
 	fams := append(families(t, st, "roads"), "autobahn")
 	s, err := st.Situation(bounded(t), said, fams, time.Time{})
 	if err != nil || s.Subtitle == nil || *s.Subtitle != "Richtung Nord" || !s.Blocked || s.Towards != nil {
 		t.Fatalf("published: %+v, %v", s, err)
 	}
+	// A jam's end is read off its description's lines.
+	if e := s.JamEnd; e == nil || e.Text != "2,5 km hinter AS Nord" || *e.Km != 2.5 || *e.Side != "past" || *e.Place != "AS Nord" {
+		t.Fatalf("jam end: %+v", e)
+	}
 	// The road operator's subtitle signs the destination it publishes no
 	// label for.
-	if s, err := st.Situation(bounded(t), signed, fams, time.Time{}); err != nil || s.Towards == nil || *s.Towards != "Köln" {
+	// Only a jam states where it ends.
+	if s, err := st.Situation(bounded(t), signed, fams, time.Time{}); err != nil || s.Towards == nil || *s.Towards != "Köln" || s.JamEnd != nil {
 		t.Fatalf("signed: %+v, %v", s, err)
 	}
 	s, err = st.Situation(bounded(t), unsaid, fams, time.Time{})
-	if err != nil || s.Subtitle != nil || s.Blocked {
+	if err != nil || s.Subtitle != nil || s.Blocked || s.JamEnd != nil {
 		t.Fatalf("not published: %+v, %v", s, err)
 	}
 }

@@ -283,3 +283,25 @@ func TestPoliceCountsCountTheTrafficMessagesByKind(t *testing.T) {
 		t.Errorf("none: %+v", got)
 	}
 }
+
+// A situation's description is its lines joined by newlines: the jam's end
+// is read off them as the motorway page reads its lines (plain, the first
+// "zwischen X und Y" within 80 characters, read apart where it can be).
+func TestJamEndOfASituationsDescription(t *testing.T) {
+	s := func(v string) *string { return &v }
+	if roads.JamEndOf(nil) != nil || roads.JamEndOf(s("Stau\nkein Ende")) != nil {
+		t.Error("no line says it: none")
+	}
+	e := roads.JamEndOf(s("Stau\nA1:  zwischen 2,5 km  hinter AS Nord und AS Süd\nzwischen X und Y"))
+	if e == nil || e.Text != "2,5 km hinter AS Nord" || *e.Km != 2.5 || *e.Side != "past" || *e.Place != "AS Nord" {
+		t.Fatalf("read apart: %+v", e)
+	}
+	e = roads.JamEndOf(s(" zwischen " + strings.Repeat("z", 81) + " und B\nzwischen Meiningen-Nord und B"))
+	if e == nil || e.Text != "Meiningen-Nord" || e.Km != nil || *e.Side != "at" || *e.Place != "Meiningen-Nord" {
+		t.Fatalf("a bare place, the over-long first line skipped: %+v", e)
+	}
+	e = roads.JamEndOf(s("zwischen Höhe 3 und B"))
+	if e == nil || e.Text != "Höhe 3" || e.Side != nil || e.Place != nil || e.Km != nil {
+		t.Fatalf("another shape is quoted only: %+v", e)
+	}
+}

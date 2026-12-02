@@ -58,6 +58,14 @@ type RoadPosition struct {
 	JunctionTo   *string  `json:"junctionTo" nullable:"true" doc:"The junction after the situation; null while the service does not name junctions."`
 }
 
+// JamEnd is where a jam ends, in the publisher's words and read apart.
+type JamEnd struct {
+	Text  string   `json:"text" doc:"The place as the description words it (German, verbatim, at most 80 characters): what a client quotes when km, side and place are null."`
+	Km    *float64 `json:"km" nullable:"true" doc:"How far past or before place the jam ends, in kilometres as published; null when not stated."`
+	Side  *string  `json:"side" nullable:"true" enum:"past,before,at" doc:"past (hinter) or before (vor) place by km, or at place; null when the text has another shape, and then only text is said."`
+	Place *string  `json:"place" nullable:"true" doc:"The place named, verbatim; null when the text has another shape."`
+}
+
 // RoadSituation is anything that affects travel on a road.
 type RoadSituation struct {
 	ID             string        `json:"id"`
@@ -84,6 +92,7 @@ type RoadSituation struct {
 	DistanceM      *int          `json:"distanceM,omitempty" doc:"Distance from the asked position in metres. Present on the conditions near a position."`
 	SourceFamily   string        `json:"sourceFamily" doc:"The source family of the item; its attribution is in meta.attribution."`
 	EventKey       *string       `json:"eventKey" nullable:"true" doc:"The platform's own key of the event, stable across ticks: its source, the source record and the publisher's key (source:sourceId#sourceKey), as the platform keys its road events. A client that keeps a permalink to an event hashes it. Null for a situation of no such record (a city's roadworks)."`
+	JamEnd         *JamEnd       `json:"jamEnd" doc:"For a jam, where it ends as the publisher's description words it: the first place of its line \"zwischen X und Y\", as the platform's motorway page says it; null for any other kind, or when no line says it."`
 	State          *string       `json:"state" nullable:"true" doc:"The two-digit key of the Land the situation lies in: the Land the platform placed it in from its point (the nearest municipality centre, as listStateRoadConditions places them), stored with the situation, or looked up on a Land's answer. Null when it is placed in none."`
 }
 
@@ -105,6 +114,9 @@ func roadSituation(v roads.Situation) RoadSituation {
 	}
 	if v.LanesClosed != nil || v.LanesTotal != nil {
 		out.Lanes = &Lanes{Closed: v.LanesClosed, Total: v.LanesTotal}
+	}
+	if e := v.JamEnd; e != nil {
+		out.JamEnd = &JamEnd{Text: e.Text, Km: e.Km, Side: e.Side, Place: e.Place}
 	}
 	return out
 }

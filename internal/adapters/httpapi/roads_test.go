@@ -296,8 +296,15 @@ func TestRoadSituationAnswer(t *testing.T) {
 		t.Fatalf("status %d, asked %q: %s", w.Code, f.gotSitID, w.Body)
 	}
 	data, _ := decode(t, w)["data"].(map[string]any)
-	if data["id"] != "ev-01-0001" || data["delayMin"] != 25.0 || data["lengthM"] != 1200.0 {
+	if data["id"] != "ev-01-0001" || data["delayMin"] != 25.0 || data["lengthM"] != 1200.0 || data["jamEnd"] != nil {
 		t.Errorf("data %v", data)
+	}
+	km, side, place := 2.5, "past", "AS Nord"
+	f.situation.Items[0].JamEnd = &roads.JamEnd{Text: "2,5 km hinter AS Nord", Km: &km, Side: &side, Place: &place}
+	w = do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/road-situations/ev-01-0001", bearer)
+	data, _ = decode(t, w)["data"].(map[string]any)
+	if e, _ := data["jamEnd"].(map[string]any); e["text"] != "2,5 km hinter AS Nord" || e["km"] != 2.5 || e["side"] != "past" || e["place"] != "AS Nord" {
+		t.Errorf("jamEnd %v", data["jamEnd"])
 	}
 }
 

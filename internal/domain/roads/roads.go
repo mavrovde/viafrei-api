@@ -269,6 +269,9 @@ type Situation struct {
 	// DistanceM is the distance from an asked position; nil when the
 	// question asked for none.
 	DistanceM *int
+	// JamEnd is, for a jam, where it ends as its description words it
+	// (JamEndOf); nil for any other kind or when no line says it.
+	JamEnd *JamEnd
 }
 
 // Lamp sums up the situations of a road or an area: the platform's motorway

@@ -117,6 +117,7 @@
           "distanceM": 500,
           "sourceFamily": "roads_alpha",
           "eventKey": "roads_alpha:syn#ev-00011",
+          "jamEnd": null,
           "state": "10"
         }
       ]

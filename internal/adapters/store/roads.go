@@ -681,6 +681,9 @@ func scanSituationWith(r pgx.CollectableRow, extra ...any) (roads.Situation, err
 		v.Towards = roads.OperatorTowards(v.Subtitle)
 	}
 	s := &v
+	if kind == "jam" {
+		s.JamEnd = roads.JamEndOf(s.Description)
+	}
 	s.Kind, s.Severity, s.Class, s.Direction = roads.MapKind(kind), roads.MapSeverity(severity), roads.MapClass(class), roads.MapDirection(direction)
 	if road != nil {
 		c := roads.Canonical(*road)

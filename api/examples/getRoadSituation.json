@@ -47,6 +47,7 @@
       "position": null,
       "sourceFamily": "roads_alpha",
       "eventKey": "roads_alpha:syn#ev-00020",
+      "jamEnd": null,
       "state": null
     },
     "meta": {

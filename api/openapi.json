@@ -11301,6 +11301,54 @@
           "id": {
             "type": "string"
           },
+          "jamEnd": {
+            "additionalProperties": false,
+            "description": "For a jam, where it ends as the publisher's description words it: the first place of its line \"zwischen X und Y\", as the platform's motorway page says it; null for any other kind, or when no line says it.",
+            "properties": {
+              "km": {
+                "description": "How far past or before place the jam ends, in kilometres as published; null when not stated.",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "place": {
+                "description": "The place named, verbatim; null when the text has another shape.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "side": {
+                "description": "past (hinter) or before (vor) place by km, or at place; null when the text has another shape, and then only text is said.",
+                "enum": [
+                  "past",
+                  "before",
+                  "at",
+                  null
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "text": {
+                "description": "The place as the description words it (German, verbatim, at most 80 characters): what a client quotes when km, side and place are null.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "text",
+              "km",
+              "side",
+              "place"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "kind": {
             "description": "What it is. Open enumeration; treat an unknown value as other.",
             "enum": [
@@ -11517,6 +11565,7 @@
           "position",
           "sourceFamily",
           "eventKey",
+          "jamEnd",
           "state"
         ],
         "type": "object"
@@ -21679,6 +21728,7 @@
                             "position": null,
                             "sourceFamily": "roads_alpha",
                             "eventKey": "roads_alpha:syn#ev-00001",
+                            "jamEnd": null,
                             "state": null
                           },
                           {
@@ -21713,6 +21763,7 @@
                             "position": null,
                             "sourceFamily": "roads_alpha",
                             "eventKey": "roads_alpha:syn#ev-00003",
+                            "jamEnd": null,
                             "state": null
                           }
                         ],
@@ -28754,6 +28805,7 @@
                             "distanceM": 500,
                             "sourceFamily": "roads_alpha",
                             "eventKey": "roads_alpha:syn#ev-00011",
+                            "jamEnd": null,
                             "state": "10"
                           }
                         ]
@@ -29104,6 +29156,7 @@
                         "position": null,
                         "sourceFamily": "roads_alpha",
                         "eventKey": "roads_alpha:syn#ev-00020",
+                        "jamEnd": null,
                         "state": null
                       },
                       "meta": {
@@ -30644,6 +30697,7 @@
                             "position": null,
                             "sourceFamily": "roads_alpha",
                             "eventKey": "roads_alpha:syn#ev-00011",
+                            "jamEnd": null,
                             "state": "10"
                           },
                           {
@@ -30678,6 +30732,7 @@
                             "position": null,
                             "sourceFamily": "roads_alpha",
                             "eventKey": "roads_alpha:syn#ev-00033",
+                            "jamEnd": null,
                             "state": "10"
                           },
                           {
@@ -30712,6 +30767,7 @@
                             "position": null,
                             "sourceFamily": "roads_alpha",
                             "eventKey": "roads_alpha:syn#ev-00010",
+                            "jamEnd": null,
                             "state": "10"
                           }
                         ],
@@ -34702,6 +34758,7 @@
                             "position": null,
                             "sourceFamily": "roads_alpha",
                             "eventKey": "roads_alpha:syn#ev-00011",
+                            "jamEnd": null,
                             "state": "10"
                           }
                         ]

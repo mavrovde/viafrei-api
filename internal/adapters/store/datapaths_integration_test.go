@@ -486,12 +486,12 @@ func TestArrivalsAreTheTripsArrivingFromElsewhere(t *testing.T) {
 }
 
 // TestArrivalsKeepOutWhatNoPassengerArrivesBy: the arrivals board's three
-// rules, each planted on one arriving call the fixtures hold, so each fails
-// this test when its rule is removed: a call whose drop off is refused is no
-// arrival; a trip that called nowhere else before (it starts here) is no
-// arrival; an estimated-timetable figure, which states a call's departure,
-// never makes an arrival live, though the departures board of the same call
-// takes it.
+// rules, each planted on one arriving call the fixtures hold, one plant at
+// a time in one copy, so each fails this test when its rule is removed: a
+// call whose drop off is refused is no arrival; a trip that called nowhere
+// else before (it starts here) is no arrival; an estimated-timetable
+// figure, which states a call's departure, never makes an arrival live,
+// though the departures board of the same call takes it.
 //
 // The boards are read for the call's station, as the API reads them: a
 // platform's id is no station (the board answers it not found before it
@@ -531,18 +531,11 @@ func TestArrivalsKeepOutWhatNoPassengerArrivesBy(t *testing.T) {
 		}
 		return transit.Departure{}, false
 	}
-	if _, ok := board(seeded(t), true, arr); !ok {
-		t.Fatalf("%s/%d is no arrival at %s before any plant", journey, order, arr)
-	}
-	refused, _ := private(t, fmt.Sprintf(`update public.stop_times set drop_off_type = 1 where %s = %d`, call, order))
-	if _, ok := board(refused, true, arr); ok {
-		t.Error("a call whose drop off is refused is an arrival")
-	}
-	starts, _ := private(t, fmt.Sprintf(`update public.stop_times set deleted_at = now() where %s < %d`, call, order))
-	if _, ok := board(starts, true, arr); ok {
-		t.Error("a trip that starts at the station is an arrival")
-	}
-	figured, _ := private(t,
+	// One copy holds the three plants, one after the other: the figure
+	// first, which keeps the call an arrival (so it is one before the other
+	// plants); then the refused drop off, undone before the trip is made to
+	// start here, so each of the two is alone when its board is read.
+	figured, cp := private(t,
 		`update control.feed_state set last_success_at = now() where ledger = 'feed' and key = 'delfi_sa_alpha'`,
 		fmt.Sprintf(`insert into public.delfi_siri_et_calls_latest (stop_ref, service_day, journey_ref, visit, source_feed, observed_at, line, aimed_dep, delay_s, recorded, cancelled, journey_cancelled)
 		 values (%s, %s, 'planted', 1, 'delfi_sa_alpha', now(), %s, '%s', 600, false, false, false)`,
@@ -551,6 +544,28 @@ func TestArrivalsKeepOutWhatNoPassengerArrivesBy(t *testing.T) {
 		t.Fatalf("the planted figure is not the departure's: %+v %v", d, ok)
 	}
 	if a, ok := board(figured, true, arr); !ok || a.Live || a.DelayMin != nil {
-		t.Errorf("an estimated-timetable figure makes the arrival live: %+v %v", a, ok)
+		t.Fatalf("%s/%d is no arrival at %s, or the estimated-timetable figure makes it live: %+v %v", journey, order, arr, a, ok)
+	}
+	ctx := bounded(t)
+	conn, err := cp.Owner(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(ctx) }()
+	plant := func(sql string) {
+		t.Helper()
+		if _, err := conn.Exec(ctx, sql); err != nil {
+			t.Fatalf("%s: %v", sql, err)
+		}
+	}
+	plant(fmt.Sprintf(`create temporary table drop_off as select drop_off_type from public.stop_times where %s = %d`, call, order))
+	plant(fmt.Sprintf(`update public.stop_times set drop_off_type = 1 where %s = %d`, call, order))
+	if _, ok := board(figured, true, arr); ok {
+		t.Error("a call whose drop off is refused is an arrival")
+	}
+	plant(fmt.Sprintf(`update public.stop_times set drop_off_type = (select drop_off_type from drop_off) where %s = %d`, call, order))
+	plant(fmt.Sprintf(`update public.stop_times set deleted_at = now() where %s < %d`, call, order))
+	if _, ok := board(figured, true, arr); ok {
+		t.Error("a trip that starts at the station is an arrival")
 	}
 }

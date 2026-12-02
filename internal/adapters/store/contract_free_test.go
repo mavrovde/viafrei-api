@@ -191,6 +191,10 @@ var rawAllowed = map[string][]string{
 	"budget.go": {"slotSQL"},
 	"store.go":  {`"select set_config('statement_timeout', $1, true)"`},
 	"named.go":  {"s.Name"},
+	// The explain of a named statement's own text (the plan statistics,
+	// #340): it plans the statement and runs nothing; a utility statement
+	// cannot be prepared.
+	"opsstats.go": {`"explain (verbose, generic_plan, format json) "+st.SQL`},
 }
 
 // rawCalls are the calls of Query, QueryRow, Exec and QueryFunc in files,

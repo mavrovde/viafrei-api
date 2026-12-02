@@ -210,7 +210,7 @@ func everyAnswer() *fakeFeatures {
 
 func featureScopes() auth.Principal {
 	p := principal("commercial")
-	p.Key.Plan.Scopes = []access.Scope{"places", "energy", "parking", "roads", "weather", "rules", "transit"}
+	p.Key.Plan.Scopes = []access.Scope{"places", "energy", "parking", "roads", "weather", "rules", "transit", access.ScopeOps}
 	return p
 }
 

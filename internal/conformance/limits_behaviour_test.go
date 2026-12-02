@@ -120,6 +120,11 @@ func meteringSettings(t *testing.T, c *config.Config) string {
 	return fmt.Sprintf("%+v", wire.MeteringSettings(c))
 }
 
+func opsSettings(t *testing.T, c *config.Config) string {
+	t.Helper()
+	return fmt.Sprintf("%+v", wire.OpsSettings(c))
+}
+
 // limitBehaviours are the behaviours of the rate, quota, tier, admission
 // and metering keys. Settings are compared through what the wire builds;
 // the packages' own tests prove each setting drives their behaviour.
@@ -160,6 +165,9 @@ func limitBehaviours() map[string]behaviour {
 		"metering.max_keys_buffered":         {"200", meteringSettings},
 		"metering.write_timeout":             {"500ms", meteringSettings},
 		"metering.retention_days":            {"90", authSettings},
+		"ops.sample_interval":                {"10s", opsSettings},
+		"ops.plan_refresh":                   {"1h", opsSettings},
+		"ops.max_window":                     {"2m", opsSettings},
 		"db.shared_budget.slots":             {"12", sharedBudget},
 		"db.shared_budget.lock_space":        {"42", sharedBudget},
 		"db.shared_budget.critical_reserved": {"0", sharedBudget},

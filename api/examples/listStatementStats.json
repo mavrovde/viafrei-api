@@ -1,0 +1,112 @@
+{
+  "title": "The plan statistics of the service's named statements over the last minute (illustrative figures)",
+  "request": "/v1/ops/statements?windowS=60",
+  "attribution": "No source data is returned: the figures are the service's own, read from the database's statement statistics for the service's role.",
+  "key": {
+    "useClass": "consumer",
+    "scopes": [
+      "ops"
+    ],
+    "sources": []
+  },
+  "status": 200,
+  "response": {
+    "data": {
+      "window": {
+        "from": "2026-03-29T23:59:00Z",
+        "to": "2026-03-30T00:00:00Z",
+        "seconds": 60
+      },
+      "statements": [
+        {
+          "name": "api_lookup_eva",
+          "queryId": "4411982374410958301",
+          "since": "2026-03-29T23:59:00Z",
+          "held": true,
+          "calls": 118,
+          "plans": 0,
+          "planMs": 0,
+          "execMs": 41.3,
+          "rows": 118,
+          "sharedBlocksRead": 2,
+          "tempBlocksRead": 0,
+          "tempBlocksWritten": 0,
+          "plan": [
+            {
+              "type": "Limit",
+              "relation": null
+            },
+            {
+              "type": "Index Scan",
+              "relation": "public.stops"
+            }
+          ],
+          "seqScans": [],
+          "explainError": null
+        },
+        {
+          "name": "api_lorry_rules",
+          "queryId": "-2093845712093847561",
+          "since": "2026-03-29T23:59:30Z",
+          "held": true,
+          "calls": 7,
+          "plans": 1,
+          "planMs": 0.82,
+          "execMs": 3.5,
+          "rows": 140,
+          "sharedBlocksRead": 0,
+          "tempBlocksRead": 0,
+          "tempBlocksWritten": 0,
+          "plan": [
+            {
+              "type": "Sort",
+              "relation": null
+            },
+            {
+              "type": "Seq Scan",
+              "relation": "public.lorry_rules"
+            }
+          ],
+          "seqScans": [
+            {
+              "relation": "public.lorry_rules",
+              "bytes": 106496,
+              "rows": 1312
+            }
+          ],
+          "explainError": null
+        },
+        {
+          "name": "api_schema_facts",
+          "queryId": "7310428117254413312",
+          "since": "2026-03-29T23:59:00Z",
+          "held": false,
+          "calls": 0,
+          "plans": 0,
+          "planMs": 0,
+          "execMs": 0,
+          "rows": 0,
+          "sharedBlocksRead": 0,
+          "tempBlocksRead": 0,
+          "tempBlocksWritten": 0,
+          "plan": [
+            {
+              "type": "Result",
+              "relation": null
+            }
+          ],
+          "seqScans": [],
+          "explainError": null
+        }
+      ]
+    },
+    "meta": {
+      "requestId": "example-request-0001",
+      "generatedAt": "2026-03-30T00:00:00Z",
+      "language": "en"
+    },
+    "links": {
+      "self": "https://api.viafrei.de/v1/ops/statements"
+    }
+  }
+}

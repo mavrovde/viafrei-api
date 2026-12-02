@@ -320,3 +320,53 @@ All keys named here are documented, with defaults and bounds, in
 [configuration.md](configuration.md). The conformance test
 `TestEveryKeyChangesBehaviour` proves that each key changes what the service
 does.
+
+## Per-statement plan statistics
+
+`GET /v1/ops/statements` (scope `ops`) answers, for every named statement
+the service runs on its database, the executions, plannings, planning and
+execution time, rows, blocks read and temporary blocks over a window of up
+to `ops.max_window`, and the nodes of its generic plan with the relations
+it scans in full, each with its size on disk and the planner's estimate
+of its rows (`pg_class.reltuples`; null while the relation was never
+analysed), so a gate can judge a full scan by the table's rows.
+
+- **Mapping a name to the statistics.** The database's statement
+  statistics (`pg_stat_statements`) know a statement by its query
+  identifier, not its name. The service explains each named statement's
+  text, `EXPLAIN (VERBOSE, GENERIC_PLAN, FORMAT JSON)`, which plans it with
+  its parameters unknown, as a prepared statement's generic plan is, runs
+  nothing, and states the query identifier the statistics keep the
+  prepared statement's executions under. No query text is matched.
+- **Read from memory.** The counters of the service's own role in its own
+  database, top-level executions only, are sampled every
+  `ops.sample_interval`, and the statements explained every
+  `ops.plan_refresh`; a call reads the samples held, so it costs the
+  database nothing. A window is the difference of two samples; a counter
+  that fell (the statistics evicted and re-created the entry) counts
+  wholly in the window. `held: false` is a statement the statistics hold
+  no entry for. A statement whose plan was explained anew to another query
+  identifier inside the window counts from the first sample that asked for
+  the new identifier (its `since`), never from a sample that did not ask
+  for it, so its lifetime counts never pass for the window's.
+- **Of each twin, the one served.** Of a statement and the twin a newer
+  viafrei-database release serves faster, only the one the schema's facts
+  pick is listed and explained.
+- **What the database must grant.** The service's role reads the
+  statistics through `pg_stat_statements(boolean)`, which the database
+  grants it; the library is preloaded with `track_planning` on. Until the
+  grant is there, keep `ops.sample_interval` at 0: the operation answers
+  `feature-disabled`.
+- **What the explains cost the statistics.** Each explain is a utility
+  statement, so with `pg_stat_statements.track_utility` on, every named
+  statement the service lists adds one entry of its own to the statistics
+  (about 180 today, one per listed statement), each re-counted once per
+  `ops.plan_refresh`. Size `pg_stat_statements.max` with them in: an entry
+  evicted for want of room is a statement whose counters restart.
+- **Every planning is counted.** `plans` counts each planning the
+  statistics record: a prepared statement's first five runs on a
+  connection are planned with their values (custom plans) before the plan
+  cache weighs its generic plan, so a window that holds a connection's
+  warm-up counts them. A check that a statement reuses its cached plan
+  reads a window that starts after warm-up; after it, `plans` above zero
+  for a statement that ran is a re-planning.

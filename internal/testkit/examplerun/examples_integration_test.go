@@ -33,6 +33,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/auth"
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/app/health"
+	"github.com/mavrovde/viafrei-api/internal/app/opsstats"
 	"github.com/mavrovde/viafrei-api/internal/buildinfo"
 	"github.com/mavrovde/viafrei-api/internal/dbcontract"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
@@ -210,6 +211,28 @@ func principal(k *api.Key) auth.Principal {
 	return auth.Principal{Key: rec}
 }
 
+// exampleStatements are the plan statistics of the example: fixed figures,
+// as the statement statistics of the database vary with every run (the
+// operation reads them from memory, not from the fixtures).
+type exampleStatements struct{}
+
+func (exampleStatements) Window(time.Duration) (opsstats.Report, error) {
+	lorryRules := int64(1312)
+	return opsstats.Report{
+		From: now.Add(-time.Minute), To: now,
+		Rows: []opsstats.Row{
+			{Name: "api_lookup_eva", Held: true, Since: now.Add(-time.Minute), Plan: &opsstats.Plan{QueryID: 4411982374410958301, Nodes: []opsstats.Node{
+				{Type: "Limit"}, {Type: "Index Scan", Relation: "public.stops"}}},
+				Delta: opsstats.Counters{Calls: 118, PlanMs: 0, ExecMs: 41.3, Rows: 118, SharedBlocksRead: 2}},
+			{Name: "api_lorry_rules", Held: true, Since: now.Add(-30 * time.Second), Plan: &opsstats.Plan{QueryID: -2093845712093847561, Nodes: []opsstats.Node{
+				{Type: "Sort"}, {Type: opsstats.SeqScan, Relation: "public.lorry_rules"}}},
+				Delta: opsstats.Counters{Calls: 7, Plans: 1, PlanMs: 0.82, ExecMs: 3.5, Rows: 140}},
+			{Name: "api_schema_facts", Since: now.Add(-time.Minute), Plan: &opsstats.Plan{QueryID: 7310428117254413312, Nodes: []opsstats.Node{{Type: "Result"}}}},
+		},
+		RelationSizes: map[string]opsstats.Size{"public.lorry_rules": {Bytes: 106496, Rows: &lorryRules}},
+	}, nil
+}
+
 // ask answers one example through the real handler, use cases and store.
 func ask(t *testing.T, cfg *config.Config, st *store.Store, e api.Example) (int, []byte) {
 	t.Helper()
@@ -228,7 +251,7 @@ func ask(t *testing.T, cfg *config.Config, st *store.Store, e api.Example) (int,
 		Config: cfg, Build: build, ContractVersion: dbcontract.ContractVersion, Now: clock,
 		Readiness: health.NewChecker(st, expected, cfg.Health.ReadyTimeout),
 		Auth:      keyAuth{principal(e.Key)}, Sources: st,
-		Features: svc,
+		Features: svc, Statements: exampleStatements{},
 	})
 	if err != nil {
 		t.Fatal(err)

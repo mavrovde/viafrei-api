@@ -37,6 +37,7 @@ getWatch	near
 getFuelStation	lookup
 getChargingSite	lookup
 getPressure	lookup
+listStatementStats	lookup
 getNationalSummary	composed
 listAffectedStations	composed
 getPlacesCoverage	composed

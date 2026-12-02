@@ -8122,6 +8122,33 @@
         ],
         "type": "object"
       },
+      "PlanNode": {
+        "additionalProperties": false,
+        "properties": {
+          "relation": {
+            "description": "The schema-qualified relation a scan node reads; null for any other node.",
+            "examples": [
+              "public.stops"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": {
+            "description": "The node's type, as the database names it.",
+            "examples": [
+              "Index Scan"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "relation"
+        ],
+        "type": "object"
+      },
       "PlatformAccess": {
         "additionalProperties": false,
         "properties": {
@@ -10141,6 +10168,40 @@
         ],
         "type": "object"
       },
+      "SeqScan": {
+        "additionalProperties": false,
+        "properties": {
+          "bytes": {
+            "description": "Its size on disk at the last explain; null when unknown.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "relation": {
+            "description": "The schema-qualified relation scanned in full.",
+            "examples": [
+              "public.stops"
+            ],
+            "type": "string"
+          },
+          "rows": {
+            "description": "Its rows as the planner estimates them (pg_class.reltuples) at the last explain; null when unknown: the relation was never analysed, or it is gone.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "relation",
+          "bytes",
+          "rows"
+        ],
+        "type": "object"
+      },
       "SharingData": {
         "additionalProperties": false,
         "properties": {
@@ -11124,6 +11185,182 @@
           "data",
           "meta",
           "links"
+        ],
+        "type": "object"
+      },
+      "StatementRow": {
+        "additionalProperties": false,
+        "properties": {
+          "calls": {
+            "description": "Executions in the window, top level only.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "execMs": {
+            "description": "Execution time in the window, in milliseconds.",
+            "format": "double",
+            "type": "number"
+          },
+          "explainError": {
+            "description": "Why its last explain failed; null when it did not.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "held": {
+            "description": "Whether the database held statistics for the statement at the window's end; false: it never ran since they were reset, or its entry was evicted.",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "The statement's stable name.",
+            "examples": [
+              "api_stop_board"
+            ],
+            "type": "string"
+          },
+          "plan": {
+            "description": "The nodes of its generic plan, in the plan's order; empty while never explained.",
+            "items": {
+              "$ref": "#/components/schemas/PlanNode"
+            },
+            "type": "array"
+          },
+          "planMs": {
+            "description": "Planning time in the window, in milliseconds.",
+            "format": "double",
+            "type": "number"
+          },
+          "plans": {
+            "description": "Times it was planned in the window, every planning counted: a prepared statement's first five runs on a connection are planned with their values (custom plans) before the plan cache weighs its generic plan, so a window that holds them counts them; a statement that then reuses its cached plan is not planned again. A gate on re-planning reads the window after warm-up.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "queryId": {
+            "description": "The query identifier the database keeps its statistics under, in decimal; null while the statement was never explained.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rows": {
+            "description": "Rows answered in the window.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "seqScans": {
+            "description": "The relations its generic plan scans in full, in the plan's order.",
+            "items": {
+              "$ref": "#/components/schemas/SeqScan"
+            },
+            "type": "array"
+          },
+          "sharedBlocksRead": {
+            "description": "Shared blocks read from outside the buffer cache in the window.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "since": {
+            "description": "The sample this statement's figures are taken from: window.from, or a later sample when its query identifier was first sampled inside the window (its plan was explained anew to another identifier); null when only the newest sample asked for it, and then its figures are zero.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tempBlocksRead": {
+            "description": "Temporary blocks read in the window.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "tempBlocksWritten": {
+            "description": "Temporary blocks written in the window.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "queryId",
+          "since",
+          "held",
+          "calls",
+          "plans",
+          "planMs",
+          "execMs",
+          "rows",
+          "sharedBlocksRead",
+          "tempBlocksRead",
+          "tempBlocksWritten",
+          "plan",
+          "seqScans",
+          "explainError"
+        ],
+        "type": "object"
+      },
+      "StatementStatsData": {
+        "additionalProperties": false,
+        "properties": {
+          "statements": {
+            "description": "Every named statement of the service, by name.",
+            "items": {
+              "$ref": "#/components/schemas/StatementRow"
+            },
+            "type": "array"
+          },
+          "window": {
+            "$ref": "#/components/schemas/StatementWindow"
+          }
+        },
+        "required": [
+          "window",
+          "statements"
+        ],
+        "type": "object"
+      },
+      "StatementStatsEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/StatementStatsData"
+          },
+          "links": {
+            "$ref": "#/components/schemas/Links"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ResponseMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta",
+          "links"
+        ],
+        "type": "object"
+      },
+      "StatementWindow": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "description": "The window's start: the sample its deltas are taken from.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "seconds": {
+            "description": "Its length in whole seconds.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "to": {
+            "description": "The window's end: the newest sample.",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "seconds"
         ],
         "type": "object"
       },
@@ -19168,6 +19405,310 @@
         "x-example-request": "/v1/nearby?at=47.6098,7.8972\u0026categories=groceries,health,food",
         "x-mcp-counterpart": "nearby search",
         "x-required-scope": "places"
+      }
+    },
+    "/v1/ops/statements": {
+      "get": {
+        "description": "For every named statement of the service: its executions, plannings, planning and execution time, rows, blocks read and temporary blocks over a window of up to ops.max_window (300 s at most), from the statement statistics the database keeps for the service's own role (top-level executions), and the nodes of its generic plan with the relations it scans in full. Answered from memory: the statistics are sampled every ops.sample_interval and the plans explained every ops.plan_refresh, so a call costs the database nothing. Holds no source data. Needs the ops scope.",
+        "operationId": "listStatementStats",
+        "parameters": [
+          {
+            "description": "The window in seconds, ending at the newest sample, held to ops.max_window (300 s at most): the answer covers the newest sampled window of at least this length, or the longest one held (window.from and window.to say which).",
+            "explode": false,
+            "in": "query",
+            "name": "windowS",
+            "schema": {
+              "default": 60,
+              "description": "The window in seconds, ending at the newest sample, held to ops.max_window (300 s at most): the answer covers the newest sampled window of at least this length, or the longest one held (window.from and window.to say which).",
+              "format": "int64",
+              "maximum": 300,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "example": "en",
+            "in": "query",
+            "name": "lang",
+            "schema": {
+              "enum": [
+                "de",
+                "en"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "example": {
+                    "summary": "The plan statistics of the service's named statements over the last minute (illustrative figures)",
+                    "value": {
+                      "data": {
+                        "window": {
+                          "from": "2026-03-29T23:59:00Z",
+                          "to": "2026-03-30T00:00:00Z",
+                          "seconds": 60
+                        },
+                        "statements": [
+                          {
+                            "name": "api_lookup_eva",
+                            "queryId": "4411982374410958301",
+                            "since": "2026-03-29T23:59:00Z",
+                            "held": true,
+                            "calls": 118,
+                            "plans": 0,
+                            "planMs": 0,
+                            "execMs": 41.3,
+                            "rows": 118,
+                            "sharedBlocksRead": 2,
+                            "tempBlocksRead": 0,
+                            "tempBlocksWritten": 0,
+                            "plan": [
+                              {
+                                "type": "Limit",
+                                "relation": null
+                              },
+                              {
+                                "type": "Index Scan",
+                                "relation": "public.stops"
+                              }
+                            ],
+                            "seqScans": [],
+                            "explainError": null
+                          },
+                          {
+                            "name": "api_lorry_rules",
+                            "queryId": "-2093845712093847561",
+                            "since": "2026-03-29T23:59:30Z",
+                            "held": true,
+                            "calls": 7,
+                            "plans": 1,
+                            "planMs": 0.82,
+                            "execMs": 3.5,
+                            "rows": 140,
+                            "sharedBlocksRead": 0,
+                            "tempBlocksRead": 0,
+                            "tempBlocksWritten": 0,
+                            "plan": [
+                              {
+                                "type": "Sort",
+                                "relation": null
+                              },
+                              {
+                                "type": "Seq Scan",
+                                "relation": "public.lorry_rules"
+                              }
+                            ],
+                            "seqScans": [
+                              {
+                                "relation": "public.lorry_rules",
+                                "bytes": 106496,
+                                "rows": 1312
+                              }
+                            ],
+                            "explainError": null
+                          },
+                          {
+                            "name": "api_schema_facts",
+                            "queryId": "7310428117254413312",
+                            "since": "2026-03-29T23:59:00Z",
+                            "held": false,
+                            "calls": 0,
+                            "plans": 0,
+                            "planMs": 0,
+                            "execMs": 0,
+                            "rows": 0,
+                            "sharedBlocksRead": 0,
+                            "tempBlocksRead": 0,
+                            "tempBlocksWritten": 0,
+                            "plan": [
+                              {
+                                "type": "Result",
+                                "relation": null
+                              }
+                            ],
+                            "seqScans": [],
+                            "explainError": null
+                          }
+                        ]
+                      },
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "en"
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/ops/statements"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/StatementStatsEnvelope"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No key, or a key that is invalid, expired or revoked.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The key's plan lacks the operation's scope (scope-denied), or no source family that could answer is permitted to it (source-not-permitted, or terms-not-accepted when only the acceptance of terms is missing).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The operation is switched off on this instance (feature-disabled).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Refused by the key's rate (rate-limited), its quota (quota-exceeded) or the admission under load (overloaded; 503 when admission.shed_status says so).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "description": "Whole seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Storage did not answer in time (deadline-exhausted) or is unavailable (upstream-unavailable), or the admission refused the request under load (overloaded, when admission.shed_status is 503); retryable, with Retry-After. While storage cannot answer, a stored answer of the same request read no longer than the stale allowance of its domain (cache.stale_if_error) ago is sent instead, as a 200 with the served_stale warning and its Age.",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerKey": []
+          },
+          {
+            "headerKey": []
+          }
+        ],
+        "summary": "Per-statement plan statistics of the service's own statements",
+        "tags": [
+          "ops"
+        ],
+        "x-attribution": "No source data is returned: the figures are the service's own, read from the database's statement statistics for the service's role.",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "curl",
+            "source": "curl -sS \"https://api.viafrei.de/v1/ops/statements?windowS=60\" \\\n  -H \"Authorization: Bearer $VIAFREI_API_KEY\""
+          }
+        ],
+        "x-example-request": "/v1/ops/statements?windowS=60",
+        "x-required-scope": "ops"
       }
     },
     "/v1/parking-bays": {
@@ -29405,6 +29946,10 @@
     {
       "description": "On-demand refreshes of live sources, for ViaFrei's own callers.",
       "name": "live"
+    },
+    {
+      "description": "The service's own operational figures, for its operators.",
+      "name": "ops"
     }
   ]
 }

@@ -38,6 +38,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/app/health"
 	"github.com/mavrovde/viafrei-api/internal/app/metering"
+	"github.com/mavrovde/viafrei-api/internal/app/opsstats"
 	"github.com/mavrovde/viafrei-api/internal/app/ratelimit"
 	"github.com/mavrovde/viafrei-api/internal/buildinfo"
 	"github.com/mavrovde/viafrei-api/internal/dbcontract"
@@ -120,6 +121,10 @@ func serve(environ []string, stderr io.Writer) int {
 	go versions.Keep(ctx)
 	go st.KeepRoads(ctx)
 	go st.KeepFeeding(ctx)
+	// The per-statement plan statistics: switched off (feature-disabled)
+	// while ops.sample_interval is 0, so Run returns at once.
+	statements := opsstats.New(wire.OpsSettings(cfg), st, nil, log)
+	go statements.Run(ctx)
 	addresses := ratelimit.NewIPLimiter(wire.AddressSettings(cfg), nil)
 	go addresses.Run(ctx)
 	at := wire.AnswerClock(cfg, log)
@@ -134,9 +139,10 @@ func serve(environ []string, stderr io.Writer) int {
 		Sources:         st,
 		Features: features.New(features.Repositories{Register: st, Charging: st, ChargingPlaces: st, Parking: st, Places: st, Resolver: st, Roads: st, Weather: st, Rules: st, Transit: st, Fuel: st, Hydrogen: st, Speed: st, Sharing: st, Addresses: st, Pois: st, Locations: st, Disruptions: st, Nearby: st, Lorry: st, Catalogue: st, National: st, Affected: st, Coverage: st, States: st, TrainBoards: st, Bays: st},
 			wire.FeatureSettings(cfg), at),
-		At:        at,
-		Addresses: addresses,
-		Versions:  versions,
+		At:         at,
+		Addresses:  addresses,
+		Versions:   versions,
+		Statements: statements,
 	}
 
 	if cfg.Access.URL.IsSet() {

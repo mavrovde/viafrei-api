@@ -268,6 +268,8 @@ var noPlatformRead = map[string]string{
 	"api_feeding_holdings":          "the families' holdings viafrei-database 0.9.0 keeps (#169), absent from the parity database; its rows are asserted equal to api_feeding's on a copy that keeps them (TestTheHoldingsCreditAsTheRowsDo)",
 	"api_area_punctuality_previous": "the frozen view holds an area's current 30 minutes only, not the window before (#222 item 1); its rows are asserted on their own (TestAnAreasTripDelaysAreReadUnderThePublishedFamily: 3 observed, 1 late) and were read on prod against an independent count",
 	"api_parking_road_scope":        "the platform counts no road's parking scope; the count is the API's own (#319), its rows asserted equal to the road list's own over every page (TestARoadsParkingScopeCountsWhatTheListKeeps)",
+	"api_ops_statement_counters":    "the API's own read of the statement statistics of its own statements (#340); it answers no question, its rows are asserted equal to the statistics' own (TestTheStatementStatisticsAreTheDatabases)",
+	"api_ops_relation_sizes":        "the API's own read of the size of the relations its plans scan (#340); it answers no question, its rows are asserted on their own (TestTheStatementStatisticsAreTheDatabases)",
 	"api_location_land_area":        "the platform judges the Land and abroad from gazetteer points and an address scan; the Land areas' read is the API's own (#299), its rows asserted on their own (TestTheLandAndAbroadAreReadFromTheLandAreas)",
 }
 

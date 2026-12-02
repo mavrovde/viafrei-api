@@ -44,6 +44,9 @@ func TestAddressAndMeteringSettings(t *testing.T) {
 	if m.FlushInterval != cfg.Metering.FlushInterval || m.WriteTimeout != cfg.Metering.WriteTimeout || m.MaxCounters != cfg.Metering.MaxKeysBuffered {
 		t.Fatalf("metering: %+v", m)
 	}
+	if o := wire.OpsSettings(cfg); o.SampleInterval != cfg.Ops.SampleInterval || o.PlanRefresh != cfg.Ops.PlanRefresh || o.MaxWindow != cfg.Ops.MaxWindow {
+		t.Fatalf("ops: %+v", o)
+	}
 	if got := wire.AuthSettings(cfg).UsageRetentionDays; got != 400 {
 		t.Fatalf("usage retention %v", got)
 	}

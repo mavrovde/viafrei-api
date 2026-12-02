@@ -126,8 +126,11 @@ func Start(ctx context.Context) (*DB, error) {
 
 // throwaway are the server settings of a test container, whose data is
 // thrown away with it: no flush to disk is waited for or protected against a
-// torn page. Never a setting of any other database.
-var throwaway = []string{"-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off", "-c", maxLocks}
+// torn page. Never a setting of any other database. The statement
+// statistics are loaded with their planning times, as production runs
+// them, so the per-statement plan statistics (#340) read the real thing.
+var throwaway = []string{"-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off", "-c", maxLocks,
+	"-c", "shared_preload_libraries=pg_stat_statements", "-c", "pg_stat_statements.track_planning=on"}
 
 // dataDir is where the image keeps its data: in memory (tmpfs) in a test
 // container.

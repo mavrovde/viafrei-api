@@ -105,7 +105,9 @@ func check(name string, op operation) []string {
 		add("no example answer on a 2xx response")
 		return out
 	}
-	if op.Scope != nil {
+	// The ops operations answer the service's own figures, no source data:
+	// no attribution to carry.
+	if op.Scope != nil && *op.Scope != "ops" {
 		for _, a := range answers {
 			if problem := attributionProblem(a); problem != "" {
 				add("the example answer of a data operation (%s) %s", scope, problem)

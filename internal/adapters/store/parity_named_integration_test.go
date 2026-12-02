@@ -409,9 +409,17 @@ func TestFacilitiesAnswerAsTheirView(t *testing.T) {
 }
 
 // TestEveryStationShapeAnswersAsTheView: a station search of each shape,
-// from fixture stations, read beside the view statement (the parity hook).
+// from fixture stations, read beside the view statement (the parity hook),
+// on a private copy without the stored fold's index (droppedFold): the
+// pinned viafrei-database carries the stored fold, so only there does the
+// store take the statements that work each stop's fold out, the reads of
+// a database before it.
 func TestEveryStationShapeAnswersAsTheView(t *testing.T) {
-	everyStationShape(t, seeded(t))
+	st, _ := private(t, droppedFold)
+	everyStationShape(t, st)
+	if store.StopsFolded(st) {
+		t.Fatal("the stored fold taken without its index")
+	}
 }
 
 // TestEveryStationShapeAnswersAsTheViewOverTheStoredFold (mcp #210, #211,

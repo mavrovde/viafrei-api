@@ -29,6 +29,26 @@ func policeJam(id, lon, payload string) string {
 	    st_setsrid(st_makepoint(` + lon + `, 52.51767), 4326), now() - interval '1 hour', null, 'nms_events', now(), now(), now(), now())`
 }
 
+// nowJamsSeed are the police and road operator jams TestNowReadsTheJamsAroundTheCities plants.
+var nowJamsSeed = []string{
+	`insert into public.feed_catalog (feed_key, provider, display_name, licence_id, cadence_s)
+	 select 'nms_events', 'p', 'nms_events', (select licence_id from public.feed_catalog limit 1), 300
+	 on conflict (feed_key) do update set cadence_s = 300, closed_at = null`,
+	`insert into control.feed_state (ledger, key, last_success_at, last_changed_at, updated_at) values ('feed', 'nms_events', now(), now(), now())
+	 on conflict (ledger, key) do update set last_success_at = excluded.last_success_at`,
+	`insert into public.gazetteer_places (kind, name, name_norm, source_id, external_id, admin_code, geom)
+	 values ('city', 'Testberlin', 'testberlin', 'bkg_gvisys', 'p-11000000', '11000000', vf_test.point(null))`,
+	policeJam("j1", "13.41", jamPayload("queuingTraffic", "active", "A100 Stadtring Richtung Wedding, 2 km Stau")),
+	policeJam("j2", "13.42", jamPayload("queuingTraffic", "suspended", "A100 Stau")),
+	policeJam("j3", "13.43", jamPayload("queuingTraffic", "active", "A100 Verkehr wieder frei")),
+	policeJam("j4", "14.2", jamPayload("queuingTraffic", "active", "A10 Stau")),
+	`insert into public.autobahn_events (observed_at, road, kind, ext_id, title, subtitle, geom, source, abnormal_traffic_type, delay_s)
+	 values (now() - interval '1 minute', 'A100', 'warning', 'w1', 'A100 | Dreieck Funkturm - Kaiserdamm', 'Nord -> Süd',
+	         st_setsrid(st_makepoint(13.3, 52.51), 4326)::geography, 'autobahn', 'QUEUING_TRAFFIC', 600),
+	        (now() - interval '1 minute', 'A100', 'closure', 'c1', 'A100 | Kaiserdamm', 'Nord -> Süd',
+	         st_setsrid(st_makepoint(13.31, 52.51), 4326)::geography, 'autobahn', null, null)`,
+}
+
 // TestNowReadsTheJamsAroundTheCities: the relay checked now answers as
 // current; its active jam within the radius counts under Berlin with its
 // words, a jam not active, an all-clear in its own words and one farther
@@ -36,23 +56,7 @@ func policeJam(id, lon, payload string) string {
 // by its gazetteer place. The road operator's jam warning of the newest
 // sweep counts under Berlin, a closure does not.
 func TestNowReadsTheJamsAroundTheCities(t *testing.T) {
-	st, _ := private(t,
-		`insert into public.feed_catalog (feed_key, provider, display_name, licence_id, cadence_s)
-		 select 'nms_events', 'p', 'nms_events', (select licence_id from public.feed_catalog limit 1), 300
-		 on conflict (feed_key) do update set cadence_s = 300, closed_at = null`,
-		`insert into control.feed_state (ledger, key, last_success_at, last_changed_at, updated_at) values ('feed', 'nms_events', now(), now(), now())
-		 on conflict (ledger, key) do update set last_success_at = excluded.last_success_at`,
-		`insert into public.gazetteer_places (kind, name, name_norm, source_id, external_id, admin_code, geom)
-		 values ('city', 'Testberlin', 'testberlin', 'bkg_gvisys', 'p-11000000', '11000000', vf_test.point(null))`,
-		policeJam("j1", "13.41", jamPayload("queuingTraffic", "active", "A100 Stadtring Richtung Wedding, 2 km Stau")),
-		policeJam("j2", "13.42", jamPayload("queuingTraffic", "suspended", "A100 Stau")),
-		policeJam("j3", "13.43", jamPayload("queuingTraffic", "active", "A100 Verkehr wieder frei")),
-		policeJam("j4", "14.2", jamPayload("queuingTraffic", "active", "A10 Stau")),
-		`insert into public.autobahn_events (observed_at, road, kind, ext_id, title, subtitle, geom, source, abnormal_traffic_type, delay_s)
-		 values (now() - interval '1 minute', 'A100', 'warning', 'w1', 'A100 | Dreieck Funkturm - Kaiserdamm', 'Nord -> Süd',
-		         st_setsrid(st_makepoint(13.3, 52.51), 4326)::geography, 'autobahn', 'QUEUING_TRAFFIC', 600),
-		        (now() - interval '1 minute', 'A100', 'closure', 'c1', 'A100 | Kaiserdamm', 'Nord -> Süd',
-		         st_setsrid(st_makepoint(13.31, 52.51), 4326)::geography, 'autobahn', null, null)`)
+	st, _ := private(t, nowJamsSeed...)
 	ctx := access.WithAudience(bounded(t), access.AudienceOwn)
 	rows, err := st.NowJamsPolice(ctx, []string{"nms_events"}, []string{"bkg_gvisys"}, time.Now())
 	if err != nil {

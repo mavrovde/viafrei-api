@@ -86,7 +86,7 @@ with cur as (
 // beside them. A city without one is one row without a warning.
 //
 //nolint:misspell // materialized is the SQL keyword
-var nowJamsAutobahn = named("api_now_jams_autobahn", `
+var nowJamsAutobahn = namedOpaque("api_now_jams_autobahn", `
 select c.ord::int as city, j.feed_key, j.road, j.ext_id, j.title, j.subtitle, j.abnormal_traffic_type, j.delay_s, j.lat::float8, j.lon::float8, j.distance_m, j.start_ts, j.total_rows
     from unnest($1::float8[], $2::float8[]) with ordinality as c(lon, lat, ord)
     left join lateral (
@@ -180,7 +180,7 @@ select c.ord::int as city, j.feed_key, j.road, j.ext_id, j.title, j.subtitle, j.
   order by m.distance_m, m.delay_s desc nulls last, m.ext_id
   limit $4::int
     ) j on true
-   order by c.ord, j.distance_m, j.delay_s desc nulls last, j.ext_id`, "float8[]", "float8[]", "float8", "int", "text[]", "timestamptz", "int")
+   order by c.ord, j.distance_m, j.delay_s desc nulls last, j.ext_id`, "double precision[]", "double precision[]", "double precision", "integer", "text[]", "timestamp with time zone", "integer")
 
 func jamPoints() (lons, lats []float64, ags []string) {
 	for _, c := range now.JamCities {

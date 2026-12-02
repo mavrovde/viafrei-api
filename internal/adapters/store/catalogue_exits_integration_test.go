@@ -52,6 +52,34 @@ func exitPark(id, family, name, lon string) string {
 	 st_setsrid(st_makepoint(` + lon + `, 47.501), 4326), '` + family + `', now(), now())`
 }
 
+// exitsSeed are the junctions, reports and parking TestExitsAreListedByTheirLastSeenDay plants, read at exitNow.
+var exitsSeed = []string{
+	`insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, junction_no, name, geom) values ` +
+		strings.Join([]string{
+			exitJunction("980001", "'1'", "Weil am Rhein", "7.60"), exitJunction("980002", "'2'", "Lörrach-Süd", "7.70"),
+			exitJunction("980003", "'3'", "Rheinfelden", "7.80"), exitJunction("980004", "'4'", "Schwörstadt", "7.90"),
+			exitJunction("980005", "'5'", "Bad Säckingen", "8.00"), exitJunction("980006", "'6'", "Murg", "8.10"),
+			exitJunction("980007", "null", "", "8.20"),
+			exitPoint("A98", "1", "980008", "'8'", "Hochrhein", "8.30"), exitPoint("A99", "1", "990008", "'9'", "Hochrhein", "8.301"),
+		}, ", "),
+	// a begun closure at the crossing's A99 point
+	exitEventOn("A99", "1 minute", "closure", "y8", "8.302", "false"),
+	// a city's park and ride near 4, a bicycle park near 6
+	exitPark("980004", "vrr_park_ride", "P+R Schwörstadt", "7.902"),
+	exitPark("980006", "vrr_park_ride", "Fahrradparkhaus Murg", "8.102"),
+	// today: a begun closure at 1, a site announced for later at 4, a jam at 6
+	exitEvent("1 minute", "closure", "x1", "7.601", "false"),
+	exitEvent("1 minute", "roadworks", "x4", "7.901", "true"),
+	exitEvent("1 minute", "warning", "x6", "8.101", "false"),
+	// yesterday's closing reading: roadworks at 2
+	exitEvent("-1 minute", "roadworks", "x2", "7.701", "false"),
+	// the day before yesterday's: roadworks at 5
+	exitEvent("-1 day -1 minute", "roadworks", "x5", "8.001", "false"),
+	`insert into public.parking_facilities (id, source_feed, external_id, kind, name, road, geom, attribution_id, first_seen_at, updated_at)
+	 overriding system value values (980003, 'autobahn', 'p-980003', 'truck', 'Rastplatz Rheinfelden', 'A98',
+	 st_setsrid(st_makepoint(7.801, 47.5), 4326), 'autobahn', now(), now())`,
+}
+
 // TestExitsAreListedByTheirLastSeenDay: on one motorway, a junction with a
 // begun closure in today's reading, one with a roadworks site seen only in
 // yesterday's closing reading, one with a lorry park filed under the
@@ -67,31 +95,7 @@ func exitPark(id, family, name, lon string) string {
 // own audience; the location-code list under a withhold rule lists
 // nothing for anyone.
 func TestExitsAreListedByTheirLastSeenDay(t *testing.T) {
-	st, cp := private(t,
-		`insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, junction_no, name, geom) values `+
-			strings.Join([]string{
-				exitJunction("980001", "'1'", "Weil am Rhein", "7.60"), exitJunction("980002", "'2'", "Lörrach-Süd", "7.70"),
-				exitJunction("980003", "'3'", "Rheinfelden", "7.80"), exitJunction("980004", "'4'", "Schwörstadt", "7.90"),
-				exitJunction("980005", "'5'", "Bad Säckingen", "8.00"), exitJunction("980006", "'6'", "Murg", "8.10"),
-				exitJunction("980007", "null", "", "8.20"),
-				exitPoint("A98", "1", "980008", "'8'", "Hochrhein", "8.30"), exitPoint("A99", "1", "990008", "'9'", "Hochrhein", "8.301"),
-			}, ", "),
-		// a begun closure at the crossing's A99 point
-		exitEventOn("A99", "1 minute", "closure", "y8", "8.302", "false"),
-		// a city's park and ride near 4, a bicycle park near 6
-		exitPark("980004", "vrr_park_ride", "P+R Schwörstadt", "7.902"),
-		exitPark("980006", "vrr_park_ride", "Fahrradparkhaus Murg", "8.102"),
-		// today: a begun closure at 1, a site announced for later at 4, a jam at 6
-		exitEvent("1 minute", "closure", "x1", "7.601", "false"),
-		exitEvent("1 minute", "roadworks", "x4", "7.901", "true"),
-		exitEvent("1 minute", "warning", "x6", "8.101", "false"),
-		// yesterday's closing reading: roadworks at 2
-		exitEvent("-1 minute", "roadworks", "x2", "7.701", "false"),
-		// the day before yesterday's: roadworks at 5
-		exitEvent("-1 day -1 minute", "roadworks", "x5", "8.001", "false"),
-		`insert into public.parking_facilities (id, source_feed, external_id, kind, name, road, geom, attribution_id, first_seen_at, updated_at)
-		 overriding system value values (980003, 'autobahn', 'p-980003', 'truck', 'Rastplatz Rheinfelden', 'A98',
-		 st_setsrid(st_makepoint(7.801, 47.5), 4326), 'autobahn', now(), now())`)
+	st, cp := private(t, exitsSeed...)
 	ctx := access.WithAudience(bounded(t), access.AudienceOwn)
 	read := func(q catalogue.Query, families ...string) catalogue.Page {
 		t.Helper()

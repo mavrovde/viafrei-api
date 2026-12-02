@@ -19,6 +19,26 @@ func reportEvent(ago, kind, id, lon string) string {
 	         st_setsrid(st_makepoint(` + lon + `, 47.6), 4326)::geography, 'autobahn')`
 }
 
+// nowReportsSeed are the reports and junctions TestNowReadsTheReportsInForce plants.
+var nowReportsSeed = []string{
+	reportEvent("1 minute", "closure", "r1", "9.001"),
+	reportEvent("2 minutes", "roadworks", "r2", "9.101"),
+	reportEvent("2 hours", "closure", "r3", "9.201"),
+	// an item of the newest sweep whose stated start is an hour ahead,
+	// with no description to bound its validity: only its start keeps it out
+	`insert into public.autobahn_events (observed_at, road, kind, ext_id, title, subtitle, geom, source, raw)
+	 values (now() - interval '1 minute', 'A97', 'roadworks', 'r4', 'A97 | AS Drei - AS Vier', 'Nord -> Süd',
+	         st_setsrid(st_makepoint(9.301, 47.6), 4326)::geography, 'autobahn',
+	         jsonb_build_object('startTimestamp', to_char((now() + interval '1 hour') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')))`,
+	`insert into public.gazetteer_places (kind, name, name_norm, source_id, external_id, road, geom) values
+	   ('junction', 'AS Eins', 'as eins', 'autobahn', 'j-970001', 'A97', st_setsrid(st_makepoint(9.0, 47.6), 4326)::geography),
+	   ('junction', 'AS Fremd', 'as fremd', 'autobahn', 'j-970002', 'A96', st_setsrid(st_makepoint(9.1, 47.6), 4326)::geography)`,
+	`insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, junction_no, name, geom) values
+	   (58, 1, 970002, '22.0', 'P', 1, 3, 'A97', '2', 'Zwei', vf_test.point(st_setsrid(st_makepoint(9.1, 47.6), 4326))),
+	   (58, 1, 970001, '22.0', 'P', 1, 1, 'A97', '1', ' Eins ', vf_test.point(st_setsrid(st_makepoint(9.0, 47.6), 4326))),
+	   (58, 1, 970003, '22.0', 'P', 1, 3, 'A97', null, '', vf_test.point(st_setsrid(st_makepoint(9.2, 47.6), 4326)))`,
+}
+
 // TestNowReadsTheReportsInForce: the road operator's items of its sweep at
 // most half an hour old are in force, an older one is not, nor one whose
 // stated start is an hour ahead; a family not asked reads nothing; the
@@ -26,23 +46,7 @@ func reportEvent(ago, kind, id, lon string) string {
 // one of another road or farther; the location-code list names the road's
 // junctions in code order.
 func TestNowReadsTheReportsInForce(t *testing.T) {
-	st, _ := private(t,
-		reportEvent("1 minute", "closure", "r1", "9.001"),
-		reportEvent("2 minutes", "roadworks", "r2", "9.101"),
-		reportEvent("2 hours", "closure", "r3", "9.201"),
-		// an item of the newest sweep whose stated start is an hour ahead,
-		// with no description to bound its validity: only its start keeps it out
-		`insert into public.autobahn_events (observed_at, road, kind, ext_id, title, subtitle, geom, source, raw)
-		 values (now() - interval '1 minute', 'A97', 'roadworks', 'r4', 'A97 | AS Drei - AS Vier', 'Nord -> Süd',
-		         st_setsrid(st_makepoint(9.301, 47.6), 4326)::geography, 'autobahn',
-		         jsonb_build_object('startTimestamp', to_char((now() + interval '1 hour') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"')))`,
-		`insert into public.gazetteer_places (kind, name, name_norm, source_id, external_id, road, geom) values
-		   ('junction', 'AS Eins', 'as eins', 'autobahn', 'j-970001', 'A97', st_setsrid(st_makepoint(9.0, 47.6), 4326)::geography),
-		   ('junction', 'AS Fremd', 'as fremd', 'autobahn', 'j-970002', 'A96', st_setsrid(st_makepoint(9.1, 47.6), 4326)::geography)`,
-		`insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, junction_no, name, geom) values
-		   (58, 1, 970002, '22.0', 'P', 1, 3, 'A97', '2', 'Zwei', vf_test.point(st_setsrid(st_makepoint(9.1, 47.6), 4326))),
-		   (58, 1, 970001, '22.0', 'P', 1, 1, 'A97', '1', ' Eins ', vf_test.point(st_setsrid(st_makepoint(9.0, 47.6), 4326))),
-		   (58, 1, 970003, '22.0', 'P', 1, 3, 'A97', null, '', vf_test.point(st_setsrid(st_makepoint(9.2, 47.6), 4326)))`)
+	st, _ := private(t, nowReportsSeed...)
 	ctx := access.WithAudience(bounded(t), access.AudienceOwn)
 	rows, err := st.NowReports(ctx, []string{"autobahn"}, time.Now())
 	if err != nil {

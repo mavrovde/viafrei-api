@@ -41,12 +41,17 @@ from fuel_price_latest l join fuel_stations f on f.id = l.station_id
 where l.deleted_at is null and l.price is not null and f.deleted_at is null and f.geom is not null
 order by l.observed_at desc, 1, 3 limit 1`, &id, &fam, &product, &lat, &lon, &tick)
 	restated := tick.Add(6 * time.Hour).Truncate(time.Second)
-	st, _ := private(t,
+	st, cp := private(t,
 		`update fuel_price_latest set observed_at = '`+restated.Format(time.RFC3339)+`' where station_id = '`+id+`' and product = '`+product+`'`,
 		`update fuel_price_latest set deleted_at = now() where station_id = '`+id+`' and product <> '`+product+`'`,
 		`update fuel_price_latest set is_open = false where station_id = '`+id+`' and product = '`+product+`'`,
 		// hours never read from the provider are none: no 24 h claim
-		`update fuel_stations set whole_day = true, detail_refreshed_at = null where id = '`+id+`'`)
+		`update fuel_stations set whole_day = true, detail_refreshed_at = null where id = '`+id+`'`,
+		// its address and page slug, as the list names and links it
+		`update fuel_stations set street = 'Nordring', house_no = '3', postcode = '60311', city = null where id = '`+id+`'`,
+		`insert into public.energy_page_slugs (kind, source_feed, item_id, slug, assigned_at) values
+		   ('fuel', '', '`+id+`', 'tanke-nordring', now()), ('charging', 'ein_feed', '`+id+`', 'nicht-die-tanke', now())
+		 on conflict do nothing`)
 	ctx := access.WithAudience(bounded(t), access.AudienceOwn)
 	near, err := st.FuelNear(ctx, energy.FuelQuery{At: geo.Point{Lat: lat, Lon: lon}, RadiusM: 50, Limit: 10}, []string{fam})
 	if err != nil {
@@ -61,6 +66,27 @@ order by l.observed_at desc, 1, 3 limit 1`, &id, &fam, &product, &lat, &lon, &ti
 	if got == nil || len(got.Prices) != 1 || got.Prices[0].Product != product || !got.Prices[0].ObservedAt.Equal(restated) {
 		t.Fatalf("station %s: %+v", id, got)
 	}
+	if a := got.Address; a.Street == nil || *a.Street != "Nordring" || a.HouseNumber == nil || *a.HouseNumber != "3" ||
+		a.Postcode == nil || *a.Postcode != "60311" || a.City != nil {
+		t.Errorf("address %+v", a)
+	}
+	// Its page slug, read for the stations kept: a charging page's slug of
+	// the same id is none of it, and a station of no slug is left out.
+	ids := []string{id}
+	for _, o := range near {
+		ids = append(ids, o.ID)
+	}
+	if slugs, err := st.FuelSlugs(ctx, ids); err != nil || len(slugs) != 1 || slugs[id] != "tanke-nordring" {
+		t.Errorf("slugs %v %v", slugs, err)
+	}
+	if slugs, err := st.FuelSlugs(ctx, nil); err != nil || len(slugs) != 0 {
+		t.Errorf("no station: %v %v", slugs, err)
+	}
+	fst, f := faultyOn(t, cp.ReaderURL)
+	failEnds(t, fst, f, "FuelSlugs", func(ctx context.Context, s *store.Store) error {
+		_, err := s.FuelSlugs(ctx, ids)
+		return err
+	})
 	// the state reported with the price, at its time
 	if got.Open != "closed" || got.OpenObservedAt == nil || !got.OpenObservedAt.Equal(restated) || got.Hours.WholeDay != nil || got.Hours.AsOf != nil {
 		t.Errorf("opening: %s %v, hours %+v", got.Open, got.OpenObservedAt, got.Hours)

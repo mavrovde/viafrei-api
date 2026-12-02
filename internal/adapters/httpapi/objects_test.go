@@ -179,6 +179,7 @@ func TestNationalSummarySortsTheSections(t *testing.T) {
 		{Section: national.SectionStates, Key: "09", Family: "r", N: 1},
 		{Section: national.SectionFuel, Key: "e10", Family: "f", N: 4, Low: &low, Mid: &mid},
 		{Section: national.SectionCharging, Key: "c", Family: "c", N: 2, M: &two},
+		{Section: national.SectionCharging, Key: energy.RegisterFamily, Family: energy.RegisterFamily, N: 9, M: &two},
 		{Section: national.SectionParking, Key: "truck", Family: "p", N: 7, M: &late},
 		{Section: national.SectionFacilities, Key: "elevator/inactive", Family: "t", N: 2, M: &two},
 		{Section: national.SectionPunctuality, Key: "land:09", Name: &name, Family: "t", N: 40, M: &late, Mid: &delay},
@@ -191,7 +192,7 @@ func TestNationalSummarySortsTheSections(t *testing.T) {
 		t.Fatalf("status %d window %v: %s", w.Code, f.objects.gotAge, w.Body)
 	}
 	data, _ := decode(t, w)["data"].(map[string]any)
-	for k, n := range map[string]int{"situations": 1, "states": 1, "fuel": 1, "charging": 1, "parking": 1, "facilities": 1, "punctuality": 2, "warnings": 1} {
+	for k, n := range map[string]int{"situations": 1, "states": 1, "fuel": 1, "charging": 2, "parking": 1, "facilities": 1, "punctuality": 2, "warnings": 1} {
 		if l, _ := data[k].([]any); len(l) != n {
 			t.Errorf("%s: %v", k, data[k])
 		}
@@ -201,6 +202,10 @@ func TestNationalSummarySortsTheSections(t *testing.T) {
 	fuel := data["fuel"].([]any)[0].(map[string]any)
 	if fac["kind"] != "elevator" || fac["state"] != "inactive" || pun["level"] != "land" || pun["code"] != "09" || pun["late"] != 5.0 || fuel["cheapestEur"] != 1.599 {
 		t.Errorf("fields: %v %v %v", fac, pun, fuel)
+	}
+	// The Ladesäulenregister is a register; a live source is none.
+	if ch := data["charging"].([]any); ch[0].(map[string]any)["register"] != false || ch[1].(map[string]any)["register"] != true {
+		t.Errorf("register: %v", ch)
 	}
 	// A kreisfreie Stadt's row names its place slug; every other row null.
 	if cit := data["punctuality"].([]any)[1].(map[string]any); cit["level"] != "city" || cit["slug"] != "koeln" {

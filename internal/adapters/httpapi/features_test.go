@@ -333,6 +333,12 @@ func TestChargingOptionsAnswer(t *testing.T) {
 	if p1["current"] != nil || p1["maxPowerKw"] != nil || p1["availability"] != nil {
 		t.Errorf("unpublished point %v", p1)
 	}
+	// no EV bay near and a current source: null
+	for _, k := range []string{"bay", "sourceEnded"} {
+		if v, ok := site[k]; !ok || v != nil {
+			t.Errorf("%s %v %v", k, v, ok)
+		}
+	}
 	m := meta(t, body)
 	page, _ := m["page"].(map[string]any)
 	if page["limit"] != 20.0 || page["hasMore"] != true || m["asOf"] != "2026-03-29T01:25:00Z" || len(warningCodes(m)) != 0 {
@@ -351,6 +357,17 @@ func TestChargingOptionsAnswer(t *testing.T) {
 		t.Errorf("query %v", q)
 	}
 
+	// an ended source: the day it last published, or null when none is known
+	last := fixedNow.Add(-48 * time.Hour)
+	f.charging.Items = slices.Clone(f.charging.Items)
+	f.charging.Items[0].Ended = &energy.SourceEnded{LastBodyAt: &last}
+	f.charging.Items = append(f.charging.Items, energy.Site{ID: "x", Family: f.charging.Items[0].Family, Access: f.charging.Items[0].Access, Ended: &energy.SourceEnded{}})
+	ended, _ := decode(t, do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/charging-options?at=52.52,13.405", bearer))["data"].([]any)
+	e0, _ := ended[0].(map[string]any)["sourceEnded"].(map[string]any)
+	e1, _ := ended[len(ended)-1].(map[string]any)["sourceEnded"].(map[string]any)
+	if e0["lastPublishedAt"] != "2026-03-27T01:30:00Z" || e1 == nil || e1["lastPublishedAt"] != nil {
+		t.Errorf("ended %v %v", e0, e1)
+	}
 	do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/charging-options?at=-1.5,-2&radius_m=500&limit=3&min_kw=50&access=all", bearer)
 	if !reflect.DeepEqual(f.gotCharge, energy.Query{At: geo.Point{Lat: -1.5, Lon: -2}, RadiusM: 500, MinKw: 50, Access: energy.FilterAll, Limit: 3, Filter: chargeFilter, PageSlugs: true}) {
 		t.Errorf("asked %+v", f.gotCharge)

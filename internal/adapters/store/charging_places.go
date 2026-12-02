@@ -52,6 +52,34 @@ func (s *Store) ChargingRegister(ctx context.Context, families []string) (energy
 	})
 }
 
+// chargingLastBodies is when each source $1 last published a body: its
+// newest ok run (an unchanged or degraded read brought none), as the
+// platform's ended-source line dates it (endedSourceLastBodySql); null for
+// a source of none.
+var chargingLastBodies = named("api_charging_last_bodies", `
+select k.key, (select max(r.started_at) from feed_runs r where r.feed_key = k.key and r.status = 'ok')
+from unnest((select $1::text[])) k(key)
+order by k.key`, "text[]")
+
+// ChargingLastBodies reads when the sources keys last published a body.
+func (s *Store) ChargingLastBodies(ctx context.Context, keys []string) (map[string]time.Time, error) {
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (map[string]time.Time, error) {
+		rows, _ := run(ctx, tx, chargingLastBodies, keys)
+		out := map[string]time.Time{}
+		var (
+			key string
+			at  *time.Time
+		)
+		_, err := pgx.ForEachRow(rows, []any{&key, &at}, func() error {
+			if at != nil {
+				out[key] = at.UTC()
+			}
+			return nil
+		})
+		return out, err
+	})
+}
+
 func seconds(n int) time.Duration { return time.Duration(n) * time.Second }
 
 // placePoint is a point of the site read's points, as the statement

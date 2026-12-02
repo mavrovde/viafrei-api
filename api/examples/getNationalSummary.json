@@ -120,7 +120,8 @@
         {
           "sites": 14,
           "chargePoints": 36,
-          "sourceFamily": "afir_alpha"
+          "sourceFamily": "afir_alpha",
+          "register": false
         }
       ],
       "parking": [

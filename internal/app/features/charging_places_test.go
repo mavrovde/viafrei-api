@@ -41,10 +41,24 @@ type cpFake struct {
 	gotFams                                            []string
 	gotRead                                            energy.PlaceRead
 	gotTown, gotElsewhere                              []energy.PlaceRecord
+	// register stands for cpReg when set; lastBodies are what
+	// ChargingLastBodies answers, lastErr fails it, gotLast its keys.
+	register   *energy.SourceRegister
+	lastBodies map[string]time.Time
+	lastErr    error
+	gotLast    [][]string
+}
+
+func (f *cpFake) ChargingLastBodies(_ context.Context, keys []string) (map[string]time.Time, error) {
+	f.gotLast = append(f.gotLast, keys)
+	return f.lastBodies, f.lastErr
 }
 
 func (f *cpFake) ChargingRegister(_ context.Context, fams []string) (energy.SourceRegister, error) {
 	f.gotFams = fams
+	if f.register != nil {
+		return *f.register, f.regErr
+	}
 	return cpReg, f.regErr
 }
 
@@ -219,5 +233,69 @@ func TestNearbyChargingByPlace(t *testing.T) {
 	f = &cpFake{recErr: errStore}
 	if a, _ := cpService(f).Nearby(context.Background(), k, q); a.ChargingPlaces != nil {
 		t.Errorf("a failed read answers: %+v", a.ChargingPlaces)
+	}
+}
+
+// A site of a source its publisher ended, still in its grace window, says
+// so with the day the source last published, as the platform's charging
+// card does: no report stands for its points, it has no page slug, and it
+// yields 100 m in the order.
+func TestAChargingSiteOfAnEndedSourceSaysSo(t *testing.T) {
+	req.Covers(t, "FR-ENERGY-004")
+	in, out := now.Add(time.Hour), now.Add(-time.Hour)
+	last := now.Add(-48 * time.Hour)
+	slug := "alt-berlin"
+	avail := func() []energy.ChargePoint {
+		return []energy.ChargePoint{{ID: "p", Availability: &energy.Availability{Family: "st", State: energy.StateAvailable, ObservedAt: now}}}
+	}
+	old := energy.Site{ID: "old-1", Family: "old", DistanceM: 10, Points: avail(), Slug: &slug}
+	gone := energy.Site{ID: "gone-1", Family: "gone", DistanceM: 20, Points: avail()}
+	op := energy.Site{ID: "op-1", Family: "op", DistanceM: 60, Points: avail()}
+	reg := energy.SourceRegister{Sites: []energy.SiteSource{{Key: "op", Rank: 1}, {Key: "old", Rank: 2, AnswersUntil: &in}, {Key: "gone", Rank: 3, AnswersUntil: &out}}}
+	f := &cpFake{fake: &fake{sites: []energy.Site{old, gone, op}}, register: &reg, lastBodies: map[string]time.Time{"old": last}}
+	s := cpService(f)
+	f.reg = append(slices.Clone(cpTerms), access.Terms{Family: "old", Domain: "energy", UseClasses: all, Version: "v1"},
+		access.Terms{Family: "gone", Domain: "energy", UseClasses: all, Version: "v1"})
+	k := key("commercial", []access.Scope{"energy"}, "op", "old", "gone", "st")
+	a, err := s.Charging(context.Background(), k, energy.Query{Limit: 5})
+	if err != nil || !slices.Equal(f.gotFams, []string{"gone", "old", "op"}) || len(f.gotLast) != 1 || !slices.Equal(f.gotLast[0], []string{"old"}) {
+		t.Fatalf("read %v %v: %v", f.gotFams, f.gotLast, err)
+	}
+	var order []string
+	for _, v := range a.Items {
+		order = append(order, v.ID)
+	}
+	if !slices.Equal(order, []string{"gone-1", "op-1", "old-1"}) {
+		t.Fatalf("order %v", order)
+	}
+	o := a.Items[2]
+	if o.Ended == nil || o.Ended.LastBodyAt == nil || !o.Ended.LastBodyAt.Equal(last) || o.Slug != nil || o.Points[0].Availability != nil {
+		t.Fatalf("ended %+v", o)
+	}
+	if a.Items[0].Ended != nil || a.Items[1].Ended != nil || a.Items[1].Points[0].Availability == nil {
+		t.Fatalf("current %+v", a.Items[:2])
+	}
+	// no day known: none stated
+	f.lastBodies = nil
+	if a, err = s.Charging(context.Background(), k, energy.Query{Limit: 5}); err != nil || a.Items[2].Ended == nil || a.Items[2].Ended.LastBodyAt != nil {
+		t.Fatalf("undated %+v %v", a.Items, err)
+	}
+	// none ended: no day read; no site: no register read
+	f.register, f.gotLast = nil, nil
+	if a, err = s.Charging(context.Background(), k, energy.Query{Limit: 5}); err != nil || f.gotLast != nil || a.Items[0].ID != "old-1" {
+		t.Fatalf("none ended: %v %v", f.gotLast, err)
+	}
+	f.sites, f.gotFams = nil, nil
+	if _, err = s.Charging(context.Background(), k, energy.Query{Limit: 5}); err != nil || f.gotFams != nil {
+		t.Fatalf("no site: %v %v", f.gotFams, err)
+	}
+	f.sites, f.register = []energy.Site{old}, &reg
+	f.lastErr = errStore
+	if _, err = s.Charging(context.Background(), k, energy.Query{Limit: 5}); !errors.Is(err, errStore) {
+		t.Fatalf("last bodies: %v", err)
+	}
+	f.lastErr, f.regErr = nil, errStore
+	if _, err = s.Charging(context.Background(), k, energy.Query{Limit: 5}); !errors.Is(err, errStore) {
+		t.Fatalf("register: %v", err)
 	}
 }

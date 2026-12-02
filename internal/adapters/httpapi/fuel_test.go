@@ -34,7 +34,8 @@ func TestFuelStationsAnswer(t *testing.T) {
 		Answer: features.Answer[energy.FuelStation]{Items: []energy.FuelStation{
 			{ID: "f1", Name: sp("ARAL Nord"), Brand: sp("ARAL"), Location: geo.Point{Lat: 50.1, Lon: 8.6}, DistanceM: 300, Open: "closed", Hours: energy.Hours{WholeDay: &allDay},
 				Prices: []energy.FuelPrice{{Product: "e5", Price: 1.859, ObservedAt: fixedNow.Add(-10 * time.Minute), Open: &closed}, {Product: "diesel", Price: 1.7, ObservedAt: fixedNow.Add(-48 * time.Hour)}},
-				Family: "src-gamma-energy"},
+				Family: "src-gamma-energy", Address: energy.Address{Street: sp("Nordring"), HouseNumber: sp("3"), Postcode: sp("60311")}, Slug: sp("aral-frankfurt-nordring")},
+			{ID: "f2", Family: "src-gamma-energy"},
 		}, HasMore: true, Families: []provenance.Family{fam}, At: fixedNow},
 		Matched: 3, DroppedClosed: 1, DroppedUnknown: 2,
 		OSMWithoutPrice: []energy.OSMFuelStation{{Name: "Tank Süd", Address: energy.Address{City: sp("Leipzig")}, Location: geo.Point{Lat: 50.2, Lon: 8.7}, DistanceM: 1260, Family: "src-gamma-energy"}},
@@ -56,8 +57,16 @@ func TestFuelStationsAnswer(t *testing.T) {
 	}
 	body := decode(t, w)
 	data, _ := body["data"].([]any)
-	if len(data) != 1 {
+	if len(data) != 2 {
 		t.Fatalf("data %v", body["data"])
+	}
+	// each row's address and page slug; none published: null, never left out
+	if s0, s1 := data[0].(map[string]any), data[1].(map[string]any); s0["slug"] != "aral-frankfurt-nordring" || s1["slug"] != nil || s1["address"] != nil {
+		t.Errorf("slug, address %v %v", s0, s1)
+	} else if a0, _ := s0["address"].(map[string]any); a0["street"] != "Nordring" || a0["number"] != "3" || a0["postcode"] != "60311" || a0["place"] != nil {
+		t.Errorf("address %v", a0)
+	} else if _, ok := s1["address"]; !ok {
+		t.Errorf("address left out %v", s1)
 	}
 	s0, _ := data[0].(map[string]any)
 	prices, _ := s0["prices"].([]any)

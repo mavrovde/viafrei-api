@@ -555,6 +555,31 @@ func TestAChargingReportAgingPastItsLimitIsANewAnswer(t *testing.T) {
 	}
 }
 
+// A site's EV bays: the tally is the answer's (its ETag), and the answer
+// ends when the oldest current reading stops being current.
+func TestAChargingBayReadingAgingOutIsANewAnswer(t *testing.T) {
+	req.Covers(t, "NFR-PERF-005", "FR-ENERGY-004")
+	r := newCacheRig(t, config.Defaults(), "v1")
+	until, asOf := fixedNow.Add(5*time.Minute), fixedNow.Add(-time.Hour)
+	r.features.charging.Items[0].Bay = &energy.Bay{Sensors: 3, Free: 1, Occupied: 1, AsOf: &asOf, Until: &until}
+	first := r.get(t, nil)
+	if !strings.Contains(first.Body.String(), `"bay":{"sensors":3,"free":1,"occupied":1,"unknown":1,"asOf":"2026-03-29T00:30:00Z"}`) {
+		t.Fatalf("bay: %s", first.Body)
+	}
+	r.clock.add(5 * time.Minute)
+	if w := r.get(t, http.Header{"If-None-Match": {first.Header().Get("ETag")}}); w.Code != http.StatusNotModified {
+		t.Fatalf("while current: %d", w.Code)
+	}
+	reads := r.features.calls.Load()
+	r.clock.add(time.Nanosecond)
+	r.features.charging.Items[0].Bay = &energy.Bay{Sensors: 3, Occupied: 1}
+	w := r.get(t, http.Header{"If-None-Match": {first.Header().Get("ETag")}})
+	if w.Code != http.StatusOK || r.features.calls.Load() != reads+1 || w.Header().Get("ETag") == first.Header().Get("ETag") ||
+		!strings.Contains(w.Body.String(), `"bay":{"sensors":3,"free":0,"occupied":1,"unknown":2,"asOf":null}`) {
+		t.Fatalf("aged out: %d, %d reads, %s", w.Code, r.features.calls.Load()-reads, w.Body)
+	}
+}
+
 func TestAFreeMinSiteAgingPastItsLimitIsANewAnswer(t *testing.T) {
 	req.Covers(t, "NFR-PERF-005")
 	r := newCacheRig(t, config.Defaults(), "v1")

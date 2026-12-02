@@ -203,6 +203,13 @@ union all select '{}'::text[], ` + platformlessFamilies + ` union all select arr
   (values (20000), (0)) p(p), (values (60000::float8), (5000::float8)) r(r), (values (7), (1)) l(l)`),
 	// the towns' motorways: towns of each class, none, a key of none
 	"api_places_motorways": casesOf(`select a.a, 100000, 20000, 15000::float8, 8000::float8, 3000::float8 from (values ('{08998002,08998003}'::text[]), ('{08998004}'::text[]), ('{}'::text[]), ('{99999999}'::text[])) a(a)`),
+	// two chargers among the bays and one far, one far alone; now and later;
+	// the bays' family and none (chargingBaysCases)
+	"api_charging_bays": chargingBaysCases,
+	// sources of bodies, of none and unknown, one alone, none
+	"api_charging_last_bodies": casesOf(`select '{ended_alpha,ended_beta,never_read}'::text[] union all select '{ended_alpha}' union all select '{}'`),
+	// the slugs of stations of a slug and of none, no station, an unknown id
+	"api_fuel_slugs": casesOf(`select array(select f.id from fuel_stations f order by f.id limit 5) union all select '{}'::text[] union all select '{no-such-station}'::text[]`),
 	// a Land's ten largest with its capitals, one, a Land of no town, none
 	"api_land_towns": casesOf(`select '16', 10, '{16051000,16999011}'::text[] union all select '16', 1, '{}' union all select '99', 10, '{}' union all select '16', 0, '{}'`),
 	// the Land's towns at the seed's time and now, the operator and none,
@@ -289,6 +296,14 @@ var platformlessDatabase = map[string]func(t *testing.T) string{
 		`insert into place_slugs (ags, slug, name) values ('09162000', 'testmuenchen-now', 'Testmünchen') on conflict do nothing`),
 	// The interchanges, situations and warnings
 	// TestMotorwayCrossingsAreTheInterchangesOfTheRoad plants.
+	// The EV bays of TestTheEVBaysBesideChargersAreTalliedAtTheNearest.
+	"api_charging_bays": platformlessCopy(chargingBaysSeed...),
+	// The runs of TestAnEndedSourceLastPublishedAtItsNewestBody.
+	"api_charging_last_bodies": platformlessCopy(lastBodiesSeed...),
+	// Page slugs of three filling stations, as TestFuelPricesAreTheNewestConfirmation plants one.
+	"api_fuel_slugs": platformlessCopy(`insert into public.energy_page_slugs (kind, source_feed, item_id, slug, assigned_at)
+	 select 'fuel', '', x.id, 'tanke-' || x.n, now() from (select f.id, row_number() over (order by f.id) n from public.fuel_stations f order by f.id limit 3) x
+	 on conflict do nothing`),
 	"api_motorway_crossings":     platformlessCopy(crossingsSeed...),
 	"api_crossing_lamp_messages": platformlessCopy(crossingsSeed...),
 	"api_crossing_lamp_warnings": platformlessCopy(crossingsSeed...),
@@ -418,4 +433,18 @@ func TestThePlatformlessStatementsSettleAndAnswerAsEitherPlan(t *testing.T) {
 			t.Errorf("platformlessNoRows names %s, no platformless statement", name)
 		}
 	}
+}
+
+// chargingBaysCases are the plan cases of api_charging_bays: its float
+// arrays are bound as such, which casesOf's text arrays are not.
+func chargingBaysCases(*testing.T, context.Context, *pgx.Conn) [][]any {
+	var out [][]any
+	for _, at := range [][2][]float64{{{7.0, 7.0003, 8.0}, {50, 50, 50}}, {{8.0}, {50}}} {
+		for _, t := range []time.Time{time.Now(), time.Now().Add(4 * time.Hour)} {
+			for _, f := range [][]string{{"dortmund_parksensoren_bays"}, {}} {
+				out = append(out, []any{at[0], at[1], 25.0, t, 10800, f})
+			}
+		}
+	}
+	return out
 }

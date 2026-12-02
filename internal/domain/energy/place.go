@@ -18,6 +18,12 @@ import (
 // building listed per charging unit) are one line, labelled by its name
 // and address, with its points' status, price and plugs.
 
+// RegisterFamily is the Bundesnetzagentur's Ladesäulenregister: a periodic
+// register (a monthly file), not a live source, which the platform's home
+// leaves out of its charging count, as one freshness window would show it
+// stale most of every month.
+const RegisterFamily = "bnetza_lsr"
+
 // SiteSource is a site source of the charging source register.
 type SiteSource struct {
 	Key  string

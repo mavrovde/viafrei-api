@@ -127,7 +127,8 @@ order by e.entry_key limit 1`,
 with here as (select st_setsrid(st_makepoint($1::float8, $2::float8), 4326)::geography g)
 select s.station_id, s.name, s.brand, st_y(s.location), st_x(s.location),
        round(st_distance(s.location::geography, here.g))::int, s.source_ref, ` + legacyFuelHours + `,
-       coalesce(p.products, '{}'), coalesce(p.prices, '{}'), coalesce(p.observed, '{}'), coalesce(p.open, '{}')
+       coalesce(p.products, '{}'), coalesce(p.prices, '{}'), coalesce(p.observed, '{}'), coalesce(p.open, '{}'),
+       s.street, s.house_number, s.postcode, s.city
 from contract.fuel_station s
 cross join here
 ` + legacyFuelLatest("$4", "") + `

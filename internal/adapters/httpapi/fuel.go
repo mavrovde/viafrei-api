@@ -101,9 +101,11 @@ type FuelStation struct {
 	// states under sort=price.
 	OpenObservedAt *time.Time `json:"openingObservedAt" nullable:"true" doc:"When the station reported the open state it reported, with a price (under sort=price, with the asked grade's price): the state openingState states under sort=price. Null when no observation stated one."`
 	// HoursAsOf is when the published hours were last read.
-	HoursAsOf    *time.Time  `json:"openingHoursAsOf" nullable:"true" doc:"When the station's published opening hours were last read from the provider. Null when never: then the station has no published hours and no claim of being open around the clock is made."`
-	Prices       []FuelPrice `json:"prices" doc:"The newest price per grade the station reported, by grade; empty when it reported none, and for a key with the scope site when openingState is closed (the site shows a closed station no price). Under sort=price, the asked grade's only."`
-	SourceFamily string      `json:"sourceFamily" doc:"The source family of the item; its attribution is in meta.attribution."`
+	HoursAsOf    *time.Time     `json:"openingHoursAsOf" nullable:"true" doc:"When the station's published opening hours were last read from the provider. Null when never: then the station has no published hours and no claim of being open around the clock is made."`
+	Prices       []FuelPrice    `json:"prices" doc:"The newest price per grade the station reported, by grade; empty when it reported none, and for a key with the scope site when openingState is closed (the site shows a closed station no price). Under sort=price, the asked grade's only."`
+	SourceFamily string         `json:"sourceFamily" doc:"The source family of the item; its attribution is in meta.attribution."`
+	Address      *PostalAddress `json:"address" doc:"The station's published address, as getFuelStation states it; null when none of it is published."`
+	Slug         *string        `json:"slug" nullable:"true" doc:"The station's page slug, the key the site's page of the station is addressed by; null when none is assigned."`
 }
 
 // FuelQueryMeta is meta.query of listFuelOptions.
@@ -259,9 +261,17 @@ func fuelStations(a features.FuelStations, window time.Duration) []FuelStation {
 		}
 		data[i] = FuelStation{ID: st.ID, Name: st.Name, Brand: st.Brand, Location: position(st.Location),
 			DistanceM: tenthKm(st.DistanceM), OpenState: st.OpenStateAt(openStateInstant(a)), OpenObservedAt: utc(st.OpenObservedAt),
-			HoursAsOf: utc(st.Hours.AsOf), Prices: prices, SourceFamily: st.Family}
+			HoursAsOf: utc(st.Hours.AsOf), Prices: prices, SourceFamily: st.Family, Address: postalAddress(st.Address), Slug: st.Slug}
 	}
 	return data
+}
+
+// postalAddress is a published address; nil when none of it is.
+func postalAddress(a energy.Address) *PostalAddress {
+	if a == (energy.Address{}) {
+		return nil
+	}
+	return &PostalAddress{Street: a.Street, Number: a.HouseNumber, Postcode: a.Postcode, Place: a.City}
 }
 
 // shownPrices are the prices a station is shown with: to the site (the

@@ -2,9 +2,13 @@ package store
 
 import (
 	"context"
+	"slices"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/energy"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
 )
 
@@ -57,6 +61,68 @@ func (s *Store) Bays(ctx context.Context, q parking.BayQuery, families []string)
 			return b, err
 		})
 		out.Items = items
+		return out, err
+	})
+}
+
+// chargingBays is the platform's read of the EV bays beside its chargers
+// (STREET_BAYS_AT_POINTS, tallied as tallyBays tallies it): the open
+// on-street EV bays of the families $6 with a sensor within $3 m of the
+// positions ($1 longitudes, $2 latitudes), each counted at the position it
+// is nearest to (then the first); a reading counts while younger than $5 s
+// by the request's clock $4. Per position (its 1-based place in the list):
+// the bays, those free and occupied, the newest and oldest current reading,
+// and the families of the bays.
+var chargingBays = named("api_charging_bays", `with pts as (
+  select u.i::int as point, st_setsrid(st_makepoint(u.x, u.y), 4326)::geography as g
+    from unnest((select $1::float8[]), (select $2::float8[])) with ordinality as u(x, y, i)),
+m as (
+  select distinct on (b.bay_id) pts.point, b.source_feed,
+         case when t.message_at is not null
+                   and t.message_at > (select $4::timestamptz) - make_interval(secs => (select $5::int))
+              then t.state end as state,
+         t.message_at
+    from street_bays b
+    join pts on st_dwithin(b.geom, pts.g, (select $3::float8))
+    left join street_bay_state t on t.bay_id = b.bay_id
+   where b.closed_at is null and b.geom is not null and b.kind = 'ev_charging' and b.spaces is null
+     and b.source_feed = any((`+ruledFamilies("(select $6::text[])")+`)::text[])
+   order by b.bay_id, st_distance(b.geom, pts.g), pts.point)
+select m.point, count(*)::int, (count(*) filter (where m.state = 'free'))::int, (count(*) filter (where m.state = 'occupied'))::int,
+       max(m.message_at) filter (where m.state is not null), min(m.message_at) filter (where m.state is not null),
+       array_agg(distinct m.source_feed order by m.source_feed)
+  from m
+ group by m.point
+ order by m.point`, "float8[]", "float8[]", "float8", "timestamptz", "int", "text[]")
+
+// ChargingBays tallies the EV bays beside the positions (features.Bays).
+func (s *Store) ChargingBays(ctx context.Context, at []geo.Point, families []string, now time.Time) (map[int]energy.Bay, error) {
+	lons, lats := make([]float64, len(at)), make([]float64, len(at))
+	for i, p := range at {
+		lons[i], lats[i] = p.Lon, p.Lat
+	}
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (map[int]energy.Bay, error) {
+		rows, _ := run(ctx, tx, chargingBays, lons, lats, float64(energy.BayReachM), now, parking.BayStateFreshS, families)
+		out := map[int]energy.Bay{}
+		var (
+			point          int
+			b              energy.Bay
+			newest, oldest *time.Time
+		)
+		_, err := pgx.ForEachRow(rows, []any{&point, &b.Sensors, &b.Free, &b.Occupied, &newest, &oldest, &b.Families}, func() error {
+			v := b
+			v.Families = slices.Clone(b.Families)
+			if newest != nil {
+				asOf := newest.UTC()
+				v.AsOf = &asOf
+			}
+			if oldest != nil {
+				until := oldest.Add(parking.BayStateFreshS * time.Second).UTC()
+				v.Until = &until
+			}
+			out[point-1] = v
+			return nil
+		})
 		return out, err
 	})
 }

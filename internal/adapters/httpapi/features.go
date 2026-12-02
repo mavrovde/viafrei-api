@@ -107,6 +107,9 @@ var nullableObjects = []struct{ schema, member string }{
 	{"NowReport", "direction"},
 	{"NowReport", "location"},
 	{"ChargingPlace", "address"},
+	{"FuelStation", "address"},
+	{"ChargingSite", "bay"},
+	{"ChargingSite", "sourceEnded"},
 	{"ChargingPlace", "status"},
 	{"ChargingPlace", "price"},
 	{"MotorwayRow", "counts"},
@@ -601,18 +604,34 @@ type ChargingSummary struct {
 
 // ChargingSite is one item of listChargingOptions.
 type ChargingSite struct {
-	ID           string          `json:"id"`
-	Name         *string         `json:"name" nullable:"true"`
-	Operator     *string         `json:"operator" nullable:"true"`
-	Location     Position        `json:"location"`
-	DistanceM    int             `json:"distanceM" doc:"Distance from the asked position, in metres."`
-	Access       string          `json:"access" enum:"public,restricted,unknown,other" doc:"Open enumeration; treat an unknown value as other."`
-	Summary      ChargingSummary `json:"summary"`
-	ChargePoints []ChargePoint   `json:"chargePoints"`
-	SourceFamily string          `json:"sourceFamily" doc:"The source family of the item; its attribution is in meta.attribution."`
-	Place        *ChargingPlace  `json:"place,omitempty" doc:"Only with group=place: the place this item stands for. The item is then its first record, name is the place's label (its name and address, never a record id), and chargePoints are every record's points."`
-	Slug         *string         `json:"slug" nullable:"true" doc:"The slug of the site's charging page (operator, town, street, and a key where two pages would share them): the page of its place, one source's records at one coordinate, which stands for the least of their ids. getChargingSite takes it as chargingId and answers that record. Filled for every key in group=place (the place's lead site); otherwise, on every other operation that returns a charging site (listChargingOptions, getChargingSite, listNearby, getPlaceOverview and the charger watch), only for a key with the scope site, since the slug is read for the site's pages alone, and null for every other key. null too when no page slug is assigned."`
-	Address      ChargingAddress `json:"address" doc:"The site's postal address as its operator publishes it; each part null when not published."`
+	ID           string               `json:"id"`
+	Name         *string              `json:"name" nullable:"true"`
+	Operator     *string              `json:"operator" nullable:"true"`
+	Location     Position             `json:"location"`
+	DistanceM    int                  `json:"distanceM" doc:"Distance from the asked position, in metres."`
+	Access       string               `json:"access" enum:"public,restricted,unknown,other" doc:"Open enumeration; treat an unknown value as other."`
+	Summary      ChargingSummary      `json:"summary"`
+	ChargePoints []ChargePoint        `json:"chargePoints"`
+	SourceFamily string               `json:"sourceFamily" doc:"The source family of the item; its attribution is in meta.attribution."`
+	Place        *ChargingPlace       `json:"place,omitempty" doc:"Only with group=place: the place this item stands for. The item is then its first record, name is the place's label (its name and address, never a record id), and chargePoints are every record's points."`
+	Slug         *string              `json:"slug" nullable:"true" doc:"The slug of the site's charging page (operator, town, street, and a key where two pages would share them): the page of its place, one source's records at one coordinate, which stands for the least of their ids. getChargingSite takes it as chargingId and answers that record. Filled for every key in group=place (the place's lead site); otherwise, on every other operation that returns a charging site (listChargingOptions, getChargingSite, listNearby, getPlaceOverview and the charger watch), only for a key with the scope site, since the slug is read for the site's pages alone, and null for every other key. null too when no page slug is assigned."`
+	Address      ChargingAddress      `json:"address" doc:"The site's postal address as its operator publishes it; each part null when not published."`
+	SourceEnded  *ChargingSourceEnded `json:"sourceEnded" doc:"Set when the publisher has ended the site's source and the site still answers in the source's grace window, as the site's charging card marks it: such a site states no availability (its points carry none, not even from another source), carries no slug and yields 100 m in the order; a client says the source ended in its place. null for a current source, and under group=place, where place.sourceEnded says it."`
+	Bay          *ChargingBay         `json:"bay" doc:"The on-street EV bays beside the site whose sensors report (within 25 m, each bay counted at the site it is nearest to), as the site's charging card tallies them; null when no such bay is near, when the key may read no bay source, and under group=place."`
+}
+
+// ChargingSourceEnded is an ended source's mark on a charging site.
+type ChargingSourceEnded struct {
+	LastPublishedAt *time.Time `json:"lastPublishedAt" nullable:"true" doc:"When the source last published a body; null when none is known."`
+}
+
+// ChargingBay is the tally of the on-street EV bays beside a charging site.
+type ChargingBay struct {
+	Sensors  int        `json:"sensors" minimum:"1" doc:"The bays whose sensors report."`
+	Free     int        `json:"free" doc:"Free by a current reading."`
+	Occupied int        `json:"occupied" doc:"Occupied by a current reading."`
+	Unknown  int        `json:"unknown" doc:"Without a current reading (one younger than three hours): unknown, never free."`
+	AsOf     *time.Time `json:"asOf" nullable:"true" doc:"The newest current reading; null when none is current."`
 }
 
 // ChargingQuery is meta.query of listChargingOptions.
@@ -701,9 +720,28 @@ func chargingSites(ctx context.Context, a features.Answer[energy.Site], maxAge t
 			}
 			item.ChargePoints = append(item.ChargePoints, cp)
 		}
+		item.Bay = chargingBay(ctx, v)
+		if v.Ended != nil {
+			item.SourceEnded = &ChargingSourceEnded{LastPublishedAt: v.Ended.LastBodyAt}
+		}
 		out[i] = item
 	}
 	return out
+}
+
+// chargingBay is a site's bay tally; nil when none. The answer is cached
+// until its oldest current reading stops being current, and the tally is
+// part of its ETag.
+func chargingBay(ctx context.Context, v energy.Site) *ChargingBay {
+	b := v.Bay
+	if b == nil {
+		return nil
+	}
+	noteShown(ctx, fmt.Sprintf("bay %s=%d/%d/%d", v.ID, b.Sensors, b.Free, b.Occupied))
+	if b.Until != nil {
+		noteChangesAt(ctx, b.Until.Add(time.Nanosecond))
+	}
+	return &ChargingBay{Sensors: b.Sensors, Free: b.Free, Occupied: b.Occupied, Unknown: b.Unknown(), AsOf: b.AsOf}
 }
 
 // pointConnectors are a point's plugs, each named once in lang, with the

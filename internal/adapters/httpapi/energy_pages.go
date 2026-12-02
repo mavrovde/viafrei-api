@@ -111,7 +111,7 @@ type ChargingSiteOutput struct {
 
 func registerChargingSite(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "One charging site and its points"
-	op.Description = "One charging site by its id or its page's slug with its points, their plugs and their last reported availability, its address and its page's slug (the site's own page). distanceM is 0. A withdrawn site, or one of a source family the key may not read, is not found. Needs the scope energy."
+	op.Description = "One charging site by its id or its page's slug with its points, their plugs and their last reported availability, its address and, for a key with the scope site, its page's slug (the site's own page; null for any other key). distanceM is 0. A withdrawn site, or one of a source family the key may not read, is not found. Needs the scope energy."
 	op.Extensions[counterpartExtension] = "charging station search"
 	featureResponses(api, &op, "No charging site with this id (not-found), or the operation is switched off on this instance (feature-disabled).")
 	huma.Register(api, op, func(ctx context.Context, in *ChargingSiteInput) (*ChargingSiteOutput, error) {

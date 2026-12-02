@@ -9,6 +9,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
@@ -237,5 +238,54 @@ func TestABoardAndFacilitiesAreAskedByARegisterOrEVANumber(t *testing.T) {
 	}
 	if !transit.IsStationNumber("8000207") || transit.IsStationNumber("1:de:05315:11201") || transit.IsStationNumber("koeln-hbf") || transit.IsStationNumber("1234567890") {
 		t.Error("the number's shape")
+	}
+}
+
+// asOfOf is meta.asOf of the families as a timetable-only answer states
+// them: every family a register (a day's threshold), the timetable loaded
+// now and every other family a week ago.
+func asOfOf(fams []provenance.Family) *time.Time {
+	old := now.Add(-7 * 24 * time.Hour)
+	fs := make([]provenance.Freshness, len(fams))
+	for i, f := range fams {
+		f.StaleAfter, f.DataAsOf, f.ReadAt = 24*time.Hour, &old, nil
+		if f.Source.Family == "t1" {
+			f.DataAsOf = &now
+		}
+		fs[i] = f.Assess(now)
+	}
+	return provenance.AsOf(fs)
+}
+
+// The register that links a station's page is credited, but labels the
+// stations and boards it links: its load date never stands for the
+// timetable's in meta.asOf (#305), on the station search, a board and the
+// boards around a place.
+
+func TestTheSlugsRegisterLeavesTheStationsAsOfAlone(t *testing.T) {
+	req.Covers(t, "ENV-004")
+	f := koeln()
+	f.stations = []transit.Station{{ID: "1:de:05315:11201", Family: "t1"}}
+	a, err := trService(f).Stations(context.Background(), slugKey, transit.Query{Text: "koeln", Limit: 8})
+	if at := asOfOf(a.Families); err != nil || !slices.Contains(names(a.Families), "db_stada") || at == nil || !at.Equal(now) {
+		t.Errorf("stations: %v, families %v, asOf %v", err, names(a.Families), at)
+	}
+}
+
+func TestTheSlugsRegisterLeavesTheBoardsAsOfAlone(t *testing.T) {
+	req.Covers(t, "ENV-004")
+	b, err := trService(koeln()).Departures(context.Background(), slugKey, boardOf("koeln-hbf"))
+	if at := asOfOf(b.Families); err != nil || !slices.Contains(names(b.Families), "db_stada") || at == nil || !at.Equal(now) {
+		t.Errorf("board: %v, families %v, asOf %v", err, names(b.Families), at)
+	}
+}
+
+func TestTheSlugsRegisterLeavesTheStopBoardsAsOfAlone(t *testing.T) {
+	req.Covers(t, "ENV-004")
+	f := koeln()
+	f.stopBoards = []transit.StopBoard{{Stop: transit.NearStop{StopNear: transit.StopNear{Root: "1:de:05315:11201", Family: "t1"}}}}
+	sb, err := trService(f).StopBoards(context.Background(), slugKey, transit.StopBoardsQuery{Limit: 5, PerStop: 2, From: now, Window: time.Hour})
+	if at := asOfOf(sb.Families); err != nil || !slices.Contains(names(sb.Families), "db_stada") || at == nil || !at.Equal(now) {
+		t.Errorf("stop boards: %v, families %v, asOf %v", err, names(sb.Families), at)
 	}
 }

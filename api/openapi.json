@@ -29946,12 +29946,12 @@
             }
           },
           {
-            "description": "true: only the disrupted rows, a row cancelled, at least 5 minutes late or moved to another platform. Without it the answer is unchanged.",
+            "description": "true: only the disrupted rows, a row cancelled, at least 5 minutes late or moved to another platform. With it, the board reads the DB station's track register and step-free tracks, as travel, platform and step_free do, and credits the families they come from.",
             "explode": false,
             "in": "query",
             "name": "issues",
             "schema": {
-              "description": "true: only the disrupted rows, a row cancelled, at least 5 minutes late or moved to another platform. Without it the answer is unchanged.",
+              "description": "true: only the disrupted rows, a row cancelled, at least 5 minutes late or moved to another platform. With it, the board reads the DB station's track register and step-free tracks, as travel, platform and step_free do, and credits the families they come from.",
               "type": "boolean"
             }
           },

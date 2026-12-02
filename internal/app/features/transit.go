@@ -93,6 +93,9 @@ func (s *Service) Stations(ctx context.Context, key access.Record, q transit.Que
 	for i := range stations {
 		if f := slugStation(&stations[i], slugs); f != "" {
 			contributed = append(contributed, f)
+			// The register that links a station's page labels it: its load
+			// date does not stand for the station's own (#305).
+			labels = append(labels, f)
 		}
 	}
 	if err := gate.Check(contributed); err != nil {
@@ -188,11 +191,15 @@ func (s *Service) Departures(ctx context.Context, key access.Record, q transit.D
 	}
 	b := transit.PlacedBoard(calls, q, place)
 	contributed := append([]string{st.Family}, placedBy...)
+	listed := slices.Clone(contributed)
+	var labels []string
 	if f := slugStation(&st, slugs); f != "" {
 		contributed = append(contributed, f)
+		labels = append(labels, f)
 	}
 	for _, d := range b.Rows {
 		contributed = append(contributed, d.Families...)
+		listed = append(listed, d.Families...)
 	}
 	if err := gate.Check(contributed); err != nil {
 		return Board{}, err
@@ -201,6 +208,9 @@ func (s *Service) Departures(ctx context.Context, key access.Record, q transit.D
 	if err != nil {
 		return Board{}, err
 	}
+	// The register that links the station's page labels the board: its
+	// load date does not stand for the board's own (#305).
+	fams = provenance.MarkLabels(fams, labels, listed)
 	fams = provenance.MarkLive(fams, liveSources(b.Rows))
 	return Board{
 		Answer:  Answer[transit.Departure]{Items: b.Rows, HasMore: b.Matched > len(b.Rows), Families: fams, Partial: partial, At: s.now()},
@@ -276,16 +286,19 @@ func (s *Service) StopBoards(ctx context.Context, key access.Record, q transit.S
 	if err != nil {
 		return StopBoards{}, err
 	}
-	var contributed []string
+	var contributed, labels, listed []string
 	for i, b := range bs {
 		if sl, ok := slugs[b.Stop.Root]; ok {
 			v := sl.Slug
 			bs[i].Slug = &v
 			contributed = append(contributed, sl.Family)
+			labels = append(labels, sl.Family)
 		}
 		contributed = append(contributed, b.Stop.Family)
+		listed = append(listed, b.Stop.Family)
 		for _, d := range b.Board.Rows {
 			contributed = append(contributed, d.Families...)
+			listed = append(listed, d.Families...)
 		}
 	}
 	if err := gate.Check(contributed); err != nil {
@@ -299,6 +312,8 @@ func (s *Service) StopBoards(ctx context.Context, key access.Record, q transit.S
 	for _, b := range bs {
 		live = append(live, liveSources(b.Board.Rows)...)
 	}
+	// The register that links a stop's page labels the boards (#305).
+	fams = provenance.MarkLabels(fams, labels, listed)
 	fams = provenance.MarkLive(fams, live)
 	return StopBoards{Answer[transit.StopBoard]{Items: bs, Families: fams, Partial: partial, At: s.now()}}, nil
 }

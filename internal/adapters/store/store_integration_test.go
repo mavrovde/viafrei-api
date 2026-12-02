@@ -220,6 +220,31 @@ func TestReadsDoNotCompile(t *testing.T) {
 	}
 }
 
+// TestReadsStartNoParallelWorkers: a read never plans parallel workers,
+// whatever the role's and the server's defaults, so the storage backends
+// the API holds are the pool's connections and no more than db.pool_max
+// (NFR-CAP-002): the load runner counts every backend of the API's
+// application name, a parallel worker included.
+func TestReadsStartNoParallelWorkers(t *testing.T) {
+	req.Covers(t, "NFR-CAP-002")
+	ctx := bounded(t)
+	st := openStore(t, ctx)
+	// reset_val is the connection's own value outside a read: above 0 (the
+	// server's default is 2), or the test would hold nothing.
+	var inside, outside int
+	if err := st.Read(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		return tx.QueryRow(ctx, "select current_setting('max_parallel_workers_per_gather')::int, reset_val::int from pg_settings where name = 'max_parallel_workers_per_gather'").Scan(&inside, &outside)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if outside == 0 {
+		t.Fatal("max_parallel_workers_per_gather is 0 outside a read, so 0 inside proves nothing")
+	}
+	if inside != 0 {
+		t.Fatalf("max_parallel_workers_per_gather is %d inside a read, want 0", inside)
+	}
+}
+
 func TestServerStopsTheStatementOnItsOwn(t *testing.T) {
 	req.Covers(t, "NFR-PERF-004")
 	ctx := bounded(t)

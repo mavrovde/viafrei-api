@@ -637,8 +637,13 @@ func transact[T any](ctx context.Context, s *Store, fn func(context.Context, pgx
 	// jit_above_cost (PostGIS functions are costed high, so a corridor read
 	// over a few rows does) spent over two seconds compiling for a millisecond
 	// of execution, so the read ran out of its deadline before it started.
+	// Parallel query is off: a parallel plan starts worker backends under
+	// the same role and application name beside the pooled connection, so
+	// one connection would hold up to 1 + max_parallel_workers_per_gather
+	// backends and db.pool_max would no longer bound what the API holds on
+	// storage (NFR-CAP-002); the role's own settings do not turn it off.
 	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{
-		BeginQuery: "begin transaction isolation level repeatable read read only; set local jit = off; set local statement_timeout = " + strconv.FormatInt(budget.Milliseconds(), 10) +
+		BeginQuery: "begin transaction isolation level repeatable read read only; set local jit = off; set local max_parallel_workers_per_gather = 0; set local statement_timeout = " + strconv.FormatInt(budget.Milliseconds(), 10) +
 			"; set local " + ownKeySetting + " = " + ownKey(ctx),
 	})
 	if err != nil {

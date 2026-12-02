@@ -163,7 +163,8 @@ func (s *Service) ChargingSite(ctx context.Context, key access.Record, id string
 			return Answer[energy.Site]{}, energy.ErrNotFound
 		}
 	}
-	a, err := s.charging(ctx, reg, gate, energy.Query{SiteID: id, Access: energy.FilterAll, Limit: 1, Filter: energy.Filter{StatusMaxAge: statusMaxAge}})
+	a, err := s.charging(ctx, reg, gate, energy.Query{SiteID: id, Access: energy.FilterAll, Limit: 1, Filter: energy.Filter{StatusMaxAge: statusMaxAge},
+		PageSlugs: key.Plan.Has(access.ScopeSite)})
 	if err == nil && len(a.Items) == 0 {
 		err = energy.ErrNotFound
 	}

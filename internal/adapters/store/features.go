@@ -117,10 +117,7 @@ func (s *Store) ChargingNear(ctx context.Context, q energy.Query, families []str
 		// One statement: the sites (one more than the limit, to tell whether
 		// there are more), then their points. A failed query surfaces through
 		// CollectRows.
-		read := chargingNear
-		if q.SiteID != "" {
-			read = chargingByID
-		}
+		read := chargingReads[chargingRead{byID: q.SiteID != "", slugs: q.PageSlugs}]
 		res, _ := run(ctx, tx, read, q.At.Lat, q.At.Lon, families, float64(q.RadiusM), accessCodes, q.MinKw, q.Limit+1, now,
 			connector, f.MaxKw, opKey, pointFiltered, terms, q.SiteID)
 		return pgx.CollectRows(res, func(r pgx.CollectableRow) (row, error) {
@@ -600,12 +597,13 @@ func threshold(staleAfterS *int64) (time.Duration, bool) {
 // not take it as an index condition and read every site of the families
 // before the ring. Kept, they are listed by the distance the answer reports,
 // then id, as before; the one past the limit ($7, to tell that there are
-// more) stays last. Each site carries its address and its place's page
-// slug (chargingPageSlug), read once a place of the kept sites; each point
-// its plugs as published.
+// more) stays last. Each site carries its address and, with slugs (the
+// site's read, a statement of its own), its place's page slug
+// (chargingPageSlug), read once a place of the kept sites; each point its
+// plugs as published. Without slugs the slug is null and no page is read.
 //
 //nolint:misspell // materialized is the SQL keyword
-func chargingSites(byID bool) stmt {
+func chargingSites(byID, slugs bool) stmt {
 	q := `
 with here as (select st_setsrid(st_makepoint($2, $1), 4326)::geography g),
 near as (
@@ -661,12 +659,25 @@ left join lateral (
     and coalesce(o.confidentiality, 'noRestriction') = 'noRestriction') nx on true
 order by s.rn = $7, s.dist, s.site_id, p.point_id`
 	name := "api_charging_near"
+	if !slugs {
+		q = strings.Replace(q, `,
+pages as materialized (
+  select k.source_ref, k.lat, k.lon, `+chargingPageSlug("k")+` slug
+  from (select distinct on (n.source_ref, n.lat, n.lon) n.source_ref, n.lat, n.lon, n.geom, n.origin_key
+        from sites n order by n.source_ref, n.lat, n.lon, n.origin_key) k)`, "", 1)
+		q = strings.Replace(q, "s.street, s.house_number, s.postcode, s.city, g.slug, p.connector_types",
+			"s.street, s.house_number, s.postcode, s.city, null::text, p.connector_types", 1)
+		q = strings.Replace(q, "left join pages g on g.source_ref = s.source_ref and g.lat = s.lat and g.lon = s.lon\n", "", 1)
+	}
 	if byID {
 		// The site asked by its id, on the sites' key: the family before the
 		// first colon, the provider's id after it.
 		q = strings.Replace(q, "st_dwithin(c.geom, here.g, $4) and $14::text = ''",
 			"c.source_feed = split_part($14::text, ':', 1) and c.origin_key = substr($14, length(split_part($14, ':', 1)) + 2)\n    and c.site_id = $14 and $4 >= 0", 1)
 		name = "api_charging_by_id"
+	}
+	if slugs {
+		name += "_pages"
 	}
 	return named(name, opaqued(q, "float8", "float8", "text[]", "float8", "text[]", "float8", "bigint",
 		"timestamptz", "text", "float8", "text", "bool", "text[]", "text"),
@@ -776,9 +787,15 @@ func opaqued(sql string, types ...string) string {
 	})
 }
 
-// chargingNear and chargingByID are the two charging reads, built once:
-// the sites in the ring and the one site asked by its id.
-var chargingNear, chargingByID = chargingSites(false), chargingSites(true)
+// chargingRead names one of the charging reads: the sites in the ring or
+// the one site asked by its id, with or without their page slugs.
+type chargingRead struct{ byID, slugs bool }
+
+// chargingReads are the four charging reads, built once.
+var chargingReads = map[chargingRead]stmt{
+	{false, false}: chargingSites(false, false), {true, false}: chargingSites(true, false),
+	{false, true}: chargingSites(false, true), {true, true}: chargingSites(true, true),
+}
 
 // chargingInRadius counts the sites of the families $3 within $4 metres
 // of ($2, $1).

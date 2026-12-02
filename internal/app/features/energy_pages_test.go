@@ -66,8 +66,13 @@ func TestChargingSiteByIDReadsOneSite(t *testing.T) {
 	s := service(f, nil)
 	k := key("commercial", allScopes, everything...)
 	a, err := s.ChargingSite(context.Background(), k, "e1:s1", time.Hour)
-	if err != nil || len(a.Items) != 1 || a.HasMore || a.Partial || f.gotSiteID != "e1:s1" {
-		t.Fatalf("site: %+v %v, asked %q", a, err, f.gotSiteID)
+	if err != nil || len(a.Items) != 1 || a.HasMore || a.Partial || f.gotSiteID != "e1:s1" || f.gotSlugs {
+		t.Fatalf("site: %+v %v, asked %q, slugs %v", a, err, f.gotSiteID, f.gotSlugs)
+	}
+	// Only the site's key reads the page slug (a read of its own).
+	site := key("commercial", append(slices.Clone(allScopes), access.ScopeSite), everything...)
+	if _, err := s.ChargingSite(context.Background(), site, "e1:s1", time.Hour); err != nil || !f.gotSlugs {
+		t.Errorf("the site's key: %v, slugs %v", err, f.gotSlugs)
 	}
 	// A slug reads the site it names; one naming none is not found, and a
 	// failed slug read surfaces.

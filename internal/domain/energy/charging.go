@@ -246,4 +246,8 @@ type Query struct {
 	// SiteID, when set, reads that one site by its id instead of the sites
 	// within the radius of At (the site's own page).
 	SiteID string
+	// PageSlugs reads each site's page slug (Site.Slug): the site's answer
+	// alone (the scope site), a read of its own, so no other key's read
+	// pays for it.
+	PageSlugs bool
 }

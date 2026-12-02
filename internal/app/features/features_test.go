@@ -43,6 +43,7 @@ type fake struct {
 	slugs     map[string]string
 	slugErr   error
 	gotSiteID string
+	gotSlugs  bool
 	// scope is what ParkingRoadScope counts; scopeErr fails it; gotScope are
 	// its listed, occupancy and gated families.
 	scope      parking.Scope
@@ -141,7 +142,7 @@ func (f *fake) Provenance(_ context.Context, fams []string, lang string) ([]prov
 }
 
 func (f *fake) ChargingNear(ctx context.Context, q energy.Query, fams []string, at time.Time) ([]energy.Site, bool, *time.Time, *int, error) {
-	f.gotFamilies, f.gotNow, f.gotSiteID = fams, at, q.SiteID
+	f.gotFamilies, f.gotNow, f.gotSiteID, f.gotSlugs = fams, at, q.SiteID, q.PageSlugs
 	if f.chDelay {
 		<-ctx.Done()
 		return nil, false, nil, nil, ctx.Err()

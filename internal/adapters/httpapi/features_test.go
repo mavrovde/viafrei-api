@@ -283,7 +283,7 @@ func TestChargingOptionsAnswer(t *testing.T) {
 	if w.Code != http.StatusOK || w.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("status %d, cache %q: %s", w.Code, w.Header().Get("Cache-Control"), w.Body)
 	}
-	if !reflect.DeepEqual(f.gotCharge, energy.Query{At: geo.Point{Lat: 52.52, Lon: 13.405}, RadiusM: 2000, Access: energy.FilterPublic, Limit: 20, Filter: chargeFilter}) || f.gotKey.ID != "abcdefghij" {
+	if !reflect.DeepEqual(f.gotCharge, energy.Query{At: geo.Point{Lat: 52.52, Lon: 13.405}, RadiusM: 2000, Access: energy.FilterPublic, Limit: 20, Filter: chargeFilter, PageSlugs: true}) || f.gotKey.ID != "abcdefghij" {
 		t.Errorf("asked %+v for %q", f.gotCharge, f.gotKey.ID)
 	}
 	body := decode(t, w)
@@ -326,8 +326,24 @@ func TestChargingOptionsAnswer(t *testing.T) {
 	}
 
 	do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/charging-options?at=-1.5,-2&radius_m=500&limit=3&min_kw=50&access=all", bearer)
-	if !reflect.DeepEqual(f.gotCharge, energy.Query{At: geo.Point{Lat: -1.5, Lon: -2}, RadiusM: 500, MinKw: 50, Access: energy.FilterAll, Limit: 3, Filter: chargeFilter}) {
+	if !reflect.DeepEqual(f.gotCharge, energy.Query{At: geo.Point{Lat: -1.5, Lon: -2}, RadiusM: 500, MinKw: 50, Access: energy.FilterAll, Limit: 3, Filter: chargeFilter, PageSlugs: true}) {
 		t.Errorf("asked %+v", f.gotCharge)
+	}
+}
+
+// TestChargingOptionsReadSlugsForTheSiteAlone: the site's key asks the read
+// with the page slugs, every other key without them, so no other key's read
+// pays for the site's pages.
+func TestChargingOptionsReadSlugsForTheSiteAlone(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		p    auth.Principal
+		want bool
+	}{{"site", featureScopes(), true}, {"no site", noSiteScopes(), false}} {
+		f := everyAnswer()
+		if w := do(t, featureHandlerAs(t, config.Defaults(), f, nil, c.p), http.MethodGet, "/v1/charging-options?at=50.1,8.6", bearer); w.Code != http.StatusOK || f.gotCharge.PageSlugs != c.want {
+			t.Errorf("%s: %d, slugs %v", c.name, w.Code, f.gotCharge.PageSlugs)
+		}
 	}
 }
 

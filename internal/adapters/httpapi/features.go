@@ -580,7 +580,7 @@ type ChargingSite struct {
 	ChargePoints []ChargePoint   `json:"chargePoints"`
 	SourceFamily string          `json:"sourceFamily" doc:"The source family of the item; its attribution is in meta.attribution."`
 	Place        *ChargingPlace  `json:"place,omitempty" doc:"Only with group=place: the place this item stands for. The item is then its first record, name is the place's label (its name and address, never a record id), and chargePoints are every record's points."`
-	Slug         *string         `json:"slug" nullable:"true" doc:"The slug of the site's charging page (operator, town, street, and a key where two pages would share them): the page of its place, one source's records at one coordinate, which stands for the least of their ids. getChargingSite takes it as chargingId and answers that record. null when no page slug is assigned."`
+	Slug         *string         `json:"slug" nullable:"true" doc:"The slug of the site's charging page (operator, town, street, and a key where two pages would share them): the page of its place, one source's records at one coordinate, which stands for the least of their ids. getChargingSite takes it as chargingId and answers that record. null when no page slug is assigned, and always for a key without the scope site: the slug is read for the site's pages alone."`
 	Address      ChargingAddress `json:"address" doc:"The site's postal address as its operator publishes it; each part null when not published."`
 }
 
@@ -717,7 +717,9 @@ func registerCharging(api huma.API, s *server, op huma.Operation) {
 		q := energy.Query{At: in.point, RadiusM: s.radius(in.RadiusM), MinKw: in.MinKw, Access: energy.AccessFilter(in.Access), Limit: s.limit(in.Limit),
 			Filter: energy.Filter{Connector: in.Connector, MaxKw: in.MaxKw, OperatorKey: in.operatorKey, Terms: in.Conditions,
 				OnlyAvailable: in.OnlyAvailable, StatusMaxAge: s.cfg.Charging.StatusMaxAge}}
-		a, err := s.features.Charging(ctx, principalFrom(ctx).Key, q)
+		key := principalFrom(ctx).Key
+		q.PageSlugs = key.Plan.Has(access.ScopeSite)
+		a, err := s.features.Charging(ctx, key, q)
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}

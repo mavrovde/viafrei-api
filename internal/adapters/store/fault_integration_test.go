@@ -467,6 +467,21 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 			}
 		})
 	}
+	// A road's junction Länder and towns read cold, for the junction
+	// register its situations are placed on: either failing fails the read.
+	for _, name := range []string{"api_road_junction_lands", "api_road_junction_towns"} {
+		t.Run("placing/"+name, func(t *testing.T) {
+			f.armNamed(name)
+			ctx, cancel := context.WithTimeout(context.Background(), testBound)
+			defer cancel()
+			_, err := st.SituationsOnRoad(ctx, roads.CorridorQuery{Road: "A101", Direction: roads.DirectionBoth, Filter: roads.Filter{MinSeverity: roads.SeverityInfo}, Limit: 5}, roads.Families{Roads: every}, now)
+			fired := f.hasFired()
+			f.arm(0)
+			if !fired || err == nil {
+				t.Errorf("%s failed (%v) and the read answered %v", name, fired, err)
+			}
+		})
+	}
 	t.Run("WarmRoads", func(t *testing.T) {
 		failEnds(t, st, f, "WarmRoads", func(ctx context.Context, s *store.Store) error { return s.WarmRoads(ctx) })
 	})

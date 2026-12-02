@@ -22,6 +22,9 @@ func TestTheOperatorsSubtitleSignsTheDestination(t *testing.T) {
 		{p("A -> " + strings.Repeat("x", 60)), strings.Repeat("x", 60)},
 		{p("A -> " + strings.Repeat("x", 61)), ""},
 		{p("A -> " + strings.Repeat("x", 95)), ""},
+		{p("A -> " + strings.Repeat("x", 58) + "🚗"), strings.Repeat("x", 58) + "🚗"},
+		{p("A -> " + strings.Repeat("x", 59) + "🚗"), ""},
+		{p("A → B -> C"), "B → C"},
 		{nil, ""},
 	} {
 		got := OperatorTowards(c.in)

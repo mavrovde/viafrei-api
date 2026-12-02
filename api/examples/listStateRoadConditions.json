@@ -109,6 +109,7 @@
           "sourceFamily": "roads_alpha",
           "eventKey": "roads_alpha:syn#ev-00011",
           "jamEnd": null,
+          "town": null,
           "state": "10"
         },
         {
@@ -144,6 +145,7 @@
           "sourceFamily": "roads_alpha",
           "eventKey": "roads_alpha:syn#ev-00033",
           "jamEnd": null,
+          "town": null,
           "state": "10"
         },
         {
@@ -179,6 +181,7 @@
           "sourceFamily": "roads_alpha",
           "eventKey": "roads_alpha:syn#ev-00010",
           "jamEnd": null,
+          "town": null,
           "state": "10"
         }
       ],

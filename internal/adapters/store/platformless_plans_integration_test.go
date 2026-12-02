@@ -193,6 +193,9 @@ union all select '{}'::text[], ` + platformlessFamilies + ` union all select arr
 	"api_state_motorways": casesOf(`select f.f, v.t, l.l from (values ('{autobahn}'::text[]), ('{}'::text[])) f(f),
   (values (now()), (now() - interval '1 day')) v(t), (values ('de'), ('09'), ('11')) l(l)`),
 	"api_road_points": func(*testing.T, context.Context, *pgx.Conn) [][]any { return [][]any{{}} },
+	// a road with junctions at the register's reach and floor, one with a
+	// floor of none, and a road the list does not hold
+	"api_road_junction_towns": casesOf(`select 'A101', 10000::float8, 10000 union all select 'A101', 10000::float8, 0 union all select 'A999', 10000::float8, 10000`),
 	// a day of a road's hourly ledger, a road with none, and an empty window
 	"api_motorway_timeline": casesOf(`select 'A98', now() - interval '1 day', now() union all select 'A97', now() - interval '1 day', now()
 union all select 'A98', now(), now() - interval '1 day'`),
@@ -255,6 +258,8 @@ var platformlessDatabase = map[string]func(t *testing.T) string{
 		`insert into public.gazetteer_places (kind, name, name_norm, source_id, external_id, admin_code, geom)
 	 values ('city', 'Testmünchen', 'testmuenchen', 'bkg_gvisys', 'n-09162000', '09162000', vf_test.point(null))`,
 		`insert into place_slugs (ags, slug, name) values ('09162000', 'testmuenchen-now', 'Testmünchen') on conflict do nothing`),
+	// The towns TestSituationsArePlacedOnTheJunctionRegister plants.
+	"api_road_junction_towns": platformlessCopy(junctionTownsSeed...),
 	// The motorway situations TestALandCountsItsMotorwaysAndNamesEachSituationsLand plants.
 	"api_state_motorways": platformlessCopy(motorwaySeed[:3]...),
 	// The fixture's register stations carry no point: each takes its stop's.

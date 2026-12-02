@@ -272,6 +272,9 @@ type Situation struct {
 	// JamEnd is, for a jam, where it ends as its description words it
 	// (JamEndOf); nil for any other kind or when no line says it.
 	JamEnd *JamEnd
+	// Place is where it lies on its motorway's junction register
+	// (PlaceSituation); not placed when it lies on none.
+	Place Placement
 }
 
 // Lamp sums up the situations of a road or an area: the platform's motorway

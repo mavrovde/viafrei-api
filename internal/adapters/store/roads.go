@@ -724,6 +724,11 @@ func (s *Store) read(ctx context.Context, list stmt, listArgs []any, limit int, 
 		page   roads.Page
 		stored []storedMessage
 	}
+	// The registers the situations are placed on, from the road shapes.
+	shapes, err := s.roadShapes(ctx)
+	if err != nil {
+		return roads.Page{}, err
+	}
 	snap, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (snapshot, error) {
 		var (
 			out              = roads.Page{Confirmations: map[string]ampel.Confirmation{}}
@@ -753,6 +758,7 @@ func (s *Store) read(ctx context.Context, list stmt, listArgs []any, limit int, 
 				}
 				return err
 			},
+			func() error { return s.placeSituations(ctx, tx, shapes, out.Items) },
 			func() error { return scanOne(run(ctx, tx, sc.messages, sc.args...))(&stored, &out.NextChange) },
 			func() error {
 				if len(fams.Weather) == 0 {
@@ -1112,9 +1118,17 @@ func (s *Store) situationsInState(ctx context.Context, q roads.AreaQuery, fams r
 // Situation reads one published situation of the given families that is
 // active or ended after endedSince (roads.ended_retention_h).
 func (s *Store) Situation(ctx context.Context, id string, families []string, endedSince time.Time) (roads.Situation, error) {
+	shapes, err := s.roadShapes(ctx)
+	if err != nil {
+		return roads.Situation{}, err
+	}
 	rows, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]roads.Situation, error) {
 		res, _ := run(ctx, tx, situationByID, id, families, endedSince)
-		return pgx.CollectRows(res, scanSituation)
+		rows, err := pgx.CollectRows(res, scanSituation)
+		if err != nil {
+			return nil, err
+		}
+		return rows, s.placeSituations(ctx, tx, shapes, rows)
 	})
 	if err == nil && len(rows) == 0 {
 		err = roads.ErrUnknownSituation

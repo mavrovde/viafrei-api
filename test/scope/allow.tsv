@@ -237,3 +237,5 @@ denylist	internal/adapters/store/place_keys_integration_test.go	-	owner decision
 denylist	internal/adapters/store/roads_land_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them plants their rows
 denylist	internal/adapters/store/motorway_views.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
 denylist	internal/adapters/store/motorway_views_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+denylist	internal/adapters/store/roads_place_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+vocabulary	internal/adapters/store/roads_place_integration_test.go	datex	a situation id exactly as the read contract gives a Land or city traffic message, planted beside the seed's own and read from it; the id is the read contract's, opaque to a client; an opaque id is asked of the database lane

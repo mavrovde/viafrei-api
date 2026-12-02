@@ -21,29 +21,16 @@ var (
 // OperatorTowards is the destination the road operator's subtitle signs
 // ("Frankfurt -> Köln" is towards Köln), as the platform's motorway page
 // says "Richtung Köln": the subtitle with its spaces collapsed, at most 100
-// characters, read as "X -> Y"; then its "Y" (or the "Y" of "… Richtung
-// Y"), at most 60 characters. Nil when it signs none, or both directions.
+// characters, read as "X -> Y"; then the "Y" of "X → Y" (the first arrow
+// of either kind), at most 60 characters in UTF-16 units. Nil when it signs none, or both directions.
 func OperatorTowards(subtitle *string) *string {
-	if subtitle == nil {
+	t := operatorDirection(subtitle)
+	if t == "" || bothWays.MatchString(t) {
 		return nil
 	}
-	s := strings.TrimSpace(spaces.ReplaceAllString(*subtitle, " "))
-	m := subtitleArrow.FindStringSubmatch(s)
-	if m == nil || utf16Len(s) > 100 {
-		return nil
-	}
-	t := strings.TrimSpace(spaces.ReplaceAllString(m[1]+" → "+m[2], " "))
-	if bothWays.MatchString(t) {
-		return nil
-	}
-	to := ""
-	if a := towardArrow.FindStringSubmatch(t); a != nil {
-		to = a[2]
-	} else if w := towardWord.FindStringSubmatch(t); w != nil {
-		to = w[1]
-	}
-	to = strings.TrimSpace(to)
-	if to == "" || utf16Len(to) > 60 {
+	// t is "X → Y", both sides non-empty: the arrow always reads it.
+	to := strings.TrimSpace(towardArrow.FindStringSubmatch(t)[2])
+	if utf16Len(to) > 60 {
 		return nil
 	}
 	return &to

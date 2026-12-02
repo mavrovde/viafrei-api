@@ -11431,10 +11431,10 @@
           },
           "position": {
             "additionalProperties": false,
-            "description": "Chainage along the road; null when the situation cannot be placed on its road, and on answers that are not about one road.",
+            "description": "Where it lies along its road: its chainage on the answers about one road, and the junctions of its motorway it lies between on every answer. Null when it has neither.",
             "properties": {
               "fromKm": {
-                "description": "Kilometre of the situation along the road, one decimal. A projection of its location onto the road's line, measured over the road's parts in their order and scaled to the road's published length; not a signed chainage.",
+                "description": "Kilometre of the situation along the road, one decimal. A projection of its location onto the road's line, measured over the road's parts in their order and scaled to the road's published length; not a signed chainage. Null on answers that are not about one road.",
                 "format": "double",
                 "type": [
                   "number",
@@ -11442,14 +11442,54 @@
                 ]
               },
               "junctionFrom": {
-                "description": "The junction before the situation; null while the service does not name junctions.",
+                "description": "The junction the situation lies after, by its name in the BASt location code list (Nürnberg-Nord), as the platform's motorway page places an entry: on the motorway's named junctions in the order of the road, the situation's point projected onto the road's line (within 2 km; at a junction within 300 m of it), else, for an Autobahn GmbH message, the two ends of the stretch its title names (A3 | X - Y) matched against the register's names. A stretch between two junctions is read in the direction of travel where an Autobahn GmbH message signs a destination the register locates (junctionFrom the junction a driver reaches first), else in the register's order. Equal to junctionTo when the situation lies at one junction. A traffic message other than the Autobahn GmbH's is placed by its point alone. Null when it is placed on no junction, on a road that is no motorway of the register, or for a key that may not read the location code list.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "junctionFromKind": {
+                "description": "What junctionFrom is, as MotorwayJunction.kind says it: interchange (Autobahnkreuz, AK), triangle (Autobahndreieck, AD) or junction (Anschlussstelle, AS, and any other point of the list); null when junctionFrom is null.",
+                "enum": [
+                  "interchange",
+                  "triangle",
+                  "junction",
+                  null
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "junctionFromNumber": {
+                "description": "The number of junctionFrom in the BASt location code list (85); null when it has none or junctionFrom is null. The platform's entry says bei AS Nürnberg-Nord (85).",
                 "type": [
                   "string",
                   "null"
                 ]
               },
               "junctionTo": {
-                "description": "The junction after the situation; null while the service does not name junctions.",
+                "description": "The junction the situation lies before, as junctionFrom names it; equal to junctionFrom when the situation lies at one junction; null when junctionFrom is.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "junctionToKind": {
+                "description": "What junctionTo is, as junctionFromKind says it; null when junctionTo is null.",
+                "enum": [
+                  "interchange",
+                  "triangle",
+                  "junction",
+                  null
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "junctionToNumber": {
+                "description": "The number of junctionTo in the BASt location code list; null when it has none or junctionTo is null.",
                 "type": [
                   "string",
                   "null"
@@ -11468,7 +11508,11 @@
               "fromKm",
               "toKm",
               "junctionFrom",
-              "junctionTo"
+              "junctionFromNumber",
+              "junctionFromKind",
+              "junctionTo",
+              "junctionToNumber",
+              "junctionToKind"
             ],
             "type": [
               "object",
@@ -11527,6 +11571,36 @@
             "description": "The language of headline and description (BCP 47).",
             "type": "string"
           },
+          "town": {
+            "additionalProperties": false,
+            "description": "The town of the stretch the situation is placed on, as the platform's motorway page names it in an entry's where line: the town of junctionFrom or junctionTo in the register's order (the earlier one's when it has one), a junction's town being the nearest municipality of 10,000 people or more within 10 km of it (BKG). Null when the situation is placed on no junction, when neither junction has a town, or for a key that may not read the municipalities.",
+            "properties": {
+              "id": {
+                "description": "The place's id, as getPlaceOverview takes it.",
+                "type": "string"
+              },
+              "name": {
+                "description": "The municipality's name.",
+                "type": "string"
+              },
+              "slug": {
+                "description": "The place's slug (koeln-05315000), as listCatalogue lists it; null when it has no place page.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "slug"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "updatedAt": {
             "description": "When the situation last changed.",
             "format": "date-time",
@@ -11566,6 +11640,7 @@
           "sourceFamily",
           "eventKey",
           "jamEnd",
+          "town",
           "state"
         ],
         "type": "object"
@@ -21729,6 +21804,7 @@
                             "sourceFamily": "roads_alpha",
                             "eventKey": "roads_alpha:syn#ev-00001",
                             "jamEnd": null,
+                            "town": null,
                             "state": null
                           },
                           {
@@ -21764,6 +21840,7 @@
                             "sourceFamily": "roads_alpha",
                             "eventKey": "roads_alpha:syn#ev-00003",
                             "jamEnd": null,
+                            "town": null,
                             "state": null
                           }
                         ],
@@ -28806,6 +28883,7 @@
                             "sourceFamily": "roads_alpha",
                             "eventKey": "roads_alpha:syn#ev-00011",
                             "jamEnd": null,
+                            "town": null,
                             "state": "10"
                           }
                         ]
@@ -29157,6 +29235,7 @@
                         "sourceFamily": "roads_alpha",
                         "eventKey": "roads_alpha:syn#ev-00020",
                         "jamEnd": null,
+                        "town": null,
                         "state": null
                       },
                       "meta": {
@@ -30698,6 +30777,7 @@
                             "sourceFamily": "roads_alpha",
                             "eventKey": "roads_alpha:syn#ev-00011",
                             "jamEnd": null,
+                            "town": null,
                             "state": "10"
                           },
                           {
@@ -30733,6 +30813,7 @@
                             "sourceFamily": "roads_alpha",
                             "eventKey": "roads_alpha:syn#ev-00033",
                             "jamEnd": null,
+                            "town": null,
                             "state": "10"
                           },
                           {
@@ -30768,6 +30849,7 @@
                             "sourceFamily": "roads_alpha",
                             "eventKey": "roads_alpha:syn#ev-00010",
                             "jamEnd": null,
+                            "town": null,
                             "state": "10"
                           }
                         ],
@@ -34759,6 +34841,7 @@
                             "sourceFamily": "roads_alpha",
                             "eventKey": "roads_alpha:syn#ev-00011",
                             "jamEnd": null,
+                            "town": null,
                             "state": "10"
                           }
                         ]

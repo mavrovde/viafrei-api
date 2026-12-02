@@ -52,3 +52,5 @@ getRefresh	lookup
 listStopBoards	near
 getStationPage	composed
 resolvePlace	composed
+getMotorwayTimeline	near
+listMotorwayWeatherWarnings	along

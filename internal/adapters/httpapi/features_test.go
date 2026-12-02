@@ -39,6 +39,9 @@ import (
 // records what it was asked.
 type fakeFeatures struct {
 	motorways     features.MotorwaysAnswer
+	timeline      features.TimelineAnswer
+	mwWeather     features.MotorwayWeatherAnswer
+	gotMotorway   string
 	gotCat        roads.CatalogueQuery
 	trainBoard    features.TrainBoardAnswer
 	lorry         features.LorryAnswer
@@ -205,7 +208,27 @@ func overviewAnswer() features.Overview {
 
 func everyAnswer() *fakeFeatures {
 	return &fakeFeatures{charging: chargingAnswer(), parking: parkingAnswer(), overview: overviewAnswer(), conditions: conditionsAnswer(), situation: situationAnswer(), risk: riskAnswer(), topic: topicAnswer(), stations: stationsAnswer(), page: pageAnswer(),
-		refresh: refresh.Request{ID: "42", Source: "fuel-prices-de", State: refresh.NoneDue}}
+		refresh: refresh.Request{ID: "42", Source: "fuel-prices-de", State: refresh.NoneDue}, timeline: timelineAnswer(), mwWeather: motorwayWeatherAnswer()}
+}
+
+// motorwayWeatherAnswer is a warning over a stretch of two junctions.
+func motorwayWeatherAnswer() features.MotorwayWeatherAnswer {
+	no := "12"
+	from, to := roads.Junction{ID: "58:1:100", Name: "Köln-Ost", Kind: "junction", Number: &no, Lat: 50.95, Lon: 7.05}, roads.Junction{ID: "58:1:101", Name: "Kreuz Köln-Ost", Kind: "interchange", Lat: 50.97, Lon: 7.07}
+	at := geo.Point{Lat: 50.96, Lon: 7.06}
+	return features.MotorwayWeatherAnswer{Road: "A3", Warnings: []roads.PlacedWarning{{
+		Warning: weather.Warning{ID: "dwd:1", Family: "dwd_warnings", Hazard: weather.MapHazard("ice"), Level: 2, LevelName: "Markantes Wetter", Issuer: "Deutscher Wetterdienst",
+			Headline: "Amtliche WARNUNG vor GLÄTTE", TextLanguage: "de", From: time.Date(2026, 3, 29, 3, 0, 0, 0, time.UTC), AreaName: "Stadt Köln"},
+		From: &from, To: &to, At: &at}}}
+}
+
+// timelineAnswer is a day of one hour observed, the next not.
+func timelineAnswer() features.TimelineAnswer {
+	start := time.Date(2026, 3, 28, 23, 0, 0, 0, time.UTC)
+	return features.TimelineAnswer{Timeline: roads.Timeline{Road: "A3", Day: "2026-03-29", Hours: []roads.TimelineHour{
+		{Start: start, Hour: 0, Reached: true, Observed: true, Jams: 1, Items: []roads.TimelineJam{{Headline: "A3 | Stau"}}},
+		{Start: start.Add(time.Hour), Hour: 1, Reached: true, Items: []roads.TimelineJam{}},
+	}}}
 }
 
 func featureScopes() auth.Principal {

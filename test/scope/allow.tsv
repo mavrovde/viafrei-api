@@ -233,3 +233,5 @@ denylist	internal/fixtures/planted_now.go	-	owner decision 2026-11-23: the rows 
 denylist	internal/testkit/examplerun/now_integration_test.go	-	owner decision 2026-11-23: the live punctuality is read by the database's own clock, so this test plants its reports in the platform's table directly and names it
 denylist	internal/adapters/store/place_keys_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them plants their rows
 denylist	internal/adapters/store/roads_land_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them plants their rows
+denylist	internal/adapters/store/motorway_views.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/motorway_views_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables

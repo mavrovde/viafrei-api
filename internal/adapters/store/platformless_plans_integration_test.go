@@ -193,6 +193,14 @@ union all select '{}'::text[], ` + platformlessFamilies + ` union all select arr
 	"api_state_motorways": casesOf(`select f.f, v.t, l.l from (values ('{autobahn}'::text[]), ('{}'::text[])) f(f),
   (values (now()), (now() - interval '1 day')) v(t), (values ('de'), ('09'), ('11')) l(l)`),
 	"api_road_points": func(*testing.T, context.Context, *pgx.Conn) [][]any { return [][]any{{}} },
+	// a day of a road's hourly ledger, a road with none, and an empty window
+	"api_motorway_timeline": casesOf(`select 'A98', now() - interval '1 day', now() union all select 'A97', now() - interval '1 day', now()
+union all select 'A98', now(), now() - interval '1 day'`),
+	// the road a planted warning holds a junction of, at its time and now;
+	// another road; one of no family
+	"api_motorway_warnings": casesOf(`select ` + platformlessFamilies + `, x.at, x.road, x.at + interval '12 hours', 20
+  from (values ('2026-03-29 12:00Z'::timestamptz, 'A101'), (now(), 'A101'), ('2026-03-29 12:00Z'::timestamptz, 'A102')) x(at, road)
+union all select '{}'::text[], '2026-03-29 12:00Z'::timestamptz, 'A101', '2026-03-30 00:00Z'::timestamptz, 20`),
 }
 
 // platformlessJamPoints are the jam cities' points and keys, as the jam
@@ -249,6 +257,10 @@ var platformlessDatabase = map[string]func(t *testing.T) string{
 	"api_motorway_summary": platformlessCopy(`insert into public.motorway_summary (road, refreshed_at, read_at, tick, closures, jams, warnings, roadworks, worst, sources)
 values ('A1', now(), now() - interval '1 minute', now() - interval '1 minute', 12, 1, 0, 79, '{"kind": "warning", "delay_s": 1080}', '{autobahn}'),
        ('A100', now(), now() - interval '1 minute', now() - interval '1 minute', 3, 0, 2, 5, '{"kind": "closure"}', '{autobahn}')`),
+	// a road's hours, as TestTheTimelineReadsTodaysHoursOfTheRoad plants them
+	"api_motorway_timeline": platformlessCopy(`insert into public.autobahn_jam_hours (hour_start, road, jam_titles, jam_subtitles)
+select date_trunc('hour', now()) - make_interval(hours => h), 'A98', array['A98 | Stau'], array['']
+from generate_series(0, 23) h`),
 	"api_location_land_area": func(t *testing.T) string {
 		_, pdb := private(t, landArea(areaNames[0], 990101, -19.5, 74.5))
 		return pdb.ReaderURL

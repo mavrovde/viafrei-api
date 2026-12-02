@@ -312,6 +312,17 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 			_, err := s.StationSlugs(ctx, []transit.SlugAsk{{ID: station}, {ID: "1:none", Name: "Berlin Hbf", At: &berlin}}, every)
 			return err
 		},
+		// at an instant a planted warning holds a junction of the road, so
+		// the read reaches the road's junctions too
+		"Motorway warnings": func(ctx context.Context, s *store.Store) error {
+			at := time.Date(2026, 3, 29, 12, 0, 0, 0, time.UTC)
+			_, err := s.MotorwayWarnings(ctx, "A101", every, at, at.Add(12*time.Hour), 20)
+			return err
+		},
+		"Motorway timeline": func(ctx context.Context, s *store.Store) error {
+			_, err := s.Timeline(ctx, "A1", now.Add(-24*time.Hour), now)
+			return err
+		},
 		"Junctions": func(ctx context.Context, s *store.Store) error {
 			_, err := s.Junctions(ctx, places.NearbyQuery{At: berlin, RadiusM: 50000, Limit: 5}, every)
 			return err

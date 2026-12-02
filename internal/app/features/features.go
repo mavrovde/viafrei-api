@@ -110,6 +110,8 @@ type Repositories struct {
 	Bays        Bays
 	Pages       Pages
 	Now         Now
+	// Motorways are the motorway page's own reads beside its conditions.
+	Motorways Motorways
 }
 
 // PlannedWorks are the roads families of planned works an answer over a
@@ -156,6 +158,9 @@ type Settings struct {
 	// LookAhead is how far ahead a weather answer lists the warnings
 	// starting later (weather.lookahead).
 	LookAhead time.Duration
+	// MotorwayLookAhead is how far ahead a motorway's weather card lists
+	// the warnings starting later (weather.motorway_lookahead).
+	MotorwayLookAhead time.Duration
 	// Road is the reach of the road-surface forecast of a weather answer
 	// (weather.road_*).
 	Road RoadReach

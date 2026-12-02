@@ -1,0 +1,285 @@
+{
+  "title": "The weather warnings on a motorway, each with its stretch of junctions",
+  "request": "/v1/motorways/A101/weather",
+  "attribution": "Weather warnings come from the source families of the weather domain the key is entitled to; the stretch of junctions is named from the location-code list, credited when a warning is placed at a junction. Every answer lists each source family that contributed in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+  "key": {
+    "useClass": "commercial",
+    "scopes": [
+      "weather"
+    ],
+    "sources": [
+      "dwd_alpha",
+      "dwd_eta",
+      "bast_lcl"
+    ]
+  },
+  "status": 200,
+  "response": {
+    "data": {
+      "road": "A101",
+      "warnings": [
+        {
+          "warning": {
+            "id": "dwd:100018",
+            "hazard": "fog",
+            "level": 3,
+            "levelName": "Stufe 3",
+            "issuer": "Deutscher Wetterdienst",
+            "headline": "Warnung vor fog (Stufe 3)",
+            "textLanguage": "de",
+            "validity": {
+              "from": "2026-03-29T03:25:14Z",
+              "fromLocal": "2026-03-29T05:25:14+02:00",
+              "until": "2026-03-30T09:25:14Z",
+              "untilLocal": "2026-03-30T11:25:14+02:00"
+            },
+            "inForce": true,
+            "event": "NEBEL",
+            "identifier": "dwd:100018",
+            "published": "2026-03-29T02:55:14Z",
+            "publishedLocal": "2026-03-29T04:55:14+02:00",
+            "area": {
+              "name": "Warngebiet 10002",
+              "cellId": "810002000",
+              "geometry": null
+            },
+            "sourceFamily": "dwd_alpha",
+            "description": null,
+            "instruction": null,
+            "unaltered": false,
+            "urgency": null,
+            "certainty": null,
+            "levelSource": null,
+            "english": null
+          },
+          "stretch": {
+            "from": {
+              "id": "58:1:1002",
+              "number": "2",
+              "name": "Scheirlauckingen",
+              "kind": "junction",
+              "state": null,
+              "lat": 51.703899,
+              "lon": 10.291756
+            },
+            "to": {
+              "id": "58:1:1004",
+              "number": "4",
+              "name": "Scheilzonfeld",
+              "kind": "interchange",
+              "state": null,
+              "lat": 51.844934,
+              "lon": 9.426408
+            }
+          },
+          "location": {
+            "lat": 51.844934,
+            "lon": 9.426408
+          }
+        },
+        {
+          "warning": {
+            "id": "dwd:100012",
+            "hazard": "thunderstorm",
+            "level": 2,
+            "levelName": "Stufe 2",
+            "issuer": "Deutscher Wetterdienst",
+            "headline": "Warnung vor thunderstorm (Stufe 2)",
+            "textLanguage": "de",
+            "validity": {
+              "from": "2026-03-29T16:00:38Z",
+              "fromLocal": "2026-03-29T18:00:38+02:00",
+              "until": "2026-03-30T03:00:38Z",
+              "untilLocal": "2026-03-30T05:00:38+02:00"
+            },
+            "inForce": true,
+            "event": "GEWITTER",
+            "identifier": "dwd:100012",
+            "published": "2026-03-29T15:30:38Z",
+            "publishedLocal": "2026-03-29T17:30:38+02:00",
+            "area": {
+              "name": "Warngebiet 07002",
+              "cellId": "807002000",
+              "geometry": null
+            },
+            "sourceFamily": "dwd_eta",
+            "description": null,
+            "instruction": null,
+            "unaltered": false,
+            "urgency": null,
+            "certainty": null,
+            "levelSource": null,
+            "english": null
+          },
+          "stretch": {
+            "from": {
+              "id": "58:1:1001",
+              "number": "1",
+              "name": "Sausneskamp",
+              "kind": "junction",
+              "state": null,
+              "lat": 50.840925,
+              "lon": 12.273215
+            },
+            "to": {
+              "id": "58:1:1007",
+              "number": "7",
+              "name": "Stitgrasrode",
+              "kind": "junction",
+              "state": null,
+              "lat": 51.115182,
+              "lon": 12.286679
+            }
+          },
+          "location": {
+            "lat": 51.115182,
+            "lon": 12.286679
+          }
+        },
+        {
+          "warning": {
+            "id": "dwd:100014",
+            "hazard": "heat",
+            "level": 2,
+            "levelName": "Stufe 2",
+            "issuer": "Deutscher Wetterdienst",
+            "headline": "Warnung vor heat (Stufe 2)",
+            "textLanguage": "de",
+            "validity": {
+              "from": "2026-03-29T18:50:09Z",
+              "fromLocal": "2026-03-29T20:50:09+02:00",
+              "until": "2026-03-30T04:50:09Z",
+              "untilLocal": "2026-03-30T06:50:09+02:00"
+            },
+            "inForce": true,
+            "event": "HITZE",
+            "identifier": "dwd:100014",
+            "published": "2026-03-29T18:20:09Z",
+            "publishedLocal": "2026-03-29T20:20:09+02:00",
+            "area": {
+              "name": "Warngebiet 08001",
+              "cellId": "808001000",
+              "geometry": null
+            },
+            "sourceFamily": "dwd_eta",
+            "description": null,
+            "instruction": null,
+            "unaltered": false,
+            "urgency": null,
+            "certainty": null,
+            "levelSource": null,
+            "english": null
+          },
+          "stretch": {
+            "from": {
+              "id": "58:1:1008",
+              "number": "8",
+              "name": "Beßdeitbrück",
+              "kind": "triangle",
+              "state": null,
+              "lat": 50.614535,
+              "lon": 13.551695
+            },
+            "to": {
+              "id": "58:1:1008",
+              "number": "8",
+              "name": "Beßdeitbrück",
+              "kind": "triangle",
+              "state": null,
+              "lat": 50.614535,
+              "lon": 13.551695
+            }
+          },
+          "location": {
+            "lat": 50.614535,
+            "lon": 13.551695
+          }
+        }
+      ]
+    },
+    "meta": {
+      "requestId": "example-request-0001",
+      "generatedAt": "2026-03-30T00:00:00Z",
+      "language": "en",
+      "asOf": "2026-03-29T23:57:30Z",
+      "freshness": [
+        {
+          "family": "bast_lcl",
+          "dataAsOf": null,
+          "ageS": null,
+          "staleAfterS": 9007199254740991,
+          "stale": false,
+          "lastCheckedAt": null
+        },
+        {
+          "family": "dwd_alpha",
+          "dataAsOf": "2026-03-29T23:57:30Z",
+          "ageS": 150,
+          "staleAfterS": 900,
+          "stale": false,
+          "lastCheckedAt": "2026-03-29T23:57:30Z"
+        },
+        {
+          "family": "dwd_eta",
+          "dataAsOf": "2026-03-29T23:57:30Z",
+          "ageS": 150,
+          "staleAfterS": 900,
+          "stale": false,
+          "lastCheckedAt": "2026-03-29T23:57:30Z"
+        }
+      ],
+      "attribution": [
+        {
+          "family": "bast_lcl",
+          "domain": "roads",
+          "publisher": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+          "text": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+          "licence": "CC BY 4.0",
+          "licenceUrl": "https://licences.example/cc-by-4-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+          "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+        },
+        {
+          "family": "dwd_alpha",
+          "domain": "weather",
+          "publisher": "Sirfeim Datenwerk",
+          "text": "Synthetic data from family alpha, licence CC BY 4.0.",
+          "licence": "CC BY 4.0",
+          "licenceUrl": "https://licences.example/cc-by-4-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://alpha.example/terms/dwd_alpha",
+          "sourceUrl": "https://alpha.example/terms/dwd_alpha"
+        },
+        {
+          "family": "dwd_eta",
+          "domain": "weather",
+          "publisher": "Golmil Datenwerk",
+          "text": "Synthetic data from family eta, licence dl-de/by-2-0.",
+          "licence": "dl-de/by-2-0",
+          "licenceUrl": "https://licences.example/dl-de-by-2-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://eta.example/terms/dwd_eta",
+          "sourceUrl": "https://eta.example/terms/dwd_eta"
+        }
+      ],
+      "notes": {
+        "condition": [],
+        "purpose": []
+      },
+      "notesByFamily": {},
+      "warnings": [
+        {
+          "code": "partial",
+          "detail": "A source family that could answer was withheld under the key's licence terms."
+        }
+      ]
+    },
+    "links": {
+      "self": "https://api.viafrei.de/v1/motorways/A101/weather"
+    }
+  }
+}

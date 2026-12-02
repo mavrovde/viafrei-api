@@ -1,0 +1,163 @@
+package httpapi
+
+import (
+	"context"
+	"time"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+	"github.com/mavrovde/viafrei-api/internal/domain/weather"
+)
+
+// MotorwayRoadInput names one motorway of the road register.
+type MotorwayRoadInput struct {
+	Road string `path:"road" maxLength:"5" pattern:"^[Aa] ?[0-9]{1,3}$" example:"A3" doc:"The motorway, case-insensitive, with an optional space (A3, a 3), as getMotorwayConditions takes it."`
+	road string
+}
+
+// Resolve reads the road into its canonical form.
+func (in *MotorwayRoadInput) Resolve(huma.Context) []error {
+	in.road = roads.Canonical(in.Road)
+	return nil
+}
+
+const motorwayNotFoundDoc = "The operation is switched off on this instance (feature-disabled), or the road register holds no such motorway (not-found)."
+
+// ------------------------------------------------------------------ timeline
+
+// TimelineJam is a jam an hour of the timeline names.
+type TimelineJam struct {
+	Kind     string  `json:"kind" enum:"jam" doc:"What it is: the hourly ledger holds the road operator's jams alone."`
+	Headline string  `json:"headline" doc:"The jam's headline as the road operator published it, in German."`
+	Subtitle *string `json:"subtitle" nullable:"true" doc:"Its second line as published (the carriageway's direction); null when it has none."`
+}
+
+// TimelineHour is one hour of today on a motorway.
+type TimelineHour struct {
+	Hour     int           `json:"hour" minimum:"0" maximum:"23" doc:"The hour's Berlin wall hour; on a day of a clock change one hour is repeated or left out."`
+	Start    time.Time     `json:"start" format:"date-time" doc:"When the hour starts (UTC)."`
+	Reached  bool          `json:"reached" doc:"Whether the hour has begun."`
+	Observed bool          `json:"observed" doc:"Whether the road operator's listing of the road was observed in the hour: false is not observed, never no jam. Always false for an hour not reached."`
+	Jams     int           `json:"jams" minimum:"0" doc:"How many jams the road operator listed on the road in the hour; 0 when not observed."`
+	Items    []TimelineJam `json:"items" doc:"The jams listed, at most ten, in the ledger's order; jams says how many there were."`
+}
+
+// TimelineData is the answer of getMotorwayTimeline.
+type TimelineData struct {
+	Road  string         `json:"road" doc:"The motorway without spaces."`
+	Day   string         `json:"day" format:"date" doc:"Today in Europe/Berlin."`
+	Hours []TimelineHour `json:"hours" doc:"Every hour of the day from Berlin midnight, in order."`
+}
+
+// TimelineEnvelope is the enveloped answer of getMotorwayTimeline.
+type TimelineEnvelope struct {
+	Data  TimelineData `json:"data"`
+	Meta  DataMeta     `json:"meta"`
+	Links Links        `json:"links"`
+}
+
+// TimelineOutput is the response of getMotorwayTimeline.
+type TimelineOutput struct {
+	CacheControl string `header:"Cache-Control"`
+	Body         TimelineEnvelope
+}
+
+func registerMotorwayTimeline(api huma.API, s *server, op huma.Operation) {
+	op.Summary = "Today's jams on a motorway, hour by hour"
+	op.Description = "Every hour of today (Europe/Berlin) on one motorway, as the platform's motorway page draws its day from its hourly ledger of the road operator's jams: whether the hour has begun, whether the operator's listing was observed in it, and the jams it listed then. An hour not observed is no statement that the road was free. A key that may not read the road operator's events reads no hour. Needs the scope roads."
+	featureResponses(api, &op, motorwayNotFoundDoc)
+	huma.Register(api, op, func(ctx context.Context, in *MotorwayRoadInput) (*TimelineOutput, error) {
+		if err := s.featuresOff(ctx); err != nil {
+			return nil, err
+		}
+		a, err := s.features.MotorwayTimeline(ctx, principalFrom(ctx).Key, in.road)
+		if err != nil {
+			return nil, s.featureProblem(ctx, err)
+		}
+		hours := make([]TimelineHour, len(a.Hours))
+		for i, h := range a.Hours {
+			items := make([]TimelineJam, len(h.Items))
+			for k, j := range h.Items {
+				items[k] = TimelineJam{Kind: string(roads.KindJam), Headline: j.Headline, Subtitle: j.Subtitle}
+			}
+			hours[i] = TimelineHour{Hour: h.Hour, Start: h.Start.UTC(), Reached: h.Reached, Observed: h.Observed, Jams: h.Jams, Items: items}
+		}
+		return &TimelineOutput{CacheControl: noStore, Body: TimelineEnvelope{
+			Data: TimelineData{Road: a.Road, Day: a.Day, Hours: hours},
+			Meta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Links: s.selfLink(ctx)}}, nil
+	})
+}
+
+// ------------------------------------------------------------------- weather
+
+// MotorwayStretch is the stretch of a motorway a warning covers.
+type MotorwayStretch struct {
+	From MotorwayJunction `json:"from" doc:"The first junction, in number order, at which a point of the road inside the warning's area lies (its nearest junction within 15 km)."`
+	To   MotorwayJunction `json:"to" doc:"The last such junction; the same as from when the area holds the road at one junction."`
+}
+
+// MotorwayWarning is an official weather warning on a motorway.
+type MotorwayWarning struct {
+	Warning  WeatherWarning   `json:"warning" doc:"The warning, as getWeatherRisk states one; inForce is false for one that starts within 12 hours."`
+	Stretch  *MotorwayStretch `json:"stretch" doc:"The junctions the warning's area covers on the road; null when no point it holds lies within 15 km of a junction, or the key may not read the junctions' register."`
+	Location *Position        `json:"location" doc:"The middle point of the road inside the warning's area, by location code, where the platform's page links the warning on its map."`
+}
+
+// MotorwayWeatherData is the answer of listMotorwayWeatherWarnings.
+type MotorwayWeatherData struct {
+	Road     string            `json:"road" doc:"The motorway without spaces."`
+	Warnings []MotorwayWarning `json:"warnings" doc:"Worst first, then the earliest start, then id; at most 20."`
+}
+
+// MotorwayWeatherEnvelope is the enveloped answer of listMotorwayWeatherWarnings.
+type MotorwayWeatherEnvelope struct {
+	Data  MotorwayWeatherData `json:"data"`
+	Meta  DataMeta            `json:"meta"`
+	Links Links               `json:"links"`
+}
+
+// MotorwayWeatherOutput is the response of listMotorwayWeatherWarnings.
+type MotorwayWeatherOutput struct {
+	CacheControl string `header:"Cache-Control"`
+	Body         MotorwayWeatherEnvelope
+}
+
+func registerMotorwayWeather(api huma.API, s *server, op huma.Operation) {
+	op.Summary = "The weather warnings on a motorway"
+	op.Description = "The official weather warnings on one motorway, as the platform's motorway page lists them on its weather card: each one in force, or starting within 12 hours, whose warning area holds a point of the road's location codes, worst first, at most 20, with the stretch of junctions it covers. With no warning the weather families the key may read stand in meta.freshness, so a quiet road is told from an unread one. Needs the scope weather."
+	featureResponses(api, &op, motorwayNotFoundDoc)
+	huma.Register(api, op, func(ctx context.Context, in *MotorwayRoadInput) (*MotorwayWeatherOutput, error) {
+		if err := s.featuresOff(ctx); err != nil {
+			return nil, err
+		}
+		a, err := s.features.MotorwayWeather(ctx, principalFrom(ctx).Key, in.road)
+		if err != nil {
+			return nil, s.featureProblem(ctx, err)
+		}
+		plain := make([]weather.Warning, len(a.Warnings))
+		for i, w := range a.Warnings {
+			plain[i] = w.Warning
+		}
+		ws := weatherWarnings(plain, a.Meta.At)
+		out := make([]MotorwayWarning, len(a.Warnings))
+		for i, w := range a.Warnings {
+			out[i] = MotorwayWarning{Warning: ws[i]}
+			if w.From != nil {
+				out[i].Stretch = &MotorwayStretch{From: motorwayJunction(*w.From), To: motorwayJunction(*w.To)}
+			}
+			if w.At != nil {
+				p := position(*w.At)
+				out[i].Location = &p
+			}
+		}
+		return &MotorwayWeatherOutput{CacheControl: noStore, Body: MotorwayWeatherEnvelope{
+			Data: MotorwayWeatherData{Road: a.Road, Warnings: out},
+			Meta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Links: s.selfLink(ctx)}}, nil
+	})
+}
+
+// motorwayJunction is the answer of one junction of a motorway.
+func motorwayJunction(j roads.Junction) MotorwayJunction {
+	return MotorwayJunction{ID: j.ID, Number: j.Number, Name: j.Name, Kind: j.Kind, State: j.State, Lat: j.Lat, Lon: j.Lon}
+}

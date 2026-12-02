@@ -89,6 +89,14 @@ func (laterFeatures) Motorways(context.Context, access.Record, roads.CatalogueQu
 	return features.MotorwaysAnswer{}, nil
 }
 
+func (laterFeatures) MotorwayWeather(context.Context, access.Record, string) (features.MotorwayWeatherAnswer, error) {
+	return features.MotorwayWeatherAnswer{}, nil
+}
+
+func (laterFeatures) MotorwayTimeline(context.Context, access.Record, string) (features.TimelineAnswer, error) {
+	return features.TimelineAnswer{}, nil
+}
+
 func (laterFeatures) FuelStation(context.Context, access.Record, string, time.Duration) (energy.FuelStationPage, features.Answer[struct{}], error) {
 	return energy.FuelStationPage{}, features.Answer[struct{}]{}, nil
 }

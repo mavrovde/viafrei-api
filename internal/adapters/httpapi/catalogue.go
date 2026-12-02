@@ -110,7 +110,7 @@ func registerMotorways(api huma.API, s *server, op huma.Operation) {
 				out[i].Ends = &MotorwayEnds{From: e.From, To: e.To}
 			}
 			for _, j := range m.Exits {
-				out[i].Exits = append(out[i].Exits, MotorwayJunction{ID: j.ID, Number: j.Number, Name: j.Name, Kind: j.Kind, State: j.State, Lat: j.Lat, Lon: j.Lon})
+				out[i].Exits = append(out[i].Exits, motorwayJunction(j))
 			}
 		}
 		return &MotorwaysOutput{CacheControl: noStore, Body: MotorwaysEnvelope{Data: out,

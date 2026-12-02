@@ -10,6 +10,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/weather"
@@ -50,6 +51,12 @@ func (m *motorwaysFake) MotorwayCrossings(_ context.Context, road string, fams r
 	m.crossingsHit++
 	m.gotRoad, m.gotFams, m.gotWeather, m.gotNow = road, fams.Roads, fams.Weather, at
 	return m.crossings, m.err
+}
+
+// PlaceNeighbours is neighboursFake's (neighbours_test.go): the motorway
+// views read no town.
+func (m *motorwaysFake) PlaceNeighbours(context.Context, places.Place, roads.NeighboursQuery, bool, roads.Families, time.Time) (roads.NeighboursRead, error) {
+	return roads.NeighboursRead{}, errors.New("no town read here")
 }
 
 func (m *motorwaysFake) Timeline(_ context.Context, road string, from, until time.Time) ([]roads.TimelineRow, error) {

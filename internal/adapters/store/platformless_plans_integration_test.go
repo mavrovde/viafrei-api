@@ -196,6 +196,13 @@ union all select '{}'::text[], ` + platformlessFamilies + ` union all select arr
 	// a road with junctions at the register's reach and floor, one with a
 	// floor of none, and a road the list does not hold
 	"api_road_junction_towns": casesOf(`select 'A101', 10000::float8, 10000 union all select 'A101', 10000::float8, 0 union all select 'A999', 10000::float8, 10000`),
+	// around a town (by its slug's id and as a stop), floors, reaches and
+	// limits, and nowhere
+	"api_place_neighbours": casesOf(`select x.lon, 47.5::float8, i.i, p.p, r.r, l.l from (values (8.0::float8), (0::float8)) x(lon),
+  (values ((select g.id::text from gazetteer_places g where g.admin_code = '08998001' limit 1)), ('1:de:08:1'), ('')) i(i),
+  (values (20000), (0)) p(p), (values (60000::float8), (5000::float8)) r(r), (values (7), (1)) l(l)`),
+	// the towns' motorways: towns of each class, none, a key of none
+	"api_places_motorways": casesOf(`select a.a, 100000, 20000, 15000::float8, 8000::float8, 3000::float8 from (values ('{08998002,08998003}'::text[]), ('{08998004}'::text[]), ('{}'::text[]), ('{99999999}'::text[])) a(a)`),
 	// a Land's ten largest with its capitals, one, a Land of no town, none
 	"api_land_towns": casesOf(`select '16', 10, '{16051000,16999011}'::text[] union all select '16', 1, '{}' union all select '99', 10, '{}' union all select '16', 0, '{}'`),
 	// the Land's towns at the seed's time and now, the operator and none,
@@ -285,6 +292,9 @@ var platformlessDatabase = map[string]func(t *testing.T) string{
 	"api_motorway_crossings":     platformlessCopy(crossingsSeed...),
 	"api_crossing_lamp_messages": platformlessCopy(crossingsSeed...),
 	"api_crossing_lamp_warnings": platformlessCopy(crossingsSeed...),
+	// The towns and junctions TestTheTownsAroundAPlaceAreAlongTheirNearestJunctions plants.
+	"api_place_neighbours": platformlessCopy(neighboursSeed...),
+	"api_places_motorways": platformlessCopy(neighboursSeed...),
 	// The towns and situations TestALandListsItsLargestTownsWithTheOperatorsSituations plants.
 	"api_land_towns":           platformlessCopy(landSeed...),
 	"api_land_town_situations": platformlessCopy(landSeed...),

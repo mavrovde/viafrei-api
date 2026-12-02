@@ -7100,6 +7100,157 @@
         ],
         "type": "object"
       },
+      "NeighbourMotorway": {
+        "additionalProperties": false,
+        "properties": {
+          "lamp": {
+            "description": "Its lamp now at the town's nearest junction of it, as listMotorwayCrossings judges a junction; null when it was not judged.",
+            "enum": [
+              "green",
+              "amber",
+              "red",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "road": {
+            "description": "The motorway (A1).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "road",
+          "lamp"
+        ],
+        "type": "object"
+      },
+      "NeighbourPlace": {
+        "additionalProperties": false,
+        "properties": {
+          "ags": {
+            "description": "The place's own official key when it is an AGS (Amtlicher Gemeindeschlüssel): a Gemeinde's eight digits, a district's five, a Land's two. Absent when the place has none, as a stop and a motorway have none.",
+            "type": "string"
+          },
+          "distanceM": {
+            "description": "Distance from at in metres. Present when at is.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "districtCode": {
+            "description": "The official key of the district or Land the place lies in; null when not recorded.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "description": "Open enumeration; treat an unknown value as other.",
+            "enum": [
+              "municipality",
+              "district",
+              "locality",
+              "region",
+              "state",
+              "station_area",
+              "other"
+            ],
+            "type": "string"
+          },
+          "kreis": {
+            "description": "The Kreis the place lies in, in German, as the platform's place search states it: kreisfreie Stadt for a town that is one, else Kreis and the district's name (kreisfreie Stadt and the name for a place in one; the name alone when it says Kreis or Region itself). Absent when none can be named, as for a district, a Land, a city-state and a stop.",
+            "type": "string"
+          },
+          "lamp": {
+            "description": "The worst lamp of its motorways; null when it is along none or none was judged.",
+            "enum": [
+              "green",
+              "amber",
+              "red",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "location": {
+            "$ref": "#/components/schemas/Position"
+          },
+          "motorways": {
+            "description": "The motorways the town is along (a named junction within 15 km of a town of 100,000 or more, 8 km of one of 20,000 or more, else 3 km), nearest first, each at its nearest junction, as the site's motorway pages relate towns and motorways; null when the key may not read the location code list (BASt).",
+            "items": {
+              "$ref": "#/components/schemas/NeighbourMotorway"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "nameEn": {
+            "description": "The place's English name where it differs from name (Munich for München), as the platform's place search states it. Absent else.",
+            "type": "string"
+          },
+          "partOf": {
+            "description": "For a city district (kind locality), the municipality it is part of; its Land and Kreis are that municipality's (districtCode, kreis). Absent for any other place.",
+            "type": "string"
+          },
+          "population": {
+            "description": "The place's population where the gazetteer holds one. Absent else, as for a stop, a junction and a motorway.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "slug": {
+            "description": "For a municipality with a place page, that page's slug (koeln), the key getPlaceOverview takes and listCatalogue kind=places names. Absent for any other place.",
+            "type": "string"
+          },
+          "sourceFamily": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "motorways",
+          "lamp",
+          "districtCode",
+          "id",
+          "name",
+          "kind",
+          "location",
+          "sourceFamily"
+        ],
+        "type": "object"
+      },
+      "NeighboursEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/NeighbourPlace"
+            },
+            "type": "array"
+          },
+          "links": {
+            "$ref": "#/components/schemas/Links"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PagedMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta",
+          "links"
+        ],
+        "type": "object"
+      },
       "Notes": {
         "additionalProperties": false,
         "properties": {
@@ -27688,6 +27839,474 @@
         ],
         "x-example-request": "/v1/places/resolve?q=Matfienland",
         "x-mcp-counterpart": "place resolver",
+        "x-required-scope": "places"
+      }
+    },
+    "/v1/places/{placeId}/neighbours": {
+      "get": {
+        "description": "The towns around one place, as the site's place page lists them on its neighbouring towns card: the open Gemeinden of the BKG gazetteer of at least min_population inhabitants within radius_m of the place, its own Gemeinde left out; the limit nearest, listed the cities of 100,000 or more first, then those of 20,000 or more, then any other, each nearest first. Each carries the motorways it is along, each with its lamp now at the town's nearest junction of it, and the worst of them. The towns are the gazetteer's: a key that may not read it is refused (source-not-permitted); a key that may not read the location code list (BASt) reads no motorway, and the answer is partial. Needs the scope places.",
+        "operationId": "listNeighbouringPlaces",
+        "parameters": [
+          {
+            "description": "The terms the end user has accepted, comma-separated, each as meta.terms names it (accept). Pass it only after showing the user the terms' text (meta.terms) and the user accepting them, as the MCP server asks by elicitation; never on the user's behalf. Without it, the data the terms gate is withheld and meta.terms carries their text. Terms that are not current are refused (terms-not-accepted) with the current text. Nothing is stored with the key: every request states its own acceptance.",
+            "explode": false,
+            "in": "query",
+            "name": "accept_terms",
+            "schema": {
+              "description": "The terms the end user has accepted, comma-separated, each as meta.terms names it (accept). Pass it only after showing the user the terms' text (meta.terms) and the user accepting them, as the MCP server asks by elicitation; never on the user's behalf. Without it, the data the terms gate is withheld and meta.terms carries their text. Terms that are not current are refused (terms-not-accepted) with the current text. Nothing is stored with the key: every request states its own acceptance.",
+              "examples": [
+                "sid-terms-1"
+              ],
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The place's id, as listPlaces answers it, or a Gemeinde's place page slug (koeln), as getPlaceOverview takes it.",
+            "in": "path",
+            "name": "placeId",
+            "required": true,
+            "schema": {
+              "description": "The place's id, as listPlaces answers it, or a Gemeinde's place page slug (koeln), as getPlaceOverview takes it.",
+              "examples": [
+                "100001"
+              ],
+              "maxLength": 80,
+              "pattern": "^[A-Za-z0-9_.-]+$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The fewest inhabitants a town listed has; the default lists the large and medium towns.",
+            "explode": false,
+            "in": "query",
+            "name": "min_population",
+            "schema": {
+              "default": 20000,
+              "description": "The fewest inhabitants a town listed has; the default lists the large and medium towns.",
+              "format": "int64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "How far from the place a town may lie, in metres.",
+            "explode": false,
+            "in": "query",
+            "name": "radius_m",
+            "schema": {
+              "default": 60000,
+              "description": "How far from the place a town may lie, in metres.",
+              "format": "int64",
+              "maximum": 100000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Most towns listed.",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 6,
+              "description": "Most towns listed.",
+              "format": "int64",
+              "maximum": 20,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "example": "en",
+            "in": "query",
+            "name": "lang",
+            "schema": {
+              "enum": [
+                "de",
+                "en"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "example": {
+                    "summary": "The towns around a place, each with the motorways it is along and their lamps",
+                    "value": {
+                      "data": [
+                        {
+                          "id": "58",
+                          "name": "Leipzig",
+                          "kind": "municipality",
+                          "location": {
+                            "lat": 51.33829,
+                            "lon": 12.37793
+                          },
+                          "sourceFamily": "bkg_gvisys",
+                          "districtCode": "14",
+                          "distanceM": 30673,
+                          "kreis": "kreisfreie Stadt",
+                          "ags": "14713000",
+                          "population": 619879,
+                          "slug": "leipzig",
+                          "motorways": [],
+                          "lamp": null
+                        },
+                        {
+                          "id": "100054",
+                          "name": "Sutmöckheim",
+                          "kind": "municipality",
+                          "location": {
+                            "lat": 51.734141,
+                            "lon": 12.562356
+                          },
+                          "sourceFamily": "bkg_gvisys",
+                          "districtCode": "11002",
+                          "distanceM": 17536,
+                          "ags": "11002003",
+                          "motorways": [],
+                          "lamp": null
+                        },
+                        {
+                          "id": "34",
+                          "name": "Gemeinde 12",
+                          "kind": "municipality",
+                          "location": {
+                            "lat": 51.777956,
+                            "lon": 12.891072
+                          },
+                          "sourceFamily": "bkg_gvisys",
+                          "districtCode": "12",
+                          "distanceM": 38629,
+                          "ags": "12000000",
+                          "motorways": [],
+                          "lamp": null
+                        },
+                        {
+                          "id": "15",
+                          "name": "Gemeinde 07",
+                          "kind": "municipality",
+                          "location": {
+                            "lat": 51.115182,
+                            "lon": 12.286679
+                          },
+                          "sourceFamily": "bkg_gvisys",
+                          "districtCode": "07",
+                          "distanceM": 56008,
+                          "ags": "07000000",
+                          "motorways": [
+                            {
+                              "road": "A101",
+                              "lamp": "amber"
+                            }
+                          ],
+                          "lamp": "amber"
+                        }
+                      ],
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "en",
+                        "asOf": "2026-03-29T23:57:30Z",
+                        "freshness": [
+                          {
+                            "family": "bast_lcl",
+                            "dataAsOf": null,
+                            "ageS": null,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": null
+                          },
+                          {
+                            "family": "bkg_gvisys",
+                            "dataAsOf": null,
+                            "ageS": null,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": null
+                          },
+                          {
+                            "family": "dwd_eta",
+                            "dataAsOf": "2026-03-29T23:57:30Z",
+                            "ageS": 150,
+                            "staleAfterS": 900,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                          },
+                          {
+                            "family": "roads_alpha",
+                            "dataAsOf": "2026-03-29T23:57:30Z",
+                            "ageS": 150,
+                            "staleAfterS": 900,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "bast_lcl",
+                            "domain": "roads",
+                            "publisher": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+                            "text": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+                          },
+                          {
+                            "family": "bkg_gvisys",
+                            "domain": "places",
+                            "publisher": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+                            "text": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+                            "licence": "dl-de/by-2-0",
+                            "licenceUrl": "https://licences.example/dl-de-by-2-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                          },
+                          {
+                            "family": "dwd_eta",
+                            "domain": "weather",
+                            "publisher": "Golmil Datenwerk",
+                            "text": "Synthetic data from family eta, licence dl-de/by-2-0.",
+                            "licence": "dl-de/by-2-0",
+                            "licenceUrl": "https://licences.example/dl-de-by-2-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://eta.example/terms/dwd_eta",
+                            "sourceUrl": "https://eta.example/terms/dwd_eta"
+                          },
+                          {
+                            "family": "roads_alpha",
+                            "domain": "roads",
+                            "publisher": "Nimbruß Datenwerk",
+                            "text": "Synthetic data from family alpha, licence CC BY 4.0.",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://alpha.example/terms/roads_alpha",
+                            "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                          }
+                        ],
+                        "notes": {
+                          "condition": [],
+                          "purpose": []
+                        },
+                        "notesByFamily": {},
+                        "warnings": [
+                          {
+                            "code": "partial",
+                            "detail": "A source family that could answer was withheld under the key's licence terms."
+                          }
+                        ],
+                        "page": {
+                          "limit": 6,
+                          "hasMore": false
+                        }
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/places/berlin/neighbours"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/NeighboursEnvelope"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Age": {
+                "$ref": "#/components/headers/Age"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: If-None-Match names the answer's current ETag. Counts against the quota like any answer.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No key, or a key that is invalid, expired or revoked.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The key's plan lacks the operation's scope (scope-denied), or no source family that could answer is permitted to it (source-not-permitted, or terms-not-accepted when only the acceptance of terms is missing).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No place with this id (not-found), or the operation is switched off on this instance (feature-disabled).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Refused by the key's rate (rate-limited), its quota (quota-exceeded) or the admission under load (overloaded; 503 when admission.shed_status says so).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "description": "Whole seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Storage did not answer in time (deadline-exhausted) or is unavailable (upstream-unavailable), or the admission refused the request under load (overloaded, when admission.shed_status is 503); retryable, with Retry-After. While storage cannot answer, a stored answer of the same request read no longer than the stale allowance of its domain (cache.stale_if_error) ago is sent instead, as a 200 with the served_stale warning and its Age.",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerKey": []
+          },
+          {
+            "headerKey": []
+          }
+        ],
+        "summary": "Which towns lie around a place",
+        "tags": [
+          "places"
+        ],
+        "x-attribution": "The towns are read from the BKG gazetteer, credited; the motorways they are along from the location-code list (BASt), credited when one is listed; each lamp reads the roads families and weather warnings the key is entitled to, credited when a lamp is judged. Every answer lists each source family that contributed in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "curl",
+            "source": "curl -sS \"https://api.viafrei.de/v1/places/berlin/neighbours?min_population=0\" \\\n  -H \"Authorization: Bearer $VIAFREI_API_KEY\""
+          }
+        ],
+        "x-example-request": "/v1/places/berlin/neighbours?min_population=0",
         "x-required-scope": "places"
       }
     },

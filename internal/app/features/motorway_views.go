@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
@@ -26,6 +27,11 @@ type Motorways interface {
 	// lamp page of every other motorway's named point of them, of the
 	// families fams at now.
 	MotorwayCrossings(ctx context.Context, road string, fams roads.Families, now time.Time) (roads.CrossingsRead, error)
+	// PlaceNeighbours returns the towns of q around the place at, nearest
+	// first; with along, the motorways each is along at its nearest
+	// junction and the lamp page of each such junction of the families fams
+	// at now.
+	PlaceNeighbours(ctx context.Context, at places.Place, q roads.NeighboursQuery, along bool, fams roads.Families, now time.Time) (roads.NeighboursRead, error)
 }
 
 // TimelineAnswer is today on a motorway, hour by hour, with its provenance.

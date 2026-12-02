@@ -59,6 +59,7 @@ type fakeFeatures struct {
 	gotBays       parking.BayQuery
 	objects       objectsFake
 	states        statesFake
+	neighbours    neighboursFake
 	charging      features.Answer[energy.Site]
 	chargePlaces  features.PlacesAnswer
 	gotPlaceQ     features.PlaceQuery

@@ -141,6 +141,10 @@ func (laterFeatures) StateWarnings(context.Context, access.Record, string) ([]we
 	return nil, features.Answer[struct{}]{}, nil
 }
 
+func (laterFeatures) PlaceNeighbours(context.Context, access.Record, string, roads.NeighboursQuery) (features.NeighboursAnswer, error) {
+	return features.NeighboursAnswer{}, nil
+}
+
 func (laterFeatures) StateFacts(context.Context, access.Record, string) (features.StateFactsAnswer, error) {
 	return features.StateFactsAnswer{}, nil
 }

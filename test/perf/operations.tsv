@@ -57,3 +57,4 @@ listMotorwayWeatherWarnings	along
 listMotorwayRoadWeather	along
 listMotorwayCrossings	along
 getStateFacts	lookup
+listNeighbouringPlaces	lookup

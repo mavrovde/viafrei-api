@@ -140,3 +140,12 @@ func TestTheCrossingsCardStatesEachMeetingMotorwayWithItsLamp(t *testing.T) {
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), &fakeFeatures{err: access.ErrNonePermitted}, nil), http.MethodGet, "/v1/motorways/A3/crossings", bearer), 403, "source-not-permitted")
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/motorways/B8/crossings", bearer), 400, "invalid-parameter")
 }
+
+// The motorway page's reads beside its conditions are refused with the
+// features off.
+func TestTheMotorwayPagesReadsAreRefusedWithTheFeaturesOff(t *testing.T) {
+	off := featureHandler(t, config.Defaults(), nil, nil)
+	for _, card := range []string{"timeline", "weather", "road-weather", "crossings"} {
+		assertProblem(t, do(t, off, http.MethodGet, "/v1/motorways/A3/"+card, bearer), 404, "feature-disabled")
+	}
+}

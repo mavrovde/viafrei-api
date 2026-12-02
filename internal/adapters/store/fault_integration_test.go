@@ -482,6 +482,22 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 			}
 		})
 	}
+	// One situation read by its id fails when its row read fails.
+	t.Run("Situation", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(context.Background(), testBound)
+		defer cancel()
+		page, err := st.SituationsOnRoad(ctx, roads.CorridorQuery{Road: "A101", Direction: roads.DirectionBoth, Filter: roads.Filter{MinSeverity: roads.SeverityInfo}, Limit: 1}, roads.Families{Roads: every}, now)
+		if err != nil || len(page.Items) == 0 {
+			t.Fatalf("no situation: %v", err)
+		}
+		f.armNamed("api_situation")
+		_, err = st.Situation(ctx, page.Items[0].ID, every, time.Time{})
+		fired := f.hasFired()
+		f.arm(0)
+		if !fired || err == nil {
+			t.Errorf("api_situation failed (%v) and the read answered %v", fired, err)
+		}
+	})
 	t.Run("WarmRoads", func(t *testing.T) {
 		failEnds(t, st, f, "WarmRoads", func(ctx context.Context, s *store.Store) error { return s.WarmRoads(ctx) })
 	})

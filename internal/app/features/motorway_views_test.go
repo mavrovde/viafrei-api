@@ -299,3 +299,18 @@ func TestTheCrossingsCardLightsEachMeetingMotorwayAtItsOwnPoint(t *testing.T) {
 		t.Fatalf("unknown road: %v, %d reads", err, m.crossingsHit)
 	}
 }
+
+// The weather and road-weather cards fail when the register of terms
+// cannot be read.
+func TestTheWeatherCardsFailWithoutTheRegister(t *testing.T) {
+	r, m := &roadFake{road: roads.Road{Ref: "A3"}}, &motorwaysFake{}
+	s := motorwayViews(r, m)
+	r.regErr = errStore
+	k := key("commercial", []access.Scope{"weather", "roads"}, "w1", "rw", "rw_f")
+	if _, err := s.MotorwayWeather(context.Background(), k, "A3"); !errors.Is(err, errStore) {
+		t.Fatalf("weather: %v", err)
+	}
+	if _, err := s.MotorwayRoadWeather(context.Background(), k, "A3"); !errors.Is(err, errStore) {
+		t.Fatalf("road weather: %v", err)
+	}
+}

@@ -147,6 +147,14 @@ func TestTheTownsAroundAPlaceAreAlongTheirNearestJunctions(t *testing.T) {
 	if read, err = st.PlaceNeighbours(ctx, far, q, true, fams, crossingsNow); err != nil || len(read.Neighbours) != 0 {
 		t.Fatalf("far: %+v %v", read, err)
 	}
+	// A town along no motorway: its list of roads is empty, no lamp read.
+	byFern := places.Place{ID: "1:de:08:2", Location: mitte.Location}
+	byFern.Location.Lon = 8.89
+	near := roads.NeighboursQuery{MinPopulation: 20000, RadiusM: 5000, Limit: 6}
+	if read, err = st.PlaceNeighbours(ctx, byFern, near, true, fams, crossingsNow); err != nil || len(read.Neighbours) != 1 ||
+		read.Neighbours[0].Place.Name != "Fern" || read.Neighbours[0].Roads == nil || len(read.Neighbours[0].Roads) != 0 || len(read.Pages) != 0 {
+		t.Fatalf("by Fern: %+v %v", read, err)
+	}
 	fst, f := faultyOn(t, cp.ReaderURL)
 	call := func(ctx context.Context, s *store.Store) error {
 		_, err := s.PlaceNeighbours(ctx, mitte, q, true, fams, crossingsNow)

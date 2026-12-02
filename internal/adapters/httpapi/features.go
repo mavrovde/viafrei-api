@@ -93,6 +93,7 @@ const schemaPrefix = "#/components/schemas/"
 var nullableObjects = []struct{ schema, member string }{
 	{"ChargePoint", "availability"},
 	{"BoardChoices", "dropped"},
+	{"BoardWindow", "choices"},
 	{"NowArea", "seen"},
 	{"NowReport", "direction"},
 	{"NowReport", "location"},

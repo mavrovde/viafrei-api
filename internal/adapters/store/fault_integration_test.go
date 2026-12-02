@@ -307,7 +307,9 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 			return err
 		},
 		"Station slugs": func(ctx context.Context, s *store.Store) error {
-			_, err := s.StationSlugs(ctx, []string{station}, every)
+			// a stop of no register station with a name and a point, so the
+			// read runs to the near named stations
+			_, err := s.StationSlugs(ctx, []transit.SlugAsk{{ID: station}, {ID: "1:none", Name: "Berlin Hbf", At: &berlin}}, every)
 			return err
 		},
 		"Junctions": func(ctx context.Context, s *store.Store) error {

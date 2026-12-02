@@ -389,12 +389,33 @@ func TestStationRecordAndAlerts(t *testing.T) {
 	// A stop place's slug is its register station's current one, read
 	// under the register's family alone; a stop place the register holds no
 	// station of has none.
-	slugs, err := st.StationSlugs(bounded(t), []string{"1:de:99999:1", "1:de:99999:2"}, fams)
+	slugs, err := st.StationSlugs(bounded(t), []transit.SlugAsk{{ID: "1:de:99999:1"}, {ID: "1:de:99999:2"}}, fams)
 	if err != nil || len(slugs) != 1 || slugs[0] != (transit.StationSlug{ID: "1:de:99999:1", Slug: "teststadt-hbf", Family: "db_stada"}) {
 		t.Errorf("slugs: %+v %v", slugs, err)
 	}
-	if slugs, err = st.StationSlugs(bounded(t), []string{"1:de:99999:1"}, []string{"delfi_rt_sa"}); err != nil || len(slugs) != 0 {
+	if slugs, err = st.StationSlugs(bounded(t), []transit.SlugAsk{{ID: "1:de:99999:1"}}, []string{"delfi_rt_sa"}); err != nil || len(slugs) != 0 {
 		t.Errorf("another family's slugs: %+v %v", slugs, err)
+	}
+	// Today's second rule: a stop the register holds no station of takes
+	// the slug of the nearest open register station within 400 m whose name
+	// names the same station; a near stop of another name, a stop of the
+	// name beyond 400 m and a stop with no position take none.
+	at := func(lat float64) *geo.Point { return &geo.Point{Lat: lat, Lon: 10} }
+	asks := []transit.SlugAsk{
+		{ID: "1:de:99999:7", Name: "Teststadt Hauptbahnhof", At: at(53.5009)}, // ~100 m
+		{ID: "1:de:99999:8", Name: "Teststadt Bremer Platz", At: at(53.5009)}, // ~100 m, another name
+		{ID: "1:de:99999:9", Name: "Teststadt Hbf", At: at(53.505)},           // ~560 m
+		{ID: "1:de:99999:10", Name: "Teststadt Hbf"},                          // no position
+		{ID: "1:de:99999:1", Name: "Teststadt Bremer Platz", At: at(53.5009)}, // the first rule's
+	}
+	slugs, err = st.StationSlugs(bounded(t), asks, fams)
+	want := []transit.StationSlug{{ID: "1:de:99999:1", Slug: "teststadt-hbf", Family: "db_stada"}, {ID: "1:de:99999:7", Slug: "teststadt-hbf", Family: "db_stada"}}
+	slices.SortFunc(slugs, func(a, b transit.StationSlug) int { return strings.Compare(a.ID, b.ID) })
+	if err != nil || !slices.Equal(slugs, want) {
+		t.Errorf("near named: %+v %v", slugs, err)
+	}
+	if slugs, err = st.StationSlugs(bounded(t), asks[:1], []string{"delfi_rt_sa"}); err != nil || len(slugs) != 0 {
+		t.Errorf("another family's near slugs: %+v %v", slugs, err)
 	}
 	rows, err := st.StationAlerts(bounded(t), transit.StationAlertsQuery{Now: time.Now(), IDs: []string{"de:99999:1"}, Lines: []string{"RE1"}, Kreis: []string{"02000"}}, fams)
 	if err != nil || len(rows) != 2 || rows[0].ID != "delfi_rt_sa:a1" || rows[1].MessageKey != "delfi_rt_sa:a1" ||
@@ -461,5 +482,70 @@ func TestArrivalsAreTheTripsArrivingFromElsewhere(t *testing.T) {
 		if d.Origin != nil {
 			t.Errorf("departure %s names an origin: %v", d.JourneyID, err)
 		}
+	}
+}
+
+// TestArrivalsKeepOutWhatNoPassengerArrivesBy: the arrivals board's three
+// rules, each planted on one arriving call the fixtures hold, so each fails
+// this test when its rule is removed: a call whose drop off is refused is no
+// arrival; a trip that called nowhere else before (it starts here) is no
+// arrival; an estimated-timetable figure, which states a call's departure,
+// never makes an arrival live, though the departures board of the same call
+// takes it.
+func TestArrivalsKeepOutWhatNoPassengerArrivesBy(t *testing.T) {
+	var (
+		journey, point, line string
+		order                int
+		arr, dep             time.Time
+	)
+	if !fixtureRow(t, `select d.journey_id, d.stop_point_id, d.call_order, d.line_name, d.planned_arrival_at, d.planned_departure_at
+		from public.stop_times s, contract.departure d
+		where d.stop_point_id like '1:%' and d.planned_arrival_at is not null and d.planned_departure_at is not null and d.line_name is not null
+		  and s.gtfs_feed_key = 1 and d.journey_id like '1:' || s.trip_id || ':%' and s.stop_sequence = d.call_order and s.deleted_at is null
+		  and exists (select 1 from contract.scheduled_call pv join contract.stop_point pp on pp.stop_point_id = pv.stop_point_id
+		              where pv.journey_id = d.journey_id and pv.call_order < d.call_order and pp.stop_place_id <> d.stop_place_id)
+		  and exists (select 1 from contract.scheduled_call nx join contract.stop_point np on np.stop_point_id = nx.stop_point_id
+		              where nx.journey_id = d.journey_id and nx.call_order > d.call_order and np.stop_place_id <> d.stop_place_id)
+		order by d.planned_arrival_at, d.journey_id limit 1`, &journey, &point, &order, &line, &arr, &dep) {
+		dbAsk(t, "the fixtures hold no call arriving from elsewhere and going on: no arrival to plant on")
+	}
+	trip := strings.TrimPrefix(journey[:strings.LastIndex(journey, ":")], "1:")
+	stop := strings.TrimPrefix(point, "1:")
+	call := fmt.Sprintf("gtfs_feed_key = 1 and trip_id = %s and stop_sequence", quoted([]string{trip}))
+	fams := every(t)
+	board := func(st *store.Store, arrivals bool, at time.Time) (transit.Departure, bool) {
+		t.Helper()
+		rows, err := st.Departures(bounded(t), transit.DepartureQuery{StationID: point, From: at, Window: time.Minute, Limit: 15, Arrivals: arrivals}, fams)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range rows {
+			if r.JourneyID == journey && r.CallOrder == order {
+				return r, true
+			}
+		}
+		return transit.Departure{}, false
+	}
+	if _, ok := board(seeded(t), true, arr); !ok {
+		t.Fatalf("%s/%d is no arrival at %s before any plant", journey, order, arr)
+	}
+	refused, _ := private(t, fmt.Sprintf(`update public.stop_times set drop_off_type = 1 where %s = %d`, call, order))
+	if _, ok := board(refused, true, arr); ok {
+		t.Error("a call whose drop off is refused is an arrival")
+	}
+	starts, _ := private(t, fmt.Sprintf(`update public.stop_times set deleted_at = now() where %s < %d`, call, order))
+	if _, ok := board(starts, true, arr); ok {
+		t.Error("a trip that starts at the station is an arrival")
+	}
+	figured, _ := private(t,
+		`update control.feed_state set last_success_at = now() where ledger = 'feed' and key = 'delfi_sa_alpha'`,
+		fmt.Sprintf(`insert into public.delfi_siri_et_calls_latest (stop_ref, service_day, journey_ref, visit, source_feed, observed_at, line, aimed_dep, delay_s, recorded, cancelled, journey_cancelled)
+		 values (%s, %s, 'planted', 1, 'delfi_sa_alpha', now(), %s, '%s', 600, false, false, false)`,
+			quoted([]string{stop}), quoted([]string{dep.Format(time.DateOnly)}), quoted([]string{line}), dep.Format(time.RFC3339)))
+	if d, ok := board(figured, false, dep); !ok || !d.Live || d.DelayMin == nil || *d.DelayMin != 10 {
+		t.Fatalf("the planted figure is not the departure's: %+v %v", d, ok)
+	}
+	if a, ok := board(figured, true, arr); !ok || a.Live || a.DelayMin != nil {
+		t.Errorf("an estimated-timetable figure makes the arrival live: %+v %v", a, ok)
 	}
 }

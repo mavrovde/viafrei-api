@@ -1155,23 +1155,76 @@ func nameAffected(ctx context.Context, tx pgx.Tx, families []string, out []trans
 	return err
 }
 
-// StationSlugs reads the page slug of each stop place of ids that DB's
-// register holds a station of, with the family it was read from, as the
-// station board names its stations (affectedRecords); a stop place with
-// none is no row (features.Transit).
-func (s *Store) StationSlugs(ctx context.Context, ids []string, families []string) ([]transit.StationSlug, error) {
+// stationsNearNamed are the register stations with a page within $3
+// metres of each point ($1 latitudes, $2 longitudes, by ordinality), of the
+// families $4: open, with a current slug (the newest assigned), nearest
+// first, each with its name and its family, as the site's second slug rule
+// reads its station index around a stop. Each parameter is read through a
+// subquery, so the plan cache keeps the generic plan.
+var stationsNearNamed = named("api_stations_near_named", `
+select q.i::int, s.name, g.slug, s.source_id, st_distance(s.geom, q.g)
+from (select p.i, st_setsrid(st_makepoint(p.lon, p.lat), 4326)::geography g
+      from unnest((select $1::float8[]), (select $2::float8[])) with ordinality p(lat, lon, i)) q
+join db_stations s on s.closed_at is null and st_dwithin(s.geom, q.g, (select $3::float8))
+  and s.source_id = any((`+ruledFamilies("(select $4::text[])")+`)::text[])
+cross join lateral (select g.slug from station_slugs g where g.station_no = s.station_no order by g.assigned_at desc, g.slug limit 1) g
+order by q.i, st_distance(s.geom, q.g), s.station_no`, "float8[]", "float8[]", "float8", "text[]")
+
+// StationSlugs reads the station page slug of each stop of stops, with the
+// register family it was read from, by the site's two rules: the register
+// station whose IFOPT is the stop's DHID (affectedRecords); else the nearest
+// register station within transit.StationLinkRadiusM whose name the stop's
+// name names (stationsNearNamed, transit.NearestNamed). A stop with neither
+// is no row (features.Transit).
+func (s *Store) StationSlugs(ctx context.Context, stops []transit.SlugAsk, families []string) ([]transit.StationSlug, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]transit.StationSlug, error) {
 		var (
 			out  []transit.StationSlug
 			v    transit.StationSlug
 			name string
 		)
+		ids := make([]string, len(stops))
+		for i, st := range stops {
+			ids[i] = st.ID
+		}
+		linked := map[string]bool{}
 		rows, _ := run(ctx, tx, affectedRecords, ids, families)
-		_, err := pgx.ForEachRow(rows, []any{&v.ID, &v.Slug, &name, &v.Family}, func() error {
-			out = append(out, v)
+		if _, err := pgx.ForEachRow(rows, []any{&v.ID, &v.Slug, &name, &v.Family}, func() error {
+			out, linked[v.ID] = append(out, v), true
 			return nil
-		})
-		return out, err
+		}); err != nil {
+			return nil, err
+		}
+		var (
+			rest     []transit.SlugAsk
+			lat, lon []float64
+		)
+		for _, st := range stops {
+			if !linked[st.ID] && st.At != nil && strings.TrimSpace(st.Name) != "" {
+				rest, lat, lon = append(rest, st), append(lat, st.At.Lat), append(lon, st.At.Lon)
+			}
+		}
+		if len(rest) == 0 {
+			return out, nil
+		}
+		near := make([][]transit.StationNear, len(rest))
+		var (
+			i int
+			n transit.StationNear
+		)
+		rows, _ = run(ctx, tx, stationsNearNamed, lat, lon, float64(transit.StationLinkRadiusM), families)
+		if _, err := pgx.ForEachRow(rows, []any{&i, &n.Name, &n.Slug, &n.Family, &n.DistanceM}, func() error {
+			near[i-1] = append(near[i-1], n)
+			return nil
+		}); err != nil {
+			return nil, err
+		}
+		for k, st := range rest {
+			if n, ok := transit.NearestNamed(st.Name, near[k]); ok {
+				out = append(out, transit.StationSlug{ID: st.ID, Slug: n.Slug, Family: n.Family})
+			}
+		}
+		return out, nil
 	})
 }
 

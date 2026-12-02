@@ -41,7 +41,7 @@ type Transit interface {
 	StationOfSlug(ctx context.Context, slug string) (string, error)
 	// StationSlugs returns the page slug of each stop place of ids that
 	// DB's register of the given families holds a station of.
-	StationSlugs(ctx context.Context, ids []string, families []string) ([]transit.StationSlug, error)
+	StationSlugs(ctx context.Context, stops []transit.SlugAsk, families []string) ([]transit.StationSlug, error)
 	// StopStation returns the page of the stop id names under the nearest
 	// station page that lists it among the stops around it; nil when none
 	// does.
@@ -82,11 +82,11 @@ func (s *Service) Stations(ctx context.Context, key access.Record, q transit.Que
 			labels = append(labels, *st.RegisterBy)
 		}
 	}
-	ids := make([]string, len(stations))
+	asks := make([]transit.SlugAsk, len(stations))
 	for i, st := range stations {
-		ids[i] = st.ID
+		asks[i] = transit.SlugAsk{ID: st.ID, Name: st.Name, At: &st.Location}
 	}
-	slugs, err := s.slugsOf(ctx, permitted, ids)
+	slugs, err := s.slugsOf(ctx, permitted, asks)
 	if err != nil {
 		return Answer[transit.Station]{}, err
 	}
@@ -167,7 +167,7 @@ func (s *Service) Departures(ctx context.Context, key access.Record, q transit.D
 	if err != nil {
 		return Board{}, err
 	}
-	slugs, err := s.slugsOf(ctx, permitted, []string{st.ID})
+	slugs, err := s.slugsOf(ctx, permitted, []transit.SlugAsk{{ID: st.ID, Name: st.Name, At: &st.Location}})
 	if err != nil {
 		return Board{}, err
 	}
@@ -179,9 +179,12 @@ func (s *Service) Departures(ctx context.Context, key access.Record, q transit.D
 	if err != nil {
 		return Board{}, err
 	}
-	place, placedBy, err := s.placementOf(ctx, gate, reg, st)
-	if err != nil {
-		return Board{}, err
+	var place transit.Placement
+	var placedBy []string
+	if q.NeedsPlacement() {
+		if place, placedBy, err = s.placementOf(ctx, gate, reg, st); err != nil {
+			return Board{}, err
+		}
 	}
 	b := transit.PlacedBoard(calls, q, place)
 	contributed := append([]string{st.Family}, placedBy...)
@@ -265,11 +268,11 @@ func (s *Service) StopBoards(ctx context.Context, key access.Record, q transit.S
 	if err != nil {
 		return StopBoards{}, err
 	}
-	ids := make([]string, len(bs))
+	asks := make([]transit.SlugAsk, len(bs))
 	for i, b := range bs {
-		ids[i] = b.Stop.Root
+		asks[i] = transit.SlugAsk{ID: b.Stop.Root, Name: b.Stop.Name, At: &b.Stop.At}
 	}
-	slugs, err := s.slugsOf(ctx, permitted, ids)
+	slugs, err := s.slugsOf(ctx, permitted, asks)
 	if err != nil {
 		return StopBoards{}, err
 	}
@@ -428,17 +431,21 @@ func (s *Service) stationOfID(ctx context.Context, id string) (string, error) {
 }
 
 // stopOfID is the stop place id names: the stop place of the register
-// station whose page slug it is, read under the families the gate permitted
-// the answer, else id itself. A slug no station has had, or one of a
-// station of a family not permitted or with no stop place, is
-// transit.ErrNotFound.
+// station whose page slug, register number or EVA number it is (as the
+// station page resolves its id), read under the families the gate permitted
+// the answer, else id itself. A slug no station has had, a number no
+// register station of a permitted family has, or a station with no stop
+// place, is transit.ErrNotFound.
 func (s *Service) stopOfID(ctx context.Context, permitted []string, id string) (string, error) {
-	if !transit.IsStationSlug(id) {
+	no := id
+	switch {
+	case transit.IsStationSlug(id):
+		var err error
+		if no, err = s.repos.Transit.StationOfSlug(ctx, id); err != nil {
+			return "", err
+		}
+	case !transit.IsStationNumber(id):
 		return id, nil
-	}
-	no, err := s.repos.Transit.StationOfSlug(ctx, id)
-	if err != nil {
-		return "", err
 	}
 	rec, err := s.repos.Transit.StationRecord(ctx, no, permitted)
 	if err != nil {
@@ -450,15 +457,17 @@ func (s *Service) stopOfID(ctx context.Context, permitted []string, id string) (
 	return *rec.StopPlaceID, nil
 }
 
-// slugsOf reads the page slug of each stop place of ids that DB's register
-// holds a station of, under the families the gate permitted the answer, as
-// the station board names its stations: by id, with the family each was
-// read from (one of them).
-func (s *Service) slugsOf(ctx context.Context, permitted, ids []string) (map[string]transit.StationSlug, error) {
-	if len(ids) == 0 {
+// slugsOf reads the station page slug of each stop of stops, under the
+// register families (transit.RegisterFamilies) the gate permitted the
+// answer, as the site links a stop to its station's page: by id, with the
+// family each was read from (one of them). No register family permitted
+// reads none.
+func (s *Service) slugsOf(ctx context.Context, permitted []string, stops []transit.SlugAsk) (map[string]transit.StationSlug, error) {
+	register := slices.DeleteFunc(slices.Clone(permitted), func(f string) bool { return !slices.Contains(transit.RegisterFamilies, f) })
+	if len(stops) == 0 || len(register) == 0 {
 		return nil, nil
 	}
-	rows, err := s.repos.Transit.StationSlugs(ctx, ids, permitted)
+	rows, err := s.repos.Transit.StationSlugs(ctx, stops, register)
 	if err != nil {
 		return nil, err
 	}

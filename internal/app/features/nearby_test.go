@@ -76,7 +76,7 @@ func (f *nbFake) StationOfSlug(context.Context, string) (string, error) {
 	return "", transit.ErrNotFound
 }
 
-func (f *nbFake) StationSlugs(context.Context, []string, []string) ([]transit.StationSlug, error) {
+func (f *nbFake) StationSlugs(context.Context, []transit.SlugAsk, []string) ([]transit.StationSlug, error) {
 	return nil, nil
 }
 

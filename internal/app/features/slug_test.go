@@ -18,14 +18,21 @@ import (
 func koeln() *trFake {
 	stop := "1:de:05315:11201"
 	return &trFake{
+		fake:      &fake{reg: slugRegister},
 		slugOwner: map[string]string{"koeln-hbf": "8000207", "koeln-hauptbahnhof": "8000207"},
 		record:    transit.StationRecord{StationNo: "8000207", StopPlaceID: &stop, Family: "t1"},
 		station:   transit.Station{ID: stop, Family: "t1"},
-		slugRows:  []transit.StationSlug{{ID: stop, Slug: "koeln-hbf", Family: "t1"}},
+		slugRows:  []transit.StationSlug{{ID: stop, Slug: "koeln-hbf", Family: "db_stada"}},
 	}
 }
 
-var slugKey = key("commercial", []access.Scope{"transit"}, "t1", "a1")
+// slugRegister is trRegister with DB's two register families, the second
+// consumer only.
+var slugRegister = append(slices.Clone(trRegister),
+	access.Terms{Family: "db_stada", Domain: "transit", UseClasses: all, Version: "v1"},
+	access.Terms{Family: "delfi_static", Domain: "transit", UseClasses: []access.UseClass{"consumer"}, Version: "v1"})
+
+var slugKey = key("commercial", []access.Scope{"transit"}, "t1", "a1", "db_stada", "delfi_static")
 
 func boardOf(id string) transit.DepartureQuery {
 	return transit.DepartureQuery{StationID: id, From: now, Window: time.Hour, Limit: 5}
@@ -44,7 +51,7 @@ func TestABoardIsAskedByItsStationsSlug(t *testing.T) {
 		if err != nil || f.gotRecordID != "8000207" || f.gotBoard.StationID != "1:de:05315:11201" {
 			t.Fatalf("%s: %v, record %q, board of %q", slug, err, f.gotRecordID, f.gotBoard.StationID)
 		}
-		if b.Station.Slug == nil || *b.Station.Slug != "koeln-hbf" || !slices.Equal(f.gotSlugIDs, []string{"1:de:05315:11201"}) || !slices.Equal(f.gotSlugFams, []string{"t1"}) {
+		if b.Station.Slug == nil || *b.Station.Slug != "koeln-hbf" || !slices.Equal(f.gotSlugIDs, []string{"1:de:05315:11201"}) || !slices.Equal(f.gotSlugFams, []string{"db_stada"}) {
 			t.Errorf("%s: slug %v, asked %v of %v", slug, b.Station.Slug, f.gotSlugIDs, f.gotSlugFams)
 		}
 	}
@@ -72,13 +79,13 @@ func TestABoardIsAskedByItsStationsSlug(t *testing.T) {
 // and is not credited.
 func TestASlugIsReadUnderTheTransitFamiliesTheKeyMayRead(t *testing.T) {
 	b, err := trService(koeln()).Departures(context.Background(), slugKey, boardOf("1:de:05315:11201"))
-	if err != nil || b.Station.Slug == nil || !slices.Contains(names(b.Families), "t1") {
+	if err != nil || b.Station.Slug == nil || !slices.Contains(names(b.Families), "db_stada") {
 		t.Errorf("the register family is credited: %v %v", err, names(b.Families))
 	}
 	f := koeln()
-	f.slugRows[0].Family = "t2"
+	f.slugRows[0].Family = "delfi_static"
 	b, err = trService(f).Departures(context.Background(), slugKey, boardOf("1:de:05315:11201"))
-	if err != nil || b.Station.Slug != nil || slices.Contains(names(b.Families), "t2") {
+	if err != nil || b.Station.Slug != nil || slices.Contains(names(b.Families), "delfi_static") {
 		t.Errorf("a consumer-only register family: %v, slug %v, families %v", err, b.Station.Slug, names(b.Families))
 	}
 }
@@ -115,7 +122,7 @@ func TestStationsAndStopBoardsNameTheirSlugs(t *testing.T) {
 		{Stop: transit.NearStop{StopNear: transit.StopNear{Root: "1:de:05315:99", Family: "t1"}}},
 	}
 	sb, err := trService(f).StopBoards(context.Background(), slugKey, transit.StopBoardsQuery{Limit: 5, PerStop: 2, From: now, Window: time.Hour})
-	if err != nil || sb.Items[0].Slug == nil || *sb.Items[0].Slug != "koeln-hbf" || sb.Items[1].Slug != nil || !slices.Contains(names(sb.Families), "t1") {
+	if err != nil || sb.Items[0].Slug == nil || *sb.Items[0].Slug != "koeln-hbf" || sb.Items[1].Slug != nil || !slices.Contains(names(sb.Families), "db_stada") {
 		t.Fatalf("%v %+v", err, sb.Items)
 	}
 }
@@ -190,5 +197,45 @@ func TestAStationPageIsAskedByItsSlug(t *testing.T) {
 	f.recErr = transit.ErrNotFound
 	if _, err := trService(f).StationPage(context.Background(), pageKey, features.StationPageQuery{StationID: "koeln-hbf", Departures: 10}); !errors.Is(err, transit.ErrNotFound) || f.gotBoard.StationID != "" {
 		t.Errorf("a station the key may not read: %v, board of %q", err, f.gotBoard.StationID)
+	}
+}
+
+// TestABoardAndFacilitiesAreAskedByARegisterOrEVANumber: DB's register
+// number and an EVA number ask the board and the facilities of the register
+// station's stop place, as the station page resolves them; a number no
+// register station of a permitted family has, or a station with no stop
+// place, is not found, and never read as a stop place id.
+func TestABoardAndFacilitiesAreAskedByARegisterOrEVANumber(t *testing.T) {
+	req.Covers(t, "FR-TRANSIT-002", "FR-TRANSIT-003")
+	ops := map[string]func(*trFake, string) error{
+		"departures": func(f *trFake, id string) error {
+			_, err := trService(f).Departures(context.Background(), slugKey, boardOf(id))
+			return err
+		},
+		"facilities": func(f *trFake, id string) error {
+			_, err := trService(f).Facilities(context.Background(), slugKey, transit.FacilityQuery{StationID: id, Limit: 5})
+			return err
+		},
+	}
+	for name, call := range ops {
+		for _, id := range []string{"1866", "8000207"} {
+			f := koeln()
+			if err := call(f, id); err != nil || f.gotRecordID != id || f.gotFamilies == nil {
+				t.Errorf("%s %s: %v, record %q", name, id, err, f.gotRecordID)
+			}
+		}
+		f := koeln()
+		f.recErr = transit.ErrNotFound
+		if err := call(f, "99999999"); !errors.Is(err, transit.ErrNotFound) || f.gotBoard.StationID != "" {
+			t.Errorf("%s, an unknown number: %v, board of %q", name, err, f.gotBoard.StationID)
+		}
+		f = koeln()
+		f.record.StopPlaceID = nil
+		if err := call(f, "8000207"); !errors.Is(err, transit.ErrNotFound) {
+			t.Errorf("%s, a station with no stop place: %v", name, err)
+		}
+	}
+	if !transit.IsStationNumber("8000207") || transit.IsStationNumber("1:de:05315:11201") || transit.IsStationNumber("koeln-hbf") || transit.IsStationNumber("1234567890") {
+		t.Error("the number's shape")
 	}
 }

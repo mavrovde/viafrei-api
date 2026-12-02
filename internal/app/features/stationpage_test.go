@@ -109,7 +109,8 @@ func TestStationPageFailsAsItsReads(t *testing.T) {
 		"post-check": {errFake(func(f *trFake) { f.alertRows[0].CarriedBy = []string{"t2"} }), pageKey, features.ErrGateViolation},
 		"credits":    {errFake(func(f *trFake) { f.fake, f.record.StopPlaceID = &fake{provErr: errStore}, nil }), pageKey, errStore},
 	} {
-		if _, err := trService(c.f).StationPage(context.Background(), c.k, features.StationPageQuery{StationID: "1", Departures: 10}); !errors.Is(err, c.want) {
+		// a stop place id: "<source>:<stop id>", never digits alone (a register number)
+		if _, err := trService(c.f).StationPage(context.Background(), c.k, features.StationPageQuery{StationID: "1:sp-1", Departures: 10}); !errors.Is(err, c.want) {
 			t.Errorf("%s: %v, want %v", name, err, c.want)
 		}
 	}

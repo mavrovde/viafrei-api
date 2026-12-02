@@ -113,6 +113,25 @@ order by pt.rn, v.o`),
 i as (select coalesce(array_agg('1:' || x.ifopt order by x.ifopt), '{}') || '{1:none}'::text[] i
         from (select distinct ifopt from public.db_stations where ifopt is not null order by 1 limit 12) x)
 select i.i, f.f from i, f union all select i.i, '{}'::text[] from i`),
+	"api_stations_near_named": func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
+		// a point beside each of a dozen open register stations, and one
+		// in Berlin; under 400 m and 5 km, and no family
+		lat, lon := []float64{52.52}, []float64{13.405}
+		rows, err := c.Query(ctx, `select st_y(geom::geometry), st_x(geom::geometry) + 0.001 from public.db_stations
+  where geom is not null and closed_at is null order by station_no limit 12`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var y, x float64
+		if _, err := pgx.ForEachRow(rows, []any{&y, &x}, func() error {
+			lat, lon = append(lat, y), append(lon, x)
+			return nil
+		}); err != nil {
+			t.Fatal(err)
+		}
+		fams := platformlessFamilyList(t, ctx, c)
+		return [][]any{{lat, lon, 400.0, fams}, {lat, lon, 5000.0, fams}, {lat, lon, 400.0, []string{}}}
+	},
 	"api_catalogue_charging": casesOf(`select f.f, v.l, v.o from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
   (values (50, 0), (1, 1), (5, 1000000)) v(l, o)`),
 	"api_catalogue_exits": func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
@@ -223,6 +242,9 @@ var platformlessDatabase = map[string]func(t *testing.T) string{
 		`insert into place_slugs (ags, slug, name) values ('09162000', 'testmuenchen-now', 'Testmünchen') on conflict do nothing`),
 	// The motorway situations TestALandCountsItsMotorwaysAndNamesEachSituationsLand plants.
 	"api_state_motorways": platformlessCopy(motorwaySeed[:3]...),
+	// The fixture's register stations carry no point: each takes its stop's.
+	"api_stations_near_named": platformlessCopy(`update public.db_stations d set geom = s.geom::geography from public.stops s
+  where s.id = d.ifopt and s.geom is not null`),
 	// A summary of two roads, as TestMotorwaysCarryTheirEndsAndTheSummarysCounts plants it.
 	"api_motorway_summary": platformlessCopy(`insert into public.motorway_summary (road, refreshed_at, read_at, tick, closures, jams, warnings, roadworks, worst, sources)
 values ('A1', now(), now() - interval '1 minute', now() - interval '1 minute', 12, 1, 0, 79, '{"kind": "warning", "delay_s": 1080}', '{autobahn}'),

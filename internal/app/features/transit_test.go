@@ -56,6 +56,7 @@ type trFake struct {
 	slugsErr    error
 	gotSlugIDs  []string
 	gotSlugFams []string
+	gotSlugAsks []transit.SlugAsk
 	gotRecordID string
 	alertRows   []transit.StationAlertRow
 	alertErr    error
@@ -77,8 +78,12 @@ func (f *trFake) StationOfSlug(_ context.Context, slug string) (string, error) {
 	return "", transit.ErrNotFound
 }
 
-func (f *trFake) StationSlugs(_ context.Context, ids, fams []string) ([]transit.StationSlug, error) {
-	f.gotSlugIDs, f.gotSlugFams = ids, fams
+func (f *trFake) StationSlugs(_ context.Context, stops []transit.SlugAsk, fams []string) ([]transit.StationSlug, error) {
+	ids := make([]string, len(stops))
+	for i, st := range stops {
+		ids[i] = st.ID
+	}
+	f.gotSlugIDs, f.gotSlugFams, f.gotSlugAsks = ids, fams, stops
 	var out []transit.StationSlug
 	for _, r := range f.slugRows {
 		if slices.Contains(ids, r.ID) && slices.Contains(fams, r.Family) {
@@ -135,7 +140,9 @@ func trService(f *trFake) *features.Service {
 	if f.fake == nil {
 		f.fake = &fake{}
 	}
-	f.reg = trRegister
+	if f.reg == nil {
+		f.reg = trRegister
+	}
 	return features.New(features.Repositories{Register: f, Transit: f},
 		features.Settings{Language: "en"}, func() time.Time { return now })
 }
@@ -421,5 +428,42 @@ func TestDeparturesArePlacedOnTheTrackRegister(t *testing.T) {
 	f.platErr = errors.New("down")
 	if _, err := trService(f).Departures(context.Background(), key("commercial", []access.Scope{"transit"}, "t1", "a2"), q); err == nil {
 		t.Error("platform read error swallowed")
+	}
+	// a board asking no choices and no filter a place decides reads no
+	// placement and credits none; each such filter, or the choices, reads it
+	f.platErr = nil
+	full := key("commercial", []access.Scope{"transit"}, "t1", "a1", "a2")
+	for _, c := range []struct {
+		q    transit.DepartureQuery
+		read bool
+	}{
+		{transit.DepartureQuery{}, false}, {transit.DepartureQuery{Filter: transit.BoardFilter{To: "x", Line: "re5"}}, false},
+		{transit.DepartureQuery{Choices: true}, true}, {transit.DepartureQuery{Filter: transit.BoardFilter{Travel: "sev"}}, true},
+		{transit.DepartureQuery{Filter: transit.BoardFilter{Platform: "1"}}, true}, {transit.DepartureQuery{Filter: transit.BoardFilter{Issues: true}}, true},
+		{transit.DepartureQuery{Filter: transit.BoardFilter{StepFree: true}}, true},
+	} {
+		f.gotEvas = nil
+		c.q.StationID, c.q.From, c.q.Window, c.q.Limit = "1:s", now, time.Hour, 5
+		b, err := trService(f).Departures(context.Background(), full, c.q)
+		if err != nil || (f.gotEvas != nil) != c.read || slices.Contains(names(b.Families), "a2") != c.read {
+			t.Errorf("%+v: read %v credited %v, want %v (%v)", c.q, f.gotEvas != nil, names(b.Families), c.read, err)
+		}
+	}
+	// a stop that is no DB station (no EVA number) has no placement to read
+	f.gotEvas, f.station.EVANumbers = nil, nil
+	b, err = trService(f).Departures(context.Background(), full, transit.DepartureQuery{StationID: "1:s", From: now, Window: time.Hour, Limit: 5, Choices: true})
+	if err != nil || f.gotEvas != nil || b.Choices.StepFree != nil {
+		t.Errorf("no DB station %+v: %v", b.Choices, err)
+	}
+	// the lifts read for the step-free tracks are credited; their read's
+	// failure fails the board
+	f.station.EVANumbers = []string{"8000001"}
+	f.facilities = []transit.Facility{{ID: "l1", Family: "a1"}}
+	if b, err = trService(f).Departures(context.Background(), full, transit.DepartureQuery{StationID: "1:s", From: now, Window: time.Hour, Limit: 5, Choices: true}); err != nil || !slices.Contains(names(b.Families), "a1") {
+		t.Errorf("lifts not credited %v: %v", names(b.Families), err)
+	}
+	f.facErr = errStore
+	if _, err = trService(f).Departures(context.Background(), full, transit.DepartureQuery{StationID: "1:s", From: now, Window: time.Hour, Limit: 5, Choices: true}); !errors.Is(err, errStore) {
+		t.Errorf("lift read error %v", err)
 	}
 }

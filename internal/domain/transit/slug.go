@@ -15,7 +15,8 @@ var stationSlugLetter = regexp.MustCompile(`[a-z]`)
 const StationSlugMax = 80
 
 // stationReserved are the site's own words under its station route, never a
-// station's slug.
+// station's slug: the routes /station/index, /station/list and /station/top
+// of today's site, which its slug builder never assigns.
 var stationReserved = map[string]bool{"index": true, "list": true, "top": true}
 
 // IsStationSlug tells whether id is a station page slug rather than a
@@ -31,4 +32,14 @@ func IsStationSlug(id string) bool {
 // is the stop place's DHID, and the register family it was read from.
 type StationSlug struct {
 	ID, Slug, Family string
+}
+
+// stationNumber is the shape of DB's register number and of an EVA number:
+// digits alone, which no stop place id ("<source>:<stop id>") and no page slug
+// (it holds a letter) has.
+var stationNumber = regexp.MustCompile(`^[0-9]{1,9}$`)
+
+// IsStationNumber is whether id has the shape of a register or EVA number.
+func IsStationNumber(id string) bool {
+	return stationNumber.MatchString(id)
 }

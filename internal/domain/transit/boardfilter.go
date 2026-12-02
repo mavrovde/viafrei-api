@@ -46,8 +46,10 @@ var (
 	trackModes = []string{TravelLong, TravelRegional, TravelSBahn}
 	stopModes  = []string{TravelSubway, TravelTram}
 	standModes = []string{TravelBus, TravelSEV}
-	// sectionRange is what follows a section's letter: "7A-D" is track 7.
-	sectionRange = regexp.MustCompile(`^\s*[-–—]\s*[a-zA-Z]`)
+	// sectionRange is what follows a section's letter: "7A-D" is track 7;
+	// a space is any JavaScript reads as one (\s there is Unicode's spaces,
+	// the line and paragraph separators and the byte order mark).
+	sectionRange = regexp.MustCompile(`^[\s\p{Zs}\x{2028}\x{2029}\x{feff}]*[-–—][\s\p{Zs}\x{2028}\x{2029}\x{feff}]*[a-zA-Z]`)
 	bareTrack    = regexp.MustCompile(`^(\d{1,3})[a-z]$`)
 	german       = collate.New(language.German)
 )

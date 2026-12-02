@@ -71,6 +71,17 @@ type DepartureQuery struct {
 	// Filter is the board's filters (BoardFilter), applied after the modes
 	// and categories.
 	Filter BoardFilter
+	// Choices asks what each choice of the filters would keep.
+	Choices bool
+}
+
+// NeedsPlacement tells whether the board reads the station's placement:
+// for its choices, and for each filter whose rows a place decides (the
+// travel mode of a train at a bus stand, a place, a move between places,
+// a step-free track). The name and line filters read none.
+func (q DepartureQuery) NeedsPlacement() bool {
+	f := q.Filter
+	return q.Choices || f.Travel != "" || f.Platform != "" || f.Issues || f.StepFree
 }
 
 // Placement is what the board's places and step-free filter read of the

@@ -3,6 +3,7 @@
 package store
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
@@ -81,13 +82,22 @@ left join lateral (
   where o.point_id = p.point_id and o.source_ref = any($3) and o.observed_at > $8 and ` + permitted("o") + `) nx on true
 order by s.rn = $7, s.dist, s.site_id, p.point_id`
 	if byID {
-		q = strings.Replace(q, "st_dwithin(c.location::geography, here.g, $4) and $14::text = ''", "c.site_id = $14::text and $4::float8 >= 0", 1)
+		q = replaceOnce(q, "st_dwithin(c.location::geography, here.g, $4) and $14::text = ''", "c.site_id = $14::text and $4::float8 >= 0")
 	}
 	if !slugs {
 		// Every key but the site's reads no page: the slug is null.
-		q = strings.Replace(q, "w.city, g.slug, pc.connector_types", "w.city, null::text, pc.connector_types", 1)
+		q = replaceOnce(q, "w.city, g.slug, pc.connector_types", "w.city, null::text, pc.connector_types")
 	}
 	return q
+}
+
+// replaceOnce rewrites a frozen read and panics when the text it rewrites is gone, so a changed query
+// can never leave a frozen read silently unrewritten.
+func replaceOnce(q, old, repl string) string {
+	if strings.Count(q, old) != 1 {
+		panic(fmt.Sprintf("frozen read: %q occurs %d times, want 1", old, strings.Count(q, old)))
+	}
+	return strings.Replace(q, old, repl, 1)
 }
 
 func init() {

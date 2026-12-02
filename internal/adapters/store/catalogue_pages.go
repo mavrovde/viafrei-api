@@ -56,7 +56,7 @@ p as (select k.slug, k.o from k order by k.o limit $2::int4 offset $3::int4)
 select t.n, p.slug
 from (select count(*)::int n from k) t
 left join p on true
-order by p.o`, "text[]", "integer", "integer", "int4")
+order by p.o`, "text[]", "integer", "integer", "integer")
 
 // catalogueCharging are the charging pages: the newest generation of the
 // platform's charging page list (a place once, in its key order), of the

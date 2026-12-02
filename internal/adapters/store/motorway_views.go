@@ -155,6 +155,18 @@ where '`+roadForecastFamily+`' = any((select $1::text[])::text[])
   and f.valid_at >= (select $5::timestamptz) and f.valid_at <= (select $6::timestamptz)
 order by n.station_id, f.valid_at`, "text[]", "text", "float8", "int", "timestamptz", "timestamptz", "timestamptz")
 
+// roadForecastChecked is whether the road-weather forecast is offered at
+// $2: its family among the families $1 and its source checked within three
+// of its cadences (or paused after a check), the test api_motorway_road_weather
+// makes for every station; read when that statement lists none, so a road
+// with no station along it is told from a forecast not offered.
+var roadForecastChecked = named("api_road_forecast_checked", `
+select '`+roadForecastFamily+`' = any((select $1::text[])::text[])
+   and exists (select 1 from feed_checks k
+               where k.feed_key = '`+roadForecastFamily+`'
+                 and (k.checked_at > (select $2::timestamptz) - make_interval(secs => 3 * coalesce(k.cadence_s, 600))
+                      or (k.paused and k.checked_at is not null))) checked`, "text[]", "timestamptz")
+
 // MotorwayRoadWeather reads at now, in one snapshot, the road-weather
 // stations of families along the road with their hours from from to until,
 // by station id, and, when one is read, the road's junctions.
@@ -185,8 +197,9 @@ func (s *Store) MotorwayRoadWeather(ctx context.Context, road string, families [
 			last.Hours = append(last.Hours, x.h)
 		}
 		if len(out.Stations) == 0 {
-			return out, nil
+			return out, runRow(ctx, tx, roadForecastChecked, families, now).Scan(&out.Checked)
 		}
+		out.Checked = true
 		rows, _ = run(ctx, tx, motorwayExitsWarm, road)
 		out.Exits, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (roads.Junction, error) {
 			var j roads.Junction

@@ -69,7 +69,7 @@ func TestTheWeatherCardStatesEachWarningWithItsStretch(t *testing.T) {
 func TestTheRoadWeatherCardStatesEachStationWithItsJunctionAndHours(t *testing.T) {
 	ran, cls, air, rain := time.Date(2026, 3, 30, 9, 0, 0, 0, time.UTC), 4, -1.5, 0.2
 	j := roads.Junction{ID: "58:1:1", Name: "Köln-Ost", Kind: "junction", Lat: 50.9, Lon: 7.0}
-	f := &fakeFeatures{mwRoad: features.MotorwayRoadWeatherAnswer{Road: "A3", RoadWeather: roads.RoadWeather{RunAt: &ran, Stale: true,
+	f := &fakeFeatures{mwRoad: features.MotorwayRoadWeatherAnswer{Road: "A3", RoadWeather: roads.RoadWeather{RunAt: &ran, Stale: true, Available: true,
 		Stations: []roads.PlacedStation{{Junction: &j, RoadStation: weather.RoadStation{ID: "S1", Name: "Probebrücke", Family: "rw", ForecastFamily: "rw_f",
 			Location: geo.Point{Lat: 50.91, Lon: 7.01}, DistanceM: 40,
 			Hours: []weather.RoadHour{{ValidAt: ran.Add(2 * time.Hour), RunAt: ran, Class: &cls, AirTempC: &air, RainMm: &rain}}}}}}}}
@@ -81,7 +81,7 @@ func TestTheRoadWeatherCardStatesEachStationWithItsJunctionAndHours(t *testing.T
 	data := decode(t, w)["data"].(map[string]any)
 	st := data["stations"].([]any)[0].(map[string]any)
 	hour := st["hours"].([]any)[0].(map[string]any)
-	if data["road"] != "A3" || data["stale"] != true || data["runAt"] != "2026-03-30T09:00:00Z" || st["id"] != "S1" || st["junction"].(map[string]any)["name"] != "Köln-Ost" ||
+	if data["road"] != "A3" || data["stale"] != true || data["available"] != true || data["runAt"] != "2026-03-30T09:00:00Z" || st["id"] != "S1" || st["junction"].(map[string]any)["name"] != "Köln-Ost" ||
 		st["distanceM"] != 40.0 || st["sourceFamily"] != "rw" || hour["roadCondition"] != 4.0 || hour["airTempC"] != -1.5 || hour["rainMm"] != 0.2 ||
 		hour["validAtLocal"] != "2026-03-30T13:00:00+02:00" {
 		t.Errorf("answer %v", data)
@@ -96,8 +96,12 @@ func TestTheRoadWeatherCardStatesEachStationWithItsJunctionAndHours(t *testing.T
 	}
 	f.mwRoad = features.MotorwayRoadWeatherAnswer{Road: "A3", RoadWeather: roads.RoadWeather{Stations: []roads.PlacedStation{}}}
 	data = decode(t, do(t, h, http.MethodGet, "/v1/motorways/A3/road-weather", bearer))["data"].(map[string]any)
-	if v, ok := data["runAt"]; !ok || v != nil || len(data["stations"].([]any)) != 0 {
-		t.Errorf("empty: %v", data)
+	if v, ok := data["runAt"]; !ok || v != nil || len(data["stations"].([]any)) != 0 || data["available"] != false {
+		t.Errorf("not offered: %v", data)
+	}
+	f.mwRoad.Available = true
+	if data = decode(t, do(t, h, http.MethodGet, "/v1/motorways/A3/road-weather", bearer))["data"].(map[string]any); data["available"] != true || len(data["stations"].([]any)) != 0 {
+		t.Errorf("no station along: %v", data)
 	}
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), &fakeFeatures{err: roads.ErrUnknownRoad}, nil), http.MethodGet, "/v1/motorways/A999/road-weather", bearer), 404, "not-found")
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/motorways/B8/road-weather", bearer), 400, "invalid-parameter")

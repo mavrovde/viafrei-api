@@ -142,7 +142,7 @@ func TestTheRoadWeatherReadsTheStationsAlongTheRoad(t *testing.T) {
 	fams := []string{"dwd_road_catalogue", "dwd_road_forecast"}
 	from, until := roadWeatherAt.Add(-time.Hour), roadWeatherAt.Add(24*time.Hour)
 	r, err := st.MotorwayRoadWeather(bounded(t), "A98", fams, roadWeatherAt, from, until)
-	if err != nil || len(r.Stations) != 2 {
+	if err != nil || len(r.Stations) != 2 || !r.Checked {
 		t.Fatalf("%+v %v", r.Stations, err)
 	}
 	a, b := r.Stations[0], r.Stations[1]
@@ -158,15 +158,17 @@ func TestTheRoadWeatherReadsTheStationsAlongTheRoad(t *testing.T) {
 	if len(r.Exits) < 6 || r.Exits[0].ID != "58:1:980001" {
 		t.Errorf("exits %+v", r.Exits)
 	}
-	// The forecast unchecked past three of its five-minute cadences.
+	// The forecast unchecked past three of its five-minute cadences: not
+	// offered, as with its family not read; a road with no station along
+	// it while the forecast is offered is told apart (Checked).
 	later := roadWeatherAt.Add(5*time.Minute + time.Second)
-	if r, err := st.MotorwayRoadWeather(bounded(t), "A98", fams, later, from, until); err != nil || len(r.Stations) != 0 || r.Exits != nil {
+	if r, err := st.MotorwayRoadWeather(bounded(t), "A98", fams, later, from, until); err != nil || len(r.Stations) != 0 || r.Exits != nil || r.Checked {
 		t.Errorf("unchecked %+v %v", r, err)
 	}
-	if r, err := st.MotorwayRoadWeather(bounded(t), "A98", fams[:1], roadWeatherAt, from, until); err != nil || len(r.Stations) != 0 || r.Stations == nil {
+	if r, err := st.MotorwayRoadWeather(bounded(t), "A98", fams[:1], roadWeatherAt, from, until); err != nil || len(r.Stations) != 0 || r.Stations == nil || r.Checked {
 		t.Errorf("no forecast family %+v %v", r, err)
 	}
-	if r, err := st.MotorwayRoadWeather(bounded(t), "A97", fams, roadWeatherAt, from, until); err != nil || len(r.Stations) != 0 {
+	if r, err := st.MotorwayRoadWeather(bounded(t), "A97", fams, roadWeatherAt, from, until); err != nil || len(r.Stations) != 0 || !r.Checked {
 		t.Errorf("another road %+v %v", r, err)
 	}
 }

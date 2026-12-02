@@ -6352,6 +6352,10 @@
       "MotorwayRoadWeatherData": {
         "additionalProperties": false,
         "properties": {
+          "available": {
+            "description": "Whether the road-surface forecast is offered for this answer, as getWeatherRisk's roadForecastLoaded tells its two empty answers apart: with stations empty, true means no station along the road answers, false that the forecast is not offered (the key may not read it, its source was not checked within three of its cadences, or its newest run is older than the setting weather.motorway_run_unavailable, a day by default). True whenever a station is listed.",
+            "type": "boolean"
+          },
           "road": {
             "description": "The motorway without spaces.",
             "type": "string"
@@ -6365,7 +6369,7 @@
             ]
           },
           "stale": {
-            "description": "True when that run is older than 4 hours: the platform's page shows it marked not current.",
+            "description": "True when that run is older than the setting weather.motorway_run_stale (4 hours by default): the platform's page shows it marked not current.",
             "type": "boolean"
           },
           "stations": {
@@ -6380,6 +6384,7 @@
           "road",
           "runAt",
           "stale",
+          "available",
           "stations"
         ],
         "type": "object"
@@ -6620,7 +6625,7 @@
           },
           "warning": {
             "$ref": "#/components/schemas/WeatherWarning",
-            "description": "The warning, as getWeatherRisk states one; inForce is false for one that starts within 12 hours."
+            "description": "The warning, as getWeatherRisk states one; inForce is false for one that starts within the setting weather.motorway_lookahead (12 hours by default)."
           }
         },
         "required": [
@@ -23448,7 +23453,7 @@
     },
     "/v1/motorways/{road}/road-weather": {
       "get": {
-        "description": "The road-surface forecast at the road-weather stations along one motorway, as the platform's motorway page lists its road weather: the open stations within 1 km of a point of the road's location codes (the 60 lowest station ids), of those the 12 nearest the road, and of those the ones with a forecast hour not over, each with its hours. Nothing is listed when the newest run read is older than a day, or the forecast has not been checked within three of its cadences. An empty list credits no family, as the page states nothing. Needs the scope weather.",
+        "description": "The road-surface forecast at the road-weather stations along one motorway, as the platform's motorway page lists its road weather: the open stations within 1 km of a point of the road's location codes (the 60 lowest station ids), of those the 12 nearest the road, and of those the ones with a forecast hour not over, each with its hours. Nothing is listed when the newest run read is older than the setting weather.motorway_run_unavailable (a day by default), or the forecast has not been checked within three of its cadences; data.available is then false, and true when the forecast is offered and no station along the road answers. An empty list credits no family, as the page states nothing. Needs the scope weather.",
         "operationId": "listMotorwayRoadWeather",
         "parameters": [
           {
@@ -23492,6 +23497,7 @@
                         "road": "A101",
                         "runAt": "2026-03-29T23:00:00Z",
                         "stale": false,
+                        "available": true,
                         "stations": [
                           {
                             "id": "EX1",
@@ -24819,7 +24825,7 @@
     },
     "/v1/motorways/{road}/weather": {
       "get": {
-        "description": "The official weather warnings on one motorway, as the platform's motorway page lists them on its weather card: each one in force, or starting within 12 hours, whose warning area holds a point of the road's location codes, worst first, at most 20, with the stretch of junctions it covers. With no warning the weather families the key may read stand in meta.freshness, so a quiet road is told from an unread one. Needs the scope weather.",
+        "description": "The official weather warnings on one motorway, as the platform's motorway page lists them on its weather card: each one in force, or starting within the setting weather.motorway_lookahead (12 hours by default), whose warning area holds a point of the road's location codes, worst first, at most 20, with the stretch of junctions it covers. With no warning the weather families the key may read stand in meta.freshness, so a quiet road is told from an unread one. Needs the scope weather.",
         "operationId": "listMotorwayWeatherWarnings",
         "parameters": [
           {

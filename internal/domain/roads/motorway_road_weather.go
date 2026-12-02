@@ -33,6 +33,10 @@ type RoadWeatherRuns struct {
 type RoadWeatherRead struct {
 	Stations []weather.RoadStation
 	Exits    []Junction
+	// Checked is whether the forecast is offered: its family read and its
+	// source checked within three of its cadences; true when a station is
+	// read, which is read only then.
+	Checked bool
 }
 
 // PlacedStation is a road-weather station of the card with the junction it
@@ -44,11 +48,15 @@ type PlacedStation struct {
 
 // RoadWeather is the road-weather card: the newest run of the stations
 // read and whether it is past the stale age, and the stations shown; no
-// station and no run when nothing is shown.
+// station and no run when nothing is shown. Available tells the two empty
+// cards apart: false when the forecast is not offered (not read, not
+// checked within three cadences, or its newest run past the unavailable
+// age), true when it is and no station along the road answers.
 type RoadWeather struct {
-	RunAt    *time.Time
-	Stale    bool
-	Stations []PlacedStation
+	RunAt     *time.Time
+	Stale     bool
+	Available bool
+	Stations  []PlacedStation
 }
 
 // SlotNotOver is whether a forecast hour valid at v may be shown as the
@@ -72,7 +80,10 @@ func RoadWeatherOf(r RoadWeatherRead, now time.Time, runs RoadWeatherRuns, max i
 			}
 		}
 	}
-	if run == nil || now.Sub(*run) > runs.Unavailable {
+	if run == nil {
+		return RoadWeather{Available: r.Checked, Stations: []PlacedStation{}}
+	}
+	if now.Sub(*run) > runs.Unavailable {
 		return RoadWeather{Stations: []PlacedStation{}}
 	}
 	near := slices.Clone(r.Stations)
@@ -97,7 +108,7 @@ func RoadWeatherOf(r RoadWeatherRead, now time.Time, runs RoadWeatherRuns, max i
 		kept = append(kept, p)
 	}
 	if len(kept) == 0 {
-		return RoadWeather{Stations: []PlacedStation{}}
+		return RoadWeather{Available: true, Stations: []PlacedStation{}}
 	}
 	german := collate.New(language.German)
 	slices.SortStableFunc(kept, func(a, b placed) int {
@@ -106,7 +117,7 @@ func RoadWeatherOf(r RoadWeatherRead, now time.Time, runs RoadWeatherRuns, max i
 		}
 		return german.CompareString(a.Name, b.Name)
 	})
-	out := RoadWeather{RunAt: run, Stale: now.Sub(*run) > runs.Stale, Stations: make([]PlacedStation, len(kept))}
+	out := RoadWeather{RunAt: run, Stale: now.Sub(*run) > runs.Stale, Available: true, Stations: make([]PlacedStation, len(kept))}
 	for i, p := range kept {
 		out.Stations[i] = p.PlacedStation
 	}

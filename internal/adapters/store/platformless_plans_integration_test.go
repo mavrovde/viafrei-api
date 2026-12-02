@@ -240,6 +240,11 @@ union all select 'A98', now(), now() - interval '1 day'`),
 	"api_motorway_warnings": casesOf(`select ` + platformlessFamilies + `, x.at, x.road, x.at + interval '12 hours', 20
   from (values ('2026-03-29 12:00Z'::timestamptz, 'A101'), (now(), 'A101'), ('2026-03-29 12:00Z'::timestamptz, 'A102')) x(at, road)
 union all select '{}'::text[], '2026-03-29 12:00Z'::timestamptz, 'A101', '2026-03-30 00:00Z'::timestamptz, 20`),
+	// the forecast checked, unchecked, and of no family
+	"api_road_forecast_checked": casesOf(`select x.f, x.at
+  from (values (array['dwd_road_catalogue', 'dwd_road_forecast'], '2103-01-01 00:00Z'::timestamptz),
+               (array['dwd_road_catalogue', 'dwd_road_forecast'], '2103-01-01 00:06Z'::timestamptz),
+               (array['dwd_road_catalogue'], '2103-01-01 00:00Z'::timestamptz)) x(f, at)`),
 	// the planted stations' road at their time, the forecast unchecked, of
 	// no family, and another road
 	"api_motorway_road_weather": casesOf(`select x.f, x.road, 1000::float8, 60, x.at - interval '1 hour', x.at + interval '24 hours', x.at
@@ -326,6 +331,7 @@ values ('A1', now(), now() - interval '1 minute', now() - interval '1 minute', 1
        ('A100', now(), now() - interval '1 minute', now() - interval '1 minute', 3, 0, 2, 5, '{"kind": "closure"}', '{autobahn}')`),
 	// a road's hours, as TestTheTimelineReadsTodaysHoursOfTheRoad plants them
 	"api_motorway_road_weather": platformlessCopy(roadWeatherSeed...),
+	"api_road_forecast_checked": platformlessCopy(roadWeatherSeed...),
 	"api_motorway_timeline": platformlessCopy(`insert into public.autobahn_jam_hours (hour_start, road, jam_titles, jam_subtitles)
 select date_trunc('hour', now()) - make_interval(hours => h), 'A98', array['A98 | Stau'], array['']
 from generate_series(0, 23) h`),

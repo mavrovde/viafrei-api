@@ -51,7 +51,7 @@ func TestTheRoadWeatherListsTheStationsWithAnHourNotOverInJunctionOrder(t *testi
 	if c.Stations[0].Junction == nil || c.Stations[0].Junction.ID != "j1" || c.Stations[3].Junction != nil {
 		t.Errorf("junctions %+v", c.Stations)
 	}
-	if c.RunAt == nil || !c.RunAt.Equal(rwNow.Add(-time.Hour)) || c.Stale {
+	if c.RunAt == nil || !c.RunAt.Equal(rwNow.Add(-time.Hour)) || c.Stale || !c.Available {
 		t.Errorf("run %v %v", c.RunAt, c.Stale)
 	}
 }
@@ -88,22 +88,29 @@ func TestTheRoadWeatherJudgesTheNewestRun(t *testing.T) {
 	}
 	r.Stations[0].Hours[0].RunAt = rwNow.Add(-24 * time.Hour)
 	r.Stations[1].Hours[0].RunAt = rwNow.Add(-24 * time.Hour)
-	if c := RoadWeatherOf(r, rwNow, rwRuns, 12); len(c.Stations) != 2 {
+	if c := RoadWeatherOf(r, rwNow, rwRuns, 12); len(c.Stations) != 2 || !c.Available {
 		t.Errorf("at the unavailable age %v", rwIDs(c))
 	}
 	r.Stations[1].Hours[0].RunAt = rwNow.Add(-24*time.Hour - time.Second)
 	r.Stations[0].Hours[0].RunAt = rwNow.Add(-24*time.Hour - time.Second)
-	if c := RoadWeatherOf(r, rwNow, rwRuns, 12); len(c.Stations) != 0 || c.RunAt != nil || c.Stations == nil {
+	// past it the forecast is not offered, though stations answer
+	r.Checked = true
+	if c := RoadWeatherOf(r, rwNow, rwRuns, 12); len(c.Stations) != 0 || c.RunAt != nil || c.Stations == nil || c.Available {
 		t.Errorf("past the unavailable age %+v", c)
 	}
 }
 
 func TestTheRoadWeatherOfNothingIsEmpty(t *testing.T) {
-	if c := RoadWeatherOf(RoadWeatherRead{}, rwNow, rwRuns, 12); c.Stations == nil || len(c.Stations) != 0 || c.RunAt != nil {
-		t.Errorf("%+v", c)
+	// no station read: the forecast is offered when it was checked, and
+	// not when it was not; the card is empty either way
+	if c := RoadWeatherOf(RoadWeatherRead{}, rwNow, rwRuns, 12); c.Stations == nil || len(c.Stations) != 0 || c.RunAt != nil || c.Available {
+		t.Errorf("not offered %+v", c)
 	}
-	r := RoadWeatherRead{Stations: []weather.RoadStation{rwStation("a", "A", 7.0, 10, time.Hour, -time.Hour)}}
-	if c := RoadWeatherOf(r, rwNow, rwRuns, 12); len(c.Stations) != 0 || c.RunAt != nil {
+	if c := RoadWeatherOf(RoadWeatherRead{Checked: true}, rwNow, rwRuns, 12); c.Stations == nil || len(c.Stations) != 0 || c.RunAt != nil || !c.Available {
+		t.Errorf("no station along %+v", c)
+	}
+	r := RoadWeatherRead{Checked: true, Stations: []weather.RoadStation{rwStation("a", "A", 7.0, 10, time.Hour, -time.Hour)}}
+	if c := RoadWeatherOf(r, rwNow, rwRuns, 12); len(c.Stations) != 0 || c.RunAt != nil || !c.Available {
 		t.Errorf("no hour not over %+v", c)
 	}
 }

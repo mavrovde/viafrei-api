@@ -99,7 +99,7 @@ type MotorwayStretch struct {
 
 // MotorwayWarning is an official weather warning on a motorway.
 type MotorwayWarning struct {
-	Warning  WeatherWarning   `json:"warning" doc:"The warning, as getWeatherRisk states one; inForce is false for one that starts within 12 hours."`
+	Warning  WeatherWarning   `json:"warning" doc:"The warning, as getWeatherRisk states one; inForce is false for one that starts within the setting weather.motorway_lookahead (12 hours by default)."`
 	Stretch  *MotorwayStretch `json:"stretch" doc:"The junctions the warning's area covers on the road; null when no point it holds lies within 15 km of a junction, or the key may not read the junctions' register."`
 	Location *Position        `json:"location" doc:"The middle point of the road inside the warning's area, by location code, where the platform's page links the warning on its map."`
 }
@@ -125,7 +125,7 @@ type MotorwayWeatherOutput struct {
 
 func registerMotorwayWeather(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "The weather warnings on a motorway"
-	op.Description = "The official weather warnings on one motorway, as the platform's motorway page lists them on its weather card: each one in force, or starting within 12 hours, whose warning area holds a point of the road's location codes, worst first, at most 20, with the stretch of junctions it covers. With no warning the weather families the key may read stand in meta.freshness, so a quiet road is told from an unread one. Needs the scope weather."
+	op.Description = "The official weather warnings on one motorway, as the platform's motorway page lists them on its weather card: each one in force, or starting within the setting weather.motorway_lookahead (12 hours by default), whose warning area holds a point of the road's location codes, worst first, at most 20, with the stretch of junctions it covers. With no warning the weather families the key may read stand in meta.freshness, so a quiet road is told from an unread one. Needs the scope weather."
 	featureResponses(api, &op, motorwayNotFoundDoc)
 	huma.Register(api, op, func(ctx context.Context, in *MotorwayRoadInput) (*MotorwayWeatherOutput, error) {
 		if err := s.featuresOff(ctx); err != nil {
@@ -189,10 +189,11 @@ type MotorwayRoadStation struct {
 
 // MotorwayRoadWeatherData is the answer of listMotorwayRoadWeather.
 type MotorwayRoadWeatherData struct {
-	Road     string                `json:"road" doc:"The motorway without spaces."`
-	RunAt    *time.Time            `json:"runAt" format:"date-time" doc:"When the newest forecast run read was made (UTC); null when no station is listed."`
-	Stale    bool                  `json:"stale" doc:"True when that run is older than 4 hours: the platform's page shows it marked not current."`
-	Stations []MotorwayRoadStation `json:"stations" doc:"In the road's junction order, one placed at no junction last, then by name in German order; at most 12."`
+	Road      string                `json:"road" doc:"The motorway without spaces."`
+	RunAt     *time.Time            `json:"runAt" format:"date-time" doc:"When the newest forecast run read was made (UTC); null when no station is listed."`
+	Stale     bool                  `json:"stale" doc:"True when that run is older than the setting weather.motorway_run_stale (4 hours by default): the platform's page shows it marked not current."`
+	Available bool                  `json:"available" doc:"Whether the road-surface forecast is offered for this answer, as getWeatherRisk's roadForecastLoaded tells its two empty answers apart: with stations empty, true means no station along the road answers, false that the forecast is not offered (the key may not read it, its source was not checked within three of its cadences, or its newest run is older than the setting weather.motorway_run_unavailable, a day by default). True whenever a station is listed."`
+	Stations  []MotorwayRoadStation `json:"stations" doc:"In the road's junction order, one placed at no junction last, then by name in German order; at most 12."`
 }
 
 // MotorwayRoadWeatherEnvelope is the enveloped answer of listMotorwayRoadWeather.
@@ -210,7 +211,7 @@ type MotorwayRoadWeatherOutput struct {
 
 func registerMotorwayRoadWeather(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "The road-surface forecast along a motorway"
-	op.Description = "The road-surface forecast at the road-weather stations along one motorway, as the platform's motorway page lists its road weather: the open stations within 1 km of a point of the road's location codes (the 60 lowest station ids), of those the 12 nearest the road, and of those the ones with a forecast hour not over, each with its hours. Nothing is listed when the newest run read is older than a day, or the forecast has not been checked within three of its cadences. An empty list credits no family, as the page states nothing. Needs the scope weather."
+	op.Description = "The road-surface forecast at the road-weather stations along one motorway, as the platform's motorway page lists its road weather: the open stations within 1 km of a point of the road's location codes (the 60 lowest station ids), of those the 12 nearest the road, and of those the ones with a forecast hour not over, each with its hours. Nothing is listed when the newest run read is older than the setting weather.motorway_run_unavailable (a day by default), or the forecast has not been checked within three of its cadences; data.available is then false, and true when the forecast is offered and no station along the road answers. An empty list credits no family, as the page states nothing. Needs the scope weather."
 	featureResponses(api, &op, motorwayNotFoundDoc)
 	huma.Register(api, op, func(ctx context.Context, in *MotorwayRoadInput) (*MotorwayRoadWeatherOutput, error) {
 		if err := s.featuresOff(ctx); err != nil {
@@ -235,7 +236,7 @@ func registerMotorwayRoadWeather(api huma.API, s *server, op huma.Operation) {
 			}
 		}
 		return &MotorwayRoadWeatherOutput{CacheControl: noStore, Body: MotorwayRoadWeatherEnvelope{
-			Data: MotorwayRoadWeatherData{Road: a.Road, RunAt: a.RunAt, Stale: a.Stale, Stations: out},
+			Data: MotorwayRoadWeatherData{Road: a.Road, RunAt: a.RunAt, Stale: a.Stale, Available: a.Available, Stations: out},
 			Meta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Links: s.selfLink(ctx)}}, nil
 	})
 }

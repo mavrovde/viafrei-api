@@ -742,21 +742,110 @@ func departuresOfWindow(from, to string) string {
 	).Replace(departuresOfTrips)
 }
 
-// Departures reads the departing calls of q's station in q's window
-// (features.Transit); the board's rules are transit.Board's.
+// boardArrivals reads the arriving calls of a station in a window, the
+// arrivals board as today's site reads it, with boardCalls' parameters and
+// family: a call a passenger can leave the train at (an arrival time, drop
+// off not refused) of a trip that called at a stop outside the family
+// before it (a trip that starts here is no arrival), planned to arrive in
+// [$2, $3). Its figures are the Trip Updates' alone, matched by trip and
+// stop, as the estimated timetable as held carries a call's departure and
+// cannot speak for an arrival; a call the Trip Updates do not carry is the
+// timetable's time, never "on time". Its platform is the same call's
+// departure platform (the estimated timetable's, else planned), so a
+// train that ends here keeps the plan's. The origin is the name of the
+// trip's first stop. The stop's stop times are read on the arrival's time
+// of day (stop_times_stop_arr_tod).
+//
+//nolint:misspell // materialized is the SQL keyword
+var boardArrivals = namedOpaque("api_board_arrivals", `
+with fam as materialized (select array(`+stationFamily("$1::text")+`) ids)
+select d.journey_id, d.stop_point_id, d.call_order, d.line_name, d.transport_mode, d.route_type,
+       d.train_number, d.train_category, nullif(btrim(d.board_headsign), ''),
+       coalesce(nullif(btrim(d.board_headsign), ''),
+                (select nullif(btrim(ls.name), '') from stop_times lc
+                   join stops ls on ls.gtfs_feed_key = lc.gtfs_feed_key and ls.id = lc.stop_id
+                  where lc.gtfs_feed_key = d.board_feed and lc.trip_id = d.board_trip and lc.deleted_at is null
+                    and ls.deleted_at is null and coalesce(ls.location_type::integer, 0) = 0
+                  order by lc.stop_sequence desc limit 1)),
+       (select nullif(btrim(fs.name), '') from stop_times fc
+          join stops fs on fs.gtfs_feed_key = fc.gtfs_feed_key and fs.id = fc.stop_id
+         where fc.gtfs_feed_key = d.board_feed and fc.trip_id = d.board_trip and fc.deleted_at is null
+           and fs.deleted_at is null and coalesce(fs.location_type::integer, 0) = 0
+         order by fc.stop_sequence limit 1),
+       d.planned_arrival_at, d.platform, d.planned_platform, d.platform_changed, d.realtime, d.realtime_source,
+       d.cancelled, d.delay_s, d.expected_arrival_at, d.no_forecast, d.source_ref, d.source_refs
+from (`+arrivalsOfWindow("$2::timestamp with time zone", "$3::timestamp with time zone")+`) d
+where d.board_stop_feed = any(array(select split_part(x, ':', 1)::smallint from unnest((select f.ids from fam f)) x))
+  and d.board_stop = any(array(select substr(x, strpos(x, ':') + 1) from unnest((select f.ids from fam f)) x))
+  and d.stop_point_id = any((select f.ids from fam f)::text[])
+  and d.planned_arrival_at >= $2::timestamp with time zone and d.planned_arrival_at < $3::timestamp with time zone
+  and d.board_drop_off <> 1
+  and d.source_ref = any($4::text[])
+  and d.source_refs <@ $4::text[]
+  and `+permitted("d")+`
+  and exists (select 1 from stop_times pv
+                join stops pp on pp.gtfs_feed_key = pv.gtfs_feed_key and pp.id = pv.stop_id
+               where pv.gtfs_feed_key = d.board_feed and pv.trip_id = d.board_trip and pv.stop_sequence < d.call_order
+                 and pv.deleted_at is null and pp.deleted_at is null and coalesce(pp.location_type::integer, 0) = 0
+                 and (pp.gtfs_feed_key || ':') || pp.id <> all((select f.ids from fam f)::text[]))
+order by d.planned_arrival_at, d.journey_id, d.call_order`, "text", "timestamp with time zone", "timestamp with time zone", "text[]")
+
+// arrivalsOfWindow is departuresOfWindow on the arrival side: the stop's
+// stop times with an arrival in the window's times of day (the key of
+// stop_times_stop_arr_tod, whose rows all have an arrival), each with its
+// drop off (board_drop_off); the figure the Trip Updates' alone, their
+// event weighed against the arrival; no forecast only where a figure was
+// refused.
+func arrivalsOfWindow(from, to string) string {
+	const (
+		noForecast = `fig.refused OR fig.feed IS NULL AND sc.call_at IS NOT NULL AS no_forecast`
+		siriOver   = `sc.delay_s IS NOT NULL AND abs(sc.delay_s) > 21600 OR tu.delay_s`
+		weighed    = `COALESCE(pl.dep, pl.arr)`
+	)
+	arrivalOfDay := `mod(date_part('epoch', st.arrival)::bigint, 86400::bigint)`
+	out := strings.NewReplacer(
+		stopTimesOfStop, `CROSS JOIN (`+timesOfDay(from, to)+`) tod
+     `+stopTimesOfStop+` AND st.arrival IS NOT NULL AND `+arrivalOfDay+` >= tod.lo AND `+arrivalOfDay+` < tod.hi`,
+		siriFresh, `(c.source_feed = ANY (ARRAY( SELECT k_1.feed_key
+                   FROM feed_checks k_1
+                  WHERE k_1.checked_at IS NOT NULL AND (k_1.paused OR k_1.checked_at >= (now() - 3::double precision * make_interval(secs => COALESCE(NULLIF(k_1.cadence_s, 0), 600)::double precision))))))`,
+		siriPick, ``,
+		noForecast, `fig.refused AS no_forecast`,
+		siriOver, `tu.delay_s`,
+		weighed, `COALESCE(pl.arr, pl.dep)`,
+	).Replace("\n SELECT st.drop_off_type AS board_drop_off," + strings.TrimPrefix(departuresOfTrips, "\n SELECT"))
+	for _, gone := range []string{siriPick, noForecast, siriOver, weighed} {
+		if strings.Contains(out, gone) {
+			panic("arrivalsOfWindow: a replacement did not apply")
+		}
+	}
+	return out
+}
+
+// Departures reads the departing calls of q's station in q's window, or on
+// q.Arrivals its arriving calls (features.Transit); the board's rules are
+// transit.Board's.
 func (s *Store) Departures(ctx context.Context, q transit.DepartureQuery, families []string) ([]transit.Departure, error) {
+	read := boardCalls
+	if q.Arrivals {
+		read = boardArrivals
+	}
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]transit.Departure, error) {
-		rows, _ := run(ctx, tx, boardCalls, q.StationID, q.From, q.From.Add(q.Window), families)
+		rows, _ := run(ctx, tx, read, q.StationID, q.From, q.From.Add(q.Window), families)
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (transit.Departure, error) {
 			var (
 				v      transit.Departure
 				mode   string
 				delayS *int
 			)
-			err := r.Scan(&v.JourneyID, &v.StopPointID, &v.CallOrder, &v.Line, &mode, &v.RouteType, &v.TrainNumber,
-				&v.Category, &v.Headsign, &v.Destination, &v.PlannedAt, &v.Platform, &v.PlannedPlatform,
+			dest := []any{&v.Destination}
+			if q.Arrivals {
+				dest = append(dest, &v.Origin)
+			}
+			err := r.Scan(slices.Concat([]any{&v.JourneyID, &v.StopPointID, &v.CallOrder, &v.Line, &mode, &v.RouteType, &v.TrainNumber,
+				&v.Category, &v.Headsign}, dest, []any{&v.PlannedAt, &v.Platform, &v.PlannedPlatform,
 				&v.PlatformChanged, &v.Live, &v.Source, &v.Cancelled, &delayS, &v.ExpectedAt, &v.NoForecast,
-				&v.Family, &v.Families)
+				&v.Family, &v.Families})...)
 			v.DelayMin = transit.DelayMinOf(delayS)
 			v.Mode = transit.MapMode(mode)
 			return v, err
@@ -1064,6 +1153,45 @@ func nameAffected(ctx context.Context, tx pgx.Tx, families []string, out []trans
 		return nil
 	})
 	return err
+}
+
+// StationSlugs reads the page slug of each stop place of ids that DB's
+// register holds a station of, with the family it was read from, as the
+// station board names its stations (affectedRecords); a stop place with
+// none is no row (features.Transit).
+func (s *Store) StationSlugs(ctx context.Context, ids []string, families []string) ([]transit.StationSlug, error) {
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]transit.StationSlug, error) {
+		var (
+			out  []transit.StationSlug
+			v    transit.StationSlug
+			name string
+		)
+		rows, _ := run(ctx, tx, affectedRecords, ids, families)
+		_, err := pgx.ForEachRow(rows, []any{&v.ID, &v.Slug, &name, &v.Family}, func() error {
+			out = append(out, v)
+			return nil
+		})
+		return out, err
+	})
+}
+
+// stationOfSlug is the register number of the station whose page slug is
+// $1: its current slug or one it had before a rename, as today's station
+// page resolves a slug (an old one answers its station's current page).
+var stationOfSlug = named("api_station_of_slug", `
+select g.station_no from station_slugs g where g.slug = (select $1::text)`, "text")
+
+// StationOfSlug reads the register number of the station slug names, now
+// or before a rename; transit.ErrNotFound when none (features.Transit).
+func (s *Store) StationOfSlug(ctx context.Context, slug string) (string, error) {
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (string, error) {
+		var no string
+		err := runRow(ctx, tx, stationOfSlug, slug).Scan(&no)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", transit.ErrNotFound
+		}
+		return no, err
+	})
 }
 
 // affectedRealtime is the key of affectedRefs' entry that holds the

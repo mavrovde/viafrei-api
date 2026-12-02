@@ -3,6 +3,8 @@
 package store_test
 
 import (
+	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -48,6 +50,24 @@ func TestAPlaceNamesItsPageAndAPoiItsID(t *testing.T) {
 	}
 	if l, err := st.Location(bounded(t), places.LocationQuery{At: geo.Point{Lat: 51.4004, Lon: 10.4004}}, every(t)); err != nil || l.Gemeinde == nil || l.Gemeinde.Slug != nil {
 		t.Errorf("a Gemeinde without a page: %+v %v", l.Gemeinde, err)
+	}
+	// The overview opens a Gemeinde by its page slug as by its id, under its
+	// family alone; an unknown slug, a slug's case changed and an id with a
+	// leading zero open none.
+	byID := ps[slices.IndexFunc(ps, func(p places.Place) bool { return p.Name == "Quellingen" })].ID
+	if p, err := st.Place(bounded(t), "vfr-quellingen", []string{"bkg_gvisys"}, nil); err != nil || p.ID != byID || p.Name != "Quellingen" || p.Kind != "municipality" {
+		t.Errorf("by slug: %+v %v", p, err)
+	}
+	if p, err := st.Place(bounded(t), byID, []string{"bkg_gvisys"}, nil); err != nil || p.ID != byID {
+		t.Errorf("by id: %+v %v", p, err)
+	}
+	for _, id := range []string{"vfr-quellingen-alt", "VFR-quellingen", "0" + byID} {
+		if p, err := st.Place(bounded(t), id, []string{"bkg_gvisys"}, nil); !errors.Is(err, places.ErrNotFound) {
+			t.Errorf("%q: %+v %v", id, p, err)
+		}
+	}
+	if p, err := st.Place(bounded(t), "vfr-quellingen", []string{"osm"}, nil); !errors.Is(err, places.ErrNotFound) {
+		t.Errorf("another family: %+v %v", p, err)
 	}
 	pois, err := st.Pois(bounded(t), places.PoiQuery{Name: "Apotheke", At: &poiOrderAt, RadiusM: 2000}, []string{"osm"})
 	if err != nil || len(pois) != 3 {

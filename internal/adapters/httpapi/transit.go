@@ -4,9 +4,11 @@ import (
 	"context"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
+	"golang.org/x/text/unicode/norm"
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
@@ -29,12 +31,19 @@ const (
 
 // DeparturesInput is the input of listStationDepartures.
 type DeparturesInput struct {
-	StationID   string    `path:"stationId" minLength:"3" maxLength:"120" example:"1:de:05315:11201" doc:"The station id, as listStations answers it."`
+	StationID   string    `path:"stationId" minLength:"3" maxLength:"120" example:"1:de:05315:11201" doc:"The station id, as listStations answers it, or its station page slug (koeln-hbf), as listStations answers it and listCatalogue kind=stations names it: a slug the station had before a rename answers too, and a slug no station has had is not found."`
 	From        time.Time `query:"from" doc:"Start of the window (RFC 3339 with an offset); default: now. The board lists the departures planned from it."`
 	DurationMin int       `query:"duration_min" minimum:"5" maximum:"1440" doc:"Length of the window in minutes; default 60. To look further ahead, move from rather than widen the window."`
 	Modes       []string  `query:"modes" maxItems:"7" doc:"Keep only these modes (comma-separated): rail, sbahn, subway, tram, bus, ferry, other. Default: every mode."`
 	Categories  []string  `query:"categories" maxItems:"20" doc:"Keep only trains of these categories (comma-separated, as the timetable writes them: ICE, IC, RE, RB, S). Default: every departure."`
 	Limit       int       `query:"limit" minimum:"1" maximum:"15" doc:"Most departures to return, earliest first; default 10."`
+	Direction   string    `query:"direction" enum:"departures,arrivals" default:"departures" doc:"arrivals: the trips arriving at the station in the window instead of those leaving it; each row's plannedAt, expectedAt, delayMin, platform and cancelled are the arrival's, and origin names where the trip comes from. A trip that starts here is no arrival, one that ends here no departure. Without it, or departures, the answer is unchanged."`
+	Travel      string    `query:"travel" enum:"long,regional,sbahn,subway,tram,bus,sev" doc:"Only the rows of this board travel mode, as a passenger reads the board: long (long-distance trains), regional, sbahn, subway, tram, bus, sev (rail replacement buses, and a train's line served from a bus stand of a station with a track register). Finer than modes, which cannot tell a long-distance train from a regional one or a rail replacement bus from a bus. Without it the answer is unchanged."`
+	Platform    string    `query:"platform" pattern:"^[sb]?[0-9]{1,3}[a-z]?$" doc:"Only the rows leaving from (arriving at) this place of the station, or moved away from it: a track number with an optional letter (5, 5a), a Steig prefixed s (s12) or a Bussteig prefixed b (b85), as window.choices.places names them. A place the chosen travel mode does not use is dropped and named in window.choices.dropped; every row of the mode is then kept. Without it the answer is unchanged."`
+	To          string    `query:"to" minLength:"1" maxLength:"40" doc:"Only the rows whose destination (on direction=arrivals: origin) contains this name, compared without case and diacritics and with the German spellings of umlauts (ae, oe, ue, ss) as the same. Without it the answer is unchanged."`
+	Line        string    `query:"line" pattern:"^[\\p{L}\\p{N}][\\p{L}\\p{N} ./+-]{0,15}$" doc:"Only the rows of this line, compared without case and spaces (U2, Tram M4, S 1). Without it the answer is unchanged."`
+	Issues      bool      `query:"issues" doc:"true: only the disrupted rows, a row cancelled, at least 5 minutes late or moved to another platform. Without it the answer is unchanged."`
+	StepFree    bool      `query:"step_free" doc:"true: only the rows of a track reachable step-free now, a platform DB's station inventory calls step-free whose lift is in service or that needs none; an unknown lift state does not count. Without it the answer is unchanged."`
 	modes       []transit.Mode
 }
 
@@ -71,6 +80,7 @@ type Departure struct {
 	DelayMin        *int       `json:"delayMin" nullable:"true" doc:"The live delay in whole minutes (negative: early); null without a figure."`
 	ExpectedAt      *time.Time `json:"expectedAt" nullable:"true" doc:"The expected departure; null without a figure."`
 	NoForecast      bool       `json:"noForecast" doc:"True when a live source holds the departure but gives no figure for it."`
+	Origin          *string    `json:"origin" nullable:"true" doc:"On an arrivals row (direction=arrivals): the trip's first stop as its timetable names it; null on a departures row and where the timetable names none."`
 	SourceFamily    string     `json:"sourceFamily" doc:"The timetable's source family; every family a row draws on is credited in meta.attribution."`
 }
 
@@ -81,6 +91,7 @@ type BoardStation struct {
 	Location Position `json:"location"`
 	StopCode *string  `json:"stopCode" nullable:"true" doc:"The national stop code (DHID); null when none is recorded."`
 	StopIDs  []string `json:"stopIds" doc:"The stops the board reads: the station first, then each of its stop points (its platforms), as the platform's departure board states them."`
+	Slug     *string  `json:"slug" nullable:"true" example:"koeln-hbf" doc:"The page slug of the DB station the stop is (DB StaDa): its current one, as the station page is reached by it (getStationPage, listStationDepartures and listStationFacilities take it as stationId); null for a stop that is no DB station."`
 }
 
 // BoardWindow is the window a board covers and what it holds.
@@ -93,8 +104,50 @@ type BoardWindow struct {
 	MatchedAll int       `json:"matchedAll" doc:"Departures of every mode and category in the window."`
 	Dropped    []Dropped `json:"dropped" doc:"Departures the mode and category filter left out, per route type; empty when it left none out."`
 	// TimetableUntil and TimetableLoadedAt are the loaded timetable's reach.
-	TimetableUntil    *time.Time `json:"timetableUntil" nullable:"true" doc:"End of the loaded timetable's last service day (the Berlin midnight after it, excluded): no planned departure is known from then on. Null when no timetable is loaded."`
-	TimetableLoadedAt *time.Time `json:"timetableLoadedAt" nullable:"true" doc:"When the timetable was loaded; null when no load is recorded."`
+	TimetableUntil    *time.Time   `json:"timetableUntil" nullable:"true" doc:"End of the loaded timetable's last service day (the Berlin midnight after it, excluded): no planned departure is known from then on. Null when no timetable is loaded."`
+	TimetableLoadedAt *time.Time   `json:"timetableLoadedAt" nullable:"true" doc:"When the timetable was loaded; null when no load is recorded."`
+	Choices           BoardChoices `json:"choices" doc:"What each choice of the board's filters (travel, platform, to, line, issues, step_free) would keep in the window, so a board can offer only the choices that keep a row, each with its count, without reading every row."`
+}
+
+// BoardChoices is what each choice of the board's filters would keep, each
+// counted under the other choices, over the rows of the asked modes and
+// categories.
+type BoardChoices struct {
+	Total        int                 `json:"total" minimum:"0" doc:"The window's rows before any filter."`
+	Travel       []TravelChoice      `json:"travel" doc:"Each travel mode present, with the rows it keeps under the other choices, in the board's order."`
+	Places       []PlaceChoice       `json:"places" doc:"Each place of the chosen travel mode (every mode without one) with the rows it keeps: tracks and plain values first, then Steige, then Bussteige, by number."`
+	Destinations []DestinationChoice `json:"destinations" doc:"The most frequent destinations (on direction=arrivals: origins) under the other choices, at most 5, most rows first; empty when fewer than 3 are distinct."`
+	Names        []string            `json:"names" maxItems:"40" doc:"Every destination (origin) name the rows under the other choices run to, in German order, at most 40: the name box's suggestions."`
+	Issues       int                 `json:"issues" minimum:"0" doc:"The rows issues=true would keep under the other choices."`
+	StepFree     *int                `json:"stepFree" nullable:"true" minimum:"0" doc:"The rows step_free=true would keep under the other choices; null when the station's step-free tracks are not known (no DB station, or no platform inventory)."`
+	Dropped      *DroppedPlace       `json:"dropped" doc:"The chosen place, when the chosen travel mode does not use it: the platform filter was dropped and every row of the mode is kept; null otherwise."`
+}
+
+// TravelChoice is one travel mode and its rows.
+type TravelChoice struct {
+	Mode string `json:"mode" enum:"long,regional,sbahn,subway,tram,bus,sev"`
+	N    int    `json:"n" minimum:"0"`
+}
+
+// PlaceChoice is one place of the station and its rows.
+type PlaceChoice struct {
+	Value string `json:"value" doc:"The place as the platform parameter takes it (8, s12, b85)."`
+	Kind  string `json:"kind" enum:"track,stop,stand,plain" doc:"track: a station track of the register; stop: a tram or U-Bahn platform (Steig); stand: a bus stand (Bussteig); plain: a value said as the timetable writes it."`
+	Key   string `json:"key" doc:"The place's number with its letter (8, 12, 85)."`
+	N     int    `json:"n" minimum:"0"`
+}
+
+// DestinationChoice is one destination and its rows.
+type DestinationChoice struct {
+	Name string `json:"name"`
+	N    int    `json:"n" minimum:"0"`
+}
+
+// DroppedPlace is a chosen place the chosen travel mode does not use.
+type DroppedPlace struct {
+	Value string  `json:"value"`
+	Kind  *string `json:"kind,omitempty" doc:"Its kind, when another mode uses it."`
+	Key   *string `json:"key,omitempty" doc:"Its key, when another mode uses it."`
 }
 
 // Dropped counts the departures of one route type a filter left out.
@@ -157,17 +210,19 @@ func registerDepartures(api huma.API, s *server, op huma.Operation) {
 			limit = boardDefaultRows
 		}
 		q := transit.DepartureQuery{StationID: in.StationID, From: from, Window: time.Duration(minutes) * time.Minute,
-			Modes: in.modes, Categories: in.Categories, Limit: limit}
+			Modes: in.modes, Categories: in.Categories, Limit: limit, Arrivals: in.Direction == "arrivals",
+			Filter: transit.BoardFilter{Travel: in.Travel, Platform: in.Platform, To: transit.CleanTo(in.To), Line: lineOf(in.Line),
+				Issues: in.Issues, StepFree: in.StepFree}}
 		b, err := s.features.Departures(ctx, principalFrom(ctx).Key, q)
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}
 		until := from.Add(q.Window)
 		data := Board{
-			Station: BoardStation{ID: b.Station.ID, Name: b.Station.Name, Location: position(b.Station.Location), StopCode: b.Station.NationalCode, StopIDs: stopIDs(b.Station)},
+			Station: BoardStation{ID: b.Station.ID, Name: b.Station.Name, Location: position(b.Station.Location), StopCode: b.Station.NationalCode, StopIDs: stopIDs(b.Station), Slug: b.Station.Slug},
 			Window: BoardWindow{From: from.UTC(), FromLocal: local(from), Until: until.UTC(), UntilLocal: local(until),
 				Matched: b.Matched, MatchedAll: b.MatchedAll, Dropped: dropped(b.Dropped),
-				TimetableUntil: utc(b.Reach.Until), TimetableLoadedAt: utc(b.Reach.LoadedAt)},
+				TimetableUntil: utc(b.Reach.Until), TimetableLoadedAt: utc(b.Reach.LoadedAt), Choices: choicesOf(b.Choices)},
 			Departures: make([]Departure, len(b.Items)),
 		}
 		for i, d := range b.Items {
@@ -191,6 +246,38 @@ func registerDepartures(api huma.API, s *server, op huma.Operation) {
 			Links: s.selfLink(ctx),
 		}}, nil
 	})
+}
+
+// lineOf is the line filter as today's board reads it: NFC, runs of space
+// one, trimmed.
+func lineOf(s string) string {
+	return strings.Join(strings.Fields(norm.NFC.String(s)), " ")
+}
+
+// choicesOf is the board's choices as the answer states them.
+func choicesOf(c transit.BoardChoices) BoardChoices {
+	out := BoardChoices{Total: c.Total, Travel: make([]TravelChoice, len(c.Travel)), Places: make([]PlaceChoice, len(c.Places)),
+		Destinations: make([]DestinationChoice, len(c.Destinations)), Names: c.Names, Issues: c.Issues, StepFree: c.StepFree}
+	for i, x := range c.Travel {
+		out.Travel[i] = TravelChoice{Mode: x.Value, N: x.N}
+	}
+	for i, x := range c.Places {
+		out.Places[i] = PlaceChoice{Value: x.Value, Kind: x.Kind, Key: x.Key, N: x.N}
+	}
+	for i, x := range c.Destinations {
+		out.Destinations[i] = DestinationChoice{Name: x.Value, N: x.N}
+	}
+	if out.Names == nil {
+		out.Names = []string{}
+	}
+	if d := c.Dropped; d != nil {
+		out.Dropped = &DroppedPlace{Value: d.Value}
+		if d.Kind != "" {
+			kind, key := d.Kind, d.Key
+			out.Dropped.Kind, out.Dropped.Key = &kind, &key
+		}
+	}
+	return out
 }
 
 // dropped lists the filter's counts by route type, in code order.
@@ -258,6 +345,7 @@ type Station struct {
 	Modes        []string `json:"modes" doc:"The modes of transport that serve the station. Open enumeration (rail, sbahn, subway, tram, bus, ferry, other: rail is every train but the S-Bahn); treat an unknown value as other."`
 	DistanceM    *int     `json:"distanceM" nullable:"true" doc:"Distance from at, in metres; null when the question named no position."`
 	SourceFamily string   `json:"sourceFamily" doc:"The source family of the item; its attribution is in meta.attribution."`
+	Slug         *string  `json:"slug" nullable:"true" example:"koeln-hbf" doc:"The page slug of the DB station the stop is (DB StaDa): its current one, as the station page is reached by it (getStationPage, listStationDepartures and listStationFacilities take it as stationId); null for a stop that is no DB station."`
 }
 
 // StationsQuery is meta.query of listStations: the input actually answered.
@@ -349,7 +437,7 @@ func station(v transit.Station) Station {
 	return Station{
 		ID: v.ID, Name: v.Name, Location: position(v.Location), StopCode: v.NationalCode,
 		DistrictCode: v.RegionCode, Modes: modes, DistanceM: v.DistanceM, SourceFamily: v.Family,
-		Eva: v.EVA, EvaNumbers: append([]string{}, v.EVANumbers...),
+		Eva: v.EVA, EvaNumbers: append([]string{}, v.EVANumbers...), Slug: v.Slug,
 	}
 }
 
@@ -361,7 +449,7 @@ func departureRow(d transit.Departure) Departure {
 		PlannedAt: d.PlannedAt.UTC(), PlannedAtLocal: local(d.PlannedAt), Platform: d.Platform,
 		PlannedPlatform: d.PlannedPlatform, PlatformChanged: d.PlatformChanged, Realtime: d.Live,
 		RealtimeSource: d.Source, Cancelled: d.Cancelled, DelayMin: d.DelayMin, ExpectedAt: utc(d.ExpectedAt),
-		NoForecast: d.NoForecast, SourceFamily: d.Family,
+		NoForecast: d.NoForecast, SourceFamily: d.Family, Origin: d.Origin,
 	}
 }
 

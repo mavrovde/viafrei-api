@@ -4,6 +4,7 @@ package store_test
 
 import (
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -34,6 +35,18 @@ func TestCatalogueStationsArePagedBySlug(t *testing.T) {
 	}
 	if !slices.IsSortedFunc(all.Items, func(a, b catalogue.Entry) int { return strings.Compare(a.Slug, b.Slug) }) || len(all.Families) == 0 {
 		t.Errorf("not in slug order, or uncredited: %+v", all)
+	}
+	// Each names what the site's search finds it by: the register's name,
+	// town and category of its record, and the family it is read from.
+	for _, e := range all.Items {
+		var name, family string
+		var town *string
+		var cat *int
+		owner(t, `select s.name, s.city, s.category::int, s.source_id from db_stations s
+where s.station_no = (select g.station_no from station_slugs g where g.slug = '`+e.Slug+`')`, &name, &town, &cat, &family)
+		if e.Name == nil || *e.Name != name || !reflect.DeepEqual(e.Town, town) || !reflect.DeepEqual(e.Category, cat) || e.Family == nil || *e.Family != family {
+			t.Errorf("%s: %+v, the register: %q %v %v %q", e.Slug, e, name, town, cat, family)
+		}
 	}
 	first, err := st.Catalogue(ctx, catalogue.Query{Kind: catalogue.Stations, Limit: 1}, fams, time.Now())
 	if err != nil || first.Total != want || len(first.Items) != 1 || first.HasMore != (want > 1) || first.Items[0].Slug != all.Items[0].Slug {

@@ -37,10 +37,15 @@ var Kinds = []Kind{Stations, Places, Charging, Roads, States, Exits}
 var ErrUnknownKind = errors.New("catalogue: unknown kind")
 
 // Entry is one record: its page slug and when its data last changed (nil
-// when unknown).
+// when unknown). A station's carries what the site's search finds it by, as
+// its station index holds it: the register's name, town and category, and
+// the family it is read from; nil for every other kind.
 type Entry struct {
 	Slug         string
 	LastModified *time.Time
+	Name, Town   *string
+	Category     *int
+	Family       *string
 }
 
 // Page is one page of a kind's records, in slug order, with how many there

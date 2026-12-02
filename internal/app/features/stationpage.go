@@ -80,7 +80,17 @@ func (s *Service) StationPage(ctx context.Context, key access.Record, q StationP
 		facil  StationFacilities
 		hasFac bool
 	)
+	// A page slug names its station's page, the slug it had before a
+	// rename too; a slug no station has had is no page.
+	bySlug := transit.IsStationSlug(q.StationID)
+	if q.StationID, err = s.stationOfID(ctx, q.StationID); err != nil {
+		return StationPage{}, err
+	}
 	rec, err := s.repos.Transit.StationRecord(ctx, q.StationID, stations)
+	if errors.Is(err, transit.ErrNotFound) && bySlug {
+		// the slug's station, of a register family the key may not read
+		return StationPage{}, err
+	}
 	if errors.Is(err, transit.ErrNotFound) {
 		// A stop the register does not hold: its board names and places it.
 		window.StationID = q.StationID

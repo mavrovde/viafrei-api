@@ -92,6 +92,7 @@ const schemaPrefix = "#/components/schemas/"
 
 var nullableObjects = []struct{ schema, member string }{
 	{"ChargePoint", "availability"},
+	{"BoardChoices", "dropped"},
 	{"NowArea", "seen"},
 	{"NowReport", "direction"},
 	{"NowReport", "location"},
@@ -1072,7 +1073,7 @@ func registerMotorwayParking(api huma.API, s *server, op huma.Operation) {
 // OverviewInput is the input of getPlaceOverview.
 type OverviewInput struct {
 	TermsAcceptance
-	PlaceID      string   `path:"placeId" maxLength:"64" pattern:"^[A-Za-z0-9_.-]+$" example:"100001" doc:"The place's id."`
+	PlaceID      string   `path:"placeId" maxLength:"80" pattern:"^[A-Za-z0-9_.-]+$" example:"100001" doc:"The place's id, as listPlaces answers it, or a Gemeinde's place page slug (koeln), as listPlaces and listCatalogue kind=places name it."`
 	Needs        []string `query:"needs" enum:"charging,parking" doc:"The parts to compute, comma-separated. Default: every part."`
 	RadiusM      int      `query:"radius_m" minimum:"1" maximum:"50000" doc:"Radius around the place, in metres. Default: geo.default_radius_m."`
 	PerPartLimit int      `query:"per_part_limit" minimum:"1" maximum:"20" doc:"Most items per part. Default: compose.per_part_limit."`

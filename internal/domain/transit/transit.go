@@ -54,6 +54,10 @@ type Station struct {
 	// question named no position.
 	DistanceM *int
 	Family    string
+	// Slug is the page slug of the DB register station the stop place is
+	// (StationSlug); nil for a stop the register holds no station of, or
+	// one the key may not read the register of.
+	Slug *string
 	// PlacedBy is the family that places the station in its district and
 	// Land (contract.stop_place's placement_source_ref); nil when none does.
 	PlacedBy *string

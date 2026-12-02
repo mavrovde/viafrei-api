@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
@@ -267,6 +268,12 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// A station page slug the fixtures hold, as the catalogue lists it.
+	pages, err := seeded(t).Catalogue(access.WithAudience(context.Background(), access.AudienceOwn), catalogue.Query{Kind: catalogue.Stations, Limit: 1}, every, now)
+	if err != nil || len(pages.Items) == 0 {
+		t.Fatalf("no station page: %+v %v", pages, err)
+	}
+	slug := pages.Items[0].Slug
 	// A Land with situations on a road that runs on in another, so its read
 	// runs to the count of its roads elsewhere.
 	busy, _ := busiest(t)
@@ -293,6 +300,14 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 		},
 		"NeedPlaces": func(ctx context.Context, s *store.Store) error {
 			_, err := s.NeedPlaces(ctx, places.NearbyQuery{At: berlin, RadiusM: 5000, Needs: []string{"toilets", "fuel"}, Limit: 5}, every)
+			return err
+		},
+		"Station of a slug": func(ctx context.Context, s *store.Store) error {
+			_, err := s.StationOfSlug(ctx, slug)
+			return err
+		},
+		"Station slugs": func(ctx context.Context, s *store.Store) error {
+			_, err := s.StationSlugs(ctx, []string{station}, every)
 			return err
 		},
 		"Junctions": func(ctx context.Context, s *store.Store) error {

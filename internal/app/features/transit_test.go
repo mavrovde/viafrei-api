@@ -50,13 +50,42 @@ type trFake struct {
 	recErr      error
 	link        *transit.StopLink
 	linkErr     error
+	slugOwner   map[string]string
+	slugOfErr   error
+	slugRows    []transit.StationSlug
+	slugsErr    error
+	gotSlugIDs  []string
+	gotSlugFams []string
+	gotRecordID string
 	alertRows   []transit.StationAlertRow
 	alertErr    error
 	gotAlerts   transit.StationAlertsQuery
 }
 
-func (f *trFake) StationRecord(context.Context, string, []string) (transit.StationRecord, error) {
+func (f *trFake) StationRecord(_ context.Context, id string, _ []string) (transit.StationRecord, error) {
+	f.gotRecordID = id
 	return f.record, f.recErr
+}
+
+func (f *trFake) StationOfSlug(_ context.Context, slug string) (string, error) {
+	if f.slugOfErr != nil {
+		return "", f.slugOfErr
+	}
+	if no, ok := f.slugOwner[slug]; ok {
+		return no, nil
+	}
+	return "", transit.ErrNotFound
+}
+
+func (f *trFake) StationSlugs(_ context.Context, ids, fams []string) ([]transit.StationSlug, error) {
+	f.gotSlugIDs, f.gotSlugFams = ids, fams
+	var out []transit.StationSlug
+	for _, r := range f.slugRows {
+		if slices.Contains(ids, r.ID) && slices.Contains(fams, r.Family) {
+			out = append(out, r)
+		}
+	}
+	return out, f.slugsErr
 }
 
 func (f *trFake) StopStation(context.Context, string) (*transit.StopLink, error) {
@@ -182,20 +211,20 @@ func TestStationsRefusals(t *testing.T) {
 func TestDeparturesAreTheBoardGatedAndAttributed(t *testing.T) {
 	req.Covers(t, "FR-TRANSIT-002", "SEC-030")
 	at := now.Add(time.Minute)
-	f := &trFake{station: transit.Station{ID: "s", Family: "t1"}, reach: transit.Reach{Until: &at}, calls: []transit.Departure{
+	f := &trFake{station: transit.Station{ID: "1:s", Family: "t1"}, reach: transit.Reach{Until: &at}, calls: []transit.Departure{
 		{JourneyID: "a", PlannedAt: at, Mode: "bus", RouteType: 3, Family: "t1", Families: []string{"t1"}},
 		{JourneyID: "b", PlannedAt: at.Add(time.Minute), Mode: "bus", RouteType: 3, Family: "t1", Families: []string{"t1"}},
 		{JourneyID: "c", StopPointID: "p2", PlannedAt: at, Mode: "tram", RouteType: 0, Family: "t1", Families: []string{"t1"}},
 	}}
-	q := transit.DepartureQuery{StationID: "s", From: now, Window: time.Hour, Modes: []transit.Mode{"bus"}, Limit: 1}
+	q := transit.DepartureQuery{StationID: "1:s", From: now, Window: time.Hour, Modes: []transit.Mode{"bus"}, Limit: 1}
 	b, err := trService(f).Departures(context.Background(), key("commercial", []access.Scope{"transit"}, "t1", "t2"), q)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(f.gotFamilies, []string{"t1"}) || f.gotBoard.StationID != "s" {
+	if !slices.Equal(f.gotFamilies, []string{"t1"}) || f.gotBoard.StationID != "1:s" {
 		t.Errorf("asked %+v of %v", f.gotBoard, f.gotFamilies)
 	}
-	if b.Station.ID != "s" || len(b.Items) != 1 || b.Items[0].JourneyID != "a" || !b.HasMore || !b.Partial || b.Matched != 2 ||
+	if b.Station.ID != "1:s" || len(b.Items) != 1 || b.Items[0].JourneyID != "a" || !b.HasMore || !b.Partial || b.Matched != 2 ||
 		b.MatchedAll != 3 || b.Dropped[0] != 1 || !b.At.Equal(now) || b.Reach.Until != &at || !slices.Equal(names(b.Families), []string{"t1"}) {
 		t.Errorf("board %+v", b)
 	}
@@ -207,16 +236,16 @@ func TestDeparturesAreTheBoardGatedAndAttributed(t *testing.T) {
 func TestABoardAnswersTheTripUpdatesFamily(t *testing.T) {
 	req.Covers(t, "FR-TRANSIT-002")
 	at := now.Add(time.Minute)
-	f := &trFake{station: transit.Station{ID: "s", Family: "t1", StopIDs: []string{"s", "s:1"}}, calls: []transit.Departure{
-		{JourneyID: "a", StopPointID: "s:1", PlannedAt: at, Mode: "bus", RouteType: 3, Family: "t1", Families: []string{"t1", transit.TripUpdatesFamily},
+	f := &trFake{station: transit.Station{ID: "1:s", Family: "t1", StopIDs: []string{"1:s", "1:s:1"}}, calls: []transit.Departure{
+		{JourneyID: "a", StopPointID: "1:s:1", PlannedAt: at, Mode: "bus", RouteType: 3, Family: "t1", Families: []string{"t1", transit.TripUpdatesFamily},
 			Live: true, Source: ptr(transit.TripUpdatesFamily)},
-		{JourneyID: "b", StopPointID: "s:1", PlannedAt: at.Add(time.Minute), Mode: "bus", RouteType: 3, Family: "t1", Families: []string{"t1", transit.TripUpdatesFamily},
+		{JourneyID: "b", StopPointID: "1:s:1", PlannedAt: at.Add(time.Minute), Mode: "bus", RouteType: 3, Family: "t1", Families: []string{"t1", transit.TripUpdatesFamily},
 			Live: true, Source: ptr(transit.TripUpdatesFamily)},
 	}}
 	svc := trService(f)
 	f.reg = append(slices.Clone(trRegister), access.Terms{Family: transit.TripUpdatesFamily, Domain: "roads", UseClasses: all, Version: "v1"})
 	b, err := svc.Departures(context.Background(), key("commercial", []access.Scope{"transit"}, "t1", transit.TripUpdatesFamily),
-		transit.DepartureQuery{StationID: "s", From: now, Window: time.Hour, Limit: 5})
+		transit.DepartureQuery{StationID: "1:s", From: now, Window: time.Hour, Limit: 5})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -232,7 +261,7 @@ func TestABoardAnswersTheTripUpdatesFamily(t *testing.T) {
 	// Filed under transit, it is answered once.
 	f.reg = append(slices.Clone(trRegister), access.Terms{Family: transit.TripUpdatesFamily, Domain: "transit", UseClasses: all, Version: "v1"})
 	if _, err := svc.Departures(context.Background(), key("commercial", []access.Scope{"transit"}, "t1", transit.TripUpdatesFamily),
-		transit.DepartureQuery{StationID: "s", From: now, Window: time.Hour, Limit: 5}); err != nil || !slices.Equal(f.gotFamilies, []string{"t1", transit.TripUpdatesFamily}) {
+		transit.DepartureQuery{StationID: "1:s", From: now, Window: time.Hour, Limit: 5}); err != nil || !slices.Equal(f.gotFamilies, []string{"t1", transit.TripUpdatesFamily}) {
 		t.Errorf("filed under transit: %v %v", f.gotFamilies, err)
 	}
 }
@@ -240,7 +269,7 @@ func TestABoardAnswersTheTripUpdatesFamily(t *testing.T) {
 func TestDeparturesRefusals(t *testing.T) {
 	req.Covers(t, "SEC-030", "SEC-033")
 	full := key("commercial", []access.Scope{"transit"}, "t1")
-	st := transit.Station{ID: "s", Family: "t1"}
+	st := transit.Station{ID: "1:s", Family: "t1"}
 	for name, c := range map[string]struct {
 		f    *trFake
 		k    access.Record
@@ -292,10 +321,10 @@ func TestStopBoardsAreGatedAndAttributed(t *testing.T) {
 
 func TestFacilitiesAreListedGatedAndAttributed(t *testing.T) {
 	req.Covers(t, "FR-TRANSIT-003", "SEC-030")
-	f := &trFake{station: transit.Station{ID: "s", Family: "t1"}, facilities: []transit.Facility{
+	f := &trFake{station: transit.Station{ID: "1:s", Family: "t1"}, facilities: []transit.Facility{
 		{ID: "x", State: "active", Family: "a1"}, {ID: "y", State: "inactive", Family: "a1", Listing: "a2"},
 	}}
-	a, err := trService(f).Facilities(context.Background(), key("commercial", []access.Scope{"transit"}, "t1", "t2", "a1", "a2"), transit.FacilityQuery{StationID: "s", Limit: 1})
+	a, err := trService(f).Facilities(context.Background(), key("commercial", []access.Scope{"transit"}, "t1", "t2", "a1", "a2"), transit.FacilityQuery{StationID: "1:s", Limit: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -307,15 +336,15 @@ func TestFacilitiesAreListedGatedAndAttributed(t *testing.T) {
 	// A DB station's platforms are DB's inventory's, credited, with its
 	// newest publication.
 	at := now.Add(-time.Hour)
-	pf := &trFake{station: transit.Station{ID: "s", Family: "t1", EVANumbers: []string{"8000001"}}, platforms: []transit.PlatformRow{
+	pf := &trFake{station: transit.Station{ID: "1:s", Family: "t1", EVANumbers: []string{"8000001"}}, platforms: []transit.PlatformRow{
 		{ElementID: "q1", StopPlaceID: "x", Family: "a2", UpdatedAt: &at}, {ElementID: "q2", StopPlaceID: "x", Family: "a2"}}}
-	a, err = trService(pf).Facilities(context.Background(), key("commercial", []access.Scope{"transit"}, "t1", "a1", "a2"), transit.FacilityQuery{StationID: "s", Limit: 1})
+	a, err = trService(pf).Facilities(context.Background(), key("commercial", []access.Scope{"transit"}, "t1", "a1", "a2"), transit.FacilityQuery{StationID: "1:s", Limit: 1})
 	if err != nil || !slices.Equal(pf.gotEvas, []string{"8000001"}) || len(a.Platforms) != 1 || len(a.Platforms[0].Platforms) != 2 ||
 		a.PlatformsAt != &at || !slices.Equal(names(a.Families), []string{"a2", "t1"}) {
 		t.Errorf("platforms %+v: %v", a, err)
 	}
 	full := key("commercial", []access.Scope{"transit"}, "t1", "a1")
-	st := transit.Station{ID: "s", Family: "t1"}
+	st := transit.Station{ID: "1:s", Family: "t1"}
 	for name, c := range map[string]struct {
 		f    *trFake
 		k    access.Record
@@ -328,7 +357,7 @@ func TestFacilitiesAreListedGatedAndAttributed(t *testing.T) {
 		"read":       {&trFake{station: st, facErr: errStore}, full, errStore},
 		"post-check": {&trFake{station: st, facilities: []transit.Facility{{Family: "t2"}}}, full, features.ErrGateViolation},
 		"provenance": {&trFake{fake: &fake{provErr: errStore}, station: st}, full, errStore},
-		"platforms":  {&trFake{station: transit.Station{ID: "s", Family: "t1", EVANumbers: []string{"8000001"}}, platErr: errStore}, full, errStore},
+		"platforms":  {&trFake{station: transit.Station{ID: "1:s", Family: "t1", EVANumbers: []string{"8000001"}}, platErr: errStore}, full, errStore},
 	} {
 		if _, err := trService(c.f).Facilities(context.Background(), c.k, transit.FacilityQuery{Limit: 5}); !errors.Is(err, c.want) {
 			t.Errorf("%s: %v, want %v", name, err, c.want)
@@ -359,5 +388,38 @@ func TestARailwayStationIsNamedAsTheRegisterNamesIt(t *testing.T) {
 		if err != nil || a.Items[0].Name != c.want {
 			t.Errorf("%s: %v %v", c.name, a.Items, err)
 		}
+	}
+}
+
+// A DB station's board places its rows on the station's track register and
+// counts the step-free tracks, crediting the accessibility families read; a
+// key without them still answers the board, unplaced.
+func TestDeparturesArePlacedOnTheTrackRegister(t *testing.T) {
+	req.Covers(t, "FR-TRANSIT-002")
+	at := now.Add(time.Minute)
+	f := &trFake{station: transit.Station{ID: "1:s", Family: "t1", EVANumbers: []string{"8000001"}}, calls: []transit.Departure{
+		{JourneyID: "a", PlannedAt: at, Mode: "rail", RouteType: 106, Platform: ptr("1"), Family: "t1", Families: []string{"t1"}},
+		{JourneyID: "b", PlannedAt: at.Add(time.Minute), Mode: "rail", RouteType: 106, Platform: ptr("85"), Family: "t1", Families: []string{"t1"}},
+	}, platforms: []transit.PlatformRow{{ElementID: "q1", StopPlaceID: "x", PlateCode: ptr("1"), HasAssessment: true, StepFree: ptr("true"), Family: "a2"}}}
+	q := transit.DepartureQuery{StationID: "1:s", From: now, Window: time.Hour, Limit: 5, Filter: transit.BoardFilter{Platform: "b85"}}
+	b, err := trService(f).Departures(context.Background(), key("commercial", []access.Scope{"transit"}, "t1", "a1", "a2"), q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(b.Items) != 1 || b.Items[0].JourneyID != "b" || b.Choices.Total != 2 || len(b.Choices.Places) != 2 ||
+		b.Choices.Places[0].Kind != transit.PlaceTrack || b.Choices.StepFree == nil || !slices.Contains(names(b.Families), "a2") {
+		t.Errorf("board %+v", b)
+	}
+	if !slices.Equal(f.gotEvas, []string{"8000001"}) {
+		t.Errorf("evas %v", f.gotEvas)
+	}
+	f.gotEvas = nil
+	b, err = trService(f).Departures(context.Background(), key("commercial", []access.Scope{"transit"}, "t1"), q)
+	if err != nil || f.gotEvas != nil || b.Choices.StepFree != nil || slices.Contains(names(b.Families), "a2") {
+		t.Errorf("without accessibility %+v: %v", b, err)
+	}
+	f.platErr = errors.New("down")
+	if _, err := trService(f).Departures(context.Background(), key("commercial", []access.Scope{"transit"}, "t1", "a2"), q); err == nil {
+		t.Error("platform read error swallowed")
 	}
 }

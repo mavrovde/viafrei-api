@@ -24,7 +24,19 @@ const platformlessFamilies = `(select array_agg(source_ref order by source_ref) 
 // no platform statement to compare with (store.NoPlatformRead): every one
 // has its cases, so none escapes the plan checks the parity gives the rest.
 var platformlessCases = map[string]func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any{
-	"api_schema_facts":           casesOf(`select`),
+	"api_schema_facts": casesOf(`select`),
+	"api_board_arrivals": casesOf(`select x.stop_place_id, x.at, x.at + w.w, ` + platformlessFamilies + `
+  from (select p.gtfs_feed_key::text || ':' || p.id stop_place_id,
+               ((d.service_date + time '12:00') at time zone 'Europe/Berlin') - interval '12 hours' + st.arrival as at
+          from public.stop_times st
+          join public.stops sp on sp.gtfs_feed_key = st.gtfs_feed_key and sp.id = st.stop_id
+          join public.stops p on p.gtfs_feed_key = sp.gtfs_feed_key and p.id = coalesce(sp.parent_id, sp.id)
+          join public.trips t on t.gtfs_feed_key = st.gtfs_feed_key and t.id = st.trip_id
+          join public.gtfs_service_dates d on d.gtfs_feed_key = t.gtfs_feed_key and d.service_id = t.service_id
+         where st.arrival is not null and st.stop_sequence > 1 and st.deleted_at is null
+         order by 2, 1 limit 3) x
+  cross join (values (interval '1 minute'), (interval '3 hours')) w(w)
+  union all select '0:none', now(), now() + interval '1 hour', ` + platformlessFamilies),
 	"api_register_probe":         casesOf(`select`),
 	"api_charging_feed_register": casesOf(`select ` + platformlessFamilies + ` union all select '{}'::text[]`),
 	"api_stop_stations": func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
@@ -118,6 +130,8 @@ select i.i, f.f from i, f union all select i.i, '{}'::text[] from i`),
 union all (select 'none', vf_page_key('charging:' || s.source_feed || ':' || s.site_id) from public.charging_sites s
             where s.deleted_at is null and s.closed_at is null order by s.source_feed, s.site_id limit 2)
 union all select 'none', ''`),
+	"api_station_of_slug": casesOf(`(select g.slug from public.station_slugs g order by g.slug limit 3)
+union all select 'none'`),
 	"api_motorway_summary": casesOf(`select ` + platformlessFamilies + `, now(), 1800 union all select ` + platformlessFamilies + `, now(), 1000000000
 union all select '{}'::text[], now(), 1000000000`),
 	"api_now_jams_autobahn": func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {

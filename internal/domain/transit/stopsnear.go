@@ -62,6 +62,9 @@ type StopBoardsQuery struct {
 type StopBoard struct {
 	Stop  NearStop
 	Board BoardAnswer
+	// Slug is the page slug of the DB register station the stop family is
+	// (StationSlug); nil when none.
+	Slug *string
 }
 
 // PickStops are the stops listed around a position, as today's pickFamilies:

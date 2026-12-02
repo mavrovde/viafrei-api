@@ -378,6 +378,24 @@ func TestStationRecordAndAlerts(t *testing.T) {
 	if _, err := st.StationRecord(bounded(t), "99001", []string{"x"}); !errors.Is(err, transit.ErrNotFound) {
 		t.Errorf("another family: %v", err)
 	}
+	// A page slug names its station, the one it had before a rename too; a
+	// slug no station has had names none, of any case or shape.
+	for slug, want := range map[string]string{"teststadt-hbf": "99001", "teststadt-alt": "99001", "teststadt": "", "Teststadt-hbf": "", "99001": ""} {
+		no, err := st.StationOfSlug(bounded(t), slug)
+		if (want == "" && !errors.Is(err, transit.ErrNotFound)) || (want != "" && err != nil) || no != want {
+			t.Errorf("%q names %q, %v; want %q", slug, no, err, want)
+		}
+	}
+	// A stop place's slug is its register station's current one, read
+	// under the register's family alone; a stop place the register holds no
+	// station of has none.
+	slugs, err := st.StationSlugs(bounded(t), []string{"1:de:99999:1", "1:de:99999:2"}, fams)
+	if err != nil || len(slugs) != 1 || slugs[0] != (transit.StationSlug{ID: "1:de:99999:1", Slug: "teststadt-hbf", Family: "db_stada"}) {
+		t.Errorf("slugs: %+v %v", slugs, err)
+	}
+	if slugs, err = st.StationSlugs(bounded(t), []string{"1:de:99999:1"}, []string{"delfi_rt_sa"}); err != nil || len(slugs) != 0 {
+		t.Errorf("another family's slugs: %+v %v", slugs, err)
+	}
 	rows, err := st.StationAlerts(bounded(t), transit.StationAlertsQuery{Now: time.Now(), IDs: []string{"de:99999:1"}, Lines: []string{"RE1"}, Kreis: []string{"02000"}}, fams)
 	if err != nil || len(rows) != 2 || rows[0].ID != "delfi_rt_sa:a1" || rows[1].MessageKey != "delfi_rt_sa:a1" ||
 		!slices.Equal(rows[0].CarriedBy, []string{"delfi_rt_sa", "delfi_siri_sx"}) {
@@ -398,4 +416,50 @@ func boardingCall(t *testing.T, where string) (station string, at time.Time) {
 		dbAsk(t, "contract.departure holds no boarding call with a later stop: no board lists a call")
 	}
 	return station, at
+}
+
+// A station's arrivals board lists the calls arriving in the window of trips
+// that called elsewhere before, each at its planned arrival and naming the
+// trip's first stop; a trip that starts at the station is no arrival.
+func TestArrivalsAreTheTripsArrivingFromElsewhere(t *testing.T) {
+	st, fams := seeded(t), every(t)
+	var (
+		station string
+		at      time.Time
+	)
+	if !fixtureRow(t, `select d.stop_place_id, d.planned_arrival_at from contract.departure d
+		where d.planned_arrival_at is not null and exists (select 1 from contract.scheduled_call pv join contract.stop_point pp on pp.stop_point_id = pv.stop_point_id
+		  where pv.journey_id = d.journey_id and pv.call_order < d.call_order and pp.stop_place_id <> d.stop_place_id)
+		order by d.planned_arrival_at, d.journey_id limit 1`, &station, &at) {
+		dbAsk(t, "contract.departure holds no arriving call with an earlier stop: no arrivals board lists a call")
+	}
+	q := transit.DepartureQuery{StationID: station, From: at, Window: time.Minute, Limit: 5, Arrivals: true}
+	as, err := st.Departures(bounded(t), q, fams)
+	if err != nil || len(as) == 0 {
+		t.Fatalf("%s at %s: %+v %v", station, at, as, err)
+	}
+	for _, a := range as {
+		var (
+			arrival time.Time
+			first   *string
+			order   int
+		)
+		owner(t, fmt.Sprintf(`select d.planned_arrival_at,
+		    (select nullif(btrim(p.name), '') from contract.scheduled_call c join contract.stop_point p on p.stop_point_id = c.stop_point_id
+		      where c.journey_id = d.journey_id order by c.call_order limit 1),
+		    (select min(c.call_order) from contract.scheduled_call c where c.journey_id = d.journey_id)
+		  from contract.departure d where d.journey_id = %s and d.stop_point_id = %s and d.call_order = %d`,
+			quoted([]string{a.JourneyID}), quoted([]string{a.StopPointID}), a.CallOrder), &arrival, &first, &order)
+		if !a.PlannedAt.Equal(arrival) || a.PlannedAt.Before(at) || !a.PlannedAt.Before(at.Add(time.Minute)) ||
+			a.Origin == nil || first == nil || *a.Origin != *first || a.CallOrder == order {
+			t.Errorf("%s/%d: arrives %s (planned %s), origin %v (first stop %v)", a.JourneyID, a.CallOrder, a.PlannedAt, arrival, deref(a.Origin), deref(first))
+		}
+	}
+	// the departures board of the same window reads no origin
+	ds, err := st.Departures(bounded(t), transit.DepartureQuery{StationID: station, From: at, Window: time.Minute, Limit: 5}, fams)
+	for _, d := range ds {
+		if d.Origin != nil {
+			t.Errorf("departure %s names an origin: %v", d.JourneyID, err)
+		}
+	}
 }

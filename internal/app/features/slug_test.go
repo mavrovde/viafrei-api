@@ -1,0 +1,194 @@
+package features_test
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/mavrovde/viafrei-api/internal/app/features"
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/transit"
+	"github.com/mavrovde/viafrei-api/internal/testkit/req"
+)
+
+// koeln is a register station: its page slug, current and from before a
+// rename, its register number and its stop place.
+func koeln() *trFake {
+	stop := "1:de:05315:11201"
+	return &trFake{
+		slugOwner: map[string]string{"koeln-hbf": "8000207", "koeln-hauptbahnhof": "8000207"},
+		record:    transit.StationRecord{StationNo: "8000207", StopPlaceID: &stop, Family: "t1"},
+		station:   transit.Station{ID: stop, Family: "t1"},
+		slugRows:  []transit.StationSlug{{ID: stop, Slug: "koeln-hbf", Family: "t1"}},
+	}
+}
+
+var slugKey = key("commercial", []access.Scope{"transit"}, "t1", "a1")
+
+func boardOf(id string) transit.DepartureQuery {
+	return transit.DepartureQuery{StationID: id, From: now, Window: time.Hour, Limit: 5}
+}
+
+// TestABoardIsAskedByItsStationsSlug: a station's page slug, current or
+// from before a rename, asks the board of its register station's stop
+// place, and the board's station names its current slug; a slug no station
+// has had, or one of a station with no stop place or the key may not read,
+// is not found; a stop place id is never looked up as a slug.
+func TestABoardIsAskedByItsStationsSlug(t *testing.T) {
+	req.Covers(t, "FR-TRANSIT-002", "SEC-030")
+	for _, slug := range []string{"koeln-hbf", "koeln-hauptbahnhof"} {
+		f := koeln()
+		b, err := trService(f).Departures(context.Background(), slugKey, boardOf(slug))
+		if err != nil || f.gotRecordID != "8000207" || f.gotBoard.StationID != "1:de:05315:11201" {
+			t.Fatalf("%s: %v, record %q, board of %q", slug, err, f.gotRecordID, f.gotBoard.StationID)
+		}
+		if b.Station.Slug == nil || *b.Station.Slug != "koeln-hbf" || !slices.Equal(f.gotSlugIDs, []string{"1:de:05315:11201"}) || !slices.Equal(f.gotSlugFams, []string{"t1"}) {
+			t.Errorf("%s: slug %v, asked %v of %v", slug, b.Station.Slug, f.gotSlugIDs, f.gotSlugFams)
+		}
+	}
+	if _, err := trService(koeln()).Departures(context.Background(), slugKey, boardOf("nirgendwo")); !errors.Is(err, transit.ErrNotFound) {
+		t.Errorf("an unknown slug: %v", err)
+	}
+	f := koeln()
+	f.record.StopPlaceID = nil
+	if _, err := trService(f).Departures(context.Background(), slugKey, boardOf("koeln-hbf")); !errors.Is(err, transit.ErrNotFound) {
+		t.Errorf("a station with no stop place: %v", err)
+	}
+	f = koeln()
+	f.recErr = transit.ErrNotFound
+	if _, err := trService(f).Departures(context.Background(), slugKey, boardOf("koeln-hbf")); !errors.Is(err, transit.ErrNotFound) {
+		t.Errorf("a station of a family the key may not read: %v", err)
+	}
+	f = koeln()
+	if _, err := trService(f).Departures(context.Background(), slugKey, boardOf("1:de:05315:11201")); err != nil || f.gotRecordID != "" {
+		t.Errorf("a stop place id: %v, record %q", err, f.gotRecordID)
+	}
+}
+
+// TestASlugIsReadUnderTheTransitFamiliesTheKeyMayRead: the register family
+// is credited where it names the slug; one the key may not read names none
+// and is not credited.
+func TestASlugIsReadUnderTheTransitFamiliesTheKeyMayRead(t *testing.T) {
+	b, err := trService(koeln()).Departures(context.Background(), slugKey, boardOf("1:de:05315:11201"))
+	if err != nil || b.Station.Slug == nil || !slices.Contains(names(b.Families), "t1") {
+		t.Errorf("the register family is credited: %v %v", err, names(b.Families))
+	}
+	f := koeln()
+	f.slugRows[0].Family = "t2"
+	b, err = trService(f).Departures(context.Background(), slugKey, boardOf("1:de:05315:11201"))
+	if err != nil || b.Station.Slug != nil || slices.Contains(names(b.Families), "t2") {
+		t.Errorf("a consumer-only register family: %v, slug %v, families %v", err, b.Station.Slug, names(b.Families))
+	}
+}
+
+// TestFacilitiesAreAskedByTheStationsSlug: the lifts of a station asked by
+// its page slug are its stop place's; the answer names the station by name
+// alone, so no slug is read.
+func TestFacilitiesAreAskedByTheStationsSlug(t *testing.T) {
+	req.Covers(t, "FR-TRANSIT-003")
+	f := koeln()
+	a, err := trService(f).Facilities(context.Background(), slugKey, transit.FacilityQuery{StationID: "koeln-hauptbahnhof", Limit: 5})
+	if err != nil || f.gotRecordID != "8000207" || f.gotSlugIDs != nil || len(a.Items) != 0 {
+		t.Fatalf("%v, record %q, slugs asked %v", err, f.gotRecordID, f.gotSlugIDs)
+	}
+	if _, err := trService(koeln()).Facilities(context.Background(), slugKey, transit.FacilityQuery{StationID: "nirgendwo", Limit: 5}); !errors.Is(err, transit.ErrNotFound) {
+		t.Errorf("an unknown slug: %v", err)
+	}
+}
+
+// TestStationsAndStopBoardsNameTheirSlugs: the station search and the
+// boards around a place name each register station's page slug, crediting
+// the register family; a stop the register holds no station of has none.
+func TestStationsAndStopBoardsNameTheirSlugs(t *testing.T) {
+	req.Covers(t, "FR-TRANSIT-001")
+	f := koeln()
+	f.stations = []transit.Station{{ID: "1:de:05315:11201", Family: "t1"}, {ID: "1:de:05315:99", Family: "t1"}}
+	a, err := trService(f).Stations(context.Background(), slugKey, transit.Query{Text: "koeln", Limit: 8})
+	if err != nil || a.Items[0].Slug == nil || *a.Items[0].Slug != "koeln-hbf" || a.Items[1].Slug != nil || !slices.Equal(f.gotSlugIDs, []string{"1:de:05315:11201", "1:de:05315:99"}) {
+		t.Fatalf("%v %+v, asked %v", err, a.Items, f.gotSlugIDs)
+	}
+	f = koeln()
+	f.stopBoards = []transit.StopBoard{
+		{Stop: transit.NearStop{StopNear: transit.StopNear{Root: "1:de:05315:11201", Family: "t1"}}},
+		{Stop: transit.NearStop{StopNear: transit.StopNear{Root: "1:de:05315:99", Family: "t1"}}},
+	}
+	sb, err := trService(f).StopBoards(context.Background(), slugKey, transit.StopBoardsQuery{Limit: 5, PerStop: 2, From: now, Window: time.Hour})
+	if err != nil || sb.Items[0].Slug == nil || *sb.Items[0].Slug != "koeln-hbf" || sb.Items[1].Slug != nil || !slices.Contains(names(sb.Families), "t1") {
+		t.Fatalf("%v %+v", err, sb.Items)
+	}
+}
+
+// TestASlugsFailedReadFailsTheAnswer: a failed read of the slugs, or of a
+// slug's station, fails each answer that asks it, never an answer without
+// them.
+func TestASlugsFailedReadFailsTheAnswer(t *testing.T) {
+	boom := errors.New("boom")
+	slugs := map[string]func(*trFake) error{
+		"board": func(f *trFake) error {
+			_, err := trService(f).Departures(context.Background(), slugKey, boardOf("koeln-hbf"))
+			return err
+		},
+		"stations": func(f *trFake) error {
+			f.stations = []transit.Station{f.station}
+			_, err := trService(f).Stations(context.Background(), slugKey, transit.Query{Text: "koeln", Limit: 8})
+			return err
+		},
+		"stop boards": func(f *trFake) error {
+			f.stopBoards = []transit.StopBoard{{Stop: transit.NearStop{StopNear: transit.StopNear{Root: f.station.ID, Family: "t1"}}}}
+			_, err := trService(f).StopBoards(context.Background(), slugKey, transit.StopBoardsQuery{Limit: 5, PerStop: 2, From: now, Window: time.Hour})
+			return err
+		},
+	}
+	for name, call := range slugs {
+		f := koeln()
+		f.slugsErr = boom
+		if err := call(f); !errors.Is(err, boom) {
+			t.Errorf("%s, the slugs: %v", name, err)
+		}
+	}
+	owners := map[string]func(*trFake) error{
+		"board": slugs["board"],
+		"facilities": func(f *trFake) error {
+			_, err := trService(f).Facilities(context.Background(), slugKey, transit.FacilityQuery{StationID: "koeln-hbf", Limit: 5})
+			return err
+		},
+		"page": func(f *trFake) error {
+			_, err := trService(f).StationPage(context.Background(), pageKey, features.StationPageQuery{StationID: "koeln-hbf", Departures: 10})
+			return err
+		},
+	}
+	for name, call := range owners {
+		f := koeln()
+		f.slugOfErr = boom
+		if err := call(f); !errors.Is(err, boom) {
+			t.Errorf("%s, the slug's station: %v", name, err)
+		}
+	}
+	f := koeln()
+	f.recErr = boom
+	if err := slugs["board"](f); !errors.Is(err, boom) {
+		t.Errorf("the slug's record: %v", err)
+	}
+}
+
+// TestAStationPageIsAskedByItsSlug: a station page's slug, current or from
+// before a rename, answers its station's page; a slug no station has had,
+// or one of a station the key may not read, is no page and never read as a
+// stop.
+func TestAStationPageIsAskedByItsSlug(t *testing.T) {
+	req.Covers(t, "FR-TRANSIT-002")
+	f := koeln()
+	if _, err := trService(f).StationPage(context.Background(), pageKey, features.StationPageQuery{StationID: "koeln-hauptbahnhof", Departures: 10}); err != nil || f.gotRecordID != "8000207" {
+		t.Fatalf("%v, record %q", err, f.gotRecordID)
+	}
+	if _, err := trService(koeln()).StationPage(context.Background(), pageKey, features.StationPageQuery{StationID: "nirgendwo", Departures: 10}); !errors.Is(err, transit.ErrNotFound) {
+		t.Errorf("an unknown slug: %v", err)
+	}
+	f = koeln()
+	f.recErr = transit.ErrNotFound
+	if _, err := trService(f).StationPage(context.Background(), pageKey, features.StationPageQuery{StationID: "koeln-hbf", Departures: 10}); !errors.Is(err, transit.ErrNotFound) || f.gotBoard.StationID != "" {
+		t.Errorf("a station the key may not read: %v, board of %q", err, f.gotBoard.StationID)
+	}
+}

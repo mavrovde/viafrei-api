@@ -26,7 +26,10 @@ type Departure struct {
 	// else the name of the trip's last stop.
 	Headsign    *string
 	Destination *string
-	PlannedAt   time.Time
+	// Origin is, on an arrivals row, the name of the trip's first stop;
+	// nil on a departures row and where the timetable names none.
+	Origin    *string
+	PlannedAt time.Time
 	// Platform is the live platform where one is reported, else the
 	// planned one; PlannedPlatform is the plan's.
 	Platform        *string
@@ -63,6 +66,18 @@ type DepartureQuery struct {
 	Modes      []Mode
 	Categories []string
 	Limit      int
+	// Arrivals asks the arrivals board: the trips arriving in the window.
+	Arrivals bool
+	// Filter is the board's filters (BoardFilter), applied after the modes
+	// and categories.
+	Filter BoardFilter
+}
+
+// Placement is what the board's places and step-free filter read of the
+// station: its track register and the tracks reachable step-free now, each
+// nil when not known.
+type Placement struct {
+	Tracks, StepFree map[string]bool
 }
 
 // BoardAnswer is a station's board: the rows shown, how many departures
@@ -74,6 +89,9 @@ type BoardAnswer struct {
 	Matched    int
 	MatchedAll int
 	Dropped    map[int]int
+	// Choices are what each choice of the board's filters would keep, over
+	// the rows of the asked modes and categories.
+	Choices BoardChoices
 }
 
 // Board is the board of a station from its departing calls in the window
@@ -91,21 +109,37 @@ type BoardAnswer struct {
 //     instant, then line (none last), then journey, then call; at most
 //     limit.
 func Board(calls []Departure, q DepartureQuery) BoardAnswer {
+	return PlacedBoard(calls, q, Placement{})
+}
+
+// PlacedBoard is Board with the board's filters (q.Filter) applied to the
+// rows of the asked modes and categories, as today's station board filters
+// them, at the station placed by p; Matched counts the rows they keep, and
+// Choices what each choice would keep.
+func PlacedBoard(calls []Departure, q DepartureQuery, p Placement) BoardAnswer {
 	sorted := slices.Clone(calls)
 	slices.SortStableFunc(sorted, func(a, b Departure) int {
 		return cmp.Or(a.PlannedAt.Compare(b.PlannedAt), cmp.Compare(a.JourneyID, b.JourneyID), cmp.Compare(a.CallOrder, b.CallOrder))
 	})
+	// an arrival's end is where it comes from: one line from one origin at
+	// one instant is one arrival, as today's arrivals board reads it
+	end := func(d Departure) *string {
+		if q.Arrivals {
+			return d.Origin
+		}
+		return d.Headsign
+	}
 	sameLine := keep(sorted, func(d Departure) string {
-		k := text(d.Line) + "\x00" + text(d.Headsign)
-		if d.Line == nil || d.Headsign == nil {
+		k := text(d.Line) + "\x00" + text(end(d))
+		if d.Line == nil || end(d) == nil {
 			k += "\x00" + d.StopPointID
 		}
 		return k
 	})
 	uniq := keep(sameLine, func(d Departure) string {
 		dest, plat := "j"+d.JourneyID, "j"+d.JourneyID
-		if d.Headsign != nil {
-			dest = "h" + *d.Headsign
+		if e := end(d); e != nil {
+			dest = "h" + *e
 		}
 		if d.PlannedPlatform != nil {
 			plat = "p" + *d.PlannedPlatform
@@ -118,9 +152,20 @@ func Board(calls []Departure, q DepartureQuery) BoardAnswer {
 			out.Dropped[d.RouteType]++
 			continue
 		}
-		out.Matched++
 		out.Rows = append(out.Rows, d)
 	}
+	placed := make([]Placed, len(out.Rows))
+	for i, d := range out.Rows {
+		placed[i] = PlaceRow(d, p.Tracks, q.Arrivals)
+	}
+	out.Choices = ChoicesOf(placed, q.Filter, p.Tracks, p.StepFree)
+	// the window's rows before any filter, the modes and categories too
+	out.Choices.Total = out.MatchedAll
+	out.Rows = out.Rows[:0]
+	for _, r := range FilterRows(placed, out.Choices.Applied, p.StepFree) {
+		out.Rows = append(out.Rows, r.Row)
+	}
+	out.Matched = len(out.Rows)
 	slices.SortStableFunc(out.Rows, func(a, b Departure) int {
 		return cmp.Or(a.PlannedAt.Compare(b.PlannedAt), lineOrder(a.Line, b.Line), cmp.Compare(a.JourneyID, b.JourneyID), cmp.Compare(a.CallOrder, b.CallOrder))
 	})

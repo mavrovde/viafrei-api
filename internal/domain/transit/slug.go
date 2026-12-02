@@ -1,0 +1,34 @@
+package transit
+
+import "regexp"
+
+// stationSlugShape is a station page slug's shape as the register keeps
+// it: lower-case words of letters and digits joined by single hyphens, a
+// letter among them, so a register or EVA number (digits alone) and a stop
+// place id (colons) are never read as a slug.
+var stationSlugShape = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
+
+// stationSlugLetter is the letter a slug holds and a number does not.
+var stationSlugLetter = regexp.MustCompile(`[a-z]`)
+
+// StationSlugMax is the longest station slug the site serves.
+const StationSlugMax = 80
+
+// stationReserved are the site's own words under its station route, never a
+// station's slug.
+var stationReserved = map[string]bool{"index": true, "list": true, "top": true}
+
+// IsStationSlug tells whether id is a station page slug rather than a
+// station id, as today's site tells a station page's path segment: the
+// slug's shape, at most StationSlugMax characters, not one of the route's
+// own words.
+func IsStationSlug(id string) bool {
+	return len(id) <= StationSlugMax && stationSlugShape.MatchString(id) && stationSlugLetter.MatchString(id) && !stationReserved[id]
+}
+
+// StationSlug is the page slug of the station a stop place id names: the
+// current slug (the newest assigned) of the DB register station whose IFOPT
+// is the stop place's DHID, and the register family it was read from.
+type StationSlug struct {
+	ID, Slug, Family string
+}

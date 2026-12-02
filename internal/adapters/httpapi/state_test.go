@@ -44,7 +44,7 @@ func (f *fakeFeatures) StateFacts(_ context.Context, _ access.Record, state stri
 func TestStateFactsStateTheLandAndItsTownsWithTheirLamps(t *testing.T) {
 	area, pop, slug, delay := 34112.65, 1084000, "koeln", 1800
 	f := everyAnswer()
-	f.states.facts = features.StateFactsAnswer{State: "05", AreaKm2: &area, Neighbours: []string{"03", "06", "07"},
+	f.states.facts = features.StateFactsAnswer{State: "05", AreaKm2: &area, Neighbours: []string{"03", "06", "07"}, Situations: features.TownSituationsRead,
 		Capitals: []places.LandCapital{{Capital: places.Capital{Name: "Düsseldorf", AGS: "05111000"}, ID: "7", Slug: &slug},
 			{Capital: places.Capital{Name: "Fernstadt", AGS: "05999000"}}},
 		Towns: []places.LandTown{
@@ -56,7 +56,7 @@ func TestStateFactsStateTheLandAndItsTownsWithTheirLamps(t *testing.T) {
 	data, _ := body["data"].(map[string]any)
 	caps, _ := data["capitals"].([]any)
 	cities, _ := data["cities"].([]any)
-	if f.states.gotLand != "05" || data["state"] != "05" || data["areaKm2"] != 34112.65 || len(caps) != 2 || len(cities) != 3 ||
+	if f.states.gotLand != "05" || data["state"] != "05" || data["areaKm2"] != 34112.65 || len(caps) != 2 || len(cities) != 3 || data["citySituations"] != "read" ||
 		strings.Join(func() (o []string) {
 			for _, n := range data["neighbours"].([]any) {
 				o = append(o, n.(string))
@@ -83,9 +83,9 @@ func TestStateFactsStateTheLandAndItsTownsWithTheirLamps(t *testing.T) {
 			t.Errorf("Dortmund %s: %v", k, dort)
 		}
 	}
-	f.states.facts = features.StateFactsAnswer{State: "05"}
+	f.states.facts = features.StateFactsAnswer{State: "05", Situations: features.TownSituationsNotFresh}
 	data, _ = decode(t, do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/states/05/facts", bearer))["data"].(map[string]any)
-	if v, ok := data["areaKm2"]; !ok || v != nil || len(data["cities"].([]any)) != 0 || len(data["capitals"].([]any)) != 0 || len(data["neighbours"].([]any)) != 0 {
+	if v, ok := data["areaKm2"]; !ok || v != nil || data["citySituations"] != "not_fresh" || len(data["cities"].([]any)) != 0 || len(data["capitals"].([]any)) != 0 || len(data["neighbours"].([]any)) != 0 {
 		t.Errorf("withheld %v", data)
 	}
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/states/17/facts", bearer), 400, "invalid-parameter")

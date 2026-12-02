@@ -211,7 +211,8 @@ func overviewAnswer() features.Overview {
 
 func everyAnswer() *fakeFeatures {
 	return &fakeFeatures{charging: chargingAnswer(), parking: parkingAnswer(), overview: overviewAnswer(), conditions: conditionsAnswer(), situation: situationAnswer(), risk: riskAnswer(), topic: topicAnswer(), stations: stationsAnswer(), page: pageAnswer(),
-		refresh: refresh.Request{ID: "42", Source: "fuel-prices-de", State: refresh.NoneDue}, timeline: timelineAnswer(), mwWeather: motorwayWeatherAnswer()}
+		refresh: refresh.Request{ID: "42", Source: "fuel-prices-de", State: refresh.NoneDue}, timeline: timelineAnswer(), mwWeather: motorwayWeatherAnswer(),
+		states: statesFake{facts: features.StateFactsAnswer{State: "09", Situations: features.TownSituationsRead}}}
 }
 
 // motorwayWeatherAnswer is a warning over a stretch of two junctions.

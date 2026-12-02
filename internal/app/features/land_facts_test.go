@@ -52,7 +52,7 @@ func TestALandsFactsNameItsTownsWithTheOperatorsSituations(t *testing.T) {
 	if len(a.Capitals) != 1 || a.Capitals[0].Name != "Düsseldorf" || a.Capitals[0].ID != "2" || *a.Capitals[0].Slug != slug {
 		t.Fatalf("capitals %+v", a.Capitals)
 	}
-	if len(a.Towns) != 2 || a.Towns[0].Counts == nil || a.Towns[0].Counts.Lamp() != ampel.LampRed || a.Towns[1].Counts == nil {
+	if len(a.Towns) != 2 || a.Towns[0].Counts == nil || a.Towns[0].Counts.Lamp() != ampel.LampRed || a.Towns[1].Counts == nil || a.Situations != features.TownSituationsRead {
 		t.Fatalf("towns %+v", a.Towns)
 	}
 	if !slices.Equal(names(a.Meta.Families), []string{roads.MotorwayFamily, places.KreisFamily, places.AreaFamily}) {
@@ -66,15 +66,21 @@ func TestALandsFactsNameItsTownsWithTheOperatorsSituations(t *testing.T) {
 	// A stale sweep, or none: the towns' situations are not read, nor credited.
 	for name, c := range map[string]*ampel.Confirmation{"stale": {At: new(now.Add(-time.Hour))}, "none": nil} {
 		f.towns.Operator = c
-		if a, err = s.StateFacts(ctx, full, "05"); err != nil || a.Towns[0].Counts != nil || a.Towns[1].Counts != nil || a.Meta.Partial ||
+		if a, err = s.StateFacts(ctx, full, "05"); err != nil || a.Towns[0].Counts != nil || a.Towns[1].Counts != nil || a.Meta.Partial || a.Situations != features.TownSituationsNotFresh ||
 			slices.Contains(names(a.Meta.Families), roads.MotorwayFamily) {
 			t.Fatalf("%s: %+v %v", name, a, err)
 		}
 	}
-	f.towns.Operator = &ampel.Confirmation{At: &fresh}
+	// No town listed: nothing withheld, though no sight was read.
+	towns := f.towns.Towns
+	f.towns.Towns = nil
+	if a, err = s.StateFacts(ctx, full, "05"); err != nil || a.Situations != features.TownSituationsRead || a.Meta.Partial {
+		t.Fatalf("no town: %+v %v", a, err)
+	}
+	f.towns.Towns, f.towns.Operator = towns, &ampel.Confirmation{At: &fresh}
 	// A key without the operator's family reads none of it, and says so.
 	if a, err = s.StateFacts(ctx, key("commercial", []access.Scope{"places"}, places.KreisFamily, places.AreaFamily), "05"); err != nil ||
-		len(f.gotFams) != 0 || !a.Meta.Partial || a.AreaKm2 == nil {
+		len(f.gotFams) != 0 || !a.Meta.Partial || a.AreaKm2 == nil || a.Situations != features.TownSituationsNotPermitted || a.Towns[0].Counts != nil {
 		t.Fatalf("no operator: %+v %v", a.Meta, err)
 	}
 	// A key without the areas: no area, partial, not credited.

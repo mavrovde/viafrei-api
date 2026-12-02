@@ -13571,6 +13571,15 @@
             },
             "type": "array"
           },
+          "citySituations": {
+            "description": "Whether the cities carry their Autobahn GmbH situations: read; not_permitted when the key may not read them (meta.partial is then true); not_fresh when the Autobahn GmbH's listing was not confirmed recently enough, as the site's Land page then states none. With not_permitted or not_fresh every city's counts and lamp are null; read when no city is listed.",
+            "enum": [
+              "read",
+              "not_permitted",
+              "not_fresh"
+            ],
+            "type": "string"
+          },
           "neighbours": {
             "description": "The Länder it borders, by code.",
             "items": {
@@ -13588,7 +13597,8 @@
           "areaKm2",
           "capitals",
           "neighbours",
-          "cities"
+          "cities",
+          "citySituations"
         ],
         "type": "object"
       },
@@ -31889,7 +31899,7 @@
     },
     "/v1/states/{state}/facts": {
       "get": {
-        "description": "One Land's reference facts with its largest towns now, as the site's Land page states them: its area (Destatis), its capitals, the Länder it borders, and its ten most populous Gemeinden, the most populous first, each with the Autobahn GmbH situations in force whose nearest Gemeinde centre is it (counts and the lamp they give); those are null when the key may not read the Autobahn GmbH's situations or they are not fresh. Needs the scope places.",
+        "description": "One Land's reference facts with its largest towns now, as the site's Land page states them: its area (Destatis), its capitals, the Länder it borders, and its ten most populous Gemeinden, the most populous first, each with the Autobahn GmbH situations in force whose nearest Gemeinde centre is it (counts and the lamp they give); those are null when the key may not read the Autobahn GmbH's situations or they are not fresh, and data.citySituations says which. Needs the scope places.",
         "operationId": "getStateFacts",
         "parameters": [
           {
@@ -32002,7 +32012,8 @@
                               "roadworks": 0
                             }
                           }
-                        ]
+                        ],
+                        "citySituations": "read"
                       },
                       "meta": {
                         "requestId": "example-request-0001",

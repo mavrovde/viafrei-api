@@ -18,16 +18,30 @@ const LandTownReachM = 20_000
 // ErrUnknownLand is a Land key that is none of the sixteen (01 to 16).
 var ErrUnknownLand = errors.New("features: no Land has this key")
 
+// TownSituations says whether a Land's towns carry their situations: read,
+// not permitted (the key may not read the operator's family) or not fresh
+// (the operator's sight is not fresh, so the page states none).
+type TownSituations string
+
+// The states of a Land's towns' situations.
+const (
+	TownSituationsRead         TownSituations = "read"
+	TownSituationsNotPermitted TownSituations = "not_permitted"
+	TownSituationsNotFresh     TownSituations = "not_fresh"
+)
+
 // StateFactsAnswer is a Land's facts card and largest towns card: the Land,
 // its facts (AreaKm2 nil when the key may not read the areas' family), its
 // capitals with their place ids and slugs, its largest towns (each with
-// its situations, nil when not read) and the answer's provenance.
+// its situations, nil when not read), whether and why not those were read,
+// and the answer's provenance.
 type StateFactsAnswer struct {
 	State      string
 	AreaKm2    *float64
 	Capitals   []places.LandCapital
 	Neighbours []string
 	Towns      []places.LandTown
+	Situations TownSituations
 	Meta       Answer[struct{}]
 }
 
@@ -82,12 +96,22 @@ func (s *Service) StateFacts(ctx context.Context, key access.Record, state strin
 		k.Capital = c
 		out.Capitals = append(out.Capitals, k)
 	}
-	if read.Operator == nil || ampel.ConfirmedSight(read.Operator, now) != ampel.SightFresh {
+	switch {
+	case len(fams) == 0:
+		out.Situations = TownSituationsNotPermitted
+	case len(out.Towns) == 0:
+		// no town listed: nothing withheld, and no sight read
+		out.Situations = TownSituationsRead
+	case read.Operator == nil || ampel.ConfirmedSight(read.Operator, now) != ampel.SightFresh:
+		out.Situations = TownSituationsNotFresh
+	default:
+		out.Situations = TownSituationsRead
+		credited = append(credited, roads.MotorwayFamily)
+	}
+	if out.Situations != TownSituationsRead {
 		for i := range out.Towns {
 			out.Towns[i].Counts = nil
 		}
-	} else {
-		credited = append(credited, roads.MotorwayFamily)
 	}
 	slices.Sort(credited)
 	attributed, err := s.attributed(ctx, credited)

@@ -32,6 +32,8 @@ type StateFactsData struct {
 	Capitals   []StateCapital `json:"capitals" doc:"Its capitals: one, or for Bremen its two cities."`
 	Neighbours []string       `json:"neighbours" doc:"The Länder it borders, by code."`
 	Cities     []StateTown    `json:"cities" doc:"Its ten most populous Gemeinden, the most populous first."`
+	// CitySituations tells why the cities' counts and lamps are null.
+	CitySituations string `json:"citySituations" enum:"read,not_permitted,not_fresh" doc:"Whether the cities carry their Autobahn GmbH situations: read; not_permitted when the key may not read them (meta.partial is then true); not_fresh when the Autobahn GmbH's listing was not confirmed recently enough, as the site's Land page then states none. With not_permitted or not_fresh every city's counts and lamp are null; read when no city is listed."`
 }
 
 // StateFactsEnvelope is the enveloped answer of getStateFacts.
@@ -49,7 +51,7 @@ type StateFactsOutput struct {
 
 func registerStateFacts(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "What is a Land, and which are its towns"
-	op.Description = "One Land's reference facts with its largest towns now, as the site's Land page states them: its area (Destatis), its capitals, the Länder it borders, and its ten most populous Gemeinden, the most populous first, each with the Autobahn GmbH situations in force whose nearest Gemeinde centre is it (counts and the lamp they give); those are null when the key may not read the Autobahn GmbH's situations or they are not fresh. Needs the scope places."
+	op.Description = "One Land's reference facts with its largest towns now, as the site's Land page states them: its area (Destatis), its capitals, the Länder it borders, and its ten most populous Gemeinden, the most populous first, each with the Autobahn GmbH situations in force whose nearest Gemeinde centre is it (counts and the lamp they give); those are null when the key may not read the Autobahn GmbH's situations or they are not fresh, and data.citySituations says which. Needs the scope places."
 	featureResponses(api, &op, featureOffDoc)
 	huma.Register(api, op, func(ctx context.Context, in *StateInput) (*StateFactsOutput, error) {
 		if err := s.featuresOff(ctx); err != nil {
@@ -60,7 +62,7 @@ func registerStateFacts(api huma.API, s *server, op huma.Operation) {
 			return nil, s.featureProblem(ctx, err)
 		}
 		data := StateFactsData{State: a.State, AreaKm2: a.AreaKm2, Capitals: make([]StateCapital, len(a.Capitals)),
-			Neighbours: append([]string{}, a.Neighbours...), Cities: make([]StateTown, len(a.Towns))}
+			Neighbours: append([]string{}, a.Neighbours...), Cities: make([]StateTown, len(a.Towns)), CitySituations: string(a.Situations)}
 		for i, c := range a.Capitals {
 			data.Capitals[i] = StateCapital{AGS: c.AGS, Name: c.Name, Slug: c.Slug}
 			if c.ID != "" {

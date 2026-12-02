@@ -803,23 +803,18 @@ func arrivalsOfWindow(from, to string) string {
 		weighed    = `COALESCE(pl.dep, pl.arr)`
 	)
 	arrivalOfDay := `mod(date_part('epoch', st.arrival)::bigint, 86400::bigint)`
-	out := strings.NewReplacer(
-		stopTimesOfStop, `CROSS JOIN (`+timesOfDay(from, to)+`) tod
-     `+stopTimesOfStop+` AND st.arrival IS NOT NULL AND `+arrivalOfDay+` >= tod.lo AND `+arrivalOfDay+` < tod.hi`,
-		siriFresh, `(c.source_feed = ANY (ARRAY( SELECT k_1.feed_key
+	return rewriteExactly("\n SELECT st.drop_off_type AS board_drop_off,"+strings.TrimPrefix(departuresOfTrips, "\n SELECT"),
+		rewrite{stopTimesOfStop, 1, `CROSS JOIN (` + timesOfDay(from, to) + `) tod
+     ` + stopTimesOfStop + ` AND st.arrival IS NOT NULL AND ` + arrivalOfDay + ` >= tod.lo AND ` + arrivalOfDay + ` < tod.hi`},
+		rewrite{siriFresh, 1, `(c.source_feed = ANY (ARRAY( SELECT k_1.feed_key
                    FROM feed_checks k_1
-                  WHERE k_1.checked_at IS NOT NULL AND (k_1.paused OR k_1.checked_at >= (now() - 3::double precision * make_interval(secs => COALESCE(NULLIF(k_1.cadence_s, 0), 600)::double precision))))))`,
-		siriPick, ``,
-		noForecast, `fig.refused AS no_forecast`,
-		siriOver, `tu.delay_s`,
-		weighed, `COALESCE(pl.arr, pl.dep)`,
-	).Replace("\n SELECT st.drop_off_type AS board_drop_off," + strings.TrimPrefix(departuresOfTrips, "\n SELECT"))
-	for _, gone := range []string{siriPick, noForecast, siriOver, weighed} {
-		if strings.Contains(out, gone) {
-			panic("arrivalsOfWindow: a replacement did not apply")
-		}
-	}
-	return out
+                  WHERE k_1.checked_at IS NOT NULL AND (k_1.paused OR k_1.checked_at >= (now() - 3::double precision * make_interval(secs => COALESCE(NULLIF(k_1.cadence_s, 0), 600)::double precision))))))`},
+		rewrite{siriPick, 1, ``},
+		rewrite{noForecast, 1, `fig.refused AS no_forecast`},
+		rewrite{siriOver, 1, `tu.delay_s`},
+		// the Trip Updates' window, their event's bound and its delay, each weighed against the arrival
+		rewrite{weighed, 3, `COALESCE(pl.arr, pl.dep)`},
+	)
 }
 
 // Departures reads the departing calls of q's station in q's window, or on

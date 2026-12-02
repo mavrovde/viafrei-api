@@ -9,6 +9,22 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.2.0](https://github.com/mavrovde/viafrei-api/compare/v2.1.4...v2.2.0) (2026-12-02)
+
+
+### Added
+
+* **auth:** the site's own key and quota, and the site and ops scopes ([#343](https://github.com/mavrovde/viafrei-api/issues/343)) ([bd54e54](https://github.com/mavrovde/viafrei-api/commit/bd54e54fb39d6d6d06ecfeaa14e4837611dae987))
+* **site:** motorway crossings and road weather, Land facts, place and catalogue reads for the site (groups 3 and 4) ([#352](https://github.com/mavrovde/viafrei-api/issues/352)) ([5279a6a](https://github.com/mavrovde/viafrei-api/commit/5279a6a254514da0cfbaa943ef44282fed3e64fe))
+* **site:** roads, places and stations for the site (groups 1 and 2) ([#351](https://github.com/mavrovde/viafrei-api/issues/351)) ([a91f414](https://github.com/mavrovde/viafrei-api/commit/a91f41484b78167f6af0fc4a48dda641191e54b0))
+* **site:** speed cameras, car parks and charging along a motorway ([#354](https://github.com/mavrovde/viafrei-api/issues/354)) ([384b283](https://github.com/mavrovde/viafrei-api/commit/384b283915dfbdbeac573652e099cfcb4b2febca))
+* the site's fields and parameters, batch 1, and fuel for the site key ([#348](https://github.com/mavrovde/viafrei-api/issues/348)) ([f72304d](https://github.com/mavrovde/viafrei-api/commit/f72304d996ec1b4ae4e809e7ff4ba53bd289f074))
+
+
+### Dependencies
+
+* CodeQL 4.39.4 together, Sonar 8.5.1, Scorecard 2.6.0, huma 2.41.0 ([#341](https://github.com/mavrovde/viafrei-api/issues/341)) ([71289e7](https://github.com/mavrovde/viafrei-api/commit/71289e7960baa8486af30c919200d34449f33051))
+
 ## [2.1.4](https://github.com/mavrovde/viafrei-api/compare/v2.1.3...v2.1.4) (2026-11-30)
 
 

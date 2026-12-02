@@ -51,16 +51,21 @@ func atJunction(ref, g, reach string) string {
 // nearest within $5 metres), as the road lamp reads a road's
 // (api_road_lamp_messages); a junction with none is absent. The lamp's own
 // filter (in force at $2) is applied before the placing, so only the
-// messages the lamp reads are placed.
+// messages the lamp reads are placed; and only a situation within $5 metres
+// of the junction's own point is placed (one placed at it lies that near
+// it), so the nearest-junction search runs for the few near it, not for
+// every situation of the road.
 var crossingMessages = opaqueNamed("api_crossing_lamp_messages", `select q.ref, q.lcd, `+messagesAgg+`
 from `+trafficEventsOnRoads("$3::text[]", "$2::timestamptz")+` e
-join unnest($3::text[], $4::int4[]) q(ref, lcd) on q.ref = `+fmt.Sprintf(canonicalRef, "e.road_ref")+`
+join (select q.ref, q.lcd, j.geom from unnest($3::text[], $4::int4[]) q(ref, lcd)
+      join tmc_locations j on j.cid = 58 and j.tabcd = 1 and j.lcd = q.lcd offset 0) q on q.ref = `+fmt.Sprintf(canonicalRef, "e.road_ref")+`
 where e.withdrawn_at is null
   and e.source_ref = any($1::text[])
   and `+eventPermitted+`
   and (e.valid_to is null or e.valid_to > $2::timestamptz)
   and e.location is not null
   and e.valid_from <= $2 and e.in_force and (e.valid_windows is null or e.valid_windows @> $2::timestamptz)
+  and st_dwithin(q.geom, e.location::geography, $5::float8)
   and q.lcd = `+atJunction("q.ref", "e.location::geography", "$5::float8")+`
 group by 1, 2`, "text[]", "timestamptz", "text[]", "int4[]", "float8")
 

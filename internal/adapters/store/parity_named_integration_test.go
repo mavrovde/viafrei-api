@@ -199,6 +199,11 @@ func namedParity(t *testing.T, ctx context.Context, byName map[string]store.Name
 			t.Fatal(err)
 		}
 		defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+		// The plan settings a read starts with, so the plans compared and
+		// settled are the ones the reads run.
+		if _, err := tx.Exec(ctx, store.ReadSettings); err != nil {
+			t.Fatal(err)
+		}
 		if _, err := tx.Exec(ctx, "select set_config('viafrei_api.own_key', $1, true)", own); err != nil {
 			t.Fatal(err)
 		}

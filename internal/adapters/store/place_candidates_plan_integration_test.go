@@ -50,10 +50,11 @@ order by name_norm limit 1`, &fold)
 	pats := places.PrefixQualifiedPatterns(fold)
 	var raw []byte
 	err = pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
-		// A small fixture table is cheaper to scan than to probe: priced out,
+		// The plan settings a read starts with (store.ReadSettings). A small
+		// fixture table is cheaper to scan than to probe: priced out,
 		// a scan in the plan means the statement left no other path. The
 		// plan is the generic one, as the server keeps after five runs.
-		for _, set := range []string{"set local enable_seqscan = off", "set local plan_cache_mode = force_generic_plan",
+		for _, set := range []string{store.ReadSettings, "set local enable_seqscan = off", "set local plan_cache_mode = force_generic_plan",
 			"prepare cand(text, text, double precision, integer, boolean, text, text, text[], text[], text[]) as " + sql} {
 			if _, err := tx.Exec(ctx, set); err != nil {
 				return err

@@ -408,6 +408,11 @@ func replay(ctx context.Context, conn *pgx.Conn, c parityCheck, onMiss func(Pari
 		defer parityMu.Unlock()
 		parityMisses = append(parityMisses, m)
 	}
+	// The plan settings a read starts with, so both plans compared are
+	// ones a read can run.
+	if _, err := tx.Exec(ctx, ReadSettings); err != nil {
+		return err
+	}
 	if _, err := tx.Exec(ctx, "select set_config('viafrei_api.own_key', $1, true)", c.own); err != nil {
 		return err
 	}

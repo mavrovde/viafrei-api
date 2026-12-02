@@ -261,6 +261,11 @@ func TestThePlatformlessStatementsSettleAndAnswerAsEitherPlan(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
+			// The plan settings a read starts with, so the plans settled and
+			// compared are the ones the reads run.
+			if _, err := tx.Exec(ctx, store.ReadSettings); err != nil {
+				t.Fatal(err)
+			}
 			if _, err := tx.Exec(ctx, "set local statement_timeout = '1min'"); err != nil {
 				t.Fatal(err)
 			}

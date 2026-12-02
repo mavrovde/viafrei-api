@@ -156,3 +156,15 @@ func (laterFeatures) StateAlerts(context.Context, access.Record, string, int) (f
 func (laterFeatures) ResolvePlace(context.Context, access.Record, string) (features.ResolveAnswer, error) {
 	return features.ResolveAnswer{}, nil
 }
+
+func (laterFeatures) CarParksAlong(context.Context, access.Record, string) (features.CarParksAlongAnswer, error) {
+	return features.CarParksAlongAnswer{}, nil
+}
+
+func (laterFeatures) MotorwayCharging(context.Context, access.Record, string) (features.MotorwayChargingAnswer, error) {
+	return features.MotorwayChargingAnswer{}, nil
+}
+
+func (laterFeatures) SpeedAlong(context.Context, access.Record, roads.SpeedAlongQuery) (features.SpeedAlongAnswer, error) {
+	return features.SpeedAlongAnswer{}, nil
+}

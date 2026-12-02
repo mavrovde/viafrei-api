@@ -1,0 +1,39 @@
+{
+  "title": "OpenStreetMap's car parks at a motorway's junctions",
+  "request": "/v1/motorways/A101/car-parks",
+  "attribution": "The car parks come from OpenStreetMap (ODbL), the source family of places the key is entitled to; the junctions are named from the location-code list, credited when the key may read it and a car park is listed. Every answer lists each source family that contributed in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+  "key": {
+    "useClass": "commercial",
+    "scopes": [
+      "parking"
+    ],
+    "sources": [
+      "osm",
+      "bast_lcl"
+    ]
+  },
+  "status": 200,
+  "response": {
+    "data": {
+      "road": "A101",
+      "carParks": []
+    },
+    "meta": {
+      "requestId": "example-request-0001",
+      "generatedAt": "2026-03-30T00:00:00Z",
+      "language": "en",
+      "asOf": null,
+      "freshness": [],
+      "attribution": [],
+      "notes": {
+        "condition": [],
+        "purpose": []
+      },
+      "notesByFamily": {},
+      "warnings": []
+    },
+    "links": {
+      "self": "https://api.viafrei.de/v1/motorways/A101/car-parks"
+    }
+  }
+}

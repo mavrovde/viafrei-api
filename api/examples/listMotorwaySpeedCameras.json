@@ -1,0 +1,54 @@
+{
+  "title": "The speed checks along a motorway, each at its junction",
+  "request": "/v1/motorways/A101/speed-cameras",
+  "attribution": "Speed check locations within 500 m of the motorway come from the source families of the roads domain the key is entitled to; the junctions are named from the location-code list, credited when a camera is placed at one. Every answer lists each source family that contributed in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+  "key": {
+    "useClass": "commercial",
+    "scopes": [
+      "roads"
+    ],
+    "sources": [
+      "speed_alpha",
+      "osm_speed_cameras",
+      "bast_lcl"
+    ]
+  },
+  "status": 200,
+  "response": {
+    "data": {
+      "road": "A101",
+      "official": [],
+      "officialTotal": 0,
+      "osm": [],
+      "osmTotal": 0
+    },
+    "meta": {
+      "requestId": "example-request-0001",
+      "generatedAt": "2026-03-30T00:00:00Z",
+      "language": "en",
+      "asOf": null,
+      "freshness": [],
+      "attribution": [],
+      "notes": {
+        "condition": [
+          "Note on use (§ 23 Abs. 1c StVO): a person driving a vehicle may not, while driving, operate or use any technical device or app function that shows or disrupts traffic enforcement. This also applies to a passenger's smartphone if the driver benefits from it (OLG Karlsruhe). A violation costs €75 and one point in Flensburg. This information is meant only for planning before setting off or during a stop. The locations come from official and open sources and may be incomplete or out of date; mobile checks are possible at any time and anywhere. Always keep to the speed limit in force. Not legal advice."
+        ],
+        "purpose": []
+      },
+      "notesByFamily": {},
+      "warnings": [
+        {
+          "code": "partial",
+          "detail": "A source family that could answer was withheld under the key's licence terms."
+        }
+      ],
+      "page": {
+        "limit": 200,
+        "hasMore": false
+      }
+    },
+    "links": {
+      "self": "https://api.viafrei.de/v1/motorways/A101/speed-cameras"
+    }
+  }
+}

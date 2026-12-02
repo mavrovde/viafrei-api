@@ -1,0 +1,65 @@
+package httpapi
+
+import (
+	"context"
+
+	"github.com/danielgtaylor/huma/v2"
+)
+
+// MotorwayCarPark is an OpenStreetMap car park at a junction of a motorway.
+type MotorwayCarPark struct {
+	ID          string            `json:"id" doc:"OpenStreetMap's element (node/123, way/456)."`
+	Name        string            `json:"name"`
+	Street      *string           `json:"street" nullable:"true"`
+	HouseNumber *string           `json:"houseNumber" nullable:"true"`
+	Location    Position          `json:"location"`
+	DistanceM   int               `json:"distanceM" doc:"Distance from its junction, in metres."`
+	ExtractDate *string           `json:"extractDate" nullable:"true" doc:"The date of the OpenStreetMap extract the car park was read from."`
+	Junction    *MotorwayJunction `json:"junction" doc:"The junction it is listed at; null when the key may not read the junctions' register."`
+}
+
+// MotorwayCarParksData is the data of listMotorwayCarParks.
+type MotorwayCarParksData struct {
+	Road     string            `json:"road" doc:"The motorway, as the register names it."`
+	CarParks []MotorwayCarPark `json:"carParks" doc:"By the road's junction order, then name in German order."`
+}
+
+// MotorwayCarParksEnvelope is the enveloped answer of listMotorwayCarParks.
+type MotorwayCarParksEnvelope struct {
+	Data  MotorwayCarParksData `json:"data"`
+	Meta  DataMeta             `json:"meta"`
+	Links Links                `json:"links"`
+}
+
+// MotorwayCarParksOutput is the response of listMotorwayCarParks.
+type MotorwayCarParksOutput struct {
+	CacheControl string `header:"Cache-Control"`
+	Body         MotorwayCarParksEnvelope
+}
+
+func registerMotorwayCarParks(api huma.API, s *server, op huma.Operation) {
+	op.Summary = "OpenStreetMap's car parks at a motorway's junctions"
+	op.Description = "OpenStreetMap's car parks off one motorway, as the platform's motorway page lists them beside its parking sites: at each junction of the road's location codes the 3 nearest within 1 km that are named, not named for one group of users only (residents, staff, lorries, bicycles and the like) and open to the public by their access tags; two of one parking name within 150 m are one, the one read first (by the junctions' location codes, then distance). The list is ODbL: its credit is in meta.attribution. An empty list credits no family. Needs the scope parking."
+	featureResponses(api, &op, motorwayNotFoundDoc)
+	huma.Register(api, op, func(ctx context.Context, in *MotorwayRoadInput) (*MotorwayCarParksOutput, error) {
+		if err := s.featuresOff(ctx); err != nil {
+			return nil, err
+		}
+		a, err := s.features.CarParksAlong(ctx, principalFrom(ctx).Key, in.road)
+		if err != nil {
+			return nil, s.featureProblem(ctx, err)
+		}
+		out := make([]MotorwayCarPark, len(a.CarParks))
+		for i, c := range a.CarParks {
+			out[i] = MotorwayCarPark{ID: c.ID, Name: c.Name, Street: c.Street, HouseNumber: c.HouseNumber,
+				Location: position(c.At), DistanceM: c.Metres, ExtractDate: c.ExtractDate}
+			if a.Junctions {
+				j := motorwayJunction(c.Exit)
+				out[i].Junction = &j
+			}
+		}
+		return &MotorwayCarParksOutput{CacheControl: noStore, Body: MotorwayCarParksEnvelope{
+			Data: MotorwayCarParksData{Road: a.Road, CarParks: out},
+			Meta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Links: s.selfLink(ctx)}}, nil
+	})
+}

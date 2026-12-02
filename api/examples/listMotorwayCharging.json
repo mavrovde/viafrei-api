@@ -1,0 +1,46 @@
+{
+  "title": "The charging sites along a motorway, each at its junction",
+  "request": "/v1/motorways/A101/charging",
+  "attribution": "Charging sites, their points and their status come from the source families of the energy domain the key is entitled to; the junctions are named from the location-code list, credited when a site is placed at one. Every answer lists each source family that contributed in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+  "key": {
+    "useClass": "commercial",
+    "scopes": [
+      "energy"
+    ],
+    "sources": [
+      "afir_alpha",
+      "afir_beta",
+      "chargepool_gamma",
+      "bast_lcl"
+    ]
+  },
+  "status": 200,
+  "response": {
+    "data": {
+      "road": "A101",
+      "sites": []
+    },
+    "meta": {
+      "requestId": "example-request-0001",
+      "generatedAt": "2026-03-30T00:00:00Z",
+      "language": "en",
+      "asOf": null,
+      "freshness": [],
+      "attribution": [],
+      "notes": {
+        "condition": [],
+        "purpose": []
+      },
+      "notesByFamily": {},
+      "warnings": [
+        {
+          "code": "partial",
+          "detail": "A source family that could answer was withheld under the key's licence terms."
+        }
+      ]
+    },
+    "links": {
+      "self": "https://api.viafrei.de/v1/motorways/A101/charging"
+    }
+  }
+}

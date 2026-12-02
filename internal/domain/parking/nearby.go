@@ -283,6 +283,13 @@ func subset(a, b map[string]bool) bool {
 	return true
 }
 
+// SameSite is whether two OpenStreetMap car parks are one, as the
+// platform's foldOsmParking judges them: the same parking name within
+// OSMSameSiteM by the twin rule's own distance.
+func SameSite(an *string, a geo.Point, bn *string, b geo.Point) bool {
+	return SameParkingName(an, bn) && metresBetween(a, b) <= OSMSameSiteM
+}
+
 // SameParkingName is whether two names name one car park, as the platform's
 // sameParkingName: the own words of one are among the other's, and their
 // marks are the same.

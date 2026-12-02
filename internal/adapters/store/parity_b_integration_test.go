@@ -93,6 +93,33 @@ from (` + weatherPoints + `) x, every,
           (1, '{}'::text[], true, 1::bigint, interval '6 hours')) v(lvl, hz, other, lim, la)
 union all select '{}'::text[], now(), 52.52::float8, 13.405::float8, 0, '{}'::text[], true, every.e, 5::bigint, now() from every`
 
+// typedArray is an array column as the slice its statement parameter takes:
+// numbers as float8[] or int[], anything else (text, an empty array) as
+// text[].
+func typedArray(a []any) any {
+	if len(a) > 0 {
+		switch a[0].(type) {
+		case float64:
+			out := make([]float64, len(a))
+			for j, e := range a {
+				out[j], _ = e.(float64)
+			}
+			return out
+		case int32:
+			out := make([]int32, len(a))
+			for j, e := range a {
+				out[j], _ = e.(int32)
+			}
+			return out
+		}
+	}
+	strs := make([]string, len(a))
+	for j, e := range a {
+		strs[j], _ = e.(string)
+	}
+	return strs
+}
+
 // casesOf reads the argument sets of sql's rows.
 func casesOf(sql string) func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
 	return func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
@@ -105,11 +132,7 @@ func casesOf(sql string) func(t *testing.T, ctx context.Context, c *pgx.Conn) []
 			v, err := r.Values()
 			for i, x := range v {
 				if a, ok := x.([]any); ok {
-					strs := make([]string, len(a))
-					for j, e := range a {
-						strs[j], _ = e.(string)
-					}
-					v[i] = strs
+					v[i] = typedArray(a)
 				}
 			}
 			return v, err

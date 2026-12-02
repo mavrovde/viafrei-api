@@ -1,0 +1,37 @@
+package store
+
+import (
+	"strings"
+	"testing"
+)
+
+// panics is the message f panics with; "" when it returns.
+func panics(f func()) (msg string) {
+	defer func() {
+		if r := recover(); r != nil {
+			msg, _ = r.(string)
+		}
+	}()
+	f()
+	return ""
+}
+
+// The corridor is cut from the near read's text: an anchor found other than
+// once, or a near set it no longer finds, stops the package loading rather
+// than read a corridor that is not the near read's.
+func TestTheChargingCorridorRefusesATextItNoLongerMatches(t *testing.T) {
+	if got := swapOnce("a b c", "b", "x"); got != "a x c" {
+		t.Errorf("swapped %q", got)
+	}
+	for _, sql := range []string{"a c", "a b b"} {
+		if msg := panics(func() { swapOnce(sql, "b", "x") }); !strings.Contains(msg, "anchor occurs") {
+			t.Errorf("%q: %q", sql, msg)
+		}
+	}
+	if msg := panics(func() { chargingCorridorOf("select 1") }); !strings.Contains(msg, "no longer finds") {
+		t.Errorf("no near set: %q", msg)
+	}
+	if !strings.Contains(chargingCorridor.SQL, "fetch first "+chargingCorridorSitesPerPoint+" rows with ties") {
+		t.Error("the corridor takes no nearest sites per point")
+	}
+}

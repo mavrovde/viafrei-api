@@ -15,6 +15,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
 
@@ -37,6 +38,10 @@ var register = []access.Terms{
 var errStore = errors.New("store down")
 
 type fake struct {
+	carParks                             roads.CarParksAlong
+	carParksErr                          error
+	gotCarRoad                           string
+	gotCarFams                           []string
 	regErr, provErr, chErr, pkErr, plErr error
 	// slugs are the site ids of ChargingSiteOfSlug; slugErr fails it;
 	// gotSiteID is the site id ChargingNear was asked.
@@ -169,6 +174,11 @@ func (f *fake) ParkingRoadScope(_ context.Context, q parking.Query, listed, occ,
 	f.scopeCalls++
 	f.gotScope = [][]string{listed, occ, gated}
 	return f.scope, f.scopeErr
+}
+
+func (f *fake) CarParksAlong(_ context.Context, road string, fams []string) (roads.CarParksAlong, error) {
+	f.gotCarRoad, f.gotCarFams = road, fams
+	return f.carParks, f.carParksErr
 }
 
 func (f *fake) ParkingAround(_ context.Context, q parking.AroundQuery) (parking.AroundRead, error) {

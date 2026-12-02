@@ -64,6 +64,9 @@ type Parking interface {
 	// families only and never after now; Ungated counts those of a family
 	// not in gated.
 	ParkingRoadScope(ctx context.Context, q parking.Query, listed, occupancy, gated []string, now time.Time) (parking.Scope, error)
+	// CarParksAlong reads the junctions of road and, at each, OpenStreetMap's
+	// car parks of the families given (roads.CarParksAlong).
+	CarParksAlong(ctx context.Context, road string, families []string) (roads.CarParksAlong, error)
 }
 
 // Places is the port to the places store.

@@ -124,21 +124,29 @@ func (s *Store) ChargingPlaceRecords(ctx context.Context, q energy.PlaceRead, re
 		rows, _ := run(ctx, tx, chargingPlacesNear, q.At.Lon, q.At.Lat, q.RadiusM, int64(q.Scan), nonNil(reg.Masters(now)), q.MinKw,
 			connectors, status, int(window/time.Second), now, now.Add(-energy.DeltaTrustHorizon), rankKeys, rank32,
 			pairStatus, pairMaster, twins, radius)
-		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (energy.PlaceRecord, error) {
-			var (
-				v    energy.PlaceRecord
-				slug *string
-				ps   []placePoint
-			)
-			err := r.Scan(&v.Source, &v.SiteID, &v.Name, &v.Operator, &v.Street, &v.HouseNumber, &v.Postcode, &v.City,
-				&v.SourceVersion, &v.Location.Lat, &v.Location.Lon, &v.DistanceM, &slug, &ps, &v.SiteIDs)
-			for _, p := range ps {
-				v.Points = append(v.Points, energy.PlacePoint(p))
-			}
-			v.Slug = slug
-			return v, err
-		})
+		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (energy.PlaceRecord, error) { return placeRecordOf(r, false) })
 	})
+}
+
+// placeRecordOf scans a record of the site read, with its stand-in feeds
+// when also (the corridor read's last column).
+func placeRecordOf(r pgx.CollectableRow, also bool) (energy.PlaceRecord, error) {
+	var (
+		v    energy.PlaceRecord
+		slug *string
+		ps   []placePoint
+	)
+	dest := []any{&v.Source, &v.SiteID, &v.Name, &v.Operator, &v.Street, &v.HouseNumber, &v.Postcode, &v.City,
+		&v.SourceVersion, &v.Location.Lat, &v.Location.Lon, &v.DistanceM, &slug, &ps, &v.SiteIDs}
+	if also {
+		dest = append(dest, &v.AlsoFeeds)
+	}
+	err := r.Scan(dest...)
+	for _, p := range ps {
+		v.Points = append(v.Points, energy.PlacePoint(p))
+	}
+	v.Slug = slug
+	return v, err
 }
 
 // nonNil is xs, or an empty list for none: an empty array, not a null one.

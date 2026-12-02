@@ -10,6 +10,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
 // ChargingPlaces is the port to the place-grouped charging read: the
@@ -32,6 +33,10 @@ type ChargingPlaces interface {
 	// ChargingRegisterElsewhere reads which register records were filed
 	// under an address elsewhere.
 	ChargingRegisterElsewhere(ctx context.Context, recs []energy.PlaceRecord, reg energy.SourceRegister, now time.Time) (map[string]energy.Elsewhere, error)
+	// ChargingCorridor reads the site records along the motorway road
+	// within radiusM of a point of its line, at most limit, under the
+	// register, with the road's junctions when one is read.
+	ChargingCorridor(ctx context.Context, road string, radiusM float64, limit int, reg energy.SourceRegister, now time.Time) ([]energy.PlaceRecord, []roads.Junction, error)
 }
 
 // PlaceQuery is a place-grouped charging question.

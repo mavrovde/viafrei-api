@@ -194,6 +194,10 @@ type PlaceRecord struct {
 	// Slug is the page slug of the record's place; nil when none is
 	// assigned.
 	Slug *string
+	// AlsoFeeds are the master sources whose copy of one of its points a
+	// better-ranked source's hid (the corridor read's stand-ins); none for
+	// the near read.
+	AlsoFeeds []string
 }
 
 // Key is the record's source and id.

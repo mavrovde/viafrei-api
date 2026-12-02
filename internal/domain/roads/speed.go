@@ -38,6 +38,54 @@ type SpeedQuery struct {
 	Limit   int
 }
 
+// SpeedAlongQuery asks for the published locations along the motorway Road
+// (within SpeedCorridorM of one of its segments, SegmentsOf) on the
+// Europe/Berlin day Today, at most Limit of each block.
+type SpeedAlongQuery struct {
+	Road  string
+	Today time.Time
+	Limit int
+}
+
+// The speed-camera list of a motorway page, as the platform's reads it:
+// the locations within SpeedCorridorM of the motorway's line, at most
+// SpeedAlongMax of each block.
+const (
+	SpeedCorridorM = 500
+	SpeedAlongMax  = 200
+)
+
+// SpeedAlong are the blocks along a motorway with its junctions in number
+// order (Motorway.Exits' order), which the answer places each location at.
+type SpeedAlong struct {
+	SpeedCameras
+	Exits []Junction
+}
+
+// PlacedCamera is a location along a motorway with the junction it is
+// placed at (NearestJunction), nil when none is within JunctionReachM or
+// it has no point.
+type PlacedCamera struct {
+	SpeedCamera
+	Junction *Junction
+}
+
+// PlaceCameras places each location on the road, in the given order.
+func PlaceCameras(cs []SpeedCamera, exits []Junction) []PlacedCamera {
+	out := make([]PlacedCamera, len(cs))
+	for i, c := range cs {
+		out[i].SpeedCamera = c
+		if c.Location == nil {
+			continue
+		}
+		if k := NearestJunction(exits, *c.Location); k >= 0 {
+			j := exits[k]
+			out[i].Junction = &j
+		}
+	}
+	return out
+}
+
 // SpeedCameras are the two blocks of the answer, each with the number of
 // locations before its limit.
 type SpeedCameras struct {

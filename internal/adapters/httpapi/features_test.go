@@ -106,6 +106,11 @@ type fakeFeatures struct {
 	gotHydro      energy.HydrogenQuery
 	speed         features.SpeedAnswer
 	gotSpeed      roads.SpeedQuery
+	speedAlong    features.SpeedAlongAnswer
+	carParks      features.CarParksAlongAnswer
+	mcharging     features.MotorwayChargingAnswer
+	gotCarRoad    string
+	gotAlong      roads.SpeedAlongQuery
 	disruption    features.DisruptionAnswer
 	gotDisrupt    transit.DisruptionQuery
 	nearby        features.NearbyAnswer

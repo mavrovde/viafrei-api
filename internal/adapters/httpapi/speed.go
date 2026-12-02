@@ -123,3 +123,79 @@ func speedEnvelope(s *server, ctx context.Context, a features.SpeedAnswer, limit
 		Meta:  PagedMeta{DataMeta: m, Page: Page{Limit: limit, HasMore: more}},
 		Links: s.selfLink(ctx)}
 }
+
+// MotorwaySpeedInput is the input of listMotorwaySpeedCameras.
+type MotorwaySpeedInput struct {
+	MotorwayRoadInput
+	Limit int `query:"limit" minimum:"1" maximum:"200" doc:"Most locations of each block; default 200, as the platform's motorway page reads them. Each block's total says how many the corridor holds."`
+}
+
+// MotorwaySpeedCamera is a published speed check location along a motorway.
+type MotorwaySpeedCamera struct {
+	SpeedCamera
+	Junction *MotorwayJunction `json:"junction" doc:"The junction nearest the location within 15 km, where the platform's page places it; null when none is, the location has no point, or the key may not read the junctions' register."`
+}
+
+// MotorwaySpeedData is the data of listMotorwaySpeedCameras.
+type MotorwaySpeedData struct {
+	Road          string                `json:"road" doc:"The motorway, as the register names it."`
+	Official      []MotorwaySpeedCamera `json:"official" doc:"The towns' official lists, as listSpeedCameras orders them."`
+	OfficialTotal int                   `json:"officialTotal" doc:"Official locations along the motorway before the limit."`
+	OSM           []MotorwaySpeedCamera `json:"osm" doc:"Fixed cameras OpenStreetMap maps (ODbL; its credit is in meta.attribution), by name; none in a municipality (the nearest official municipality point) whose fixed cameras an official list holds."`
+	OSMTotal      int                   `json:"osmTotal" doc:"OpenStreetMap's cameras kept along the motorway before the limit."`
+}
+
+// MotorwaySpeedEnvelope is the enveloped answer of listMotorwaySpeedCameras.
+type MotorwaySpeedEnvelope struct {
+	Data  MotorwaySpeedData `json:"data"`
+	Meta  PagedMeta         `json:"meta"`
+	Links Links             `json:"links"`
+}
+
+// MotorwaySpeedOutput is the response of listMotorwaySpeedCameras.
+type MotorwaySpeedOutput struct {
+	CacheControl string `header:"Cache-Control"`
+	Body         MotorwaySpeedEnvelope
+}
+
+func placedCameras(cs []roads.PlacedCamera) []MotorwaySpeedCamera {
+	plain := make([]roads.SpeedCamera, len(cs))
+	for i, c := range cs {
+		plain[i] = c.SpeedCamera
+	}
+	out := make([]MotorwaySpeedCamera, len(cs))
+	for i, c := range speedCameras(plain) {
+		out[i].SpeedCamera = c
+		if j := cs[i].Junction; j != nil {
+			mj := motorwayJunction(*j)
+			out[i].Junction = &mj
+		}
+	}
+	return out
+}
+
+func registerMotorwaySpeed(api huma.API, s *server, op huma.Operation) {
+	op.Summary = "Published speed check locations along a motorway"
+	op.Description = "For planning only (§ 23 Abs. 1c StVO): the speed check locations along one motorway, as the platform's motorway page lists them: listSpeedCameras' blocks, kinds and order with its area replaced by the motorway's corridor, every location within 500 m of a segment of the motorway's location-code line (two consecutive points of one chain), each placed at its nearest junction within 15 km. Needs the scope roads."
+	featureResponses(api, &op, motorwayNotFoundDoc)
+	huma.Register(api, op, func(ctx context.Context, in *MotorwaySpeedInput) (*MotorwaySpeedOutput, error) {
+		if err := s.featuresOff(ctx); err != nil {
+			return nil, err
+		}
+		q := roads.SpeedAlongQuery{Road: in.road, Limit: in.Limit}
+		if q.Limit == 0 {
+			q.Limit = roads.SpeedAlongMax
+		}
+		a, err := s.features.SpeedAlong(ctx, principalFrom(ctx).Key, q)
+		if err != nil {
+			return nil, s.featureProblem(ctx, err)
+		}
+		data := MotorwaySpeedData{Road: a.Road, Official: placedCameras(a.Official), OfficialTotal: a.OfficialTotal, OSM: placedCameras(a.OSM), OSMTotal: a.OSMTotal}
+		m := s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail)
+		// The § 23 Abs. 1c StVO notice is a condition of every answer.
+		m.Notes.Condition = append(m.Notes.Condition, a.Notice)
+		return &MotorwaySpeedOutput{CacheControl: noStore, Body: MotorwaySpeedEnvelope{Data: data,
+			Meta:  PagedMeta{DataMeta: m, Page: Page{Limit: q.Limit, HasMore: a.OfficialTotal > len(a.Official) || a.OSMTotal > len(a.OSM)}},
+			Links: s.selfLink(ctx)}}, nil
+	})
+}

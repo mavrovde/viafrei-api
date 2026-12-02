@@ -6,7 +6,9 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+	"github.com/mavrovde/viafrei-api/internal/domain/weather"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
 )
 
@@ -61,4 +63,41 @@ func TestTheWeatherCardStatesEachWarningWithItsStretch(t *testing.T) {
 	}
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), &fakeFeatures{err: roads.ErrUnknownRoad}, nil), http.MethodGet, "/v1/motorways/A999/weather", bearer), 404, "not-found")
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/motorways/B8/weather", bearer), 400, "invalid-parameter")
+}
+
+func TestTheRoadWeatherCardStatesEachStationWithItsJunctionAndHours(t *testing.T) {
+	ran, cls, air, rain := time.Date(2026, 3, 30, 9, 0, 0, 0, time.UTC), 4, -1.5, 0.2
+	j := roads.Junction{ID: "58:1:1", Name: "Köln-Ost", Kind: "junction", Lat: 50.9, Lon: 7.0}
+	f := &fakeFeatures{mwRoad: features.MotorwayRoadWeatherAnswer{Road: "A3", RoadWeather: roads.RoadWeather{RunAt: &ran, Stale: true,
+		Stations: []roads.PlacedStation{{Junction: &j, RoadStation: weather.RoadStation{ID: "S1", Name: "Probebrücke", Family: "rw", ForecastFamily: "rw_f",
+			Location: geo.Point{Lat: 50.91, Lon: 7.01}, DistanceM: 40,
+			Hours: []weather.RoadHour{{ValidAt: ran.Add(2 * time.Hour), RunAt: ran, Class: &cls, AirTempC: &air, RainMm: &rain}}}}}}}}
+	h := featureHandler(t, config.Defaults(), f, nil)
+	w := do(t, h, http.MethodGet, "/v1/motorways/a3/road-weather", bearer)
+	if w.Code != http.StatusOK || f.gotMotorway != "A3" {
+		t.Fatalf("status %d, asked %q: %s", w.Code, f.gotMotorway, w.Body)
+	}
+	data := decode(t, w)["data"].(map[string]any)
+	st := data["stations"].([]any)[0].(map[string]any)
+	hour := st["hours"].([]any)[0].(map[string]any)
+	if data["road"] != "A3" || data["stale"] != true || data["runAt"] != "2026-03-30T09:00:00Z" || st["id"] != "S1" || st["junction"].(map[string]any)["name"] != "Köln-Ost" ||
+		st["distanceM"] != 40.0 || st["sourceFamily"] != "rw" || hour["roadCondition"] != 4.0 || hour["airTempC"] != -1.5 || hour["rainMm"] != 0.2 ||
+		hour["validAtLocal"] != "2026-03-30T13:00:00+02:00" {
+		t.Errorf("answer %v", data)
+	}
+	if v, ok := hour["snowMm"]; !ok || v != nil {
+		t.Errorf("no snow: %v", hour)
+	}
+	f.mwRoad.Stations[0].Junction = nil
+	st = decode(t, do(t, h, http.MethodGet, "/v1/motorways/A3/road-weather", bearer))["data"].(map[string]any)["stations"].([]any)[0].(map[string]any)
+	if v, ok := st["junction"]; !ok || v != nil {
+		t.Errorf("no junction: %v", st)
+	}
+	f.mwRoad = features.MotorwayRoadWeatherAnswer{Road: "A3", RoadWeather: roads.RoadWeather{Stations: []roads.PlacedStation{}}}
+	data = decode(t, do(t, h, http.MethodGet, "/v1/motorways/A3/road-weather", bearer))["data"].(map[string]any)
+	if v, ok := data["runAt"]; !ok || v != nil || len(data["stations"].([]any)) != 0 {
+		t.Errorf("empty: %v", data)
+	}
+	assertProblem(t, do(t, featureHandler(t, config.Defaults(), &fakeFeatures{err: roads.ErrUnknownRoad}, nil), http.MethodGet, "/v1/motorways/A999/road-weather", bearer), 404, "not-found")
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/motorways/B8/road-weather", bearer), 400, "invalid-parameter")
 }

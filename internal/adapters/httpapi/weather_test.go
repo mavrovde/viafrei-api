@@ -279,6 +279,11 @@ func (f *fakeFeatures) Motorways(_ context.Context, _ access.Record, q roads.Cat
 	return f.motorways, f.err
 }
 
+func (f *fakeFeatures) MotorwayRoadWeather(_ context.Context, _ access.Record, road string) (features.MotorwayRoadWeatherAnswer, error) {
+	f.gotMotorway = road
+	return f.mwRoad, f.err
+}
+
 func (f *fakeFeatures) MotorwayWeather(_ context.Context, _ access.Record, road string) (features.MotorwayWeatherAnswer, error) {
 	f.gotMotorway = road
 	return f.mwWeather, f.err

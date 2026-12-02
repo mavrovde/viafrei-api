@@ -54,3 +54,4 @@ getStationPage	composed
 resolvePlace	composed
 getMotorwayTimeline	near
 listMotorwayWeatherWarnings	along
+listMotorwayRoadWeather	along

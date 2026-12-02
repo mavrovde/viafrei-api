@@ -95,3 +95,78 @@ func TestTheWeatherCardReadsTheWarningsOnTheRoad(t *testing.T) {
 		t.Errorf("another road %+v %v", r, err)
 	}
 }
+
+// roadWeatherAt is the instant TestTheRoadWeatherReadsTheStationsAlongTheRoad reads at.
+var roadWeatherAt = time.Date(2103, 1, 1, 0, 0, 0, 0, time.UTC)
+
+// roadStation plants an open road-weather station id of family at lon, lat.
+func roadStation(id, family string, lon, lat float64, closed bool) string {
+	c := "null"
+	if closed {
+		c = "now()"
+	}
+	return fmt.Sprintf(`insert into public.road_weather_stations (station_id, raw, source_id, name, segment_type, geom, position_source, inactive, source_feed, closed_at)
+	 values ('%[1]s', '{}', 'dwd_road', 'Station %[1]s', 2, st_setsrid(st_makepoint(%[3]g, %[4]g), 4326)::geography, 'swsKatalog', false, '%[2]s', %[5]s)`, id, family, lon, lat, c)
+}
+
+// roadWeatherSeed are the stations, hours and the forecast's check
+// TestTheRoadWeatherReadsTheStationsAlongTheRoad plants, read at roadWeatherAt.
+var roadWeatherSeed = []string{exitsSeed[0],
+	roadStation("rw1", "dwd_road_catalogue", 7.70, 47.505, false),
+	roadStation("rw2", "dwd_road_catalogue", 7.80, 47.5, false),
+	roadStation("rw3", "dwd_road_catalogue", 7.70, 47.52, false),
+	roadStation("rw4", "dwd_road_catalogue", 7.90, 47.5, true),
+	roadStation("rw5", "other_catalogue", 8.00, 47.5, false),
+	roadStation("rw6", "dwd_road_catalogue", 8.10, 47.5, false),
+	`insert into public.road_weather_forecast (station_id, valid_at, run_at, source_id, rc, ts, tl, rrl1c, rrs1c, source_run_id)
+	 select s, '2103-01-01T00:00:00Z'::timestamptz + make_interval(hours => h), '2103-01-01T00:00:00Z'::timestamptz - interval '1 hour', 'dwd_road', 4, -0.5, -1.5, 0.2, null, 1
+	   from unnest(array['rw1','rw2','rw3','rw4','rw5']) s, generate_series(-3, 30) h`,
+	`insert into public.road_weather_forecast (station_id, valid_at, run_at, source_id, rc, ts, source_run_id)
+	 values ('rw6', '2103-01-01T00:00:00Z'::timestamptz - interval '3 hours', '2103-01-01T00:00:00Z'::timestamptz - interval '4 hours', 'dwd_road', 1, 0, 1)`,
+	`insert into public.feed_catalog (feed_key, provider, display_name, licence_id, cadence_s)
+	 select 'dwd_road_forecast', 'p', 'dwd_road_forecast', (select licence_id from public.feed_catalog limit 1), 300
+	 on conflict (feed_key) do update set cadence_s = 300, closed_at = null`,
+	`insert into control.feed_state (ledger, key, last_success_at, last_changed_at, updated_at) values ('feed', 'dwd_road_forecast', '2103-01-01T00:00:00Z'::timestamptz - interval '10 minutes', now(), now())
+	 on conflict (ledger, key) do update set last_success_at = excluded.last_success_at`,
+}
+
+// TestTheRoadWeatherReadsTheStationsAlongTheRoad: the open stations of the
+// families within 1 km of a point of the road, each at its distance to the
+// nearest, with their hours from an hour before to 24 hours after, by
+// station then hour, with air, rain and snow; a station farther, closed,
+// of another family or with no hour in the window is not; the road's
+// junctions come with them. Nothing is read while the forecast's last
+// check is older than three of its cadences, or its family is not read.
+func TestTheRoadWeatherReadsTheStationsAlongTheRoad(t *testing.T) {
+	st, _ := private(t, roadWeatherSeed...)
+	fams := []string{"dwd_road_catalogue", "dwd_road_forecast"}
+	from, until := roadWeatherAt.Add(-time.Hour), roadWeatherAt.Add(24*time.Hour)
+	r, err := st.MotorwayRoadWeather(bounded(t), "A98", fams, roadWeatherAt, from, until)
+	if err != nil || len(r.Stations) != 2 {
+		t.Fatalf("%+v %v", r.Stations, err)
+	}
+	a, b := r.Stations[0], r.Stations[1]
+	if a.ID != "rw1" || a.DistanceM < 500 || a.DistanceM > 600 || a.Family != "dwd_road_catalogue" || a.ForecastFamily != "dwd_road_forecast" ||
+		b.ID != "rw2" || b.DistanceM != 0 || a.Location.Lon != 7.70 {
+		t.Errorf("stations %+v", r.Stations)
+	}
+	h := a.Hours
+	if len(h) != 26 || !h[0].ValidAt.Equal(from) || !h[25].ValidAt.Equal(until) || !h[0].RunAt.Equal(roadWeatherAt.Add(-time.Hour)) ||
+		h[0].Class == nil || *h[0].Class != 4 || h[0].AirTempC == nil || *h[0].AirTempC != -1.5 || h[0].RainMm == nil || *h[0].RainMm != 0.2 || h[0].SnowMm != nil {
+		t.Errorf("hours %d %+v", len(h), h[0])
+	}
+	if len(r.Exits) < 6 || r.Exits[0].ID != "58:1:980001" {
+		t.Errorf("exits %+v", r.Exits)
+	}
+	// The forecast unchecked past three of its five-minute cadences.
+	later := roadWeatherAt.Add(5*time.Minute + time.Second)
+	if r, err := st.MotorwayRoadWeather(bounded(t), "A98", fams, later, from, until); err != nil || len(r.Stations) != 0 || r.Exits != nil {
+		t.Errorf("unchecked %+v %v", r, err)
+	}
+	if r, err := st.MotorwayRoadWeather(bounded(t), "A98", fams[:1], roadWeatherAt, from, until); err != nil || len(r.Stations) != 0 || r.Stations == nil {
+		t.Errorf("no forecast family %+v %v", r, err)
+	}
+	if r, err := st.MotorwayRoadWeather(bounded(t), "A97", fams, roadWeatherAt, from, until); err != nil || len(r.Stations) != 0 {
+		t.Errorf("another road %+v %v", r, err)
+	}
+}

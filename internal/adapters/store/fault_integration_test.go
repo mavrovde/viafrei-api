@@ -319,6 +319,10 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 			_, err := s.MotorwayWarnings(ctx, "A101", every, at, at.Add(12*time.Hour), 20)
 			return err
 		},
+		"Motorway road weather": func(ctx context.Context, s *store.Store) error {
+			_, err := s.MotorwayRoadWeather(ctx, "A101", every, now, now.Add(-time.Hour), now.Add(24*time.Hour))
+			return err
+		},
 		"Motorway timeline": func(ctx context.Context, s *store.Store) error {
 			_, err := s.Timeline(ctx, "A1", now.Add(-24*time.Hour), now)
 			return err

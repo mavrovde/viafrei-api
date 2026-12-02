@@ -22,6 +22,11 @@ var nowSources = []struct {
 	{"tripupdates", "transit", "CC BY-SA 4.0", []string{"consumer", "non_commercial"}, 60},
 	// The police traffic messages relayed nationwide.
 	{"nms_events", "roads", "dl-de/zero-2-0", []string{"consumer", "non_commercial", "commercial"}, 300},
+	// The road-weather stations and their forecast (roadWeatherRows), not
+	// read by Germany now, registered here with the others the platform's
+	// register lacks.
+	{"dwd_road_catalogue", "weather", "CC BY 4.0", []string{"consumer", "non_commercial", "commercial"}, 86400},
+	{"dwd_road_forecast", "weather", "CC BY 4.0", []string{"consumer", "non_commercial", "commercial"}, 900},
 }
 
 // nowLicences are the licences of nowSources the set's families do not

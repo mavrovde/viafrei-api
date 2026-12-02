@@ -161,6 +161,8 @@ type Settings struct {
 	// MotorwayLookAhead is how far ahead a motorway's weather card lists
 	// the warnings starting later (weather.motorway_lookahead).
 	MotorwayLookAhead time.Duration
+	// MotorwayRuns are the run ages a motorway's road weather judges.
+	MotorwayRuns roads.RoadWeatherRuns
 	// Road is the reach of the road-surface forecast of a weather answer
 	// (weather.road_*).
 	Road RoadReach

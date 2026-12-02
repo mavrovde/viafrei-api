@@ -28,6 +28,13 @@ type motorwaysFake struct {
 	gotNow      time.Time
 	gotLimit    int
 	warningsHit int
+	roadWeather roads.RoadWeatherRead
+	gotRWFrom   time.Time
+}
+
+func (m *motorwaysFake) MotorwayRoadWeather(_ context.Context, road string, fams []string, at, from, until time.Time) (roads.RoadWeatherRead, error) {
+	m.gotRoad, m.gotFams, m.gotNow, m.gotRWFrom, m.gotUntil = road, fams, at, from, until
+	return m.roadWeather, m.err
 }
 
 func (m *motorwaysFake) MotorwayWarnings(_ context.Context, road string, fams []string, at, until time.Time, limit int) (roads.RoadWarnings, error) {
@@ -49,6 +56,8 @@ var motorwayRegister = []access.Terms{
 	{Family: features.CorridorFamily, Domain: "roads", UseClasses: all, Version: "v1"},
 	{Family: "w1", Domain: "weather", UseClasses: all, Version: "v1"},
 	{Family: "w_en", Domain: "weather", UseClasses: all, Version: "v1"},
+	{Family: "rw", Domain: "weather", UseClasses: all, Version: "v1"},
+	{Family: "rw_f", Domain: "weather", UseClasses: all, Version: "v1"},
 }
 
 func motorwayViews(r *roadFake, m *motorwaysFake) *features.Service {
@@ -56,7 +65,8 @@ func motorwayViews(r *roadFake, m *motorwaysFake) *features.Service {
 		r.fake = &fake{}
 	}
 	r.reg = motorwayRegister
-	return features.New(features.Repositories{Register: r, Roads: r, Motorways: m}, features.Settings{Language: "en", MotorwayLookAhead: 12 * time.Hour}, func() time.Time { return now })
+	return features.New(features.Repositories{Register: r, Roads: r, Motorways: m}, features.Settings{Language: "en", MotorwayLookAhead: 12 * time.Hour,
+		Road: features.RoadReach{Current: time.Hour, LookAhead: 24 * time.Hour}, MotorwayRuns: roads.RoadWeatherRuns{Stale: 4 * time.Hour, Unavailable: 24 * time.Hour}}, func() time.Time { return now })
 }
 
 func TestTheTimelineReadsTodaysLedgerOfTheRoadOperator(t *testing.T) {
@@ -139,4 +149,47 @@ func famNames(fs []provenance.Family) []string {
 	}
 	slices.Sort(out)
 	return out
+}
+
+// rwOn is a road-weather station of the families rw and rw_f at lat on
+// lon 8, distance m, with an hour an hour from now of a run an hour ago.
+func rwOn(id string, lat float64, m int) weather.RoadStation {
+	return weather.RoadStation{ID: id, Name: id, Family: "rw", ForecastFamily: "rw_f", Location: geo.Point{Lat: lat, Lon: 8.0}, DistanceM: m,
+		Hours: []weather.RoadHour{{ValidAt: now.Add(time.Hour), RunAt: now.Add(-time.Hour)}}}
+}
+
+func TestTheRoadWeatherCardListsTheStationsAlongTheRoadByJunction(t *testing.T) {
+	r, m := &roadFake{road: roads.Road{Ref: "A3"}}, &motorwaysFake{}
+	s := motorwayViews(r, m)
+	ctx := context.Background()
+	m.roadWeather = roads.RoadWeatherRead{Exits: exitsOf3(), Stations: []weather.RoadStation{rwOn("s1", 50.2, 10), rwOn("s2", 50.0, 20)}}
+	k := key("commercial", []access.Scope{"weather", "roads"}, "rw", "rw_f", "w1", features.CorridorFamily)
+	a, err := s.MotorwayRoadWeather(ctx, k, "a3")
+	if err != nil || m.gotRoad != "A3" || !m.gotNow.Equal(now) || !m.gotRWFrom.Equal(now.Add(-time.Hour)) || !m.gotUntil.Equal(now.Add(24*time.Hour)) ||
+		!slices.Equal(m.gotFams, []string{"rw", "rw_f", "w1"}) {
+		t.Fatalf("asked %+v: %v", m, err)
+	}
+	if a.Road != "A3" || len(a.Stations) != 2 || a.Stations[0].ID != "s2" || a.Stations[0].Junction.ID != "j1" || a.RunAt == nil ||
+		!slices.Equal(famNames(a.Meta.Families), []string{features.CorridorFamily, "rw", "rw_f"}) {
+		t.Fatalf("answer %+v, families %v", a, famNames(a.Meta.Families))
+	}
+	// a key that may not read the junctions' register places none, and credits none
+	a, err = s.MotorwayRoadWeather(ctx, key("commercial", []access.Scope{"weather"}, "rw", "rw_f"), "A3")
+	if err != nil || len(a.Stations) != 2 || a.Stations[0].Junction != nil || slices.Contains(famNames(a.Meta.Families), features.CorridorFamily) {
+		t.Fatalf("no register: %+v %v", a, err)
+	}
+	// nothing along the road: nothing credited, as the page states nothing
+	m.roadWeather = roads.RoadWeatherRead{}
+	a, err = s.MotorwayRoadWeather(ctx, k, "A3")
+	if err != nil || len(a.Stations) != 0 || len(a.Meta.Families) != 0 {
+		t.Fatalf("quiet: %+v %v", famNames(a.Meta.Families), err)
+	}
+	m.err = errStore
+	if _, err = s.MotorwayRoadWeather(ctx, k, "A3"); !errors.Is(err, errStore) {
+		t.Fatalf("store: %v", err)
+	}
+	m.err, r.roadErr = nil, roads.ErrUnknownRoad
+	if _, err = s.MotorwayRoadWeather(ctx, k, "A999"); !errors.Is(err, roads.ErrUnknownRoad) {
+		t.Fatalf("unknown road: %v", err)
+	}
 }

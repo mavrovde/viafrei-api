@@ -161,3 +161,81 @@ func registerMotorwayWeather(api huma.API, s *server, op huma.Operation) {
 func motorwayJunction(j roads.Junction) MotorwayJunction {
 	return MotorwayJunction{ID: j.ID, Number: j.Number, Name: j.Name, Kind: j.Kind, State: j.State, Lat: j.Lat, Lon: j.Lon}
 }
+
+// -------------------------------------------------------------- road weather
+
+// MotorwayRoadHour is one forecast hour of a road-weather station along a
+// motorway.
+type MotorwayRoadHour struct {
+	RoadForecastHour
+	AirTempC *float64 `json:"airTempC" nullable:"true" doc:"The forecast air temperature in degrees Celsius, as issued; null when not given."`
+	RainMm   *float64 `json:"rainMm" nullable:"true" doc:"The forecast liquid precipitation of the hour in kg/m² (millimetres), as issued; null when not given."`
+	SnowMm   *float64 `json:"snowMm" nullable:"true" doc:"The forecast snow of the hour in kg/m² (millimetres of water), as issued; null when not given."`
+}
+
+// MotorwayRoadStation is a road-weather station along a motorway.
+type MotorwayRoadStation struct {
+	ID             string             `json:"id" doc:"The issuer's station id."`
+	Name           string             `json:"name" doc:"The issuer's station name."`
+	SegmentType    *int               `json:"segmentType" nullable:"true" doc:"The issuer's road segment type of the station, as issued; null when not given."`
+	PositionSource *string            `json:"positionSource" nullable:"true" doc:"How the issuer took the station's position, as issued; null when not given."`
+	Location       Position           `json:"location"`
+	DistanceM      int                `json:"distanceM" doc:"Distance from the nearest point of the road's location codes in metres, rounded."`
+	Junction       *MotorwayJunction  `json:"junction" doc:"The junction nearest the station within 15 km, where the platform's page places it; null when none is, or the key may not read the junctions' register."`
+	Hours          []MotorwayRoadHour `json:"hours" doc:"The forecast hours from an hour before the answer to 24 hours after, earliest first. The first whose validAt is not before the answer's minute is the current one; one is always listed."`
+	SourceFamily   string             `json:"sourceFamily" doc:"The source family of the station; its attribution is in meta.attribution."`
+	ForecastFamily string             `json:"forecastFamily" doc:"The source family of the forecast hours; its attribution is in meta.attribution."`
+}
+
+// MotorwayRoadWeatherData is the answer of listMotorwayRoadWeather.
+type MotorwayRoadWeatherData struct {
+	Road     string                `json:"road" doc:"The motorway without spaces."`
+	RunAt    *time.Time            `json:"runAt" format:"date-time" doc:"When the newest forecast run read was made (UTC); null when no station is listed."`
+	Stale    bool                  `json:"stale" doc:"True when that run is older than 4 hours: the platform's page shows it marked not current."`
+	Stations []MotorwayRoadStation `json:"stations" doc:"In the road's junction order, one placed at no junction last, then by name in German order; at most 12."`
+}
+
+// MotorwayRoadWeatherEnvelope is the enveloped answer of listMotorwayRoadWeather.
+type MotorwayRoadWeatherEnvelope struct {
+	Data  MotorwayRoadWeatherData `json:"data"`
+	Meta  DataMeta                `json:"meta"`
+	Links Links                   `json:"links"`
+}
+
+// MotorwayRoadWeatherOutput is the response of listMotorwayRoadWeather.
+type MotorwayRoadWeatherOutput struct {
+	CacheControl string `header:"Cache-Control"`
+	Body         MotorwayRoadWeatherEnvelope
+}
+
+func registerMotorwayRoadWeather(api huma.API, s *server, op huma.Operation) {
+	op.Summary = "The road-surface forecast along a motorway"
+	op.Description = "The road-surface forecast at the road-weather stations along one motorway, as the platform's motorway page lists its road weather: the open stations within 1 km of a point of the road's location codes (the 60 lowest station ids), of those the 12 nearest the road, and of those the ones with a forecast hour not over, each with its hours. Nothing is listed when the newest run read is older than a day, or the forecast has not been checked within three of its cadences. An empty list credits no family, as the page states nothing. Needs the scope weather."
+	featureResponses(api, &op, motorwayNotFoundDoc)
+	huma.Register(api, op, func(ctx context.Context, in *MotorwayRoadInput) (*MotorwayRoadWeatherOutput, error) {
+		if err := s.featuresOff(ctx); err != nil {
+			return nil, err
+		}
+		a, err := s.features.MotorwayRoadWeather(ctx, principalFrom(ctx).Key, in.road)
+		if err != nil {
+			return nil, s.featureProblem(ctx, err)
+		}
+		out := make([]MotorwayRoadStation, len(a.Stations))
+		for i, st := range a.Stations {
+			hs := make([]MotorwayRoadHour, len(st.Hours))
+			for j, h := range st.Hours {
+				hs[j] = MotorwayRoadHour{RoadForecastHour: RoadForecastHour{ValidAt: h.ValidAt, ValidAtLocal: local(h.ValidAt), RunAt: h.RunAt,
+					RoadCondition: h.Class, SurfaceTempC: h.SurfaceTempC}, AirTempC: h.AirTempC, RainMm: h.RainMm, SnowMm: h.SnowMm}
+			}
+			out[i] = MotorwayRoadStation{ID: st.ID, Name: st.Name, SegmentType: st.Segment, PositionSource: st.PositionSource,
+				Location: position(st.Location), DistanceM: st.DistanceM, Hours: hs, SourceFamily: st.Family, ForecastFamily: st.ForecastFamily}
+			if st.Junction != nil {
+				j := motorwayJunction(*st.Junction)
+				out[i].Junction = &j
+			}
+		}
+		return &MotorwayRoadWeatherOutput{CacheControl: noStore, Body: MotorwayRoadWeatherEnvelope{
+			Data: MotorwayRoadWeatherData{Road: a.Road, RunAt: a.RunAt, Stale: a.Stale, Stations: out},
+			Meta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Links: s.selfLink(ctx)}}, nil
+	})
+}

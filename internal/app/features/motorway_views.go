@@ -20,6 +20,7 @@ type Motorways interface {
 	// force at now or starting by until, worst first, then the earliest
 	// start, then id, at most limit, each with the road's points its area
 	// holds, and the road's junctions in number order.
+	MotorwayRoadWeather(ctx context.Context, road string, families []string, now, from, until time.Time) (roads.RoadWeatherRead, error)
 	MotorwayWarnings(ctx context.Context, road string, families []string, now, until time.Time, limit int) (roads.RoadWarnings, error)
 }
 
@@ -102,4 +103,49 @@ func (s *Service) MotorwayWeather(ctx context.Context, key access.Record, road s
 		return placed, contributed, nil
 	})
 	return MotorwayWeatherAnswer{Road: r.Ref, Warnings: v, Meta: meta}, err
+}
+
+// MotorwayRoadWeatherAnswer is the road-weather card of a motorway.
+type MotorwayRoadWeatherAnswer struct {
+	Road string
+	roads.RoadWeather
+	Meta Answer[struct{}]
+}
+
+// MotorwayRoadWeather answers "how is the road surface along this motorway"
+// for key, as the platform's motorway page lists its road weather: the
+// stations along the road with a forecast hour not over, nearest junction
+// order, each with its hours from the reach's Current before now to its
+// LookAhead after. Credited are the families of the stations and hours
+// listed and, when one is placed at a junction, the junctions' register; an
+// empty card credits none, as the page states nothing.
+func (s *Service) MotorwayRoadWeather(ctx context.Context, key access.Record, road string) (MotorwayRoadWeatherAnswer, error) {
+	r, err := s.repos.Roads.Road(ctx, road)
+	if err != nil {
+		return MotorwayRoadWeatherAnswer{}, err
+	}
+	_, gate, err := s.gate(ctx, key)
+	if err != nil {
+		return MotorwayRoadWeatherAnswer{}, err
+	}
+	now := s.now()
+	v, meta, err := listedOwn(ctx, s, key, "weather", func(permitted []string) (roads.RoadWeather, []string, error) {
+		read, err := s.repos.Motorways.MotorwayRoadWeather(ctx, r.Ref, permitted, now, now.Add(-s.set.Road.Current), now.Add(s.set.Road.LookAhead))
+		if err != nil {
+			return roads.RoadWeather{}, nil, err
+		}
+		if !gate.Permits(CorridorFamily) {
+			read.Exits = nil
+		}
+		card := roads.RoadWeatherOf(read, now, s.set.MotorwayRuns, roads.RoadWeatherShown)
+		var contributed []string
+		for _, st := range card.Stations {
+			contributed = append(contributed, st.Family, st.ForecastFamily)
+			if st.Junction != nil && !slices.Contains(contributed, CorridorFamily) {
+				contributed = append(contributed, CorridorFamily)
+			}
+		}
+		return card, contributed, nil
+	})
+	return MotorwayRoadWeatherAnswer{Road: r.Ref, RoadWeather: v, Meta: meta}, err
 }

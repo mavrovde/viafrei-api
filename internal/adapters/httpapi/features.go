@@ -44,6 +44,7 @@ type Features interface {
 	Motorways(ctx context.Context, key access.Record, q roads.CatalogueQuery) (features.MotorwaysAnswer, error)
 	MotorwayTimeline(ctx context.Context, key access.Record, road string) (features.TimelineAnswer, error)
 	MotorwayWeather(ctx context.Context, key access.Record, road string) (features.MotorwayWeatherAnswer, error)
+	MotorwayRoadWeather(ctx context.Context, key access.Record, road string) (features.MotorwayRoadWeatherAnswer, error)
 	Sources(ctx context.Context, key access.Record, domain string) ([]provenance.Family, features.Answer[struct{}], error)
 	Stations(ctx context.Context, key access.Record, q transit.Query) (features.Answer[transit.Station], error)
 	Departures(ctx context.Context, key access.Record, q transit.DepartureQuery) (features.Board, error)
@@ -98,6 +99,7 @@ var nullableObjects = []struct{ schema, member string }{
 	{"BoardWindow", "choices"},
 	{"MotorwayWarning", "stretch"},
 	{"MotorwayWarning", "location"},
+	{"MotorwayRoadStation", "junction"},
 	{"NowArea", "seen"},
 	{"NowReport", "direction"},
 	{"NowReport", "location"},

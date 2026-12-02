@@ -1,0 +1,678 @@
+{
+  "title": "The road-surface forecast along a motorway, each station at its junction",
+  "request": "/v1/motorways/A101/road-weather",
+  "attribution": "Road-weather stations and their forecast hours come from the source families of the weather domain the key is entitled to; the junctions are named from the location-code list, credited when a station is placed at one. Every answer lists each source family that contributed in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+  "key": {
+    "useClass": "commercial",
+    "scopes": [
+      "weather"
+    ],
+    "sources": [
+      "dwd_road_catalogue",
+      "dwd_road_forecast",
+      "bast_lcl"
+    ]
+  },
+  "status": 200,
+  "response": {
+    "data": {
+      "road": "A101",
+      "runAt": "2026-03-29T23:00:00Z",
+      "stale": false,
+      "stations": [
+        {
+          "id": "EX1",
+          "name": "Glättemeldeanlage 1",
+          "segmentType": 2,
+          "positionSource": "swsKatalog",
+          "location": {
+            "lat": 50.842725,
+            "lon": 12.273215
+          },
+          "distanceM": 200,
+          "junction": {
+            "id": "58:1:1001",
+            "number": "1",
+            "name": "Sausneskamp",
+            "kind": "junction",
+            "state": null,
+            "lat": 50.840925,
+            "lon": 12.273215
+          },
+          "hours": [
+            {
+              "validAt": "2026-03-29T23:00:00Z",
+              "validAtLocal": "2026-03-30T01:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 1,
+              "surfaceTempC": 2,
+              "airTempC": 2.4,
+              "rainMm": 0,
+              "snowMm": 0
+            },
+            {
+              "validAt": "2026-03-30T00:00:00Z",
+              "validAtLocal": "2026-03-30T02:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 1,
+              "surfaceTempC": 1.5,
+              "airTempC": 2,
+              "rainMm": 0,
+              "snowMm": 0
+            },
+            {
+              "validAt": "2026-03-30T01:00:00Z",
+              "validAtLocal": "2026-03-30T03:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 1,
+              "surfaceTempC": 1,
+              "airTempC": 1.6,
+              "rainMm": 0,
+              "snowMm": 0
+            },
+            {
+              "validAt": "2026-03-30T02:00:00Z",
+              "validAtLocal": "2026-03-30T04:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 1,
+              "surfaceTempC": 0.5,
+              "airTempC": 1.2,
+              "rainMm": 0,
+              "snowMm": 0
+            },
+            {
+              "validAt": "2026-03-30T03:00:00Z",
+              "validAtLocal": "2026-03-30T05:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 1,
+              "surfaceTempC": 0,
+              "airTempC": 0.8,
+              "rainMm": 0,
+              "snowMm": 0
+            },
+            {
+              "validAt": "2026-03-30T04:00:00Z",
+              "validAtLocal": "2026-03-30T06:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 1,
+              "surfaceTempC": -0.5,
+              "airTempC": 0.4,
+              "rainMm": 0,
+              "snowMm": 0
+            },
+            {
+              "validAt": "2026-03-30T05:00:00Z",
+              "validAtLocal": "2026-03-30T07:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 1,
+              "surfaceTempC": -1,
+              "airTempC": 0,
+              "rainMm": 0,
+              "snowMm": 0
+            },
+            {
+              "validAt": "2026-03-30T06:00:00Z",
+              "validAtLocal": "2026-03-30T08:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 1,
+              "surfaceTempC": -1.5,
+              "airTempC": -0.4,
+              "rainMm": 0,
+              "snowMm": 0
+            },
+            {
+              "validAt": "2026-03-30T07:00:00Z",
+              "validAtLocal": "2026-03-30T09:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 1,
+              "surfaceTempC": -2,
+              "airTempC": -0.8,
+              "rainMm": 0,
+              "snowMm": 0
+            },
+            {
+              "validAt": "2026-03-30T08:00:00Z",
+              "validAtLocal": "2026-03-30T10:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 1,
+              "surfaceTempC": -2.5,
+              "airTempC": -1.2,
+              "rainMm": 0,
+              "snowMm": 0
+            },
+            {
+              "validAt": "2026-03-30T09:00:00Z",
+              "validAtLocal": "2026-03-30T11:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 1,
+              "surfaceTempC": -3,
+              "airTempC": -1.6,
+              "rainMm": 0,
+              "snowMm": 0
+            },
+            {
+              "validAt": "2026-03-30T10:00:00Z",
+              "validAtLocal": "2026-03-30T12:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 1,
+              "surfaceTempC": -3.5,
+              "airTempC": -2,
+              "rainMm": 0,
+              "snowMm": 0
+            },
+            {
+              "validAt": "2026-03-30T11:00:00Z",
+              "validAtLocal": "2026-03-30T13:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 1,
+              "surfaceTempC": -4,
+              "airTempC": -2.4,
+              "rainMm": 0,
+              "snowMm": 0
+            },
+            {
+              "validAt": "2026-03-30T12:00:00Z",
+              "validAtLocal": "2026-03-30T14:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 1,
+              "surfaceTempC": -4.5,
+              "airTempC": -2.8,
+              "rainMm": 0,
+              "snowMm": 0
+            },
+            {
+              "validAt": "2026-03-30T13:00:00Z",
+              "validAtLocal": "2026-03-30T15:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 1,
+              "surfaceTempC": -5,
+              "airTempC": -3.2,
+              "rainMm": 0,
+              "snowMm": 0
+            },
+            {
+              "validAt": "2026-03-30T14:00:00Z",
+              "validAtLocal": "2026-03-30T16:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 1,
+              "surfaceTempC": -5.5,
+              "airTempC": -3.6,
+              "rainMm": 0,
+              "snowMm": 0
+            },
+            {
+              "validAt": "2026-03-30T15:00:00Z",
+              "validAtLocal": "2026-03-30T17:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 1,
+              "surfaceTempC": -6,
+              "airTempC": -4,
+              "rainMm": 0,
+              "snowMm": 0
+            },
+            {
+              "validAt": "2026-03-30T16:00:00Z",
+              "validAtLocal": "2026-03-30T18:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 1,
+              "surfaceTempC": -6.5,
+              "airTempC": -4.4,
+              "rainMm": 0,
+              "snowMm": 0
+            },
+            {
+              "validAt": "2026-03-30T17:00:00Z",
+              "validAtLocal": "2026-03-30T19:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 1,
+              "surfaceTempC": -7,
+              "airTempC": -4.8,
+              "rainMm": 0,
+              "snowMm": 0
+            },
+            {
+              "validAt": "2026-03-30T18:00:00Z",
+              "validAtLocal": "2026-03-30T20:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 1,
+              "surfaceTempC": -7.5,
+              "airTempC": -5.2,
+              "rainMm": 0,
+              "snowMm": 0
+            },
+            {
+              "validAt": "2026-03-30T19:00:00Z",
+              "validAtLocal": "2026-03-30T21:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 1,
+              "surfaceTempC": -8,
+              "airTempC": -5.6,
+              "rainMm": 0,
+              "snowMm": 0
+            },
+            {
+              "validAt": "2026-03-30T20:00:00Z",
+              "validAtLocal": "2026-03-30T22:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 1,
+              "surfaceTempC": -8.5,
+              "airTempC": -6,
+              "rainMm": 0,
+              "snowMm": 0
+            },
+            {
+              "validAt": "2026-03-30T21:00:00Z",
+              "validAtLocal": "2026-03-30T23:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 1,
+              "surfaceTempC": -9,
+              "airTempC": -6.4,
+              "rainMm": 0,
+              "snowMm": 0
+            },
+            {
+              "validAt": "2026-03-30T22:00:00Z",
+              "validAtLocal": "2026-03-31T00:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 1,
+              "surfaceTempC": -9.5,
+              "airTempC": -6.8,
+              "rainMm": 0,
+              "snowMm": 0
+            },
+            {
+              "validAt": "2026-03-30T23:00:00Z",
+              "validAtLocal": "2026-03-31T01:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 1,
+              "surfaceTempC": -10,
+              "airTempC": -7.2,
+              "rainMm": 0,
+              "snowMm": 0
+            },
+            {
+              "validAt": "2026-03-31T00:00:00Z",
+              "validAtLocal": "2026-03-31T02:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 1,
+              "surfaceTempC": -10.5,
+              "airTempC": -7.6,
+              "rainMm": 0,
+              "snowMm": 0
+            }
+          ],
+          "sourceFamily": "dwd_road_catalogue",
+          "forecastFamily": "dwd_road_forecast"
+        },
+        {
+          "id": "EX2",
+          "name": "Glättemeldeanlage 2",
+          "segmentType": 2,
+          "positionSource": "swsKatalog",
+          "location": {
+            "lat": 51.705699,
+            "lon": 10.291756
+          },
+          "distanceM": 200,
+          "junction": {
+            "id": "58:1:1002",
+            "number": "2",
+            "name": "Scheirlauckingen",
+            "kind": "junction",
+            "state": null,
+            "lat": 51.703899,
+            "lon": 10.291756
+          },
+          "hours": [
+            {
+              "validAt": "2026-03-29T23:00:00Z",
+              "validAtLocal": "2026-03-30T01:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 1,
+              "surfaceTempC": 2,
+              "airTempC": 2.4,
+              "rainMm": 0,
+              "snowMm": 0
+            },
+            {
+              "validAt": "2026-03-30T00:00:00Z",
+              "validAtLocal": "2026-03-30T02:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 1,
+              "surfaceTempC": 1.5,
+              "airTempC": 2,
+              "rainMm": 0,
+              "snowMm": 0
+            },
+            {
+              "validAt": "2026-03-30T01:00:00Z",
+              "validAtLocal": "2026-03-30T03:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 1,
+              "surfaceTempC": 1,
+              "airTempC": 1.6,
+              "rainMm": 0,
+              "snowMm": 0
+            },
+            {
+              "validAt": "2026-03-30T02:00:00Z",
+              "validAtLocal": "2026-03-30T04:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 1,
+              "surfaceTempC": 0.5,
+              "airTempC": 1.2,
+              "rainMm": 0,
+              "snowMm": 0
+            },
+            {
+              "validAt": "2026-03-30T03:00:00Z",
+              "validAtLocal": "2026-03-30T05:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 4,
+              "surfaceTempC": 0,
+              "airTempC": 0.8,
+              "rainMm": 0,
+              "snowMm": 0.3
+            },
+            {
+              "validAt": "2026-03-30T04:00:00Z",
+              "validAtLocal": "2026-03-30T06:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 4,
+              "surfaceTempC": -0.5,
+              "airTempC": 0.4,
+              "rainMm": 0,
+              "snowMm": 0.3
+            },
+            {
+              "validAt": "2026-03-30T05:00:00Z",
+              "validAtLocal": "2026-03-30T07:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 4,
+              "surfaceTempC": -1,
+              "airTempC": 0,
+              "rainMm": 0,
+              "snowMm": 0.3
+            },
+            {
+              "validAt": "2026-03-30T06:00:00Z",
+              "validAtLocal": "2026-03-30T08:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 4,
+              "surfaceTempC": -1.5,
+              "airTempC": -0.4,
+              "rainMm": 0,
+              "snowMm": 0.3
+            },
+            {
+              "validAt": "2026-03-30T07:00:00Z",
+              "validAtLocal": "2026-03-30T09:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 4,
+              "surfaceTempC": -2,
+              "airTempC": -0.8,
+              "rainMm": 0,
+              "snowMm": 0.3
+            },
+            {
+              "validAt": "2026-03-30T08:00:00Z",
+              "validAtLocal": "2026-03-30T10:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 4,
+              "surfaceTempC": -2.5,
+              "airTempC": -1.2,
+              "rainMm": 0,
+              "snowMm": 0.3
+            },
+            {
+              "validAt": "2026-03-30T09:00:00Z",
+              "validAtLocal": "2026-03-30T11:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 4,
+              "surfaceTempC": -3,
+              "airTempC": -1.6,
+              "rainMm": 0,
+              "snowMm": 0.3
+            },
+            {
+              "validAt": "2026-03-30T10:00:00Z",
+              "validAtLocal": "2026-03-30T12:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 4,
+              "surfaceTempC": -3.5,
+              "airTempC": -2,
+              "rainMm": 0,
+              "snowMm": 0.3
+            },
+            {
+              "validAt": "2026-03-30T11:00:00Z",
+              "validAtLocal": "2026-03-30T13:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 4,
+              "surfaceTempC": -4,
+              "airTempC": -2.4,
+              "rainMm": 0,
+              "snowMm": 0.3
+            },
+            {
+              "validAt": "2026-03-30T12:00:00Z",
+              "validAtLocal": "2026-03-30T14:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 4,
+              "surfaceTempC": -4.5,
+              "airTempC": -2.8,
+              "rainMm": 0,
+              "snowMm": 0.3
+            },
+            {
+              "validAt": "2026-03-30T13:00:00Z",
+              "validAtLocal": "2026-03-30T15:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 4,
+              "surfaceTempC": -5,
+              "airTempC": -3.2,
+              "rainMm": 0,
+              "snowMm": 0.3
+            },
+            {
+              "validAt": "2026-03-30T14:00:00Z",
+              "validAtLocal": "2026-03-30T16:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 4,
+              "surfaceTempC": -5.5,
+              "airTempC": -3.6,
+              "rainMm": 0,
+              "snowMm": 0.3
+            },
+            {
+              "validAt": "2026-03-30T15:00:00Z",
+              "validAtLocal": "2026-03-30T17:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 4,
+              "surfaceTempC": -6,
+              "airTempC": -4,
+              "rainMm": 0,
+              "snowMm": 0.3
+            },
+            {
+              "validAt": "2026-03-30T16:00:00Z",
+              "validAtLocal": "2026-03-30T18:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 4,
+              "surfaceTempC": -6.5,
+              "airTempC": -4.4,
+              "rainMm": 0,
+              "snowMm": 0.3
+            },
+            {
+              "validAt": "2026-03-30T17:00:00Z",
+              "validAtLocal": "2026-03-30T19:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 4,
+              "surfaceTempC": -7,
+              "airTempC": -4.8,
+              "rainMm": 0,
+              "snowMm": 0.3
+            },
+            {
+              "validAt": "2026-03-30T18:00:00Z",
+              "validAtLocal": "2026-03-30T20:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 4,
+              "surfaceTempC": -7.5,
+              "airTempC": -5.2,
+              "rainMm": 0,
+              "snowMm": 0.3
+            },
+            {
+              "validAt": "2026-03-30T19:00:00Z",
+              "validAtLocal": "2026-03-30T21:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 4,
+              "surfaceTempC": -8,
+              "airTempC": -5.6,
+              "rainMm": 0,
+              "snowMm": 0.3
+            },
+            {
+              "validAt": "2026-03-30T20:00:00Z",
+              "validAtLocal": "2026-03-30T22:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 4,
+              "surfaceTempC": -8.5,
+              "airTempC": -6,
+              "rainMm": 0,
+              "snowMm": 0.3
+            },
+            {
+              "validAt": "2026-03-30T21:00:00Z",
+              "validAtLocal": "2026-03-30T23:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 4,
+              "surfaceTempC": -9,
+              "airTempC": -6.4,
+              "rainMm": 0,
+              "snowMm": 0.3
+            },
+            {
+              "validAt": "2026-03-30T22:00:00Z",
+              "validAtLocal": "2026-03-31T00:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 4,
+              "surfaceTempC": -9.5,
+              "airTempC": -6.8,
+              "rainMm": 0,
+              "snowMm": 0.3
+            },
+            {
+              "validAt": "2026-03-30T23:00:00Z",
+              "validAtLocal": "2026-03-31T01:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 4,
+              "surfaceTempC": -10,
+              "airTempC": -7.2,
+              "rainMm": 0,
+              "snowMm": 0.3
+            },
+            {
+              "validAt": "2026-03-31T00:00:00Z",
+              "validAtLocal": "2026-03-31T02:00:00+02:00",
+              "runAt": "2026-03-29T23:00:00Z",
+              "roadCondition": 4,
+              "surfaceTempC": -10.5,
+              "airTempC": -7.6,
+              "rainMm": 0,
+              "snowMm": 0.3
+            }
+          ],
+          "sourceFamily": "dwd_road_catalogue",
+          "forecastFamily": "dwd_road_forecast"
+        }
+      ]
+    },
+    "meta": {
+      "requestId": "example-request-0001",
+      "generatedAt": "2026-03-30T00:00:00Z",
+      "language": "en",
+      "asOf": "2026-03-29T23:59:00Z",
+      "freshness": [
+        {
+          "family": "bast_lcl",
+          "dataAsOf": null,
+          "ageS": null,
+          "staleAfterS": 9007199254740991,
+          "stale": false,
+          "lastCheckedAt": null
+        },
+        {
+          "family": "dwd_road_catalogue",
+          "dataAsOf": "2026-03-29T23:59:00Z",
+          "ageS": 60,
+          "staleAfterS": 259200,
+          "stale": false,
+          "lastCheckedAt": "2026-03-29T23:59:00Z"
+        },
+        {
+          "family": "dwd_road_forecast",
+          "dataAsOf": "2026-03-29T23:59:00Z",
+          "ageS": 60,
+          "staleAfterS": 2700,
+          "stale": false,
+          "lastCheckedAt": "2026-03-29T23:59:00Z"
+        }
+      ],
+      "attribution": [
+        {
+          "family": "bast_lcl",
+          "domain": "roads",
+          "publisher": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+          "text": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+          "licence": "CC BY 4.0",
+          "licenceUrl": "https://licences.example/cc-by-4-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+          "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+        },
+        {
+          "family": "dwd_road_catalogue",
+          "domain": "weather",
+          "publisher": "dwd_road_catalogue",
+          "text": "Synthetic data under the key dwd_road_catalogue, licence CC BY 4.0.",
+          "licence": "CC BY 4.0",
+          "licenceUrl": "https://licences.example/cc-by-4-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://dwd-road-catalogue.example/terms",
+          "sourceUrl": "https://dwd-road-catalogue.example/terms"
+        },
+        {
+          "family": "dwd_road_forecast",
+          "domain": "weather",
+          "publisher": "dwd_road_forecast",
+          "text": "Synthetic data under the key dwd_road_forecast, licence CC BY 4.0.",
+          "licence": "CC BY 4.0",
+          "licenceUrl": "https://licences.example/cc-by-4-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://dwd-road-forecast.example/terms",
+          "sourceUrl": "https://dwd-road-forecast.example/terms"
+        }
+      ],
+      "notes": {
+        "condition": [],
+        "purpose": []
+      },
+      "notesByFamily": {},
+      "warnings": [
+        {
+          "code": "partial",
+          "detail": "A source family that could answer was withheld under the key's licence terms."
+        }
+      ]
+    },
+    "links": {
+      "self": "https://api.viafrei.de/v1/motorways/A101/road-weather"
+    }
+  }
+}

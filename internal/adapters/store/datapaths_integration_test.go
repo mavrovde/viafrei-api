@@ -564,6 +564,9 @@ func TestArrivalsKeepOutWhatNoPassengerArrivesBy(t *testing.T) {
 		t.Error("a call whose drop off is refused is an arrival")
 	}
 	plant(fmt.Sprintf(`update public.stop_times set drop_off_type = (select drop_off_type from drop_off) where %s = %d`, call, order))
+	if _, ok := board(figured, true, arr); !ok {
+		t.Fatal("the restored call is no arrival")
+	}
 	plant(fmt.Sprintf(`update public.stop_times set deleted_at = now() where %s < %d`, call, order))
 	if _, ok := board(figured, true, arr); ok {
 		t.Error("a trip that starts at the station is an arrival")

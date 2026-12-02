@@ -320,7 +320,7 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 			return err
 		},
 		"Motorway road weather": func(ctx context.Context, s *store.Store) error {
-			_, err := s.MotorwayRoadWeather(ctx, "A101", every, now, now.Add(-time.Hour), now.Add(24*time.Hour))
+			_, err := s.MotorwayRoadWeather(ctx, "A101", every, now, now.Add(-time.Hour), now.Add(24*time.Hour), now.Add(-24*time.Hour))
 			return err
 		},
 		"Motorway timeline": func(ctx context.Context, s *store.Store) error {
@@ -504,7 +504,7 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 		f.armNamed("api_road_forecast_checked")
 		ctx, cancel := context.WithTimeout(context.Background(), testBound)
 		defer cancel()
-		_, err := st.MotorwayRoadWeather(ctx, "A101", every, now, now.Add(-time.Hour), now.Add(24*time.Hour))
+		_, err := st.MotorwayRoadWeather(ctx, "A101", every, now, now.Add(-time.Hour), now.Add(24*time.Hour), now.Add(-24*time.Hour))
 		fired := f.hasFired()
 		f.arm(0)
 		if !fired || err == nil {

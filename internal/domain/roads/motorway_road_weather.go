@@ -33,9 +33,10 @@ type RoadWeatherRuns struct {
 type RoadWeatherRead struct {
 	Stations []weather.RoadStation
 	Exits    []Junction
-	// Checked is whether the forecast is offered: its family read and its
-	// source checked within three of its cadences; true when a station is
-	// read, which is read only then.
+	// Checked is whether the forecast is offered: its family read, its
+	// source checked within three of its cadences, and the newest run of
+	// the stations along the road not past the unavailable age; true when a
+	// station is read, which is read only then.
 	Checked bool
 }
 

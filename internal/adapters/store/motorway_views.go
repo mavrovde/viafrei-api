@@ -156,21 +156,45 @@ where '`+roadForecastFamily+`' = any((select $1::text[])::text[])
 order by n.station_id, f.valid_at`, "text[]", "text", "float8", "int", "timestamptz", "timestamptz", "timestamptz")
 
 // roadForecastChecked is whether the road-weather forecast is offered at
-// $2: its family among the families $1 and its source checked within three
+// $2: its family among the families $1, its source checked within three
 // of its cadences (or paused after a check), the test api_motorway_road_weather
-// makes for every station; read when that statement lists none, so a road
-// with no station along it is told from a forecast not offered.
+// makes for every station, and the newest run of the stations that
+// statement takes along the road $3 ($4 metres, the $5 lowest ids) not
+// older than $6 (weather.motorway_run_unavailable before $2), the age past
+// which the card lists none; a road with no such station, or none with an
+// hour, is offered. Read when that statement lists none, so a road with no
+// station answering is told from a forecast not offered, also when the
+// stations' newest run holds no hour of the card's window.
+//
+//nolint:misspell // materialized is the SQL keyword
 var roadForecastChecked = named("api_road_forecast_checked", `
+with p as materialized (
+  select t.geom g
+  from tmc_locations t
+  where t.cid = 58 and t.tabcd = 1 and t.road_number = (select $3::text)
+), near as materialized (
+  select distinct s.station_id
+  from p
+  join road_weather_stations s on st_dwithin(s.geom, p.g, (select $4::float8))
+  where s.closed_at is null and not s.inactive
+    and s.source_feed = any((select $1::text[])::text[])
+  order by s.station_id
+  limit (select $5::int)
+)
 select '`+roadForecastFamily+`' = any((select $1::text[])::text[])
    and exists (select 1 from feed_checks k
                where k.feed_key = '`+roadForecastFamily+`'
                  and (k.checked_at > (select $2::timestamptz) - make_interval(secs => 3 * coalesce(k.cadence_s, 600))
-                      or (k.paused and k.checked_at is not null))) checked`, "text[]", "timestamptz")
+                      or (k.paused and k.checked_at is not null)))
+   and coalesce((select max(f.run_at) from near n join road_weather_forecast f on f.station_id = n.station_id) >= (select $6::timestamptz), true) checked`,
+	"text[]", "timestamptz", "text", "float8", "int", "timestamptz")
 
 // MotorwayRoadWeather reads at now, in one snapshot, the road-weather
 // stations of families along the road with their hours from from to until,
-// by station id, and, when one is read, the road's junctions.
-func (s *Store) MotorwayRoadWeather(ctx context.Context, road string, families []string, now, from, until time.Time) (roads.RoadWeatherRead, error) {
+// by station id, and, when one is read, the road's junctions; with none,
+// whether the forecast is offered, its newest run along the road not older
+// than oldest.
+func (s *Store) MotorwayRoadWeather(ctx context.Context, road string, families []string, now, from, until, oldest time.Time) (roads.RoadWeatherRead, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (roads.RoadWeatherRead, error) {
 		out := roads.RoadWeatherRead{Stations: []weather.RoadStation{}}
 		rows, _ := run(ctx, tx, motorwayRoadWeather, families, road, float64(roads.RoadWeatherRadiusM), roads.RoadWeatherStations, from, until, now)
@@ -197,7 +221,7 @@ func (s *Store) MotorwayRoadWeather(ctx context.Context, road string, families [
 			last.Hours = append(last.Hours, x.h)
 		}
 		if len(out.Stations) == 0 {
-			return out, runRow(ctx, tx, roadForecastChecked, families, now).Scan(&out.Checked)
+			return out, runRow(ctx, tx, roadForecastChecked, families, now, road, float64(roads.RoadWeatherRadiusM), roads.RoadWeatherStations, oldest).Scan(&out.Checked)
 		}
 		out.Checked = true
 		rows, _ = run(ctx, tx, motorwayExitsWarm, road)

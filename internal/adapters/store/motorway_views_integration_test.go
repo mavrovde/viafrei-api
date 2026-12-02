@@ -140,8 +140,8 @@ var roadWeatherSeed = []string{exitsSeed[0],
 func TestTheRoadWeatherReadsTheStationsAlongTheRoad(t *testing.T) {
 	st, _ := private(t, roadWeatherSeed...)
 	fams := []string{"dwd_road_catalogue", "dwd_road_forecast"}
-	from, until := roadWeatherAt.Add(-time.Hour), roadWeatherAt.Add(24*time.Hour)
-	r, err := st.MotorwayRoadWeather(bounded(t), "A98", fams, roadWeatherAt, from, until)
+	from, until, oldest := roadWeatherAt.Add(-time.Hour), roadWeatherAt.Add(24*time.Hour), roadWeatherAt.Add(-24*time.Hour)
+	r, err := st.MotorwayRoadWeather(bounded(t), "A98", fams, roadWeatherAt, from, until, oldest)
 	if err != nil || len(r.Stations) != 2 || !r.Checked {
 		t.Fatalf("%+v %v", r.Stations, err)
 	}
@@ -162,13 +162,23 @@ func TestTheRoadWeatherReadsTheStationsAlongTheRoad(t *testing.T) {
 	// offered, as with its family not read; a road with no station along
 	// it while the forecast is offered is told apart (Checked).
 	later := roadWeatherAt.Add(5*time.Minute + time.Second)
-	if r, err := st.MotorwayRoadWeather(bounded(t), "A98", fams, later, from, until); err != nil || len(r.Stations) != 0 || r.Exits != nil || r.Checked {
+	if r, err := st.MotorwayRoadWeather(bounded(t), "A98", fams, later, from, until, oldest); err != nil || len(r.Stations) != 0 || r.Exits != nil || r.Checked {
 		t.Errorf("unchecked %+v %v", r, err)
 	}
-	if r, err := st.MotorwayRoadWeather(bounded(t), "A98", fams[:1], roadWeatherAt, from, until); err != nil || len(r.Stations) != 0 || r.Stations == nil || r.Checked {
+	if r, err := st.MotorwayRoadWeather(bounded(t), "A98", fams[:1], roadWeatherAt, from, until, oldest); err != nil || len(r.Stations) != 0 || r.Stations == nil || r.Checked {
 		t.Errorf("no forecast family %+v %v", r, err)
 	}
-	if r, err := st.MotorwayRoadWeather(bounded(t), "A97", fams, roadWeatherAt, from, until); err != nil || len(r.Stations) != 0 || !r.Checked {
+	if r, err := st.MotorwayRoadWeather(bounded(t), "A97", fams, roadWeatherAt, from, until, oldest); err != nil || len(r.Stations) != 0 || !r.Checked {
 		t.Errorf("another road %+v %v", r, err)
+	}
+	// No hour in the window while the stations along the road hold a run
+	// (an hour before roadWeatherAt): offered while that run is not older
+	// than the oldest age, not offered once it is.
+	ahead, beyond := roadWeatherAt.Add(100*time.Hour), roadWeatherAt.Add(101*time.Hour)
+	if r, err := st.MotorwayRoadWeather(bounded(t), "A98", fams, roadWeatherAt, ahead, beyond, roadWeatherAt.Add(-time.Hour)); err != nil || len(r.Stations) != 0 || !r.Checked {
+		t.Errorf("a run at the oldest age %+v %v", r, err)
+	}
+	if r, err := st.MotorwayRoadWeather(bounded(t), "A98", fams, roadWeatherAt, ahead, beyond, roadWeatherAt.Add(-time.Hour+time.Second)); err != nil || len(r.Stations) != 0 || r.Checked {
+		t.Errorf("a run past the oldest age %+v %v", r, err)
 	}
 }

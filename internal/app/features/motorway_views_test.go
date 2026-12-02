@@ -31,12 +31,14 @@ type motorwaysFake struct {
 	warningsHit  int
 	roadWeather  roads.RoadWeatherRead
 	gotRWFrom    time.Time
+	gotOldest    time.Time
 	crossings    roads.CrossingsRead
 	gotWeather   []string
 	crossingsHit int
 }
 
-func (m *motorwaysFake) MotorwayRoadWeather(_ context.Context, road string, fams []string, at, from, until time.Time) (roads.RoadWeatherRead, error) {
+func (m *motorwaysFake) MotorwayRoadWeather(_ context.Context, road string, fams []string, at, from, until, oldest time.Time) (roads.RoadWeatherRead, error) {
+	m.gotOldest = oldest
 	m.gotRoad, m.gotFams, m.gotNow, m.gotRWFrom, m.gotUntil = road, fams, at, from, until
 	return m.roadWeather, m.err
 }
@@ -181,7 +183,7 @@ func TestTheRoadWeatherCardListsTheStationsAlongTheRoadByJunction(t *testing.T) 
 	m.roadWeather = roads.RoadWeatherRead{Exits: exitsOf3(), Stations: []weather.RoadStation{rwOn("s1", 50.2, 10), rwOn("s2", 50.0, 20)}}
 	k := key("commercial", []access.Scope{"weather", "roads"}, "rw", "rw_f", "w1", features.CorridorFamily)
 	a, err := s.MotorwayRoadWeather(ctx, k, "a3")
-	if err != nil || m.gotRoad != "A3" || !m.gotNow.Equal(now) || !m.gotRWFrom.Equal(now.Add(-time.Hour)) || !m.gotUntil.Equal(now.Add(24*time.Hour)) ||
+	if err != nil || m.gotRoad != "A3" || !m.gotNow.Equal(now) || !m.gotRWFrom.Equal(now.Add(-time.Hour)) || !m.gotUntil.Equal(now.Add(24*time.Hour)) || !m.gotOldest.Equal(now.Add(-24*time.Hour)) ||
 		!slices.Equal(m.gotFams, []string{"rw", "rw_f", "w1"}) {
 		t.Fatalf("asked %+v: %v", m, err)
 	}

@@ -21,7 +21,7 @@ type Motorways interface {
 	// force at now or starting by until, worst first, then the earliest
 	// start, then id, at most limit, each with the road's points its area
 	// holds, and the road's junctions in number order.
-	MotorwayRoadWeather(ctx context.Context, road string, families []string, now, from, until time.Time) (roads.RoadWeatherRead, error)
+	MotorwayRoadWeather(ctx context.Context, road string, families []string, now, from, until, oldest time.Time) (roads.RoadWeatherRead, error)
 	MotorwayWarnings(ctx context.Context, road string, families []string, now, until time.Time, limit int) (roads.RoadWarnings, error)
 	// MotorwayCrossings returns the road's crossings in road order and the
 	// lamp page of every other motorway's named point of them, of the
@@ -140,7 +140,7 @@ func (s *Service) MotorwayRoadWeather(ctx context.Context, key access.Record, ro
 	}
 	now := s.now()
 	v, meta, err := listedOwn(ctx, s, key, "weather", func(permitted []string) (roads.RoadWeather, []string, error) {
-		read, err := s.repos.Motorways.MotorwayRoadWeather(ctx, r.Ref, permitted, now, now.Add(-s.set.Road.Current), now.Add(s.set.Road.LookAhead))
+		read, err := s.repos.Motorways.MotorwayRoadWeather(ctx, r.Ref, permitted, now, now.Add(-s.set.Road.Current), now.Add(s.set.Road.LookAhead), now.Add(-s.set.MotorwayRuns.Unavailable))
 		if err != nil {
 			return roads.RoadWeather{}, nil, err
 		}

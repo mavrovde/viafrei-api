@@ -150,7 +150,9 @@ configuration error.
 A plan's `-scopes` are any of `places`, `roads`, `energy`, `parking`,
 `transit`, `accessibility`, `weather`, `rules` and `history` (the feature
 families), `site` (reserved for the site's page endpoints: a whole page's
-data and the page lists of its sitemaps; no operation requires it yet) and
+data and the page lists of its sitemaps: `GET /v1/germany/now` and
+`GET /v1/catalogue/{kind}` require it, a catalogue kind its own scope as
+well) and
 `ops` (the service's own operational figures: `GET /v1/ops/statements`,
 see [Per-statement plan statistics](performance.md#per-statement-plan-statistics)).
 `site` and `ops` grant no source family: what a key receives is always its

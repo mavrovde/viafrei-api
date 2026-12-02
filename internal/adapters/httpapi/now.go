@@ -244,6 +244,7 @@ func registerGermanyNow(api huma.API, s *server, op huma.Operation) {
 		for _, t := range a.Tiles {
 			seen := nowSeen(t.Seen, at)
 			cadence := int64(t.Cadence / time.Second)
+			nowCacheNotes(ctx, t, at)
 			switch t.Topic {
 			case now.Punctuality:
 				tile := &PunctualityTile{Outcome: string(t.Outcome), CadenceSeconds: cadence, Seen: seen, Sources: t.Sources, MissingSources: t.Missing}
@@ -271,12 +272,33 @@ func registerGermanyNow(api huma.API, s *server, op huma.Operation) {
 				data.Topics.Jams = tile
 			}
 		}
+		// The answer is kept no longer than its quickest tile asks again
+		// (nowCacheNotes), and not at all with a tile whose read failed.
 		return &GermanyNowOutput{CacheControl: noStore, Body: GermanyNowEnvelope{
 			Data:  data,
 			Meta:  s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail),
 			Links: s.selfLink(ctx),
 		}}, nil
 	})
+}
+
+// nowCacheNotes bounds the cached answer by tile t: it is served no longer
+// than the tile's cadence after at, the interval the site asks it again in,
+// and the tile's figure turns stale with the clock alone; a tile whose read
+// failed or missed its deadline leaves the answer unstored, as that may
+// pass.
+func nowCacheNotes(ctx context.Context, t features.NowTile, at time.Time) {
+	if t.Cadence > 0 {
+		noteBound(ctx, at.Add(t.Cadence))
+	}
+	if !t.Seen.At.IsZero() && t.Seen.StaleAfter > 0 {
+		if staleAt := t.Seen.At.Add(t.Seen.StaleAfter); staleAt.After(at) {
+			noteChangesAt(ctx, staleAt)
+		}
+	}
+	if t.Outcome == now.OutcomeUnavailable || t.Outcome == now.OutcomeTimeout {
+		noteDegraded(ctx)
+	}
 }
 
 // nowSeen is a figure's age at the answer's instant.

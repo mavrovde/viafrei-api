@@ -1,85 +1,34 @@
 {
-  "title": "The site's Land pages",
-  "request": "/v1/catalogue/states",
+  "title": "The site's place pages, the largest Gemeinden of the gazetteer",
+  "request": "/v1/catalogue/places?limit=3",
   "attribution": "Each entry is a page the key's families answer; every family the list is read from is listed in meta.attribution with its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
   "key": {
     "useClass": "consumer",
     "scopes": [
-      "roads"
+      "site",
+      "places"
     ],
     "sources": [
-      "roads_alpha"
+      "bkg_gvisys"
     ],
     "audience": "own"
   },
   "status": 200,
   "response": {
     "data": {
-      "kind": "states",
-      "total": 16,
+      "kind": "places",
+      "total": 10,
       "items": [
-        {
-          "slug": "schleswig-holstein",
-          "lastModified": null
-        },
-        {
-          "slug": "hamburg",
-          "lastModified": null
-        },
-        {
-          "slug": "niedersachsen",
-          "lastModified": null
-        },
-        {
-          "slug": "bremen",
-          "lastModified": null
-        },
-        {
-          "slug": "nordrhein-westfalen",
-          "lastModified": null
-        },
-        {
-          "slug": "hessen",
-          "lastModified": null
-        },
-        {
-          "slug": "rheinland-pfalz",
-          "lastModified": null
-        },
-        {
-          "slug": "baden-wuerttemberg",
-          "lastModified": null
-        },
-        {
-          "slug": "bayern",
-          "lastModified": null
-        },
-        {
-          "slug": "saarland",
-          "lastModified": null
-        },
         {
           "slug": "berlin",
           "lastModified": null
         },
         {
-          "slug": "brandenburg",
+          "slug": "dortmund",
           "lastModified": null
         },
         {
-          "slug": "mecklenburg-vorpommern",
-          "lastModified": null
-        },
-        {
-          "slug": "sachsen",
-          "lastModified": null
-        },
-        {
-          "slug": "sachsen-anhalt",
-          "lastModified": null
-        },
-        {
-          "slug": "thueringen",
+          "slug": "duesseldorf",
           "lastModified": null
         }
       ]
@@ -89,8 +38,30 @@
       "generatedAt": "2026-03-30T00:00:00Z",
       "language": "en",
       "asOf": null,
-      "freshness": [],
-      "attribution": [],
+      "freshness": [
+        {
+          "family": "bkg_gvisys",
+          "dataAsOf": null,
+          "ageS": null,
+          "staleAfterS": 9007199254740991,
+          "stale": false,
+          "lastCheckedAt": null
+        }
+      ],
+      "attribution": [
+        {
+          "family": "bkg_gvisys",
+          "domain": "places",
+          "publisher": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+          "text": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+          "licence": "dl-de/by-2-0",
+          "licenceUrl": "https://licences.example/dl-de-by-2-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+          "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+        }
+      ],
       "notes": {
         "condition": [],
         "purpose": []
@@ -102,13 +73,13 @@
         }
       ],
       "page": {
-        "limit": 1000,
-        "hasMore": false,
-        "nextCursor": null
+        "limit": 3,
+        "hasMore": true,
+        "nextCursor": "3"
       }
     },
     "links": {
-      "self": "https://api.viafrei.de/v1/catalogue/states"
+      "self": "https://api.viafrei.de/v1/catalogue/places"
     }
   }
 }

@@ -1,19 +1,23 @@
 {
-  "title": "Germany now: punctuality and the main stations",
-  "request": "/v1/germany/now",
+  "title": "Germany now: the main stations, the road reports and the jams",
+  "request": "/v1/germany/now?needs=station,reports,jams",
   "attribution": "Each tile is read from the families the key is entitled to and names the ones it credits in its sources, in the order the site shows their lines; every crediting family is listed in meta.attribution with its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. A family the key may not read is named in the tile's missingSources and in meta.warnings, never silently dropped.",
   "key": {
     "useClass": "consumer",
     "scopes": [
       "site",
       "transit",
-      "places"
+      "places",
+      "roads"
     ],
     "sources": [
       "delfi_static",
       "tripupdates",
       "db_stada",
-      "bkg_gvisys"
+      "bkg_gvisys",
+      "autobahn",
+      "nms_events",
+      "bast_lcl"
     ],
     "audience": "own"
   },
@@ -21,69 +25,325 @@
   "response": {
     "data": {
       "topics": {
-        "punctuality": {
-          "outcome": "withheld",
-          "cadenceSeconds": 60,
-          "seen": {
-            "at": null,
-            "ageS": null,
-            "staleAfterS": 900,
-            "stale": true
-          },
-          "sources": [],
-          "missingSources": [
-            "tripupdates"
-          ]
-        },
         "station": {
-          "outcome": "withheld",
+          "outcome": "ok",
           "cadenceSeconds": 60,
           "seen": {
-            "at": null,
-            "ageS": null,
+            "at": "2026-03-29T23:57:00Z",
+            "ageS": 180,
             "staleAfterS": 900,
-            "stale": true
+            "stale": false
           },
-          "sources": [],
-          "missingSources": [
-            "tripupdates"
-          ]
+          "sources": [
+            "tripupdates",
+            "delfi_static",
+            "db_stada"
+          ],
+          "missingSources": [],
+          "figures": {
+            "windowMinutes": 30,
+            "reporting": 1,
+            "stations": [
+              {
+                "dhid": "de:11000:900003201",
+                "name": "Berlin Hbf",
+                "observed": 3,
+                "late": 1,
+                "sharePct": 33,
+                "skipped": 1,
+                "typicalDelayMin": 2,
+                "untimed": 0,
+                "stopsKnown": 1,
+                "withheld": null,
+                "slug": "seed-eflplnoldhfj"
+              },
+              {
+                "dhid": "de:02000:10950",
+                "name": "Hamburg Hbf",
+                "observed": 0,
+                "late": 0,
+                "sharePct": 0,
+                "skipped": 0,
+                "typicalDelayMin": null,
+                "untimed": 0,
+                "stopsKnown": 0,
+                "withheld": null,
+                "slug": null
+              },
+              {
+                "dhid": "de:09162:100",
+                "name": "München Hbf",
+                "observed": 0,
+                "late": 0,
+                "sharePct": 0,
+                "skipped": 0,
+                "typicalDelayMin": null,
+                "untimed": 0,
+                "stopsKnown": 0,
+                "withheld": null,
+                "slug": null
+              },
+              {
+                "dhid": "de:05315:11201",
+                "name": "Köln Hbf",
+                "observed": 0,
+                "late": 0,
+                "sharePct": 0,
+                "skipped": 0,
+                "typicalDelayMin": null,
+                "untimed": 0,
+                "stopsKnown": 0,
+                "withheld": null,
+                "slug": null
+              },
+              {
+                "dhid": "de:06412:10",
+                "name": "Frankfurt (Main) Hbf",
+                "observed": 0,
+                "late": 0,
+                "sharePct": 0,
+                "skipped": 0,
+                "typicalDelayMin": null,
+                "untimed": 0,
+                "stopsKnown": 0,
+                "withheld": null,
+                "slug": null
+              },
+              {
+                "dhid": "de:08111:6115",
+                "name": "Stuttgart Hbf",
+                "observed": 0,
+                "late": 0,
+                "sharePct": 0,
+                "skipped": 0,
+                "typicalDelayMin": null,
+                "untimed": 0,
+                "stopsKnown": 0,
+                "withheld": null,
+                "slug": null
+              },
+              {
+                "dhid": "de:05111:18235",
+                "name": "Düsseldorf Hbf",
+                "observed": 0,
+                "late": 0,
+                "sharePct": 0,
+                "skipped": 0,
+                "typicalDelayMin": null,
+                "untimed": 0,
+                "stopsKnown": 0,
+                "withheld": null,
+                "slug": null
+              },
+              {
+                "dhid": "de:14713:8010205",
+                "name": "Leipzig Hbf",
+                "observed": 0,
+                "late": 0,
+                "sharePct": 0,
+                "skipped": 0,
+                "typicalDelayMin": null,
+                "untimed": 0,
+                "stopsKnown": 0,
+                "withheld": null,
+                "slug": null
+              }
+            ]
+          }
         },
         "reports": {
-          "outcome": "withheld",
+          "outcome": "ok",
           "cadenceSeconds": 60,
           "seen": {
-            "at": null,
-            "ageS": null,
+            "at": "2026-03-29T23:59:00Z",
+            "ageS": 60,
             "staleAfterS": 1800,
-            "stale": true
+            "stale": false
           },
-          "sources": [],
-          "missingSources": [
+          "sources": [
             "autobahn",
+            "bast_lcl"
+          ],
+          "missingSources": [
             "roadworks_bast",
             "ald_14d",
-            "nms_events",
-            "bab_messages",
-            "bast_lcl"
-          ]
+            "bab_messages"
+          ],
+          "figures": {
+            "items": [
+              {
+                "rank": 1,
+                "kind": "closure",
+                "what": null,
+                "whatVerbatim": "A10 | AS Falkensee - AS Berlin-Spandau",
+                "road": "A10",
+                "place": {
+                  "kind": "section",
+                  "text": "AS Falkensee - AS Berlin-Spandau",
+                  "name": null,
+                  "metres": null,
+                  "why": null,
+                  "exitSlugs": [
+                    "exit-27-falkensee",
+                    "exit-28-berlin-spandau"
+                  ]
+                },
+                "direction": {
+                  "from": "Dreieck Havelland",
+                  "to": "Dreieck Oranienburg"
+                },
+                "whereRaw": null,
+                "since": null,
+                "until": null,
+                "delaySeconds": null,
+                "seen": {
+                  "at": "2026-03-29T23:59:00Z",
+                  "ageS": 60,
+                  "staleAfterS": 1800,
+                  "stale": false
+                },
+                "sourceFamily": "autobahn",
+                "alsoSourceFamilies": [],
+                "location": {
+                  "lat": 52.568,
+                  "lon": 13.115
+                }
+              },
+              {
+                "rank": 2,
+                "kind": "jam",
+                "what": null,
+                "whatVerbatim": "A10 | AS Berlin-Spandau - AS Falkensee",
+                "road": "A10",
+                "place": {
+                  "kind": "section",
+                  "text": "AS Berlin-Spandau - AS Falkensee",
+                  "name": null,
+                  "metres": null,
+                  "why": null,
+                  "exitSlugs": [
+                    "exit-28-berlin-spandau",
+                    "exit-27-falkensee"
+                  ]
+                },
+                "direction": {
+                  "from": "Dreieck Oranienburg",
+                  "to": "Dreieck Havelland"
+                },
+                "whereRaw": null,
+                "since": null,
+                "until": null,
+                "delaySeconds": 900,
+                "seen": {
+                  "at": "2026-03-29T23:59:00Z",
+                  "ageS": 60,
+                  "staleAfterS": 1800,
+                  "stale": false
+                },
+                "sourceFamily": "autobahn",
+                "alsoSourceFamilies": [],
+                "location": {
+                  "lat": 52.565,
+                  "lon": 13.125
+                }
+              }
+            ]
+          }
         },
         "jams": {
-          "outcome": "withheld",
+          "outcome": "ok",
           "cadenceSeconds": 60,
           "seen": {
-            "at": null,
-            "ageS": null,
+            "at": "2026-03-29T23:59:00Z",
+            "ageS": 60,
             "staleAfterS": 1800,
-            "stale": true
+            "stale": false
           },
-          "sources": [],
-          "missingSources": [
+          "sources": [
             "nms_events",
+            "autobahn",
+            "bkg_gvisys"
+          ],
+          "missingSources": [
             "traffic_bw",
-            "traffic_sh",
-            "autobahn"
-          ]
+            "traffic_sh"
+          ],
+          "figures": {
+            "current": true,
+            "radiusKm": 25,
+            "rvwd": false,
+            "cities": [
+              {
+                "key": "berlin",
+                "placeId": "3",
+                "count": 1
+              },
+              {
+                "key": "hamburg",
+                "placeId": "52",
+                "count": 0
+              },
+              {
+                "key": "muenchen",
+                "placeId": "53",
+                "count": 0
+              },
+              {
+                "key": "koeln",
+                "placeId": "54",
+                "count": 0
+              },
+              {
+                "key": "frankfurt",
+                "placeId": "55",
+                "count": 0
+              },
+              {
+                "key": "duesseldorf",
+                "placeId": "56",
+                "count": 0
+              },
+              {
+                "key": "stuttgart",
+                "placeId": "57",
+                "count": 0
+              },
+              {
+                "key": "leipzig",
+                "placeId": "58",
+                "count": 0
+              },
+              {
+                "key": "dortmund",
+                "placeId": "59",
+                "count": 0
+              },
+              {
+                "key": "essen",
+                "placeId": "60",
+                "count": 0
+              }
+            ],
+            "longest": [
+              {
+                "city": "berlin",
+                "origin": "police",
+                "sourceFamily": "nms_events",
+                "alsoSourceFamilies": [],
+                "roads": [
+                  "A10"
+                ],
+                "where": "A10 Berliner Ring Richtung Dreieck Havelland, zwischen Berlin-Spandau und Falkensee 2 km Stau",
+                "text": "A10 Berliner Ring Richtung Dreieck Havelland, zwischen Berlin-Spandau und Falkensee 2 km Stau",
+                "since": "2026-03-29T23:00:00Z",
+                "distanceM": 18623,
+                "direction": "Dreieck Havelland, zwischen Berlin-Spandau und Falkensee 2 km Stau",
+                "queueKm": 2,
+                "delaySeconds": 900,
+                "jamType": "queuingTraffic"
+              }
+            ]
+          }
         }
       }
     },
@@ -91,9 +351,151 @@
       "requestId": "example-request-0001",
       "generatedAt": "2026-03-30T00:00:00Z",
       "language": "en",
-      "asOf": null,
-      "freshness": [],
-      "attribution": [],
+      "asOf": "2026-03-29T23:59:00Z",
+      "freshness": [
+        {
+          "family": "autobahn",
+          "dataAsOf": "2026-03-29T23:59:00Z",
+          "ageS": 60,
+          "staleAfterS": 180,
+          "stale": false,
+          "lastCheckedAt": "2026-03-29T23:59:00Z"
+        },
+        {
+          "family": "bast_lcl",
+          "dataAsOf": null,
+          "ageS": null,
+          "staleAfterS": 9007199254740991,
+          "stale": false,
+          "lastCheckedAt": null
+        },
+        {
+          "family": "bkg_gvisys",
+          "dataAsOf": null,
+          "ageS": null,
+          "staleAfterS": 9007199254740991,
+          "stale": false,
+          "lastCheckedAt": null
+        },
+        {
+          "family": "db_stada",
+          "dataAsOf": null,
+          "ageS": null,
+          "staleAfterS": 9007199254740991,
+          "stale": false,
+          "lastCheckedAt": null
+        },
+        {
+          "family": "delfi_static",
+          "dataAsOf": "2026-03-29T12:00:00Z",
+          "ageS": 43200,
+          "staleAfterS": 259200,
+          "stale": false,
+          "lastCheckedAt": "2026-03-29T12:00:00Z"
+        },
+        {
+          "family": "nms_events",
+          "dataAsOf": "2026-03-29T23:59:00Z",
+          "ageS": 60,
+          "staleAfterS": 900,
+          "stale": false,
+          "lastCheckedAt": "2026-03-29T23:59:00Z"
+        },
+        {
+          "family": "tripupdates",
+          "dataAsOf": "2026-03-29T23:59:00Z",
+          "ageS": 60,
+          "staleAfterS": 180,
+          "stale": false,
+          "lastCheckedAt": "2026-03-29T23:59:00Z"
+        }
+      ],
+      "attribution": [
+        {
+          "family": "autobahn",
+          "domain": "roads",
+          "publisher": "Verkehrsdaten: Autobahn GmbH des Bundes",
+          "text": "Verkehrsdaten: Autobahn GmbH des Bundes",
+          "licence": "open data (Autobahn GmbH)",
+          "licenceUrl": "https://verkehr.autobahn.de",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://verkehr.autobahn.de",
+          "sourceUrl": "https://verkehr.autobahn.de"
+        },
+        {
+          "family": "bast_lcl",
+          "domain": "roads",
+          "publisher": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+          "text": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+          "licence": "CC BY 4.0",
+          "licenceUrl": "https://licences.example/cc-by-4-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+          "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+        },
+        {
+          "family": "bkg_gvisys",
+          "domain": "places",
+          "publisher": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+          "text": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+          "licence": "dl-de/by-2-0",
+          "licenceUrl": "https://licences.example/dl-de-by-2-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+          "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+        },
+        {
+          "family": "db_stada",
+          "domain": "transit",
+          "publisher": "Bahnhofsdaten: Deutsche Bahn AG, DB API Marketplace, CC BY 4.0, bearbeitet",
+          "text": "Bahnhofsdaten: Deutsche Bahn AG, DB API Marketplace, CC BY 4.0, bearbeitet",
+          "licence": "CC BY 4.0",
+          "licenceUrl": "https://licences.example/cc-by-4-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://developers.deutschebahn.com",
+          "sourceUrl": "https://developers.deutschebahn.com"
+        },
+        {
+          "family": "delfi_static",
+          "domain": "transit",
+          "publisher": "Fahrplandaten: DELFI e.V., CC BY 4.0, bearbeitet",
+          "text": "Fahrplandaten: DELFI e.V., CC BY 4.0, bearbeitet",
+          "licence": "CC BY 4.0",
+          "licenceUrl": "https://licences.example/cc-by-4-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://www.opendata-oepnv.de",
+          "sourceUrl": "https://www.opendata-oepnv.de"
+        },
+        {
+          "family": "nms_events",
+          "domain": "roads",
+          "publisher": "nms_events",
+          "text": "Synthetic data under the key nms_events, licence dl-de/zero-2-0.",
+          "licence": "dl-de/zero-2-0",
+          "licenceUrl": "https://licences.example/dl-de-zero-2-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://nms-events.example/terms",
+          "sourceUrl": "https://nms-events.example/terms"
+        },
+        {
+          "family": "tripupdates",
+          "domain": "transit",
+          "publisher": "tripupdates",
+          "text": "Synthetic data under the key tripupdates, licence CC BY-SA 4.0.",
+          "licence": "CC BY-SA 4.0",
+          "licenceUrl": "https://licences.example/cc-by-sa-4-0",
+          "shareAlike": true,
+          "shareAlikeOffer": "https://viafrei.de/impressum",
+          "termsUrl": "https://tripupdates.example/terms",
+          "sourceUrl": "https://tripupdates.example/terms"
+        }
+      ],
       "notes": {
         "condition": [],
         "purpose": []

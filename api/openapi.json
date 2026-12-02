@@ -15134,7 +15134,7 @@
     },
     "/v1/catalogue/{kind}": {
       "get": {
-        "description": "Every reference record of a kind by its slug, with how many there are and when each one's data last changed: what a client lists, links or counts. stations: the station register's open stations that have a slug; places: the Gemeinden of 10,000 people or more that have a slug, the 3,000 largest; charging: the charging sites of the charging site list, a site once; roads: the federal and Land roads with a situation in force, or one ended in the last seven days; states: the sixteen Länder; exits: the named junctions of the location-code list, read live, that have a parking facility (a rest area, lorry park, park and ride or car park of a permitted family whose licence is not share-alike; never a bicycle or sharing site), or a current closure or roadworks site: one placed at the junction in the road operator's closing reading of today or yesterday (Europe/Berlin), begun (never a jam, never a site announced for later); a motorway crossing or fork of several motorways is one junction, at its lowest-numbered motorway; its lastModified is the newest stated start of those sites. Each kind needs its scope: stations transit, places places, charging energy, roads, states and exits roads (an exit's facilities count with the scope parking too).",
+        "description": "Every reference record of a kind by its slug, with how many there are and when each one's data last changed: what a client lists, links or counts. stations: the station register's open stations that have a slug; places: the Gemeinden of 10,000 people or more that have a slug, the 3,000 largest; charging: the charging sites of the charging site list, a site once; roads: the federal and Land roads with a situation in force, or one ended in the last seven days; states: the sixteen Länder; exits: the named junctions of the location-code list, read live, that have a parking facility (a rest area, lorry park, park and ride or car park of a permitted family whose licence is not share-alike; never a bicycle or sharing site), or a current closure or roadworks site: one placed at the junction in the road operator's closing reading of today or yesterday (Europe/Berlin), begun (never a jam, never a site announced for later); a motorway crossing or fork of several motorways is one junction, at its lowest-numbered motorway; its lastModified is the newest stated start of those sites. Needs the scope site, and each kind its own scope: stations transit, places places, charging energy, roads, states and exits roads (an exit's facilities count with the scope parking too).",
         "operationId": "listCatalogue",
         "parameters": [
           {
@@ -15202,74 +15202,22 @@
               "application/json": {
                 "examples": {
                   "example": {
-                    "summary": "The site's Land pages",
+                    "summary": "The site's place pages, the largest Gemeinden of the gazetteer",
                     "value": {
                       "data": {
-                        "kind": "states",
-                        "total": 16,
+                        "kind": "places",
+                        "total": 10,
                         "items": [
-                          {
-                            "slug": "schleswig-holstein",
-                            "lastModified": null
-                          },
-                          {
-                            "slug": "hamburg",
-                            "lastModified": null
-                          },
-                          {
-                            "slug": "niedersachsen",
-                            "lastModified": null
-                          },
-                          {
-                            "slug": "bremen",
-                            "lastModified": null
-                          },
-                          {
-                            "slug": "nordrhein-westfalen",
-                            "lastModified": null
-                          },
-                          {
-                            "slug": "hessen",
-                            "lastModified": null
-                          },
-                          {
-                            "slug": "rheinland-pfalz",
-                            "lastModified": null
-                          },
-                          {
-                            "slug": "baden-wuerttemberg",
-                            "lastModified": null
-                          },
-                          {
-                            "slug": "bayern",
-                            "lastModified": null
-                          },
-                          {
-                            "slug": "saarland",
-                            "lastModified": null
-                          },
                           {
                             "slug": "berlin",
                             "lastModified": null
                           },
                           {
-                            "slug": "brandenburg",
+                            "slug": "dortmund",
                             "lastModified": null
                           },
                           {
-                            "slug": "mecklenburg-vorpommern",
-                            "lastModified": null
-                          },
-                          {
-                            "slug": "sachsen",
-                            "lastModified": null
-                          },
-                          {
-                            "slug": "sachsen-anhalt",
-                            "lastModified": null
-                          },
-                          {
-                            "slug": "thueringen",
+                            "slug": "duesseldorf",
                             "lastModified": null
                           }
                         ]
@@ -15279,8 +15227,30 @@
                         "generatedAt": "2026-03-30T00:00:00Z",
                         "language": "en",
                         "asOf": null,
-                        "freshness": [],
-                        "attribution": [],
+                        "freshness": [
+                          {
+                            "family": "bkg_gvisys",
+                            "dataAsOf": null,
+                            "ageS": null,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": null
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "bkg_gvisys",
+                            "domain": "places",
+                            "publisher": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+                            "text": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+                            "licence": "dl-de/by-2-0",
+                            "licenceUrl": "https://licences.example/dl-de-by-2-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                          }
+                        ],
                         "notes": {
                           "condition": [],
                           "purpose": []
@@ -15292,13 +15262,13 @@
                           }
                         ],
                         "page": {
-                          "limit": 1000,
-                          "hasMore": false,
-                          "nextCursor": null
+                          "limit": 3,
+                          "hasMore": true,
+                          "nextCursor": "3"
                         }
                       },
                       "links": {
-                        "self": "https://api.viafrei.de/v1/catalogue/states"
+                        "self": "https://api.viafrei.de/v1/catalogue/places"
                       }
                     }
                   }
@@ -15310,16 +15280,43 @@
             },
             "description": "OK",
             "headers": {
+              "Age": {
+                "$ref": "#/components/headers/Age"
+              },
               "Cache-Control": {
-                "schema": {
-                  "type": "string"
-                }
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
               },
               "RateLimit": {
                 "$ref": "#/components/headers/RateLimit"
               },
               "RateLimit-Policy": {
                 "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: If-None-Match names the answer's current ETag. Counts against the quota like any answer.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
               }
             }
           },
@@ -15459,10 +15456,11 @@
           {
             "lang": "Shell",
             "label": "curl",
-            "source": "curl -sS \"https://api.viafrei.de/v1/catalogue/states\" \\\n  -H \"Authorization: Bearer $VIAFREI_API_KEY\""
+            "source": "curl -sS \"https://api.viafrei.de/v1/catalogue/places?limit=3\" \\\n  -H \"Authorization: Bearer $VIAFREI_API_KEY\""
           }
         ],
-        "x-example-request": "/v1/catalogue/states"
+        "x-example-request": "/v1/catalogue/places?limit=3",
+        "x-required-scope": "site"
       }
     },
     "/v1/charging-options": {
@@ -17978,73 +17976,329 @@
               "application/json": {
                 "examples": {
                   "example": {
-                    "summary": "Germany now: punctuality and the main stations",
+                    "summary": "Germany now: the main stations, the road reports and the jams",
                     "value": {
                       "data": {
                         "topics": {
-                          "punctuality": {
-                            "outcome": "withheld",
-                            "cadenceSeconds": 60,
-                            "seen": {
-                              "at": null,
-                              "ageS": null,
-                              "staleAfterS": 900,
-                              "stale": true
-                            },
-                            "sources": [],
-                            "missingSources": [
-                              "tripupdates"
-                            ]
-                          },
                           "station": {
-                            "outcome": "withheld",
+                            "outcome": "ok",
                             "cadenceSeconds": 60,
                             "seen": {
-                              "at": null,
-                              "ageS": null,
+                              "at": "2026-03-29T23:57:00Z",
+                              "ageS": 180,
                               "staleAfterS": 900,
-                              "stale": true
+                              "stale": false
                             },
-                            "sources": [],
-                            "missingSources": [
-                              "tripupdates"
-                            ]
+                            "sources": [
+                              "tripupdates",
+                              "delfi_static",
+                              "db_stada"
+                            ],
+                            "missingSources": [],
+                            "figures": {
+                              "windowMinutes": 30,
+                              "reporting": 1,
+                              "stations": [
+                                {
+                                  "dhid": "de:11000:900003201",
+                                  "name": "Berlin Hbf",
+                                  "observed": 3,
+                                  "late": 1,
+                                  "sharePct": 33,
+                                  "skipped": 1,
+                                  "typicalDelayMin": 2,
+                                  "untimed": 0,
+                                  "stopsKnown": 1,
+                                  "withheld": null,
+                                  "slug": "seed-eflplnoldhfj"
+                                },
+                                {
+                                  "dhid": "de:02000:10950",
+                                  "name": "Hamburg Hbf",
+                                  "observed": 0,
+                                  "late": 0,
+                                  "sharePct": 0,
+                                  "skipped": 0,
+                                  "typicalDelayMin": null,
+                                  "untimed": 0,
+                                  "stopsKnown": 0,
+                                  "withheld": null,
+                                  "slug": null
+                                },
+                                {
+                                  "dhid": "de:09162:100",
+                                  "name": "München Hbf",
+                                  "observed": 0,
+                                  "late": 0,
+                                  "sharePct": 0,
+                                  "skipped": 0,
+                                  "typicalDelayMin": null,
+                                  "untimed": 0,
+                                  "stopsKnown": 0,
+                                  "withheld": null,
+                                  "slug": null
+                                },
+                                {
+                                  "dhid": "de:05315:11201",
+                                  "name": "Köln Hbf",
+                                  "observed": 0,
+                                  "late": 0,
+                                  "sharePct": 0,
+                                  "skipped": 0,
+                                  "typicalDelayMin": null,
+                                  "untimed": 0,
+                                  "stopsKnown": 0,
+                                  "withheld": null,
+                                  "slug": null
+                                },
+                                {
+                                  "dhid": "de:06412:10",
+                                  "name": "Frankfurt (Main) Hbf",
+                                  "observed": 0,
+                                  "late": 0,
+                                  "sharePct": 0,
+                                  "skipped": 0,
+                                  "typicalDelayMin": null,
+                                  "untimed": 0,
+                                  "stopsKnown": 0,
+                                  "withheld": null,
+                                  "slug": null
+                                },
+                                {
+                                  "dhid": "de:08111:6115",
+                                  "name": "Stuttgart Hbf",
+                                  "observed": 0,
+                                  "late": 0,
+                                  "sharePct": 0,
+                                  "skipped": 0,
+                                  "typicalDelayMin": null,
+                                  "untimed": 0,
+                                  "stopsKnown": 0,
+                                  "withheld": null,
+                                  "slug": null
+                                },
+                                {
+                                  "dhid": "de:05111:18235",
+                                  "name": "Düsseldorf Hbf",
+                                  "observed": 0,
+                                  "late": 0,
+                                  "sharePct": 0,
+                                  "skipped": 0,
+                                  "typicalDelayMin": null,
+                                  "untimed": 0,
+                                  "stopsKnown": 0,
+                                  "withheld": null,
+                                  "slug": null
+                                },
+                                {
+                                  "dhid": "de:14713:8010205",
+                                  "name": "Leipzig Hbf",
+                                  "observed": 0,
+                                  "late": 0,
+                                  "sharePct": 0,
+                                  "skipped": 0,
+                                  "typicalDelayMin": null,
+                                  "untimed": 0,
+                                  "stopsKnown": 0,
+                                  "withheld": null,
+                                  "slug": null
+                                }
+                              ]
+                            }
                           },
                           "reports": {
-                            "outcome": "withheld",
+                            "outcome": "ok",
                             "cadenceSeconds": 60,
                             "seen": {
-                              "at": null,
-                              "ageS": null,
+                              "at": "2026-03-29T23:59:00Z",
+                              "ageS": 60,
                               "staleAfterS": 1800,
-                              "stale": true
+                              "stale": false
                             },
-                            "sources": [],
-                            "missingSources": [
+                            "sources": [
                               "autobahn",
+                              "bast_lcl"
+                            ],
+                            "missingSources": [
                               "roadworks_bast",
                               "ald_14d",
-                              "nms_events",
-                              "bab_messages",
-                              "bast_lcl"
-                            ]
+                              "bab_messages"
+                            ],
+                            "figures": {
+                              "items": [
+                                {
+                                  "rank": 1,
+                                  "kind": "closure",
+                                  "what": null,
+                                  "whatVerbatim": "A10 | AS Falkensee - AS Berlin-Spandau",
+                                  "road": "A10",
+                                  "place": {
+                                    "kind": "section",
+                                    "text": "AS Falkensee - AS Berlin-Spandau",
+                                    "name": null,
+                                    "metres": null,
+                                    "why": null,
+                                    "exitSlugs": [
+                                      "exit-27-falkensee",
+                                      "exit-28-berlin-spandau"
+                                    ]
+                                  },
+                                  "direction": {
+                                    "from": "Dreieck Havelland",
+                                    "to": "Dreieck Oranienburg"
+                                  },
+                                  "whereRaw": null,
+                                  "since": null,
+                                  "until": null,
+                                  "delaySeconds": null,
+                                  "seen": {
+                                    "at": "2026-03-29T23:59:00Z",
+                                    "ageS": 60,
+                                    "staleAfterS": 1800,
+                                    "stale": false
+                                  },
+                                  "sourceFamily": "autobahn",
+                                  "alsoSourceFamilies": [],
+                                  "location": {
+                                    "lat": 52.568,
+                                    "lon": 13.115
+                                  }
+                                },
+                                {
+                                  "rank": 2,
+                                  "kind": "jam",
+                                  "what": null,
+                                  "whatVerbatim": "A10 | AS Berlin-Spandau - AS Falkensee",
+                                  "road": "A10",
+                                  "place": {
+                                    "kind": "section",
+                                    "text": "AS Berlin-Spandau - AS Falkensee",
+                                    "name": null,
+                                    "metres": null,
+                                    "why": null,
+                                    "exitSlugs": [
+                                      "exit-28-berlin-spandau",
+                                      "exit-27-falkensee"
+                                    ]
+                                  },
+                                  "direction": {
+                                    "from": "Dreieck Oranienburg",
+                                    "to": "Dreieck Havelland"
+                                  },
+                                  "whereRaw": null,
+                                  "since": null,
+                                  "until": null,
+                                  "delaySeconds": 900,
+                                  "seen": {
+                                    "at": "2026-03-29T23:59:00Z",
+                                    "ageS": 60,
+                                    "staleAfterS": 1800,
+                                    "stale": false
+                                  },
+                                  "sourceFamily": "autobahn",
+                                  "alsoSourceFamilies": [],
+                                  "location": {
+                                    "lat": 52.565,
+                                    "lon": 13.125
+                                  }
+                                }
+                              ]
+                            }
                           },
                           "jams": {
-                            "outcome": "withheld",
+                            "outcome": "ok",
                             "cadenceSeconds": 60,
                             "seen": {
-                              "at": null,
-                              "ageS": null,
+                              "at": "2026-03-29T23:59:00Z",
+                              "ageS": 60,
                               "staleAfterS": 1800,
-                              "stale": true
+                              "stale": false
                             },
-                            "sources": [],
-                            "missingSources": [
+                            "sources": [
                               "nms_events",
+                              "autobahn",
+                              "bkg_gvisys"
+                            ],
+                            "missingSources": [
                               "traffic_bw",
-                              "traffic_sh",
-                              "autobahn"
-                            ]
+                              "traffic_sh"
+                            ],
+                            "figures": {
+                              "current": true,
+                              "radiusKm": 25,
+                              "rvwd": false,
+                              "cities": [
+                                {
+                                  "key": "berlin",
+                                  "placeId": "3",
+                                  "count": 1
+                                },
+                                {
+                                  "key": "hamburg",
+                                  "placeId": "52",
+                                  "count": 0
+                                },
+                                {
+                                  "key": "muenchen",
+                                  "placeId": "53",
+                                  "count": 0
+                                },
+                                {
+                                  "key": "koeln",
+                                  "placeId": "54",
+                                  "count": 0
+                                },
+                                {
+                                  "key": "frankfurt",
+                                  "placeId": "55",
+                                  "count": 0
+                                },
+                                {
+                                  "key": "duesseldorf",
+                                  "placeId": "56",
+                                  "count": 0
+                                },
+                                {
+                                  "key": "stuttgart",
+                                  "placeId": "57",
+                                  "count": 0
+                                },
+                                {
+                                  "key": "leipzig",
+                                  "placeId": "58",
+                                  "count": 0
+                                },
+                                {
+                                  "key": "dortmund",
+                                  "placeId": "59",
+                                  "count": 0
+                                },
+                                {
+                                  "key": "essen",
+                                  "placeId": "60",
+                                  "count": 0
+                                }
+                              ],
+                              "longest": [
+                                {
+                                  "city": "berlin",
+                                  "origin": "police",
+                                  "sourceFamily": "nms_events",
+                                  "alsoSourceFamilies": [],
+                                  "roads": [
+                                    "A10"
+                                  ],
+                                  "where": "A10 Berliner Ring Richtung Dreieck Havelland, zwischen Berlin-Spandau und Falkensee 2 km Stau",
+                                  "text": "A10 Berliner Ring Richtung Dreieck Havelland, zwischen Berlin-Spandau und Falkensee 2 km Stau",
+                                  "since": "2026-03-29T23:00:00Z",
+                                  "distanceM": 18623,
+                                  "direction": "Dreieck Havelland, zwischen Berlin-Spandau und Falkensee 2 km Stau",
+                                  "queueKm": 2,
+                                  "delaySeconds": 900,
+                                  "jamType": "queuingTraffic"
+                                }
+                              ]
+                            }
                           }
                         }
                       },
@@ -18052,9 +18306,151 @@
                         "requestId": "example-request-0001",
                         "generatedAt": "2026-03-30T00:00:00Z",
                         "language": "en",
-                        "asOf": null,
-                        "freshness": [],
-                        "attribution": [],
+                        "asOf": "2026-03-29T23:59:00Z",
+                        "freshness": [
+                          {
+                            "family": "autobahn",
+                            "dataAsOf": "2026-03-29T23:59:00Z",
+                            "ageS": 60,
+                            "staleAfterS": 180,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                          },
+                          {
+                            "family": "bast_lcl",
+                            "dataAsOf": null,
+                            "ageS": null,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": null
+                          },
+                          {
+                            "family": "bkg_gvisys",
+                            "dataAsOf": null,
+                            "ageS": null,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": null
+                          },
+                          {
+                            "family": "db_stada",
+                            "dataAsOf": null,
+                            "ageS": null,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": null
+                          },
+                          {
+                            "family": "delfi_static",
+                            "dataAsOf": "2026-03-29T12:00:00Z",
+                            "ageS": 43200,
+                            "staleAfterS": 259200,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T12:00:00Z"
+                          },
+                          {
+                            "family": "nms_events",
+                            "dataAsOf": "2026-03-29T23:59:00Z",
+                            "ageS": 60,
+                            "staleAfterS": 900,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                          },
+                          {
+                            "family": "tripupdates",
+                            "dataAsOf": "2026-03-29T23:59:00Z",
+                            "ageS": 60,
+                            "staleAfterS": 180,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "autobahn",
+                            "domain": "roads",
+                            "publisher": "Verkehrsdaten: Autobahn GmbH des Bundes",
+                            "text": "Verkehrsdaten: Autobahn GmbH des Bundes",
+                            "licence": "open data (Autobahn GmbH)",
+                            "licenceUrl": "https://verkehr.autobahn.de",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://verkehr.autobahn.de",
+                            "sourceUrl": "https://verkehr.autobahn.de"
+                          },
+                          {
+                            "family": "bast_lcl",
+                            "domain": "roads",
+                            "publisher": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+                            "text": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+                          },
+                          {
+                            "family": "bkg_gvisys",
+                            "domain": "places",
+                            "publisher": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+                            "text": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+                            "licence": "dl-de/by-2-0",
+                            "licenceUrl": "https://licences.example/dl-de-by-2-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                          },
+                          {
+                            "family": "db_stada",
+                            "domain": "transit",
+                            "publisher": "Bahnhofsdaten: Deutsche Bahn AG, DB API Marketplace, CC BY 4.0, bearbeitet",
+                            "text": "Bahnhofsdaten: Deutsche Bahn AG, DB API Marketplace, CC BY 4.0, bearbeitet",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://developers.deutschebahn.com",
+                            "sourceUrl": "https://developers.deutschebahn.com"
+                          },
+                          {
+                            "family": "delfi_static",
+                            "domain": "transit",
+                            "publisher": "Fahrplandaten: DELFI e.V., CC BY 4.0, bearbeitet",
+                            "text": "Fahrplandaten: DELFI e.V., CC BY 4.0, bearbeitet",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://www.opendata-oepnv.de",
+                            "sourceUrl": "https://www.opendata-oepnv.de"
+                          },
+                          {
+                            "family": "nms_events",
+                            "domain": "roads",
+                            "publisher": "nms_events",
+                            "text": "Synthetic data under the key nms_events, licence dl-de/zero-2-0.",
+                            "licence": "dl-de/zero-2-0",
+                            "licenceUrl": "https://licences.example/dl-de-zero-2-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://nms-events.example/terms",
+                            "sourceUrl": "https://nms-events.example/terms"
+                          },
+                          {
+                            "family": "tripupdates",
+                            "domain": "transit",
+                            "publisher": "tripupdates",
+                            "text": "Synthetic data under the key tripupdates, licence CC BY-SA 4.0.",
+                            "licence": "CC BY-SA 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-sa-4-0",
+                            "shareAlike": true,
+                            "shareAlikeOffer": "https://viafrei.de/impressum",
+                            "termsUrl": "https://tripupdates.example/terms",
+                            "sourceUrl": "https://tripupdates.example/terms"
+                          }
+                        ],
                         "notes": {
                           "condition": [],
                           "purpose": []
@@ -18079,16 +18475,43 @@
             },
             "description": "OK",
             "headers": {
+              "Age": {
+                "$ref": "#/components/headers/Age"
+              },
               "Cache-Control": {
-                "schema": {
-                  "type": "string"
-                }
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
               },
               "RateLimit": {
                 "$ref": "#/components/headers/RateLimit"
               },
               "RateLimit-Policy": {
                 "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: If-None-Match names the answer's current ETag. Counts against the quota like any answer.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
               }
             }
           },
@@ -18228,10 +18651,11 @@
           {
             "lang": "Shell",
             "label": "curl",
-            "source": "curl -sS \"https://api.viafrei.de/v1/germany/now\" \\\n  -H \"Authorization: Bearer $VIAFREI_API_KEY\""
+            "source": "curl -sS \"https://api.viafrei.de/v1/germany/now?needs=station,reports,jams\" \\\n  -H \"Authorization: Bearer $VIAFREI_API_KEY\""
           }
         ],
-        "x-example-request": "/v1/germany/now"
+        "x-example-request": "/v1/germany/now?needs=station,reports,jams",
+        "x-required-scope": "site"
       }
     },
     "/v1/hydrogen-options": {
@@ -19623,6 +20047,24 @@
                     "value": {
                       "data": [
                         {
+                          "road": "A10",
+                          "name": "A10",
+                          "kilometres": null,
+                          "states": [
+                            "11"
+                          ],
+                          "junctions": 3,
+                          "situations": 0,
+                          "sourceFamily": "autobahn",
+                          "lamp": "amber",
+                          "counts": null,
+                          "ends": {
+                            "from": "Dreieck Havelland",
+                            "to": "Berlin-Spandau"
+                          },
+                          "worstDelayS": null
+                        },
+                        {
                           "road": "A100",
                           "name": "A100",
                           "kilometres": null,
@@ -19662,29 +20104,6 @@
                           "ends": {
                             "from": "Sausneskamp",
                             "to": "Beßdeitbrück"
-                          },
-                          "worstDelayS": null
-                        },
-                        {
-                          "road": "A102",
-                          "name": "A102",
-                          "kilometres": null,
-                          "states": [
-                            "14",
-                            "10",
-                            "11",
-                            "07",
-                            "04",
-                            "03"
-                          ],
-                          "junctions": 8,
-                          "situations": 2,
-                          "sourceFamily": "autobahn",
-                          "lamp": "amber",
-                          "counts": null,
-                          "ends": {
-                            "from": "Mumgomtal",
-                            "to": "Kierschulrode"
                           },
                           "worstDelayS": null
                         }
@@ -22897,7 +23316,7 @@
                           },
                           {
                             "kind": "municipality",
-                            "count": 75,
+                            "count": 85,
                             "englishNames": 6,
                             "newestLoad": "2026-03-29T22:15:32Z",
                             "sourceFamily": "bkg_gvisys"
@@ -24522,13 +24941,13 @@
                     "summary": "Refresh the fuel prices about a point, snapped to its Gemeinde: refreshed",
                     "value": {
                       "data": {
-                        "id": "5",
+                        "id": "1",
                         "source": "fuel-prices-de",
                         "state": "refreshed",
                         "createdAt": "2026-03-30T00:00:00Z",
                         "settledAt": "2026-03-30T00:00:00Z",
                         "reason": null,
-                        "reused": false,
+                        "reused": true,
                         "queue": null
                       },
                       "meta": {
@@ -24537,7 +24956,7 @@
                         "language": "en"
                       },
                       "links": {
-                        "self": "https://api.viafrei.de/v1/refreshes/5"
+                        "self": "https://api.viafrei.de/v1/refreshes/1"
                       }
                     }
                   },
@@ -24545,7 +24964,7 @@
                     "summary": "The area's refresh cap is reached: refused, with the reason",
                     "value": {
                       "data": {
-                        "id": "6",
+                        "id": "5",
                         "source": "fuel-prices-de",
                         "state": "refused",
                         "createdAt": "2026-03-30T00:00:00Z",
@@ -24560,7 +24979,7 @@
                         "language": "en"
                       },
                       "links": {
-                        "self": "https://api.viafrei.de/v1/refreshes/6"
+                        "self": "https://api.viafrei.de/v1/refreshes/5"
                       }
                     }
                   },
@@ -24568,7 +24987,7 @@
                     "summary": "Refresh a station's train board by its EVA number: refreshed",
                     "value": {
                       "data": {
-                        "id": "7",
+                        "id": "6",
                         "source": "train-board-de",
                         "state": "refreshed",
                         "createdAt": "2026-03-30T00:00:00Z",
@@ -24583,7 +25002,7 @@
                         "language": "en"
                       },
                       "links": {
-                        "self": "https://api.viafrei.de/v1/refreshes/7"
+                        "self": "https://api.viafrei.de/v1/refreshes/6"
                       }
                     }
                   },
@@ -24591,7 +25010,7 @@
                     "summary": "Refresh a station's train board by its name, resolved to its EVA number: refreshed",
                     "value": {
                       "data": {
-                        "id": "7",
+                        "id": "6",
                         "source": "train-board-de",
                         "state": "refreshed",
                         "createdAt": "2026-03-30T00:00:00Z",
@@ -24606,7 +25025,7 @@
                         "language": "en"
                       },
                       "links": {
-                        "self": "https://api.viafrei.de/v1/refreshes/7"
+                        "self": "https://api.viafrei.de/v1/refreshes/6"
                       }
                     }
                   },
@@ -24614,7 +25033,7 @@
                     "summary": "The station's board is inside its cache window: none_due",
                     "value": {
                       "data": {
-                        "id": "8",
+                        "id": "7",
                         "source": "train-board-de",
                         "state": "none_due",
                         "createdAt": "2026-03-30T00:00:00Z",
@@ -24629,7 +25048,7 @@
                         "language": "en"
                       },
                       "links": {
-                        "self": "https://api.viafrei.de/v1/refreshes/8"
+                        "self": "https://api.viafrei.de/v1/refreshes/7"
                       }
                     }
                   },
@@ -24637,7 +25056,7 @@
                     "summary": "No provider key: refused, with the reason",
                     "value": {
                       "data": {
-                        "id": "10",
+                        "id": "9",
                         "source": "train-board-de",
                         "state": "refused",
                         "createdAt": "2026-03-30T00:00:00Z",
@@ -24652,7 +25071,7 @@
                         "language": "en"
                       },
                       "links": {
-                        "self": "https://api.viafrei.de/v1/refreshes/10"
+                        "self": "https://api.viafrei.de/v1/refreshes/9"
                       }
                     }
                   }
@@ -24716,7 +25135,7 @@
                     "summary": "Not settled within the wait: 202 pending, behind the open ones",
                     "value": {
                       "data": {
-                        "id": "9",
+                        "id": "8",
                         "source": "train-board-de",
                         "state": "pending",
                         "createdAt": "2026-03-30T00:00:00Z",
@@ -24733,7 +25152,7 @@
                         "language": "en"
                       },
                       "links": {
-                        "self": "https://api.viafrei.de/v1/refreshes/9"
+                        "self": "https://api.viafrei.de/v1/refreshes/8"
                       }
                     }
                   }

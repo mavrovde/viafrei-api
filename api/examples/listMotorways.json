@@ -16,6 +16,24 @@
   "response": {
     "data": [
       {
+        "road": "A10",
+        "name": "A10",
+        "kilometres": null,
+        "states": [
+          "11"
+        ],
+        "junctions": 3,
+        "situations": 0,
+        "sourceFamily": "autobahn",
+        "lamp": "amber",
+        "counts": null,
+        "ends": {
+          "from": "Dreieck Havelland",
+          "to": "Berlin-Spandau"
+        },
+        "worstDelayS": null
+      },
+      {
         "road": "A100",
         "name": "A100",
         "kilometres": null,
@@ -55,29 +73,6 @@
         "ends": {
           "from": "Sausneskamp",
           "to": "Beßdeitbrück"
-        },
-        "worstDelayS": null
-      },
-      {
-        "road": "A102",
-        "name": "A102",
-        "kilometres": null,
-        "states": [
-          "14",
-          "10",
-          "11",
-          "07",
-          "04",
-          "03"
-        ],
-        "junctions": 8,
-        "situations": 2,
-        "sourceFamily": "autobahn",
-        "lamp": "amber",
-        "counts": null,
-        "ends": {
-          "from": "Mumgomtal",
-          "to": "Kierschulrode"
         },
         "worstDelayS": null
       }

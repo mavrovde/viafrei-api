@@ -18,7 +18,7 @@
   "status": 201,
   "response": {
     "data": {
-      "id": "10",
+      "id": "9",
       "source": "train-board-de",
       "state": "refused",
       "createdAt": "2026-03-30T00:00:00Z",
@@ -33,7 +33,7 @@
       "language": "en"
     },
     "links": {
-      "self": "https://api.viafrei.de/v1/refreshes/10"
+      "self": "https://api.viafrei.de/v1/refreshes/9"
     }
   }
 }

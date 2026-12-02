@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 	"github.com/mavrovde/viafrei-api/internal/domain/weather"
@@ -24,6 +25,12 @@ type States interface {
 	// StateAlerts returns the alert rows of the families' messages in force
 	// at now that name a stop in the Land.
 	StateAlerts(ctx context.Context, land string, families []string, now time.Time) ([]transit.StateAlertRow, error)
+	// LandTowns returns the Land's largest towns and its capitals'
+	// Gemeinden (official keys capitals); with the motorway operator's
+	// family among families, each town's situations in force at now placed
+	// at their nearest Gemeinde within reach metres, and that family's
+	// newest confirmation.
+	LandTowns(ctx context.Context, land string, capitals, families []string, reach float64, now time.Time) (places.LandTownsRead, error)
 }
 
 // StateWarnings answers "which official warnings are in force in this Land"

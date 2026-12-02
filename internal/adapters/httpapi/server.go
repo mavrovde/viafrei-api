@@ -153,6 +153,7 @@ func operations() []operation {
 		{id: "listStateRoadConditions", method: http.MethodGet, path: "/v1/states/{state}/road-conditions", tag: "roads", keyed: true, scope: "roads", register: registerStateConditions},
 		{id: "listStateWeatherWarnings", method: http.MethodGet, path: "/v1/states/{state}/weather", tag: "weather", keyed: true, scope: "weather", register: registerStateWarnings},
 		{id: "listStateServiceAlerts", method: http.MethodGet, path: "/v1/states/{state}/service-alerts", tag: "transit", keyed: true, scope: "transit", register: registerStateAlerts},
+		{id: "getStateFacts", method: http.MethodGet, path: "/v1/states/{state}/facts", tag: "places", keyed: true, scope: "places", register: registerStateFacts},
 		{id: "listLorryRules", method: http.MethodGet, path: "/v1/lorry-rules", tag: "roads", keyed: true, scope: "roads", register: registerLorry},
 		{id: "listMotorways", method: http.MethodGet, path: "/v1/motorways", tag: "roads", keyed: true, scope: "roads", register: registerMotorways},
 		{id: "getRoadSituation", method: http.MethodGet, path: "/v1/road-situations/{situationId}", tag: "roads", keyed: true, scope: "roads", register: registerRoadSituation},

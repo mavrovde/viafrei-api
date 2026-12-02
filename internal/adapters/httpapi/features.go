@@ -75,6 +75,7 @@ type Features interface {
 	Now(ctx context.Context, key access.Record, topics []now.Topic) (features.NowAnswer, error)
 	StateWarnings(ctx context.Context, key access.Record, land string) ([]weather.StateWarning, features.Answer[struct{}], error)
 	StateAlerts(ctx context.Context, key access.Record, land string, limit int) (features.StateAlertsAnswer, error)
+	StateFacts(ctx context.Context, key access.Record, state string) (features.StateFactsAnswer, error)
 	PlacesCoverage(ctx context.Context, key access.Record) (places.Coverage, features.Answer[struct{}], error)
 	WeatherCell(ctx context.Context, key access.Record, target string, at *geo.Point, minLevel int) (features.CellAnswer, error)
 }
@@ -109,6 +110,7 @@ var nullableObjects = []struct{ schema, member string }{
 	{"ChargingPlace", "price"},
 	{"MotorwayRow", "counts"},
 	{"MotorwayRow", "ends"},
+	{"StateTown", "counts"},
 	{"MotorwayData", "motorway"},
 	{"MotorwayData", "roadStatus"},
 	{"MotorwayBlock", "measured"},

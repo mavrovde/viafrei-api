@@ -9,6 +9,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 	"github.com/mavrovde/viafrei-api/internal/domain/weather"
@@ -19,6 +20,7 @@ import (
 type statesFake struct {
 	warnings []weather.StateWarning
 	alerts   features.StateAlertsAnswer
+	facts    features.StateFactsAnswer
 	meta     features.Answer[struct{}]
 	gotLand  string
 	gotLimit int
@@ -32,6 +34,64 @@ func (f *fakeFeatures) StateWarnings(_ context.Context, _ access.Record, land st
 func (f *fakeFeatures) StateAlerts(_ context.Context, _ access.Record, land string, limit int) (features.StateAlertsAnswer, error) {
 	f.states.gotLand, f.states.gotLimit = land, limit
 	return f.states.alerts, f.err
+}
+
+func (f *fakeFeatures) StateFacts(_ context.Context, _ access.Record, state string) (features.StateFactsAnswer, error) {
+	f.states.gotLand = state
+	return f.states.facts, f.err
+}
+
+func TestStateFactsStateTheLandAndItsTownsWithTheirLamps(t *testing.T) {
+	area, pop, slug, delay := 34112.65, 1084000, "koeln", 1800
+	f := everyAnswer()
+	f.states.facts = features.StateFactsAnswer{State: "05", AreaKm2: &area, Neighbours: []string{"03", "06", "07"},
+		Capitals: []places.LandCapital{{Capital: places.Capital{Name: "Düsseldorf", AGS: "05111000"}, ID: "7", Slug: &slug},
+			{Capital: places.Capital{Name: "Fernstadt", AGS: "05999000"}}},
+		Towns: []places.LandTown{
+			{ID: "1", AGS: "05315000", Name: "Köln", Population: &pop, Slug: &slug, Counts: &places.TownCounts{Closures: 0, Jams: 2, Roadworks: 18, WorstJamDelayS: &delay}},
+			{ID: "2", AGS: "05111000", Name: "Düsseldorf", Counts: &places.TownCounts{}},
+			{ID: "3", AGS: "05913000", Name: "Dortmund"},
+		}}
+	body := decode(t, do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/states/05/facts", bearer))
+	data, _ := body["data"].(map[string]any)
+	caps, _ := data["capitals"].([]any)
+	cities, _ := data["cities"].([]any)
+	if f.states.gotLand != "05" || data["state"] != "05" || data["areaKm2"] != 34112.65 || len(caps) != 2 || len(cities) != 3 ||
+		strings.Join(func() (o []string) {
+			for _, n := range data["neighbours"].([]any) {
+				o = append(o, n.(string))
+			}
+			return o
+		}(), ",") != "03,06,07" {
+		t.Fatalf("data %v", data)
+	}
+	c0, c1 := caps[0].(map[string]any), caps[1].(map[string]any)
+	if c0["id"] != "7" || c0["slug"] != "koeln" || c0["name"] != "Düsseldorf" || c1["id"] != nil || c1["slug"] != nil || c1["ags"] != "05999000" {
+		t.Errorf("capitals %v", caps)
+	}
+	koeln, dus, dort := cities[0].(map[string]any), cities[1].(map[string]any), cities[2].(map[string]any)
+	counts, _ := koeln["counts"].(map[string]any)
+	if koeln["lamp"] != "red" || koeln["population"] != 1084000.0 || counts["jams"] != 2.0 || counts["roadworks"] != 18.0 || koeln["slug"] != "koeln" {
+		t.Errorf("Köln %v", koeln)
+	}
+	if dus["lamp"] != "green" || dus["population"] != nil || dus["slug"] != nil {
+		t.Errorf("Düsseldorf %v", dus)
+	}
+	// Not read: null, never left out.
+	for _, k := range []string{"lamp", "counts"} {
+		if v, ok := dort[k]; !ok || v != nil {
+			t.Errorf("Dortmund %s: %v", k, dort)
+		}
+	}
+	f.states.facts = features.StateFactsAnswer{State: "05"}
+	data, _ = decode(t, do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/states/05/facts", bearer))["data"].(map[string]any)
+	if v, ok := data["areaKm2"]; !ok || v != nil || len(data["cities"].([]any)) != 0 || len(data["capitals"].([]any)) != 0 || len(data["neighbours"].([]any)) != 0 {
+		t.Errorf("withheld %v", data)
+	}
+	assertProblem(t, do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/states/17/facts", bearer), 400, "invalid-parameter")
+	assertProblem(t, do(t, featureHandler(t, config.Defaults(), nil, nil), http.MethodGet, "/v1/states/05/facts", bearer), 404, "feature-disabled")
+	f.err = access.ErrNonePermitted
+	assertProblem(t, do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/states/05/facts", bearer), 403, "source-not-permitted")
 }
 
 func TestStateWeatherWarnings(t *testing.T) {

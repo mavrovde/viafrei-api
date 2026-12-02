@@ -1,0 +1,176 @@
+{
+  "title": "A Land's facts and its largest towns, each with the motorway situations placed at it",
+  "request": "/v1/states/09/facts",
+  "attribution": "The towns are read from the BKG gazetteer and the area from Destatis, each credited when stated; each town's situations read the Autobahn GmbH's family when the key is entitled to it, credited when they are stated. Every answer lists each source family that contributed in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+  "key": {
+    "useClass": "consumer",
+    "scopes": [
+      "places",
+      "roads"
+    ],
+    "sources": [
+      "bkg_gvisys",
+      "destatis_gv_laender",
+      "autobahn"
+    ],
+    "audience": "own"
+  },
+  "status": 200,
+  "response": {
+    "data": {
+      "state": "09",
+      "areaKm2": 70541.77,
+      "capitals": [
+        {
+          "id": "53",
+          "ags": "09162000",
+          "name": "München",
+          "slug": "muenchen"
+        }
+      ],
+      "neighbours": [
+        "06",
+        "08",
+        "14",
+        "16"
+      ],
+      "cities": [
+        {
+          "id": "53",
+          "ags": "09162000",
+          "name": "München",
+          "slug": "muenchen",
+          "population": 1512491,
+          "lamp": "green",
+          "counts": {
+            "closures": 0,
+            "jams": 0,
+            "warnings": 0,
+            "roadworks": 0
+          }
+        },
+        {
+          "id": "100084",
+          "ags": "09001005",
+          "name": "Büngrutbach",
+          "slug": null,
+          "population": null,
+          "lamp": "green",
+          "counts": {
+            "closures": 0,
+            "jams": 0,
+            "warnings": 0,
+            "roadworks": 0
+          }
+        },
+        {
+          "id": "100042",
+          "ags": "09001001",
+          "name": "Hilbraulfeld",
+          "slug": null,
+          "population": null,
+          "lamp": "green",
+          "counts": {
+            "closures": 0,
+            "jams": 0,
+            "warnings": 0,
+            "roadworks": 0
+          }
+        },
+        {
+          "id": "100043",
+          "ags": "09002002",
+          "name": "Nilgrolwerder",
+          "slug": null,
+          "population": null,
+          "lamp": "green",
+          "counts": {
+            "closures": 0,
+            "jams": 0,
+            "warnings": 0,
+            "roadworks": 0
+          }
+        }
+      ]
+    },
+    "meta": {
+      "requestId": "example-request-0001",
+      "generatedAt": "2026-03-30T00:00:00Z",
+      "language": "en",
+      "asOf": "2026-03-29T23:59:00Z",
+      "freshness": [
+        {
+          "family": "autobahn",
+          "dataAsOf": "2026-03-29T23:59:00Z",
+          "ageS": 60,
+          "staleAfterS": 180,
+          "stale": false,
+          "lastCheckedAt": "2026-03-29T23:59:00Z"
+        },
+        {
+          "family": "bkg_gvisys",
+          "dataAsOf": null,
+          "ageS": null,
+          "staleAfterS": 9007199254740991,
+          "stale": false,
+          "lastCheckedAt": null
+        },
+        {
+          "family": "destatis_gv_laender",
+          "dataAsOf": "2026-11-03T17:01:27Z",
+          "ageS": 0,
+          "staleAfterS": 9007199254740991,
+          "stale": false,
+          "lastCheckedAt": "2026-11-03T17:01:27Z"
+        }
+      ],
+      "attribution": [
+        {
+          "family": "autobahn",
+          "domain": "roads",
+          "publisher": "Verkehrsdaten: Autobahn GmbH des Bundes",
+          "text": "Verkehrsdaten: Autobahn GmbH des Bundes",
+          "licence": "open data (Autobahn GmbH)",
+          "licenceUrl": "https://verkehr.autobahn.de",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://verkehr.autobahn.de",
+          "sourceUrl": "https://verkehr.autobahn.de"
+        },
+        {
+          "family": "bkg_gvisys",
+          "domain": "places",
+          "publisher": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+          "text": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+          "licence": "dl-de/by-2-0",
+          "licenceUrl": "https://licences.example/dl-de-by-2-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+          "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+        },
+        {
+          "family": "destatis_gv_laender",
+          "domain": "places",
+          "publisher": "Fläche: © Statistisches Bundesamt (Destatis), Gemeindeverzeichnis, Stand 31.12.2024",
+          "text": "Fläche: © Statistisches Bundesamt (Destatis), Gemeindeverzeichnis, Stand 31.12.2024",
+          "licence": "dl-de/by-2-0",
+          "licenceUrl": "https://licences.example/dl-de-by-2-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://www.destatis.de/DE/Themen/Laender-Regionen/Regionales/Gemeindeverzeichnis/Administrativ/02-bundeslaender.html",
+          "sourceUrl": "https://www.destatis.de/DE/Themen/Laender-Regionen/Regionales/Gemeindeverzeichnis/Administrativ/02-bundeslaender.html"
+        }
+      ],
+      "notes": {
+        "condition": [],
+        "purpose": []
+      },
+      "notesByFamily": {},
+      "warnings": []
+    },
+    "links": {
+      "self": "https://api.viafrei.de/v1/states/09/facts"
+    }
+  }
+}

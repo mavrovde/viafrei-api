@@ -196,6 +196,13 @@ union all select '{}'::text[], ` + platformlessFamilies + ` union all select arr
 	// a road with junctions at the register's reach and floor, one with a
 	// floor of none, and a road the list does not hold
 	"api_road_junction_towns": casesOf(`select 'A101', 10000::float8, 10000 union all select 'A101', 10000::float8, 0 union all select 'A999', 10000::float8, 10000`),
+	// a Land's ten largest with its capitals, one, a Land of no town, none
+	"api_land_towns": casesOf(`select '16', 10, '{16051000,16999011}'::text[] union all select '16', 1, '{}' union all select '99', 10, '{}' union all select '16', 0, '{}'`),
+	// the Land's towns at the seed's time and now, the operator and none,
+	// another Land, no town, and a reach of none
+	"api_land_town_situations": casesOf(`select f.f, v.t, l.l, a.a, m.m from (values ('2102-01-01T00:10:00Z'::timestamptz), (now())) v(t),
+  (values ('{autobahn}'::text[]), ('{}'::text[])) f(f), (values ('16'), ('15')) l(l),
+  (values ('{16999001,16999002}'::text[]), ('{}'::text[])) a(a), (values (20000::float8), (0::float8)) m(m)`),
 	// every road of the list, one road, a road the list does not hold, and none
 	"api_motorway_exits_every":      casesOf(`select '{A101,A102,A103,A104,A105}'::text[] union all select '{A101}' union all select '{A999}' union all select '{}'`),
 	"api_motorway_exits_every_warm": casesOf(`select '{A101,A102,A103,A104,A105}'::text[] union all select '{A101}' union all select '{A999}' union all select '{}'`),
@@ -278,6 +285,9 @@ var platformlessDatabase = map[string]func(t *testing.T) string{
 	"api_motorway_crossings":     platformlessCopy(crossingsSeed...),
 	"api_crossing_lamp_messages": platformlessCopy(crossingsSeed...),
 	"api_crossing_lamp_warnings": platformlessCopy(crossingsSeed...),
+	// The towns and situations TestALandListsItsLargestTownsWithTheOperatorsSituations plants.
+	"api_land_towns":           platformlessCopy(landSeed...),
+	"api_land_town_situations": platformlessCopy(landSeed...),
 	// The towns TestSituationsArePlacedOnTheJunctionRegister plants.
 	"api_road_junction_towns": platformlessCopy(junctionTownsSeed...),
 	// The motorway situations TestALandCountsItsMotorwaysAndNamesEachSituationsLand plants.

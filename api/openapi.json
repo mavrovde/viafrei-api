@@ -12993,6 +12993,40 @@
         ],
         "type": "object"
       },
+      "StateCapital": {
+        "additionalProperties": false,
+        "properties": {
+          "ags": {
+            "description": "Its Gemeinde's official key (AGS, 8 digits).",
+            "type": "string"
+          },
+          "id": {
+            "description": "The place id of its Gemeinde, as listPlaces gives it; null when the gazetteer holds it not.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "Its name, as the site's Land page names it.",
+            "type": "string"
+          },
+          "slug": {
+            "description": "Its place page slug, as listCatalogue kind=places names it; null when it has none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "ags",
+          "name",
+          "slug"
+        ],
+        "type": "object"
+      },
       "StateConditionsData": {
         "additionalProperties": false,
         "properties": {
@@ -13229,6 +13263,72 @@
         ],
         "type": "object"
       },
+      "StateFactsData": {
+        "additionalProperties": false,
+        "properties": {
+          "areaKm2": {
+            "description": "Its area in km², the Destatis Gemeindeverzeichnis figure (31.12.2024) as printed; null when the key may not read it.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "capitals": {
+            "description": "Its capitals: one, or for Bremen its two cities.",
+            "items": {
+              "$ref": "#/components/schemas/StateCapital"
+            },
+            "type": "array"
+          },
+          "cities": {
+            "description": "Its ten most populous Gemeinden, the most populous first.",
+            "items": {
+              "$ref": "#/components/schemas/StateTown"
+            },
+            "type": "array"
+          },
+          "neighbours": {
+            "description": "The Länder it borders, by code.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "state": {
+            "description": "The Land's code.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "areaKm2",
+          "capitals",
+          "neighbours",
+          "cities"
+        ],
+        "type": "object"
+      },
+      "StateFactsEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/StateFactsData"
+          },
+          "links": {
+            "$ref": "#/components/schemas/Links"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/DataMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta",
+          "links"
+        ],
+        "type": "object"
+      },
       "StateRoad": {
         "additionalProperties": false,
         "properties": {
@@ -13265,6 +13365,93 @@
           "jams",
           "warnings",
           "roadworks"
+        ],
+        "type": "object"
+      },
+      "StateTown": {
+        "additionalProperties": false,
+        "properties": {
+          "ags": {
+            "description": "The Gemeinde's official key (AGS, 8 digits).",
+            "type": "string"
+          },
+          "counts": {
+            "additionalProperties": false,
+            "description": "The Autobahn GmbH situations in force whose nearest Gemeinde centre (within 20 km) is it, by kind (warnings: those that are no jam); null when they were not read.",
+            "properties": {
+              "closures": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "jams": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "roadworks": {
+                "format": "int64",
+                "type": "integer"
+              },
+              "warnings": {
+                "format": "int64",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "closures",
+              "jams",
+              "warnings",
+              "roadworks"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "The place id, as listPlaces gives it.",
+            "type": "string"
+          },
+          "lamp": {
+            "description": "The lamp of the Autobahn GmbH situations placed at it (red: a closure or a jam of 30 minutes or more; amber: any other; green: none); null when they were not read.",
+            "enum": [
+              "green",
+              "amber",
+              "red",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "Its name in the gazetteer.",
+            "type": "string"
+          },
+          "population": {
+            "description": "Its population in the gazetteer; null when none is stated.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "slug": {
+            "description": "Its place page slug, as listCatalogue kind=places names it; null when it has none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "ags",
+          "name",
+          "slug",
+          "population",
+          "lamp",
+          "counts"
         ],
         "type": "object"
       },
@@ -30937,6 +31124,395 @@
         "x-example-request": "/v1/speed-cameras?at=50.28,6.355\u0026radius_m=10000\u0026limit=2",
         "x-mcp-counterpart": "speed camera search",
         "x-required-scope": "roads"
+      }
+    },
+    "/v1/states/{state}/facts": {
+      "get": {
+        "description": "One Land's reference facts with its largest towns now, as the site's Land page states them: its area (Destatis), its capitals, the Länder it borders, and its ten most populous Gemeinden, the most populous first, each with the Autobahn GmbH situations in force whose nearest Gemeinde centre is it (counts and the lamp they give); those are null when the key may not read the Autobahn GmbH's situations or they are not fresh. Needs the scope places.",
+        "operationId": "getStateFacts",
+        "parameters": [
+          {
+            "description": "The Land's official code, 01 to 16 (09 Bayern), as listPlaces or describeLocation give it.",
+            "in": "path",
+            "name": "state",
+            "required": true,
+            "schema": {
+              "description": "The Land's official code, 01 to 16 (09 Bayern), as listPlaces or describeLocation give it.",
+              "examples": [
+                "09"
+              ],
+              "pattern": "^(0[1-9]|1[0-6])$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "example": "en",
+            "in": "query",
+            "name": "lang",
+            "schema": {
+              "enum": [
+                "de",
+                "en"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "example": {
+                    "summary": "A Land's facts and its largest towns, each with the motorway situations placed at it",
+                    "value": {
+                      "data": {
+                        "state": "09",
+                        "areaKm2": 70541.77,
+                        "capitals": [
+                          {
+                            "id": "53",
+                            "ags": "09162000",
+                            "name": "München",
+                            "slug": "muenchen"
+                          }
+                        ],
+                        "neighbours": [
+                          "06",
+                          "08",
+                          "14",
+                          "16"
+                        ],
+                        "cities": [
+                          {
+                            "id": "53",
+                            "ags": "09162000",
+                            "name": "München",
+                            "slug": "muenchen",
+                            "population": 1512491,
+                            "lamp": "green",
+                            "counts": {
+                              "closures": 0,
+                              "jams": 0,
+                              "warnings": 0,
+                              "roadworks": 0
+                            }
+                          },
+                          {
+                            "id": "100084",
+                            "ags": "09001005",
+                            "name": "Büngrutbach",
+                            "slug": null,
+                            "population": null,
+                            "lamp": "green",
+                            "counts": {
+                              "closures": 0,
+                              "jams": 0,
+                              "warnings": 0,
+                              "roadworks": 0
+                            }
+                          },
+                          {
+                            "id": "100042",
+                            "ags": "09001001",
+                            "name": "Hilbraulfeld",
+                            "slug": null,
+                            "population": null,
+                            "lamp": "green",
+                            "counts": {
+                              "closures": 0,
+                              "jams": 0,
+                              "warnings": 0,
+                              "roadworks": 0
+                            }
+                          },
+                          {
+                            "id": "100043",
+                            "ags": "09002002",
+                            "name": "Nilgrolwerder",
+                            "slug": null,
+                            "population": null,
+                            "lamp": "green",
+                            "counts": {
+                              "closures": 0,
+                              "jams": 0,
+                              "warnings": 0,
+                              "roadworks": 0
+                            }
+                          }
+                        ]
+                      },
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "en",
+                        "asOf": "2026-03-29T23:59:00Z",
+                        "freshness": [
+                          {
+                            "family": "autobahn",
+                            "dataAsOf": "2026-03-29T23:59:00Z",
+                            "ageS": 60,
+                            "staleAfterS": 180,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                          },
+                          {
+                            "family": "bkg_gvisys",
+                            "dataAsOf": null,
+                            "ageS": null,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": null
+                          },
+                          {
+                            "family": "destatis_gv_laender",
+                            "dataAsOf": "2026-11-03T17:01:27Z",
+                            "ageS": 0,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": "2026-11-03T17:01:27Z"
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "autobahn",
+                            "domain": "roads",
+                            "publisher": "Verkehrsdaten: Autobahn GmbH des Bundes",
+                            "text": "Verkehrsdaten: Autobahn GmbH des Bundes",
+                            "licence": "open data (Autobahn GmbH)",
+                            "licenceUrl": "https://verkehr.autobahn.de",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://verkehr.autobahn.de",
+                            "sourceUrl": "https://verkehr.autobahn.de"
+                          },
+                          {
+                            "family": "bkg_gvisys",
+                            "domain": "places",
+                            "publisher": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+                            "text": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+                            "licence": "dl-de/by-2-0",
+                            "licenceUrl": "https://licences.example/dl-de-by-2-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                          },
+                          {
+                            "family": "destatis_gv_laender",
+                            "domain": "places",
+                            "publisher": "Fläche: © Statistisches Bundesamt (Destatis), Gemeindeverzeichnis, Stand 31.12.2024",
+                            "text": "Fläche: © Statistisches Bundesamt (Destatis), Gemeindeverzeichnis, Stand 31.12.2024",
+                            "licence": "dl-de/by-2-0",
+                            "licenceUrl": "https://licences.example/dl-de-by-2-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://www.destatis.de/DE/Themen/Laender-Regionen/Regionales/Gemeindeverzeichnis/Administrativ/02-bundeslaender.html",
+                            "sourceUrl": "https://www.destatis.de/DE/Themen/Laender-Regionen/Regionales/Gemeindeverzeichnis/Administrativ/02-bundeslaender.html"
+                          }
+                        ],
+                        "notes": {
+                          "condition": [],
+                          "purpose": []
+                        },
+                        "notesByFamily": {},
+                        "warnings": []
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/states/09/facts"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/StateFactsEnvelope"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Age": {
+                "$ref": "#/components/headers/Age"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: If-None-Match names the answer's current ETag. Counts against the quota like any answer.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No key, or a key that is invalid, expired or revoked.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The key's plan lacks the operation's scope (scope-denied), or no source family that could answer is permitted to it (source-not-permitted, or terms-not-accepted when only the acceptance of terms is missing).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The operation is switched off on this instance (feature-disabled).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Refused by the key's rate (rate-limited), its quota (quota-exceeded) or the admission under load (overloaded; 503 when admission.shed_status says so).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "description": "Whole seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Storage did not answer in time (deadline-exhausted) or is unavailable (upstream-unavailable), or the admission refused the request under load (overloaded, when admission.shed_status is 503); retryable, with Retry-After. While storage cannot answer, a stored answer of the same request read no longer than the stale allowance of its domain (cache.stale_if_error) ago is sent instead, as a 200 with the served_stale warning and its Age.",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerKey": []
+          },
+          {
+            "headerKey": []
+          }
+        ],
+        "summary": "What is a Land, and which are its towns",
+        "tags": [
+          "places"
+        ],
+        "x-attribution": "The towns are read from the BKG gazetteer and the area from Destatis, each credited when stated; each town's situations read the Autobahn GmbH's family when the key is entitled to it, credited when they are stated. Every answer lists each source family that contributed in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "curl",
+            "source": "curl -sS \"https://api.viafrei.de/v1/states/09/facts\" \\\n  -H \"Authorization: Bearer $VIAFREI_API_KEY\""
+          }
+        ],
+        "x-example-request": "/v1/states/09/facts",
+        "x-required-scope": "places"
       }
     },
     "/v1/states/{state}/road-conditions": {

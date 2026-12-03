@@ -18,6 +18,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/national"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
 	"github.com/mavrovde/viafrei-api/internal/runtime/wire"
 	"github.com/mavrovde/viafrei-api/internal/testkit/pgtest"
@@ -33,7 +34,22 @@ func keptLandStore(t *testing.T, buf *bytes.Buffer) *store.Store {
 
 // Every kept Land question answers what the same question read live at the
 // kept read's instant answers (#365): the kept read runs the same statements.
-func TestAKeptLandPageIsTheLivePageAtItsRead(t *testing.T) {
+// Four Länder a test, each within the per-test bound (TST-012).
+func TestAKeptLandPageIsTheLivePageAtItsRead(t *testing.T) { keptIsLive(t, 1, 4) }
+
+// As TestAKeptLandPageIsTheLivePageAtItsRead, for the Länder 05 to 08.
+func TestAKeptLandPageIsTheLivePageAtItsReadInTheWest(t *testing.T) { keptIsLive(t, 5, 8) }
+
+// As TestAKeptLandPageIsTheLivePageAtItsRead, for the Länder 09 to 12.
+func TestAKeptLandPageIsTheLivePageAtItsReadInTheSouth(t *testing.T) { keptIsLive(t, 9, 12) }
+
+// As TestAKeptLandPageIsTheLivePageAtItsRead, for the Länder 13 to 16.
+func TestAKeptLandPageIsTheLivePageAtItsReadInTheEast(t *testing.T) { keptIsLive(t, 13, 16) }
+
+// keptIsLive compares each kept Land question of the Länder from to to with
+// the same question read live at the kept read's instant.
+func keptIsLive(t *testing.T, from, to int) {
+	t.Helper()
 	var buf bytes.Buffer
 	kept := keptLandStore(t, &buf)
 	f := roads.Families{Roads: families(t, kept, "roads")}
@@ -42,7 +58,7 @@ func TestAKeptLandPageIsTheLivePageAtItsRead(t *testing.T) {
 	}
 	live := seeded(t)
 	listed := 0
-	for n := 1; n <= 16; n++ {
+	for n := from; n <= to; n++ {
 		state := fmt.Sprintf("%02d", n)
 		for _, q := range store.KeptLandQueries {
 			q.State = state
@@ -304,10 +320,14 @@ type siteKeys struct{ k access.Record }
 
 func (s siteKeys) Lookup(context.Context, string) (access.Record, error) { return s.k, nil }
 
-// After the start lap, before any request, every kept question of the site
-// answers from a kept read, as of that read: no site question pays a cold
-// read after readiness (#365 review, Should 1 and 4).
-func TestAfterTheStartLapTheSitesQuestionsAnswerFromKeptReads(t *testing.T) {
+// lapThenAsk runs the start lap over the site's Land questions land (each
+// asked of every Land after it), and the national picture and the affected
+// stations when others; then asks each as the site does, before any other
+// request: each must answer from a kept read, as of that read, no site
+// question paying a cold read after readiness (#365 review, Should 1 and 4).
+// A test per group keeps each within the per-test bound (TST-012).
+func lapThenAsk(t *testing.T, land []roads.AreaQuery, others bool) {
+	t.Helper()
 	var buf bytes.Buffer
 	st := keptLandStore(t, &buf)
 	reg, err := st.Register(bounded(t))
@@ -323,9 +343,13 @@ func TestAfterTheStartLapTheSitesQuestionsAnswerFromKeptReads(t *testing.T) {
 	cfg := config.Defaults()
 	svc := features.New(features.Repositories{Register: st, Roads: st, Weather: st, National: st, Affected: st, Rules: st, Transit: st,
 		Fuel: st, Charging: st, Parking: st, Places: st, Coverage: st, States: st, Motorways: st}, wire.FeatureSettings(cfg), time.Now)
-	set := warmup.Settings{KeyID: "site", Deadline: 2 * time.Minute, Land: store.SiteLandQuestions(), FuelWindow: cfg.Fuel.PriceFresh, AffectedLimit: 10}
+	set := warmup.Settings{KeyID: "site", Deadline: 2 * time.Minute, Land: land, FuelWindow: cfg.Fuel.PriceFresh, AffectedLimit: 10}
+	var site warmup.Site = svc
+	if !others {
+		site = landOnly{svc}
+	}
 	opened := false
-	warmup.Run(context.Background(), set, siteKeys{k}, svc, st, time.Now, slog.New(slog.NewTextHandler(&buf, nil)), func() { opened = true })
+	warmup.Run(context.Background(), set, siteKeys{k}, site, st, time.Now, slog.New(slog.NewTextHandler(&buf, nil)), func() { opened = true })
 	if !opened || !strings.Contains(buf.String(), `msg="kept: start lap done"`) {
 		t.Fatalf("the lap did not end warm: %q", buf.String())
 	}
@@ -342,7 +366,7 @@ func TestAfterTheStartLapTheSitesQuestionsAnswerFromKeptReads(t *testing.T) {
 		}
 	}
 	for n := 1; n <= 16; n++ {
-		for _, q := range store.SiteLandQuestions() {
+		for _, q := range land {
 			q.State = fmt.Sprintf("%02d", n)
 			if q.Horizon > 0 {
 				q.From, q.Until = time.Now(), time.Now().Add(q.Horizon)
@@ -356,59 +380,110 @@ func TestAfterTheStartLapTheSitesQuestionsAnswerFromKeptReads(t *testing.T) {
 			}, fmt.Sprintf("Land %s %+v", q.State, q.Filter))
 		}
 	}
-	timed(func() time.Time {
-		a, err := svc.National(ctx(t), k, cfg.Fuel.PriceFresh)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return a.Meta.At
-	}, "the national picture")
-	timed(func() time.Time {
-		_, a, err := svc.AffectedStations(ctx(t), k, 5)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return a.At
-	}, "the affected stations")
+	if others {
+		timed(func() time.Time {
+			a, err := svc.National(ctx(t), k, cfg.Fuel.PriceFresh)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return a.Meta.At
+		}, "the national picture")
+		timed(func() time.Time {
+			_, a, err := svc.AffectedStations(ctx(t), k, 5)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return a.At
+		}, "the affected stations")
+	}
 	t.Logf("slowest kept answer after the lap: %v", slowest)
+}
+
+// landOnly is the site's service with no national picture or affected
+// stations asked: a lap of Land questions alone.
+type landOnly struct{ *features.Service }
+
+func (landOnly) National(context.Context, access.Record, time.Duration) (features.NationalAnswer, error) {
+	return features.NationalAnswer{}, nil
+}
+
+func (landOnly) AffectedStations(context.Context, access.Record, int) ([]transit.Affected, features.Answer[struct{}], error) {
+	return nil, features.Answer[struct{}]{}, nil
+}
+
+// After the start lap the site's first two Land questions of every Land
+// answer from kept reads.
+func TestAfterTheStartLapTheFirstLandQuestionsAnswerFromKeptReads(t *testing.T) {
+	lapThenAsk(t, store.SiteLandQuestions()[:2], false)
+}
+
+// After the start lap the site's third and fourth Land questions of every
+// Land answer from kept reads.
+func TestAfterTheStartLapTheMiddleLandQuestionsAnswerFromKeptReads(t *testing.T) {
+	lapThenAsk(t, store.SiteLandQuestions()[2:4], false)
+}
+
+// After the start lap the site's last Land questions of every Land answer
+// from kept reads.
+func TestAfterTheStartLapTheLastLandQuestionsAnswerFromKeptReads(t *testing.T) {
+	lapThenAsk(t, store.SiteLandQuestions()[4:], false)
+}
+
+// After the start lap the national picture and the affected stations answer
+// from kept reads.
+func TestAfterTheStartLapTheNationalAndAffectedAnswerFromKeptReads(t *testing.T) {
+	lapThenAsk(t, nil, true)
 }
 
 // With every road family open to ViaFrei's own keys only, an own key's
 // kept Land read lists their situations as its live read does, and a
-// public key's lists none: the kept read runs for the audience that asked
-// (#365).
+// public key's lists none (TestAPublicKeptLandReadListsNoOwnRows): the kept
+// read runs for the audience that asked (#365). An audience a test keeps
+// each within the per-test bound (TST-012).
 func TestAKeptLandReadRunsForItsAudience(t *testing.T) {
+	if listed := keptListedFor(t, access.AudienceOwn); listed == 0 {
+		t.Fatal("the own key's kept Länder list none of its situations")
+	}
+}
+
+// A public key's kept Land read lists none of the rows open to ViaFrei's
+// own keys only.
+func TestAPublicKeptLandReadListsNoOwnRows(t *testing.T) {
+	if listed := keptListedFor(t, access.AudiencePublic); listed != 0 {
+		t.Fatalf("the public key's kept Länder list %d own-only situations", listed)
+	}
+}
+
+// keptListedFor opens every road family to the own keys only, registers
+// every Land's first site question for aud, runs the lap on a context of no
+// audience, as the keeper's steps do, and counts the situations each Land's
+// kept read lists for aud.
+func keptListedFor(t *testing.T, aud access.Audience) int {
+	t.Helper()
 	st, cp := private(t)
 	every := families(t, st, "roads")
 	plantRule(t, cp, -3, "^("+strings.Join(every, "|")+")$", "own", "open")
 	var buf bytes.Buffer
 	kept := st.WithLogger(slog.New(slog.NewTextHandler(&buf, nil))).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second)
 	f := roads.Families{Roads: every}
-	listed := map[access.Audience]int{}
-	for _, aud := range []access.Audience{access.AudienceOwn, access.AudiencePublic} {
-		ctx := func(t *testing.T) context.Context { return access.WithAudience(bounded(t), aud) }
-		// The first question registers every Land for its audience; the
-		// lap then reads them on a context of no audience, as the keeper's
-		// steps do.
-		first := store.KeptLandQueries[0]
-		first.State = "01"
-		if _, err := kept.SituationsNear(ctx(t), first, f, time.Now()); err != nil {
-			t.Fatal(err)
-		}
-		if cold := kept.WarmKept(bounded(t)); len(cold) != 0 {
-			t.Fatalf("%s: cold %v", aud, cold)
-		}
-		for n := 1; n <= 16; n++ {
-			q := store.KeptLandQueries[0]
-			q.State = fmt.Sprintf("%02d", n)
-			got, err := kept.SituationsNear(ctx(t), q, f, time.Now())
-			if err != nil || got.ReadAt.IsZero() {
-				t.Fatalf("%s %s: kept %t, %v", aud, q.State, !got.ReadAt.IsZero(), err)
-			}
-			listed[aud] += len(got.Items)
-		}
+	ctx := func(t *testing.T) context.Context { return access.WithAudience(bounded(t), aud) }
+	first := store.KeptLandQueries[0]
+	first.State = "01"
+	if _, err := kept.SituationsNear(ctx(t), first, f, time.Now()); err != nil {
+		t.Fatal(err)
 	}
-	if listed[access.AudienceOwn] == 0 || listed[access.AudiencePublic] != 0 {
-		t.Fatalf("listed %v: want the own key's situations for the own key only", listed)
+	if cold := kept.WarmKept(bounded(t)); len(cold) != 0 {
+		t.Fatalf("%s: cold %v", aud, cold)
 	}
+	listed := 0
+	for n := 1; n <= 16; n++ {
+		q := store.KeptLandQueries[0]
+		q.State = fmt.Sprintf("%02d", n)
+		got, err := kept.SituationsNear(ctx(t), q, f, time.Now())
+		if err != nil || got.ReadAt.IsZero() {
+			t.Fatalf("%s %s: kept %t, %v", aud, q.State, !got.ReadAt.IsZero(), err)
+		}
+		listed += len(got.Items)
+	}
+	return listed
 }

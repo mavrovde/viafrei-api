@@ -177,27 +177,30 @@ func faultyOn(t *testing.T, url string) (*store.Store, *fault) {
 
 // failEach fails each statement of call in turn, the first to the last:
 // every one is the call's error. The call runs once more unfaulted and
-// succeeds.
+// succeeds. Each run is a subtest of its own, held to TST-012's bound on
+// its own work.
 func failEach(t *testing.T, st *store.Store, f *fault, name string, call func(context.Context, *store.Store) error) {
 	t.Helper()
-	for k := 1; ; k++ {
+	for k, more := 1, true; more; k++ {
 		if k > 64 {
 			t.Fatalf("%s: more than 64 statements", name)
 		}
-		f.arm(k)
-		ctx, cancel := context.WithTimeout(context.Background(), testBound)
-		err := call(ctx, st)
-		cancel()
-		if !f.hasFired() {
-			f.arm(0)
-			if err != nil {
-				t.Errorf("%s unfaulted: %v", name, err)
+		t.Run(fmt.Sprintf("statement %d", k), func(t *testing.T) {
+			f.arm(k)
+			ctx, cancel := context.WithTimeout(context.Background(), testBound)
+			err := call(ctx, st)
+			cancel()
+			if more = f.hasFired(); !more {
+				f.arm(0)
+				if err != nil {
+					t.Errorf("%s unfaulted: %v", name, err)
+				}
+				return
 			}
-			return
-		}
-		if err == nil {
-			t.Errorf("%s: statement %d failed and the call succeeded", name, k)
-		}
+			if err == nil {
+				t.Errorf("%s: statement %d failed and the call succeeded", name, k)
+			}
+		})
 	}
 }
 

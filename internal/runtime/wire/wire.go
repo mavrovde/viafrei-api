@@ -8,6 +8,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/adapters/livesources"
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/app/features"
+	"github.com/mavrovde/viafrei-api/internal/app/warmup"
 
 	"github.com/mavrovde/viafrei-api/internal/app/auth"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
@@ -104,3 +105,33 @@ func Refreshes(cfg *config.Config, store features.RefreshStore, lookup refresh.L
 	}
 	return features.Refreshes{Sources: reg, Store: store, Lookup: lookup, Wait: cfg.Refresh.Wait}, nil
 }
+
+// Kept are the keepers' settings (#365): how often each kept read is read
+// again, how long it answers through failing reads, when nobody asking ends
+// it, the bound of one read, and the keepers' tick.
+type Kept struct {
+	RefreshAt, StaleFor, Idle, Timeout, Tick time.Duration
+}
+
+// KeptSettings are the keepers' settings of cfg.
+func KeptSettings(cfg *config.Config) Kept {
+	return Kept{RefreshAt: cfg.DB.KeptRefreshAt, StaleFor: cfg.DB.KeptStaleFor, Idle: cfg.DB.KeptIdle, Timeout: cfg.DB.KeptTimeout, Tick: cfg.DB.KeptTick}
+}
+
+// WarmupSettings are the start lap's (#365): the site's key, the lap's
+// bound, and the site's kept questions as the site asks them, with the
+// national picture's fuel window and the affected stations' limit the site
+// asks.
+func WarmupSettings(cfg *config.Config) warmup.Settings {
+	return warmup.Settings{
+		KeyID:         cfg.DB.KeptKeyID,
+		Deadline:      cfg.DB.KeptWarmDeadline,
+		Land:          store.SiteLandQuestions(),
+		FuelWindow:    cfg.Fuel.PriceFresh,
+		AffectedLimit: siteAffectedLimit,
+	}
+}
+
+// siteAffectedLimit is the affected stations' limit the site's state page
+// asks; any limit up to the kept read's is answered from it.
+const siteAffectedLimit = 10

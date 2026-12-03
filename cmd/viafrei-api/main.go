@@ -40,6 +40,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/metering"
 	"github.com/mavrovde/viafrei-api/internal/app/opsstats"
 	"github.com/mavrovde/viafrei-api/internal/app/ratelimit"
+	"github.com/mavrovde/viafrei-api/internal/app/warmup"
 	"github.com/mavrovde/viafrei-api/internal/buildinfo"
 	"github.com/mavrovde/viafrei-api/internal/dbcontract"
 	"github.com/mavrovde/viafrei-api/internal/invariant"
@@ -120,6 +121,10 @@ func serve(environ []string, stderr io.Writer) int {
 	versions := httpapi.NewKeptVersions(st, cfg.Cache.VersionsTTL, log)
 	go versions.Keep(ctx)
 	go st.KeepRoads(ctx)
+	// The site's slow questions are read off the request path (#365).
+	kept := wire.KeptSettings(cfg)
+	st.WithKeeper(kept.RefreshAt, kept.StaleFor, kept.Idle, kept.Timeout)
+	go st.Keep(ctx, kept.Tick)
 	go st.KeepFeeding(ctx)
 	// The per-statement plan statistics: switched off (feature-disabled)
 	// while ops.sample_interval is 0, so Run returns at once.
@@ -129,9 +134,11 @@ func serve(environ []string, stderr io.Writer) int {
 	go addresses.Run(ctx)
 	at := wire.AnswerClock(cfg, log)
 
+	// Readiness is held until the start lap ends (#365, warmup.Run).
+	ready := health.Hold(health.Memoise(health.NewChecker(st, expected, cfg.Health.ReadyTimeout), cfg.Health.ReadyCacheTTL, time.Now))
 	deps := httpapi.Deps{
 		Config:          cfg,
-		Readiness:       health.Memoise(health.NewChecker(st, expected, cfg.Health.ReadyTimeout), cfg.Health.ReadyCacheTTL, time.Now),
+		Readiness:       ready,
 		Pressure:        adm,
 		Logger:          log,
 		Build:           buildinfo.Get(),
@@ -165,6 +172,14 @@ func serve(environ []string, stderr io.Writer) int {
 			}
 			svc.WithRefreshes(r)
 		}
+		// The start lap (#365): the instance is ready once the site's slow
+		// questions are kept, or at kept_warm_deadline; /healthz answers
+		// meanwhile.
+		if svc, ok := deps.Features.(*features.Service); ok && kept.RefreshAt > 0 {
+			go warmup.Run(ctx, wire.WarmupSettings(cfg), as, svc, st, time.Now, log, ready.Open)
+		} else {
+			ready.Open()
+		}
 		// The refresh requests are kept 30 days after they were asked, in
 		// any state (the data-steward's privacy ruling); pruned hourly.
 		go as.RunRefreshRetention(ctx, time.Hour, reportRetention(log))
@@ -188,6 +203,7 @@ func serve(environ []string, stderr io.Writer) int {
 		}
 	} else {
 		log.Warn("no access store configured: keyed operations are switched off")
+		ready.Open()
 	}
 	srv, err := httpapi.NewServer(deps)
 	if err != nil {

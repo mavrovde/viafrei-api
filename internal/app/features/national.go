@@ -14,7 +14,7 @@ import (
 type National interface {
 	// National returns one domain's figures from the given families at now;
 	// fuelWindow is how young a price must be to count.
-	National(ctx context.Context, domain string, families []string, now time.Time, fuelWindow time.Duration) ([]national.Row, error)
+	National(ctx context.Context, domain string, families []string, now time.Time, fuelWindow time.Duration) (national.Read, error)
 }
 
 // NationalAnswer is the national picture.
@@ -38,6 +38,7 @@ func (s *Service) National(ctx context.Context, key access.Record, fuelWindow ti
 		domain    string
 		permitted []string
 		rows      []national.Row
+		readAt    time.Time
 		err       error
 		panicked  any
 	}
@@ -85,7 +86,9 @@ func (s *Service) National(ctx context.Context, key access.Record, fuelWindow ti
 			// answers it (ERR-008): left in this goroutine it would end
 			// the process.
 			defer func() { p.panicked = recover() }()
-			p.rows, p.err = s.repos.National.National(ctx, p.domain, p.permitted, now, fuelWindow)
+			var r national.Read
+			r, p.err = s.repos.National.National(ctx, p.domain, p.permitted, now, fuelWindow)
+			p.rows, p.readAt = r.Rows, r.ReadAt
 		})
 	}
 	wg.Wait()
@@ -94,8 +97,14 @@ func (s *Service) National(ctx context.Context, key access.Record, fuelWindow ti
 			panic(p.panicked)
 		}
 	}
+	// A part read from a kept read (#365) is as of its read: the answer is
+	// as of its oldest part.
+	at := now
 	var rows []national.Row
 	for _, p := range parts {
+		if !p.readAt.IsZero() && p.readAt.Before(at) {
+			at = p.readAt
+		}
 		if p.err != nil {
 			return NationalAnswer{}, p.err
 		}
@@ -111,7 +120,7 @@ func (s *Service) National(ctx context.Context, key access.Record, fuelWindow ti
 	slices.SortStableFunc(rows, func(a, b national.Row) int {
 		return slices.Index(sections, a.Section) - slices.Index(sections, b.Section)
 	})
-	return NationalAnswer{Rows: rows, Meta: Answer[struct{}]{Families: fams, Partial: partial, At: now}}, nil
+	return NationalAnswer{Rows: rows, Meta: Answer[struct{}]{Families: fams, Partial: partial, At: at}}, nil
 }
 
 // sections is the answer order of the sections.

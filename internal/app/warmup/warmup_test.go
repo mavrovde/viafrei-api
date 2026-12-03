@@ -1,0 +1,180 @@
+package warmup_test
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"log/slog"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/mavrovde/viafrei-api/internal/app/features"
+	"github.com/mavrovde/viafrei-api/internal/app/warmup"
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+	"github.com/mavrovde/viafrei-api/internal/domain/transit"
+)
+
+var at = time.Date(2026, 12, 3, 20, 0, 0, 0, time.UTC)
+
+// fake records the lap's steps in order.
+type fake struct {
+	steps    []string
+	land     []roads.AreaQuery
+	gotKey   string
+	lookup   error
+	answer   error
+	cold     []string
+	deadline bool
+	win      time.Duration
+	limit    int
+	audience access.Audience
+	asked    []access.Audience
+	warmFor  access.Audience
+}
+
+func (f *fake) Lookup(_ context.Context, id string) (access.Record, error) {
+	f.steps = append(f.steps, "lookup")
+	f.gotKey = id
+	return access.Record{Audience: f.audience}, f.lookup
+}
+
+func (f *fake) RoadConditions(ctx context.Context, _ access.Record, q roads.AreaQuery) (features.Conditions, error) {
+	f.steps = append(f.steps, "land")
+	f.land = append(f.land, q)
+	f.asked = append(f.asked, access.AudienceOf(ctx))
+	return features.Conditions{}, f.answer
+}
+
+func (f *fake) National(_ context.Context, _ access.Record, win time.Duration) (features.NationalAnswer, error) {
+	f.steps = append(f.steps, "national")
+	f.win = win
+	return features.NationalAnswer{}, f.answer
+}
+
+func (f *fake) AffectedStations(_ context.Context, _ access.Record, limit int) ([]transit.Affected, features.Answer[struct{}], error) {
+	f.steps = append(f.steps, "affected")
+	f.limit = limit
+	return nil, features.Answer[struct{}]{}, f.answer
+}
+
+func (f *fake) WarmKept(ctx context.Context) []string {
+	f.steps = append(f.steps, "warm")
+	_, f.deadline = ctx.Deadline()
+	f.warmFor = access.AudienceOf(ctx)
+	return f.cold
+}
+
+var set = warmup.Settings{
+	KeyID:    "site",
+	Deadline: 90 * time.Second,
+	Land: []roads.AreaQuery{
+		{Limit: 100},
+		{Limit: 100, Filter: roads.Filter{Horizon: 7 * 24 * time.Hour, Ahead: true}},
+	},
+	FuelWindow:    time.Hour,
+	AffectedLimit: 10,
+}
+
+func run(t *testing.T, f *fake, s warmup.Settings) (string, bool) {
+	t.Helper()
+	var buf bytes.Buffer
+	opened := false
+	warmup.Run(context.Background(), s, f, f, f, func() time.Time { return at }, slog.New(slog.NewTextHandler(&buf, nil)), func() {
+		f.steps = append(f.steps, "open")
+		opened = true
+	})
+	return buf.String(), opened
+}
+
+// The lap asks every site question with the site's key, as the site does,
+// reads every key they registered under its deadline, and only then opens.
+func TestTheLapAsksTheSitesQuestionsThenWarmsThenOpens(t *testing.T) {
+	f := &fake{}
+	log, opened := run(t, f, set)
+	want := []string{"lookup", "land", "land", "national", "affected", "warm", "open"}
+	if !opened || !slices.Equal(f.steps, want) {
+		t.Fatalf("steps %v, want %v", f.steps, want)
+	}
+	if f.gotKey != "site" || f.win != time.Hour || f.limit != 10 || !f.deadline {
+		t.Fatalf("asked with key %q, window %v, limit %d, deadline %t", f.gotKey, f.win, f.limit, f.deadline)
+	}
+	for _, q := range f.land {
+		if q.State != "01" {
+			t.Fatalf("a Land question asked of %q, want one Land", q.State)
+		}
+	}
+	if q := f.land[1]; !q.From.Equal(at) || !q.Until.Equal(at.Add(7*24*time.Hour)) {
+		t.Fatalf("the horizon question's window %v..%v, want the lap's instant and its horizon", q.From, q.Until)
+	}
+	if !f.land[0].From.IsZero() {
+		t.Fatal("a question without a horizon was given a window")
+	}
+	if !strings.Contains(log, `msg="kept: start lap done"`) {
+		t.Fatalf("no done line: %q", log)
+	}
+}
+
+// A lap past its deadline, or with keys it could not read, opens and names
+// the keys it left cold.
+func TestADeadlineNamesTheUnwarmedKeys(t *testing.T) {
+	f := &fake{cold: []string{"national:roads|0|r1", "land_road_conditions:09|x"}}
+	log, opened := run(t, f, set)
+	if !opened {
+		t.Fatal("not opened")
+	}
+	for _, want := range []string{`msg="kept: start lap incomplete"`, "national:roads|0|r1", "land_road_conditions:09|x", "deadline_s=90"} {
+		if !strings.Contains(log, want) {
+			t.Fatalf("log %q lacks %q", log, want)
+		}
+	}
+}
+
+// A question that fails is logged and the lap goes on: the others are
+// warmed.
+func TestAFailedQuestionIsLoggedAndTheLapGoesOn(t *testing.T) {
+	f := &fake{answer: errors.New("storage refused")}
+	log, opened := run(t, f, set)
+	if !opened || !slices.Contains(f.steps, "warm") {
+		t.Fatalf("steps %v", f.steps)
+	}
+	for _, q := range []string{"question=land", "question=national", "question=affected_stations"} {
+		if !strings.Contains(log, q) {
+			t.Fatalf("log %q lacks %q", log, q)
+		}
+	}
+}
+
+// Without a site key, or when it cannot be read, the instance is ready
+// without a lap, as before the keepers, and says why.
+func TestNoLapWithoutTheSiteKey(t *testing.T) {
+	f := &fake{}
+	s := set
+	s.KeyID = ""
+	log, opened := run(t, f, s)
+	if !opened || !slices.Equal(f.steps, []string{"open"}) || !strings.Contains(log, `msg="kept: no start lap"`) {
+		t.Fatalf("no key: steps %v, log %q", f.steps, log)
+	}
+	f = &fake{lookup: errors.New("unknown key")}
+	log, opened = run(t, f, set)
+	if !opened || !slices.Equal(f.steps, []string{"lookup", "open"}) || !strings.Contains(log, `msg="kept: start lap skipped"`) {
+		t.Fatalf("key not read: steps %v, log %q", f.steps, log)
+	}
+}
+
+// The questions are asked for the site key's audience, as its requests are:
+// an own key's lap warms the own kept reads its requests find.
+func TestTheLapAsksForTheSiteKeysAudience(t *testing.T) {
+	f := &fake{audience: access.AudienceOwn}
+	run(t, f, set)
+	if !slices.Equal(f.asked, []access.Audience{access.AudienceOwn, access.AudienceOwn}) {
+		t.Fatalf("asked for %v, want the own audience of the site key", f.asked)
+	}
+	// The lap reads the kept reads on a context of no audience: each runs
+	// for the audience that registered it.
+	if f.warmFor != access.AudiencePublic {
+		t.Fatalf("warmed for %s, want no audience", f.warmFor)
+	}
+}

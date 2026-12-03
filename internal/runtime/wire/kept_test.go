@@ -1,0 +1,30 @@
+package wire_test
+
+import (
+	"slices"
+	"testing"
+
+	"github.com/mavrovde/viafrei-api/internal/adapters/store"
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+	"github.com/mavrovde/viafrei-api/internal/runtime/config"
+	"github.com/mavrovde/viafrei-api/internal/runtime/wire"
+)
+
+// The keepers and the start lap read their settings from db.kept_*, and
+// the lap asks the site's Land questions with the fuel window the
+// national picture is asked with (#365).
+func TestTheKeptSettingsAreTheConfigured(t *testing.T) {
+	c := config.Defaults()
+	k := wire.KeptSettings(c)
+	if k != (wire.Kept{RefreshAt: c.DB.KeptRefreshAt, StaleFor: c.DB.KeptStaleFor, Idle: c.DB.KeptIdle, Timeout: c.DB.KeptTimeout, Tick: c.DB.KeptTick}) {
+		t.Fatalf("kept settings %+v", k)
+	}
+	c.DB.KeptKeyID = "site"
+	w := wire.WarmupSettings(c)
+	if w.KeyID != "site" || w.Deadline != c.DB.KeptWarmDeadline || w.FuelWindow != c.Fuel.PriceFresh || w.AffectedLimit != 10 ||
+		!slices.EqualFunc(w.Land, store.SiteLandQuestions(), func(a, b roads.AreaQuery) bool {
+			return a.Limit == b.Limit && a.Horizon == b.Horizon && a.MinAge == b.MinAge
+		}) {
+		t.Fatalf("warmup settings %+v", w)
+	}
+}

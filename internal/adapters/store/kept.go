@@ -1,0 +1,220 @@
+package store
+
+import (
+	"context"
+	"log/slog"
+	"sort"
+	"sync"
+	"time"
+)
+
+// keptSettings are a kept read's bounds (#365).
+//   - refreshAt: an entry is read again, off the request path, once it is this
+//     old.
+//   - staleFor: an entry answers until it is this old, even when its refresh
+//     failed; then it is dropped and the next request reads live.
+//   - idle: an entry nobody asked for in this long is no longer refreshed;
+//     it is dropped and logged.
+//   - timeout: the bound of one background read, the keeper's own, not a
+//     request's.
+type keptSettings struct {
+	refreshAt, staleFor, idle, timeout time.Duration
+}
+
+// kept holds the last good answer of one repository read per key (the read's
+// real inputs: never a caller's key, header or language), refreshed off the
+// request path so that no request pays the read cold (#365). A request finds
+// its key's answer while it is younger than staleFor; without one it reads
+// live under its own deadline, as it did before, and its key is kept from
+// then on. Every refresh that fails, lags or ends an entry is logged, never
+// muted: the lines are what the prod check counts.
+type kept[V any] struct {
+	name string
+	set  keptSettings
+	now  func() time.Time
+	log  *slog.Logger
+
+	mu      sync.Mutex
+	entries map[string]*keptEntry[V]
+}
+
+// keptEntry is one key's last good answer, when it was read and asked for,
+// and the read in flight.
+type keptEntry[V any] struct {
+	read   func(context.Context) (V, error)
+	value  V
+	has    bool
+	at     time.Time
+	asked  time.Time
+	flight chan struct{}
+	// due marks the entry for the next step, whatever its age.
+	due bool
+}
+
+func newKept[V any](name string, set keptSettings, now func() time.Time, log *slog.Logger) *kept[V] {
+	if log == nil {
+		log = slog.New(slog.DiscardHandler)
+	}
+	return &kept[V]{name: name, set: set, now: now, log: log, entries: map[string]*keptEntry[V]{}}
+}
+
+// lookup answers key's kept answer and when it was read, while it is
+// younger than staleFor, and marks the key asked. A key not held is
+// registered with read for the keeper's next step to read, and answers
+// nothing: a request never reads a kept key itself, it reads live, as it did
+// before, under its own deadline. due marks a held key for the next step,
+// whatever its age (a new question of it its last read did not answer).
+func (k *kept[V]) lookup(key string, read func(context.Context) (V, error), due bool) (V, time.Time, bool) {
+	var zero V
+	now := k.now()
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	e := k.entries[key]
+	if e == nil {
+		k.entries[key] = &keptEntry[V]{read: read, asked: now}
+		return zero, time.Time{}, false
+	}
+	e.asked = now
+	if due {
+		e.due = true
+	}
+	if e.has && now.Sub(e.at) < k.set.staleFor {
+		return e.value, e.at, true
+	}
+	return zero, time.Time{}, false
+}
+
+// readInstant is an answer that knows the instant its rows were read at:
+// a kept answer's age, and what it answers as of, are that instant's, not
+// the one its read started at (#365 review, Should 3).
+type readInstant interface {
+	readAt() time.Time
+}
+
+// finish runs one read of e that started at at, keeps a good answer as of
+// its own read instant when it has one, else at, and releases the flight.
+func (k *kept[V]) finish(e *keptEntry[V], done chan struct{}, at time.Time, read func() (V, error)) (V, time.Time, error) {
+	v, err := read()
+	// A value that does not state its instant is as of the read's start:
+	// a zero instant would make it stale the moment it is kept.
+	if r, ok := any(v).(readInstant); ok && err == nil && !r.readAt().IsZero() {
+		at = r.readAt()
+	}
+	k.mu.Lock()
+	if err == nil {
+		e.value, e.has, e.at, e.due = v, true, at, false
+	}
+	e.flight = nil
+	k.mu.Unlock()
+	close(done)
+	return v, at, err
+}
+
+// refresh reads key again under the keeper's own timeout, unless a read of
+// it is in flight; a failure keeps the last good answer and is logged with
+// the age of the answer that goes on being served.
+func (k *kept[V]) refresh(ctx context.Context, key string) {
+	k.mu.Lock()
+	e := k.entries[key]
+	if e == nil || e.flight != nil {
+		k.mu.Unlock()
+		return
+	}
+	done := make(chan struct{})
+	e.flight = done
+	read := e.read
+	k.mu.Unlock()
+	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), k.set.timeout)
+	defer cancel()
+	start := k.now()
+	_, _, err := k.finish(e, done, start, func() (V, error) { return read(rctx) })
+	took := k.now().Sub(start)
+	if err != nil {
+		k.mu.Lock()
+		served := -1.0
+		if e.has {
+			served = k.now().Sub(e.at).Seconds()
+		}
+		k.mu.Unlock()
+		k.log.Warn("kept: refresh failed", "read", k.name, "key", key, "took_ms", took.Milliseconds(), "err", err, "served_age_s", served)
+		return
+	}
+	k.log.Info("kept: refreshed", "read", k.name, "key", key, "took_ms", took.Milliseconds())
+}
+
+// warm reads every registered key that holds no answer, once, one at a
+// time, under the keeper's timeout each: the start lap. It returns the keys
+// still without an answer, read or not before ctx ended.
+func (k *kept[V]) warm(ctx context.Context) []string {
+	k.mu.Lock()
+	var names []string
+	for key, e := range k.entries {
+		if !e.has {
+			names = append(names, key)
+		}
+	}
+	k.mu.Unlock()
+	sort.Strings(names)
+	var cold []string
+	for _, key := range names {
+		if ctx.Err() == nil {
+			k.refresh(ctx, key)
+		}
+		k.mu.Lock()
+		if e := k.entries[key]; e == nil || !e.has {
+			cold = append(cold, key)
+		}
+		k.mu.Unlock()
+	}
+	return cold
+}
+
+// step is one tick of the keeper: every entry asked for within idle and due
+// (refreshAt old) is read again, one at a time; one that is due longer than
+// a tick is logged as lagging; one asked for longer ago than idle, or older
+// than staleFor with no newer answer, is dropped and logged.
+func (k *kept[V]) step(ctx context.Context, tick time.Duration) {
+	now := k.now()
+	var due []string
+	k.mu.Lock()
+	for key, e := range k.entries {
+		switch {
+		case now.Sub(e.asked) >= k.set.idle:
+			delete(k.entries, key)
+			k.log.Info("kept: dropped idle", "read", k.name, "key", key, "idle_s", now.Sub(e.asked).Seconds())
+		case e.has && now.Sub(e.at) >= k.set.staleFor && e.flight == nil:
+			e.has = false
+			k.log.Warn("kept: dropped stale", "read", k.name, "key", key, "age_s", now.Sub(e.at).Seconds())
+			due = append(due, key)
+		case !e.has || e.due || now.Sub(e.at) >= k.set.refreshAt:
+			if e.has {
+				if behind := now.Sub(e.at) - k.set.refreshAt; behind > tick {
+					k.log.Warn("kept: refresh lagging", "read", k.name, "key", key, "behind_s", behind.Seconds())
+				}
+			}
+			due = append(due, key)
+		}
+	}
+	k.mu.Unlock()
+	sort.Strings(due)
+	for _, key := range due {
+		if ctx.Err() != nil {
+			return
+		}
+		k.refresh(ctx, key)
+	}
+}
+
+// keep runs step every tick until ctx ends.
+func (k *kept[V]) keep(ctx context.Context, tick time.Duration) {
+	t := time.NewTicker(tick)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			k.step(ctx, tick)
+		}
+	}
+}

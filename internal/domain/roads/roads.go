@@ -597,6 +597,9 @@ type Page struct {
 	// Land (contract.traffic_event's placement_source_ref), read only for
 	// a Land's answer; the platform credits them on its Land form.
 	Placed []string
+	// ReadAt is when a kept read (#365) read the page, off the request
+	// path; zero for a page read for the request.
+	ReadAt time.Time
 }
 
 // ChangesAt is the earliest instant after now at which the answer read in p
@@ -641,6 +644,10 @@ type Filter struct {
 	// a zero bound is the instant of the read, so a zero window keeps the
 	// situations in force then.
 	From, Until time.Time
+	// Horizon, when set, is how far the window reaches from the instant it
+	// was asked (horizon_days): From is that instant and Until Horizon
+	// after it. A kept read (#365) moves the window to its own read.
+	Horizon time.Duration
 	// Ahead marks a question over the days ahead (horizon_days, or from and
 	// to): it reads the planned works alone. A watch's window is not one.
 	Ahead bool

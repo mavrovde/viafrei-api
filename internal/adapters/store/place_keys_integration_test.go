@@ -99,7 +99,8 @@ func TestACitysPunctualityRowNamesItsPlacePage(t *testing.T) {
 		        ('district', 'Testkreis Rosenheim', 'testkreis rosenheim', 'bkg_gvisys', 'p-09187', '09187', vf_test.point(null))`,
 		`insert into public.place_slugs (ags, slug, name, assigned_at) values ('09163000', 'vfr-testrosenheim', 'Testrosenheim', now()),
 		        ('09187000', 'vfr-testkreis', 'Testkreis', now())`)
-	rows, err := st.National(access.WithAudience(bounded(t), access.AudienceOwn), "transit", []string{"tripupdates"}, time.Now(), 72*time.Hour)
+	read, err := st.National(access.WithAudience(bounded(t), access.AudienceOwn), "transit", []string{"tripupdates"}, time.Now(), 72*time.Hour)
+	rows := read.Rows
 	if err != nil {
 		t.Fatal(err)
 	}

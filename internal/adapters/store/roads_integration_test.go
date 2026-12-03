@@ -958,7 +958,8 @@ select count(*) from ins`, &n)
 	}
 	// The national picture counts the areas by warn cell, so a warning
 	// filed under no region still counts its area.
-	rows, err := st.National(bounded(t), "weather", []string{family}, at, time.Hour)
+	read, err := st.National(bounded(t), "weather", []string{family}, at, time.Hour)
+	rows := read.Rows
 	if err != nil {
 		t.Fatal(err)
 	}

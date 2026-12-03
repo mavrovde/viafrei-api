@@ -134,3 +134,22 @@ func TestReadinessReadsStorageOncePerInterval(t *testing.T) {
 		t.Fatalf("%d storage reads after the interval, want 2", n)
 	}
 }
+
+// A held instance is not ready, with the warm check failed and storage's
+// own checks kept, until the start lap opens it (#365); the memoised result
+// it wraps is never written to.
+func TestAHeldInstanceIsNotReadyUntilOpened(t *testing.T) {
+	m := health.Memoise(health.NewChecker(reader{version: "0.1"}, want, time.Second), time.Minute, time.Now)
+	g := health.Hold(m)
+	r := g.Check(context.Background())
+	if r.Ready || r.Checks[health.CheckWarm] != health.Fail || r.Checks[health.CheckStorage] != health.Pass {
+		t.Fatalf("held: %+v, want not ready, warm failed, storage passed", r)
+	}
+	if _, ok := m.Check(context.Background()).Checks[health.CheckWarm]; ok {
+		t.Fatal("the hold wrote into the memoised result")
+	}
+	g.Open()
+	if r := g.Check(context.Background()); !r.Ready {
+		t.Fatalf("opened: %+v, want ready", r)
+	}
+}

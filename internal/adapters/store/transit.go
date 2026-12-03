@@ -1263,7 +1263,20 @@ type affectedRef struct {
 // of the read. Beside the stations it answers the realtime families the
 // counts read, every family a call of the hour came from, whether or not
 // a listed station is affected.
+//
+// With WithKeeper, a limit up to affectedKeptLimit is answered from the kept
+// read of the families while it holds one, as of its own read (ReadAt).
 func (s *Store) AffectedStations(ctx context.Context, families []string, now time.Time, limit int) (transit.AffectedBoard, error) {
+	if b, ok := s.keptAffected(ctx, families, limit, func(ctx context.Context, now time.Time, limit int) (transit.AffectedBoard, error) {
+		return s.affectedAt(ctx, families, now, limit)
+	}); ok {
+		return b, nil
+	}
+	return s.affectedAt(ctx, families, now, limit)
+}
+
+// affectedAt reads the first limit affected stations of the families at now.
+func (s *Store) affectedAt(ctx context.Context, families []string, now time.Time, limit int) (transit.AffectedBoard, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (transit.AffectedBoard, error) {
 		by, err := affectedRefs(ctx, tx, families, now)
 		if err != nil {

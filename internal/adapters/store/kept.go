@@ -84,10 +84,22 @@ func (k *kept[V]) lookup(key string, read func(context.Context) (V, error), due 
 	return zero, time.Time{}, false
 }
 
-// finish runs one read of e that started at at, keeps a good answer, and
-// releases the flight.
+// readInstant is an answer that knows the instant its rows were read at:
+// a kept answer's age, and what it answers as of, are that instant's, not
+// the one its read started at (#365 review, Should 3).
+type readInstant interface {
+	readAt() time.Time
+}
+
+// finish runs one read of e that started at at, keeps a good answer as of
+// its own read instant when it has one, else at, and releases the flight.
 func (k *kept[V]) finish(e *keptEntry[V], done chan struct{}, at time.Time, read func() (V, error)) (V, time.Time, error) {
 	v, err := read()
+	// A value that does not state its instant is as of the read's start:
+	// a zero instant would make it stale the moment it is kept.
+	if r, ok := any(v).(readInstant); ok && err == nil && !r.readAt().IsZero() {
+		at = r.readAt()
+	}
 	k.mu.Lock()
 	if err == nil {
 		e.value, e.has, e.at, e.due = v, true, at, false
@@ -130,32 +142,26 @@ func (k *kept[V]) refresh(ctx context.Context, key string) {
 	k.log.Info("kept: refreshed", "read", k.name, "key", key, "took_ms", took.Milliseconds())
 }
 
-// warm reads every key of keys once, one at a time, under the keeper's
-// timeout each, registering each with its read: the start lap. It returns
-// the keys it did not warm before ctx ended.
-func (k *kept[V]) warm(ctx context.Context, keys map[string]func(context.Context) (V, error)) []string {
-	names := make([]string, 0, len(keys))
-	for key := range keys {
-		names = append(names, key)
-	}
-	sort.Strings(names)
-	now := k.now()
+// warm reads every registered key that holds no answer, once, one at a
+// time, under the keeper's timeout each: the start lap. It returns the keys
+// still without an answer, read or not before ctx ended.
+func (k *kept[V]) warm(ctx context.Context) []string {
 	k.mu.Lock()
-	for _, key := range names {
-		if k.entries[key] == nil {
-			k.entries[key] = &keptEntry[V]{read: keys[key], asked: now}
+	var names []string
+	for key, e := range k.entries {
+		if !e.has {
+			names = append(names, key)
 		}
 	}
 	k.mu.Unlock()
+	sort.Strings(names)
 	var cold []string
 	for _, key := range names {
-		if ctx.Err() != nil {
-			cold = append(cold, key)
-			continue
+		if ctx.Err() == nil {
+			k.refresh(ctx, key)
 		}
-		k.refresh(ctx, key)
 		k.mu.Lock()
-		if !k.entries[key].has {
+		if e := k.entries[key]; e == nil || !e.has {
 			cold = append(cold, key)
 		}
 		k.mu.Unlock()

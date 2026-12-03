@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
@@ -122,14 +123,14 @@ func TestOnlyTheSiteLandQuestionsAreKept(t *testing.T) {
 }
 
 func TestALandKeyIsTheLandAndTheSortedFamilies(t *testing.T) {
-	a := landKey("09", roads.Families{Roads: []string{"b", "a"}, Weather: []string{"y", "x"}})
-	if a != landKey("09", roads.Families{Roads: []string{"a", "b"}, Weather: []string{"x", "y"}}) {
+	a := landKey(access.AudiencePublic, "09", roads.Families{Roads: []string{"b", "a"}, Weather: []string{"y", "x"}})
+	if a != landKey(access.AudiencePublic, "09", roads.Families{Roads: []string{"a", "b"}, Weather: []string{"x", "y"}}) {
 		t.Error("the families' order changes the key")
 	}
 	for name, other := range map[string]string{
-		"another Land":           landKey("05", roads.Families{Roads: []string{"a", "b"}, Weather: []string{"x", "y"}}),
-		"another road family":    landKey("09", roads.Families{Roads: []string{"a"}, Weather: []string{"x", "y"}}),
-		"another weather family": landKey("09", roads.Families{Roads: []string{"a", "b"}, Weather: []string{"x"}}),
+		"another Land":           landKey(access.AudiencePublic, "05", roads.Families{Roads: []string{"a", "b"}, Weather: []string{"x", "y"}}),
+		"another road family":    landKey(access.AudiencePublic, "09", roads.Families{Roads: []string{"a"}, Weather: []string{"x", "y"}}),
+		"another weather family": landKey(access.AudiencePublic, "09", roads.Families{Roads: []string{"a", "b"}, Weather: []string{"x"}}),
 	} {
 		if other == a {
 			t.Errorf("%s shares the key", name)
@@ -138,15 +139,15 @@ func TestALandKeyIsTheLandAndTheSortedFamilies(t *testing.T) {
 }
 
 func TestTheQuestionsOfOneLandShareOneKeptRead(t *testing.T) {
-	s := (&Store{nowFn: time.Now}).WithLandKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second)
+	s := (&Store{nowFn: time.Now}).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second)
 	fams := roads.Families{Roads: []string{"a"}}
 	for _, q := range keptLandQueries[:2] {
 		q.State = "09"
-		if _, ok := s.keptLand(q, fams); ok {
+		if _, ok := s.keptLand(t.Context(), q, fams); ok {
 			t.Fatal("answered before any read")
 		}
 	}
-	if n := len(s.landKept.askedOf(landKey("09", fams))); n != 4 {
+	if n := len(s.landKept.askedOf(landKey(access.AudiencePublic, "09", fams))); n != 4 {
 		t.Fatalf("questions of one Land and family set: %d, want the 4 not ahead under one key", n)
 	}
 	// The first question of the family set registered every Land, one
@@ -154,53 +155,115 @@ func TestTheQuestionsOfOneLandShareOneKeptRead(t *testing.T) {
 	if len(s.landKept.kept.entries) != 16 {
 		t.Fatalf("kept reads: %d, want one per Land", len(s.landKept.kept.entries))
 	}
-	if n := len(s.landKept.askedOf(landKey("16", fams))); n != 4 {
+	if n := len(s.landKept.askedOf(landKey(access.AudiencePublic, "16", fams))); n != 4 {
 		t.Fatalf("questions registered for another Land: %d, want the 4 not ahead", n)
 	}
 	q := keptLandQueries[0]
 	q.State = "09"
-	s.keptLand(q, roads.Families{Roads: []string{"b"}})
+	s.keptLand(t.Context(), q, roads.Families{Roads: []string{"b"}})
 	if len(s.landKept.kept.entries) != 32 {
 		t.Fatalf("another family set shares the reads: %d entries", len(s.landKept.kept.entries))
 	}
 	// A question asked again is not new.
-	if s.landKept.ask(landKey("09", fams), variantKey(keptLandQueries[0]), keptLandQueries[0]) {
+	if s.landKept.ask(landKey(access.AudiencePublic, "09", fams), variantKey(keptLandQueries[0]), keptLandQueries[0]) {
 		t.Fatal("a question asked again is new")
 	}
 }
 
 func TestWithoutTheLandKeeperNothingIsKept(t *testing.T) {
-	s := (&Store{nowFn: time.Now}).WithLandKeeper(0, 0, 0, 0)
+	s := (&Store{nowFn: time.Now}).WithKeeper(0, 0, 0, 0)
 	q := keptLandQueries[0]
 	q.State = "09"
-	if _, ok := s.keptLand(q, roads.Families{}); ok || s.landKept != nil {
+	if _, ok := s.keptLand(t.Context(), q, roads.Families{}); ok || s.landKept != nil {
 		t.Fatal("kept with the keeper off")
 	}
 	if s.WarmLands(t.Context(), []roads.Families{{}}) != nil {
 		t.Fatal("warmed with the keeper off")
 	}
-	s.KeepLands(t.Context(), time.Second)
+	s.Keep(t.Context(), time.Second)
 }
 
 func TestAKeptReadWithoutTheQuestionIsReadLive(t *testing.T) {
-	s := (&Store{nowFn: time.Now}).WithLandKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second)
+	s := (&Store{nowFn: time.Now}).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second)
 	fams := roads.Families{Roads: []string{"a"}}
 	q := keptLandQueries[1]
 	q.State = "09"
 	// The Land is held by a read that did not read this question (asked
 	// after it, the family set already seen): the question reads live until
 	// the next read.
-	s.landKept.firstOfFamilies(fams)
-	s.landKept.kept.warm(t.Context(), map[string]func(context.Context) (landRead, error){
-		landKey("09", fams): func(context.Context) (landRead, error) { return landRead{lists: map[string]listRead{}}, nil },
+	// The read is held first, then the family set registered: registering
+	// keeps the held read's own reader.
+	warmKeys(t.Context(), s.landKept.kept, map[string]func(context.Context) (landRead, error){
+		landKey(access.AudiencePublic, "09", fams): func(context.Context) (landRead, error) { return landRead{lists: map[string]listRead{}}, nil },
 	})
-	if _, ok := s.keptLand(q, fams); ok {
+	s.landKept.registerFamilies(access.AudiencePublic, fams, q.Ahead, time.Now())
+	if _, _, ok := s.landKept.kept.lookup(landKey(access.AudiencePublic, "09", fams), nil, false); !ok {
+		t.Fatal("the Land holds no read: the question below would read live for another reason")
+	}
+	if _, ok := s.keptLand(t.Context(), q, fams); ok {
 		t.Fatal("answered a question its read did not read")
 	}
-	if !s.landKept.kept.entries[landKey("09", fams)].due {
+	if !s.landKept.kept.entries[landKey(access.AudiencePublic, "09", fams)].due {
 		t.Fatal("a new question does not make its Land due")
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	s.KeepLands(ctx, time.Millisecond)
+	s.Keep(ctx, time.Millisecond)
+}
+
+// A family set's Länder are registered again by its first question after
+// idle, when they may have been dropped; within idle they are not (#365
+// review nit). Plain and ahead questions of one set register apart.
+func TestAFamilySetIsRegisteredAgainAfterIdle(t *testing.T) {
+	s := (&Store{nowFn: time.Now}).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second)
+	fams := roads.Families{Roads: []string{"a"}}
+	t0 := time.Date(2026, 12, 3, 21, 0, 0, 0, time.UTC)
+	pub := access.AudiencePublic
+	if !s.landKept.registerFamilies(pub, fams, false, t0) {
+		t.Fatal("the first question did not register")
+	}
+	if s.landKept.registerFamilies(pub, fams, false, t0.Add(59*time.Minute)) {
+		t.Fatal("registered again within idle")
+	}
+	if !s.landKept.registerFamilies(pub, fams, true, t0.Add(time.Minute)) {
+		t.Fatal("the ahead questions share the plain ones' registration")
+	}
+	if !s.landKept.registerFamilies(pub, fams, false, t0.Add(time.Hour)) {
+		t.Fatal("not registered again after idle")
+	}
+}
+
+// The kept Land questions are the site's Land page reads as its requests
+// state them, on the motorways, severity info and up: the situations
+// (limit=100), the jams (kinds=jam), the roadworks of horizon_days=7
+// (ahead), the closures of min_age_h=24, and the index row (limit=1). A
+// question that differs in any field is read live, so each window is
+// pinned here as the site sends it.
+func TestTheKeptLandQuestionsAreTheSitesRequests(t *testing.T) {
+	type asked struct {
+		kinds       []roads.Kind
+		horizonDays int
+		ahead       bool
+		minAgeH     int
+		limit       int
+	}
+	want := []asked{
+		{limit: 100},
+		{kinds: []roads.Kind{roads.KindJam}, limit: 100},
+		{kinds: []roads.Kind{roads.KindRoadworks}, horizonDays: 7, ahead: true, limit: 100},
+		{kinds: []roads.Kind{roads.KindClosure}, minAgeH: 24, limit: 100},
+		{limit: 1},
+	}
+	qs := SiteLandQuestions()
+	if len(qs) != len(want) {
+		t.Fatalf("%d questions, want %d", len(qs), len(want))
+	}
+	for i, q := range qs {
+		w := want[i]
+		if !slices.Equal(q.Kinds, w.kinds) || q.Horizon != time.Duration(w.horizonDays)*24*time.Hour || q.Ahead != w.ahead ||
+			q.MinAge != time.Duration(w.minAgeH)*time.Hour || q.Limit != w.limit || q.MinDuration != 0 ||
+			!slices.Equal(q.Classes, []roads.Class{roads.ClassMotorway}) || q.MinSeverity != roads.SeverityInfo {
+			t.Errorf("question %d: %+v, want the site's %+v", i, q, w)
+		}
+	}
 }

@@ -4,7 +4,9 @@ package health
 
 import (
 	"context"
+	"maps"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/service"
@@ -110,4 +112,37 @@ func (m *Memo) Check(ctx context.Context) Result {
 	m.last = m.probe.Check(context.WithoutCancel(ctx))
 	m.at, m.held = m.now(), true
 	return m.last
+}
+
+// CheckWarm is the start lap's check (#365): the instance is not ready
+// while it reads the site's slow questions for the first time, so the
+// rollout keeps the instance before it serving until they are kept.
+const CheckWarm = "warm"
+
+// Gate holds readiness until Open: the probe's result, with the warm check
+// failed and not ready, until the start lap ends.
+type Gate struct {
+	probe Prober
+	open  atomic.Bool
+}
+
+// Hold returns probe's result held not ready until Open.
+func Hold(probe Prober) *Gate {
+	return &Gate{probe: probe}
+}
+
+// Open ends the hold: readiness is the probe's from now on.
+func (g *Gate) Open() { g.open.Store(true) }
+
+// Check returns the probe's result, not ready with the warm check failed
+// while held.
+func (g *Gate) Check(ctx context.Context) Result {
+	r := g.probe.Check(ctx)
+	if g.open.Load() {
+		return r
+	}
+	checks := make(map[string]string, len(r.Checks)+1)
+	maps.Copy(checks, r.Checks)
+	checks[CheckWarm] = Fail
+	return Result{Ready: false, Checks: checks}
 }

@@ -234,11 +234,26 @@ const nationalInForce = `e.source_ref = any($1) and ` + eventPermitted + `
 // National reads one domain's part of the national picture from the given
 // families at now (features.National); fuelWindow is how young a price must
 // be to count. A domain with no part reads nothing.
-func (s *Store) National(ctx context.Context, domain string, families []string, now time.Time, fuelWindow time.Duration) ([]national.Row, error) {
+//
+// With WithKeeper, the rows come from the domain's kept read for the
+// families and the window while it holds one, as of its own read (ReadAt).
+func (s *Store) National(ctx context.Context, domain string, families []string, now time.Time, fuelWindow time.Duration) (national.Read, error) {
 	sql, ok := nationalSQL[domain]
 	if !ok {
-		return nil, nil
+		return national.Read{}, nil
 	}
+	read := func(ctx context.Context, now time.Time) ([]national.Row, error) {
+		return s.nationalAt(ctx, domain, sql, families, now, fuelWindow)
+	}
+	if r, ok := s.keptNational(ctx, domain, families, fuelWindow, read); ok {
+		return r, nil
+	}
+	rows, err := read(ctx, now)
+	return national.Read{Rows: rows}, err
+}
+
+// nationalAt reads one domain's rows (its statement sql) at now.
+func (s *Store) nationalAt(ctx context.Context, domain string, sql stmt, families []string, now time.Time, fuelWindow time.Duration) ([]national.Row, error) {
 	args := []any{families, now}
 	if domain == "energy" {
 		args = append(args, int(fuelWindow.Seconds()))

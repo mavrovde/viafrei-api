@@ -1131,7 +1131,7 @@ func (s *Store) SituationsNear(ctx context.Context, q roads.AreaQuery, fams road
 // state_code; de: every situation), by severity descending, then road and id, past q's offset; the lamp's scope is
 // the Land: its situations, the weather warnings of its areas and the Land.
 func (s *Store) situationsInState(ctx context.Context, q roads.AreaQuery, fams roads.Families, now time.Time) (roads.Page, error) {
-	if p, ok := s.keptLand(q, fams); ok {
+	if p, ok := s.keptLand(ctx, q, fams); ok {
 		return p, nil
 	}
 	return s.read(ctx, situationsInStateList, stateListArgs(q, fams, now), q.Limit, fams, now, stateScope(q.State, fams, now))

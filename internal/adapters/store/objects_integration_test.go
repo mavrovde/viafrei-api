@@ -98,7 +98,8 @@ func TestNationalReadsEveryDomainsPart(t *testing.T) {
 	seen := map[string]bool{}
 	var parked, motorways, situations, spaces int
 	for _, d := range national.Domains {
-		rows, err := st.National(ctx, d, fams, at, 72*time.Hour)
+		read, err := st.National(ctx, d, fams, at, 72*time.Hour)
+		rows := read.Rows
 		if err != nil {
 			t.Fatalf("%s: %v", d, err)
 		}
@@ -147,11 +148,11 @@ and (e.valid_to is null or e.valid_to > '`+at.Format(time.RFC3339Nano)+`'::times
 			t.Errorf("the fixture fills %s, the read gave none (%v)", s, seen)
 		}
 	}
-	if rows, err := st.National(ctx, "places", fams, at, time.Hour); err != nil || rows != nil {
-		t.Errorf("a domain with no part: %v %v", rows, err)
+	if read, err := st.National(ctx, "places", fams, at, time.Hour); err != nil || read.Rows != nil {
+		t.Errorf("a domain with no part: %v %v", read.Rows, err)
 	}
-	if rows, err := st.National(ctx, "roads", []string{"no-such-family"}, at, time.Hour); err != nil || len(rows) != 0 {
-		t.Errorf("no family: %v %v", rows, err)
+	if read, err := st.National(ctx, "roads", []string{"no-such-family"}, at, time.Hour); err != nil || len(read.Rows) != 0 {
+		t.Errorf("no family: %v %v", read.Rows, err)
 	}
 }
 

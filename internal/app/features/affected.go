@@ -60,5 +60,10 @@ func (s *Service) AffectedStations(ctx context.Context, key access.Record, limit
 	if err != nil {
 		return nil, Answer[struct{}]{}, err
 	}
-	return v, Answer[struct{}]{Families: fams, Partial: partial, At: s.now()}, nil
+	// A board from a kept read (#365) is as of its read.
+	at := board.ReadAt
+	if at.IsZero() {
+		at = s.now()
+	}
+	return v, Answer[struct{}]{Families: fams, Partial: partial, At: at}, nil
 }

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -74,7 +75,7 @@ func TestKeptWarmUsesItsOwnTimeoutNotTheRequests(t *testing.T) {
 	var calls atomic.Int32
 	// A read slower than a request's deadline (2 s on prod) but inside the
 	// keeper's (400 ms here, 120 ms read): the lap warms it.
-	cold := k.warm(context.Background(), map[string]func(context.Context) (int, error){"05": slowRead(7, 120*time.Millisecond, &calls)})
+	cold := warmKeys(context.Background(), k, map[string]func(context.Context) (int, error){"05": slowRead(7, 120*time.Millisecond, &calls)})
 	if len(cold) != 0 {
 		t.Fatalf("cold after the lap: %v", cold)
 	}
@@ -87,7 +88,7 @@ func TestKeptWarmUsesItsOwnTimeoutNotTheRequests(t *testing.T) {
 func TestKeptRefreshPastItsTimeoutFailsAndIsLogged(t *testing.T) {
 	k, _, buf := newTestKept(t)
 	var calls atomic.Int32
-	cold := k.warm(context.Background(), map[string]func(context.Context) (int, error){"06": slowRead(1, 2*time.Second, &calls)})
+	cold := warmKeys(context.Background(), k, map[string]func(context.Context) (int, error){"06": slowRead(1, 2*time.Second, &calls)})
 	if len(cold) != 1 {
 		t.Fatalf("a read past the keeper's timeout warmed: %v", cold)
 	}
@@ -215,7 +216,7 @@ func TestKeptDueKeyIsRefreshedAndLaggingIsLogged(t *testing.T) {
 func TestKeptWarmNamesTheKeysItCouldNotWarm(t *testing.T) {
 	k, _, _ := newTestKept(t)
 	var calls atomic.Int32
-	cold := k.warm(context.Background(), map[string]func(context.Context) (int, error){
+	cold := warmKeys(context.Background(), k, map[string]func(context.Context) (int, error){
 		"a": slowRead(1, time.Millisecond, &calls),
 		"b": func(context.Context) (int, error) { return 0, errors.New("refused") },
 	})
@@ -224,9 +225,11 @@ func TestKeptWarmNamesTheKeysItCouldNotWarm(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	cold = k.warm(ctx, map[string]func(context.Context) (int, error){"c": slowRead(1, time.Millisecond, &calls)})
-	if len(cold) != 1 || cold[0] != "c" {
-		t.Fatalf("cold after the deadline: %v, want [c]", cold)
+	cold = warmKeys(ctx, k, map[string]func(context.Context) (int, error){"c": slowRead(1, time.Millisecond, &calls)})
+	// b, registered and still unread, is cold too: the lap names every key
+	// without an answer.
+	if !slices.Equal(cold, []string{"b", "c"}) {
+		t.Fatalf("cold after the deadline: %v, want [b c]", cold)
 	}
 }
 
@@ -266,4 +269,44 @@ func TestKeptStepStopsWhenItsContextEnds(t *testing.T) {
 	if calls.Load() != 0 {
 		t.Fatalf("a step after its context ended read %d times", calls.Load())
 	}
+}
+
+// stamped is an answer that carries its own read instant.
+type stamped struct{ at time.Time }
+
+func (s stamped) readAt() time.Time { return s.at }
+
+// A kept answer's instant is the one its read filtered at, not the one its
+// refresh started at: a read whose clock moved on between the two answers
+// as of the later (#365 review, Should 3).
+func TestKeptAnswerIsAsOfItsOwnReadInstant(t *testing.T) {
+	c := &clock{t: time.Date(2026, 12, 3, 18, 0, 0, 0, time.UTC)}
+	k := newKept[stamped]("test", keptTestSet, c.now, nil)
+	start := c.now()
+	read := func(context.Context) (stamped, error) {
+		c.add(700 * time.Millisecond) // a cold shapes read before the rows
+		return stamped{at: c.now()}, nil
+	}
+	k.lookup("09", read, false)
+	k.step(context.Background(), 10*time.Second)
+	_, at, ok := k.lookup("09", read, false)
+	if !ok || !at.Equal(start.Add(700*time.Millisecond)) {
+		t.Fatalf("kept as of %v (held %t), want the read's own %v, not the refresh start %v", at, ok, start.Add(700*time.Millisecond), start)
+	}
+	// A value without its instant is kept as of the read's start, and
+	// answers: never as of the zero instant, stale at once.
+	k.lookup("10", func(context.Context) (stamped, error) { return stamped{}, nil }, false)
+	k.step(context.Background(), 10*time.Second)
+	if _, at, ok := k.lookup("10", read, false); !ok || at.IsZero() {
+		t.Fatalf("a value without its instant: kept as of %v (held %t)", at, ok)
+	}
+}
+
+// warmKeys registers each key of keys with its read, as a first request
+// does, and runs the start lap over them.
+func warmKeys[V any](ctx context.Context, k *kept[V], keys map[string]func(context.Context) (V, error)) []string {
+	for key, read := range keys {
+		k.lookup(key, read, false)
+	}
+	return k.warm(ctx)
 }

@@ -3,6 +3,8 @@
 // of Germany, each read from the families of one domain.
 package national
 
+import "time"
+
 // The sections of the national picture.
 const (
 	SectionSituations  = "situations"  // road situations in force, by kind
@@ -17,6 +19,13 @@ const (
 
 // Domains are the domains the national picture reads, in answer order.
 var Domains = []string{"roads", "energy", "parking", "transit", "accessibility", "weather"}
+
+// Read is one domain's rows, and the instant they were read at when they
+// come from a kept read (#365); zero when read at the instant asked.
+type Read struct {
+	Rows   []Row
+	ReadAt time.Time
+}
 
 // Row is one figure of a section, of one family.
 type Row struct {

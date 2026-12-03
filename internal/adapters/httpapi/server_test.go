@@ -357,3 +357,22 @@ func TestEveryAnswerCarriesSecurityHeaders(t *testing.T) {
 		}
 	}
 }
+
+// During the start lap (#365) the instance is alive and not ready: /readyz
+// answers 503 with the warm check failed, /healthz 200; once the lap ends,
+// /readyz answers 200.
+func TestReadyzHoldsTheStartLapAndHealthzDoesNot(t *testing.T) {
+	gate := health.Hold(&fakeReadiness{result: health.Result{Ready: true}})
+	h := newHealthHandler(t, config.Defaults(), gate)
+	if w := doHealth(t, h, "/healthz"); w.Code != http.StatusOK {
+		t.Fatalf("healthz during the lap: %d", w.Code)
+	}
+	w := doHealth(t, h, "/readyz")
+	if w.Code != http.StatusServiceUnavailable || decode(t, w)["checks"].(map[string]any)[health.CheckWarm] != health.Fail {
+		t.Fatalf("readyz during the lap: %d %s", w.Code, w.Body.String())
+	}
+	gate.Open()
+	if w := doHealth(t, h, "/readyz"); w.Code != http.StatusOK {
+		t.Fatalf("readyz after the lap: %d %s", w.Code, w.Body.String())
+	}
+}

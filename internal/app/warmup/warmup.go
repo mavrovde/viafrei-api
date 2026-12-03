@@ -1,0 +1,103 @@
+// Package warmup is the start lap (#365): before an instance is ready, it
+// asks the site's slow questions once with the site's key, as the site does,
+// so the store's keepers register every key those questions read, and then
+// reads every registered key once. The rollout keeps the instance before it
+// serving until then.
+package warmup
+
+import (
+	"context"
+	"log/slog"
+	"time"
+
+	"github.com/mavrovde/viafrei-api/internal/app/features"
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+	"github.com/mavrovde/viafrei-api/internal/domain/transit"
+)
+
+// Site is the service's answers the lap asks.
+type Site interface {
+	RoadConditions(ctx context.Context, key access.Record, q roads.AreaQuery) (features.Conditions, error)
+	National(ctx context.Context, key access.Record, fuelWindow time.Duration) (features.NationalAnswer, error)
+	AffectedStations(ctx context.Context, key access.Record, limit int) ([]transit.Affected, features.Answer[struct{}], error)
+}
+
+// Keys reads a key's record by its id.
+type Keys interface {
+	Lookup(ctx context.Context, id string) (access.Record, error)
+}
+
+// Kept reads every registered kept key once, and answers those it could
+// not read.
+type Kept interface {
+	WarmKept(ctx context.Context) []string
+}
+
+// Settings are the lap's.
+type Settings struct {
+	// KeyID is the site's key; empty runs no lap.
+	KeyID string
+	// Deadline bounds the whole lap; the instance is ready after it,
+	// warmed or not.
+	Deadline time.Duration
+	// Land are the site's Land questions, without their Land: each is asked
+	// of one Land, which registers every Land.
+	Land []roads.AreaQuery
+	// FuelWindow is the national picture's fuel window (fuel.price_fresh).
+	FuelWindow time.Duration
+	// AffectedLimit is the affected stations' limit the lap asks.
+	AffectedLimit int
+}
+
+// Run runs the lap and calls open when it ends, whatever its outcome: a
+// lap that cannot run, fails or outlasts its deadline leaves the questions
+// it did not warm to be read on their requests, as before the keepers, and
+// is logged with what it left cold.
+func Run(ctx context.Context, set Settings, keys Keys, site Site, kept Kept, now func() time.Time, log *slog.Logger, open func()) {
+	defer open()
+	if set.KeyID == "" {
+		log.Info("kept: no start lap", "reason", "no site key (db.kept_key_id)")
+		return
+	}
+	start := now()
+	ctx, cancel := context.WithTimeout(ctx, set.Deadline)
+	defer cancel()
+	key, err := keys.Lookup(ctx, set.KeyID)
+	if err != nil {
+		log.Warn("kept: start lap skipped", "reason", "site key not read", "err", err)
+		return
+	}
+	// The questions are asked for the site key's audience, as a request of
+	// it is (the licence envelope's row rule): the kept reads they register
+	// are the ones its requests find.
+	lap := ctx
+	ctx = access.WithAudience(ctx, key.Audience)
+	asked := func(question string, err error) {
+		if err != nil {
+			log.Warn("kept: start lap question failed", "question", question, "err", err)
+		}
+	}
+	for _, q := range set.Land {
+		q.State = "01"
+		if q.Horizon > 0 {
+			at := now()
+			q.From, q.Until = at, at.Add(q.Horizon)
+		}
+		_, err := site.RoadConditions(ctx, key, q)
+		asked("land", err)
+	}
+	_, err = site.National(ctx, key, set.FuelWindow)
+	asked("national", err)
+	_, _, err = site.AffectedStations(ctx, key, set.AffectedLimit)
+	asked("affected_stations", err)
+	// Each kept read runs for the audience that registered it, never the
+	// lap's.
+	cold := kept.WarmKept(lap)
+	took := now().Sub(start)
+	if len(cold) > 0 {
+		log.Warn("kept: start lap incomplete", "cold", cold, "took_ms", took.Milliseconds(), "deadline_s", set.Deadline.Seconds())
+		return
+	}
+	log.Info("kept: start lap done", "took_ms", took.Milliseconds())
+}

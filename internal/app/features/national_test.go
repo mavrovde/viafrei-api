@@ -29,9 +29,11 @@ type natFake struct {
 	asked   []string
 	gotWin  time.Duration
 	gotFams map[string][]string
+	// readAt is, by domain, the kept read's instant the part carries.
+	readAt map[string]time.Time
 }
 
-func (f *natFake) National(_ context.Context, d string, fams []string, _ time.Time, win time.Duration) ([]national.Row, error) {
+func (f *natFake) National(_ context.Context, d string, fams []string, _ time.Time, win time.Duration) (national.Read, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.asked, f.gotWin = append(f.asked, d), win
@@ -39,7 +41,7 @@ func (f *natFake) National(_ context.Context, d string, fams []string, _ time.Ti
 		f.gotFams = map[string][]string{}
 	}
 	f.gotFams[d] = fams
-	return f.rows[d], f.err
+	return national.Read{Rows: f.rows[d], ReadAt: f.readAt[d]}, f.err
 }
 
 func natService(f *natFake) *features.Service {
@@ -58,7 +60,7 @@ type barrierNat struct {
 	errs    map[string]error
 }
 
-func (f *barrierNat) National(ctx context.Context, d string, _ []string, _ time.Time, _ time.Duration) ([]national.Row, error) {
+func (f *barrierNat) National(ctx context.Context, d string, _ []string, _ time.Time, _ time.Duration) (national.Read, error) {
 	f.mu.Lock()
 	if f.arrived++; f.arrived == f.want {
 		close(f.all)
@@ -67,9 +69,9 @@ func (f *barrierNat) National(ctx context.Context, d string, _ []string, _ time.
 	select {
 	case <-f.all:
 	case <-ctx.Done():
-		return nil, ctx.Err()
+		return national.Read{}, ctx.Err()
 	}
-	return []national.Row{{Section: national.SectionSituations, Family: map[string]string{"roads": "r1", "energy": "e1"}[d]}}, f.errs[d]
+	return national.Read{Rows: []national.Row{{Section: national.SectionSituations, Family: map[string]string{"roads": "r1", "energy": "e1"}[d]}}}, f.errs[d]
 }
 
 // The domains are read at the same time, their rows kept in the domains'
@@ -106,7 +108,7 @@ type peakNat struct {
 	two                 chan struct{}
 }
 
-func (f *peakNat) National(ctx context.Context, d string, _ []string, _ time.Time, _ time.Duration) ([]national.Row, error) {
+func (f *peakNat) National(ctx context.Context, d string, _ []string, _ time.Time, _ time.Duration) (national.Read, error) {
 	f.mu.Lock()
 	f.running++
 	f.peak = max(f.peak, f.running)
@@ -120,10 +122,10 @@ func (f *peakNat) National(ctx context.Context, d string, _ []string, _ time.Tim
 		select {
 		case <-f.two:
 		case <-ctx.Done():
-			return nil, ctx.Err()
+			return national.Read{}, ctx.Err()
 		}
 	}
-	return nil, nil
+	return national.Read{}, nil
 }
 
 // No more than Settings.ReadsAtOnce domains are read together: the reads
@@ -142,11 +144,11 @@ func TestNationalReadsNoMoreThanTheKeysShareAtOnce(t *testing.T) {
 // panicNat panics in the energy read.
 type panicNat struct{ *fake }
 
-func (panicNat) National(_ context.Context, d string, _ []string, _ time.Time, _ time.Duration) ([]national.Row, error) {
+func (panicNat) National(_ context.Context, d string, _ []string, _ time.Time, _ time.Duration) (national.Read, error) {
 	if d == "energy" {
 		panic("energy read")
 	}
-	return nil, nil
+	return national.Read{}, nil
 }
 
 // A read's panic reaches the caller's goroutine, where the handler's
@@ -224,10 +226,50 @@ type afFake struct {
 	v        []transit.Affected
 	realtime []string
 	err      error
+	// readAt is the kept read's instant the board carries.
+	readAt time.Time
 }
 
 func (f *afFake) AffectedStations(context.Context, []string, time.Time, int) (transit.AffectedBoard, error) {
-	return transit.AffectedBoard{Stations: f.v, Realtime: f.realtime}, f.err
+	return transit.AffectedBoard{Stations: f.v, Realtime: f.realtime, ReadAt: f.readAt}, f.err
+}
+
+// A national answer whose parts come from kept reads (#365) is as of its
+// oldest part; one read live is as of the request.
+func TestANationalAnswerIsAsOfItsOldestKeptPart(t *testing.T) {
+	ctx := context.Background()
+	old, newer := now.Add(-50*time.Second), now.Add(-5*time.Second)
+	f := &natFake{rows: map[string][]national.Row{
+		"roads":  {{Section: national.SectionSituations, Family: "r1"}},
+		"energy": {{Section: national.SectionFuel, Family: "e1"}},
+	}, readAt: map[string]time.Time{"roads": newer, "energy": old}}
+	k := key("commercial", []access.Scope{"roads", "energy"}, "r1", "e1")
+	a, err := natService(f).National(ctx, k, time.Hour)
+	if err != nil || !a.Meta.At.Equal(old) {
+		t.Fatalf("at %v, want the oldest kept part's %v: %v", a.Meta.At, old, err)
+	}
+	f.readAt = map[string]time.Time{"roads": newer}
+	if a, err = natService(f).National(ctx, k, time.Hour); err != nil || !a.Meta.At.Equal(newer) {
+		t.Fatalf("at %v, want the kept part's %v (a live part is as of now): %v", a.Meta.At, newer, err)
+	}
+	f.readAt = nil
+	if a, err = natService(f).National(ctx, k, time.Hour); err != nil || !a.Meta.At.Equal(now) {
+		t.Fatalf("a live answer at %v, want %v: %v", a.Meta.At, now, err)
+	}
+}
+
+// An affected board from a kept read (#365) is as of its read.
+func TestAKeptAffectedBoardIsAsOfItsRead(t *testing.T) {
+	read := now.Add(-40 * time.Second)
+	f := &afFake{fake: &fake{reg: []access.Terms{{Family: "t1", Domain: "transit", UseClasses: all, Version: "v1"}}}, readAt: read}
+	s := features.New(features.Repositories{Register: f, Affected: f}, features.Settings{Language: "en"}, func() time.Time { return now })
+	if _, a, err := s.AffectedStations(context.Background(), key("commercial", []access.Scope{"transit"}, "t1"), 5); err != nil || !a.At.Equal(read) {
+		t.Fatalf("at %v, want the kept read's %v: %v", a.At, read, err)
+	}
+	f.readAt = time.Time{}
+	if _, a, err := s.AffectedStations(context.Background(), key("commercial", []access.Scope{"transit"}, "t1"), 5); err != nil || !a.At.Equal(now) {
+		t.Fatalf("a live board at %v, want %v: %v", a.At, now, err)
+	}
 }
 
 // TestAffectedStationsCreditTheLifts: the board credits the lift families

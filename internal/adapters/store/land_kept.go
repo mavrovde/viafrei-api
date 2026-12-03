@@ -12,6 +12,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/ampel"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
@@ -25,6 +26,15 @@ import (
 //   - the roadworks of the next seven days, 100;
 //   - the closures in force for a day or more, 100;
 //   - the situations in force, 1 (the index row: its lamp and counts).
+//
+// The two windows are the site's request parameters, in their wire units:
+// horizon_days=7 on the roadworks and min_age_h=24 on the closures, turned
+// into a duration as the handler turns them (SituationWindow, StateConditionsInput).
+const (
+	siteRoadworksHorizonDays = 7
+	siteClosureMinAgeH       = 24
+)
+
 var keptLandQueries = func() []roads.AreaQuery {
 	motorways := func(f roads.Filter, limit int, minAge time.Duration) roads.AreaQuery {
 		f.MinSeverity = roads.SeverityInfo
@@ -33,8 +43,8 @@ var keptLandQueries = func() []roads.AreaQuery {
 	return []roads.AreaQuery{
 		motorways(roads.Filter{}, 100, 0),
 		motorways(roads.Filter{Kinds: []roads.Kind{roads.KindJam}}, 100, 0),
-		motorways(roads.Filter{Kinds: []roads.Kind{roads.KindRoadworks}, Horizon: 7 * 24 * time.Hour, Ahead: true}, 100, 0),
-		motorways(roads.Filter{Kinds: []roads.Kind{roads.KindClosure}}, 100, 24*time.Hour),
+		motorways(roads.Filter{Kinds: []roads.Kind{roads.KindRoadworks}, Horizon: time.Duration(siteRoadworksHorizonDays) * 24 * time.Hour, Ahead: true}, 100, 0),
+		motorways(roads.Filter{Kinds: []roads.Kind{roads.KindClosure}}, 100, time.Duration(siteClosureMinAgeH)*time.Hour),
 		motorways(roads.Filter{}, 1, 0),
 	}
 }()
@@ -72,10 +82,17 @@ func landVariant(q roads.AreaQuery) (string, bool) {
 	return k, keptLandVariants[k]
 }
 
-// landKey is the key of a Land's kept read: the Land and the families read,
-// each set sorted. Nothing else of the request (the caller's key, a header,
-// the language) is in it: the read reads none of it.
-func landKey(state string, fams roads.Families) string {
+// landKey is a Land's kept key: the audience its rows are read for (the
+// licence envelope's row rule: an own key reads rows a public one may not,
+// so their reads are never shared), the Land, and the sorted families.
+func landKey(aud access.Audience, state string, fams roads.Families) string {
+	return string(aud) + "|" + landFamiliesKey(state, fams)
+}
+
+// landFamiliesKey is the Land and the families read, each set sorted.
+// Nothing else of the request (the caller's key, a header, the language)
+// is in a Land's key beside its audience: the read reads none of it.
+func landFamiliesKey(state string, fams roads.Families) string {
 	return fmt.Sprintf("state=%s roads=%s weather=%s", state,
 		strings.Join(slices.Sorted(slices.Values(fams.Roads)), ","), strings.Join(slices.Sorted(slices.Values(fams.Weather)), ","))
 }
@@ -83,10 +100,15 @@ func landKey(state string, fams roads.Families) string {
 // landRead is one kept read of a Land: its scope and every kept list asked
 // of it, from one snapshot.
 type landRead struct {
+	// at is the instant the read filtered its rows at: its windows, and the
+	// statements' now.
+	at     time.Time
 	scope  roads.Page
 	stored []storedMessage
 	lists  map[string]listRead
 }
+
+func (r landRead) readAt() time.Time { return r.at }
 
 // landKeeper keeps the Land reads (#365).
 type landKeeper struct {
@@ -96,78 +118,41 @@ type landKeeper struct {
 	// variants are, by Land key, the kept questions asked of it, by variant
 	// key: what its next read reads.
 	variants map[string]map[string]roads.AreaQuery
-	// families are the family sets asked, by their key: the first question
-	// of a set registers every Land with every kept question of its kind,
+	// families are the family sets asked, by their key and kind (ahead or
+	// not), and when their Länder were last registered: the first question
+	// of a set, and the first after idle (when its Länder may have been
+	// dropped), registers every Land with every kept question of its kind,
 	// for the keeper's next step to read.
-	families map[string]bool
-}
-
-// WithLandKeeper keeps the site's Land questions (keptLandQueries) off the
-// request path: each Land and family set asked is read again every
-// refreshAt, under timeout, and answered until staleFor; one not asked in
-// idle is dropped (keep.land_*). A no-op with refreshAt 0.
-func (s *Store) WithLandKeeper(refreshAt, staleFor, idle, timeout time.Duration) *Store {
-	if refreshAt <= 0 {
-		return s
-	}
-	s.landKept = &landKeeper{
-		kept:     newKept[landRead]("land_road_conditions", keptSettings{refreshAt: refreshAt, staleFor: max(staleFor, refreshAt), idle: idle, timeout: timeout}, s.nowFn, s.log),
-		variants: map[string]map[string]roads.AreaQuery{},
-		families: map[string]bool{},
-	}
-	return s
-}
-
-// KeepLands runs the Land keeper's steps every tick until ctx ends; a no-op
-// without WithLandKeeper.
-func (s *Store) KeepLands(ctx context.Context, tick time.Duration) {
-	if s.landKept == nil {
-		return
-	}
-	s.landKept.kept.keep(ctx, tick)
-}
-
-// WarmLands reads every Land, 01 to 16, with every kept question, for each
-// family set of fams, one at a time, under the keeper's timeout each: the
-// start lap. It answers the Land keys it could not read before ctx ended. A
-// no-op without WithLandKeeper.
-func (s *Store) WarmLands(ctx context.Context, fams []roads.Families) []string {
-	if s.landKept == nil {
-		return nil
-	}
-	reads := map[string]func(context.Context) (landRead, error){}
-	for _, f := range fams {
-		maps.Copy(reads, s.askEvery(f, keptLandQueries))
-	}
-	return s.landKept.kept.warm(ctx, reads)
+	families map[string]time.Time
+	idle     time.Duration
 }
 
 // askEvery registers every Land, 01 to 16, with each of qs for fams, and
 // answers each Land key's read.
-func (s *Store) askEvery(fams roads.Families, qs []roads.AreaQuery) map[string]func(context.Context) (landRead, error) {
+func (s *Store) askEvery(aud access.Audience, fams roads.Families, qs []roads.AreaQuery) map[string]func(context.Context) (landRead, error) {
 	reads := map[string]func(context.Context) (landRead, error){}
 	for n := 1; n <= 16; n++ {
 		state := fmt.Sprintf("%02d", n)
-		key := landKey(state, fams)
+		key := landKey(aud, state, fams)
 		for _, q := range qs {
 			q.State = state
 			s.landKept.ask(key, variantKey(q), q)
 		}
-		reads[key] = s.landReader(state, fams, key)
+		reads[key] = s.landReader(aud, state, fams, key)
 	}
 	return reads
 }
 
-// firstOfFamilies answers whether fams is a family set no question asked
-// before; it is then marked asked.
-func (l *landKeeper) firstOfFamilies(fams roads.Families) bool {
+// registerFamilies answers whether the family set fams of the kind ahead
+// was not registered within idle; it is then marked registered at now.
+func (l *landKeeper) registerFamilies(aud access.Audience, fams roads.Families, ahead bool, now time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	k := landKey("", fams)
-	if l.families[k] {
+	k := fmt.Sprintf("%s|ahead=%t", landKey(aud, "", fams), ahead)
+	if at, ok := l.families[k]; ok && now.Sub(at) < l.idle {
 		return false
 	}
-	l.families[k] = true
+	l.families[k] = now
 	return true
 }
 
@@ -198,7 +183,7 @@ func (l *landKeeper) askedOf(key string) map[string]roads.AreaQuery {
 // keptLand answers q from its Land's kept read when q is kept and that read
 // holds it; otherwise it registers q for the keeper and answers false, and
 // the caller reads live.
-func (s *Store) keptLand(q roads.AreaQuery, fams roads.Families) (roads.Page, bool) {
+func (s *Store) keptLand(ctx context.Context, q roads.AreaQuery, fams roads.Families) (roads.Page, bool) {
 	if s.landKept == nil {
 		return roads.Page{}, false
 	}
@@ -206,23 +191,25 @@ func (s *Store) keptLand(q roads.AreaQuery, fams roads.Families) (roads.Page, bo
 	if !ok {
 		return roads.Page{}, false
 	}
-	// The first question of a family set registers every Land with every
-	// kept question that reads that set (the same kind of question: ahead
-	// or not), so the keeper's next step reads them all: the lap.
-	if s.landKept.firstOfFamilies(fams) {
+	// The first question of a family set (and the first after idle)
+	// registers every Land with every kept question that reads that set (the
+	// same kind of question: ahead or not), so the keeper's next step reads
+	// them all: the lap.
+	aud := access.AudienceOf(ctx)
+	if s.landKept.registerFamilies(aud, fams, q.Ahead, s.nowFn()) {
 		var same []roads.AreaQuery
 		for _, k := range keptLandQueries {
 			if k.Ahead == q.Ahead {
 				same = append(same, k)
 			}
 		}
-		for key, read := range s.askEvery(fams, same) {
+		for key, read := range s.askEvery(aud, fams, same) {
 			s.landKept.kept.lookup(key, read, false)
 		}
 	}
-	key := landKey(q.State, fams)
+	key := landKey(aud, q.State, fams)
 	fresh := s.landKept.ask(key, v, q)
-	r, at, ok := s.landKept.kept.lookup(key, s.landReader(q.State, fams, key), fresh)
+	r, at, ok := s.landKept.kept.lookup(key, s.landReader(aud, q.State, fams, key), fresh)
 	if !ok {
 		return roads.Page{}, false
 	}
@@ -237,8 +224,9 @@ func (s *Store) keptLand(q roads.AreaQuery, fams roads.Families) (roads.Page, bo
 
 // landReader reads the Land state for fams: its scope once and every
 // question registered for key, in one snapshot, at the instant of the read.
-func (s *Store) landReader(state string, fams roads.Families, key string) func(context.Context) (landRead, error) {
+func (s *Store) landReader(aud access.Audience, state string, fams roads.Families, key string) func(context.Context) (landRead, error) {
 	return func(ctx context.Context) (landRead, error) {
+		ctx = access.WithAudience(ctx, aud)
 		return s.readLand(ctx, state, fams, s.landKept.askedOf(key))
 	}
 }
@@ -252,7 +240,7 @@ func (s *Store) readLand(ctx context.Context, state string, fams roads.Families,
 	sc := stateScope(state, fams, now)
 	start := time.Now()
 	r, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (landRead, error) {
-		out := landRead{scope: roads.Page{Confirmations: map[string]ampel.Confirmation{}}, lists: map[string]listRead{}}
+		out := landRead{at: now, scope: roads.Page{Confirmations: map[string]ampel.Confirmation{}}, lists: map[string]listRead{}}
 		for _, v := range slices.Sorted(maps.Keys(asked)) {
 			q := asked[v]
 			if q.Horizon > 0 {
@@ -279,4 +267,15 @@ func (s *Store) readLand(ctx context.Context, state string, fams roads.Families,
 		s.log.Debug("kept: land read", slog.String("state", state), slog.Int("lists", len(r.lists)), slog.Int("rows", rows), slog.Int64("took_ms", time.Since(start).Milliseconds()))
 	}
 	return r, err
+}
+
+// SiteLandQuestions are the site's Land questions the keeper keeps, each
+// without its Land: what the start lap asks, as the site does (#365).
+func SiteLandQuestions() []roads.AreaQuery {
+	out := make([]roads.AreaQuery, len(keptLandQueries))
+	for i, q := range keptLandQueries {
+		q.Classes, q.Kinds = slices.Clone(q.Classes), slices.Clone(q.Kinds)
+		out[i] = q
+	}
+	return out
 }

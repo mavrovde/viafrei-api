@@ -94,7 +94,8 @@ func TestATrafficMessageCountsOnlyWithinItsWindowsAndIsAJamByItsType(t *testing.
 	}
 	jams := func() (jam, restriction int) {
 		t.Helper()
-		rows, err := st.National(bounded(t), "roads", fams.Roads, windowAt, time.Hour)
+		read, err := st.National(bounded(t), "roads", fams.Roads, windowAt, time.Hour)
+		rows := read.Rows
 		if err != nil {
 			t.Fatal(err)
 		}

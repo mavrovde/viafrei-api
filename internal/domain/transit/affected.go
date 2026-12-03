@@ -1,5 +1,7 @@
 package transit
 
+import "time"
+
 // Affected is a station and what affects it now (the site's station board):
 // its departures of the next hour cancelled and late, the service alerts in
 // force that name it, and its lifts and escalators out of service.
@@ -25,4 +27,7 @@ type Affected struct {
 type AffectedBoard struct {
 	Stations []Affected
 	Realtime []string
+	// ReadAt is the instant a kept read (#365) counted the board at; zero
+	// when it was counted at the instant asked.
+	ReadAt time.Time
 }

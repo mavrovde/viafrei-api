@@ -193,7 +193,7 @@ counted as (
 m as (
   select r.road, jc.n junctions, coalesce(es.n, 0) situations, coalesce(es.sources, '{}') sources,
          case when jc.n > 0 then array['bast_lcl'] else '{}'::text[] end registers
-  from autobahn_roads r
+  from `+motorwayRegister+` r
   cross join lateral (select count(*)::int n from tmc_locations t where t.road_number = r.road and `+motorwayJunctions+`) jc
   left join es on es.road_ref = r.road
   where ($2::text = '' or r.road = any($6::text[])`+inLand+`)
@@ -221,6 +221,17 @@ var roadLampMessages = opaqueNamed("api_road_lamp_messages", `select `+fmt.Sprin
 `+messagesFrom("")+`
   and `+fmt.Sprintf(canonicalRef, "e.road_ref")+` = any($3)
 group by 1`, "text[]", "timestamptz", "text[]")
+
+// motorwayRegister is the platform's motorway register, aliased by the
+// caller: every motorway number of the LCL's German roads together with the
+// Autobahn GmbH road list (the platform's motorway_register_live, read on its
+// base tables). The site's motorway index and sitemap list exactly these
+// roads; Autobahn GmbH's list alone misses a road only the LCL holds (the
+// A280, viafrei-api#357).
+const motorwayRegister = `(select t.road_number as road from tmc_locations t
+   where t.cid = 58 and t.tabcd = 1 and t.road_number ~ '^A[1-9][0-9]{0,2}$'
+   union
+   select a.road from autobahn_roads a where a.road ~ '^A[1-9][0-9]{0,2}$')`
 
 // motorwayJunctions are the LCL's German motorway points with a name, the
 // junctions of a motorway page, aliased t.

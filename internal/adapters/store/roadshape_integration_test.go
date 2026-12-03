@@ -303,3 +303,37 @@ func TestMotorwaysNeverCountASituationOffTheRegister(t *testing.T) {
 		t.Fatalf("off the register: families counted %q, want %q (%v)", counted, want, err)
 	}
 }
+
+// The motorway catalogue lists the platform's whole register: a motorway the
+// location-code list holds and Autobahn GmbH's road list does not (on prod the
+// A280) is listed with its junctions, as the site's motorway index and sitemap
+// list it (viafrei-api#357); the roads of Autobahn GmbH's list stay listed.
+func TestMotorwaysListTheRoadsOnlyTheLocationListHolds(t *testing.T) {
+	req.Covers(t, "NFR-PERF-001")
+	var fams, gmbh []string
+	owner(t, `select coalesce(array_agg(distinct source_ref order by source_ref), '{}') from contract.traffic_event`, &fams)
+	owner(t, `select coalesce(array_agg(road order by road), '{}') from public.autobahn_roads where road ~ '^A[1-9][0-9]{0,2}$'`, &gmbh)
+	if slices.Contains(gmbh, "A88") {
+		t.Fatal("the fixture's Autobahn GmbH list holds the A88: the case proves nothing")
+	}
+	st, _ := private(t,
+		`insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, junction_no, name, geom) values `+
+			strings.Join([]string{exitPoint("A88", "3", "880001", "'1'", "Eins", "12.00"), exitPoint("A88", "3", "880002", "'2'", "Zwei", "12.10")}, ", "))
+	ctx := bounded(t)
+	ms, _, err := st.Motorways(ctx, roads.CatalogueQuery{Limit: 200}, fams, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed := map[string]roads.Motorway{}
+	for _, m := range ms {
+		listed[m.Road] = m
+	}
+	if m, ok := listed["A88"]; !ok || m.Junctions != 2 || !slices.Equal(m.Registers, []string{"bast_lcl"}) {
+		t.Errorf("the location list's A88: listed %v, %+v", ok, m)
+	}
+	for _, r := range gmbh {
+		if _, ok := listed[r]; !ok {
+			t.Errorf("Autobahn GmbH's %s is no longer listed", r)
+		}
+	}
+}

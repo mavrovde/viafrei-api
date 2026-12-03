@@ -51,7 +51,11 @@ import (
 // the source register does not hold (19 on prod that day) are all
 // municipal or national-access-point parking publishers, so an attribution
 // id absent from the register does not keep a facility off the list; only
-// one registered as pending or share-alike does.
+// one registered as pending or share-alike does. Both licence sets, the
+// permitted facility families and the barred attribution ids, are read once
+// per read (fp), and each facility's point once, never once per facility
+// (viafrei-api#357: the per-facility checks took the read to its storage cut
+// on a cold cache).
 //
 //nolint:misspell // materialized is the SQL keyword
 var catalogueExits = named("api_catalogue_exits", `
@@ -81,26 +85,31 @@ live as materialized (
                         order by t.geom <-> e.geom limit 1) x
    where e.source = any((`+ruledFamilies("$1::text[]")+`)::text[]) and e.geom is not null
      and not coalesce(e.derived_future, false) and coalesce(e.derived_starts_at <= e.observed_at, true)),
+fp as materialized (
+  select array(select x.f from unnest((`+ruledFamilies("$1::text[]")+`)::text[]) x(f)
+                where exists (select 1 from contract_sources k left join source_register g on g.source_id = k.register_id
+                               where k.source_ref = x.f and coalesce(k.licence_code, '') !~* '^pending' and not `+shareAlike("k", "g")+`))::text[] as fams,
+         array(select k.source_ref from contract_sources k left join source_register g on g.source_id = k.register_id
+                where k.source_ref is not null and (coalesce(k.licence_code, '') ~* '^pending' or `+shareAlike("k", "g")+`))::text[] as barred),
 fac as materialized (
   select distinct c.road, x.lcd, f.source_feed as family
-    from parking_facilities f
+    from fp
+    join parking_facilities f on f.source_feed = any(fp.fams)
+   cross join lateral (select st_pointonsurface(f.geom::geometry)::geography as g offset 0) pt
    cross join lateral (select f.road where f.road ~ '^A[1-9][0-9]{0,2}$'
                        union
                        select p.road_number from tmc_locations p
                         where p.cid = 58 and p.tabcd = 1 and p.road_number ~ '^A[1-9][0-9]{0,2}$'
-                          and st_dwithin(p.geom, st_pointonsurface(f.geom::geometry)::geography, 1500)) c(road)
+                          and st_dwithin(p.geom, pt.g, 1500)) c(road)
    cross join lateral (select t.lcd from tmc_locations t
                         where t.tcd = 1 and t.road_number ~ '^A[1-9][0-9]{0,2}$' and t.cid = 58 and t.tabcd = 1
                           and t.road_number = c.road and coalesce(btrim(t.name), '') <> ''
-                          and st_dwithin(t.geom, st_pointonsurface(f.geom::geometry)::geography, 15000)
-                        order by t.geom <-> st_pointonsurface(f.geom::geometry)::geography limit 1) x
-   where f.closed_at is null and f.deleted_at is null and f.source_feed = any((`+ruledFamilies("$1::text[]")+`)::text[])
+                          and st_dwithin(t.geom, pt.g, 15000)
+                        order by t.geom <-> pt.g limit 1) x
+   where f.closed_at is null and f.deleted_at is null
      and coalesce(f.confidentiality, 'noRestriction') = 'noRestriction'
      and coalesce(f.name, '') !~* '(fahrrad|\mrad(park|station|garage|abstell)|\mbike|\mvelo\M|jelbi|sharing)'
-     and exists (select 1 from contract_sources k left join source_register g on g.source_id = k.register_id
-                  where k.source_ref = f.source_feed and coalesce(k.licence_code, '') !~* '^pending' and not `+shareAlike("k", "g")+`)
-     and not exists (select 1 from contract_sources k left join source_register g on g.source_id = k.register_id
-                      where k.source_ref = f.attribution_id and (coalesce(k.licence_code, '') ~* '^pending' or `+shareAlike("k", "g")+`))),
+     and not coalesce(f.attribution_id = any(fp.barred), false)),
 r as (
   select l.road, l.lcd, l.family, l.since from live l
   union all

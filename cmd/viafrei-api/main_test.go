@@ -420,3 +420,17 @@ func TestServeRefusesAnUnreadableRefreshRegistry(t *testing.T) {
 		t.Fatalf("exit %d, %q", code, stderr)
 	}
 }
+
+// With the keepers off (db.kept_refresh_at 0s) no start lap runs: readiness
+// is never held for one, so /readyz names no warm check (#365).
+func TestServeWithTheKeepersOffHoldsNoLap(t *testing.T) {
+	code := serveUntilTermWithHealth(t, []string{pepperEnv, accessURL(t), allowLoopback, "VFAPI_DB_KEPT_REFRESH_AT=0s"}, func(_, health string) {
+		resp, body := answer(t, "http://"+health+"/readyz") //nolint:bodyclose // answer reads and closes the body
+		if strings.Contains(body, `"warm"`) {
+			t.Errorf("readiness held for a lap with the keepers off: %d %s", resp.StatusCode, body)
+		}
+	})
+	if code != 0 {
+		t.Fatalf("exit %d", code)
+	}
+}

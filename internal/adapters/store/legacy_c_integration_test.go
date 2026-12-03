@@ -318,10 +318,19 @@ from contract.source s
 left join contract.source_freshness f using (source_ref)
 where s.source_ref = any($1)
 order by s.source_ref`
+	// The register is the roads of the frozen road relation and, since
+	// viafrei-api#357, the motorways only the location-code list holds (named
+	// by their number, family bast_lcl): the site lists both, and the
+	// statements read both.
+	register := `(select r.road_ref, r.name, r.source_ref from contract.road r where ` + permitted("r") + `
+  union all
+  select l.road, l.road, 'bast_lcl' from (select distinct t.road_number road from tmc_locations t
+    where t.cid = 58 and t.tabcd = 1 and t.road_number ~ '^A[1-9][0-9]{0,2}$') l
+  where not exists (select 1 from contract.road c where c.road_ref = l.road))`
 	legacyMotorwayFamilies = `
 select coalesce(array_agg(distinct e.source_ref order by e.source_ref), '{}')
 from contract.traffic_event e
-join contract.road r on r.road_ref = e.road_ref and ` + permitted("r") + `
+join ` + register + ` r on r.road_ref = e.road_ref
 where e.source_ref = any($1) and ` + eventPermitted + `
   and e.withdrawn_at is null and e.valid_from <= $2 and (e.valid_to is null or e.valid_to > $2)`
 	motorways := func(inLand string) string {
@@ -338,9 +347,9 @@ select r.road_ref, r.name,
        r.source_ref,
        coalesce(es.sources, '{}'),
        array(select distinct j.source_ref from contract.junction j where j.road_ref = r.road_ref order by 1)
-from contract.road r
+from ` + register + ` r
 left join es on es.road_ref = r.road_ref
-where ` + permitted("r") + `
+where true
   and ($2::text = '' or r.road_ref = any($6::text[])` + inLand + `)
   and ($3::text = '' or r.road_ref = $3::text)
 order by length(r.road_ref), r.road_ref

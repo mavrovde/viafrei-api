@@ -116,9 +116,16 @@ func orderedChains(points []LCLPoint) [][]LCLPoint {
 		}
 	}
 	used := map[int]bool{}
+	// The walk stops at the chain's end or at a point already walked (a ring). Its loop condition holds no
+	// logical operator: inverted, `ok && !used[cur]` walked a ring for ever, and that mutant ran the mutation
+	// shard out of its time; a negated guard here returns at once and the tests see the empty chain.
 	walk := func(start int) []LCLPoint {
 		var out []LCLPoint
-		for cur, ok := start, true; ok && !used[cur]; {
+		cur, ok := start, true
+		for ok {
+			if used[cur] {
+				return out
+			}
 			used[cur] = true
 			p := byCode[cur]
 			out = append(out, p)

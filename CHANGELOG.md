@@ -9,6 +9,13 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.2.1](https://github.com/mavrovde/viafrei-api/compare/v2.2.0...v2.2.1) (2026-12-03)
+
+
+### Fixed
+
+* **roads:** the chain walk's loop condition holds no logical operator, so no mutant of it can hang the release ([#355](https://github.com/mavrovde/viafrei-api/issues/355)) ([73d70d7](https://github.com/mavrovde/viafrei-api/commit/73d70d7e5bc1c7a93b36acac47204c8cfd061741))
+
 ## [2.2.0](https://github.com/mavrovde/viafrei-api/compare/v2.1.4...v2.2.0) (2026-12-02)
 
 

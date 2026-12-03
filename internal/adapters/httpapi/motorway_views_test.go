@@ -39,6 +39,26 @@ func TestTheTimelineStatesEveryHourOfToday(t *testing.T) {
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/motorways/B8/timeline", bearer), 400, "invalid-parameter")
 }
 
+func TestALandsTimelineStatesEveryHourOfToday(t *testing.T) {
+	start := time.Date(2026, 3, 28, 23, 0, 0, 0, time.UTC)
+	f := &fakeFeatures{timeline: features.TimelineAnswer{Timeline: roads.Timeline{Road: "16", Day: "2026-03-29", Hours: []roads.TimelineHour{
+		{Start: start, Hour: 0, Reached: true, Observed: true, Jams: 1, Items: []roads.TimelineJam{{Headline: "A9 | Stau"}}},
+	}}}}
+	h := featureHandler(t, config.Defaults(), f, nil)
+	w := do(t, h, http.MethodGet, "/v1/states/16/timeline", bearer)
+	if w.Code != http.StatusOK || f.states.gotLand != "16" {
+		t.Fatalf("status %d, asked %q: %s", w.Code, f.states.gotLand, w.Body)
+	}
+	data := decode(t, w)["data"].(map[string]any)
+	h0 := data["hours"].([]any)[0].(map[string]any)
+	if data["state"] != "16" || data["day"] != "2026-03-29" || h0["jams"] != 1.0 || h0["observed"] != true || h0["items"].([]any)[0].(map[string]any)["headline"] != "A9 | Stau" {
+		t.Errorf("answer %v", data)
+	}
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/states/17/timeline", bearer), 400, "invalid-parameter")
+	assertProblem(t, do(t, featureHandler(t, config.Defaults(), nil, nil), http.MethodGet, "/v1/states/16/timeline", bearer), 404, "feature-disabled")
+	assertProblem(t, do(t, featureHandler(t, config.Defaults(), &fakeFeatures{err: access.ErrNonePermitted}, nil), http.MethodGet, "/v1/states/16/timeline", bearer), 403, "source-not-permitted")
+}
+
 func TestTheWeatherCardStatesEachWarningWithItsStretch(t *testing.T) {
 	f := &fakeFeatures{mwWeather: motorwayWeatherAnswer()}
 	h := featureHandler(t, config.Defaults(), f, nil)

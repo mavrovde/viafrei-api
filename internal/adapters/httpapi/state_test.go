@@ -51,7 +51,8 @@ func TestStateFactsStateTheLandAndItsTownsWithTheirLamps(t *testing.T) {
 			{ID: "1", AGS: "05315000", Name: "Köln", Population: &pop, Slug: &slug, Counts: &places.TownCounts{Closures: 0, Jams: 2, Roadworks: 18, WorstJamDelayS: &delay}},
 			{ID: "2", AGS: "05111000", Name: "Düsseldorf", Counts: &places.TownCounts{}},
 			{ID: "3", AGS: "05913000", Name: "Dortmund"},
-		}}
+		},
+		Extent: &places.LandExtent{Lat0: 50.3, Lon0: 5.9, Lat1: 52.5, Lon1: 9.4}}
 	body := decode(t, do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/states/05/facts", bearer))
 	data, _ := body["data"].(map[string]any)
 	caps, _ := data["capitals"].([]any)
@@ -64,6 +65,9 @@ func TestStateFactsStateTheLandAndItsTownsWithTheirLamps(t *testing.T) {
 			return o
 		}(), ",") != "03,06,07" {
 		t.Fatalf("data %v", data)
+	}
+	if e, _ := data["extent"].(map[string]any); e["lat0"] != 50.3 || e["lon0"] != 5.9 || e["lat1"] != 52.5 || e["lon1"] != 9.4 {
+		t.Errorf("extent %v", data["extent"])
 	}
 	c0, c1 := caps[0].(map[string]any), caps[1].(map[string]any)
 	if c0["id"] != "7" || c0["slug"] != "koeln" || c0["name"] != "Düsseldorf" || c1["id"] != nil || c1["slug"] != nil || c1["ags"] != "05999000" {
@@ -85,6 +89,9 @@ func TestStateFactsStateTheLandAndItsTownsWithTheirLamps(t *testing.T) {
 	}
 	f.states.facts = features.StateFactsAnswer{State: "05", Situations: features.TownSituationsNotFresh}
 	data, _ = decode(t, do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/states/05/facts", bearer))["data"].(map[string]any)
+	if v, ok := data["extent"]; !ok || v != nil {
+		t.Errorf("no extent: %v", data)
+	}
 	if v, ok := data["areaKm2"]; !ok || v != nil || data["citySituations"] != "not_fresh" || len(data["cities"].([]any)) != 0 || len(data["capitals"].([]any)) != 0 || len(data["neighbours"].([]any)) != 0 {
 		t.Errorf("withheld %v", data)
 	}

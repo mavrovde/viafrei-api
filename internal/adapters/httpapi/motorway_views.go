@@ -75,16 +75,59 @@ func registerMotorwayTimeline(api huma.API, s *server, op huma.Operation) {
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}
-		hours := make([]TimelineHour, len(a.Hours))
-		for i, h := range a.Hours {
-			items := make([]TimelineJam, len(h.Items))
-			for k, j := range h.Items {
-				items[k] = TimelineJam{Kind: string(roads.KindJam), Headline: j.Headline, Subtitle: j.Subtitle}
-			}
-			hours[i] = TimelineHour{Hour: h.Hour, Start: h.Start.UTC(), Reached: h.Reached, Observed: h.Observed, Jams: h.Jams, Items: items}
-		}
 		return &TimelineOutput{CacheControl: noStore, Body: TimelineEnvelope{
-			Data: TimelineData{Road: a.Road, Day: a.Day, Hours: hours},
+			Data: TimelineData{Road: a.Road, Day: a.Day, Hours: timelineHours(a.Hours)},
+			Meta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Links: s.selfLink(ctx)}}, nil
+	})
+}
+
+// timelineHours are a timeline's hours as answered.
+func timelineHours(in []roads.TimelineHour) []TimelineHour {
+	hours := make([]TimelineHour, len(in))
+	for i, h := range in {
+		items := make([]TimelineJam, len(h.Items))
+		for k, j := range h.Items {
+			items[k] = TimelineJam{Kind: string(roads.KindJam), Headline: j.Headline, Subtitle: j.Subtitle}
+		}
+		hours[i] = TimelineHour{Hour: h.Hour, Start: h.Start.UTC(), Reached: h.Reached, Observed: h.Observed, Jams: h.Jams, Items: items}
+	}
+	return hours
+}
+
+// StateTimelineData is the answer of getStateTimeline.
+type StateTimelineData struct {
+	State string         `json:"state" doc:"The Land's code."`
+	Day   string         `json:"day" format:"date" doc:"Today in Europe/Berlin."`
+	Hours []TimelineHour `json:"hours" doc:"Every hour of the day from Berlin midnight, in order. For a Land, observed is whether the road operator's listing of any motorway was observed in the hour, and the jams are those it listed whose point lies nearest to a Gemeinde centre of the Land."`
+}
+
+// StateTimelineEnvelope is the enveloped answer of getStateTimeline.
+type StateTimelineEnvelope struct {
+	Data  StateTimelineData `json:"data"`
+	Meta  DataMeta          `json:"meta"`
+	Links Links             `json:"links"`
+}
+
+// StateTimelineOutput is the response of getStateTimeline.
+type StateTimelineOutput struct {
+	CacheControl string `header:"Cache-Control"`
+	Body         StateTimelineEnvelope
+}
+
+func registerStateTimeline(api huma.API, s *server, op huma.Operation) {
+	op.Summary = "Today's motorway jams in a Land, hour by hour"
+	op.Description = "Every hour of today (Europe/Berlin) in one Land, as the site's Land page draws its day from the platform's hourly ledger of the road operator's motorway jams: whether the hour has begun, whether the operator's listing was observed in it, and the jams it listed then whose point lies nearest (within 20 km) to a Gemeinde centre of the Land (BKG). An hour not observed is no statement that the roads were free. A key that may not read the BKG gazetteer is refused (403 source-not-permitted); one that may not read the road operator's events reads no hour, that family named withheld in meta.warnings. Needs the scope roads."
+	featureResponses(api, &op, featureOffDoc)
+	huma.Register(api, op, func(ctx context.Context, in *StateInput) (*StateTimelineOutput, error) {
+		if err := s.featuresOff(ctx); err != nil {
+			return nil, err
+		}
+		a, err := s.features.StateTimeline(ctx, principalFrom(ctx).Key, in.State)
+		if err != nil {
+			return nil, s.featureProblem(ctx, err)
+		}
+		return &StateTimelineOutput{CacheControl: noStore, Body: StateTimelineEnvelope{
+			Data: StateTimelineData{State: a.Road, Day: a.Day, Hours: timelineHours(a.Hours)},
 			Meta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Links: s.selfLink(ctx)}}, nil
 	})
 }

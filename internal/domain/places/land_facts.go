@@ -123,4 +123,14 @@ type LandTownsRead struct {
 	// Operator is the newest confirmation of the motorway operator's
 	// family when its situations were read; nil otherwise.
 	Operator *ampel.Confirmation
+	// Extent is the box of the Land's Gemeinde centres; nil when the
+	// gazetteer holds none of the Land.
+	Extent *LandExtent
+}
+
+// LandExtent is the box around a Land's open, keyed BKG Gemeinden with a
+// point, as the platform's Land page frames its map: the least and the
+// greatest latitude and longitude of their centres.
+type LandExtent struct {
+	Lat0, Lon0, Lat1, Lon1 float64
 }

@@ -28,6 +28,17 @@ from (
 where g.rn <= (select $2::int4) or g.admin_code = any((select $3::text[])::text[])
 order by g.rn`, "text", "int4", "text[]")
 
+// landExtent is the box of the Land $1's (its two-digit key) open, keyed
+// BKG Gemeinden with a point, as the platform's Land page frames its map:
+// the least and greatest latitude and longitude of their centres; no row
+// when the gazetteer holds none of the Land.
+var landExtent = named("api_land_extent", `
+select min(st_y(g.geom::geometry)), min(st_x(g.geom::geometry)), max(st_y(g.geom::geometry)), max(st_x(g.geom::geometry))
+from gazetteer_places g
+where `+keyedGemeinde+` and g.geom is not null
+  and g.admin_code between (select $1::text) || '000000' and (select $1::text) || '999999'
+having count(*) > 0`, "text")
+
 // landTownSituations are, for each Gemeinde of the official keys $4, the
 // motorway operator's situations of the families $1 in force at $2 in the
 // Land $3 whose nearest open, keyed BKG Gemeinde within $5 metres is it,
@@ -56,7 +67,8 @@ where e.withdrawn_at is null and e.source_ref = any($1) and `+eventPermitted+`
 group by 1`, "text[]", "timestamptz", "text", "text[]", "float8")
 
 // LandTowns reads the Land land's largest towns (places.LandTownsShown) and
-// its capitals' Gemeinden (official keys capitals); with the motorway
+// its capitals' Gemeinden (official keys capitals) and the box of its
+// Gemeinde centres; with the motorway
 // operator's family among fams, each town's situations at now, placed at
 // their nearest Gemeinde within reach metres, and that family's newest
 // confirmation.
@@ -77,6 +89,15 @@ func (s *Store) LandTowns(ctx context.Context, land string, capitals, fams []str
 			return nil
 		}); err != nil {
 			return places.LandTownsRead{}, err
+		}
+		var e places.LandExtent
+		res, _ = run(ctx, tx, landExtent, land)
+		n, err := pgx.ForEachRow(res, []any{&e.Lat0, &e.Lon0, &e.Lat1, &e.Lon1}, func() error { return nil })
+		if err != nil {
+			return places.LandTownsRead{}, err
+		}
+		if n.RowsAffected() > 0 {
+			out.Extent = &e
 		}
 		if !slices.Contains(fams, autobahnFamily) || len(out.Towns) == 0 {
 			return out, nil
@@ -100,7 +121,7 @@ func (s *Store) LandTowns(ctx context.Context, land string, capitals, fams []str
 			code string
 			c    places.TownCounts
 		)
-		_, err := pgx.ForEachRow(res, []any{&code, &c.Closures, &c.Jams, &c.Warnings, &c.Roadworks, &c.WorstJamDelayS}, func() error {
+		_, err = pgx.ForEachRow(res, []any{&code, &c.Closures, &c.Jams, &c.Warnings, &c.Roadworks, &c.WorstJamDelayS}, func() error {
 			v := c
 			out.Towns[at[code]].Counts = &v
 			c = places.TownCounts{}

@@ -60,4 +60,5 @@ listMotorwayCarParks	along
 listMotorwayCharging	composed
 listMotorwayCrossings	composed
 getStateFacts	lookup
+getStateTimeline	near
 listNeighbouringPlaces	lookup

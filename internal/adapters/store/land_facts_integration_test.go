@@ -46,7 +46,15 @@ var landSeed = []string{
 			landTown(10, "Neunstadt", "3000", "13.6"), landTown(11, "Elf", "1000", "14.0"),
 			`('city', 'Grenzort', 'grenzort', 'bkg_gvisys', 'vfr-15999001', '15999001', 90000, st_setsrid(st_makepoint(9.9, 50.0), 4326)::geography)`,
 			`('city', 'Erfurt', 'erfurt', 'bkg_gvisys', 'vfr-16051000', '16051000', 500, st_setsrid(st_makepoint(14.4, 50.0), 4326)::geography)`,
+			// the map's box: the Land's southernmost and northernmost centres
+			`('city', 'Suedrand', 'suedrand', 'bkg_gvisys', 'vfr-16999012', '16999012', 1, st_setsrid(st_makepoint(9.95, 47.0), 4326)::geography)`,
+			`('city', 'Nordrand', 'nordrand', 'bkg_gvisys', 'vfr-16999013', '16999013', 1, st_setsrid(st_makepoint(14.9, 55.0), 4326)::geography)`,
 		}, ", "),
+	// beyond the box, none of the Land's open, keyed Gemeinden: one withdrawn
+	// and one without its eight-digit key
+	`insert into public.gazetteer_places (kind, name, name_norm, source_id, external_id, admin_code, population, geom, closed_at) values
+	   ('city', 'Weg', 'weg', 'bkg_gvisys', 'vfr-16999014', '16999014', 1, st_setsrid(st_makepoint(16.0, 56.0), 4326)::geography, '2101-01-01T00:00:00Z'),
+	   ('city', 'Kurz', 'kurz', 'bkg_gvisys', 'vfr-169', '1699901', 1, st_setsrid(st_makepoint(5.0, 45.0), 4326)::geography, null)`,
 	`insert into public.place_slugs (ags, slug, name) values ('16999001', 'eins-land', 'Eins'), ('16051000', 'erfurt-land', 'Erfurt') on conflict do nothing`,
 	landEvent("l-c", "closure", "A71", "motorway", "16", "10.001", "50.0", "2102-01-01T00:00:00Z", "null"),
 	landEvent("l-j1", "jam", "A71", "motorway", "16", "10.002", "50.0", "2102-01-01T00:00:00Z", "2400"),
@@ -101,13 +109,18 @@ func TestALandListsItsLargestTownsWithTheOperatorsSituations(t *testing.T) {
 	if erfurt.ID == "" || erfurt.Slug == nil || *erfurt.Slug != "erfurt-land" || elf.ID == "" || read.Capitals["16999001"].ID != eins.ID {
 		t.Fatalf("capitals %+v", read.Capitals)
 	}
+	// The map's box: every open, keyed Gemeinde centre of the Land; the Land
+	// 15's Grenzort (9.9), a withdrawn and an unkeyed Gemeinde not.
+	if e := read.Extent; e == nil || *e != (places.LandExtent{Lat0: 47, Lon0: 9.95, Lat1: 55, Lon1: 14.9}) {
+		t.Fatalf("extent %+v", read.Extent)
+	}
 	// Without the operator's family the towns carry no situations.
 	read, err = st.LandTowns(bounded(t), "16", nil, nil, 20_000, crossingsNow)
 	if err != nil || len(read.Towns) != 10 || read.Towns[0].Counts != nil || read.Operator != nil || len(read.Capitals) != 10 {
 		t.Fatalf("no operator: %+v %v", read, err)
 	}
 	// A Land with no town lists none and reads no situation.
-	if read, err = st.LandTowns(bounded(t), "99", nil, fams, 20_000, crossingsNow); err != nil || len(read.Towns) != 0 || read.Operator != nil {
+	if read, err = st.LandTowns(bounded(t), "99", nil, fams, 20_000, crossingsNow); err != nil || len(read.Towns) != 0 || read.Operator != nil || read.Extent != nil {
 		t.Fatalf("none: %+v %v", read, err)
 	}
 	fst, f := faultyOn(t, cp.ReaderURL)
@@ -116,7 +129,7 @@ func TestALandListsItsLargestTownsWithTheOperatorsSituations(t *testing.T) {
 		return err
 	}
 	failEnds(t, fst, f, "LandTowns", call)
-	for _, name := range []string{"api_land_towns", "api_road_sources", "api_land_town_situations"} {
+	for _, name := range []string{"api_land_towns", "api_land_extent", "api_road_sources", "api_land_town_situations"} {
 		t.Run(name, func(t *testing.T) {
 			f.armNamed(name)
 			ctx, cancel := context.WithTimeout(context.Background(), testBound)

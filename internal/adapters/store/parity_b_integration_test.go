@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -96,7 +97,7 @@ union all select '{}'::text[], now(), 52.52::float8, 13.405::float8, 0, '{}'::te
 
 // typedArray is an array column as the slice its statement parameter takes:
 // text[] (or an empty array) as []string, float8[] as []float64, int[] as
-// []int32. Any other element, a null among them, is an error: a case must
+// []int32, timestamptz[] as []time.Time. Any other element, a null among them, is an error: a case must
 // never pass "" or 0 for a value it did not mean.
 func typedArray(a []any) (any, error) {
 	switch {
@@ -108,6 +109,8 @@ func typedArray(a []any) (any, error) {
 		return sliceOf[float64](a), nil
 	case allOf[int32](a):
 		return sliceOf[int32](a), nil
+	case allOf[time.Time](a):
+		return sliceOf[time.Time](a), nil
 	}
 	return nil, fmt.Errorf("an array argument of %T elements (or with a null) has no parameter type here: %v", a[0], a)
 }

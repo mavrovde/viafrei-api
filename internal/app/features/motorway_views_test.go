@@ -19,6 +19,8 @@ import (
 // motorwaysFake is the motorway page's reads beside its conditions.
 type motorwaysFake struct {
 	rows         []roads.TimelineRow
+	land         roads.LandJamHours
+	gotReach     float64
 	err          error
 	gotRoad      string
 	gotFrom      time.Time
@@ -59,6 +61,12 @@ func (m *motorwaysFake) MotorwayCrossings(_ context.Context, road string, fams r
 // views read no town.
 func (m *motorwaysFake) PlaceNeighbours(context.Context, places.Place, roads.NeighboursQuery, bool, roads.Families, time.Time) (roads.NeighboursRead, error) {
 	return roads.NeighboursRead{}, errors.New("no town read here")
+}
+
+func (m *motorwaysFake) LandJamHours(_ context.Context, until time.Time, reach float64) (roads.LandJamHours, error) {
+	m.timelineHit++
+	m.gotUntil, m.gotReach = until, reach
+	return m.land, m.err
 }
 
 func (m *motorwaysFake) Timeline(_ context.Context, road string, from, until time.Time) ([]roads.TimelineRow, error) {
@@ -114,6 +122,51 @@ func TestTheTimelineReadsTodaysLedgerOfTheRoadOperator(t *testing.T) {
 	r.roadErr = roads.ErrUnknownRoad
 	if _, err = s.MotorwayTimeline(ctx, k, "A999"); !errors.Is(err, roads.ErrUnknownRoad) {
 		t.Fatalf("unknown road: %v", err)
+	}
+}
+
+// A Land's day reads today's ledger with every jam placed, lists the
+// Land's, and credits the operator and the gazetteer that placed them; a
+// key that may not read either reads no hour.
+func TestTheLandTimelineReadsTodaysLedgerPlacedInTheLand(t *testing.T) {
+	r, m := &roadFake{}, &motorwaysFake{}
+	s := motorwayViews(r, m)
+	r.reg = append(slices.Clone(motorwayRegister), access.Terms{Family: places.KreisFamily, Domain: "places", UseClasses: all, Version: "v1"})
+	ctx := context.Background()
+	start, _ := roads.TimelineBounds(now)
+	m.land = roads.LandJamHours{Swept: []time.Time{start}, Jams: []roads.LandJam{
+		{Start: start, Road: "A9", Title: "A9 | Stau", Land: "16"}, {Start: start, Road: "A8", Title: "A8 | Stau", Land: "09"}}}
+	k := key("commercial", []access.Scope{"roads", "places"}, roads.MotorwayFamily, places.KreisFamily, "r1")
+	a, err := s.StateTimeline(ctx, k, "16")
+	if err != nil || !m.gotUntil.Equal(now) || m.gotReach != features.LandTownReachM {
+		t.Fatalf("asked %+v: %v", m, err)
+	}
+	if a.Road != "16" || !a.Hours[0].Observed || a.Hours[0].Jams != 1 || a.Hours[0].Items[0].Headline != "A9 | Stau" ||
+		!slices.Equal(names(a.Meta.Families), []string{roads.MotorwayFamily, places.KreisFamily}) {
+		t.Fatalf("answer %+v %v", a, names(a.Meta.Families))
+	}
+	// a key that may not read the operator's events reads no hour, the
+	// family withheld (partial, named in the warnings)
+	m.timelineHit = 0
+	a, err = s.StateTimeline(ctx, key("commercial", []access.Scope{"roads", "places"}, places.KreisFamily, "r1"), "16")
+	if err != nil || m.timelineHit != 0 || len(a.Meta.Families) != 0 || !a.Meta.Partial || slices.ContainsFunc(a.Hours, func(h roads.TimelineHour) bool { return h.Observed }) {
+		t.Fatalf("without the operator: %+v %v", a, err)
+	}
+	// one that may not read the gazetteer that places the jams is refused,
+	// as the Land's facts are
+	if _, err = s.StateTimeline(ctx, key("commercial", []access.Scope{"roads", "places"}, roads.MotorwayFamily, "r1"), "16"); !errors.Is(err, access.ErrNonePermitted) || m.timelineHit != 0 {
+		t.Fatalf("without the gazetteer: %v", err)
+	}
+	if _, err = s.StateTimeline(ctx, k, "17"); !errors.Is(err, features.ErrUnknownLand) {
+		t.Fatalf("no Land: %v", err)
+	}
+	m.err = errStore
+	if _, err = s.StateTimeline(ctx, k, "16"); !errors.Is(err, errStore) {
+		t.Fatalf("store: %v", err)
+	}
+	r.regErr = errStore
+	if _, err = s.StateTimeline(ctx, k, "16"); !errors.Is(err, errStore) {
+		t.Fatalf("register: %v", err)
 	}
 }
 

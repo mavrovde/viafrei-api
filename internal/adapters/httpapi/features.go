@@ -123,6 +123,7 @@ var nullableObjects = []struct{ schema, member string }{
 	{"MotorwayRow", "counts"},
 	{"MotorwayRow", "ends"},
 	{"StateTown", "counts"},
+	{"StateFactsData", "extent"},
 	{"MotorwayData", "motorway"},
 	{"MotorwayData", "roadStatus"},
 	{"MotorwayBlock", "measured"},

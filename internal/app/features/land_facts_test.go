@@ -36,6 +36,7 @@ func TestALandsFactsNameItsTownsWithTheOperatorsSituations(t *testing.T) {
 		Towns:    []places.LandTown{{ID: "1", AGS: "05315000", Name: "Köln", Counts: &places.TownCounts{Closures: 1}}, {ID: "2", AGS: "05111000", Name: "Düsseldorf", Counts: &places.TownCounts{}}},
 		Capitals: map[string]places.LandCapital{"05111000": {Capital: places.Capital{AGS: "05111000"}, ID: "2", Slug: &slug}},
 		Operator: &ampel.Confirmation{At: &fresh},
+		Extent:   &places.LandExtent{Lat0: 50.3, Lon0: 5.9, Lat1: 52.5, Lon1: 9.4},
 	}}
 	s := statesService(f, "places")
 	f.reg = landRegister
@@ -48,6 +49,9 @@ func TestALandsFactsNameItsTownsWithTheOperatorsSituations(t *testing.T) {
 	}
 	if a.State != "05" || a.AreaKm2 == nil || *a.AreaKm2 != 34112.65 || !slices.Equal(a.Neighbours, []string{"03", "06", "07"}) || a.Meta.Partial || !a.Meta.At.Equal(now) {
 		t.Fatalf("answer %+v", a)
+	}
+	if a.Extent == nil || *a.Extent != *f.towns.Extent {
+		t.Fatalf("extent %+v", a.Extent)
 	}
 	if len(a.Capitals) != 1 || a.Capitals[0].Name != "Düsseldorf" || a.Capitals[0].ID != "2" || *a.Capitals[0].Slug != slug {
 		t.Fatalf("capitals %+v", a.Capitals)

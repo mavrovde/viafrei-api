@@ -41,6 +41,7 @@ type StateFactsAnswer struct {
 	Capitals   []places.LandCapital
 	Neighbours []string
 	Towns      []places.LandTown
+	Extent     *places.LandExtent
 	Situations TownSituations
 	Meta       Answer[struct{}]
 }
@@ -54,7 +55,8 @@ type StateFactsAnswer struct {
 // LandTownReachM) is it, by kind, and the lamp they give; not read (nil)
 // when the key may not read the operator's family or its sight is not
 // fresh, as the page states none while it holds no fresh sweep. The towns
-// are the gazetteer's: a key that may not read it reads none
+// are the gazetteer's, as is the box of the Land's Gemeinde centres its
+// map is framed to: a key that may not read it reads none
 // (access.ErrNonePermitted); a key of no Land is ErrUnknownLand. Credited
 // are the gazetteer, the areas' family when the area is stated and the
 // operator's family when the towns' situations are (the store reads the
@@ -84,7 +86,7 @@ func (s *Service) StateFacts(ctx context.Context, key access.Record, state strin
 	if err != nil {
 		return StateFactsAnswer{}, err
 	}
-	out := StateFactsAnswer{State: state, Neighbours: slices.Clone(facts.Neighbours), Towns: read.Towns}
+	out := StateFactsAnswer{State: state, Neighbours: slices.Clone(facts.Neighbours), Towns: read.Towns, Extent: read.Extent}
 	credited := []string{places.KreisFamily}
 	if gate.Permits(places.AreaFamily) {
 		area := facts.AreaKm2

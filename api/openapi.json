@@ -14215,6 +14215,42 @@
             ],
             "type": "string"
           },
+          "extent": {
+            "additionalProperties": false,
+            "description": "The box around the centres of its Gemeinden in the BKG gazetteer, as the site's Land page frames its map; null when the gazetteer holds none of the Land.",
+            "properties": {
+              "lat0": {
+                "description": "The least latitude of the Land's Gemeinde centres (WGS 84).",
+                "format": "double",
+                "type": "number"
+              },
+              "lat1": {
+                "description": "The greatest latitude of the Land's Gemeinde centres.",
+                "format": "double",
+                "type": "number"
+              },
+              "lon0": {
+                "description": "The least longitude of the Land's Gemeinde centres.",
+                "format": "double",
+                "type": "number"
+              },
+              "lon1": {
+                "description": "The greatest longitude of the Land's Gemeinde centres.",
+                "format": "double",
+                "type": "number"
+              }
+            },
+            "required": [
+              "lat0",
+              "lon0",
+              "lat1",
+              "lon1"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "neighbours": {
             "description": "The Länder it borders, by code.",
             "items": {
@@ -14233,6 +14269,7 @@
           "capitals",
           "neighbours",
           "cities",
+          "extent",
           "citySituations"
         ],
         "type": "object"
@@ -33595,7 +33632,7 @@
     },
     "/v1/states/{state}/facts": {
       "get": {
-        "description": "One Land's reference facts with its largest towns now, as the site's Land page states them: its area (Destatis), its capitals, the Länder it borders, and its ten most populous Gemeinden, the most populous first, each with the Autobahn GmbH situations in force whose nearest Gemeinde centre is it (counts and the lamp they give); those are null when the key may not read the Autobahn GmbH's situations or they are not fresh, and data.citySituations says which. Needs the scope places.",
+        "description": "One Land's reference facts with its largest towns now, as the site's Land page states them: its area (Destatis), its capitals, the Länder it borders, and its ten most populous Gemeinden, the most populous first, each with the Autobahn GmbH situations in force whose nearest Gemeinde centre is it (counts and the lamp they give); those are null when the key may not read the Autobahn GmbH's situations or they are not fresh, and data.citySituations says which; and the box of its Gemeinde centres the page frames its map to. Needs the scope places.",
         "operationId": "getStateFacts",
         "parameters": [
           {

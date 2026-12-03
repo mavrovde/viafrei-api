@@ -233,6 +233,37 @@ func TestKeptWarmNamesTheKeysItCouldNotWarm(t *testing.T) {
 	}
 }
 
+// The lap waits for a read the keeper's step already has in flight: the key
+// is not read twice, and not named cold while that read runs (#365, the first
+// prod lap of 2.2.4). A lap whose time ends first names it cold.
+func TestKeptWarmWaitsForTheStepsReadInFlight(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		lap  time.Duration
+		cold []string
+	}{{"the read answers first", time.Second, nil}, {"the lap ends first", 20 * time.Millisecond, []string{"06"}}} {
+		t.Run(c.name, func(t *testing.T) {
+			k, _, _ := newTestKept(t)
+			var calls atomic.Int32
+			k.lookup("06", slowRead(6, 150*time.Millisecond, &calls), false)
+			stepped := make(chan struct{})
+			go func() { k.step(context.Background(), 10*time.Second); close(stepped) }()
+			for calls.Load() == 0 {
+				time.Sleep(time.Millisecond)
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), c.lap)
+			defer cancel()
+			if cold := k.warm(ctx); !slices.Equal(cold, c.cold) {
+				t.Fatalf("cold %v, want %v", cold, c.cold)
+			}
+			<-stepped
+			if calls.Load() != 1 {
+				t.Fatalf("%d reads of the key, want the step's one", calls.Load())
+			}
+		})
+	}
+}
+
 func TestKeptKeepStepsEveryTickUntilItsContextEnds(t *testing.T) {
 	k, _, _ := newTestKept(t)
 	var calls atomic.Int32

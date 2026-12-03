@@ -143,8 +143,12 @@ func (k *kept[V]) refresh(ctx context.Context, key string) {
 }
 
 // warm reads every registered key that holds no answer, once, one at a
-// time, under the keeper's timeout each: the start lap. It returns the keys
-// still without an answer, read or not before ctx ended.
+// time, under the keeper's timeout each: the start lap. A key whose read the
+// keeper's step already has in flight is waited for, until ctx ends, not
+// read again and not named cold while that read runs (#365: on 2.2.4's first
+// prod lap four Land reads were named cold seconds before the step's read
+// of them answered). It returns the keys still without an answer, read or
+// not before ctx ended.
 func (k *kept[V]) warm(ctx context.Context) []string {
 	k.mu.Lock()
 	var names []string
@@ -159,6 +163,7 @@ func (k *kept[V]) warm(ctx context.Context) []string {
 	for _, key := range names {
 		if ctx.Err() == nil {
 			k.refresh(ctx, key)
+			k.awaitFlight(ctx, key)
 		}
 		k.mu.Lock()
 		if e := k.entries[key]; e == nil || !e.has {
@@ -167,6 +172,24 @@ func (k *kept[V]) warm(ctx context.Context) []string {
 		k.mu.Unlock()
 	}
 	return cold
+}
+
+// awaitFlight waits until the read of key in flight, if any, has finished,
+// or ctx ends.
+func (k *kept[V]) awaitFlight(ctx context.Context, key string) {
+	k.mu.Lock()
+	var done chan struct{}
+	if e := k.entries[key]; e != nil {
+		done = e.flight
+	}
+	k.mu.Unlock()
+	if done == nil {
+		return
+	}
+	select {
+	case <-done:
+	case <-ctx.Done():
+	}
 }
 
 // step is one tick of the keeper: every entry asked for within idle and due

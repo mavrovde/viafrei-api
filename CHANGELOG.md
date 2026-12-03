@@ -12,6 +12,8 @@ See [docs/RELEASING.md](docs/RELEASING.md).
 ## [2.2.3](https://github.com/mavrovde/viafrei-api/compare/v2.2.2...v2.2.3) (2026-12-03)
 
 
+2.2.2 was tagged but never published: its release run stopped at the site inventory's age check, which #361 fixes. 2.2.3 is the first published release carrying 2.2.2's changes (#358, #359), listed under 2.2.2 below.
+
 ### Fixed
 
 * **release:** the site inventory is exported from viafrei-web 0.3.3, so the release run's inventory age passes ([#361](https://github.com/mavrovde/viafrei-api/issues/361)) ([91e6346](https://github.com/mavrovde/viafrei-api/commit/91e63463c07401ca9ed6277e2e9d9e1462a70f7e))

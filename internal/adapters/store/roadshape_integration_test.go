@@ -226,10 +226,9 @@ func canonical(t *testing.T, s string) string {
 
 // The motorway catalogue counts the families of the situations in force on
 // any road of the register, whatever the query keeps (a Land, one road, no
-// road at all), as the frozen families statement read them on its own. The
-// frozen statement read Autobahn GmbH's roads alone; the two agree here
-// because the fixture holds no situation on a road only the location-code
-// list holds (TestMotorwaysListTheRoadsOnlyTheLocationListHolds counts one).
+// road at all), as the frozen families statement read them on its own (its
+// register amended to the location-code list's roads too, viafrei-api#357;
+// TestMotorwaysListTheRoadsOnlyTheLocationListHolds counts a family on one).
 func TestMotorwaysCountTheFamiliesOfEveryRoad(t *testing.T) {
 	req.Covers(t, "NFR-PERF-001")
 	ctx := bounded(t)

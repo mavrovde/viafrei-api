@@ -9,6 +9,18 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.3.0](https://github.com/mavrovde/viafrei-api/compare/v2.2.4...v2.3.0) (2026-12-03)
+
+
+### Added
+
+* **states:** the Land page's map extent and its hour-by-hour jam strip ([#367](https://github.com/mavrovde/viafrei-api/issues/367), [#368](https://github.com/mavrovde/viafrei-api/issues/368)) ([#372](https://github.com/mavrovde/viafrei-api/issues/372)) ([51877f7](https://github.com/mavrovde/viafrei-api/commit/51877f7f8169a5c42131fa7e0ac81303167fe9df))
+
+
+### Fixed
+
+* **store:** the start lap waits for a kept read the keeper's step has in flight ([#365](https://github.com/mavrovde/viafrei-api/issues/365)) ([#373](https://github.com/mavrovde/viafrei-api/issues/373)) ([6568e72](https://github.com/mavrovde/viafrei-api/commit/6568e72d54b035709643c1889b2de53c96672704))
+
 ## [2.2.4](https://github.com/mavrovde/viafrei-api/compare/v2.2.3...v2.2.4) (2026-12-03)
 
 

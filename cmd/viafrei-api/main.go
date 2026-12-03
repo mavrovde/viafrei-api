@@ -120,6 +120,9 @@ func serve(environ []string, stderr io.Writer) int {
 	versions := httpapi.NewKeptVersions(st, cfg.Cache.VersionsTTL, log)
 	go versions.Keep(ctx)
 	go st.KeepRoads(ctx)
+	// The site's Land questions are read off the request path (#365).
+	st.WithLandKeeper(cfg.DB.LandKeepRefreshAt, cfg.DB.LandKeepStaleFor, cfg.DB.LandKeepIdle, cfg.DB.LandKeepTimeout)
+	go st.KeepLands(ctx, cfg.DB.LandKeepTick)
 	go st.KeepFeeding(ctx)
 	// The per-statement plan statistics: switched off (feature-disabled)
 	// while ops.sample_interval is 0, so Run returns at once.

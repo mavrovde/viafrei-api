@@ -146,17 +146,22 @@ func TestTheQuestionsOfOneLandShareOneKeptRead(t *testing.T) {
 			t.Fatal("answered before any read")
 		}
 	}
-	if n := len(s.landKept.askedOf(landKey("09", fams))); n != 2 {
-		t.Fatalf("questions of one Land and family set: %d keys' worth, want 2 under one key", n)
+	if n := len(s.landKept.askedOf(landKey("09", fams))); n != 4 {
+		t.Fatalf("questions of one Land and family set: %d, want the 4 not ahead under one key", n)
 	}
-	if len(s.landKept.kept.entries) != 1 {
-		t.Fatalf("kept reads: %d, want one for the Land", len(s.landKept.kept.entries))
+	// The first question of the family set registered every Land, one
+	// kept read each, with the kept questions of its kind (not ahead).
+	if len(s.landKept.kept.entries) != 16 {
+		t.Fatalf("kept reads: %d, want one per Land", len(s.landKept.kept.entries))
+	}
+	if n := len(s.landKept.askedOf(landKey("16", fams))); n != 4 {
+		t.Fatalf("questions registered for another Land: %d, want the 4 not ahead", n)
 	}
 	q := keptLandQueries[0]
 	q.State = "09"
 	s.keptLand(q, roads.Families{Roads: []string{"b"}})
-	if len(s.landKept.kept.entries) != 2 {
-		t.Fatalf("another family set shares the read: %d entries", len(s.landKept.kept.entries))
+	if len(s.landKept.kept.entries) != 32 {
+		t.Fatalf("another family set shares the reads: %d entries", len(s.landKept.kept.entries))
 	}
 	// A question asked again is not new.
 	if s.landKept.ask(landKey("09", fams), variantKey(keptLandQueries[0]), keptLandQueries[0]) {
@@ -183,7 +188,9 @@ func TestAKeptReadWithoutTheQuestionIsReadLive(t *testing.T) {
 	q := keptLandQueries[1]
 	q.State = "09"
 	// The Land is held by a read that did not read this question (asked
-	// after it): the question reads live until the next read.
+	// after it, the family set already seen): the question reads live until
+	// the next read.
+	s.landKept.firstOfFamilies(fams)
 	s.landKept.kept.warm(t.Context(), map[string]func(context.Context) (landRead, error){
 		landKey("09", fams): func(context.Context) (landRead, error) { return landRead{lists: map[string]listRead{}}, nil },
 	})

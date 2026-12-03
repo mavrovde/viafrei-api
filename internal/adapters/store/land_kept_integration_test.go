@@ -115,3 +115,40 @@ func TestEveryStatementFaultFailsALandRead(t *testing.T) {
 		return s.ReadLand(ctx, "09", roads.Families{Roads: every})
 	})
 }
+
+// The first question of a family set is read live and registers every Land:
+// the keeper's next steps read them all, and their questions answer from
+// the kept reads (#365).
+func TestTheFirstLandQuestionWarmsEveryLand(t *testing.T) {
+	var buf bytes.Buffer
+	kept := keptLandStore(t, &buf)
+	f := roads.Families{Roads: families(t, kept, "roads")}
+	q := store.KeptLandQueries[0]
+	q.State = "09"
+	first, err := kept.SituationsNear(bounded(t), q, f, time.Now())
+	if err != nil || !first.ReadAt.IsZero() {
+		t.Fatalf("the first question: kept %t, %v; want a live read", !first.ReadAt.IsZero(), err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	done := make(chan struct{})
+	go func() { kept.KeepLands(ctx, 50*time.Millisecond); close(done) }()
+	for n := 1; n <= 16; n++ {
+		q.State = fmt.Sprintf("%02d", n)
+		for {
+			p, err := kept.SituationsNear(bounded(t), q, f, time.Now())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !p.ReadAt.IsZero() {
+				break
+			}
+			if ctx.Err() != nil {
+				t.Fatalf("Land %s not kept within the bound", q.State)
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+	}
+	cancel()
+	<-done
+}

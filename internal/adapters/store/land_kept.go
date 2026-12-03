@@ -96,6 +96,10 @@ type landKeeper struct {
 	// variants are, by Land key, the kept questions asked of it, by variant
 	// key: what its next read reads.
 	variants map[string]map[string]roads.AreaQuery
+	// families are the family sets asked, by their key: the first question
+	// of a set registers every Land with every kept question of its kind,
+	// for the keeper's next step to read.
+	families map[string]bool
 }
 
 // WithLandKeeper keeps the site's Land questions (keptLandQueries) off the
@@ -109,6 +113,7 @@ func (s *Store) WithLandKeeper(refreshAt, staleFor, idle, timeout time.Duration)
 	s.landKept = &landKeeper{
 		kept:     newKept[landRead]("land_road_conditions", keptSettings{refreshAt: refreshAt, staleFor: max(staleFor, refreshAt), idle: idle, timeout: timeout}, s.nowFn, s.log),
 		variants: map[string]map[string]roads.AreaQuery{},
+		families: map[string]bool{},
 	}
 	return s
 }
@@ -132,17 +137,38 @@ func (s *Store) WarmLands(ctx context.Context, fams []roads.Families) []string {
 	}
 	reads := map[string]func(context.Context) (landRead, error){}
 	for _, f := range fams {
-		for n := 1; n <= 16; n++ {
-			state := fmt.Sprintf("%02d", n)
-			key := landKey(state, f)
-			for _, q := range keptLandQueries {
-				q.State = state
-				s.landKept.ask(key, variantKey(q), q)
-			}
-			reads[key] = s.landReader(state, f, key)
-		}
+		maps.Copy(reads, s.askEvery(f, keptLandQueries))
 	}
 	return s.landKept.kept.warm(ctx, reads)
+}
+
+// askEvery registers every Land, 01 to 16, with each of qs for fams, and
+// answers each Land key's read.
+func (s *Store) askEvery(fams roads.Families, qs []roads.AreaQuery) map[string]func(context.Context) (landRead, error) {
+	reads := map[string]func(context.Context) (landRead, error){}
+	for n := 1; n <= 16; n++ {
+		state := fmt.Sprintf("%02d", n)
+		key := landKey(state, fams)
+		for _, q := range qs {
+			q.State = state
+			s.landKept.ask(key, variantKey(q), q)
+		}
+		reads[key] = s.landReader(state, fams, key)
+	}
+	return reads
+}
+
+// firstOfFamilies answers whether fams is a family set no question asked
+// before; it is then marked asked.
+func (l *landKeeper) firstOfFamilies(fams roads.Families) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	k := landKey("", fams)
+	if l.families[k] {
+		return false
+	}
+	l.families[k] = true
+	return true
 }
 
 // ask registers the question q (its variant key v) for the Land key; it
@@ -179,6 +205,20 @@ func (s *Store) keptLand(q roads.AreaQuery, fams roads.Families) (roads.Page, bo
 	v, ok := landVariant(q)
 	if !ok {
 		return roads.Page{}, false
+	}
+	// The first question of a family set registers every Land with every
+	// kept question that reads that set (the same kind of question: ahead
+	// or not), so the keeper's next step reads them all: the lap.
+	if s.landKept.firstOfFamilies(fams) {
+		var same []roads.AreaQuery
+		for _, k := range keptLandQueries {
+			if k.Ahead == q.Ahead {
+				same = append(same, k)
+			}
+		}
+		for key, read := range s.askEvery(fams, same) {
+			s.landKept.kept.lookup(key, read, false)
+		}
 	}
 	key := landKey(q.State, fams)
 	fresh := s.landKept.ask(key, v, q)

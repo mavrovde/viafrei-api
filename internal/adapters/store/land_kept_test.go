@@ -1,0 +1,199 @@
+package store
+
+import (
+	"context"
+	"reflect"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+)
+
+// notKeyedAreaFields are the fields of a Land question its variant key does
+// not hold, each for its reason; every other field of roads.AreaQuery and
+// roads.Filter must change the key (#365 review, condition 2).
+var notKeyedAreaFields = map[string]string{
+	"State":   "the Land is the Land key's, not the variant's",
+	"At":      "a Land's list does not read the position",
+	"RadiusM": "a Land's list does not read the radius",
+	"Offset":  "only the first page is kept (landVariant)",
+	"From":    "the window is keyed by its horizon; a kept read moves it to its own read",
+	"Until":   "the window is keyed by its horizon; a kept read moves it to its own read",
+}
+
+// nonZero sets v, a settable field, to a value other than its zero.
+func nonZero(t *testing.T, v reflect.Value) {
+	t.Helper()
+	switch v.Kind() {
+	case reflect.String:
+		v.SetString("x")
+	case reflect.Int, reflect.Int64:
+		v.SetInt(3)
+	case reflect.Bool:
+		v.SetBool(true)
+	case reflect.Float64:
+		v.SetFloat(1.5)
+	case reflect.Slice:
+		s := reflect.MakeSlice(v.Type(), 1, 1)
+		nonZero(t, s.Index(0))
+		v.Set(s)
+	case reflect.Struct:
+		if v.Type() == reflect.TypeFor[time.Time]() {
+			v.Set(reflect.ValueOf(time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)))
+			return
+		}
+		for i := range v.NumField() {
+			if v.Type().Field(i).IsExported() {
+				nonZero(t, v.Field(i))
+			}
+		}
+	default:
+		t.Fatalf("no non-zero value for a %s", v.Kind())
+	}
+}
+
+func TestEveryFieldALandListReadsIsInTheVariantKey(t *testing.T) {
+	fields := func(typ reflect.Type) []string {
+		var out []string
+		for f := range typ.Fields() {
+			if f.IsExported() && !f.Anonymous {
+				out = append(out, f.Name)
+			}
+		}
+		return out
+	}
+	base := keptLandQueries[0]
+	check := func(name string, set func(q *roads.AreaQuery) reflect.Value) {
+		q := base
+		q.Classes, q.Kinds = slices.Clone(base.Classes), slices.Clone(base.Kinds)
+		nonZero(t, set(&q))
+		changed := variantKey(q) != variantKey(base)
+		reason, unkeyed := notKeyedAreaFields[name]
+		switch {
+		case unkeyed && changed:
+			t.Errorf("%s changes the key, but is listed as not keyed (%s)", name, reason)
+		case !unkeyed && !changed:
+			t.Errorf("%s is read by a Land's list but not in its variant key: a kept answer would answer another question", name)
+		}
+	}
+	for _, name := range fields(reflect.TypeFor[roads.AreaQuery]()) {
+		check(name, func(q *roads.AreaQuery) reflect.Value { return reflect.ValueOf(q).Elem().FieldByName(name) })
+	}
+	for _, name := range fields(reflect.TypeFor[roads.Filter]()) {
+		check(name, func(q *roads.AreaQuery) reflect.Value { return reflect.ValueOf(&q.Filter).Elem().FieldByName(name) })
+	}
+}
+
+func TestOnlyTheSiteLandQuestionsAreKept(t *testing.T) {
+	at := time.Date(2026, 12, 3, 17, 0, 0, 0, time.UTC)
+	for _, q := range keptLandQueries {
+		q.State = "09"
+		if q.Horizon > 0 {
+			q.From, q.Until = at, at.Add(q.Horizon)
+		}
+		if _, ok := landVariant(q); !ok {
+			t.Errorf("a site question is not kept: %s", variantKey(q))
+		}
+	}
+	land := func(edit func(q *roads.AreaQuery)) roads.AreaQuery {
+		q := keptLandQueries[0]
+		q.State = "05"
+		edit(&q)
+		return q
+	}
+	for name, q := range map[string]roads.AreaQuery{
+		"a later page":             land(func(q *roads.AreaQuery) { q.Offset = 20 }),
+		"another kind":             land(func(q *roads.AreaQuery) { q.Kinds = []roads.Kind{roads.KindAccident} }),
+		"another class":            land(func(q *roads.AreaQuery) { q.Classes = []roads.Class{roads.ClassFederal} }),
+		"another limit":            land(func(q *roads.AreaQuery) { q.Limit = 50 }),
+		"another severity":         land(func(q *roads.AreaQuery) { q.MinSeverity = roads.SeverityMajor }),
+		"another horizon":          land(func(q *roads.AreaQuery) { q.Horizon, q.Ahead = 3*24*time.Hour, true }),
+		"a window of days":         land(func(q *roads.AreaQuery) { q.From, q.Until, q.Ahead = at, at.Add(48*time.Hour), true }),
+		"the whole country":        land(func(q *roads.AreaQuery) { q.State = "de" }),
+		"no Land":                  land(func(q *roads.AreaQuery) { q.State = "" }),
+		"a Land code out of range": land(func(q *roads.AreaQuery) { q.State = "17" }),
+		"a Land code before 01":    land(func(q *roads.AreaQuery) { q.State = "00" }),
+	} {
+		if _, ok := landVariant(q); ok {
+			t.Errorf("%s is kept; it must be read live", name)
+		}
+	}
+}
+
+func TestALandKeyIsTheLandAndTheSortedFamilies(t *testing.T) {
+	a := landKey("09", roads.Families{Roads: []string{"b", "a"}, Weather: []string{"y", "x"}})
+	if a != landKey("09", roads.Families{Roads: []string{"a", "b"}, Weather: []string{"x", "y"}}) {
+		t.Error("the families' order changes the key")
+	}
+	for name, other := range map[string]string{
+		"another Land":           landKey("05", roads.Families{Roads: []string{"a", "b"}, Weather: []string{"x", "y"}}),
+		"another road family":    landKey("09", roads.Families{Roads: []string{"a"}, Weather: []string{"x", "y"}}),
+		"another weather family": landKey("09", roads.Families{Roads: []string{"a", "b"}, Weather: []string{"x"}}),
+	} {
+		if other == a {
+			t.Errorf("%s shares the key", name)
+		}
+	}
+}
+
+func TestTheQuestionsOfOneLandShareOneKeptRead(t *testing.T) {
+	s := (&Store{nowFn: time.Now}).WithLandKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second)
+	fams := roads.Families{Roads: []string{"a"}}
+	for _, q := range keptLandQueries[:2] {
+		q.State = "09"
+		if _, ok := s.keptLand(q, fams); ok {
+			t.Fatal("answered before any read")
+		}
+	}
+	if n := len(s.landKept.askedOf(landKey("09", fams))); n != 2 {
+		t.Fatalf("questions of one Land and family set: %d keys' worth, want 2 under one key", n)
+	}
+	if len(s.landKept.kept.entries) != 1 {
+		t.Fatalf("kept reads: %d, want one for the Land", len(s.landKept.kept.entries))
+	}
+	q := keptLandQueries[0]
+	q.State = "09"
+	s.keptLand(q, roads.Families{Roads: []string{"b"}})
+	if len(s.landKept.kept.entries) != 2 {
+		t.Fatalf("another family set shares the read: %d entries", len(s.landKept.kept.entries))
+	}
+	// A question asked again is not new.
+	if s.landKept.ask(landKey("09", fams), variantKey(keptLandQueries[0]), keptLandQueries[0]) {
+		t.Fatal("a question asked again is new")
+	}
+}
+
+func TestWithoutTheLandKeeperNothingIsKept(t *testing.T) {
+	s := (&Store{nowFn: time.Now}).WithLandKeeper(0, 0, 0, 0)
+	q := keptLandQueries[0]
+	q.State = "09"
+	if _, ok := s.keptLand(q, roads.Families{}); ok || s.landKept != nil {
+		t.Fatal("kept with the keeper off")
+	}
+	if s.WarmLands(t.Context(), []roads.Families{{}}) != nil {
+		t.Fatal("warmed with the keeper off")
+	}
+	s.KeepLands(t.Context(), time.Second)
+}
+
+func TestAKeptReadWithoutTheQuestionIsReadLive(t *testing.T) {
+	s := (&Store{nowFn: time.Now}).WithLandKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second)
+	fams := roads.Families{Roads: []string{"a"}}
+	q := keptLandQueries[1]
+	q.State = "09"
+	// The Land is held by a read that did not read this question (asked
+	// after it): the question reads live until the next read.
+	s.landKept.kept.warm(t.Context(), map[string]func(context.Context) (landRead, error){
+		landKey("09", fams): func(context.Context) (landRead, error) { return landRead{lists: map[string]listRead{}}, nil },
+	})
+	if _, ok := s.keptLand(q, fams); ok {
+		t.Fatal("answered a question its read did not read")
+	}
+	if !s.landKept.kept.entries[landKey("09", fams)].due {
+		t.Fatal("a new question does not make its Land due")
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	s.KeepLands(ctx, time.Millisecond)
+}

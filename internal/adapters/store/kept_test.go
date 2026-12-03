@@ -56,34 +56,72 @@ func slowRead(n int, d time.Duration, calls *atomic.Int32) func(context.Context)
 	}
 }
 
+// keptHeld registers key with read and lets one step read it, as a first
+// request and the keeper's next tick do.
+func keptHeld(t *testing.T, k *kept[int], key string, read func(context.Context) (int, error)) {
+	t.Helper()
+	if _, _, ok := k.lookup(key, read, false); ok {
+		t.Fatalf("%s answered before any read", key)
+	}
+	k.step(context.Background(), 10*time.Second)
+	if _, _, ok := k.lookup(key, read, false); !ok {
+		t.Fatalf("%s not held after a step", key)
+	}
+}
+
 func TestKeptWarmUsesItsOwnTimeoutNotTheRequests(t *testing.T) {
 	k, _, _ := newTestKept(t)
 	var calls atomic.Int32
-	// A read slower than a request's deadline (50 ms here, the API's 2 s) but
-	// inside the keeper's (400 ms here, keep_timeout): the lap warms it.
+	// A read slower than a request's deadline (2 s on prod) but inside the
+	// keeper's (400 ms here, 120 ms read): the lap warms it.
 	cold := k.warm(context.Background(), map[string]func(context.Context) (int, error){"05": slowRead(7, 120*time.Millisecond, &calls)})
 	if len(cold) != 0 {
 		t.Fatalf("cold after the lap: %v", cold)
 	}
-	req, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
-	defer cancel()
-	v, _, err := k.get(req, "05", slowRead(0, time.Hour, &calls))
-	if err != nil || v != 7 {
-		t.Fatalf("a request after the lap: %d, %v", v, err)
-	}
-	if calls.Load() != 1 {
-		t.Fatalf("reads: %d, want the lap's one", calls.Load())
+	v, _, ok := k.lookup("05", slowRead(0, time.Hour, &calls), false)
+	if !ok || v != 7 || calls.Load() != 1 {
+		t.Fatalf("after the lap: %d, %t, %d reads; want 7 from the lap's one read", v, ok, calls.Load())
 	}
 }
 
-func TestKeptUnkeptKeyReadsLiveUnderTheRequestDeadline(t *testing.T) {
+func TestKeptRefreshPastItsTimeoutFailsAndIsLogged(t *testing.T) {
+	k, _, buf := newTestKept(t)
+	var calls atomic.Int32
+	cold := k.warm(context.Background(), map[string]func(context.Context) (int, error){"06": slowRead(1, 2*time.Second, &calls)})
+	if len(cold) != 1 {
+		t.Fatalf("a read past the keeper's timeout warmed: %v", cold)
+	}
+	if !strings.Contains(buf.String(), `msg="kept: refresh failed"`) || !strings.Contains(buf.String(), "served_age_s=-1") {
+		t.Fatalf("no failed line: %q", buf.String())
+	}
+}
+
+func TestKeptUnheldKeyAnswersNothingAndIsReadByTheNextStep(t *testing.T) {
 	k, _, _ := newTestKept(t)
 	var calls atomic.Int32
-	req, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
-	defer cancel()
-	_, _, err := k.get(req, "09", slowRead(1, 120*time.Millisecond, &calls))
-	if !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("an unkept key slower than the request: %v, want the request's deadline", err)
+	read := slowRead(4, time.Millisecond, &calls)
+	if _, _, ok := k.lookup("09", read, false); ok || calls.Load() != 0 {
+		t.Fatalf("an unheld key: answered %t, %d reads; want none, the request reads live", ok, calls.Load())
+	}
+	k.step(context.Background(), 10*time.Second)
+	if v, _, ok := k.lookup("09", read, false); !ok || v != 4 || calls.Load() != 1 {
+		t.Fatalf("after a step: %d, %t, %d reads", v, ok, calls.Load())
+	}
+}
+
+func TestKeptDueKeyIsReadAgainAtTheNextStepWhateverItsAge(t *testing.T) {
+	k, _, _ := newTestKept(t)
+	var calls atomic.Int32
+	read := func(context.Context) (int, error) { calls.Add(1); return int(calls.Load()), nil }
+	keptHeld(t, k, "10", read)
+	k.step(context.Background(), 10*time.Second)
+	if calls.Load() != 1 {
+		t.Fatalf("a young key was read again: %d reads", calls.Load())
+	}
+	k.lookup("10", read, true)
+	k.step(context.Background(), 10*time.Second)
+	if v, _, _ := k.lookup("10", read, false); v != 2 {
+		t.Fatalf("a due key: %d, want the second read", v)
 	}
 }
 
@@ -96,15 +134,13 @@ func TestKeptFailedRefreshKeepsTheLastGoodAndLogsIt(t *testing.T) {
 		}
 		return 0, errors.New("storage refused")
 	}
-	if _, _, err := k.get(context.Background(), "08", read); err != nil {
-		t.Fatal(err)
-	}
+	keptHeld(t, k, "08", read)
 	ok = false
 	c.add(60 * time.Second)
 	k.step(context.Background(), 10*time.Second)
-	v, at, err := k.get(context.Background(), "08", read)
-	if err != nil || v != 3 {
-		t.Fatalf("after a failed refresh: %d, %v; want the last good answer", v, err)
+	v, at, has := k.lookup("08", read, false)
+	if !has || v != 3 {
+		t.Fatalf("after a failed refresh: %d, %t; want the last good answer", v, has)
 	}
 	if c.now().Sub(at) != 60*time.Second {
 		t.Fatalf("served age %v, want the answer's own 60 s", c.now().Sub(at))
@@ -117,48 +153,32 @@ func TestKeptFailedRefreshKeepsTheLastGoodAndLogsIt(t *testing.T) {
 	}
 }
 
-func TestKeptPastStaleForReadsLive(t *testing.T) {
+func TestKeptPastStaleForAnswersNothingAndIsDropped(t *testing.T) {
 	k, c, buf := newTestKept(t)
-	var calls atomic.Int32
-	n := 1
-	read := func(context.Context) (int, error) { calls.Add(1); return n, nil }
-	if _, _, err := k.get(context.Background(), "01", read); err != nil {
-		t.Fatal(err)
-	}
-	n = 2
-	c.add(keptTestSet.staleFor)
-	v, _, err := k.get(context.Background(), "01", read)
-	if err != nil || v != 2 || calls.Load() != 2 {
-		t.Fatalf("past staleFor: %d (%d reads), %v; want a live read", v, calls.Load(), err)
-	}
-	// The keeper drops a stale entry it could not renew, and says so.
-	k2, c2, buf2 := newTestKept(t)
 	fail := false
-	r2 := func(context.Context) (int, error) {
+	read := func(context.Context) (int, error) {
 		if fail {
 			return 0, errors.New("down")
 		}
 		return 1, nil
 	}
-	if _, _, err := k2.get(context.Background(), "02", r2); err != nil {
-		t.Fatal(err)
-	}
+	keptHeld(t, k, "02", read)
 	fail = true
-	c2.add(keptTestSet.staleFor)
-	k2.step(context.Background(), 10*time.Second)
-	if !strings.Contains(buf2.String(), `msg="kept: dropped stale"`) {
-		t.Fatalf("no dropped-stale line: %q", buf2.String())
+	c.add(keptTestSet.staleFor)
+	if _, _, ok := k.lookup("02", read, false); ok {
+		t.Fatal("an answer staleFor old was served")
 	}
-	_ = buf
+	k.step(context.Background(), 10*time.Second)
+	if !strings.Contains(buf.String(), `msg="kept: dropped stale"`) {
+		t.Fatalf("no dropped-stale line: %q", buf.String())
+	}
 }
 
 func TestKeptIdleKeyIsNotRefreshed(t *testing.T) {
 	k, c, buf := newTestKept(t)
 	var calls atomic.Int32
 	read := func(context.Context) (int, error) { calls.Add(1); return 1, nil }
-	if _, _, err := k.get(context.Background(), "11", read); err != nil {
-		t.Fatal(err)
-	}
+	keptHeld(t, k, "11", read)
 	c.add(keptTestSet.idle)
 	k.step(context.Background(), 10*time.Second)
 	if calls.Load() != 1 {
@@ -167,15 +187,16 @@ func TestKeptIdleKeyIsNotRefreshed(t *testing.T) {
 	if !strings.Contains(buf.String(), `msg="kept: dropped idle"`) {
 		t.Fatalf("no dropped-idle line: %q", buf.String())
 	}
+	if _, _, ok := k.lookup("11", read, false); ok {
+		t.Fatal("a dropped key answered")
+	}
 }
 
 func TestKeptDueKeyIsRefreshedAndLaggingIsLogged(t *testing.T) {
 	k, c, buf := newTestKept(t)
 	var calls atomic.Int32
 	read := func(context.Context) (int, error) { calls.Add(1); return int(calls.Load()), nil }
-	if _, _, err := k.get(context.Background(), "12", read); err != nil {
-		t.Fatal(err)
-	}
+	keptHeld(t, k, "12", read)
 	c.add(keptTestSet.refreshAt)
 	k.step(context.Background(), 10*time.Second)
 	if calls.Load() != 2 || strings.Contains(buf.String(), "lagging") {
@@ -188,33 +209,6 @@ func TestKeptDueKeyIsRefreshedAndLaggingIsLogged(t *testing.T) {
 	}
 	if !strings.Contains(buf.String(), `msg="kept: refreshed"`) {
 		t.Fatalf("no refreshed line: %q", buf.String())
-	}
-}
-
-func TestKeptConcurrentRequestsShareOneRead(t *testing.T) {
-	k, _, _ := newTestKept(t)
-	var calls atomic.Int32
-	read := slowRead(5, 60*time.Millisecond, &calls)
-	var wg sync.WaitGroup
-	errs := make(chan error, 8)
-	for range 8 {
-		wg.Go(func() {
-			v, _, err := k.get(context.Background(), "03", read)
-			if err == nil && v != 5 {
-				err = errors.New("wrong value")
-			}
-			errs <- err
-		})
-	}
-	wg.Wait()
-	close(errs)
-	for err := range errs {
-		if err != nil {
-			t.Fatal(err)
-		}
-	}
-	if calls.Load() != 1 {
-		t.Fatalf("reads: %d, want one shared", calls.Load())
 	}
 }
 
@@ -233,5 +227,43 @@ func TestKeptWarmNamesTheKeysItCouldNotWarm(t *testing.T) {
 	cold = k.warm(ctx, map[string]func(context.Context) (int, error){"c": slowRead(1, time.Millisecond, &calls)})
 	if len(cold) != 1 || cold[0] != "c" {
 		t.Fatalf("cold after the deadline: %v, want [c]", cold)
+	}
+}
+
+func TestKeptKeepStepsEveryTickUntilItsContextEnds(t *testing.T) {
+	k, _, _ := newTestKept(t)
+	var calls atomic.Int32
+	k.lookup("13", func(context.Context) (int, error) { calls.Add(1); return 1, nil }, false)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { k.keep(ctx, time.Millisecond); close(done) }()
+	for calls.Load() == 0 {
+		time.Sleep(time.Millisecond)
+	}
+	cancel()
+	<-done
+}
+
+func TestKeptRefreshOfAKeyNotHeldOrInFlightReadsNothing(t *testing.T) {
+	k, _, buf := newTestKept(t)
+	k.refresh(context.Background(), "nobody")
+	var calls atomic.Int32
+	k.lookup("14", func(context.Context) (int, error) { calls.Add(1); return 1, nil }, false)
+	k.entries["14"].flight = make(chan struct{})
+	k.refresh(context.Background(), "14")
+	if calls.Load() != 0 || buf.String() != "" {
+		t.Fatalf("read %d times, logged %q; want nothing", calls.Load(), buf.String())
+	}
+}
+
+func TestKeptStepStopsWhenItsContextEnds(t *testing.T) {
+	k, _, _ := newTestKept(t)
+	var calls atomic.Int32
+	k.lookup("15", func(context.Context) (int, error) { calls.Add(1); return 1, nil }, false)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	k.step(ctx, 10*time.Second)
+	if calls.Load() != 0 {
+		t.Fatalf("a step after its context ended read %d times", calls.Load())
 	}
 }

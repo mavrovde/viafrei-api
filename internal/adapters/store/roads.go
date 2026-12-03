@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -721,7 +722,8 @@ func (s *Store) read(ctx context.Context, list stmt, listArgs []any, limit int, 
 	// by ReadValue, so nothing the caller holds is written after a read that
 	// ran past its deadline.
 	type snapshot struct {
-		page   roads.Page
+		scope  roads.Page
+		list   listRead
 		stored []storedMessage
 	}
 	// The registers the situations are placed on, from the road shapes.
@@ -730,123 +732,162 @@ func (s *Store) read(ctx context.Context, list stmt, listArgs []any, limit int, 
 		return roads.Page{}, err
 	}
 	snap, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (snapshot, error) {
-		var (
-			out              = roads.Page{Confirmations: map[string]ampel.Confirmation{}}
-			stored           []storedMessage
-			byRoad, anywhere map[string]int
-		)
-		// The reads in order; the first that fails ends the snapshot.
-		for _, step := range []func() error{
-			func() (err error) {
-				res, _ := run(ctx, tx, list, listArgs...)
-				scan := scanCounted
-				if sc.byRoad {
-					scan = scanCountedByRoad
-				}
-				rows, err := pgx.CollectRows(res, scan)
-				// Every row carries the counts of the whole filtered set, the
-				// families past the limit too; none listed is none counted.
-				out.Items, out.Counts, byRoad = make([]roads.Situation, len(rows)), map[string]int{}, map[string]int{}
-				for i, r := range rows {
-					out.Items[i], out.Counts = r.situation, r.counts
-					if r.byRoad != nil {
-						byRoad = r.byRoad
-					}
-					if r.anywhere != nil {
-						anywhere = r.anywhere
-					}
-				}
-				return err
-			},
-			func() error { return s.placeSituations(ctx, tx, shapes, out.Items) },
-			func() error { return scanOne(run(ctx, tx, sc.messages, sc.args...))(&stored, &out.NextChange) },
-			func() error {
-				if len(fams.Weather) == 0 {
-					return nil
-				}
-				// One read of the warnings that have not ended: those in
-				// force are the lamp's, and the earliest start or end after
-				// now of any is when the scope changes.
-				res, _ := run(ctx, tx, sc.warnings, append([]any{fams.Weather, now}, sc.warningArgs...)...)
-				// A read that found none is an empty list, never nil: nil
-				// means the warnings were not read.
-				out.Warnings = []roads.Warning{}
-				var w roads.Warning
-				var inForce bool
-				var next *time.Time
-				_, err := pgx.ForEachRow(res, []any{&w.Family, &w.Level, &inForce, &next}, func() error {
-					if inForce {
-						out.Warnings = append(out.Warnings, w)
-					}
-					if next != nil && (out.NextChange == nil || next.Before(*out.NextChange)) {
-						out.NextChange = next
-					}
-					return nil
-				})
-				return err
-			},
-			func() (err error) {
-				res, _ := run(ctx, tx, sourcesSelect, append(slices.Clone(fams.Roads), fams.Weather...))
-				out.Sources, err = sourcesOf(res, out.Confirmations)
-				return err
-			},
-			func() (err error) {
-				res, _ := run(ctx, tx, sc.states, sc.stateArgs...)
-				out.States, err = pgx.CollectExactlyOneRow(res, pgx.RowTo[[]string])
-				return err
-			},
-			func() error {
-				if sc.placed.Name == "" {
-					return nil
-				}
-				return scanOne(run(ctx, tx, sc.placed, sc.args...))(&out.Placed)
-			},
-			func() error {
-				if !sc.elsewhere {
-					return nil
-				}
-				out.Elsewhere = map[string]int{}
-				for road, n := range anywhere {
-					if n > byRoad[road] {
-						out.Elsewhere[road] = n - byRoad[road]
-					}
-				}
-				return nil
-			},
-			func() (err error) {
-				if sc.motorways == "" {
-					return nil
-				}
-				out.Motorways, err = stateMotorwayCounts(ctx, tx, fams.Roads, now, sc.motorways)
-				return err
-			},
-			func() error {
-				if sc.covering.Name == "" {
-					return nil
-				}
-				return scanOne(run(ctx, tx, sc.covering, sc.coveringArgs...))(&out.Covering)
-			},
-			func() (err error) {
-				res, _ := run(ctx, tx, coverageSelect, out.States, fams.Roads)
-				out.Coverage, err = coverageOf(res)
-				return err
-			},
-		} {
-			if err := step(); err != nil {
-				return snapshot{}, err
-			}
+		l, err := s.readList(ctx, tx, shapes, list, listArgs, sc)
+		if err != nil {
+			return snapshot{}, err
 		}
-		return snapshot{out, stored}, nil
+		out := roads.Page{Confirmations: map[string]ampel.Confirmation{}}
+		stored, err := s.readScope(ctx, tx, fams, now, sc, &out)
+		if err != nil {
+			return snapshot{}, err
+		}
+		return snapshot{out, l, stored}, nil
 	})
 	if err != nil {
 		return roads.Page{}, err
 	}
-	out := snap.page
-	out.Messages = messagesOf(snap.stored)
+	return pageOf(snap.scope, snap.list, snap.stored, limit), nil
+}
+
+// listRead is one list of a read: its rows, placed on their registers, the
+// counts of its whole filtered set by family, and, for a Land but de, the
+// situations its roads hold elsewhere (nil for any other scope).
+type listRead struct {
+	items     []roads.Situation
+	counts    map[string]int
+	elsewhere map[string]int
+}
+
+// readList reads one list of sc's scope in tx and places its situations.
+func (s *Store) readList(ctx context.Context, tx pgx.Tx, shapes map[string]roadShape, list stmt, listArgs []any, sc scope) (listRead, error) {
+	res, _ := run(ctx, tx, list, listArgs...)
+	scan := scanCounted
+	if sc.byRoad {
+		scan = scanCountedByRoad
+	}
+	rows, err := pgx.CollectRows(res, scan)
+	// Every row carries the counts of the whole filtered set, the families
+	// past the limit too; none listed is none counted.
+	out := listRead{items: make([]roads.Situation, len(rows)), counts: map[string]int{}}
+	byRoad, anywhere := map[string]int{}, map[string]int(nil)
+	for i, r := range rows {
+		out.items[i], out.counts = r.situation, r.counts
+		if r.byRoad != nil {
+			byRoad = r.byRoad
+		}
+		if r.anywhere != nil {
+			anywhere = r.anywhere
+		}
+	}
+	if err != nil {
+		return listRead{}, err
+	}
+	if err := s.placeSituations(ctx, tx, shapes, out.items); err != nil {
+		return listRead{}, err
+	}
+	if sc.elsewhere {
+		out.elsewhere = map[string]int{}
+		for road, n := range anywhere {
+			if n > byRoad[road] {
+				out.elsewhere[road] = n - byRoad[road]
+			}
+		}
+	}
+	return out, nil
+}
+
+// readScope reads in tx what the lamp and the answer read over sc's whole
+// scope, whatever a list keeps, into out: the lamp's view of the situations,
+// the warnings, the families' freshness, the states, the placing families,
+// a Land's motorway counts, an unregistered road's covering families and the
+// coverage. It answers the stored messages.
+func (s *Store) readScope(ctx context.Context, tx pgx.Tx, fams roads.Families, now time.Time, sc scope, out *roads.Page) ([]storedMessage, error) {
+	var stored []storedMessage
+	// The reads in order; the first that fails ends the snapshot.
+	for _, step := range []func() error{
+		func() error { return scanOne(run(ctx, tx, sc.messages, sc.args...))(&stored, &out.NextChange) },
+		func() error {
+			if len(fams.Weather) == 0 {
+				return nil
+			}
+			// One read of the warnings that have not ended: those in
+			// force are the lamp's, and the earliest start or end after
+			// now of any is when the scope changes.
+			res, _ := run(ctx, tx, sc.warnings, append([]any{fams.Weather, now}, sc.warningArgs...)...)
+			// A read that found none is an empty list, never nil: nil
+			// means the warnings were not read.
+			out.Warnings = []roads.Warning{}
+			var w roads.Warning
+			var inForce bool
+			var next *time.Time
+			_, err := pgx.ForEachRow(res, []any{&w.Family, &w.Level, &inForce, &next}, func() error {
+				if inForce {
+					out.Warnings = append(out.Warnings, w)
+				}
+				if next != nil && (out.NextChange == nil || next.Before(*out.NextChange)) {
+					out.NextChange = next
+				}
+				return nil
+			})
+			return err
+		},
+		func() (err error) {
+			res, _ := run(ctx, tx, sourcesSelect, append(slices.Clone(fams.Roads), fams.Weather...))
+			out.Sources, err = sourcesOf(res, out.Confirmations)
+			return err
+		},
+		func() (err error) {
+			res, _ := run(ctx, tx, sc.states, sc.stateArgs...)
+			out.States, err = pgx.CollectExactlyOneRow(res, pgx.RowTo[[]string])
+			return err
+		},
+		func() error {
+			if sc.placed.Name == "" {
+				return nil
+			}
+			return scanOne(run(ctx, tx, sc.placed, sc.args...))(&out.Placed)
+		},
+		func() (err error) {
+			if sc.motorways == "" {
+				return nil
+			}
+			out.Motorways, err = stateMotorwayCounts(ctx, tx, fams.Roads, now, sc.motorways)
+			return err
+		},
+		func() error {
+			if sc.covering.Name == "" {
+				return nil
+			}
+			return scanOne(run(ctx, tx, sc.covering, sc.coveringArgs...))(&out.Covering)
+		},
+		func() (err error) {
+			res, _ := run(ctx, tx, coverageSelect, out.States, fams.Roads)
+			out.Coverage, err = coverageOf(res)
+			return err
+		},
+	} {
+		if err := step(); err != nil {
+			return nil, err
+		}
+	}
+	return stored, nil
+}
+
+// pageOf is the page of one list over its scope's read, at most limit
+// situations of it. Nothing of scope or l is shared with the page: a kept
+// read answers many pages, and the service writes into a page's situations
+// (placedFor).
+func pageOf(scope roads.Page, l listRead, stored []storedMessage, limit int) roads.Page {
+	out := scope
+	out.Items, out.Counts, out.Elsewhere = slices.Clone(l.items), maps.Clone(l.counts), maps.Clone(l.elsewhere)
+	out.Confirmations, out.Coverage = maps.Clone(scope.Confirmations), maps.Clone(scope.Coverage)
+	out.Warnings, out.Sources, out.States = slices.Clone(scope.Warnings), slices.Clone(scope.Sources), slices.Clone(scope.States)
+	out.Motorways, out.Covering, out.Placed = slices.Clone(scope.Motorways), slices.Clone(scope.Covering), slices.Clone(scope.Placed)
+	out.Messages = messagesOf(stored)
 	if len(out.Items) > limit {
 		out.Items, out.HasMore = out.Items[:limit], true
 	}
-	return out, nil
+	return out
 }
 
 // messagesOf maps the lamp's view of the situations from stored codes; nil
@@ -1090,29 +1131,42 @@ func (s *Store) SituationsNear(ctx context.Context, q roads.AreaQuery, fams road
 // state_code; de: every situation), by severity descending, then road and id, past q's offset; the lamp's scope is
 // the Land: its situations, the weather warnings of its areas and the Land.
 func (s *Store) situationsInState(ctx context.Context, q roads.AreaQuery, fams roads.Families, now time.Time) (roads.Page, error) {
+	if p, ok := s.keptLand(q, fams); ok {
+		return p, nil
+	}
+	return s.read(ctx, situationsInStateList, stateListArgs(q, fams, now), q.Limit, fams, now, stateScope(q.State, fams, now))
+}
+
+// stateListArgs are the arguments of a Land's list for q at now.
+func stateListArgs(q roads.AreaQuery, fams roads.Families, now time.Time) []any {
 	classes, other := q.KnownClasses()
 	args := append(filterArgs(q.Filter, fams.Roads, now), q.State,
 		codes(classes), other, codes(roads.Classes[:len(roads.Classes)-1]), q.Limit+1)
 	start, end := q.Window(now)
-	args = append(args, start, end, q.Offset, int(q.MinDuration/time.Hour), int(q.MinAge/time.Hour))
-	return s.read(ctx, situationsInStateList, args, q.Limit, fams, now, scope{
+	return append(args, start, end, q.Offset, int(q.MinDuration/time.Hour), int(q.MinAge/time.Hour))
+}
+
+// stateScope is the scope of a Land's read at now: everything it reads
+// but its list, the same for every list of the Land.
+func stateScope(state string, fams roads.Families, now time.Time) scope {
+	return scope{
 		messages: messagesInState,
-		args:     []any{fams.Roads, now, q.State},
+		args:     []any{fams.Roads, now, state},
 		// A Land's warnings are those of its warn cells: the DWD's Gemeinde
 		// and coast cells are 8 or 7 and the Gemeinde key, so the Land is
 		// the key's first two digits, as the platform's warnings in an area
 		// read them.
 		warnings:    warningsInState,
-		warningArgs: []any{q.State},
+		warningArgs: []any{state},
 		states:      statesInState,
-		stateArgs:   []any{q.State},
+		stateArgs:   []any{state},
 		// The Land form places every situation of the scope by its nearest
 		// municipality: the families that placed them are credited.
 		placed:    placedInState,
 		byRoad:    true,
-		elsewhere: q.State != "de",
-		motorways: q.State,
-	})
+		elsewhere: state != "de",
+		motorways: state,
+	}
 }
 
 // Situation reads one published situation of the given families that is

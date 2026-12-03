@@ -41,13 +41,14 @@ type kept[V any] struct {
 // keptEntry is one key's last good answer, when it was read and asked for,
 // and the read in flight.
 type keptEntry[V any] struct {
-	read    func(context.Context) (V, error)
-	value   V
-	has     bool
-	at      time.Time
-	asked   time.Time
-	flight  chan struct{}
-	lastErr error
+	read   func(context.Context) (V, error)
+	value  V
+	has    bool
+	at     time.Time
+	asked  time.Time
+	flight chan struct{}
+	// due marks the entry for the next step, whatever its age.
+	due bool
 }
 
 func newKept[V any](name string, set keptSettings, now func() time.Time, log *slog.Logger) *kept[V] {
@@ -57,50 +58,30 @@ func newKept[V any](name string, set keptSettings, now func() time.Time, log *sl
 	return &kept[V]{name: name, set: set, now: now, log: log, entries: map[string]*keptEntry[V]{}}
 }
 
-// get answers key's kept answer and when it was read, while it is younger
-// than staleFor; otherwise it reads under ctx (the request's own deadline),
-// keeps a good answer and answers it. A request arriving while the key is
-// being read waits for that read, no longer than its own context, and reads
-// itself when that read failed.
-func (k *kept[V]) get(ctx context.Context, key string, read func(context.Context) (V, error)) (V, time.Time, error) {
+// lookup answers key's kept answer and when it was read, while it is
+// younger than staleFor, and marks the key asked. A key not held is
+// registered with read for the keeper's next step to read, and answers
+// nothing: a request never reads a kept key itself, it reads live, as it did
+// before, under its own deadline. due marks a held key for the next step,
+// whatever its age (a new question of it its last read did not answer).
+func (k *kept[V]) lookup(key string, read func(context.Context) (V, error), due bool) (V, time.Time, bool) {
 	var zero V
-	if err := ctx.Err(); err != nil {
-		return zero, time.Time{}, err
-	}
 	now := k.now()
 	k.mu.Lock()
+	defer k.mu.Unlock()
 	e := k.entries[key]
 	if e == nil {
-		e = &keptEntry[V]{read: read}
-		k.entries[key] = e
+		k.entries[key] = &keptEntry[V]{read: read, asked: now}
+		return zero, time.Time{}, false
 	}
 	e.asked = now
+	if due {
+		e.due = true
+	}
 	if e.has && now.Sub(e.at) < k.set.staleFor {
-		v, at := e.value, e.at
-		k.mu.Unlock()
-		return v, at, nil
+		return e.value, e.at, true
 	}
-	if f := e.flight; f != nil {
-		k.mu.Unlock()
-		select {
-		case <-f:
-		case <-ctx.Done():
-			return zero, time.Time{}, ctx.Err()
-		}
-		k.mu.Lock()
-		if e.has && k.now().Sub(e.at) < k.set.staleFor {
-			v, at := e.value, e.at
-			k.mu.Unlock()
-			return v, at, nil
-		}
-		k.mu.Unlock()
-		v, err := read(ctx)
-		return v, now, err
-	}
-	done := make(chan struct{})
-	e.flight = done
-	k.mu.Unlock()
-	return k.finish(e, done, now, func() (V, error) { return read(ctx) })
+	return zero, time.Time{}, false
 }
 
 // finish runs one read of e that started at at, keeps a good answer, and
@@ -109,9 +90,7 @@ func (k *kept[V]) finish(e *keptEntry[V], done chan struct{}, at time.Time, read
 	v, err := read()
 	k.mu.Lock()
 	if err == nil {
-		e.value, e.has, e.at, e.lastErr = v, true, at, nil
-	} else {
-		e.lastErr = err
+		e.value, e.has, e.at, e.due = v, true, at, false
 	}
 	e.flight = nil
 	k.mu.Unlock()
@@ -201,7 +180,7 @@ func (k *kept[V]) step(ctx context.Context, tick time.Duration) {
 			e.has = false
 			k.log.Warn("kept: dropped stale", "read", k.name, "key", key, "age_s", now.Sub(e.at).Seconds())
 			due = append(due, key)
-		case !e.has || now.Sub(e.at) >= k.set.refreshAt:
+		case !e.has || e.due || now.Sub(e.at) >= k.set.refreshAt:
 			if e.has {
 				if behind := now.Sub(e.at) - k.set.refreshAt; behind > tick {
 					k.log.Warn("kept: refresh lagging", "read", k.name, "key", key, "behind_s", behind.Seconds())

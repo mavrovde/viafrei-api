@@ -296,6 +296,7 @@ func (s *server) windowed(ctx context.Context, f roads.Filter, w SituationWindow
 	}
 	now := s.at()
 	f.From, f.Until, _ = roads.DayWindow(now, w.HorizonDays, w.From, w.To)
+	f.Horizon = time.Duration(w.HorizonDays) * 24 * time.Hour
 	f.Ahead = true
 	noteChangesAt(ctx, now)
 	return f

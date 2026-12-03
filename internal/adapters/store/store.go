@@ -59,10 +59,12 @@ type Store struct {
 	roads   roadSnapshot
 	holders feedingSnapshot
 	lands   junctionLands
-	refs    references
-	facts   schemaFacts
-	regKept registerKept
-	cells   officialCells
+	// landKept keeps the site's Land questions off the request path (#365); nil when off.
+	landKept *landKeeper
+	refs     references
+	facts    schemaFacts
+	regKept  registerKept
+	cells    officialCells
 	// jamHist keeps the oldest hour of the jam history (jamHistoryTTL).
 	jamHist jamHistory
 

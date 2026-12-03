@@ -204,9 +204,14 @@ func (s *Service) conditions(ctx context.Context, key access.Record, ahead bool,
 		return Conditions{}, err
 	}
 	acc := roads.AccountOf(p.Messages, warningLevels(p), sights(p, fams, partial, weatherRead, ahead, now))
+	// A kept page (#365) is answered as of its own read, not the request.
+	at := now
+	if !p.ReadAt.IsZero() {
+		at = p.ReadAt
+	}
 	return Conditions{
-		Answer: Answer[roads.Situation]{Items: p.Items, HasMore: p.HasMore, Families: attributed, Partial: partial, At: now,
-			ChangesAt: p.ChangesAt(now)},
+		Answer: Answer[roads.Situation]{Items: p.Items, HasMore: p.HasMore, Families: attributed, Partial: partial, At: at,
+			ChangesAt: p.ChangesAt(at)},
 		Lamp: acc.Lamp, Reason: acc.Reason, Reasons: acc.Reasons, Sight: acc.Sight, Read: fams, Covering: p.Covering,
 		Counts: p.Counts, Elsewhere: p.Elsewhere, Motorways: p.Motorways, Stamps: roads.Stamps(attributed, p.Confirmations), Police: roads.PoliceCountsOf(p.Messages),
 	}, nil

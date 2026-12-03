@@ -27,6 +27,10 @@ var roadRegister = []access.Terms{
 
 type roadFake struct {
 	*fake
+	// readAt is the kept read's instant the area page carries (#365).
+	readAt time.Time
+	// next is the area page's NextChange.
+	next             *time.Time
 	road             roads.Road
 	roadErr, readErr error
 	motorway         roads.MotorwayRead
@@ -135,7 +139,9 @@ func (f *roadFake) SituationsOnRoad(_ context.Context, q roads.CorridorQuery, fa
 func (f *roadFake) SituationsNear(_ context.Context, q roads.AreaQuery, fams roads.Families, at time.Time) (roads.Page, error) {
 	f.readCalls++
 	f.gotArea, f.gotFams, f.gotNow = q, fams, at
-	return f.page(fams, false), f.readErr
+	p := f.page(fams, false)
+	p.ReadAt, p.NextChange = f.readAt, f.next
+	return p, f.readErr
 }
 
 func (f *roadFake) Situation(_ context.Context, id string, fams []string, endedSince time.Time) (roads.Situation, error) {
@@ -299,6 +305,29 @@ func TestRoadConditionsAnswerAnArea(t *testing.T) {
 		t.Errorf("answer %+v, asked %+v", c, f.gotArea)
 	}
 	lit(t, "a closure", c, roads.LampRed, roads.ReasonRoadClosed)
+}
+
+// A kept page (#365) is answered as of its own read, not the request: its
+// age is the read's, and what changes after it is judged from it.
+func TestAKeptPageIsAnsweredAsOfItsRead(t *testing.T) {
+	read := now.Add(-45 * time.Second)
+	next := now.Add(-10 * time.Second)
+	f := &roadFake{readAt: read, sits: []roads.Situation{{ID: "a", Family: "r2"}}}
+	f.next = &next
+	c, err := roadService(f).RoadConditions(context.Background(), key("consumer", roadsScope, "r1", "r2"), roads.AreaQuery{State: "09"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !c.At.Equal(read) {
+		t.Errorf("at %v, want the kept read's %v", c.At, read)
+	}
+	if c.ChangesAt == nil || !c.ChangesAt.Equal(next) {
+		t.Errorf("changes at %v, want %v: a change after the read is the answer's", c.ChangesAt, next)
+	}
+	live, err := roadService(&roadFake{sits: f.sits}).RoadConditions(context.Background(), key("consumer", roadsScope, "r1", "r2"), roads.AreaQuery{State: "09"})
+	if err != nil || !live.At.Equal(now) {
+		t.Errorf("a live page at %v, want the request's %v: %v", live.At, now, err)
+	}
 }
 
 func TestAWindowAheadReadsThePlannedWorksAlone(t *testing.T) {

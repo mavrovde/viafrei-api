@@ -4,6 +4,7 @@ package store_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"testing"
 	"time"
@@ -120,5 +121,73 @@ func TestTheLandTimelinePlacesEachJamInItsLand(t *testing.T) {
 				t.Errorf("%s failed (%v) and the read answered %v", name, fired, err)
 			}
 		})
+	}
+}
+
+// landJamBacklog: seventy more jams in the 02:00 Berlin hour on the A4,
+// each with a row at Tal (Land 16): with the seed's three, more than one
+// chunk to place.
+var landJamBacklog = append(append([]string{}, landJamSeed...),
+	`insert into public.autobahn_roads (road) values ('A4') on conflict do nothing`,
+	`insert into public.autobahn_jam_hours (hour_start, road, jam_titles, jam_subtitles)
+	 select '2026-03-29 01:00Z', 'A4', array(select 'A4 | Stau ' || g from generate_series(1, 70) g), array(select '' from generate_series(1, 70) g)`,
+	`insert into public.autobahn_events (observed_at, road, kind, ext_id, title, subtitle, abnormal_traffic_type, delay_s, geom, extent, raw, raw_hash, source)
+	 select '2026-03-29T01:20:00Z', 'A4', 'warning', 'a4-' || g, 'A4 | Stau ' || g, null, 'stationaryTraffic', null,
+	        'SRID=4326;POINT(11.0 50.9)'::geography, null, '{}'::jsonb, decode(md5('a4-' || g), 'hex'), 'autobahn'
+	   from generate_series(1, 70) g`,
+)
+
+// TestALandJamPlacementKeepsEachChunkItRead: a placement that fails on its
+// second chunk keeps the first chunk's places, so the next read places only
+// the rest, in one chunk.
+func TestALandJamPlacementKeepsEachChunkItRead(t *testing.T) {
+	_, cp := private(t, landJamBacklog...)
+	st, f := faultyOn(t, cp.ReaderURL)
+	until := time.Date(2026, 3, 29, 2, 30, 0, 0, time.UTC)
+	f.armNamedAt("api_land_jam_places", 2)
+	if _, err := st.LandJamHours(bounded(t), until, 20_000); err == nil || !f.hasFired() {
+		t.Fatalf("the second chunk failed (%v) and the read answered %v", f.hasFired(), err)
+	}
+	f.armNamedAt("api_land_jam_places", 0)
+	read, err := st.LandJamHours(bounded(t), until, 20_000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := f.runsOf(); n != 1 {
+		t.Fatalf("the rest placed in %d reads, want 1: the first chunk was not kept", n)
+	}
+	var a4 int
+	for _, j := range read.Jams {
+		if j.Road == "A4" {
+			a4++
+			if j.Land != "16" {
+				t.Errorf("%s in %q", j.Title, j.Land)
+			}
+		}
+	}
+	if a4 != 70 {
+		t.Fatalf("%d A4 jams", a4)
+	}
+}
+
+// TestALandJamReadWaitsItsTurnToPlace: while another read holds the placing
+// turn, a read with jams to place waits; when its own time ends first it
+// fails with that, and has read no placement. (Its ledger read shares the
+// deadline: on a loaded machine it can end there first, which passes the
+// test without reaching the wait.)
+func TestALandJamReadWaitsItsTurnToPlace(t *testing.T) {
+	_, cp := private(t, landJamSeed...)
+	st, f := faultyOn(t, cp.ReaderURL)
+	until := time.Date(2026, 3, 29, 2, 30, 0, 0, time.UTC)
+	f.armNamedAt("api_land_jam_places", 0)
+	release, err := st.HoldJamPlacing(bounded(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	ctx, cancel := context.WithTimeout(bounded(t), 300*time.Millisecond)
+	defer cancel()
+	if _, err := st.LandJamHours(ctx, until, 20_000); !errors.Is(err, context.DeadlineExceeded) || f.runsOf() != 0 {
+		t.Fatalf("while another places: %v, %d placement reads", err, f.runsOf())
 	}
 }

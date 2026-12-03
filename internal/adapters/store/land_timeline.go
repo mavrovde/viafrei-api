@@ -58,8 +58,10 @@ cross join lateral (
   order by g.geom <-> e.geom
   limit 1) l`, "text[]", "text[]", "text[]", "timestamptz[]", "float8")
 
-// landJamPlaceChunk is the most jams one placement read asks.
-const landJamPlaceChunk = 200
+// landJamPlaceChunk is the most jams one placement read asks: the
+// platform's measured bound (240 cold jams in one read took 1.96 s on prod,
+// so it places 60 at a time), each chunk kept as soon as it is read.
+const landJamPlaceChunk = 60
 
 // jamKey names a jam of the ledger: its road, headline and second line.
 type jamKey struct{ road, title, subtitle string }
@@ -70,6 +72,27 @@ type jamPlaces struct {
 	mu     sync.Mutex
 	day    time.Time
 	placed map[jamKey]string
+	// placing is held by the one read that places jams: a request that
+	// finds it held waits, holding no connection, and then places only
+	// what that read left (the platform's one held flight).
+	placing chan struct{}
+}
+
+// place waits, until ctx ends, to be the one read that places jams; done
+// lets the next in.
+func (p *jamPlaces) place(ctx context.Context) (done func(), err error) {
+	p.mu.Lock()
+	if p.placing == nil {
+		p.placing = make(chan struct{}, 1)
+	}
+	c := p.placing
+	p.mu.Unlock()
+	select {
+	case c <- struct{}{}:
+		return func() { <-c }, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 }
 
 // known is a copy of the places held for day; those of another day are
@@ -94,33 +117,66 @@ func (p *jamPlaces) keep(day time.Time, placed map[jamKey]string) {
 
 // LandJamHours reads today's hours of the hourly jam ledger to until, each
 // jam placed in its Land (within reach metres of a Gemeinde centre); a jam
-// placed in none has no Land, and is not asked again that day.
+// placed in none has no Land, and is not asked again that day. The jams no
+// read has placed yet are placed by one read at a time, outside the
+// ledger's read, each chunk kept as it is read, so a read that runs out of
+// its time leaves what it placed to the next.
 func (s *Store) LandJamHours(ctx context.Context, until time.Time, reach float64) (roads.LandJamHours, error) {
 	day, _ := roads.TimelineBounds(until)
-	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (roads.LandJamHours, error) {
+	type ledger struct {
+		out  roads.LandJamHours
+		last map[jamKey]time.Time
+	}
+	l, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (ledger, error) {
 		out, last, err := readJamHours(ctx, tx, day, until)
-		if err != nil {
-			return roads.LandJamHours{}, err
-		}
-		placed := s.jamPlaces.known(day)
-		var ask []jamKey
-		for k := range last {
-			if _, ok := placed[k]; !ok {
-				ask = append(ask, k)
-			}
-		}
-		fresh, err := placeJams(ctx, tx, ask, last, reach)
-		if err != nil {
-			return roads.LandJamHours{}, err
-		}
-		s.jamPlaces.keep(day, fresh)
-		maps.Copy(placed, fresh)
-		for i := range out.Jams {
-			j := &out.Jams[i]
-			j.Land = placed[jamKey{j.Road, j.Title, j.Subtitle}]
-		}
-		return out, nil
+		return ledger{out, last}, err
 	})
+	if err != nil {
+		return roads.LandJamHours{}, err
+	}
+	placed, err := s.placedJams(ctx, day, l.last, reach)
+	if err != nil {
+		return roads.LandJamHours{}, err
+	}
+	for i := range l.out.Jams {
+		j := &l.out.Jams[i]
+		j.Land = placed[jamKey{j.Road, j.Title, j.Subtitle}]
+	}
+	return l.out, nil
+}
+
+// unplaced are the jams of last placed lacks.
+func unplaced(last map[jamKey]time.Time, placed map[jamKey]string) []jamKey {
+	var out []jamKey
+	for k := range last {
+		if _, ok := placed[k]; !ok {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// placedJams is the place of every jam of last: those held for day, and the
+// rest placed now. It waits its turn even when all are held: the turn costs
+// no statement, and a read placing jams this one lacks is worth waiting for.
+func (s *Store) placedJams(ctx context.Context, day time.Time, last map[jamKey]time.Time, reach float64) (map[jamKey]string, error) {
+	done, err := s.jamPlaces.place(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
+	placed := s.jamPlaces.known(day)
+	todo := unplaced(last, placed)
+	if len(todo) == 0 {
+		return placed, nil
+	}
+	_, err = ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (struct{}, error) {
+		return struct{}{}, placeJams(ctx, tx, todo, last, reach, func(fresh map[jamKey]string) {
+			s.jamPlaces.keep(day, fresh)
+			maps.Copy(placed, fresh)
+		})
+	})
+	return placed, err
 }
 
 // readJamHours reads the ledger's hours from day to until, and the last
@@ -154,11 +210,14 @@ func readJamHours(ctx context.Context, tx pgx.Tx, day, until time.Time) (roads.L
 }
 
 // placeJams places the jams ask, each read at the last hour it was listed
-// in; a jam placed in no Land is "".
-func placeJams(ctx context.Context, tx pgx.Tx, ask []jamKey, last map[jamKey]time.Time, reach float64) (map[jamKey]string, error) {
-	fresh := make(map[jamKey]string, len(ask))
+// in, a chunk at a time, handing each chunk's places to kept as it is read;
+// a jam placed in no Land is "". The read takes the operator's rows of
+// every confidentiality, as the platform's Land page does: what leaves it
+// is a Land's code, and the ledger's headlines already hold those rows.
+func placeJams(ctx context.Context, tx pgx.Tx, ask []jamKey, last map[jamKey]time.Time, reach float64, kept func(map[jamKey]string)) error {
 	for i := 0; i < len(ask); i += landJamPlaceChunk {
 		part := ask[i:min(i+landJamPlaceChunk, len(ask))]
+		fresh := make(map[jamKey]string, len(part))
 		rs, ts, ss, hs := make([]string, len(part)), make([]string, len(part)), make([]string, len(part)), make([]time.Time, len(part))
 		for j, k := range part {
 			rs[j], ts[j], ss[j], hs[j] = k.road, k.title, k.subtitle, last[k]
@@ -173,8 +232,9 @@ func placeJams(ctx context.Context, tx pgx.Tx, ask []jamKey, last map[jamKey]tim
 			fresh[part[n-1]] = land
 			return nil
 		}); err != nil {
-			return nil, err
+			return err
 		}
+		kept(fresh)
 	}
-	return fresh, nil
+	return nil
 }

@@ -145,15 +145,17 @@ func TestTheLandTimelineReadsTodaysLedgerPlacedInTheLand(t *testing.T) {
 		!slices.Equal(names(a.Meta.Families), []string{roads.MotorwayFamily, places.KreisFamily}) {
 		t.Fatalf("answer %+v %v", a, names(a.Meta.Families))
 	}
-	for name, without := range map[string]access.Record{
-		"operator":  key("commercial", []access.Scope{"roads", "places"}, places.KreisFamily, "r1"),
-		"gazetteer": key("commercial", []access.Scope{"roads", "places"}, roads.MotorwayFamily, "r1"),
-	} {
-		m.timelineHit = 0
-		a, err = s.StateTimeline(ctx, without, "16")
-		if err != nil || m.timelineHit != 0 || len(a.Meta.Families) != 0 || slices.ContainsFunc(a.Hours, func(h roads.TimelineHour) bool { return h.Observed }) {
-			t.Fatalf("without the %s: %+v %v", name, a, err)
-		}
+	// a key that may not read the operator's events reads no hour, the
+	// family withheld (partial, named in the warnings)
+	m.timelineHit = 0
+	a, err = s.StateTimeline(ctx, key("commercial", []access.Scope{"roads", "places"}, places.KreisFamily, "r1"), "16")
+	if err != nil || m.timelineHit != 0 || len(a.Meta.Families) != 0 || !a.Meta.Partial || slices.ContainsFunc(a.Hours, func(h roads.TimelineHour) bool { return h.Observed }) {
+		t.Fatalf("without the operator: %+v %v", a, err)
+	}
+	// one that may not read the gazetteer that places the jams is refused,
+	// as the Land's facts are
+	if _, err = s.StateTimeline(ctx, key("commercial", []access.Scope{"roads", "places"}, roads.MotorwayFamily, "r1"), "16"); !errors.Is(err, access.ErrNonePermitted) || m.timelineHit != 0 {
+		t.Fatalf("without the gazetteer: %v", err)
 	}
 	if _, err = s.StateTimeline(ctx, k, "17"); !errors.Is(err, features.ErrUnknownLand) {
 		t.Fatalf("no Land: %v", err)

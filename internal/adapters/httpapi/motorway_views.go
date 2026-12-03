@@ -116,7 +116,7 @@ type StateTimelineOutput struct {
 
 func registerStateTimeline(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "Today's motorway jams in a Land, hour by hour"
-	op.Description = "Every hour of today (Europe/Berlin) in one Land, as the site's Land page draws its day from the platform's hourly ledger of the road operator's motorway jams: whether the hour has begun, whether the operator's listing was observed in it, and the jams it listed then whose point lies nearest (within 20 km) to a Gemeinde centre of the Land (BKG). An hour not observed is no statement that the roads were free. A key that may not read the road operator's events or the BKG gazetteer reads no hour. Needs the scope roads."
+	op.Description = "Every hour of today (Europe/Berlin) in one Land, as the site's Land page draws its day from the platform's hourly ledger of the road operator's motorway jams: whether the hour has begun, whether the operator's listing was observed in it, and the jams it listed then whose point lies nearest (within 20 km) to a Gemeinde centre of the Land (BKG). An hour not observed is no statement that the roads were free. A key that may not read the BKG gazetteer is refused (403 source-not-permitted); one that may not read the road operator's events reads no hour, that family named withheld in meta.warnings. Needs the scope roads."
 	featureResponses(api, &op, featureOffDoc)
 	huma.Register(api, op, func(ctx context.Context, in *StateInput) (*StateTimelineOutput, error) {
 		if err := s.featuresOff(ctx); err != nil {

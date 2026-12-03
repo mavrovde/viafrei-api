@@ -38,7 +38,9 @@ var errInjected = errors.New("injected: the connection is lost")
 type fault struct {
 	mu    sync.Mutex
 	at    int    // the statement to fail, counted from 1; 0 disarmed
-	named string // or the named statement to fail, its first run
+	named string // or the named statement to fail, its nth run
+	nth   int
+	runs  int // the named statement's runs since arm
 	seen  int
 	fired bool
 }
@@ -46,14 +48,27 @@ type fault struct {
 func (f *fault) arm(at int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.at, f.named, f.seen, f.fired = at, "", 0, false
+	f.at, f.named, f.nth, f.runs, f.seen, f.fired = at, "", 0, 0, 0, false
 }
 
 // armNamed fails the first run of the named statement name.
 func (f *fault) armNamed(name string) {
+	f.armNamedAt(name, 1)
+}
+
+// armNamedAt fails the nth run of the named statement name; 0 only counts
+// its runs (runsOf).
+func (f *fault) armNamedAt(name string, nth int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.at, f.named, f.seen, f.fired = 0, name, 0, false
+	f.at, f.named, f.nth, f.runs, f.seen, f.fired = 0, name, nth, 0, 0, false
+}
+
+// runsOf is how many times the armed named statement ran since arm.
+func (f *fault) runsOf() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.runs
 }
 
 // bound tells whether a Bind of the prepared statement stmt is the armed
@@ -62,6 +77,10 @@ func (f *fault) bound(stmt string) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.named == "" || f.fired || stmt != f.named {
+		return false
+	}
+	f.runs++
+	if f.runs != f.nth {
 		return false
 	}
 	f.fired = true

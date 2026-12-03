@@ -590,6 +590,11 @@ func SleepPastTheBudget(ctx context.Context, s *Store, sleep time.Duration) erro
 	return err
 }
 
+// HoldJamPlacing takes the placing turn (LandJamHours) until release.
+func (s *Store) HoldJamPlacing(ctx context.Context) (release func(), err error) {
+	return s.jamPlaces.place(ctx)
+}
+
 // ForgetJamPlaces drops the places of the day kept (LandJamHours).
 func (s *Store) ForgetJamPlaces() {
 	s.jamPlaces.mu.Lock()

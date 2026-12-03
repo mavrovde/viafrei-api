@@ -69,9 +69,10 @@ func (s *Service) MotorwayTimeline(ctx context.Context, key access.Record, road 
 // platform's Land page draws its day from the road operator's hourly jam
 // ledger: an hour any road was swept is observed, with the jams whose point
 // lies nearest (within LandTownReachM) to a Gemeinde centre of the Land. A
-// key that may not read the operator's events, or the gazetteer that
-// places them, reads no hour, so every hour it has reached stands as not
-// observed. A key of no Land is ErrUnknownLand.
+// key that may not read the gazetteer that places the jams is refused
+// (access.ErrNonePermitted), as StateFacts is; one that may not read the
+// operator's events reads no hour, the family named withheld in the
+// answer's warnings. A key of no Land is ErrUnknownLand.
 func (s *Service) StateTimeline(ctx context.Context, key access.Record, state string) (TimelineAnswer, error) {
 	if _, ok := places.FactsOf(state); !ok {
 		return TimelineAnswer{}, ErrUnknownLand
@@ -80,9 +81,12 @@ func (s *Service) StateTimeline(ctx context.Context, key access.Record, state st
 	if err != nil {
 		return TimelineAnswer{}, err
 	}
+	if !gate.Permits(places.KreisFamily) {
+		return TimelineAnswer{}, access.ErrNonePermitted
+	}
 	now := s.now()
 	v, meta, err := listedOwn(ctx, s, key, "roads", func(permitted []string) (roads.Timeline, []string, error) {
-		if !slices.Contains(permitted, roads.MotorwayFamily) || !gate.Permits(places.KreisFamily) {
+		if !slices.Contains(permitted, roads.MotorwayFamily) {
 			return roads.LandTimelineOf(state, roads.LandJamHours{}, now), nil, nil
 		}
 		read, err := s.repos.Motorways.LandJamHours(ctx, now, LandTownReachM)

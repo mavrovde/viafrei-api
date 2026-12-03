@@ -167,7 +167,10 @@ func summaryCounts(ctx context.Context, tx pgx.Tx, ms []roads.Motorway, families
 // in force at $5 of the families $1 (counted and their families, read once
 // and grouped by road), its family and the registers of its junctions. $2 a
 // Land (” every road): the roads $6 in it, and with liveLand those with a
-// junction in it; $3 one road (” every road). Each row also carries the
+// junction in it; $3 one road (” every road). A road's family is Autobahn
+// GmbH's when its road list holds the road, else the location-code list's
+// (bast_lcl), which alone holds it: a road only the LCL holds never credits
+// Autobahn GmbH (viafrei-api#357). Each row also carries the
 // families of the situations in force on any road of the register, whatever
 // the query keeps, from the same read of the situations: one row with no
 // road carries them when no road is kept.
@@ -189,18 +192,19 @@ with es as materialized (
   group by e.road_ref),
 counted as (
   select coalesce(array_agg(distinct f.f order by f.f), '{}') families
-  from es join autobahn_roads r on r.road = es.road_ref cross join unnest(es.sources) f(f)),
+  from es join `+motorwayRegister+` r on r.road = es.road_ref cross join unnest(es.sources) f(f)),
 m as (
   select r.road, jc.n junctions, coalesce(es.n, 0) situations, coalesce(es.sources, '{}') sources,
-         case when jc.n > 0 then array['bast_lcl'] else '{}'::text[] end registers
-  from autobahn_roads r
+         case when jc.n > 0 then array['bast_lcl'] else '{}'::text[] end registers,
+         case when exists (select 1 from autobahn_roads a where a.road = r.road) then 'autobahn' else 'bast_lcl' end family
+  from `+motorwayRegister+` r
   cross join lateral (select count(*)::int n from tmc_locations t where t.road_number = r.road and `+motorwayJunctions+`) jc
   left join es on es.road_ref = r.road
   where ($2::text = '' or r.road = any($6::text[])`+inLand+`)
     and ($3::text = '' or r.road = $3::text)
   order by length(r.road), r.road
   limit $4)
-select m.road, m.road, m.junctions, m.situations, case when m.road is not null then 'autobahn' end, m.sources, m.registers, c.families
+select m.road, m.road, m.junctions, m.situations, m.family, m.sources, m.registers, c.families
 from counted c
 left join m on true
 order by length(m.road), m.road`, "text[]", "text", "text", "int8", "timestamptz", "text[]")
@@ -221,6 +225,17 @@ var roadLampMessages = opaqueNamed("api_road_lamp_messages", `select `+fmt.Sprin
 `+messagesFrom("")+`
   and `+fmt.Sprintf(canonicalRef, "e.road_ref")+` = any($3)
 group by 1`, "text[]", "timestamptz", "text[]")
+
+// motorwayRegister is the platform's motorway register, aliased by the
+// caller: every motorway number of the LCL's German roads together with the
+// Autobahn GmbH road list (the platform's motorway_register_live, read on its
+// base tables). The site's motorway index and sitemap list exactly these
+// roads; Autobahn GmbH's list alone misses a road only the LCL holds (the
+// A280, viafrei-api#357).
+const motorwayRegister = `(select t.road_number as road from tmc_locations t
+   where t.cid = 58 and t.tabcd = 1 and t.road_number ~ '^A[1-9][0-9]{0,2}$'
+   union
+   select a.road from autobahn_roads a where a.road ~ '^A[1-9][0-9]{0,2}$')`
 
 // motorwayJunctions are the LCL's German motorway points with a name, the
 // junctions of a motorway page, aliased t.

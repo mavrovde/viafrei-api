@@ -308,6 +308,9 @@ var noPlatformRead = map[string]string{
 	"api_charging_last_bodies":      "a read the site's pages added in this API (when an ended charging source last published, as the platform's ended-source line dates it); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestAnEndedSourceLastPublishedAtItsNewestBody)",
 	"api_fuel_slugs":                "a read the site's pages added in this API (the page slug of each filling station an answer keeps, as the platform's fuel card links it); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestFuelPricesAreTheNewestConfirmation)",
 	"api_land_towns":                "a read the site's pages added in this API (a Land's largest Gemeinden and its capitals, as the platform's Land page lists them); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestALandListsItsLargestTownsWithTheOperatorsSituations)",
+	"api_land_extent":               "a read the site's pages added in this API (the box of a Land's keyed BKG Gemeinden, its map's frame; the platform reads every Land's at once, STATE_EXTENTS_SQL); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestALandListsItsLargestTownsWithTheOperatorsSituations)",
+	"api_land_jam_hours":            "a read the site's pages added in this API (today's hours of the jam ledger, the platform's STATE_JAM_HOURS_SQL); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestTheLandTimelinePlacesEachJamInItsLand)",
+	"api_land_jam_places":           "a read the site's pages added in this API (the Land of each jam of the ledger, the platform's STATE_JAM_PLACES_SQL); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestTheLandTimelinePlacesEachJamInItsLand)",
 	"api_land_town_situations":      "a read the site's pages added in this API (the road operator's situations placed at each of a Land's largest towns); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestALandListsItsLargestTownsWithTheOperatorsSituations)",
 	"api_motorway_exits_every":      "a read the site's pages added in this API (every motorway's junctions with their Land, the site search's junction index); it replaced no view statement, so there is none to compare with; its rows are asserted equal to each road's own exits (TestRoadSnapshotTTL)",
 	"api_motorway_exits_every_warm": "a read the site's pages added in this API (every motorway's junctions, their Land from the junction Länder); it replaced no view statement, so there is none to compare with; its rows are asserted equal to each road's own exits (TestRoadSnapshotTTL)",
@@ -585,4 +588,11 @@ func SleepPastTheBudget(ctx context.Context, s *Store, sleep time.Duration) erro
 		return struct{}{}, err
 	})
 	return err
+}
+
+// ForgetJamPlaces drops the places of the day kept (LandJamHours).
+func (s *Store) ForgetJamPlaces() {
+	s.jamPlaces.mu.Lock()
+	defer s.jamPlaces.mu.Unlock()
+	s.jamPlaces.day, s.jamPlaces.placed = time.Time{}, nil
 }

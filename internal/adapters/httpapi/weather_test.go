@@ -294,6 +294,11 @@ func (f *fakeFeatures) MotorwayWeather(_ context.Context, _ access.Record, road 
 	return f.mwWeather, f.err
 }
 
+func (f *fakeFeatures) StateTimeline(_ context.Context, _ access.Record, state string) (features.TimelineAnswer, error) {
+	f.states.gotLand = state
+	return f.timeline, f.err
+}
+
 func (f *fakeFeatures) MotorwayTimeline(_ context.Context, _ access.Record, road string) (features.TimelineAnswer, error) {
 	f.gotMotorway = road
 	return f.timeline, f.err

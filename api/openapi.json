@@ -14333,6 +14333,53 @@
         ],
         "type": "object"
       },
+      "StateTimelineData": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "description": "Today in Europe/Berlin.",
+            "format": "date",
+            "type": "string"
+          },
+          "hours": {
+            "description": "Every hour of the day from Berlin midnight, in order. For a Land, observed is whether the road operator's listing of any motorway was observed in the hour, and the jams are those it listed whose point lies nearest to a Gemeinde centre of the Land.",
+            "items": {
+              "$ref": "#/components/schemas/TimelineHour"
+            },
+            "type": "array"
+          },
+          "state": {
+            "description": "The Land's code.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "day",
+          "hours"
+        ],
+        "type": "object"
+      },
+      "StateTimelineEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/StateTimelineData"
+          },
+          "links": {
+            "$ref": "#/components/schemas/Links"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/DataMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta",
+          "links"
+        ],
+        "type": "object"
+      },
       "StateTown": {
         "additionalProperties": false,
         "properties": {
@@ -33746,6 +33793,12 @@
                             }
                           }
                         ],
+                        "extent": {
+                          "lat0": 48.14344,
+                          "lon0": 6.312328,
+                          "lat1": 53.025074,
+                          "lon1": 11.5736
+                        },
                         "citySituations": "read"
                       },
                       "meta": {
@@ -34961,6 +35014,502 @@
         ],
         "x-example-request": "/v1/states/09/service-alerts",
         "x-required-scope": "transit"
+      }
+    },
+    "/v1/states/{state}/timeline": {
+      "get": {
+        "description": "Every hour of today (Europe/Berlin) in one Land, as the site's Land page draws its day from the platform's hourly ledger of the road operator's motorway jams: whether the hour has begun, whether the operator's listing was observed in it, and the jams it listed then whose point lies nearest (within 20 km) to a Gemeinde centre of the Land (BKG). An hour not observed is no statement that the roads were free. A key that may not read the road operator's events or the BKG gazetteer reads no hour. Needs the scope roads.",
+        "operationId": "getStateTimeline",
+        "parameters": [
+          {
+            "description": "The Land's official code, 01 to 16 (09 Bayern), as listPlaces or describeLocation give it.",
+            "in": "path",
+            "name": "state",
+            "required": true,
+            "schema": {
+              "description": "The Land's official code, 01 to 16 (09 Bayern), as listPlaces or describeLocation give it.",
+              "examples": [
+                "09"
+              ],
+              "pattern": "^(0[1-9]|1[0-6])$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "example": "en",
+            "in": "query",
+            "name": "lang",
+            "schema": {
+              "enum": [
+                "de",
+                "en"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "example": {
+                    "summary": "Today's jams in a Land, hour by hour",
+                    "value": {
+                      "data": {
+                        "state": "09",
+                        "day": "2026-03-30",
+                        "hours": [
+                          {
+                            "hour": 0,
+                            "start": "2026-03-29T22:00:00Z",
+                            "reached": true,
+                            "observed": false,
+                            "jams": 0,
+                            "items": []
+                          },
+                          {
+                            "hour": 1,
+                            "start": "2026-03-29T23:00:00Z",
+                            "reached": true,
+                            "observed": false,
+                            "jams": 0,
+                            "items": []
+                          },
+                          {
+                            "hour": 2,
+                            "start": "2026-03-30T00:00:00Z",
+                            "reached": true,
+                            "observed": false,
+                            "jams": 0,
+                            "items": []
+                          },
+                          {
+                            "hour": 3,
+                            "start": "2026-03-30T01:00:00Z",
+                            "reached": false,
+                            "observed": false,
+                            "jams": 0,
+                            "items": []
+                          },
+                          {
+                            "hour": 4,
+                            "start": "2026-03-30T02:00:00Z",
+                            "reached": false,
+                            "observed": false,
+                            "jams": 0,
+                            "items": []
+                          },
+                          {
+                            "hour": 5,
+                            "start": "2026-03-30T03:00:00Z",
+                            "reached": false,
+                            "observed": false,
+                            "jams": 0,
+                            "items": []
+                          },
+                          {
+                            "hour": 6,
+                            "start": "2026-03-30T04:00:00Z",
+                            "reached": false,
+                            "observed": false,
+                            "jams": 0,
+                            "items": []
+                          },
+                          {
+                            "hour": 7,
+                            "start": "2026-03-30T05:00:00Z",
+                            "reached": false,
+                            "observed": false,
+                            "jams": 0,
+                            "items": []
+                          },
+                          {
+                            "hour": 8,
+                            "start": "2026-03-30T06:00:00Z",
+                            "reached": false,
+                            "observed": false,
+                            "jams": 0,
+                            "items": []
+                          },
+                          {
+                            "hour": 9,
+                            "start": "2026-03-30T07:00:00Z",
+                            "reached": false,
+                            "observed": false,
+                            "jams": 0,
+                            "items": []
+                          },
+                          {
+                            "hour": 10,
+                            "start": "2026-03-30T08:00:00Z",
+                            "reached": false,
+                            "observed": false,
+                            "jams": 0,
+                            "items": []
+                          },
+                          {
+                            "hour": 11,
+                            "start": "2026-03-30T09:00:00Z",
+                            "reached": false,
+                            "observed": false,
+                            "jams": 0,
+                            "items": []
+                          },
+                          {
+                            "hour": 12,
+                            "start": "2026-03-30T10:00:00Z",
+                            "reached": false,
+                            "observed": false,
+                            "jams": 0,
+                            "items": []
+                          },
+                          {
+                            "hour": 13,
+                            "start": "2026-03-30T11:00:00Z",
+                            "reached": false,
+                            "observed": false,
+                            "jams": 0,
+                            "items": []
+                          },
+                          {
+                            "hour": 14,
+                            "start": "2026-03-30T12:00:00Z",
+                            "reached": false,
+                            "observed": false,
+                            "jams": 0,
+                            "items": []
+                          },
+                          {
+                            "hour": 15,
+                            "start": "2026-03-30T13:00:00Z",
+                            "reached": false,
+                            "observed": false,
+                            "jams": 0,
+                            "items": []
+                          },
+                          {
+                            "hour": 16,
+                            "start": "2026-03-30T14:00:00Z",
+                            "reached": false,
+                            "observed": false,
+                            "jams": 0,
+                            "items": []
+                          },
+                          {
+                            "hour": 17,
+                            "start": "2026-03-30T15:00:00Z",
+                            "reached": false,
+                            "observed": false,
+                            "jams": 0,
+                            "items": []
+                          },
+                          {
+                            "hour": 18,
+                            "start": "2026-03-30T16:00:00Z",
+                            "reached": false,
+                            "observed": false,
+                            "jams": 0,
+                            "items": []
+                          },
+                          {
+                            "hour": 19,
+                            "start": "2026-03-30T17:00:00Z",
+                            "reached": false,
+                            "observed": false,
+                            "jams": 0,
+                            "items": []
+                          },
+                          {
+                            "hour": 20,
+                            "start": "2026-03-30T18:00:00Z",
+                            "reached": false,
+                            "observed": false,
+                            "jams": 0,
+                            "items": []
+                          },
+                          {
+                            "hour": 21,
+                            "start": "2026-03-30T19:00:00Z",
+                            "reached": false,
+                            "observed": false,
+                            "jams": 0,
+                            "items": []
+                          },
+                          {
+                            "hour": 22,
+                            "start": "2026-03-30T20:00:00Z",
+                            "reached": false,
+                            "observed": false,
+                            "jams": 0,
+                            "items": []
+                          },
+                          {
+                            "hour": 23,
+                            "start": "2026-03-30T21:00:00Z",
+                            "reached": false,
+                            "observed": false,
+                            "jams": 0,
+                            "items": []
+                          }
+                        ]
+                      },
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "en",
+                        "asOf": "2026-03-29T23:59:00Z",
+                        "freshness": [
+                          {
+                            "family": "autobahn",
+                            "dataAsOf": "2026-03-29T23:59:00Z",
+                            "ageS": 60,
+                            "staleAfterS": 180,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                          },
+                          {
+                            "family": "bkg_gvisys",
+                            "dataAsOf": null,
+                            "ageS": null,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": null
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "autobahn",
+                            "domain": "roads",
+                            "publisher": "Verkehrsdaten: Autobahn GmbH des Bundes",
+                            "text": "Verkehrsdaten: Autobahn GmbH des Bundes",
+                            "licence": "open data (Autobahn GmbH)",
+                            "licenceUrl": "https://verkehr.autobahn.de",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://verkehr.autobahn.de",
+                            "sourceUrl": "https://verkehr.autobahn.de"
+                          },
+                          {
+                            "family": "bkg_gvisys",
+                            "domain": "places",
+                            "publisher": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+                            "text": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+                            "licence": "dl-de/by-2-0",
+                            "licenceUrl": "https://licences.example/dl-de-by-2-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                          }
+                        ],
+                        "notes": {
+                          "condition": [],
+                          "purpose": []
+                        },
+                        "notesByFamily": {},
+                        "warnings": [
+                          {
+                            "code": "partial",
+                            "detail": "A source family that could answer was withheld under the key's licence terms."
+                          }
+                        ]
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/states/09/timeline"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/StateTimelineEnvelope"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Age": {
+                "$ref": "#/components/headers/Age"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: If-None-Match names the answer's current ETag. Counts against the quota like any answer.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No key, or a key that is invalid, expired or revoked.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The key's plan lacks the operation's scope (scope-denied), or no source family that could answer is permitted to it (source-not-permitted, or terms-not-accepted when only the acceptance of terms is missing).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The operation is switched off on this instance (feature-disabled).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Refused by the key's rate (rate-limited), its quota (quota-exceeded) or the admission under load (overloaded; 503 when admission.shed_status says so).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "description": "Whole seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Storage did not answer in time (deadline-exhausted) or is unavailable (upstream-unavailable), or the admission refused the request under load (overloaded, when admission.shed_status is 503); retryable, with Retry-After. While storage cannot answer, a stored answer of the same request read no longer than the stale allowance of its domain (cache.stale_if_error) ago is sent instead, as a 200 with the served_stale warning and its Age.",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerKey": []
+          },
+          {
+            "headerKey": []
+          }
+        ],
+        "summary": "Today's motorway jams in a Land, hour by hour",
+        "tags": [
+          "roads"
+        ],
+        "x-attribution": "Today's hours come from the road operator's family of the roads domain, each jam placed in its Land by the BKG gazetteer's municipalities, when the key is entitled to both; without either, every reached hour is unobserved. Every answer lists each source family that contributed in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "curl",
+            "source": "curl -sS \"https://api.viafrei.de/v1/states/09/timeline\" \\\n  -H \"Authorization: Bearer $VIAFREI_API_KEY\""
+          }
+        ],
+        "x-example-request": "/v1/states/09/timeline",
+        "x-required-scope": "roads"
       }
     },
     "/v1/states/{state}/weather": {

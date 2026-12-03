@@ -211,6 +211,12 @@ union all select '{}'::text[], ` + platformlessFamilies + ` union all select arr
 	"api_charging_last_bodies": casesOf(`select '{ended_alpha,ended_beta,never_read}'::text[] union all select '{ended_alpha}' union all select '{}'`),
 	// the slugs of stations of a slug and of none, no station, an unknown id
 	"api_fuel_slugs": casesOf(`select array(select f.id from fuel_stations f order by f.id limit 5) union all select '{}'::text[] union all select '{no-such-station}'::text[]`),
+	// a Land of towns, a Land of none, and no Land
+	"api_land_extent": casesOf(`select '16' union all select '99' union all select ''`),
+	// the seed's day (landJamSeed), today, and an empty window
+	"api_land_jam_hours": casesOf(`select v.t0, v.t1 from (values ('2026-03-28T23:00:00Z'::timestamptz, '2026-03-29T01:30:00Z'::timestamptz), (date_trunc('day', now()), now()), (now(), now() - interval '1 hour')) v(t0, t1)`),
+	// the seed's two placed jams, one of no subtitle, one near no Gemeinde, and none; a radius and none
+	"api_land_jam_places": casesOf(`select q.r, q.ti, q.s, q.h, m.m from (values ('{A9,A9,A71}'::text[], '{"A9 | Stau Nord","A9 | Stau Süd","A71 | weit"}'::text[], '{Nord,"",""}'::text[], '{2026-03-29T01:00:00Z,2026-03-29T01:00:00Z,2026-03-29T01:00:00Z}'::timestamptz[]), ('{}'::text[], '{}'::text[], '{}'::text[], '{}'::timestamptz[])) q(r, ti, s, h), (values (20000::float8), (0::float8)) m(m)`),
 	// a Land's ten largest with its capitals, one, a Land of no town, none
 	"api_land_towns": casesOf(`select '16', 10, '{16051000,16999011}'::text[] union all select '16', 1, '{}' union all select '99', 10, '{}' union all select '16', 0, '{}'`),
 	// the Land's towns at the seed's time and now, the operator and none,
@@ -363,6 +369,9 @@ values ('A1', now(), now() - interval '1 minute', now() - interval '1 minute', 1
 	"api_speed_osm_along":       platformlessCopy(speedAlongSeed...),
 	"api_motorway_road_weather": platformlessCopy(roadWeatherSeed...),
 	"api_road_forecast_checked": platformlessCopy(roadWeatherSeed...),
+	// the ledger, jams and Gemeinden TestTheLandTimelinePlacesEachJamInItsLand plants
+	"api_land_jam_hours":  platformlessCopy(landJamSeed...),
+	"api_land_jam_places": platformlessCopy(landJamSeed...),
 	"api_motorway_timeline": platformlessCopy(`insert into public.autobahn_jam_hours (hour_start, road, jam_titles, jam_subtitles)
 select date_trunc('hour', now()) - make_interval(hours => h), 'A98', array['A98 | Stau'], array['']
 from generate_series(0, 23) h`),

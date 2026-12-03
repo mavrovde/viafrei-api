@@ -101,6 +101,10 @@ func (laterFeatures) MotorwayWeather(context.Context, access.Record, string) (fe
 	return features.MotorwayWeatherAnswer{}, nil
 }
 
+func (laterFeatures) StateTimeline(context.Context, access.Record, string) (features.TimelineAnswer, error) {
+	return features.TimelineAnswer{}, nil
+}
+
 func (laterFeatures) MotorwayTimeline(context.Context, access.Record, string) (features.TimelineAnswer, error) {
 	return features.TimelineAnswer{}, nil
 }

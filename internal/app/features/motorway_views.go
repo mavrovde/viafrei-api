@@ -17,6 +17,9 @@ type Motorways interface {
 	// Timeline returns the road's hours of the road operator's hourly jam
 	// ledger from from to until, earliest first.
 	Timeline(ctx context.Context, road string, from, until time.Time) ([]roads.TimelineRow, error)
+	// LandJamHours returns today's hours of the hourly jam ledger to until,
+	// each jam placed in its Land within reach metres of a Gemeinde centre.
+	LandJamHours(ctx context.Context, until time.Time, reach float64) (roads.LandJamHours, error)
 	// MotorwayWarnings returns the warnings of families on the road in
 	// force at now or starting by until, worst first, then the earliest
 	// start, then id, at most limit, each with the road's points its area
@@ -58,6 +61,32 @@ func (s *Service) MotorwayTimeline(ctx context.Context, key access.Record, road 
 		from, _ := roads.TimelineBounds(now)
 		rows, err := s.repos.Motorways.Timeline(ctx, r.Ref, from, now)
 		return roads.TimelineOf(r.Ref, rows, now), []string{roads.MotorwayFamily}, err
+	})
+	return TimelineAnswer{Timeline: v, Meta: meta}, err
+}
+
+// StateTimeline answers today's jams in a Land hour by hour, as the
+// platform's Land page draws its day from the road operator's hourly jam
+// ledger: an hour any road was swept is observed, with the jams whose point
+// lies nearest (within LandTownReachM) to a Gemeinde centre of the Land. A
+// key that may not read the operator's events, or the gazetteer that
+// places them, reads no hour, so every hour it has reached stands as not
+// observed. A key of no Land is ErrUnknownLand.
+func (s *Service) StateTimeline(ctx context.Context, key access.Record, state string) (TimelineAnswer, error) {
+	if _, ok := places.FactsOf(state); !ok {
+		return TimelineAnswer{}, ErrUnknownLand
+	}
+	_, gate, err := s.gate(ctx, key)
+	if err != nil {
+		return TimelineAnswer{}, err
+	}
+	now := s.now()
+	v, meta, err := listedOwn(ctx, s, key, "roads", func(permitted []string) (roads.Timeline, []string, error) {
+		if !slices.Contains(permitted, roads.MotorwayFamily) || !gate.Permits(places.KreisFamily) {
+			return roads.LandTimelineOf(state, roads.LandJamHours{}, now), nil, nil
+		}
+		read, err := s.repos.Motorways.LandJamHours(ctx, now, LandTownReachM)
+		return roads.LandTimelineOf(state, read, now), []string{roads.MotorwayFamily, places.KreisFamily}, err
 	})
 	return TimelineAnswer{Timeline: v, Meta: meta}, err
 }

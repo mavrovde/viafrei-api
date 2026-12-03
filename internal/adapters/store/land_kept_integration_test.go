@@ -20,6 +20,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
 	"github.com/mavrovde/viafrei-api/internal/runtime/wire"
+	"github.com/mavrovde/viafrei-api/internal/testkit/pgtest"
 )
 
 // keptLandStore is a store on the seeded database with the Land keeper on,
@@ -198,8 +199,10 @@ func TestAKeptLandPageIsTheLivePageForItsAudience(t *testing.T) {
 // live at the kept read's instant answers, for either audience (#365).
 func TestKeptNationalAndAffectedAreTheLiveReadsAtTheirRead(t *testing.T) {
 	var buf bytes.Buffer
-	kept := keptLandStore(t, &buf)
-	live := seeded(t)
+	st, cp := private(t, manyAffected...)
+	kept := st.WithLogger(slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))).
+		WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second)
+	live := storeOn(t, cp)
 	transitFams := append(families(t, kept, "transit"), families(t, kept, "accessibility")...)
 	rows, stations := 0, 0
 	for _, aud := range []access.Audience{access.AudiencePublic, access.AudienceOwn} {
@@ -247,6 +250,9 @@ func TestKeptNationalAndAffectedAreTheLiveReadsAtTheirRead(t *testing.T) {
 				t.Fatal(err)
 			}
 			stations += len(got.Stations)
+			if limit == affectedLimitTested && len(got.Stations) <= 10 {
+				t.Fatalf("%s: %d affected stations at limit %d: the cut to limits 1, 5 and 10 is not exercised on this seed", aud, len(got.Stations), limit)
+			}
 			got.ReadAt = time.Time{}
 			if !reflect.DeepEqual(got, want) {
 				t.Errorf("%s limit %d: the kept board differs from the live one\nkept %+v\nlive %+v", aud, limit, got, want)
@@ -260,6 +266,38 @@ func TestKeptNationalAndAffectedAreTheLiveReadsAtTheirRead(t *testing.T) {
 		t.Fatalf("no refresh line of the national or affected reads: %q", buf.String())
 	}
 }
+
+// manyAffected plants twelve stations with a cancelled call each, more than
+// the largest smaller limit asked (10): the kept board's cut to a smaller
+// limit is compared on a board it actually cuts.
+var manyAffected = []string{`insert into vf_seed.stop_place (stop_place_id, name, location, national_stop_code, source_ref, eva_no)
+select '1:de:09998:' || n, 'Testbahnhof ' || n, st_setsrid(st_makepoint(11.0 + n / 100.0, 49.0), 4326), 'de:09998:' || n, 'delfi_static', (8099800 + n)::text
+from generate_series(1, 12) n`,
+	`insert into vf_seed.departure (stop_place_id, stop_point_id, journey_id, call_order, line_name, transport_mode, planned_departure_at,
+  boarding, realtime_source, cancelled, delay_s, source_ref)
+select '1:de:09998:' || n, '1:de:09998:' || n, '1:many-' || n || ':' || to_char(now() at time zone 'Europe/Berlin', 'YYYYMMDD'), 1, 'RE 9', 'rail',
+       date_trunc('minute', now()) + interval '10 minutes', true, 'delfi_siri_et_zz', true, null, 'delfi_static'
+from generate_series(1, 12) n`}
+
+// storeOn opens another store over cp's database: the live reads compared
+// with a kept store's, on the same rows.
+func storeOn(t *testing.T, cp *pgtest.DB) *store.Store {
+	t.Helper()
+	cfg, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_URL=" + cp.ReaderURL}, RequireSecrets: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := store.Open(bounded(t), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(st.Close)
+	return st
+}
+
+// affectedLimitTested is the kept affected read's own limit, the board the
+// smaller limits are cut from.
+const affectedLimitTested = 50
 
 // siteKeys answers the site's key record.
 type siteKeys struct{ k access.Record }

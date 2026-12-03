@@ -9,6 +9,13 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.2.3](https://github.com/mavrovde/viafrei-api/compare/v2.2.2...v2.2.3) (2026-12-03)
+
+
+### Fixed
+
+* **release:** the site inventory is exported from viafrei-web 0.3.3, so the release run's inventory age passes ([#361](https://github.com/mavrovde/viafrei-api/issues/361)) ([91e6346](https://github.com/mavrovde/viafrei-api/commit/91e63463c07401ca9ed6277e2e9d9e1462a70f7e))
+
 ## [2.2.2](https://github.com/mavrovde/viafrei-api/compare/v2.2.1...v2.2.2) (2026-12-03)
 
 

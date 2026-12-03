@@ -9,6 +9,18 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.2.2](https://github.com/mavrovde/viafrei-api/compare/v2.2.1...v2.2.2) (2026-12-03)
+
+
+### Fixed
+
+* **catalogue:** the motorway list is the platform's whole register; a road only the location-code list holds is credited to that list ([#358](https://github.com/mavrovde/viafrei-api/issues/358)) ([6dd179c](https://github.com/mavrovde/viafrei-api/commit/6dd179c86e9c3891e295e9afc73f9616b0e04be9))
+
+
+### Changed
+
+* **catalogue:** the exit list reads its facility licence sets once per read and each facility's point once ([#357](https://github.com/mavrovde/viafrei-api/issues/357)) ([#359](https://github.com/mavrovde/viafrei-api/issues/359)) ([242ff3a](https://github.com/mavrovde/viafrei-api/commit/242ff3a394c69f6543d5e22ccaff698dc7434ec2))
+
 ## [2.2.1](https://github.com/mavrovde/viafrei-api/compare/v2.2.0...v2.2.1) (2026-12-03)
 
 

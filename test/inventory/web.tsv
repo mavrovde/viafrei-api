@@ -1,19 +1,15 @@
-# source web 0.1.1 11edb0b557ed96d6e5a36542eb88dca690b3a061
+# source web 0.3.3 452fb46c5b30c22fe64e3b39a6841be342d29e1b
 # expanded /internal/map/{} = rail,kreise,rail-sa
 # expanded /internal/tiles/{} = punctuality,lifts,reports,jams,lorry,charging,station,fuel,carparks
 # expanded /internal/{} = fuel/{}/area,charging/{}/area,station/{}/area,exit/{}/{}/area
-# expanded /internal/{}/list = fuel,charging
 # expanded /internal/{}/{} = fuel,charging
 # path	places asked from
-/internal/charging/list	1
 /internal/charging/{}	1
 /internal/charging/{}/area	1
 /internal/examples	1
 /internal/examples/call	1
 /internal/examples/local	1
 /internal/exit/{}/{}/area	1
-/internal/fuel/list	1
-/internal/fuel/refresh	1
 /internal/fuel/{}	1
 /internal/fuel/{}/area	1
 /internal/fuel/{}/prices	1

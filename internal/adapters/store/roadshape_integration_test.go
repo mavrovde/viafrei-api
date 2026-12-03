@@ -226,7 +226,10 @@ func canonical(t *testing.T, s string) string {
 
 // The motorway catalogue counts the families of the situations in force on
 // any road of the register, whatever the query keeps (a Land, one road, no
-// road at all), as the frozen families statement read them on its own.
+// road at all), as the frozen families statement read them on its own. The
+// frozen statement read Autobahn GmbH's roads alone; the two agree here
+// because the fixture holds no situation on a road only the location-code
+// list holds (TestMotorwaysListTheRoadsOnlyTheLocationListHolds counts one).
 func TestMotorwaysCountTheFamiliesOfEveryRoad(t *testing.T) {
 	req.Covers(t, "NFR-PERF-001")
 	ctx := bounded(t)
@@ -308,6 +311,9 @@ func TestMotorwaysNeverCountASituationOffTheRegister(t *testing.T) {
 // location-code list holds and Autobahn GmbH's road list does not (on prod the
 // A280) is listed with its junctions, as the site's motorway index and sitemap
 // list it (viafrei-api#357); the roads of Autobahn GmbH's list stay listed.
+// Its family is the location-code list's, never Autobahn GmbH's, and a
+// situation in force on it is counted with its family, also when no road of
+// Autobahn GmbH's list carries that family.
 func TestMotorwaysListTheRoadsOnlyTheLocationListHolds(t *testing.T) {
 	req.Covers(t, "NFR-PERF-001")
 	var fams, gmbh []string
@@ -316,11 +322,32 @@ func TestMotorwaysListTheRoadsOnlyTheLocationListHolds(t *testing.T) {
 	if slices.Contains(gmbh, "A88") {
 		t.Fatal("the fixture's Autobahn GmbH list holds the A88: the case proves nothing")
 	}
-	st, _ := private(t,
+	var lone string
+	owner(t, `select source_ref from contract.traffic_event where event_id = '`+fixtures.PlantedEvent("ev-u-kind")+`'`, &lone)
+	st, pdb := private(t,
 		`insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, junction_no, name, geom) values `+
-			strings.Join([]string{exitPoint("A88", "3", "880001", "'1'", "Eins", "12.00"), exitPoint("A88", "3", "880002", "'2'", "Zwei", "12.10")}, ", "))
+			strings.Join([]string{exitPoint("A88", "3", "880001", "'1'", "Eins", "12.00"), exitPoint("A88", "3", "880002", "'2'", "Zwei", "12.10")}, ", "),
+		`insert into vf_seed.traffic_event (event_id, event_kind, road_ref, road_class, location, valid_from, headline, source_ref,
+    origin_key, published_at, recorded_at, changed_at)
+  select '`+fixtures.PlantedEvent("ev-lcl-only")+`', 'jam', 'A88', 'motorway', e.location, now() - interval '1 hour', 'AbnormalTraffic', e.source_ref,
+    'ev-lcl-only', now(), now(), now()
+  from contract.traffic_event e
+  where e.event_id = '`+fixtures.PlantedEvent("ev-u-kind")+`'`,
+		`update public.road_events set closed_at = now() - interval '2 hours' where feed_key = '`+lone+`' and road_number is distinct from 'A88'`)
 	ctx := bounded(t)
-	ms, _, err := st.Motorways(ctx, roads.CatalogueQuery{Limit: 200}, fams, time.Now())
+	pc, err := pgx.Connect(ctx, pdb.ReaderURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = pc.Close(context.WithoutCancel(ctx)) }()
+	now := time.Now()
+	var onGmbh int
+	if err := pc.QueryRow(ctx, `select count(*) from contract.traffic_event e join public.autobahn_roads a on a.road = e.road_ref
+	   where e.source_ref = $1 and e.withdrawn_at is null and e.valid_from <= $2 and (e.valid_to is null or e.valid_to > $2)`, lone, now).Scan(&onGmbh); err != nil || onGmbh != 0 {
+		t.Fatalf("the family %s is still in force on an Autobahn GmbH road (%d, %v): the case proves nothing", lone, onGmbh, err)
+	}
+	off := append(slices.Clone(fams), lone)
+	ms, counted, err := st.Motorways(ctx, roads.CatalogueQuery{Limit: 200}, off, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -328,8 +355,17 @@ func TestMotorwaysListTheRoadsOnlyTheLocationListHolds(t *testing.T) {
 	for _, m := range ms {
 		listed[m.Road] = m
 	}
-	if m, ok := listed["A88"]; !ok || m.Junctions != 2 || !slices.Equal(m.Registers, []string{"bast_lcl"}) {
+	if m, ok := listed["A88"]; !ok || m.Junctions != 2 || !slices.Equal(m.Registers, []string{"bast_lcl"}) ||
+		m.Family != "bast_lcl" || m.Situations != 1 || !slices.Equal(m.Sources, []string{lone}) {
 		t.Errorf("the location list's A88: listed %v, %+v", ok, m)
+	}
+	if !slices.Contains(counted, lone) {
+		t.Errorf("the A88's family %s is not counted: %q", lone, counted)
+	}
+	for _, r := range gmbh {
+		if m := listed[r]; m.Family != roads.MotorwayFamily {
+			t.Errorf("Autobahn GmbH's %s has family %q", r, m.Family)
+		}
 	}
 	for _, r := range gmbh {
 		if _, ok := listed[r]; !ok {

@@ -115,6 +115,11 @@ type Query struct {
 	// region they lie in starts with it: a Land's two digits or a Kreis's
 	// five (the leading digits of the AGS).
 	Region string
+	// GeonameID, when not zero, asks for the one city district with this
+	// GeoNames id instead of a name (#385): the key the platform's district
+	// picker names it by (dst:<geonameid>). Text, Kind, At, RadiusM and
+	// Region are then unused.
+	GeonameID int
 }
 
 // ErrNotFound means no place of a permitted family has the id.

@@ -17,18 +17,26 @@ const placesDefaultLimit = 5
 
 // PlacesInput is the input of listPlaces.
 type PlacesInput struct {
-	Q       string `query:"q" required:"true" minLength:"2" maxLength:"80" example:"Neustadt" doc:"The place name as typed: case, umlauts written out (koeln for Köln), accents and punctuation do not matter; any of its names (an English one too) answers."`
+	Q       string `query:"q" minLength:"2" maxLength:"80" example:"Neustadt" doc:"The place name as typed: case, umlauts written out (koeln for Köln), accents and punctuation do not matter; any of its names (an English one too) answers. Required, unless geoname_id asks for a city district instead."`
 	Kind    string `query:"kind" enum:"municipality,district,locality,region,state,station_area,motorway,junction,postcode" doc:"Only places of this kind. Default: every kind but postcode. motorway and junction are the gazetteer's motorway places; a q that starts with a junction word (AK, AD, AS, Kreuz, Dreieck, Anschlussstelle, interchange, junction, exit ...) asks for a junction by the name after it. postcode asks for one German postcode, computed from the OpenStreetMap addresses that carry it: q is a whole postcode, five digits (10115), alone or with its town before or after it (34121 Kassel, Kassel 34121), which answers only when the town is the postcode's own; any other q, a part of a postcode among it, answers none and credits nothing. It answers one place at most and never more to page. With postcode, radius_m, state and kreis are refused, and so is a limit above 1."`
 	At      string `query:"at" pattern:"^-?[0-9]{1,3}(\\.[0-9]+)?,-?[0-9]{1,3}(\\.[0-9]+)?$" example:"53.55,10.0" doc:"A position to tell same-named places apart: lat,lon in decimal degrees (WGS 84). Every place then carries its distance from it."`
 	RadiusM int    `query:"radius_m" minimum:"1000" maximum:"200000" doc:"With at, keep only places within this many metres. Default: none dropped."`
 	Limit   int    `query:"limit" minimum:"1" maximum:"10" doc:"Most places to return, best match first; default 5."`
 	State   string `query:"state" pattern:"^(0[1-9]|1[0-6])$" example:"15" doc:"Only places in this Land, by its official key (01 to 16, 15 Sachsen-Anhalt), as districtCode starts: tells namesakes apart beyond the limit. Default: every Land."`
 	Kreis   string `query:"kreis" pattern:"^[0-9]{5}$" example:"15002" doc:"Only places in this Kreis or kreisfreie Stadt, by its five-digit official key (15002 Halle (Saale)), as districtCode starts. With state, it must lie in that Land. Default: every Kreis."`
-	point   *geo.Point
+	// GeonameID asks for one city district by its GeoNames id (#385).
+	GeonameID int `query:"geoname_id" minimum:"1" maximum:"999999999" doc:"Instead of q, the one city district (kind locality) whose GeoNames id this is, as PlaceItem.geonameId names it: the key the platform's district picker names a district by. It answers that district, or none for an id no open city district carries. It takes no q, at, radius_m, state or kreis, a kind other than locality, or a limit above 1."`
+	point     *geo.Point
 }
 
 // Resolve reads the position (huma calls it after the schema checks).
 func (in *PlacesInput) Resolve(huma.Context) []error {
+	if in.GeonameID != 0 {
+		return in.districtByID()
+	}
+	if in.Q == "" {
+		return []error{&huma.ErrorDetail{Location: "query.q", Message: "q is required unless geoname_id is given", Value: in.Q}}
+	}
 	if in.Kind == string(places.KindPostcode) {
 		var errs []error
 		for _, p := range []struct {
@@ -63,6 +71,23 @@ func (in *PlacesInput) Resolve(huma.Context) []error {
 	return nil
 }
 
+// districtByID checks the parameters of a district read by GeoNames id: the
+// id alone (kind locality at most, one row at most).
+func (in *PlacesInput) districtByID() []error {
+	var errs []error
+	for _, p := range []struct {
+		name string
+		set  bool
+		v    any
+	}{{"q", in.Q != "", in.Q}, {"at", in.At != "", in.At}, {"radius_m", in.RadiusM != 0, in.RadiusM}, {"state", in.State != "", in.State}, {"kreis", in.Kreis != "", in.Kreis},
+		{"kind", in.Kind != "" && in.Kind != "locality", in.Kind}, {"limit", in.Limit > 1, in.Limit}} {
+		if p.set {
+			errs = append(errs, &huma.ErrorDetail{Location: "query." + p.name, Message: "a district read by geoname_id takes no " + p.name, Value: p.v})
+		}
+	}
+	return errs
+}
+
 // PlaceItem is a place of a search.
 type PlaceItem struct {
 	PlaceSummary
@@ -80,12 +105,13 @@ type PlaceItem struct {
 
 // PlacesQuery is meta.query of listPlaces.
 type PlacesQuery struct {
-	Q       string    `json:"q"`
-	Kind    *string   `json:"kind" nullable:"true"`
-	At      *Position `json:"at,omitempty" doc:"The position measured from. Present when at is."`
-	RadiusM *int      `json:"radiusM" nullable:"true"`
-	State   *string   `json:"state,omitempty" doc:"The Land asked for. Present when state is."`
-	Kreis   *string   `json:"kreis,omitempty" doc:"The Kreis asked for. Present when kreis is."`
+	Q         string    `json:"q" doc:"The text asked for; empty when geoname_id is."`
+	GeonameID *int      `json:"geonameId,omitempty" doc:"The GeoNames id asked for. Present when geoname_id is."`
+	Kind      *string   `json:"kind" nullable:"true"`
+	At        *Position `json:"at,omitempty" doc:"The position measured from. Present when at is."`
+	RadiusM   *int      `json:"radiusM" nullable:"true"`
+	State     *string   `json:"state,omitempty" doc:"The Land asked for. Present when state is."`
+	Kreis     *string   `json:"kreis,omitempty" doc:"The Kreis asked for. Present when kreis is."`
 }
 
 // PlacesMeta is the meta member of listPlaces.
@@ -117,14 +143,17 @@ func registerPlaces(api huma.API, s *server, op huma.Operation) {
 		if err := s.featuresOff(ctx); err != nil {
 			return nil, err
 		}
-		q := places.Query{Text: in.Q, Kind: places.Kind(in.Kind), At: in.point, Limit: in.Limit}
+		q := places.Query{Text: in.Q, Kind: places.Kind(in.Kind), At: in.point, Limit: in.Limit, GeonameID: in.GeonameID}
 		if q.Limit == 0 {
 			q.Limit = placesDefaultLimit
-			if q.Kind == places.KindPostcode {
+			if q.Kind == places.KindPostcode || q.GeonameID != 0 {
 				q.Limit = 1
 			}
 		}
 		query := PlacesQuery{Q: in.Q}
+		if in.GeonameID != 0 {
+			query.GeonameID = &in.GeonameID
+		}
 		if in.Kind != "" {
 			query.Kind = &in.Kind
 		}

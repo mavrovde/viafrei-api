@@ -9,6 +9,25 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.5.0](https://github.com/mavrovde/viafrei-api/compare/v2.4.1...v2.5.0) (2026-12-04)
+
+
+### Added
+
+* **places:** a city district's GeoNames id (PlaceItem.geonameId), so search can link the district's home page ([#363](https://github.com/mavrovde/viafrei-api/issues/363)) ([#381](https://github.com/mavrovde/viafrei-api/issues/381)) ([b5a0c3d](https://github.com/mavrovde/viafrei-api/commit/b5a0c3d8c32a8f0bb94cfbb81f50986a596be761))
+* **places:** a postcode read, one whole postcode at most one row ([#364](https://github.com/mavrovde/viafrei-api/issues/364)) ([#384](https://github.com/mavrovde/viafrei-api/issues/384)) ([846f10c](https://github.com/mavrovde/viafrei-api/commit/846f10cc7237ab7122fde69dcf069611fafe5c9d))
+* **places:** read one city district by its GeoNames id ([#385](https://github.com/mavrovde/viafrei-api/issues/385)) ([#386](https://github.com/mavrovde/viafrei-api/issues/386)) ([d317ea6](https://github.com/mavrovde/viafrei-api/commit/d317ea6a9ffe0f68874b41a4d177794dc4183d5f))
+
+
+### Fixed
+
+* **roads:** a Land's window ahead reads the motorway planning families and lists their plans as works ([#382](https://github.com/mavrovde/viafrei-api/issues/382)) ([#383](https://github.com/mavrovde/viafrei-api/issues/383)) ([ecee25e](https://github.com/mavrovde/viafrei-api/commit/ecee25e5b556d2656333f31d71ad8c98e7edb5d8))
+
+
+### Changed
+
+* **catalogue:** the exit catalogue is answered from a kept read, warmed by the start lap ([#357](https://github.com/mavrovde/viafrei-api/issues/357)) ([#379](https://github.com/mavrovde/viafrei-api/issues/379)) ([415f1bd](https://github.com/mavrovde/viafrei-api/commit/415f1bd85d9ab51fa5cb719cdc36b606a079dd3e))
+
 ## [2.4.1](https://github.com/mavrovde/viafrei-api/compare/v2.4.0...v2.4.1) (2026-12-04)
 
 

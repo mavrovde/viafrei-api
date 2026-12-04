@@ -135,7 +135,26 @@ const roadFreshCadences = 3.0
 
 // Catalogue reads one page of q.Kind's records of the families at now
 // (features.Pages).
+//
+// With WithKeeper, the exits are answered from the kept read of the families
+// while it holds one of now's Berlin day (keptExits, #357: the statement
+// took 3.4 s cold against the request deadline).
 func (s *Store) Catalogue(ctx context.Context, q catalogue.Query, families []string, now time.Time) (catalogue.Page, error) {
+	if q.Kind == catalogue.Exits {
+		read := func(ctx context.Context, now time.Time) ([]catalogue.ExitRow, error) {
+			return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]catalogue.ExitRow, error) {
+				return catalogueExitRows(ctx, tx, families, now)
+			})
+		}
+		if rows, at, ok := s.keptExits(ctx, families, now, read); ok {
+			return catalogueExitsPage(rows, q, at), nil
+		}
+		rows, err := read(ctx, now)
+		if err != nil {
+			return catalogue.Page{}, err
+		}
+		return catalogueExitsPage(rows, q, now), nil
+	}
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (catalogue.Page, error) {
 		switch q.Kind {
 		case catalogue.Stations:
@@ -148,8 +167,6 @@ func (s *Store) Catalogue(ctx context.Context, q catalogue.Query, families []str
 			return catalogueRoadsPage(ctx, tx, q, families, now)
 		case catalogue.States:
 			return catalogueStatesPage(ctx, tx, q, families)
-		case catalogue.Exits:
-			return catalogueExitsPage(ctx, tx, q, families, now)
 		}
 		return catalogue.Page{}, catalogue.ErrUnknownKind
 	})

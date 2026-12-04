@@ -142,9 +142,8 @@ select j.road, j.no, j.name, max(r.since) as since,
 having (x.canon is null and count(r.family) > 0) or x.canon = j.road || '|' || j.lcd
  order by j.road, j.lcd`, "text[]", "timestamptz")
 
-// catalogueExitsPage is one page of the listed exit pages; the location-code
-// list is credited when any is listed.
-func catalogueExitsPage(ctx context.Context, tx pgx.Tx, q catalogue.Query, families []string, now time.Time) (catalogue.Page, error) {
+// catalogueExitRows reads the exit catalogue's rows of the families at now.
+func catalogueExitRows(ctx context.Context, tx pgx.Tx, families []string, now time.Time) ([]catalogue.ExitRow, error) {
 	var (
 		rows []catalogue.ExitRow
 		r    catalogue.ExitRow
@@ -154,15 +153,21 @@ func catalogueExitsPage(ctx context.Context, tx pgx.Tx, q catalogue.Query, famil
 		rows = append(rows, r)
 		return nil
 	}); err != nil {
-		return catalogue.Page{}, err
+		return nil, err
 	}
+	return rows, nil
+}
+
+// catalogueExitsPage is one page of the listed exit pages of rows read at
+// at; the location-code list is credited when any is listed.
+func catalogueExitsPage(rows []catalogue.ExitRow, q catalogue.Query, at time.Time) catalogue.Page {
 	all, fams := catalogue.ExitEntries(rows)
-	p := catalogue.Page{Total: len(all), Items: all[min(q.Offset, len(all)):min(q.Offset+q.Limit, len(all))], ChangesAt: catalogue.ExitsChangeAt(now)}
+	p := catalogue.Page{Total: len(all), Items: all[min(q.Offset, len(all)):min(q.Offset+q.Limit, len(all))], ChangesAt: catalogue.ExitsChangeAt(at)}
 	for _, e := range p.Items {
 		p.Families = append(p.Families, fams[e.Slug]...)
 	}
 	if len(p.Items) > 0 {
 		p.Families = append(p.Families, catalogue.ExitRegisterFamily)
 	}
-	return paged(p, q), nil
+	return paged(p, q)
 }

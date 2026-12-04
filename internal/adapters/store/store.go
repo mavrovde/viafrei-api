@@ -27,6 +27,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/breaker"
 	"github.com/mavrovde/viafrei-api/internal/dbcontract"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
 	"github.com/mavrovde/viafrei-api/internal/domain/national"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 	"github.com/mavrovde/viafrei-api/internal/invariant"
@@ -67,10 +68,12 @@ type Store struct {
 	// the affected stations off the request path (#365, WithKeeper).
 	nationalKept *kept[keptValue[[]national.Row]]
 	affectedKept *kept[keptValue[transit.AffectedBoard]]
-	refs         references
-	facts        schemaFacts
-	regKept      registerKept
-	cells        officialCells
+	// exitsKept keeps the exit catalogue's rows off the request path (#357).
+	exitsKept *kept[keptValue[[]catalogue.ExitRow]]
+	refs      references
+	facts     schemaFacts
+	regKept   registerKept
+	cells     officialCells
 	// jamHist keeps the oldest hour of the jam history (jamHistoryTTL).
 	jamHist jamHistory
 	// jamPlaces keeps the Land of each jam of the day (LandJamHours).

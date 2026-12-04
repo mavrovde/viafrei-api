@@ -94,11 +94,13 @@ and merge release pull requests.
    the downloaded assets, and smoke-tests `/healthz` of the published image.
    It then closes the milestone whose title starts with `X.Y.Z` if no issue in
    it is open, or lists the open issues in the job summary.
-7. The `pages` job builds the documentation site from the tag
+7. The `docs` job builds the documentation site from the tag
    (`scripts/docs-build.sh`: the guide from `README.md` and the guide pages
    under `docs/`, the endpoints page generated from `api/openapi.json` with its
    recorded examples, the changelog, the OpenAPI reference rendered from
-   `api/openapi.json`, and the document itself) and deploys it to GitHub Pages,
+   `api/openapi.json`, and the document itself) and uploads it as the
+   artifact `github-pages-<attempt>`; the `pages` job waits until the run
+   lists that artifact, deploys it to GitHub Pages,
    <https://mavrovde.github.io/viafrei-api/>, then reads the published
    `index.html`, `reference.html` and `openapi.json` back and fails unless
    they serve that version. Only the newest release publishes; a backported
@@ -141,6 +143,14 @@ Nothing is built or published: `publish` needs the `snyk` job.
 A re-run of `release.yml` is accepted only while the release page is still a
 draft and `:X.Y.Z` does not exist. Once the image was pushed, the run is
 refused by design; release the next patch instead.
+
+A failed `pages` job is re-run with "Re-run failed jobs" on the same run; it
+deploys the artifact its `docs` job uploaded. A run whose `release.yml`
+still builds and deploys in one `pages` job (2.5.1 and earlier) uploads every
+attempt's site as `github-pages`, so a re-run there finds
+two and fails: delete the run's `github-pages` artifacts first
+(`gh api -X DELETE repos/mavrovde/viafrei-api/actions/artifacts/<id>`), then
+re-run the failed jobs.
 
 **1.0.0 and 1.0.1 were never published.** The 1.0.0 run stopped at the
 inventory check, before anything was built. The 1.0.1 run built, signed and

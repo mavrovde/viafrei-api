@@ -971,9 +971,9 @@ limit $11 offset $14`,
     and (e.road_class = any($11) or ($12 and not e.road_class = any($13)))`)
 	situationsInStateList = opaqueNamed("api_state_situations", `
 with answering as (
-  select `+eventRow+`
+  select `+strings.Replace(eventRow, "e.event_kind,", stateKind+" event_kind,", 1)+`
   from `+trafficEventsOf("$8", "$2::timestamptz")+` e
-  where `+situationFilter(13)+` and `+stateLongEnough+` and `+stateOldEnough+` and `+stateStarting+`
+  where `+stateFilter+` and `+stateLongEnough+` and `+stateOldEnough+` and `+stateStarting+`
     and ($8 = 'de' or e.state_code = $8)
     and (e.road_class = any($9) or ($10 and not e.road_class = any($11))))
 select `+situationColumns+`, null::float8, null::int,
@@ -983,15 +983,26 @@ select `+situationColumns+`, null::float8, null::int,
        (select coalesce(jsonb_object_agg(k.road, k.n), '{}') from (
           select `+fmt.Sprintf(canonicalRef, "e.road_ref")+` road, count(*)::int n
           from `+trafficEventsOnRoads(listedRoads, "$2::timestamptz")+` e
-          where $8 <> 'de' and `+situationFilter(13)+` and `+stateLongEnough+` and `+stateOldEnough+` and `+stateStarting+`
+          where $8 <> 'de' and `+stateFilter+` and `+stateLongEnough+` and `+stateOldEnough+` and `+stateStarting+`
             and e.road_ref is not null and `+fmt.Sprintf(canonicalRef, "e.road_ref")+` = any(`+listedRoads+`)
             and (e.road_class = any($9) or ($10 and not e.road_class = any($11)))
           group by 1) k)
 from answering e
 order by coalesce(array_position($6::text[], e.severity), 0) desc, e.road_ref, e.event_id
 limit $12 offset $15`,
-		"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "text", "text[]", "bool", "text[]", "int8", "timestamptz", "timestamptz", "int8", "int4", "int4", "bool")
+		"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "text", "text[]", "bool", "text[]", "int8", "timestamptz", "timestamptz", "int8", "int4", "int4", "bool", "text[]")
 )
+
+// stateKind is the kind of a situation in a Land's list: with starting
+// ($18), a row of a planning family ($19) is a works whatever its record
+// type, as the platform's week of a Land lists every plan of the motorway
+// planning feeds (a plan typed as lane management among them) as a works
+// (viafrei-api#382); otherwise its own kind.
+const stateKind = `case when $18::bool and e.source_ref = any($19::text[]) then 'roadworks' else e.event_kind end`
+
+// stateFilter is situationFilter(13) with its kinds judged on stateKind.
+var stateFilter = strings.Replace(situationFilter(13), "(e.event_kind = any($3) or ($4 and not e.event_kind = any($5)))",
+	"("+stateKind+" = any($3) or ($4 and not "+stateKind+" = any($5)))", 1)
 
 // stateLongEnough is the Land list's duration filter ($16 hours, 0 for
 // none): a stated end still to come at $2, before the open-ended sentinel
@@ -1151,7 +1162,7 @@ func stateListArgs(q roads.AreaQuery, fams roads.Families, now time.Time) []any 
 	args := append(filterArgs(q.Filter, fams.Roads, now), q.State,
 		codes(classes), other, codes(roads.Classes[:len(roads.Classes)-1]), q.Limit+1)
 	start, end := q.Window(now)
-	return append(args, start, end, q.Offset, int(q.MinDuration/time.Hour), int(q.MinAge/time.Hour), q.Starting)
+	return append(args, start, end, q.Offset, int(q.MinDuration/time.Hour), int(q.MinAge/time.Hour), q.Starting, fams.Planned)
 }
 
 // stateScope is the scope of a Land's read at now: everything it reads

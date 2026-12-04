@@ -124,3 +124,58 @@ func TestALandsElsewhereCountsKeepOnlyTheWorksStarting(t *testing.T) {
 		t.Errorf("the seed proves nothing: starting changed the elsewhere counts %t, the list %t", differs, !maps.Equal(all, allAhead))
 	}
 }
+
+// TestALandListsAPlanningFamilysRowsStartingAsWorks (viafrei-api#382): with
+// starting, a Land's list of works keeps a row of a planning family whose
+// next window opens in 3 days, shown from that window's start, whatever its
+// record type (a plan typed as lane management is listed as a works); a
+// works in force now is not kept. Not told the planning families, the lane
+// management row is no works.
+func TestALandListsAPlanningFamilysRowsStartingAsWorks(t *testing.T) {
+	st, _ := private(t, `insert into vf_seed.traffic_event (event_id, event_kind, road_ref, road_class, location, valid_from, valid_to, source_ref,
+    origin_key, published_at, recorded_at, changed_at)
+  select v.id, v.k, 'A 1', 'motorway', e.location, now() + v.f::interval, now() + interval '20 days',
+    e.source_ref, substr(v.id, 11), now() - interval '1 minute', now() - interval '1 minute', now() - interval '1 minute'
+  from vf_seed.traffic_event e,
+    (values ('`+fixtures.PlantedEvent("ev-pl-lane")+`', 'restriction', '-1 day'),
+            ('`+fixtures.PlantedEvent("ev-pl-works")+`', 'roadworks', '-1 day'),
+            ('`+fixtures.PlantedEvent("ev-pl-now")+`', 'roadworks', '-2 hours')) v(id, k, f)
+  where e.event_id = '`+fixtures.PlantedEvent("ev-u-kind")+`'`,
+		`update public.road_events set event_type = 'roadOrCarriagewayOrLaneManagement' where publication_id = 'ev-pl-lane'`,
+		`update public.road_events set valid_windows = tstzmultirange(tstzrange(now() - interval '1 day', now() - interval '20 hours'),
+    tstzrange(date_trunc('minute', now()) + interval '3 days', date_trunc('minute', now()) + interval '3 days 6 hours'))
+  where publication_id in ('ev-pl-lane', 'ev-pl-works')`)
+	roadsFams := families(t, st, "roads")
+	read := func(planned []string) map[string]roads.Situation {
+		now := time.Now()
+		p, err := st.SituationsNear(bounded(t), roads.AreaQuery{State: "de", Classes: []roads.Class{roads.ClassMotorway},
+			Filter: roads.Filter{Kinds: []roads.Kind{roads.KindRoadworks}, MinSeverity: roads.SeverityInfo, From: now, Until: now.Add(7 * 24 * time.Hour), Ahead: true},
+			Limit:  10000, Starting: true}, roads.Families{Roads: roadsFams, Planned: planned}, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := map[string]roads.Situation{}
+		for _, s := range p.Items {
+			if i := strings.Index(s.ID, "ev-pl-"); i >= 0 {
+				out[s.ID[i:]] = s
+			}
+		}
+		return out
+	}
+	got := read(roadsFams)
+	if len(got) != 2 {
+		t.Fatalf("with the planning families starting keeps %v, want the lane management plan and the works", slices.Sorted(maps.Keys(got)))
+	}
+	opens := time.Now().Truncate(time.Minute).Add(3 * 24 * time.Hour)
+	for id, s := range got {
+		if s.Kind != roads.KindRoadworks {
+			t.Errorf("%s is listed as %s, want a works", id, s.Kind)
+		}
+		if d := s.From.Sub(opens); d < -time.Minute || d > time.Minute {
+			t.Errorf("%s is shown from %v, want its next window's start %v", id, s.From, opens)
+		}
+	}
+	if got := read(nil); len(got) != 1 || got["ev-pl-works"].ID == "" {
+		t.Errorf("without the planning families starting keeps %v, want the works alone", slices.Sorted(maps.Keys(got)))
+	}
+}

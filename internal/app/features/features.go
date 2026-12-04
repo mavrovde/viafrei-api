@@ -142,6 +142,32 @@ func (p PlannedWorks) OnRoad(c roads.Class) []string {
 	return p.Motorway
 }
 
+// InLand are the families of planned works read in a Land over a window
+// ahead: the Land's own and, for each road class asked, that class's
+// (OnRoad), every class's when none is asked, as the platform's week of a
+// Land lists the motorway planning feeds' plans in it (viafrei-api#382).
+func (p PlannedWorks) InLand(classes []roads.Class) []string {
+	if len(classes) == 0 {
+		classes = []roads.Class{roads.ClassMotorway, roads.ClassFederal, roads.ClassState}
+	}
+	out := slices.Clone(p.Land)
+	for _, c := range classes {
+		for _, f := range p.OnRoad(c) {
+			if !slices.Contains(out, f) {
+				out = append(out, f)
+			}
+		}
+	}
+	return out
+}
+
+// Planning are the road classes' families of planned works (Motorway,
+// Federal, State): a row of theirs is a plan, so a Land's list of what
+// starts reads it as works whatever its record type (viafrei-api#382).
+func (p PlannedWorks) Planning() []string {
+	return slices.Concat(p.Motorway, p.Federal, p.State)
+}
+
 // Settings are the tunables of the use cases.
 type Settings struct {
 	// Language is the language of the texts of every answer.

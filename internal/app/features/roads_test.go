@@ -371,16 +371,59 @@ func TestAWindowAheadReadsThePlannedWorksOfTheRoadsClass(t *testing.T) {
 			t.Errorf("%s over a window ahead read %+v, credits %v, lists %d: %v", c.road, f.gotFams, names(got.Families), len(got.Items), err)
 		}
 	}
-	// A place reads the place's families, a Land the Land's: a Land's list
-	// reads no city roadworks.
+	// A place reads the place's families, a Land the Land's and those of
+	// each road class asked, every class's when none is (viafrei-api#382):
+	// a Land's list reads no city roadworks.
+	ahead := roads.Filter{Ahead: true}
 	for _, c := range []struct {
 		q    roads.AreaQuery
 		want []string
-	}{{roads.AreaQuery{RadiusM: 900, Filter: roads.Filter{Ahead: true}}, []string{"r2"}}, {roads.AreaQuery{State: "02", Filter: roads.Filter{Ahead: true}}, []string{"r1"}}} {
+	}{
+		{roads.AreaQuery{RadiusM: 900, Filter: ahead}, []string{"r2"}},
+		{roads.AreaQuery{State: "02", Filter: ahead}, []string{"r1", "r2"}},
+		{roads.AreaQuery{State: "02", Filter: ahead, Classes: []roads.Class{roads.ClassMotorway}}, []string{"r1", "r2"}},
+		{roads.AreaQuery{State: "02", Filter: ahead, Classes: []roads.Class{roads.ClassFederal}}, []string{"r1"}},
+	} {
 		f := &roadFake{}
 		if _, err := roadService(f).RoadConditions(context.Background(), k, c.q); err != nil || !slices.Equal(f.gotFams.Roads, c.want) {
 			t.Errorf("%+v over a window ahead read %+v: %v", c.q, f.gotFams, err)
 		}
+		// A Land's list is told the planning families, whose rows count as
+		// works when it lists what starts; a place's is not.
+		if want := c.q.State != ""; (len(f.gotFams.Planned) > 0) != want ||
+			(want && !slices.Equal(f.gotFams.Planned, []string{"r2", "r9", "r1", "r9", "r1", "r2"})) {
+			t.Errorf("%+v: planning families %v", c.q, f.gotFams.Planned)
+		}
+	}
+}
+
+// TestALandWindowReadsTheMotorwayPlanningFamilies (viafrei-api#382): a Land
+// asked over a window ahead reads the Land's families and the planning
+// families of each road class asked, so its motorway works starting this
+// week come from the motorway planning feeds; a federal question reads the
+// federal set and no motorway family. The regression read the Land's
+// families alone and listed no motorway works.
+func TestALandWindowReadsTheMotorwayPlanningFamilies(t *testing.T) {
+	req.Covers(t, "FR-ROAD-003")
+	land := []string{"roadworks_ald_sn", "roadworks_nrw_lvz", "detours_nrw"}
+	motorway := []string{"roadworks_bast", "ald_14d", "roadworks_akd"}
+	federal := []string{"roadworks_ald_sn", "roadworks_he"}
+	p := features.PlannedWorks{Motorway: motorway, Federal: federal, State: []string{"roadworks_mv"}, Land: land}
+	got := p.InLand([]roads.Class{roads.ClassMotorway})
+	for _, f := range append(slices.Clone(land), motorway...) {
+		if !slices.Contains(got, f) {
+			t.Errorf("a motorway Land window reads %v, without %s", got, f)
+		}
+	}
+	got = p.InLand([]roads.Class{roads.ClassFederal})
+	if want := []string{"roadworks_ald_sn", "roadworks_nrw_lvz", "detours_nrw", "roadworks_he"}; !slices.Equal(got, want) {
+		t.Errorf("a federal Land window reads %v, want %v", got, want)
+	}
+	if got = p.InLand(nil); !slices.Equal(got, []string{"roadworks_ald_sn", "roadworks_nrw_lvz", "detours_nrw", "roadworks_bast", "ald_14d", "roadworks_akd", "roadworks_he", "roadworks_mv"}) {
+		t.Errorf("a Land window of every class reads %v", got)
+	}
+	if got := p.Planning(); !slices.Equal(got, []string{"roadworks_bast", "ald_14d", "roadworks_akd", "roadworks_ald_sn", "roadworks_he", "roadworks_mv"}) {
+		t.Errorf("planning families %v", got)
 	}
 }
 

@@ -100,19 +100,28 @@ from (values (52.52::float8, 13.405::float8), (74.5, -19.5), (74.7, -19.7), (47.
 	},
 	"api_ops_relation_sizes": casesOf(`select array['public.stops', 'pg_catalog.pg_class', 'public.none']::text[] union all select '{}'::text[]`),
 	// The road's parking scope over the road list's own arguments, the
-	// gated families ($11) in the limit's place. Each (road, line) row runs
-	// every variant, the clocks taken in turn rather than multiplied with
-	// them: a row's ordinal plus a variant's picks the clock, so each
-	// variant runs under each clock over the rows (one clock on one row,
-	// the other on the next), both clocks run under both plans, and the leaf
-	// stays inside TST-012's bound. The ordinals follow an explicit order.
+	// gated families ($11) in the limit's place. The (road, line) rows are
+	// one per branch of the road's where, not every road of the fixture: a
+	// road that holds sites (the one holding the most, so the variants find
+	// rows) and one that holds none (A0), each with the road's line (the
+	// corridor's branch) and without it. Every road the fixture holds takes
+	// the same branch, so more of them prove nothing more, and each one cost
+	// its six variants under both audiences a custom plan each (~10 ms of
+	// planning against ~1 ms of execution on the fixture): the leaf grew
+	// with the fixture's roads to TST-012's bound (60 cases, 2.01 s on CI).
+	// Each row runs every variant, the clocks taken in turn rather than
+	// multiplied with them: a row's ordinal plus a variant's picks the
+	// clock, so each variant runs under each clock over the rows (one clock
+	// on one row, the other on the next) and both clocks run under both
+	// plans. The ordinals follow an explicit order.
 	"api_parking_road_scope": casesOf(`with fam as (select array_agg(distinct f) f from (select source_feed f from public.parking_facilities union select source_feed from public.parking_facilities_bysa
        union select source_feed from public.parking_facilities_odbl union select source_feed from public.parking_facilities_sid) x),
 occ as (select array_agg(distinct f) f from (select source_feed f from public.parking_occupancy union select source_feed from public.parking_occupancy_odbl
        union select source_feed from public.parking_occupancy_sid) x),
 am as (select coalesce((select facilities[1:1] from public.parking_facilities where cardinality(facilities) > 0 limit 1), '{x}') a),
 pt as (select r.road, l.line, row_number() over (order by r.road, l.line nulls last) rn
-         from (select distinct road from public.parking_facilities where road is not null union select 'A0') r(road),
+         from (select road from (select road from public.parking_facilities where road is not null group by road order by count(*) desc, road limit 1) x
+               union select 'A0') r(road),
               (select encode(st_asewkb(st_makeline(st_pointonsurface(geom::geometry) order by id)), 'hex') line from public.parking_facilities where geom is not null union all select null) l),
 t as (select row_number() over (order by t) - 1 i, count(*) over () n, t from (select now() t union select max(observed_at) - interval '1 second' from public.parking_occupancy) x)
 select 0::float8, 0::float8, fam.f, v.occ, 0::float8, v.free, t.t, v.k, v.am, pt.road, v.g, pt.line

@@ -154,10 +154,10 @@ func placeRows(h string) string {
                      when 'district' then 'district' when 'admin' then 'state'
                      when 'station' then 'station_area' when 'stop' then 'station_area' when 'island' then 'locality'
                      when 'motorway' then 'motorway' when 'junction' then 'junction' else 'other' end kind,
-         st_pointonsurface(g.geom::geometry)::geometry(Point,4326) location, coalesce(g.admin_code, g.part_of) region_key, false stop,
-         g.source_id source_ref, case when g.part_type is not null then greatest(h.rank, 1) else h.rank end rank,
-         case when g.part_type is not null then -1 else coalesce(g.rank, 0) end prominence, g.admin_code official_key, g.name_en,
-         case when g.part_type is not null then g.part_of end part_of, g.population,
+         st_pointonsurface(g.geom::geometry)::geometry(Point,4326) location, coalesce(g.admin_code, case when g.kind = 'city' then g.part_of end) region_key, false stop,
+         g.source_id source_ref, case when g.kind = 'city' and g.part_type is not null then greatest(h.rank, 1) else h.rank end rank,
+         case when g.kind = 'city' and g.part_type is not null then -1 else coalesce(g.rank, 0) end prominence, g.admin_code official_key, g.name_en,
+         case when g.kind = 'city' and g.part_type is not null then g.part_of end part_of, g.population,
          case when ` + liveDistrict + ` and g.external_id ~ '^[1-9][0-9]{0,8}$' then g.external_id::int end geoname_id
   from ` + h + ` h
   join gazetteer_places g on g.id = h.id`

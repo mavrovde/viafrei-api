@@ -147,15 +147,30 @@ func RoadIndexable(active bool, ended *time.Time, floor time.Time) bool {
 // listed, in days.
 const RoadRecentDays = 7
 
-// berlin is the zone the exit rule's days are counted in.
-var berlin, _ = time.LoadLocation("Europe/Berlin")
+// ExitListWindow is how long a closure or roadworks site seen at a junction
+// keeps its exit page listed: the site's EXIT_LIST_HOURS, the window in
+// which its sitemap lists an exit judged indexable at any step.
+const ExitListWindow = 2 * time.Hour
 
-// ExitsChangeAt is when the exit list read at at changes with the clock
-// alone: the next midnight in Berlin, when yesterday's rows leave the rule
-// (it lists the junctions of today and yesterday).
-func ExitsChangeAt(at time.Time) time.Time {
-	d := at.In(berlin)
-	return time.Date(d.Year(), d.Month(), d.Day()+1, 0, 0, 0, 0, berlin)
+// ExitsAt are the rows still listed at now, of rows read at or before it:
+// a row whose Until is not after now has left the list with the clock
+// alone; and when the list changes next with the clock alone, the earliest
+// Until of the rows kept (zero when none leaves by the clock).
+func ExitsAt(rows []ExitRow, now time.Time) ([]ExitRow, time.Time) {
+	var (
+		out     []ExitRow
+		changes time.Time
+	)
+	for _, r := range rows {
+		if r.Until != nil && !r.Until.After(now) {
+			continue
+		}
+		out = append(out, r)
+		if r.Until != nil && (changes.IsZero() || r.Until.Before(changes)) {
+			changes = *r.Until
+		}
+	}
+	return out, changes
 }
 
 // RoadLeavesAt is when a road page listed only by a situation that ended at
@@ -172,11 +187,15 @@ const ExitRegisterFamily = "bast_lcl"
 // ExitRow is one motorway junction the exit rule lists: its motorway (A1),
 // its number and name as the location-code list gives them, the newest
 // start of a begun closure or roadworks site placed at it (nil when none
-// states one), and the families of the rows that listed it.
+// states one), the families of the rows that listed it, and when it leaves
+// the list with the clock alone: ExitListWindow after the newest sweep that
+// saw a site there (nil when a facility or a crossing's lowest point holds
+// it, which no clock ends).
 type ExitRow struct {
 	Road, No, Name string
 	Since          *time.Time
 	Families       []string
+	Until          *time.Time
 }
 
 // ExitEntries are the exit pages of rows, each once (two junctions of one

@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -23,13 +24,13 @@ import (
 //     under the motorway or within 1 500 m of one of its location points,
 //     whose nearest named junction of that motorway (within 15 km) it is
 //     (a city's park and ride or car park counts as a rest area does); or
-//   - its LAST-SEEN DAY is today or yesterday (Europe/Berlin, at $2): a day
-//     sees a junction when that day's closing reading of the motorway (the
-//     newest sweep of each of the road operator's closure and roadworks
-//     lists that day, today's newest so far) holds a closure or roadworks
-//     site there that has begun (not announced as future, its stated start
-//     not after the sweep), placed at the named junction nearest its point
-//     within 15 km.
+//   - a sweep within ExitListWindow before $2 (the site's EXIT_LIST_HOURS:
+//     its sitemap lists an exit judged indexable at any step of the last
+//     two hours) holds one of the road operator's closures or roadworks
+//     sites there that has begun (not announced as future, its stated
+//     start not after the sweep), placed at the named junction nearest its
+//     point within 15 km. Each site (road and id) is placed once, at its
+//     newest such sweep in the window.
 //
 // A motorway crossing or fork joining two or more motorways (their class 1
 // crossing and fork points paired by the same non-empty name within 3 km,
@@ -39,12 +40,14 @@ import (
 // code on a tie), with or without a reason there, and never at its other
 // points, whatever they hold.
 //
-// A jam is never a reason: it comes and goes within minutes. The last-seen
-// day replaces a held memory: a page listed for a reason seen in yesterday's
-// closing reading stays listed through today, whatever the reason does now,
-// so a sitemap cached for hours never lists a page that has turned noindex.
-// Each row carries the newest stated start of its begun sites and the
-// families of the rows that listed it. $1 the permitted families, $2 now.
+// A jam is never a reason: it comes and goes within minutes. The window
+// replaces the site's held memory of its walk's verdicts: a page listed for
+// a site seen in it stays listed for the window after the newest sweep that
+// saw it, whatever the site does since. Each row carries the newest stated
+// start of its begun sites, the families of the rows that listed it, and
+// when the clock alone takes it off (until: the window after its newest
+// sweep; null when a facility or a crossing's lowest point holds it). $1 the
+// permitted families, $2 now.
 //
 // The facility's licence follows the data steward's ruling of 2026-12-02:
 // the open parking families are not share-alike, and the attribution ids
@@ -57,6 +60,9 @@ import (
 // (viafrei-api#357: the per-facility checks took the read to its storage cut
 // on a cold cache).
 //
+// exitListWindow is catalogue.ExitListWindow as an SQL interval.
+var exitListWindow = strconv.Itoa(int(catalogue.ExitListWindow/time.Second)) + " seconds"
+
 //nolint:misspell // materialized is the SQL keyword
 var catalogueExits = named("api_catalogue_exits", `
 with recursive j as materialized (
@@ -64,27 +70,22 @@ with recursive j as materialized (
     from tmc_locations t
    where t.cid = 58 and t.tabcd = 1 and t.tcd = 1 and t.road_number ~ '^A[1-9][0-9]{0,2}$' and coalesce(btrim(t.name), '') <> ''
      and 'bast_lcl' = any((`+ruledFamilies("$1::text[]")+`)::text[])),
-d as (
-  select k.n, (date_trunc('day', $2::timestamptz at time zone 'Europe/Berlin') - make_interval(days => k.n)) at time zone 'Europe/Berlin' as lo,
-         least($2::timestamptz, (date_trunc('day', $2::timestamptz at time zone 'Europe/Berlin') - make_interval(days => k.n - 1)) at time zone 'Europe/Berlin') as hi
-    from (values (0), (1)) k(n)),
-s as materialized (
-  select r.road, k.kind,
-         (select max(e.observed_at) from autobahn_events e
-           where e.road = r.road and e.kind = k.kind and e.observed_at >= d.lo and e.observed_at < d.hi) as t
-    from (select distinct j.road from j) r
-   cross join (values ('closure'), ('roadworks')) k(kind)
-   cross join d),
+w as materialized (
+  select distinct on (e.road collate "C", e.ext_id collate "C") e.road, e.geom, e.source as family, e.observed_at as seen,
+         case when e.derived_starts_at <= e.observed_at then e.derived_starts_at end as since
+    from autobahn_events e
+   where e.observed_at > $2::timestamptz - interval '`+exitListWindow+`' and e.observed_at <= $2::timestamptz
+     and e.kind in ('closure', 'roadworks') and e.road in (select j.road from j)
+     and e.source = any((`+ruledFamilies("$1::text[]")+`)::text[]) and e.geom is not null
+     and not coalesce(e.derived_future, false) and coalesce(e.derived_starts_at <= e.observed_at, true)
+   order by e.road collate "C", e.ext_id collate "C", e.observed_at desc),
 live as materialized (
-  select distinct e.road, x.lcd, e.source as family, case when e.derived_starts_at <= e.observed_at then e.derived_starts_at end as since
-    from s
-    join autobahn_events e on e.road = s.road and e.kind = s.kind and e.observed_at = s.t
+  select w.road, x.lcd, w.family, w.since, w.seen
+    from w
    cross join lateral (select t.lcd from tmc_locations t
                         where t.tcd = 1 and t.road_number ~ '^A[1-9][0-9]{0,2}$' and t.cid = 58 and t.tabcd = 1
-                          and t.road_number = e.road and coalesce(btrim(t.name), '') <> '' and st_dwithin(t.geom, e.geom, 15000)
-                        order by t.geom <-> e.geom limit 1) x
-   where e.source = any((`+ruledFamilies("$1::text[]")+`)::text[]) and e.geom is not null
-     and not coalesce(e.derived_future, false) and coalesce(e.derived_starts_at <= e.observed_at, true)),
+                          and t.road_number = w.road and coalesce(btrim(t.name), '') <> '' and st_dwithin(t.geom, w.geom, 15000)
+                        order by t.geom <-> w.geom limit 1) x),
 fp as materialized (
   select array(select x.f from unnest((`+ruledFamilies("$1::text[]")+`)::text[]) x(f)
                 where exists (select 1 from contract_sources k left join source_register g on g.source_id = k.register_id
@@ -111,9 +112,9 @@ fac as materialized (
      and coalesce(f.name, '') !~* '(fahrrad|\mrad(park|station|garage|abstell)|\mbike|\mvelo\M|jelbi|sharing)'
      and not coalesce(f.attribution_id = any(fp.barred), false)),
 r as (
-  select l.road, l.lcd, l.family, l.since from live l
+  select l.road, l.lcd, l.family, l.since, l.seen from live l
   union all
-  select f.road, f.lcd, f.family, null::timestamptz from fac f),
+  select f.road, f.lcd, f.family, null::timestamptz, null::timestamptz from fac f),
 ixp as materialized (
   select t.road_number || '|' || t.lcd as k, t.road_number as road, t.lcd, t.name as lcl_name, coalesce(btrim(t.name), '') <> '' as named, t.geom
     from tmc_locations t
@@ -134,7 +135,8 @@ ixc as materialized (
     join ixp p on p.k = x.b and p.named
    group by x.a)
 select j.road, j.no, j.name, max(r.since) as since,
-       coalesce(array_agg(distinct r.family order by r.family) filter (where r.family is not null), '{}') as families
+       coalesce(array_agg(distinct r.family order by r.family) filter (where r.family is not null), '{}') as families,
+       case when x.canon is null and bool_and(r.seen is not null) then max(r.seen) + interval '`+exitListWindow+`' end as until
   from j
   left join r on r.road = j.road and r.lcd = j.lcd
   left join ixc x on x.k = j.road || '|' || j.lcd and x.roads >= 2
@@ -149,7 +151,7 @@ func catalogueExitRows(ctx context.Context, tx pgx.Tx, families []string, now ti
 		r    catalogue.ExitRow
 	)
 	res, _ := run(ctx, tx, catalogueExits, families, now)
-	if _, err := pgx.ForEachRow(res, []any{&r.Road, &r.No, &r.Name, &r.Since, &r.Families}, func() error {
+	if _, err := pgx.ForEachRow(res, []any{&r.Road, &r.No, &r.Name, &r.Since, &r.Families, &r.Until}, func() error {
 		rows = append(rows, r)
 		return nil
 	}); err != nil {
@@ -160,9 +162,10 @@ func catalogueExitRows(ctx context.Context, tx pgx.Tx, families []string, now ti
 
 // catalogueExitsPage is one page of the listed exit pages of rows read at
 // at; the location-code list is credited when any is listed.
-func catalogueExitsPage(rows []catalogue.ExitRow, q catalogue.Query, at time.Time) catalogue.Page {
-	all, fams := catalogue.ExitEntries(rows)
-	p := catalogue.Page{Total: len(all), Items: all[min(q.Offset, len(all)):min(q.Offset+q.Limit, len(all))], ChangesAt: catalogue.ExitsChangeAt(at)}
+func catalogueExitsPage(rows []catalogue.ExitRow, q catalogue.Query, now time.Time) catalogue.Page {
+	listed, changes := catalogue.ExitsAt(rows, now)
+	all, fams := catalogue.ExitEntries(listed)
+	p := catalogue.Page{Total: len(all), Items: all[min(q.Offset, len(all)):min(q.Offset+q.Limit, len(all))], ChangesAt: changes}
 	for _, e := range p.Items {
 		p.Families = append(p.Families, fams[e.Slug]...)
 	}

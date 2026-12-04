@@ -132,18 +132,26 @@ func TestRoadIndexableOnBothSides(t *testing.T) {
 	}
 }
 
-// TestExitsChangeAtTheNextBerlinMidnight: the exit list changes at the next
-// midnight in Berlin, on a day of 23 hours as on any other.
-func TestExitsChangeAtTheNextBerlinMidnight(t *testing.T) {
-	berlin, _ := time.LoadLocation("Europe/Berlin")
-	for _, tc := range []struct{ at, want time.Time }{
-		{time.Date(2026, 3, 30, 0, 0, 0, 0, time.UTC), time.Date(2026, 3, 31, 0, 0, 0, 0, berlin)},
-		{time.Date(2026, 3, 29, 22, 30, 0, 0, time.UTC), time.Date(2026, 3, 31, 0, 0, 0, 0, berlin)},
-		{time.Date(2026, 3, 28, 22, 59, 0, 0, time.UTC), time.Date(2026, 3, 29, 0, 0, 0, 0, berlin)},
-	} {
-		if got := catalogue.ExitsChangeAt(tc.at); !got.Equal(tc.want) {
-			t.Errorf("ExitsChangeAt(%v) = %v, want %v", tc.at, got, tc.want)
-		}
+// TestExitsLeaveAtTheirUntil: a row is listed while its Until is after now
+// and not from then on; a row without one is never taken off by the clock;
+// the list changes next at the earliest Until kept, and never by the clock
+// when no row kept has one.
+func TestExitsLeaveAtTheirUntil(t *testing.T) {
+	now := time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)
+	soon, later := now.Add(time.Minute), now.Add(time.Hour)
+	rows := []catalogue.ExitRow{{Road: "A1", Until: &later}, {Road: "A2", Until: &now}, {Road: "A3"}, {Road: "A4", Until: &soon}}
+	got, changes := catalogue.ExitsAt(rows, now)
+	if len(got) != 3 || got[0].Road != "A1" || got[1].Road != "A3" || got[2].Road != "A4" || !changes.Equal(soon) {
+		t.Fatalf("at now: %+v, changes %v", got, changes)
+	}
+	if got, changes := catalogue.ExitsAt(rows, soon); len(got) != 2 || !changes.Equal(later) {
+		t.Fatalf("at soon: %+v, changes %v", got, changes)
+	}
+	if got, changes := catalogue.ExitsAt(rows[2:3], now); len(got) != 1 || !changes.IsZero() {
+		t.Fatalf("a facility's row: %+v, changes %v", got, changes)
+	}
+	if catalogue.ExitListWindow != 2*time.Hour {
+		t.Fatalf("the window %v is not the site's EXIT_LIST_HOURS", catalogue.ExitListWindow)
 	}
 }
 

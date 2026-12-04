@@ -388,11 +388,12 @@ func TestAWindowAheadReadsThePlannedWorksOfTheRoadsClass(t *testing.T) {
 		if _, err := roadService(f).RoadConditions(context.Background(), k, c.q); err != nil || !slices.Equal(f.gotFams.Roads, c.want) {
 			t.Errorf("%+v over a window ahead read %+v: %v", c.q, f.gotFams, err)
 		}
-		// A Land's list is told the planning families, whose rows count as
-		// works when it lists what starts; a place's is not.
-		if want := c.q.State != ""; (len(f.gotFams.Planned) > 0) != want ||
-			(want && !slices.Equal(f.gotFams.Planned, []string{"r2", "r9", "r1", "r9", "r1", "r2"})) {
-			t.Errorf("%+v: planning families %v", c.q, f.gotFams.Planned)
+		// A Land's list is told the motorway planning families, whose rows
+		// count as works when it lists what starts, whatever the class
+		// asked; a place's is not.
+		if want := c.q.State != ""; (len(f.gotFams.MotorwayPlans) > 0) != want ||
+			(want && !slices.Equal(f.gotFams.MotorwayPlans, plannedWorks.Motorway)) {
+			t.Errorf("%+v: motorway plans %v", c.q, f.gotFams.MotorwayPlans)
 		}
 	}
 }
@@ -422,8 +423,17 @@ func TestALandWindowReadsTheMotorwayPlanningFamilies(t *testing.T) {
 	if got = p.InLand(nil); !slices.Equal(got, []string{"roadworks_ald_sn", "roadworks_nrw_lvz", "detours_nrw", "roadworks_bast", "ald_14d", "roadworks_akd", "roadworks_he", "roadworks_mv"}) {
 		t.Errorf("a Land window of every class reads %v", got)
 	}
-	if got := p.Planning(); !slices.Equal(got, []string{"roadworks_bast", "ald_14d", "roadworks_akd", "roadworks_ald_sn", "roadworks_he", "roadworks_mv"}) {
-		t.Errorf("planning families %v", got)
+	// The rows counted as works whatever their type are the motorway
+	// plans alone, whatever the class asked.
+	for _, cl := range [][]roads.Class{nil, {roads.ClassMotorway}, {roads.ClassFederal}} {
+		f := &roadFake{fake: &fake{}}
+		svc := features.New(features.Repositories{Register: f, Roads: f},
+			features.Settings{Language: "en", EndedRetention: 24 * time.Hour, PlannedWorks: p}, func() time.Time { return now })
+		f.reg = roadRegister
+		if _, err := svc.RoadConditions(context.Background(), key("consumer", roadsScope, "r1"), roads.AreaQuery{State: "05", Classes: cl, Filter: roads.Filter{Ahead: true}}); err != nil ||
+			!slices.Equal(f.gotFams.MotorwayPlans, motorway) {
+			t.Errorf("%v: motorway plans %v: %v", cl, f.gotFams.MotorwayPlans, err)
+		}
 	}
 }
 

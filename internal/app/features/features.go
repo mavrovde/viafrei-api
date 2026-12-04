@@ -161,13 +161,6 @@ func (p PlannedWorks) InLand(classes []roads.Class) []string {
 	return out
 }
 
-// Planning are the road classes' families of planned works (Motorway,
-// Federal, State): a row of theirs is a plan, so a Land's list of what
-// starts reads it as works whatever its record type (viafrei-api#382).
-func (p PlannedWorks) Planning() []string {
-	return slices.Concat(p.Motorway, p.Federal, p.State)
-}
-
 // Settings are the tunables of the use cases.
 type Settings struct {
 	// Language is the language of the texts of every answer.

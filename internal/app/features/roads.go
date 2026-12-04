@@ -400,7 +400,7 @@ func (s *Service) RoadConditions(ctx context.Context, key access.Record, q roads
 	}
 	return s.conditions(ctx, key, q.Ahead, planned, func(fams roads.Families, now time.Time) (roads.Page, error) {
 		if q.State != "" {
-			fams.Planned = s.set.PlannedWorks.Planning()
+			fams.MotorwayPlans = s.set.PlannedWorks.Motorway
 		}
 		return s.repos.Roads.SituationsNear(ctx, q, fams, now)
 	})

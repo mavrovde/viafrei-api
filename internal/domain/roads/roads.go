@@ -539,10 +539,11 @@ func AccountOf(messages []Message, levels []int, sight []ampel.SightEntry) Accou
 type Families struct {
 	Roads   []string
 	Weather []string
-	// Planned are the road classes' planning families: in a Land's list of
-	// what starts, a row of theirs is a works whatever its record type
+	// MotorwayPlans are the motorway planning families: in a Land's list of
+	// what starts, a row of theirs is a works whatever its record type, as
+	// the platform's week of a Land reads the motorway plans
 	// (viafrei-api#382). Empty elsewhere.
-	Planned []string
+	MotorwayPlans []string
 }
 
 // Warning is an official weather warning in force in a question's scope, as

@@ -80,6 +80,11 @@ var exitsSeed = []string{
 	exitEvent("10 hours 30 minutes", "roadworks", "x2", "7.701", "false"),
 	// two and a half hours before, outside the window: roadworks at 5
 	exitEvent("9 hours 30 minutes", "roadworks", "x5", "8.001", "false"),
+	// the window's edges at 5: a site seen exactly two hours before exitNow
+	// (the window is open at its start) and one seen a second after exitNow
+	// (a read at now never sees a later sweep); neither lists 5
+	exitEvent("10 hours", "roadworks", "x5e", "8.001", "false"),
+	exitEvent("12 hours 1 second", "closure", "x5f", "8.001", "false"),
 	`insert into public.parking_facilities (id, source_feed, external_id, kind, name, road, geom, attribution_id, first_seen_at, updated_at)
 	 overriding system value values (980003, 'autobahn', 'p-980003', 'truck', 'Rastplatz Rheinfelden', 'A98',
 	 st_setsrid(st_makepoint(7.801, 47.5), 4326), 'autobahn', now(), now())`,

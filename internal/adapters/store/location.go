@@ -309,7 +309,11 @@ func stateAt(ctx context.Context, tx pgx.Tx, q places.LocationQuery, district *p
 // gemeindeAt reads the Gemeinde the position ($2, $3) lies in, as today's
 // GEMEINDE_AT_POINT: $1 the nearest address's town folded (nil for none),
 // named within $4 metres, else the nearest within $5, of the families $6;
-// with its Kreis and Regierungsbezirk by key.
+// with its Kreis and Regierungsbezirk by key. The nearest is read in the
+// Gemeinden index's distance order, the point a parameter of the scan (not a
+// joined row), so the scan stops at the first row whatever the radius: a
+// radius joined from pt was a box read and a sort, eleven times the rows at
+// 50 km than at 15 km (#391).
 var gemeindeAt = named("api_location_gemeinde", `
 with pt as (select st_setsrid(st_makepoint((select $2::float8), (select $3::float8)), 4326)::geography g),
 gem as (
@@ -323,10 +327,10 @@ gem as (
       limit 1)
     union all
     (select 2 pref, g.admin_code, g.name, g.source_id
-       from gazetteer_places g, pt
+       from gazetteer_places g
       where `+keyedGemeinde+`
-        and st_dwithin(g.geom, pt.g, (select $5::float8))
-      order by g.geom <-> pt.g
+        and st_dwithin(g.geom, (select pt.g from pt), (select $5::float8))
+      order by g.geom <-> (select pt.g from pt)
       limit 1)
   ) x
   order by pref

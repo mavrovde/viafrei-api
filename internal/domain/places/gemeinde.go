@@ -4,10 +4,12 @@ import "strings"
 
 // GemeindeByNameM and GemeindeNearestM are how far a Gemeinde named as the
 // nearest address's town, and else the nearest Gemeinde, may lie from the
-// position, as today's location description reads them.
+// position. The nearest is named within 50 km, as the site names a point
+// inside Germany by the nearest Gemeinde centre within its INSIDE_NAME_M
+// (50 km) (#391).
 const (
 	GemeindeByNameM  = 25_000
-	GemeindeNearestM = 15_000
+	GemeindeNearestM = 50_000
 )
 
 // Gemeinde is the Gemeinde a position lies in, as today's location

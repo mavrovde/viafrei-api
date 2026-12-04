@@ -1264,18 +1264,70 @@ type affectedRef struct {
 // counts read, every family a call of the hour came from, whether or not
 // a listed station is affected.
 //
+// A state (two digits, a Land's official key) keeps the stations whose
+// district lies in that Land, ranked among themselves (viafrei-web#100: the
+// Land page ranks the Land's own stations, not a cut of the national list);
+// empty keeps every station.
+//
 // With WithKeeper, a limit up to affectedKeptLimit is answered from the kept
 // read of the families while it holds one, as of its own read (ReadAt).
-func (s *Store) AffectedStations(ctx context.Context, families []string, now time.Time, limit int) (transit.AffectedBoard, error) {
-	if b, ok := s.keptAffected(ctx, families, limit, func(ctx context.Context, now time.Time, limit int) (transit.AffectedBoard, error) {
+func (s *Store) AffectedStations(ctx context.Context, families []string, now time.Time, limit int, state string) (transit.AffectedBoard, error) {
+	if b, ok := s.keptAffected(ctx, families, limit, state, func(ctx context.Context, now time.Time, limit int) (transit.AffectedBoard, error) {
 		return s.affectedAt(ctx, families, now, limit)
 	}); ok {
 		return b, nil
 	}
-	return s.affectedAt(ctx, families, now, limit)
+	b, err := s.affectedAt(ctx, families, now, limit)
+	b.Stations = affectedCut(b.Stations, state, limit)
+	return b, err
 }
 
-// affectedAt reads the first limit affected stations of the families at now.
+// affectedLand is the Land a station of the board lies in: the first two
+// digits of its district's official key; empty when it has none.
+func affectedLand(a transit.Affected) string {
+	if a.Station.RegionCode == nil || len(*a.Station.RegionCode) < 2 {
+		return ""
+	}
+	return (*a.Station.RegionCode)[:2]
+}
+
+// affectedTop keeps, of the ranked board, the stations among the first limit
+// of the whole board or among the first limit of their own Land, in the
+// board's order. The first limit stations it keeps are the board's own first
+// limit (a Land's extra ranks below them), so one read answers the national
+// question and every Land's.
+func affectedTop(ranked []transit.Affected, limit int) []transit.Affected {
+	perLand := map[string]int{}
+	out := make([]transit.Affected, 0, min(limit, len(ranked)))
+	for i, a := range ranked {
+		land := affectedLand(a)
+		perLand[land]++
+		if i < limit || (land != "" && perLand[land] <= limit) {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// affectedCut answers, of a board affectedTop kept, the first limit stations
+// of the state (every station when state is empty), each with its own copy
+// of its families.
+func affectedCut(kept []transit.Affected, state string, limit int) []transit.Affected {
+	out := make([]transit.Affected, 0, min(limit, len(kept)))
+	for _, a := range kept {
+		if len(out) == limit {
+			break
+		}
+		if state == "" || affectedLand(a) == state {
+			a.Families = slices.Clone(a.Families)
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// affectedAt reads the affected stations of the families at now: the first
+// limit of the board and the first limit of each Land (affectedTop).
 func (s *Store) affectedAt(ctx context.Context, families []string, now time.Time, limit int) (transit.AffectedBoard, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (transit.AffectedBoard, error) {
 		by, err := affectedRefs(ctx, tx, families, now)
@@ -1303,7 +1355,7 @@ func (s *Store) affectedAt(ctx context.Context, families []string, now time.Time
 			return cmp.Or(cmp.Compare(y.Cancelled, x.Cancelled), cmp.Compare(y.Late, x.Late), cmp.Compare(y.Alerts, x.Alerts),
 				cmp.Compare(y.LiftsOut, x.LiftsOut), cmp.Compare(x.Station.Name, y.Station.Name), cmp.Compare(x.Station.ID, y.Station.ID))
 		})
-		out = out[:min(limit, len(out))]
+		out = affectedTop(out, limit)
 		return transit.AffectedBoard{Stations: out, Realtime: realtime}, nameAffected(ctx, tx, families, out)
 	})
 }

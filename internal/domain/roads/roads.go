@@ -756,6 +756,11 @@ type AreaQuery struct {
 	// least this long: a stated start at least this long before now; a
 	// situation without a stated start is not kept. Zero keeps every one.
 	MinAge time.Duration
+	// Starting, in the Land form over a window, keeps only the situations
+	// not yet shown as begun: the start each is shown with (a planned works'
+	// next validity window) after now and within the window (viafrei-web#100:
+	// the Land page's works starting this week).
+	Starting bool
 }
 
 // OpenEndedYear is the publishers' sentinel year of an open end: an end in

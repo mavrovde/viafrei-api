@@ -37,6 +37,7 @@ type objectsFake struct {
 	asked    []now.Topic
 	gotPage  catalogue.Query
 	gotLimit int
+	gotState string
 	coverage places.Coverage
 }
 
@@ -231,7 +232,8 @@ func TestNationalSummarySortsTheSections(t *testing.T) {
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), &fakeFeatures{err: access.ErrNonePermitted}, nil), http.MethodGet, "/v1/germany", bearer), 403, "source-not-permitted")
 }
 
-func (f *fakeFeatures) AffectedStations(_ context.Context, _ access.Record, limit int) ([]transit.Affected, features.Answer[struct{}], error) {
+func (f *fakeFeatures) AffectedStations(_ context.Context, _ access.Record, limit int, state string) ([]transit.Affected, features.Answer[struct{}], error) {
+	f.objects.gotState = state
 	f.objects.gotLimit = limit
 	return f.objects.affected, f.objects.fuelMeta, f.err
 }
@@ -468,8 +470,17 @@ func TestAffectedStationsAreRanked(t *testing.T) {
 	} else if _, ok := s["slug"]; !ok {
 		t.Errorf("slug left out: %v", s)
 	}
-	if w := do(t, h, http.MethodGet, "/v1/affected-stations?limit=3", bearer); w.Code != http.StatusOK || f.objects.gotLimit != 3 {
-		t.Errorf("limit 3: %d %d", w.Code, f.objects.gotLimit)
+	if w := do(t, h, http.MethodGet, "/v1/affected-stations?limit=3", bearer); w.Code != http.StatusOK || f.objects.gotLimit != 3 || f.objects.gotState != "" {
+		t.Errorf("limit 3: %d %d %q", w.Code, f.objects.gotLimit, f.objects.gotState)
+	}
+	// viafrei-web#100: a Land's own stations, by its two-digit key.
+	if w := do(t, h, http.MethodGet, "/v1/affected-stations?limit=5&state=03", bearer); w.Code != http.StatusOK || f.objects.gotLimit != 5 || f.objects.gotState != "03" {
+		t.Errorf("state 03: %d %d %q", w.Code, f.objects.gotLimit, f.objects.gotState)
+	}
+	for _, bad := range []string{"3", "033", "de"} {
+		if w := do(t, h, http.MethodGet, "/v1/affected-stations?state="+bad, bearer); w.Code != http.StatusBadRequest {
+			t.Errorf("state %q: %d, want 400", bad, w.Code)
+		}
 	}
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), &fakeFeatures{err: access.ErrNonePermitted}, nil), http.MethodGet, "/v1/affected-stations", bearer), 403, "source-not-permitted")
 }

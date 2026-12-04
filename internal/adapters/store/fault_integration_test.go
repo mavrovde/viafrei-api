@@ -391,7 +391,7 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 			return err
 		},
 		"AffectedStations": func(ctx context.Context, s *store.Store) error {
-			_, err := s.AffectedStations(ctx, every, now, 5)
+			_, err := s.AffectedStations(ctx, every, now, 5, "")
 			return err
 		},
 		"Disruptions": func(ctx context.Context, s *store.Store) error {

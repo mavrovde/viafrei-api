@@ -14159,6 +14159,10 @@
             },
             "type": "array"
           },
+          "starting": {
+            "description": "True when only the situations starting in the window were asked for; absent otherwise.",
+            "type": "boolean"
+          },
           "state": {
             "type": "string"
           },
@@ -17219,6 +17223,20 @@
               "maximum": 50,
               "minimum": 1,
               "type": "integer"
+            }
+          },
+          {
+            "description": "A Land's two-digit official key: only the stations whose district lies in that Land, ranked among themselves (its Land page's list); omit for all of Germany.",
+            "explode": false,
+            "in": "query",
+            "name": "state",
+            "schema": {
+              "description": "A Land's two-digit official key: only the stations whose district lies in that Land, ranked among themselves (its Land page's list); omit for all of Germany.",
+              "examples": [
+                "03"
+              ],
+              "pattern": "^[0-9]{2}$",
+              "type": "string"
             }
           },
           {
@@ -34236,6 +34254,16 @@
               "maximum": 8760,
               "minimum": 1,
               "type": "integer"
+            }
+          },
+          {
+            "description": "With a window (horizon_days, or from and to): only the situations that start in it, those whose start (validFrom: for planned works not in force now, the next of their validity windows) is after now and within the window; none already begun. With kinds=roadworks, road_class=motorway and horizon_days=7: a Land's motorway works starting this week. Refused without a window. Default: every situation the window holds.",
+            "explode": false,
+            "in": "query",
+            "name": "starting",
+            "schema": {
+              "description": "With a window (horizon_days, or from and to): only the situations that start in it, those whose start (validFrom: for planned works not in force now, the next of their validity windows) is after now and within the window; none already begun. With kinds=roadworks, road_class=motorway and horizon_days=7: a Land's motorway works starting this week. Refused without a window. Default: every situation the window holds.",
+              "type": "boolean"
             }
           },
           {

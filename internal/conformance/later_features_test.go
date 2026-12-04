@@ -121,7 +121,7 @@ func (laterFeatures) National(context.Context, access.Record, time.Duration) (fe
 	return features.NationalAnswer{}, nil
 }
 
-func (laterFeatures) AffectedStations(context.Context, access.Record, int) ([]transit.Affected, features.Answer[struct{}], error) {
+func (laterFeatures) AffectedStations(context.Context, access.Record, int, string) ([]transit.Affected, features.Answer[struct{}], error) {
 	return nil, features.Answer[struct{}]{}, nil
 }
 

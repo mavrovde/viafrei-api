@@ -119,10 +119,11 @@ func (s *Store) keptNational(ctx context.Context, domain string, families []stri
 	return national.Read{Rows: slices.Clone(r.v), ReadAt: at}, true
 }
 
-// keptAffected answers the first limit affected stations from the kept read
-// of the families when it holds one; otherwise it registers the read for
-// the keeper and answers false, and the caller reads live.
-func (s *Store) keptAffected(ctx context.Context, families []string, limit int,
+// keptAffected answers the first limit affected stations of the state (every
+// station when empty) from the kept read of the families when it holds one;
+// otherwise it registers the read for the keeper and answers false, and the
+// caller reads live.
+func (s *Store) keptAffected(ctx context.Context, families []string, limit int, state string,
 	read func(ctx context.Context, now time.Time, limit int) (transit.AffectedBoard, error)) (transit.AffectedBoard, bool) {
 	if s.affectedKept == nil || limit > affectedKeptLimit {
 		return transit.AffectedBoard{}, false
@@ -137,10 +138,5 @@ func (s *Store) keptAffected(ctx context.Context, families []string, limit int,
 	if !ok {
 		return transit.AffectedBoard{}, false
 	}
-	stations := make([]transit.Affected, 0, min(limit, len(r.v.Stations)))
-	for _, a := range r.v.Stations[:min(limit, len(r.v.Stations))] {
-		a.Families = slices.Clone(a.Families)
-		stations = append(stations, a)
-	}
-	return transit.AffectedBoard{Stations: stations, Realtime: slices.Clone(r.v.Realtime), ReadAt: at}, true
+	return transit.AffectedBoard{Stations: affectedCut(r.v.Stations, state, limit), Realtime: slices.Clone(r.v.Realtime), ReadAt: at}, true
 }

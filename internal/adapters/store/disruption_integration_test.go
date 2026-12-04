@@ -77,7 +77,7 @@ func TestLiveCallsCountAsThePlatformCountsThem(t *testing.T) {
 	ctx := access.WithAudience(bounded(t), access.AudienceOwn)
 
 	t.Run("a station with a cancellation and nothing else is listed", func(t *testing.T) {
-		board, err := st.AffectedStations(ctx, fams, time.Now(), 500)
+		board, err := st.AffectedStations(ctx, fams, time.Now(), 500, "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -98,7 +98,7 @@ func TestLiveCallsCountAsThePlatformCountsThem(t *testing.T) {
 			t.Errorf("counted %+v", a)
 		}
 		// without the source's family nothing names it
-		none, err := st.AffectedStations(ctx, slices.DeleteFunc(slices.Clone(fams), func(f string) bool { return f == "delfi_siri_et_zz" }), time.Now(), 500)
+		none, err := st.AffectedStations(ctx, slices.DeleteFunc(slices.Clone(fams), func(f string) bool { return f == "delfi_siri_et_zz" }), time.Now(), 500, "")
 		if err != nil || slices.ContainsFunc(none.Stations, func(a transit.Affected) bool { return a.Station.ID == "1:de:09999:1" }) ||
 			slices.Contains(none.Realtime, "delfi_siri_et_zz") {
 			t.Errorf("listed without its source: %v", err)

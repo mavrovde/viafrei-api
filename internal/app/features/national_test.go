@@ -230,7 +230,7 @@ type afFake struct {
 	readAt time.Time
 }
 
-func (f *afFake) AffectedStations(context.Context, []string, time.Time, int) (transit.AffectedBoard, error) {
+func (f *afFake) AffectedStations(context.Context, []string, time.Time, int, string) (transit.AffectedBoard, error) {
 	return transit.AffectedBoard{Stations: f.v, Realtime: f.realtime, ReadAt: f.readAt}, f.err
 }
 
@@ -263,11 +263,11 @@ func TestAKeptAffectedBoardIsAsOfItsRead(t *testing.T) {
 	read := now.Add(-40 * time.Second)
 	f := &afFake{fake: &fake{reg: []access.Terms{{Family: "t1", Domain: "transit", UseClasses: all, Version: "v1"}}}, readAt: read}
 	s := features.New(features.Repositories{Register: f, Affected: f}, features.Settings{Language: "en"}, func() time.Time { return now })
-	if _, a, err := s.AffectedStations(context.Background(), key("commercial", []access.Scope{"transit"}, "t1"), 5); err != nil || !a.At.Equal(read) {
+	if _, a, err := s.AffectedStations(context.Background(), key("commercial", []access.Scope{"transit"}, "t1"), 5, ""); err != nil || !a.At.Equal(read) {
 		t.Fatalf("at %v, want the kept read's %v: %v", a.At, read, err)
 	}
 	f.readAt = time.Time{}
-	if _, a, err := s.AffectedStations(context.Background(), key("commercial", []access.Scope{"transit"}, "t1"), 5); err != nil || !a.At.Equal(now) {
+	if _, a, err := s.AffectedStations(context.Background(), key("commercial", []access.Scope{"transit"}, "t1"), 5, ""); err != nil || !a.At.Equal(now) {
 		t.Fatalf("a live board at %v, want %v: %v", a.At, now, err)
 	}
 }
@@ -282,45 +282,45 @@ func TestAffectedStationsCreditTheLifts(t *testing.T) {
 		{Family: "t2", Domain: "transit", UseClasses: all, Version: "v1"}, {Family: "l1", Domain: "accessibility", UseClasses: all, Version: "v1"}}},
 		v: []transit.Affected{{Station: transit.Station{ID: "a", Family: "t1"}, Families: []string{"t1", "t2", "l1", "t1"}}}}
 	s := features.New(features.Repositories{Register: f, Affected: f}, features.Settings{Language: "en"}, func() time.Time { return now })
-	v, a, err := s.AffectedStations(ctx, key("commercial", []access.Scope{"transit", "accessibility"}, "t1", "t2", "l1"), 5)
+	v, a, err := s.AffectedStations(ctx, key("commercial", []access.Scope{"transit", "accessibility"}, "t1", "t2", "l1"), 5, "")
 	if err != nil || len(v) != 1 || a.Partial || !slices.Equal(names(a.Families), []string{"l1", "t1", "t2"}) {
 		t.Fatalf("%+v %+v %v", v, a, err)
 	}
 	// A family the key may not read in the answer is a gate violation.
-	if _, _, err := s.AffectedStations(ctx, key("commercial", []access.Scope{"transit"}, "t1", "t2"), 5); !errors.Is(err, features.ErrGateViolation) {
+	if _, _, err := s.AffectedStations(ctx, key("commercial", []access.Scope{"transit"}, "t1", "t2"), 5, ""); !errors.Is(err, features.ErrGateViolation) {
 		t.Errorf("lifts without the scope: %v", err)
 	}
 	f.v = []transit.Affected{{Station: transit.Station{ID: "a", Family: "t1"}, Families: []string{"t1"}}}
-	if _, a, err := s.AffectedStations(ctx, key("commercial", []access.Scope{"transit"}, "t1"), 5); err != nil || !a.Partial || !slices.Equal(names(a.Families), []string{"t1"}) {
+	if _, a, err := s.AffectedStations(ctx, key("commercial", []access.Scope{"transit"}, "t1"), 5, ""); err != nil || !a.Partial || !slices.Equal(names(a.Families), []string{"t1"}) {
 		t.Errorf("without the scope accessibility the answer is partial: %+v %v", a, err)
 	}
 	// The realtime families the counts read are credited with no station
 	// affected by them, so their stand is the board's.
 	f.v, f.realtime = nil, []string{"t2"}
-	if _, a, err := s.AffectedStations(ctx, key("commercial", []access.Scope{"transit"}, "t1", "t2"), 5); err != nil || !slices.Equal(names(a.Families), []string{"t2"}) {
+	if _, a, err := s.AffectedStations(ctx, key("commercial", []access.Scope{"transit"}, "t1", "t2"), 5, ""); err != nil || !slices.Equal(names(a.Families), []string{"t2"}) {
 		t.Errorf("the realtime families: %+v %v", a, err)
 	}
 	f.realtime = nil
 	// A key that may read a lift family is credited with it, scope or none.
 	f.v = nil
-	if _, a, err := s.AffectedStations(ctx, key("commercial", []access.Scope{"transit"}, "t1", "l1"), 5); err != nil || !slices.Equal(names(a.Families), []string{"l1"}) {
+	if _, a, err := s.AffectedStations(ctx, key("commercial", []access.Scope{"transit"}, "t1", "l1"), 5, ""); err != nil || !slices.Equal(names(a.Families), []string{"l1"}) {
 		t.Errorf("an empty board: %+v %v", a, err)
 	}
 	f.v = []transit.Affected{{Station: transit.Station{ID: "a", Family: "t1"}, Families: []string{"t1"}}}
-	if _, _, err := s.AffectedStations(ctx, key("commercial", []access.Scope{"transit"}, "l1"), 5); !errors.Is(err, access.ErrNonePermitted) {
+	if _, _, err := s.AffectedStations(ctx, key("commercial", []access.Scope{"transit"}, "l1"), 5, ""); !errors.Is(err, access.ErrNonePermitted) {
 		t.Errorf("no transit family: %v", err)
 	}
 	boom := errors.New("boom")
 	f.err = boom
-	if _, _, err := s.AffectedStations(ctx, key("commercial", []access.Scope{"transit"}, "t1"), 5); !errors.Is(err, boom) {
+	if _, _, err := s.AffectedStations(ctx, key("commercial", []access.Scope{"transit"}, "t1"), 5, ""); !errors.Is(err, boom) {
 		t.Errorf("read error: %v", err)
 	}
 	f.err, f.provErr = nil, boom
-	if _, _, err := s.AffectedStations(ctx, key("commercial", []access.Scope{"transit"}, "t1"), 5); !errors.Is(err, boom) {
+	if _, _, err := s.AffectedStations(ctx, key("commercial", []access.Scope{"transit"}, "t1"), 5, ""); !errors.Is(err, boom) {
 		t.Errorf("provenance error: %v", err)
 	}
 	f.provErr, f.regErr = nil, boom
-	if _, _, err := s.AffectedStations(ctx, key("commercial", []access.Scope{"transit"}, "t1"), 5); !errors.Is(err, boom) {
+	if _, _, err := s.AffectedStations(ctx, key("commercial", []access.Scope{"transit"}, "t1"), 5, ""); !errors.Is(err, boom) {
 		t.Errorf("register error: %v", err)
 	}
 }

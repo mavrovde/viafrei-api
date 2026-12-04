@@ -8,7 +8,8 @@ import (
 
 // AffectedInput is the input of listAffectedStations.
 type AffectedInput struct {
-	Limit int `query:"limit" minimum:"1" maximum:"50" doc:"Most stations; default 10 (the site's board names 5, 10 on a wide screen)."`
+	Limit int    `query:"limit" minimum:"1" maximum:"50" doc:"Most stations; default 10 (the site's board names 5, 10 on a wide screen)."`
+	State string `query:"state" pattern:"^[0-9]{2}$" example:"03" doc:"A Land's two-digit official key: only the stations whose district lies in that Land, ranked among themselves (its Land page's list); omit for all of Germany."`
 }
 
 // AffectedStation is a station and what affects it now.
@@ -47,7 +48,7 @@ func registerAffected(api huma.API, s *server, op huma.Operation) {
 		if limit == 0 {
 			limit = 10
 		}
-		v, a, err := s.features.AffectedStations(ctx, principalFrom(ctx).Key, limit)
+		v, a, err := s.features.AffectedStations(ctx, principalFrom(ctx).Key, limit, in.State)
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}

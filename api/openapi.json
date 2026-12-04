@@ -185,6 +185,13 @@
             },
             "type": "array"
           },
+          "families": {
+            "description": "The source families of its figures (the stop's own first, then those of the departures, alerts and lifts counted, and the register's that names it: slug, displayName): a page that lists some stations credits these of the stations it lists, out of meta.attribution.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "id": {
             "type": "string"
           },
@@ -237,6 +244,7 @@
           "liftsOut",
           "slug",
           "displayName",
+          "families",
           "id",
           "name",
           "location",
@@ -14159,6 +14167,10 @@
             },
             "type": "array"
           },
+          "starting": {
+            "description": "True when only the situations starting in the window were asked for; absent otherwise.",
+            "type": "boolean"
+          },
           "state": {
             "type": "string"
           },
@@ -17222,6 +17234,20 @@
             }
           },
           {
+            "description": "A Land's two-digit official key: only the stations whose district lies in that Land, ranked among themselves (its Land page's list); omit for all of Germany.",
+            "explode": false,
+            "in": "query",
+            "name": "state",
+            "schema": {
+              "description": "A Land's two-digit official key: only the stations whose district lies in that Land, ranked among themselves (its Land page's list); omit for all of Germany.",
+              "examples": [
+                "03"
+              ],
+              "pattern": "^(0[1-9]|1[0-6])$",
+              "type": "string"
+            }
+          },
+          {
             "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
             "example": "en",
             "in": "query",
@@ -17263,7 +17289,11 @@
                           "alerts": 0,
                           "liftsOut": 1,
                           "slug": null,
-                          "displayName": null
+                          "displayName": null,
+                          "families": [
+                            "delfi_static",
+                            "openstation_siri_fm"
+                          ]
                         },
                         {
                           "id": "1:de:15002:0",
@@ -17284,7 +17314,11 @@
                           "alerts": 0,
                           "liftsOut": 1,
                           "slug": null,
-                          "displayName": null
+                          "displayName": null,
+                          "families": [
+                            "delfi_static",
+                            "openstation_siri_fm"
+                          ]
                         }
                       ],
                       "meta": {
@@ -34236,6 +34270,16 @@
               "maximum": 8760,
               "minimum": 1,
               "type": "integer"
+            }
+          },
+          {
+            "description": "With a window (horizon_days, or from and to): only the situations that start in it, those whose start (validFrom: for planned works not in force now, the next of their validity windows) is after now and within the window; none already begun. With kinds=roadworks, road_class=motorway and horizon_days=7: a Land's motorway works starting this week. Refused without a window. Default: every situation the window holds.",
+            "explode": false,
+            "in": "query",
+            "name": "starting",
+            "schema": {
+              "description": "With a window (horizon_days, or from and to): only the situations that start in it, those whose start (validFrom: for planned works not in force now, the next of their validity windows) is after now and within the window; none already begun. With kinds=roadworks, road_class=motorway and horizon_days=7: a Land's motorway works starting this week. Refused without a window. Default: every situation the window holds.",
+              "type": "boolean"
             }
           },
           {

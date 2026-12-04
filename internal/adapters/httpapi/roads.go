@@ -645,12 +645,17 @@ type StateConditionsInput struct {
 	Cursor       string   `query:"cursor" pattern:"^[0-9]{1,4}$" doc:"The meta.page.nextCursor of the page before; omit for the first page."`
 	MinDurationH int      `query:"min_duration_h" minimum:"1" maximum:"8760" doc:"Only the situations whose publisher states an end that is still to come and lies at least this many hours after the earlier of their start and now (after now, when no start is given); an open end (none, or the publishers' 2099 sentinel) is not kept. With state=de, kinds=closure and min_duration_h=24: the long closures with a stated end in all of Germany. Default: every situation, whatever its end."`
 	MinAgeH      int      `query:"min_age_h" minimum:"1" maximum:"8760" doc:"Only the situations in force for at least this many hours: a stated start at least this many hours before now; a situation with no stated start is not kept. An Autobahn GmbH situation that states no start as a time is dated by the newest motorway sweep that read it, at most 30 minutes old, so it is not kept either. With kinds=closure, road_class=motorway and min_age_h=24: a Land's full closures in force for more than a day. Default: every situation, whatever its start."`
+	Starting     bool     `query:"starting" doc:"With a window (horizon_days, or from and to): only the situations that start in it, those whose start (validFrom: for planned works not in force now, the next of their validity windows) is after now and within the window; none already begun. With kinds=roadworks, road_class=motorway and horizon_days=7: a Land's motorway works starting this week. Refused without a window. Default: every situation the window holds."`
 	offset       int
 }
 
-// Resolve reads the cursor and refuses a window that cannot be read.
+// Resolve reads the cursor and refuses a window that cannot be read, and
+// starting without a window.
 func (in *StateConditionsInput) Resolve(huma.Context) []error {
 	in.offset, _ = strconv.Atoi(in.Cursor)
+	if in.Starting && !in.asked() {
+		return []error{&huma.ErrorDetail{Location: "query.starting", Message: "starting needs a window: horizon_days, or from and to", Value: in.Starting}}
+	}
 	return in.check()
 }
 
@@ -709,6 +714,7 @@ type StateConditionsQuery struct {
 	RoadClasses  []string `json:"roadClasses" doc:"The road classes asked for; empty for every class."`
 	MinDurationH *int     `json:"minDurationH,omitempty" doc:"The least duration asked for, in hours; absent when none was."`
 	MinAgeH      *int     `json:"minAgeH,omitempty" doc:"The least age asked for, in hours; absent when none was."`
+	Starting     bool     `json:"starting,omitempty" doc:"True when only the situations starting in the window were asked for; absent otherwise."`
 }
 
 // StateConditionsEnvelope is the enveloped answer of listStateRoadConditions.
@@ -737,7 +743,7 @@ func registerStateConditions(api huma.API, s *server, op huma.Operation) {
 			return nil, err
 		}
 		q := roads.AreaQuery{State: in.State, Filter: s.windowed(ctx, in.filter(), in.SituationWindow), Limit: s.limit(in.Limit), Offset: in.offset,
-			MinDuration: time.Duration(in.MinDurationH) * time.Hour, MinAge: time.Duration(in.MinAgeH) * time.Hour}
+			MinDuration: time.Duration(in.MinDurationH) * time.Hour, MinAge: time.Duration(in.MinAgeH) * time.Hour, Starting: in.Starting}
 		types := []string{}
 		for _, c := range in.RoadClass {
 			q.Classes = append(q.Classes, roads.Class(c))
@@ -754,7 +760,7 @@ func registerStateConditions(api huma.API, s *server, op huma.Operation) {
 			Elsewhere: roadCounts(c.Elsewhere), Roads: stateRoads(c.Motorways)}
 		out.Body.Meta.DataMeta = s.dataMeta(ctx, c.Families, c.At, c.Partial, partialDetail)
 		out.Body.Meta.Page = cursorPage(q.Limit, q.Offset, c.HasMore, len(c.Items))
-		out.Body.Meta.Query = StateConditionsQuery{State: q.State, FilterQuery: filterQuery(q.Filter), RoadClasses: types}
+		out.Body.Meta.Query = StateConditionsQuery{State: q.State, FilterQuery: filterQuery(q.Filter), RoadClasses: types, Starting: q.Starting}
 		if in.MinDurationH > 0 {
 			out.Body.Meta.Query.MinDurationH = &in.MinDurationH
 		}

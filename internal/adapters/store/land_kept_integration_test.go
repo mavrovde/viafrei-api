@@ -229,7 +229,7 @@ func TestKeptNationalAndAffectedAreTheLiveReadsAtTheirRead(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if _, err := kept.AffectedStations(ctx(t), transitFams, time.Now(), 10); err != nil {
+		if _, err := kept.AffectedStations(ctx(t), transitFams, time.Now(), 10, ""); err != nil {
 			t.Fatal(err)
 		}
 		if cold := kept.WarmKept(ctx(t)); len(cold) != 0 {
@@ -257,11 +257,11 @@ func TestKeptNationalAndAffectedAreTheLiveReadsAtTheirRead(t *testing.T) {
 			rows += len(got.Rows)
 		}
 		for _, limit := range []int{1, 5, 10, 50} {
-			got, err := kept.AffectedStations(ctx(t), transitFams, time.Now(), limit)
+			got, err := kept.AffectedStations(ctx(t), transitFams, time.Now(), limit, "")
 			if err != nil || got.ReadAt.IsZero() {
 				t.Fatalf("%s limit %d: kept %t, %v", aud, limit, !got.ReadAt.IsZero(), err)
 			}
-			want, err := live.AffectedStations(ctx(t), transitFams, got.ReadAt, limit)
+			want, err := live.AffectedStations(ctx(t), transitFams, got.ReadAt, limit, "")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -272,6 +272,36 @@ func TestKeptNationalAndAffectedAreTheLiveReadsAtTheirRead(t *testing.T) {
 			got.ReadAt = time.Time{}
 			if !reflect.DeepEqual(got, want) {
 				t.Errorf("%s limit %d: the kept board differs from the live one\nkept %+v\nlive %+v", aud, limit, got, want)
+			}
+		}
+		// viafrei-web#100: each Land's own board, kept and live alike.
+		all, err := kept.AffectedStations(ctx(t), transitFams, time.Now(), 50, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		lands := map[string]bool{}
+		for _, a := range all.Stations {
+			if a.Station.RegionCode != nil && len(*a.Station.RegionCode) >= 2 {
+				lands[(*a.Station.RegionCode)[:2]] = true
+			}
+		}
+		if len(lands) == 0 {
+			t.Fatalf("%s: no affected station with a Land on this seed: the Land boards are not exercised", aud)
+		}
+		for land := range lands {
+			for _, limit := range []int{1, 5} {
+				got, err := kept.AffectedStations(ctx(t), transitFams, time.Now(), limit, land)
+				if err != nil || got.ReadAt.IsZero() || len(got.Stations) == 0 {
+					t.Fatalf("%s Land %s limit %d: kept %t, %d stations, %v", aud, land, limit, !got.ReadAt.IsZero(), len(got.Stations), err)
+				}
+				want, err := live.AffectedStations(ctx(t), transitFams, got.ReadAt, limit, land)
+				if err != nil {
+					t.Fatal(err)
+				}
+				got.ReadAt = time.Time{}
+				if !reflect.DeepEqual(got, want) {
+					t.Errorf("%s Land %s limit %d: the kept board differs from the live one\nkept %+v\nlive %+v", aud, land, limit, got, want)
+				}
 			}
 		}
 	}
@@ -389,7 +419,7 @@ func lapThenAsk(t *testing.T, land []roads.AreaQuery, others bool) {
 			return a.Meta.At
 		}, "the national picture")
 		timed(func() time.Time {
-			_, a, err := svc.AffectedStations(ctx(t), k, 5)
+			_, a, err := svc.AffectedStations(ctx(t), k, 5, "")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -407,7 +437,7 @@ func (landOnly) National(context.Context, access.Record, time.Duration) (feature
 	return features.NationalAnswer{}, nil
 }
 
-func (landOnly) AffectedStations(context.Context, access.Record, int) ([]transit.Affected, features.Answer[struct{}], error) {
+func (landOnly) AffectedStations(context.Context, access.Record, int, string) ([]transit.Affected, features.Answer[struct{}], error) {
 	return nil, features.Answer[struct{}]{}, nil
 }
 

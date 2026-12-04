@@ -124,9 +124,10 @@ func stateSituationCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any
 		for _, at := range eventTimes(t, ctx, c) {
 			for _, fl := range filters(f, at) {
 				for _, l := range eventLands(t, ctx, c) {
-					// the last two, the least duration and the least age in
-					// hours: none, as the view read
-					out = append(out, with(fl, l, strs(roads.Classes), true, mapped, 50, at, at, 0, int32(0), int32(0)))
+					// then the least duration and the least age in hours: none,
+					// as the view read; the last, starting: off, as the view
+					// knew no such filter (viafrei-web#100)
+					out = append(out, with(fl, l, strs(roads.Classes), true, mapped, 50, at, at, 0, int32(0), int32(0), false))
 				}
 			}
 		}

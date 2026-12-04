@@ -23,12 +23,12 @@ import (
 // live, as before.
 //   - the situations in force, 100 (the page's motorways);
 //   - the jams in force, 100;
-//   - the roadworks of the next seven days, 100;
+//   - the roadworks starting in the next seven days, 100;
 //   - the closures in force for a day or more, 100;
 //   - the situations in force, 1 (the index row: its lamp and counts).
 //
 // The two windows are the site's request parameters, in their wire units:
-// horizon_days=7 on the roadworks and min_age_h=24 on the closures, turned
+// horizon_days=7 and starting=true on the roadworks and min_age_h=24 on the closures, turned
 // into a duration as the handler turns them (SituationWindow, StateConditionsInput).
 const (
 	siteRoadworksHorizonDays = 7
@@ -38,7 +38,8 @@ const (
 var keptLandQueries = func() []roads.AreaQuery {
 	motorways := func(f roads.Filter, limit int, minAge time.Duration) roads.AreaQuery {
 		f.MinSeverity = roads.SeverityInfo
-		return roads.AreaQuery{Classes: []roads.Class{roads.ClassMotorway}, Filter: f, Limit: limit, MinAge: minAge}
+		// The site asks the week's works as starting ones (viafrei-web#100).
+		return roads.AreaQuery{Classes: []roads.Class{roads.ClassMotorway}, Filter: f, Limit: limit, MinAge: minAge, Starting: f.Ahead}
 	}
 	return []roads.AreaQuery{
 		motorways(roads.Filter{}, 100, 0),
@@ -64,8 +65,8 @@ var keptLandVariants = func() map[string]bool {
 // is keyed by its horizon: a kept read moves it to its own read.
 func variantKey(q roads.AreaQuery) string {
 	join := func(list []string) string { return strings.Join(list, ",") }
-	return fmt.Sprintf("classes=%s kinds=%s listed=%s severity=%s horizon=%s ahead=%t limit=%d min_duration=%s min_age=%s",
-		join(codes(q.Classes)), join(codes(q.Kinds)), join(codes(q.Listed)), q.MinSeverity, q.Horizon, q.Ahead, q.Limit, q.MinDuration, q.MinAge)
+	return fmt.Sprintf("classes=%s kinds=%s listed=%s severity=%s horizon=%s ahead=%t limit=%d min_duration=%s min_age=%s starting=%t",
+		join(codes(q.Classes)), join(codes(q.Kinds)), join(codes(q.Listed)), q.MinSeverity, q.Horizon, q.Ahead, q.Limit, q.MinDuration, q.MinAge, q.Starting)
 }
 
 // landVariant answers q's variant key when q is kept: a Land 01 to 16, the

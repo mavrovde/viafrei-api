@@ -72,23 +72,23 @@ func TestAKeptAffectedBoardAnswersAnySmallerLimit(t *testing.T) {
 		return b, nil
 	}
 	ctx := context.Background()
-	s.keptAffected(ctx, []string{"t1"}, 10, read)
+	s.keptAffected(ctx, []string{"t1"}, 10, "", read)
 	s.affectedKept.step(ctx, 10*time.Second)
 	if !slices.Equal(gotLimit, []int{affectedKeptLimit}) {
 		t.Fatalf("read with limits %v, want the largest, %d", gotLimit, affectedKeptLimit)
 	}
-	b, ok := s.keptAffected(ctx, []string{"t1"}, 2, read)
+	b, ok := s.keptAffected(ctx, []string{"t1"}, 2, "", read)
 	if !ok || len(b.Stations) != 2 || b.Stations[1].Station.ID != "b" || b.ReadAt.IsZero() || !slices.Equal(b.Realtime, []string{"t1"}) {
 		t.Fatalf("limit 2: %+v %t", b, ok)
 	}
 	b.Stations[0].Families[0] = "written"
-	if again, _ := s.keptAffected(ctx, []string{"t1"}, 2, read); again.Stations[0].Families[0] != "t1" {
+	if again, _ := s.keptAffected(ctx, []string{"t1"}, 2, "", read); again.Stations[0].Families[0] != "t1" {
 		t.Fatal("a caller wrote into the kept board")
 	}
-	if _, ok := s.keptAffected(ctx, []string{"t1"}, affectedKeptLimit+1, read); ok {
+	if _, ok := s.keptAffected(ctx, []string{"t1"}, affectedKeptLimit+1, "", read); ok {
 		t.Fatal("a limit past the kept read's was answered from it")
 	}
-	if _, ok := s.keptAffected(access.WithAudience(ctx, access.AudienceOwn), []string{"t1"}, 2, read); ok {
+	if _, ok := s.keptAffected(access.WithAudience(ctx, access.AudienceOwn), []string{"t1"}, 2, "", read); ok {
 		t.Fatal("a public kept board answered an own request")
 	}
 }
@@ -118,7 +118,7 @@ func TestWithoutTheKeeperNoReadIsKept(t *testing.T) {
 	if _, ok := s.keptNational(context.Background(), "roads", nil, time.Hour, nil); ok {
 		t.Fatal("national kept")
 	}
-	if _, ok := s.keptAffected(context.Background(), nil, 5, nil); ok {
+	if _, ok := s.keptAffected(context.Background(), nil, 5, "", nil); ok {
 		t.Fatal("affected kept")
 	}
 	if s.WarmKept(context.Background()) != nil {
@@ -133,7 +133,7 @@ func TestWarmKeptNamesTheColdKeysByRead(t *testing.T) {
 	s := keptReadsStore()
 	ctx := context.Background()
 	s.keptNational(ctx, "roads", []string{"a"}, time.Hour, func(context.Context, time.Time) ([]national.Row, error) { return nil, nil })
-	s.keptAffected(ctx, []string{"t1"}, 5, func(context.Context, time.Time, int) (transit.AffectedBoard, error) {
+	s.keptAffected(ctx, []string{"t1"}, 5, "", func(context.Context, time.Time, int) (transit.AffectedBoard, error) {
 		return transit.AffectedBoard{}, context.DeadlineExceeded
 	})
 	cold := s.WarmKept(ctx)

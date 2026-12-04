@@ -918,7 +918,8 @@ const listedRoads = `(select coalesce(array_agg(distinct upper(replace(a.road_re
 // Land $8 the Land, $9 to $11 the classes as near a point, $12 the limit,
 // $13 and $14 the window, $15 the offset, $16 the least duration in hours
 // (0 for none, stateLongEnough), $17 the least age in hours (0 for none,
-// stateOldEnough). A road's line is its shape
+// stateOldEnough), $18 whether only the situations starting in the window
+// are kept (stateStarting). A road's line is its shape
 // (contract_road_shape), its parts in their stored order.
 var (
 	situationsOnRoad = opaqueNamed("api_road_situations", `with road as (
@@ -972,7 +973,7 @@ limit $11 offset $14`,
 with answering as (
   select `+eventRow+`
   from `+trafficEventsOf("$8", "$2::timestamptz")+` e
-  where `+situationFilter(13)+` and `+stateLongEnough+` and `+stateOldEnough+`
+  where `+situationFilter(13)+` and `+stateLongEnough+` and `+stateOldEnough+` and `+stateStarting+`
     and ($8 = 'de' or e.state_code = $8)
     and (e.road_class = any($9) or ($10 and not e.road_class = any($11))))
 select `+situationColumns+`, null::float8, null::int,
@@ -982,14 +983,14 @@ select `+situationColumns+`, null::float8, null::int,
        (select coalesce(jsonb_object_agg(k.road, k.n), '{}') from (
           select `+fmt.Sprintf(canonicalRef, "e.road_ref")+` road, count(*)::int n
           from `+trafficEventsOnRoads(listedRoads, "$2::timestamptz")+` e
-          where $8 <> 'de' and `+situationFilter(13)+` and `+stateLongEnough+` and `+stateOldEnough+`
+          where $8 <> 'de' and `+situationFilter(13)+` and `+stateLongEnough+` and `+stateOldEnough+` and `+stateStarting+`
             and e.road_ref is not null and `+fmt.Sprintf(canonicalRef, "e.road_ref")+` = any(`+listedRoads+`)
             and (e.road_class = any($9) or ($10 and not e.road_class = any($11)))
           group by 1) k)
 from answering e
 order by coalesce(array_position($6::text[], e.severity), 0) desc, e.road_ref, e.event_id
 limit $12 offset $15`,
-		"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "text", "text[]", "bool", "text[]", "int8", "timestamptz", "timestamptz", "int8", "int4", "int4")
+		"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "text", "text[]", "bool", "text[]", "int8", "timestamptz", "timestamptz", "int8", "int4", "int4", "bool")
 )
 
 // stateLongEnough is the Land list's duration filter ($16 hours, 0 for
@@ -1006,6 +1007,13 @@ var stateLongEnough = `($16::int4 = 0 or (e.valid_to > $2::timestamptz
 // row that states no start as a time is dated by its newest sweep
 // (autobahnStarted), at most 30 minutes old, so it is not kept either.
 var stateOldEnough = `($17::int4 = 0 or e.valid_from <= $2::timestamptz - make_interval(hours => $17::int4))`
+
+// stateStarting is the Land list's start filter ($18, false for none): the
+// start a situation is shown with (shown_from, judged at $2) after $2 and
+// within the window ($13 to $14, both included), so a works already begun,
+// one starting before a later window, or one whose next window opens past
+// the window, is not kept (viafrei-web#100).
+var stateStarting = `(not $18::bool or (e.shown_from > $2::timestamptz and e.shown_from >= $13::timestamptz and e.shown_from <= $14::timestamptz))`
 
 // areaSituations is the statement name of the situations near a point
 // (situationsNear's arguments), the traffic situations and then the rows
@@ -1143,7 +1151,7 @@ func stateListArgs(q roads.AreaQuery, fams roads.Families, now time.Time) []any 
 	args := append(filterArgs(q.Filter, fams.Roads, now), q.State,
 		codes(classes), other, codes(roads.Classes[:len(roads.Classes)-1]), q.Limit+1)
 	start, end := q.Window(now)
-	return append(args, start, end, q.Offset, int(q.MinDuration/time.Hour), int(q.MinAge/time.Hour))
+	return append(args, start, end, q.Offset, int(q.MinDuration/time.Hour), int(q.MinAge/time.Hour), q.Starting)
 }
 
 // stateScope is the scope of a Land's read at now: everything it reads

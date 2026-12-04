@@ -54,7 +54,7 @@ func (f *fake) National(_ context.Context, _ access.Record, win time.Duration) (
 	return features.NationalAnswer{}, f.answer
 }
 
-func (f *fake) AffectedStations(_ context.Context, _ access.Record, limit int) ([]transit.Affected, features.Answer[struct{}], error) {
+func (f *fake) AffectedStations(_ context.Context, _ access.Record, limit int, _ string) ([]transit.Affected, features.Answer[struct{}], error) {
 	f.steps = append(f.steps, "affected")
 	f.limit = limit
 	return nil, features.Answer[struct{}]{}, f.answer

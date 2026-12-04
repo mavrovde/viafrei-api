@@ -20,7 +20,7 @@ import (
 type Site interface {
 	RoadConditions(ctx context.Context, key access.Record, q roads.AreaQuery) (features.Conditions, error)
 	National(ctx context.Context, key access.Record, fuelWindow time.Duration) (features.NationalAnswer, error)
-	AffectedStations(ctx context.Context, key access.Record, limit int) ([]transit.Affected, features.Answer[struct{}], error)
+	AffectedStations(ctx context.Context, key access.Record, limit int, state string) ([]transit.Affected, features.Answer[struct{}], error)
 }
 
 // Keys reads a key's record by its id.
@@ -89,7 +89,7 @@ func Run(ctx context.Context, set Settings, keys Keys, site Site, kept Kept, now
 	}
 	_, err = site.National(ctx, key, set.FuelWindow)
 	asked("national", err)
-	_, _, err = site.AffectedStations(ctx, key, set.AffectedLimit)
+	_, _, err = site.AffectedStations(ctx, key, set.AffectedLimit, "")
 	asked("affected_stations", err)
 	// Each kept read runs for the audience that registered it, never the
 	// lap's.

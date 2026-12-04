@@ -167,7 +167,7 @@ func TestAffectedStationsAreRankedByWhatAffectsThem(t *testing.T) {
 from (select distinct stop_place_id from contract.station_facility where facility_status = 'inactive') f
 cross join lateral (select planned_departure_at from contract.departure d where d.stop_place_id = f.stop_place_id order by 1 limit 1) d`, &at)
 	ctx := access.WithAudience(bounded(t), access.AudienceOwn)
-	got, err := stationsOf(st.AffectedStations(ctx, fams, at, 50))
+	got, err := stationsOf(st.AffectedStations(ctx, fams, at, 50, ""))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +185,7 @@ cross join lateral (select planned_departure_at from contract.departure d where 
 	// Each station is named by DB's register where it holds the station:
 	// the fixture's one register station is moved onto the first listed.
 	registerAt(t, got[0].Station.ID)
-	if got, err = stationsOf(st.AffectedStations(ctx, fams, at, 50)); err != nil {
+	if got, err = stationsOf(st.AffectedStations(ctx, fams, at, 50, "")); err != nil {
 		t.Fatal(err)
 	}
 	named := 0
@@ -203,7 +203,7 @@ cross join lateral (select planned_departure_at from contract.departure d where 
 	if named == 0 {
 		t.Error("no listed station is named by the register")
 	}
-	none, err := st.AffectedStations(ctx, []string{"no-such-family"}, at, 5)
+	none, err := st.AffectedStations(ctx, []string{"no-such-family"}, at, 5, "")
 	if err != nil || len(none.Stations) != 0 || len(none.Realtime) != 0 {
 		t.Errorf("no family: %v %v", none, err)
 	}

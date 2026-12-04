@@ -37,6 +37,7 @@ type objectsFake struct {
 	asked    []now.Topic
 	gotPage  catalogue.Query
 	gotLimit int
+	gotState string
 	coverage places.Coverage
 }
 
@@ -231,7 +232,8 @@ func TestNationalSummarySortsTheSections(t *testing.T) {
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), &fakeFeatures{err: access.ErrNonePermitted}, nil), http.MethodGet, "/v1/germany", bearer), 403, "source-not-permitted")
 }
 
-func (f *fakeFeatures) AffectedStations(_ context.Context, _ access.Record, limit int) ([]transit.Affected, features.Answer[struct{}], error) {
+func (f *fakeFeatures) AffectedStations(_ context.Context, _ access.Record, limit int, state string) ([]transit.Affected, features.Answer[struct{}], error) {
+	f.objects.gotState = state
 	f.objects.gotLimit = limit
 	return f.objects.affected, f.objects.fuelMeta, f.err
 }
@@ -447,7 +449,7 @@ func TestGermanyNowAnswersTheJams(t *testing.T) {
 func TestAffectedStationsAreRanked(t *testing.T) {
 	f := everyAnswer()
 	slug, display := "koeln-hbf", "Köln Hbf"
-	f.objects.affected = []transit.Affected{{Station: transit.Station{ID: "st:1", Name: "Köln Hbf Bstg", Modes: []transit.Mode{"rail"}, Family: "t"}, Cancelled: 2, Late: 3, Alerts: 1, LiftsOut: 4, Slug: &slug, DisplayName: &display},
+	f.objects.affected = []transit.Affected{{Station: transit.Station{ID: "st:1", Name: "Köln Hbf Bstg", Modes: []transit.Mode{"rail"}, Family: "t"}, Cancelled: 2, Late: 3, Alerts: 1, LiftsOut: 4, Families: []string{"t", "rt"}, Slug: &slug, DisplayName: &display},
 		{Station: transit.Station{ID: "st:2", Name: "Halt", Family: "t"}}}
 	f.objects.fuelMeta = features.Answer[struct{}]{Families: []provenance.Family{fresh}, At: fixedNow}
 	h := featureHandler(t, config.Defaults(), f, nil)
@@ -462,14 +464,30 @@ func TestAffectedStationsAreRanked(t *testing.T) {
 	if s := data[0].(map[string]any); s["id"] != "st:1" || s["cancelled"] != 2.0 || s["late"] != 3.0 || s["alerts"] != 1.0 || s["liftsOut"] != 4.0 || s["slug"] != "koeln-hbf" || s["displayName"] != "Köln Hbf" {
 		t.Errorf("station %v", s)
 	}
+	// viafrei-web#100: each row names its families; none is an empty list.
+	if f0, _ := data[0].(map[string]any)["families"].([]any); len(f0) != 2 || f0[0] != "t" || f0[1] != "rt" {
+		t.Errorf("families %v", data[0])
+	}
+	if f1, ok := data[1].(map[string]any)["families"].([]any); !ok || len(f1) != 0 {
+		t.Errorf("no families %v", data[1])
+	}
 	// A stop the register holds no station of: both null, never left out.
 	if s := data[1].(map[string]any); s["slug"] != nil || s["displayName"] != nil || len(s) < 3 {
 		t.Errorf("unregistered %v", s)
 	} else if _, ok := s["slug"]; !ok {
 		t.Errorf("slug left out: %v", s)
 	}
-	if w := do(t, h, http.MethodGet, "/v1/affected-stations?limit=3", bearer); w.Code != http.StatusOK || f.objects.gotLimit != 3 {
-		t.Errorf("limit 3: %d %d", w.Code, f.objects.gotLimit)
+	if w := do(t, h, http.MethodGet, "/v1/affected-stations?limit=3", bearer); w.Code != http.StatusOK || f.objects.gotLimit != 3 || f.objects.gotState != "" {
+		t.Errorf("limit 3: %d %d %q", w.Code, f.objects.gotLimit, f.objects.gotState)
+	}
+	// viafrei-web#100: a Land's own stations, by its two-digit key.
+	if w := do(t, h, http.MethodGet, "/v1/affected-stations?limit=5&state=03", bearer); w.Code != http.StatusOK || f.objects.gotLimit != 5 || f.objects.gotState != "03" {
+		t.Errorf("state 03: %d %d %q", w.Code, f.objects.gotLimit, f.objects.gotState)
+	}
+	for _, bad := range []string{"3", "033", "de", "00", "17"} {
+		if w := do(t, h, http.MethodGet, "/v1/affected-stations?state="+bad, bearer); w.Code != http.StatusBadRequest {
+			t.Errorf("state %q: %d, want 400", bad, w.Code)
+		}
 	}
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), &fakeFeatures{err: access.ErrNonePermitted}, nil), http.MethodGet, "/v1/affected-stations", bearer), 403, "source-not-permitted")
 }

@@ -276,6 +276,19 @@ func TestRoadConditionsAnswer(t *testing.T) {
 	if q, _ := meta(t, b)["query"].(map[string]any); f.gotArea.MinAge != 0 || q["minAgeH"] != nil {
 		t.Errorf("age unasked %v, query %v", f.gotArea.MinAge, q)
 	}
+	// viafrei-web#100: the works starting in a window, asked with one.
+	b = decode(t, do(t, h, http.MethodGet, "/v1/states/03/road-conditions?kinds=roadworks&road_class=motorway&horizon_days=7&starting=true", bearer))
+	if q, _ := meta(t, b)["query"].(map[string]any); !f.gotArea.Starting || q["starting"] != true || q["windowUntil"] == nil {
+		t.Errorf("starting asked %v, query %v", f.gotArea.Starting, q)
+	}
+	b = decode(t, do(t, h, http.MethodGet, "/v1/states/03/road-conditions?horizon_days=7", bearer))
+	if q, _ := meta(t, b)["query"].(map[string]any); f.gotArea.Starting || q["starting"] != nil {
+		t.Errorf("starting unasked %v, query %v", f.gotArea.Starting, q)
+	}
+	if w := do(t, h, http.MethodGet, "/v1/states/03/road-conditions?starting=true", bearer); w.Code != http.StatusBadRequest ||
+		!strings.Contains(w.Body.String(), "query.starting") {
+		t.Errorf("starting without a window: %d %s", w.Code, w.Body)
+	}
 	for _, path := range []string{"/v1/states/de/road-conditions?min_duration_h=0", "/v1/states/de/road-conditions?min_duration_h=8761",
 		"/v1/states/de/road-conditions?min_age_h=0", "/v1/states/de/road-conditions?min_age_h=8761"} {
 		if w := do(t, h, http.MethodGet, path, bearer); w.Code != http.StatusBadRequest && w.Code != http.StatusUnprocessableEntity {

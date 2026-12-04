@@ -77,22 +77,28 @@ type fake struct {
 	gotPlaceFams, gotPlaceStops          []string
 	gotPlaceQ                            places.Query
 	gotPlaceRoads                        []string
-	gotNow                               time.Time
-	gotLang                              string
-	gotProv                              [][]string
-	chDelay                              bool
-	reg                                  []access.Terms // replaces register when set
-	regCalls                             int
-	termsErr                             error
-	gotTerms                             []string
-	notes                                map[string][]provenance.Note
-	texts                                map[string]string
-	readAt                               *time.Time
-	next                                 *time.Time                      // the earliest future report both reads return
-	feeding                              map[provenance.Dataset][]string // the families of each dataset; nil holds every family
-	feedErr                              error
-	feedErrOn                            provenance.Dataset // the dataset feedErr fails; empty fails every one
-	gotFeeding                           []provenance.Dataset
+	// postcode is what Postcode reads, pcErr fails it; gotPostcodeQ and
+	// gotPostcodeFams are what it was asked.
+	postcode        *places.Postcode
+	pcErr           error
+	gotPostcodeQ    *places.PostcodeQuery
+	gotPostcodeFams []string
+	gotNow          time.Time
+	gotLang         string
+	gotProv         [][]string
+	chDelay         bool
+	reg             []access.Terms // replaces register when set
+	regCalls        int
+	termsErr        error
+	gotTerms        []string
+	notes           map[string][]provenance.Note
+	texts           map[string]string
+	readAt          *time.Time
+	next            *time.Time                      // the earliest future report both reads return
+	feeding         map[provenance.Dataset][]string // the families of each dataset; nil holds every family
+	feedErr         error
+	feedErrOn       provenance.Dataset // the dataset feedErr fails; empty fails every one
+	gotFeeding      []provenance.Dataset
 }
 
 func (f *fake) Feeding(_ context.Context, d provenance.Dataset, fams []string) ([]string, error) {
@@ -189,6 +195,11 @@ func (f *fake) ParkingAround(_ context.Context, q parking.AroundQuery) (parking.
 func (f *fake) Place(_ context.Context, _ string, fams, stops []string) (places.Place, error) {
 	f.gotPlaceFams, f.gotPlaceStops = fams, stops
 	return f.place, f.plErr
+}
+
+func (f *fake) Postcode(_ context.Context, q places.PostcodeQuery, fams []string) (*places.Postcode, error) {
+	f.gotPostcodeQ, f.gotPostcodeFams = &q, fams
+	return f.postcode, f.pcErr
 }
 
 func (f *fake) Places(_ context.Context, q places.Query, fams, stops, roads []string) ([]places.Place, bool, error) {

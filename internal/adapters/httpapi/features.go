@@ -1144,7 +1144,7 @@ type OverviewInput struct {
 type PlaceSummary struct {
 	ID           string   `json:"id"`
 	Name         string   `json:"name"`
-	Kind         string   `json:"kind" enum:"municipality,district,locality,region,state,station_area,other" doc:"Open enumeration; treat an unknown value as other."`
+	Kind         string   `json:"kind" enum:"municipality,district,locality,region,state,station_area,postcode,other" doc:"Open enumeration; treat an unknown value as other."`
 	Location     Position `json:"location"`
 	SourceFamily string   `json:"sourceFamily"`
 }

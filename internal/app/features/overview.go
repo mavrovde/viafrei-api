@@ -183,6 +183,9 @@ func (s *Service) status(err error) Status {
 // and that word asks for a junction even with no kind (G5), as the
 // platform's place search reads it.
 func (s *Service) Places(ctx context.Context, key access.Record, q places.Query) (Answer[places.Place], error) {
+	if q.Kind == places.KindPostcode {
+		return s.postcodes(ctx, key, q)
+	}
 	if core, prefixed := places.JunctionCore(q.Text); q.Kind == places.KindJunction || (q.Kind == "" && prefixed) {
 		q.Kind, q.Text = places.KindJunction, core
 	}

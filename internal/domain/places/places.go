@@ -69,6 +69,10 @@ type Place struct {
 	// Slug is, for a municipality with a place page, that page's slug (the
 	// place slug of its eight-digit key); nil for any other place.
 	Slug *string
+	// GeonameID is, for a city district (kind locality, a GeoNames row
+	// with the municipality it is part of), its GeoNames id, the key the
+	// platform's district picker names it by; nil for any other place.
+	GeonameID *int
 }
 
 // GemeindeKey is the key the place's Kreis is named from: its own official

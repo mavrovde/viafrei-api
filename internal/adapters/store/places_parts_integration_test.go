@@ -12,7 +12,8 @@ import (
 // kreisfreie Stadt Großquell (07999000, with its district row and the
 // district's region), and two city districts named Quellstadt, each ranked
 // below every municipality (prominence -1, whatever its population): one
-// part of Großquell, one part of an unrecorded municipality.
+// part of Großquell (GeoNames id 2950001), one part of an unrecorded
+// municipality (an external id that is no GeoNames id).
 var placePartsSeed = []string{
 	`insert into public.ags_regions (ags, level, name, name_norm, parent_ags, source_id)
 	 values ('07999', 'kreis', 'Großquell', 'grossquell', '07', 'destatis_gv') on conflict do nothing`,
@@ -21,7 +22,7 @@ var placePartsSeed = []string{
 	   ('city', 'Großquell', 'grossquell', 'bkg_gvisys', 'q2', '07999000', 90000, 90000, st_setsrid(st_makepoint(8.5, 49.5), 4326)),
 	   ('district', 'Großquell', 'grossquell', 'bkg_gvisys', 'q3', '07999', 90000, 90000, st_setsrid(st_makepoint(8.5, 49.5), 4326))`,
 	`insert into public.gazetteer_places (kind, name, name_norm, source_id, external_id, population, rank, part_of, part_type, geom) values
-	   ('city', 'Quellstadt', 'quellstadt', 'geonames', 'g1', 12000, 12000, '07999000', 'stadtteil', st_setsrid(st_makepoint(8.51, 49.51), 4326)),
+	   ('city', 'Quellstadt', 'quellstadt', 'geonames', '2950001', 12000, 12000, '07999000', 'stadtteil', st_setsrid(st_makepoint(8.51, 49.51), 4326)),
 	   ('city', 'Quellstadt', 'quellstadt', 'geonames', 'g2', 0, 0, '07997000', 'ortsteil', st_setsrid(st_makepoint(8.9, 49.9), 4326))`,
 }
 
@@ -65,5 +66,38 @@ func TestPlacesNameCityDistrictsAsPartsOfTheirMunicipality(t *testing.T) {
 	}
 	if o.Kind != "locality" || o.PartOf != nil || o.Population != nil {
 		t.Errorf("the district of an unrecorded municipality: %+v", o)
+	}
+}
+
+// TestPlacesGiveACityDistrictItsGeonameID: a city district carries its
+// GeoNames id, the key the platform's district picker names it by (#363);
+// a district whose external id is no GeoNames id, an island (a locality
+// that is no city district) and a municipality carry none.
+func TestPlacesGiveACityDistrictItsGeonameID(t *testing.T) {
+	st, _ := private(t, append(placePartsSeed,
+		`insert into public.gazetteer_places (kind, name, name_norm, source_id, external_id, rank, geom) values
+		   ('island', 'Quellstadt-Werder', 'quellstadt-werder', 'geonames', '2950002', 0, st_setsrid(st_makepoint(8.7, 49.7), 4326))`)...)
+	ps, _, err := st.Places(bounded(t), places.Query{Text: "Quellstadt", Limit: 10}, []string{"bkg_gvisys", "geonames"}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := map[string]*int{}
+	for _, p := range ps {
+		key := string(p.Kind) + ":" + p.Name
+		if p.PartOfKey != nil {
+			key += ":" + *p.PartOfKey
+		}
+		ids[key] = p.GeonameID
+	}
+	if len(ids) != 4 {
+		t.Fatalf("%d places: %+v", len(ps), ps)
+	}
+	if g := ids["locality:Quellstadt:07999000"]; g == nil || *g != 2950001 {
+		t.Errorf("the district of Großquell's geonameId: %v, want 2950001", g)
+	}
+	for _, k := range []string{"locality:Quellstadt:07997000", "locality:Quellstadt-Werder", "municipality:Quellstadt an der Aue"} {
+		if g, ok := ids[k]; !ok || g != nil {
+			t.Errorf("%s: present %v, geonameId %v, want present without one", k, ok, g)
+		}
 	}
 }

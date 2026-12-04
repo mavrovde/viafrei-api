@@ -54,6 +54,7 @@ type PlaceItem struct {
 	PartOf       *string `json:"partOf,omitempty" doc:"For a city district (kind locality), the municipality it is part of; its Land and Kreis are that municipality's (districtCode, kreis). Absent for any other place."`
 	Population   *int    `json:"population,omitempty" doc:"The place's population where the gazetteer holds one. Absent else, as for a stop, a junction and a motorway."`
 	Slug         *string `json:"slug,omitempty" doc:"For a municipality with a place page, that page's slug (koeln), the key getPlaceOverview takes and listCatalogue kind=places names. Absent for any other place."`
+	GeonameID    *int    `json:"geonameId,omitempty" minimum:"1" doc:"For a city district (kind locality), its GeoNames id: the key the platform's district picker names it by. Absent for any other place."`
 }
 
 // PlacesQuery is meta.query of listPlaces.
@@ -127,7 +128,7 @@ func registerPlaces(api huma.API, s *server, op huma.Operation) {
 			data[i] = PlaceItem{
 				PlaceSummary: PlaceSummary{ID: p.ID, Name: p.Name, Kind: string(p.Kind), Location: position(p.Location), SourceFamily: p.Family},
 				DistrictCode: p.RegionCode, DistanceM: p.DistanceM, AGS: p.AGS(), NameEn: p.NameEn, Kreis: p.Kreis,
-				PartOf: p.PartOf, Population: p.Population, Slug: p.Slug,
+				PartOf: p.PartOf, Population: p.Population, Slug: p.Slug, GeonameID: p.GeonameID,
 			}
 		}
 		return &PlacesOutput{CacheControl: noStore, Body: PlacesEnvelope{

@@ -9,6 +9,13 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.4.0](https://github.com/mavrovde/viafrei-api/compare/v2.3.0...v2.4.0) (2026-12-04)
+
+
+### Added
+
+* **states:** a Land's own affected stations and its works starting in a window ([#375](https://github.com/mavrovde/viafrei-api/issues/375)) ([ebec4c8](https://github.com/mavrovde/viafrei-api/commit/ebec4c88bc5c61ea7e356f8ebb36e5e700fa2e94))
+
 ## [2.3.0](https://github.com/mavrovde/viafrei-api/compare/v2.2.4...v2.3.0) (2026-12-03)
 
 

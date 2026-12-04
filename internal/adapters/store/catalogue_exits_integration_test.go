@@ -246,6 +246,42 @@ func TestCoincidentJunctionsPlaceAtTheSpur(t *testing.T) {
 	}
 }
 
+// exitTitled is a begun roadworks row id listed under road half an hour
+// before exitNow, titled title, at longitude lon.
+func exitTitled(road, id, title, lon string) string {
+	return `insert into public.autobahn_events (observed_at, road, kind, ext_id, title, subtitle, geom, source, derived_future)
+	 values ('` + exitNow.Add(-30*time.Minute).UTC().Format(time.RFC3339) + `', '` + road + `', 'roadworks', '` + id + `', '` + title + `', 's',
+	         st_setsrid(st_makepoint(` + lon + `, 47.5), 4326)::geography, 'autobahn', false)`
+}
+
+// TestAnExitSiteIsFiledUnderTheMotorwayItsTitleNames: a road operator's row
+// whose title opens with motorway numbers is about those motorways, as the
+// site files it, whatever list carries it: one listed under another road
+// and titled for the A98 lists its A98 junction; one listed under the A98
+// and titled for the A99 lists no A98 junction; one whose title names no
+// motorway is the list's road's.
+func TestAnExitSiteIsFiledUnderTheMotorwayItsTitleNames(t *testing.T) {
+	st, _ := private(t, exitsSeed[0],
+		exitTitled("A99", "f2", "A98 | Weil am Rhein - Lörrach-Süd", "7.701"),
+		exitTitled("A98", "f1", "A99, AS Hochrhein bis AS Murg, Brückenneubau", "7.601"),
+		exitTitled("A98", "f5", "Fahrbahnerneuerung", "8.001"),
+		exitTitled("A98", "f6", "A7/A98 und A99 Erneuerung", "8.101"))
+	p, err := st.Catalogue(access.WithAudience(bounded(t), access.AudienceOwn), catalogue.Query{Kind: catalogue.Exits, Limit: 500},
+		[]string{"autobahn", "bast_lcl"}, exitNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, e := range p.Items {
+		if strings.HasPrefix(e.Slug, "a98/") {
+			got = append(got, e.Slug)
+		}
+	}
+	if want := []string{"a98/exit-2-loerrach-sued", "a98/exit-5-bad-saeckingen", "a98/exit-6-murg", "a98/exit-8-hochrhein"}; !slices.Equal(got, want) {
+		t.Errorf("listed %v, want %v", got, want)
+	}
+}
+
 // exitRegister is a register row of the source id, of the licence label,
 // share-alike by the register's own word when sa.
 func exitRegister(id, label string, sa bool) string {

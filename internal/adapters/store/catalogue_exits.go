@@ -32,7 +32,9 @@ import (
 //     validity (the platform's stored test, as the site's live lists read
 //     it: the validity the row was written with while it holds, else the
 //     payload's own), placed at the named junction nearest its
-//     point within 15 km. Each site (road and id) is placed once, at its
+//     point within 15 km on each motorway the row is about (exitFiledRoads:
+//     the motorways its title opens with, else its list's road, as the
+//     site files it). Each site (road and id) is placed once, at its
 //     newest such sweep in the window.
 //
 // A motorway crossing or fork joining two or more motorways (their class 1
@@ -97,6 +99,20 @@ func lclSpur(x string) string {
                           where l.road = co.road and l.lcd = ` + x + `))`
 }
 
+// exitFiledRoads are the motorways a road operator's row e is about, by its
+// title, as the site files it (autobahnRowsAtTicks): a title that opens with
+// motorway numbers ("A1, AS Bad Schwartau bis AS Ratekau", listed under the
+// A226) is about each motorway it names, whatever list carries it; a title
+// that names none is about the list's road (the site's autobahnFiledUnderSql
+// and autobahnTitleNamesSql). The motorways a title names, null when none;
+// w0 keeps it null too when the title names only the list's own road.
+const exitFiledRoads = `(select case when p is not null then array(select distinct 'A' || m[1] from regexp_matches(p, 'A\s?([0-9]{1,3})', 'g') m) end
+           from substring(coalesce(e.title, '') from '` + exitTitleRoads + `') p)`
+
+// exitTitleRoads is the site's TITLE_ROADS_PREFIX: the motorway numbers a
+// title opens with.
+const exitTitleRoads = `^\s*(A\s?[0-9]{1,3}[a-z]?(?:(?:\s*[-,/_&+]\s*|\s+(?:und\s+)?)A\s?[0-9]{1,3}[a-z]?)*)`
+
 // exitListWindow is catalogue.ExitListWindow as an SQL interval.
 var exitListWindow = strconv.Itoa(int(catalogue.ExitListWindow/time.Second)) + " seconds"
 
@@ -123,16 +139,24 @@ lk as materialized (
     from cp a join cp b on b.road = a.road and b.lcd <> a.lcd and (b.lcd in (a.po, a.nf) or a.lcd in (b.po, b.nf))),
 sp as materialized (
   select co.road, co.a as lcd, co.b as spur from co where `+lclSpur("co.b")+` and not `+lclSpur("co.a")+`),
-w as materialized (
-  select distinct on (e.road collate "C", e.ext_id collate "C") e.road, e.geom, e.source as family, e.observed_at as seen,
+w0 as materialized (
+  select e.road, e.ext_id, nullif(`+exitFiledRoads+`, array[e.road]) as roads, e.geom, e.family, e.seen, e.since from (
+  select distinct on (e.road collate "C", e.ext_id collate "C") e.road, e.ext_id, e.title, e.geom, e.source as family, e.observed_at as seen,
          case when e.derived_starts_at <= e.observed_at then e.derived_starts_at end as since
     from autobahn_events e
    where e.observed_at > $2::timestamptz - interval '`+exitListWindow+`' and e.observed_at <= $2::timestamptz
-     and e.kind in ('closure', 'roadworks') and e.road in (select j.road from j)
+     and e.kind in ('closure', 'roadworks')
      and e.source = any((`+ruledFamilies("$1::text[]")+`)::text[]) and e.geom is not null
      and not coalesce(e.derived_future, false) and coalesce(e.derived_starts_at <= e.observed_at, true)
      and not `+exitSweepOutOfForce+`
-   order by e.road collate "C", e.ext_id collate "C", e.observed_at desc),
+   order by e.road collate "C", e.ext_id collate "C", e.observed_at desc) e),
+w as materialized (
+  select distinct on (e.filed collate "C", e.ext_id collate "C") e.filed as road, e.geom, e.family, e.seen, e.since
+    from (select e.road as filed, e.* from w0 e where e.roads is null
+          union all
+          select f.road, e.* from w0 e join (select distinct j.road from j) f on f.road = any(e.roads) where e.roads is not null) e
+   where e.filed in (select j.road from j)
+   order by e.filed collate "C", e.ext_id collate "C", e.seen desc),
 live as materialized (
   select w.road, x.lcd, w.family, w.since, w.seen
     from w

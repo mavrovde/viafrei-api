@@ -89,12 +89,16 @@ const situationColumns = `e.event_id, e.source_ref, e.event_kind, e.severity, e.
 // half-open, as DayWindow gives it: a situation that ends at its start or
 // starts at its end does not overlap it (mcp #290 B5); one that started by
 // now always does.
-func situationFilter(w int) string {
+func situationFilter(w int) string { return situationFilterKind(w, "e.event_kind") }
+
+// situationFilterKind is situationFilter with the kinds judged on kind, an
+// expression over e.
+func situationFilterKind(w int, kind string) string {
 	return fmt.Sprintf(`e.withdrawn_at is null
   and e.source_ref = any($1)
   and `+eventPermitted+`
   and (e.valid_from < $%[2]d or e.valid_from <= $2::timestamptz) and (e.valid_to is null or e.valid_to > $%[1]d)
-  and (e.event_kind = any($3) or ($4 and not e.event_kind = any($5)))
+  and (`+kind+` = any($3) or ($4 and not `+kind+` = any($5)))
   and coalesce(array_position($6::text[], e.severity), 0) >= $7`, w, w+1)
 }
 
@@ -132,7 +136,16 @@ func eventKey(id, fam, origin string) *string {
 // eventRow is every column of trafficEvents a list read carries forward.
 // state_code is the Land the platform stored with the situation, looked
 // up from its point only where a Land is asked for (trafficEvents' in).
-var eventRow = "e." + strings.Join(strings.Split("event_id, event_kind, severity, road_ref, road_class, direction, direction_label, location, valid_from, valid_to, lanes_closed, lanes_total, delay_min, affected_length_m, headline, description, text_lang, source_ref, origin_key, published_at, recorded_at, changed_at, withdrawn_at, record_class, subtitle, place_text, is_blocked, traffic_type, delay_s, source_refs, display_class, audience, confidentiality, origin_restriction, shown_from, closure_scope, state_code", ", "), ", e.")
+var eventRow = eventRowKind("e.event_kind")
+
+// eventRowKind is eventRow with the kind column taken from kind, an
+// expression over e (named event_kind); e.event_kind keeps eventRow's text.
+func eventRowKind(kind string) string {
+	if kind != "e.event_kind" {
+		kind += " event_kind"
+	}
+	return "e.event_id, " + kind + ", e." + strings.Join(strings.Split("severity, road_ref, road_class, direction, direction_label, location, valid_from, valid_to, lanes_closed, lanes_total, delay_min, affected_length_m, headline, description, text_lang, source_ref, origin_key, published_at, recorded_at, changed_at, withdrawn_at, record_class, subtitle, place_text, is_blocked, traffic_type, delay_s, source_refs, display_class, audience, confidentiality, origin_restriction, shown_from, closure_scope, state_code", ", "), ", e.")
+}
 
 // eventPermitted is rowRule over the traffic events aliased e.
 const eventPermitted = `e.display_class <> 'withhold' and (e.audience = 'public' or ` + ownKeyOn + `)`
@@ -971,9 +984,9 @@ limit $11 offset $14`,
     and (e.road_class = any($11) or ($12 and not e.road_class = any($13)))`)
 	situationsInStateList = opaqueNamed("api_state_situations", `
 with answering as (
-  select `+eventRow+`
+  select `+eventRowKind(stateKind)+`
   from `+trafficEventsOf("$8", "$2::timestamptz")+` e
-  where `+situationFilter(13)+` and `+stateLongEnough+` and `+stateOldEnough+` and `+stateStarting+`
+  where `+stateFilter+` and `+stateLongEnough+` and `+stateOldEnough+` and `+stateStarting+`
     and ($8 = 'de' or e.state_code = $8)
     and (e.road_class = any($9) or ($10 and not e.road_class = any($11))))
 select `+situationColumns+`, null::float8, null::int,
@@ -983,15 +996,25 @@ select `+situationColumns+`, null::float8, null::int,
        (select coalesce(jsonb_object_agg(k.road, k.n), '{}') from (
           select `+fmt.Sprintf(canonicalRef, "e.road_ref")+` road, count(*)::int n
           from `+trafficEventsOnRoads(listedRoads, "$2::timestamptz")+` e
-          where $8 <> 'de' and `+situationFilter(13)+` and `+stateLongEnough+` and `+stateOldEnough+` and `+stateStarting+`
+          where $8 <> 'de' and `+stateFilter+` and `+stateLongEnough+` and `+stateOldEnough+` and `+stateStarting+`
             and e.road_ref is not null and `+fmt.Sprintf(canonicalRef, "e.road_ref")+` = any(`+listedRoads+`)
             and (e.road_class = any($9) or ($10 and not e.road_class = any($11)))
           group by 1) k)
 from answering e
 order by coalesce(array_position($6::text[], e.severity), 0) desc, e.road_ref, e.event_id
 limit $12 offset $15`,
-		"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "text", "text[]", "bool", "text[]", "int8", "timestamptz", "timestamptz", "int8", "int4", "int4", "bool")
+		"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "text", "text[]", "bool", "text[]", "int8", "timestamptz", "timestamptz", "int8", "int4", "int4", "bool", "text[]")
 )
+
+// stateKind is the kind of a situation in a Land's list: with starting
+// ($18), a row of a motorway planning family ($19) is a works whatever its
+// record type, as the platform's week of a Land lists every plan of the
+// motorway planning families (a plan typed as lane management among them) as a
+// works (viafrei-api#382); otherwise its own kind.
+const stateKind = `case when $18::bool and e.source_ref = any($19::text[]) then 'roadworks' else e.event_kind end`
+
+// stateFilter is situationFilter(13) with its kinds judged on stateKind.
+var stateFilter = situationFilterKind(13, stateKind)
 
 // stateLongEnough is the Land list's duration filter ($16 hours, 0 for
 // none): a stated end still to come at $2, before the open-ended sentinel
@@ -1151,7 +1174,7 @@ func stateListArgs(q roads.AreaQuery, fams roads.Families, now time.Time) []any 
 	args := append(filterArgs(q.Filter, fams.Roads, now), q.State,
 		codes(classes), other, codes(roads.Classes[:len(roads.Classes)-1]), q.Limit+1)
 	start, end := q.Window(now)
-	return append(args, start, end, q.Offset, int(q.MinDuration/time.Hour), int(q.MinAge/time.Hour), q.Starting)
+	return append(args, start, end, q.Offset, int(q.MinDuration/time.Hour), int(q.MinAge/time.Hour), q.Starting, fams.MotorwayPlans)
 }
 
 // stateScope is the scope of a Land's read at now: everything it reads

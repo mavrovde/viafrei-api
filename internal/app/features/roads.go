@@ -396,9 +396,12 @@ func (s *Service) roadStatus(ctx context.Context, key access.Record, c *Conditio
 func (s *Service) RoadConditions(ctx context.Context, key access.Record, q roads.AreaQuery) (Conditions, error) {
 	planned := s.set.PlannedWorks.Place
 	if q.State != "" {
-		planned = s.set.PlannedWorks.Land
+		planned = s.set.PlannedWorks.InLand(q.Classes)
 	}
 	return s.conditions(ctx, key, q.Ahead, planned, func(fams roads.Families, now time.Time) (roads.Page, error) {
+		if q.State != "" {
+			fams.MotorwayPlans = s.set.PlannedWorks.Motorway
+		}
 		return s.repos.Roads.SituationsNear(ctx, q, fams, now)
 	})
 }

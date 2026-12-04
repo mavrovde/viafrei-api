@@ -102,6 +102,7 @@ denylist	test/live/fakelive.json	-	owner decision 2026-11-23: the store reads th
 denylist	internal/testkit/parity/parity_integration_test.go	-	owner decision 2026-11-23: the store reads the platform's tables directly; a refresh question's undo sets back the newest fuel prices the fake refresher restated, in the table the store reads
 denylist	internal/adapters/store/parity_c_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/parity_events_c_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+denylist	internal/adapters/store/parity_lists_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/parity_named_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/places.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
 denylist	internal/adapters/store/poi.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them

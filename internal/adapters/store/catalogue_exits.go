@@ -164,9 +164,10 @@ w0 as materialized (
    order by e.road collate "C", e.ext_id collate "C", e.observed_at desc) e),
 w as materialized (
   select distinct on (e.filed collate "C", e.ext_id collate "C") e.filed as road, e.geom, e.family, e.seen, e.since
-    from (select e.road as filed, e.* from w0 e where e.roads is null
+    from (select e.road as filed, e.ext_id, e.geom, e.family, e.seen, e.since from w0 e where e.roads is null
           union all
-          select f.road, e.* from w0 e join (select distinct j.road from j) f on f.road = any(e.roads) where e.roads is not null) e
+          select f.road, e.ext_id, e.geom, e.family, e.seen, e.since
+            from w0 e join (select distinct j.road from j) f on f.road = any(e.roads) where e.roads is not null) e
    where e.filed in (select j.road from j)
    order by e.filed collate "C", e.ext_id collate "C", e.seen desc),
 live as materialized (

@@ -147,10 +147,14 @@ func RoadIndexable(active bool, ended *time.Time, floor time.Time) bool {
 // listed, in days.
 const RoadRecentDays = 7
 
-// ExitListWindow is how long a closure or roadworks site seen at a junction
-// keeps its exit page listed: the site's EXIT_LIST_HOURS, the window in
-// which its sitemap lists an exit judged indexable at any step.
-const ExitListWindow = 2 * time.Hour
+// ExitListHours is how many hours a closure or roadworks site seen at a
+// junction keeps its exit page listed: the site's EXIT_LIST_HOURS, the
+// window in which its sitemap lists an exit judged indexable at any step. A
+// rule of the list the API reproduces, as RoadRecentDays is, not a tunable.
+const ExitListHours = 2
+
+// ExitListWindow is ExitListHours as a duration.
+const ExitListWindow = ExitListHours * time.Hour
 
 // ExitsAt are the rows still listed at now, of rows read at or before it:
 // a row whose Until is not after now has left the list with the clock

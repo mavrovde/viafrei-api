@@ -4167,7 +4167,7 @@
           },
           "gemeinde": {
             "additionalProperties": false,
-            "description": "The Gemeinde the position lies in: the one the nearest German address names as its town (inside true), else the nearest Gemeinde within 15 km (inside false); null when none, or when the position may lie outside Germany. It decides the Kreis and the Regierungsbezirk, by its key.",
+            "description": "The Gemeinde the position lies in: the one the nearest German address names as its town (inside true), else the nearest Gemeinde within 50 km (inside false), as the site names a point inside Germany; null when none, or when the position may lie outside Germany. It decides the Kreis and the Regierungsbezirk, by its key.",
             "properties": {
               "bezirk": {
                 "description": "The Regierungsbezirk its key names; null where there is none.",

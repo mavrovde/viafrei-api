@@ -18,7 +18,7 @@ const placesDefaultLimit = 5
 // PlacesInput is the input of listPlaces.
 type PlacesInput struct {
 	Q       string `query:"q" required:"true" minLength:"2" maxLength:"80" example:"Neustadt" doc:"The place name as typed: case, umlauts written out (koeln for Köln), accents and punctuation do not matter; any of its names (an English one too) answers."`
-	Kind    string `query:"kind" enum:"municipality,district,locality,region,state,station_area,motorway,junction" doc:"Only places of this kind. Default: every kind. motorway and junction are the gazetteer's motorway places; a q that starts with a junction word (AK, AD, AS, Kreuz, Dreieck, Anschlussstelle, interchange, junction, exit ...) asks for a junction by the name after it."`
+	Kind    string `query:"kind" enum:"municipality,district,locality,region,state,station_area,motorway,junction,postcode" doc:"Only places of this kind. Default: every kind but postcode. motorway and junction are the gazetteer's motorway places; a q that starts with a junction word (AK, AD, AS, Kreuz, Dreieck, Anschlussstelle, interchange, junction, exit ...) asks for a junction by the name after it. postcode asks for German postcodes only, read from the addresses that carry them: q is a postcode or its first three or four digits (101 lists the postcodes starting with it, in postcode order), or a whole postcode with its town before or after it (34121 Kassel), which answers only when the town is the postcode's own; any other q answers none. With postcode, radius_m, state and kreis are refused."`
 	At      string `query:"at" pattern:"^-?[0-9]{1,3}(\\.[0-9]+)?,-?[0-9]{1,3}(\\.[0-9]+)?$" example:"53.55,10.0" doc:"A position to tell same-named places apart: lat,lon in decimal degrees (WGS 84). Every place then carries its distance from it."`
 	RadiusM int    `query:"radius_m" minimum:"1000" maximum:"200000" doc:"With at, keep only places within this many metres. Default: none dropped."`
 	Limit   int    `query:"limit" minimum:"1" maximum:"10" doc:"Most places to return, best match first; default 5."`
@@ -29,6 +29,21 @@ type PlacesInput struct {
 
 // Resolve reads the position (huma calls it after the schema checks).
 func (in *PlacesInput) Resolve(huma.Context) []error {
+	if in.Kind == string(places.KindPostcode) {
+		var errs []error
+		for _, p := range []struct {
+			name string
+			set  bool
+			v    any
+		}{{"radius_m", in.RadiusM != 0, in.RadiusM}, {"state", in.State != "", in.State}, {"kreis", in.Kreis != "", in.Kreis}} {
+			if p.set {
+				errs = append(errs, &huma.ErrorDetail{Location: "query." + p.name, Message: "a postcode search takes no " + p.name, Value: p.v})
+			}
+		}
+		if len(errs) > 0 {
+			return errs
+		}
+	}
 	if in.State != "" && in.Kreis != "" && !strings.HasPrefix(in.Kreis, in.State) {
 		return []error{&huma.ErrorDetail{Location: "query.kreis", Message: "the Kreis does not lie in the Land state names", Value: in.Kreis}}
 	}
@@ -55,6 +70,7 @@ type PlaceItem struct {
 	Population   *int    `json:"population,omitempty" doc:"The place's population where the gazetteer holds one. Absent else, as for a stop, a junction and a motorway."`
 	Slug         *string `json:"slug,omitempty" doc:"For a municipality with a place page, that page's slug (koeln), the key getPlaceOverview takes and listCatalogue kind=places names. Absent for any other place."`
 	GeonameID    *int    `json:"geonameId,omitempty" minimum:"1" doc:"For a city district (kind locality), its GeoNames id: the key the platform's district picker names it by. Absent for any other place."`
+	Postcode     *string `json:"postcode,omitempty" pattern:"^[0-9]{5}$" example:"10115" doc:"For a postcode (kind postcode), its five digits; the place's name is then its town (the town most of its addresses name, else the nearest Gemeinde within 15 km; the postcode itself when neither names one), its location the centre of its addresses and its id postcode: and the digits. Absent for any other place."`
 }
 
 // PlacesQuery is meta.query of listPlaces.
@@ -89,7 +105,7 @@ type PlacesOutput struct {
 
 func registerPlaces(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "The places a name means"
-	op.Description = "The places one of whose names answers the text, and the timetable stops whose name does (kind station_area, from the stop families the key may read), best match first: a whole name before the start of one, the start before a part, then the more prominent place, then the nearer to at. The id is what getPlaceOverview takes, and the location is what every position operation asks. Needs the scope places."
+	op.Description = "The places one of whose names answers the text, and the timetable stops whose name does (kind station_area, from the stop families the key may read), best match first: a whole name before the start of one, the start before a part, then the more prominent place, then the nearer to at. The id is what getPlaceOverview takes, and the location is what every position operation asks. With kind postcode, the German postcodes the text names instead, in postcode order, from the addresses that carry them (a postcode's id is not one getPlaceOverview takes). Needs the scope places."
 	featureResponses(api, &op, "Not used by this operation.")
 	op.Extensions[counterpartExtension] = "place search"
 	huma.Register(api, op, func(ctx context.Context, in *PlacesInput) (*PlacesOutput, error) {
@@ -128,7 +144,7 @@ func registerPlaces(api huma.API, s *server, op huma.Operation) {
 			data[i] = PlaceItem{
 				PlaceSummary: PlaceSummary{ID: p.ID, Name: p.Name, Kind: string(p.Kind), Location: position(p.Location), SourceFamily: p.Family},
 				DistrictCode: p.RegionCode, DistanceM: p.DistanceM, AGS: p.AGS(), NameEn: p.NameEn, Kreis: p.Kreis,
-				PartOf: p.PartOf, Population: p.Population, Slug: p.Slug, GeonameID: p.GeonameID,
+				PartOf: p.PartOf, Population: p.Population, Slug: p.Slug, GeonameID: p.GeonameID, Postcode: p.Postcode,
 			}
 		}
 		return &PlacesOutput{CacheControl: noStore, Body: PlacesEnvelope{

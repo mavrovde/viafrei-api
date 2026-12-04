@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"testing"
 	"time"
 
@@ -114,5 +115,73 @@ func TestPlaceItemDeclaresTheGeonameID(t *testing.T) {
 		if r == "geonameId" {
 			t.Error("PlaceItem.geonameId is required; it is absent for every place but a city district")
 		}
+	}
+}
+
+// TestPlacesOfKindPostcode (#364): kind postcode hands the text and the
+// position on and answers each postcode with its five digits, its town as
+// its name and its distance; it takes no radius, Land or Kreis.
+func TestPlacesOfKindPostcode(t *testing.T) {
+	req.Covers(t, "FR-PLACE-001")
+	f := everyAnswer()
+	fam := provenance.Family{Source: access.Source{Family: "osm", Domain: "places", Publisher: "OpenStreetMap contributors", AttributionText: "© OpenStreetMap contributors", Licence: "ODbL-1.0", LicenceURL: "https://opendatacommons.org/licenses/odbl/1-0/"}, StaleAfter: time.Hour}
+	f.places = features.Answer[places.Place]{Items: []places.Place{
+		{ID: "postcode:10115", Name: "Berlin", Kind: places.KindPostcode, Location: geo.Point{Lat: 52.53, Lon: 13.38}, DistanceM: ip(676), Postcode: sp("10115"), Family: "osm"},
+	}, Families: []provenance.Family{fam}, At: fixedNow}
+	h := featureHandler(t, config.Defaults(), f, nil)
+	w := do(t, h, http.MethodGet, "/v1/places?q=10115&kind=postcode&at=52.53,13.39", bearer)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", w.Code, w.Body)
+	}
+	if g := f.gotPlaces; g.Text != "10115" || g.Kind != places.KindPostcode || g.At == nil || g.Limit != 5 {
+		t.Errorf("asked %+v", g)
+	}
+	body := decode(t, w)
+	data, _ := body["data"].([]any)
+	if len(data) != 1 {
+		t.Fatalf("data %v", body["data"])
+	}
+	if p, _ := data[0].(map[string]any); p["id"] != "postcode:10115" || p["name"] != "Berlin" || p["kind"] != "postcode" || p["postcode"] != "10115" || p["distanceM"] != 676.0 {
+		t.Errorf("postcode %v", p)
+	}
+	for _, target := range []string{"/v1/places?q=101&kind=postcode&radius_m=5000&at=52.5,13.4", "/v1/places?q=101&kind=postcode&state=11", "/v1/places?q=101&kind=postcode&kreis=11000"} {
+		assertProblem(t, do(t, h, http.MethodGet, target, bearer), 400, "invalid-parameter")
+	}
+	// Any other kind carries no postcode.
+	f.places = features.Answer[places.Place]{Items: []places.Place{{ID: "p1", Name: "Berlin", Kind: "municipality", Location: geo.Point{Lat: 52.5, Lon: 13.4}, Family: "osm"}}, Families: []provenance.Family{fam}, At: fixedNow}
+	data, _ = decode(t, do(t, h, http.MethodGet, "/v1/places?q=berlin", bearer))["data"].([]any)
+	if _, ok := data[0].(map[string]any)["postcode"]; ok {
+		t.Errorf("a municipality carries a postcode: %v", data[0])
+	}
+}
+
+// TestPlaceItemDeclaresThePostcode: the served document declares
+// PlaceItem.postcode as an optional string of five digits and postcode as a
+// kind of a place (#364).
+func TestPlaceItemDeclaresThePostcode(t *testing.T) {
+	req.Covers(t, "FR-PLACE-001")
+	w := do(t, newHandler(t, config.Defaults(), nil), http.MethodGet, "/v1/openapi.json", nil)
+	type prop struct {
+		Type    any    `json:"type"`
+		Pattern string `json:"pattern"`
+		Enum    []any  `json:"enum"`
+	}
+	var doc struct {
+		Components struct {
+			Schemas map[string]struct {
+				Required   []string        `json:"required"`
+				Properties map[string]prop `json:"properties"`
+			} `json:"schemas"`
+		} `json:"components"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &doc); err != nil {
+		t.Fatal(err)
+	}
+	item := doc.Components.Schemas["PlaceItem"]
+	if p, ok := item.Properties["postcode"]; !ok || p.Type != "string" || p.Pattern != "^[0-9]{5}$" || slices.Contains(item.Required, "postcode") {
+		t.Errorf("PlaceItem.postcode: declared %v, %+v, required %v", ok, p, item.Required)
+	}
+	if !slices.Contains(item.Properties["kind"].Enum, any("postcode")) {
+		t.Errorf("PlaceItem.kind %v", item.Properties["kind"].Enum)
 	}
 }

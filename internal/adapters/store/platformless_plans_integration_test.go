@@ -67,6 +67,13 @@ var platformlessCases = map[string]func(t *testing.T, ctx context.Context, c *pg
 	"api_address_nearest_door": func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
 		return [][]any{{[]float64{13.405, -25, -24.9995}, []float64{52.52, 72, 72}, platformlessFamilyList(t, ctx, c)}}
 	},
+	"api_postcodes_page": func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
+		fams := platformlessFamilyList(t, ctx, c)
+		return [][]any{{fams, "99970", "99979", 3}, {fams, "99971", "99971", 5}, {fams, "10100", "10199", 5}}
+	},
+	"api_postcode_towns": func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
+		return [][]any{{[]float64{-26.1, -28}, []float64{72.6, 74}, platformlessFamilyList(t, ctx, c)}}
+	},
 	"api_feeding_holdings":          casesOf(`select now() union all select now() - interval '1 day'`),
 	"api_area_punctuality_previous": casesOf(`select a.a, ` + platformlessFamilies + ` from (values ('de'), ('08'), ('09'), ('11'), ('none')) a(a)`),
 	"api_location_land_area": casesOf(`select p.lat, p.lon, ` + platformlessFamilies + `
@@ -314,6 +321,9 @@ var platformlessDatabase = map[string]func(t *testing.T) string{
 	// The doors of TestAnAddressFoldsOneDoorAndNamesWhatIsMappedAtIt.
 	"api_address_objects":      platformlessCopy(addressObjectsSeed...),
 	"api_address_nearest_door": platformlessCopy(addressObjectsSeed...),
+	// The postcodes of TestPostcodesAreReadFromTheAddressesThatCarryThem.
+	"api_postcodes_page": platformlessCopy(postcodesSeed...),
+	"api_postcode_towns": platformlessCopy(postcodesSeed...),
 	// A Land's area, as TestTheLandAndAbroadAreReadFromTheLandAreas plants it.
 	// The rows of the site's pages' reads that the shared fixture lacks,
 	// as each read's own test plants them.

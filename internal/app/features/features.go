@@ -78,6 +78,9 @@ type Places interface {
 	// stop families and the motorway places of the roads families that answer
 	// q, best match first, and whether more answer.
 	Places(ctx context.Context, q places.Query, families, stops, roads []string) ([]places.Place, bool, error)
+	// Postcodes returns the postcodes of the given families that q names,
+	// in postcode order, and whether more answer.
+	Postcodes(ctx context.Context, q places.PostcodeQuery, families []string) ([]places.Postcode, bool, error)
 }
 
 // Repositories are the ports a Service reads through.

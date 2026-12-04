@@ -17,7 +17,7 @@ type Kind string
 const Other Kind = "other"
 
 // Kinds lists every kind an answer can carry.
-var Kinds = []Kind{"municipality", "district", "locality", "region", "state", "station_area", KindMotorway, KindJunction, Other}
+var Kinds = []Kind{"municipality", "district", "locality", "region", "state", "station_area", KindMotorway, KindJunction, KindPostcode, Other}
 
 // KindMotorway and KindJunction are the gazetteer's motorway places (G5), as
 // the platform's place search lists them: a motorway by its number, a
@@ -73,6 +73,9 @@ type Place struct {
 	// with the municipality it is part of), its GeoNames id, the key the
 	// platform's district picker names it by; nil for any other place.
 	GeonameID *int
+	// Postcode is, for a postcode (kind postcode), its five digits; nil for
+	// any other place.
+	Postcode *string
 }
 
 // GemeindeKey is the key the place's Kreis is named from: its own official

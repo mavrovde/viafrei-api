@@ -308,9 +308,9 @@ nothing, so that family contributed nothing and neither side credits it.
   (`roads.planned_land_families`), since a Land's list reads no city
   roadworks, together with the planning data of each road class it asks
   (all three when it asks none), as the platform's week of a Land lists the
-  motorway planning feeds' plans in it (viafrei-api#382). With `starting`,
+  motorway planning families' plans in it (viafrei-api#382). With `starting`,
   a row of the motorway planning data (`roads.planned_families`) counts as
-  a works whatever its DATEX record type, in the list and in its counts
+  a works whatever its record type, in the list and in its counts
   elsewhere, so a plan typed as lane management is listed as a works,
   shown from its next window's start. The lamp of such an answer sees those families alone, and only
   a family of them the key may not read leaves it partial: the weather, the

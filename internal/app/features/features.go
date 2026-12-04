@@ -145,7 +145,7 @@ func (p PlannedWorks) OnRoad(c roads.Class) []string {
 // InLand are the families of planned works read in a Land over a window
 // ahead: the Land's own and, for each road class asked, that class's
 // (OnRoad), every class's when none is asked, as the platform's week of a
-// Land lists the motorway planning feeds' plans in it (viafrei-api#382).
+// Land lists the motorway planning families' plans in it (viafrei-api#382).
 func (p PlannedWorks) InLand(classes []roads.Class) []string {
 	if len(classes) == 0 {
 		classes = []roads.Class{roads.ClassMotorway, roads.ClassFederal, roads.ClassState}

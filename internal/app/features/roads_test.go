@@ -401,7 +401,7 @@ func TestAWindowAheadReadsThePlannedWorksOfTheRoadsClass(t *testing.T) {
 // TestALandWindowReadsTheMotorwayPlanningFamilies (viafrei-api#382): a Land
 // asked over a window ahead reads the Land's families and the planning
 // families of each road class asked, so its motorway works starting this
-// week come from the motorway planning feeds; a federal question reads the
+// week come from the motorway planning families; a federal question reads the
 // federal set and no motorway family. The regression read the Land's
 // families alone and listed no motorway works.
 func TestALandWindowReadsTheMotorwayPlanningFamilies(t *testing.T) {

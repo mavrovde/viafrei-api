@@ -1009,7 +1009,7 @@ limit $12 offset $15`,
 // stateKind is the kind of a situation in a Land's list: with starting
 // ($18), a row of a motorway planning family ($19) is a works whatever its
 // record type, as the platform's week of a Land lists every plan of the
-// motorway planning feeds (a plan typed as lane management among them) as a
+// motorway planning families (a plan typed as lane management among them) as a
 // works (viafrei-api#382); otherwise its own kind.
 const stateKind = `case when $18::bool and e.source_ref = any($19::text[]) then 'roadworks' else e.event_kind end`
 

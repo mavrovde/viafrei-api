@@ -39,7 +39,13 @@ found as (
                                    order by length(a.ags) desc limit 1)) region_code,
          p.source_ref, case when gp.part_type is not null then greatest(hit.rank, 1) else hit.rank end rank,
          case when gp.part_type is not null then -1 else p.prominence end prominence, p.official_key,
-         true aliased, case when gp.part_type is not null then gp.part_of end part_of, gp.population
+         true aliased, case when gp.part_type is not null then gp.part_of end part_of, gp.population,
+         -- carried on purpose (#363): a city district carries its GeoNames
+         -- id, by the site's liveDistrict whole, read from the gazetteer
+         -- row left-joined here; the view has no external id
+         case when gp.closed_at is null and gp.source_id = 'geonames' and gp.kind = 'city' and gp.part_type in ('stadtteil', 'ortsteil')
+                and gp.part_of ~ '^[0-9]{8}$' and gp.geom is not null and gp.external_id ~ '^[1-9][0-9]{0,8}$'
+              then gp.external_id::int end geoname_id
   from contract.place p
   join hit on hit.place_id = p.place_id
   left join public.gazetteer_places gp on gp.id::text = p.place_id and gp.kind = 'city'
@@ -54,7 +60,7 @@ found as (
   union all
   select s.stop_place_id, s.name, 'station_area', s.location, s.region_code, s.source_ref,
          case when s.search_fold = any(array[$2::text] || $11::text[]) then 0
-              when s.search_fold like $2 || '%' or s.search_fold like any(array(select x || '%' from unnest($11::text[]) x)) then 1 else 2 end, null, null, false, null, null
+              when s.search_fold like $2 || '%' or s.search_fold like any(array(select x || '%' from unnest($11::text[]) x)) then 1 else 2 end, null, null, false, null, null, null
   from contract.stop_place s
   where (s.search_fold like '%' || $2 || '%' or s.search_fold like any(array(select '%' || x || '%' from unnest($11::text[]) x)))
     and s.withdrawn_at is null
@@ -70,7 +76,7 @@ found as (
                 or (r.stop_place_id like split_part(s.stop_place_id, ':', 1) || ':' || substring(s.origin_key from '` + dhidStation + `') || ':%'
                     and r.stop_place_id ~<~ s.stop_place_id)))
   union all
-  select r.road_ref, r.road_ref, 'motorway', pt.location, null, r.source_ref, 0, null, null, false, null, null
+  select r.road_ref, r.road_ref, 'motorway', pt.location, null, r.source_ref, 0, null, null, false, null, null, null
   from contract.road r
   cross join lateral (
     select coalesce((select j.location from contract.junction j
@@ -92,7 +98,8 @@ select f.id, f.name, f.kind, st_y(f.location), st_x(f.location), f.region_code, 
        case when f.population > 0 then f.population end,
        -- the place page's slug the view never had, read from the place
        -- slugs of the municipality's key, as the named statement reads it
-       (select s.slug from public.place_slugs s where f.kind = 'municipality' and s.ags = f.official_key)
+       (select s.slug from public.place_slugs s where f.kind = 'municipality' and s.ags = f.official_key),
+       f.geoname_id
 from (
   select f.*, case when here.g is null then null else round(st_distance(f.location::geography, here.g, false))::int end dist
   from found f

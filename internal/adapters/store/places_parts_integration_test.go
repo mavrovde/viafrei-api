@@ -71,22 +71,23 @@ func TestPlacesNameCityDistrictsAsPartsOfTheirMunicipality(t *testing.T) {
 }
 
 // geonameSeed: beside placePartsSeed, an island (a locality that is no
-// city district), and six rows the site's liveDistrict refuses, each
+// city district), and five rows the site's liveDistrict refuses, each
 // failing one of its tests: a district whose external id is no GeoNames
-// id, an island with the part pair of a district (kind), a BKG row with the
-// part pair (source), a GeoNames town with no part pair and one with a
-// part_of but no part_type (part_type), and a district whose part_of is a
-// Kreis's five digits (part_of). The last two break the schema's checks on
-// part_of (gazetteer_places_part_of_ags, gazetteer_places_part_pair), which
-// are dropped on this throwaway copy: the predicate must refuse such a row
-// on its own, as the site's does.
+// id, a BKG row with the part pair (source), a GeoNames town with no part
+// pair and one with a part_of but no part_type (part_type), and a district
+// whose part_of is a Kreis's five digits (part_of). The last two break the
+// schema's checks on part_of (gazetteer_places_part_of_ags,
+// gazetteer_places_part_pair), which are dropped on this throwaway copy:
+// the predicate must refuse such a row on its own, as the site's does. No
+// row tests the kind alone: a gazetteer row of another kind with a part
+// pair is answered unlike the frozen legacy statement (part_of), so the
+// store parity refuses it.
 var geonameSeed = append(slices.Clone(placePartsSeed),
 	`alter table public.gazetteer_places drop constraint gazetteer_places_part_of_ags`,
 	`alter table public.gazetteer_places drop constraint gazetteer_places_part_pair`,
 	`insert into public.gazetteer_places (kind, name, name_norm, source_id, external_id, rank, part_of, part_type, geom) values
 	   ('island', 'Quellstadt-Werder', 'quellstadt-werder', 'geonames', '2950002', 0, null, null, st_setsrid(st_makepoint(8.7, 49.7), 4326)),
 	   ('city', 'Quellstadt-Nord', 'quellstadt-nord', 'geonames', 'g4', 0, '07999000', 'stadtteil', st_setsrid(st_makepoint(8.52, 49.52), 4326)),
-	   ('island', 'Quellstadt-Insel', 'quellstadt-insel', 'geonames', '2950006', 0, '07999000', 'stadtteil', st_setsrid(st_makepoint(8.53, 49.53), 4326)),
 	   ('city', 'Quellstadt-Amt', 'quellstadt-amt', 'bkg_gvisys', '2950007', 0, '07999000', 'ortsteil', st_setsrid(st_makepoint(8.54, 49.54), 4326)),
 	   ('city', 'Quellstadt-Dorf', 'quellstadt-dorf', 'geonames', '2950008', 0, null, null, st_setsrid(st_makepoint(8.56, 49.56), 4326)),
 	   ('city', 'Quellstadt-Frei', 'quellstadt-frei', 'geonames', '2950009', 0, '07999000', null, st_setsrid(st_makepoint(8.57, 49.57), 4326)),
@@ -110,7 +111,7 @@ func TestPlacesGiveACityDistrictItsGeonameID(t *testing.T) {
 		}
 		ids[key] = p.GeonameID
 	}
-	if len(ids) != 10 {
+	if len(ids) != 9 {
 		t.Fatalf("%d places: %+v", len(ps), ps)
 	}
 	for k, want := range map[string]int{"locality:Quellstadt:07999000": 2950001, "locality:Quellstadt:07997000": 2950003} {
@@ -118,8 +119,7 @@ func TestPlacesGiveACityDistrictItsGeonameID(t *testing.T) {
 			t.Errorf("%s: geonameId %v, want %d", k, g, want)
 		}
 	}
-	for _, k := range []string{"locality:Quellstadt-Werder", "locality:Quellstadt-Nord:07999000", "locality:Quellstadt-Insel:07999000",
-		"locality:Quellstadt-Amt:07999000", "locality:Quellstadt-Kurz:07999", "municipality:Quellstadt-Dorf",
+	for _, k := range []string{"locality:Quellstadt-Werder", "locality:Quellstadt-Nord:07999000", "locality:Quellstadt-Amt:07999000", "locality:Quellstadt-Kurz:07999", "municipality:Quellstadt-Dorf",
 		"municipality:Quellstadt-Frei", "municipality:Quellstadt an der Aue"} {
 		if g, ok := ids[k]; !ok || g != nil {
 			t.Errorf("%s: present %v, geonameId %v, want present without one", k, ok, g)

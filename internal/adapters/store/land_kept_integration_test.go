@@ -16,6 +16,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/app/warmup"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
 	"github.com/mavrovde/viafrei-api/internal/domain/national"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
@@ -372,7 +373,7 @@ func lapThenAsk(t *testing.T, land []roads.AreaQuery, others bool) {
 		Scopes: []access.Scope{"roads", "weather", "energy", "parking", "transit", "accessibility"}, Sources: every}}
 	cfg := config.Defaults()
 	svc := features.New(features.Repositories{Register: st, Roads: st, Weather: st, National: st, Affected: st, Rules: st, Transit: st,
-		Fuel: st, Charging: st, Parking: st, Places: st, Coverage: st, States: st, Motorways: st}, wire.FeatureSettings(cfg), time.Now)
+		Fuel: st, Charging: st, Parking: st, Places: st, Coverage: st, States: st, Motorways: st, Pages: st}, wire.FeatureSettings(cfg), time.Now)
 	set := warmup.Settings{KeyID: "site", Deadline: 2 * time.Minute, Land: land, FuelWindow: cfg.Fuel.PriceFresh, AffectedLimit: 10}
 	var site warmup.Site = svc
 	if !others {
@@ -425,6 +426,12 @@ func lapThenAsk(t *testing.T, land []roads.AreaQuery, others bool) {
 			}
 			return a.At
 		}, "the affected stations")
+		// The exit catalogue (#357): the lap's question registered its kept
+		// read and the lap read it, for the site key's audience, so its
+		// first page after readiness is cut from that read.
+		if held := st.KeptExitKeys(); len(held) != 1 || !strings.HasPrefix(held[0], string(access.AudienceOwn)+"|") {
+			t.Errorf("the exit catalogue kept after the lap: %v, want one read for the own audience", held)
+		}
 	}
 	t.Logf("slowest kept answer after the lap: %v", slowest)
 }
@@ -435,6 +442,10 @@ type landOnly struct{ *features.Service }
 
 func (landOnly) National(context.Context, access.Record, time.Duration) (features.NationalAnswer, error) {
 	return features.NationalAnswer{}, nil
+}
+
+func (landOnly) CataloguePage(context.Context, access.Record, catalogue.Query) (catalogue.Page, features.Answer[struct{}], error) {
+	return catalogue.Page{}, features.Answer[struct{}]{}, nil
 }
 
 func (landOnly) AffectedStations(context.Context, access.Record, int, string) ([]transit.Affected, features.Answer[struct{}], error) {

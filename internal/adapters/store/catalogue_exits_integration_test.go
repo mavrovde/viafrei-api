@@ -3,6 +3,7 @@
 package store_test
 
 import (
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -248,5 +249,38 @@ func TestExitCrossingsPairByNameOrNearness(t *testing.T) {
 	slices.Sort(got)
 	if want := []string{"a80/exit-1-beta", "a81/exit-1-alpha", "a84/exit-1-kreuz-nord"}; !slices.Equal(got, want) {
 		t.Errorf("listed %v, want %v", got, want)
+	}
+}
+
+// #357: a kept exit catalogue answers, every page, what the live read
+// answers (the seed's instants are day boundaries, so a read a moment later
+// lists the same), for the audience that asked; the first
+// question reads live and registers its key for the start lap.
+func TestAKeptExitCatalogueIsTheLiveCatalogueAtItsRead(t *testing.T) {
+	st, cp := private(t, exitsSeed...)
+	kept := st.WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second)
+	live := storeOn(t, cp)
+	fams := []string{"autobahn", "bast_lcl", "vrr_park_ride", "truckpark_static"}
+	for _, aud := range []access.Audience{access.AudiencePublic, access.AudienceOwn} {
+		ctx := access.WithAudience(bounded(t), aud)
+		for _, q := range []catalogue.Query{{Kind: catalogue.Exits, Limit: 500}, {Kind: catalogue.Exits, Limit: 2, Offset: 1}} {
+			if _, err := kept.Catalogue(ctx, q, fams, time.Now()); err != nil {
+				t.Fatal(err)
+			}
+			if cold := kept.WarmKept(ctx); len(cold) != 0 {
+				t.Fatalf("%s: cold after the lap: %v", aud, cold)
+			}
+			got, err := kept.Catalogue(ctx, q, fams, time.Now())
+			if err != nil {
+				t.Fatal(err)
+			}
+			want, err := live.Catalogue(ctx, q, fams, time.Now())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(got, want) || want.Total == 0 {
+				t.Errorf("%s %+v: kept %+v\nlive %+v", aud, q, got, want)
+			}
+		}
 	}
 }

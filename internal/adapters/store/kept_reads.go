@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
 	"github.com/mavrovde/viafrei-api/internal/domain/national"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
@@ -29,8 +30,8 @@ func (r keptValue[T]) readAt() time.Time { return r.at }
 const affectedKeptLimit = 50
 
 // WithKeeper keeps the site's slow reads off the request path (#365): the
-// Land questions (keptLandQueries), the national picture by domain, and the
-// affected stations. Each key asked is read again every refreshAt, under
+// Land questions (keptLandQueries), the national picture by domain, the
+// affected stations and the exit catalogue's rows (#357). Each key asked is read again every refreshAt, under
 // timeout, and answered until staleFor; one not asked in idle is dropped
 // (db.kept_*). A no-op with refreshAt 0.
 func (s *Store) WithKeeper(refreshAt, staleFor, idle, timeout time.Duration) *Store {
@@ -46,6 +47,7 @@ func (s *Store) WithKeeper(refreshAt, staleFor, idle, timeout time.Duration) *St
 	}
 	s.nationalKept = newKept[keptValue[[]national.Row]]("national", set, s.nowFn, s.log)
 	s.affectedKept = newKept[keptValue[transit.AffectedBoard]]("affected_stations", set, s.nowFn, s.log)
+	s.exitsKept = newKept[keptValue[[]catalogue.ExitRow]]("catalogue_exits", set, s.nowFn, s.log)
 	return s
 }
 
@@ -59,6 +61,7 @@ func (s *Store) Keep(ctx context.Context, tick time.Duration) {
 	wg.Go(func() { s.landKept.kept.keep(ctx, tick) })
 	wg.Go(func() { s.nationalKept.keep(ctx, tick) })
 	wg.Go(func() { s.affectedKept.keep(ctx, tick) })
+	wg.Go(func() { s.exitsKept.keep(ctx, tick) })
 	wg.Wait()
 }
 
@@ -78,6 +81,7 @@ func (s *Store) WarmKept(ctx context.Context) []string {
 		{s.landKept.kept.name, s.landKept.kept.warm},
 		{s.nationalKept.name, s.nationalKept.warm},
 		{s.affectedKept.name, s.affectedKept.warm},
+		{s.exitsKept.name, s.exitsKept.warm},
 	} {
 		for _, key := range w.warm(ctx) {
 			cold = append(cold, w.name+":"+key)
@@ -139,4 +143,28 @@ func (s *Store) keptAffected(ctx context.Context, families []string, limit int, 
 		return transit.AffectedBoard{}, false
 	}
 	return transit.AffectedBoard{Stations: affectedCut(r.v.Stations, state, limit), Realtime: slices.Clone(r.v.Realtime), ReadAt: at}, true
+}
+
+// keptExits answers the exit catalogue's rows of the families from the kept
+// read when it holds one read on now's Berlin day: an exit is listed by the
+// day (a begun situation seen today or yesterday, catalogue.ExitsChangeAt),
+// so a read of an earlier day is never answered after midnight. Otherwise it
+// registers the read for the keeper and answers false, and the caller reads
+// live.
+func (s *Store) keptExits(ctx context.Context, families []string, now time.Time,
+	read func(ctx context.Context, now time.Time) ([]catalogue.ExitRow, error)) ([]catalogue.ExitRow, time.Time, bool) {
+	if s.exitsKept == nil {
+		return nil, time.Time{}, false
+	}
+	aud := access.AudienceOf(ctx)
+	r, at, ok := s.exitsKept.lookup(string(aud)+"|"+familiesKey(families), func(ctx context.Context) (keptValue[[]catalogue.ExitRow], error) {
+		ctx = access.WithAudience(ctx, aud)
+		now := s.nowFn()
+		rows, err := read(ctx, now)
+		return keptValue[[]catalogue.ExitRow]{at: now, v: rows}, err
+	}, false)
+	if !ok || !catalogue.ExitsChangeAt(at).After(now) {
+		return nil, time.Time{}, false
+	}
+	return r.v, at, true
 }

@@ -601,3 +601,20 @@ func (s *Store) ForgetJamPlaces() {
 	defer s.jamPlaces.mu.Unlock()
 	s.jamPlaces.day, s.jamPlaces.placed = time.Time{}, nil
 }
+
+// KeptExitKeys are the exit catalogue keeper's keys that hold a read
+// (#357): the start lap's warming, seen from the store.
+func (s *Store) KeptExitKeys() []string {
+	if s.exitsKept == nil {
+		return nil
+	}
+	s.exitsKept.mu.Lock()
+	defer s.exitsKept.mu.Unlock()
+	var out []string
+	for k, e := range s.exitsKept.entries {
+		if e.has {
+			out = append(out, k)
+		}
+	}
+	return out
+}

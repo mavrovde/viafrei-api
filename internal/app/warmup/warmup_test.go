@@ -13,6 +13,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/app/warmup"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 )
@@ -32,6 +33,7 @@ type fake struct {
 	limit    int
 	audience access.Audience
 	asked    []access.Audience
+	page     catalogue.Query
 	warmFor  access.Audience
 }
 
@@ -58,6 +60,13 @@ func (f *fake) AffectedStations(_ context.Context, _ access.Record, limit int, _
 	f.steps = append(f.steps, "affected")
 	f.limit = limit
 	return nil, features.Answer[struct{}]{}, f.answer
+}
+
+func (f *fake) CataloguePage(ctx context.Context, _ access.Record, q catalogue.Query) (catalogue.Page, features.Answer[struct{}], error) {
+	f.steps = append(f.steps, "exits")
+	f.page = q
+	f.asked = append(f.asked, access.AudienceOf(ctx))
+	return catalogue.Page{}, features.Answer[struct{}]{}, f.answer
 }
 
 func (f *fake) WarmKept(ctx context.Context) []string {
@@ -94,7 +103,7 @@ func run(t *testing.T, f *fake, s warmup.Settings) (string, bool) {
 func TestTheLapAsksTheSitesQuestionsThenWarmsThenOpens(t *testing.T) {
 	f := &fake{}
 	log, opened := run(t, f, set)
-	want := []string{"lookup", "land", "land", "national", "affected", "warm", "open"}
+	want := []string{"lookup", "land", "land", "national", "affected", "exits", "warm", "open"}
 	if !opened || !slices.Equal(f.steps, want) {
 		t.Fatalf("steps %v, want %v", f.steps, want)
 	}
@@ -140,7 +149,7 @@ func TestAFailedQuestionIsLoggedAndTheLapGoesOn(t *testing.T) {
 	if !opened || !slices.Contains(f.steps, "warm") {
 		t.Fatalf("steps %v", f.steps)
 	}
-	for _, q := range []string{"question=land", "question=national", "question=affected_stations"} {
+	for _, q := range []string{"question=land", "question=national", "question=affected_stations", "question=catalogue_exits"} {
 		if !strings.Contains(log, q) {
 			t.Fatalf("log %q lacks %q", log, q)
 		}
@@ -169,7 +178,7 @@ func TestNoLapWithoutTheSiteKey(t *testing.T) {
 func TestTheLapAsksForTheSiteKeysAudience(t *testing.T) {
 	f := &fake{audience: access.AudienceOwn}
 	run(t, f, set)
-	if !slices.Equal(f.asked, []access.Audience{access.AudienceOwn, access.AudienceOwn}) {
+	if !slices.Equal(f.asked, []access.Audience{access.AudienceOwn, access.AudienceOwn, access.AudienceOwn}) || f.page.Kind != catalogue.Exits {
 		t.Fatalf("asked for %v, want the own audience of the site key", f.asked)
 	}
 	// The lap reads the kept reads on a context of no audience: each runs

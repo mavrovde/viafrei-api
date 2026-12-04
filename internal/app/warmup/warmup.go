@@ -12,6 +12,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 )
@@ -21,6 +22,7 @@ type Site interface {
 	RoadConditions(ctx context.Context, key access.Record, q roads.AreaQuery) (features.Conditions, error)
 	National(ctx context.Context, key access.Record, fuelWindow time.Duration) (features.NationalAnswer, error)
 	AffectedStations(ctx context.Context, key access.Record, limit int, state string) ([]transit.Affected, features.Answer[struct{}], error)
+	CataloguePage(ctx context.Context, key access.Record, q catalogue.Query) (catalogue.Page, features.Answer[struct{}], error)
 }
 
 // Keys reads a key's record by its id.
@@ -91,6 +93,10 @@ func Run(ctx context.Context, set Settings, keys Keys, site Site, kept Kept, now
 	asked("national", err)
 	_, _, err = site.AffectedStations(ctx, key, set.AffectedLimit, "")
 	asked("affected_stations", err)
+	// The exit catalogue (#357): one page registers the kept read every
+	// page of it is cut from.
+	_, _, err = site.CataloguePage(ctx, key, catalogue.Query{Kind: catalogue.Exits, Limit: 1})
+	asked("catalogue_exits", err)
 	// Each kept read runs for the audience that registered it, never the
 	// lap's.
 	cold := kept.WarmKept(lap)

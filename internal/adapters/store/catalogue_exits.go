@@ -28,7 +28,10 @@ import (
 //     its sitemap lists an exit judged indexable at any step of the last
 //     two hours) holds one of the road operator's closures or roadworks
 //     sites there that has begun (not announced as future, its stated
-//     start not after the sweep), placed at the named junction nearest its
+//     start not after the sweep) and is in force at that sweep by its stated
+//     validity (the platform's stored test, as the site's live lists read
+//     it: the validity the row was written with while it holds, else the
+//     payload's own), placed at the named junction nearest its
 //     point within 15 km. Each site (road and id) is placed once, at its
 //     newest such sweep in the window.
 //
@@ -60,6 +63,16 @@ import (
 // (viafrei-api#357: the per-facility checks took the read to its storage cut
 // on a cold cache).
 //
+// exitSweepOutOfForce is the platform's stored test of a road operator's
+// row e out of force at its own sweep (autobahnOutsideValidityAtStored at
+// e.observed_at): the verdict the row was written with while it holds, else
+// the payload's own validity, resolved only then. It reads the payload's
+// description to decide; it never answers it.
+const exitSweepOutOfForce = `(case when e.states_validity is false then false
+      when e.validity_at_write is not null and e.observed_at < e.validity_next_change then not e.validity_at_write
+      else coalesce(not autobahn_validity_overlaps(autobahn_raw_resolve(e.raw, e.raw_hash, e.ext_id, e.observed_at)->'description',
+                                                   e.observed_at, e.observed_at), false) end)`
+
 // exitListWindow is catalogue.ExitListWindow as an SQL interval.
 var exitListWindow = strconv.Itoa(int(catalogue.ExitListWindow/time.Second)) + " seconds"
 
@@ -78,6 +91,7 @@ w as materialized (
      and e.kind in ('closure', 'roadworks') and e.road in (select j.road from j)
      and e.source = any((`+ruledFamilies("$1::text[]")+`)::text[]) and e.geom is not null
      and not coalesce(e.derived_future, false) and coalesce(e.derived_starts_at <= e.observed_at, true)
+     and not `+exitSweepOutOfForce+`
    order by e.road collate "C", e.ext_id collate "C", e.observed_at desc),
 live as materialized (
   select w.road, x.lcd, w.family, w.since, w.seen

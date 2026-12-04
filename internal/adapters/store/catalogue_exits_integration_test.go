@@ -173,6 +173,41 @@ func TestExitsAreListedForTheWindowAfterTheirSweep(t *testing.T) {
 	}
 }
 
+// exitValidity is a roadworks row id on the A98 half an hour before exitNow
+// at longitude lon, written with the stored validity verdict valid (null:
+// none stored, the payload decides) until an hour after exitNow.
+func exitValidity(id, lon, valid string) string {
+	return `insert into public.autobahn_events (observed_at, road, kind, ext_id, title, subtitle, geom, source, derived_future,
+	   states_validity, validity_at_write, validity_next_change)
+	 values ('` + exitNow.Add(-30*time.Minute).UTC().Format(time.RFC3339) + `', 'A98', 'roadworks', '` + id + `', 't', 's',
+	         st_setsrid(st_makepoint(` + lon + `, 47.5), 4326)::geography, 'autobahn', false,
+	         true, ` + valid + `, '` + exitNow.Add(time.Hour).UTC().Format(time.RFC3339) + `')`
+}
+
+// TestAnExitSiteCountsOnlyInForceAtItsSweep: a begun roadworks site whose
+// stated validity has it out of force at its sweep (a weekly window
+// between its stated start and end, the site's live lists leave it out)
+// lists no junction; one in force by its stored verdict, or with none
+// stored and no payload to decide against it, lists its junction.
+func TestAnExitSiteCountsOnlyInForceAtItsSweep(t *testing.T) {
+	st, _ := private(t, exitsSeed[0],
+		exitValidity("v5", "8.001", "false"), exitValidity("v6", "8.101", "true"), exitValidity("v2", "7.701", "null"))
+	p, err := st.Catalogue(access.WithAudience(bounded(t), access.AudienceOwn), catalogue.Query{Kind: catalogue.Exits, Limit: 500},
+		[]string{"autobahn", "bast_lcl"}, exitNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, e := range p.Items {
+		if strings.HasPrefix(e.Slug, "a98/") {
+			got = append(got, e.Slug)
+		}
+	}
+	if want := []string{"a98/exit-2-loerrach-sued", "a98/exit-6-murg", "a98/exit-8-hochrhein"}; !slices.Equal(got, want) {
+		t.Errorf("listed %v, want %v", got, want)
+	}
+}
+
 // exitRegister is a register row of the source id, of the licence label,
 // share-alike by the register's own word when sa.
 func exitRegister(id, label string, sa bool) string {

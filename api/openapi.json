@@ -185,6 +185,13 @@
             },
             "type": "array"
           },
+          "families": {
+            "description": "The source families of its figures (the stop's own first, then those of the departures, alerts and lifts counted, and the register's that names it: slug, displayName): a page that lists some stations credits these of the stations it lists, out of meta.attribution.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "id": {
             "type": "string"
           },
@@ -237,6 +244,7 @@
           "liftsOut",
           "slug",
           "displayName",
+          "families",
           "id",
           "name",
           "location",
@@ -17235,7 +17243,7 @@
               "examples": [
                 "03"
               ],
-              "pattern": "^[0-9]{2}$",
+              "pattern": "^(0[1-9]|1[0-6])$",
               "type": "string"
             }
           },
@@ -17281,7 +17289,11 @@
                           "alerts": 0,
                           "liftsOut": 1,
                           "slug": null,
-                          "displayName": null
+                          "displayName": null,
+                          "families": [
+                            "delfi_static",
+                            "openstation_siri_fm"
+                          ]
                         },
                         {
                           "id": "1:de:15002:0",
@@ -17302,7 +17314,11 @@
                           "alerts": 0,
                           "liftsOut": 1,
                           "slug": null,
-                          "displayName": null
+                          "displayName": null,
+                          "families": [
+                            "delfi_static",
+                            "openstation_siri_fm"
+                          ]
                         }
                       ],
                       "meta": {

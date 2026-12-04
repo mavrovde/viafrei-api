@@ -1295,7 +1295,9 @@ func affectedLand(a transit.Affected) string {
 // of the whole board or among the first limit of their own Land, in the
 // board's order. The first limit stations it keeps are the board's own first
 // limit (a Land's extra ranks below them), so one read answers the national
-// question and every Land's.
+// question and every Land's. It keeps at most limit × 17 stations (the
+// national top and sixteen Länder's), each named by nameAffected: 850 at
+// the kept read's 50.
 func affectedTop(ranked []transit.Affected, limit int) []transit.Affected {
 	perLand := map[string]int{}
 	out := make([]transit.Affected, 0, min(limit, len(ranked)))

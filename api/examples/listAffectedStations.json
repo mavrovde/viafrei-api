@@ -38,7 +38,11 @@
         "alerts": 0,
         "liftsOut": 1,
         "slug": null,
-        "displayName": null
+        "displayName": null,
+        "families": [
+          "delfi_static",
+          "openstation_siri_fm"
+        ]
       },
       {
         "id": "1:de:15002:0",
@@ -59,7 +63,11 @@
         "alerts": 0,
         "liftsOut": 1,
         "slug": null,
-        "displayName": null
+        "displayName": null,
+        "families": [
+          "delfi_static",
+          "openstation_siri_fm"
+        ]
       }
     ],
     "meta": {

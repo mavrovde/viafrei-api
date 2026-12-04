@@ -918,7 +918,8 @@ const listedRoads = `(select coalesce(array_agg(distinct upper(replace(a.road_re
 // Land $8 the Land, $9 to $11 the classes as near a point, $12 the limit,
 // $13 and $14 the window, $15 the offset, $16 the least duration in hours
 // (0 for none, stateLongEnough), $17 the least age in hours (0 for none,
-// stateOldEnough). A road's line is its shape
+// stateOldEnough), $18 whether only the situations starting in the window
+// are kept (stateStarting). A road's line is its shape
 // (contract_road_shape), its parts in their stored order.
 var (
 	situationsOnRoad = opaqueNamed("api_road_situations", `with road as (
@@ -1008,10 +1009,11 @@ var stateLongEnough = `($16::int4 = 0 or (e.valid_to > $2::timestamptz
 var stateOldEnough = `($17::int4 = 0 or e.valid_from <= $2::timestamptz - make_interval(hours => $17::int4))`
 
 // stateStarting is the Land list's start filter ($18, false for none): the
-// start a situation is shown with (shown_from, judged at $2) after $2 and at
-// or before the window's end ($14), so a works already begun, or one whose
-// next window opens past the window, is not kept (viafrei-web#100).
-var stateStarting = `(not $18::bool or (e.shown_from > $2::timestamptz and e.shown_from <= $14::timestamptz))`
+// start a situation is shown with (shown_from, judged at $2) after $2 and
+// within the window ($13 to $14, both included), so a works already begun,
+// one starting before a later window, or one whose next window opens past
+// the window, is not kept (viafrei-web#100).
+var stateStarting = `(not $18::bool or (e.shown_from > $2::timestamptz and e.shown_from >= $13::timestamptz and e.shown_from <= $14::timestamptz))`
 
 // areaSituations is the statement name of the situations near a point
 // (situationsNear's arguments), the traffic situations and then the rows

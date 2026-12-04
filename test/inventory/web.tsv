@@ -1,4 +1,4 @@
-# source web 0.3.5 02040ca48794d8a3b385c7181aa54ae2174062af
+# source web 0.4.0 dd76ac72890eb5713f50d679ba37f3c969349737
 # expanded /internal/map/{} = rail,kreise,rail-sa
 # expanded /internal/tiles/{} = punctuality,lifts,reports,jams,lorry,charging,station,fuel,carparks
 # expanded /internal/{} = fuel/{}/area,charging/{}/area,station/{}/area,exit/{}/{}/area

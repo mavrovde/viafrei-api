@@ -441,24 +441,18 @@ jobs:
             echo "::warning::milestone $title has $open open issue(s); see the job summary"
           fi
 
-  pages:
-    name: Publish the docs to GitHub Pages
+  docs:
+    name: Build the docs for GitHub Pages
     needs: [publish, verify]
     # The docs of the newest release only: a backported patch of an older
-    # line never replaces them. The github-pages environment
-    # deploys from main only, which is the ref of a release that
-    # release-please.yml's tag job dispatches, or that is dispatched from main
-    # by hand.
+    # line never replaces them.
     if: needs.publish.outputs.highest == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
       contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+    outputs:
+      artifact: ${{ steps.name.outputs.artifact }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -468,11 +462,58 @@ jobs:
         env:
           VERSION: ${{ needs.publish.outputs.version }}
         run: scripts/docs-build.sh site "$VERSION"
+      # deploy-pages v5 finds the site by name among ALL artifacts of the
+      # run, and an artifact outlives the attempt that uploaded it: a re-run
+      # that uploads "github-pages" again finds two and fails ("Multiple
+      # artifacts named github-pages", the 2.2.4 and 2.5.1 re-runs). Each
+      # attempt that builds names its own artifact; a re-run of the deploy
+      # alone reads this job's output from the attempt that built it.
+      - id: name
+        run: echo "artifact=github-pages-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
+          name: ${{ steps.name.outputs.artifact }}
           path: site
+
+  pages:
+    name: Publish the docs to GitHub Pages
+    needs: [publish, docs]
+    # The github-pages environment deploys from main only, which is the ref
+    # of a release that release-please.yml's tag job dispatches, or that is
+    # dispatched from main by hand.
+    if: needs.publish.outputs.highest == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      # deploy-pages lists the run's artifacts once, with no retry. Read in
+      # the same job a second after the upload finalized, the list did not
+      # yet hold it ("Found 22 artifact(s)", then "No artifacts named
+      # github-pages": 2.2.4 and 2.5.1, first attempts). The deploy runs in
+      # its own job, after the docs job ended, and first waits until the run
+      # lists exactly one artifact of that name.
+      - name: The run lists the site artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NAME: ${{ needs.docs.outputs.artifact }}
+        run: |
+          deadline=$((SECONDS + 180))
+          until n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=$NAME" --jq .total_count) && [[ $n != 0 ]]; do
+            (( SECONDS < deadline )) || { echo "::error::run $GITHUB_RUN_ID lists no artifact $NAME by the deadline (${n:-no answer})"; exit 1; }
+            sleep 10
+          done
+          [[ $n == 1 ]] || { echo "::error::run $GITHUB_RUN_ID lists $n artifacts named $NAME; deploy-pages refuses more than one"; exit 1; }
+          echo "run $GITHUB_RUN_ID lists $NAME"
       - id: deploy
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        with:
+          artifact_name: ${{ needs.docs.outputs.artifact }}
       - name: The published site serves this version
         env:
           URL: ${{ steps.deploy.outputs.page_url }}

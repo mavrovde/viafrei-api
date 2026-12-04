@@ -495,9 +495,11 @@ jobs:
       # deploy-pages lists the run's artifacts once, with no retry. Read in
       # the same job a second after the upload finalized, the list did not
       # yet hold it ("Found 22 artifact(s)", then "No artifacts named
-      # github-pages": 2.2.4 and 2.5.1, first attempts). The deploy runs in
-      # its own job, after the docs job ended, and first waits until the run
-      # lists exactly one artifact of that name.
+      # github-pages": 2.2.4 and 2.5.1, first attempts). The separate job is
+      # the fix: the deploy reads the list only after the docs job ended. This
+      # wait is a guard, not proof: it reads the REST listing, not the results
+      # service deploy-pages lists, and stops a run whose listing lacks the
+      # artifact or holds more than one of that name.
       - name: The run lists the site artifact
         env:
           GH_TOKEN: ${{ github.token }}

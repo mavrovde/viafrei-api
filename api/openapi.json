@@ -10883,6 +10883,11 @@
             "$ref": "#/components/schemas/Position",
             "description": "The position measured from. Present when at is."
           },
+          "geonameId": {
+            "description": "The GeoNames id asked for. Present when geoname_id is.",
+            "format": "int64",
+            "type": "integer"
+          },
           "kind": {
             "type": [
               "string",
@@ -10894,6 +10899,7 @@
             "type": "string"
           },
           "q": {
+            "description": "The text asked for; empty when geoname_id is.",
             "type": "string"
           },
           "radiusM": {
@@ -28722,13 +28728,12 @@
         "operationId": "listPlaces",
         "parameters": [
           {
-            "description": "The place name as typed: case, umlauts written out (koeln for Köln), accents and punctuation do not matter; any of its names (an English one too) answers.",
+            "description": "The place name as typed: case, umlauts written out (koeln for Köln), accents and punctuation do not matter; any of its names (an English one too) answers. Required, unless geoname_id asks for a city district instead.",
             "explode": false,
             "in": "query",
             "name": "q",
-            "required": true,
             "schema": {
-              "description": "The place name as typed: case, umlauts written out (koeln for Köln), accents and punctuation do not matter; any of its names (an English one too) answers.",
+              "description": "The place name as typed: case, umlauts written out (koeln for Köln), accents and punctuation do not matter; any of its names (an English one too) answers. Required, unless geoname_id asks for a city district instead.",
               "examples": [
                 "Neustadt"
               ],
@@ -28824,6 +28829,19 @@
               ],
               "pattern": "^[0-9]{5}$",
               "type": "string"
+            }
+          },
+          {
+            "description": "Instead of q, the one city district (kind locality) whose GeoNames id this is, as PlaceItem.geonameId names it: the key the platform's district picker names a district by. It answers that district, or none for an id no open city district carries. It takes no q, at, radius_m, state or kreis, a kind other than locality, or a limit above 1.",
+            "explode": false,
+            "in": "query",
+            "name": "geoname_id",
+            "schema": {
+              "description": "Instead of q, the one city district (kind locality) whose GeoNames id this is, as PlaceItem.geonameId names it: the key the platform's district picker names a district by. It answers that district, or none for an id no open city district carries. It takes no q, at, radius_m, state or kreis, a kind other than locality, or a limit above 1.",
+              "format": "int64",
+              "maximum": 999999999,
+              "minimum": 1,
+              "type": "integer"
             }
           },
           {

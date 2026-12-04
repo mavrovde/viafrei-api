@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"slices"
+	"strconv"
 
 	"github.com/jackc/pgx/v5"
 
@@ -215,6 +216,34 @@ func regionCode(f string) string {
               where a.ags = any(array[left(` + f + `.region_key, 5), left(` + f + `.region_key, 2)]) order by length(a.ags) desc limit 1) end`
 }
 
+// districtByGeonameText reads the one city district (liveDistrict) of a
+// family of $1 whose GeoNames id is $2 (its external id, the digits), in the
+// place search's columns, as the platform's district picker resolves a
+// picked district by its GeoNames id (dst:<geonameid>, #385): none for an
+// unknown id, a closed row or one liveDistrict refuses. Should two open rows
+// carry the id, the first by id answers, one row at most.
+var districtByGeonameText = `
+with found as (
+  ` + placeRows(`(select g.id, 0 rank from gazetteer_places g
+     where `+liveDistrict+` and g.external_id = (select $2::text) and g.source_id = any((select $1::text[])::text[]))`) + `)
+select f.id, f.name, f.kind, st_y(f.location), st_x(f.location),
+       ` + regionCode("f") + `,
+       f.source_ref, null::int, f.official_key,
+       case when btrim(f.name_en) <> '' and f.name_en <> f.name then f.name_en end,
+       f.part_of,
+       (select min(m.name) from gazetteer_places m
+         where f.part_of is not null and m.admin_code = f.part_of and m.kind = 'city' and m.closed_at is null and m.source_id = '` + places.KreisFamily + `' and m.source_id = any($1::text[])),
+       case when f.population > 0 then f.population end,
+       null::text,
+       f.geoname_id
+from found f
+where f.geoname_id is not null
+order by f.id
+limit 1`
+
+// districtByGeoname is the district read by GeoNames id (districtByGeonameText).
+var districtByGeoname = named("api_district_by_geoname", districtByGeonameText, "text[]", "text")
+
 // kreisNames are the names of the districts of the five-digit keys $1 that
 // a family of $2 holds, as the platform names a place's Kreis: the open
 // district rows of places.KreisFamily.
@@ -234,11 +263,16 @@ func (s *Store) Places(ctx context.Context, q places.Query, families, stops, roa
 		lat, lon = &q.At.Lat, &q.At.Lon
 	}
 	out, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]places.Place, error) {
-		page, err := s.pick(ctx, tx, placesPage, placesPageFolded)
-		if err != nil {
-			return nil, err
+		var rows pgx.Rows
+		if q.GeonameID != 0 {
+			rows, _ = run(ctx, tx, districtByGeoname, families, strconv.Itoa(q.GeonameID))
+		} else {
+			page, err := s.pick(ctx, tx, placesPage, placesPageFolded)
+			if err != nil {
+				return nil, err
+			}
+			rows, _ = run(ctx, tx, page, families, transit.Fold(q.Text), string(q.Kind), lat, lon, q.RadiusM, q.Limit+1, stops, roads, places.RoadForm(q.Text), spellingsOf(q.Text), q.Region)
 		}
-		rows, _ := run(ctx, tx, page, families, transit.Fold(q.Text), string(q.Kind), lat, lon, q.RadiusM, q.Limit+1, stops, roads, places.RoadForm(q.Text), spellingsOf(q.Text), q.Region)
 		ps, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (places.Place, error) {
 			var (
 				v    places.Place

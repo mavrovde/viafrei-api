@@ -126,3 +126,51 @@ func TestPlacesGiveACityDistrictItsGeonameID(t *testing.T) {
 		}
 	}
 }
+
+// districtByIDSeed: geonameSeed and a closed city district (2950010), which
+// carried its GeoNames id until the gazetteer closed it.
+var districtByIDSeed = append(slices.Clone(geonameSeed),
+	`insert into public.gazetteer_places (kind, name, name_norm, source_id, external_id, rank, part_of, part_type, closed_at, geom) values
+	   ('city', 'Quellstadt-Alt', 'quellstadt-alt', 'geonames', '2950010', 0, '07999000', 'stadtteil', now(), st_setsrid(st_makepoint(8.58, 49.58), 4326))`)
+
+// TestPlacesReadACityDistrictByItsGeonameID: geoname_id reads the one city
+// district with that GeoNames id (#385), named as the place search names it
+// (its municipality, its Kreis, its id); an unknown id, a closed district,
+// every row the site's liveDistrict refuses and a district of a family the
+// key may not read answer none.
+func TestPlacesReadACityDistrictByItsGeonameID(t *testing.T) {
+	st, _ := private(t, districtByIDSeed...)
+	fams := []string{"bkg_gvisys", "geonames"}
+	read := func(id int, fams []string) []places.Place {
+		t.Helper()
+		ps, more, err := st.Places(bounded(t), places.Query{GeonameID: id, Limit: 1}, fams, nil, nil)
+		if err != nil || more {
+			t.Fatalf("%d: %v, more %v", id, err, more)
+		}
+		return ps
+	}
+	ps := read(2950001, fams)
+	if len(ps) != 1 {
+		t.Fatalf("2950001: %+v", ps)
+	}
+	d := ps[0]
+	if d.Name != "Quellstadt" || d.Kind != "locality" || d.GeonameID == nil || *d.GeonameID != 2950001 || d.PartOf == nil || *d.PartOf != "Großquell" ||
+		d.PartOfKey == nil || *d.PartOfKey != "07999000" || d.RegionCode == nil || *d.RegionCode != "07999" || d.Kreis == nil || *d.Kreis != "kreisfreie Stadt Großquell" ||
+		d.Population == nil || *d.Population != 12000 || d.Family != "geonames" || d.DistanceM != nil || d.Location.Lat != 49.51 || d.Location.Lon != 8.51 {
+		t.Errorf("2950001: %+v", d)
+	}
+	// The district of an unrecorded municipality: found, its municipality unnamed.
+	if ps := read(2950003, fams); len(ps) != 1 || ps[0].PartOf != nil || ps[0].GeonameID == nil || *ps[0].GeonameID != 2950003 {
+		t.Errorf("2950003: %+v", ps)
+	}
+	// Unknown, closed, and each row liveDistrict refuses (geonameSeed).
+	for _, id := range []int{999999999, 2950010, 2950002, 2950006, 2950007, 2950008, 2950009, 2950005} {
+		if ps := read(id, fams); len(ps) != 0 {
+			t.Errorf("%d answers %+v", id, ps)
+		}
+	}
+	// Without the geonames family, no district.
+	if ps := read(2950001, []string{"bkg_gvisys"}); len(ps) != 0 {
+		t.Errorf("without geonames: %+v", ps)
+	}
+}

@@ -75,6 +75,10 @@ var platformlessCases = map[string]func(t *testing.T, ctx context.Context, c *pg
 		fams := platformlessFamilyList(t, ctx, c)
 		return [][]any{{-26.1, 72.6, fams}, {-28.0, 74.0, fams}}
 	},
+	"api_district_by_geoname": func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
+		fams := platformlessFamilyList(t, ctx, c)
+		return [][]any{{fams, "2950001"}, {fams, "2950003"}, {fams, "2950010"}, {fams, "999999999"}}
+	},
 	"api_feeding_holdings":          casesOf(`select now() union all select now() - interval '1 day'`),
 	"api_area_punctuality_previous": casesOf(`select a.a, ` + platformlessFamilies + ` from (values ('de'), ('08'), ('09'), ('11'), ('none')) a(a)`),
 	"api_location_land_area": casesOf(`select p.lat, p.lon, ` + platformlessFamilies + `
@@ -325,6 +329,8 @@ var platformlessDatabase = map[string]func(t *testing.T) string{
 	// The postcodes of TestPostcodesAreReadFromTheAddressesThatCarryThem.
 	"api_postcode_centre": platformlessCopy(postcodesSeed...),
 	"api_postcode_town":   platformlessCopy(postcodesSeed...),
+	// The districts of TestPlacesReadACityDistrictByItsGeonameID.
+	"api_district_by_geoname": platformlessCopy(districtByIDSeed...),
 	// A Land's area, as TestTheLandAndAbroadAreReadFromTheLandAreas plants it.
 	// The rows of the site's pages' reads that the shared fixture lacks,
 	// as each read's own test plants them.

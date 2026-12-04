@@ -284,3 +284,23 @@ func TestListPlacesDeclaresGeonameIDAndAnOptionalQ(t *testing.T) {
 		t.Errorf("declared %v", found)
 	}
 }
+
+// TestPlacesWithoutQOrGeonameIDAreRefusedAtQ: since the document declares q
+// optional (geoname_id stands in for it, #385), a search with neither, an
+// empty q included, is refused at query.q.
+func TestPlacesWithoutQOrGeonameIDAreRefusedAtQ(t *testing.T) {
+	req.Covers(t, "FR-PLACE-001")
+	f := everyAnswer()
+	h := featureHandler(t, config.Defaults(), f, nil)
+	for _, target := range []string{"/v1/places", "/v1/places?kind=municipality", "/v1/places?q="} {
+		p := assertProblem(t, do(t, h, http.MethodGet, target, bearer), 400, "invalid-parameter")
+		errs, _ := p["errors"].([]any)
+		var at []any
+		for _, e := range errs {
+			at = append(at, e.(map[string]any)["parameter"])
+		}
+		if len(at) != 1 || at[0] != "query.q" {
+			t.Errorf("%s: refused at %v, want query.q", target, at)
+		}
+	}
+}

@@ -237,6 +237,10 @@ select f.id, f.name, f.kind, st_y(f.location), st_x(f.location),
        null::text,
        f.geoname_id
 from found f
+-- the id-pattern guard, not dead code: placeRows gives geoname_id only to an
+-- external id of 1 to 9 digits ('^[1-9][0-9]{0,8}$'), so a row whose id the
+-- pattern refuses (a caller of the store may ask any int, ten digits too) is
+-- never answered without the id it was asked by
 where f.geoname_id is not null
 order by f.id
 limit 1`

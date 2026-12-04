@@ -90,3 +90,37 @@ func TestPlacesHandTheRoadsFamilies(t *testing.T) {
 		t.Errorf("roads %v, %v", f.gotPlaceRoads, err)
 	}
 }
+
+// TestADistrictReadByItsGeonameIDCreditsGeoNames: the district read by
+// GeoNames id (#385) goes to the store with its id and credits the GeoNames
+// gazetteer whose row it states; the BKG gazetteer that names its
+// municipality and Kreis is credited beside it as a label; an id no
+// district carries credits none.
+func TestADistrictReadByItsGeonameIDCreditsGeoNames(t *testing.T) {
+	req.Covers(t, "FR-PLACE-001", "SEC-030")
+	k := key("commercial", []access.Scope{"places"}, "geonames", places.KreisFamily)
+	of := "Großquell"
+	reg := []access.Terms{
+		{Family: "geonames", Domain: "places", UseClasses: all, Version: "v1"},
+		{Family: places.KreisFamily, Domain: "places", UseClasses: all, Version: "v1"},
+	}
+	f := &fake{reg: reg, place: places.Place{ID: "d1", Kind: "locality", Family: "geonames", PartOf: &of, KreisFamily: places.KreisFamily}}
+	a, err := service(f, nil).Places(context.Background(), k, places.Query{GeonameID: 2950001, Limit: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.gotPlaceQ.GeonameID != 2950001 || !slices.Contains(f.gotFamilies, "geonames") {
+		t.Errorf("asked %+v with %v", f.gotPlaceQ, f.gotFamilies)
+	}
+	if m := marked(a.Families); len(m) != 2 || m["geonames"][1] || !m[places.KreisFamily][1] {
+		t.Errorf("credits %v", m)
+	}
+	// Without the municipality named, GeoNames alone.
+	f = &fake{reg: reg, place: places.Place{ID: "d2", Kind: "locality", Family: "geonames"}}
+	if a, err := service(f, nil).Places(context.Background(), k, places.Query{GeonameID: 2950003, Limit: 1}); err != nil || !slices.Equal(names(a.Families), []string{"geonames"}) {
+		t.Errorf("unnamed municipality: %v %v", names(a.Families), err)
+	}
+	if a, err := service(&fake{reg: reg}, nil).Places(context.Background(), k, places.Query{GeonameID: 999999999, Limit: 1}); err != nil || len(a.Families) != 0 || len(a.Items) != 0 {
+		t.Errorf("unknown id: %+v %v", a, err)
+	}
+}

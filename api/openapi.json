@@ -7921,6 +7921,12 @@
               "null"
             ]
           },
+          "geonameId": {
+            "description": "For a city district (kind locality), its GeoNames id: the key the platform's district picker names it by. Absent for any other place.",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
           "id": {
             "type": "string"
           },
@@ -10559,6 +10565,12 @@
               "string",
               "null"
             ]
+          },
+          "geonameId": {
+            "description": "For a city district (kind locality), its GeoNames id: the key the platform's district picker names it by. Absent for any other place.",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
           },
           "id": {
             "type": "string"

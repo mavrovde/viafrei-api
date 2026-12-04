@@ -2,6 +2,7 @@ package httpapi_test
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"testing"
 	"time"
@@ -26,7 +27,7 @@ func TestPlacesAnswer(t *testing.T) {
 	fam := provenance.Family{Source: access.Source{Family: "src-zeta-places", Domain: "places", Publisher: "P", AttributionText: "T", Licence: "L", LicenceURL: "https://licences.example/p"}, StaleAfter: time.Hour}
 	f.places = features.Answer[places.Place]{Items: []places.Place{
 		{ID: "p1", Name: "Neustadt", Kind: "municipality", Location: geo.Point{Lat: 53.5, Lon: 10.1}, RegionCode: sp("01055"), DistanceM: ip(1200), OfficialKey: sp("01055033"), NameEn: sp("Newtown"), Kreis: sp("Kreis Neuland"), Slug: sp("neustadt-neuland"), Family: "src-zeta-places"},
-		{ID: "p2", Name: "Neustadt-Mitte", Kind: "locality", Location: geo.Point{Lat: 53.5, Lon: 10.1}, Family: "src-zeta-places"},
+		{ID: "p2", Name: "Neustadt-Mitte", Kind: "locality", Location: geo.Point{Lat: 53.5, Lon: 10.1}, GeonameID: ip(2950001), Family: "src-zeta-places"},
 	}, HasMore: true, Families: []provenance.Family{fam}, At: fixedNow}
 	h := featureHandler(t, config.Defaults(), f, nil)
 	w := do(t, h, http.MethodGet, "/v1/places?q=neustadt&kind=municipality&at=53.55,10&radius_m=50000&limit=1", bearer)
@@ -52,6 +53,10 @@ func TestPlacesAnswer(t *testing.T) {
 	}
 	if _, ok := data[1].(map[string]any)["slug"]; ok {
 		t.Errorf("a place without a page carries a slug: %v", data[1])
+	}
+	// A city district carries its GeoNames id (#363); any other place none.
+	if _, ok := p0["geonameId"]; ok || data[1].(map[string]any)["geonameId"] != 2950001.0 {
+		t.Errorf("geonameIds %v %v", p0, data[1])
 	}
 	// A name alone: no position, no radius, the default limit.
 	f.places = features.Answer[places.Place]{}
@@ -79,4 +84,35 @@ func TestPlacesAnswer(t *testing.T) {
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), nil, nil), http.MethodGet, "/v1/places?q=nn", bearer), 404, "feature-disabled")
 	f.err = access.ErrNonePermitted
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/places?q=nn", bearer), 403, "source-not-permitted")
+}
+
+// TestPlaceItemDeclaresTheGeonameID: the served document declares
+// PlaceItem.geonameId as an optional integer of at least 1 (#363).
+func TestPlaceItemDeclaresTheGeonameID(t *testing.T) {
+	req.Covers(t, "FR-PLACE-001")
+	w := do(t, newHandler(t, config.Defaults(), nil), http.MethodGet, "/v1/openapi.json", nil)
+	var doc struct {
+		Components struct {
+			Schemas map[string]struct {
+				Required   []string `json:"required"`
+				Properties map[string]struct {
+					Type    any      `json:"type"`
+					Minimum *float64 `json:"minimum"`
+				} `json:"properties"`
+			} `json:"schemas"`
+		} `json:"components"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &doc); err != nil {
+		t.Fatal(err)
+	}
+	item := doc.Components.Schemas["PlaceItem"]
+	g, ok := item.Properties["geonameId"]
+	if !ok || g.Type != "integer" || g.Minimum == nil || *g.Minimum != 1 {
+		t.Fatalf("PlaceItem.geonameId: declared %v, %+v", ok, g)
+	}
+	for _, r := range item.Required {
+		if r == "geonameId" {
+			t.Error("PlaceItem.geonameId is required; it is absent for every place but a city district")
+		}
+	}
 }

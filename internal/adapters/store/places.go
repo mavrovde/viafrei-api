@@ -52,7 +52,7 @@ found as (
   ` + stopRows("case when contract_search_fold(s.name) = any((select $2::text) || (select $11::text[])) then 0 else 1 end",
 	foldStarts("contract_search_fold(s.name)")) + `
   union all
-  select r.road, r.road, 'motorway', pt.location, null, false, 'autobahn', 0, null, null, null, null, null
+  select r.road, r.road, 'motorway', pt.location, null, false, 'autobahn', 0, null, null, null, null, null, null
   from autobahn_roads r
   cross join lateral (
     select coalesce((select t.geom::geometry(Point,4326) from tmc_locations t
@@ -86,11 +86,12 @@ select f.id, f.name, f.kind, st_y(f.location), st_x(f.location),
        (select min(m.name) from gazetteer_places m
          where f.part_of is not null and m.admin_code = f.part_of and m.kind = 'city' and m.closed_at is null and m.source_id = '` + places.KreisFamily + `' and m.source_id = any($1::text[])),
        case when f.population > 0 then f.population end,
-       (select s.slug from place_slugs s where f.kind = 'municipality' and s.ags = f.official_key)
+       (select s.slug from place_slugs s where f.kind = 'municipality' and s.ags = f.official_key),
+       f.geoname_id
 from (
-  select id, name, kind, location, region_key, stop, source_ref, rank, prominence, official_key, name_en, part_of, population, dist from first
+  select id, name, kind, location, region_key, stop, source_ref, rank, prominence, official_key, name_en, part_of, population, geoname_id, dist from first
   union all
-  select id, name, kind, location, region_key, stop, source_ref, rank, prominence, official_key, name_en, part_of, population, dist from rest
+  select id, name, kind, location, region_key, stop, source_ref, rank, prominence, official_key, name_en, part_of, population, geoname_id, dist from rest
   order by rank, prominence desc nulls last, dist nulls last, name, id
   limit (select $7::int)) f
 order by f.rank, f.prominence desc nulls last, f.dist nulls last, f.name, f.id`
@@ -139,17 +140,25 @@ func foldHolds(col string) string {
 const placesShort = `(select count(*) from first) < (select $7::int)`
 
 // placeRows are the gazetteer places of the ranked ids h (id, rank) in the
-// columns of the place search's candidates.
+// columns of the place search's candidates. A city district (liveDistrict)
+// carries its GeoNames id (geoname_id: the gazetteer row's external id when
+// it is one), the key the platform's district picker names it by; any other
+// place none.
+//
+// The rows reaching it already pass placeHeld (open, placed), so the first
+// and last tests of liveDistrict hold for every one of them; they stay so
+// that the predicate reads as the site's, whole.
 func placeRows(h string) string {
 	return `select g.id::text id, g.name,
          case g.kind when 'city' then case when g.part_type is not null then 'locality' else 'municipality' end
                      when 'district' then 'district' when 'admin' then 'state'
                      when 'station' then 'station_area' when 'stop' then 'station_area' when 'island' then 'locality'
                      when 'motorway' then 'motorway' when 'junction' then 'junction' else 'other' end kind,
-         st_pointonsurface(g.geom::geometry)::geometry(Point,4326) location, coalesce(g.admin_code, g.part_of) region_key, false stop,
-         g.source_id source_ref, case when g.part_type is not null then greatest(h.rank, 1) else h.rank end rank,
-         case when g.part_type is not null then -1 else coalesce(g.rank, 0) end prominence, g.admin_code official_key, g.name_en,
-         case when g.part_type is not null then g.part_of end part_of, g.population
+         st_pointonsurface(g.geom::geometry)::geometry(Point,4326) location, coalesce(g.admin_code, case when g.kind = 'city' then g.part_of end) region_key, false stop,
+         g.source_id source_ref, case when g.kind = 'city' and g.part_type is not null then greatest(h.rank, 1) else h.rank end rank,
+         case when g.kind = 'city' and g.part_type is not null then -1 else coalesce(g.rank, 0) end prominence, g.admin_code official_key, g.name_en,
+         case when g.kind = 'city' and g.part_type is not null then g.part_of end part_of, g.population,
+         case when ` + liveDistrict + ` and g.external_id ~ '^[1-9][0-9]{0,8}$' then g.external_id::int end geoname_id
   from ` + h + ` h
   join gazetteer_places g on g.id = h.id`
 }
@@ -162,7 +171,7 @@ func placeRows(h string) string {
 // of its platforms, 100 m apart, as three places).
 func stopRows(rank, match string) string {
 	return `select s.gtfs_feed_key::text || ':' || s.id, s.name, 'station_area', s.geom::geometry(Point,4326), split_part(s.id, ':', 2), true,
-         f.source_feed, ` + rank + `, null, null, null, null, null
+         f.source_feed, ` + rank + `, null, null, null, null, null, null
   from stops s
   join feeds f on f.gtfs_feed_key = s.gtfs_feed_key
   where ` + match + `
@@ -172,11 +181,19 @@ func stopRows(rank, match string) string {
     and ` + ownStation("(s.gtfs_feed_key::text || ':' || s.id)")
 }
 
+// liveDistrict is a gazetteer row g that is a city district the platform's
+// district picker resolves by its GeoNames id (dst:<geonameid>): the same
+// predicate as the site's liveDistrict, closed_at is null, source geonames,
+// kind city, part_type stadtteil or ortsteil, part_of a Gemeinde's eight
+// digits, geom not null.
+const liveDistrict = `g.closed_at is null and g.source_id = 'geonames' and g.kind = 'city' and g.part_type in ('stadtteil', 'ortsteil')
+           and g.part_of ~ '^[0-9]{8}$' and g.geom is not null`
+
 // placesPicked are the first $7 candidates of c of the kind $3 within the
 // radius $6 of the position, in the search's order, while gate holds.
 func placesPicked(c, gate string) string {
 	return `select f.id, f.name, f.kind, f.location, f.region_key, f.stop, f.source_ref, f.rank, f.prominence, f.official_key, f.name_en,
-         f.part_of, f.population,
+         f.part_of, f.population, f.geoname_id,
          case when here.g is null then null else round(st_distance(f.location::geography, here.g, false))::int end dist
   from ` + c + ` f
   cross join here
@@ -228,7 +245,7 @@ func (s *Store) Places(ctx context.Context, q places.Query, families, stops, roa
 				kind string
 			)
 			err := r.Scan(&v.ID, &v.Name, &kind, &v.Location.Lat, &v.Location.Lon, &v.RegionCode, &v.Family, &v.DistanceM, &v.OfficialKey, &v.NameEn,
-				&v.PartOfKey, &v.PartOf, &v.Population, &v.Slug)
+				&v.PartOfKey, &v.PartOf, &v.Population, &v.Slug, &v.GeonameID)
 			v.Kind = places.MapKind(kind)
 			return v, err
 		})

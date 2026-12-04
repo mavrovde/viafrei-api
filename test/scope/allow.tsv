@@ -54,6 +54,8 @@ column	api/openapi.json	sourceUrl	member name of a driving rule's legal basis, w
 column	api/openapi.json	evaNumbers	member name of a station, every railway station number it has (listStations, listNearby, listAffectedStations, G2); the resource vocabulary of the DB station numbers, not a storage name
 column	api/openapi.json	stopIds	member name of a board station, the stops the departure board reads (the station, then its stop points) exactly as the platform board states stop.stopIds (FR-TRANSIT-002); the board vocabulary, not the alert view storage name
 denylist	internal/adapters/store/address.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/postcodes.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/postcodes_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/bays.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
 denylist	internal/adapters/store/catalogue.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
 denylist	internal/adapters/store/catalogue_exits.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them

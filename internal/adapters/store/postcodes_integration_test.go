@@ -29,57 +29,67 @@ var postcodesSeed = []string{
 	   ('city', 'Postdorf', 'postdorf', 'bkg_gvisys', 'pc1', '07996001', st_setsrid(st_makepoint(-26.1, 72.65), 4326)::geography)`,
 }
 
-// TestPostcodesAreReadFromTheAddressesThatCarryThem (#364): the postcodes a
-// prefix names, in postcode order, each at the centre of its open
-// addresses, named by the town most of them name, else by the nearest
-// Gemeinde within reach; a postcode no open address carries, or one that is
-// not five digits, is none; one more than the limit tells more answer.
+// TestPostcodesAreReadFromTheAddressesThatCarryThem (#364): the one
+// postcode asked, at the centre of its open addresses, named by the town
+// most of them name, else by the nearest Gemeinde within reach, read per
+// request; a postcode no open address carries is none, and no neighbour of
+// the code asked is ever read (data-steward ruling 2026-12-04: whole
+// postcode only).
 func TestPostcodesAreReadFromTheAddressesThatCarryThem(t *testing.T) {
-	st, _ := private(t, postcodesSeed...)
+	st, pdb := private(t, postcodesSeed...)
 	both := []string{places.PostcodeFamily, places.KreisFamily}
-	ps, more, err := st.Postcodes(bounded(t), places.PostcodeQuery{Prefix: "9997", Limit: 3}, both)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(ps) != 3 || !more || ps[0].Code != "99971" || ps[1].Code != "99972" || ps[2].Code != "99973" {
-		t.Fatalf("more %v, %+v", more, ps)
+	read := func(code string, fams []string) *places.Postcode {
+		t.Helper()
+		p, err := st.Postcode(bounded(t), places.PostcodeQuery{Code: code}, fams)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
 	}
 	near := func(a, b float64) bool { return math.Abs(a-b) < 1e-6 }
-	if p := ps[0]; p.Town == nil || *p.Town != "Seeort" || p.TownFamily != "" || p.Family != places.PostcodeFamily ||
+	if p := read("99971", both); p == nil || p.Code != "99971" || p.Town == nil || *p.Town != "Seeort" || p.TownFamily != "" || p.Family != places.PostcodeFamily ||
 		!near(p.Location.Lat, 72.5+0.002/3) || !near(p.Location.Lon, -26-0.004/3) {
 		t.Errorf("99971: %+v", p)
 	}
-	if p := ps[1]; p.Town == nil || *p.Town != "Postdorf" || p.TownFamily != places.KreisFamily {
+	if p := read("99972", both); p == nil || p.Town == nil || *p.Town != "Postdorf" || p.TownFamily != places.KreisFamily {
 		t.Errorf("99972: %+v", p)
 	}
-	if p := ps[2]; p.Town != nil || p.TownFamily != "" {
+	if p := read("99973", both); p == nil || p.Town != nil || p.TownFamily != "" {
 		t.Errorf("99973: %+v", p)
 	}
-	// The rest of the prefix: the closed address's postcode is none.
-	if ps, more, err := st.Postcodes(bounded(t), places.PostcodeQuery{Prefix: "9997", Limit: 10}, both); err != nil || more || len(ps) != 4 || ps[3].Code != "99975" {
-		t.Errorf("the whole prefix: %v %+v %v", more, ps, err)
+	if p := read("99975", both); p == nil || *p.Town != "Fernort" {
+		t.Errorf("99975: %+v", p)
 	}
-	// A whole postcode answers itself alone.
-	if ps, more, err := st.Postcodes(bounded(t), places.PostcodeQuery{Prefix: "99975", Limit: 5}, both); err != nil || more || len(ps) != 1 || *ps[0].Town != "Fernort" {
-		t.Errorf("99975: %v %+v %v", more, ps, err)
+	// A closed address's postcode, one no address carries, and a part of
+	// one are none.
+	for _, code := range []string{"99974", "99970", "9997"} {
+		if p := read(code, both); p != nil {
+			t.Errorf("%s: %+v", code, p)
+		}
 	}
 	// Without the gazetteer no Gemeinde names a town; without the addresses
 	// no postcode answers.
-	if ps, _, err := st.Postcodes(bounded(t), places.PostcodeQuery{Prefix: "99972", Limit: 5}, []string{places.PostcodeFamily}); err != nil || len(ps) != 1 || ps[0].Town != nil {
-		t.Errorf("without the gazetteer: %+v %v", ps, err)
+	if p := read("99972", []string{places.PostcodeFamily}); p == nil || p.Town != nil {
+		t.Errorf("without the gazetteer: %+v", p)
 	}
-	if ps, more, err := st.Postcodes(bounded(t), places.PostcodeQuery{Prefix: "9997", Limit: 5}, []string{places.KreisFamily}); err != nil || more || len(ps) != 0 {
-		t.Errorf("without the addresses: %v %+v %v", more, ps, err)
+	if p := read("99971", []string{places.KreisFamily}); p != nil {
+		t.Errorf("without the addresses: %+v", p)
+	}
+	// The Gemeinde's name is read per request, never kept: a renamed one
+	// names the next answer.
+	ownerExec(t, pdb, `update public.gazetteer_places set name = 'Neudorf' where external_id = 'pc1'`)
+	if p := read("99972", both); p == nil || p.Town == nil || *p.Town != "Neudorf" {
+		t.Errorf("after the rename: %+v", p)
 	}
 }
 
-// TestEveryPostcodeStatementFaultFailsTheRead: the postcodes' read and the
-// read of the towns no address names each fail the read when they fail.
+// TestEveryPostcodeStatementFaultFailsTheRead: the postcode's read and the
+// read of the town no address names each fail the read when they fail.
 func TestEveryPostcodeStatementFaultFailsTheRead(t *testing.T) {
 	_, pdb := private(t, postcodesSeed...)
 	st, f := faultyOn(t, pdb.ReaderURL)
-	failEach(t, st, f, "Postcodes", func(ctx context.Context, s *store.Store) error {
-		_, _, err := s.Postcodes(ctx, places.PostcodeQuery{Prefix: "9997", Limit: 5}, []string{places.PostcodeFamily, places.KreisFamily})
+	failEach(t, st, f, "Postcode", func(ctx context.Context, s *store.Store) error {
+		_, err := s.Postcode(ctx, places.PostcodeQuery{Code: "99972"}, []string{places.PostcodeFamily, places.KreisFamily})
 		return err
 	})
 }

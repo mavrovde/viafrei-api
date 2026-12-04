@@ -77,10 +77,9 @@ type fake struct {
 	gotPlaceFams, gotPlaceStops          []string
 	gotPlaceQ                            places.Query
 	gotPlaceRoads                        []string
-	// postcodes are what Postcodes reads, pcMore whether more answer,
-	// pcErr fails it; gotPostcodeQ and gotPostcodeFams are what it was asked.
-	postcodes       []places.Postcode
-	pcMore          bool
+	// postcode is what Postcode reads, pcErr fails it; gotPostcodeQ and
+	// gotPostcodeFams are what it was asked.
+	postcode        *places.Postcode
 	pcErr           error
 	gotPostcodeQ    *places.PostcodeQuery
 	gotPostcodeFams []string
@@ -198,9 +197,9 @@ func (f *fake) Place(_ context.Context, _ string, fams, stops []string) (places.
 	return f.place, f.plErr
 }
 
-func (f *fake) Postcodes(_ context.Context, q places.PostcodeQuery, fams []string) ([]places.Postcode, bool, error) {
+func (f *fake) Postcode(_ context.Context, q places.PostcodeQuery, fams []string) (*places.Postcode, error) {
 	f.gotPostcodeQ, f.gotPostcodeFams = &q, fams
-	return f.postcodes, f.pcMore, f.pcErr
+	return f.postcode, f.pcErr
 }
 
 func (f *fake) Places(_ context.Context, q places.Query, fams, stops, roads []string) ([]places.Place, bool, error) {

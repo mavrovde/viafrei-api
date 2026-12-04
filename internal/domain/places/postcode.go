@@ -24,56 +24,52 @@ const PostcodeFamily = "osm"
 // platform names it.
 const PostcodeTownReachM = 15_000
 
-// PostcodeQuery asks for the postcodes a typed text names: those that start
-// with Prefix (three to five digits), in postcode order, at most Limit. Town,
-// when not empty, is a town typed with a whole postcode ("34121 Kassel"),
+// PostcodeQuery asks for the one postcode a typed text names: Code, five
+// digits. Town, when not empty, is a town typed with it ("34121 Kassel"),
 // which must be the postcode's own (TownAnswers).
+//
+// data-steward ruling 2026-12-04 (#364): Produced Work, whole postcode only;
+// a prefix or paged list is a Derivative Database (ODbL § 4.4 (b)). So a
+// query names one whole postcode and answers at most one row.
 type PostcodeQuery struct {
-	Prefix string
-	Town   string
-	Limit  int
+	Code string
+	Town string
 }
 
 var (
-	postcodeAlone = regexp.MustCompile(`^([0-9]{3,5})$`)
+	postcodeAlone = regexp.MustCompile(`^([0-9]{5})$`)
 	postcodeFirst = regexp.MustCompile(`^([0-9]{5})[ ,]+([^0-9,][^0-9]*)$`)
 	postcodeLast  = regexp.MustCompile(`^([^0-9]+?)[ ,]+([0-9]{5})$`)
 )
 
 // ParsePostcode reads the postcode a text names, as the platform's search
-// reads one: three to five digits alone (a postcode or its start), or a
-// whole postcode with a town before or after it that holds no digit
-// ("34121 Kassel", "Kassel 34121"). Anything else names no postcode.
-func ParsePostcode(text string, limit int) (PostcodeQuery, bool) {
+// reads one (postcodeQuery): five digits alone, or five digits with a town
+// before or after it that holds no digit ("34121 Kassel", "Kassel 34121").
+// Anything else, a part of a postcode among it, names none.
+func ParsePostcode(text string) (PostcodeQuery, bool) {
 	s := strings.Join(strings.Fields(text), " ")
 	if m := postcodeAlone.FindStringSubmatch(s); m != nil {
-		return PostcodeQuery{Prefix: m[1], Limit: limit}, true
+		return PostcodeQuery{Code: m[1]}, true
 	}
 	if m := postcodeFirst.FindStringSubmatch(s); m != nil {
-		return PostcodeQuery{Prefix: m[1], Town: strings.TrimSpace(m[2]), Limit: limit}, true
+		return PostcodeQuery{Code: m[1], Town: strings.TrimSpace(m[2])}, true
 	}
 	if m := postcodeLast.FindStringSubmatch(s); m != nil {
-		return PostcodeQuery{Prefix: m[2], Town: strings.TrimSpace(m[1]), Limit: limit}, true
+		return PostcodeQuery{Code: m[2], Town: strings.TrimSpace(m[1])}, true
 	}
 	return PostcodeQuery{}, false
 }
 
-// Bounds are the least and the greatest five-digit postcode that start with
-// the prefix.
-func (q PostcodeQuery) Bounds() (lo, hi string) {
-	pad := 5 - len(q.Prefix)
-	return q.Prefix + strings.Repeat("0", pad), q.Prefix + strings.Repeat("9", pad)
-}
-
-// Postcode is one postcode area: its code, the centre of the addresses that
-// carry it, and its town.
+// Postcode is one postcode area, computed from the OpenStreetMap addresses
+// that carry it: its code, their centre, and its town.
 type Postcode struct {
 	Code     string
 	Location geo.Point
 	// Town is the town most of its addresses name, else the nearest
-	// Gemeinde within PostcodeTownReachM of its centre; nil when neither
-	// names one. TownFamily is the family of that Gemeinde, empty when the
-	// addresses named the town.
+	// Gemeinde within PostcodeTownReachM of its centre, as the platform
+	// names it (postcodeCentre's townsOf); nil when neither names one.
+	// TownFamily is the family of that Gemeinde, empty when the addresses
+	// named the town.
 	Town       *string
 	TownFamily string
 	Family     string

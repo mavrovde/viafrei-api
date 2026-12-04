@@ -119,8 +119,10 @@ func TestPlaceItemDeclaresTheGeonameID(t *testing.T) {
 }
 
 // TestPlacesOfKindPostcode (#364): kind postcode hands the text and the
-// position on and answers each postcode with its five digits, its town as
-// its name and its distance; it takes no radius, Land or Kreis.
+// position on, asks one row by default, and answers the postcode with its
+// five digits, its town as its name and its distance, never more to page;
+// it takes no radius, Land or Kreis, and no limit above 1 (data-steward
+// ruling 2026-12-04: one whole postcode).
 func TestPlacesOfKindPostcode(t *testing.T) {
 	req.Covers(t, "FR-PLACE-001")
 	f := everyAnswer()
@@ -133,7 +135,7 @@ func TestPlacesOfKindPostcode(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("status %d: %s", w.Code, w.Body)
 	}
-	if g := f.gotPlaces; g.Text != "10115" || g.Kind != places.KindPostcode || g.At == nil || g.Limit != 5 {
+	if g := f.gotPlaces; g.Text != "10115" || g.Kind != places.KindPostcode || g.At == nil || g.Limit != 1 {
 		t.Errorf("asked %+v", g)
 	}
 	body := decode(t, w)
@@ -144,12 +146,22 @@ func TestPlacesOfKindPostcode(t *testing.T) {
 	if p, _ := data[0].(map[string]any); p["id"] != "postcode:10115" || p["name"] != "Berlin" || p["kind"] != "postcode" || p["postcode"] != "10115" || p["distanceM"] != 676.0 {
 		t.Errorf("postcode %v", p)
 	}
-	for _, target := range []string{"/v1/places?q=101&kind=postcode&radius_m=5000&at=52.5,13.4", "/v1/places?q=101&kind=postcode&state=11", "/v1/places?q=101&kind=postcode&kreis=11000"} {
+	for _, target := range []string{"/v1/places?q=101&kind=postcode&radius_m=5000&at=52.5,13.4", "/v1/places?q=101&kind=postcode&state=11", "/v1/places?q=101&kind=postcode&kreis=11000",
+		"/v1/places?q=10115&kind=postcode&limit=2"} {
 		assertProblem(t, do(t, h, http.MethodGet, target, bearer), 400, "invalid-parameter")
 	}
-	// Any other kind carries no postcode.
+	if page, _ := body["meta"].(map[string]any)["page"].(map[string]any); page["limit"] != 1.0 || page["hasMore"] != false {
+		t.Errorf("page %v", page)
+	}
+	if w := do(t, h, http.MethodGet, "/v1/places?q=10115&kind=postcode&limit=1", bearer); w.Code != http.StatusOK || f.gotPlaces.Limit != 1 {
+		t.Errorf("limit=1: %d, asked %+v", w.Code, f.gotPlaces)
+	}
+	// Any other kind carries no postcode, and still defaults to five.
 	f.places = features.Answer[places.Place]{Items: []places.Place{{ID: "p1", Name: "Berlin", Kind: "municipality", Location: geo.Point{Lat: 52.5, Lon: 13.4}, Family: "osm"}}, Families: []provenance.Family{fam}, At: fixedNow}
 	data, _ = decode(t, do(t, h, http.MethodGet, "/v1/places?q=berlin", bearer))["data"].([]any)
+	if f.gotPlaces.Limit != 5 {
+		t.Errorf("another kind asked %+v", f.gotPlaces)
+	}
 	if _, ok := data[0].(map[string]any)["postcode"]; ok {
 		t.Errorf("a municipality carries a postcode: %v", data[0])
 	}

@@ -2,7 +2,6 @@ package features
 
 import (
 	"context"
-	"slices"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
@@ -10,12 +9,18 @@ import (
 )
 
 // postcodes answers a place search of kind postcode for key, as the
-// platform's place search offers a typed postcode: the postcodes the text
-// names (places.ParsePostcode), in postcode order, of the places families
-// the key may read; a text that names no postcode answers none, and a town
-// typed with a postcode keeps it only when it is the postcode's own. A
-// postcode credits the addresses that carry it and, when none of them names
-// its town, the gazetteer that does, as a label (#364).
+// platform's place search offers a typed postcode: the one whole postcode
+// the text names (places.ParsePostcode), of the places families the key may
+// read, at most one row and never more to page; a text that names no
+// postcode answers none, and a town typed with a postcode keeps it only
+// when it is the postcode's own. data-steward ruling 2026-12-04 (#364):
+// Produced Work, whole postcode only; a prefix or paged list is a
+// Derivative Database (ODbL § 4.4 (b)).
+//
+// A row credits the OpenStreetMap addresses it is computed from (their
+// attribution carries ODbL's share-alike offer) and, when none of them
+// names its town, the gazetteer that does, as a label; an empty answer
+// credits nothing.
 func (s *Service) postcodes(ctx context.Context, key access.Record, q places.Query) (Answer[places.Place], error) {
 	reg, gate, err := s.gate(ctx, key)
 	if err != nil {
@@ -26,27 +31,18 @@ func (s *Service) postcodes(ctx context.Context, key access.Record, q places.Que
 		return Answer[places.Place]{}, err
 	}
 	var (
-		items                     []places.Place
-		more                      bool
-		contributed, listed, labs []string
+		items             []places.Place
+		contributed, labs []string
 	)
-	if pq, ok := places.ParsePostcode(q.Text, q.Limit); ok {
-		read, m, err := s.repos.Places.Postcodes(ctx, pq, permitted)
+	if pq, ok := places.ParsePostcode(q.Text); ok {
+		p, err := s.repos.Places.Postcode(ctx, pq, permitted)
 		if err != nil {
 			return Answer[places.Place]{}, err
 		}
-		more = m
-		for _, p := range read {
-			if !pq.TownAnswers(p) {
-				continue
-			}
-			items = append(items, p.Place(q.At))
-			contributed, listed = append(contributed, p.Family), append(listed, p.Family)
-			if p.TownFamily != "" && !slices.Contains(contributed, p.TownFamily) {
-				contributed = append(contributed, p.TownFamily)
-			}
+		if p != nil && pq.TownAnswers(*p) {
+			items, contributed = []places.Place{p.Place(q.At)}, []string{p.Family}
 			if p.TownFamily != "" {
-				labs = append(labs, p.TownFamily)
+				contributed, labs = append(contributed, p.TownFamily), []string{p.TownFamily}
 			}
 		}
 	}
@@ -57,6 +53,6 @@ func (s *Service) postcodes(ctx context.Context, key access.Record, q places.Que
 	if err != nil {
 		return Answer[places.Place]{}, err
 	}
-	fams = provenance.MarkLabels(fams, labs, listed)
-	return Answer[places.Place]{Items: items, HasMore: more, Families: fams, Partial: partial, At: s.now()}, nil
+	fams = provenance.MarkLabels(fams, labs, []string{places.PostcodeFamily})
+	return Answer[places.Place]{Items: items, Families: fams, Partial: partial, At: s.now()}, nil
 }

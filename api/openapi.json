@@ -7991,7 +7991,7 @@
             "type": "integer"
           },
           "postcode": {
-            "description": "For a postcode (kind postcode), its five digits; the place's name is then its town (the town most of its addresses name, else the nearest Gemeinde within 15 km; the postcode itself when neither names one), its location the centre of its addresses and its id postcode: and the digits. Absent for any other place.",
+            "description": "For a postcode (kind postcode), its five digits; the place's name is then its town (the town most of its addresses name, else the nearest Gemeinde within 15 km; the postcode itself when neither names one), its location the centre of its addresses and its id postcode: and the digits. The row is computed from OpenStreetMap's addresses (ODbL), not one of them. Absent for any other place.",
             "examples": [
               "10115"
             ],
@@ -10622,7 +10622,7 @@
             "type": "integer"
           },
           "postcode": {
-            "description": "For a postcode (kind postcode), its five digits; the place's name is then its town (the town most of its addresses name, else the nearest Gemeinde within 15 km; the postcode itself when neither names one), its location the centre of its addresses and its id postcode: and the digits. Absent for any other place.",
+            "description": "For a postcode (kind postcode), its five digits; the place's name is then its town (the town most of its addresses name, else the nearest Gemeinde within 15 km; the postcode itself when neither names one), its location the centre of its addresses and its id postcode: and the digits. The row is computed from OpenStreetMap's addresses (ODbL), not one of them. Absent for any other place.",
             "examples": [
               "10115"
             ],
@@ -28718,7 +28718,7 @@
     },
     "/v1/places": {
       "get": {
-        "description": "The places one of whose names answers the text, and the timetable stops whose name does (kind station_area, from the stop families the key may read), best match first: a whole name before the start of one, the start before a part, then the more prominent place, then the nearer to at. The id is what getPlaceOverview takes, and the location is what every position operation asks. With kind postcode, the German postcodes the text names instead, in postcode order, from the addresses that carry them (a postcode's id is not one getPlaceOverview takes). Needs the scope places.",
+        "description": "The places one of whose names answers the text, and the timetable stops whose name does (kind station_area, from the stop families the key may read), best match first: a whole name before the start of one, the start before a part, then the more prominent place, then the nearer to at. The id is what getPlaceOverview takes, and the location is what every position operation asks. With kind postcode, the one German postcode the text names instead, computed from the OpenStreetMap addresses that carry it, credited with ODbL's share-alike offer in meta.attribution (a postcode's id is not one getPlaceOverview takes). Needs the scope places.",
         "operationId": "listPlaces",
         "parameters": [
           {
@@ -28738,12 +28738,12 @@
             }
           },
           {
-            "description": "Only places of this kind. Default: every kind but postcode. motorway and junction are the gazetteer's motorway places; a q that starts with a junction word (AK, AD, AS, Kreuz, Dreieck, Anschlussstelle, interchange, junction, exit ...) asks for a junction by the name after it. postcode asks for German postcodes only, read from the addresses that carry them: q is a postcode or its first three or four digits (101 lists the postcodes starting with it, in postcode order), or a whole postcode with its town before or after it (34121 Kassel), which answers only when the town is the postcode's own; any other q answers none. With postcode, radius_m, state and kreis are refused.",
+            "description": "Only places of this kind. Default: every kind but postcode. motorway and junction are the gazetteer's motorway places; a q that starts with a junction word (AK, AD, AS, Kreuz, Dreieck, Anschlussstelle, interchange, junction, exit ...) asks for a junction by the name after it. postcode asks for one German postcode, computed from the OpenStreetMap addresses that carry it: q is a whole postcode, five digits (10115), alone or with its town before or after it (34121 Kassel, Kassel 34121), which answers only when the town is the postcode's own; any other q, a part of a postcode among it, answers none and credits nothing. It answers one place at most and never more to page. With postcode, radius_m, state and kreis are refused, and so is a limit above 1.",
             "explode": false,
             "in": "query",
             "name": "kind",
             "schema": {
-              "description": "Only places of this kind. Default: every kind but postcode. motorway and junction are the gazetteer's motorway places; a q that starts with a junction word (AK, AD, AS, Kreuz, Dreieck, Anschlussstelle, interchange, junction, exit ...) asks for a junction by the name after it. postcode asks for German postcodes only, read from the addresses that carry them: q is a postcode or its first three or four digits (101 lists the postcodes starting with it, in postcode order), or a whole postcode with its town before or after it (34121 Kassel), which answers only when the town is the postcode's own; any other q answers none. With postcode, radius_m, state and kreis are refused.",
+              "description": "Only places of this kind. Default: every kind but postcode. motorway and junction are the gazetteer's motorway places; a q that starts with a junction word (AK, AD, AS, Kreuz, Dreieck, Anschlussstelle, interchange, junction, exit ...) asks for a junction by the name after it. postcode asks for one German postcode, computed from the OpenStreetMap addresses that carry it: q is a whole postcode, five digits (10115), alone or with its town before or after it (34121 Kassel, Kassel 34121), which answers only when the town is the postcode's own; any other q, a part of a postcode among it, answers none and credits nothing. It answers one place at most and never more to page. With postcode, radius_m, state and kreis are refused, and so is a limit above 1.",
               "enum": [
                 "municipality",
                 "district",

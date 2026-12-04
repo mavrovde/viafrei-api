@@ -212,7 +212,51 @@ func TestAnExitSiteCountsOnlyInForceAtItsSweep(t *testing.T) {
 // named name (no number when no is null), its positive offset pos (null:
 // none).
 func exitChained(lcd, no, name, pos, lon string) string {
-	return `(58, 1, ` + lcd + `, '22.0', 'P', 1, 3, 'A98', ` + no + `, '` + name + `', ` + pos + `, vf_test.point(st_setsrid(st_makepoint(` + lon + `, 47.5), 4326)))`
+	return exitLinked("A98", "3", lcd, no, name, pos, lon)
+}
+
+// exitLinked is exitPoint with its positive-direction neighbour pos.
+func exitLinked(road, stcd, lcd, no, name, pos, lon string) string {
+	return `(58, 1, ` + lcd + `, '22.0', 'P', 1, ` + stcd + `, '` + road + `', ` + no + `, '` + name + `', ` + pos + `, vf_test.point(st_setsrid(st_makepoint(` + lon + `, 47.5), 4326)))`
+}
+
+// TestAnInterchangePointListsOnlyThePageItHeads: a motorway fork's point
+// listed for its crossing (the lower-numbered motorway's point) lists its
+// page only when it is the page's first junction along the road's chain, as
+// the site's walk keys a page by its first junction: after the exit point
+// of its page (on prod A27 Bremen-Industriehäfen, A44 Velbert-Nord) it is a
+// junction like any other, unlisted without a reason; ahead of it, it lists
+// the page with or without one. Two junctions of a page that each precede
+// the other (a cycle of the chain) are in the order of their codes.
+func TestAnInterchangePointListsOnlyThePageItHeads(t *testing.T) {
+	st, _ := private(t,
+		`insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, junction_no, name, pos_off_lcd, geom) values `+
+			strings.Join([]string{
+				exitLinked("A98", "3", "980201", "'17'", "Industriehäfen", "980202", "7.60"),
+				exitLinked("A98", "2", "980202", "'17'", "Industriehäfen", "980203", "7.606"),
+				exitLinked("A98", "2", "980203", "'20'", "Nordkreuz", "980204", "7.70"),
+				exitLinked("A98", "3", "980204", "'20'", "Nordkreuz", "null", "7.706"),
+				exitLinked("A99", "2", "990202", "'1'", "Industriehäfen", "null", "7.6061"),
+				exitLinked("A99", "2", "990203", "'2'", "Nordkreuz", "null", "7.7001"),
+				exitLinked("A98", "3", "980205", "'30'", "Ringkreuz", "980206", "7.80"),
+				exitLinked("A98", "2", "980206", "'30'", "Ringkreuz", "980205", "7.806"),
+				exitLinked("A99", "2", "990206", "'3'", "Ringkreuz", "null", "7.8061"),
+				exitLinked("A98", "2", "980207", "'31'", "Ringdreieck", "980208", "7.90"),
+				exitLinked("A98", "3", "980208", "'31'", "Ringdreieck", "980207", "7.906"),
+				exitLinked("A99", "2", "990207", "'4'", "Ringdreieck", "null", "7.9001"),
+			}, ", "))
+	p, err := st.Catalogue(access.WithAudience(bounded(t), access.AudienceOwn), catalogue.Query{Kind: catalogue.Exits, Limit: 500},
+		[]string{"autobahn", "bast_lcl"}, exitNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, e := range p.Items {
+		got = append(got, e.Slug)
+	}
+	if want := []string{"a98/exit-20-nordkreuz", "a98/exit-31-ringdreieck"}; !slices.Equal(got, want) {
+		t.Errorf("listed %v, want %v", got, want)
+	}
 }
 
 // TestCoincidentJunctionsPlaceAtTheSpur: a site at two named junctions of

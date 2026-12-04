@@ -43,7 +43,14 @@ import (
 // junction:
 // listed once, at the point of its lowest-numbered motorway (the lowest
 // code on a tie), with or without a reason there, and never at its other
-// points, whatever they hold.
+// points, whatever they hold. A point counts so only when it heads its page
+// (the site's walk: a page is its first junction of the name and number in
+// road order): a point another junction of its page precedes along the
+// road's chain (jh; on a cycle of the chain, where each precedes the other,
+// the lower code comes first, as the site starts a cycle there) is a
+// junction like any other, listed by a reason only (A27
+// Bremen-Industriehäfen's fork point comes after its exit point, so the
+// page is the exit's).
 //
 // A jam is never a reason: it comes and goes within minutes. The window
 // replaces the site's held memory of its walk's verdicts: a page listed for
@@ -112,6 +119,11 @@ const exitFiledRoads = `(select case when p is not null then array(select distin
 // exitTitleRoads is the site's TITLE_ROADS_PREFIX: the motorway numbers a
 // title opens with.
 const exitTitleRoads = `^\s*(A\s?[0-9]{1,3}[a-z]?(?:(?:\s*[-,/_&+]\s*|\s+(?:und\s+)?)A\s?[0-9]{1,3}[a-z]?)*)`
+
+// exitPageSteps bounds the walk along a road's chain from one junction of a
+// page to another (jh): the same page's junctions lie one or two location
+// codes apart.
+const exitPageSteps = "8"
 
 // exitListWindow is catalogue.ExitListWindow as an SQL interval.
 var exitListWindow = strconv.Itoa(int(catalogue.ExitListWindow/time.Second)) + " seconds"
@@ -213,13 +225,33 @@ ixc as materialized (
   select x.a as k, (array_agg(p.k order by substr(p.road, 2)::int, p.lcd))[1] as canon, count(distinct p.road) as roads
     from ixr x
     join ixp p on p.k = x.b and p.named
-   group by x.a)
+   group by x.a),
+pq as materialized (
+  select a.road, a.lcd as a, b.lcd as b
+    from (select distinct x.canon from ixc x where x.roads >= 2) c
+    join ixp p on p.k = c.canon
+    join j a on a.road = p.road and a.lcd = p.lcd
+    join j b on b.road = a.road and b.name = a.name and b.no = a.no and b.lcd <> a.lcd),
+pw as (
+  select q.road, q.a, q.b, d.fwd, case when d.fwd then q.a else q.b end as cur, 0 as n
+    from pq q cross join (values (true), (false)) d(fwd)
+  union all
+  select w.road, w.a, w.b, w.fwd, t.pos_off_lcd, w.n + 1
+    from pw w
+    join tmc_locations t on t.cid = 58 and t.tabcd = 1 and t.lcd = w.cur and t.road_number = w.road
+   where w.cur <> case when w.fwd then w.b else w.a end and t.pos_off_lcd is not null and w.n < `+exitPageSteps+`),
+jh as materialized (
+  select distinct w.road, w.a as lcd
+    from pw w
+   where not w.fwd and w.cur = w.a and w.n > 0
+     and (w.b < w.a or not exists (select 1 from pw v where v.road = w.road and v.a = w.a and v.b = w.b and v.fwd and v.cur = w.b and v.n > 0)))
 select j.road, j.no, j.name, max(r.since) as since,
        coalesce(array_agg(distinct r.family order by r.family) filter (where r.family is not null), '{}') as families,
        case when x.canon is null and bool_and(r.seen is not null) then max(r.seen) + interval '`+exitListWindow+`' end as until
   from j
   left join r on r.road = j.road and r.lcd = j.lcd
   left join ixc x on x.k = j.road || '|' || j.lcd and x.roads >= 2
+                  and not exists (select 1 from jh h where h.road = j.road and h.lcd = j.lcd)
  group by j.road, j.lcd, j.no, j.name, x.canon
 having (x.canon is null and count(r.family) > 0) or x.canon = j.road || '|' || j.lcd
  order by j.road, j.lcd`, "text[]", "timestamptz")

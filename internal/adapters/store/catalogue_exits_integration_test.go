@@ -208,6 +208,44 @@ func TestAnExitSiteCountsOnlyInForceAtItsSweep(t *testing.T) {
 	}
 }
 
+// exitChained is a location-code point lcd of the A98 at longitude lon,
+// named name (no number when no is null), its positive offset pos (null:
+// none).
+func exitChained(lcd, no, name, pos, lon string) string {
+	return `(58, 1, ` + lcd + `, '22.0', 'P', 1, 3, 'A98', ` + no + `, '` + name + `', ` + pos + `, vf_test.point(st_setsrid(st_makepoint(` + lon + `, 47.5), 4326)))`
+}
+
+// TestCoincidentJunctionsPlaceAtTheSpur: a site at two named junctions of
+// one motorway at the same point, one on the road's chain and one on a
+// spur off it (a chain of two points), is placed at the spur's, the later
+// of the two in the site's road order, so its page has the site's address
+// (on prod the A92 Flughafen München: the road's junction 6 and the
+// airport connector's unnumbered point); the road's junction is not listed.
+func TestCoincidentJunctionsPlaceAtTheSpur(t *testing.T) {
+	st, _ := private(t,
+		`insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, junction_no, name, pos_off_lcd, geom) values `+
+			strings.Join([]string{
+				exitChained("980101", "'6'", "Flughafen", "980102", "7.60"), exitChained("980102", "'7'", "Freising", "980103", "7.70"),
+				exitChained("980103", "'8'", "Moosburg", "null", "7.80"),
+				exitChained("980050", "null", "Flughafen", "980051", "7.60"), exitChained("980051", "null", "", "null", "7.61"),
+			}, ", "),
+		exitEvent("11 hours 30 minutes", "roadworks", "t1", "7.602", "false"))
+	p, err := st.Catalogue(access.WithAudience(bounded(t), access.AudienceOwn), catalogue.Query{Kind: catalogue.Exits, Limit: 500},
+		[]string{"autobahn", "bast_lcl"}, exitNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, e := range p.Items {
+		if strings.HasPrefix(e.Slug, "a98/") {
+			got = append(got, e.Slug)
+		}
+	}
+	if want := []string{"a98/exit-flughafen"}; !slices.Equal(got, want) {
+		t.Errorf("listed %v, want %v", got, want)
+	}
+}
+
 // exitRegister is a register row of the source id, of the licence label,
 // share-alike by the register's own word when sa.
 func exitRegister(id, label string, sa bool) string {

@@ -73,6 +73,30 @@ const exitSweepOutOfForce = `(case when e.states_validity is false then false
       else coalesce(not autobahn_validity_overlaps(autobahn_raw_resolve(e.raw, e.raw_hash, e.ext_id, e.observed_at)->'description',
                                                    e.observed_at, e.observed_at), false) end)`
 
+// A tie between named junctions of one motorway at the same point is broken
+// as the site breaks it (sp): its nearest junction is the LAST of the page's
+// road order at the least distance (junctionOf keeps a later one at an
+// equal distance), and the road order places a spur's points (a chain of
+// at most two points off the road: the A81 Böblingen-Ost, A92 Flughafen
+// München, A99 München-Allach connectors) right after the point of the road
+// it branches from. So a site placed at a road point with a spur's
+// junction of the same name within half a metre is placed at the spur's (a
+// pair named apart is not looked for: none at one point on prod). The nearest point
+// is found first and swapped after: a tie key in the nearest-point lookup
+// costs it its index order (1.1 s against 0.5 s on prod, 2026-12-04). Two
+// coincident junctions neither or both on a spur keep the lookup's pick,
+// which need not be the site's road order (none on prod that day: the four
+// coincident pairs are each a road point and its spur's).
+
+// lclSpur is whether the location-code point x of the motorway co.road is
+// on a chain of at most two points: at most one neighbour (lk: the chain
+// links of the motorways holding coincident junctions), which has no other.
+func lclSpur(x string) string {
+	return `((select count(*) from lk l where l.road = co.road and l.lcd = ` + x + `) <= 1
+         and not exists (select 1 from lk l join lk m on m.road = l.road and m.lcd = l.nb and m.nb <> ` + x + `
+                          where l.road = co.road and l.lcd = ` + x + `))`
+}
+
 // exitListWindow is catalogue.ExitListWindow as an SQL interval.
 var exitListWindow = strconv.Itoa(int(catalogue.ExitListWindow/time.Second)) + " seconds"
 
@@ -83,6 +107,22 @@ with recursive j as materialized (
     from tmc_locations t
    where t.cid = 58 and t.tabcd = 1 and t.tcd = 1 and t.road_number ~ '^A[1-9][0-9]{0,2}$' and coalesce(btrim(t.name), '') <> ''
      and 'bast_lcl' = any((`+ruledFamilies("$1::text[]")+`)::text[])),
+co as materialized (
+  select a.road, a.lcd as a, b.lcd as b
+    from j a
+    join j b on b.road = a.road and b.name = a.name and b.lcd <> a.lcd
+    join tmc_locations ta on ta.cid = 58 and ta.tabcd = 1 and ta.lcd = a.lcd
+    join tmc_locations tb on tb.cid = 58 and tb.tabcd = 1 and tb.lcd = b.lcd
+   where st_dwithin(tb.geom, ta.geom, 0.5)),
+cp as materialized (
+  select t.road_number as road, t.lcd, t.pos_off_lcd as po, t.neg_off_lcd as nf
+    from tmc_locations t
+   where t.cid = 58 and t.tabcd = 1 and t.road_number in (select co.road from co)),
+lk as materialized (
+  select a.road, a.lcd, b.lcd as nb
+    from cp a join cp b on b.road = a.road and b.lcd <> a.lcd and (b.lcd in (a.po, a.nf) or a.lcd in (b.po, b.nf))),
+sp as materialized (
+  select co.road, co.a as lcd, co.b as spur from co where `+lclSpur("co.b")+` and not `+lclSpur("co.a")+`),
 w as materialized (
   select distinct on (e.road collate "C", e.ext_id collate "C") e.road, e.geom, e.source as family, e.observed_at as seen,
          case when e.derived_starts_at <= e.observed_at then e.derived_starts_at end as since
@@ -99,7 +139,8 @@ live as materialized (
    cross join lateral (select t.lcd from tmc_locations t
                         where t.tcd = 1 and t.road_number ~ '^A[1-9][0-9]{0,2}$' and t.cid = 58 and t.tabcd = 1
                           and t.road_number = w.road and coalesce(btrim(t.name), '') <> '' and st_dwithin(t.geom, w.geom, 15000)
-                        order by t.geom <-> w.geom limit 1) x),
+                        order by t.geom <-> w.geom limit 1) x0
+   cross join lateral (select coalesce((select min(k.spur) from sp k where k.road = w.road and k.lcd = x0.lcd), x0.lcd) as lcd) x),
 fp as materialized (
   select array(select x.f from unnest((`+ruledFamilies("$1::text[]")+`)::text[]) x(f)
                 where exists (select 1 from contract_sources k left join source_register g on g.source_id = k.register_id
@@ -120,7 +161,8 @@ fac as materialized (
                         where t.tcd = 1 and t.road_number ~ '^A[1-9][0-9]{0,2}$' and t.cid = 58 and t.tabcd = 1
                           and t.road_number = c.road and coalesce(btrim(t.name), '') <> ''
                           and st_dwithin(t.geom, pt.g, 15000)
-                        order by t.geom <-> pt.g limit 1) x
+                        order by t.geom <-> pt.g limit 1) x0
+   cross join lateral (select coalesce((select min(k.spur) from sp k where k.road = c.road and k.lcd = x0.lcd), x0.lcd) as lcd) x
    where f.closed_at is null and f.deleted_at is null
      and coalesce(f.confidentiality, 'noRestriction') = 'noRestriction'
      and coalesce(f.name, '') !~* '(fahrrad|\mrad(park|station|garage|abstell)|\mbike|\mvelo\M|jelbi|sharing)'

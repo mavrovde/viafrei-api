@@ -9,6 +9,19 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.5.2](https://github.com/mavrovde/viafrei-api/compare/v2.5.1...v2.5.2) (2026-12-04)
+
+
+### Fixed
+
+* **location:** name the nearest Gemeinde within 50 km, as the site does, read nearest-first ([#391](https://github.com/mavrovde/viafrei-api/issues/391)) ([#398](https://github.com/mavrovde/viafrei-api/issues/398)) ([0d9c899](https://github.com/mavrovde/viafrei-api/commit/0d9c89944f35d44b257d1a77e919791e4ae1383e))
+* **release:** the docs deploy finds exactly one site artifact, on a first run and on a re-run ([#393](https://github.com/mavrovde/viafrei-api/issues/393)) ([f076a56](https://github.com/mavrovde/viafrei-api/commit/f076a56b0d777a103a7b33864d10c78c6949f482))
+
+
+### Build and CI
+
+* **deps:** bump ws ([#394](https://github.com/mavrovde/viafrei-api/issues/394)) ([fb92bab](https://github.com/mavrovde/viafrei-api/commit/fb92bababa6b6a733d767625c4611794a44819b1))
+
 ## [2.5.1](https://github.com/mavrovde/viafrei-api/compare/v2.5.0...v2.5.1) (2026-12-04)
 
 

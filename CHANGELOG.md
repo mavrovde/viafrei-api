@@ -9,6 +9,14 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.5.1](https://github.com/mavrovde/viafrei-api/compare/v2.5.0...v2.5.1) (2026-12-04)
+
+
+### Fixed
+
+* **catalogue:** the exit list follows the site's rule: a two-hour window, in force, filed by title, placed as the site places it ([#357](https://github.com/mavrovde/viafrei-api/issues/357)) ([#389](https://github.com/mavrovde/viafrei-api/issues/389)) ([187c11c](https://github.com/mavrovde/viafrei-api/commit/187c11c03fc0c91ff07d5cddbf929cb183fa581b))
+* **release:** the site inventory is exported from viafrei-web 0.3.5, so the release run's inventory age passes ([#387](https://github.com/mavrovde/viafrei-api/issues/387)) ([ec419ce](https://github.com/mavrovde/viafrei-api/commit/ec419ce0ee09eb9c2d15ecbf2fedcdf359a6cd83))
+
 ## [2.5.0](https://github.com/mavrovde/viafrei-api/compare/v2.4.1...v2.5.0) (2026-12-04)
 
 

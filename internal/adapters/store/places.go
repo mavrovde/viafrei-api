@@ -140,9 +140,14 @@ func foldHolds(col string) string {
 const placesShort = `(select count(*) from first) < (select $7::int)`
 
 // placeRows are the gazetteer places of the ranked ids h (id, rank) in the
-// columns of the place search's candidates. A city district carries its
-// GeoNames id (geoname_id: the gazetteer row's external id), the key the
-// platform's district picker names it by; any other place none.
+// columns of the place search's candidates. A city district (liveDistrict)
+// carries its GeoNames id (geoname_id: the gazetteer row's external id when
+// it is one), the key the platform's district picker names it by; any other
+// place none.
+//
+// The rows reaching it already pass placeHeld (open, placed), so the first
+// and last tests of liveDistrict hold for every one of them; they stay so
+// that the predicate reads as the site's, whole.
 func placeRows(h string) string {
 	return `select g.id::text id, g.name,
          case g.kind when 'city' then case when g.part_type is not null then 'locality' else 'municipality' end
@@ -153,7 +158,7 @@ func placeRows(h string) string {
          g.source_id source_ref, case when g.part_type is not null then greatest(h.rank, 1) else h.rank end rank,
          case when g.part_type is not null then -1 else coalesce(g.rank, 0) end prominence, g.admin_code official_key, g.name_en,
          case when g.part_type is not null then g.part_of end part_of, g.population,
-         case when g.part_type is not null and g.source_id = 'geonames' and g.external_id ~ '^[1-9][0-9]{0,8}$' then g.external_id::int end geoname_id
+         case when ` + liveDistrict + ` and g.external_id ~ '^[1-9][0-9]{0,8}$' then g.external_id::int end geoname_id
   from ` + h + ` h
   join gazetteer_places g on g.id = h.id`
 }
@@ -175,6 +180,14 @@ func stopRows(rank, match string) string {
     and f.source_feed = any((select $8::text[])::text[])
     and ` + ownStation("(s.gtfs_feed_key::text || ':' || s.id)")
 }
+
+// liveDistrict is a gazetteer row g that is a city district the platform's
+// district picker resolves by its GeoNames id (dst:<geonameid>): the same
+// predicate as the site's liveDistrict, closed_at is null, source geonames,
+// kind city, part_type stadtteil or ortsteil, part_of a Gemeinde's eight
+// digits, geom not null.
+const liveDistrict = `g.closed_at is null and g.source_id = 'geonames' and g.kind = 'city' and g.part_type in ('stadtteil', 'ortsteil')
+           and g.part_of ~ '^[0-9]{8}$' and g.geom is not null`
 
 // placesPicked are the first $7 candidates of c of the kind $3 within the
 // radius $6 of the position, in the search's order, while gate holds.

@@ -3,6 +3,7 @@
 package store_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
@@ -12,8 +13,8 @@ import (
 // kreisfreie Stadt Großquell (07999000, with its district row and the
 // district's region), and two city districts named Quellstadt, each ranked
 // below every municipality (prominence -1, whatever its population): one
-// part of Großquell (GeoNames id 2950001), one part of an unrecorded
-// municipality (an external id that is no GeoNames id).
+// part of Großquell (a Stadtteil, GeoNames id 2950001), one part of an
+// unrecorded municipality (an Ortsteil, GeoNames id 2950003).
 var placePartsSeed = []string{
 	`insert into public.ags_regions (ags, level, name, name_norm, parent_ags, source_id)
 	 values ('07999', 'kreis', 'Großquell', 'grossquell', '07', 'destatis_gv') on conflict do nothing`,
@@ -23,7 +24,7 @@ var placePartsSeed = []string{
 	   ('district', 'Großquell', 'grossquell', 'bkg_gvisys', 'q3', '07999', 90000, 90000, st_setsrid(st_makepoint(8.5, 49.5), 4326))`,
 	`insert into public.gazetteer_places (kind, name, name_norm, source_id, external_id, population, rank, part_of, part_type, geom) values
 	   ('city', 'Quellstadt', 'quellstadt', 'geonames', '2950001', 12000, 12000, '07999000', 'stadtteil', st_setsrid(st_makepoint(8.51, 49.51), 4326)),
-	   ('city', 'Quellstadt', 'quellstadt', 'geonames', 'g2', 0, 0, '07997000', 'ortsteil', st_setsrid(st_makepoint(8.9, 49.9), 4326))`,
+	   ('city', 'Quellstadt', 'quellstadt', 'geonames', '2950003', 0, 0, '07997000', 'ortsteil', st_setsrid(st_makepoint(8.9, 49.9), 4326))`,
 }
 
 // TestPlacesNameCityDistrictsAsPartsOfTheirMunicipality: a city district is
@@ -69,14 +70,34 @@ func TestPlacesNameCityDistrictsAsPartsOfTheirMunicipality(t *testing.T) {
 	}
 }
 
-// TestPlacesGiveACityDistrictItsGeonameID: a city district carries its
-// GeoNames id, the key the platform's district picker names it by (#363);
-// a district whose external id is no GeoNames id, an island (a locality
-// that is no city district) and a municipality carry none.
+// geonameSeed: beside placePartsSeed, an island (a locality that is no
+// city district), and six rows the site's liveDistrict refuses, each
+// failing one of its tests: a district whose external id is no GeoNames
+// id, an island with the part pair of a district (kind), a BKG row with the
+// part pair (source), a GeoNames town with no part pair and one with a
+// part_of but no part_type (part_type), and a district whose part_of is a
+// Kreis's five digits (part_of). The last two break the schema's checks on
+// part_of (gazetteer_places_part_of_ags, gazetteer_places_part_pair), which
+// are dropped on this throwaway copy: the predicate must refuse such a row
+// on its own, as the site's does.
+var geonameSeed = append(slices.Clone(placePartsSeed),
+	`alter table public.gazetteer_places drop constraint gazetteer_places_part_of_ags`,
+	`alter table public.gazetteer_places drop constraint gazetteer_places_part_pair`,
+	`insert into public.gazetteer_places (kind, name, name_norm, source_id, external_id, rank, part_of, part_type, geom) values
+	   ('island', 'Quellstadt-Werder', 'quellstadt-werder', 'geonames', '2950002', 0, null, null, st_setsrid(st_makepoint(8.7, 49.7), 4326)),
+	   ('city', 'Quellstadt-Nord', 'quellstadt-nord', 'geonames', 'g4', 0, '07999000', 'stadtteil', st_setsrid(st_makepoint(8.52, 49.52), 4326)),
+	   ('island', 'Quellstadt-Insel', 'quellstadt-insel', 'geonames', '2950006', 0, '07999000', 'stadtteil', st_setsrid(st_makepoint(8.53, 49.53), 4326)),
+	   ('city', 'Quellstadt-Amt', 'quellstadt-amt', 'bkg_gvisys', '2950007', 0, '07999000', 'ortsteil', st_setsrid(st_makepoint(8.54, 49.54), 4326)),
+	   ('city', 'Quellstadt-Dorf', 'quellstadt-dorf', 'geonames', '2950008', 0, null, null, st_setsrid(st_makepoint(8.56, 49.56), 4326)),
+	   ('city', 'Quellstadt-Frei', 'quellstadt-frei', 'geonames', '2950009', 0, '07999000', null, st_setsrid(st_makepoint(8.57, 49.57), 4326)),
+	   ('city', 'Quellstadt-Kurz', 'quellstadt-kurz', 'geonames', '2950005', 0, '07999', 'ortsteil', st_setsrid(st_makepoint(8.55, 49.55), 4326))`)
+
+// TestPlacesGiveACityDistrictItsGeonameID: a city district, a Stadtteil or
+// an Ortsteil, carries its GeoNames id, the key the platform's district
+// picker names it by (#363); a row the site's liveDistrict refuses, an
+// island and a municipality carry none.
 func TestPlacesGiveACityDistrictItsGeonameID(t *testing.T) {
-	st, _ := private(t, append(placePartsSeed,
-		`insert into public.gazetteer_places (kind, name, name_norm, source_id, external_id, rank, geom) values
-		   ('island', 'Quellstadt-Werder', 'quellstadt-werder', 'geonames', '2950002', 0, st_setsrid(st_makepoint(8.7, 49.7), 4326))`)...)
+	st, _ := private(t, geonameSeed...)
 	ps, _, err := st.Places(bounded(t), places.Query{Text: "Quellstadt", Limit: 10}, []string{"bkg_gvisys", "geonames"}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -89,13 +110,17 @@ func TestPlacesGiveACityDistrictItsGeonameID(t *testing.T) {
 		}
 		ids[key] = p.GeonameID
 	}
-	if len(ids) != 4 {
+	if len(ids) != 10 {
 		t.Fatalf("%d places: %+v", len(ps), ps)
 	}
-	if g := ids["locality:Quellstadt:07999000"]; g == nil || *g != 2950001 {
-		t.Errorf("the district of Großquell's geonameId: %v, want 2950001", g)
+	for k, want := range map[string]int{"locality:Quellstadt:07999000": 2950001, "locality:Quellstadt:07997000": 2950003} {
+		if g := ids[k]; g == nil || *g != want {
+			t.Errorf("%s: geonameId %v, want %d", k, g, want)
+		}
 	}
-	for _, k := range []string{"locality:Quellstadt:07997000", "locality:Quellstadt-Werder", "municipality:Quellstadt an der Aue"} {
+	for _, k := range []string{"locality:Quellstadt-Werder", "locality:Quellstadt-Nord:07999000", "locality:Quellstadt-Insel:07999000",
+		"locality:Quellstadt-Amt:07999000", "locality:Quellstadt-Kurz:07999", "municipality:Quellstadt-Dorf",
+		"municipality:Quellstadt-Frei", "municipality:Quellstadt an der Aue"} {
 		if g, ok := ids[k]; !ok || g != nil {
 			t.Errorf("%s: present %v, geonameId %v, want present without one", k, ok, g)
 		}

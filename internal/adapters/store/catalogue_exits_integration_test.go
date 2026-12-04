@@ -53,7 +53,7 @@ func exitPark(id, family, name, lon string) string {
 	 st_setsrid(st_makepoint(` + lon + `, 47.501), 4326), '` + family + `', now(), now())`
 }
 
-// exitsSeed are the junctions, reports and parking TestExitsAreListedByTheirLastSeenDay plants, read at exitNow.
+// exitsSeed are the junctions, reports and parking TestExitsAreListedForTheWindowAfterTheirSweep plants, read at exitNow.
 var exitsSeed = []string{
 	`insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, junction_no, name, geom) values ` +
 		strings.Join([]string{
@@ -63,31 +63,41 @@ var exitsSeed = []string{
 			exitJunction("980007", "null", "", "8.20"),
 			exitPoint("A98", "1", "980008", "'8'", "Hochrhein", "8.30"), exitPoint("A99", "1", "990008", "'9'", "Hochrhein", "8.301"),
 		}, ", "),
-	// a begun closure at the crossing's A99 point
-	exitEventOn("A99", "1 minute", "closure", "y8", "8.302", "false"),
+	// a begun closure at the crossing's A99 point, half an hour before exitNow
+	exitEventOn("A99", "11 hours 30 minutes", "closure", "y8", "8.302", "false"),
 	// a city's park and ride near 4, a bicycle park near 6
 	exitPark("980004", "vrr_park_ride", "P+R Schwörstadt", "7.902"),
 	exitPark("980006", "vrr_park_ride", "Fahrradparkhaus Murg", "8.102"),
-	// today: a begun closure at 1, a site announced for later at 4, a jam at 6
-	exitEvent("1 minute", "closure", "x1", "7.601", "false"),
-	exitEvent("1 minute", "roadworks", "x4", "7.901", "true"),
-	exitEvent("1 minute", "warning", "x6", "8.101", "false"),
-	// yesterday's closing reading: roadworks at 2
-	exitEvent("-1 minute", "roadworks", "x2", "7.701", "false"),
-	// the day before yesterday's: roadworks at 5
-	exitEvent("-1 day -1 minute", "roadworks", "x5", "8.001", "false"),
+	// half an hour before exitNow: a begun closure at 1, a site announced
+	// for later at 4, a jam at 6
+	exitEvent("11 hours 30 minutes", "closure", "x1", "7.601", "false"),
+	exitEvent("11 hours 30 minutes", "roadworks", "x4", "7.901", "true"),
+	exitEvent("11 hours 30 minutes", "warning", "x6", "8.101", "false"),
+	// an hour and three quarters before: the closure at 1, then placed at 6;
+	// a site is placed once, at its newest sweep
+	exitEvent("10 hours 15 minutes", "closure", "x1", "8.101", "false"),
+	// an hour and a half before: roadworks at 2, gone from the sweeps since
+	exitEvent("10 hours 30 minutes", "roadworks", "x2", "7.701", "false"),
+	// two and a half hours before, outside the window: roadworks at 5
+	exitEvent("9 hours 30 minutes", "roadworks", "x5", "8.001", "false"),
+	// the window's edges at 5: a site seen exactly two hours before exitNow
+	// (the window is open at its start) and one seen a second after exitNow
+	// (a read at now never sees a later sweep); neither lists 5
+	exitEvent("10 hours", "roadworks", "x5e", "8.001", "false"),
+	exitEvent("12 hours 1 second", "closure", "x5f", "8.001", "false"),
 	`insert into public.parking_facilities (id, source_feed, external_id, kind, name, road, geom, attribution_id, first_seen_at, updated_at)
 	 overriding system value values (980003, 'autobahn', 'p-980003', 'truck', 'Rastplatz Rheinfelden', 'A98',
 	 st_setsrid(st_makepoint(7.801, 47.5), 4326), 'autobahn', now(), now())`,
 }
 
-// TestExitsAreListedByTheirLastSeenDay: on one motorway, a junction with a
-// begun closure in today's reading, one with a roadworks site seen only in
-// yesterday's closing reading, one with a lorry park filed under the
+// TestExitsAreListedForTheWindowAfterTheirSweep: on one motorway, a junction
+// with a begun closure in a sweep half an hour ago, one with a roadworks site
+// last seen an hour and a half ago, one with a lorry park filed under the
 // motorway, one with a city's park and ride near the road, are listed; one
-// with only a site announced for later, one with a site last seen the day
-// before yesterday, one with only a jam or a bicycle park, and an unnamed
-// junction are not. A motorway crossing joining two motorways is listed
+// with only a site announced for later, one with a site last seen two and a
+// half hours ago (outside catalogue.ExitListWindow), one with only a jam or a
+// bicycle park, one where a site seen at another junction since stood
+// earlier in the window, and an unnamed junction are not. A motorway crossing joining two motorways is listed
 // once, at the lower-numbered motorway's point, with or without a reason
 // there; the other motorway's point is not, even with a begun closure.
 // Without the location-code list nothing is named; without the road
@@ -95,7 +105,7 @@ var exitsSeed = []string{
 // own-audience rule lists nothing for the public and its junction for its
 // own audience; the location-code list under a withhold rule lists
 // nothing for anyone.
-func TestExitsAreListedByTheirLastSeenDay(t *testing.T) {
+func TestExitsAreListedForTheWindowAfterTheirSweep(t *testing.T) {
 	st, cp := private(t, exitsSeed...)
 	ctx := access.WithAudience(bounded(t), access.AudienceOwn)
 	read := func(q catalogue.Query, families ...string) catalogue.Page {
@@ -127,10 +137,14 @@ func TestExitsAreListedByTheirLastSeenDay(t *testing.T) {
 	if got := onA98(read(catalogue.Query{Limit: 500}, "autobahn", "bast_lcl")); slices.Contains(got, "a98/exit-4-schwoerstadt") {
 		t.Errorf("a park and ride of a family not permitted: %v", got)
 	}
-	// At the next midnight in Berlin yesterday's rows leave the rule: the
-	// list changes then with the clock alone.
-	if want := time.Date(exitNow.Year(), exitNow.Month(), exitNow.Day()+1, 0, 0, 0, 0, exitNow.Location()); !p.ChangesAt.Equal(want) {
-		t.Errorf("the list changes at %v, want the next Berlin midnight %v", p.ChangesAt, want)
+	// The window after the roadworks' sweep at 2, half an hour after
+	// exitNow, the list changes with the clock alone: 2 leaves it then.
+	if want := exitNow.Add(-90 * time.Minute).Add(catalogue.ExitListWindow); !p.ChangesAt.Equal(want) {
+		t.Errorf("the list changes at %v, want %v", p.ChangesAt, want)
+	}
+	later, err := st.Catalogue(ctx, catalogue.Query{Kind: catalogue.Exits, Limit: 500}, []string{"autobahn", "bast_lcl", "vrr_park_ride"}, p.ChangesAt)
+	if got := onA98(later); err != nil || slices.Contains(got, "a98/exit-2-loerrach-sued") || !slices.Contains(got, "a98/exit-1-weil-am-rhein") {
+		t.Errorf("read at %v: %v (%v)", p.ChangesAt, got, err)
 	}
 	if !slices.Equal(p.Families, []string{"autobahn", "bast_lcl", "vrr_park_ride"}) || p.Total != len(p.Items) {
 		t.Errorf("families %v total %d of %d", p.Families, p.Total, len(p.Items))
@@ -161,6 +175,159 @@ func TestExitsAreListedByTheirLastSeenDay(t *testing.T) {
 	plantRule(t, cp, 1, "^bast_lcl$", "public", "withhold")
 	if p := readAs(t, st, access.AudienceOwn, catalogue.Exits, fams, exitNow); p.Total != 0 || len(p.Families) != 0 {
 		t.Errorf("a withheld location-code list: %+v", p)
+	}
+}
+
+// exitValidity is a roadworks row id on the A98 half an hour before exitNow
+// at longitude lon, written with the stored validity verdict valid (null:
+// none stored, the payload decides) until an hour after exitNow.
+func exitValidity(id, lon, valid string) string {
+	return `insert into public.autobahn_events (observed_at, road, kind, ext_id, title, subtitle, geom, source, derived_future,
+	   states_validity, validity_at_write, validity_next_change)
+	 values ('` + exitNow.Add(-30*time.Minute).UTC().Format(time.RFC3339) + `', 'A98', 'roadworks', '` + id + `', 't', 's',
+	         st_setsrid(st_makepoint(` + lon + `, 47.5), 4326)::geography, 'autobahn', false,
+	         true, ` + valid + `, '` + exitNow.Add(time.Hour).UTC().Format(time.RFC3339) + `')`
+}
+
+// TestAnExitSiteCountsOnlyInForceAtItsSweep: a begun roadworks site whose
+// stated validity has it out of force at its sweep (a weekly window
+// between its stated start and end, the site's live lists leave it out)
+// lists no junction; one in force by its stored verdict, or with none
+// stored and no payload to decide against it, lists its junction.
+func TestAnExitSiteCountsOnlyInForceAtItsSweep(t *testing.T) {
+	st, _ := private(t, exitsSeed[0],
+		exitValidity("v5", "8.001", "false"), exitValidity("v6", "8.101", "true"), exitValidity("v2", "7.701", "null"))
+	p, err := st.Catalogue(access.WithAudience(bounded(t), access.AudienceOwn), catalogue.Query{Kind: catalogue.Exits, Limit: 500},
+		[]string{"autobahn", "bast_lcl"}, exitNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, e := range p.Items {
+		if strings.HasPrefix(e.Slug, "a98/") {
+			got = append(got, e.Slug)
+		}
+	}
+	if want := []string{"a98/exit-2-loerrach-sued", "a98/exit-6-murg", "a98/exit-8-hochrhein"}; !slices.Equal(got, want) {
+		t.Errorf("listed %v, want %v", got, want)
+	}
+}
+
+// exitChained is a location-code point lcd of the A98 at longitude lon,
+// named name (no number when no is null), its positive offset pos (null:
+// none).
+func exitChained(lcd, no, name, pos, lon string) string {
+	return exitLinked("A98", "3", lcd, no, name, pos, lon)
+}
+
+// exitLinked is exitPoint with its positive-direction neighbour pos.
+func exitLinked(road, stcd, lcd, no, name, pos, lon string) string {
+	return `(58, 1, ` + lcd + `, '22.0', 'P', 1, ` + stcd + `, '` + road + `', ` + no + `, '` + name + `', ` + pos + `, vf_test.point(st_setsrid(st_makepoint(` + lon + `, 47.5), 4326)))`
+}
+
+// TestAnInterchangePointListsOnlyThePageItHeads: a motorway fork's point
+// listed for its crossing (the lower-numbered motorway's point) lists its
+// page only when it is the page's first junction along the road's chain, as
+// the site's walk keys a page by its first junction: after the exit point
+// of its page (on prod A27 Bremen-Industriehäfen, A44 Velbert-Nord) it is a
+// junction like any other, unlisted without a reason; ahead of it, it lists
+// the page with or without one. Two junctions of a page that each precede
+// the other (a cycle of the chain) are in the order of their codes.
+func TestAnInterchangePointListsOnlyThePageItHeads(t *testing.T) {
+	st, _ := private(t,
+		`insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, junction_no, name, pos_off_lcd, geom) values `+
+			strings.Join([]string{
+				exitLinked("A98", "3", "980201", "'17'", "Industriehäfen", "980202", "7.60"),
+				exitLinked("A98", "2", "980202", "'17'", "Industriehäfen", "980203", "7.606"),
+				exitLinked("A98", "2", "980203", "'20'", "Nordkreuz", "980204", "7.70"),
+				exitLinked("A98", "3", "980204", "'20'", "Nordkreuz", "null", "7.706"),
+				exitLinked("A99", "2", "990202", "'1'", "Industriehäfen", "null", "7.6061"),
+				exitLinked("A99", "2", "990203", "'2'", "Nordkreuz", "null", "7.7001"),
+				exitLinked("A98", "3", "980205", "'30'", "Ringkreuz", "980206", "7.80"),
+				exitLinked("A98", "2", "980206", "'30'", "Ringkreuz", "980205", "7.806"),
+				exitLinked("A99", "2", "990206", "'3'", "Ringkreuz", "null", "7.8061"),
+				exitLinked("A98", "2", "980207", "'31'", "Ringdreieck", "980208", "7.90"),
+				exitLinked("A98", "3", "980208", "'31'", "Ringdreieck", "980207", "7.906"),
+				exitLinked("A99", "2", "990207", "'4'", "Ringdreieck", "null", "7.9001"),
+			}, ", "))
+	p, err := st.Catalogue(access.WithAudience(bounded(t), access.AudienceOwn), catalogue.Query{Kind: catalogue.Exits, Limit: 500},
+		[]string{"autobahn", "bast_lcl"}, exitNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, e := range p.Items {
+		got = append(got, e.Slug)
+	}
+	if want := []string{"a98/exit-20-nordkreuz", "a98/exit-31-ringdreieck"}; !slices.Equal(got, want) {
+		t.Errorf("listed %v, want %v", got, want)
+	}
+}
+
+// TestCoincidentJunctionsPlaceAtTheSpur: a site at two named junctions of
+// one motorway at the same point, one on the road's chain and one on a
+// spur off it (a chain of two points), is placed at the spur's, the later
+// of the two in the site's road order, so its page has the site's address
+// (on prod the A92 Flughafen München: the road's junction 6 and the
+// airport connector's unnumbered point); the road's junction is not listed.
+func TestCoincidentJunctionsPlaceAtTheSpur(t *testing.T) {
+	st, _ := private(t,
+		`insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, junction_no, name, pos_off_lcd, geom) values `+
+			strings.Join([]string{
+				exitChained("980101", "'6'", "Flughafen", "980102", "7.60"), exitChained("980102", "'7'", "Freising", "980103", "7.70"),
+				exitChained("980103", "'8'", "Moosburg", "null", "7.80"),
+				exitChained("980050", "null", "Flughafen", "980051", "7.60"), exitChained("980051", "null", "", "null", "7.61"),
+			}, ", "),
+		exitEvent("11 hours 30 minutes", "roadworks", "t1", "7.602", "false"))
+	p, err := st.Catalogue(access.WithAudience(bounded(t), access.AudienceOwn), catalogue.Query{Kind: catalogue.Exits, Limit: 500},
+		[]string{"autobahn", "bast_lcl"}, exitNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, e := range p.Items {
+		if strings.HasPrefix(e.Slug, "a98/") {
+			got = append(got, e.Slug)
+		}
+	}
+	if want := []string{"a98/exit-flughafen"}; !slices.Equal(got, want) {
+		t.Errorf("listed %v, want %v", got, want)
+	}
+}
+
+// exitTitled is a begun roadworks row id listed under road half an hour
+// before exitNow, titled title, at longitude lon.
+func exitTitled(road, id, title, lon string) string {
+	return `insert into public.autobahn_events (observed_at, road, kind, ext_id, title, subtitle, geom, source, derived_future)
+	 values ('` + exitNow.Add(-30*time.Minute).UTC().Format(time.RFC3339) + `', '` + road + `', 'roadworks', '` + id + `', '` + title + `', 's',
+	         st_setsrid(st_makepoint(` + lon + `, 47.5), 4326)::geography, 'autobahn', false)`
+}
+
+// TestAnExitSiteIsFiledUnderTheMotorwayItsTitleNames: a road operator's row
+// whose title opens with motorway numbers is about those motorways, as the
+// site files it, whatever list carries it: one listed under another road
+// and titled for the A98 lists its A98 junction; one listed under the A98
+// and titled for the A99 lists no A98 junction; one whose title names no
+// motorway is the list's road's.
+func TestAnExitSiteIsFiledUnderTheMotorwayItsTitleNames(t *testing.T) {
+	st, _ := private(t, exitsSeed[0],
+		exitTitled("A99", "f2", "A98 | Weil am Rhein - Lörrach-Süd", "7.701"),
+		exitTitled("A98", "f1", "A99, AS Hochrhein bis AS Murg, Brückenneubau", "7.601"),
+		exitTitled("A98", "f5", "Fahrbahnerneuerung", "8.001"),
+		exitTitled("A98", "f6", "A7/A98 und A99 Erneuerung", "8.101"))
+	p, err := st.Catalogue(access.WithAudience(bounded(t), access.AudienceOwn), catalogue.Query{Kind: catalogue.Exits, Limit: 500},
+		[]string{"autobahn", "bast_lcl"}, exitNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, e := range p.Items {
+		if strings.HasPrefix(e.Slug, "a98/") {
+			got = append(got, e.Slug)
+		}
+	}
+	if want := []string{"a98/exit-2-loerrach-sued", "a98/exit-5-bad-saeckingen", "a98/exit-6-murg", "a98/exit-8-hochrhein"}; !slices.Equal(got, want) {
+		t.Errorf("listed %v, want %v", got, want)
 	}
 }
 
@@ -253,8 +420,8 @@ func TestExitCrossingsPairByNameOrNearness(t *testing.T) {
 }
 
 // #357: a kept exit catalogue answers, every page, what the live read
-// answers (the seed's instants are day boundaries, so a read a moment later
-// lists the same), for the audience that asked; the first
+// answers (no seeded row leaves the window between the two reads, a moment
+// apart), for the audience that asked; the first
 // question reads live and registers its key for the start lap.
 func TestAKeptExitCatalogueIsTheLiveCatalogueAtItsRead(t *testing.T) {
 	st, cp := private(t, exitsSeed...)

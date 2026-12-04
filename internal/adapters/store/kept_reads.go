@@ -146,11 +146,10 @@ func (s *Store) keptAffected(ctx context.Context, families []string, limit int, 
 }
 
 // keptExits answers the exit catalogue's rows of the families from the kept
-// read when it holds one read on now's Berlin day: an exit is listed by the
-// day (a begun situation seen today or yesterday, catalogue.ExitsChangeAt),
-// so a read of an earlier day is never answered after midnight. Otherwise it
-// registers the read for the keeper and answers false, and the caller reads
-// live.
+// read when it holds one (younger than staleFor); the caller cuts them at
+// now (catalogue.ExitsAt), so a row the clock has taken off the list since
+// the read is never answered. Otherwise it registers the read for the
+// keeper and answers false, and the caller reads live.
 func (s *Store) keptExits(ctx context.Context, families []string, now time.Time,
 	read func(ctx context.Context, now time.Time) ([]catalogue.ExitRow, error)) ([]catalogue.ExitRow, time.Time, bool) {
 	if s.exitsKept == nil {
@@ -163,7 +162,7 @@ func (s *Store) keptExits(ctx context.Context, families []string, now time.Time,
 		rows, err := read(ctx, now)
 		return keptValue[[]catalogue.ExitRow]{at: now, v: rows}, err
 	}, false)
-	if !ok || !catalogue.ExitsChangeAt(at).After(now) {
+	if !ok {
 		return nil, time.Time{}, false
 	}
 	return r.v, at, true

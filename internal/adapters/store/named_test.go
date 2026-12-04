@@ -64,7 +64,9 @@ func withoutTrafficEvents(sql string) string {
 		// the reports tile's national read, which derives fields from the payload and answers the listed columns
 		nowReportsRelation,
 		// the stored road operator item resolved, read by its named fields only
-		autobahnRawResolved}
+		autobahnRawResolved,
+		// the exit catalogue's sweep rows, which decide a site in force as the platform does
+		exitSweepOutOfForce}
 	for _, part := range append([]string{relTrafficEvent, before, after, landBefore, landAfter}, motorway...) {
 		sql = strings.ReplaceAll(sql, part, "")
 	}
@@ -107,7 +109,7 @@ func TestTheTwinRuleAnswersNoOperatorWords(t *testing.T) {
 //
 // The traffic events relation alone (and its form with the rules matched
 // per family, the motorway answer's sweep rows and plan rule, and the
-// catalogue's road page rule, the reports tile's national read) reads the
+// catalogue's road page rule and exit sweep rule, the reports tile's national read) reads the
 // Autobahn payload, to derive an event's fields from
 // it as the platform does; it never answers it.
 func TestNamedStatementsReadNoRefusedColumn(t *testing.T) {

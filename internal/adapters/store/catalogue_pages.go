@@ -137,8 +137,8 @@ const roadFreshCadences = 3.0
 // (features.Pages).
 //
 // With WithKeeper, the exits are answered from the kept read of the families
-// while it holds one of now's Berlin day (keptExits, #357: the statement
-// took 3.4 s cold against the request deadline).
+// while it holds one (keptExits, #357: the statement took 3.4 s cold against
+// the request deadline), cut at now as a live read is.
 func (s *Store) Catalogue(ctx context.Context, q catalogue.Query, families []string, now time.Time) (catalogue.Page, error) {
 	if q.Kind == catalogue.Exits {
 		read := func(ctx context.Context, now time.Time) ([]catalogue.ExitRow, error) {
@@ -146,8 +146,8 @@ func (s *Store) Catalogue(ctx context.Context, q catalogue.Query, families []str
 				return catalogueExitRows(ctx, tx, families, now)
 			})
 		}
-		if rows, at, ok := s.keptExits(ctx, families, now, read); ok {
-			return catalogueExitsPage(rows, q, at), nil
+		if rows, _, ok := s.keptExits(ctx, families, now, read); ok {
+			return catalogueExitsPage(rows, q, now), nil
 		}
 		rows, err := read(ctx, now)
 		if err != nil {

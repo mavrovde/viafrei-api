@@ -373,8 +373,8 @@ func lapThenAsk(t *testing.T, land []roads.AreaQuery, others bool) {
 		Scopes: []access.Scope{"roads", "weather", "energy", "parking", "transit", "accessibility"}, Sources: every}}
 	cfg := config.Defaults()
 	svc := features.New(features.Repositories{Register: st, Roads: st, Weather: st, National: st, Affected: st, Rules: st, Transit: st,
-		Fuel: st, Charging: st, Parking: st, Places: st, Coverage: st, States: st, Motorways: st, Pages: st}, wire.FeatureSettings(cfg), time.Now)
-	set := warmup.Settings{KeyID: "site", Deadline: 2 * time.Minute, Land: land, FuelWindow: cfg.Fuel.PriceFresh, AffectedLimit: 10}
+		Fuel: st, Charging: st, Parking: st, Places: st, Coverage: st, States: st, Motorways: st, Pages: st, Catalogue: st}, wire.FeatureSettings(cfg), time.Now)
+	set := warmup.Settings{KeyID: "site", Deadline: 2 * time.Minute, Land: land, FuelWindow: cfg.Fuel.PriceFresh, AffectedLimit: 10, MotorwaysLimit: roads.CatalogueDefaultLimit}
 	var site warmup.Site = svc
 	if !others {
 		site = landOnly{svc}
@@ -446,6 +446,14 @@ func (landOnly) National(context.Context, access.Record, time.Duration) (feature
 
 func (landOnly) CataloguePage(context.Context, access.Record, catalogue.Query) (catalogue.Page, features.Answer[struct{}], error) {
 	return catalogue.Page{}, features.Answer[struct{}]{}, nil
+}
+
+func (landOnly) Motorways(context.Context, access.Record, roads.CatalogueQuery) (features.MotorwaysAnswer, error) {
+	return features.MotorwaysAnswer{}, nil
+}
+
+func (landOnly) StateAlerts(context.Context, access.Record, string, int) (features.StateAlertsAnswer, error) {
+	return features.StateAlertsAnswer{}, nil
 }
 
 func (landOnly) AffectedStations(context.Context, access.Record, int, string) ([]transit.Affected, features.Answer[struct{}], error) {

@@ -54,7 +54,7 @@ order by states is null, length_km is null, road_ref limit 1`, &ref, &state, &km
 			// A leaf of its own each: the live junction test is one Land's
 			// read of every junction (TST-012).
 			t.Run(fmt.Sprintf("%v %s", extra, land), func(t *testing.T) {
-				ms, _, err := st.Motorways(bounded(t), roads.CatalogueQuery{State: land, Limit: 500}, nil, time.Now())
+				ms, _, _, err := st.Motorways(bounded(t), roads.CatalogueQuery{State: land, Limit: 500}, nil, time.Now())
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -72,7 +72,7 @@ where r.display_class <> 'withhold' and r.audience = 'public' and ('`+land+`' = 
 		}
 		// The rest of this configuration's reads are bounded from here.
 		ctx = bounded(t)
-		ms, _, err := st.Motorways(ctx, roads.CatalogueQuery{State: state, Limit: 500}, nil, time.Now())
+		ms, _, _, err := st.Motorways(ctx, roads.CatalogueQuery{State: state, Limit: 500}, nil, time.Now())
 		i := slices.IndexFunc(ms, func(m roads.Motorway) bool { return m.Road == ref })
 		if err != nil || i < 0 || (km == nil) != (ms[i].LengthKm == nil) || (km != nil && *ms[i].LengthKm != *km) ||
 			ms[i].States == nil || (state != "" && !slices.Contains(ms[i].States, state)) {
@@ -81,7 +81,7 @@ where r.display_class <> 'withhold' and r.audience = 'public' and ('`+land+`' = 
 		// Every road's length and Länder, and one road's exits with their
 		// Länder, equal the views' own, as JSON (parity leaves the length
 		// out of its comparison).
-		all, _, err := st.Motorways(ctx, roads.CatalogueQuery{Limit: 500}, nil, time.Now())
+		all, _, _, err := st.Motorways(ctx, roads.CatalogueQuery{Limit: 500}, nil, time.Now())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -98,7 +98,7 @@ from contract.road`, &wantShapes)
 		if gotShapes != canonical(t, wantShapes) {
 			t.Fatalf("%v: the list's shapes %s, the view's %s", extra, gotShapes, wantShapes)
 		}
-		one, _, err := st.Motorways(ctx, roads.CatalogueQuery{Road: ref, Limit: 1}, nil, time.Now())
+		one, _, _, err := st.Motorways(ctx, roads.CatalogueQuery{Road: ref, Limit: 1}, nil, time.Now())
 		if err != nil || len(one) != 1 {
 			t.Fatalf("%v: %s: %v %v", extra, ref, one, err)
 		}
@@ -115,13 +115,13 @@ from contract.road`, &wantShapes)
 		}
 		// Every road with its exits (with_exits): each road's as it is
 		// answered alone, with their Länder.
-		every, _, err := st.Motorways(ctx, roads.CatalogueQuery{Limit: 500, WithExits: true}, nil, time.Now())
+		every, _, _, err := st.Motorways(ctx, roads.CatalogueQuery{Limit: 500, WithExits: true}, nil, time.Now())
 		if err != nil || len(every) != len(all) {
 			t.Fatalf("%v: with exits: %d roads of %d, %v", extra, len(every), len(all), err)
 		}
 		listedExits := 0
 		for _, m := range every {
-			alone, _, err := st.Motorways(ctx, roads.CatalogueQuery{Road: m.Road, Limit: 1}, nil, time.Now())
+			alone, _, _, err := st.Motorways(ctx, roads.CatalogueQuery{Road: m.Road, Limit: 1}, nil, time.Now())
 			if err != nil || len(alone) != 1 || m.Exits == nil {
 				t.Fatalf("%v: %s alone: %v %v", extra, m.Road, alone, err)
 			}
@@ -142,15 +142,15 @@ from contract.road`, &wantShapes)
 		if extra == nil {
 			// The shapes answer from the snapshot; a road not asked yet has
 			// no junction snapshot to answer.
-			if _, _, err := st.Motorways(ctx, roads.CatalogueQuery{Road: "not asked", Limit: 1}, nil, time.Now()); err == nil {
+			if _, _, _, err := st.Motorways(ctx, roads.CatalogueQuery{Road: "not asked", Limit: 1}, nil, time.Now()); err == nil {
 				t.Fatal("the exits of a road not asked read no junction Länder from a closed pool")
 			}
 			continue
 		}
-		if _, _, err := st.Motorways(ctx, roads.CatalogueQuery{Limit: 5}, nil, time.Now()); err == nil {
+		if _, _, _, err := st.Motorways(ctx, roads.CatalogueQuery{Limit: 5}, nil, time.Now()); err == nil {
 			t.Fatal("the list read no road shapes from a closed pool")
 		}
-		if _, _, err := st.Motorways(ctx, roads.CatalogueQuery{Road: ref, Limit: 1}, nil, time.Now()); err == nil {
+		if _, _, _, err := st.Motorways(ctx, roads.CatalogueQuery{Road: ref, Limit: 1}, nil, time.Now()); err == nil {
 			t.Fatal("the exits read no junction Länder from a closed pool")
 		}
 		if _, _, _, err := st.ParkingNear(ctx, parking.Query{Road: ref, Limit: 5}, listed, listed, time.Now()); err == nil {
@@ -186,7 +186,7 @@ order by j.road_ref, j.junction_id limit 1`, &ref, &state)
 	// its deadline is well short of the test's bound.
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	one, _, err := st.Motorways(store.WithTest(ctx, t), roads.CatalogueQuery{Road: ref, Limit: 1}, nil, time.Now())
+	one, _, _, err := st.Motorways(store.WithTest(ctx, t), roads.CatalogueQuery{Road: ref, Limit: 1}, nil, time.Now())
 	if err != nil || len(one) != 1 {
 		t.Fatalf("%s during the junction read: %v %v", ref, one, err)
 	}
@@ -200,7 +200,7 @@ order by j.road_ref, j.junction_id limit 1`, &ref, &state)
 	if string(b) != canonical(t, wantExits) {
 		t.Fatalf("%s's exits during the junction read %s, the view's %s", ref, b, wantExits)
 	}
-	ms, _, err := st.Motorways(ctx, roads.CatalogueQuery{State: state, Limit: 500}, nil, time.Now())
+	ms, _, _, err := st.Motorways(ctx, roads.CatalogueQuery{State: state, Limit: 500}, nil, time.Now())
 	if err != nil || !slices.ContainsFunc(ms, func(m roads.Motorway) bool { return m.Road == ref }) {
 		t.Fatalf("the roads in %s during the junction read: %v %v", state, ms, err)
 	}
@@ -251,7 +251,7 @@ func TestMotorwaysCountTheFamiliesOfEveryRoad(t *testing.T) {
 	}
 	st := seeded(t)
 	for _, q := range []roads.CatalogueQuery{{Limit: 500}, {Limit: 1}, {Road: ref, Limit: 1}, {Road: "A0", Limit: 1}, {State: "not a Land", Limit: 5}} {
-		ms, counted, err := st.Motorways(ctx, q, fams, now)
+		ms, counted, _, err := st.Motorways(ctx, q, fams, now)
 		if err != nil {
 			t.Fatalf("%+v: %v", q, err)
 		}
@@ -260,7 +260,7 @@ func TestMotorwaysCountTheFamiliesOfEveryRoad(t *testing.T) {
 		}
 	}
 	// No family asked: none is counted, and the roads are still listed.
-	ms, counted, err := st.Motorways(ctx, roads.CatalogueQuery{Limit: 500}, nil, now)
+	ms, counted, _, err := st.Motorways(ctx, roads.CatalogueQuery{Limit: 500}, nil, now)
 	if err != nil || len(counted) != 0 || len(ms) == 0 {
 		t.Fatalf("no family: %d roads, %q, %v", len(ms), counted, err)
 	}
@@ -301,7 +301,7 @@ func TestMotorwaysNeverCountASituationOffTheRegister(t *testing.T) {
 	if err := pc.QueryRow(ctx, store.LegacyMotorwayFamilies(), off, now).Scan(&want); err != nil {
 		t.Fatal(err)
 	}
-	if _, counted, err := planted.Motorways(ctx, roads.CatalogueQuery{Limit: 500}, off, now); err != nil || slices.Contains(counted, lone) || !slices.Equal(counted, want) {
+	if _, counted, _, err := planted.Motorways(ctx, roads.CatalogueQuery{Limit: 500}, off, now); err != nil || slices.Contains(counted, lone) || !slices.Equal(counted, want) {
 		t.Fatalf("off the register: families counted %q, want %q (%v)", counted, want, err)
 	}
 }
@@ -346,7 +346,7 @@ func TestMotorwaysListTheRoadsOnlyTheLocationListHolds(t *testing.T) {
 		t.Fatalf("the family %s is still in force on an Autobahn GmbH road (%d, %v): the case proves nothing", lone, onGmbh, err)
 	}
 	off := append(slices.Clone(fams), lone)
-	ms, counted, err := st.Motorways(ctx, roads.CatalogueQuery{Limit: 200}, off, now)
+	ms, counted, _, err := st.Motorways(ctx, roads.CatalogueQuery{Limit: 200}, off, now)
 	if err != nil {
 		t.Fatal(err)
 	}

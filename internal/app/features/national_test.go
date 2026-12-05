@@ -189,6 +189,10 @@ func TestNationalReadsEveryScopedDomain(t *testing.T) {
 	if !slices.Equal(names(a.Meta.Families), []string{"e1", "r1"}) {
 		t.Errorf("families %v", names(a.Meta.Families))
 	}
+	// #402: the picture's provenance may come from a kept read.
+	if !slices.Equal(f.gotProvKept, []bool{true}) {
+		t.Errorf("provenance reads marked kept: %v", f.gotProvKept)
+	}
 }
 
 func TestNationalRefusals(t *testing.T) {

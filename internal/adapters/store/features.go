@@ -40,7 +40,18 @@ order by s.source_ref`, "text[]", "text")
 
 // Provenance reads the attribution, the notes in lang and the freshness of
 // the given families only.
+//
+// With WithKeeper, a read marked provenance.WithKept comes from the kept read
+// of the families and lang (#402) while it holds one, as of that read.
 func (s *Store) Provenance(ctx context.Context, families []string, lang string) ([]provenance.Family, error) {
+	if r, ok := s.keptProvenance(ctx, families, lang, s.provenanceAt); ok {
+		return r, nil
+	}
+	return s.provenanceAt(ctx, families, lang)
+}
+
+// provenanceAt reads the provenance of families in lang now (Provenance).
+func (s *Store) provenanceAt(ctx context.Context, families []string, lang string) ([]provenance.Family, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]provenance.Family, error) {
 		// A failed query surfaces through CollectRows (pgx returns it from
 		// rows.Err as well).

@@ -44,7 +44,7 @@ func TestTheMotorwayListCountsTheSitesRegister(t *testing.T) {
 	if !slices.Contains(register, "A88") || len(register) <= len(gmbh) {
 		t.Fatalf("the register %v holds no road beyond Autobahn GmbH's list: the case proves nothing", register)
 	}
-	ms, _, err := st.Motorways(ctx, roads.CatalogueQuery{Limit: 500}, nil, time.Now())
+	ms, _, _, err := st.Motorways(ctx, roads.CatalogueQuery{Limit: 500}, nil, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}

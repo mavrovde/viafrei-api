@@ -28,6 +28,9 @@ type statesFake struct {
 	gotCapitals  []string
 	gotReach     float64
 	townReads    int
+	// alertsAt is the instant the alert rows were read at, as a kept read
+	// states it.
+	alertsAt time.Time
 }
 
 func (f *statesFake) StateEventsEnglish(_ context.Context, _ string, _ []string, _ time.Time) (map[string]string, string, error) {
@@ -40,9 +43,9 @@ func (f *statesFake) StateWarnings(_ context.Context, land string, fams []string
 	return f.warnings, f.err
 }
 
-func (f *statesFake) StateAlerts(_ context.Context, land string, fams []string, _ time.Time) ([]transit.StateAlertRow, error) {
+func (f *statesFake) StateAlerts(_ context.Context, land string, fams []string, _ time.Time) ([]transit.StateAlertRow, time.Time, error) {
 	f.gotLand, f.gotFams = land, fams
-	return f.alerts, f.err
+	return f.alerts, f.alertsAt, f.err
 }
 
 func statesService(f *statesFake, domain string) *features.Service {
@@ -126,6 +129,24 @@ func TestStateAlerts(t *testing.T) {
 	f = &statesFake{alerts: []transit.StateAlertRow{row("a", "A", "S 1"), {ID: "b", Header: "B", MessageKey: "b", CarriedBy: []string{"f2"}, Lands: []string{"09"}}}}
 	if a, err := statesService(f, "transit").StateAlerts(context.Background(), k, "09", 1); err != nil || a.Total != 2 || !slices.Equal(names(a.Meta.Families), []string{"f1"}) {
 		t.Errorf("beyond the limit: %+v %v", a, err)
+	}
+	// #402: the alerts' provenance may come from a kept read; a Land's
+	// warnings read theirs live.
+	if !slices.Equal(f.gotProvKept, []bool{true}) {
+		t.Errorf("provenance reads marked kept: %v", f.gotProvKept)
+	}
+	w := &statesFake{warnings: []weather.StateWarning{{Level: 2, Families: []string{"f1"}}}}
+	if _, _, err := statesService(w, "weather").StateWarnings(context.Background(), key("commercial", []access.Scope{"weather"}, "f1"), "09"); err != nil || slices.Contains(w.gotProvKept, true) {
+		t.Errorf("a Land's warnings: provenance reads marked kept %v (%v)", w.gotProvKept, err)
+	}
+	// #402: rows from a kept read answer as of their read; live rows as of
+	// now.
+	if a, err := statesService(f, "transit").StateAlerts(context.Background(), k, "09", 1); err != nil || !a.Meta.At.Equal(now) {
+		t.Errorf("live rows: as of %v, want %v (%v)", a.Meta.At, now, err)
+	}
+	f.alertsAt = now.Add(-time.Minute)
+	if a, err := statesService(f, "transit").StateAlerts(context.Background(), k, "09", 1); err != nil || !a.Meta.At.Equal(f.alertsAt) {
+		t.Errorf("kept rows: as of %v, want %v (%v)", a.Meta.At, f.alertsAt, err)
 	}
 	for name, c := range map[string]struct {
 		f    *statesFake

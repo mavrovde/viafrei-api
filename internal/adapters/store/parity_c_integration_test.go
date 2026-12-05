@@ -39,6 +39,7 @@ func init() {
 	namedCases["api_junction_roads_lcl"] = junctionRoadCases
 	namedCases["api_state_warnings"] = stateWarningCases
 	namedCases["api_state_alerts"] = stateAlertCases
+	namedCases["api_state_alerts_every"] = stateAlertEveryCases
 	namedCases["api_road_shapes"] = func(*testing.T, context.Context, *pgx.Conn) [][]any { return [][]any{{}} }
 	namedCases["api_road_junction_lands"] = roadJunctionLandCases
 	namedCases["api_road"] = roadCases
@@ -296,6 +297,17 @@ func stateAlertCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
 	return stateCases(t, ctx, c, `select distinct source_feed from public.delfi_service_alerts order by 1`,
 		`select distinct t from public.delfi_service_alerts, lateral (values (last_seen_at), (active_from), (active_to)) v(t)
 		 where t is not null order by 1 limit 12`)
+}
+
+// stateAlertEveryCases are stateAlertCases without their Land, each once.
+func stateAlertEveryCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
+	var out [][]any
+	for _, a := range stateAlertCases(t, ctx, c) {
+		if a[2] == "01" {
+			out = append(out, a[:2])
+		}
+	}
+	return out
 }
 
 func roadJunctionLandCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {

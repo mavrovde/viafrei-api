@@ -8,6 +8,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/national"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 )
 
 // National is the port of the national picture.
@@ -113,7 +114,9 @@ func (s *Service) National(ctx context.Context, key access.Record, fuelWindow ti
 		}
 		rows = append(rows, p.rows...)
 	}
-	fams, err := s.provenanceOf(ctx, national.Families(rows), consulted)
+	// The national picture's families are the same on every page: their
+	// provenance may come from a kept read, as its rows do (#402).
+	fams, err := s.provenanceOf(provenance.WithKept(ctx), national.Families(rows), consulted)
 	if err != nil {
 		return NationalAnswer{}, err
 	}

@@ -324,9 +324,15 @@ func TestAKeptPageIsAnsweredAsOfItsRead(t *testing.T) {
 	if c.ChangesAt == nil || !c.ChangesAt.Equal(next) {
 		t.Errorf("changes at %v, want %v: a change after the read is the answer's", c.ChangesAt, next)
 	}
-	live, err := roadService(&roadFake{sits: f.sits}).RoadConditions(context.Background(), key("consumer", roadsScope, "r1", "r2"), roads.AreaQuery{State: "09"})
+	lf := &roadFake{sits: f.sits}
+	live, err := roadService(lf).RoadConditions(context.Background(), key("consumer", roadsScope, "r1", "r2"), roads.AreaQuery{State: "09"})
 	if err != nil || !live.At.Equal(now) {
 		t.Errorf("a live page at %v, want the request's %v: %v", live.At, now, err)
+	}
+	// #402: a kept page's provenance may come from a kept read; a live
+	// page's is read live.
+	if !slices.Equal(f.gotProvKept, []bool{true}) || !slices.Equal(lf.gotProvKept, []bool{false}) {
+		t.Errorf("provenance reads marked kept: kept page %v, live page %v", f.gotProvKept, lf.gotProvKept)
 	}
 }
 
@@ -754,17 +760,20 @@ type catFake struct {
 	gotQ    roads.CatalogueQuery
 	// lampReads counts the reads of the lamps.
 	lampReads int
+	// listAt and lampsAt are the instants the list and the lamps were read
+	// at, as kept reads state them (#402); zero for live reads.
+	listAt, lampsAt time.Time
 	// after runs once the catalogue is read: the register may change before
 	// the lamps' read of it.
 	after func()
 }
 
-func (f *catFake) Motorways(_ context.Context, q roads.CatalogueQuery, _ []string, _ time.Time) ([]roads.Motorway, []string, error) {
+func (f *catFake) Motorways(_ context.Context, q roads.CatalogueQuery, _ []string, _ time.Time) ([]roads.Motorway, []string, time.Time, error) {
 	f.gotQ = q
 	if f.after != nil {
 		f.after()
 	}
-	return slices.Clone(f.ms), f.counted, nil
+	return slices.Clone(f.ms), f.counted, f.listAt, nil
 }
 
 // RoadLamps reads each road's page as a conditions read of the whole road
@@ -778,6 +787,7 @@ func (f *catFake) RoadLamps(ctx context.Context, refs []string, fams roads.Famil
 		if err != nil {
 			return nil, err
 		}
+		p.ReadAt = f.lampsAt
 		out[ref] = p
 	}
 	return out, nil
@@ -827,6 +837,42 @@ func TestMotorwayCatalogueCredits(t *testing.T) {
 	}
 	if f.readCalls != 0 {
 		t.Errorf("an empty catalogue read %d lamps", f.readCalls)
+	}
+}
+
+// TestAKeptMotorwayCatalogueIsAsOfItsRead (#402): a list or lamps read
+// from a kept read are as of their read, and the answer is as of the older
+// of the two; live reads answer as of now.
+func TestAKeptMotorwayCatalogueIsAsOfItsRead(t *testing.T) {
+	f := &catFake{roadFake: &roadFake{fake: &fake{reg: roadRegister}}, ms: []roads.Motorway{{Road: "A1", Family: "ref", Sources: []string{"r1"}}}, counted: []string{"r1"}}
+	k := key("commercial", []access.Scope{"roads"}, "r1", "r2")
+	ask := func() time.Time {
+		t.Helper()
+		a, err := catService(f).Motorways(context.Background(), k, roads.CatalogueQuery{Limit: 3})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a.Meta.At
+	}
+	if at := ask(); !at.Equal(now) {
+		t.Errorf("live: as of %v, want %v", at, now)
+	}
+	// Its provenance may come from a kept read (#402); a road's conditions
+	// answer reads its own live.
+	if len(f.gotProvKept) == 0 || slices.Contains(f.gotProvKept, false) {
+		t.Errorf("provenance reads marked kept: %v", f.gotProvKept)
+	}
+	f.gotProvKept = nil
+	if _, err := roadService(f.roadFake).MotorwayConditions(context.Background(), k, roads.CorridorQuery{Road: "A1"}); err != nil || len(f.gotProvKept) == 0 || slices.Contains(f.gotProvKept, true) {
+		t.Errorf("a road's conditions: provenance reads marked kept %v (%v)", f.gotProvKept, err)
+	}
+	f.listAt, f.lampsAt = now.Add(-2*time.Minute), now.Add(-time.Minute)
+	if at := ask(); !at.Equal(f.listAt) {
+		t.Errorf("the list older: as of %v, want %v", at, f.listAt)
+	}
+	f.listAt, f.lampsAt = now.Add(-time.Minute), now.Add(-2*time.Minute)
+	if at := ask(); !at.Equal(f.lampsAt) {
+		t.Errorf("the lamps older: as of %v, want %v", at, f.lampsAt)
 	}
 }
 

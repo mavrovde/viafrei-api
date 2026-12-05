@@ -23,8 +23,9 @@ type States interface {
 	// families.
 	StateEventsEnglish(ctx context.Context, land string, families []string, now time.Time) (map[string]string, string, error)
 	// StateAlerts returns the alert rows of the families' messages in force
-	// at now that name a stop in the Land.
-	StateAlerts(ctx context.Context, land string, families []string, now time.Time) ([]transit.StateAlertRow, error)
+	// at now that name a stop in the Land, and the instant they were read
+	// at: now for a live read, a kept read's own instant (#402).
+	StateAlerts(ctx context.Context, land string, families []string, now time.Time) ([]transit.StateAlertRow, time.Time, error)
 	// LandTowns returns the Land's largest towns and its capitals'
 	// Gemeinden (official keys capitals); with the motorway operator's
 	// family among families, each town's situations in force at now placed
@@ -81,8 +82,12 @@ type StateAlertsAnswer struct {
 // messages naming most lines first; at most limit.
 func (s *Service) StateAlerts(ctx context.Context, key access.Record, land string, limit int) (StateAlertsAnswer, error) {
 	total := 0
-	v, meta, err := listed(ctx, s, key, "transit", provenance.DatasetAlerts, func(permitted []string) ([]transit.StateAlert, []string, error) {
-		rows, err := s.repos.States.StateAlerts(ctx, land, permitted, s.now())
+	var readAt time.Time
+	// Every Land's alerts read the same families: their provenance may come
+	// from a kept read, as their rows do (#402).
+	v, meta, err := listed(provenance.WithKept(ctx), s, key, "transit", provenance.DatasetAlerts, func(permitted []string) ([]transit.StateAlert, []string, error) {
+		rows, at, err := s.repos.States.StateAlerts(ctx, land, permitted, s.now())
+		readAt = at
 		v := transit.StateAlertsOf(rows, land)
 		total = len(v)
 		v = v[:min(limit, len(v))]
@@ -92,5 +97,7 @@ func (s *Service) StateAlerts(ctx context.Context, key access.Record, land strin
 		}
 		return v, contributed, err
 	})
+	// Rows read from a kept read (#402) are as of their read.
+	meta.At = oldestRead(meta.At, readAt)
 	return StateAlertsAnswer{Alerts: v, Total: total, Meta: meta}, err
 }

@@ -341,3 +341,66 @@ func warmKeys[V any](ctx context.Context, k *kept[V], keys map[string]func(conte
 	}
 	return k.warm(ctx)
 }
+
+// #402: the keepers of a store share their read slots: with every slot
+// taken, another keeper's read waits for one, and no more reads run at once
+// than there are slots; a read whose step ends while it waits is not made.
+func TestKeptReadsWaitForTheKeepersSharedSlots(t *testing.T) {
+	set := keptTestSet
+	set.slots = make(chan struct{}, 1)
+	c := &clock{t: time.Date(2026, 12, 3, 17, 0, 0, 0, time.UTC)}
+	log := slog.New(slog.NewTextHandler(&syncBuf{}, nil))
+	a, b := newKept[int]("a", set, c.now, log), newKept[int]("b", set, c.now, log)
+	var running, most atomic.Int32
+	read := func(n int) func(context.Context) (int, error) {
+		return func(context.Context) (int, error) {
+			now := running.Add(1)
+			for m := most.Load(); now > m && !most.CompareAndSwap(m, now); m = most.Load() {
+			}
+			time.Sleep(30 * time.Millisecond)
+			running.Add(-1)
+			return n, nil
+		}
+	}
+	a.lookup("x", read(1), false)
+	b.lookup("y", read(2), false)
+	done := make(chan struct{})
+	go func() { a.step(context.Background(), 10*time.Second); done <- struct{}{} }()
+	go func() { b.step(context.Background(), 10*time.Second); done <- struct{}{} }()
+	<-done
+	<-done
+	if most.Load() != 1 {
+		t.Fatalf("%d reads at once, want the one slot's", most.Load())
+	}
+	for _, k := range []*kept[int]{a, b} {
+		if _, _, ok := k.lookup(map[*kept[int]]string{a: "x", b: "y"}[k], nil, false); !ok {
+			t.Fatalf("%s: not read after its slot", k.name)
+		}
+	}
+	// A step that ends while its read waits for a slot reads nothing, and the
+	// key is read by a later step.
+	set.slots <- struct{}{}
+	var calls atomic.Int32
+	cold := newKept[int]("c", set, c.now, log)
+	cold.lookup("z", slowRead(3, 0, &calls), false)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+	cold.step(ctx, 10*time.Second)
+	if calls.Load() != 0 {
+		t.Fatal("a read ran without a slot")
+	}
+	<-set.slots
+	cold.step(context.Background(), 10*time.Second)
+	if _, _, ok := cold.lookup("z", nil, false); !ok || calls.Load() != 1 {
+		t.Fatalf("not read once a slot was free: %t, %d reads", ok, calls.Load())
+	}
+}
+
+// Every keeper of a store shares one set of keptReadsAtOnce slots.
+func TestTheStoresKeepersShareTheirSlots(t *testing.T) {
+	s := keptStore(time.Date(2026, 12, 5, 10, 0, 0, 0, time.UTC))
+	if s.landKept.kept.set.slots == nil || cap(s.landKept.kept.set.slots) != keptReadsAtOnce ||
+		s.provKept.set.slots != s.landKept.kept.set.slots || s.exitsKept.set.slots != s.landKept.kept.set.slots {
+		t.Fatal("the keepers do not share one set of slots")
+	}
+}

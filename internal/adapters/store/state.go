@@ -86,9 +86,22 @@ func (s *Store) StateWarnings(ctx context.Context, land string, families []strin
 // alerts) where one carries it, and every family carrying it is listed. An
 // alert whose publisher restricts it (confidentiality other than
 // noRestriction) is withheld, row by row.
+var stateAlerts = named("api_state_alerts", stateAlertsOfEvery+`
+where k.message_key in (select m.message_key from k m where (select $3::text) = any(m.lands))
+order by k.message_key, k.alert_id`, "text[]", "timestamptz", "text")
+
+// stateAlertsEvery are stateAlerts of every Land, the rows of each message
+// naming the Länder its stops lie in: the kept read every Land is answered
+// from (#402), each Land's messages picked by transit.StateAlertsOf as the
+// Land's own statement picks them.
+var stateAlertsEvery = named("api_state_alerts_every", stateAlertsOfEvery+`
+order by k.message_key, k.alert_id`, "text[]", "timestamptz")
+
+// stateAlertsOfEvery is the alert rows of stateAlerts before the Land picks
+// its messages.
 //
 //nolint:misspell // materialized is the SQL keyword
-var stateAlerts = named("api_state_alerts", `
+var stateAlertsOfEvery = `
 with f as materialized (
   select a.source_feed || ':' || a.alert_id as alert_id, a.header, a.active_to, coalesce(a.line_names, '{}') as line_names,
          a.dedupe_key, a.source_feed as source_ref,
@@ -97,7 +110,7 @@ with f as materialized (
   left join feed_checks c on c.feed_key = a.source_feed
   where a.closed_at is null and a.source_feed = any((select $1::text[])::text[])
     and coalesce(a.confidentiality, 'noRestriction') = 'noRestriction'
-    and cardinality(a.kreise) > 0 and `+liveAlert("(select $2::timestamptz)")+`
+    and cardinality(a.kreise) > 0 and ` + liveAlert("(select $2::timestamptz)") + `
     and (jsonb_array_length(coalesce(a.active_periods, '[]'::jsonb)) = 0
          or exists (select 1 from jsonb_array_elements(a.active_periods) p
                      where (p->>'start' is null or (p->>'start')::timestamptz <= (select $2::timestamptz))
@@ -112,8 +125,7 @@ with f as materialized (
 )
 select k.alert_id, k.header, k.active_to, k.line_names, k.message_key, k.carried_by, k.lands
 from k
-where k.message_key in (select m.message_key from k m where (select $3::text) = any(m.lands))
-order by k.message_key, k.alert_id`, "text[]", "timestamptz", "text")
+`
 
 // liveAlert is the platform's gate on the alert row a, its publication's
 // check c, at the instant at: its publication alive (its last check within
@@ -130,9 +142,38 @@ func liveAlert(at string) string {
 // StateAlerts returns the alert rows of the messages in force at now whose
 // stops lie in the Land, of the families (features.States); the caller folds
 // them per message (transit.StateAlertsOf).
-func (s *Store) StateAlerts(ctx context.Context, land string, families []string, now time.Time) ([]transit.StateAlertRow, error) {
+//
+// With WithKeeper, the rows come from the kept read of every Land for the
+// families (#402) while it holds one, as of that read (readAt; zero when
+// read now), without the rows whose end has passed by now: the caller picks
+// the Land's messages from them (transit.StateAlertsOf).
+func (s *Store) StateAlerts(ctx context.Context, land string, families []string, now time.Time) (rows []transit.StateAlertRow, readAt time.Time, err error) {
+	if r, ok := s.keptStateAlerts(ctx, families, func(ctx context.Context, now time.Time) ([]transit.StateAlertRow, error) {
+		return s.stateAlertsAt(ctx, stateAlertsEvery, families, now)
+	}); ok {
+		return alertsInForce(r.v, now), r.at, nil
+	}
+	rows, err = s.stateAlertsAt(ctx, stateAlerts, families, now, land)
+	return rows, time.Time{}, err
+}
+
+// alertsInForce are the rows of a kept read still in force at now: a row
+// whose end has passed since the read is never answered.
+func alertsInForce(rows []transit.StateAlertRow, now time.Time) []transit.StateAlertRow {
+	out := make([]transit.StateAlertRow, 0, len(rows))
+	for _, r := range rows {
+		if r.Until == nil || r.Until.After(now) {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// stateAlertsAt reads the alert rows of stmt (stateAlerts, or stateAlertsEvery
+// without a Land) at now.
+func (s *Store) stateAlertsAt(ctx context.Context, stmt stmt, families []string, now time.Time, land ...any) ([]transit.StateAlertRow, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]transit.StateAlertRow, error) {
-		rows, _ := run(ctx, tx, stateAlerts, families, now, land)
+		rows, _ := run(ctx, tx, stmt, append([]any{families, now}, land...)...)
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (transit.StateAlertRow, error) {
 			var a transit.StateAlertRow
 			return a, r.Scan(&a.ID, &a.Header, &a.Until, &a.Lines, &a.MessageKey, &a.CarriedBy, &a.Lands)

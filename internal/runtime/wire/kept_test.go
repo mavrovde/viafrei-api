@@ -22,6 +22,9 @@ func TestTheKeptSettingsAreTheConfigured(t *testing.T) {
 	c.DB.KeptKeyID = "site"
 	w := wire.WarmupSettings(c)
 	if w.KeyID != "site" || w.Deadline != c.DB.KeptWarmDeadline || w.FuelWindow != c.Fuel.PriceFresh || w.AffectedLimit != 10 ||
+		// #402: the catalogue's limit the site's Land page asks, the
+		// operation's default.
+		w.MotorwaysLimit != 200 ||
 		!slices.EqualFunc(w.Land, store.SiteLandQuestions(), func(a, b roads.AreaQuery) bool {
 			return a.Limit == b.Limit && a.Horizon == b.Horizon && a.MinAge == b.MinAge
 		}) {

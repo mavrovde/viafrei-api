@@ -20,7 +20,7 @@ func TestEveryMotorwayCarriesItsExitsWhenAsked(t *testing.T) {
 	req.Covers(t, "FR-ROAD-004")
 	fst, f := faulty(t)
 	call := func(ctx context.Context, s *store.Store) error {
-		ms, _, err := s.Motorways(ctx, roads.CatalogueQuery{Limit: 500, WithExits: true}, nil, time.Now())
+		ms, _, _, err := s.Motorways(ctx, roads.CatalogueQuery{Limit: 500, WithExits: true}, nil, time.Now())
 		if err == nil && (len(ms) == 0 || len(ms[0].Exits) == 0) {
 			t.Errorf("no exits: %+v", ms)
 		}

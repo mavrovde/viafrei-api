@@ -2,6 +2,10 @@ package roads
 
 import "time"
 
+// CatalogueDefaultLimit is how many motorways the catalogue lists when its
+// caller names no limit.
+const CatalogueDefaultLimit = 200
+
 // CatalogueQuery asks for the motorways: all of them, those of one Land, or
 // one road with its junctions.
 type CatalogueQuery struct {

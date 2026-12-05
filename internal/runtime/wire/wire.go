@@ -129,6 +129,8 @@ func WarmupSettings(cfg *config.Config) warmup.Settings {
 		Land:          store.SiteLandQuestions(),
 		FuelWindow:    cfg.Fuel.PriceFresh,
 		AffectedLimit: siteAffectedLimit,
+		// The site's Land page asks the catalogue without a limit (#402).
+		MotorwaysLimit: roads.CatalogueDefaultLimit,
 	}
 }
 

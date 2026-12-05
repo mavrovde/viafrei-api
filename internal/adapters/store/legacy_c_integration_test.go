@@ -194,6 +194,30 @@ select k.alert_id, k.header, k.active_to, k.line_names, k.message_key, k.carried
 from k
 where k.message_key in (select m.message_key from k m where $3 = any(m.lands))
 order by k.message_key, k.alert_id`,
+		// #402: every Land's rows, before a Land picks its messages.
+		//nolint:misspell // materialized is the SQL keyword
+		"api_state_alerts_every": `
+with f as materialized (
+  select a.alert_id, a.header, a.active_to, coalesce(a.line_names, '{}') as line_names, a.dedupe_key, a.source_ref,
+         array(select distinct left(k, 2) from unnest(a.district_codes) k where k ~ '^[0-9]{5}$' order by 1) as lands
+  from contract.service_alert a
+  where a.source_ref = any($1) and ` + permitted("a") + `
+    and cardinality(a.district_codes) > 0 and ` + alertLive("a", "$2") + `
+    and (jsonb_array_length(coalesce(a.active_periods, '[]'::jsonb)) = 0
+         or exists (select 1 from jsonb_array_elements(a.active_periods) p
+                     where (p->>'start' is null or (p->>'start')::timestamptz <= $2::timestamptz)
+                       and (p->>'end' is null or (p->>'end')::timestamptz > $2::timestamptz)))
+), k as (
+  select o.alert_id, o.header, o.active_to, o.line_names, o.lands,
+         coalesce((select g.alert_id from f g where g.dedupe_key = o.dedupe_key
+                    order by (g.source_ref <> 'delfi_rt_sa'), g.source_ref, g.alert_id limit 1), o.alert_id) as message_key,
+         coalesce((select array_agg(distinct g.source_ref order by g.source_ref) from f g where g.dedupe_key = o.dedupe_key),
+                  array[o.source_ref]) as carried_by
+  from f o
+)
+select k.alert_id, k.header, k.active_to, k.line_names, k.message_key, k.carried_by, k.lands
+from k
+order by k.message_key, k.alert_id`,
 		"api_road_shapes": `
 select r.road_ref, r.length_km::float8, coalesce(r.states, '{}'), r.geometry::text
 from contract.road r

@@ -22978,7 +22978,7 @@
     },
     "/v1/map/motorway-states": {
       "get": {
-        "description": "The live map's motorway states, as the platform's map colours its lines: every motorway of getMapMotorways with its state by its situations in force (a closure over a jam over roadworks, else free) and their counts. Now, the counts are the motorway summary's (written once per Autobahn GmbH sweep) while it is at most roads.motorway_summary_fresh old (30 minutes by default); a road without a row has no state. At hour, a past full hour of the current Berlin day, each road is counted at its latest Autobahn GmbH sweep within 30 minutes before that hour, as the summary counts it; a road without a sweep then counts nothing and is free, and when no road was swept then, no road has a state. A key that may not read the location code list lists no road; one that may not read Autobahn GmbH's situations counts none. The credits are in meta.attribution. Needs the scope roads.",
+        "description": "The live map's motorway states, as the platform's map colours its lines: every motorway of getMapMotorways with its state by its situations in force (a closure over a jam over roadworks, else free) and their counts. Now, the counts are the motorway summary's (written once per Autobahn GmbH sweep) while it is at most roads.motorway_summary_fresh old (30 minutes by default); a road without a row has no state. At hour, a past full hour of the current Berlin day, each road is counted at its latest Autobahn GmbH sweep within 30 minutes before that hour, as the summary counts it; a road without a sweep then counts nothing and is free, and when no road was swept then, no road has a state. A past hour's frame is read once and kept for the rest of the day, except the hour now is in, whose frame (it may still gain a late sweep) is at most a minute old. A key that may not read the location code list lists no road; one that may not read Autobahn GmbH's situations counts none. The credits are in meta.attribution. Needs the scope roads.",
         "operationId": "listMotorwayStates",
         "parameters": [
           {
@@ -23077,6 +23077,96 @@
                             "detail": "A source family that could answer was withheld under the key's licence terms."
                           }
                         ]
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/map/motorway-states"
+                      }
+                    }
+                  },
+                  "hour": {
+                    "summary": "Every motorway's state on the live map at a past hour of today",
+                    "value": {
+                      "data": {
+                        "at": "2026-03-29T23:00:00Z",
+                        "hours": [
+                          {
+                            "hour": 0,
+                            "at": "2026-03-29T22:00:00Z"
+                          },
+                          {
+                            "hour": 1,
+                            "at": "2026-03-29T23:00:00Z"
+                          }
+                        ],
+                        "roads": [
+                          {
+                            "road": "A109",
+                            "state": "jam",
+                            "works": true,
+                            "counts": {
+                              "closures": 0,
+                              "jams": 1,
+                              "warnings": 0,
+                              "roadworks": 1
+                            }
+                          }
+                        ]
+                      },
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "en",
+                        "asOf": "2026-03-29T23:59:00Z",
+                        "freshness": [
+                          {
+                            "family": "autobahn",
+                            "dataAsOf": "2026-03-29T23:59:00Z",
+                            "ageS": 60,
+                            "staleAfterS": 180,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                          },
+                          {
+                            "family": "bast_lcl",
+                            "dataAsOf": null,
+                            "ageS": null,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": null
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "autobahn",
+                            "domain": "roads",
+                            "publisher": "Verkehrsdaten: Autobahn GmbH des Bundes",
+                            "text": "Verkehrsdaten: Autobahn GmbH des Bundes",
+                            "licence": "open data (Autobahn GmbH)",
+                            "licenceUrl": "https://verkehr.autobahn.de",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://verkehr.autobahn.de",
+                            "sourceUrl": "https://verkehr.autobahn.de"
+                          },
+                          {
+                            "family": "bast_lcl",
+                            "domain": "roads",
+                            "publisher": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+                            "text": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+                          }
+                        ],
+                        "notes": {
+                          "condition": [],
+                          "purpose": []
+                        },
+                        "notesByFamily": {},
+                        "warnings": []
                       },
                       "links": {
                         "self": "https://api.viafrei.de/v1/map/motorway-states"

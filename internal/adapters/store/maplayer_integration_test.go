@@ -20,13 +20,16 @@ import (
 // (none).
 var mapSeed = []string{
 	`select vf_test.ensure_day('public.autobahn_events', now()), vf_test.ensure_day('public.autobahn_events', now() - interval '1 hour')`,
-	`insert into public.autobahn_roads (road) values ('A99'), ('A97') on conflict do nothing`,
+	`insert into public.autobahn_roads (road) values ('A99'), ('A97'), ('A8') on conflict do nothing`,
 	`insert into public.autobahn_events (observed_at, road, kind, ext_id, title, subtitle, abnormal_traffic_type, delay_s, geom, extent, raw, raw_hash, source)
 	 values (now() - interval '1 minute', 'A99', 'closure', 'f1', 'A99 / A8 | Vollsperrung', 'München -> Salzburg', null, null, 'SRID=4326;POINT(11.8 48.2)'::geography, '48.2,11.8,48.21,11.8',
 	         jsonb_build_object('description', jsonb_build_array('Vollsperrung'), 'isBlocked', 'true', 'startTimestamp', to_char((now() - interval '1 day') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')),
 	         decode(md5('f1'), 'hex'), 'autobahn'),
 	        (now() - interval '1 minute', 'A99', 'warning', 'j1', 'A99 | AS Haar - AS Ottobrunn', 'München -> Salzburg', 'STATIONARY_TRAFFIC', 1200, 'SRID=4326;POINT(11.6 48.1)'::geography, '48.1,11.6,48.2,11.6',
 	         jsonb_build_object('description', jsonb_build_array('Stau')), decode(md5('j1'), 'hex'), 'autobahn'),
+	        (now() - interval '1 minute', 'A8', 'roadworks', 'r8', 'A8 | Baustelle', 'München -> Stuttgart', null, null, 'SRID=4326;POINT(11.4 48.2)'::geography, '48.2,11.4,48.21,11.4',
+	         jsonb_build_object('description', jsonb_build_array('Baustelle'), 'isBlocked', 'false', 'startTimestamp', to_char((now() - interval '1 day') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')),
+	         decode(md5('r8'), 'hex'), 'autobahn'),
 	        (now() - interval '1 hour', 'A97', 'warning', 'w9', 'A97 | Stau', 'Nord -> Süd', 'QUEUING_TRAFFIC', 300, 'SRID=4326;POINT(11.9 48.3)'::geography, '48.3,11.9,48.31,11.9',
 	         jsonb_build_object('description', jsonb_build_array('Stau')), decode(md5('w9'), 'hex'), 'autobahn')`,
 	`insert into public.motorway_summary (road, refreshed_at, read_at, tick, closures, jams, warnings, roadworks, worst, sources)
@@ -112,10 +115,10 @@ func TestTheLiveMapsCountsNowAreTheSummarys(t *testing.T) {
 }
 
 // A past frame counts each road at its latest sweep within half an hour
-// before the instant, as the summary counts: the jam and the closure in
-// force (its foreign title names A8, which was not swept itself); a road
-// without a sweep counts nothing; with no sweep of any road the frame is
-// unknown.
+// before the instant, as the summary counts: on A99 the jam and the closure
+// in force; on A8, swept itself, its works and that closure, whose title
+// names A8 too; a road without a sweep counts nothing; with no sweep of any
+// road the frame is unknown.
 func TestALiveMapFrameCountsEachRoadAtItsSweep(t *testing.T) {
 	st, _ := private(t, mapSeed...)
 	at := time.Now()
@@ -124,7 +127,7 @@ func TestALiveMapFrameCountsEachRoadAtItsSweep(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]roads.SituationCounts{"A99": {Closures: 1, Jams: 1}, "A8": {}, "A96": {}, "A97": {}}
+	want := map[string]roads.SituationCounts{"A99": {Closures: 1, Jams: 1}, "A8": {Closures: 1, Roadworks: 1}, "A96": {}, "A97": {}}
 	if len(c) != len(want) {
 		t.Fatalf("frame %+v", c)
 	}
@@ -143,8 +146,8 @@ func TestALiveMapFrameCountsEachRoadAtItsSweep(t *testing.T) {
 	}
 }
 
-// A settled frame is answered from then on without a read; the frame of
-// the hour now is in is read again on each call.
+// A settled frame, and the frame of the hour now is in for a minute, are
+// answered without a read.
 func TestASettledFrameIsKept(t *testing.T) {
 	_, pdb := private(t, mapSeed...)
 	st, f := faultyOn(t, pdb.ReaderURL)
@@ -160,8 +163,10 @@ func TestASettledFrameIsKept(t *testing.T) {
 	if _, err := st.MotorwayFrame(bounded(t), refs, settled); err != nil {
 		t.Errorf("the settled frame was read again: %v", err)
 	}
-	if _, err := st.MotorwayFrame(bounded(t), refs, current); err == nil {
-		t.Error("the current hour's frame was kept")
+	// The current hour's frame answers for a minute after its read
+	// (frameFreshFor; the bound itself is the unit test's).
+	if _, err := st.MotorwayFrame(bounded(t), refs, current); err != nil {
+		t.Errorf("the current hour's frame was read again inside its bound: %v", err)
 	}
 }
 

@@ -135,8 +135,13 @@ order by 1`, "text", "float8", "int4")
 
 // readRoadShapes reads every road's shape, whatever a key may read: each
 // read that uses a shape applies its own row rule to the road.
+//
+// With the snapshot on, the live map's lines are drawn from the same
+// points and kept beside the shapes (MotorwayLines): the map draws every
+// road of the location code list, the register's or not.
 func (s *Store) readRoadShapes(ctx context.Context) ([]roadShape, error) {
-	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]roadShape, error) {
+	var lines []roads.MapLine
+	shapes, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]roadShape, error) {
 		// A failed query surfaces through CollectRows (pgx returns it from
 		// rows.Err as well).
 		rows, _ := run(ctx, tx, roadShapes)
@@ -153,6 +158,9 @@ func (s *Store) readRoadShapes(ctx context.Context) ([]roadShape, error) {
 		if err != nil {
 			return nil, err
 		}
+		if s.roads.ttl > 0 {
+			lines = roads.MapLinesOf(points)
+		}
 		for i := range shapes {
 			shapes[i].ends = roads.EndsOf(points[shapes[i].ref])
 			shapes[i].register = roads.RegisterOf(points[shapes[i].ref])
@@ -161,6 +169,13 @@ func (s *Store) readRoadShapes(ctx context.Context) ([]roadShape, error) {
 		}
 		return shapes, nil
 	})
+	if err != nil || s.roads.ttl <= 0 {
+		return shapes, err
+	}
+	// A read of the lines in flight (a request's) is not stacked beside:
+	// refresh is a no-op then, and the read from storage cannot fail.
+	_ = s.mapLines.refresh(ctx, s.nowFn, func(context.Context) ([]roads.MapLine, error) { return lines, nil })
+	return shapes, nil
 }
 
 // roadPointsIn reads every point of the LCL's German motorways in tx, by
@@ -255,10 +270,7 @@ func (s *Store) readRoadsAndLands(ctx context.Context) error {
 		out[r.ref] = l
 	}
 	s.lands.set(out, at)
-	// The live map's lines, from the same points, read on their own (the
-	// map draws every road of the location code list, the register's or
-	// not).
-	return s.mapLines.refresh(ctx, s.nowFn, s.readMapLines)
+	return nil
 }
 
 // readRoadLands reads the Land of every junction of road, whatever a key

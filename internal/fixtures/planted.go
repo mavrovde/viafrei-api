@@ -146,7 +146,7 @@ func ExamplePlants(out io.Writer, profile string, seed uint64, contractVersion s
 	g.w.end()
 	g.w.write(roadWeatherRows(at))
 	g.w.write(crossingRows)
-	g.w.write(mapLineRows)
+	g.w.write(mapLineRows(at))
 	g.w.write(motorwayPageRows)
 	// The generated statements leave their review day to the column's
 	// default, the day the fixture is loaded, so a recorded driving-rules
@@ -183,12 +183,25 @@ const MapLineRoad = "A109"
 // the positive-direction neighbour of the one before, so the examples' live
 // map draws one line: the generated set chains no point to a neighbour.
 // Unnamed, they are no junction of any register, and the road register
-// does not hold the road.
-var mapLineRows = "-- " + MapLineRoad + "'s line (fixtures.mapLineRows).\n" +
-	"insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, junction_no, name, pos_off_lcd, geom) values\n" +
-	"  (58, 1, 990801, '22.0', 'P', 1, 3, " + str(MapLineRoad) + ", null, null, 990802, st_setsrid(st_makepoint(12.300000, 51.300000), 4326)::geography),\n" +
-	"  (58, 1, 990802, '22.0', 'P', 1, 3, " + str(MapLineRoad) + ", null, null, 990803, st_setsrid(st_makepoint(12.350000, 51.320000), 4326)::geography),\n" +
-	"  (58, 1, 990803, '22.0', 'P', 1, 3, " + str(MapLineRoad) + ", null, null, null, st_setsrid(st_makepoint(12.400000, 51.330000), 4326)::geography);\n"
+// does not hold the road. With them, the road operator's sweep of the road
+// 70 minutes before at, a jam warning and a works, so the live map's frame
+// of the hour before at counts the road; no read of now sees a sweep that
+// old.
+func mapLineRows(at time.Time) string {
+	swept := ts(at.Add(-70 * time.Minute))
+	pt := func(lon, lat string) string {
+		return "st_setsrid(st_makepoint(" + lon + ", " + lat + "), 4326)::geography"
+	}
+	return "-- " + MapLineRoad + "'s line and an old sweep of it (fixtures.mapLineRows).\n" +
+		"insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, junction_no, name, pos_off_lcd, geom) values\n" +
+		"  (58, 1, 990801, '22.0', 'P', 1, 3, " + str(MapLineRoad) + ", null, null, 990802, " + pt("12.300000", "51.300000") + "),\n" +
+		"  (58, 1, 990802, '22.0', 'P', 1, 3, " + str(MapLineRoad) + ", null, null, 990803, " + pt("12.350000", "51.320000") + "),\n" +
+		"  (58, 1, 990803, '22.0', 'P', 1, 3, " + str(MapLineRoad) + ", null, null, null, " + pt("12.400000", "51.330000") + ");\n" +
+		"select vf_test.ensure_day('public.autobahn_events', " + swept + ");\n" +
+		"insert into public.autobahn_events (observed_at, road, kind, ext_id, title, subtitle, abnormal_traffic_type, delay_s, geom, source) values\n" +
+		"  (" + swept + ", " + str(MapLineRoad) + ", 'warning', 'ex-m1', '" + MapLineRoad + " | Stau', 'Nord -> Süd', 'QUEUING_TRAFFIC', 600, " + pt("12.350000", "51.320000") + ", 'autobahn'),\n" +
+		"  (" + swept + ", " + str(MapLineRoad) + ", 'roadworks', 'ex-m2', '" + MapLineRoad + " | Baustelle', 'Nord -> Süd', null, null, " + pt("12.380000", "51.325000") + ", 'autobahn');\n"
+}
 
 // RoadWeatherRoad is the motorway the examples' road weather lies along.
 const RoadWeatherRoad = "A101"

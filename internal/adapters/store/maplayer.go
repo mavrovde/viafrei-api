@@ -11,37 +11,60 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
-// frameCache keeps the live map's settled past frames by roads and instant:
-// a past instant's ticks no longer change, so a frame is read once.
+// frameFreshFor is how long the frame of the hour now is in answers before
+// it is read again: it may still gain a sweep stamped before its instant
+// and written after it (the operator sweeps every few minutes).
+const frameFreshFor = time.Minute
+
+// frameCache keeps the live map's past frames by roads and instant, and
+// reads each one once at a time (a read of a frame in flight is joined).
 type frameCache struct {
-	mu     sync.Mutex
-	frames map[string]keptFrame
+	mu      sync.Mutex
+	frames  map[string]keptFrame
+	flights map[string]*frameFlight
 }
 
 type keptFrame struct {
-	at     time.Time
+	at, readAt time.Time
+	counts     map[string]roads.SituationCounts
+}
+
+// frameFlight is a frame's read in progress; done closes when it ends.
+type frameFlight struct {
+	done   chan struct{}
 	counts map[string]roads.SituationCounts
+	err    error
 }
 
-// get answers the frame of key when it is kept.
-func (c *frameCache) get(key string) (map[string]roads.SituationCounts, bool) {
+// get answers the frame of key at now when it is kept and still answers: a
+// frame read once its hour had ended (settled: a past instant's sweeps no
+// longer change) always, any other for frameFreshFor after its read.
+func (c *frameCache) get(key string, now time.Time) (map[string]roads.SituationCounts, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	return c.lookup(key, now)
+}
+
+// lookup is get with c.mu held.
+func (c *frameCache) lookup(key string, now time.Time) (map[string]roads.SituationCounts, bool) {
 	f, ok := c.frames[key]
-	return f.counts, ok
+	if !ok {
+		return nil, false
+	}
+	settled := f.at.Before(f.readAt.Truncate(time.Hour))
+	return f.counts, settled || now.Sub(f.readAt) < frameFreshFor
 }
 
-// put keeps the frame of key at at, read at now, once it has settled: the
-// frame of the hour now is in may still gain a sweep stamped before its
-// instant and written after it, so it is kept only once the next hour has
-// begun. Every frame of an earlier Berlin day, which the slider no longer
-// offers, is dropped.
+// put keeps the frame of key at at, read at now. Every frame of an earlier
+// Berlin day, which the slider no longer offers, is dropped.
 func (c *frameCache) put(key string, at, now time.Time, counts map[string]roads.SituationCounts) {
-	if !at.Before(now.Truncate(time.Hour)) {
-		return
-	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.keep(key, at, now, counts)
+}
+
+// keep is put with c.mu held.
+func (c *frameCache) keep(key string, at, now time.Time, counts map[string]roads.SituationCounts) {
 	if c.frames == nil {
 		c.frames = map[string]keptFrame{}
 	}
@@ -51,7 +74,51 @@ func (c *frameCache) put(key string, at, now time.Time, counts map[string]roads.
 			delete(c.frames, k)
 		}
 	}
-	c.frames[key] = keptFrame{at: at, counts: counts}
+	c.frames[key] = keptFrame{at: at, readAt: now, counts: counts}
+}
+
+// frame answers the frame of key at at: kept, or read by read once at a
+// time. A caller that finds a read in flight waits for it, and reads
+// itself when that read failed (its error may be its own caller's ended
+// context).
+func (c *frameCache) frame(ctx context.Context, key string, at time.Time, now func() time.Time,
+	read func(context.Context) (map[string]roads.SituationCounts, error)) (map[string]roads.SituationCounts, error) {
+	for {
+		c.mu.Lock()
+		if counts, ok := c.lookup(key, now()); ok {
+			c.mu.Unlock()
+			return counts, nil
+		}
+		if f, ok := c.flights[key]; ok {
+			c.mu.Unlock()
+			select {
+			case <-f.done:
+				if f.err == nil {
+					return f.counts, nil
+				}
+				// An ended context makes the caller's own read fail at once.
+				continue
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+		}
+		if c.flights == nil {
+			c.flights = map[string]*frameFlight{}
+		}
+		f := &frameFlight{done: make(chan struct{})}
+		c.flights[key] = f
+		c.mu.Unlock()
+		readAt := now()
+		f.counts, f.err = read(ctx)
+		c.mu.Lock()
+		delete(c.flights, key)
+		if f.err == nil {
+			c.keep(key, at, readAt, f.counts)
+		}
+		c.mu.Unlock()
+		close(f.done)
+		return f.counts, f.err
+	}
 }
 
 // MotorwayLines answers every motorway's line on the live map
@@ -102,15 +169,19 @@ func (s *Store) MotorwayCountsNow(ctx context.Context, families []string, now ti
 // latest Autobahn GmbH sweep within half an hour before at
 // (motorwayLatest), its rows counted as the summary counts them
 // (motorwayCountsEvery); a road without a sweep counts nothing (all zero).
-// With no sweep of any road the frame is unknown: nil. A settled frame is
-// kept (frameCache.put), and answered from then on.
+// With no sweep of any road the frame is unknown: nil. A frame is read once
+// at a time and kept (frameCache): a settled one until the Berlin day ends,
+// the one of the hour now is in for frameFreshFor.
 func (s *Store) MotorwayFrame(ctx context.Context, refs []string, at time.Time) (map[string]roads.SituationCounts, error) {
 	key := fmt.Sprintf("%d|%s", at.UnixNano(), familiesKey(refs))
-	if c, ok := s.frames.get(key); ok {
-		return c, nil
-	}
-	now := s.nowFn()
-	out, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (map[string]roads.SituationCounts, error) {
+	return s.frames.frame(ctx, key, at, s.nowFn, func(ctx context.Context) (map[string]roads.SituationCounts, error) {
+		return s.readFrame(ctx, refs, at)
+	})
+}
+
+// readFrame reads the frame MotorwayFrame answers.
+func (s *Store) readFrame(ctx context.Context, refs []string, at time.Time) (map[string]roads.SituationCounts, error) {
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (map[string]roads.SituationCounts, error) {
 		rows, _ := run(ctx, tx, motorwayLatest, refs, at)
 		var (
 			swept []string
@@ -139,9 +210,4 @@ func (s *Store) MotorwayFrame(ctx context.Context, refs []string, at time.Time) 
 		}
 		return out, nil
 	})
-	if err != nil {
-		return nil, err
-	}
-	s.frames.put(key, at, now, out)
-	return out, nil
 }

@@ -69,17 +69,32 @@ func TestFrameCacheKeepsSettledFramesOfToday(t *testing.T) {
 	}
 }
 
-// inFlight waits until c has one read in flight.
-func inFlight(c *frameCache) {
-	for {
+// inFlight waits, at most two seconds, until c has one read in flight.
+func inFlight(t *testing.T, c *frameCache) {
+	t.Helper()
+	for deadline := time.Now().Add(2 * time.Second); time.Now().Before(deadline); time.Sleep(time.Millisecond) {
 		c.mu.Lock()
 		n := len(c.flights)
 		c.mu.Unlock()
 		if n == 1 {
 			return
 		}
-		time.Sleep(time.Millisecond)
 	}
+	t.Fatal("no read in flight after 2 s")
+}
+
+// within takes the next value of ch, failing the test after two seconds,
+// so a caller left waiting fails fast rather than hanging the run.
+func within[T any](t *testing.T, ch <-chan T, what string) T {
+	t.Helper()
+	select {
+	case v := <-ch:
+		return v
+	case <-time.After(2 * time.Second):
+		t.Fatalf("%s: still waiting after 2 s", what)
+	}
+	var zero T
+	return zero
 }
 
 // Concurrent misses of one frame read it once; the current hour's frame is
@@ -97,24 +112,21 @@ func TestFrameCacheReadsAFrameOnceAtATime(t *testing.T) {
 		return frameCounts, nil
 	}
 	at := berlinAt(t, 5, 3, 0)
-	var wg sync.WaitGroup
 	errs := make(chan error, 4)
 	for range 4 {
-		wg.Go(func() {
+		go func() {
 			got, err := c.frame(context.Background(), "k", at, now, read)
 			if err == nil && got["A1"] != frameCounts["A1"] {
 				err = errors.New("another frame")
 			}
 			errs <- err
-		})
+		}()
 	}
-	inFlight(&c)
+	inFlight(t, &c)
 	time.Sleep(10 * time.Millisecond)
 	close(release)
-	wg.Wait()
-	close(errs)
-	for err := range errs {
-		if err != nil {
+	for range 4 {
+		if err := within(t, errs, "a caller"); err != nil {
 			t.Error(err)
 		}
 	}
@@ -155,15 +167,15 @@ func TestFrameCacheWaitersReadWhenTheReadFails(t *testing.T) {
 		}
 		first := make(chan error, 1)
 		go func() { _, err := c.frame(context.Background(), "k", at, now, read); first <- err }()
-		inFlight(&c)
+		inFlight(t, &c)
 		waited := make(chan error, 1)
 		go func() { waited <- wait(&c, read) }()
 		time.Sleep(10 * time.Millisecond)
 		close(release)
-		if err := <-first; !errors.Is(err, errRead) {
+		if err := within(t, first, "the failed read"); !errors.Is(err, errRead) {
 			t.Errorf("the failed read: %v", err)
 		}
-		if err := <-waited; !errors.Is(err, want) || n.Load() != reads {
+		if err := within(t, waited, "the waiter"); !errors.Is(err, want) || n.Load() != reads {
 			t.Errorf("the waiter: %v after %d reads", err, n.Load())
 		}
 		if _, ok := c.get("k", now()); ok != (reads == 2) {

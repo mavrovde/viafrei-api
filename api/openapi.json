@@ -23894,7 +23894,7 @@
             "headerKey": []
           }
         ],
-        "summary": "The live map's weather warnings by Kreis, now",
+        "summary": "The live map's weather warnings by Kreis, now or at a past hour of today",
         "tags": [
           "weather"
         ],

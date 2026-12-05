@@ -154,6 +154,22 @@ func TestMotorwayStatesChangeAtTheNextFullHour(t *testing.T) {
 	answersAnew(t, r, url, etag, "the next full hour")
 }
 
+// The rail-station layer revalidates by the register's version.
+func TestMapRailStationsRevalidatesByTheRegistersVersion(t *testing.T) {
+	r := newCacheRig(t, config.Defaults(), "v1")
+	r.versions.change(func(v *fakeVersions) { v.vs["src-lcl"] = "l1" })
+	r.features.mapStations = features.MapRailStationsAnswer{Stations: []transit.MapStation{{Slug: "berlin-hbf", Name: "Berlin Hbf", At: geo.Point{Lat: 52.5, Lon: 13.4}}},
+		Meta: features.Answer[struct{}]{Families: []provenance.Family{lclFamily}, At: fixedNow}}
+	url := "/v1/map/layers/rail-stations"
+	etag := revalidates(t, r, url)
+	r.clock.add(2 * time.Second)
+	r.versions.change(func(v *fakeVersions) { v.vs["src-lcl"] = "l2" })
+	r.features.mu.Lock()
+	r.features.mapStations.Meta.Families[0].Version = "l2"
+	r.features.mu.Unlock()
+	answersAnew(t, r, url, etag, "a reloaded register")
+}
+
 func TestMapRailStationsIsAFeatureCollectionOfPoints(t *testing.T) {
 	f := everyAnswer()
 	f.mapStations = features.MapRailStationsAnswer{Stations: []transit.MapStation{{Slug: "berlin-hbf", Name: "Berlin Hbf", At: geo.Point{Lat: 52.5250839, Lon: 13.369402}}},

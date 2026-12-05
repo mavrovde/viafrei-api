@@ -140,7 +140,7 @@ type MapWeatherDistrictsOutput struct {
 }
 
 func registerMapWeatherDistricts(api huma.API, s *server, op huma.Operation) {
-	op.Summary = "The live map's weather warnings by Kreis, now"
+	op.Summary = "The live map's weather warnings by Kreis, now or at a past hour of today"
 	op.Description = "The live map's weather layer, as the platform's map colours its Kreise: every Kreis (by its official key, the feature's id) with a DWD warning of level 1 or above in force, from its Gemeinde and district cells, with the highest level (at most 4) and the events, in data as a FeatureCollection whose geometries are null (a client draws each Kreis from its own boundaries). The platform's map does not replay warnings: at hour, a past full hour of the current Berlin day as listMotorwayStates offers it, the layer is empty and credits no source. The answer changes when a warning starts or ends, and its validator with the data. The credits are in meta.attribution. Needs the scope weather."
 	featureResponses(api, &op, "The operation is switched off on this instance (feature-disabled), or hour is not a past full hour of the current Berlin day (not-found).")
 	huma.Register(api, op, func(ctx context.Context, in *WeatherDistrictsInput) (*MapWeatherDistrictsOutput, error) {

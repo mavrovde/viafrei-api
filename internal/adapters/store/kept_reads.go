@@ -11,6 +11,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
 	"github.com/mavrovde/viafrei-api/internal/domain/national"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 )
@@ -31,14 +32,22 @@ const affectedKeptLimit = 50
 
 // WithKeeper keeps the site's slow reads off the request path (#365): the
 // Land questions (keptLandQueries), the national picture by domain, the
-// affected stations and the exit catalogue's rows (#357). Each key asked is read again every refreshAt, under
-// timeout, and answered until staleFor; one not asked in idle is dropped
-// (db.kept_*). A no-op with refreshAt 0.
-func (s *Store) WithKeeper(refreshAt, staleFor, idle, timeout time.Duration) *Store {
+// affected stations, the exit catalogue's rows (#357), and the motorway
+// catalogue, its lamps, the Länder's service alerts and the provenance of
+// the families those answers read (#402). Each key asked is read again
+// every refreshAt, under timeout, and answered until staleFor; one not
+// asked in idle is dropped (db.kept_*). The keepers together run at most
+// readsAtOnce reads at once, at least one (#402): each read holds one of
+// the storage pool's permits, admitted ahead of every request (a read with
+// no caller is critical), so keepers stepping at the same tick took as many
+// permits as there are keepers, and a page's requests then waited for the
+// rest and were shed. A no-op with refreshAt 0.
+func (s *Store) WithKeeper(refreshAt, staleFor, idle, timeout time.Duration, readsAtOnce int) *Store {
 	if refreshAt <= 0 {
 		return s
 	}
-	set := keptSettings{refreshAt: refreshAt, staleFor: max(staleFor, refreshAt), idle: idle, timeout: timeout}
+	set := keptSettings{refreshAt: refreshAt, staleFor: max(staleFor, refreshAt), idle: idle, timeout: timeout,
+		slots: make(chan struct{}, max(readsAtOnce, 1))}
 	s.landKept = &landKeeper{
 		kept:     newKept[landRead]("land_road_conditions", set, s.nowFn, s.log),
 		idle:     idle,
@@ -48,6 +57,10 @@ func (s *Store) WithKeeper(refreshAt, staleFor, idle, timeout time.Duration) *St
 	s.nationalKept = newKept[keptValue[[]national.Row]]("national", set, s.nowFn, s.log)
 	s.affectedKept = newKept[keptValue[transit.AffectedBoard]]("affected_stations", set, s.nowFn, s.log)
 	s.exitsKept = newKept[keptValue[[]catalogue.ExitRow]]("catalogue_exits", set, s.nowFn, s.log)
+	s.motorwaysKept = newKept[keptValue[motorwayList]]("motorways", set, s.nowFn, s.log)
+	s.lampsKept = newKept[keptValue[map[string]roads.Page]]("road_lamps", set, s.nowFn, s.log)
+	s.alertsKept = newKept[keptValue[[]transit.StateAlertRow]]("state_alerts", set, s.nowFn, s.log)
+	s.provKept = newKept[keptValue[[]provenance.Family]]("provenance", set, s.nowFn, s.log)
 	return s
 }
 
@@ -62,6 +75,10 @@ func (s *Store) Keep(ctx context.Context, tick time.Duration) {
 	wg.Go(func() { s.nationalKept.keep(ctx, tick) })
 	wg.Go(func() { s.affectedKept.keep(ctx, tick) })
 	wg.Go(func() { s.exitsKept.keep(ctx, tick) })
+	wg.Go(func() { s.motorwaysKept.keep(ctx, tick) })
+	wg.Go(func() { s.lampsKept.keep(ctx, tick) })
+	wg.Go(func() { s.alertsKept.keep(ctx, tick) })
+	wg.Go(func() { s.provKept.keep(ctx, tick) })
 	wg.Wait()
 }
 
@@ -82,6 +99,12 @@ func (s *Store) WarmKept(ctx context.Context) []string {
 		{s.nationalKept.name, s.nationalKept.warm},
 		{s.affectedKept.name, s.affectedKept.warm},
 		{s.exitsKept.name, s.exitsKept.warm},
+		// The catalogue's list before its lamps: the lamps' key is the roads
+		// the list names, registered when the lap's question reads them.
+		{s.motorwaysKept.name, s.motorwaysKept.warm},
+		{s.lampsKept.name, s.lampsKept.warm},
+		{s.alertsKept.name, s.alertsKept.warm},
+		{s.provKept.name, s.provKept.warm},
 	} {
 		for _, key := range w.warm(ctx) {
 			cold = append(cold, w.name+":"+key)
@@ -166,4 +189,103 @@ func (s *Store) keptExits(ctx context.Context, families []string, now time.Time,
 		return nil, time.Time{}, false
 	}
 	return r.v, at, true
+}
+
+// motorwayList is a kept motorway catalogue: its roads and the families its
+// counts state (Motorways).
+type motorwayList struct {
+	ms      []roads.Motorway
+	counted []string
+}
+
+// keptMotorways answers the catalogue q asks of the families from its kept
+// read when it holds one (#402): a list of every road or of one Land's, not
+// one road's, whose junctions a road page reads. Otherwise it registers the
+// read for the keeper and answers false, and the caller reads live. The
+// counts are as of the read: the motorway summary's freshness is judged at
+// its instant (SummaryFresh), and the answer states it (ReadAt).
+func (s *Store) keptMotorways(ctx context.Context, q roads.CatalogueQuery, families []string,
+	read func(ctx context.Context, q roads.CatalogueQuery, families []string, now time.Time) ([]roads.Motorway, []string, error)) (keptValue[motorwayList], bool) {
+	if s.motorwaysKept == nil || q.Road != "" {
+		return keptValue[motorwayList]{}, false
+	}
+	aud := access.AudienceOf(ctx)
+	key := fmt.Sprintf("%s|state=%s limit=%d exits=%t fresh=%d|%s", aud, q.State, q.Limit, q.WithExits, int(q.SummaryFresh.Seconds()), familiesKey(families))
+	r, at, ok := s.motorwaysKept.lookup(key, func(ctx context.Context) (keptValue[motorwayList], error) {
+		ctx = access.WithAudience(ctx, aud)
+		now := s.nowFn()
+		ms, counted, err := read(ctx, q, families, now)
+		return keptValue[motorwayList]{at: now, v: motorwayList{ms: ms, counted: counted}}, err
+	}, false)
+	r.at = at
+	return r, ok
+}
+
+// keptLamps answers the lamps of refs for fams from their kept read when it
+// holds one (#402): the catalogue's lamps, read for every road it lists.
+// Otherwise it registers the read for the keeper and answers false, and the
+// caller reads live.
+func (s *Store) keptLamps(ctx context.Context, refs []string, fams roads.Families,
+	read func(ctx context.Context, refs []string, fams roads.Families, now time.Time) (map[string]roads.Page, error)) (keptValue[map[string]roads.Page], bool) {
+	if s.lampsKept == nil {
+		return keptValue[map[string]roads.Page]{}, false
+	}
+	aud := access.AudienceOf(ctx)
+	refs, fams = slices.Clone(refs), roads.Families{Roads: slices.Clone(fams.Roads), Weather: slices.Clone(fams.Weather), MotorwayPlans: slices.Clone(fams.MotorwayPlans)}
+	key := fmt.Sprintf("%s|refs=%s|roads=%s weather=%s plans=%s", aud, familiesKey(refs), familiesKey(fams.Roads), familiesKey(fams.Weather), familiesKey(fams.MotorwayPlans))
+	r, at, ok := s.lampsKept.lookup(key, func(ctx context.Context) (keptValue[map[string]roads.Page], error) {
+		ctx = access.WithAudience(ctx, aud)
+		now := s.nowFn()
+		pages, err := read(ctx, refs, fams, now)
+		return keptValue[map[string]roads.Page]{at: now, v: pages}, err
+	}, false)
+	r.at = at
+	return r, ok
+}
+
+// keptStateAlerts answers the alert rows of every Land for the families
+// from their kept read when it holds one (#402): one read answers each
+// Land's page. Otherwise it registers the read for the keeper and answers
+// false, and the caller reads its Land live.
+func (s *Store) keptStateAlerts(ctx context.Context, families []string,
+	read func(ctx context.Context, now time.Time) ([]transit.StateAlertRow, error)) (keptValue[[]transit.StateAlertRow], bool) {
+	if s.alertsKept == nil {
+		return keptValue[[]transit.StateAlertRow]{}, false
+	}
+	aud := access.AudienceOf(ctx)
+	r, at, ok := s.alertsKept.lookup(string(aud)+"|"+familiesKey(families), func(ctx context.Context) (keptValue[[]transit.StateAlertRow], error) {
+		ctx = access.WithAudience(ctx, aud)
+		now := s.nowFn()
+		rows, err := read(ctx, now)
+		return keptValue[[]transit.StateAlertRow]{at: now, v: rows}, err
+	}, false)
+	r.at = at
+	return r, ok
+}
+
+// keptProvenance answers the provenance of the families in lang from their
+// kept read when the read is marked provenance.WithKept and the kept read
+// holds one (#402); otherwise it registers a marked read for the keeper and
+// answers false, and the caller reads live. Only the marked answers register
+// a key: their family sets are few and asked on every page, where an
+// unmarked answer's are many.
+func (s *Store) keptProvenance(ctx context.Context, families []string, lang string,
+	read func(ctx context.Context, families []string, lang string) ([]provenance.Family, error)) ([]provenance.Family, bool) {
+	if s.provKept == nil || !provenance.Kept(ctx) {
+		return nil, false
+	}
+	aud := access.AudienceOf(ctx)
+	families = slices.Clone(families)
+	r, at, ok := s.provKept.lookup(string(aud)+"|"+lang+"|"+familiesKey(families), func(ctx context.Context) (keptValue[[]provenance.Family], error) {
+		ctx = access.WithAudience(ctx, aud)
+		now := s.nowFn()
+		fams, err := read(ctx, families, lang)
+		return keptValue[[]provenance.Family]{at: now, v: fams}, err
+	}, false)
+	if !ok {
+		return nil, false
+	}
+	// The answer carrying this provenance is as of its read, never newer.
+	provenance.NoteKeptRead(ctx, at)
+	return slices.Clone(r.v), true
 }

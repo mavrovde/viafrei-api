@@ -13,7 +13,7 @@ import (
 )
 
 func keptReadsStore() *Store {
-	return (&Store{nowFn: time.Now}).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second)
+	return (&Store{nowFn: time.Now}).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2)
 }
 
 // A kept national read is read for the audience that asked, and answers

@@ -27,7 +27,20 @@ import (
 // from the read contract's road view, which derives them per road and per
 // read: the list would walk the location code list for every road on every
 // request.
-func (s *Store) Motorways(ctx context.Context, q roads.CatalogueQuery, families []string, now time.Time) ([]roads.Motorway, []string, error) {
+//
+// With WithKeeper, a list of every road or of one Land's (no Road) comes from
+// its kept read (#402) while it holds one, as of that read (readAt; zero
+// when read now).
+func (s *Store) Motorways(ctx context.Context, q roads.CatalogueQuery, families []string, now time.Time) (ms []roads.Motorway, counted []string, readAt time.Time, err error) {
+	if r, ok := s.keptMotorways(ctx, q, families, s.motorwaysAt); ok {
+		return slices.Clone(r.v.ms), slices.Clone(r.v.counted), r.at, nil
+	}
+	ms, counted, err = s.motorwaysAt(ctx, q, families, now)
+	return ms, counted, time.Time{}, err
+}
+
+// motorwaysAt reads the catalogue q asks at now (Motorways).
+func (s *Store) motorwaysAt(ctx context.Context, q roads.CatalogueQuery, families []string, now time.Time) ([]roads.Motorway, []string, error) {
 	shapes, err := s.roadShapes(ctx)
 	if err != nil {
 		return nil, nil, err
@@ -372,7 +385,23 @@ func landsOf(lands map[string]roadLands, refs []string) (map[string][]string, bo
 // message coverage. A page carries no list of situations and no next
 // change. The catalogue reads each road's lamp in a handful of statements,
 // not a full conditions read per road.
+//
+// With WithKeeper, the lamps of the same roads and families come from their
+// kept read (#402) while it holds one, each page as of that read (ReadAt).
 func (s *Store) RoadLamps(ctx context.Context, refs []string, fams roads.Families, now time.Time) (map[string]roads.Page, error) {
+	if r, ok := s.keptLamps(ctx, refs, fams, s.roadLampsAt); ok {
+		out := make(map[string]roads.Page, len(r.v))
+		for ref, p := range r.v {
+			p.ReadAt = r.at
+			out[ref] = p
+		}
+		return out, nil
+	}
+	return s.roadLampsAt(ctx, refs, fams, now)
+}
+
+// roadLampsAt reads the lamps of refs at now (RoadLamps).
+func (s *Store) roadLampsAt(ctx context.Context, refs []string, fams roads.Families, now time.Time) (map[string]roads.Page, error) {
 	// The Länder of the roads' junctions, from the junction Länder while
 	// they are current and hold every road; else read live, in the snapshot.
 	warmStates, warm := landsOf(s.lands.current(s.nowFn(), s.roads.staleFor), refs)

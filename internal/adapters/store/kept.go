@@ -17,8 +17,32 @@ import (
 //     it is dropped and logged.
 //   - timeout: the bound of one background read, the keeper's own, not a
 //     request's.
+//   - slots: the reads every keeper may run at once, shared by the keepers
+//     of a store (WithKeeper's readsAtOnce, db.kept_reads_at_once); nil
+//     runs any number.
 type keptSettings struct {
 	refreshAt, staleFor, idle, timeout time.Duration
+	slots                              chan struct{}
+}
+
+// acquire waits for one of the keepers' read slots, until ctx ends.
+func (s keptSettings) acquire(ctx context.Context) error {
+	if s.slots == nil {
+		return nil
+	}
+	select {
+	case s.slots <- struct{}{}:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// release frees a slot acquire took.
+func (s keptSettings) release() {
+	if s.slots != nil {
+		<-s.slots
+	}
 }
 
 // kept holds the last good answer of one repository read per key (the read's
@@ -124,6 +148,17 @@ func (k *kept[V]) refresh(ctx context.Context, key string) {
 	e.flight = done
 	read := e.read
 	k.mu.Unlock()
+	// The read waits for a slot of the keepers' own (db.kept_reads_at_once), in
+	// flight meanwhile, so the step and the start lap never read it twice.
+	if err := k.set.acquire(ctx); err != nil {
+		k.mu.Lock()
+		e.flight = nil
+		k.mu.Unlock()
+		close(done)
+		k.log.Warn("kept: refresh not started", "read", k.name, "key", key, "err", err)
+		return
+	}
+	defer k.set.release()
 	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), k.set.timeout)
 	defer cancel()
 	start := k.now()

@@ -35,6 +35,8 @@ type fake struct {
 	asked    []access.Audience
 	page     catalogue.Query
 	warmFor  access.Audience
+	motorQ   roads.CatalogueQuery
+	alertsOf string
 }
 
 func (f *fake) Lookup(_ context.Context, id string) (access.Record, error) {
@@ -69,6 +71,20 @@ func (f *fake) CataloguePage(ctx context.Context, _ access.Record, q catalogue.Q
 	return catalogue.Page{}, features.Answer[struct{}]{}, f.answer
 }
 
+func (f *fake) Motorways(ctx context.Context, _ access.Record, q roads.CatalogueQuery) (features.MotorwaysAnswer, error) {
+	f.steps = append(f.steps, "motorways")
+	f.motorQ = q
+	f.asked = append(f.asked, access.AudienceOf(ctx))
+	return features.MotorwaysAnswer{}, f.answer
+}
+
+func (f *fake) StateAlerts(ctx context.Context, _ access.Record, land string, _ int) (features.StateAlertsAnswer, error) {
+	f.steps = append(f.steps, "alerts")
+	f.alertsOf = land
+	f.asked = append(f.asked, access.AudienceOf(ctx))
+	return features.StateAlertsAnswer{}, f.answer
+}
+
 func (f *fake) WarmKept(ctx context.Context) []string {
 	f.steps = append(f.steps, "warm")
 	_, f.deadline = ctx.Deadline()
@@ -83,8 +99,9 @@ var set = warmup.Settings{
 		{Limit: 100},
 		{Limit: 100, Filter: roads.Filter{Horizon: 7 * 24 * time.Hour, Ahead: true}},
 	},
-	FuelWindow:    time.Hour,
-	AffectedLimit: 10,
+	FuelWindow:     time.Hour,
+	AffectedLimit:  10,
+	MotorwaysLimit: 200,
 }
 
 func run(t *testing.T, f *fake, s warmup.Settings) (string, bool) {
@@ -103,7 +120,7 @@ func run(t *testing.T, f *fake, s warmup.Settings) (string, bool) {
 func TestTheLapAsksTheSitesQuestionsThenWarmsThenOpens(t *testing.T) {
 	f := &fake{}
 	log, opened := run(t, f, set)
-	want := []string{"lookup", "land", "land", "national", "affected", "exits", "warm", "open"}
+	want := []string{"lookup", "land", "land", "national", "affected", "exits", "motorways", "alerts", "warm", "open"}
 	if !opened || !slices.Equal(f.steps, want) {
 		t.Fatalf("steps %v, want %v", f.steps, want)
 	}
@@ -117,6 +134,11 @@ func TestTheLapAsksTheSitesQuestionsThenWarmsThenOpens(t *testing.T) {
 	}
 	if q := f.land[1]; !q.From.Equal(at) || !q.Until.Equal(at.Add(7*24*time.Hour)) {
 		t.Fatalf("the horizon question's window %v..%v, want the lap's instant and its horizon", q.From, q.Until)
+	}
+	// #402: the catalogue as the site's Land page asks it, every road with
+	// the operation's limit; a Land's service alerts.
+	if f.motorQ != (roads.CatalogueQuery{Limit: 200}) || f.alertsOf != "01" {
+		t.Fatalf("motorways asked %+v, alerts of %q", f.motorQ, f.alertsOf)
 	}
 	if !f.land[0].From.IsZero() {
 		t.Fatal("a question without a horizon was given a window")
@@ -149,7 +171,7 @@ func TestAFailedQuestionIsLoggedAndTheLapGoesOn(t *testing.T) {
 	if !opened || !slices.Contains(f.steps, "warm") {
 		t.Fatalf("steps %v", f.steps)
 	}
-	for _, q := range []string{"question=land", "question=national", "question=affected_stations", "question=catalogue_exits"} {
+	for _, q := range []string{"question=land", "question=national", "question=affected_stations", "question=catalogue_exits", "question=motorways", "question=state_alerts"} {
 		if !strings.Contains(log, q) {
 			t.Fatalf("log %q lacks %q", log, q)
 		}
@@ -178,7 +200,7 @@ func TestNoLapWithoutTheSiteKey(t *testing.T) {
 func TestTheLapAsksForTheSiteKeysAudience(t *testing.T) {
 	f := &fake{audience: access.AudienceOwn}
 	run(t, f, set)
-	if !slices.Equal(f.asked, []access.Audience{access.AudienceOwn, access.AudienceOwn, access.AudienceOwn}) || f.page.Kind != catalogue.Exits {
+	if !slices.Equal(f.asked, slices.Repeat([]access.Audience{access.AudienceOwn}, 5)) || f.page.Kind != catalogue.Exits {
 		t.Fatalf("asked for %v, want the own audience of the site key", f.asked)
 	}
 	// The lap reads the kept reads on a context of no audience: each runs

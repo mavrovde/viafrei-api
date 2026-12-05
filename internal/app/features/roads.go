@@ -199,15 +199,22 @@ func (s *Service) conditions(ctx context.Context, key access.Record, ahead bool,
 	consulted = append(consulted, registers...)
 	slices.Sort(consulted)
 	consulted = slices.Compact(consulted)
-	attributed, err := s.attributed(ctx, consulted)
+	// A kept page's provenance may come from a kept read too (#402): the
+	// same families on every request of the page.
+	pctx := ctx
+	if !p.ReadAt.IsZero() {
+		pctx = provenance.WithKept(ctx)
+	}
+	attributed, err := s.attributed(pctx, consulted)
 	if err != nil {
 		return Conditions{}, err
 	}
 	acc := roads.AccountOf(p.Messages, warningLevels(p), sights(p, fams, partial, weatherRead, ahead, now))
-	// A kept page (#365) is answered as of its own read, not the request.
+	// A kept page (#365) is answered as of its own read, not the request,
+	// and never newer than its provenance's kept read (#402).
 	at := now
 	if !p.ReadAt.IsZero() {
-		at = p.ReadAt
+		at = oldestRead(p.ReadAt, provenance.KeptReadAt(pctx))
 	}
 	return Conditions{
 		Answer: Answer[roads.Situation]{Items: p.Items, HasMore: p.HasMore, Families: attributed, Partial: partial, At: at,

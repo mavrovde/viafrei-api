@@ -23,6 +23,8 @@ type Site interface {
 	National(ctx context.Context, key access.Record, fuelWindow time.Duration) (features.NationalAnswer, error)
 	AffectedStations(ctx context.Context, key access.Record, limit int, state string) ([]transit.Affected, features.Answer[struct{}], error)
 	CataloguePage(ctx context.Context, key access.Record, q catalogue.Query) (catalogue.Page, features.Answer[struct{}], error)
+	Motorways(ctx context.Context, key access.Record, q roads.CatalogueQuery) (features.MotorwaysAnswer, error)
+	StateAlerts(ctx context.Context, key access.Record, land string, limit int) (features.StateAlertsAnswer, error)
 }
 
 // Keys reads a key's record by its id.
@@ -50,6 +52,9 @@ type Settings struct {
 	FuelWindow time.Duration
 	// AffectedLimit is the affected stations' limit the lap asks.
 	AffectedLimit int
+	// MotorwaysLimit is the motorway catalogue's limit the site's Land page
+	// asks: the operation's default, as it asks none (#402).
+	MotorwaysLimit int
 }
 
 // Run runs the lap and calls open when it ends, whatever its outcome: a
@@ -97,6 +102,14 @@ func Run(ctx context.Context, set Settings, keys Keys, site Site, kept Kept, now
 	// page of it is cut from.
 	_, _, err = site.CataloguePage(ctx, key, catalogue.Query{Kind: catalogue.Exits, Limit: 1})
 	asked("catalogue_exits", err)
+	// The motorway catalogue every Land page reads (#402): its question
+	// registers the list, and the lamps of the roads it names.
+	_, err = site.Motorways(ctx, key, roads.CatalogueQuery{Limit: set.MotorwaysLimit})
+	asked("motorways", err)
+	// A Land's service alerts (#402): one Land registers the read every
+	// Land is answered from.
+	_, err = site.StateAlerts(ctx, key, "01", 1)
+	asked("state_alerts", err)
 	// Each kept read runs for the audience that registered it, never the
 	// lap's.
 	cold := kept.WarmKept(lap)

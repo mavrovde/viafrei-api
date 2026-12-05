@@ -403,7 +403,7 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 			return err
 		},
 		"Motorways": func(ctx context.Context, s *store.Store) error {
-			_, _, err := s.Motorways(ctx, roads.CatalogueQuery{Limit: 5}, every, now)
+			_, _, _, err := s.Motorways(ctx, roads.CatalogueQuery{Limit: 5}, every, now)
 			return err
 		},
 		"RoadLamps": func(ctx context.Context, s *store.Store) error {

@@ -2,6 +2,7 @@ package features
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"slices"
 	"time"
@@ -25,8 +26,9 @@ type ChargingPlaces interface {
 	ChargingLiveness(ctx context.Context, reg energy.SourceRegister, now time.Time) ([]energy.SourceLiveness, error)
 	// ChargingAtTownPoint tells which records lie at their town's point.
 	ChargingAtTownPoint(ctx context.Context, recs []energy.PlaceRecord) ([]int, error)
-	// ChargingAddresses reads the addresses of a record's address.
-	ChargingAddresses(ctx context.Context, rec energy.PlaceRecord) ([]energy.AddressHit, error)
+	// ChargingAddresses reads the addresses of the records' addresses in
+	// one read, the i-th record's at i.
+	ChargingAddresses(ctx context.Context, recs []energy.PlaceRecord) ([][]energy.AddressHit, error)
 	// ChargingLastBodies reads when each of the sources keys last
 	// published a body; a source of none is not in the map.
 	ChargingLastBodies(ctx context.Context, keys []string) (map[string]time.Time, error)
@@ -220,13 +222,25 @@ func (s *Service) relocated(ctx context.Context, recs []energy.PlaceRecord, reg 
 	if err != nil {
 		return nil, err
 	}
-	for _, i := range at {
-		hits, err := repo.ChargingAddresses(ctx, located[i])
-		if err != nil {
-			return nil, err
-		}
-		if p, ok := energy.RelocationOf(located[i], hits); ok {
-			moved[located[i].Key()] = p
+	if len(at) == 0 {
+		return moved, nil
+	}
+	// The records at their town's point are read at once (#402): one read,
+	// where one per record queued each for a storage permit of its own.
+	asked := make([]energy.PlaceRecord, len(at))
+	for k, i := range at {
+		asked[k] = located[i]
+	}
+	hits, err := repo.ChargingAddresses(ctx, asked)
+	if err != nil {
+		return nil, err
+	}
+	if len(hits) != len(asked) {
+		return nil, fmt.Errorf("charging addresses: %d answers for %d records", len(hits), len(asked))
+	}
+	for k, rec := range asked {
+		if p, ok := energy.RelocationOf(rec, hits[k]); ok {
+			moved[rec.Key()] = p
 		}
 	}
 	return moved, nil

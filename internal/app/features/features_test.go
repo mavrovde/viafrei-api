@@ -61,8 +61,14 @@ type fake struct {
 	aroundErr error
 	gotAround *parking.AroundQuery
 	// regFailAt fails the register's read from that call on.
-	regFailAt                            int
-	provCalls                            int
+	regFailAt int
+	provCalls int
+	// gotProvKept is, by provenance read, whether it was marked one a kept
+	// read may answer (#402).
+	gotProvKept []bool
+	// provAt, when set, is the instant a kept read answered every
+	// provenance read marked kept (#402).
+	provAt                               time.Time
 	provErrOnCall                        int
 	sites                                []energy.Site
 	inRadius                             int
@@ -138,8 +144,10 @@ func (f *fake) TermsTexts(_ context.Context, gates []string) ([]access.TermsText
 	return out, f.termsErr
 }
 
-func (f *fake) Provenance(_ context.Context, fams []string, lang string) ([]provenance.Family, error) {
+func (f *fake) Provenance(ctx context.Context, fams []string, lang string) ([]provenance.Family, error) {
 	f.provCalls++
+	f.gotProvKept = append(f.gotProvKept, provenance.Kept(ctx))
+	provenance.NoteKeptRead(ctx, f.provAt)
 	f.gotLang = lang
 	f.gotProv = append(f.gotProv, slices.Clone(fams))
 	if f.provErr != nil && (f.provErrOnCall == 0 || f.provErrOnCall == f.provCalls) {

@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
@@ -93,5 +94,73 @@ order by j.road_ref, j.junction_id, s.source_ref limit 1`, &state, &family)
 	cancel()
 	if _, err := st.RoadLamps(ctx, refs, onRoads([]string{"x"}), now); err == nil {
 		t.Error("RoadLamps on an ended context succeeded")
+	}
+}
+
+// #402: a kept motorway catalogue, and its kept lamps, answer what the live
+// reads answer (a moment apart, on the same rows), for the audience that
+// asked, as of their read; the first question reads live and registers its
+// key for the start lap.
+func TestAKeptMotorwayCatalogueIsTheLiveCatalogueAtItsRead(t *testing.T) {
+	st := seeded(t)
+	kept := seeded(t).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2)
+	fams := roads.Families{Roads: families(t, st, "roads"), Weather: families(t, st, "weather")}
+	q := roads.CatalogueQuery{Limit: roads.CatalogueDefaultLimit, SummaryFresh: 30 * time.Minute}
+	for _, aud := range []access.Audience{access.AudiencePublic, access.AudienceOwn} {
+		ctx := access.WithAudience(bounded(t), aud)
+		ms, _, readAt, err := kept.Motorways(ctx, q, fams.Roads, time.Now())
+		if err != nil || !readAt.IsZero() || len(ms) == 0 {
+			t.Fatalf("%s: the first question: %d roads, read at %v, %v", aud, len(ms), readAt, err)
+		}
+		refs := make([]string, len(ms))
+		for i, m := range ms {
+			refs[i] = m.Road
+		}
+		if _, err := kept.RoadLamps(ctx, refs, fams, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		if cold := kept.WarmKept(ctx); len(cold) != 0 {
+			t.Fatalf("%s: cold after the lap: %v", aud, cold)
+		}
+		got, gotCounted, readAt, err := kept.Motorways(ctx, q, fams.Roads, time.Now())
+		if err != nil || readAt.IsZero() {
+			t.Fatalf("%s: kept list read at %v: %v", aud, readAt, err)
+		}
+		want, wantCounted, _, err := st.Motorways(ctx, q, fams.Roads, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(got, want) || !reflect.DeepEqual(gotCounted, wantCounted) {
+			t.Errorf("%s: kept %+v %v\nlive %+v %v", aud, got, gotCounted, want, wantCounted)
+		}
+		lamps, err := kept.RoadLamps(ctx, refs, fams, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		liveLamps, err := st.RoadLamps(ctx, refs, fams, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, ref := range refs {
+			p := lamps[ref]
+			if p.ReadAt.IsZero() {
+				t.Fatalf("%s %s: a kept lamp states no read", aud, ref)
+			}
+			p.ReadAt = time.Time{}
+			if !reflect.DeepEqual(p, liveLamps[ref]) {
+				t.Errorf("%s %s: kept lamp %+v\nlive %+v", aud, ref, p, liveLamps[ref])
+			}
+		}
+	}
+	// A public question is never answered from an own key's kept read.
+	pub := access.WithAudience(bounded(t), access.AudiencePublic)
+	own := kept.WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2)
+	ownCtx := access.WithAudience(bounded(t), access.AudienceOwn)
+	if _, _, _, err := own.Motorways(ownCtx, q, fams.Roads, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	own.WarmKept(ownCtx)
+	if _, _, readAt, err := own.Motorways(pub, q, fams.Roads, time.Now()); err != nil || !readAt.IsZero() {
+		t.Errorf("a public question answered from the own kept list: read at %v, %v", readAt, err)
 	}
 }

@@ -29,6 +29,8 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
 	"github.com/mavrovde/viafrei-api/internal/domain/national"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 	"github.com/mavrovde/viafrei-api/internal/invariant"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
@@ -70,10 +72,17 @@ type Store struct {
 	affectedKept *kept[keptValue[transit.AffectedBoard]]
 	// exitsKept keeps the exit catalogue's rows off the request path (#357).
 	exitsKept *kept[keptValue[[]catalogue.ExitRow]]
-	refs      references
-	facts     schemaFacts
-	regKept   registerKept
-	cells     officialCells
+	// motorwaysKept, lampsKept and alertsKept keep the motorway catalogue,
+	// its lamps and the Länder's service alerts off the request path (#402).
+	motorwaysKept *kept[keptValue[motorwayList]]
+	lampsKept     *kept[keptValue[map[string]roads.Page]]
+	alertsKept    *kept[keptValue[[]transit.StateAlertRow]]
+	// provKept keeps the provenance those answers read (#402).
+	provKept *kept[keptValue[[]provenance.Family]]
+	refs     references
+	facts    schemaFacts
+	regKept  registerKept
+	cells    officialCells
 	// jamHist keeps the oldest hour of the jam history (jamHistoryTTL).
 	jamHist jamHistory
 	// jamPlaces keeps the Land of each jam of the day (LandJamHours).

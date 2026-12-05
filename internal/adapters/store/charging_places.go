@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -191,25 +192,50 @@ func (s *Store) ChargingAtTownPoint(ctx context.Context, recs []energy.PlaceReco
 	})
 }
 
-// ChargingAddresses reads the OpenStreetMap addresses of a record's
-// address.
-func (s *Store) ChargingAddresses(ctx context.Context, rec energy.PlaceRecord) ([]energy.AddressHit, error) {
-	a := energy.AddressQueryOf(rec)
-	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]energy.AddressHit, error) {
-		rows, _ := run(ctx, tx, chargingSiteAddresses, a[0], a[1], a[2], a[3], a[4], a[5], energy.AddressHitsPerSite)
-		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (energy.AddressHit, error) {
-			var (
-				v       energy.AddressHit
-				i       int
-				id      string
-				extract *string
-				land    *string
-			)
-			err := r.Scan(&i, &id, &v.Street, &v.HouseNumber, &v.Postcode, &v.Place, &land, &v.Location.Lat, &v.Location.Lon,
-				&extract, &v.LiteralScore, &v.ByPostcode)
-			return v, err
+// ChargingAddresses reads the OpenStreetMap addresses of the records'
+// addresses in one read: the i-th record's hits at i.
+func (s *Store) ChargingAddresses(ctx context.Context, recs []energy.PlaceRecord) ([][]energy.AddressHit, error) {
+	if len(recs) == 0 {
+		return nil, nil
+	}
+	var cols [6][]string
+	for _, rec := range recs {
+		a := energy.AddressQueryOf(rec)
+		for c := range cols {
+			cols[c] = append(cols[c], a[c])
+		}
+	}
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([][]energy.AddressHit, error) {
+		rows, _ := run(ctx, tx, chargingSiteAddresses, cols[0], cols[1], cols[2], cols[3], cols[4], cols[5], energy.AddressHitsPerSite)
+		out := make(addressHits, len(recs))
+		var (
+			v       energy.AddressHit
+			i       int
+			id      string
+			extract *string
+			land    *string
+		)
+		_, err := pgx.ForEachRow(rows, []any{&i, &id, &v.Street, &v.HouseNumber, &v.Postcode, &v.Place, &land, &v.Location.Lat, &v.Location.Lon,
+			&extract, &v.LiteralScore, &v.ByPostcode}, func() error {
+			return out.add(i, v)
 		})
+		return out, err
 	})
+}
+
+// addressHits are the batched address read's hits, the i-th record's at
+// i-1.
+type addressHits [][]energy.AddressHit
+
+// add files a row of the i-th record (the unnest's ordinality, 1 to the
+// records asked): any other ordinal is a statement that no longer numbers
+// the records asked, an error, never a panic or another record's hits.
+func (h addressHits) add(i int, v energy.AddressHit) error {
+	if i < 1 || i > len(h) {
+		return fmt.Errorf("charging addresses: ordinal %d of %d records", i, len(h))
+	}
+	h[i-1] = append(h[i-1], v)
+	return nil
 }
 
 // ChargingRegisterElsewhere reads which register records were filed under

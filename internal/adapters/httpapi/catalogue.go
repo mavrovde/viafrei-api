@@ -95,7 +95,7 @@ func registerMotorways(api huma.API, s *server, op huma.Operation) {
 		}
 		limit := in.Limit
 		if limit == 0 {
-			limit = 200
+			limit = roads.CatalogueDefaultLimit
 		}
 		a, err := s.features.Motorways(ctx, principalFrom(ctx).Key, roads.CatalogueQuery{State: in.State, Road: in.road, Limit: limit, WithExits: in.WithExits})
 		if err != nil {

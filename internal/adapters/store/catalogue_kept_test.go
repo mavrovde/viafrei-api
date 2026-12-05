@@ -194,3 +194,82 @@ func TestNoKeptCatalogueWithoutTheKeeper(t *testing.T) {
 		t.Fatal("provenance")
 	}
 }
+
+// #402: a Land's alerts from the kept read are those still in force at the
+// question, not at the read: an alert that ended since is not answered.
+func TestKeptServiceAlertsAnswerOnlyThoseStillInForce(t *testing.T) {
+	clock := time.Date(2026, 12, 5, 10, 0, 0, 0, time.UTC)
+	s := keptStore(clock)
+	soon := clock.Add(time.Minute)
+	read := func(context.Context, time.Time) ([]transit.StateAlertRow, error) {
+		return []transit.StateAlertRow{{ID: "a", Until: &soon, Lands: []string{"09"}}, {ID: "c", Lands: []string{"09"}}}, nil
+	}
+	ctx := access.WithAudience(context.Background(), access.AudienceOwn)
+	fams := []string{"a"}
+	s.keptStateAlerts(ctx, fams, read)
+	s.alertsKept.step(ctx, 10*time.Second)
+	rows, at, err := s.StateAlerts(ctx, "09", fams, soon)
+	if err != nil || !at.Equal(clock) || len(rows) != 1 || rows[0].ID != "c" {
+		t.Fatalf("at %v: %+v (read at %v, %v)", soon, rows, at, err)
+	}
+}
+
+// keptNewReads registers one key in each of the kept reads #402 added.
+func keptNewReads(s *Store, ctx context.Context) {
+	s.keptStateAlerts(ctx, []string{"a"}, func(context.Context, time.Time) ([]transit.StateAlertRow, error) { return nil, nil })
+	s.keptProvenance(provenance.WithKept(ctx), []string{"a"}, "de", func(context.Context, []string, string) ([]provenance.Family, error) { return nil, nil })
+	s.keptMotorways(ctx, roads.CatalogueQuery{}, []string{"a"}, func(context.Context, roads.CatalogueQuery, []string, time.Time) ([]roads.Motorway, []string, error) {
+		return nil, nil, nil
+	})
+	s.keptLamps(ctx, []string{"A1"}, roads.Families{}, func(context.Context, []string, roads.Families, time.Time) (map[string]roads.Page, error) {
+		return nil, nil
+	})
+}
+
+// keptNewHeld names the kept reads #402 added that hold no read.
+func keptNewHeld(s *Store, ctx context.Context) []string {
+	var cold []string
+	if _, ok := s.keptStateAlerts(ctx, []string{"a"}, nil); !ok {
+		cold = append(cold, "state_alerts")
+	}
+	if _, ok := s.keptProvenance(provenance.WithKept(ctx), []string{"a"}, "de", nil); !ok {
+		cold = append(cold, "provenance")
+	}
+	if _, ok := s.keptMotorways(ctx, roads.CatalogueQuery{}, []string{"a"}, nil); !ok {
+		cold = append(cold, "motorways")
+	}
+	if _, ok := s.keptLamps(ctx, []string{"A1"}, roads.Families{}, nil); !ok {
+		cold = append(cold, "road_lamps")
+	}
+	return cold
+}
+
+// #402: the start lap warms every kept read it added, and the keeper keeps
+// each of them.
+func TestTheStartLapWarmsAndTheKeeperKeepsTheNewKeptReads(t *testing.T) {
+	ctx := access.WithAudience(context.Background(), access.AudienceOwn)
+	warmed := keptStore(time.Date(2026, 12, 5, 10, 0, 0, 0, time.UTC))
+	keptNewReads(warmed, ctx)
+	if cold := warmed.WarmKept(ctx); len(cold) != 0 {
+		t.Fatalf("cold after the lap: %v", cold)
+	}
+	if cold := keptNewHeld(warmed, ctx); len(cold) != 0 {
+		t.Fatalf("not warmed by the lap: %v", cold)
+	}
+	kept := keptStore(time.Date(2026, 12, 5, 10, 0, 0, 0, time.UTC))
+	keptNewReads(kept, ctx)
+	kctx, cancel := context.WithCancel(ctx)
+	done := make(chan struct{})
+	go func() { kept.Keep(kctx, 5*time.Millisecond); close(done) }()
+	deadline := time.Now().Add(5 * time.Second)
+	cold := keptNewHeld(kept, ctx)
+	for len(cold) > 0 && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+		cold = keptNewHeld(kept, ctx)
+	}
+	cancel()
+	<-done
+	if len(cold) != 0 {
+		t.Fatalf("not kept by the keeper: %v", cold)
+	}
+}

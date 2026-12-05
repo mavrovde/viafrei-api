@@ -16,9 +16,17 @@ import (
 func TestTheKeptSettingsAreTheConfigured(t *testing.T) {
 	c := config.Defaults()
 	k := wire.KeptSettings(c)
-	if k != (wire.Kept{RefreshAt: c.DB.KeptRefreshAt, StaleFor: c.DB.KeptStaleFor, Idle: c.DB.KeptIdle, Timeout: c.DB.KeptTimeout, Tick: c.DB.KeptTick}) {
+	if k != (wire.Kept{RefreshAt: c.DB.KeptRefreshAt, StaleFor: c.DB.KeptStaleFor, Idle: c.DB.KeptIdle, Timeout: c.DB.KeptTimeout, Tick: c.DB.KeptTick, ReadsAtOnce: c.DB.KeptReadsAtOnce}) || k.ReadsAtOnce != 2 {
 		t.Fatalf("kept settings %+v", k)
 	}
+	// #402: the keepers' slots leave the requests one connection at least.
+	for _, c2 := range []struct{ asked, pool, want int }{{2, 8, 2}, {6, 4, 3}, {2, 2, 1}, {2, 1, 1}} {
+		c.DB.KeptReadsAtOnce, c.DB.PoolMax = c2.asked, c2.pool
+		if got := wire.KeptSettings(c).ReadsAtOnce; got != c2.want {
+			t.Errorf("%d slots asked with a pool of %d: %d, want %d", c2.asked, c2.pool, got, c2.want)
+		}
+	}
+	c = config.Defaults()
 	c.DB.KeptKeyID = "site"
 	w := wire.WarmupSettings(c)
 	if w.KeyID != "site" || w.Deadline != c.DB.KeptWarmDeadline || w.FuelWindow != c.Fuel.PriceFresh || w.AffectedLimit != 10 ||

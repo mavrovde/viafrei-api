@@ -396,11 +396,18 @@ func TestKeptReadsWaitForTheKeepersSharedSlots(t *testing.T) {
 	}
 }
 
-// Every keeper of a store shares one set of keptReadsAtOnce slots.
+// Every keeper of a store shares one set of the configured number of
+// slots (db.kept_reads_at_once); fewer than one runs one.
 func TestTheStoresKeepersShareTheirSlots(t *testing.T) {
 	s := keptStore(time.Date(2026, 12, 5, 10, 0, 0, 0, time.UTC))
-	if s.landKept.kept.set.slots == nil || cap(s.landKept.kept.set.slots) != keptReadsAtOnce ||
+	if s.landKept.kept.set.slots == nil || cap(s.landKept.kept.set.slots) != 2 ||
 		s.provKept.set.slots != s.landKept.kept.set.slots || s.exitsKept.set.slots != s.landKept.kept.set.slots {
 		t.Fatal("the keepers do not share one set of slots")
+	}
+	if three := (&Store{}).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 3); cap(three.motorwaysKept.set.slots) != 3 {
+		t.Fatalf("%d slots, want the 3 configured", cap(three.motorwaysKept.set.slots))
+	}
+	if none := (&Store{}).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 0); cap(none.alertsKept.set.slots) != 1 {
+		t.Fatalf("%d slots for 0 configured, want 1", cap(none.alertsKept.set.slots))
 	}
 }

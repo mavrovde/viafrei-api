@@ -40,7 +40,8 @@ func (s *Service) Motorways(ctx context.Context, key access.Record, q roads.Cata
 	)
 	// The catalogue's families are the same on every Land page: their
 	// provenance may come from a kept read, as its rows do (#402).
-	v, meta, err := listed(provenance.WithKept(ctx), s, key, "roads", "", func(permitted []string) ([]roads.Motorway, []string, error) {
+	pctx := provenance.WithKept(ctx)
+	v, meta, err := listed(pctx, s, key, "roads", "", func(permitted []string) ([]roads.Motorway, []string, error) {
 		// An answer credits what the site's motorway index credits: the
 		// families whose situations its counts state (on any motorway, a
 		// count of none included) and the register of the motorways it
@@ -62,9 +63,9 @@ func (s *Service) Motorways(ctx context.Context, key access.Record, q roads.Cata
 	if err != nil {
 		return MotorwaysAnswer{}, err
 	}
-	// A list or lamps read from a kept read (#402) are as of their read:
-	// the answer is as of the older.
-	meta.At = oldestRead(meta.At, readAt, lampsAt)
+	// A list, lamps or provenance read from a kept read (#402) are as of
+	// their read: the answer is as of the oldest.
+	meta.At = oldestRead(meta.At, readAt, lampsAt, provenance.KeptReadAt(pctx))
 	return MotorwaysAnswer{Motorways: v, Meta: meta}, nil
 }
 

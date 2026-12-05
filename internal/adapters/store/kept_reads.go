@@ -34,15 +34,20 @@ const affectedKeptLimit = 50
 // Land questions (keptLandQueries), the national picture by domain, the
 // affected stations, the exit catalogue's rows (#357), and the motorway
 // catalogue, its lamps, the Länder's service alerts and the provenance of
-// the families those answers read (#402). Each key asked is read again every refreshAt, under
-// timeout, and answered until staleFor; one not asked in idle is dropped
-// (db.kept_*). A no-op with refreshAt 0.
-func (s *Store) WithKeeper(refreshAt, staleFor, idle, timeout time.Duration) *Store {
+// the families those answers read (#402). Each key asked is read again
+// every refreshAt, under timeout, and answered until staleFor; one not
+// asked in idle is dropped (db.kept_*). The keepers together run at most
+// readsAtOnce reads at once, at least one (#402): each read holds one of
+// the storage pool's permits, admitted ahead of every request (a read with
+// no caller is critical), so keepers stepping at the same tick took as many
+// permits as there are keepers, and a page's requests then waited for the
+// rest and were shed. A no-op with refreshAt 0.
+func (s *Store) WithKeeper(refreshAt, staleFor, idle, timeout time.Duration, readsAtOnce int) *Store {
 	if refreshAt <= 0 {
 		return s
 	}
 	set := keptSettings{refreshAt: refreshAt, staleFor: max(staleFor, refreshAt), idle: idle, timeout: timeout,
-		slots: make(chan struct{}, keptReadsAtOnce)}
+		slots: make(chan struct{}, max(readsAtOnce, 1))}
 	s.landKept = &landKeeper{
 		kept:     newKept[landRead]("land_road_conditions", set, s.nowFn, s.log),
 		idle:     idle,
@@ -271,7 +276,7 @@ func (s *Store) keptProvenance(ctx context.Context, families []string, lang stri
 	}
 	aud := access.AudienceOf(ctx)
 	families = slices.Clone(families)
-	r, _, ok := s.provKept.lookup(string(aud)+"|"+lang+"|"+familiesKey(families), func(ctx context.Context) (keptValue[[]provenance.Family], error) {
+	r, at, ok := s.provKept.lookup(string(aud)+"|"+lang+"|"+familiesKey(families), func(ctx context.Context) (keptValue[[]provenance.Family], error) {
 		ctx = access.WithAudience(ctx, aud)
 		now := s.nowFn()
 		fams, err := read(ctx, families, lang)
@@ -280,5 +285,7 @@ func (s *Store) keptProvenance(ctx context.Context, families []string, lang stri
 	if !ok {
 		return nil, false
 	}
+	// The answer carrying this provenance is as of its read, never newer.
+	provenance.NoteKeptRead(ctx, at)
 	return slices.Clone(r.v), true
 }

@@ -15,7 +15,7 @@ import (
 func TestTheExitCatalogueIsAnsweredFromItsKeptRead(t *testing.T) {
 	berlin, _ := time.LoadLocation("Europe/Berlin")
 	clock := time.Date(2026, 12, 4, 10, 0, 0, 0, berlin)
-	s := (&Store{nowFn: func() time.Time { return clock }}).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second)
+	s := (&Store{nowFn: func() time.Time { return clock }}).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2)
 	reads := 0
 	var readFor []access.Audience
 	read := func(ctx context.Context, _ time.Time) ([]catalogue.ExitRow, error) {
@@ -42,7 +42,7 @@ func TestTheExitCatalogueIsAnsweredFromItsKeptRead(t *testing.T) {
 // and names the earliest Until left as its change.
 func TestAKeptExitReadIsCutAtNow(t *testing.T) {
 	clock := time.Date(2026, 12, 4, 23, 59, 0, 0, time.UTC)
-	s := (&Store{nowFn: func() time.Time { return clock }}).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second)
+	s := (&Store{nowFn: func() time.Time { return clock }}).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2)
 	soon, later := clock.Add(time.Minute), clock.Add(time.Hour)
 	read := func(context.Context, time.Time) ([]catalogue.ExitRow, error) {
 		return []catalogue.ExitRow{{Road: "A1", No: "1", Name: "Eins", Until: &soon}, {Road: "A1", No: "2", Name: "Zwei", Until: &later}}, nil

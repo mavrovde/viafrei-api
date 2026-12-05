@@ -116,10 +116,12 @@ func (s *Service) National(ctx context.Context, key access.Record, fuelWindow ti
 	}
 	// The national picture's families are the same on every page: their
 	// provenance may come from a kept read, as its rows do (#402).
-	fams, err := s.provenanceOf(provenance.WithKept(ctx), national.Families(rows), consulted)
+	pctx := provenance.WithKept(ctx)
+	fams, err := s.provenanceOf(pctx, national.Families(rows), consulted)
 	if err != nil {
 		return NationalAnswer{}, err
 	}
+	at = oldestRead(at, provenance.KeptReadAt(pctx))
 	slices.SortStableFunc(rows, func(a, b national.Row) int {
 		return slices.Index(sections, a.Section) - slices.Index(sections, b.Section)
 	})

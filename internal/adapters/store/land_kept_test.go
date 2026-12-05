@@ -139,7 +139,7 @@ func TestALandKeyIsTheLandAndTheSortedFamilies(t *testing.T) {
 }
 
 func TestTheQuestionsOfOneLandShareOneKeptRead(t *testing.T) {
-	s := (&Store{nowFn: time.Now}).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second)
+	s := (&Store{nowFn: time.Now}).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2)
 	fams := roads.Families{Roads: []string{"a"}}
 	for _, q := range keptLandQueries[:2] {
 		q.State = "09"
@@ -171,7 +171,7 @@ func TestTheQuestionsOfOneLandShareOneKeptRead(t *testing.T) {
 }
 
 func TestWithoutTheLandKeeperNothingIsKept(t *testing.T) {
-	s := (&Store{nowFn: time.Now}).WithKeeper(0, 0, 0, 0)
+	s := (&Store{nowFn: time.Now}).WithKeeper(0, 0, 0, 0, 2)
 	q := keptLandQueries[0]
 	q.State = "09"
 	if _, ok := s.keptLand(t.Context(), q, roads.Families{}); ok || s.landKept != nil {
@@ -184,7 +184,7 @@ func TestWithoutTheLandKeeperNothingIsKept(t *testing.T) {
 }
 
 func TestAKeptReadWithoutTheQuestionIsReadLive(t *testing.T) {
-	s := (&Store{nowFn: time.Now}).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second)
+	s := (&Store{nowFn: time.Now}).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2)
 	fams := roads.Families{Roads: []string{"a"}}
 	q := keptLandQueries[1]
 	q.State = "09"
@@ -215,7 +215,7 @@ func TestAKeptReadWithoutTheQuestionIsReadLive(t *testing.T) {
 // idle, when they may have been dropped; within idle they are not (#365
 // review nit). Plain and ahead questions of one set register apart.
 func TestAFamilySetIsRegisteredAgainAfterIdle(t *testing.T) {
-	s := (&Store{nowFn: time.Now}).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second)
+	s := (&Store{nowFn: time.Now}).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2)
 	fams := roads.Families{Roads: []string{"a"}}
 	t0 := time.Date(2026, 12, 3, 21, 0, 0, 0, time.UTC)
 	pub := access.AudiencePublic

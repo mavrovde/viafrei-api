@@ -111,11 +111,21 @@ func Refreshes(cfg *config.Config, store features.RefreshStore, lookup refresh.L
 // it, the bound of one read, and the keepers' tick.
 type Kept struct {
 	RefreshAt, StaleFor, Idle, Timeout, Tick time.Duration
+	// ReadsAtOnce is how many kept reads the keepers run at once (#402).
+	ReadsAtOnce int
 }
 
 // KeptSettings are the keepers' settings of cfg.
 func KeptSettings(cfg *config.Config) Kept {
-	return Kept{RefreshAt: cfg.DB.KeptRefreshAt, StaleFor: cfg.DB.KeptStaleFor, Idle: cfg.DB.KeptIdle, Timeout: cfg.DB.KeptTimeout, Tick: cfg.DB.KeptTick}
+	return Kept{RefreshAt: cfg.DB.KeptRefreshAt, StaleFor: cfg.DB.KeptStaleFor, Idle: cfg.DB.KeptIdle, Timeout: cfg.DB.KeptTimeout, Tick: cfg.DB.KeptTick,
+		ReadsAtOnce: keptReadsAtOnce(cfg.DB.KeptReadsAtOnce, cfg.DB.PoolMax)}
+}
+
+// keptReadsAtOnce is the keepers' slots (db.kept_reads_at_once), fewer than
+// the pool's connections so a request always finds one the keepers do not
+// hold, and at least one: a pool of one shares its connection.
+func keptReadsAtOnce(asked, poolMax int) int {
+	return max(1, min(asked, poolMax-1))
 }
 
 // WarmupSettings are the start lap's (#365): the site's key, the lap's

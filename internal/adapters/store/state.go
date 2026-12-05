@@ -158,7 +158,10 @@ func (s *Store) StateAlerts(ctx context.Context, land string, families []string,
 }
 
 // alertsInForce are the rows of a kept read still in force at now: a row
-// whose end has passed since the read is never answered.
+// whose end (Until) has passed since the read is never answered. Only Until
+// (active_to) is cut again; whether one of its active periods is still in
+// force, and the rest of the row, is as of the read, at most one kept read
+// old.
 func alertsInForce(rows []transit.StateAlertRow, now time.Time) []transit.StateAlertRow {
 	out := make([]transit.StateAlertRow, 0, len(rows))
 	for _, r := range rows {

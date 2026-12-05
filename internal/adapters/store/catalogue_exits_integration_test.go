@@ -425,7 +425,7 @@ func TestExitCrossingsPairByNameOrNearness(t *testing.T) {
 // question reads live and registers its key for the start lap.
 func TestAKeptExitCatalogueIsTheLiveCatalogueAtItsRead(t *testing.T) {
 	st, cp := private(t, exitsSeed...)
-	kept := st.WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second)
+	kept := st.WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2)
 	live := storeOn(t, cp)
 	fams := []string{"autobahn", "bast_lcl", "vrr_park_ride", "truckpark_static"}
 	for _, aud := range []access.Audience{access.AudiencePublic, access.AudienceOwn} {

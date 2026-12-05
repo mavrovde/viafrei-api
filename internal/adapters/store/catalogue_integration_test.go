@@ -103,7 +103,7 @@ order by j.road_ref, j.junction_id, s.source_ref limit 1`, &state, &family)
 // key for the start lap.
 func TestAKeptMotorwayCatalogueIsTheLiveCatalogueAtItsRead(t *testing.T) {
 	st := seeded(t)
-	kept := seeded(t).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second)
+	kept := seeded(t).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2)
 	fams := roads.Families{Roads: families(t, st, "roads"), Weather: families(t, st, "weather")}
 	q := roads.CatalogueQuery{Limit: roads.CatalogueDefaultLimit, SummaryFresh: 30 * time.Minute}
 	for _, aud := range []access.Audience{access.AudiencePublic, access.AudienceOwn} {
@@ -154,7 +154,7 @@ func TestAKeptMotorwayCatalogueIsTheLiveCatalogueAtItsRead(t *testing.T) {
 	}
 	// A public question is never answered from an own key's kept read.
 	pub := access.WithAudience(bounded(t), access.AudiencePublic)
-	own := kept.WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second)
+	own := kept.WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2)
 	ownCtx := access.WithAudience(bounded(t), access.AudienceOwn)
 	if _, _, _, err := own.Motorways(ownCtx, q, fams.Roads, time.Now()); err != nil {
 		t.Fatal(err)

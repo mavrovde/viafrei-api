@@ -85,7 +85,8 @@ func (s *Service) StateAlerts(ctx context.Context, key access.Record, land strin
 	var readAt time.Time
 	// Every Land's alerts read the same families: their provenance may come
 	// from a kept read, as their rows do (#402).
-	v, meta, err := listed(provenance.WithKept(ctx), s, key, "transit", provenance.DatasetAlerts, func(permitted []string) ([]transit.StateAlert, []string, error) {
+	pctx := provenance.WithKept(ctx)
+	v, meta, err := listed(pctx, s, key, "transit", provenance.DatasetAlerts, func(permitted []string) ([]transit.StateAlert, []string, error) {
 		rows, at, err := s.repos.States.StateAlerts(ctx, land, permitted, s.now())
 		readAt = at
 		v := transit.StateAlertsOf(rows, land)
@@ -97,7 +98,7 @@ func (s *Service) StateAlerts(ctx context.Context, key access.Record, land strin
 		}
 		return v, contributed, err
 	})
-	// Rows read from a kept read (#402) are as of their read.
-	meta.At = oldestRead(meta.At, readAt)
+	// Rows or provenance read from a kept read (#402) are as of their read.
+	meta.At = oldestRead(meta.At, readAt, provenance.KeptReadAt(pctx))
 	return StateAlertsAnswer{Alerts: v, Total: total, Meta: meta}, err
 }

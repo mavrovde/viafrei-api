@@ -140,7 +140,7 @@ values ('delfi_rt_sa:pm-1', 'Gleisarbeiten', '[]', '{U 3}', '{09162,08111}', '{0
 values ('delfi_rt_sa:pm-2', 'Signalstörung', jsonb_build_array(jsonb_build_object('start', now() - interval '1 hour', 'end', now() + interval '1 hour')),
         '{09162}', '{09}', 'stop', 'pm-key-2', 'delfi_rt_sa', now(), now())`)
 	live, cp := private(t, rows...)
-	kept := storeOn(t, cp).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second)
+	kept := storeOn(t, cp).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2)
 	fams := []string{"delfi_rt_sa", "delfi_siri_sx"}
 	ctx := access.WithAudience(bounded(t), access.AudienceOwn)
 	if _, readAt, err := kept.StateAlerts(ctx, "09", fams, time.Now()); err != nil || !readAt.IsZero() {

@@ -210,10 +210,11 @@ func (s *Service) conditions(ctx context.Context, key access.Record, ahead bool,
 		return Conditions{}, err
 	}
 	acc := roads.AccountOf(p.Messages, warningLevels(p), sights(p, fams, partial, weatherRead, ahead, now))
-	// A kept page (#365) is answered as of its own read, not the request.
+	// A kept page (#365) is answered as of its own read, not the request,
+	// and never newer than its provenance's kept read (#402).
 	at := now
 	if !p.ReadAt.IsZero() {
-		at = p.ReadAt
+		at = oldestRead(p.ReadAt, provenance.KeptReadAt(pctx))
 	}
 	return Conditions{
 		Answer: Answer[roads.Situation]{Items: p.Items, HasMore: p.HasMore, Families: attributed, Partial: partial, At: at,

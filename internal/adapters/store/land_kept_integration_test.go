@@ -30,7 +30,7 @@ import (
 func keptLandStore(t *testing.T, buf *bytes.Buffer) *store.Store {
 	t.Helper()
 	return seeded(t).WithLogger(slog.New(slog.NewTextHandler(buf, &slog.HandlerOptions{Level: slog.LevelDebug}))).
-		WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second)
+		WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2)
 }
 
 // Every kept Land question answers what the same question read live at the
@@ -123,7 +123,7 @@ func TestEveryStatementFaultLeavesTheLandCold(t *testing.T) {
 	fst, f := faulty(t)
 	every := families(t, fst, "roads")
 	failEnds(t, fst, f, "WarmLands", func(ctx context.Context, s *store.Store) error {
-		cold := s.WithKeeper(time.Minute, 5*time.Minute, time.Hour, testBound).WarmLands(ctx, []roads.Families{{Roads: every}})
+		cold := s.WithKeeper(time.Minute, 5*time.Minute, time.Hour, testBound, 2).WarmLands(ctx, []roads.Families{{Roads: every}})
 		if len(cold) > 0 {
 			return fmt.Errorf("%d Länder cold", len(cold))
 		}
@@ -218,7 +218,7 @@ func TestKeptNationalAndAffectedAreTheLiveReadsAtTheirRead(t *testing.T) {
 	var buf bytes.Buffer
 	st, cp := private(t, manyAffected...)
 	kept := st.WithLogger(slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))).
-		WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second)
+		WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2)
 	live := storeOn(t, cp)
 	transitFams := append(families(t, kept, "transit"), families(t, kept, "accessibility")...)
 	rows, stations := 0, 0
@@ -513,7 +513,7 @@ func keptListedFor(t *testing.T, aud access.Audience) int {
 	every := families(t, st, "roads")
 	plantRule(t, cp, -3, "^("+strings.Join(every, "|")+")$", "own", "open")
 	var buf bytes.Buffer
-	kept := st.WithLogger(slog.New(slog.NewTextHandler(&buf, nil))).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second)
+	kept := st.WithLogger(slog.New(slog.NewTextHandler(&buf, nil))).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2)
 	f := roads.Families{Roads: every}
 	ctx := func(t *testing.T) context.Context { return access.WithAudience(bounded(t), aud) }
 	first := store.KeptLandQueries[0]

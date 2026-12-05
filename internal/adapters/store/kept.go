@@ -18,19 +18,12 @@ import (
 //   - timeout: the bound of one background read, the keeper's own, not a
 //     request's.
 //   - slots: the reads every keeper may run at once, shared by the keepers
-//     of a store (keptReadsAtOnce); nil runs any number.
+//     of a store (WithKeeper's readsAtOnce, db.kept_reads_at_once); nil
+//     runs any number.
 type keptSettings struct {
 	refreshAt, staleFor, idle, timeout time.Duration
 	slots                              chan struct{}
 }
-
-// keptReadsAtOnce is how many kept reads a store's keepers run at once, all
-// keepers together (#402): each read holds one of the storage pool's
-// permits, admitted ahead of every request (a read with no caller is
-// critical), so the keepers stepping at the same tick took as many permits
-// as there are keepers, and a page's requests then waited for the rest and
-// were shed. Two leave the pool's others to the requests.
-const keptReadsAtOnce = 2
 
 // acquire waits for one of the keepers' read slots, until ctx ends.
 func (s keptSettings) acquire(ctx context.Context) error {
@@ -155,7 +148,7 @@ func (k *kept[V]) refresh(ctx context.Context, key string) {
 	e.flight = done
 	read := e.read
 	k.mu.Unlock()
-	// The read waits for a slot of the keepers' own (keptReadsAtOnce), in
+	// The read waits for a slot of the keepers' own (db.kept_reads_at_once), in
 	// flight meanwhile, so the step and the start lap never read it twice.
 	if err := k.set.acquire(ctx); err != nil {
 		k.mu.Lock()

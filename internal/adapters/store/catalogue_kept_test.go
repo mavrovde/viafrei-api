@@ -13,7 +13,7 @@ import (
 
 // keptStore is a store with its keepers and a fixed clock.
 func keptStore(clock time.Time) *Store {
-	return (&Store{nowFn: func() time.Time { return clock }}).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second)
+	return (&Store{nowFn: func() time.Time { return clock }}).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2)
 }
 
 // #402: the motorway catalogue every Land page reads is answered from one
@@ -41,6 +41,9 @@ func TestTheMotorwayCatalogueIsAnsweredFromItsKeptRead(t *testing.T) {
 	}
 	if _, ok := s.keptMotorways(context.Background(), q, []string{"a", "b"}, read); ok {
 		t.Fatal("an own key's kept catalogue answered a public question")
+	}
+	if _, ok := s.keptMotorways(ctx, q, []string{"a"}, read); ok {
+		t.Fatal("families {a} were answered from the kept read of {a,b}")
 	}
 	for _, other := range []roads.CatalogueQuery{{Limit: 100, SummaryFresh: q.SummaryFresh}, {State: "09", Limit: 200, SummaryFresh: q.SummaryFresh},
 		{Limit: 200, WithExits: true, SummaryFresh: q.SummaryFresh}, {Limit: 200}} {
@@ -121,6 +124,9 @@ func TestTheServiceAlertsAreAnsweredFromTheirKeptRead(t *testing.T) {
 	if _, ok := s.keptStateAlerts(context.Background(), []string{"a", "b"}, read); ok {
 		t.Fatal("an own key's kept alerts answered a public question")
 	}
+	if _, ok := s.keptStateAlerts(ctx, []string{"a"}, read); ok {
+		t.Fatal("families {a} were answered from the kept read of {a,b}")
+	}
 	if got := alertsInForce(r.v, soon); len(got) != 2 || got[0].ID != "b" || got[1].ID != "c" {
 		t.Fatalf("in force at %v: %+v", soon, got)
 	}
@@ -163,6 +169,13 @@ func TestAMarkedProvenanceReadIsAnsweredFromItsKeptRead(t *testing.T) {
 	got, ok := s.keptProvenance(marked, []string{"a", "b"}, "de", read)
 	if !ok || reads != 1 || len(got) != 1 {
 		t.Fatalf("kept: %+v %t, reads %d", got, ok, reads)
+	}
+	// The answer carrying it is as of its read, never newer.
+	if at := provenance.KeptReadAt(marked); !at.Equal(clock) {
+		t.Fatalf("the kept read's instant noted %v, want %v", at, clock)
+	}
+	if _, ok := s.keptProvenance(marked, []string{"a"}, "de", read); ok {
+		t.Fatal("families {a} were answered from the kept read of {a,b}")
 	}
 	got[0].Labels = true
 	if again, _ := s.keptProvenance(marked, []string{"a", "b"}, "de", read); again[0].Labels {

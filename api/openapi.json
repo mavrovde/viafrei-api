@@ -4781,6 +4781,46 @@
         ],
         "type": "object"
       },
+      "MapRailStationsEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/RailStations"
+          },
+          "links": {
+            "$ref": "#/components/schemas/Links"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/DataMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta",
+          "links"
+        ],
+        "type": "object"
+      },
+      "MapWeatherDistrictsEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/WeatherDistricts"
+          },
+          "links": {
+            "$ref": "#/components/schemas/Links"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/DataMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta",
+          "links"
+        ],
+        "type": "object"
+      },
       "Merged": {
         "additionalProperties": false,
         "properties": {
@@ -11864,6 +11904,102 @@
         ],
         "type": "object"
       },
+      "RailStationFeature": {
+        "additionalProperties": false,
+        "properties": {
+          "geometry": {
+            "$ref": "#/components/schemas/RailStationGeometry"
+          },
+          "properties": {
+            "$ref": "#/components/schemas/RailStationProperties"
+          },
+          "type": {
+            "enum": [
+              "Feature"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "geometry",
+          "properties"
+        ],
+        "type": "object"
+      },
+      "RailStationGeometry": {
+        "additionalProperties": false,
+        "properties": {
+          "coordinates": {
+            "description": "[longitude, latitude] in WGS 84, rounded to six decimals.",
+            "items": {
+              "format": "double",
+              "type": "number"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "type": {
+            "enum": [
+              "Point"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "coordinates"
+        ],
+        "type": "object"
+      },
+      "RailStationProperties": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "The station's name, as DB's station register writes it.",
+            "examples": [
+              "Berlin Hbf"
+            ],
+            "type": "string"
+          },
+          "slug": {
+            "description": "The station's page slug (getStationPage takes it).",
+            "examples": [
+              "berlin-hbf"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "name"
+        ],
+        "type": "object"
+      },
+      "RailStations": {
+        "additionalProperties": false,
+        "properties": {
+          "features": {
+            "description": "One feature a station: by category (1 first), then name, then slug.",
+            "items": {
+              "$ref": "#/components/schemas/RailStationFeature"
+            },
+            "type": "array"
+          },
+          "type": {
+            "enum": [
+              "FeatureCollection"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "features"
+        ],
+        "type": "object"
+      },
       "ReadinessBody": {
         "additionalProperties": false,
         "properties": {
@@ -16426,6 +16562,99 @@
           "late",
           "lateShare",
           "observedAt"
+        ],
+        "type": "object"
+      },
+      "WeatherDistrictFeature": {
+        "additionalProperties": false,
+        "properties": {
+          "geometry": {
+            "description": "Always null: a client draws the Kreis from its own boundaries by id.",
+            "maxProperties": 0,
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "The Kreis's official key (AGS, five digits).",
+            "examples": [
+              "09162"
+            ],
+            "pattern": "^[0-9]{5}$",
+            "type": "string"
+          },
+          "properties": {
+            "$ref": "#/components/schemas/WeatherDistrictProperties"
+          },
+          "type": {
+            "enum": [
+              "Feature"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "geometry",
+          "properties"
+        ],
+        "type": "object"
+      },
+      "WeatherDistrictProperties": {
+        "additionalProperties": false,
+        "properties": {
+          "events": {
+            "description": "The events of its warnings, as the DWD names them (German), in order.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "level": {
+            "description": "The highest level of its warnings in force (DWD: 1 weather warning, 2 markedly, 3 severe, 4 extreme); a higher level is drawn as 4.",
+            "format": "int64",
+            "maximum": 4,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "level",
+          "events"
+        ],
+        "type": "object"
+      },
+      "WeatherDistricts": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "description": "The frame's instant (UTC); null now.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "features": {
+            "description": "One feature a Kreis with a warning of level 1 or above in force, by key; none at a past hour.",
+            "items": {
+              "$ref": "#/components/schemas/WeatherDistrictFeature"
+            },
+            "type": "array"
+          },
+          "type": {
+            "enum": [
+              "FeatureCollection"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "at",
+          "features"
         ],
         "type": "object"
       },
@@ -22974,6 +23203,711 @@
         ],
         "x-example-request": "/v1/map/layers/motorways",
         "x-required-scope": "roads"
+      }
+    },
+    "/v1/map/layers/rail-stations": {
+      "get": {
+        "description": "The live map's railway station layer, as the platform's map draws it: every open station of DB's station register (StaDa) of category 1 to 3 with a position and a page, as a GeoJSON Point with its page slug and name, in data as a FeatureCollection. The layer changes when the register is reloaded; the ETag follows its version, so a revalidation answers 304 until then. Its credit is in meta.attribution. Needs the scope transit.",
+        "operationId": "getMapRailStations",
+        "parameters": [
+          {
+            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "example": "en",
+            "in": "query",
+            "name": "lang",
+            "schema": {
+              "enum": [
+                "de",
+                "en"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "example": {
+                    "summary": "The live map's railway stations",
+                    "value": {
+                      "data": {
+                        "type": "FeatureCollection",
+                        "features": [
+                          {
+                            "type": "Feature",
+                            "geometry": {
+                              "type": "Point",
+                              "coordinates": [
+                                13.369402,
+                                52.525084
+                              ]
+                            },
+                            "properties": {
+                              "slug": "seed-eflplnoldhfj",
+                              "name": "Berlin Hbf"
+                            }
+                          },
+                          {
+                            "type": "Feature",
+                            "geometry": {
+                              "type": "Point",
+                              "coordinates": [
+                                10.131976,
+                                54.314982
+                              ]
+                            },
+                            "properties": {
+                              "slug": "seed-ijaijceeccig",
+                              "name": "Schömpingbach Hbf"
+                            }
+                          }
+                        ]
+                      },
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "en",
+                        "asOf": null,
+                        "freshness": [
+                          {
+                            "family": "db_stada",
+                            "dataAsOf": null,
+                            "ageS": null,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": null
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "db_stada",
+                            "domain": "transit",
+                            "publisher": "Bahnhofsdaten: Deutsche Bahn AG, DB API Marketplace, CC BY 4.0, bearbeitet",
+                            "text": "Bahnhofsdaten: Deutsche Bahn AG, DB API Marketplace, CC BY 4.0, bearbeitet",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://developers.deutschebahn.com",
+                            "sourceUrl": "https://developers.deutschebahn.com"
+                          }
+                        ],
+                        "notes": {
+                          "condition": [],
+                          "purpose": []
+                        },
+                        "notesByFamily": {},
+                        "warnings": []
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/map/layers/rail-stations"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/MapRailStationsEnvelope"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Age": {
+                "$ref": "#/components/headers/Age"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: If-None-Match names the answer's current ETag. Counts against the quota like any answer.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No key, or a key that is invalid, expired or revoked.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The key's plan lacks the operation's scope (scope-denied), or no source family that could answer is permitted to it (source-not-permitted, or terms-not-accepted when only the acceptance of terms is missing).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The operation is switched off on this instance (feature-disabled).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Refused by the key's rate (rate-limited), its quota (quota-exceeded) or the admission under load (overloaded; 503 when admission.shed_status says so).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "description": "Whole seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Storage did not answer in time (deadline-exhausted) or is unavailable (upstream-unavailable), or the admission refused the request under load (overloaded, when admission.shed_status is 503); retryable, with Retry-After. While storage cannot answer, a stored answer of the same request read no longer than the stale allowance of its domain (cache.stale_if_error) ago is sent instead, as a 200 with the served_stale warning and its Age.",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerKey": []
+          },
+          {
+            "headerKey": []
+          }
+        ],
+        "summary": "The live map's railway stations",
+        "tags": [
+          "transit"
+        ],
+        "x-attribution": "The stations are DB InfraGO's station register (StaDa, CC BY 4.0), the source family the key is entitled to; the answer is refused when the key may not read it. Every answer lists each source family that contributed in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "curl",
+            "source": "curl -sS \"https://api.viafrei.de/v1/map/layers/rail-stations\" \\\n  -H \"Authorization: Bearer $VIAFREI_API_KEY\""
+          }
+        ],
+        "x-example-request": "/v1/map/layers/rail-stations",
+        "x-required-scope": "transit"
+      }
+    },
+    "/v1/map/layers/weather-districts": {
+      "get": {
+        "description": "The live map's weather layer, as the platform's map colours its Kreise: every Kreis (by its official key, the feature's id) with a DWD warning of level 1 or above in force, from its Gemeinde and district cells, with the highest level (at most 4) and the events, in data as a FeatureCollection whose geometries are null (a client draws each Kreis from its own boundaries). The platform's map does not replay warnings: at hour, a past full hour of the current Berlin day as listMotorwayStates offers it, the layer is empty and credits no source. The answer changes when a warning starts or ends, and its validator with the data. The credits are in meta.attribution. Needs the scope weather.",
+        "operationId": "getMapWeatherDistricts",
+        "parameters": [
+          {
+            "description": "A past full hour of the current Berlin day (0 to 23), one of listMotorwayStates' data.hours; omit for now. An hour still to come, the current one before it has begun, and the hour the clocks skip in spring answer 404.",
+            "explode": false,
+            "in": "query",
+            "name": "hour",
+            "schema": {
+              "description": "A past full hour of the current Berlin day (0 to 23), one of listMotorwayStates' data.hours; omit for now. An hour still to come, the current one before it has begun, and the hour the clocks skip in spring answer 404.",
+              "format": "int64",
+              "maximum": 23,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "example": "en",
+            "in": "query",
+            "name": "lang",
+            "schema": {
+              "enum": [
+                "de",
+                "en"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "example": {
+                    "summary": "The live map's weather warnings by Kreis",
+                    "value": {
+                      "data": {
+                        "type": "FeatureCollection",
+                        "at": null,
+                        "features": [
+                          {
+                            "type": "Feature",
+                            "id": "03002",
+                            "geometry": null,
+                            "properties": {
+                              "level": 4,
+                              "events": [
+                                "UV-INDEX"
+                              ]
+                            }
+                          },
+                          {
+                            "type": "Feature",
+                            "id": "04002",
+                            "geometry": null,
+                            "properties": {
+                              "level": 2,
+                              "events": [
+                                "HITZE"
+                              ]
+                            }
+                          },
+                          {
+                            "type": "Feature",
+                            "id": "05001",
+                            "geometry": null,
+                            "properties": {
+                              "level": 4,
+                              "events": [
+                                "GLÄTTE"
+                              ]
+                            }
+                          },
+                          {
+                            "type": "Feature",
+                            "id": "05002",
+                            "geometry": null,
+                            "properties": {
+                              "level": 2,
+                              "events": [
+                                "UV-INDEX"
+                              ]
+                            }
+                          },
+                          {
+                            "type": "Feature",
+                            "id": "06001",
+                            "geometry": null,
+                            "properties": {
+                              "level": 2,
+                              "events": [
+                                "STURMBÖEN"
+                              ]
+                            }
+                          },
+                          {
+                            "type": "Feature",
+                            "id": "07002",
+                            "geometry": null,
+                            "properties": {
+                              "level": 2,
+                              "events": [
+                                "GEWITTER"
+                              ]
+                            }
+                          },
+                          {
+                            "type": "Feature",
+                            "id": "08001",
+                            "geometry": null,
+                            "properties": {
+                              "level": 2,
+                              "events": [
+                                "HITZE"
+                              ]
+                            }
+                          },
+                          {
+                            "type": "Feature",
+                            "id": "10002",
+                            "geometry": null,
+                            "properties": {
+                              "level": 3,
+                              "events": [
+                                "NEBEL"
+                              ]
+                            }
+                          },
+                          {
+                            "type": "Feature",
+                            "id": "13001",
+                            "geometry": null,
+                            "properties": {
+                              "level": 4,
+                              "events": [
+                                "FROST"
+                              ]
+                            }
+                          },
+                          {
+                            "type": "Feature",
+                            "id": "15002",
+                            "geometry": null,
+                            "properties": {
+                              "level": 2,
+                              "events": [
+                                "STURMBÖEN"
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "en",
+                        "asOf": "2026-03-29T23:57:30Z",
+                        "freshness": [
+                          {
+                            "family": "dwd_alpha",
+                            "dataAsOf": "2026-03-29T23:57:30Z",
+                            "ageS": 150,
+                            "staleAfterS": 900,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                          },
+                          {
+                            "family": "dwd_eta",
+                            "dataAsOf": "2026-03-29T23:57:30Z",
+                            "ageS": 150,
+                            "staleAfterS": 900,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "dwd_alpha",
+                            "domain": "weather",
+                            "publisher": "Sirfeim Datenwerk",
+                            "text": "Synthetic data from family alpha, licence CC BY 4.0.",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://alpha.example/terms/dwd_alpha",
+                            "sourceUrl": "https://alpha.example/terms/dwd_alpha"
+                          },
+                          {
+                            "family": "dwd_eta",
+                            "domain": "weather",
+                            "publisher": "Golmil Datenwerk",
+                            "text": "Synthetic data from family eta, licence dl-de/by-2-0.",
+                            "licence": "dl-de/by-2-0",
+                            "licenceUrl": "https://licences.example/dl-de-by-2-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://eta.example/terms/dwd_eta",
+                            "sourceUrl": "https://eta.example/terms/dwd_eta"
+                          }
+                        ],
+                        "notes": {
+                          "condition": [],
+                          "purpose": []
+                        },
+                        "notesByFamily": {},
+                        "warnings": [
+                          {
+                            "code": "partial",
+                            "detail": "A source family that could answer was withheld under the key's licence terms."
+                          }
+                        ]
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/map/layers/weather-districts"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/MapWeatherDistrictsEnvelope"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Age": {
+                "$ref": "#/components/headers/Age"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: If-None-Match names the answer's current ETag. Counts against the quota like any answer.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No key, or a key that is invalid, expired or revoked.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The key's plan lacks the operation's scope (scope-denied), or no source family that could answer is permitted to it (source-not-permitted, or terms-not-accepted when only the acceptance of terms is missing).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The operation is switched off on this instance (feature-disabled), or hour is not a past full hour of the current Berlin day (not-found).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Refused by the key's rate (rate-limited), its quota (quota-exceeded) or the admission under load (overloaded; 503 when admission.shed_status says so).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "description": "Whole seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Storage did not answer in time (deadline-exhausted) or is unavailable (upstream-unavailable), or the admission refused the request under load (overloaded, when admission.shed_status is 503); retryable, with Retry-After. While storage cannot answer, a stored answer of the same request read no longer than the stale allowance of its domain (cache.stale_if_error) ago is sent instead, as a 200 with the served_stale warning and its Age.",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerKey": []
+          },
+          {
+            "headerKey": []
+          }
+        ],
+        "summary": "The live map's weather warnings by Kreis, now",
+        "tags": [
+          "weather"
+        ],
+        "x-attribution": "The warnings are the Deutscher Wetterdienst's (DWD), each family credited when the key may read it and a Kreis holds its warnings. Every answer lists each source family that contributed in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "curl",
+            "source": "curl -sS \"https://api.viafrei.de/v1/map/layers/weather-districts\" \\\n  -H \"Authorization: Bearer $VIAFREI_API_KEY\""
+          }
+        ],
+        "x-example-request": "/v1/map/layers/weather-districts",
+        "x-required-scope": "weather"
       }
     },
     "/v1/map/motorway-states": {
@@ -38301,7 +39235,7 @@
                               "zipcode": null,
                               "city": null,
                               "land": null,
-                              "category": null
+                              "category": 2
                             }
                           },
                           {
@@ -38360,7 +39294,10 @@
                             "sources": [],
                             "facilities": {
                               "flags": [],
-                              "location": null
+                              "location": {
+                                "lat": 54.314982,
+                                "lon": 10.131976
+                              }
                             }
                           }
                         ]

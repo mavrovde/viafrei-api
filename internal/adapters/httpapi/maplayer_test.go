@@ -3,14 +3,18 @@ package httpapi_test
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+	"github.com/mavrovde/viafrei-api/internal/domain/transit"
+	"github.com/mavrovde/viafrei-api/internal/domain/weather"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
 )
 
@@ -22,6 +26,16 @@ func (f *fakeFeatures) MapMotorways(_ context.Context, key access.Record) (featu
 func (f *fakeFeatures) MapMotorwayStates(_ context.Context, key access.Record, hour *int) (features.MapMotorwayStatesAnswer, error) {
 	f.gotKey, f.gotHour = key, hour
 	return f.mapStates, f.err
+}
+
+func (f *fakeFeatures) MapRailStations(_ context.Context, key access.Record) (features.MapRailStationsAnswer, error) {
+	f.gotKey = key
+	return f.mapStations, f.err
+}
+
+func (f *fakeFeatures) MapWeatherDistricts(_ context.Context, key access.Record, hour *int) (features.MapWeatherDistrictsAnswer, error) {
+	f.gotKey, f.gotHour = key, hour
+	return f.mapWeather, f.err
 }
 
 var lclFamily = provenance.Family{
@@ -138,4 +152,89 @@ func TestMotorwayStatesChangeAtTheNextFullHour(t *testing.T) {
 	r.features.mapStates.Hours = append(r.features.mapStates.Hours, roads.FrameHour{Hour: 3, At: time.Date(2026, 3, 29, 1, 0, 0, 0, time.UTC)})
 	r.features.mu.Unlock()
 	answersAnew(t, r, url, etag, "the next full hour")
+}
+
+func TestMapRailStationsIsAFeatureCollectionOfPoints(t *testing.T) {
+	f := everyAnswer()
+	f.mapStations = features.MapRailStationsAnswer{Stations: []transit.MapStation{{Slug: "berlin-hbf", Name: "Berlin Hbf", At: geo.Point{Lat: 52.5250839, Lon: 13.369402}}},
+		Meta: features.Answer[struct{}]{Families: []provenance.Family{lclFamily}, At: fixedNow}}
+	h := featureHandler(t, config.Defaults(), f, nil)
+	w := do(t, h, http.MethodGet, "/v1/map/layers/rail-stations", bearer)
+	body := w.Body.String()
+	if w.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", w.Code, body)
+	}
+	for _, want := range []string{`"data":{"type":"FeatureCollection","features":[{"type":"Feature"`,
+		`"geometry":{"type":"Point","coordinates":[13.369402,52.525084]}`,
+		`"properties":{"slug":"berlin-hbf","name":"Berlin Hbf"}`, `"attribution"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("answer lacks %s: %s", want, body)
+		}
+	}
+	f.mapStations = features.MapRailStationsAnswer{Stations: []transit.MapStation{}}
+	if body = do(t, h, http.MethodGet, "/v1/map/layers/rail-stations", bearer).Body.String(); !strings.Contains(body, `"features":[]`) {
+		t.Errorf("none: %s", body)
+	}
+	assertProblem(t, do(t, featureHandler(t, config.Defaults(), nil, nil), http.MethodGet, "/v1/map/layers/rail-stations", bearer), 404, "feature-disabled")
+	f.err = access.ErrNonePermitted
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/map/layers/rail-stations", bearer), 403, "source-not-permitted")
+}
+
+func mapWeatherAnswer() features.MapWeatherDistrictsAnswer {
+	next := fixedNow.Add(20 * time.Minute)
+	return features.MapWeatherDistrictsAnswer{ChangesAt: &next,
+		Districts: []weather.District{{AGS: "09162", Level: 3, Events: []string{"FROST", "GLÄTTE"}}, {AGS: "11000", Level: 1, Events: []string{}}},
+		Meta:      features.Answer[struct{}]{Families: []provenance.Family{lclFamily}, At: fixedNow}}
+}
+
+func TestMapWeatherDistrictsNowAndAtAnHour(t *testing.T) {
+	f := everyAnswer()
+	f.mapWeather = mapWeatherAnswer()
+	h := featureHandler(t, config.Defaults(), f, nil)
+	w := do(t, h, http.MethodGet, "/v1/map/layers/weather-districts", bearer)
+	body := w.Body.String()
+	if w.Code != http.StatusOK || f.gotHour != nil {
+		t.Fatalf("status %d hour %v: %s", w.Code, f.gotHour, body)
+	}
+	for _, want := range []string{`"data":{"type":"FeatureCollection","at":null,"features":[`,
+		`{"type":"Feature","id":"09162","geometry":null,"properties":{"level":3,"events":["FROST","GLÄTTE"]}}`,
+		`{"type":"Feature","id":"11000","geometry":null,"properties":{"level":1,"events":[]}}`, `"attribution"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("answer lacks %s: %s", want, body)
+		}
+	}
+	at := time.Date(2026, 3, 29, 0, 0, 0, 0, time.FixedZone("CET", 3600))
+	f.mapWeather = features.MapWeatherDistrictsAnswer{At: &at, Districts: []weather.District{}}
+	w = do(t, h, http.MethodGet, "/v1/map/layers/weather-districts?hour=0", bearer)
+	if body = w.Body.String(); w.Code != http.StatusOK || f.gotHour == nil || *f.gotHour != 0 ||
+		!strings.Contains(body, `"data":{"type":"FeatureCollection","at":"2026-03-28T23:00:00Z","features":[]}`) {
+		t.Errorf("hour 0: %d %v %s", w.Code, f.gotHour, body)
+	}
+	for _, bad := range []string{"24", "-1", "x"} {
+		assertProblem(t, do(t, h, http.MethodGet, "/v1/map/layers/weather-districts?hour="+bad, bearer), 400, "invalid-parameter")
+	}
+	f.err = roads.ErrNoSuchHour
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/map/layers/weather-districts?hour=5", bearer), 404, "not-found")
+	f.err = access.ErrNonePermitted
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/map/layers/weather-districts", bearer), 403, "source-not-permitted")
+	assertProblem(t, do(t, featureHandler(t, config.Defaults(), nil, nil), http.MethodGet, "/v1/map/layers/weather-districts", bearer), 404, "feature-disabled")
+}
+
+// The weather layer changes with the clock when a warning starts or ends: a
+// stored answer is not replayed past it, and a revalidation after it with
+// the same data versions but another layer answers anew.
+func TestMapWeatherDistrictsChangeWhenAWarningEnds(t *testing.T) {
+	r := newCacheRig(t, config.Defaults(), "v1")
+	r.versions.change(func(v *fakeVersions) { v.vs["src-lcl"] = "l1" })
+	r.features.mapWeather = mapWeatherAnswer()
+	url := "/v1/map/layers/weather-districts"
+	etag := revalidates(t, r, url)
+	r.clock.add(21 * time.Minute)
+	r.features.mu.Lock()
+	// The severe warning ended; a weather warning stays in the Kreis.
+	r.features.mapWeather.Districts = slices.Clone(r.features.mapWeather.Districts)
+	r.features.mapWeather.Districts[0].Level = 1
+	r.features.mapWeather.ChangesAt = nil
+	r.features.mu.Unlock()
+	answersAnew(t, r, url, etag, "a warning's end")
 }

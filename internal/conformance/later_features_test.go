@@ -177,6 +177,14 @@ func (laterFeatures) MapMotorwayStates(context.Context, access.Record, *int) (fe
 	return features.MapMotorwayStatesAnswer{}, nil
 }
 
+func (laterFeatures) MapRailStations(context.Context, access.Record) (features.MapRailStationsAnswer, error) {
+	return features.MapRailStationsAnswer{}, nil
+}
+
+func (laterFeatures) MapWeatherDistricts(context.Context, access.Record, *int) (features.MapWeatherDistrictsAnswer, error) {
+	return features.MapWeatherDistrictsAnswer{}, nil
+}
+
 func (laterFeatures) SpeedAlong(context.Context, access.Record, roads.SpeedAlongQuery) (features.SpeedAlongAnswer, error) {
 	return features.SpeedAlongAnswer{}, nil
 }

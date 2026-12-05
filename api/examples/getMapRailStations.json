@@ -1,0 +1,89 @@
+{
+  "title": "The live map's railway stations",
+  "request": "/v1/map/layers/rail-stations",
+  "attribution": "The stations are DB InfraGO's station register (StaDa, CC BY 4.0), the source family the key is entitled to; the answer is refused when the key may not read it. Every answer lists each source family that contributed in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+  "key": {
+    "useClass": "commercial",
+    "scopes": [
+      "transit"
+    ],
+    "sources": [
+      "db_stada"
+    ]
+  },
+  "status": 200,
+  "response": {
+    "data": {
+      "type": "FeatureCollection",
+      "features": [
+        {
+          "type": "Feature",
+          "geometry": {
+            "type": "Point",
+            "coordinates": [
+              13.369402,
+              52.525084
+            ]
+          },
+          "properties": {
+            "slug": "seed-eflplnoldhfj",
+            "name": "Berlin Hbf"
+          }
+        },
+        {
+          "type": "Feature",
+          "geometry": {
+            "type": "Point",
+            "coordinates": [
+              10.131976,
+              54.314982
+            ]
+          },
+          "properties": {
+            "slug": "seed-ijaijceeccig",
+            "name": "Schömpingbach Hbf"
+          }
+        }
+      ]
+    },
+    "meta": {
+      "requestId": "example-request-0001",
+      "generatedAt": "2026-03-30T00:00:00Z",
+      "language": "en",
+      "asOf": null,
+      "freshness": [
+        {
+          "family": "db_stada",
+          "dataAsOf": null,
+          "ageS": null,
+          "staleAfterS": 9007199254740991,
+          "stale": false,
+          "lastCheckedAt": null
+        }
+      ],
+      "attribution": [
+        {
+          "family": "db_stada",
+          "domain": "transit",
+          "publisher": "Bahnhofsdaten: Deutsche Bahn AG, DB API Marketplace, CC BY 4.0, bearbeitet",
+          "text": "Bahnhofsdaten: Deutsche Bahn AG, DB API Marketplace, CC BY 4.0, bearbeitet",
+          "licence": "CC BY 4.0",
+          "licenceUrl": "https://licences.example/cc-by-4-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://developers.deutschebahn.com",
+          "sourceUrl": "https://developers.deutschebahn.com"
+        }
+      ],
+      "notes": {
+        "condition": [],
+        "purpose": []
+      },
+      "notesByFamily": {},
+      "warnings": []
+    },
+    "links": {
+      "self": "https://api.viafrei.de/v1/map/layers/rail-stations"
+    }
+  }
+}

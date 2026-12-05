@@ -385,6 +385,8 @@ func open(t *testing.T) *rig {
 		states = fmt.Sprintf("select v from (values (''), ('?hour=%d')) t(v)", hs[len(hs)-1].Hour)
 	}
 	list("motorway-states", states, "/v1/map/motorway-states", "")
+	list("map-stations", "select ''", "/v1/map/layers/rail-stations", "")
+	list("map-weather", states, "/v1/map/layers/weather-districts", "")
 	list("watch", "select replace(road_ref, ' ', '') from contract.road where road_ref like 'A%' order by 1 limit 40",
 		"/v1/watch?kind=road&target=", "&hours=3")
 	// A situation is answered only from a family the key may read: the
@@ -675,6 +677,10 @@ func (r *rig) targetsOf(op string) []string {
 		return r.targets["map-motorways"]
 	case "listMotorwayStates":
 		return r.targets["motorway-states"]
+	case "getMapRailStations":
+		return r.targets["map-stations"]
+	case "getMapWeatherDistricts":
+		return r.targets["map-weather"]
 	case "listSources":
 		return r.targets["sources"]
 	case "getWatch":

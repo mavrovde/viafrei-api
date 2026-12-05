@@ -59,6 +59,8 @@ listMotorwaySpeedCameras	along
 listMotorwayCarParks	along
 getMapMotorways	near
 listMotorwayStates	composed
+getMapRailStations	near
+getMapWeatherDistricts	near
 listMotorwayCharging	composed
 listMotorwayCrossings	composed
 getStateFacts	lookup

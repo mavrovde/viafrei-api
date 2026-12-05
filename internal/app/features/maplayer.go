@@ -7,6 +7,8 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+	"github.com/mavrovde/viafrei-api/internal/domain/transit"
+	"github.com/mavrovde/viafrei-api/internal/domain/weather"
 )
 
 // MapLayers is the port of the live map's reads.
@@ -23,6 +25,14 @@ type MapLayers interface {
 	// an hour before it (a road without one counts nothing); nil when no
 	// road was swept then.
 	MotorwayFrame(ctx context.Context, refs []string, at time.Time) (map[string]roads.SituationCounts, error)
+	// MapRailStations returns the open stations of families of category 1
+	// to transit.MapStationCategoryMax with a position and a page, by
+	// category, then name, then slug.
+	MapRailStations(ctx context.Context, families []string) ([]transit.MapStation, error)
+	// MapWeatherDistricts returns the Kreise with a warning of families of
+	// level 1 or above in force at now, by key, their levels as read, and
+	// when they next change with the clock alone (nil for never).
+	MapWeatherDistricts(ctx context.Context, families []string, now time.Time) ([]weather.District, *time.Time, error)
 }
 
 // mapLineFamilies are the families the live map's lines may name: the
@@ -159,6 +169,102 @@ func (s *Service) MapMotorwayStates(ctx context.Context, key access.Record, hour
 	})
 	if err != nil {
 		return MapMotorwayStatesAnswer{}, err
+	}
+	out.Meta = meta
+	return out, nil
+}
+
+// mapStationFamilies are the families the live map's railway stations may
+// name: DB's station register.
+func mapStationFamilies(reg []access.Terms) []string {
+	var out []string
+	for _, t := range reg {
+		if t.Family == transit.MapStationFamily {
+			out = append(out, t.Family)
+		}
+	}
+	return out
+}
+
+// MapRailStationsAnswer is the live map's railway stations.
+type MapRailStationsAnswer struct {
+	Stations []transit.MapStation
+	Meta     Answer[struct{}]
+}
+
+// MapRailStations answers the live map's railway station layer for key, as
+// the platform's map draws it: every open station of DB's register of
+// category 1 to transit.MapStationCategoryMax with a position and a page.
+// A key that may not read the register is refused
+// (access.ErrNonePermitted).
+func (s *Service) MapRailStations(ctx context.Context, key access.Record) (MapRailStationsAnswer, error) {
+	v, meta, err := listedFrom(ctx, s, key, mapStationFamilies, "", true, func(permitted []string) ([]transit.MapStation, []string, error) {
+		st, err := s.repos.MapLayers.MapRailStations(ctx, permitted)
+		if err != nil || len(st) == 0 {
+			return []transit.MapStation{}, nil, err
+		}
+		return st, []string{transit.MapStationFamily}, nil
+	})
+	if err != nil {
+		return MapRailStationsAnswer{}, err
+	}
+	return MapRailStationsAnswer{Stations: v, Meta: meta}, nil
+}
+
+// MapWeatherDistrictsAnswer is the live map's weather layer now or at a
+// past hour of today.
+type MapWeatherDistrictsAnswer struct {
+	// At is the frame's instant; nil now.
+	At *time.Time
+	// Districts are the Kreise with a warning in force, by key; none at a
+	// past hour.
+	Districts []weather.District
+	// ChangesAt is when the answer next changes with the clock alone: a
+	// warning starting or ending (nil for none) and, at a past hour, the
+	// next full hour, when the hours on offer change.
+	ChangesAt *time.Time
+	Meta      Answer[struct{}]
+}
+
+// MapWeatherDistricts answers the live map's weather layer for key, as the
+// platform's map colours its Kreise: now, every Kreis with a warning of
+// level 1 or above in force, its highest level (at most
+// weather.DistrictLevelMax) and its events, credited to the families whose
+// warnings it holds. The platform's map does not replay warnings: at hour,
+// a past full hour of the Berlin day (roads.FrameHourOf, else
+// roads.ErrNoSuchHour), the layer is empty and credits nothing.
+func (s *Service) MapWeatherDistricts(ctx context.Context, key access.Record, hour *int) (MapWeatherDistrictsAnswer, error) {
+	now := s.now()
+	out := MapWeatherDistrictsAnswer{Districts: []weather.District{}}
+	if hour != nil {
+		f, err := roads.FrameHourOf(now, *hour)
+		if err != nil {
+			return MapWeatherDistrictsAnswer{}, err
+		}
+		next := now.Truncate(time.Hour).Add(time.Hour)
+		out.At, out.ChangesAt = &f.At, &next
+	}
+	_, meta, err := listedOwn(ctx, s, key, "weather", func(permitted []string) (struct{}, []string, error) {
+		if out.At != nil {
+			return struct{}{}, nil, nil
+		}
+		v, next, err := s.repos.MapLayers.MapWeatherDistricts(ctx, permitted, now)
+		if err != nil {
+			return struct{}{}, nil, err
+		}
+		var contributed []string
+		for i, d := range v {
+			v[i].Level = weather.DistrictLevelOf(d.Level)
+			contributed = append(contributed, d.Families...)
+		}
+		if len(v) > 0 {
+			out.Districts = v
+		}
+		out.ChangesAt = next
+		return struct{}{}, contributed, nil
+	})
+	if err != nil {
+		return MapWeatherDistrictsAnswer{}, err
 	}
 	out.Meta = meta
 	return out, nil

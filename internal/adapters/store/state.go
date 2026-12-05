@@ -24,12 +24,24 @@ select w.event, max(w.level::int)::int, count(distinct w.identifier)::int, count
 group by w.event
 order by 2 desc, 1`, "text[]", "timestamptz", "text")
 
-// stateWarningsOf are the warnings stateWarnings counts, aliased w.
-const stateWarningsOf = `from weather_warnings w
+// stateWarningsOf are the warnings stateWarnings counts, aliased w: those
+// of warningsInForceOf in the Land $3.
+const stateWarningsOf = warningsInForceOf + `
+  and substring(w.warncell_id from 2 for 2) = (select $3::text)`
+
+// warningsInForceOf are the warnings of the families ($1) in force at $2
+// that a Land page or the live map counts, aliased w: open, begun and not
+// ended, with an area, of a Gemeinde or a coast or district cell (ids 8…
+// and 7…, whose digits 2 to 6 are the Kreis's key), at level 1 or above.
+const warningsInForceOf = warningsOpenOf + `
+  and w.valid_from <= (select $2::timestamptz)`
+
+// warningsOpenOf are the warnings of warningsInForceOf, begun or not.
+const warningsOpenOf = `from weather_warnings w
 where w.closed_at is null and w.deleted_at is null and w.valid_from is not null and w.area is not null
   and w.source_feed = any((select $1::text[])::text[])
-  and (w.valid_to is null or w.valid_to > (select $2::timestamptz)) and w.valid_from <= (select $2::timestamptz)
-  and left(w.warncell_id, 1) in ('7', '8') and substring(w.warncell_id from 2 for 2) = (select $3::text)
+  and (w.valid_to is null or w.valid_to > (select $2::timestamptz))
+  and left(w.warncell_id, 1) in ('7', '8')
   and w.level::int >= 1`
 
 // stateEventsEnglish are the DWD's own English names of the events

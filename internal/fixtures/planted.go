@@ -23,6 +23,7 @@ func Planted(out io.Writer, profile string, seed uint64, contractVersion string)
 	g.plantRoads()
 	g.plantWeather()
 	g.w.end()
+	g.w.write(mapStationRows)
 	if _, err := g.w.close(); err != nil {
 		return fmt.Errorf("fixtures: write: %w", err)
 	}
@@ -148,6 +149,7 @@ func ExamplePlants(out io.Writer, profile string, seed uint64, contractVersion s
 	g.w.write(crossingRows)
 	g.w.write(mapLineRows(at))
 	g.w.write(motorwayPageRows)
+	g.w.write(mapStationRows)
 	// The generated statements leave their review day to the column's
 	// default, the day the fixture is loaded, so a recorded driving-rules
 	// example would drift with the calendar. The examples state the topics'
@@ -202,6 +204,16 @@ func mapLineRows(at time.Time) string {
 		"  (" + swept + ", " + str(MapLineRoad) + ", 'warning', 'ex-m1', '" + MapLineRoad + " | Stau', 'Nord -> Süd', 'QUEUING_TRAFFIC', 600, " + pt("12.350000", "51.320000") + ", 'autobahn'),\n" +
 		"  (" + swept + ", " + str(MapLineRoad) + ", 'roadworks', 'ex-m2', '" + MapLineRoad + " | Baustelle', 'Nord -> Süd', null, null, " + pt("12.380000", "51.325000") + ", 'autobahn');\n"
 }
+
+// mapStationRows rank and place the register's stations, which the
+// generated set leaves unranked and unplaced, so the live map draws them
+// (planted and in the examples): Berlin Hbf category 1, Schömpingbach Hbf
+// category 2.
+const mapStationRows = `-- The register's stations ranked and placed for the live map (fixtures.mapStationRows).
+update public.db_stations s set category = v.category, geom = st_setsrid(st_makepoint(v.lon, v.lat), 4326)::geography
+from (values ('Berlin Hbf', 1, 13.369402, 52.525084), ('Schömpingbach Hbf', 2, 10.131976, 54.314982)) v(name, category, lon, lat)
+where s.name = v.name and s.source_id = 'db_stada';
+`
 
 // RoadWeatherRoad is the motorway the examples' road weather lies along.
 const RoadWeatherRoad = "A101"

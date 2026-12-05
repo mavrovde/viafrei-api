@@ -10,6 +10,8 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+	"github.com/mavrovde/viafrei-api/internal/domain/transit"
+	"github.com/mavrovde/viafrei-api/internal/domain/weather"
 )
 
 type mapFake struct {
@@ -22,6 +24,24 @@ type mapFake struct {
 	gotNow, gotAt          time.Time
 	gotFresh               time.Duration
 	lineCalls, countsCalls int
+	stations               []transit.MapStation
+	districts              []weather.District
+	next                   *time.Time
+	layerErr               error
+	layerCalls             int
+	gotLayerFams           []string
+}
+
+func (m *mapFake) MapRailStations(_ context.Context, fams []string) ([]transit.MapStation, error) {
+	m.layerCalls++
+	m.gotLayerFams = fams
+	return m.stations, m.layerErr
+}
+
+func (m *mapFake) MapWeatherDistricts(_ context.Context, fams []string, at time.Time) ([]weather.District, *time.Time, error) {
+	m.layerCalls++
+	m.gotLayerFams, m.gotNow = fams, at
+	return slices.Clone(m.districts), m.next, m.layerErr
 }
 
 func (m *mapFake) MotorwayLines(context.Context) ([]roads.MapLine, error) {
@@ -188,5 +208,83 @@ func TestMapMotorwayStatesFollowTheKeysFamilies(t *testing.T) {
 	m.linesErr, m.regErr = nil, errStore
 	if _, err = s.MapMotorwayStates(ctx, k, nil); !errors.Is(err, errStore) {
 		t.Fatalf("register: %v", err)
+	}
+}
+
+var layerRegister = append(slices.Clone(motorwayRegister),
+	access.Terms{Family: transit.MapStationFamily, Domain: "transit", UseClasses: all, Version: "v1"},
+	access.Terms{Family: "w2", Domain: "weather", UseClasses: all, Version: "v1"})
+
+func TestMapRailStationsAreTheRegistersHubs(t *testing.T) {
+	m, s := newMap(t)
+	m.reg = layerRegister
+	ctx := context.Background()
+	m.stations = []transit.MapStation{{Slug: "berlin-hbf", Name: "Berlin Hbf"}}
+	k := key("commercial", []access.Scope{"transit"}, transit.MapStationFamily, "w1")
+	a, err := s.MapRailStations(ctx, k)
+	if err != nil || len(a.Stations) != 1 || !slices.Equal(m.gotLayerFams, []string{transit.MapStationFamily}) ||
+		!slices.Equal(famNames(a.Meta.Families), []string{transit.MapStationFamily}) {
+		t.Fatalf("%+v %v %v", a, m.gotLayerFams, err)
+	}
+	// None: none credited, an empty list.
+	m.stations = nil
+	if a, err = s.MapRailStations(ctx, k); err != nil || a.Stations == nil || len(a.Stations) != 0 || len(a.Meta.Families) != 0 {
+		t.Fatalf("none: %+v %v", a, err)
+	}
+	m.layerErr = errStore
+	if _, err = s.MapRailStations(ctx, k); !errors.Is(err, errStore) {
+		t.Fatalf("store: %v", err)
+	}
+	m.layerErr, m.layerCalls = nil, 0
+	if _, err = s.MapRailStations(ctx, key("commercial", []access.Scope{"transit"}, "w1")); !errors.Is(err, access.ErrNonePermitted) || m.layerCalls != 0 {
+		t.Fatalf("not permitted: %v after %d reads", err, m.layerCalls)
+	}
+}
+
+func TestMapWeatherDistrictsNowAndAtAnHour(t *testing.T) {
+	m, s := newMap(t)
+	m.reg = layerRegister
+	ctx := context.Background()
+	next := now.Add(time.Hour)
+	m.next = &next
+	m.districts = []weather.District{
+		{AGS: "09162", Level: 5, Events: []string{"HITZE"}, Families: []string{"w1"}},
+		{AGS: "11000", Level: 2, Events: []string{"FROST"}, Families: []string{"w2"}},
+	}
+	k := key("commercial", weatherScope, "w1", "w2", transit.MapStationFamily)
+	a, err := s.MapWeatherDistricts(ctx, k, nil)
+	if err != nil || a.At != nil || len(a.Districts) != 2 || a.Districts[0].Level != weather.DistrictLevelMax || a.Districts[1].Level != 2 ||
+		a.ChangesAt != &next || !m.gotNow.Equal(now) || !slices.Equal(famNames(a.Meta.Families), []string{"w1", "w2"}) {
+		t.Fatalf("%+v %v", a, err)
+	}
+	if slices.Contains(m.gotLayerFams, transit.MapStationFamily) || !slices.Contains(m.gotLayerFams, "w1") {
+		t.Errorf("read %v", m.gotLayerFams)
+	}
+	// None in force: an empty layer, none credited, its next start kept.
+	m.districts = nil
+	if a, err = s.MapWeatherDistricts(ctx, k, nil); err != nil || a.Districts == nil || len(a.Districts) != 0 || len(a.Meta.Families) != 0 || a.ChangesAt != &next {
+		t.Fatalf("none: %+v %v", a, err)
+	}
+	// A past hour: empty and uncredited, unread; it changes at the next full
+	// hour.
+	m.layerCalls = 0
+	hour := 1
+	a, err = s.MapWeatherDistricts(ctx, k, &hour)
+	f, _ := roads.FrameHourOf(now, 1)
+	if err != nil || a.At == nil || !a.At.Equal(f.At) || len(a.Districts) != 0 || a.Districts == nil || len(a.Meta.Families) != 0 || m.layerCalls != 0 ||
+		a.ChangesAt == nil || !a.ChangesAt.Equal(now.Truncate(time.Hour).Add(time.Hour)) {
+		t.Fatalf("past hour: %+v %v after %d reads", a, err, m.layerCalls)
+	}
+	hour = 23
+	if _, err = s.MapWeatherDistricts(ctx, k, &hour); !errors.Is(err, roads.ErrNoSuchHour) {
+		t.Fatalf("an hour to come: %v", err)
+	}
+	m.layerErr = errStore
+	if _, err = s.MapWeatherDistricts(ctx, k, nil); !errors.Is(err, errStore) {
+		t.Fatalf("store: %v", err)
+	}
+	m.layerErr = nil
+	if _, err = s.MapWeatherDistricts(ctx, key("commercial", weatherScope, transit.MapStationFamily), nil); !errors.Is(err, access.ErrNonePermitted) {
+		t.Fatalf("not permitted: %v", err)
 	}
 }

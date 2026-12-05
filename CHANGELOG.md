@@ -9,6 +9,13 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.5.4](https://github.com/mavrovde/viafrei-api/compare/v2.5.3...v2.5.4) (2026-12-05)
+
+
+### Changed
+
+* the motorway catalogue, service alerts and provenance answer from kept reads; keepers share read slots; charging addresses in one read ([#402](https://github.com/mavrovde/viafrei-api/issues/402)) ([#403](https://github.com/mavrovde/viafrei-api/issues/403)) ([2b45a9a](https://github.com/mavrovde/viafrei-api/commit/2b45a9a030b5d0ab90dc7ed4680d3788e70e500d))
+
 ## [2.5.3](https://github.com/mavrovde/viafrei-api/compare/v2.5.2...v2.5.3) (2026-12-04)
 
 

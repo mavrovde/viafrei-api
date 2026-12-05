@@ -207,7 +207,7 @@ func (s *Store) ChargingAddresses(ctx context.Context, recs []energy.PlaceRecord
 	}
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([][]energy.AddressHit, error) {
 		rows, _ := run(ctx, tx, chargingSiteAddresses, cols[0], cols[1], cols[2], cols[3], cols[4], cols[5], energy.AddressHitsPerSite)
-		out := make([][]energy.AddressHit, len(recs))
+		out := make(addressHits, len(recs))
 		var (
 			v       energy.AddressHit
 			i       int
@@ -217,17 +217,25 @@ func (s *Store) ChargingAddresses(ctx context.Context, recs []energy.PlaceRecord
 		)
 		_, err := pgx.ForEachRow(rows, []any{&i, &id, &v.Street, &v.HouseNumber, &v.Postcode, &v.Place, &land, &v.Location.Lat, &v.Location.Lon,
 			&extract, &v.LiteralScore, &v.ByPostcode}, func() error {
-			// i is the record's ordinal in the unnest, 1 to len(recs): any
-			// other is a statement that no longer numbers the records asked,
-			// an error, never a panic or another record's hits.
-			if i < 1 || i > len(recs) {
-				return fmt.Errorf("charging addresses: ordinal %d of %d records", i, len(recs))
-			}
-			out[i-1] = append(out[i-1], v)
-			return nil
+			return out.add(i, v)
 		})
 		return out, err
 	})
+}
+
+// addressHits are the batched address read's hits, the i-th record's at
+// i-1.
+type addressHits [][]energy.AddressHit
+
+// add files a row of the i-th record (the unnest's ordinality, 1 to the
+// records asked): any other ordinal is a statement that no longer numbers
+// the records asked, an error, never a panic or another record's hits.
+func (h addressHits) add(i int, v energy.AddressHit) error {
+	if i < 1 || i > len(h) {
+		return fmt.Errorf("charging addresses: ordinal %d of %d records", i, len(h))
+	}
+	h[i-1] = append(h[i-1], v)
+	return nil
 }
 
 // ChargingRegisterElsewhere reads which register records were filed under

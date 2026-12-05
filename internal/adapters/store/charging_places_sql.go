@@ -467,38 +467,40 @@ select q.i::int as i
         and ST_DWithin(g.geom, ST_SetSRID(ST_MakePoint(q.lon, q.lat), 4326)::geography, $4::float8))`,
 	"float8[]", "float8[]", "text[]", "float8")
 
-// chargingSiteAddresses are the OpenStreetMap addresses of one site's
-// street ($1, $2 the umlaut-free spelling), town ($3, $4), house number $5
-// and postcode $6: by postcode, and by town, at most $7 each.
+// chargingSiteAddresses are the OpenStreetMap addresses of the sites' streets
+// ($1, $2 the umlaut-free spelling), towns ($3, $4), house numbers $5 and
+// postcodes $6, the i-th site's under i (from 1), in one read: for each, by
+// postcode, and by town, at most $7 each, as the platform reads one site's.
 //
 //nolint:misspell // materialized is the SQL keyword
-var chargingSiteAddresses = named("api_charging_site_addresses", `
-select a.i, a.id, a.street, a.house_number, a.postcode, a.place, a.land, a.lat, a.lon, a.extract_date, a.literal_score, a.by_postcode
-    from (
-      (select 1 as i, o.id::text as id, o.street, o.house_number, o.postcode, o.place, o.land,
+var chargingSiteAddresses = named("api_charging_sites_addresses", `
+select q.i::int as i, a.id, a.street, a.house_number, a.postcode, a.place, a.land, a.lat, a.lon, a.extract_date, a.literal_score, a.by_postcode
+    from unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[]) with ordinality as q(street, street2, town, town2, house, postcode, i)
+    cross join lateral (
+      (select o.id::text as id, o.street, o.house_number, o.postcode, o.place, o.land,
               st_y(o.geom::geometry) as lat, st_x(o.geom::geometry) as lon,
               to_char(o.extract_date, 'YYYY-MM-DD') as extract_date,
-              (o.street_norm = $1::text)::int as literal_score, true as by_postcode
+              (o.street_norm = q.street)::int as literal_score, true as by_postcode
          from osm_addresses o
-        where o.closed_at is null and $6::text <> ''
-          and o.street_norm = any(array[$1::text, $2::text])
-          and o.postcode = $6::text
-          and o.house_number_norm = $5::text
+        where o.closed_at is null and q.postcode <> ''
+          and o.street_norm = any(array[q.street, q.street2])
+          and o.postcode = q.postcode
+          and o.house_number_norm = q.house
         order by literal_score desc, o.osm_type, o.osm_id
         limit $7::int)
       union all
-      (select 1 as i, o.id::text as id, o.street, o.house_number, o.postcode, o.place, o.land,
+      (select o.id::text as id, o.street, o.house_number, o.postcode, o.place, o.land,
               st_y(o.geom::geometry) as lat, st_x(o.geom::geometry) as lon,
               to_char(o.extract_date, 'YYYY-MM-DD') as extract_date,
-              (o.street_norm = $1::text)::int * 2 + (o.place_norm = $3::text)::int as literal_score, false as by_postcode
+              (o.street_norm = q.street)::int * 2 + (o.place_norm = q.town)::int as literal_score, false as by_postcode
          from osm_addresses o
         where o.closed_at is null
-          and o.street_norm = any(array[$1::text, $2::text])
-          and o.place_norm = any(array[$3::text, $4::text])
-          and o.house_number_norm = $5::text
+          and o.street_norm = any(array[q.street, q.street2])
+          and o.place_norm = any(array[q.town, q.town2])
+          and o.house_number_norm = q.house
         order by literal_score desc, o.osm_type, o.osm_id
         limit $7::int)) a`,
-	"text", "text", "text", "text", "text", "text", "int")
+	"text[]", "text[]", "text[]", "text[]", "text[]", "text[]", "int")
 
 // chargingRegisterAddress tells, of the register rows ($1 feed, $2 id, $3
 // the folded town), whether the town they were filed under lies more than

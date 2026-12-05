@@ -2,6 +2,8 @@
 
 package store
 
+import "strconv"
+
 // The reads below had no view: each answers as the platform's own read
 // of the same answer (the pattern of #222), its statement text as the
 // platform states it, with the key's families where the named statement
@@ -1233,6 +1235,18 @@ func init() {
           and o.house_number_norm = $5::text
         order by literal_score desc, o.osm_type, o.osm_id
         limit $7::int)) a`
+	// Several sites' addresses at once, as the platform reads each site's
+	// (api_charging_site_addresses' frozen statement, its $1-$6 the site's
+	// street, towns, house number and postcode, $7 the cap), the i-th
+	// site's under i.
+	site := legacyParam.ReplaceAllStringFunc(legacyReads["api_charging_site_addresses"], func(p string) string {
+		n, _ := strconv.Atoi(p[1:])
+		return [...]string{"", "q.street", "q.street2", "q.town", "q.town2", "q.house", "q.postcode", "$7"}[n]
+	})
+	legacyReads["api_charging_sites_addresses"] = `
+select q.i::int as i, b.id, b.street, b.house_number, b.postcode, b.place, b.land, b.lat, b.lon, b.extract_date, b.literal_score, b.by_postcode
+from unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[]) with ordinality as q(street, street2, town, town2, house, postcode, i)
+cross join lateral (` + site + `) b`
 	//nolint:misspell // materialized is the SQL keyword
 	legacyReads["api_charging_status_liveness"] = `  with extent as materialized (
     select f.feed_key,

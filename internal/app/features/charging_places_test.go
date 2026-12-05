@@ -35,9 +35,15 @@ var (
 
 type cpFake struct {
 	*fake
-	recs                                               []energy.PlaceRecord
-	atTown                                             []int
-	hits                                               []energy.AddressHit
+	recs   []energy.PlaceRecord
+	atTown []int
+	hits   []energy.AddressHit
+	// hitsFor, by site id, are a record's hits in place of hits; addrShort
+	// answers that many records fewer than asked.
+	hitsFor                                            map[string][]energy.AddressHit
+	addrShort                                          int
+	addrCalls                                          int
+	gotAddr                                            []energy.PlaceRecord
 	elsewhere                                          map[string]energy.Elsewhere
 	regErr, recErr, liveErr, townErr, addrErr, elseErr error
 	gotFams                                            []string
@@ -88,8 +94,18 @@ func (f *cpFake) ChargingAtTownPoint(_ context.Context, recs []energy.PlaceRecor
 	return f.atTown, f.townErr
 }
 
-func (f *cpFake) ChargingAddresses(context.Context, energy.PlaceRecord) ([]energy.AddressHit, error) {
-	return f.hits, f.addrErr
+func (f *cpFake) ChargingAddresses(_ context.Context, recs []energy.PlaceRecord) ([][]energy.AddressHit, error) {
+	f.addrCalls++
+	f.gotAddr = recs
+	out := make([][]energy.AddressHit, len(recs)-f.addrShort)
+	for i := range out {
+		if h, ok := f.hitsFor[recs[i].SiteID]; ok {
+			out[i] = h
+		} else {
+			out[i] = f.hits
+		}
+	}
+	return out, f.addrErr
 }
 
 func (f *cpFake) ChargingRegisterElsewhere(_ context.Context, recs []energy.PlaceRecord, _ energy.SourceRegister, _ time.Time) (map[string]energy.Elsewhere, error) {
@@ -309,5 +325,46 @@ func TestAChargingSiteOfAnEndedSourceSaysSo(t *testing.T) {
 	f.lastErr, f.regErr = nil, errStore
 	if _, err = s.Charging(context.Background(), k, energy.Query{Limit: 5}); !errors.Is(err, errStore) {
 		t.Fatalf("register: %v", err)
+	}
+}
+
+// #402: the records at their town's point are read in one address read,
+// each relocated by its own hits; an answer that does not match the records
+// asked is an error, never a relocation of another record.
+func TestChargingPlacesReadTheAddressesOfAllRecordsAtOnce(t *testing.T) {
+	k := key("commercial", []access.Scope{"energy"}, "op", "lsr", "st")
+	recs := cpRecords()
+	r2 := recs[1]
+	r2.SiteID, r2.Street, r2.DistanceM = "r2", cpStr("Nebenstraße"), 30
+	recs = append(recs, r2)
+	hereR, hereR2 := geo.Point{Lat: 52.538, Lon: 13.405}, geo.Point{Lat: 52.49, Lon: 13.405}
+	hit := func(street string, at geo.Point) []energy.AddressHit {
+		return []energy.AddressHit{{Street: street, HouseNumber: "1", Location: at, LiteralScore: 1, ByPostcode: true}}
+	}
+	f := &cpFake{recs: recs, atTown: []int{0, 1}, elsewhere: map[string]energy.Elsewhere{},
+		hitsFor: map[string][]energy.AddressHit{"r": hit("Hauptstraße", hereR), "r2": hit("Nebenstraße", hereR2)}}
+	a, err := cpService(f).ChargingPlaces(context.Background(), k, features.PlaceQuery{At: cpCentre, RadiusM: 5000, Limit: 4})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.addrCalls != 1 || len(f.gotAddr) != 2 || f.gotAddr[0].SiteID != "r" || f.gotAddr[1].SiteID != "r2" {
+		t.Fatalf("%d address reads, asked %v", f.addrCalls, f.gotAddr)
+	}
+	at := map[string]geo.Point{}
+	for _, p := range a.Items {
+		for _, m := range p.Members {
+			at[m.Record.SiteID] = m.Record.Location
+		}
+	}
+	if at["r"] != hereR || at["r2"] != hereR2 {
+		t.Errorf("relocated to %v, want r at %v and r2 at %v", at, hereR, hereR2)
+	}
+	short := &cpFake{recs: recs, atTown: []int{0, 1}, elsewhere: map[string]energy.Elsewhere{}, hits: hit("Hauptstraße", hereR), addrShort: 1}
+	if _, err := cpService(short).ChargingPlaces(context.Background(), k, features.PlaceQuery{At: cpCentre, RadiusM: 5000, Limit: 4}); err == nil {
+		t.Error("an address answer short of the records asked was used")
+	}
+	none := &cpFake{recs: recs, elsewhere: map[string]energy.Elsewhere{}}
+	if _, err := cpService(none).ChargingPlaces(context.Background(), k, features.PlaceQuery{At: cpCentre, RadiusM: 5000, Limit: 4}); err != nil || none.addrCalls != 0 {
+		t.Errorf("no record at its town's point: %d address reads (%v)", none.addrCalls, err)
 	}
 }

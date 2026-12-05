@@ -263,7 +263,10 @@ func TestChargingPlacesReadsFailEach(t *testing.T) {
 		_, err := s.ChargingAtTownPoint(ctx, []energy.PlaceRecord{rec})
 		return err
 	})
-	failEach(t, fst, f, "ChargingAddresses", func(ctx context.Context, s *store.Store) error { _, err := s.ChargingAddresses(ctx, rec); return err })
+	failEach(t, fst, f, "ChargingAddresses", func(ctx context.Context, s *store.Store) error {
+		_, err := s.ChargingAddresses(ctx, []energy.PlaceRecord{rec})
+		return err
+	})
 	failEach(t, fst, f, "ChargingRegisterElsewhere", func(ctx context.Context, s *store.Store) error {
 		_, err := s.ChargingRegisterElsewhere(ctx, []energy.PlaceRecord{rec}, reg, now)
 		return err
@@ -271,3 +274,32 @@ func TestChargingPlacesReadsFailEach(t *testing.T) {
 }
 
 func ptr(s string) *string { return &s }
+
+// #402: several records' addresses come in one read, each record's hits at
+// its own index, as the platform reads each record's: by postcode, by town
+// alone (no postcode), and none for an address the extract does not hold.
+func TestChargingAddressesOfSeveralRecordsInOneRead(t *testing.T) {
+	req.Covers(t, "FR-ENERGY-001")
+	st, _ := private(t, placesSeed...)
+	recs := []energy.PlaceRecord{
+		{Source: "afir_beta", SiteID: "n1", Street: ptr("Nirgendweg"), HouseNumber: ptr("1"), City: ptr("Nordhafen"), Postcode: ptr("99999")},
+		{Source: "afir_beta", SiteID: "r10", Street: ptr("Kaiweg"), HouseNumber: ptr("7"), City: ptr("Nordhafen"), Postcode: ptr("99999")},
+		{Source: "afir_beta", SiteID: "r11", Street: ptr("Kaiweg"), HouseNumber: ptr("7"), City: ptr("Nordhafen"), Postcode: ptr("")},
+	}
+	hits, err := st.ChargingAddresses(bounded(t), recs)
+	if err != nil || len(hits) != 3 {
+		t.Fatalf("%d answers: %v", len(hits), err)
+	}
+	if len(hits[0]) != 0 {
+		t.Errorf("an address the extract lacks: %+v", hits[0])
+	}
+	if len(hits[1]) != 2 || !hits[1][0].ByPostcode || hits[1][1].ByPostcode || hits[1][0].Street != "Kaiweg" || hits[1][0].Location.Lat < 70.06 {
+		t.Errorf("by postcode and by town: %+v", hits[1])
+	}
+	if len(hits[2]) != 1 || hits[2][0].ByPostcode || hits[2][0].Street != "Kaiweg" {
+		t.Errorf("no postcode, by town alone: %+v", hits[2])
+	}
+	if none, err := st.ChargingAddresses(bounded(t), nil); err != nil || none != nil {
+		t.Errorf("no record: %v %v", none, err)
+	}
+}

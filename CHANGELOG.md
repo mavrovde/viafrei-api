@@ -9,6 +9,13 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.6.0](https://github.com/mavrovde/viafrei-api/compare/v2.5.4...v2.6.0) (2026-12-05)
+
+
+### Added
+
+* **map:** motorway lines and states by hour, rail stations and weather districts for the live map ([#110](https://github.com/mavrovde/viafrei-api/issues/110), [#336](https://github.com/mavrovde/viafrei-api/issues/336)) ([#405](https://github.com/mavrovde/viafrei-api/issues/405)) ([72605aa](https://github.com/mavrovde/viafrei-api/commit/72605aa4b46b1ffb6cd22e8b1f7ab6a7b3b919b7))
+
 ## [2.5.4](https://github.com/mavrovde/viafrei-api/compare/v2.5.3...v2.5.4) (2026-12-05)
 
 

@@ -3698,6 +3698,11 @@ select b.eva_nos, b.read_at, b.degraded, b.covers_until, b.departures
    where u.trip_id = any($1::text[])
    order by u.trip_id, u.stop_sequence nulls first
    limit 5000`
+	// The live map's frame counts every motorway's situations at a past
+	// instant as the platform's summary counts them (its summary shape over
+	// the latest ticks): the rows of the tool's counts statement, read in a
+	// shape that answers every motorway at once.
+	legacyReads["api_motorway_counts_every"] = legacyReads["api_motorway_counts"]
 }
 
 // legacyPoiKey is, for the view's place of interest p, the platform's own

@@ -62,6 +62,11 @@ type Store struct {
 	breaker *breaker.Breaker
 	reg     registerSnapshot
 	roads   roadSnapshot
+	// mapLines is the last read of the live map's motorway lines, renewed
+	// with the road shapes (KeepRoads).
+	mapLines snapshot[roads.MapLine]
+	// frames keeps the live map's settled past frames (MotorwayFrame).
+	frames  frameCache
 	holders feedingSnapshot
 	lands   junctionLands
 	// landKept keeps the site's Land questions off the request path (#365); nil when off.
@@ -179,8 +184,11 @@ func New(pool *pgxpool.Pool, cfg *config.Config) *Store {
 		log:     slog.Default(),
 		reg:     registerSnapshot{ttl: cfg.DB.RegisterSnapshotTTL, staleFor: max(cfg.DB.RegisterSnapshotTTL, cfg.DB.RegisterStaleFor)},
 		roads:   roadSnapshot{ttl: cfg.DB.RoadSnapshotTTL, staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
-		holders: feedingSnapshot{ttl: cfg.DB.FeedingSnapshotTTL, staleFor: max(cfg.DB.FeedingSnapshotTTL, cfg.DB.FeedingStaleFor)},
-		refs:    references{ttl: cfg.DB.ReferenceVersionsTTL},
+		// The live map's lines are read and kept with the road shapes
+		// (readRoadsAndLands); only how long they answer is their own.
+		mapLines: snapshot[roads.MapLine]{staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
+		holders:  feedingSnapshot{ttl: cfg.DB.FeedingSnapshotTTL, staleFor: max(cfg.DB.FeedingSnapshotTTL, cfg.DB.FeedingStaleFor)},
+		refs:     references{ttl: cfg.DB.ReferenceVersionsTTL},
 	}
 	s.warm = s.Warm
 	return s

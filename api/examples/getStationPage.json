@@ -42,7 +42,7 @@
             "zipcode": null,
             "city": null,
             "land": null,
-            "category": null
+            "category": 2
           }
         },
         {
@@ -101,7 +101,10 @@
           "sources": [],
           "facilities": {
             "flags": [],
-            "location": null
+            "location": {
+              "lat": 54.314982,
+              "lon": 10.131976
+            }
           }
         }
       ]

@@ -260,3 +260,7 @@ denylist	internal/adapters/store/carparks_along_integration_test.go	-	owner deci
 denylist	internal/adapters/store/charging_corridor_sql.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
 vocabulary	internal/adapters/store/charging_corridor_sql.go	feeds	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word
 denylist	internal/adapters/store/charging_corridor_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+denylist	internal/adapters/store/maplayer_sql.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/maplayer_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+denylist	internal/adapters/store/maplayer_more.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/maplayer_more_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables

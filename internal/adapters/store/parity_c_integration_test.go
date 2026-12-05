@@ -40,6 +40,9 @@ func init() {
 	namedCases["api_state_warnings"] = stateWarningCases
 	namedCases["api_state_alerts"] = stateAlertCases
 	namedCases["api_state_alerts_every"] = stateAlertEveryCases
+	namedCases["api_map_rail_stations"] = mapStationCases
+	namedCases["api_map_weather_districts"] = stateWarningEveryCases
+	namedCases["api_map_weather_next"] = stateWarningEveryCases
 	namedCases["api_road_shapes"] = func(*testing.T, context.Context, *pgx.Conn) [][]any { return [][]any{{}} }
 	namedCases["api_road_junction_lands"] = roadJunctionLandCases
 	namedCases["api_road"] = roadCases
@@ -308,6 +311,23 @@ func stateAlertEveryCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]an
 		}
 	}
 	return out
+}
+
+// stateWarningEveryCases are stateWarningCases without their Land, each
+// once: the live map's national weather layer.
+func stateWarningEveryCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
+	var out [][]any
+	for _, a := range stateWarningCases(t, ctx, c) {
+		if a[2] == "01" {
+			out = append(out, a[:2])
+		}
+	}
+	return out
+}
+
+// mapStationCases are every station family, the register's alone, and none.
+func mapStationCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
+	return [][]any{{column(t, ctx, c, `select distinct source_id from public.db_stations order by 1`)}, {[]string{"db_stada"}}, {[]string{}}}
 }
 
 func roadJunctionLandCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {

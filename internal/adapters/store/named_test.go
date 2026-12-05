@@ -66,7 +66,9 @@ func withoutTrafficEvents(sql string) string {
 		// the stored road operator item resolved, read by its named fields only
 		autobahnRawResolved,
 		// the exit catalogue's sweep rows, which decide a site in force as the platform does
-		exitSweepOutOfForce}
+		exitSweepOutOfForce,
+		// the live map's frame rows, which derive fields from the payload as the platform does
+		motorwayFrameRows}
 	for _, part := range append([]string{relTrafficEvent, before, after, landBefore, landAfter}, motorway...) {
 		sql = strings.ReplaceAll(sql, part, "")
 	}

@@ -118,6 +118,8 @@ type Repositories struct {
 	Now         Now
 	// Motorways are the motorway page's own reads beside its conditions.
 	Motorways Motorways
+	// MapLayers are the live map's reads.
+	MapLayers MapLayers
 }
 
 // PlannedWorks are the roads families of planned works an answer over a

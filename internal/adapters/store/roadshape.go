@@ -41,6 +41,7 @@ type roadSnapshot = snapshot[roadShape]
 // (db.road_snapshot_ttl and db.road_stale_for).
 func (s *Store) WithRoadSnapshot(ttl, staleFor time.Duration) *Store {
 	s.roads.ttl, s.roads.staleFor = ttl, max(ttl, staleFor)
+	s.mapLines.staleFor = s.roads.staleFor
 	return s
 }
 
@@ -134,8 +135,13 @@ order by 1`, "text", "float8", "int4")
 
 // readRoadShapes reads every road's shape, whatever a key may read: each
 // read that uses a shape applies its own row rule to the road.
+//
+// With the snapshot on, the live map's lines are drawn from the same
+// points and kept beside the shapes (MotorwayLines): the map draws every
+// road of the location code list, the register's or not.
 func (s *Store) readRoadShapes(ctx context.Context) ([]roadShape, error) {
-	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]roadShape, error) {
+	var lines []roads.MapLine
+	shapes, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]roadShape, error) {
 		// A failed query surfaces through CollectRows (pgx returns it from
 		// rows.Err as well).
 		rows, _ := run(ctx, tx, roadShapes)
@@ -148,18 +154,12 @@ func (s *Store) readRoadShapes(ctx context.Context) ([]roadShape, error) {
 			return nil, err
 		}
 		// Each road's ends, from its points in the order of the road.
-		points := map[string][]roads.LCLPoint{}
-		rows, _ = run(ctx, tx, roadPoints)
-		var (
-			road string
-			p    roads.LCLPoint
-		)
-		if _, err := pgx.ForEachRow(rows, []any{&road, &p.Code, &p.Type, &p.Subtype, &p.Name, &p.Next, &p.Lat, &p.Lon, &p.No}, func() error {
-			points[road] = append(points[road], p)
-			p.No = nil
-			return nil
-		}); err != nil {
+		points, err := roadPointsIn(ctx, tx)
+		if err != nil {
 			return nil, err
+		}
+		if s.roads.ttl > 0 {
+			lines = roads.MapLinesOf(points)
 		}
 		for i := range shapes {
 			shapes[i].ends = roads.EndsOf(points[shapes[i].ref])
@@ -169,6 +169,30 @@ func (s *Store) readRoadShapes(ctx context.Context) ([]roadShape, error) {
 		}
 		return shapes, nil
 	})
+	if err != nil || s.roads.ttl <= 0 {
+		return shapes, err
+	}
+	// A read of the lines in flight (a request's) is not stacked beside:
+	// refresh is a no-op then, and the read from storage cannot fail.
+	_ = s.mapLines.refresh(ctx, s.nowFn, func(context.Context) ([]roads.MapLine, error) { return lines, nil })
+	return shapes, nil
+}
+
+// roadPointsIn reads every point of the LCL's German motorways in tx, by
+// road (roadPoints).
+func roadPointsIn(ctx context.Context, tx pgx.Tx) (map[string][]roads.LCLPoint, error) {
+	points := map[string][]roads.LCLPoint{}
+	rows, _ := run(ctx, tx, roadPoints)
+	var (
+		road string
+		p    roads.LCLPoint
+	)
+	_, err := pgx.ForEachRow(rows, []any{&road, &p.Code, &p.Type, &p.Subtype, &p.Name, &p.Next, &p.Lat, &p.Lon, &p.No}, func() error {
+		points[road] = append(points[road], p)
+		p.No = nil
+		return nil
+	})
+	return points, err
 }
 
 // roadLands are the Länder of one road's junctions: each junction's Land by

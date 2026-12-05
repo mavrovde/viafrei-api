@@ -66,6 +66,10 @@ type Features interface {
 	SpeedAlong(ctx context.Context, key access.Record, q roads.SpeedAlongQuery) (features.SpeedAlongAnswer, error)
 	CarParksAlong(ctx context.Context, key access.Record, road string) (features.CarParksAlongAnswer, error)
 	MotorwayCharging(ctx context.Context, key access.Record, road string) (features.MotorwayChargingAnswer, error)
+	MapMotorways(ctx context.Context, key access.Record) (features.MapMotorwaysAnswer, error)
+	MapMotorwayStates(ctx context.Context, key access.Record, hour *int) (features.MapMotorwayStatesAnswer, error)
+	MapRailStations(ctx context.Context, key access.Record) (features.MapRailStationsAnswer, error)
+	MapWeatherDistricts(ctx context.Context, key access.Record, hour *int) (features.MapWeatherDistrictsAnswer, error)
 	Disruptions(ctx context.Context, key access.Record, q transit.DisruptionQuery) (features.DisruptionAnswer, error)
 	Nearby(ctx context.Context, key access.Record, q features.NearbyQuery) (features.NearbyAnswer, error)
 	Sharing(ctx context.Context, key access.Record, q transit.SharingQuery) (features.SharingAnswer, error)
@@ -122,6 +126,7 @@ var nullableObjects = []struct{ schema, member string }{
 	{"ChargingPlace", "status"},
 	{"ChargingPlace", "price"},
 	{"MotorwayRow", "counts"},
+	{"MotorwayState", "counts"},
 	{"MotorwayRow", "ends"},
 	{"StateTown", "counts"},
 	{"StateFactsData", "extent"},
@@ -467,6 +472,8 @@ func (s *server) featureProblem(ctx context.Context, err error) *Problem {
 		return newProblem(ctx, SlugNotFound, "No place with this id.", 0)
 	case errors.Is(err, roads.ErrUnknownRoad):
 		return newProblem(ctx, SlugNotFound, "No road with this reference.", 0)
+	case errors.Is(err, roads.ErrNoSuchHour):
+		return newProblem(ctx, SlugNotFound, "This hour is not a past full hour of the current Berlin day.", 0)
 	case errors.Is(err, roads.ErrUnknownSituation):
 		return newProblem(ctx, SlugNotFound, "No situation with this id.", 0)
 	case errors.Is(err, rules.ErrUnknownTopic):

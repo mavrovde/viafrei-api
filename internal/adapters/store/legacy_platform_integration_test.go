@@ -3698,6 +3698,35 @@ select b.eva_nos, b.read_at, b.degraded, b.covers_until, b.departures
    where u.trip_id = any($1::text[])
    order by u.trip_id, u.stop_sequence nulls first
    limit 5000`
+	// The live map's frame counts every motorway's situations at a past
+	// instant as the platform's summary counts them (its summary shape over
+	// the latest ticks): the rows of the tool's counts statement, read in a
+	// shape that answers every motorway at once.
+	legacyReads["api_motorway_counts_every"] = legacyReads["api_motorway_counts"]
+	// The live map's stations and weather layer: the platform's statements
+	// (the digest's live map reads), the stations over the station index's
+	// view with the families named, the warnings over the contract's
+	// warning view as the Land page's read is (api_state_warnings).
+	legacyReads["api_map_rail_stations"] = `select s.slug, s.name, st_y(s.geom::geometry), st_x(s.geom::geometry)
+  from station_index_live s
+ where s.category between 1 and 3 and s.geom is not null and s.source_id = any($1::text[])
+ order by s.category, s.name, s.slug`
+	legacyReads["api_map_weather_districts"] = `select substring(w.warn_cell_id from 2 for 5) as kreis, max(w.warning_level)::int as level,
+       coalesce(array_agg(distinct w.event order by w.event) filter (where w.event is not null), '{}') as events,
+       array_agg(distinct w.source_ref order by w.source_ref)
+  from contract.weather_warning w
+ where w.source_ref = any($1) and ` + permitted("w") + `
+   and w.withdrawn_at is null and w.area is not null
+   and (w.valid_to is null or w.valid_to > $2::timestamptz) and w.valid_from <= $2::timestamptz
+   and left(w.warn_cell_id, 1) in ('7', '8') and w.warning_level >= 1
+ group by 1
+ order by 1`
+	legacyReads["api_map_weather_next"] = `select min(least(case when w.valid_from > $2::timestamptz then w.valid_from end, w.valid_to))
+  from contract.weather_warning w
+ where w.source_ref = any($1) and ` + permitted("w") + `
+   and w.withdrawn_at is null and w.area is not null and w.valid_from is not null
+   and (w.valid_to is null or w.valid_to > $2::timestamptz)
+   and left(w.warn_cell_id, 1) in ('7', '8') and w.warning_level >= 1`
 }
 
 // legacyPoiKey is, for the view's place of interest p, the platform's own

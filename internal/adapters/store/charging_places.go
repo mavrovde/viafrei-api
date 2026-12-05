@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -216,7 +217,12 @@ func (s *Store) ChargingAddresses(ctx context.Context, recs []energy.PlaceRecord
 		)
 		_, err := pgx.ForEachRow(rows, []any{&i, &id, &v.Street, &v.HouseNumber, &v.Postcode, &v.Place, &land, &v.Location.Lat, &v.Location.Lon,
 			&extract, &v.LiteralScore, &v.ByPostcode}, func() error {
-			// i is the record's ordinal in the unnest, 1 to len(recs).
+			// i is the record's ordinal in the unnest, 1 to len(recs): any
+			// other is a statement that no longer numbers the records asked,
+			// an error, never a panic or another record's hits.
+			if i < 1 || i > len(recs) {
+				return fmt.Errorf("charging addresses: ordinal %d of %d records", i, len(recs))
+			}
 			out[i-1] = append(out[i-1], v)
 			return nil
 		})

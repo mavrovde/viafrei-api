@@ -146,6 +146,7 @@ func ExamplePlants(out io.Writer, profile string, seed uint64, contractVersion s
 	g.w.end()
 	g.w.write(roadWeatherRows(at))
 	g.w.write(crossingRows)
+	g.w.write(mapLineRows)
 	g.w.write(motorwayPageRows)
 	// The generated statements leave their review day to the column's
 	// default, the day the fixture is loaded, so a recorded driving-rules
@@ -173,6 +174,21 @@ var crossingRows = "-- " + CrossingRoad + " meets " + RoadWeatherRoad + " (fixtu
 	"       st_setsrid(st_makepoint(round((st_x(t.geom::geometry) + 0.0055)::numeric, 6)::float8, st_y(t.geom::geometry)), 4326)::geography\n" +
 	"  from public.tmc_locations t where t.cid = 58 and t.tabcd = 1 and t.road_number = " + str(RoadWeatherRoad) + "\n" +
 	"   and t.tcd = 1 and t.stcd in (1, 2) and t.name is not null order by t.lcd limit 1;\n"
+
+// MapLineRoad is the motorway whose location-code points the examples'
+// live map draws as a line.
+const MapLineRoad = "A109"
+
+// mapLineRows are three unnamed location-code points of MapLineRoad, each
+// the positive-direction neighbour of the one before, so the examples' live
+// map draws one line: the generated set chains no point to a neighbour.
+// Unnamed, they are no junction of any register, and the road register
+// does not hold the road.
+var mapLineRows = "-- " + MapLineRoad + "'s line (fixtures.mapLineRows).\n" +
+	"insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, junction_no, name, pos_off_lcd, geom) values\n" +
+	"  (58, 1, 990801, '22.0', 'P', 1, 3, " + str(MapLineRoad) + ", null, null, 990802, st_setsrid(st_makepoint(12.300000, 51.300000), 4326)::geography),\n" +
+	"  (58, 1, 990802, '22.0', 'P', 1, 3, " + str(MapLineRoad) + ", null, null, 990803, st_setsrid(st_makepoint(12.350000, 51.320000), 4326)::geography),\n" +
+	"  (58, 1, 990803, '22.0', 'P', 1, 3, " + str(MapLineRoad) + ", null, null, null, st_setsrid(st_makepoint(12.400000, 51.330000), 4326)::geography);\n"
 
 // RoadWeatherRoad is the motorway the examples' road weather lies along.
 const RoadWeatherRoad = "A101"

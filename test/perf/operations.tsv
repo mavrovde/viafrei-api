@@ -57,6 +57,8 @@ listMotorwayWeatherWarnings	along
 listMotorwayRoadWeather	along
 listMotorwaySpeedCameras	along
 listMotorwayCarParks	along
+getMapMotorways	near
+listMotorwayStates	near
 listMotorwayCharging	composed
 listMotorwayCrossings	composed
 getStateFacts	lookup

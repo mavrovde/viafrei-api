@@ -108,6 +108,9 @@ type fakeFeatures struct {
 	gotSpeed      roads.SpeedQuery
 	speedAlong    features.SpeedAlongAnswer
 	carParks      features.CarParksAlongAnswer
+	mapLines      features.MapMotorwaysAnswer
+	mapStates     features.MapMotorwayStatesAnswer
+	gotHour       *int
 	mcharging     features.MotorwayChargingAnswer
 	gotCarRoad    string
 	gotAlong      roads.SpeedAlongQuery

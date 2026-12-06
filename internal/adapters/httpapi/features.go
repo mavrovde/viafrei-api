@@ -62,6 +62,7 @@ type Features interface {
 	FuelStations(ctx context.Context, key access.Record, q energy.FuelQuery) (features.FuelStations, error)
 	FuelStation(ctx context.Context, key access.Record, id string, held time.Duration) (energy.FuelStationPage, features.Answer[struct{}], error)
 	ChargingSite(ctx context.Context, key access.Record, id string, statusMaxAge time.Duration) (features.Answer[energy.Site], error)
+	ChargingSitePlaces(ctx context.Context, key access.Record, site energy.Site, fams []provenance.Family) (energy.SiteContext, []provenance.Family, error)
 	HydrogenStations(ctx context.Context, key access.Record, q energy.HydrogenQuery) (features.HydrogenStations, error)
 	SpeedCameras(ctx context.Context, key access.Record, q roads.SpeedQuery) (features.SpeedAnswer, error)
 	SpeedAlong(ctx context.Context, key access.Record, q roads.SpeedAlongQuery) (features.SpeedAlongAnswer, error)
@@ -126,6 +127,10 @@ var nullableObjects = []struct{ schema, member string }{
 	{"FuelStation", "address"},
 	{"ChargingSite", "bay"},
 	{"ChargingSite", "sourceEnded"},
+	{"ChargingSitePage", "bay"},
+	{"ChargingSitePage", "sourceEnded"},
+	{"ChargingSitePage", "town"},
+	{"ChargingSitePage", "nearestExit"},
 	{"ChargingPlace", "status"},
 	{"ChargingPlace", "price"},
 	{"MotorwayRow", "counts"},

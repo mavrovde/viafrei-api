@@ -101,7 +101,9 @@
         "city": null
       },
       "sourceEnded": null,
-      "bay": null
+      "bay": null,
+      "town": null,
+      "nearestExit": null
     },
     "meta": {
       "requestId": "example-request-0001",

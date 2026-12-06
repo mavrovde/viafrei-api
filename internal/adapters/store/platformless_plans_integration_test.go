@@ -165,6 +165,13 @@ select i.i, f.f from i, f union all select i.i, '{}'::text[] from i`),
 	"api_catalogue_roads": casesOf(`select f.f, v.t, v.d, v.c from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
   (values (now(), 30, 3.0::float8), (now() - interval '1 day', 1, 1.0::float8)) v(t, d, c)`),
 	"api_catalogue_states_tick": casesOf(`select ` + platformlessFamilies + ` union all select '{}'::text[]`),
+	"api_charging_site_towns": casesOf(`select v.lon, v.lat, f.f, 20000.0::float8, 5 from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
+  (select st_x(g.geom::geometry) + 0.01 lon, st_y(g.geom::geometry) lat from public.gazetteer_places g
+    where g.source_id = 'bkg_gvisys' and g.kind = 'city' and g.geom is not null order by g.admin_code limit 2) v`),
+	"api_charging_site_exit": casesOf(`select v.lon, v.lat, f.f, 3000.0::float8 from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
+  ((select st_x(t.geom::geometry) + 0.005 lon, st_y(t.geom::geometry) lat from public.tmc_locations t
+     where t.cid = 58 and t.tabcd = 1 and t.tcd = 1 and t.name is not null and t.geom is not null order by t.lcd limit 2)
+   union all select 3.0, 46.0) v`),
 	"api_map_towns": casesOf(`select f.f, v.p, v.l from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
   (values (0, 12000), (100000, 400), (0, 1)) v(p, l)`),
 	"api_map_towns_in": casesOf(`select f.f, v.p, v.l, v.w, v.s, v.e, v.n from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,

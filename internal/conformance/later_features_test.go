@@ -117,6 +117,10 @@ func (laterFeatures) ChargingSite(context.Context, access.Record, string, time.D
 	return features.Answer[energy.Site]{}, nil
 }
 
+func (laterFeatures) ChargingSitePlaces(_ context.Context, _ access.Record, _ energy.Site, fams []provenance.Family) (energy.SiteContext, []provenance.Family, error) {
+	return energy.SiteContext{}, fams, nil
+}
+
 func (laterFeatures) National(context.Context, access.Record, time.Duration) (features.NationalAnswer, error) {
 	return features.NationalAnswer{}, nil
 }

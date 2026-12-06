@@ -1791,7 +1791,7 @@
         "additionalProperties": false,
         "properties": {
           "data": {
-            "$ref": "#/components/schemas/ChargingSite"
+            "$ref": "#/components/schemas/ChargingSitePage"
           },
           "links": {
             "$ref": "#/components/schemas/Links"
@@ -1804,6 +1804,260 @@
           "data",
           "meta",
           "links"
+        ],
+        "type": "object"
+      },
+      "ChargingSitePage": {
+        "additionalProperties": false,
+        "properties": {
+          "access": {
+            "description": "Open enumeration; treat an unknown value as other.",
+            "enum": [
+              "public",
+              "restricted",
+              "unknown",
+              "other"
+            ],
+            "type": "string"
+          },
+          "address": {
+            "$ref": "#/components/schemas/ChargingAddress",
+            "description": "The site's postal address as its operator publishes it; each part null when not published."
+          },
+          "bay": {
+            "additionalProperties": false,
+            "description": "The on-street EV bays beside the site whose sensors report (within 25 m, each bay counted at the site it is nearest to), as the site's charging card tallies them; null when no such bay is near, when the key may read no bay source, and under group=place.",
+            "properties": {
+              "asOf": {
+                "description": "The newest current reading; null when none is current.",
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "free": {
+                "description": "Free by a current reading.",
+                "format": "int64",
+                "type": "integer"
+              },
+              "occupied": {
+                "description": "Occupied by a current reading.",
+                "format": "int64",
+                "type": "integer"
+              },
+              "sensors": {
+                "description": "The bays whose sensors report.",
+                "format": "int64",
+                "minimum": 1,
+                "type": "integer"
+              },
+              "unknown": {
+                "description": "Without a current reading (one younger than three hours): unknown, never free.",
+                "format": "int64",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "sensors",
+              "free",
+              "occupied",
+              "unknown",
+              "asOf"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "chargePoints": {
+            "items": {
+              "$ref": "#/components/schemas/ChargePoint"
+            },
+            "type": "array"
+          },
+          "distanceM": {
+            "description": "Distance from the asked position, in metres.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Position"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nearestExit": {
+            "additionalProperties": false,
+            "description": "The nearest named motorway junction (BASt location code list) within 3 km. Null when none is that near or the key may not read the list.",
+            "properties": {
+              "distanceM": {
+                "description": "Its distance from the site, in metres.",
+                "format": "int64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "junctionNo": {
+                "description": "The junction's number; null when the list gives none.",
+                "examples": [
+                  "68"
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "examples": [
+                  "Weil am Rhein"
+                ],
+                "type": "string"
+              },
+              "road": {
+                "description": "The motorway.",
+                "examples": [
+                  "A5"
+                ],
+                "type": "string"
+              },
+              "slug": {
+                "description": "The motorway exit page's path segment under the road (listCatalogue exits).",
+                "examples": [
+                  "exit-68-weil-am-rhein"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "road",
+              "junctionNo",
+              "name",
+              "slug",
+              "distanceM"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "operator": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "operatorKey": {
+            "description": "The operator's brand key: the first word of three letters or more (or a short brand) that is not a legal-form or generic word, lower case, as the operator filter matches by; null when the operator names no brand or none is published.",
+            "examples": [
+              "enbw"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "place": {
+            "$ref": "#/components/schemas/ChargingPlace",
+            "description": "Only with group=place: the place this item stands for. The item is then its first record, name is the place's label (its name and address, never a record id), and chargePoints are every record's points."
+          },
+          "slug": {
+            "description": "The slug of the site's charging page (operator, town, street, and a key where two pages would share them): the page of its place, one source's records at one coordinate, which stands for the least of their ids. getChargingSite takes it as chargingId and answers that record. Filled for every key in group=place (the place's lead site); otherwise, on every other operation that returns a charging site (listChargingOptions, getChargingSite, listNearby, getPlaceOverview and the charger watch), only for a key with the scope site, since the slug is read for the site's pages alone, and null for every other key. null too when no page slug is assigned.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceEnded": {
+            "additionalProperties": false,
+            "description": "Set when the publisher has ended the site's source and the site still answers in the source's grace window, as the site's charging card marks it: such a site states no availability (its points carry none, not even from another source), carries no slug and yields 100 m in the order; a client says the source ended in its place. null for a current source, and under group=place, where place.sourceEnded says it.",
+            "properties": {
+              "lastPublishedAt": {
+                "description": "When the source last published a body; null when none is known.",
+                "format": "date-time",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "lastPublishedAt"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "sourceFamily": {
+            "description": "The source family of the item; its attribution is in meta.attribution.",
+            "type": "string"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/ChargingSummary"
+          },
+          "town": {
+            "additionalProperties": false,
+            "description": "The Gemeinde (BKG gazetteer) the site's town names: the first of the five nearest within 20 km whose name is the address's town or starts with it, or with which it starts, at a word boundary. Null when none matches (the town stays text, never a neighbour's page), when the address names no town, or when the key may not read the gazetteer.",
+            "properties": {
+              "ags": {
+                "description": "The Gemeinde's official key (AGS).",
+                "examples": [
+                  "09162000"
+                ],
+                "pattern": "^[0-9]{8}$",
+                "type": "string"
+              },
+              "name": {
+                "examples": [
+                  "München"
+                ],
+                "type": "string"
+              },
+              "slug": {
+                "description": "Its place page's slug; null when none is assigned.",
+                "examples": [
+                  "muenchen"
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "ags",
+              "name",
+              "slug"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "town",
+          "nearestExit",
+          "id",
+          "name",
+          "operator",
+          "operatorKey",
+          "location",
+          "distanceM",
+          "access",
+          "summary",
+          "chargePoints",
+          "sourceFamily",
+          "slug",
+          "address",
+          "sourceEnded",
+          "bay"
         ],
         "type": "object"
       },
@@ -19608,7 +19862,7 @@
     },
     "/v1/charging-options/{chargingId}": {
       "get": {
-        "description": "One charging site by its id or its page's slug with its points, their plugs and their last reported availability, its address and, for a key with the scope site, its page's slug (the site's own page; null for any other key). distanceM is 0. A withdrawn site, or one of a source family the key may not read, is not found. Needs the scope energy.",
+        "description": "One charging site by its id or its page's slug with its points, their plugs and their last reported availability, its address, the Gemeinde its town names and its nearest motorway junction (each null when none, or when the key may not read the gazetteer or the location code list), and, for a key with the scope site, its page's slug (the site's own page; null for any other key). distanceM is 0. A withdrawn site, or one of a source family the key may not read, is not found. Needs the scope energy.",
         "operationId": "getChargingSite",
         "parameters": [
           {
@@ -19736,7 +19990,9 @@
                           "city": null
                         },
                         "sourceEnded": null,
-                        "bay": null
+                        "bay": null,
+                        "town": null,
+                        "nearestExit": null
                       },
                       "meta": {
                         "requestId": "example-request-0001",

@@ -45,10 +45,16 @@ type fake struct {
 	regErr, provErr, chErr, pkErr, plErr error
 	// slugs are the site ids of ChargingSiteOfSlug; slugErr fails it;
 	// gotSiteID is the site id ChargingNear was asked.
-	slugs     map[string]string
-	slugErr   error
-	gotSiteID string
-	gotSlugs  bool
+	slugs   map[string]string
+	slugErr error
+	// siteTowns and siteExit are what ChargingSiteContext reads; siteCtxErr
+	// fails it; gotSiteCtx are its town and exit families.
+	siteTowns  []energy.TownCandidate
+	siteExit   *energy.SiteExit
+	siteCtxErr error
+	gotSiteCtx [][]string
+	gotSiteID  string
+	gotSlugs   bool
 	// scope is what ParkingRoadScope counts; scopeErr fails it; gotScope are
 	// its listed, occupancy and gated families.
 	scope      parking.Scope
@@ -177,6 +183,11 @@ func (f *fake) ChargingInRadius(_ context.Context, q energy.Query, fams []string
 
 func (f *fake) ChargingSiteOfSlug(_ context.Context, slug string) (string, error) {
 	return f.slugs[slug], f.slugErr
+}
+
+func (f *fake) ChargingSiteContext(_ context.Context, _ geo.Point, towns, exits []string) ([]energy.TownCandidate, *energy.SiteExit, error) {
+	f.gotSiteCtx = [][]string{towns, exits}
+	return f.siteTowns, f.siteExit, f.siteCtxErr
 }
 
 func (f *fake) ParkingNear(_ context.Context, _ parking.Query, listed, occ []string, at time.Time) ([]parking.Site, bool, *time.Time, error) {

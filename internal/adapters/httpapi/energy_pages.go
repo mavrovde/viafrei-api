@@ -7,6 +7,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 )
 
 // The energy objects read by their id: a filling station with its prices and
@@ -96,11 +97,47 @@ func (in *ChargingSiteInput) Resolve(huma.Context) []error {
 	return nil
 }
 
+// ChargingSitePage is a charging site as its own page shows it: the site,
+// with the places the page names beside it.
+type ChargingSitePage struct {
+	ChargingSite
+	Town        *ChargingTown `json:"town" doc:"The Gemeinde (BKG gazetteer) the site's town names: the first of the five nearest within 20 km whose name is the address's town or starts with it, or with which it starts, at a word boundary. Null when none matches (the town stays text, never a neighbour's page), when the address names no town, or when the key may not read the gazetteer."`
+	NearestExit *ChargingExit `json:"nearestExit" doc:"The nearest named motorway junction (BASt location code list) within 3 km. Null when none is that near or the key may not read the list."`
+}
+
+// ChargingTown is the Gemeinde a charging site's town names.
+type ChargingTown struct {
+	AGS  string  `json:"ags" pattern:"^[0-9]{8}$" example:"09162000" doc:"The Gemeinde's official key (AGS)."`
+	Name string  `json:"name" example:"München"`
+	Slug *string `json:"slug" nullable:"true" example:"muenchen" doc:"Its place page's slug; null when none is assigned."`
+}
+
+// ChargingExit is the nearest named motorway junction of a charging site.
+type ChargingExit struct {
+	Road       string  `json:"road" example:"A5" doc:"The motorway."`
+	JunctionNo *string `json:"junctionNo" nullable:"true" example:"68" doc:"The junction's number; null when the list gives none."`
+	Name       string  `json:"name" example:"Weil am Rhein"`
+	Slug       string  `json:"slug" example:"exit-68-weil-am-rhein" doc:"The motorway exit page's path segment under the road (listCatalogue exits)."`
+	DistanceM  int     `json:"distanceM" minimum:"0" doc:"Its distance from the site, in metres."`
+}
+
+// chargingSitePage is site with ctx.
+func chargingSitePage(site ChargingSite, c energy.SiteContext) ChargingSitePage {
+	out := ChargingSitePage{ChargingSite: site}
+	if t := c.Town; t != nil {
+		out.Town = &ChargingTown{AGS: t.AGS, Name: t.Name, Slug: t.Slug}
+	}
+	if e := c.Exit; e != nil {
+		out.NearestExit = &ChargingExit{Road: e.Road, JunctionNo: e.JunctionNo, Name: e.Name, Slug: e.Slug(), DistanceM: e.DistanceM}
+	}
+	return out
+}
+
 // ChargingSiteEnvelope is the enveloped answer of getChargingSite.
 type ChargingSiteEnvelope struct {
-	Data  ChargingSite `json:"data"`
-	Meta  DataMeta     `json:"meta"`
-	Links Links        `json:"links"`
+	Data  ChargingSitePage `json:"data"`
+	Meta  DataMeta         `json:"meta"`
+	Links Links            `json:"links"`
 }
 
 // ChargingSiteOutput is the response of getChargingSite.
@@ -111,7 +148,7 @@ type ChargingSiteOutput struct {
 
 func registerChargingSite(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "One charging site and its points"
-	op.Description = "One charging site by its id or its page's slug with its points, their plugs and their last reported availability, its address and, for a key with the scope site, its page's slug (the site's own page; null for any other key). distanceM is 0. A withdrawn site, or one of a source family the key may not read, is not found. Needs the scope energy."
+	op.Description = "One charging site by its id or its page's slug with its points, their plugs and their last reported availability, its address, the Gemeinde its town names and its nearest motorway junction (each null when none, or when the key may not read the gazetteer or the location code list), and, for a key with the scope site, its page's slug (the site's own page; null for any other key). distanceM is 0. A withdrawn site, or one of a source family the key may not read, is not found. Needs the scope energy."
 	op.Extensions[counterpartExtension] = "charging station search"
 	featureResponses(api, &op, "No charging site with this id (not-found), or the operation is switched off on this instance (feature-disabled).")
 	huma.Register(api, op, func(ctx context.Context, in *ChargingSiteInput) (*ChargingSiteOutput, error) {
@@ -124,9 +161,13 @@ func registerChargingSite(api huma.API, s *server, op huma.Operation) {
 		}
 		a.Items[0].DistanceM = 0
 		site := chargingSites(ctx, a, s.cfg.Charging.StatusMaxAge)[0]
+		places, fams, err := s.features.ChargingSitePlaces(ctx, principalFrom(ctx).Key, a.Items[0], a.Families)
+		if err != nil {
+			return nil, s.featureProblem(ctx, err)
+		}
 		return &ChargingSiteOutput{CacheControl: noStore, Body: ChargingSiteEnvelope{
-			Data:  site,
-			Meta:  s.dataMeta(ctx, a.Families, a.At, a.Partial, partialDetail),
+			Data:  chargingSitePage(site, places),
+			Meta:  s.dataMeta(ctx, fams, a.At, a.Partial, partialDetail),
 			Links: s.selfLink(ctx),
 		}}, nil
 	})

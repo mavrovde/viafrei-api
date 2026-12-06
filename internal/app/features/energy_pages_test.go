@@ -10,6 +10,9 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/places"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 )
 
 func (f *fuFake) FuelStation(_ context.Context, id string, fams []string, _ time.Time, _ time.Duration) (energy.FuelStationPage, error) {
@@ -98,6 +101,59 @@ func TestChargingSiteByIDReadsOneSite(t *testing.T) {
 	}
 	f.regErr = errors.New("boom")
 	if _, err := s.ChargingSite(context.Background(), k, "e1:s1", time.Hour); err == nil {
+		t.Error("register error must surface")
+	}
+}
+
+func TestAChargingSitesPageNamesItsTownAndNearestExit(t *testing.T) {
+	ctx := context.Background()
+	slug, no := "koeln", "25"
+	f := &fake{
+		reg: append(slices.Clone(register),
+			access.Terms{Family: places.KreisFamily, Domain: "places", UseClasses: all, Version: "v1"},
+			access.Terms{Family: features.CorridorFamily, Domain: "roads", UseClasses: all, Version: "v1"}),
+		siteTowns: []energy.TownCandidate{{AGS: "05315000", Name: "Köln", Slug: &slug, DistanceM: 800}},
+		siteExit:  &energy.SiteExit{Road: "A3", JunctionNo: &no, Name: "Köln-Mülheim", DistanceM: 1200},
+	}
+	s := service(f, nil)
+	site := energy.Site{ID: "e1:s1", Family: "e1", Location: geo.Point{Lat: 50.96, Lon: 7.0}, Address: energy.Address{City: sp("Köln")}}
+	base := []provenance.Family{{Source: access.Source{Family: "e1"}}}
+	both := key("commercial", allScopes, "e1", places.KreisFamily, features.CorridorFamily)
+	got, fams, err := s.ChargingSitePlaces(ctx, both, site, base)
+	if err != nil || got.Town == nil || got.Town.AGS != "05315000" || *got.Town.Slug != "koeln" || got.Exit == nil || got.Exit.Road != "A3" ||
+		!slices.Equal(f.gotSiteCtx[0], []string{places.KreisFamily}) || !slices.Equal(f.gotSiteCtx[1], []string{features.CorridorFamily}) ||
+		!slices.Equal(famNames(fams), []string{features.CorridorFamily, places.KreisFamily, "e1"}) {
+		t.Fatalf("both: %+v %v %v, asked %v", got, famNames(fams), err, f.gotSiteCtx)
+	}
+	// A town the candidates do not confirm, and no exit: neither credited.
+	f.siteExit = nil
+	got, fams, err = s.ChargingSitePlaces(ctx, both, energy.Site{ID: "e1:s1", Address: energy.Address{City: sp("Bonn")}}, base)
+	if err != nil || got.Town != nil || got.Exit != nil || !slices.Equal(famNames(fams), []string{"e1"}) {
+		t.Fatalf("none named: %+v %v %v", got, famNames(fams), err)
+	}
+	// The gazetteer alone: the exit's family is not asked.
+	got, _, err = s.ChargingSitePlaces(ctx, key("commercial", allScopes, "e1", places.KreisFamily), site, base)
+	if err != nil || got.Town == nil || f.gotSiteCtx[1] != nil {
+		t.Fatalf("gazetteer only: %+v %v, asked %v", got, err, f.gotSiteCtx)
+	}
+	// Neither family: nothing is read, nothing named, the families as given.
+	f.gotSiteCtx = nil
+	got, fams, err = s.ChargingSitePlaces(ctx, key("commercial", allScopes, "e1"), site, base)
+	if err != nil || got != (energy.SiteContext{}) || f.gotSiteCtx != nil || !slices.Equal(famNames(fams), []string{"e1"}) {
+		t.Fatalf("neither: %+v %v %v", got, fams, err)
+	}
+	// A failed read, a failed credit and a failed register surface.
+	f.siteCtxErr = errors.New("ctx")
+	if _, _, err := s.ChargingSitePlaces(ctx, both, site, base); !errors.Is(err, f.siteCtxErr) {
+		t.Errorf("read error: %v", err)
+	}
+	f.siteCtxErr, f.siteExit = nil, &energy.SiteExit{Road: "A3", Name: "x"}
+	f.provErr = errors.New("prov")
+	if _, _, err := s.ChargingSitePlaces(ctx, both, site, base); !errors.Is(err, f.provErr) {
+		t.Errorf("credit error: %v", err)
+	}
+	f.provErr, f.regErr = nil, errors.New("reg")
+	if _, _, err := s.ChargingSitePlaces(ctx, both, site, base); err == nil {
 		t.Error("register error must surface")
 	}
 }

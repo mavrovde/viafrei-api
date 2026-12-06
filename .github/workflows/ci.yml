@@ -133,9 +133,12 @@ jobs:
     # a verification set of its own (as the benchmark and internal/perf are),
     # whose replays are not a test's time (TST-012 judges the integration
     # step only); it lives until the views are dropped. The set runs in six
-    # shards side by side, each well inside the job cap: shard k runs every
-    # sixth test of the package and its part of the synthetic world, fails
-    # on a miss, and writes what it compared for the parity job to judge.
+    # shards side by side, each well inside the job cap: shard 1 is the
+    # world shard (TestResolveTheWorldOverTheStatements alone, every
+    # question), shards 2 to 6 each run every fifth other test of the
+    # package and their part of the named statements; each test runs in
+    # one shard (TestTheShardsPartitionThePackage), fails on a miss, and
+    # writes what it compared for the parity job to judge.
     name: Store parity against the frozen views (PostGIS, shard ${{ matrix.shard }}/6)
     runs-on: ubuntu-24.04
     timeout-minutes: 30

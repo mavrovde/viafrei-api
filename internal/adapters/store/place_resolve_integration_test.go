@@ -67,11 +67,8 @@ func TestResolveTheWorldOverTheStatements(t *testing.T) {
 	// world too, its checks side by side after the questions.
 	batch := store.WithBatch(context.Background(), t)
 	// One subtest a text, side by side, each a leaf within the 2 s bound
-	// (TST-012); a shard of the parity set asks its part of the questions.
+	// (TST-012); the parity set asks every question in its world shard.
 	for i, e := range w.Expect {
-		if !inShard(i) {
-			continue
-		}
 		t.Run(fmt.Sprintf("%04d-%s", i, e.Lang), func(t *testing.T) {
 			t.Parallel()
 			ctx, cancel := context.WithTimeout(batch, 30*time.Second)

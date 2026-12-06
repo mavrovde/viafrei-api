@@ -181,6 +181,10 @@ func (laterFeatures) MapRailStations(context.Context, access.Record) (features.M
 	return features.MapRailStationsAnswer{}, nil
 }
 
+func (laterFeatures) MapTowns(context.Context, access.Record, places.MapTownsQuery) (features.MapTownsAnswer, error) {
+	return features.MapTownsAnswer{}, nil
+}
+
 func (laterFeatures) MapWeatherDistricts(context.Context, access.Record, *int) (features.MapWeatherDistrictsAnswer, error) {
 	return features.MapWeatherDistrictsAnswer{}, nil
 }

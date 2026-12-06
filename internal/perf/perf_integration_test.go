@@ -681,6 +681,10 @@ func (r *rig) targetsOf(op string) []string {
 		return r.targets["motorway-states"]
 	case "getMapRailStations":
 		return r.targets["map-stations"]
+	case "getMapTowns":
+		// The national layer whole (the most rows one answer lists), the
+		// overview's towns, and one frame.
+		return []string{"/v1/map/layers/towns?limit=12000", "/v1/map/layers/towns?min_population=100000", "/v1/map/layers/towns?bbox=6.5,50.5,7.5,51.2"}
 	case "getMapWeatherDistricts":
 		return r.targets["map-weather"]
 	case "listSources":

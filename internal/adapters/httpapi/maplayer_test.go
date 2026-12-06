@@ -11,6 +11,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
@@ -26,6 +27,11 @@ func (f *fakeFeatures) MapMotorways(_ context.Context, key access.Record) (featu
 func (f *fakeFeatures) MapMotorwayStates(_ context.Context, key access.Record, hour *int) (features.MapMotorwayStatesAnswer, error) {
 	f.gotKey, f.gotHour = key, hour
 	return f.mapStates, f.err
+}
+
+func (f *fakeFeatures) MapTowns(_ context.Context, key access.Record, q places.MapTownsQuery) (features.MapTownsAnswer, error) {
+	f.gotKey, f.gotTowns = key, q
+	return f.mapTowns, f.err
 }
 
 func (f *fakeFeatures) MapRailStations(_ context.Context, key access.Record) (features.MapRailStationsAnswer, error) {
@@ -253,4 +259,40 @@ func TestMapWeatherDistrictsChangeWhenAWarningEnds(t *testing.T) {
 	r.features.mapWeather.ChangesAt = nil
 	r.features.mu.Unlock()
 	answersAnew(t, r, url, etag, "a warning's end")
+}
+
+func TestMapTownsIsAFeatureCollectionOfPoints(t *testing.T) {
+	f := everyAnswer()
+	slug := "koeln"
+	f.mapTowns = features.MapTownsAnswer{Towns: []places.MapTown{{AGS: "05315000", Name: "Köln", Slug: &slug, At: geo.Point{Lat: 50.9375001, Lon: 6.9602786}},
+		{AGS: "05315999", Name: "Ohne", At: geo.Point{Lat: 50.9, Lon: 6.9}}},
+		Meta: features.Answer[struct{}]{Families: []provenance.Family{lclFamily}, At: fixedNow}}
+	h := featureHandler(t, config.Defaults(), f, nil)
+	w := do(t, h, http.MethodGet, "/v1/map/layers/towns", bearer)
+	body := w.Body.String()
+	if w.Code != http.StatusOK || f.gotTowns.Limit != places.MapTownsDefault || f.gotTowns.Box != nil || f.gotTowns.MinPopulation != 0 {
+		t.Fatalf("status %d, asked %+v: %s", w.Code, f.gotTowns, body)
+	}
+	for _, want := range []string{`"data":{"type":"FeatureCollection","features":[{"type":"Feature"`,
+		`"geometry":{"type":"Point","coordinates":[6.960279,50.9375]}`,
+		`"properties":{"ags":"05315000","name":"Köln","slug":"koeln"}`, `"properties":{"ags":"05315999","name":"Ohne","slug":null}`, `"attribution"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("answer lacks %s: %s", want, body)
+		}
+	}
+	if strings.Contains(body, "population") {
+		t.Errorf("the population is answered: %s", body)
+	}
+	w = do(t, h, http.MethodGet, "/v1/map/layers/towns?bbox=6.5,50.5,7.5,51.2&min_population=100000&limit=12000", bearer)
+	if w.Code != http.StatusOK || f.gotTowns.Limit != 12000 || f.gotTowns.MinPopulation != 100000 ||
+		*f.gotTowns.Box != (places.Box{West: 6.5, South: 50.5, East: 7.5, North: 51.2}) {
+		t.Fatalf("status %d, asked %+v: %s", w.Code, f.gotTowns, w.Body)
+	}
+	for _, q := range []string{"bbox=7.5,50.5,6.5,51.2", "bbox=6.5,51.2,7.5,50.5", "bbox=-181,50,7,51", "bbox=6,50,181,51", "bbox=6,-91,7,51", "bbox=6,50,7,91",
+		"bbox=6,50,7", "bbox=a,b,c,d", "limit=0", "limit=12001", "min_population=-1"} {
+		assertProblem(t, do(t, h, http.MethodGet, "/v1/map/layers/towns?"+q, bearer), 400, "invalid-parameter")
+	}
+	assertProblem(t, do(t, featureHandler(t, config.Defaults(), nil, nil), http.MethodGet, "/v1/map/layers/towns", bearer), 404, "feature-disabled")
+	f.err = access.ErrNonePermitted
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/map/layers/towns", bearer), 403, "source-not-permitted")
 }

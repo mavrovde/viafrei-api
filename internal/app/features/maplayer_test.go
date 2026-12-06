@@ -9,6 +9,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 	"github.com/mavrovde/viafrei-api/internal/domain/weather"
@@ -25,11 +26,19 @@ type mapFake struct {
 	gotFresh               time.Duration
 	lineCalls, countsCalls int
 	stations               []transit.MapStation
+	towns                  []places.MapTown
+	gotTowns               places.MapTownsQuery
 	districts              []weather.District
 	next                   *time.Time
 	layerErr               error
 	layerCalls             int
 	gotLayerFams           []string
+}
+
+func (m *mapFake) MapTowns(_ context.Context, fams []string, q places.MapTownsQuery) ([]places.MapTown, error) {
+	m.layerCalls++
+	m.gotLayerFams, m.gotTowns = fams, q
+	return m.towns, m.layerErr
 }
 
 func (m *mapFake) MapRailStations(_ context.Context, fams []string) ([]transit.MapStation, error) {
@@ -213,7 +222,36 @@ func TestMapMotorwayStatesFollowTheKeysFamilies(t *testing.T) {
 
 var layerRegister = append(slices.Clone(motorwayRegister),
 	access.Terms{Family: transit.MapStationFamily, Domain: "transit", UseClasses: all, Version: "v1"},
-	access.Terms{Family: "w2", Domain: "weather", UseClasses: all, Version: "v1"})
+	access.Terms{Family: "w2", Domain: "weather", UseClasses: all, Version: "v1"},
+	access.Terms{Family: places.KreisFamily, Domain: "places", UseClasses: all, Version: "v1"})
+
+func TestMapTownsAreTheGazetteersGemeinden(t *testing.T) {
+	m, s := newMap(t)
+	m.reg = layerRegister
+	ctx := context.Background()
+	slug := "koeln"
+	m.towns = []places.MapTown{{AGS: "05315000", Name: "Köln", Slug: &slug}}
+	q := places.MapTownsQuery{Box: &places.Box{West: 6, South: 50, East: 8, North: 51}, MinPopulation: 100000, Limit: 40}
+	k := key("commercial", []access.Scope{"places"}, places.KreisFamily, "w1")
+	a, err := s.MapTowns(ctx, k, q)
+	if err != nil || len(a.Towns) != 1 || !slices.Equal(m.gotLayerFams, []string{places.KreisFamily}) || m.gotTowns.Limit != 40 || m.gotTowns.Box == nil ||
+		!slices.Equal(famNames(a.Meta.Families), []string{places.KreisFamily}) {
+		t.Fatalf("%+v %v %v", a, m.gotLayerFams, err)
+	}
+	// None: none credited, an empty list.
+	m.towns = nil
+	if a, err = s.MapTowns(ctx, k, q); err != nil || a.Towns == nil || len(a.Towns) != 0 || len(a.Meta.Families) != 0 {
+		t.Fatalf("none: %+v %v", a, err)
+	}
+	m.layerErr = errStore
+	if _, err = s.MapTowns(ctx, k, q); !errors.Is(err, errStore) {
+		t.Fatalf("store: %v", err)
+	}
+	m.layerErr, m.layerCalls = nil, 0
+	if _, err = s.MapTowns(ctx, key("commercial", []access.Scope{"places"}, "w1"), q); !errors.Is(err, access.ErrNonePermitted) || m.layerCalls != 0 {
+		t.Fatalf("not permitted: %v after %d reads", err, m.layerCalls)
+	}
+}
 
 func TestMapRailStationsAreTheRegistersHubs(t *testing.T) {
 	m, s := newMap(t)

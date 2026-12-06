@@ -61,6 +61,7 @@ listMotorwayCarParks	along
 getMapMotorways	near
 listMotorwayStates	composed
 getMapRailStations	near
+getMapTowns	near
 getMapWeatherDistricts	near
 listMotorwayCharging	composed
 listMotorwayCrossings	composed

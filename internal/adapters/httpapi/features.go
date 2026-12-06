@@ -70,6 +70,7 @@ type Features interface {
 	MapMotorways(ctx context.Context, key access.Record) (features.MapMotorwaysAnswer, error)
 	MapMotorwayStates(ctx context.Context, key access.Record, hour *int) (features.MapMotorwayStatesAnswer, error)
 	MapRailStations(ctx context.Context, key access.Record) (features.MapRailStationsAnswer, error)
+	MapTowns(ctx context.Context, key access.Record, q places.MapTownsQuery) (features.MapTownsAnswer, error)
 	MapWeatherDistricts(ctx context.Context, key access.Record, hour *int) (features.MapWeatherDistrictsAnswer, error)
 	Disruptions(ctx context.Context, key access.Record, q transit.DisruptionQuery) (features.DisruptionAnswer, error)
 	Nearby(ctx context.Context, key access.Record, q features.NearbyQuery) (features.NearbyAnswer, error)

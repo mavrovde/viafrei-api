@@ -114,6 +114,8 @@ type fakeFeatures struct {
 	mapLines      features.MapMotorwaysAnswer
 	mapStates     features.MapMotorwayStatesAnswer
 	mapStations   features.MapRailStationsAnswer
+	mapTowns      features.MapTownsAnswer
+	gotTowns      places.MapTownsQuery
 	mapWeather    features.MapWeatherDistrictsAnswer
 	gotHour       *int
 	mcharging     features.MotorwayChargingAnswer

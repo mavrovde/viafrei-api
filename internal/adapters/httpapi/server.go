@@ -155,6 +155,7 @@ func operations() []operation {
 		{id: "getMapMotorways", method: http.MethodGet, path: "/v1/map/layers/motorways", tag: "roads", keyed: true, scope: "roads", register: registerMapMotorways},
 		{id: "listMotorwayStates", method: http.MethodGet, path: "/v1/map/motorway-states", tag: "roads", keyed: true, scope: "roads", register: registerMotorwayStates},
 		{id: "getMapRailStations", method: http.MethodGet, path: "/v1/map/layers/rail-stations", tag: "transit", keyed: true, scope: "transit", register: registerMapRailStations},
+		{id: "getMapTowns", method: http.MethodGet, path: "/v1/map/layers/towns", tag: "places", keyed: true, scope: "places", register: registerMapTowns},
 		{id: "getMapWeatherDistricts", method: http.MethodGet, path: "/v1/map/layers/weather-districts", tag: "weather", keyed: true, scope: "weather", register: registerMapWeatherDistricts},
 		{id: "listRoadConditions", method: http.MethodGet, path: "/v1/road-conditions", tag: "roads", keyed: true, scope: "roads", register: registerRoadConditions},
 		{id: "listStateRoadConditions", method: http.MethodGet, path: "/v1/states/{state}/road-conditions", tag: "roads", keyed: true, scope: "roads", register: registerStateConditions},

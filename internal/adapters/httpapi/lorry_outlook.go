@@ -95,7 +95,7 @@ func registerLorryBanOutlook(api huma.API, s *server, op huma.Operation) {
 		d := LorryOutlookData{States: in.lands, Next: make([]LorryBanDay, len(o.Next)), Summer: make([]string, len(o.Summer)),
 			Reviewed: rules.LorryBanReviewed, Disclaimer: rules.Disclaimer}
 		if o.Now != nil {
-			n, u := lorryBanDay(*o.Now), o.Until
+			n, u := lorryBanDay(*o.Now), o.Until.UTC()
 			d.Now, d.Until = &n, &u
 		}
 		for i, b := range o.Next {

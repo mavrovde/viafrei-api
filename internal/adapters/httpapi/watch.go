@@ -204,7 +204,7 @@ func registerWatch(api huma.API, s *server, op huma.Operation) {
 				return nil, err
 			}
 			d := r.data
-			d.WatchID, d.URI, d.Kind, d.Key, d.From, d.Until, d.Ended, d.Situations = id, "viafrei://watch/"+id, in.Kind, in.Key, now, end, !end.After(now), []RoadSituation{}
+			d.WatchID, d.URI, d.Kind, d.Key, d.From, d.Until, d.Ended, d.Situations = id, "viafrei://watch/"+id, in.Kind, in.Key, now.UTC(), end.UTC(), !end.After(now), []RoadSituation{}
 			return &WatchOutput{CacheControl: noStore, Body: WatchEnvelope{Data: d, Meta: r.meta, Links: s.selfLink(ctx)}}, nil
 		}
 		// The events watched, as the platform infers them from the person's
@@ -275,7 +275,7 @@ func registerWatch(api huma.API, s *server, op huma.Operation) {
 		})
 		meta := s.dataMeta(ctx, fams, at, part, partialDetail)
 		return &WatchOutput{CacheControl: noStore, Body: WatchEnvelope{
-			Data: WatchData{WatchID: id, URI: "viafrei://watch/" + id, Kind: in.Kind, Key: in.Key, From: now, Until: end, Ended: !end.After(now),
+			Data: WatchData{WatchID: id, URI: "viafrei://watch/" + id, Kind: in.Kind, Key: in.Key, From: now.UTC(), Until: end.UTC(), Ended: !end.After(now),
 				Condition: cond, Note: note, Situations: roadSituations(list)},
 			Meta: meta, Links: s.selfLink(ctx)}}, nil
 	})

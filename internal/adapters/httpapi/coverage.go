@@ -71,7 +71,7 @@ func registerPlacesCoverage(api huma.API, s *server, op huma.Operation) {
 			d.Lands = append(d.Lands, CoverageLand{Code: l.Code, Name: l.Name, SourceFamily: l.Family})
 		}
 		for _, x := range c.Addresses {
-			d.Addresses = append(d.Addresses, AddressCoverage{Land: x.Land, DataAsOf: x.DataAsOf, SourceFamily: x.Family})
+			d.Addresses = append(d.Addresses, AddressCoverage{Land: x.Land, DataAsOf: utc(x.DataAsOf), SourceFamily: x.Family})
 		}
 		return &PlacesCoverageOutput{CacheControl: noStore, Body: PlacesCoverageEnvelope{Data: d,
 			Meta: s.dataMeta(ctx, a.Families, a.At, a.Partial, partialDetail), Links: s.selfLink(ctx)}}, nil

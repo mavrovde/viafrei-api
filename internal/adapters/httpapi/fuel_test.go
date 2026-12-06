@@ -167,7 +167,13 @@ func TestFuelClosedStationsAreTheSitesRuleAlone(t *testing.T) {
 func TestFuelOpenAtAndWholeDay(t *testing.T) {
 	req.Covers(t, "FR-ENERGY-002", "ENV-040")
 	f := everyAnswer()
-	at := time.Date(2026, 3, 30, 21, 30, 0, 0, time.UTC)
+	// The instant the domain resolves open_at to is in Europe/Berlin; the
+	// answer states it in UTC.
+	berlin, err := time.LoadLocation("Europe/Berlin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := time.Date(2026, 3, 30, 23, 30, 0, 0, berlin)
 	f.fuel.OpenAt, f.fuel.DroppedNotWholeDay = &at, 2
 	h := featureHandler(t, config.Defaults(), f, nil)
 	w := do(t, h, http.MethodGet, "/v1/fuel-options?at=52.52,13.405&open_at=23:30&whole_day=true", bearer)

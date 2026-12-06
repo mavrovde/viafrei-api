@@ -50,12 +50,12 @@ func roadWide(c features.Conditions) *RoadWide {
 		return nil
 	}
 	k, p := m.Counts, c.Police
-	out := &RoadWide{AsOf: m.Tick, Jams: k.Jams, Warnings: k.Warnings, Closures: k.Closures, Roadworks: k.Roadworks,
+	out := &RoadWide{AsOf: m.Tick.UTC(), Jams: k.Jams, Warnings: k.Warnings, Closures: k.Closures, Roadworks: k.Roadworks,
 		Police:    RoadWidePolice{Jams: p.Jams, Closures: p.Closures, Restrictions: p.Restrictions, Roadworks: p.Roadworks, Reports: p.Reports},
-		Announced: MotorwayAnnounced{Closures: k.AnnouncedClosures, Roadworks: k.AnnouncedRoadworks, Reports: k.AnnouncedReports, From: k.AnnouncedFrom}}
+		Announced: MotorwayAnnounced{Closures: k.AnnouncedClosures, Roadworks: k.AnnouncedRoadworks, Reports: k.AnnouncedReports, From: utc(k.AnnouncedFrom)}}
 	if v := m.Measured; v != nil {
 		out.Measured = &RoadWideMeasured{Sites: v.Sites, Standstill: v.Standstill, Slow: v.Slow, Heavy: v.Heavy, Free: v.Free, LaneSites: v.LaneSites,
-			Near: append([]string{}, v.SlowNear...), MeasuredAt: v.MeasuredAt}
+			Near: append([]string{}, v.SlowNear...), MeasuredAt: utc(v.MeasuredAt)}
 	}
 	return out
 }
@@ -188,16 +188,16 @@ func motorwayBlock(m *roads.MotorwayAnswer) *MotorwayBlock {
 		return nil
 	}
 	k := m.Counts
-	out := &MotorwayBlock{AsOf: m.Tick, LampReasonsTotal: m.LampReasonsTotal,
+	out := &MotorwayBlock{AsOf: m.Tick.UTC(), LampReasonsTotal: m.LampReasonsTotal,
 		RoadWide: MotorwayRoadWide{Jams: k.Jams, Warnings: k.Warnings, Closures: k.Closures, Roadworks: k.Roadworks,
-			Announced: MotorwayAnnounced{Closures: k.AnnouncedClosures, Roadworks: k.AnnouncedRoadworks, Reports: k.AnnouncedReports, From: k.AnnouncedFrom}},
+			Announced: MotorwayAnnounced{Closures: k.AnnouncedClosures, Roadworks: k.AnnouncedRoadworks, Reports: k.AnnouncedReports, From: utc(k.AnnouncedFrom)}},
 		PlannedNow: make([]MotorwayPlan, len(m.Plans)), Events: make([]MotorwayEntryView, len(m.Entries))}
 	if v := m.Measured; v != nil {
 		out.Measured = &MotorwayMeasured{Sites: v.Sites, Standstill: v.Standstill, Slow: v.Slow, Heavy: v.Heavy, Free: v.Free, LaneSites: v.LaneSites,
-			MeasuredAt: v.MeasuredAt, SlowNear: append([]string{}, v.SlowNear...)}
+			MeasuredAt: utc(v.MeasuredAt), SlowNear: append([]string{}, v.SlowNear...)}
 	}
 	for i, p := range m.Plans {
-		out.PlannedNow[i] = MotorwayPlan{Family: p.Family, ID: p.ID, Kind: p.Kind, Name: p.Name, Section: p.Section, Cause: p.Cause, From: p.From, To: p.To}
+		out.PlannedNow[i] = MotorwayPlan{Family: p.Family, ID: p.ID, Kind: p.Kind, Name: p.Name, Section: p.Section, Cause: p.Cause, From: utc(p.From), To: utc(p.To)}
 	}
 	for i, e := range m.Entries {
 		out.Events[i] = motorwayEntry(e)
@@ -207,9 +207,9 @@ func motorwayBlock(m *roads.MotorwayAnswer) *MotorwayBlock {
 
 func motorwayEntry(e roads.MotorwayEntry) MotorwayEntryView {
 	v := MotorwayEntryView{ID: e.ID, Kind: e.Kind, Title: e.Title, Subtitle: e.Subtitle, TrafficType: e.TrafficType, AverageKmh: averageKmh(e.AverageKmh), Extent: e.Extent,
-		Blocked: e.Blocked != nil && *e.Blocked == "true", Lat: e.Lat, Lon: e.Lon, Since: since(e.StartsAt, e.StartText), Segments: e.Segments,
+		Blocked: e.Blocked != nil && *e.Blocked == "true", Lat: e.Lat, Lon: e.Lon, Since: utc(since(e.StartsAt, e.StartText)), Segments: e.Segments,
 		SiteIDs: append([]string{}, e.SiteIDs...), DescriptionShown: append([]string{}, e.DescriptionShown...),
-		Phase: MotorwayPhase{Start: e.Phase.Start, End: e.Phase.End, MeasureEnd: e.Phase.MeasureEnd}}
+		Phase: MotorwayPhase{Start: utc(e.Phase.Start), End: utc(e.Phase.End), MeasureEnd: utc(e.Phase.MeasureEnd)}}
 	if e.DelayS != nil {
 		m := int(math.Round(float64(*e.DelayS) / 60))
 		v.DelayMinutes = &m
@@ -254,7 +254,7 @@ func motorwayJam(j roads.JamDetail) *MotorwayJam {
 		out.EndText, out.EndKm, out.EndSide, out.EndPlace = &e.Text, e.Km, e.Side, e.Place
 	}
 	if t := j.Trend; t != nil {
-		out.Trend = &MotorwayTrend{Direction: t.Direction, Metric: t.Metric, EarlierAt: t.EarlierAt, Earlier: t.Earlier, LatestAt: t.LatestAt, Latest: t.Latest, Ticks: t.Ticks}
+		out.Trend = &MotorwayTrend{Direction: t.Direction, Metric: t.Metric, EarlierAt: t.EarlierAt.UTC(), Earlier: t.Earlier, LatestAt: t.LatestAt.UTC(), Latest: t.Latest, Ticks: t.Ticks}
 	}
 	if u := j.Usual; u != nil {
 		out.Usual = &MotorwayUsual{Verdict: u.Verdict, Weeks: u.Weeks, JamWeeks: u.JamWeeks, Weekday: u.Weekday, Hour: u.Hour}

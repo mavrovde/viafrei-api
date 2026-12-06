@@ -205,7 +205,7 @@ func (s *server) readRegionWatch(ctx context.Context, key access.Record, in *Wat
 	env := disruptionEnvelope(s, ctx, a, q)
 	r.data.Punctuality = env.Data.Punctuality
 	if t := a.Trips; t != nil {
-		r.data.Trips = &WatchTrips{Observed: t.Observed, Late: t.Late, LateShare: math.Round(float64(t.Late)/float64(t.Observed)*1000) / 1000, ObservedAt: t.ObservedAt}
+		r.data.Trips = &WatchTrips{Observed: t.Observed, Late: t.Late, LateShare: math.Round(float64(t.Late)/float64(t.Observed)*1000) / 1000, ObservedAt: t.ObservedAt.UTC()}
 	}
 	r.meta = env.Meta.DataMeta
 	r.meta.Attribution = []Attribution{}

@@ -124,7 +124,7 @@ func roadForecast(stations []weather.RoadStation) []RoadForecastStation {
 	for i, st := range stations {
 		hs := make([]RoadForecastHour, len(st.Hours))
 		for j, h := range st.Hours {
-			hs[j] = RoadForecastHour{ValidAt: h.ValidAt, ValidAtLocal: local(h.ValidAt), RunAt: h.RunAt, RoadCondition: h.Class, SurfaceTempC: h.SurfaceTempC}
+			hs[j] = RoadForecastHour{ValidAt: h.ValidAt.UTC(), ValidAtLocal: local(h.ValidAt), RunAt: h.RunAt.UTC(), RoadCondition: h.Class, SurfaceTempC: h.SurfaceTempC}
 		}
 		out[i] = RoadForecastStation{ID: st.ID, Name: st.Name, SegmentType: st.Segment, PositionSource: st.PositionSource,
 			Location: position(st.Location), DistanceM: st.DistanceM, Hours: hs, SourceFamily: st.Family, ForecastFamily: st.ForecastFamily}

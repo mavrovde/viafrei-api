@@ -268,7 +268,7 @@ func registerMotorwayRoadWeather(api huma.API, s *server, op huma.Operation) {
 		for i, st := range a.Stations {
 			hs := make([]MotorwayRoadHour, len(st.Hours))
 			for j, h := range st.Hours {
-				hs[j] = MotorwayRoadHour{RoadForecastHour: RoadForecastHour{ValidAt: h.ValidAt, ValidAtLocal: local(h.ValidAt), RunAt: h.RunAt,
+				hs[j] = MotorwayRoadHour{RoadForecastHour: RoadForecastHour{ValidAt: h.ValidAt.UTC(), ValidAtLocal: local(h.ValidAt), RunAt: h.RunAt.UTC(),
 					RoadCondition: h.Class, SurfaceTempC: h.SurfaceTempC}, AirTempC: h.AirTempC, RainMm: h.RainMm, SnowMm: h.SnowMm}
 			}
 			out[i] = MotorwayRoadStation{ID: st.ID, Name: st.Name, SegmentType: st.Segment, PositionSource: st.PositionSource,
@@ -279,7 +279,7 @@ func registerMotorwayRoadWeather(api huma.API, s *server, op huma.Operation) {
 			}
 		}
 		return &MotorwayRoadWeatherOutput{CacheControl: noStore, Body: MotorwayRoadWeatherEnvelope{
-			Data: MotorwayRoadWeatherData{Road: a.Road, RunAt: a.RunAt, Stale: a.Stale, Available: a.Available, Stations: out},
+			Data: MotorwayRoadWeatherData{Road: a.Road, RunAt: utc(a.RunAt), Stale: a.Stale, Available: a.Available, Stations: out},
 			Meta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Links: s.selfLink(ctx)}}, nil
 	})
 }

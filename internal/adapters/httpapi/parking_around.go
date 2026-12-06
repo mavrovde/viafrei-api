@@ -88,7 +88,7 @@ func parkingAround(a *parking.Around) *ParkingAround {
 		out.RoadContext = make([]ParkingContextItem, len(a.Context))
 		for i, v := range a.Context {
 			out.RoadContext[i] = ParkingContextItem{Kind: v.Kind, SourceFamily: v.Family, ID: v.ID, Variant: v.Variant, Name: v.Name, Ref: v.Ref, Detail: v.Detail,
-				Facts: v.Facts, Location: position(v.At), DistanceM: int(math.Round(v.DistanceM)), SeenAt: v.LastSeenAt, KindTotal: v.Total,
+				Facts: v.Facts, Location: position(v.At), DistanceM: int(math.Round(v.DistanceM)), SeenAt: v.LastSeenAt.UTC(), KindTotal: v.Total,
 				KindVariants: v.Variants, PartsInside: v.PartsIn}
 		}
 	}

@@ -305,7 +305,7 @@ func alongContextItems(items []roads.ContextItem) []AlongContextItem {
 	for i, x := range items {
 		_, j := alongPlace(nil, x.Junction)
 		out[i] = AlongContextItem{SourceFamily: x.Family, ID: x.ID, Variant: x.Variant, Name: x.Name, Ref: x.Ref, Detail: x.Detail, Facts: x.Facts,
-			Location: position(x.At), DistanceM: int(math.Round(x.DistanceM)), SeenAt: x.LastSeenAt, Junction: j}
+			Location: position(x.At), DistanceM: int(math.Round(x.DistanceM)), SeenAt: x.LastSeenAt.UTC(), Junction: j}
 	}
 	return out
 }

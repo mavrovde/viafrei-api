@@ -440,7 +440,7 @@ func (s *server) dataMeta(ctx context.Context, fams []provenance.Family, at time
 		fr := f.Assess(at)
 		noteFreshness(ctx, f, fr, at)
 		fs = append(fs, fr)
-		m.Freshness = append(m.Freshness, FreshnessEntry{Family: fr.Family, DataAsOf: fr.DataAsOf, AgeS: fr.AgeS, StaleAfterS: staleAfterS(fr), Stale: fr.Stale,
+		m.Freshness = append(m.Freshness, FreshnessEntry{Family: fr.Family, DataAsOf: utc(fr.DataAsOf), AgeS: fr.AgeS, StaleAfterS: staleAfterS(fr), Stale: fr.Stale,
 			LastCheckedAt: utcOrNil(f.ReadAt)})
 		m.Attribution = append(m.Attribution, attribution(f.Source))
 		if !f.FilledUntil.IsZero() {
@@ -450,7 +450,7 @@ func (s *server) dataMeta(ctx context.Context, fams []provenance.Family, at time
 			noteShown(ctx, "filled "+f.Source.Family+" until "+f.FilledUntil.Format(time.RFC3339))
 		}
 	}
-	m.AsOf = provenance.AsOf(fs)
+	m.AsOf = utc(provenance.AsOf(fs))
 	m.Notes = Notes{Condition: provenance.Notes(fams, provenance.Condition), Purpose: provenance.Notes(fams, provenance.Purpose)}
 	if partial {
 		m.Warnings = append(m.Warnings, DataWarning{Code: "partial", Detail: partialText})
@@ -807,7 +807,7 @@ func chargingSites(ctx context.Context, a features.Answer[energy.Site], maxAge t
 		}
 		item.Bay = chargingBay(ctx, v)
 		if v.Ended != nil {
-			item.SourceEnded = &ChargingSourceEnded{LastPublishedAt: v.Ended.LastBodyAt}
+			item.SourceEnded = &ChargingSourceEnded{LastPublishedAt: utc(v.Ended.LastBodyAt)}
 		}
 		out[i] = item
 	}
@@ -826,7 +826,7 @@ func chargingBay(ctx context.Context, v energy.Site) *ChargingBay {
 	if b.Until != nil {
 		noteChangesAt(ctx, b.Until.Add(time.Nanosecond))
 	}
-	return &ChargingBay{Sensors: b.Sensors, Free: b.Free, Occupied: b.Occupied, Unknown: b.Unknown(), AsOf: b.AsOf}
+	return &ChargingBay{Sensors: b.Sensors, Free: b.Free, Occupied: b.Occupied, Unknown: b.Unknown(), AsOf: utc(b.AsOf)}
 }
 
 // pointConnectors are a point's plugs, each named once in lang, with the

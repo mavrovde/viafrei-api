@@ -56,6 +56,7 @@ type MotorwayRow struct {
 	Counts       *MotorwayCounts    `json:"counts" doc:"Its situations in force now by the four kinds the motorway summary counts (written once per Autobahn GmbH sweep); null when the summary is not current (older than the setting roads.motorway_summary_fresh, 30 minutes by default) or holds no row of it. The home's 'most affected' list ranks by closures + jams, then worstDelayS, then warnings, then roadworks."`
 	Ends         *MotorwayEnds      `json:"ends" doc:"Its two end junctions by their register names, in the order of the road (the location code list's chains laid end to end, spurs not counted as ends); null when the register holds fewer than two named junctions of it or both ends carry one name."`
 	WorstDelayS  *int               `json:"worstDelayS" nullable:"true" doc:"The longest delay, in seconds, a jam on it states now (the summary's worst item); null when none states one or the summary is not current."`
+	Meets        []string           `json:"meets" example:"[\"A1\",\"A3\"]" doc:"The motorways it meets at an interchange (Autobahnkreuz) or triangle (Autobahndreieck), by road number; empty when none. Two interchange points of the location code list are one interchange when they carry one name within 3 km, or lie within 200 m whatever their names."`
 }
 
 // MotorwayCounts are a motorway's situations now by kind.
@@ -87,7 +88,7 @@ type MotorwaysOutput struct {
 
 func registerMotorways(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "The motorways: length, Länder, junctions, situations now"
-	op.Description = "The motorway catalogue (the site's motorway index, list, top list and exits): each motorway with its length, the Länder it runs through, its junction count, the count of its situations in force now and its lamp; with road, its junctions in number order. By road number. MCP counterpart: motorway traffic. Needs the scope roads."
+	op.Description = "The motorway catalogue (the site's motorway index, list, top list and exits): each motorway with its length, the Länder it runs through, its junction count, the count of its situations in force now, its lamp and the motorways it meets; with road, its junctions in number order. By road number. MCP counterpart: motorway traffic. Needs the scope roads."
 	featureResponses(api, &op, featureOffDoc)
 	huma.Register(api, op, func(ctx context.Context, in *MotorwaysInput) (*MotorwaysOutput, error) {
 		if err := s.featuresOff(ctx); err != nil {
@@ -104,7 +105,8 @@ func registerMotorways(api huma.API, s *server, op huma.Operation) {
 		out := make([]MotorwayRow, len(a.Motorways))
 		for i, m := range a.Motorways {
 			out[i] = MotorwayRow{Road: m.Road, Name: m.Name, LengthKm: m.LengthKm, States: append([]string{}, m.States...),
-				Junctions: m.Junctions, Situations: m.Situations, SourceFamily: m.Family, Lamp: string(m.Lamp), WorstDelayS: m.WorstDelayS}
+				Junctions: m.Junctions, Situations: m.Situations, SourceFamily: m.Family, Lamp: string(m.Lamp), WorstDelayS: m.WorstDelayS,
+				Meets: append([]string{}, m.Meets...)}
 			if c := m.Counts; c != nil {
 				out[i].Counts = &MotorwayCounts{Closures: c.Closures, Jams: c.Jams, Warnings: c.Warnings, Roadworks: c.Roadworks}
 			}

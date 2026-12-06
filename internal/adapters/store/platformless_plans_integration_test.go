@@ -264,6 +264,11 @@ union all select '{}'::text[], ` + platformlessFamilies + ` union all select arr
 	// a road the list does not hold, and a reach of none
 	"api_motorway_crossings": casesOf(`select 'A97', 3000::float8, 200::float8 union all select 'A96', 3000::float8, 200::float8
 union all select 'A94', 3000::float8, 200::float8 union all select 'A999', 3000::float8, 200::float8 union all select 'A97', 0::float8, 0::float8`),
+	// every road of the seed, one road, one meeting none, a road the list
+	// does not hold, none, and a reach of none
+	"api_motorway_meets": casesOf(`select '{A91,A92,A93,A94,A95,A96,A97}'::text[], 3000::float8, 200::float8 union all select '{A97}', 3000::float8, 200::float8
+union all select '{A94}', 3000::float8, 200::float8 union all select '{A999}', 3000::float8, 200::float8 union all select '{}', 3000::float8, 200::float8
+union all select '{A97}', 0::float8, 0::float8`),
 	// the A96's and the A97's points of Kreuz Neun at the seed's time and
 	// now, every family and none, no point, and a reach of none
 	"api_crossing_lamp_messages": casesOf(`select f.f, v.t, q.r, q.c, m.m from (values ('2102-01-01T00:10:00Z'::timestamptz), (now())) v(t),
@@ -378,6 +383,7 @@ var platformlessDatabase = map[string]func(t *testing.T) string{
 	 select 'fuel', '', x.id, 'tanke-' || x.n, now() from (select f.id, row_number() over (order by f.id) n from public.fuel_stations f order by f.id limit 3) x
 	 on conflict do nothing`),
 	"api_motorway_crossings":     platformlessCopy(crossingsSeed...),
+	"api_motorway_meets":         platformlessCopy(crossingsSeed...),
 	"api_crossing_lamp_messages": platformlessCopy(crossingsSeed...),
 	"api_crossing_lamp_warnings": platformlessCopy(crossingsSeed...),
 	// The towns and junctions TestTheTownsAroundAPlaceAreAlongTheirNearestJunctions plants.

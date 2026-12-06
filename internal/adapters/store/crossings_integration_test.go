@@ -190,3 +190,33 @@ func TestMotorwayCrossingsAreTheInterchangesOfTheRoad(t *testing.T) {
 		})
 	}
 }
+
+// TestTheCatalogueNamesTheMotorwaysEachOneMeets: the platform's catalogue
+// connections (MOTORWAY_INTERCHANGES_SQL): a road meets another at an
+// interchange or triangle point of the same name within 3 km, or any within
+// 200 m; a junction, a federal road or a point of another name farther off
+// meets none. Symmetric, in road order, on the list and on one road.
+func TestTheCatalogueNamesTheMotorwaysEachOneMeets(t *testing.T) {
+	req.Covers(t, "FR-ROAD-004")
+	st, _ := private(t, crossingsSeed...)
+	ms, _, _, err := st.Motorways(bounded(t), roads.CatalogueQuery{Limit: 200}, nil, crossingsNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, m := range ms {
+		got[m.Road] = strings.Join(m.Meets, ",")
+		if m.Meets == nil {
+			t.Errorf("%s: nil meets", m.Road)
+		}
+	}
+	for road, want := range map[string]string{"A97": "A95,A96", "A96": "A97", "A95": "A97", "A94": "", "A93": "", "A91": "A92", "A92": "A91"} {
+		if g, ok := got[road]; !ok || g != want {
+			t.Errorf("%s meets %q (listed %v), want %q", road, g, ok, want)
+		}
+	}
+	one, _, _, err := st.Motorways(bounded(t), roads.CatalogueQuery{Road: "A97", Limit: 200}, nil, crossingsNow)
+	if err != nil || len(one) != 1 || !slices.Equal(one[0].Meets, []string{"A95", "A96"}) {
+		t.Errorf("one road: %+v %v", one, err)
+	}
+}

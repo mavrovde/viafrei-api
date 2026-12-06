@@ -34,6 +34,43 @@ where a.cid = 58 and a.tabcd = 1 and a.tcd = 1 and a.stcd in (1, 2) and a.geom i
   and a.road_number = (select $1::text)
 order by a.lcd, b.road_number, b.lcd`, "text", "float8", "float8")
 
+// motorwayMeets are the motorways each road of $1 meets at an interchange,
+// as the platform's catalogue reads them (MOTORWAY_INTERCHANGES_SQL, the
+// connections of its motorway index): an interchange or triangle point of
+// the road and one of another motorway with the same name within $2
+// metres, or any within $3; one row per pair of roads.
+var motorwayMeets = named("api_motorway_meets", `
+select distinct a.road_number, b.road_number
+from tmc_locations a
+join tmc_locations b on b.cid = 58 and b.tabcd = 1 and b.tcd = 1 and b.stcd in (1, 2) and b.road_number <> a.road_number
+  and b.road_number ~ '^A[1-9][0-9]{0,2}$' and b.geom is not null
+  and st_dwithin(b.geom, a.geom, (select $2::float8)) and (b.name = a.name or st_dwithin(b.geom, a.geom, (select $3::float8)))
+where a.cid = 58 and a.tabcd = 1 and a.tcd = 1 and a.stcd in (1, 2) and a.geom is not null
+  and a.road_number = any((select $1::text[])::text[])
+order by 1, 2`, "text[]", "float8", "float8")
+
+// readMeets sets each of ms' Meets (motorwayMeets), in road order.
+func readMeets(ctx context.Context, tx pgx.Tx, ms []roads.Motorway) error {
+	refs := make([]string, len(ms))
+	for i, m := range ms {
+		refs[i] = m.Road
+	}
+	res, _ := run(ctx, tx, motorwayMeets, refs, float64(roads.InterchangeNameM), float64(roads.InterchangeSameM))
+	meets := map[string][]string{}
+	var road, other string
+	if _, err := pgx.ForEachRow(res, []any{&road, &other}, func() error {
+		meets[road] = append(meets[road], other)
+		return nil
+	}); err != nil {
+		return err
+	}
+	for i, m := range ms {
+		ms[i].Meets = append([]string{}, meets[m.Road]...)
+		slices.SortFunc(ms[i].Meets, roads.CompareRoads)
+	}
+	return nil
+}
+
 // atJunction is the location code of the junction of the road ref (a
 // canonical reference) nearest the geography g within $reach metres, as the
 // platform's page places a point (junctionOf: its named junction points);

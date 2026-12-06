@@ -61,7 +61,7 @@ func TestListMotorwaysCarriesItsCountsEndsAndWorstDelay(t *testing.T) {
 	f := &fakeFeatures{motorways: features.MotorwaysAnswer{Motorways: []roads.Motorway{
 		{Road: "A7", Name: "A7", States: []string{}, Family: "autobahn", Lamp: roads.Lamp("red"),
 			Ends:   &roads.Ends{From: "Füssen", To: "Flensburg/Harrislee"},
-			Counts: &roads.SituationCounts{Closures: 12, Jams: 1, Warnings: 0, Roadworks: 79}, WorstDelayS: &delay},
+			Counts: &roads.SituationCounts{Closures: 12, Jams: 1, Warnings: 0, Roadworks: 79}, WorstDelayS: &delay, Meets: []string{"A1", "A23"}},
 		{Road: "A9", Name: "A9", States: []string{}, Family: "autobahn", Lamp: roads.Lamp("green")},
 	}}}
 	body := decode(t, do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/motorways", bearer))
@@ -74,6 +74,13 @@ func TestListMotorwaysCarriesItsCountsEndsAndWorstDelay(t *testing.T) {
 	e, _ := a7["ends"].(map[string]any)
 	if c["closures"] != 12.0 || c["jams"] != 1.0 || c["warnings"] != 0.0 || c["roadworks"] != 79.0 || e["from"] != "Füssen" || e["to"] != "Flensburg/Harrislee" || a7["worstDelayS"] != 1080.0 {
 		t.Errorf("A7 %v", a7)
+	}
+	// The motorways each meets; none is an empty list.
+	if m, _ := a7["meets"].([]any); len(m) != 2 || m[0] != "A1" || m[1] != "A23" {
+		t.Errorf("A7 meets %v", a7["meets"])
+	}
+	if m, ok := a9["meets"].([]any); !ok || len(m) != 0 {
+		t.Errorf("A9 meets %v", a9["meets"])
 	}
 	// Not counted, no ends, no delay: each is null, never left out.
 	for _, k := range []string{"counts", "ends", "worstDelayS"} {

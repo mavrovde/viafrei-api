@@ -78,7 +78,10 @@ func (s *Store) motorwaysAt(ctx context.Context, q roads.CatalogueQuery, familie
 		if err != nil || len(ms) == 0 {
 			return ms, err
 		}
-		if err := summaryCounts(ctx, tx, ms, families, now, q.SummaryFresh); err != nil || (q.Road == "" && !q.WithExits) {
+		if err := summaryCounts(ctx, tx, ms, families, now, q.SummaryFresh); err != nil {
+			return ms, err
+		}
+		if err := readMeets(ctx, tx, ms); err != nil || (q.Road == "" && !q.WithExits) {
 			return ms, err
 		}
 		if q.Road == "" {

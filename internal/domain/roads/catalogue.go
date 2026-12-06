@@ -50,6 +50,9 @@ type Motorway struct {
 	// Lamp is its motorway Ampel now, as its own conditions answer states
 	// it (LampOf over every situation on it and the warnings it crosses).
 	Lamp Lamp
+	// Meets are the motorways it meets at an interchange or triangle, in
+	// road order (CompareRoads); empty when none.
+	Meets []string
 }
 
 // SituationCounts are a motorway's situations now by kind: closures, jams,

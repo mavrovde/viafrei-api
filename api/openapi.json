@@ -7842,6 +7842,19 @@
             ],
             "type": "string"
           },
+          "meets": {
+            "description": "The motorways it meets at an interchange (Autobahnkreuz) or triangle (Autobahndreieck), by road number; empty when none. Two interchange points of the location code list are one interchange when they carry one name within 3 km, or lie within 200 m whatever their names.",
+            "examples": [
+              [
+                "A1",
+                "A3"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "name": {
             "type": "string"
           },
@@ -7883,7 +7896,8 @@
           "lamp",
           "counts",
           "ends",
-          "worstDelayS"
+          "worstDelayS",
+          "meets"
         ],
         "type": "object"
       },
@@ -25973,7 +25987,7 @@
     },
     "/v1/motorways": {
       "get": {
-        "description": "The motorway catalogue (the site's motorway index, list, top list and exits): each motorway with its length, the Länder it runs through, its junction count, the count of its situations in force now and its lamp; with road, its junctions in number order. By road number. MCP counterpart: motorway traffic. Needs the scope roads.",
+        "description": "The motorway catalogue (the site's motorway index, list, top list and exits): each motorway with its length, the Länder it runs through, its junction count, the count of its situations in force now, its lamp and the motorways it meets; with road, its junctions in number order. By road number. MCP counterpart: motorway traffic. Needs the scope roads.",
         "operationId": "listMotorways",
         "parameters": [
           {

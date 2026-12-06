@@ -29,9 +29,11 @@ const (
 	CellLonDeg = 0.0075
 )
 
-// NearQuery is a position on the cell grid and a radius in whole km.
+// NearQuery is a position on the cell grid, or a chosen Gemeinde by its
+// AGS (its centroid then the position), and a radius in whole km.
 type NearQuery struct {
 	At       LatLon
+	AGS      string
 	RadiusKm int
 }
 

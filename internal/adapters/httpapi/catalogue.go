@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
 
@@ -17,7 +18,7 @@ type MotorwaysInput struct {
 	Limit int    `query:"limit" minimum:"1" maximum:"200" doc:"Most motorways; default 200 (every motorway)."`
 	// WithExits lists every motorway's junctions.
 	WithExits bool   `query:"with_exits" doc:"true: every motorway listed carries its junctions (exits) in number order, as one asked with road does, so one answer holds every motorway junction; what the platform's site search matches a typed junction name against. Without it, or false, only a road asked alone carries them."`
-	At        string `query:"at" pattern:"^-?[0-9]{1,3}(\\.[0-9]+)?,-?[0-9]{1,3}(\\.[0-9]+)?$" example:"52.52,13.4025" doc:"Only the motorways around this position (lat,lon), as the platform's motorway index lists them around a remembered place: each motorway whose overview line (its location-code chains in the maps' frame, simplified to 2 km) lies within radius_m of it, nearest first, eight at most (fewer with limit), each with its distanceM. The position must lie on the rounded cell grid (0.005 degrees of latitude, 0.0075 of longitude); a finer one is refused. It answers this request only: never stored, never logged."`
+	At        string `query:"at" pattern:"^(ags:[0-9]{8}|-?[0-9]{1,3}(\\.[0-9]+)?,-?[0-9]{1,3}(\\.[0-9]+)?)$" example:"52.52,13.4025" doc:"Only the motorways around this place, as the platform's motorway index lists them around a remembered place: a position (lat,lon), or a chosen Gemeinde by its AGS (ags:<8 digits>, listed around its centroid). Each motorway whose overview line (its location-code chains in the maps' frame, simplified to 2 km) lies within radius_m of it, nearest first, eight at most (fewer with limit), each with its distanceM. A position must lie on the rounded cell grid (0.005 degrees of latitude, 0.0075 of longitude); a finer one is refused. It answers this request only: never stored, never logged."`
 	RadiusM   int    `query:"radius_m" minimum:"1000" maximum:"100000" multipleOf:"1000" doc:"With at: the radius in metres, whole kilometres from 1 to 100; default 25000."`
 	road      string
 	near      *roads.NearQuery
@@ -28,17 +29,19 @@ var errOffCellGrid = errors.New("the position must lie on the rounded cell grid 
 
 // Resolve reads the road and the position.
 func (in *MotorwaysInput) Resolve(huma.Context) []error {
-	if in.At != "" {
+	km := roads.NearRadiusDefaultKm
+	if in.RadiusM != 0 {
+		km = in.RadiusM / 1000
+	}
+	if ags, ok := strings.CutPrefix(in.At, "ags:"); ok {
+		in.near = &roads.NearQuery{AGS: ags, RadiusKm: km}
+	} else if in.At != "" {
 		p, err := geo.ParsePoint(in.At)
 		if err == nil && !roads.OnCellGrid(roads.LatLon{Lat: p.Lat, Lon: p.Lon}) {
 			err = errOffCellGrid
 		}
 		if err != nil {
 			return []error{&huma.ErrorDetail{Location: "query.at", Message: err.Error(), Value: in.At}}
-		}
-		km := roads.NearRadiusDefaultKm
-		if in.RadiusM != 0 {
-			km = in.RadiusM / 1000
 		}
 		in.near = &roads.NearQuery{At: roads.LatLon{Lat: p.Lat, Lon: p.Lon}, RadiusKm: km}
 	}

@@ -28,6 +28,14 @@ where `+keyedGemeinde+` and g.geom is not null
   and st_dwithin(g.geom, st_point((select $1::float8), (select $2::float8))::geography, (select $3::float8))
 order by g.geom <-> st_point((select $1::float8), (select $2::float8))::geography
 limit 1`, "float8", "float8", "float8")
+	// gemeindeByKey is the centroid of the open, keyed Gemeinde under the
+	// AGS $1, the highest ranked first (GEMEINDE_BY_AGS_SQL); no row when
+	// none is.
+	gemeindeByKey = named("api_gemeinde_centroid", `select st_y(g.geom::geometry), st_x(g.geom::geometry)
+from gazetteer_places g
+where `+keyedGemeinde+` and g.geom is not null and g.admin_code = (select $1::text)
+order by g.rank desc, g.external_id
+limit 1`, "text")
 )
 
 // PositionFacts reads what at is judged by, in one snapshot.
@@ -49,5 +57,21 @@ func (s *Store) PositionFacts(ctx context.Context, at geo.Point) (places.Positio
 			out.NearestM = &ms[0]
 		}
 		return out, err
+	})
+}
+
+// GemeindeCentroid is the point of the open, keyed Gemeinde under ags;
+// nil when none is.
+func (s *Store) GemeindeCentroid(ctx context.Context, ags string) (*geo.Point, error) {
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (*geo.Point, error) {
+		res, _ := run(ctx, tx, gemeindeByKey, ags)
+		ps, err := pgx.CollectRows(res, func(r pgx.CollectableRow) (geo.Point, error) {
+			var p geo.Point
+			return p, r.Scan(&p.Lat, &p.Lon)
+		})
+		if err != nil || len(ps) == 0 {
+			return nil, err
+		}
+		return &ps[0], nil
 	})
 }

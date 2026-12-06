@@ -112,6 +112,11 @@ func TestListMotorwaysAroundAPositionAsksTheCellAndRadius(t *testing.T) {
 	if f.gotCat.Near.RadiusKm != 50 || f.gotCat.Limit != 3 {
 		t.Fatalf("query %+v", f.gotCat)
 	}
+	// A chosen Gemeinde by its AGS.
+	decode(t, do(t, h, http.MethodGet, "/v1/motorways?at=ags:09162000&radius_m=10000", bearer))
+	if *f.gotCat.Near != (roads.NearQuery{AGS: "09162000", RadiusKm: 10}) {
+		t.Fatalf("by key %+v", f.gotCat.Near)
+	}
 	decode(t, do(t, h, http.MethodGet, "/v1/motorways", bearer))
 	if f.gotCat.Near != nil || f.gotCat.Limit != roads.CatalogueDefaultLimit {
 		t.Fatalf("no position: %+v", f.gotCat)
@@ -123,7 +128,7 @@ func TestListMotorwaysAroundAPositionAsksTheCellAndRadius(t *testing.T) {
 	f.err = places.ErrOutsideGermany
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/motorways?at=47.005,9.0075", bearer), 404, "not-found")
 	f.err = nil
-	for _, q := range []string{"at=51.001,9.0075", "at=51.005,9.0075&radius_m=1500", "at=51.005,9.0075&radius_m=101000", "at=51.005,9.0075&radius_m=0", "at=north"} {
+	for _, q := range []string{"at=51.001,9.0075", "at=51.005,9.0075&radius_m=1500", "at=51.005,9.0075&radius_m=101000", "at=51.005,9.0075&radius_m=0", "at=north", "at=ags:0916200", "at=ags:091620000"} {
 		assertProblem(t, do(t, h, http.MethodGet, "/v1/motorways?"+q, bearer), 400, "invalid-parameter")
 	}
 }

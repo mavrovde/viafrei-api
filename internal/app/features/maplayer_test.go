@@ -40,6 +40,15 @@ type mapFake struct {
 	facts                  *places.PositionFacts
 	factsErr               error
 	gotPosition            geo.Point
+	centroid               *geo.Point
+	centroidErr            error
+	gotAGS                 string
+}
+
+// GemeindeCentroid answers centroid.
+func (m *mapFake) GemeindeCentroid(_ context.Context, ags string) (*geo.Point, error) {
+	m.gotAGS = ags
+	return m.centroid, m.centroidErr
 }
 
 // PositionFacts answers facts, or a position in Germany when none are set.

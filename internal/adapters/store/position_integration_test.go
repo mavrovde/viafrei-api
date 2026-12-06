@@ -51,9 +51,22 @@ func TestAPositionIsJudgedByTheBoundaryAndTheNearestGemeinde(t *testing.T) {
 	if f, err = none.PositionFacts(ctx, geo.Point{Lat: 40.05, Lon: 30}); err != nil || f.Loaded || f.Inside || !near(f, 5550) || !f.InGermany() {
 		t.Fatalf("no boundary: %+v %v", f, err)
 	}
+	// A chosen Gemeinde: its centroid, never a closed or unkeyed one.
+	if p, err := st.GemeindeCentroid(ctx, "09990001"); err != nil || p == nil || *p != (geo.Point{Lat: 40.1, Lon: 30}) {
+		t.Fatalf("by key: %v %v", p, err)
+	}
+	for _, ags := range []string{"09990002", "0999", "09990003"} {
+		if p, err := st.GemeindeCentroid(ctx, ags); err != nil || p != nil {
+			t.Fatalf("%s: %v %v", ags, p, err)
+		}
+	}
 	fst, fl := faultyOn(t, cp.ReaderURL)
 	failEach(t, fst, fl, "PositionFacts", func(ctx context.Context, s *store.Store) error {
 		_, err := s.PositionFacts(ctx, geo.Point{Lat: 40, Lon: 30})
+		return err
+	})
+	failEach(t, fst, fl, "GemeindeCentroid", func(ctx context.Context, s *store.Store) error {
+		_, err := s.GemeindeCentroid(ctx, "09990001")
 		return err
 	})
 }

@@ -886,6 +886,22 @@ func TestTheCatalogueAroundAPositionIsItsNearMotorways(t *testing.T) {
 	if _, err = s.Motorways(context.Background(), k, roads.CatalogueQuery{Limit: 8, Near: near}); !errors.Is(err, errStore) {
 		t.Fatalf("judgement: %v", err)
 	}
+	// A chosen Gemeinde is listed around at its centroid, never judged; no
+	// such Gemeinde is no German place, and a read that fails fails it.
+	m.factsErr, m.linesErr, m.gotPosition = nil, nil, geo.Point{}
+	m.centroid = &geo.Point{Lat: 51, Lon: 9}
+	byKey := &roads.NearQuery{AGS: "09162000", RadiusKm: 25}
+	if got, err := s.Motorways(context.Background(), k, roads.CatalogueQuery{Limit: 8, Near: byKey}); err != nil || m.gotAGS != "09162000" || byKey.At != (roads.LatLon{Lat: 51, Lon: 9}) || m.gotPosition != (geo.Point{}) || len(got.Motorways) == 0 {
+		t.Fatalf("by key: %+v %v", got, err)
+	}
+	m.centroid = nil
+	if _, err = s.Motorways(context.Background(), k, roads.CatalogueQuery{Limit: 8, Near: &roads.NearQuery{AGS: "09999999"}}); !errors.Is(err, places.ErrOutsideGermany) {
+		t.Fatalf("no such Gemeinde: %v", err)
+	}
+	m.centroidErr = errStore
+	if _, err = s.Motorways(context.Background(), k, roads.CatalogueQuery{Limit: 8, Near: &roads.NearQuery{AGS: "09162000"}}); !errors.Is(err, errStore) {
+		t.Fatalf("centroid: %v", err)
+	}
 }
 
 // TestAKeptMotorwayCatalogueIsAsOfItsRead (#402): a list or lamps read

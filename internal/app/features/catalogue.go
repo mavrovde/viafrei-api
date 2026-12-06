@@ -53,13 +53,7 @@ func (s *Service) Motorways(ctx context.Context, key access.Record, q roads.Cata
 		q.SummaryFresh = s.set.MotorwaySummaryFresh
 		read := q
 		if q.Near != nil {
-			// A position that is no German place has nothing around it:
-			// the platform's index stays the country's.
-			f, err := s.repos.MapLayers.PositionFacts(ctx, geo.Point{Lat: q.Near.At.Lat, Lon: q.Near.At.Lon})
-			if err == nil && !f.InGermany() {
-				err = places.ErrOutsideGermany
-			}
-			if err != nil {
+			if err := s.nearPlace(ctx, q.Near); err != nil {
 				return nil, nil, err
 			}
 			read.Limit = roads.CatalogueDefaultLimit
@@ -157,4 +151,27 @@ func oldestRead(at time.Time, reads ...time.Time) time.Time {
 		}
 	}
 	return at
+}
+
+// nearPlace settles the place the motorways are listed around, as the
+// platform's index around a remembered place reads it: a chosen Gemeinde
+// at its centroid, or a position on the cell grid judged a German place.
+// Neither is a German place: places.ErrOutsideGermany, the index staying
+// the country's.
+func (s *Service) nearPlace(ctx context.Context, near *roads.NearQuery) error {
+	if near.AGS != "" {
+		p, err := s.repos.MapLayers.GemeindeCentroid(ctx, near.AGS)
+		if err == nil && p == nil {
+			err = places.ErrOutsideGermany
+		}
+		if err == nil {
+			near.At = roads.LatLon{Lat: p.Lat, Lon: p.Lon}
+		}
+		return err
+	}
+	f, err := s.repos.MapLayers.PositionFacts(ctx, geo.Point{Lat: near.At.Lat, Lon: near.At.Lon})
+	if err == nil && !f.InGermany() {
+		err = places.ErrOutsideGermany
+	}
+	return err
 }

@@ -376,12 +376,15 @@ func open(t *testing.T) *rig {
 		list(key, "select replace(road_ref, ' ', '') from contract.road where road_ref like 'A%' order by 1 limit 40", "/v1/motorways/", suffix)
 	}
 	// Around a German place: a keyed Gemeinde the boundary holds (any, with
-	// none loaded), on the cell grid.
+	// none loaded), on the cell grid, and a chosen Gemeinde by its AGS.
 	list("motorways", `select v from (values ('?limit=20'), ('?state=01'), ('?road=A100')) t(v)
 union all (select '?at=' || (round(st_y(g.geom::geometry)::numeric / 0.005) * 0.005)::text || ',' || (round(st_x(g.geom::geometry)::numeric / 0.0075) * 0.0075)::text || '&radius_m=100000'
   from public.gazetteer_places g
   where g.closed_at is null and g.source_id = 'bkg_gvisys' and g.kind = 'city' and g.admin_code ~ '^[0-9]{8}$' and g.geom is not null
     and (not exists (select 1 from public.osm_boundary_de) or exists (select 1 from public.osm_boundary_de b where st_covers(b.geom, g.geom::geometry)))
+  order by g.admin_code limit 1)
+union all (select '?at=ags:' || g.admin_code || '&radius_m=100000' from public.gazetteer_places g
+  where g.closed_at is null and g.source_id = 'bkg_gvisys' and g.kind = 'city' and g.admin_code ~ '^[0-9]{8}$' and g.geom is not null
   order by g.admin_code limit 1)`, "/v1/motorways", "")
 	list("sources", "select v from (values (''), ('?domain=places'), ('?domain=roads')) t(v)", "/v1/sources", "")
 	// The live map: its lines, and its states now and at the latest past

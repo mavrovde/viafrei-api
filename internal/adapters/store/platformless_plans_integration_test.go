@@ -245,6 +245,8 @@ union all select '{}'::text[], ` + platformlessFamilies + ` union all select arr
   from (values ('A98'), ('A99'), ('A999')) r(r), (values (15000::float8), (0::float8)) b(b), (values (400::int4), (1::int4)) l(l)`),
 	// inside the planted boundary piece, beside it, and with no Gemeinde
 	// within reach
+	// a keyed Gemeinde, a closed one and a key no Gemeinde holds
+	"api_gemeinde_centroid":      casesOf(`select '09990001'::text union all select '09990002'::text union all select '09990003'::text`),
 	"api_point_in_germany":       casesOf(`select 30::float8, 40::float8 union all select 30::float8, 40.3::float8 union all select 13.4::float8, 52.5::float8`),
 	"api_point_nearest_gemeinde": casesOf(`select 30::float8, 40::float8, 50000::float8 union all select 30::float8, 41::float8, 50000::float8 union all select 30::float8, 40::float8, 0::float8`),
 	"api_place_neighbours": casesOf(`select x.lon, 47.5::float8, i.i, p.p, r.r, l.l from (values (8.0::float8), (0::float8)) x(lon),
@@ -405,6 +407,7 @@ var platformlessDatabase = map[string]func(t *testing.T) string{
 	"api_place_neighbours": platformlessCopy(neighboursSeed...),
 	"api_motorway_places":  platformlessCopy(motorwayPlacesSeed...),
 	// The boundary piece and Gemeinden TestAPositionIsJudgedByTheBoundaryAndTheNearestGemeinde plants.
+	"api_gemeinde_centroid":      platformlessCopy(positionSeed...),
 	"api_point_in_germany":       platformlessCopy(positionSeed...),
 	"api_point_nearest_gemeinde": platformlessCopy(positionSeed...),
 	"api_map_streets_place":      platformlessCopy(mapStreetsSeed...),

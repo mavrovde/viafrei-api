@@ -22,6 +22,9 @@ type MapLayers interface {
 	// PositionFacts returns what a position is judged by: the national
 	// boundary's answer and the nearest Gemeinde (places.PositionFacts).
 	PositionFacts(ctx context.Context, at geo.Point) (places.PositionFacts, error)
+	// GemeindeCentroid returns the point of the open, keyed Gemeinde under
+	// ags; nil when none is.
+	GemeindeCentroid(ctx context.Context, ags string) (*geo.Point, error)
 	// MotorwayCountsNow returns the counts of each motorway the motorway
 	// summary counts at now, while it is at most fresh old and its sources
 	// are of families; a road without a row is absent.

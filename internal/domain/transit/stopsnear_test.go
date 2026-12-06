@@ -13,9 +13,10 @@ func TestPickStopsAsToday(t *testing.T) {
 	far := geo.Point{Lat: 50.95, Lon: 6.96}
 	rows := []transit.StopNear{
 		{Root: "1:hbf", Name: "Köln Hbf", Modes: []string{"rail", "sbahn"}, Metres: 900, At: far},
-		{Root: "1:dom", Name: "Dom/Hbf", Modes: []string{"tram"}, Metres: 100, At: at, Lines: []string{"5", "16"}, StopIDs: []string{"de:1:1"}},
-		{Root: "1:dom2", Name: "Dom/Hbf", Modes: []string{"bus"}, Metres: 120, At: at, Lines: []string{"132", "5"}, StopIDs: []string{"de:1:2", "de:1:1"}},
-		{Root: "1:dom", Name: "Dom/Hbf", Modes: []string{"tram"}, Metres: 100, At: at},
+		{Root: "1:dom", Name: "Dom/Hbf", Family: "t1", Modes: []string{"tram"}, Metres: 100, At: at, Lines: []string{"5", "16"}, StopIDs: []string{"de:1:1"}},
+		{Root: "2:dom2", Name: "Dom/Hbf", Family: "t2", Modes: []string{"bus"}, Metres: 120, At: at, Lines: []string{"132", "5"}, StopIDs: []string{"de:1:2", "de:1:1"}},
+		{Root: "1:dom3", Name: "Dom/Hbf", Family: "t1", Modes: []string{"tram"}, Metres: 130, At: at},
+		{Root: "1:dom", Name: "Dom/Hbf", Family: "t1", Modes: []string{"tram"}, Metres: 100, At: at},
 		{Root: "1:markt", Name: "Markt", Modes: []string{"bus"}, Metres: 300, At: at},
 		{Root: "1:markt2", Name: "Markt", Modes: []string{"bus"}, Metres: 2000, At: far},
 		{Root: "1:aaa", Name: "Altstadt", Modes: []string{"bus"}, Metres: 300, At: at},
@@ -30,7 +31,8 @@ func TestPickStopsAsToday(t *testing.T) {
 	}
 	// the station first, then the nearest; twins within 300 m merged, a far
 	// namesake kept apart; a tie by German name order.
-	if !slices.Equal(ids(got), []string{"1:hbf", "1:dom", "1:aaa"}) || !slices.Equal(got[1].Roots, []string{"1:dom", "1:dom2"}) ||
+	if !slices.Equal(ids(got), []string{"1:hbf", "1:dom", "1:aaa"}) || !slices.Equal(got[1].Roots, []string{"1:dom", "2:dom2", "1:dom3"}) ||
+		!slices.Equal(got[1].Families, []string{"t1", "t2"}) ||
 		!slices.Equal(got[1].Modes, []string{"tram", "bus"}) || !slices.Equal(got[1].Lines, []string{"5", "16", "132"}) ||
 		!slices.Equal(got[1].StopIDs, []string{"de:1:1", "de:1:2"}) || rows[1].Lines[1] != "16" {
 		t.Errorf("%+v", got)

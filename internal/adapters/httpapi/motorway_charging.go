@@ -77,11 +77,16 @@ func registerMotorwayCharging(api huma.API, s *server, op huma.Operation) {
 		if err := s.featuresOff(ctx); err != nil {
 			return nil, err
 		}
+		vs, versioned := s.cardVersions(ctx)
 		a, err := s.features.MotorwayCharging(ctx, principalFrom(ctx).Key, in.road)
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}
-		from, to, page, err := pageCard(ctx, s, len(a.Sites), a.Meta.Families, in.CardPageQuery)
+		tag, err := s.stableCardTag(ctx, vs, versioned)
+		if err != nil {
+			return nil, err
+		}
+		from, to, page, err := pageCardWithTag(ctx, len(a.Sites), tag, in.CardPageQuery)
 		if err != nil {
 			return nil, err
 		}

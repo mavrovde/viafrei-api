@@ -48,6 +48,8 @@ type StopNear struct {
 type NearStop struct {
 	StopNear
 	Roots []string
+	// Families are the source families of all merged stops, nearest first.
+	Families []string
 }
 
 // StopBoardsQuery asks for the stops around At with their next departures:
@@ -131,7 +133,7 @@ func PickStops(rows []StopNear, limit int) []NearStop {
 	for _, r := range rows {
 		if !seen[r.Root] {
 			seen[r.Root] = true
-			fams = append(fams, NearStop{StopNear: r, Roots: []string{r.Root}})
+			fams = append(fams, NearStop{StopNear: r, Roots: []string{r.Root}, Families: []string{r.Family}})
 		}
 	}
 	slices.SortStableFunc(fams, func(a, b NearStop) int {
@@ -148,6 +150,7 @@ func PickStops(rows []StopNear, limit int) []NearStop {
 		}
 		k := &kept[i]
 		k.Roots = append(k.Roots, f.Root)
+		k.Families = union(k.Families, f.Families)
 		k.Modes = union(k.Modes, f.Modes)
 		k.Lines = union(k.Lines, f.Lines)
 		k.StopIDs = union(k.StopIDs, f.StopIDs)

@@ -31112,12 +31112,12 @@
             }
           },
           {
-            "description": "The meta.page.nextCursor of the page before; omit for the first page. A cursor minted on data that has changed since is refused with 409 cursor-stale (ask the first page again); one past the last entry with 400.",
+            "description": "The meta.page.nextCursor of the page before; omit for the first page. A cursor minted on data that has changed since is refused with 409 cursor-stale (ask the first page again); one past the last entry with 400. Car-park and charging lists also return 409 if versions change during the read; their cursors conservatively track all family versions.",
             "explode": false,
             "in": "query",
             "name": "cursor",
             "schema": {
-              "description": "The meta.page.nextCursor of the page before; omit for the first page. A cursor minted on data that has changed since is refused with 409 cursor-stale (ask the first page again); one past the last entry with 400.",
+              "description": "The meta.page.nextCursor of the page before; omit for the first page. A cursor minted on data that has changed since is refused with 409 cursor-stale (ask the first page again); one past the last entry with 400. Car-park and charging lists also return 409 if versions change during the read; their cursors conservatively track all family versions.",
               "maxLength": 14,
               "pattern": "^[0-9]{1,5}(\\.[0-9a-f]{8})?$",
               "type": "string"
@@ -31347,7 +31347,7 @@
                 }
               }
             },
-            "description": "The cursor was minted on data that has changed since (cursor-stale): ask the first page again.",
+            "description": "The cursor was minted on data that has changed since, or the car-park or charging list changed during the read (cursor-stale): ask the first page again.",
             "headers": {
               "RateLimit": {
                 "$ref": "#/components/headers/RateLimit"
@@ -31481,12 +31481,12 @@
             }
           },
           {
-            "description": "The meta.page.nextCursor of the page before; omit for the first page. A cursor minted on data that has changed since is refused with 409 cursor-stale (ask the first page again); one past the last entry with 400.",
+            "description": "The meta.page.nextCursor of the page before; omit for the first page. A cursor minted on data that has changed since is refused with 409 cursor-stale (ask the first page again); one past the last entry with 400. Car-park and charging lists also return 409 if versions change during the read; their cursors conservatively track all family versions.",
             "explode": false,
             "in": "query",
             "name": "cursor",
             "schema": {
-              "description": "The meta.page.nextCursor of the page before; omit for the first page. A cursor minted on data that has changed since is refused with 409 cursor-stale (ask the first page again); one past the last entry with 400.",
+              "description": "The meta.page.nextCursor of the page before; omit for the first page. A cursor minted on data that has changed since is refused with 409 cursor-stale (ask the first page again); one past the last entry with 400. Car-park and charging lists also return 409 if versions change during the read; their cursors conservatively track all family versions.",
               "maxLength": 14,
               "pattern": "^[0-9]{1,5}(\\.[0-9a-f]{8})?$",
               "type": "string"
@@ -31732,7 +31732,7 @@
                 }
               }
             },
-            "description": "The cursor was minted on data that has changed since (cursor-stale): ask the first page again.",
+            "description": "The cursor was minted on data that has changed since, or the car-park or charging list changed during the read (cursor-stale): ask the first page again.",
             "headers": {
               "RateLimit": {
                 "$ref": "#/components/headers/RateLimit"
@@ -32721,12 +32721,12 @@
             }
           },
           {
-            "description": "The meta.page.nextCursor of the page before; omit for the first page. A cursor minted on data that has changed since is refused with 409 cursor-stale (ask the first page again); one past the last entry with 400.",
+            "description": "The meta.page.nextCursor of the page before; omit for the first page. A cursor minted on data that has changed since is refused with 409 cursor-stale (ask the first page again); one past the last entry with 400. Car-park and charging lists also return 409 if versions change during the read; their cursors conservatively track all family versions.",
             "explode": false,
             "in": "query",
             "name": "cursor",
             "schema": {
-              "description": "The meta.page.nextCursor of the page before; omit for the first page. A cursor minted on data that has changed since is refused with 409 cursor-stale (ask the first page again); one past the last entry with 400.",
+              "description": "The meta.page.nextCursor of the page before; omit for the first page. A cursor minted on data that has changed since is refused with 409 cursor-stale (ask the first page again); one past the last entry with 400. Car-park and charging lists also return 409 if versions change during the read; their cursors conservatively track all family versions.",
               "maxLength": 14,
               "pattern": "^[0-9]{1,5}(\\.[0-9a-f]{8})?$",
               "type": "string"
@@ -32984,7 +32984,7 @@
                 }
               }
             },
-            "description": "The cursor was minted on data that has changed since (cursor-stale): ask the first page again.",
+            "description": "The cursor was minted on data that has changed since, or the car-park or charging list changed during the read (cursor-stale): ask the first page again.",
             "headers": {
               "RateLimit": {
                 "$ref": "#/components/headers/RateLimit"
@@ -33914,12 +33914,12 @@
             }
           },
           {
-            "description": "The meta.page.nextCursor of the page before; omit for the first page. A cursor minted on data that has changed since is refused with 409 cursor-stale (ask the first page again); one past the last entry with 400.",
+            "description": "The meta.page.nextCursor of the page before; omit for the first page. A cursor minted on data that has changed since is refused with 409 cursor-stale (ask the first page again); one past the last entry with 400. Car-park and charging lists also return 409 if versions change during the read; their cursors conservatively track all family versions.",
             "explode": false,
             "in": "query",
             "name": "cursor",
             "schema": {
-              "description": "The meta.page.nextCursor of the page before; omit for the first page. A cursor minted on data that has changed since is refused with 409 cursor-stale (ask the first page again); one past the last entry with 400.",
+              "description": "The meta.page.nextCursor of the page before; omit for the first page. A cursor minted on data that has changed since is refused with 409 cursor-stale (ask the first page again); one past the last entry with 400. Car-park and charging lists also return 409 if versions change during the read; their cursors conservatively track all family versions.",
               "maxLength": 14,
               "pattern": "^[0-9]{1,5}(\\.[0-9a-f]{8})?$",
               "type": "string"
@@ -34269,7 +34269,7 @@
                 }
               }
             },
-            "description": "The cursor was minted on data that has changed since (cursor-stale): ask the first page again.",
+            "description": "The cursor was minted on data that has changed since, or the car-park or charging list changed during the read (cursor-stale): ask the first page again.",
             "headers": {
               "RateLimit": {
                 "$ref": "#/components/headers/RateLimit"

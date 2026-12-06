@@ -57,6 +57,7 @@ func (s *Service) Motorways(ctx context.Context, key access.Record, q roads.Cata
 				return nil, nil, err
 			}
 			read.Limit = roads.CatalogueDefaultLimit
+			read.Near = nil
 		}
 		ms, c, at, err := s.repos.Catalogue.Motorways(ctx, read, permitted, s.now())
 		counted, readAt = c, at
@@ -68,7 +69,17 @@ func (s *Service) Motorways(ctx context.Context, key access.Record, q roads.Cata
 			if lines, err = s.repos.MapLayers.MotorwayLines(ctx); err != nil {
 				return nil, nil, err
 			}
-			ms = roads.AroundOf(ms, roads.MotorwaysNear(lines, q.Near.At, q.Near.RadiusKm), q.Limit)
+			kept := make(map[string]struct{}, len(ms))
+			for _, m := range ms {
+				kept[m.Road] = struct{}{}
+			}
+			var eligible []roads.MapLine
+			for _, line := range lines {
+				if _, ok := kept[line.Road]; ok {
+					eligible = append(eligible, line)
+				}
+			}
+			ms = roads.AroundOf(ms, roads.MotorwaysNear(eligible, q.Near.At, q.Near.RadiusKm), q.Limit)
 		}
 		return ms, motorwayFamilies(ms, c, permitted), err
 	})

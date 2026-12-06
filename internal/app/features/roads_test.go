@@ -3,6 +3,7 @@ package features_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"slices"
 	"testing"
@@ -860,8 +861,8 @@ func TestTheCatalogueAroundAPositionIsItsNearMotorways(t *testing.T) {
 	k := key("commercial", []access.Scope{"roads"}, "r1")
 	near := &roads.NearQuery{At: roads.LatLon{Lat: 51, Lon: 9}, RadiusKm: 25}
 	a, err := s.Motorways(context.Background(), k, roads.CatalogueQuery{Limit: 8, Near: near})
-	if err != nil || len(a.Motorways) != 2 || a.Motorways[0].Road != "A44" || *a.Motorways[0].DistanceM != 3000 || a.Motorways[1].Road != "A7" || f.gotQ.Limit != roads.CatalogueDefaultLimit {
-		t.Fatalf("%+v %v (read with limit %d)", a.Motorways, err, f.gotQ.Limit)
+	if err != nil || len(a.Motorways) != 2 || a.Motorways[0].Road != "A44" || *a.Motorways[0].DistanceM != 3000 || a.Motorways[1].Road != "A7" || f.gotQ.Limit != roads.CatalogueDefaultLimit || f.gotQ.Near != nil {
+		t.Fatalf("%+v %v (read with query %+v)", a.Motorways, err, f.gotQ)
 	}
 	if a, err = s.Motorways(context.Background(), k, roads.CatalogueQuery{Limit: 1, Near: near}); err != nil || len(a.Motorways) != 1 || a.Motorways[0].Road != "A44" {
 		t.Fatalf("limit 1: %+v %v", a.Motorways, err)
@@ -891,7 +892,7 @@ func TestTheCatalogueAroundAPositionIsItsNearMotorways(t *testing.T) {
 	m.factsErr, m.linesErr, m.gotPosition = nil, nil, geo.Point{}
 	m.centroid = &geo.Point{Lat: 51, Lon: 9}
 	byKey := &roads.NearQuery{AGS: "09162000", RadiusKm: 25}
-	if got, err := s.Motorways(context.Background(), k, roads.CatalogueQuery{Limit: 8, Near: byKey}); err != nil || m.gotAGS != "09162000" || byKey.At != (roads.LatLon{Lat: 51, Lon: 9}) || m.gotPosition != (geo.Point{}) || len(got.Motorways) == 0 {
+	if got, err := s.Motorways(context.Background(), k, roads.CatalogueQuery{Limit: 8, Near: byKey}); err != nil || m.gotAGS != "09162000" || byKey.At != (roads.LatLon{Lat: 51, Lon: 9}) || m.gotPosition != (geo.Point{}) || len(got.Motorways) == 0 || f.gotQ.Near != nil {
 		t.Fatalf("by key: %+v %v", got, err)
 	}
 	m.centroid = nil
@@ -901,6 +902,46 @@ func TestTheCatalogueAroundAPositionIsItsNearMotorways(t *testing.T) {
 	m.centroidErr = errStore
 	if _, err = s.Motorways(context.Background(), k, roads.CatalogueQuery{Limit: 8, Near: &roads.NearQuery{AGS: "09162000"}}); !errors.Is(err, errStore) {
 		t.Fatalf("centroid: %v", err)
+	}
+}
+
+func TestCatalogueNearFiltersLinesBeforeNearCap(t *testing.T) {
+	f := &catFake{roadFake: &roadFake{fake: &fake{reg: roadRegister}}, ms: []roads.Motorway{{Road: "A50"}, {Road: "A60"}}}
+	line := func(road string, lon float64) roads.MapLine {
+		return roads.MapLine{Road: road, Chains: [][]roads.LatLon{{{Lat: 50.9, Lon: lon}, {Lat: 51.1, Lon: lon}}}}
+	}
+	m := &mapFake{}
+	for i := 1; i <= roads.NearListMax; i++ {
+		m.lines = append(m.lines, line(fmt.Sprintf("A%d", i), 9))
+	}
+	m.lines = append(m.lines, line("A60", 9.2), line("A50", 9.1))
+	s := features.New(features.Repositories{Register: f, Roads: f, Catalogue: f, MapLayers: m}, features.Settings{Language: "en"}, func() time.Time { return now })
+	k := key("commercial", roadsScope, "r1")
+	for _, tc := range []struct {
+		q    roads.CatalogueQuery
+		ms   []roads.Motorway
+		want []string
+	}{
+		{roads.CatalogueQuery{State: "09", WithExits: true, Limit: 8}, []roads.Motorway{{Road: "A50"}, {Road: "A60"}}, []string{"A50", "A60"}},
+		{roads.CatalogueQuery{Road: "A50", Limit: 1}, []roads.Motorway{{Road: "A50"}}, []string{"A50"}},
+	} {
+		q := tc.q
+		f.ms = tc.ms
+		q.Near = &roads.NearQuery{At: roads.LatLon{Lat: 51, Lon: 9}, RadiusKm: 25}
+		a, err := s.Motorways(context.Background(), k, q)
+		var got []string
+		for _, motorway := range a.Motorways {
+			got = append(got, motorway.Road)
+		}
+		if err != nil || !slices.Equal(got, tc.want) {
+			t.Fatalf("query %+v: motorways %+v, error %v", q, a.Motorways, err)
+		}
+		if f.gotQ.Near != nil || f.gotQ.State != q.State || f.gotQ.Road != q.Road || f.gotQ.WithExits != q.WithExits || f.gotQ.Limit != roads.CatalogueDefaultLimit {
+			t.Errorf("storage query %+v", f.gotQ)
+		}
+	}
+	if len(m.lines) != roads.NearListMax+2 || m.lines[0].Road != "A1" {
+		t.Errorf("map lines were modified: %+v", m.lines)
 	}
 }
 

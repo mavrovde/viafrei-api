@@ -301,6 +301,8 @@ func (s *Service) StopBoards(ctx context.Context, key access.Record, q transit.S
 		}
 		contributed = append(contributed, b.Stop.Family)
 		listed = append(listed, b.Stop.Family)
+		contributed = append(contributed, b.Stop.Families...)
+		listed = append(listed, b.Stop.Families...)
 		for _, d := range b.Board.Rows {
 			contributed = append(contributed, d.Families...)
 			listed = append(listed, d.Families...)

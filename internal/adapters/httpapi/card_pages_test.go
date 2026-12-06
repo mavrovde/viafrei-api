@@ -1,6 +1,7 @@
 package httpapi_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/adapters/httpapi"
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/buildinfo"
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
@@ -25,6 +27,10 @@ import (
 // cardRig answers the motorway card lists from n entries each, with the
 // families' versions read from versions (nil: none read).
 func cardRig(t *testing.T, n int, versions *fakeVersions) (http.Handler, *fakeFeatures) {
+	return cardRigWith(t, n, versions, func(f *fakeFeatures) httpapi.Features { return f })
+}
+
+func cardRigWith(t *testing.T, n int, versions *fakeVersions, wrap func(*fakeFeatures) httpapi.Features) (http.Handler, *fakeFeatures) {
 	t.Helper()
 	f := everyAnswer()
 	meta := features.Answer[struct{}]{Families: []provenance.Family{transitFamily}, At: fixedNow}
@@ -38,8 +44,10 @@ func cardRig(t *testing.T, n int, versions *fakeVersions) (http.Handler, *fakeFe
 		f.mwPlaces.Places = append(f.mwPlaces.Places, roads.AlongPlace{Place: places.Place{ID: fmt.Sprint(i), Name: "Ort", Kind: "municipality"}, Exit: roads.Junction{ID: "58:1:1", Kind: "junction"}})
 		f.mcharging.Sites = append(f.mcharging.Sites, features.MotorwayChargingSite{Judged: energy.Judged{Record: energy.PlaceRecord{Source: "src-alpha-energy", SiteID: fmt.Sprintf("s%d", i), Location: geo.Point{Lat: 52, Lon: 7}}}})
 	}
-	deps := httpapi.Deps{Config: config.Defaults(), Build: buildinfo.Info{Version: "t", Commit: "c"}, ContractVersion: "0.1", Now: func() time.Time { return fixedNow },
-		Auth: &lockedAuth{p: featureScopes()}, Sources: &fakeSources{register: fixtureRegister}, Features: f}
+	cfg := config.Defaults()
+	cfg.Cache.Enabled = false
+	deps := httpapi.Deps{Config: cfg, Build: buildinfo.Info{Version: "t", Commit: "c"}, ContractVersion: "0.1", Now: func() time.Time { return fixedNow },
+		Auth: &lockedAuth{p: featureScopes()}, Sources: &fakeSources{register: fixtureRegister}, Features: wrap(f)}
 	if versions != nil {
 		deps.Versions = versions
 	}
@@ -48,6 +56,70 @@ func cardRig(t *testing.T, n int, versions *fakeVersions) (http.Handler, *fakeFe
 		t.Fatal(err)
 	}
 	return h, f
+}
+
+type changingCardFeatures struct {
+	*fakeFeatures
+	change func()
+}
+
+func (f *changingCardFeatures) CarParksAlong(ctx context.Context, key access.Record, road string) (features.CarParksAlongAnswer, error) {
+	a, err := f.fakeFeatures.CarParksAlong(ctx, key, road)
+	f.change()
+	return a, err
+}
+
+func (f *changingCardFeatures) MotorwayCharging(ctx context.Context, key access.Record, road string) (features.MotorwayChargingAnswer, error) {
+	a, err := f.fakeFeatures.MotorwayCharging(ctx, key, road)
+	f.change()
+	return a, err
+}
+
+func TestCardListVersionChangesDuringRead(t *testing.T) {
+	for _, path := range []string{"/v1/motorways/A3/car-parks", "/v1/motorways/A3/charging"} {
+		for _, changeVersion := range []struct {
+			name   string
+			change func(*fakeVersions)
+		}{
+			{"contributing", func(v *fakeVersions) { v.vs["src-alpha-transit"] = "t2" }},
+			{"non-contributing", func(v *fakeVersions) { v.vs["other"] = "v2" }},
+			{"register", func(v *fakeVersions) { v.register = "reg-2" }},
+		} {
+			t.Run(path+"/"+changeVersion.name, func(t *testing.T) {
+				v := &fakeVersions{vs: map[string]string{"src-alpha-transit": "t1", "other": "v1"}, register: "reg-1"}
+				change := func() {}
+				h, _ := cardRigWith(t, 3, v, func(f *fakeFeatures) httpapi.Features {
+					return &changingCardFeatures{fakeFeatures: f, change: func() { change() }}
+				})
+				first := cardGet(t, h, path+"?limit=1")
+				cursor := *first.Meta.Page.NextCursor
+				change = func() { v.change(changeVersion.change) }
+				assertProblem(t, do(t, h, http.MethodGet, path+"?limit=1", bearer), 409, "cursor-stale")
+				assertProblem(t, do(t, h, http.MethodGet, path+"?limit=1&cursor="+cursor, bearer), 409, "cursor-stale")
+				change = func() {}
+				assertProblem(t, do(t, h, http.MethodGet, path+"?limit=1&cursor="+cursor, bearer), 409, "cursor-stale")
+				if p := cardGet(t, h, path+"?limit=1").Meta.Page; p.NextCursor == nil || *p.NextCursor == cursor {
+					t.Fatalf("new version: %+v", p)
+				}
+			})
+		}
+	}
+}
+
+func TestCardListVersionUnavailableAfterRead(t *testing.T) {
+	for _, path := range []string{"/v1/motorways/A3/car-parks", "/v1/motorways/A3/charging"} {
+		t.Run(path, func(t *testing.T) {
+			v := &fakeVersions{vs: map[string]string{"src-alpha-transit": "t1"}, register: "reg-1"}
+			h, _ := cardRigWith(t, 3, v, func(f *fakeFeatures) httpapi.Features {
+				return &changingCardFeatures{fakeFeatures: f, change: func() {
+					v.change(func(v *fakeVersions) { v.err = errors.New("versions unread") })
+				}}
+			})
+			if p := cardGet(t, h, path+"?limit=1").Meta.Page; p.NextCursor == nil || *p.NextCursor != "1" {
+				t.Fatalf("versions unread after list: %+v", p)
+			}
+		})
+	}
 }
 
 type cardBody struct {

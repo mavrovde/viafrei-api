@@ -429,14 +429,15 @@ func TestAKeptExitCatalogueIsTheLiveCatalogueAtItsRead(t *testing.T) {
 	live := storeOn(t, cp)
 	fams := []string{"autobahn", "bast_lcl", "vrr_park_ride", "truckpark_static"}
 	for _, aud := range []access.Audience{access.AudiencePublic, access.AudienceOwn} {
-		ctx := access.WithAudience(bounded(t), aud)
 		for _, q := range []catalogue.Query{{Kind: catalogue.Exits, Limit: 500}, {Kind: catalogue.Exits, Limit: 2, Offset: 1}} {
+			ctx := access.WithAudience(bounded(t), aud)
 			if _, err := kept.Catalogue(ctx, q, fams, time.Now()); err != nil {
 				t.Fatal(err)
 			}
 			if cold := kept.WarmKept(access.WithAudience(lapped(t), aud)); len(cold) != 0 {
 				t.Fatalf("%s: cold after the lap: %v", aud, cold)
 			}
+			ctx = access.WithAudience(bounded(t), aud)
 			got, err := kept.Catalogue(ctx, q, fams, time.Now())
 			if err != nil {
 				t.Fatal(err)

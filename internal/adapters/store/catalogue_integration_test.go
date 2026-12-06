@@ -122,6 +122,7 @@ func TestAKeptMotorwayCatalogueIsTheLiveCatalogueAtItsRead(t *testing.T) {
 		if cold := kept.WarmKept(access.WithAudience(lapped(t), aud)); len(cold) != 0 {
 			t.Fatalf("%s: cold after the lap: %v", aud, cold)
 		}
+		ctx = access.WithAudience(bounded(t), aud)
 		got, gotCounted, readAt, err := kept.Motorways(ctx, q, fams.Roads, time.Now())
 		if err != nil || readAt.IsZero() {
 			t.Fatalf("%s: kept list read at %v: %v", aud, readAt, err)
@@ -153,13 +154,13 @@ func TestAKeptMotorwayCatalogueIsTheLiveCatalogueAtItsRead(t *testing.T) {
 		}
 	}
 	// A public question is never answered from an own key's kept read.
-	pub := access.WithAudience(bounded(t), access.AudiencePublic)
 	own := kept.WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2)
 	ownCtx := access.WithAudience(bounded(t), access.AudienceOwn)
 	if _, _, _, err := own.Motorways(ownCtx, q, fams.Roads, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	own.WarmKept(access.WithAudience(lapped(t), access.AudienceOwn))
+	pub := access.WithAudience(bounded(t), access.AudiencePublic)
 	if _, _, readAt, err := own.Motorways(pub, q, fams.Roads, time.Now()); err != nil || !readAt.IsZero() {
 		t.Errorf("a public question answered from the own kept list: read at %v, %v", readAt, err)
 	}

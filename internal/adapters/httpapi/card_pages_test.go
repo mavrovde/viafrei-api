@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -74,6 +75,34 @@ func cardGet(t *testing.T, h http.Handler, target string) cardBody {
 	return b
 }
 
+// items are a card list's data items, each as its JSON text: data itself
+// when it is the list, else the one list data holds beside the road.
+func items(t *testing.T, b cardBody) []string {
+	t.Helper()
+	var raw []json.RawMessage
+	if json.Unmarshal(b.Data, &raw) != nil {
+		var fields map[string]json.RawMessage
+		if err := json.Unmarshal(b.Data, &fields); err != nil {
+			t.Fatalf("data is neither a list nor an object: %s", b.Data)
+		}
+		lists := 0
+		for _, f := range fields {
+			var l []json.RawMessage
+			if json.Unmarshal(f, &l) == nil && l != nil {
+				raw, lists = l, lists+1
+			}
+		}
+		if lists != 1 {
+			t.Fatalf("data holds %d lists, want the one the page cuts: %s", lists, b.Data)
+		}
+	}
+	out := make([]string, len(raw))
+	for i, r := range raw {
+		out[i] = string(r)
+	}
+	return out
+}
+
 // A card list pages by limit and cursor: the cursor carries the versions of
 // the list's families, a cursor of other versions is refused 409
 // cursor-stale, one past the end 400; without a limit the whole rest is one
@@ -101,8 +130,15 @@ func TestMotorwayCardListsPageByCursor(t *testing.T) {
 			if q := last.Meta.Page; q.HasMore || q.NextCursor != nil || q.Limit != 2 {
 				t.Fatalf("last page: %+v", q)
 			}
-			if string(first.Data) == string(second.Data) {
-				t.Errorf("pages repeat: %s", first.Data)
+			// The pages walked in turn are the whole list, item for item:
+			// a total, stable order neither repeats nor skips an item.
+			walked := append(append(items(t, first), items(t, second)...), items(t, last)...)
+			all := items(t, whole)
+			if len(slices.Compact(slices.Sorted(slices.Values(all)))) != 5 {
+				t.Fatalf("the list's items are not five distinct ones, so no order is proven: %q", all)
+			}
+			if !slices.Equal(walked, all) {
+				t.Errorf("the pages walked\n %q\nthe whole list\n %q", walked, all)
 			}
 			// A plain offset is still read.
 			if q := cardGet(t, h, path+"?cursor=3").Meta.Page; q.Limit != 2 || q.HasMore {

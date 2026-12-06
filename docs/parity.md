@@ -382,6 +382,13 @@ the API now answers `occupied` too. The bundle's facts
 are the 2.6.12 and 2.6.8 bundles', and so the 2.5.24 bundle's, fact for
 fact; only `platform` and `commit` differ.
 
+One difference no bundle compares, since no question asks a motorway's
+along answer (`listMotorwayAlong`), and which `deferred.tsv` therefore
+cannot hold (a row that defers nothing fails the run): class B,
+`data.webcams.viewOn` is `https://geoportal-hamburg.de/verkehrsportal/`
+where the platform links `http://`. It is the same portal page over
+https; the record's http link answers 301 to it.
+
 The 2.5.23 bundle differed in 9 facts. All 9 are closed:
 
 - Seven came from the MCP side reading the SID reading against the

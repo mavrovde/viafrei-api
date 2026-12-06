@@ -785,6 +785,15 @@ func TestARoadParkingAnswerCountsItsScopeAsTheListKeepsIt(t *testing.T) {
 	if a, err = service(f, nil).Parking(ctx, key("commercial", allScopes, everything...), parking.Query{}); err != nil || a.Scope != nil || f.scopeCalls != 0 {
 		t.Errorf("around a position: %+v, %d reads, %v", a.Scope, f.scopeCalls, err)
 	}
+	// A key that may use the location-code points is credited with their
+	// register on every road search, whatever the corridor found.
+	f.reg = append(slices.Clone(register), access.Terms{Family: features.CorridorFamily, Domain: "places", UseClasses: all, Version: "v1"})
+	f.gotProv = nil
+	if a, err = service(f, nil).Parking(ctx, key("commercial", allScopes, append(slices.Clone(everything), features.CorridorFamily)...), parking.Query{Road: "A7"}); err != nil ||
+		!slices.Contains(f.gotProv[len(f.gotProv)-1], features.CorridorFamily) {
+		t.Errorf("corridor credit: %v, %v", f.gotProv, err)
+	}
+	f.reg = nil
 	f.scopeErr = errStore
 	if _, err = service(f, nil).Parking(ctx, key("commercial", allScopes, everything...), parking.Query{Road: "A7"}); !errors.Is(err, errStore) {
 		t.Errorf("a failed count: %v", err)

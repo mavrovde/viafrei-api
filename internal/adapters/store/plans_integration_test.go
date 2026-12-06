@@ -52,6 +52,9 @@ func TestMotorwayPlansReadTheStrategiesAndPlans(t *testing.T) {
 	if at := byID["a#p1"]; at.Now || at.At == nil || !at.Place.Placed() || at.Place.From.Code != 1001 || at.Facts == nil {
 		t.Errorf("at the junction: %+v", at)
 	}
+	if at := byID["a#p1"]; at.Place.By != "viafrei" || at.Place.Point == nil || at.Direction.Kind != "unknown" || at.Place.Land == nil || *at.Place.Land != "07" {
+		t.Errorf("placed by %q, point %v, direction %+v, land %v", at.Place.By, at.Place.Point, at.Direction, at.Place.Land)
+	}
 	if loose := byID["a#p2"]; !loose.Now || loose.At != nil || loose.Place.Placed() {
 		t.Errorf("no point: %+v", loose)
 	}

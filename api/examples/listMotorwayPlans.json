@@ -67,6 +67,16 @@
             "ends": []
           },
           "impact": [],
+          "what": {
+            "code": null,
+            "measure": null,
+            "terms": []
+          },
+          "direction": {
+            "kind": "unknown",
+            "toward": null
+          },
+          "mapPoint": null,
           "place": null
         },
         {
@@ -110,6 +120,21 @@
               "of": 2
             }
           ],
+          "what": {
+            "code": null,
+            "measure": "Fahrbahnerneuerung A101",
+            "terms": [
+              "surfaceRenewal"
+            ]
+          },
+          "direction": {
+            "kind": "toward",
+            "toward": "Beßdeitbrück"
+          },
+          "mapPoint": {
+            "lat": 50.840925,
+            "lon": 12.273215
+          },
           "place": {
             "from": {
               "code": 1001,
@@ -123,7 +148,9 @@
               "name": "Sausneskamp",
               "kind": "junction"
             },
-            "town": null
+            "town": null,
+            "land": "07",
+            "placer": "viafrei"
           }
         }
       ],

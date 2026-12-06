@@ -268,13 +268,12 @@ func titleEnds(title *string) []string {
 // PlacePlan places a plan on its motorway's register as the platform's
 // entry rule does: by its location codes (a junction as it is, another
 // point of the list projected on the line), else its point (or its line's
-// ends) projected within onLineM, else the two ends its title names; a
-// plan in one direction is said in the direction of travel. Not placed
-// otherwise.
+// ends) projected within onLineM, both placed by viafrei; else the two ends
+// its title names, placed by the publisher; a plan in one direction is said
+// in the direction of travel. Its map point is the stretch's middle (the
+// plan's own point when it has exactly one and the stretch spans two
+// junctions), else the plan's first point. Not placed otherwise.
 func PlacePlan(r Register, at *LatLon, title *string, f *EntryFacts) Placement {
-	if len(r.Junctions) == 0 {
-		return Placement{}
-	}
 	var points []ll
 	if at != nil {
 		points = []ll{{at.Lat, at.Lon}}
@@ -282,6 +281,14 @@ func PlacePlan(r Register, at *LatLon, title *string, f *EntryFacts) Placement {
 		for _, e := range f.Ends {
 			points = append(points, ll{e.Lat, e.Lon})
 		}
+	}
+	points = slices.DeleteFunc(points, func(p ll) bool { return !finite(p.lat) || !finite(p.lon) })
+	var first *LatLon
+	if len(points) > 0 {
+		first = &LatLon{points[0].lat, points[0].lon}
+	}
+	if len(r.Junctions) == 0 {
+		return Placement{Point: first}
 	}
 	p := Placement{}
 	if f != nil {
@@ -309,14 +316,29 @@ func PlacePlan(r Register, at *LatLon, title *string, f *EntryFacts) Placement {
 		}
 	}
 	if !p.Placed() {
-		p = r.placeOn(points, titleEnds(title))
+		p = r.placeOn(points, nil)
 	}
-	if p.Placed() && f != nil && len(r.Junctions) > 1 && !slices.Contains(f.Senses, "both") &&
+	p.By = "viafrei"
+	if !p.Placed() {
+		p = r.placeOn(nil, titleEnds(title))
+		p.By = "publisher"
+	}
+	if !p.Placed() {
+		return Placement{Point: first}
+	}
+	if len(points) == 1 && p.lo != p.hi {
+		p.Point = first
+	} else {
+		p.Point = &LatLon{(p.From.Lat + p.To.Lat) / 2, (p.From.Lon + p.To.Lon) / 2}
+	}
+	if f != nil && len(r.Junctions) > 1 && !slices.Contains(f.Senses, "both") &&
 		slices.Contains(f.Senses, "negative") && !slices.Contains(f.Senses, "positive") {
 		p.From, p.To = p.To, p.From
 	}
 	return p
 }
+
+func finite(x float64) bool { return !math.IsNaN(x) && !math.IsInf(x, 0) }
 
 // pointOf is the point of the register's line a location code names.
 func (r Register) pointOf(code int) (ll, bool) {
@@ -345,6 +367,8 @@ type Plan struct {
 	MoreWindows      int
 	Impact           []Impact
 	Place            Placement
+	What             What
+	Direction        PlanDirection
 }
 
 // MotorwayPlans is one motorway's switched strategies and plans: More the
@@ -389,10 +413,19 @@ func MotorwayPlansOf(rows []StrategyRow, stale []SourceCheck, reg *Register) Mot
 			p.MoreWindows = max(0, *r.Windows-1)
 		}
 		p.Impact = RecordImpact(p.EventType, p.Facts)
+		on := Register{}
 		if reg != nil {
-			p.Place = PlacePlan(*reg, p.At, p.Title, p.Facts)
-			out.Placed = out.Placed || p.Place.Placed()
+			on = *reg
 		}
+		p.Place = PlacePlan(on, p.At, p.Title, p.Facts)
+		out.Placed = out.Placed || p.Place.Placed()
+		var works *string
+		var senses []string
+		if p.Facts != nil {
+			works, senses = p.Facts.WorksType, p.Facts.Senses
+		}
+		p.What = WhatOf(p.EventType, p.Title, works, r.Road).withoutStretch(p.Place)
+		p.Direction = planDirection(reg, senses)
 		out.Plans = append(out.Plans, p)
 		if r.OnRoad != nil {
 			counted = max(counted, *r.OnRoad)

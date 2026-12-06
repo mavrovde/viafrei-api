@@ -21,9 +21,24 @@ type MotorwayPlanJunction struct {
 
 // MotorwayPlanPlace is where on the motorway a plan lies.
 type MotorwayPlanPlace struct {
-	From MotorwayPlanJunction `json:"from" doc:"The junction the plan lies after, in the direction of travel when the plan states one direction, else in the register's order."`
-	To   MotorwayPlanJunction `json:"to" doc:"The junction it lies before; equal to from when it lies at one junction."`
-	Town *SituationTown       `json:"town" doc:"The town of the stretch, as RoadSituation.town names it; null when neither junction has one."`
+	From     MotorwayPlanJunction `json:"from" doc:"The junction the plan lies after, in the direction of travel when the plan states one direction, else in the register's order."`
+	To       MotorwayPlanJunction `json:"to" doc:"The junction it lies before; equal to from when it lies at one junction."`
+	Town     *SituationTown       `json:"town" doc:"The town of the stretch, as RoadSituation.town names it; null when neither junction has one."`
+	Land     *string              `json:"land" nullable:"true" doc:"The two-digit key of the Land of the stretch: the Land of the junction whose town is named, else of the second junction; null when none was read."`
+	PlacedBy string               `json:"placer" enum:"viafrei,publisher" doc:"Who placed it: viafrei by the plan's location codes or point on the BASt location code list (the platform says the placement is its own), publisher by the two junctions the plan's title names."`
+}
+
+// MotorwayPlanWhat is what a plan is, as the platform's entry says it.
+type MotorwayPlanWhat struct {
+	Code    *string  `json:"code" nullable:"true" doc:"The publisher's record type when it is one of the codes the platform says in plain words (maintenanceWorks, roadOrCarriagewayOrLaneManagement, …); null otherwise. A key, never words to show."`
+	Measure *string  `json:"measure" nullable:"true" doc:"The measure in the publisher's words (German): its works type where it states one (Sonstiges states none), else its title's measure said once, without the road number, the stretch von X nach Y, a version tail, and the names of the junctions it is placed between; null when none is stated."`
+	Terms   []string `json:"terms" doc:"The road-works terms the measure is made of, in order and each once (surfaceRepair, surfaceRenewal, vergeCare, structureWorks, bridgeWorks, …, works): what a page in another language says term by term. Open enumeration."`
+}
+
+// MotorwayPlanDirection is which way a plan runs.
+type MotorwayPlanDirection struct {
+	Kind   string  `json:"kind" enum:"toward,both,unknown" doc:"toward: its one Alert-C sense points to an end of the motorway's register (positive toward the last junction); both: both senses; unknown otherwise, and for a key that may not read the location code list."`
+	Toward *string `json:"toward" nullable:"true" doc:"For toward: the town of that end junction, else its name; null otherwise."`
 }
 
 // MotorwayPlanImpact is one impact a plan's record states.
@@ -49,18 +64,21 @@ type MotorwayPlanFacts struct {
 
 // MotorwayPlanEntry is one plan of the motorway operator's planning source.
 type MotorwayPlanEntry struct {
-	ID           string               `json:"id" doc:"The source record and publication (sourceId#publicationId)."`
-	SourceFamily string               `json:"sourceFamily"`
-	Now          bool                 `json:"now" doc:"True when the instant lies inside the window given: in force by the plan (laut Planung jetzt), never said as in place; else planned with that window."`
-	Window       PlanWindow           `json:"window" doc:"The plan's first window that has not ended and begins within 7 days, else its overall span."`
-	MoreWindows  int                  `json:"moreWindows" doc:"How many more such windows follow the one given."`
-	Where        *string              `json:"where" nullable:"true" doc:"Where it is in the publisher's words (German): its section, else its works name, cleaned by the platform's entry rule; never the bare road number; null when neither says more."`
-	Title        *string              `json:"title" nullable:"true" doc:"The planning title (its works name), verbatim (German)."`
-	EventType    *string              `json:"eventType" nullable:"true" doc:"The publisher's record type (roadworks, maintenanceWorks, …)."`
-	Location     *Position            `json:"location" doc:"The plan's point; null when none is stored."`
-	Facts        *MotorwayPlanFacts   `json:"facts" doc:"What its record valid at its moment states; null when not read."`
-	Impact       []MotorwayPlanImpact `json:"impact" doc:"Its impact, from the publisher's fields only."`
-	Place        *MotorwayPlanPlace   `json:"place" doc:"Where on the motorway it lies (its location codes, else its point, else the two ends its title names); null when it lies on no junction of the register, or for a key that may not read the location code list."`
+	ID           string                `json:"id" doc:"The source record and publication (sourceId#publicationId)."`
+	SourceFamily string                `json:"sourceFamily"`
+	Now          bool                  `json:"now" doc:"True when the instant lies inside the window given: in force by the plan (laut Planung jetzt), never said as in place; else planned with that window."`
+	Window       PlanWindow            `json:"window" doc:"The plan's first window that has not ended and begins within 7 days, else its overall span."`
+	MoreWindows  int                   `json:"moreWindows" doc:"How many more such windows follow the one given."`
+	Where        *string               `json:"where" nullable:"true" doc:"Where it is in the publisher's words (German): its section, else its works name, cleaned by the platform's entry rule; never the bare road number; null when neither says more."`
+	Title        *string               `json:"title" nullable:"true" doc:"The planning title (its works name), verbatim (German)."`
+	EventType    *string               `json:"eventType" nullable:"true" doc:"The publisher's record type (roadworks, maintenanceWorks, …)."`
+	Location     *Position             `json:"location" doc:"The plan's point; null when none is stored."`
+	Facts        *MotorwayPlanFacts    `json:"facts" doc:"What its record valid at its moment states; null when not read."`
+	Impact       []MotorwayPlanImpact  `json:"impact" doc:"Its impact, from the publisher's fields only."`
+	What         MotorwayPlanWhat      `json:"what" doc:"What the plan is: its record type, its measure and the measure's terms."`
+	Direction    MotorwayPlanDirection `json:"direction" doc:"Which way it runs."`
+	MapPoint     *Position             `json:"mapPoint" doc:"Its point on a map: the middle of the stretch it is placed on (its own point when it has exactly one and the stretch spans two junctions), the junction it is placed at, else its own point or its line's first point; null when none."`
+	Place        *MotorwayPlanPlace    `json:"place" doc:"Where on the motorway it lies (its location codes, else its point, else the two ends its title names); null when it lies on no junction of the register, or for a key that may not read the location code list."`
 }
 
 // MotorwayPlansData is the answer of listMotorwayPlans.
@@ -108,8 +126,14 @@ func motorwayPlan(p roads.Plan) MotorwayPlanEntry {
 	for i, m := range p.Impact {
 		out.Impact[i] = MotorwayPlanImpact{Code: m.Code, N: m.N, Of: m.Of, Kmh: m.Kmh}
 	}
+	out.What = MotorwayPlanWhat{Code: p.What.Code, Measure: p.What.Measure, Terms: append([]string{}, p.What.Terms...)}
+	out.Direction = MotorwayPlanDirection{Kind: p.Direction.Kind, Toward: p.Direction.Toward}
+	if pt := p.Place.Point; pt != nil {
+		at := position(geo.Point{Lat: pt.Lat, Lon: pt.Lon})
+		out.MapPoint = &at
+	}
 	if pl := p.Place; pl.Placed() {
-		out.Place = &MotorwayPlanPlace{From: planJunction(*pl.From), To: planJunction(*pl.To)}
+		out.Place = &MotorwayPlanPlace{From: planJunction(*pl.From), To: planJunction(*pl.To), Land: pl.Land, PlacedBy: pl.By}
 		if t := pl.Town; t != nil {
 			out.Place.Town = &SituationTown{ID: t.ID, Name: t.Name, Slug: t.Slug}
 		}

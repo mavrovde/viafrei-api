@@ -162,14 +162,21 @@ func TestMotorwayPlansOf(t *testing.T) {
 		a.Impact[0].Code != "full_closure" || a.Place.From.Name != "Offenbach" || !a.From.Equal(from) {
 		t.Errorf("plan: %+v", a)
 	}
-	if b := p.Plans[1]; b.Where != nil || b.At != nil || b.Facts != nil || b.MoreWindows != 0 || len(b.Impact) != 0 || b.Place.Placed() || !b.Now {
+	if *a.What.Measure != "Arbeiten" || !slices.Equal(a.What.Terms, []string{"works"}) || a.What.Code != nil || a.Direction.Kind != "unknown" || a.Place.By != "viafrei" || a.Place.Point.Lon != 9.3 {
+		t.Errorf("plan entry: %+v", a)
+	}
+	if b := p.Plans[1]; b.Where != nil || b.What.Measure != nil || b.Place.Point != nil || b.Direction.Kind != "unknown" || b.At != nil || b.Facts != nil || b.MoreWindows != 0 || len(b.Impact) != 0 || b.Place.Placed() || !b.Now {
 		t.Errorf("bare plan: %+v", b)
 	}
 	none := MotorwayPlansOf(nil, nil, nil)
 	if none.Plans == nil || none.Stale == nil || none.More != 0 || none.Placed {
 		t.Errorf("none: %+v", none)
 	}
-	if q := MotorwayPlansOf(rows[1:2], nil, nil); q.Placed || q.Plans[0].Place.Placed() {
+	rows[1].Facts = map[string]any{"senses": []any{"negative"}, "works": "Offenbach, Grünpflege"}
+	if q := MotorwayPlansOf(rows[1:2], nil, &r); q.Plans[0].Direction.Kind != "toward" || *q.Plans[0].Direction.Toward != "Alpha" || *q.Plans[0].What.Measure != "Grünpflege" {
+		t.Errorf("toward: %+v", q.Plans[0])
+	}
+	if q := MotorwayPlansOf(rows[1:2], nil, nil); q.Placed || q.Plans[0].Place.Placed() || q.Plans[0].Place.Point.Lat != 50 || q.Plans[0].Direction.Kind != "unknown" {
 		t.Errorf("no register: %+v", q)
 	}
 	if !slices.Equal(PlanReadFamilies(), []string{"routing_bab", "routing_bayern", "routing_dvl_ni", "roadworks_akd"}) {

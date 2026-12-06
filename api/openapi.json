@@ -7752,9 +7752,39 @@
         ],
         "type": "object"
       },
+      "MotorwayPlanDirection": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "description": "toward: its one Alert-C sense points to an end of the motorway's register (positive toward the last junction); both: both senses; unknown otherwise, and for a key that may not read the location code list.",
+            "enum": [
+              "toward",
+              "both",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "toward": {
+            "description": "For toward: the town of that end junction, else its name; null otherwise.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "toward"
+        ],
+        "type": "object"
+      },
       "MotorwayPlanEntry": {
         "additionalProperties": false,
         "properties": {
+          "direction": {
+            "$ref": "#/components/schemas/MotorwayPlanDirection",
+            "description": "Which way it runs."
+          },
           "eventType": {
             "description": "The publisher's record type (roadworks, maintenanceWorks, …).",
             "type": [
@@ -7880,6 +7910,34 @@
               "null"
             ]
           },
+          "mapPoint": {
+            "additionalProperties": false,
+            "description": "Its point on a map: the middle of the stretch it is placed on (its own point when it has exactly one and the stretch spans two junctions), the junction it is placed at, else its own point or its line's first point; null when none.",
+            "properties": {
+              "lat": {
+                "description": "Latitude in decimal degrees.",
+                "format": "double",
+                "maximum": 90,
+                "minimum": -90,
+                "type": "number"
+              },
+              "lon": {
+                "description": "Longitude in decimal degrees.",
+                "format": "double",
+                "maximum": 180,
+                "minimum": -180,
+                "type": "number"
+              }
+            },
+            "required": [
+              "lat",
+              "lon"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "moreWindows": {
             "description": "How many more such windows follow the one given.",
             "format": "int64",
@@ -7896,6 +7954,21 @@
               "from": {
                 "$ref": "#/components/schemas/MotorwayPlanJunction",
                 "description": "The junction the plan lies after, in the direction of travel when the plan states one direction, else in the register's order."
+              },
+              "land": {
+                "description": "The two-digit key of the Land of the stretch: the Land of the junction whose town is named, else of the second junction; null when none was read.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "placer": {
+                "description": "Who placed it: viafrei by the plan's location codes or point on the BASt location code list (the platform says the placement is its own), publisher by the two junctions the plan's title names.",
+                "enum": [
+                  "viafrei",
+                  "publisher"
+                ],
+                "type": "string"
               },
               "to": {
                 "$ref": "#/components/schemas/MotorwayPlanJunction",
@@ -7935,7 +8008,9 @@
             "required": [
               "from",
               "to",
-              "town"
+              "town",
+              "land",
+              "placer"
             ],
             "type": [
               "object",
@@ -7951,6 +8026,10 @@
               "string",
               "null"
             ]
+          },
+          "what": {
+            "$ref": "#/components/schemas/MotorwayPlanWhat",
+            "description": "What the plan is: its record type, its measure and the measure's terms."
           },
           "where": {
             "description": "Where it is in the publisher's words (German): its section, else its works name, cleaned by the platform's entry rule; never the bare road number; null when neither says more.",
@@ -7976,6 +8055,9 @@
           "location",
           "facts",
           "impact",
+          "what",
+          "direction",
+          "mapPoint",
           "place"
         ],
         "type": "object"
@@ -8055,6 +8137,38 @@
           "number",
           "name",
           "kind"
+        ],
+        "type": "object"
+      },
+      "MotorwayPlanWhat": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "description": "The publisher's record type when it is one of the codes the platform says in plain words (maintenanceWorks, roadOrCarriagewayOrLaneManagement, …); null otherwise. A key, never words to show.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "measure": {
+            "description": "The measure in the publisher's words (German): its works type where it states one (Sonstiges states none), else its title's measure said once, without the road number, the stretch von X nach Y, a version tail, and the names of the junctions it is placed between; null when none is stated.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "terms": {
+            "description": "The road-works terms the measure is made of, in order and each once (surfaceRepair, surfaceRenewal, vergeCare, structureWorks, bridgeWorks, …, works): what a page in another language says term by term. Open enumeration.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "measure",
+          "terms"
         ],
         "type": "object"
       },
@@ -30860,6 +30974,16 @@
                               "ends": []
                             },
                             "impact": [],
+                            "what": {
+                              "code": null,
+                              "measure": null,
+                              "terms": []
+                            },
+                            "direction": {
+                              "kind": "unknown",
+                              "toward": null
+                            },
+                            "mapPoint": null,
                             "place": null
                           },
                           {
@@ -30903,6 +31027,21 @@
                                 "of": 2
                               }
                             ],
+                            "what": {
+                              "code": null,
+                              "measure": "Fahrbahnerneuerung A101",
+                              "terms": [
+                                "surfaceRenewal"
+                              ]
+                            },
+                            "direction": {
+                              "kind": "toward",
+                              "toward": "Beßdeitbrück"
+                            },
+                            "mapPoint": {
+                              "lat": 50.840925,
+                              "lon": 12.273215
+                            },
                             "place": {
                               "from": {
                                 "code": 1001,
@@ -30916,7 +31055,9 @@
                                 "name": "Sausneskamp",
                                 "kind": "junction"
                               },
-                              "town": null
+                              "town": null,
+                              "land": "07",
+                              "placer": "viafrei"
                             }
                           }
                         ],

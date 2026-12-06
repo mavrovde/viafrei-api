@@ -44,6 +44,7 @@ type fakeFeatures struct {
 	mwWeather     features.MotorwayWeatherAnswer
 	mwRoad        features.MotorwayRoadWeatherAnswer
 	mwCrossings   features.CrossingsAnswer
+	mwPlans       features.PlansAnswer
 	mwPlaces      features.PlacesAlongAnswer
 	gotMotorway   string
 	gotCat        roads.CatalogueQuery

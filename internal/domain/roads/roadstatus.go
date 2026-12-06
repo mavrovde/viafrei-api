@@ -131,6 +131,11 @@ type StrategyRow struct {
 	CauseValues, CommentValues              any
 	WindowFrom, WindowTo                    *time.Time
 	NowInForce                              bool
+	// A plan's own: its road's plans counted, its point, its entry facts
+	// and its windows touching the horizon.
+	OnRoad, Windows *int
+	Lat, Lon        *float64
+	Facts           any
 }
 
 // SourceCheck is a source's last check.
@@ -579,7 +584,7 @@ func StrategiesOf(rows []StrategyRow) []Strategy {
 		if title == nil {
 			title = firstIn(causes, "")
 		}
-		s := Strategy{Road: r.Road, Family: r.Family, ID: r.SourceID + "#" + r.PublicationID, Kind: kind, Words: r.Words, Title: title,
+		s := Strategy{Road: r.Road, Family: r.Family, ID: r.SourceID + "#" + r.PublicationID, Kind: kind, Words: CleanRoadEntryText(r.Words, ""), Title: title,
 			TitleEn: firstIn(causes, "en"), WordsEn: firstIn(comments, "en"), From: r.From, To: r.To, Since: r.WindowFrom, Until: r.WindowTo}
 		if r.Via != nil {
 			if v := jsTrim(*r.Via); v != "" {

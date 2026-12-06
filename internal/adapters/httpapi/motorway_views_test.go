@@ -170,7 +170,7 @@ func TestTheCrossingsCardStatesEachMeetingMotorwayWithItsLamp(t *testing.T) {
 // features off.
 func TestTheMotorwayPagesReadsAreRefusedWithTheFeaturesOff(t *testing.T) {
 	off := featureHandler(t, config.Defaults(), nil, nil)
-	for _, card := range []string{"timeline", "weather", "road-weather", "crossings"} {
+	for _, card := range []string{"timeline", "weather", "road-weather", "crossings", "plans"} {
 		assertProblem(t, do(t, off, http.MethodGet, "/v1/motorways/A3/"+card, bearer), 404, "feature-disabled")
 	}
 }

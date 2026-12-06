@@ -3,6 +3,7 @@ package fixtures
 import (
 	"fmt"
 	"io"
+	"strings"
 	"time"
 )
 
@@ -144,6 +145,7 @@ func ExamplePlants(out io.Writer, profile string, seed uint64, contractVersion s
 		}
 	}
 	g.plantNow(at)
+	g.plantPlans(at)
 	g.w.end()
 	g.w.write(roadWeatherRows(at))
 	g.w.write(crossingRows)
@@ -290,3 +292,75 @@ var motorwayPageRows = "-- Along " + RoadWeatherRoad + " (fixtures.motorwayPageR
 	"insert into public.charging_points (source_feed, point_key, site_id, evse_id, current_type, max_power_kw, geom, connector_types)\n" +
 	"select s.source_feed, 'cs-a101-1', s.site_id, 'DE*SYN*EA101', 'DC', 150, s.geom, array['iec62196T2COMBO']\n" +
 	"  from public.charging_sites s where s.source_feed = 'afir_alpha' and s.site_id = 'cs-a101';\n"
+
+// planRows are, on RoadWeatherRoad, the motorway operator's strategy in
+// force at at (a detour by CrossingRoad) and two works plans of its
+// planning source: one at the road's first named point by its location
+// code, with its works name and lanes, starting a day after at; one in
+// force at at with no location. Only the plans answer reads them: no other
+// example's key reads either source.
+func planRows(at time.Time) string {
+	t := func(h int) string { return ts(at.Add(time.Duration(h) * time.Hour)) }
+	cols := "insert into public.road_events (feed_key, source_id, publication_id, version, payload, event_type, road_number, overall_start, overall_end, source_feed, feed_ts, first_seen_at, updated_at, last_seen_at)\n"
+	return "-- The operator's strategy and plans on " + RoadWeatherRoad + " (fixtures.planRows).\n" + cols +
+		"values ('routing_bab', 'bab', 'ex-s1', 1, '{\"situationRecord\": [{\"alternativeRoute\": [{\"roadNumber\": {\"#text\": \"" + CrossingRoad + "\"}}], " +
+		"\"generalPublicComment\": [{\"comment\": [{\"values\": [{\"value\": [{\"#text\": \"Umleitung über die " + CrossingRoad + "\"}]}]}]}]}]}', 'reroutingManagement', " +
+		str(RoadWeatherRoad) + ", " + t(-1) + ", " + t(2) + ", 'routing_bab', " + t(-1) + ", " + t(-1) + ", " + t(-1) + ", " + t(-1) + "),\n" +
+		"       ('roadworks_akd', 'mia', 'ex-a2', 1, '{\"situationRecord\": [{}]}', 'MaintenanceWorks', " + str(RoadWeatherRoad) + ", " + t(-2) + ", " + t(3) +
+		", 'roadworks_akd', " + t(-1) + ", " + t(-1) + ", " + t(-1) + ", " + t(-1) + ");\n" + cols +
+		"select 'roadworks_akd', 'mia', 'ex-a1', 1, jsonb_build_object('situationRecord', jsonb_build_array(jsonb_build_object(\n" +
+		"         'groupOfLocations', jsonb_build_array(jsonb_build_object('alertCMethod2PrimaryPointLocation', jsonb_build_array(jsonb_build_object('alertCLocation',\n" +
+		"           jsonb_build_array(jsonb_build_object('specificLocation', jsonb_build_array(jsonb_build_object('#text', t.lcd::text)))))),\n" +
+		"           'alertCDirectionCoded', jsonb_build_array(jsonb_build_object('#text', 'positive')))),\n" +
+		"         'impact', jsonb_build_array(jsonb_build_object('numberOfLanesRestricted', jsonb_build_array(jsonb_build_object('#text', '1')),\n" +
+		"           'originalNumberOfLanes', jsonb_build_array(jsonb_build_object('#text', '2')))),\n" +
+		"         'roadOrCarriagewayOrLaneManagementType', jsonb_build_array(jsonb_build_object('#text', 'laneClosures')),\n" +
+		"         'generalPublicComment', jsonb_build_array(jsonb_build_object('comment', jsonb_build_array(jsonb_build_object('values', jsonb_build_array(jsonb_build_object('value',\n" +
+		"           jsonb_build_array(jsonb_build_object('#text', 'Fahrbahnerneuerung " + RoadWeatherRoad + "')))))),\n" +
+		"           'commentExtension', jsonb_build_array(jsonb_build_object('commentExtended', jsonb_build_array(jsonb_build_object('commentType2',\n" +
+		"             jsonb_build_array(jsonb_build_object('#text', 'roadworksName'))))))))))),\n" +
+		"       'MaintenanceWorks', " + str(RoadWeatherRoad) + ", " + t(24) + ", " + t(32) + ", 'roadworks_akd', " + t(-1) + ", " + t(-1) + ", " + t(-1) + ", " + t(-1) + "\n" +
+		"  from public.tmc_locations t where t.cid = 58 and t.tabcd = 1 and t.road_number = " + str(RoadWeatherRoad) + " and t.tcd = 1 and t.name is not null order by t.lcd limit 1;\n"
+}
+
+// planSources are the motorway operator's strategy source and its planning
+// source, which the platform's register lacks, under their real keys and
+// use classes: free of charge, no sale or business use. Their offers name
+// no standard licence, so the synthetic rows carry one the set already
+// registers.
+var planSources = []struct{ ref string }{{"routing_bab"}, {"roadworks_akd"}}
+
+// plantPlans registers planSources, each checked a minute before at, and
+// writes planRows.
+func (g *gen) plantPlans(at time.Time) {
+	g.w.begin("source", "source_ref", "domain", "licence_code", "attribution_text", "changes_statement", "terms_url",
+		"acceptance_required", "use_classes", "freshness_target_s", "stale_after_s", "review_signed_on", "register_version")
+	for _, s := range planSources {
+		g.w.row(str(s.ref), str("roads"), str("CC BY 4.0"), str("Synthetic data under the key "+s.ref+", licence CC BY 4.0."), null,
+			str("https://"+strings.ReplaceAll(s.ref, "_", "-")+".example/terms"), boolean(false), array("consumer", "non_commercial"), num(900), num(2700),
+			date(time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC)), date(time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)))
+	}
+	g.w.begin("source_freshness", "source_ref", "data_as_of", "confirmed_at", "confirm_interval_s")
+	for _, s := range planSources {
+		g.w.row(str(s.ref), ts(at.Add(-time.Minute)), ts(at.Add(-time.Minute)), num(900))
+	}
+	g.w.end()
+	g.w.write(planRows(at))
+}
+
+// PlanPlants writes, beside a generated set, the motorway operator's
+// strategy and planning sources with their rows on RoadWeatherRoad at at
+// (plantPlans), for a run that loads no ExamplePlants (the benchmarks).
+func PlanPlants(out io.Writer, profile string, seed uint64, contractVersion string, at time.Time) error {
+	g, _, err := generate(io.Discard, profile, seed, contractVersion)
+	if err != nil {
+		return err
+	}
+	g.w = newSQLWriter(out)
+	g.w.write("-- Plan rows, written by fixtures.PlanPlants. Fictional data, CC0 1.0.\n")
+	g.plantPlans(at)
+	if _, err := g.w.close(); err != nil {
+		return fmt.Errorf("fixtures: write: %w", err)
+	}
+	return nil
+}

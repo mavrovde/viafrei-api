@@ -39,6 +39,8 @@ type motorwaysFake struct {
 	alongHit     int
 	gotWeather   []string
 	crossingsHit int
+	plans        roads.MotorwayPlansRead
+	gotPlace     bool
 }
 
 func (m *motorwaysFake) MotorwayRoadWeather(_ context.Context, road string, fams []string, at, from, until, oldest time.Time) (roads.RoadWeatherRead, error) {
@@ -57,6 +59,11 @@ func (m *motorwaysFake) MotorwayCrossings(_ context.Context, road string, fams r
 	m.crossingsHit++
 	m.gotRoad, m.gotFams, m.gotWeather, m.gotNow = road, fams.Roads, fams.Weather, at
 	return m.crossings, m.err
+}
+
+func (m *motorwaysFake) MotorwayPlans(_ context.Context, road string, fams []string, at time.Time, place bool) (roads.MotorwayPlansRead, error) {
+	m.gotRoad, m.gotFams, m.gotNow, m.gotPlace = road, fams, at, place
+	return m.plans, m.err
 }
 
 func (m *motorwaysFake) MotorwayPlaces(_ context.Context, road string, fams roads.Families, at time.Time) (roads.AlongRead, error) {

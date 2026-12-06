@@ -88,10 +88,15 @@ func TestMain(m *testing.M) {
 
 // loadFixtures seeds the fixtures through the pinned image's test seed
 // (which adds the day partitions of the platform's time series the rows fall
-// in) and analyses them, as a database with a long history is.
+// in), with the motorway operator's strategy and planning sources and their
+// rows (fixtures.PlanPlants: the generated set registers neither), and
+// analyses them, as a database with a long history is.
 func loadFixtures(ctx context.Context) error {
 	var buf bytes.Buffer
 	if _, err := fixtures.Generate(&buf, *profile, 1, dbcontract.ContractVersion); err != nil {
+		return err
+	}
+	if err := fixtures.PlanPlants(&buf, *profile, 1, dbcontract.ContractVersion, fixtures.ReferenceInstant.AddDate(0, 0, 2)); err != nil {
 		return err
 	}
 	var err error
@@ -380,7 +385,7 @@ func open(t *testing.T) *rig {
 	list("state-timeline", "select distinct region_code from contract.admin_region where region_level = 'state' order by 1 limit 40",
 		"/v1/states/", "/timeline")
 	// The motorway page's reads beside its conditions, for each motorway.
-	for key, suffix := range map[string]string{"timeline": "/timeline", "motorway-weather": "/weather", "road-weather": "/road-weather", "crossings": "/crossings", "motorway-places": "/places", "motorway-speed": "/speed-cameras", "car-parks": "/car-parks", "motorway-charging": "/charging"} {
+	for key, suffix := range map[string]string{"timeline": "/timeline", "motorway-weather": "/weather", "road-weather": "/road-weather", "crossings": "/crossings", "plans": "/plans", "motorway-places": "/places", "motorway-speed": "/speed-cameras", "car-parks": "/car-parks", "motorway-charging": "/charging"} {
 		list(key, "select replace(road_ref, ' ', '') from contract.road where road_ref like 'A%' order by 1 limit 40", "/v1/motorways/", suffix)
 	}
 	// Around a German place: a keyed Gemeinde the boundary holds (any, with
@@ -692,6 +697,8 @@ func (r *rig) targetsOf(op string) []string {
 		return r.targets["motorway-charging"]
 	case "listMotorwayCrossings":
 		return r.targets["crossings"]
+	case "listMotorwayPlans":
+		return r.targets["plans"]
 	case "listMotorwayPlaces":
 		return r.targets["motorway-places"]
 	case "getStateFacts":
@@ -775,7 +782,9 @@ func call(h http.Handler, target, ifNoneMatch string) (int, string, time.Duratio
 
 // request is the request of target: a GET of the path, or an ask written
 // "POST <path> <body>". A refresh is asked and read, and a fuel station's
-// page read, with the own key; everything else with the benchmark key.
+// page read, and a motorway's plans (their sources serve no business use,
+// so the commercial benchmark key is refused them), with the own key;
+// everything else with the benchmark key.
 func request(ctx context.Context, target string) *http.Request {
 	if rest, ok := strings.CutPrefix(target, http.MethodPost+" "); ok {
 		path, body, _ := strings.Cut(rest, " ")
@@ -786,7 +795,7 @@ func request(ctx context.Context, target string) *http.Request {
 	}
 	q := httptest.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	q.Header.Set("Authorization", "Bearer benchmark")
-	if strings.HasPrefix(target, "/v1/refreshes/") || strings.HasPrefix(target, "/v1/fuel-options") {
+	if strings.HasPrefix(target, "/v1/refreshes/") || strings.HasPrefix(target, "/v1/fuel-options") || strings.HasPrefix(target, "/v1/motorways/") && strings.HasSuffix(target, "/plans") {
 		q.Header.Set("Authorization", "Bearer "+ownBearer)
 	}
 	return q

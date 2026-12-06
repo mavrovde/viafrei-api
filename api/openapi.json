@@ -7752,6 +7752,375 @@
         ],
         "type": "object"
       },
+      "MotorwayPlanEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "eventType": {
+            "description": "The publisher's record type (roadworks, maintenanceWorks, …).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "facts": {
+            "additionalProperties": false,
+            "description": "What its record valid at its moment states; null when not read.",
+            "properties": {
+              "ends": {
+                "description": "The line's first and last point, when the record states a line.",
+                "items": {
+                  "$ref": "#/components/schemas/Position"
+                },
+                "type": "array"
+              },
+              "hardShoulderClosed": {
+                "type": "boolean"
+              },
+              "lanes": {
+                "$ref": "#/components/schemas/PlanLanes",
+                "description": "The record's lanes."
+              },
+              "locationFrom": {
+                "description": "The Alert-C primary location code (BASt location code list); null when the record is not located by one.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "locationTo": {
+                "description": "The Alert-C secondary location code; null when none.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "management": {
+                "description": "The publisher's management types of the records valid at the moment.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "senses": {
+                "description": "The Alert-C directions (positive, negative, both) of the records valid at the moment, else of every record.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "speedKmh": {
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "worksType": {
+                "description": "The publisher's works type, verbatim (German).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "locationFrom",
+              "locationTo",
+              "senses",
+              "lanes",
+              "hardShoulderClosed",
+              "speedKmh",
+              "management",
+              "worksType",
+              "ends"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "The source record and publication (sourceId#publicationId).",
+            "type": "string"
+          },
+          "impact": {
+            "description": "Its impact, from the publisher's fields only.",
+            "items": {
+              "$ref": "#/components/schemas/MotorwayPlanImpact"
+            },
+            "type": "array"
+          },
+          "location": {
+            "additionalProperties": false,
+            "description": "The plan's point; null when none is stored.",
+            "properties": {
+              "lat": {
+                "description": "Latitude in decimal degrees.",
+                "format": "double",
+                "maximum": 90,
+                "minimum": -90,
+                "type": "number"
+              },
+              "lon": {
+                "description": "Longitude in decimal degrees.",
+                "format": "double",
+                "maximum": 180,
+                "minimum": -180,
+                "type": "number"
+              }
+            },
+            "required": [
+              "lat",
+              "lon"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "moreWindows": {
+            "description": "How many more such windows follow the one given.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "now": {
+            "description": "True when the instant lies inside the window given: in force by the plan (laut Planung jetzt), never said as in place; else planned with that window.",
+            "type": "boolean"
+          },
+          "place": {
+            "additionalProperties": false,
+            "description": "Where on the motorway it lies (its location codes, else its point, else the two ends its title names); null when it lies on no junction of the register, or for a key that may not read the location code list.",
+            "properties": {
+              "from": {
+                "$ref": "#/components/schemas/MotorwayPlanJunction",
+                "description": "The junction the plan lies after, in the direction of travel when the plan states one direction, else in the register's order."
+              },
+              "to": {
+                "$ref": "#/components/schemas/MotorwayPlanJunction",
+                "description": "The junction it lies before; equal to from when it lies at one junction."
+              },
+              "town": {
+                "additionalProperties": false,
+                "description": "The town of the stretch, as RoadSituation.town names it; null when neither junction has one.",
+                "properties": {
+                  "id": {
+                    "description": "The place's id, as getPlaceOverview takes it.",
+                    "type": "string"
+                  },
+                  "name": {
+                    "description": "The municipality's name.",
+                    "type": "string"
+                  },
+                  "slug": {
+                    "description": "The place's slug (koeln-05315000), as listCatalogue lists it; null when it has no place page.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "slug"
+                ],
+                "type": [
+                  "object",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "from",
+              "to",
+              "town"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "sourceFamily": {
+            "type": "string"
+          },
+          "title": {
+            "description": "The planning title (its works name), verbatim (German).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "where": {
+            "description": "Where it is in the publisher's words (German): its section, else its works name, cleaned by the platform's entry rule; never the bare road number; null when neither says more.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "window": {
+            "$ref": "#/components/schemas/PlanWindow",
+            "description": "The plan's first window that has not ended and begins within 7 days, else its overall span."
+          }
+        },
+        "required": [
+          "id",
+          "sourceFamily",
+          "now",
+          "window",
+          "moreWindows",
+          "where",
+          "title",
+          "eventType",
+          "location",
+          "facts",
+          "impact",
+          "place"
+        ],
+        "type": "object"
+      },
+      "MotorwayPlanImpact": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "description": "What the publisher's fields state, as the platform's entry says it. Open enumeration.",
+            "enum": [
+              "full_closure",
+              "carriageway_closed",
+              "lanes_closed",
+              "lanes_restricted",
+              "narrow_lanes",
+              "contraflow",
+              "alternate_one_lane",
+              "hard_shoulder_closed",
+              "detour_signed",
+              "jam",
+              "danger",
+              "speed_limit"
+            ],
+            "type": "string"
+          },
+          "kmh": {
+            "description": "For speed_limit: the limit in km/h.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "n": {
+            "description": "For lanes_closed and lanes_restricted: how many lanes.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "of": {
+            "description": "For lanes_closed and lanes_restricted: of how many; absent when not stated.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "type": "object"
+      },
+      "MotorwayPlanJunction": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "description": "Its location code in the BASt location code list; the platform's motorway page anchors the junction's row by it.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "description": "interchange (AK), triangle (AD) or junction (AS and any other point of the list).",
+            "enum": [
+              "interchange",
+              "triangle",
+              "junction"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "number": {
+            "description": "Its number in the list; null when it has none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "number",
+          "name",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "MotorwayPlansData": {
+        "additionalProperties": false,
+        "properties": {
+          "morePlans": {
+            "description": "The plans counted beyond those listed.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "plans": {
+            "description": "The plans in force by their windows or with a window starting within 7 days, by source, window start and id; 60 at most.",
+            "items": {
+              "$ref": "#/components/schemas/MotorwayPlanEntry"
+            },
+            "type": "array"
+          },
+          "road": {
+            "description": "The motorway without spaces.",
+            "type": "string"
+          },
+          "sourcesNotRead": {
+            "description": "The sources read that were not checked within three of their cycles: their rows are not shown, and the page names each with its last check.",
+            "items": {
+              "$ref": "#/components/schemas/RoadStatusStaleCheck"
+            },
+            "type": "array"
+          },
+          "strategies": {
+            "description": "The switched strategies in force now, as getMotorwayConditions' roadStatus.guidance says them: the motorway operator's recommendation, never the platform's. words is the publisher's German text cleaned by the platform's entry rule.",
+            "items": {
+              "$ref": "#/components/schemas/RoadStatusGuidance"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "road",
+          "strategies",
+          "plans",
+          "morePlans",
+          "sourcesNotRead"
+        ],
+        "type": "object"
+      },
+      "MotorwayPlansEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MotorwayPlansData"
+          },
+          "links": {
+            "$ref": "#/components/schemas/Links"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/DataMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta",
+          "links"
+        ],
+        "type": "object"
+      },
       "MotorwayQuery": {
         "additionalProperties": false,
         "properties": {
@@ -12355,6 +12724,41 @@
         ],
         "type": "object"
       },
+      "PlanLanes": {
+        "additionalProperties": false,
+        "properties": {
+          "closed": {
+            "description": "The lanes closed by the platform's one rule: the lanes in use taken from the total, else the closed lanes the record lists; null when neither says.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "restricted": {
+            "description": "The lanes the record restricts; null when not stated.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "total": {
+            "description": "The carriageway's lanes; null when not stated.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "restricted",
+          "total",
+          "closed"
+        ],
+        "type": "object"
+      },
       "PlanNode": {
         "additionalProperties": false,
         "properties": {
@@ -12379,6 +12783,50 @@
         "required": [
           "type",
           "relation"
+        ],
+        "type": "object"
+      },
+      "PlanWindow": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "description": "UTC; null when not stated.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fromLocal": {
+            "description": "from in Europe/Berlin time.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "until": {
+            "description": "UTC; null when no end is stated.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "untilLocal": {
+            "description": "until in Europe/Berlin time.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "from",
+          "fromLocal",
+          "until",
+          "untilLocal"
         ],
         "type": "object"
       },
@@ -30316,6 +30764,434 @@
           }
         ],
         "x-example-request": "/v1/motorways/A101/places",
+        "x-required-scope": "roads"
+      }
+    },
+    "/v1/motorways/{road}/plans": {
+      "get": {
+        "description": "The Autobahn GmbH's switched strategies and planned works of one motorway, as the platform's motorway page lists them on the whole motorway: the strategies (the detour or guidance a strategy source recommends, in force now) and the plans of the planning source (in force by their stated windows, or with a window starting within 7 days), each placed on the motorway's junctions. A source is read only while it was checked within three of its cycles; one checked longer ago is named in sourcesNotRead and its rows are not shown. Nothing here is a closure in place, and no lamp or count reads it. A key that may read none of the sources is refused (source-not-permitted). Credited are the sources of the rows shown, and the BASt location code list beside a strategy located through it or when a plan is placed on it. Needs the scope roads.",
+        "operationId": "listMotorwayPlans",
+        "parameters": [
+          {
+            "description": "The motorway, case-insensitive, with an optional space (A3, a 3), as getMotorwayConditions takes it.",
+            "in": "path",
+            "name": "road",
+            "required": true,
+            "schema": {
+              "description": "The motorway, case-insensitive, with an optional space (A3, a 3), as getMotorwayConditions takes it.",
+              "examples": [
+                "A3"
+              ],
+              "maxLength": 5,
+              "pattern": "^[Aa] ?[0-9]{1,3}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "example": "en",
+            "in": "query",
+            "name": "lang",
+            "schema": {
+              "enum": [
+                "de",
+                "en"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "example": {
+                    "summary": "What the motorway operator recommends and plans on a motorway, each plan placed on its junctions",
+                    "value": {
+                      "data": {
+                        "road": "A101",
+                        "strategies": [
+                          {
+                            "road": "A101",
+                            "sourceFamily": "routing_bab",
+                            "id": "bab#ex-s1",
+                            "kind": "detour",
+                            "via": "A102",
+                            "words": "Umleitung über die A102",
+                            "title": null,
+                            "titleEnglish": null,
+                            "wordsEnglish": null,
+                            "from": null,
+                            "to": null,
+                            "since": "2026-03-30T01:00:00+02:00",
+                            "until": "2026-03-30T04:00:00+02:00"
+                          }
+                        ],
+                        "plans": [
+                          {
+                            "id": "mia#ex-a2",
+                            "sourceFamily": "roadworks_akd",
+                            "now": true,
+                            "window": {
+                              "from": "2026-03-29T22:00:00Z",
+                              "fromLocal": "2026-03-30T00:00:00+02:00",
+                              "until": "2026-03-30T03:00:00Z",
+                              "untilLocal": "2026-03-30T05:00:00+02:00"
+                            },
+                            "moreWindows": 0,
+                            "where": null,
+                            "title": null,
+                            "eventType": "MaintenanceWorks",
+                            "location": null,
+                            "facts": {
+                              "locationFrom": null,
+                              "locationTo": null,
+                              "senses": [],
+                              "lanes": {
+                                "restricted": null,
+                                "total": null,
+                                "closed": null
+                              },
+                              "hardShoulderClosed": false,
+                              "speedKmh": null,
+                              "management": [],
+                              "worksType": null,
+                              "ends": []
+                            },
+                            "impact": [],
+                            "place": null
+                          },
+                          {
+                            "id": "mia#ex-a1",
+                            "sourceFamily": "roadworks_akd",
+                            "now": false,
+                            "window": {
+                              "from": "2026-03-31T00:00:00Z",
+                              "fromLocal": "2026-03-31T02:00:00+02:00",
+                              "until": "2026-03-31T08:00:00Z",
+                              "untilLocal": "2026-03-31T10:00:00+02:00"
+                            },
+                            "moreWindows": 0,
+                            "where": "Fahrbahnerneuerung A101",
+                            "title": "Fahrbahnerneuerung A101",
+                            "eventType": "MaintenanceWorks",
+                            "location": null,
+                            "facts": {
+                              "locationFrom": 1001,
+                              "locationTo": null,
+                              "senses": [
+                                "positive"
+                              ],
+                              "lanes": {
+                                "restricted": 1,
+                                "total": 2,
+                                "closed": null
+                              },
+                              "hardShoulderClosed": false,
+                              "speedKmh": null,
+                              "management": [
+                                "laneClosures"
+                              ],
+                              "worksType": null,
+                              "ends": []
+                            },
+                            "impact": [
+                              {
+                                "code": "lanes_closed",
+                                "n": 1,
+                                "of": 2
+                              }
+                            ],
+                            "place": {
+                              "from": {
+                                "code": 1001,
+                                "number": "1",
+                                "name": "Sausneskamp",
+                                "kind": "junction"
+                              },
+                              "to": {
+                                "code": 1001,
+                                "number": "1",
+                                "name": "Sausneskamp",
+                                "kind": "junction"
+                              },
+                              "town": null
+                            }
+                          }
+                        ],
+                        "morePlans": 0,
+                        "sourcesNotRead": []
+                      },
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "en",
+                        "asOf": "2026-03-29T23:59:00Z",
+                        "freshness": [
+                          {
+                            "family": "bast_lcl",
+                            "dataAsOf": null,
+                            "ageS": null,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": null
+                          },
+                          {
+                            "family": "roadworks_akd",
+                            "dataAsOf": "2026-03-29T23:59:00Z",
+                            "ageS": 60,
+                            "staleAfterS": 2700,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                          },
+                          {
+                            "family": "routing_bab",
+                            "dataAsOf": "2026-03-29T23:59:00Z",
+                            "ageS": 60,
+                            "staleAfterS": 2700,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "bast_lcl",
+                            "domain": "roads",
+                            "publisher": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+                            "text": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+                          },
+                          {
+                            "family": "roadworks_akd",
+                            "domain": "roads",
+                            "publisher": "roadworks_akd",
+                            "text": "Synthetic data under the key roadworks_akd, licence CC BY 4.0.",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://roadworks-akd.example/terms",
+                            "sourceUrl": "https://roadworks-akd.example/terms"
+                          },
+                          {
+                            "family": "routing_bab",
+                            "domain": "roads",
+                            "publisher": "routing_bab",
+                            "text": "Synthetic data under the key routing_bab, licence CC BY 4.0.",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://routing-bab.example/terms",
+                            "sourceUrl": "https://routing-bab.example/terms"
+                          }
+                        ],
+                        "notes": {
+                          "condition": [],
+                          "purpose": []
+                        },
+                        "notesByFamily": {},
+                        "warnings": []
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/motorways/A101/plans"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/MotorwayPlansEnvelope"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Age": {
+                "$ref": "#/components/headers/Age"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: If-None-Match names the answer's current ETag. Counts against the quota like any answer.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No key, or a key that is invalid, expired or revoked.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The key's plan lacks the operation's scope (scope-denied), or no source family that could answer is permitted to it (source-not-permitted, or terms-not-accepted when only the acceptance of terms is missing).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The operation is switched off on this instance (feature-disabled), or the road register holds no such motorway (not-found).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Refused by the key's rate (rate-limited), its quota (quota-exceeded) or the admission under load (overloaded; 503 when admission.shed_status says so).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "description": "Whole seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Storage did not answer in time (deadline-exhausted) or is unavailable (upstream-unavailable), or the admission refused the request under load (overloaded, when admission.shed_status is 503); retryable, with Retry-After. While storage cannot answer, a stored answer of the same request read no longer than the stale allowance of its domain (cache.stale_if_error) ago is sent instead, as a 200 with the served_stale warning and its Age.",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerKey": []
+          },
+          {
+            "headerKey": []
+          }
+        ],
+        "summary": "What the motorway operator plans or recommends on a motorway",
+        "tags": [
+          "roads"
+        ],
+        "x-attribution": "The strategies are read from the motorway operator's strategy sources and the plans from its planning source, each only while its source was checked within three of its cycles; the BASt location-code list is credited beside a strategy located through it and when a plan is placed on it. Every answer lists each source family that contributed in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "curl",
+            "source": "curl -sS \"https://api.viafrei.de/v1/motorways/A101/plans\" \\\n  -H \"Authorization: Bearer $VIAFREI_API_KEY\""
+          }
+        ],
+        "x-example-request": "/v1/motorways/A101/plans",
         "x-required-scope": "roads"
       }
     },

@@ -148,6 +148,7 @@ func operations() []operation {
 		{id: "getMotorwayTimeline", method: http.MethodGet, path: "/v1/motorways/{road}/timeline", tag: "roads", keyed: true, scope: "roads", register: registerMotorwayTimeline},
 		{id: "listMotorwayWeatherWarnings", method: http.MethodGet, path: "/v1/motorways/{road}/weather", tag: "weather", keyed: true, scope: "weather", register: registerMotorwayWeather},
 		{id: "listMotorwayCrossings", method: http.MethodGet, path: "/v1/motorways/{road}/crossings", tag: "roads", keyed: true, scope: "roads", register: registerMotorwayCrossings},
+		{id: "listMotorwayPlans", method: http.MethodGet, path: "/v1/motorways/{road}/plans", tag: "roads", keyed: true, scope: "roads", register: registerMotorwayPlans},
 		{id: "listMotorwayPlaces", method: http.MethodGet, path: "/v1/motorways/{road}/places", tag: "roads", keyed: true, scope: "roads", register: registerMotorwayPlaces},
 		{id: "listMotorwayRoadWeather", method: http.MethodGet, path: "/v1/motorways/{road}/road-weather", tag: "weather", keyed: true, scope: "weather", register: registerMotorwayRoadWeather},
 		{id: "listMotorwaySpeedCameras", method: http.MethodGet, path: "/v1/motorways/{road}/speed-cameras", tag: "roads", keyed: true, scope: "roads", register: registerMotorwaySpeed},

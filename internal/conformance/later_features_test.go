@@ -98,6 +98,10 @@ func (laterFeatures) MotorwayCrossings(context.Context, access.Record, string) (
 	return features.CrossingsAnswer{}, nil
 }
 
+func (laterFeatures) MotorwayPlans(context.Context, access.Record, string) (features.PlansAnswer, error) {
+	return features.PlansAnswer{}, nil
+}
+
 func (laterFeatures) MotorwayPlaces(context.Context, access.Record, string) (features.PlacesAlongAnswer, error) {
 	return features.PlacesAlongAnswer{}, nil
 }

@@ -39,6 +39,10 @@ type Motorways interface {
 	// with the motorways it is along and the lamp page of each such
 	// junction of the families fams at now.
 	MotorwayPlaces(ctx context.Context, road string, fams roads.Families, now time.Time) (roads.AlongRead, error)
+	// MotorwayPlans returns the road's strategies' and plans' rows of the
+	// current sources among families at now, the sources not current, and,
+	// with place, the road's register.
+	MotorwayPlans(ctx context.Context, road string, families []string, now time.Time, place bool) (roads.MotorwayPlansRead, error)
 }
 
 // TimelineAnswer is today on a motorway, hour by hour, with its provenance.

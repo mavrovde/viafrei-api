@@ -91,6 +91,7 @@ type Features interface {
 	StateFacts(ctx context.Context, key access.Record, state string) (features.StateFactsAnswer, error)
 	StateTimeline(ctx context.Context, key access.Record, state string) (features.TimelineAnswer, error)
 	PlaceNeighbours(ctx context.Context, key access.Record, id string, q roads.NeighboursQuery) (features.NeighboursAnswer, error)
+	PlaceNeighboursAt(ctx context.Context, key access.Record, at geo.Point, q roads.NeighboursQuery) (features.NeighboursAnswer, error)
 	PlacesCoverage(ctx context.Context, key access.Record) (places.Coverage, features.Answer[struct{}], error)
 	WeatherCell(ctx context.Context, key access.Record, target string, at *geo.Point, minLevel int) (features.CellAnswer, error)
 }

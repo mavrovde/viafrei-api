@@ -18,6 +18,12 @@ type neighboursFake struct {
 	answer features.NeighboursAnswer
 	gotID  string
 	gotQ   roads.NeighboursQuery
+	gotAt  geo.Point
+}
+
+func (f *fakeFeatures) PlaceNeighboursAt(_ context.Context, _ access.Record, at geo.Point, q roads.NeighboursQuery) (features.NeighboursAnswer, error) {
+	f.neighbours.gotAt, f.neighbours.gotQ = at, q
+	return f.neighbours.answer, f.err
 }
 
 func (f *fakeFeatures) PlaceNeighbours(_ context.Context, _ access.Record, id string, q roads.NeighboursQuery) (features.NeighboursAnswer, error) {
@@ -80,4 +86,28 @@ func TestTheTownsAroundAPlaceCarryTheirMotorwaysAndTheWorstLamp(t *testing.T) {
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/places/nowhere/neighbours", bearer), 404, "not-found")
 	f.err = access.ErrNonePermitted
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/places/koeln/neighbours", bearer), 403, "source-not-permitted")
+}
+
+// Around a position: the same answer, asked at a position on the cell
+// grid; one off it is refused, one abroad is no place.
+func TestTheTownsAroundAPositionAreAskedOnTheCellGrid(t *testing.T) {
+	dist := 4000
+	f := everyAnswer()
+	f.neighbours.answer = features.NeighboursAnswer{Neighbours: []roads.Neighbour{
+		{Place: places.Place{ID: "1", Name: "Leipzig", Kind: places.Kind("municipality"), DistanceM: &dist}, Roads: []roads.NeighbourRoad{}}},
+		Meta: features.Answer[struct{}]{At: fixedNow}}
+	h := featureHandler(t, config.Defaults(), f, nil)
+	body := decode(t, do(t, h, http.MethodGet, "/v1/neighbours?at=51.31,12.3525&limit=3", bearer))
+	if f.neighbours.gotAt != (geo.Point{Lat: 51.31, Lon: 12.3525}) || f.neighbours.gotQ != (roads.NeighboursQuery{MinPopulation: 20000, RadiusM: 60000, Limit: 3}) {
+		t.Fatalf("asked %+v %+v", f.neighbours.gotAt, f.neighbours.gotQ)
+	}
+	if data, _ := body["data"].([]any); len(data) != 1 || data[0].(map[string]any)["distanceM"] != 4000.0 {
+		t.Fatalf("body %v", body)
+	}
+	for _, q := range []string{"", "?at=51.311,12.3525", "?at=north", "?at=51.31,12.3525&limit=21"} {
+		assertProblem(t, do(t, h, http.MethodGet, "/v1/neighbours"+q, bearer), 400, "invalid-parameter")
+	}
+	assertProblem(t, do(t, featureHandler(t, config.Defaults(), nil, nil), http.MethodGet, "/v1/neighbours?at=51.31,12.3525", bearer), 404, "feature-disabled")
+	f.err = places.ErrOutsideGermany
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/neighbours?at=48.85,2.355", bearer), 404, "not-found")
 }

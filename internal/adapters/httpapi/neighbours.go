@@ -5,6 +5,8 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/mavrovde/viafrei-api/internal/app/features"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
@@ -53,28 +55,70 @@ func registerNeighbours(api huma.API, s *server, op huma.Operation) {
 		}
 		q := roads.NeighboursQuery{MinPopulation: in.MinPopulation, RadiusM: in.RadiusM, Limit: in.Limit}
 		a, err := s.features.PlaceNeighbours(in.with(ctx), principalFrom(ctx).Key, in.PlaceID, q)
-		if err != nil {
-			return nil, s.featureProblem(ctx, err)
-		}
-		data := make([]NeighbourPlace, len(a.Neighbours))
-		for i, n := range a.Neighbours {
-			p := n.Place
-			data[i] = NeighbourPlace{PlaceItem: PlaceItem{
-				PlaceSummary: PlaceSummary{ID: p.ID, Name: p.Name, Kind: string(p.Kind), Location: position(p.Location), SourceFamily: p.Family},
-				DistrictCode: p.RegionCode, DistanceM: p.DistanceM, AGS: p.AGS(), Kreis: p.Kreis, Population: p.Population, Slug: p.Slug,
-			}}
-			if n.Roads != nil {
-				data[i].Motorways = make([]NeighbourMotorway, len(n.Roads))
-			}
-			for k, r := range n.Roads {
-				data[i].Motorways[k] = NeighbourMotorway{Road: r.Road, Lamp: lampText(r.Lamp)}
-			}
-			data[i].Lamp = lampText(n.Lamp())
-		}
-		return &NeighboursOutput{CacheControl: noStore, Body: NeighboursEnvelope{Data: data,
-			Meta:  PagedMeta{DataMeta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Page: Page{Limit: q.Limit, HasMore: a.Meta.HasMore}},
-			Links: s.selfLink(ctx)}}, nil
+		return s.neighboursOutput(ctx, q, a, err)
 	})
+}
+
+// NeighboursAtInput is the request of listNeighbouringPlacesAround.
+type NeighboursAtInput struct {
+	TermsAcceptance
+	At            string `query:"at" required:"true" pattern:"^-?[0-9]{1,3}(\\.[0-9]+)?,-?[0-9]{1,3}(\\.[0-9]+)?$" example:"51.31,12.3525" doc:"The position (lat,lon) the towns are listed around, as the site's block around a fuel station, a charging site or an exit lists them: on the rounded cell grid (0.005 degrees of latitude, 0.0075 of longitude; a finer one is refused). It answers this request only: never stored, never logged."`
+	MinPopulation int    `query:"min_population" minimum:"0" default:"20000" doc:"The fewest inhabitants a town listed has; the default lists the large and medium towns."`
+	RadiusM       int    `query:"radius_m" minimum:"1" maximum:"100000" default:"60000" doc:"How far from the position a town may lie, in metres."`
+	Limit         int    `query:"limit" minimum:"1" maximum:"20" default:"6" doc:"Most towns listed."`
+	at            geo.Point
+}
+
+// Resolve reads at, refusing a position off the cell grid.
+func (in *NeighboursAtInput) Resolve(huma.Context) []error {
+	p, err := geo.ParsePoint(in.At)
+	if err == nil && !roads.OnCellGrid(roads.LatLon{Lat: p.Lat, Lon: p.Lon}) {
+		err = errOffCellGrid
+	}
+	if err != nil {
+		return []error{&huma.ErrorDetail{Location: "query.at", Message: err.Error(), Value: in.At}}
+	}
+	in.at = p
+	return nil
+}
+
+func registerNeighboursAt(api huma.API, s *server, op huma.Operation) {
+	op.Summary = "Which towns lie around a position"
+	op.Description = "The towns around a position, as the site's block around a fuel station, a charging site or a motorway exit lists them on its neighbouring towns card: listNeighbouringPlaces around the position instead of a place, the distances measured from it and the town it lies in listed too. The position must be a German place as the platform judges one (inside the national boundary with a Gemeinde within 50 km; with no boundary loaded, a Gemeinde within 15 km); a position abroad lists nothing (not-found). Needs the scope places."
+	featureResponses(api, &op, "The position is no German place (not-found), or the operation is switched off on this instance (feature-disabled).")
+	huma.Register(api, op, func(ctx context.Context, in *NeighboursAtInput) (*NeighboursOutput, error) {
+		if err := s.featuresOff(ctx); err != nil {
+			return nil, err
+		}
+		q := roads.NeighboursQuery{MinPopulation: in.MinPopulation, RadiusM: in.RadiusM, Limit: in.Limit}
+		a, err := s.features.PlaceNeighboursAt(in.with(ctx), principalFrom(ctx).Key, in.at, q)
+		return s.neighboursOutput(ctx, q, a, err)
+	})
+}
+
+// neighboursOutput is the answer of a neighbours read.
+func (s *server) neighboursOutput(ctx context.Context, q roads.NeighboursQuery, a features.NeighboursAnswer, err error) (*NeighboursOutput, error) {
+	if err != nil {
+		return nil, s.featureProblem(ctx, err)
+	}
+	data := make([]NeighbourPlace, len(a.Neighbours))
+	for i, n := range a.Neighbours {
+		p := n.Place
+		data[i] = NeighbourPlace{PlaceItem: PlaceItem{
+			PlaceSummary: PlaceSummary{ID: p.ID, Name: p.Name, Kind: string(p.Kind), Location: position(p.Location), SourceFamily: p.Family},
+			DistrictCode: p.RegionCode, DistanceM: p.DistanceM, AGS: p.AGS(), Kreis: p.Kreis, Population: p.Population, Slug: p.Slug,
+		}}
+		if n.Roads != nil {
+			data[i].Motorways = make([]NeighbourMotorway, len(n.Roads))
+		}
+		for k, r := range n.Roads {
+			data[i].Motorways[k] = NeighbourMotorway{Road: r.Road, Lamp: lampText(r.Lamp)}
+		}
+		data[i].Lamp = lampText(n.Lamp())
+	}
+	return &NeighboursOutput{CacheControl: noStore, Body: NeighboursEnvelope{Data: data,
+		Meta:  PagedMeta{DataMeta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Page: Page{Limit: q.Limit, HasMore: a.Meta.HasMore}},
+		Links: s.selfLink(ctx)}}, nil
 }
 
 // lampText is a lamp's colour; nil for none.

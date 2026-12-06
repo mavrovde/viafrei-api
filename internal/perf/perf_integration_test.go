@@ -383,6 +383,13 @@ func open(t *testing.T) *rig {
 	}
 	// Around a German place: a keyed Gemeinde the boundary holds (any, with
 	// none loaded), on the cell grid, and a chosen Gemeinde by its AGS.
+	// The towns around a position: each keyed Gemeinde the boundary holds
+	// (any, with none loaded), on the cell grid.
+	list("neighbours-at", `select (round(st_y(g.geom::geometry)::numeric / 0.005) * 0.005)::text || ',' || (round(st_x(g.geom::geometry)::numeric / 0.0075) * 0.0075)::text
+  from public.gazetteer_places g
+  where g.closed_at is null and g.source_id = 'bkg_gvisys' and g.kind = 'city' and g.admin_code ~ '^[0-9]{8}$' and g.geom is not null
+    and (not exists (select 1 from public.osm_boundary_de) or exists (select 1 from public.osm_boundary_de b where st_covers(b.geom, g.geom::geometry)))
+  order by g.admin_code limit 40`, "/v1/neighbours?at=", "")
 	list("motorways", `select v from (values ('?limit=20'), ('?state=01'), ('?road=A100')) t(v)
 union all (select '?at=' || (round(st_y(g.geom::geometry)::numeric / 0.005) * 0.005)::text || ',' || (round(st_x(g.geom::geometry)::numeric / 0.0075) * 0.0075)::text || '&radius_m=100000'
   from public.gazetteer_places g
@@ -691,6 +698,8 @@ func (r *rig) targetsOf(op string) []string {
 		return r.targets["state-timeline"]
 	case "listNeighbouringPlaces":
 		return r.targets["neighbours"]
+	case "listNeighbouringPlacesAround":
+		return r.targets["neighbours-at"]
 	case "listMotorways":
 		return r.targets["motorways"]
 	case "getMapMotorways":

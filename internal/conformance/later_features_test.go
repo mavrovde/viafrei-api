@@ -158,6 +158,10 @@ func (laterFeatures) PlaceNeighbours(context.Context, access.Record, string, roa
 	return features.NeighboursAnswer{}, nil
 }
 
+func (laterFeatures) PlaceNeighboursAt(context.Context, access.Record, geo.Point, roads.NeighboursQuery) (features.NeighboursAnswer, error) {
+	return features.NeighboursAnswer{}, nil
+}
+
 func (laterFeatures) StateFacts(context.Context, access.Record, string) (features.StateFactsAnswer, error) {
 	return features.StateFactsAnswer{}, nil
 }

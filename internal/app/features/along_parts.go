@@ -12,7 +12,7 @@ import (
 
 // AlongParts are the parts of what lies along a motorway the answer reads,
 // in their order.
-var AlongParts = []string{roads.AlongMessages, roads.AlongBridges, roads.AlongWebcams}
+var AlongParts = []string{roads.AlongMessages, roads.AlongBridges, roads.AlongBorders, roads.AlongDetours, roads.AlongWebcams}
 
 // AlongQuery is what is asked of a motorway: the parts (none: every part).
 type AlongQuery struct {
@@ -25,6 +25,8 @@ type AlongAnswer struct {
 	Road     string
 	Messages *roads.Messages
 	Bridges  *roads.Bridges
+	Borders  *roads.Borders
+	Detours  *roads.SignedDetours
 	Webcams  *roads.Webcams
 	// Failed are the parts that did not answer (timeout or unavailable)
 	// with the error that stopped each, for the log.
@@ -94,6 +96,32 @@ func (s *Service) MotorwayAlong(ctx context.Context, key access.Record, road str
 		judged.Do(func() { messages, bridges = roads.MessagesAlong(read, r.Ref, now) })
 		return nil
 	}
+	// The border crossings and the signed detours are one read of the road
+	// context along the line, as the page reads them together.
+	var contextReadable []string
+	for _, f := range roads.ContextFamilies {
+		if gate.Permits(f) {
+			contextReadable = append(contextReadable, f)
+		}
+	}
+	contextRead := sync.OnceValues(func() (roads.ContextRead, error) {
+		rctx, cancel := context.WithTimeout(ctx, s.set.AlongPartDeadline)
+		defer cancel()
+		return s.repos.Motorways.MotorwayContext(rctx, r.Ref, contextReadable, now)
+	})
+	var (
+		borders     roads.Borders
+		detours     roads.SignedDetours
+		contextDone sync.Once
+	)
+	contextOf := func() error {
+		read, err := contextRead()
+		if err != nil {
+			return err
+		}
+		contextDone.Do(func() { borders, detours = roads.ContextAlong(read) })
+		return nil
+	}
 	parts := map[string]alongPart{
 		roads.AlongMessages: {
 			families: slices.DeleteFunc(slices.Clone(roads.MessageFamilies), func(f string) bool { return f == roads.BridgeFamily }),
@@ -120,6 +148,34 @@ func (s *Service) MotorwayAlong(ctx context.Context, key access.Record, road str
 				return b.Outcome, b.Credits, nil
 			},
 			failed: func(o string) { out.Bridges = &roads.Bridges{Outcome: o, Items: []roads.Bridge{}, Credits: []string{}} },
+		},
+		roads.AlongBorders: {
+			families: []string{roads.BorderFamily},
+			read: func(context.Context) (string, []string, error) {
+				if err := contextOf(); err != nil {
+					return "", nil, err
+				}
+				b := borders
+				out.Borders = &b
+				return b.Outcome, b.Credits, nil
+			},
+			failed: func(o string) {
+				out.Borders = &roads.Borders{Outcome: o, Items: []roads.ContextItem{}, Credits: []string{}}
+			},
+		},
+		roads.AlongDetours: {
+			families: []string{roads.MotorwayDetourFamily},
+			read: func(context.Context) (string, []string, error) {
+				if err := contextOf(); err != nil {
+					return "", nil, err
+				}
+				d := detours
+				out.Detours = &d
+				return d.Outcome, d.Credits, nil
+			},
+			failed: func(o string) {
+				out.Detours = &roads.SignedDetours{Outcome: o, Items: []roads.ContextItem{}, Credits: []string{}}
+			},
 		},
 		roads.AlongWebcams: {
 			families: []string{roads.WebcamsFamily},

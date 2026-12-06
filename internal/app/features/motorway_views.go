@@ -51,6 +51,10 @@ type Motorways interface {
 	// asks for, the police sources' newest checks, the road's Länder in its
 	// order and its junctions.
 	MotorwayMessages(ctx context.Context, road string, families []string, now time.Time) (roads.MessagesRead, error)
+	// MotorwayContext returns the road context rows of the families along
+	// the road (its border crossings and signed motorway detours) at now,
+	// the road's Länder in its order and its junctions.
+	MotorwayContext(ctx context.Context, road string, families []string, now time.Time) (roads.ContextRead, error)
 }
 
 // TimelineAnswer is today on a motorway, hour by hour, with its provenance.

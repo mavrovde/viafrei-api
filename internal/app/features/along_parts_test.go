@@ -3,6 +3,7 @@ package features_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -19,7 +20,7 @@ func alongService(r *roadFake, m *motorwaysFake, isTimeout func(error) bool) *fe
 		r.fake = &fake{}
 	}
 	r.reg = append(append([]access.Terms{}, motorwayRegister...), access.Terms{Family: roads.WebcamsFamily, Domain: "roads", UseClasses: all, Version: "v1"})
-	for _, f := range roads.MessageFamilies {
+	for _, f := range append(slices.Clone(roads.MessageFamilies), roads.ContextFamilies...) {
 		r.reg = append(r.reg, access.Terms{Family: f, Domain: "roads", UseClasses: all, Version: "v1"})
 	}
 	return features.New(features.Repositories{Register: r, Roads: r, Motorways: m},
@@ -145,6 +146,52 @@ func TestTheMotorwayAlongReadsTheMessagesOnce(t *testing.T) {
 	// a read past the deadline
 	m.messagesErr, m.messagesWait = nil, true
 	if a, err = s.MotorwayAlong(ctx, k, "A1", features.AlongQuery{Needs: []string{roads.AlongBridges}}); err != nil || a.Bridges.Outcome != roads.OutcomeTimeout {
+		t.Errorf("late %+v %v", a, err)
+	}
+}
+
+// The border crossings and the signed detours are one read of the road
+// context along the line, for the families the key may read: each part
+// lists its kind's rows at their junction and credits their family; a part
+// the key may not read is withheld; a failed read fails both, a late one
+// times out.
+func TestTheMotorwayAlongReadsTheRoadContextOnce(t *testing.T) {
+	name, detour := "Pomellen", "U 12"
+	r, m := &roadFake{road: roads.Road{Ref: "A11"}}, &motorwaysFake{context: roads.ContextRead{
+		Rows: []roads.ContextRow{
+			{Kind: roads.BorderKind, Family: roads.BorderFamily, ID: "b1", Name: &name, At: geo.Point{Lat: 53.3, Lon: 14.4}, DistanceM: 40},
+			{Kind: roads.MotorwayDetourKind, Family: roads.MotorwayDetourFamily, ID: "d1", Name: &detour, At: geo.Point{Lat: 53.5, Lon: 10.0}, DistanceM: 300},
+		},
+		Lands: []string{"12"},
+		Exits: []roads.Junction{{ID: "j", Name: "Pomellen", Lat: 53.3, Lon: 14.4}},
+	}}
+	s := alongService(r, m, nil)
+	ctx := context.Background()
+	needs := features.AlongQuery{Needs: []string{roads.AlongBorders, roads.AlongDetours}}
+	k := key("commercial", []access.Scope{"roads"}, roads.ContextFamilies...)
+	a, err := s.MotorwayAlong(ctx, k, "A11", needs)
+	if err != nil || m.contextHit != 1 || !slices.Equal(m.gotCtxFams, roads.ContextFamilies) || !m.gotCtxAt.Equal(now) || m.gotCtxRoad != "A11" || a.Messages != nil {
+		t.Fatalf("read %+v %v hits %d fams %v", a, err, m.contextHit, m.gotCtxFams)
+	}
+	if a.Borders.Outcome != roads.OutcomeOK || len(a.Borders.Items) != 1 || a.Borders.Items[0].Junction.Name != "Pomellen" || !a.Borders.BorderLand ||
+		a.Detours.Outcome != roads.OutcomeOK || a.Detours.Items[0].Junction != nil || len(a.Meta.Families) != 2 || a.Meta.Partial {
+		t.Errorf("parts %+v %+v %+v", a.Borders, a.Detours, a.Meta.Families)
+	}
+	// only the detours readable: the borders withheld, the read of the detours' source alone
+	kd := key("commercial", []access.Scope{"roads"}, roads.MotorwayDetourFamily)
+	if a, err = s.MotorwayAlong(ctx, kd, "A11", needs); err != nil || a.Borders.Outcome != roads.OutcomeWithheld || a.Borders.Items == nil || !a.Meta.Partial ||
+		!slices.Equal(m.gotCtxFams, []string{roads.MotorwayDetourFamily}) || a.Detours.Outcome != roads.OutcomeOK {
+		t.Errorf("withheld %+v %v %v", a, err, m.gotCtxFams)
+	}
+	// a failed read fails both parts
+	m.contextErr = errors.New("boom")
+	if a, err = s.MotorwayAlong(ctx, k, "A11", needs); err != nil || a.Borders.Outcome != roads.OutcomeUnavailable || a.Detours.Outcome != roads.OutcomeUnavailable ||
+		a.Detours.Items == nil || len(a.Failed) != 2 || len(a.Meta.Families) != 0 {
+		t.Errorf("failed %+v %v", a, err)
+	}
+	// a read past the deadline
+	m.contextErr, m.contextWait = nil, true
+	if a, err = s.MotorwayAlong(ctx, k, "A11", features.AlongQuery{Needs: []string{roads.AlongDetours}}); err != nil || a.Detours.Outcome != roads.OutcomeTimeout {
 		t.Errorf("late %+v %v", a, err)
 	}
 }

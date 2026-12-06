@@ -374,6 +374,137 @@
         ],
         "type": "object"
       },
+      "AlongContextItem": {
+        "additionalProperties": false,
+        "properties": {
+          "detail": {
+            "description": "The publisher's note as published.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "distanceM": {
+            "description": "Its distance from the motorway's line, in metres.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "facts": {
+            "additionalProperties": {},
+            "description": "The publisher's facts as published (a detour's period, extra distance and time, its limits).",
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "The publisher's id of the feature.",
+            "type": "string"
+          },
+          "junction": {
+            "additionalProperties": false,
+            "description": "The junction nearest it within 15 km; null when none is.",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "junction",
+                  "interchange",
+                  "triangle"
+                ],
+                "type": "string"
+              },
+              "lat": {
+                "format": "double",
+                "type": "number"
+              },
+              "lon": {
+                "format": "double",
+                "type": "number"
+              },
+              "name": {
+                "type": "string"
+              },
+              "number": {
+                "description": "The junction number as signed.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "state": {
+                "description": "The Land it lies in (two-digit key).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "number",
+              "name",
+              "kind",
+              "state",
+              "lat",
+              "lon"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "location": {
+            "$ref": "#/components/schemas/Position",
+            "description": "The point of the feature nearest the motorway's line."
+          },
+          "name": {
+            "description": "Its name in the publisher's words (a detour's route).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "publishedSeenAt": {
+            "description": "When the source last published it.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "ref": {
+            "description": "The road reference the publisher gives it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceFamily": {
+            "type": "string"
+          },
+          "variant": {
+            "description": "The publisher's variant of the kind (a border crossing's class).",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "sourceFamily",
+          "id",
+          "variant",
+          "name",
+          "ref",
+          "detail",
+          "facts",
+          "location",
+          "distanceM",
+          "publishedSeenAt",
+          "junction"
+        ],
+        "type": "object"
+      },
       "AlongDetour": {
         "additionalProperties": false,
         "properties": {
@@ -6496,6 +6627,43 @@
       "MotorwayAlongData": {
         "additionalProperties": false,
         "properties": {
+          "borders": {
+            "additionalProperties": false,
+            "description": "The borders part; null when not asked.",
+            "properties": {
+              "borderLand": {
+                "description": "Whether the motorway runs through a Land with a national border, where the platform's page says that only the listed register's crossings are named.",
+                "type": "boolean"
+              },
+              "items": {
+                "description": "The border crossings on the motorway itself (their road reference is its number) within 3 km of its line whose register was checked within three of its cadences, nearest first, ten at most. A crossing's state or wait is never stated.",
+                "items": {
+                  "$ref": "#/components/schemas/AlongContextItem"
+                },
+                "type": "array"
+              },
+              "outcome": {
+                "description": "ok: crossings listed; empty: none within 3 km of the line; unavailable: the read failed; timeout: the read did not finish within the part deadline; withheld: the key may not read the crossings' register.",
+                "enum": [
+                  "ok",
+                  "empty",
+                  "unavailable",
+                  "timeout",
+                  "withheld"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "outcome",
+              "items",
+              "borderLand"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "bridges": {
             "additionalProperties": false,
             "description": "The bridges part; null when not asked.",
@@ -6509,6 +6677,38 @@
               },
               "outcome": {
                 "description": "ok: bridges listed; empty: no bridge with a state within 2 km of the line; unavailable: the read failed; timeout: the read did not finish within the part deadline; withheld: the key may not read the bridge states.",
+                "enum": [
+                  "ok",
+                  "empty",
+                  "unavailable",
+                  "timeout",
+                  "withheld"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "outcome",
+              "items"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "detours": {
+            "additionalProperties": false,
+            "description": "The detours part; null when not asked.",
+            "properties": {
+              "items": {
+                "description": "The signed motorway detours (signs 460/455) within 1 km of the line in force on the Berlin day, whose source was checked within three of its cadences: each route named once (its nearest piece, of equally near ones the one running longest), nearest first, twenty at most.",
+                "items": {
+                  "$ref": "#/components/schemas/AlongContextItem"
+                },
+                "type": "array"
+              },
+              "outcome": {
+                "description": "ok: detours listed; empty: none within 1 km of the line; unavailable: the read failed; timeout: the read did not finish within the part deadline; withheld: the key may read none of the detour sources.",
                 "enum": [
                   "ok",
                   "empty",
@@ -6643,6 +6843,8 @@
           "road",
           "messages",
           "bridges",
+          "borders",
+          "detours",
           "webcams"
         ],
         "type": "object"
@@ -28675,7 +28877,7 @@
     },
     "/v1/motorways/{road}/along": {
       "get": {
-        "description": "What the platform's motorway page shows along one motorway, card by card, each part asked in needs with its own outcome: messages (the police and Land messages of the motorway within 2 km of its line, folded as the page folds them, with the signed detours they name and each Land's police sight), bridges (Schleswig-Holstein's bridge states along it, one read with the messages), webcams (Hamburg's traffic-view cameras within 1 km of the motorway's line, while the camera list is current). The parts run side by side, each within its own deadline: one that fails or does not finish answers unavailable or timeout and the others still answer; one whose sources the key may not read answers withheld, named in meta.warnings. Credited are the sources of the parts that list rows. Needs the scope roads.",
+        "description": "What the platform's motorway page shows along one motorway, card by card, each part asked in needs with its own outcome: messages (the police and Land messages of the motorway within 2 km of its line, folded as the page folds them, with the signed detours they name and each Land's police sight), bridges (Schleswig-Holstein's bridge states along it, one read with the messages), borders (the motorway's own border crossings within 3 km of its line), detours (the signed motorway detours within 1 km of it, one read with the borders), webcams (Hamburg's traffic-view cameras within 1 km of the motorway's line, while the camera list is current). The parts run side by side, each within its own deadline: one that fails or does not finish answers unavailable or timeout and the others still answer; one whose sources the key may not read answers withheld, named in meta.warnings. Credited are the sources of the parts that list rows. Needs the scope roads.",
         "operationId": "listMotorwayAlong",
         "parameters": [
           {
@@ -28704,6 +28906,8 @@
                 "enum": [
                   "messages",
                   "bridges",
+                  "borders",
+                  "detours",
                   "webcams"
                 ],
                 "type": "string"
@@ -28730,6 +28934,161 @@
             "content": {
               "application/json": {
                 "examples": {
+                  "context": {
+                    "summary": "What lies along a motorway: the border crossings on the motorway itself within 3 km of its line and the signed motorway detours within 1 km of it, each route once, each at its junction",
+                    "value": {
+                      "data": {
+                        "road": "A101",
+                        "messages": null,
+                        "bridges": null,
+                        "borders": {
+                          "outcome": "ok",
+                          "items": [
+                            {
+                              "sourceFamily": "bb_grenzuebergaenge",
+                              "id": "ex-g1",
+                              "variant": "motorway",
+                              "name": "Grenzübergang Nord",
+                              "ref": "A101",
+                              "detail": "Rund um die Uhr geöffnet",
+                              "facts": {},
+                              "location": {
+                                "lat": 50.841825,
+                                "lon": 12.273215
+                              },
+                              "distanceM": 100,
+                              "publishedSeenAt": "2026-03-29T00:00:00Z",
+                              "junction": {
+                                "id": "58:1:1001",
+                                "number": "1",
+                                "name": "Sausneskamp",
+                                "kind": "junction",
+                                "state": null,
+                                "lat": 50.840925,
+                                "lon": 12.273215
+                              }
+                            }
+                          ],
+                          "borderLand": true
+                        },
+                        "detours": {
+                          "outcome": "ok",
+                          "items": [
+                            {
+                              "sourceFamily": "hh_bedarfsumleitungen",
+                              "id": "ex-u1",
+                              "variant": "signed",
+                              "name": "U 7",
+                              "ref": null,
+                              "detail": null,
+                              "facts": {
+                                "valid_from": "2026-01-01"
+                              },
+                              "location": {
+                                "lat": 50.842925,
+                                "lon": 12.273215
+                              },
+                              "distanceM": 222,
+                              "publishedSeenAt": "2026-03-29T00:00:00Z",
+                              "junction": {
+                                "id": "58:1:1001",
+                                "number": "1",
+                                "name": "Sausneskamp",
+                                "kind": "junction",
+                                "state": null,
+                                "lat": 50.840925,
+                                "lon": 12.273215
+                              }
+                            },
+                            {
+                              "sourceFamily": "hh_bedarfsumleitungen",
+                              "id": "ex-u3",
+                              "variant": "signed",
+                              "name": "U 9",
+                              "ref": null,
+                              "detail": null,
+                              "facts": {},
+                              "location": {
+                                "lat": 50.844925,
+                                "lon": 12.273215
+                              },
+                              "distanceM": 445,
+                              "publishedSeenAt": "2026-03-29T00:00:00Z",
+                              "junction": {
+                                "id": "58:1:1001",
+                                "number": "1",
+                                "name": "Sausneskamp",
+                                "kind": "junction",
+                                "state": null,
+                                "lat": 50.840925,
+                                "lon": 12.273215
+                              }
+                            }
+                          ]
+                        },
+                        "webcams": null
+                      },
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "en",
+                        "asOf": "2026-03-29T23:59:00Z",
+                        "freshness": [
+                          {
+                            "family": "bb_grenzuebergaenge",
+                            "dataAsOf": "2026-03-29T23:59:00Z",
+                            "ageS": 60,
+                            "staleAfterS": 259200,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                          },
+                          {
+                            "family": "hh_bedarfsumleitungen",
+                            "dataAsOf": "2026-03-29T23:59:00Z",
+                            "ageS": 60,
+                            "staleAfterS": 259200,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "bb_grenzuebergaenge",
+                            "domain": "roads",
+                            "publisher": "bb_grenzuebergaenge",
+                            "text": "Synthetic data from family alpha, licence CC BY 4.0.",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://alpha.example/terms/roads_alpha",
+                            "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                          },
+                          {
+                            "family": "hh_bedarfsumleitungen",
+                            "domain": "roads",
+                            "publisher": "hh_bedarfsumleitungen",
+                            "text": "Synthetic data from family alpha, licence CC BY 4.0.",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://alpha.example/terms/roads_alpha",
+                            "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                          }
+                        ],
+                        "notes": {
+                          "condition": [],
+                          "purpose": []
+                        },
+                        "notesByFamily": {},
+                        "warnings": []
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/motorways/A101/along"
+                      }
+                    }
+                  },
                   "example": {
                     "summary": "What lies along a motorway, part by part: Hamburg's traffic-view cameras within a kilometre of its line, each at its junction",
                     "value": {
@@ -28737,6 +29096,8 @@
                         "road": "A101",
                         "messages": null,
                         "bridges": null,
+                        "borders": null,
+                        "detours": null,
                         "webcams": {
                           "outcome": "ok",
                           "lastChecked": "2026-03-29T23:59:00Z",
@@ -28935,6 +29296,8 @@
                             }
                           ]
                         },
+                        "borders": null,
+                        "detours": null,
                         "webcams": null
                       },
                       "meta": {

@@ -51,6 +51,23 @@ type motorwaysFake struct {
 	gotMsgFams   []string
 	gotMsgRoad   string
 	gotMsgAt     time.Time
+	context      roads.ContextRead
+	contextErr   error
+	contextWait  bool
+	contextHit   int
+	gotCtxFams   []string
+	gotCtxRoad   string
+	gotCtxAt     time.Time
+}
+
+func (m *motorwaysFake) MotorwayContext(ctx context.Context, road string, families []string, at time.Time) (roads.ContextRead, error) {
+	m.gotCtxRoad, m.gotCtxFams, m.gotCtxAt = road, families, at
+	m.contextHit++
+	if m.contextWait {
+		<-ctx.Done()
+		return roads.ContextRead{}, ctx.Err()
+	}
+	return m.context, m.contextErr
 }
 
 func (m *motorwaysFake) MotorwayMessages(ctx context.Context, road string, families []string, at time.Time) (roads.MessagesRead, error) {

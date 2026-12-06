@@ -124,6 +124,8 @@
           }
         ]
       },
+      "borders": null,
+      "detours": null,
       "webcams": null
     },
     "meta": {

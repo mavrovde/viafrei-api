@@ -15,7 +15,7 @@ import (
 // MotorwayAlongInput asks what lies along a motorway.
 type MotorwayAlongInput struct {
 	MotorwayRoadInput
-	Needs []string `query:"needs" enum:"messages,bridges,webcams" doc:"The parts to answer, comma-separated. Default: every part."`
+	Needs []string `query:"needs" enum:"messages,bridges,borders,detours,webcams" doc:"The parts to answer, comma-separated. Default: every part."`
 }
 
 // AlongWebcam is one traffic-view camera along the motorway.
@@ -100,12 +100,43 @@ type AlongBridges struct {
 	Items   []AlongBridge `json:"items" doc:"The bridges in force with a state (a record with no state is never here), in the ranking's order."`
 }
 
+// AlongContextItem is one road context feature along the motorway: a
+// border crossing or a signed motorway detour.
+type AlongContextItem struct {
+	SourceFamily string            `json:"sourceFamily"`
+	ID           string            `json:"id" doc:"The publisher's id of the feature."`
+	Variant      *string           `json:"variant" nullable:"true" doc:"The publisher's variant of the kind (a border crossing's class)."`
+	Name         *string           `json:"name" nullable:"true" doc:"Its name in the publisher's words (a detour's route)."`
+	Ref          *string           `json:"ref" nullable:"true" doc:"The road reference the publisher gives it."`
+	Detail       *string           `json:"detail" nullable:"true" doc:"The publisher's note as published."`
+	Facts        map[string]any    `json:"facts" nullable:"true" doc:"The publisher's facts as published (a detour's period, extra distance and time, its limits)."`
+	Location     Position          `json:"location" doc:"The point of the feature nearest the motorway's line."`
+	DistanceM    int               `json:"distanceM" doc:"Its distance from the motorway's line, in metres."`
+	SeenAt       time.Time         `json:"publishedSeenAt" doc:"When the source last published it."`
+	Junction     *MotorwayJunction `json:"junction" doc:"The junction nearest it within 15 km; null when none is."`
+}
+
+// AlongBorders is the borders part: the motorway's own border crossings.
+type AlongBorders struct {
+	Outcome    string             `json:"outcome" enum:"ok,empty,unavailable,timeout,withheld" doc:"ok: crossings listed; empty: none within 3 km of the line; unavailable: the read failed; timeout: the read did not finish within the part deadline; withheld: the key may not read the crossings' register."`
+	Items      []AlongContextItem `json:"items" doc:"The border crossings on the motorway itself (their road reference is its number) within 3 km of its line whose register was checked within three of its cadences, nearest first, ten at most. A crossing's state or wait is never stated."`
+	BorderLand bool               `json:"borderLand" doc:"Whether the motorway runs through a Land with a national border, where the platform's page says that only the listed register's crossings are named."`
+}
+
+// AlongSignedDetours is the detours part: the signed motorway detours.
+type AlongSignedDetours struct {
+	Outcome string             `json:"outcome" enum:"ok,empty,unavailable,timeout,withheld" doc:"ok: detours listed; empty: none within 1 km of the line; unavailable: the read failed; timeout: the read did not finish within the part deadline; withheld: the key may read none of the detour sources."`
+	Items   []AlongContextItem `json:"items" doc:"The signed motorway detours (signs 460/455) within 1 km of the line in force on the Berlin day, whose source was checked within three of its cadences: each route named once (its nearest piece, of equally near ones the one running longest), nearest first, twenty at most."`
+}
+
 // MotorwayAlongData is the answer of listMotorwayAlong.
 type MotorwayAlongData struct {
-	Road     string         `json:"road" doc:"The motorway without spaces."`
-	Messages *AlongMessages `json:"messages" doc:"The messages part; null when not asked."`
-	Bridges  *AlongBridges  `json:"bridges" doc:"The bridges part; null when not asked."`
-	Webcams  *AlongWebcams  `json:"webcams" doc:"The webcams part; null when not asked."`
+	Road     string              `json:"road" doc:"The motorway without spaces."`
+	Messages *AlongMessages      `json:"messages" doc:"The messages part; null when not asked."`
+	Bridges  *AlongBridges       `json:"bridges" doc:"The bridges part; null when not asked."`
+	Borders  *AlongBorders       `json:"borders" doc:"The borders part; null when not asked."`
+	Detours  *AlongSignedDetours `json:"detours" doc:"The detours part; null when not asked."`
+	Webcams  *AlongWebcams       `json:"webcams" doc:"The webcams part; null when not asked."`
 }
 
 // MotorwayAlongEnvelope is the enveloped answer of listMotorwayAlong.
@@ -186,6 +217,30 @@ func alongMessages(m *roads.Messages) *AlongMessages {
 	return out
 }
 
+func alongContextItems(items []roads.ContextItem) []AlongContextItem {
+	out := make([]AlongContextItem, len(items))
+	for i, x := range items {
+		_, j := alongPlace(nil, x.Junction)
+		out[i] = AlongContextItem{SourceFamily: x.Family, ID: x.ID, Variant: x.Variant, Name: x.Name, Ref: x.Ref, Detail: x.Detail, Facts: x.Facts,
+			Location: position(x.At), DistanceM: int(math.Round(x.DistanceM)), SeenAt: x.LastSeenAt, Junction: j}
+	}
+	return out
+}
+
+func alongBorders(b *roads.Borders) *AlongBorders {
+	if b == nil {
+		return nil
+	}
+	return &AlongBorders{Outcome: b.Outcome, Items: alongContextItems(b.Items), BorderLand: b.BorderLand}
+}
+
+func alongSignedDetours(d *roads.SignedDetours) *AlongSignedDetours {
+	if d == nil {
+		return nil
+	}
+	return &AlongSignedDetours{Outcome: d.Outcome, Items: alongContextItems(d.Items)}
+}
+
 func alongBridges(b *roads.Bridges) *AlongBridges {
 	if b == nil {
 		return nil
@@ -209,7 +264,7 @@ func (s *server) logAlongFailures(ctx context.Context, failed []features.AlongFa
 
 func registerMotorwayAlong(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "What lies along a motorway"
-	op.Description = "What the platform's motorway page shows along one motorway, card by card, each part asked in needs with its own outcome: messages (the police and Land messages of the motorway within 2 km of its line, folded as the page folds them, with the signed detours they name and each Land's police sight), bridges (Schleswig-Holstein's bridge states along it, one read with the messages), webcams (Hamburg's traffic-view cameras within 1 km of the motorway's line, while the camera list is current). The parts run side by side, each within its own deadline: one that fails or does not finish answers unavailable or timeout and the others still answer; one whose sources the key may not read answers withheld, named in meta.warnings. Credited are the sources of the parts that list rows. Needs the scope roads."
+	op.Description = "What the platform's motorway page shows along one motorway, card by card, each part asked in needs with its own outcome: messages (the police and Land messages of the motorway within 2 km of its line, folded as the page folds them, with the signed detours they name and each Land's police sight), bridges (Schleswig-Holstein's bridge states along it, one read with the messages), borders (the motorway's own border crossings within 3 km of its line), detours (the signed motorway detours within 1 km of it, one read with the borders), webcams (Hamburg's traffic-view cameras within 1 km of the motorway's line, while the camera list is current). The parts run side by side, each within its own deadline: one that fails or does not finish answers unavailable or timeout and the others still answer; one whose sources the key may not read answers withheld, named in meta.warnings. Credited are the sources of the parts that list rows. Needs the scope roads."
 	featureResponses(api, &op, motorwayNotFoundDoc)
 	huma.Register(api, op, func(ctx context.Context, in *MotorwayAlongInput) (*MotorwayAlongOutput, error) {
 		if err := s.featuresOff(ctx); err != nil {
@@ -220,7 +275,8 @@ func registerMotorwayAlong(api huma.API, s *server, op huma.Operation) {
 			return nil, s.featureProblem(ctx, err)
 		}
 		s.logAlongFailures(ctx, a.Failed)
-		data := MotorwayAlongData{Road: a.Road, Messages: alongMessages(a.Messages), Bridges: alongBridges(a.Bridges), Webcams: alongWebcams(a.Webcams)}
+		data := MotorwayAlongData{Road: a.Road, Messages: alongMessages(a.Messages), Bridges: alongBridges(a.Bridges),
+			Borders: alongBorders(a.Borders), Detours: alongSignedDetours(a.Detours), Webcams: alongWebcams(a.Webcams)}
 		return &MotorwayAlongOutput{CacheControl: noStore, Body: MotorwayAlongEnvelope{Data: data,
 			Meta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, alongPartialDetail), Links: s.selfLink(ctx)}}, nil
 	})

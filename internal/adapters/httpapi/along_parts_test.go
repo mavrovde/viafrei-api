@@ -124,3 +124,42 @@ func TestTheMotorwayAlongAnswersTheMessagesAndBridges(t *testing.T) {
 		t.Errorf("not asked %v", d)
 	}
 }
+
+// The borders and the detours parts: each feature with the publisher's
+// words and facts, its point nearest the line, its distance rounded to the
+// metre and its junction; a part not asked is null.
+func TestTheMotorwayAlongAnswersTheBordersAndDetours(t *testing.T) {
+	name, class, route := "Pomellen", "Straße", "U 12"
+	seen := time.Date(2026, 12, 6, 9, 0, 0, 0, time.UTC)
+	j := roads.Junction{ID: "58:1:9", Name: "Pomellen", Kind: "junction", Lat: 53.3, Lon: 14.4}
+	f := &fakeFeatures{mwAlong: features.AlongAnswer{Road: "A11",
+		Borders: &roads.Borders{Outcome: roads.OutcomeOK, BorderLand: true, Items: []roads.ContextItem{{
+			ContextRow: roads.ContextRow{Kind: roads.BorderKind, Family: roads.BorderFamily, ID: "b1", Variant: &class, Name: &name, At: geo.Point{Lat: 53.3, Lon: 14.4}, DistanceM: 40.4, LastSeenAt: seen},
+			Junction:   &j}}},
+		Detours: &roads.SignedDetours{Outcome: roads.OutcomeOK, Items: []roads.ContextItem{{
+			ContextRow: roads.ContextRow{Kind: roads.MotorwayDetourKind, Family: roads.MotorwayDetourFamily, ID: "d1", Name: &route, Facts: map[string]any{"valid_from": "2026-12-01"},
+				At: geo.Point{Lat: 53.5, Lon: 10.0}, DistanceM: 299.6, LastSeenAt: seen}}}},
+	}}
+	h := featureHandler(t, config.Defaults(), f, nil)
+	w := do(t, h, http.MethodGet, "/v1/motorways/A11/along?needs=borders,detours", bearer)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", w.Code, w.Body)
+	}
+	d := decode(t, w)["data"].(map[string]any)
+	b := d["borders"].(map[string]any)
+	bi := b["items"].([]any)[0].(map[string]any)
+	if b["outcome"] != "ok" || b["borderLand"] != true || bi["sourceFamily"] != roads.BorderFamily || bi["name"] != "Pomellen" || bi["variant"] != "Straße" ||
+		bi["distanceM"] != 40.0 || bi["junction"].(map[string]any)["name"] != "Pomellen" || bi["publishedSeenAt"] != "2026-12-06T09:00:00Z" || bi["facts"] != nil {
+		t.Errorf("borders %v", b)
+	}
+	dt := d["detours"].(map[string]any)
+	di := dt["items"].([]any)[0].(map[string]any)
+	if dt["outcome"] != "ok" || di["name"] != "U 12" || di["distanceM"] != 300.0 || di["junction"] != nil || di["facts"].(map[string]any)["valid_from"] != "2026-12-01" ||
+		di["location"].(map[string]any)["lon"] != 10.0 || d["messages"] != nil {
+		t.Errorf("detours %v", dt)
+	}
+	f.mwAlong = features.AlongAnswer{Road: "A11"}
+	if d = decode(t, do(t, h, http.MethodGet, "/v1/motorways/A11/along", bearer))["data"].(map[string]any); d["borders"] != nil || d["detours"] != nil {
+		t.Errorf("not asked %v", d)
+	}
+}

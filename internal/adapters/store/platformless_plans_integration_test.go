@@ -238,6 +238,14 @@ union all select '{}'::text[], ` + platformlessFamilies + ` union all select arr
 	// the seeded messages' point, and two points, one far off
 	"api_motorway_relay_munis": casesOf(`select p.lons, p.lats, 30000.0::float8
   from (values (array[12.273215]::float8[], array[50.840925]::float8[]), (array[12.273215, -19.0]::float8[], array[50.840925, 75.0]::float8[])) p(lons, lats)`),
+	// the seeded road's line under the motorway rules at the context rows'
+	// time and a day before, of both families and none, and a road with no line
+	"api_motorway_context": casesOf(`select l.lons, l.lats, v.t, 'A101', f.f
+  from (values (now()), (now() - interval '1 day')) v(t),
+       (values (array['bb_grenzuebergaenge', 'hh_bedarfsumleitungen']), ('{}'::text[])) f(f),
+       (select array_agg(st_x(geom::geometry) order by lcd) lons, array_agg(st_y(geom::geometry) order by lcd) lats
+          from public.tmc_locations where cid = 58 and tabcd = 1 and road_number = 'A101' and geom is not null) l
+  union all select '{}'::float8[], '{}'::float8[], now(), 'A99', array['bb_grenzuebergaenge', 'hh_bedarfsumleitungen']`),
 	"api_feed_checks": casesOf(`select f.f from (values (array['traffic_sh', 'nms_events', 'traffic_bw']), ('{}'::text[])) f(f)`),
 	"api_now_stations": casesOf(`select f.f, v.t from (values (now()), (now() - interval '1 day')) v(t),
   (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f`),
@@ -401,6 +409,7 @@ var platformlessDatabase = map[string]func(t *testing.T) string{
 	// The messages of TestMotorwayMessagesReadTheCorridor.
 	"api_motorway_messages":    platformlessCopy(messagesSeed()...),
 	"api_motorway_relay_munis": platformlessCopy(messagesSeed()...),
+	"api_motorway_context":     platformlessCopy(contextSeed()...),
 	"api_feed_checks":          platformlessCopy(messagesSeed()...),
 	"api_now_junctions":        platformlessCopy(nowReportsSeed...),
 	"api_now_report_places":    platformlessCopy(nowReportsSeed...),

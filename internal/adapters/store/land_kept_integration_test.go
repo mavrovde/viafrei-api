@@ -54,7 +54,7 @@ func keptIsLive(t *testing.T, from, to int) {
 	var buf bytes.Buffer
 	kept := keptLandStore(t, &buf)
 	f := roads.Families{Roads: families(t, kept, "roads")}
-	if cold := kept.WarmLands(bounded(t), []roads.Families{f}); len(cold) != 0 {
+	if cold := kept.WarmLands(lapped(t), []roads.Families{f}); len(cold) != 0 {
 		t.Fatalf("the lap left %d Länder cold: %v", len(cold), cold)
 	}
 	live := seeded(t)
@@ -102,7 +102,7 @@ func TestAnUnkeptLandQuestionIsReadLive(t *testing.T) {
 	var buf bytes.Buffer
 	kept := keptLandStore(t, &buf)
 	f := roads.Families{Roads: families(t, kept, "roads")}
-	kept.WarmLands(bounded(t), []roads.Families{f})
+	kept.WarmLands(lapped(t), []roads.Families{f})
 	for name, q := range map[string]roads.AreaQuery{
 		"accidents":    {State: "09", Classes: []roads.Class{roads.ClassMotorway}, Filter: roads.Filter{Kinds: []roads.Kind{roads.KindAccident}, MinSeverity: roads.SeverityInfo}, Limit: 100},
 		"a later page": {State: "09", Classes: []roads.Class{roads.ClassMotorway}, Filter: roads.Filter{MinSeverity: roads.SeverityInfo}, Limit: 100, Offset: 100},
@@ -132,6 +132,19 @@ func TestEveryStatementFaultLeavesTheLandCold(t *testing.T) {
 }
 
 // Every statement of one Land's kept read failing fails the read.
+// A lap the test waits for, with no clock over it, still names a Land
+// whose read failed cold: the planted negative of the laps above.
+func TestALapWithoutAClockNamesAFailedLandCold(t *testing.T) {
+	fst, f := faulty(t)
+	every := families(t, fst, "roads")
+	kept := fst.WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2)
+	f.arm(1)
+	cold := kept.WarmLands(lapped(t), []roads.Families{{Roads: every}})
+	if !f.hasFired() || len(cold) != 1 {
+		t.Fatalf("fired %t, cold %d: %v", f.hasFired(), len(cold), cold)
+	}
+}
+
 func TestEveryStatementFaultFailsALandRead(t *testing.T) {
 	fst, f := faulty(t)
 	every := families(t, fst, "roads")
@@ -185,7 +198,7 @@ func TestAKeptLandPageIsTheLivePageForItsAudience(t *testing.T) {
 	kept := keptLandStore(t, &buf)
 	f := roads.Families{Roads: families(t, kept, "roads")}
 	own := func(t *testing.T) context.Context { return access.WithAudience(bounded(t), access.AudienceOwn) }
-	if cold := kept.WarmLands(own(t), []roads.Families{f}); len(cold) != 0 {
+	if cold := kept.WarmLands(access.WithAudience(lapped(t), access.AudienceOwn), []roads.Families{f}); len(cold) != 0 {
 		t.Fatalf("the lap left %d Länder cold: %v", len(cold), cold)
 	}
 	live := seeded(t)
@@ -233,7 +246,7 @@ func TestKeptNationalAndAffectedAreTheLiveReadsAtTheirRead(t *testing.T) {
 		if _, err := kept.AffectedStations(ctx(t), transitFams, time.Now(), 10, ""); err != nil {
 			t.Fatal(err)
 		}
-		if cold := kept.WarmKept(ctx(t)); len(cold) != 0 {
+		if cold := kept.WarmKept(access.WithAudience(lapped(t), aud)); len(cold) != 0 {
 			t.Fatalf("%s: cold after the lap: %v", aud, cold)
 		}
 		for _, d := range national.Domains {
@@ -521,7 +534,7 @@ func keptListedFor(t *testing.T, aud access.Audience) int {
 	if _, err := kept.SituationsNear(ctx(t), first, f, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if cold := kept.WarmKept(bounded(t)); len(cold) != 0 {
+	if cold := kept.WarmKept(lapped(t)); len(cold) != 0 {
 		t.Fatalf("%s: cold %v", aud, cold)
 	}
 	listed := 0

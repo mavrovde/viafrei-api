@@ -119,7 +119,7 @@ func TestAKeptMotorwayCatalogueIsTheLiveCatalogueAtItsRead(t *testing.T) {
 		if _, err := kept.RoadLamps(ctx, refs, fams, time.Now()); err != nil {
 			t.Fatal(err)
 		}
-		if cold := kept.WarmKept(ctx); len(cold) != 0 {
+		if cold := kept.WarmKept(access.WithAudience(lapped(t), aud)); len(cold) != 0 {
 			t.Fatalf("%s: cold after the lap: %v", aud, cold)
 		}
 		got, gotCounted, readAt, err := kept.Motorways(ctx, q, fams.Roads, time.Now())
@@ -159,7 +159,7 @@ func TestAKeptMotorwayCatalogueIsTheLiveCatalogueAtItsRead(t *testing.T) {
 	if _, _, _, err := own.Motorways(ownCtx, q, fams.Roads, time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	own.WarmKept(ownCtx)
+	own.WarmKept(access.WithAudience(lapped(t), access.AudienceOwn))
 	if _, _, readAt, err := own.Motorways(pub, q, fams.Roads, time.Now()); err != nil || !readAt.IsZero() {
 		t.Errorf("a public question answered from the own kept list: read at %v, %v", readAt, err)
 	}

@@ -434,7 +434,7 @@ func TestAKeptExitCatalogueIsTheLiveCatalogueAtItsRead(t *testing.T) {
 			if _, err := kept.Catalogue(ctx, q, fams, time.Now()); err != nil {
 				t.Fatal(err)
 			}
-			if cold := kept.WarmKept(ctx); len(cold) != 0 {
+			if cold := kept.WarmKept(access.WithAudience(lapped(t), aud)); len(cold) != 0 {
 				t.Fatalf("%s: cold after the lap: %v", aud, cold)
 			}
 			got, err := kept.Catalogue(ctx, q, fams, time.Now())

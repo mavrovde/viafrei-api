@@ -112,7 +112,13 @@
           "code": "partial",
           "detail": "A source family that could answer was withheld under the key's licence terms."
         }
-      ]
+      ],
+      "page": {
+        "limit": 1,
+        "hasMore": false,
+        "nextCursor": null,
+        "total": 1
+      }
     },
     "links": {
       "self": "https://api.viafrei.de/v1/motorways/A101/charging"

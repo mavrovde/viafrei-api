@@ -116,6 +116,11 @@ Status `429` · Overloaded · retryable.
 The service is shedding load by priority tier. Some instances answer `503`
 instead. Wait `Retry-After` seconds.
 
+### cursor-stale
+Status `409` · Cursor stale · not retryable.
+A motorway card list's cursor was minted on data that has changed since, so
+the pages before and after it would not join. Ask the first page again.
+
 ### internal
 Status `500` · Internal error · retryable.
 An unexpected fault. Quote the request id.

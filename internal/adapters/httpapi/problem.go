@@ -83,6 +83,9 @@ const (
 	SlugRateLimited          = "rate-limited"
 	SlugQuotaExceeded        = "quota-exceeded"
 	SlugOverloaded           = "overloaded"
+	// SlugCursorStale is a cursor minted on data that has changed since:
+	// the pages before and after it would not join.
+	SlugCursorStale = "cursor-stale"
 )
 
 var catalogue = map[string]problemKind{
@@ -109,6 +112,7 @@ var catalogue = map[string]problemKind{
 	SlugRateLimited:          {http.StatusTooManyRequests, "Rate limited", true},
 	SlugQuotaExceeded:        {http.StatusTooManyRequests, "Quota exceeded", true},
 	SlugOverloaded:           {http.StatusTooManyRequests, "Overloaded", true},
+	SlugCursorStale:          {http.StatusConflict, "Cursor stale", false},
 }
 
 // newProblem builds a problem of a catalogued type for the request in ctx.

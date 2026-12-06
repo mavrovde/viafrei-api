@@ -38,7 +38,7 @@ type MotorwayChargingData struct {
 // MotorwayChargingEnvelope is the enveloped answer of listMotorwayCharging.
 type MotorwayChargingEnvelope struct {
 	Data  MotorwayChargingData `json:"data"`
-	Meta  DataMeta             `json:"meta"`
+	Meta  CardMeta             `json:"meta"`
 	Links Links                `json:"links"`
 }
 
@@ -72,7 +72,8 @@ func registerMotorwayCharging(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "Charging sites along a motorway"
 	op.Description = "The charging sites along one motorway, as the platform's motorway page lists them: listChargingOptions' site read with its circle replaced by the motorway's corridor, the four sites nearest each point of the motorway's location-code line within 1 km of it, of those the 250 nearest the line, a register copy of an operator's site hidden behind it as there, each site its own item with its points' status judged as listChargingOptions judges it, placed at its nearest junction within 15 km. An empty list credits no family. Needs the scope energy."
 	featureResponses(api, &op, motorwayNotFoundDoc)
-	huma.Register(api, op, func(ctx context.Context, in *MotorwayRoadInput) (*MotorwayChargingOutput, error) {
+	cardResponses(api, &op)
+	huma.Register(api, op, func(ctx context.Context, in *MotorwayCardInput) (*MotorwayChargingOutput, error) {
 		if err := s.featuresOff(ctx); err != nil {
 			return nil, err
 		}
@@ -80,12 +81,16 @@ func registerMotorwayCharging(api huma.API, s *server, op huma.Operation) {
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}
-		out := make([]MotorwayChargingSite, len(a.Sites))
-		for i, v := range a.Sites {
+		from, to, page, err := pageCard(ctx, s, len(a.Sites), a.Meta.Families, in.CardPageQuery)
+		if err != nil {
+			return nil, err
+		}
+		out := make([]MotorwayChargingSite, to-from)
+		for i, v := range a.Sites[from:to] {
 			out[i] = motorwayChargingSite(v)
 		}
 		return &MotorwayChargingOutput{CacheControl: noStore, Body: MotorwayChargingEnvelope{
 			Data: MotorwayChargingData{Road: a.Road, Sites: out},
-			Meta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Links: s.selfLink(ctx)}}, nil
+			Meta: CardMeta{DataMeta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Page: page}, Links: s.selfLink(ctx)}}, nil
 	})
 }

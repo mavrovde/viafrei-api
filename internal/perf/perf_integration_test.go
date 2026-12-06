@@ -319,6 +319,12 @@ func open(t *testing.T) *rig {
 	}
 	list("motorway", "select replace(road_ref, ' ', '') from contract.road where road_ref like 'A%' order by 1 limit 40",
 		"/v1/motorways/", "/conditions")
+	// A stretch of each motorway: between its first junction and its middle
+	// one by location code, any two of its register's junctions.
+	list("motorway", `select t.road_number || '/conditions?from_exit=58:1:' || min(t.lcd) || '&to_exit=58:1:' || percentile_disc(0.5) within group (order by t.lcd)
+  from public.tmc_locations t
+  where t.cid = 58 and t.tabcd = 1 and t.tcd = 1 and t.road_number ~ '^A[1-9][0-9]{0,2}$' and t.geom is not null and t.name is not null
+  group by t.road_number having count(*) >= 2 order by 1 limit 40`, "/v1/motorways/", "")
 	list("road-conditions", "select round(st_y(location)::numeric, 3)::text || ',' || round(st_x(location)::numeric, 3)::text from contract.junction order by 1 limit 40",
 		"/v1/road-conditions?at=", "&radius_m=50000")
 	// The weather and rules reads: the warnings at a place of a region (the

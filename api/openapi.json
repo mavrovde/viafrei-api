@@ -7758,6 +7758,10 @@
           "direction": {
             "type": "string"
           },
+          "fromExit": {
+            "description": "The from_exit asked for; absent when none.",
+            "type": "string"
+          },
           "kinds": {
             "description": "The kinds asked for; empty for every kind.",
             "items": {
@@ -7769,6 +7773,10 @@
             "type": "string"
           },
           "road": {
+            "type": "string"
+          },
+          "toExit": {
+            "description": "The to_exit asked for; absent when none.",
             "type": "string"
           },
           "windowFrom": {
@@ -27985,6 +27993,34 @@
             }
           },
           {
+            "description": "An end of a stretch of a motorway the road register holds: one of its exits, by the id listMotorways gives it. With to_exit the stretch runs between the two in the road's order, whichever is named first; alone, to the road's last junction (to_exit alone: from its first). The situations listed and counted, and the lamp's messages, weather warnings and Länder, are those of the stretch: a situation is in it when the named junction nearest its point, within 15 km, lies in it, as the platform's motorway page places a row; one placed at no junction is in none. A stretch of the whole road is the road. data.motorway, data.roadWide and data.roadStatus stay the whole road's. An id that is no junction of the road is a 400.",
+            "explode": false,
+            "in": "query",
+            "name": "from_exit",
+            "schema": {
+              "description": "An end of a stretch of a motorway the road register holds: one of its exits, by the id listMotorways gives it. With to_exit the stretch runs between the two in the road's order, whichever is named first; alone, to the road's last junction (to_exit alone: from its first). The situations listed and counted, and the lamp's messages, weather warnings and Länder, are those of the stretch: a situation is in it when the named junction nearest its point, within 15 km, lies in it, as the platform's motorway page places a row; one placed at no junction is in none. A stretch of the whole road is the road. data.motorway, data.roadWide and data.roadStatus stay the whole road's. An id that is no junction of the road is a 400.",
+              "examples": [
+                "58:1:10520"
+              ],
+              "pattern": "^58:1:[0-9]{1,6}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The other end of the stretch, as from_exit.",
+            "explode": false,
+            "in": "query",
+            "name": "to_exit",
+            "schema": {
+              "description": "The other end of the stretch, as from_exit.",
+              "examples": [
+                "58:1:10531"
+              ],
+              "pattern": "^58:1:[0-9]{1,6}$",
+              "type": "string"
+            }
+          },
+          {
             "description": "Only these kinds, comma-separated; other keeps the kinds that cannot be mapped. Default: every kind.",
             "explode": false,
             "in": "query",
@@ -28353,6 +28389,226 @@
                         "query": {
                           "road": "A101",
                           "direction": "both",
+                          "kinds": [],
+                          "minSeverity": "info"
+                        }
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/motorways/A101/conditions"
+                      }
+                    }
+                  },
+                  "stretch": {
+                    "summary": "The situations on a stretch of a motorway between two of its exits, with the stretch's lamp",
+                    "value": {
+                      "data": {
+                        "corridor": {
+                          "road": "A101",
+                          "roadType": "motorway",
+                          "direction": "both",
+                          "states": [
+                            "07",
+                            "10",
+                            "06",
+                            "08"
+                          ]
+                        },
+                        "lamp": "amber",
+                        "lampReason": "weather_warning",
+                        "lampReasons": [
+                          {
+                            "reason": "weather_warning",
+                            "lamp": "amber",
+                            "count": 2
+                          },
+                          {
+                            "reason": "warning",
+                            "lamp": "amber",
+                            "count": 1
+                          },
+                          {
+                            "reason": "limited_sight",
+                            "lamp": "amber",
+                            "count": 2
+                          }
+                        ],
+                        "sight": [
+                          {
+                            "group": "roads",
+                            "state": "fresh",
+                            "family": "roads_alpha",
+                            "land": null
+                          },
+                          {
+                            "group": "roads",
+                            "state": "missing",
+                            "family": null,
+                            "land": null
+                          },
+                          {
+                            "group": "weather",
+                            "state": "missing",
+                            "family": null,
+                            "land": null
+                          },
+                          {
+                            "group": "messages",
+                            "state": "fresh",
+                            "family": null,
+                            "land": "06"
+                          },
+                          {
+                            "group": "messages",
+                            "state": "fresh",
+                            "family": null,
+                            "land": "07"
+                          },
+                          {
+                            "group": "messages",
+                            "state": "fresh",
+                            "family": null,
+                            "land": "08"
+                          },
+                          {
+                            "group": "messages",
+                            "state": "fresh",
+                            "family": null,
+                            "land": "10"
+                          }
+                        ],
+                        "counts": [
+                          {
+                            "sourceFamily": "roads_alpha",
+                            "situations": 1
+                          }
+                        ],
+                        "sourceStamps": [
+                          {
+                            "family": "dwd_eta",
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "unchangedSince": "2026-03-29T23:57:30Z",
+                            "possiblyStale": false
+                          },
+                          {
+                            "family": "roads_alpha",
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "unchangedSince": "2026-03-29T23:57:30Z",
+                            "possiblyStale": false
+                          }
+                        ],
+                        "coverage": null,
+                        "situations": [
+                          {
+                            "id": "datex:syn:ev-00032",
+                            "kind": "hazard",
+                            "severity": "info",
+                            "road": "A101",
+                            "roadType": "motorway",
+                            "direction": "unknown",
+                            "directionText": null,
+                            "location": {
+                              "lat": 50.263033,
+                              "lon": 10.530953
+                            },
+                            "validity": {
+                              "from": "2025-12-31T23:00:00Z",
+                              "fromLocal": "2026-01-01T00:00:00+01:00",
+                              "until": null,
+                              "untilLocal": null
+                            },
+                            "lanes": null,
+                            "delayMin": null,
+                            "lengthM": null,
+                            "headline": "GeneralObstruction",
+                            "description": null,
+                            "textLanguage": "de",
+                            "subtitle": null,
+                            "blocked": false,
+                            "closureScope": null,
+                            "updatedAt": "2026-03-29T23:57:30Z",
+                            "updatedAtLocal": "2026-03-30T01:57:30+02:00",
+                            "position": null,
+                            "sourceFamily": "roads_alpha",
+                            "eventKey": "roads_alpha:syn#ev-00032",
+                            "jamEnd": null,
+                            "town": null,
+                            "state": "06"
+                          }
+                        ],
+                        "roadWide": null,
+                        "motorway": null,
+                        "roadStatus": null
+                      },
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "en",
+                        "asOf": "2026-03-29T23:57:30Z",
+                        "freshness": [
+                          {
+                            "family": "dwd_eta",
+                            "dataAsOf": "2026-03-29T23:57:30Z",
+                            "ageS": 150,
+                            "staleAfterS": 900,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                          },
+                          {
+                            "family": "roads_alpha",
+                            "dataAsOf": "2026-03-29T23:57:30Z",
+                            "ageS": 150,
+                            "staleAfterS": 900,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "dwd_eta",
+                            "domain": "weather",
+                            "publisher": "Golmil Datenwerk",
+                            "text": "Synthetic data from family eta, licence dl-de/by-2-0.",
+                            "licence": "dl-de/by-2-0",
+                            "licenceUrl": "https://licences.example/dl-de-by-2-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://eta.example/terms/dwd_eta",
+                            "sourceUrl": "https://eta.example/terms/dwd_eta"
+                          },
+                          {
+                            "family": "roads_alpha",
+                            "domain": "roads",
+                            "publisher": "Nimbruß Datenwerk",
+                            "text": "Synthetic data from family alpha, licence CC BY 4.0.",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://alpha.example/terms/roads_alpha",
+                            "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                          }
+                        ],
+                        "notes": {
+                          "condition": [],
+                          "purpose": []
+                        },
+                        "notesByFamily": {},
+                        "warnings": [
+                          {
+                            "code": "partial",
+                            "detail": "A source family that could answer was withheld under the key's licence terms."
+                          }
+                        ],
+                        "page": {
+                          "limit": 20,
+                          "hasMore": false,
+                          "nextCursor": null
+                        },
+                        "query": {
+                          "road": "A101",
+                          "direction": "both",
+                          "fromExit": "58:1:1004",
+                          "toExit": "58:1:1008",
                           "kinds": [],
                           "minSeverity": "info"
                         }

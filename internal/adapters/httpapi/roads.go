@@ -328,6 +328,8 @@ func filterQuery(f roads.Filter) FilterQuery {
 type MotorwayInput struct {
 	Road      string `path:"road" maxLength:"6" pattern:"^[AaBbLlSs] ?[0-9]{1,4}$" example:"A8" doc:"The road reference, case-insensitive, with an optional space (A8, a 8): a motorway (A), a federal road (B), a Landesstraße (L) or a Staatsstraße (S). A Kreisstraße (K) is no reference, its number repeating in every Kreis."`
 	Direction string `query:"direction" enum:"north,east,south,west,both" default:"both" doc:"The carriageway; both keeps every situation. A direction keeps that carriageway's situations, those on both and those whose direction is unknown."`
+	FromExit  string `query:"from_exit" pattern:"^58:1:[0-9]{1,6}$" example:"58:1:10520" doc:"An end of a stretch of a motorway the road register holds: one of its exits, by the id listMotorways gives it. With to_exit the stretch runs between the two in the road's order, whichever is named first; alone, to the road's last junction (to_exit alone: from its first). The situations listed and counted, and the lamp's messages, weather warnings and Länder, are those of the stretch: a situation is in it when the named junction nearest its point, within 15 km, lies in it, as the platform's motorway page places a row; one placed at no junction is in none. A stretch of the whole road is the road. data.motorway, data.roadWide and data.roadStatus stay the whole road's. An id that is no junction of the road is a 400."`
+	ToExit    string `query:"to_exit" pattern:"^58:1:[0-9]{1,6}$" example:"58:1:10531" doc:"The other end of the stretch, as from_exit."`
 	SituationFilters
 	SituationWindow
 	Limit  int    `query:"limit" minimum:"1" maximum:"100" doc:"Most situations to return. Default: pagination.default_limit."`
@@ -382,8 +384,10 @@ type RoadCoverage struct {
 
 // MotorwayQuery is meta.query of getMotorwayConditions.
 type MotorwayQuery struct {
-	Road      string `json:"road"`
-	Direction string `json:"direction"`
+	Road      string  `json:"road"`
+	Direction string  `json:"direction"`
+	FromExit  *string `json:"fromExit,omitempty" doc:"The from_exit asked for; absent when none."`
+	ToExit    *string `json:"toExit,omitempty" doc:"The to_exit asked for; absent when none."`
 	FilterQuery
 }
 
@@ -432,6 +436,9 @@ func registerMotorwayConditions(api huma.API, s *server, op huma.Operation) {
 			return nil, err
 		}
 		q := roads.CorridorQuery{Road: in.road, Direction: roads.Direction(in.Direction), Filter: s.windowed(ctx, in.filter(), in.SituationWindow), Limit: s.limit(in.Limit), Offset: in.offset}
+		if in.FromExit != "" || in.ToExit != "" {
+			q.Stretch = &roads.StretchQuery{From: in.FromExit, To: in.ToExit}
+		}
 		c, err := s.features.MotorwayConditions(ctx, principalFrom(ctx).Key, q)
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
@@ -455,7 +462,7 @@ func registerMotorwayConditions(api huma.API, s *server, op huma.Operation) {
 			Meta: MotorwayMeta{
 				DataMeta: s.dataMeta(ctx, c.Families, c.At, c.Partial, partialDetail),
 				Page:     cursorPage(q.Limit, q.Offset, c.HasMore, len(c.Items)),
-				Query:    MotorwayQuery{Road: c.Road.Ref, Direction: string(q.Direction), FilterQuery: filterQuery(q.Filter)},
+				Query:    MotorwayQuery{Road: c.Road.Ref, Direction: string(q.Direction), FromExit: optional(in.FromExit), ToExit: optional(in.ToExit), FilterQuery: filterQuery(q.Filter)},
 			},
 			Links: s.selfLink(ctx),
 		}}, nil

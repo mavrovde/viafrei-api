@@ -498,6 +498,10 @@ from (`+junctions+`) j`, types...)
 var (
 	statesOnRoad = statesOf("api_states_road", `select contract_junction_land(t.geom) state_code from tmc_locations t
 where t.road_number = (select $1::text) and `+motorwayJunctions, "text")
+	// statesOnRoadStretch are those of the junctions of a stretch, $2 their
+	// location codes.
+	statesOnRoadStretch = statesOf("api_states_road_stretch", `select contract_junction_land(t.geom) state_code from tmc_locations t
+where t.road_number = (select $1::text) and `+motorwayJunctions+` and t.lcd = any((select $2::int4[])::int4[])`, "text", "int4[]")
 	statesNear = statesOf("api_states_near", `with here as (select st_setsrid(st_makepoint((select $2::float8), (select $1::float8)), 4326) g),
 near as (select contract_junction_land(t.geom) state_code from tmc_locations t, here
          where st_dwithin(t.geom::geometry(Point,4326)::geography, here.g::geography, (select $3::float8)) and `+motorwayJunctions+`)
@@ -589,6 +593,13 @@ var (
                join weather_warnings o on st_intersects(o.area::geometry, t.geom::geometry(Point,4326))
                  and o.closed_at is null and o.deleted_at is null
                where t.road_number = (select $3::text) and `+motorwayJunctions+`)`, "text")
+	// warningsOnRoadStretch are those on the junctions of a stretch: $4
+	// their location codes.
+	warningsOnRoadStretch = lampWarnings("api_lamp_warnings_road_stretch", `w.id in (select o.id from tmc_locations t
+               join weather_warnings o on st_intersects(o.area::geometry, t.geom::geometry(Point,4326))
+                 and o.closed_at is null and o.deleted_at is null
+               where t.road_number = (select $3::text) and `+motorwayJunctions+`
+                 and t.lcd = any((select $4::int4[])::int4[]))`, "text", "int4[]")
 	warningsNear = lampWarnings("api_lamp_warnings_near", `w.area is not null
   and st_dwithin(w.area, st_setsrid(st_makepoint((select $4::float8), (select $3::float8)), 4326)::geography, (select $5::float8))`,
 		"float8", "float8", "float8")
@@ -935,47 +946,9 @@ const listedRoads = `(select coalesce(array_agg(distinct upper(replace(a.road_re
 // are kept (stateStarting). A road's line is its shape
 // (contract_road_shape), its parts in their stored order.
 var (
-	situationsOnRoad = opaqueNamed("api_road_situations", `with road as (
-  select k.road road_ref from autobahn_roads k
-  where upper(replace(k.road, ' ', '')) = $8 order by k.road limit 1),
-parts as (
-  select r.road_ref, d.path[1] n, d.geom g, st_length(d.geom::geography) len, l.length_km::numeric(6,1)::float8 km
-  from road r
-  cross join lateral contract_road_shape(r.road_ref) l(line, length_km, states)
-  cross join lateral st_dump(l.line::geometry(MultiLineString,4326)) d),
-line as (
-  select road_ref, max(km) km, sum(len) total
-  from parts group by road_ref),
-answering as (
-  select `+eventRow+`, line.km road_km, line.total road_total
-  from `+trafficEventsOf("", "$2::timestamptz")+` e left join line on true
-  where `+situationFilter(12)+`
-    and ($15 or exists (select 1 from road))
-    and `+fmt.Sprintf(canonicalRef, "e.road_ref")+` = $8
-    and ($9::text = 'both' or e.direction = $9::text or not e.direction = any($10))),
-placed as (
-  select `+strings.ReplaceAll(eventRow, "e.", "a.")+`, a.road_km, a.road_total, at.share
-  from answering a
-  left join lateral (
-    select ((select coalesce(sum(q.len), 0) from parts q where q.n < p.n)
-            + st_linelocatepoint(p.g, a.location) * p.len) / nullif(a.road_total, 0) share
-    from parts p
-    where a.location is not null
-    order by p.g <-> a.location, p.n
-    limit 1) at on true)
-select `+situationColumns+`,
-       case when e.share is null or e.road_km is null then null
-            else round((e.share * e.road_km)::numeric, 1)::float8 end km,
-       null::int,
-       (select jsonb_object_agg(c.source_ref, c.n) from (select source_ref, count(*)::int n from answering group by source_ref) c)
-from placed e
-order by case when e.event_kind = 'jam' then 0 when e.event_kind = 'closure' then 1
-              when e.event_kind = 'roadworks' then 3 else 2 end,
-         case e.traffic_type when 'QUEUING_TRAFFIC' then 0 when 'STATIONARY_TRAFFIC' then 1
-              when 'HEAVY_TRAFFIC' then 2 when 'SLOW_TRAFFIC' then 3 else 4 end,
-         e.delay_s desc nulls last, e.headline, e.origin_key, e.event_id
-limit $11 offset $14`,
-		"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "text", "text", "text[]", "int8", "timestamptz", "timestamptz", "int8", "bool")
+	situationsOnRoad        = roadSituations("api_road_situations", "")
+	situationsOnRoadStretch = roadSituations("api_road_situations_stretch", `
+    and `+inStretch("e.location", 16), "float8[]", "float8[]", "int4", "int4")
 	situationsNear = areaSituations("api_area_situations", `
   union all
   select `+eventRow+`, round(st_distance(e.reach::geography, `+cityPoint+`::geography))::int dist
@@ -1005,6 +978,71 @@ order by coalesce(array_position($6::text[], e.severity), 0) desc, e.road_ref, e
 limit $12 offset $15`,
 		"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "text", "text[]", "bool", "text[]", "int8", "timestamptz", "timestamptz", "int8", "int4", "int4", "bool", "text[]")
 )
+
+// inStretch is the stretch condition on a situation's point loc, its
+// arguments from $n: $n and $n+1 every named junction of the road in its
+// order (latitudes, longitudes), $n+2 and $n+3 the stretch's bounds in that
+// order from 1. The point is in the stretch when the junction nearest it
+// by the haversine (the platform's metresBetween), within 15 km, the later
+// one on a tie, lies inside, as the platform's motorway page places a row at
+// a junction (junctionOf); a point at no junction, or none, is in no stretch.
+func inStretch(loc string, n int) string {
+	lat, lon, lo, hi := "$"+strconv.Itoa(n), "$"+strconv.Itoa(n+1), "$"+strconv.Itoa(n+2), "$"+strconv.Itoa(n+3)
+	m := `2 * 6371008.8 * asin(least(1, sqrt(power(sin(radians(j.lat - st_y(` + loc + `)) / 2), 2)
+              + cos(radians(st_y(` + loc + `))) * cos(radians(j.lat)) * power(sin(radians(j.lon - st_x(` + loc + `)) / 2), 2))))`
+	return `exists (select 1 from (
+      select j.i from unnest(` + lat + `::float8[], ` + lon + `::float8[]) with ordinality j(lat, lon, i)
+      where ` + loc + ` is not null and ` + m + ` <= 15000
+      order by ` + m + `, j.i desc limit 1) n
+    where n.i between ` + lo + `::int4 and ` + hi + `::int4)`
+}
+
+// roadSituations is the statement name of the situations on a road
+// (situationsOnRoad's arguments), stretch the extra condition on each
+// situation e, over the types after them.
+func roadSituations(name, stretch string, types ...string) stmt {
+	return opaqueNamed(name, `with road as (
+  select k.road road_ref from autobahn_roads k
+  where upper(replace(k.road, ' ', '')) = $8 order by k.road limit 1),
+parts as (
+  select r.road_ref, d.path[1] n, d.geom g, st_length(d.geom::geography) len, l.length_km::numeric(6,1)::float8 km
+  from road r
+  cross join lateral contract_road_shape(r.road_ref) l(line, length_km, states)
+  cross join lateral st_dump(l.line::geometry(MultiLineString,4326)) d),
+line as (
+  select road_ref, max(km) km, sum(len) total
+  from parts group by road_ref),
+answering as (
+  select `+eventRow+`, line.km road_km, line.total road_total
+  from `+trafficEventsOf("", "$2::timestamptz")+` e left join line on true
+  where `+situationFilter(12)+`
+    and ($15 or exists (select 1 from road))
+    and `+fmt.Sprintf(canonicalRef, "e.road_ref")+` = $8
+    and ($9::text = 'both' or e.direction = $9::text or not e.direction = any($10))`+stretch+`),
+placed as (
+  select `+strings.ReplaceAll(eventRow, "e.", "a.")+`, a.road_km, a.road_total, at.share
+  from answering a
+  left join lateral (
+    select ((select coalesce(sum(q.len), 0) from parts q where q.n < p.n)
+            + st_linelocatepoint(p.g, a.location) * p.len) / nullif(a.road_total, 0) share
+    from parts p
+    where a.location is not null
+    order by p.g <-> a.location, p.n
+    limit 1) at on true)
+select `+situationColumns+`,
+       case when e.share is null or e.road_km is null then null
+            else round((e.share * e.road_km)::numeric, 1)::float8 end km,
+       null::int,
+       (select jsonb_object_agg(c.source_ref, c.n) from (select source_ref, count(*)::int n from answering group by source_ref) c)
+from placed e
+order by case when e.event_kind = 'jam' then 0 when e.event_kind = 'closure' then 1
+              when e.event_kind = 'roadworks' then 3 else 2 end,
+         case e.traffic_type when 'QUEUING_TRAFFIC' then 0 when 'STATIONARY_TRAFFIC' then 1
+              when 'HEAVY_TRAFFIC' then 2 when 'SLOW_TRAFFIC' then 3 else 4 end,
+         e.delay_s desc nulls last, e.headline, e.origin_key, e.event_id
+limit $11 offset $14`,
+		append([]string{"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "text", "text", "text[]", "int8", "timestamptz", "timestamptz", "int8", "bool"}, types...)...)
+}
 
 // stateKind is the kind of a situation in a Land's list: with starting
 // ($18), a row of a motorway planning family ($19) is a works whatever its
@@ -1071,6 +1109,12 @@ var (
 	messagesOnRoad = opaqueNamed("api_road_messages", messagesSelect("")+`
   and `+fmt.Sprintf(canonicalRef, "e.road_ref")+` = $3
   and ($4::text = 'both' or e.direction = $4::text or not e.direction = any($5))`, "text[]", "timestamptz", "text", "text", "text[]")
+	// messagesOnRoadStretch are those of a stretch of the road: $6 to $9
+	// its junctions and bounds (inStretch).
+	messagesOnRoadStretch = opaqueNamed("api_road_messages_stretch", messagesSelect("")+`
+  and `+fmt.Sprintf(canonicalRef, "e.road_ref")+` = $3
+  and ($4::text = 'both' or e.direction = $4::text or not e.direction = any($5))
+  and `+inStretch("e.location", 6), "text[]", "timestamptz", "text", "text", "text[]", "float8[]", "float8[]", "int4", "int4")
 	messagesNear = opaqueNamed("api_area_messages", messagesSelect("")+`
   and e.location is not null
   and st_dwithin(e.location::geography, st_setsrid(st_makepoint($4, $3), 4326)::geography, $5)`, "text[]", "timestamptz", "float8", "float8", "float8")
@@ -1115,7 +1159,7 @@ func (s *Store) SituationsOnRoad(ctx context.Context, q roads.CorridorQuery, fam
 	if q.Unregistered {
 		sc.covering, sc.coveringArgs = coveringSelect, []any{fams.Roads, string(q.Class), now}
 	}
-	return s.read(ctx, situationsOnRoad, args, q.Limit, fams, now, scope{
+	on := scope{
 		covering: sc.covering, coveringArgs: sc.coveringArgs,
 		messages: messagesOnRoad,
 		args:     []any{fams.Roads, now, q.Road, string(q.Direction), codes(roads.Compass())},
@@ -1127,7 +1171,32 @@ func (s *Store) SituationsOnRoad(ctx context.Context, q roads.CorridorQuery, fam
 		warningArgs: []any{q.Road},
 		states:      statesOnRoad,
 		stateArgs:   []any{q.Road},
-	})
+	}
+	if q.Stretch == nil {
+		return s.read(ctx, situationsOnRoad, args, q.Limit, fams, now, on)
+	}
+	// A stretch is read on the road's register; a road the register does
+	// not hold has no junction to name.
+	var reg roads.Register
+	if !q.Unregistered {
+		shapes, err := s.roadShapes(ctx)
+		if err != nil {
+			return roads.Page{}, err
+		}
+		reg = shapes[q.Road].register
+	}
+	st, err := roads.StretchOf(reg, *q.Stretch)
+	if err != nil {
+		return roads.Page{}, err
+	}
+	if st == nil { // the whole road
+		return s.read(ctx, situationsOnRoad, args, q.Limit, fams, now, on)
+	}
+	at := []any{st.Lats, st.Lons, st.Lo, st.Hi}
+	on.messages, on.args = messagesOnRoadStretch, append(on.args, at...)
+	on.warnings, on.warningArgs = warningsOnRoadStretch, []any{q.Road, st.Codes}
+	on.states, on.stateArgs = statesOnRoadStretch, []any{q.Road, st.Codes}
+	return s.read(ctx, situationsOnRoadStretch, append(args, at...), q.Limit, fams, now, on)
 }
 
 // SituationsNear reads the active situations within the radius of a

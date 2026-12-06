@@ -485,6 +485,8 @@ func (s *server) featureProblem(ctx context.Context, err error) *Problem {
 		return newProblem(ctx, SlugNotFound, "No place with this id.", 0)
 	case errors.Is(err, roads.ErrUnknownRoad):
 		return newProblem(ctx, SlugNotFound, "No road with this reference.", 0)
+	case errors.Is(err, roads.ErrUnknownExit):
+		return newProblem(ctx, SlugInvalidParameter, "from_exit or to_exit names no junction of this motorway; listMotorways gives a road's exits.", 0)
 	case errors.Is(err, roads.ErrNoSuchHour):
 		return newProblem(ctx, SlugNotFound, "This hour is not a past full hour of the current Berlin day.", 0)
 	case errors.Is(err, roads.ErrUnknownSituation):

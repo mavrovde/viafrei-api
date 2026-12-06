@@ -177,6 +177,37 @@ func TestMotorwayConditionsGreenWithoutSituations(t *testing.T) {
 	}
 }
 
+// A stretch between two exits is asked of the feature and echoed in
+// meta.query; an exit the road lacks is a 400.
+func TestMotorwayConditionsAsksAStretch(t *testing.T) {
+	req.Covers(t, "FR-ROAD-003")
+	f := everyAnswer()
+	f.conditions = features.Conditions{Answer: features.Answer[roads.Situation]{At: fixedNow}, Road: &roads.Road{Ref: "A8", Class: roads.ClassMotorway}, Lamp: roads.LampGreen}
+	h := featureHandler(t, config.Defaults(), f, nil)
+	body := decode(t, do(t, h, http.MethodGet, "/v1/motorways/A8/conditions?from_exit=58:1:10520&to_exit=58:1:10531", bearer))
+	if *f.gotRoad.Stretch != (roads.StretchQuery{From: "58:1:10520", To: "58:1:10531"}) {
+		t.Fatalf("asked %+v", f.gotRoad.Stretch)
+	}
+	meta, _ := body["meta"].(map[string]any)
+	q, _ := meta["query"].(map[string]any)
+	if q["fromExit"] != "58:1:10520" || q["toExit"] != "58:1:10531" {
+		t.Errorf("query %v", q)
+	}
+	decode(t, do(t, h, http.MethodGet, "/v1/motorways/A8/conditions?to_exit=58:1:10531", bearer))
+	if *f.gotRoad.Stretch != (roads.StretchQuery{To: "58:1:10531"}) {
+		t.Fatalf("to alone %+v", f.gotRoad.Stretch)
+	}
+	body = decode(t, do(t, h, http.MethodGet, "/v1/motorways/A8/conditions", bearer))
+	meta, _ = body["meta"].(map[string]any)
+	q, _ = meta["query"].(map[string]any)
+	if _, ok := q["fromExit"]; ok || f.gotRoad.Stretch != nil {
+		t.Errorf("no stretch: %v %+v", q, f.gotRoad.Stretch)
+	}
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/motorways/A8/conditions?from_exit=10520", bearer), 400, "invalid-parameter")
+	f.err = roads.ErrUnknownExit
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/motorways/A8/conditions?from_exit=58:1:1", bearer), 400, "invalid-parameter")
+}
+
 func TestRoadConditionsAnswer(t *testing.T) {
 	req.Covers(t, "FR-ROAD-006", "FR-ROAD-002")
 	f := everyAnswer()

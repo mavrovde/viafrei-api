@@ -26,6 +26,11 @@ const platformlessFamilies = `(select array_agg(source_ref order by source_ref) 
 // has its cases, so none escapes the plan checks the parity gives the rest.
 var platformlessCases = map[string]func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any{
 	"api_schema_facts": casesOf(`select`),
+	// A stretch of a road: the road's statements' cases, with its junctions.
+	"api_road_situations_stretch":    roadSituationStretchCases,
+	"api_road_messages_stretch":      roadMessageStretchCases,
+	"api_lamp_warnings_road_stretch": lampRoadStretchCases,
+	"api_states_road_stretch":        statesRoadStretchCases,
 	"api_board_arrivals": casesOf(`select x.stop_place_id, x.at, x.at + w.w, ` + platformlessFamilies + `
   from (select p.gtfs_feed_key::text || ':' || p.id stop_place_id,
                ((d.service_date + time '12:00') at time zone 'Europe/Berlin') - interval '12 hours' + st.arrival as at

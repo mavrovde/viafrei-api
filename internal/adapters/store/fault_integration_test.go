@@ -290,6 +290,11 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Two exits of A101, the ends of a stretch of it.
+	a101, _, _, err := seeded(t).Motorways(context.Background(), roads.CatalogueQuery{Road: "A101", Limit: 1}, every, now)
+	if err != nil || len(a101) != 1 || len(a101[0].Exits) < 3 {
+		t.Fatalf("A101: %+v %v", a101, err)
+	}
 	// A station page slug the fixtures hold, as the catalogue lists it.
 	pages, err := seeded(t).Catalogue(access.WithAudience(context.Background(), access.AudienceOwn), catalogue.Query{Kind: catalogue.Stations, Limit: 1}, every, now)
 	if err != nil || len(pages.Items) == 0 {
@@ -339,6 +344,13 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 		"Motorway warnings": func(ctx context.Context, s *store.Store) error {
 			at := time.Date(2026, 3, 29, 12, 0, 0, 0, time.UTC)
 			_, err := s.MotorwayWarnings(ctx, "A101", every, at, at.Add(12*time.Hour), 20)
+			return err
+		},
+		// a stretch: the road's situations, messages, warnings and Länder
+		// read by their stretch statements
+		"Motorway stretch": func(ctx context.Context, s *store.Store) error {
+			_, err := s.SituationsOnRoad(ctx, roads.CorridorQuery{Road: "A101", Direction: roads.DirectionBoth, Filter: roads.Filter{MinSeverity: roads.SeverityInfo}, Limit: 5,
+				Stretch: &roads.StretchQuery{From: a101[0].Exits[0].ID, To: a101[0].Exits[2].ID}}, roads.Families{Roads: every, Weather: every}, now)
 			return err
 		},
 		"Motorway road weather": func(ctx context.Context, s *store.Store) error {

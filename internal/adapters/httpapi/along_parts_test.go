@@ -65,3 +65,62 @@ func TestTheMotorwayAlongAnswersEachPart(t *testing.T) {
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/motorways/A1/along?needs=weather", bearer), 400, "invalid-parameter")
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), nil, nil), http.MethodGet, "/v1/motorways/A1/along", bearer), 404, "feature-disabled")
 }
+
+// The messages and the bridges: each message with its families, words,
+// window in UTC, point and junction, a title-less one null; the signed
+// detours, the police sight; each bridge's state.
+func TestTheMotorwayAlongAnswersTheMessagesAndBridges(t *testing.T) {
+	since := time.Date(2026, 12, 6, 9, 0, 0, 0, time.FixedZone("CET", 3600))
+	delay, place, via := 600, "A7 Hamburg", "B10, A7"
+	j := roads.Junction{ID: "58:1:1", Name: "Moorfleet", Kind: "junction", Lat: 53.5, Lon: 10.1}
+	at := geo.Point{Lat: 53.5, Lon: 10.1}
+	f := &fakeFeatures{mwAlong: features.AlongAnswer{Road: "A7",
+		Messages: &roads.Messages{Outcome: roads.OutcomeOK, ToldByLand: 2, Truncated: true,
+			Items: []roads.AlongMessage{
+				{Kind: "accident", Family: "nms_events", Author: "polizei_hamburg_lms", Credits: []string{"nms_events", "polizei_hamburg_lms"}, Title: "Unfall",
+					Place: &place, DelayS: &delay, Since: &since, BothDirections: true, Copies: 2, At: &at, Junction: &j},
+				{Kind: "roadworks", Family: "traffic_sh", Author: "traffic_sh", Credits: []string{"traffic_sh"}, Copies: 1},
+			},
+			Detours: []roads.Detour{{Family: "detours_nrw", Title: "Umleitung", Via: &via, VehiclesOnly: true, At: &at}, {Family: "detours_nrw"}},
+			Sight:   []roads.PoliceSight{{Land: "02", Sight: "fresh"}},
+		},
+		Bridges: &roads.Bridges{Outcome: roads.OutcomeOK, Items: []roads.Bridge{{Family: "bridges_sh", Name: "Rader Hochbrücke", State: "restricted", Text: "Windwarnung", At: &at, Junction: &j}}},
+	}}
+	h := featureHandler(t, config.Defaults(), f, nil)
+	w := do(t, h, http.MethodGet, "/v1/motorways/A7/along?needs=messages,bridges", bearer)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", w.Code, w.Body)
+	}
+	d := decode(t, w)["data"].(map[string]any)
+	m := d["messages"].(map[string]any)
+	items := m["items"].([]any)
+	first, second := items[0].(map[string]any), items[1].(map[string]any)
+	if m["outcome"] != "ok" || m["toldByLand"] != 2.0 || m["truncated"] != true || d["webcams"] != nil {
+		t.Errorf("messages %v", m)
+	}
+	if first["sourceFamily"] != "nms_events" || first["authorFamily"] != "polizei_hamburg_lms" || len(first["creditedFamilies"].([]any)) != 2 || first["title"] != "Unfall" ||
+		first["place"] != "A7 Hamburg" || first["detail"] != nil || first["delaySeconds"] != 600.0 || first["since"] != "2026-12-06T08:00:00Z" || first["until"] != nil ||
+		first["bothDirections"] != true || first["copies"] != 2.0 || first["junction"].(map[string]any)["name"] != "Moorfleet" || first["location"].(map[string]any)["lat"] != 53.5 {
+		t.Errorf("first %v", first)
+	}
+	if second["title"] != nil || second["location"] != nil || second["junction"] != nil {
+		t.Errorf("second %v", second)
+	}
+	dt := m["detours"].([]any)
+	if d0, d1 := dt[0].(map[string]any), dt[1].(map[string]any); d0["via"] != "B10, A7" || d0["vehiclesOnly"] != true || d0["title"] != "Umleitung" || d0["junction"] != nil ||
+		d0["location"] == nil || d1["title"] != nil || d1["location"] != nil {
+		t.Errorf("detours %v", dt)
+	}
+	if s := m["policeSight"].([]any)[0].(map[string]any); s["land"] != "02" || s["sight"] != "fresh" {
+		t.Errorf("sight %v", s)
+	}
+	b := d["bridges"].(map[string]any)
+	bi := b["items"].([]any)[0].(map[string]any)
+	if b["outcome"] != "ok" || bi["name"] != "Rader Hochbrücke" || bi["state"] != "restricted" || bi["text"] != "Windwarnung" || bi["junction"] == nil {
+		t.Errorf("bridges %v", b)
+	}
+	f.mwAlong = features.AlongAnswer{Road: "A7"}
+	if d = decode(t, do(t, h, http.MethodGet, "/v1/motorways/A7/along", bearer))["data"].(map[string]any); d["messages"] != nil || d["bridges"] != nil {
+		t.Errorf("not asked %v", d)
+	}
+}

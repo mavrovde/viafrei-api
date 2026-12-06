@@ -10,6 +10,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/ampel"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	nowpkg "github.com/mavrovde/viafrei-api/internal/domain/now"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
@@ -18,6 +19,9 @@ func alongService(r *roadFake, m *motorwaysFake, isTimeout func(error) bool) *fe
 		r.fake = &fake{}
 	}
 	r.reg = append(append([]access.Terms{}, motorwayRegister...), access.Terms{Family: roads.WebcamsFamily, Domain: "roads", UseClasses: all, Version: "v1"})
+	for _, f := range roads.MessageFamilies {
+		r.reg = append(r.reg, access.Terms{Family: f, Domain: "roads", UseClasses: all, Version: "v1"})
+	}
 	return features.New(features.Repositories{Register: r, Roads: r, Motorways: m},
 		features.Settings{Language: "en", AlongPartDeadline: 50 * time.Millisecond, IsTimeout: isTimeout}, func() time.Time { return now })
 }
@@ -36,7 +40,7 @@ func TestTheMotorwayAlongAnswersEachPartWithItsOwnOutcome(t *testing.T) {
 	s := alongService(r, m, nil)
 	ctx := context.Background()
 	k := key("commercial", []access.Scope{"roads"}, roads.WebcamsFamily)
-	a, err := s.MotorwayAlong(ctx, k, "A1", features.AlongQuery{})
+	a, err := s.MotorwayAlong(ctx, k, "A1", features.AlongQuery{Needs: []string{roads.AlongWebcams}})
 	if err != nil || m.gotRoad != "A1" || a.Road != "A1" || a.Webcams == nil || a.Webcams.Outcome != roads.OutcomeOK || a.Webcams.Items[0].Junction.Name != "Moorfleet" ||
 		len(a.Meta.Families) != 1 || a.Meta.Families[0].Source.Family != roads.WebcamsFamily || a.Meta.Partial || len(a.Failed) != 0 {
 		t.Fatalf("ok: %+v %v", a, err)
@@ -91,5 +95,56 @@ func TestTheMotorwayAlongFailsWithItsReads(t *testing.T) {
 	}
 	if _, err := alongService(&roadFake{fake: &fake{provErr: boom}}, &motorwaysFake{}, nil).MotorwayAlong(ctx, k, "A1", features.AlongQuery{}); !errors.Is(err, boom) {
 		t.Errorf("credits: %v", err)
+	}
+}
+
+// nowRow is a publisher's report of family at the point.
+func nowRow(family, id, eventType string, lat, lon *float64) nowpkg.ReportRow {
+	return nowpkg.ReportRow{Origin: "road_event", Source: family, SourceID: "s", SourceKey: id, EventType: &eventType, Lat: lat, Lon: lon, LastSeen: now}
+}
+
+// The messages and the bridges are one read of every message source the
+// key may read: each part judged from it, a part the key may read none of
+// withheld, a failed or late read failing both, only rows credited.
+func TestTheMotorwayAlongReadsTheMessagesOnce(t *testing.T) {
+	lat, lon, iv := 54.3, 9.7, 300.0
+	checked := now.Add(-time.Minute)
+	row := func(family, id, eventType string, place, detail *string) roads.MessageRow {
+		return roads.MessageRow{ReportRow: nowRow(family, id, eventType, &lat, &lon), PlaceText: place, DetailText: detail}
+	}
+	place, closed := "A1 Hamburg", "gesperrt"
+	r, m := &roadFake{road: roads.Road{Ref: "A1"}}, &motorwaysFake{messages: roads.MessagesRead{
+		Rows:   []roads.MessageRow{row("traffic_sh", "1", "accident", &place, nil), row(roads.BridgeFamily, "2", "roadworks", nil, &closed)},
+		Checks: map[string]ampel.Confirmation{"traffic_sh": {At: &checked, IntervalS: &iv}}, Lands: []string{"01"},
+		Exits: []roads.Junction{{ID: "j", Name: "Rendsburg", Lat: 54.3, Lon: 9.7}},
+	}}
+	s := alongService(r, m, nil)
+	ctx := context.Background()
+	k := key("commercial", []access.Scope{"roads"}, append([]string{roads.WebcamsFamily}, roads.MessageFamilies...)...)
+	a, err := s.MotorwayAlong(ctx, k, "A1", features.AlongQuery{Needs: []string{roads.AlongMessages, roads.AlongBridges}})
+	if err != nil || m.messagesHit != 1 || len(m.gotMsgFams) != len(roads.MessageFamilies) || !m.gotMsgAt.Equal(now) || m.gotMsgRoad != "A1" || a.Webcams != nil {
+		t.Fatalf("read %+v %v hits %d fams %v", a, err, m.messagesHit, m.gotMsgFams)
+	}
+	if a.Messages.Outcome != roads.OutcomeOK || len(a.Messages.Items) != 1 || a.Messages.Items[0].Junction.Name != "Rendsburg" || a.Messages.Sight[0] != (roads.PoliceSight{Land: "01", Sight: ampel.SightFresh}) ||
+		a.Bridges.Outcome != roads.OutcomeOK || a.Bridges.Items[0].State != "closed" || len(a.Meta.Families) != 2 || a.Meta.Partial {
+		t.Errorf("parts %+v %+v %+v", a.Messages, a.Bridges, a.Meta.Families)
+	}
+	// only the bridges readable: the messages withheld, the read of the bridges' source alone
+	kb := key("commercial", []access.Scope{"roads"}, roads.BridgeFamily)
+	if a, err = s.MotorwayAlong(ctx, kb, "A1", features.AlongQuery{Needs: []string{roads.AlongMessages, roads.AlongBridges}}); err != nil ||
+		a.Messages.Outcome != roads.OutcomeWithheld || a.Messages.Items == nil || a.Messages.Sight == nil || !a.Meta.Partial ||
+		len(m.gotMsgFams) != 1 || m.gotMsgFams[0] != roads.BridgeFamily || a.Bridges.Outcome != roads.OutcomeOK {
+		t.Errorf("withheld %+v %v %v", a, err, m.gotMsgFams)
+	}
+	// a failed read fails both parts
+	m.messagesErr = errors.New("boom")
+	if a, err = s.MotorwayAlong(ctx, k, "A1", features.AlongQuery{Needs: []string{roads.AlongMessages, roads.AlongBridges}}); err != nil ||
+		a.Messages.Outcome != roads.OutcomeUnavailable || a.Bridges.Outcome != roads.OutcomeUnavailable || a.Bridges.Items == nil || len(a.Failed) != 2 || len(a.Meta.Families) != 0 {
+		t.Errorf("failed %+v %v", a, err)
+	}
+	// a read past the deadline
+	m.messagesErr, m.messagesWait = nil, true
+	if a, err = s.MotorwayAlong(ctx, k, "A1", features.AlongQuery{Needs: []string{roads.AlongBridges}}); err != nil || a.Bridges.Outcome != roads.OutcomeTimeout {
+		t.Errorf("late %+v %v", a, err)
 	}
 }

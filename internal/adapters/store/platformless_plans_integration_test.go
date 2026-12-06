@@ -227,6 +227,18 @@ union all select '{}'::text[], ` + platformlessFamilies + ` union all select arr
 	},
 	"api_now_reports": casesOf(`select v.t, f.f, ` + "1800, 5000, 3.0::float8" + ` from (values (now()), (now() - interval '1 day')) v(t),
   (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f`),
+	// the seeded road's line (its location-code points, as the register
+	// draws it) at the messages' time and a day before, of every family and
+	// none, and a road with no line
+	"api_motorway_messages": casesOf(`select v.t, f.f, null::text, 1800, 401, 3.0::float8, l.lons, l.lats, 2000.0::float8, true
+  from (values (now()), (now() - interval '1 day')) v(t), (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
+       (select array_agg(st_x(geom::geometry) order by lcd) lons, array_agg(st_y(geom::geometry) order by lcd) lats
+          from public.tmc_locations where cid = 58 and tabcd = 1 and road_number = 'A101' and geom is not null) l
+  union all select now(), ` + platformlessFamilies + `, null::text, 1800, 401, 3.0::float8, '{}'::float8[], '{}'::float8[], 2000.0::float8, false`),
+	// the seeded messages' point, and two points, one far off
+	"api_motorway_relay_munis": casesOf(`select p.lons, p.lats, 30000.0::float8
+  from (values (array[12.273215]::float8[], array[50.840925]::float8[]), (array[12.273215, -19.0]::float8[], array[50.840925, 75.0]::float8[])) p(lons, lats)`),
+	"api_feed_checks": casesOf(`select f.f from (values (array['traffic_sh', 'nms_events', 'traffic_bw']), ('{}'::text[])) f(f)`),
 	"api_now_stations": casesOf(`select f.f, v.t from (values (now()), (now() - interval '1 day')) v(t),
   (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f`),
 	"api_state_motorways": casesOf(`select f.f, v.t, l.l from (values ('{autobahn}'::text[]), ('{}'::text[])) f(f),
@@ -386,8 +398,12 @@ var platformlessDatabase = map[string]func(t *testing.T) string{
 	"api_now_jams_autobahn": platformlessCopy(nowJamsSeed...),
 	"api_now_jams_police":   platformlessCopy(nowJamsSeed...),
 	"api_now_reports":       platformlessCopy(nowReportsSeed...),
-	"api_now_junctions":     platformlessCopy(nowReportsSeed...),
-	"api_now_report_places": platformlessCopy(nowReportsSeed...),
+	// The messages of TestMotorwayMessagesReadTheCorridor.
+	"api_motorway_messages":    platformlessCopy(messagesSeed()...),
+	"api_motorway_relay_munis": platformlessCopy(messagesSeed()...),
+	"api_feed_checks":          platformlessCopy(messagesSeed()...),
+	"api_now_junctions":        platformlessCopy(nowReportsSeed...),
+	"api_now_report_places":    platformlessCopy(nowReportsSeed...),
 	// Reports inside the half hour and a city with its place page, as
 	// TestNowReadsThePunctualityOfEveryArea plants them.
 	"api_now_punctuality": platformlessCopy(freshDelays,

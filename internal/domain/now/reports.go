@@ -187,6 +187,12 @@ func nullsLast[T any](a, b *T, f func(x, y T) int) int {
 // roadworks, jam, restriction, warning, other), then the longer delay,
 // then the newer start, then the key.
 func compareEvents(a, b Event) int {
+	return CompareEvents(a, b)
+}
+
+// CompareEvents is the platform's ranking of road events (compareRoadNow):
+// the band, then the longer delay, then the newer start, then the key.
+func CompareEvents(a, b Event) int {
 	if a.Band != b.Band {
 		return a.Band - b.Band
 	}
@@ -372,7 +378,11 @@ func titlePartsOf(road *string, title string) TitleParts {
 }
 
 // eventTitle is the event's title, empty when it is only its record type.
-func eventTitle(e Event) string {
+func eventTitle(e Event) string { return EventTitle(e) }
+
+// EventTitle is the event's title as the platform's pages print it
+// (eventTitle), empty when it is only its record type or kind.
+func EventTitle(e Event) string {
 	w := jsTrim(e.What)
 	if (e.EventType != nil && w == *e.EventType) || w == e.Kind || camelType.MatchString(w) {
 		return ""

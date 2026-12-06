@@ -12,7 +12,7 @@ import (
 
 // AlongParts are the parts of what lies along a motorway the answer reads,
 // in their order.
-var AlongParts = []string{roads.AlongWebcams}
+var AlongParts = []string{roads.AlongMessages, roads.AlongBridges, roads.AlongWebcams}
 
 // AlongQuery is what is asked of a motorway: the parts (none: every part).
 type AlongQuery struct {
@@ -22,8 +22,10 @@ type AlongQuery struct {
 // AlongAnswer is what lies along a motorway: each part asked (nil when not
 // asked) with its own outcome, and the provenance of the parts listed.
 type AlongAnswer struct {
-	Road    string
-	Webcams *roads.Webcams
+	Road     string
+	Messages *roads.Messages
+	Bridges  *roads.Bridges
+	Webcams  *roads.Webcams
 	// Failed are the parts that did not answer (timeout or unavailable)
 	// with the error that stopped each, for the log.
 	Failed []AlongFailure
@@ -64,7 +66,61 @@ func (s *Service) MotorwayAlong(ctx context.Context, key access.Record, road str
 	}
 	now := s.now()
 	out := AlongAnswer{Road: r.Ref}
+	// The messages and the bridges are one read of every message source
+	// the key may read, as the page reads them together.
+	var readable []string
+	for _, f := range roads.MessageFamilies {
+		if gate.Permits(f) {
+			readable = append(readable, f)
+		}
+	}
+	messagesRead := sync.OnceValues(func() (roads.MessagesRead, error) {
+		rctx, cancel := context.WithTimeout(ctx, s.set.AlongPartDeadline)
+		defer cancel()
+		return s.repos.Motorways.MotorwayMessages(rctx, r.Ref, readable, now)
+	})
+	var (
+		messages roads.Messages
+		bridges  roads.Bridges
+		judged   sync.Once
+	)
+	// The read runs once, within one part deadline from the first part's
+	// start, so a part waits for it no longer than its own deadline.
+	messagesOf := func() error {
+		read, err := messagesRead()
+		if err != nil {
+			return err
+		}
+		judged.Do(func() { messages, bridges = roads.MessagesAlong(read, r.Ref, now) })
+		return nil
+	}
 	parts := map[string]alongPart{
+		roads.AlongMessages: {
+			families: slices.DeleteFunc(slices.Clone(roads.MessageFamilies), func(f string) bool { return f == roads.BridgeFamily }),
+			read: func(context.Context) (string, []string, error) {
+				if err := messagesOf(); err != nil {
+					return "", nil, err
+				}
+				m := messages
+				out.Messages = &m
+				return m.Outcome, m.Credits, nil
+			},
+			failed: func(o string) {
+				out.Messages = &roads.Messages{Outcome: o, Items: []roads.AlongMessage{}, Detours: []roads.Detour{}, Sight: []roads.PoliceSight{}, Credits: []string{}}
+			},
+		},
+		roads.AlongBridges: {
+			families: []string{roads.BridgeFamily},
+			read: func(context.Context) (string, []string, error) {
+				if err := messagesOf(); err != nil {
+					return "", nil, err
+				}
+				b := bridges
+				out.Bridges = &b
+				return b.Outcome, b.Credits, nil
+			},
+			failed: func(o string) { out.Bridges = &roads.Bridges{Outcome: o, Items: []roads.Bridge{}, Credits: []string{}} },
+		},
 		roads.AlongWebcams: {
 			families: []string{roads.WebcamsFamily},
 			read: func(ctx context.Context) (string, []string, error) {

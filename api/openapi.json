@@ -258,6 +258,424 @@
         ],
         "type": "object"
       },
+      "AlongBridge": {
+        "additionalProperties": false,
+        "properties": {
+          "junction": {
+            "additionalProperties": false,
+            "description": "The junction nearest it within 15 km; null when none is.",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "junction",
+                  "interchange",
+                  "triangle"
+                ],
+                "type": "string"
+              },
+              "lat": {
+                "format": "double",
+                "type": "number"
+              },
+              "lon": {
+                "format": "double",
+                "type": "number"
+              },
+              "name": {
+                "type": "string"
+              },
+              "number": {
+                "description": "The junction number as signed.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "state": {
+                "description": "The Land it lies in (two-digit key).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "number",
+              "name",
+              "kind",
+              "state",
+              "lat",
+              "lon"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "location": {
+            "additionalProperties": false,
+            "description": "Its point; null when the publisher sends none.",
+            "properties": {
+              "lat": {
+                "description": "Latitude in decimal degrees.",
+                "format": "double",
+                "maximum": 90,
+                "minimum": -90,
+                "type": "number"
+              },
+              "lon": {
+                "description": "Longitude in decimal degrees.",
+                "format": "double",
+                "maximum": 180,
+                "minimum": -180,
+                "type": "number"
+              }
+            },
+            "required": [
+              "lat",
+              "lon"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "The bridge, in the publisher's words.",
+            "type": "string"
+          },
+          "sourceFamily": {
+            "type": "string"
+          },
+          "state": {
+            "description": "closed: its words close it and lift no closure; restricted: a wind warning, a speed, weight or vehicle limit.",
+            "enum": [
+              "closed",
+              "restricted"
+            ],
+            "type": "string"
+          },
+          "text": {
+            "description": "The publisher's state text, its internal references taken out.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sourceFamily",
+          "name",
+          "state",
+          "text",
+          "location",
+          "junction"
+        ],
+        "type": "object"
+      },
+      "AlongDetour": {
+        "additionalProperties": false,
+        "properties": {
+          "junction": {
+            "additionalProperties": false,
+            "description": "The junction nearest it within 15 km; null when none is.",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "junction",
+                  "interchange",
+                  "triangle"
+                ],
+                "type": "string"
+              },
+              "lat": {
+                "format": "double",
+                "type": "number"
+              },
+              "lon": {
+                "format": "double",
+                "type": "number"
+              },
+              "name": {
+                "type": "string"
+              },
+              "number": {
+                "description": "The junction number as signed.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "state": {
+                "description": "The Land it lies in (two-digit key).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "number",
+              "name",
+              "kind",
+              "state",
+              "lat",
+              "lon"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "location": {
+            "additionalProperties": false,
+            "description": "Its point; null when the publisher sends none.",
+            "properties": {
+              "lat": {
+                "description": "Latitude in decimal degrees.",
+                "format": "double",
+                "maximum": 90,
+                "minimum": -90,
+                "type": "number"
+              },
+              "lon": {
+                "description": "Longitude in decimal degrees.",
+                "format": "double",
+                "maximum": 180,
+                "minimum": -180,
+                "type": "number"
+              }
+            },
+            "required": [
+              "lat",
+              "lon"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "place": {
+            "description": "Where, in the publisher's words; null when none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceFamily": {
+            "type": "string"
+          },
+          "title": {
+            "description": "Its title in the publisher's words; null when it has only its record type.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "vehiclesOnly": {
+            "description": "Whether it is signed for some vehicles only.",
+            "type": "boolean"
+          },
+          "via": {
+            "description": "The roads the detour runs over, in the publisher's words; null when it names none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "sourceFamily",
+          "title",
+          "place",
+          "via",
+          "vehiclesOnly",
+          "location",
+          "junction"
+        ],
+        "type": "object"
+      },
+      "AlongMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "authorFamily": {
+            "description": "Who wrote it: the police office a relayed message names, else sourceFamily.",
+            "type": "string"
+          },
+          "bothDirections": {
+            "description": "Whether the messages folded into it tell both directions: two directions stated, or one text told once a direction with the ends of its stretch swapped.",
+            "type": "boolean"
+          },
+          "copies": {
+            "description": "How many messages of one site it folds (works, closures and restrictions in the same words within 3 km, 250 m off a road), 1 for one.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "creditedFamilies": {
+            "description": "The families credited on it: every folded message's family, the families that carry it, the police office a relay names, and the location register for a message placed by its location codes.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "delaySeconds": {
+            "description": "The delay the publisher states, in seconds; null when none.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "detail": {
+            "description": "The publisher's description as published, white space single; null when none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "junction": {
+            "additionalProperties": false,
+            "description": "The junction nearest it within 15 km, as the platform's motorway page places it; null when none is.",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "junction",
+                  "interchange",
+                  "triangle"
+                ],
+                "type": "string"
+              },
+              "lat": {
+                "format": "double",
+                "type": "number"
+              },
+              "lon": {
+                "format": "double",
+                "type": "number"
+              },
+              "name": {
+                "type": "string"
+              },
+              "number": {
+                "description": "The junction number as signed.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "state": {
+                "description": "The Land it lies in (two-digit key).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "number",
+              "name",
+              "kind",
+              "state",
+              "lat",
+              "lon"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "The situation kind: closure, accident, jam, roadworks, restriction, warning, other. Open enumeration.",
+            "type": "string"
+          },
+          "location": {
+            "additionalProperties": false,
+            "description": "Its point; null when the publisher sends none.",
+            "properties": {
+              "lat": {
+                "description": "Latitude in decimal degrees.",
+                "format": "double",
+                "maximum": 90,
+                "minimum": -90,
+                "type": "number"
+              },
+              "lon": {
+                "description": "Longitude in decimal degrees.",
+                "format": "double",
+                "maximum": 180,
+                "minimum": -180,
+                "type": "number"
+              }
+            },
+            "required": [
+              "lat",
+              "lon"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "place": {
+            "description": "Where, in the publisher's words, its internal references taken out; null when none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "since": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceFamily": {
+            "description": "The family of the message shown.",
+            "type": "string"
+          },
+          "title": {
+            "description": "Its title in the publisher's words; null when it has only its record type.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "until": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "sourceFamily",
+          "authorFamily",
+          "creditedFamilies",
+          "title",
+          "place",
+          "detail",
+          "delaySeconds",
+          "since",
+          "until",
+          "bothDirections",
+          "copies",
+          "location",
+          "junction"
+        ],
+        "type": "object"
+      },
       "AlongPlace": {
         "additionalProperties": false,
         "properties": {
@@ -423,6 +841,29 @@
           "data",
           "meta",
           "links"
+        ],
+        "type": "object"
+      },
+      "AlongPoliceSight": {
+        "additionalProperties": false,
+        "properties": {
+          "land": {
+            "description": "The Land's two-digit official key.",
+            "type": "string"
+          },
+          "sight": {
+            "description": "fresh: the Land's own police source or the national relay was checked within three of its cadences (a source answered only while current caps it); stale: checked, not within; missing: never checked.",
+            "enum": [
+              "fresh",
+              "stale",
+              "missing"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "land",
+          "sight"
         ],
         "type": "object"
       },
@@ -6055,6 +6496,97 @@
       "MotorwayAlongData": {
         "additionalProperties": false,
         "properties": {
+          "bridges": {
+            "additionalProperties": false,
+            "description": "The bridges part; null when not asked.",
+            "properties": {
+              "items": {
+                "description": "The bridges in force with a state (a record with no state is never here), in the ranking's order.",
+                "items": {
+                  "$ref": "#/components/schemas/AlongBridge"
+                },
+                "type": "array"
+              },
+              "outcome": {
+                "description": "ok: bridges listed; empty: no bridge with a state within 2 km of the line; unavailable: the read failed; timeout: the read did not finish within the part deadline; withheld: the key may not read the bridge states.",
+                "enum": [
+                  "ok",
+                  "empty",
+                  "unavailable",
+                  "timeout",
+                  "withheld"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "outcome",
+              "items"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "messages": {
+            "additionalProperties": false,
+            "description": "The messages part; null when not asked.",
+            "properties": {
+              "detours": {
+                "description": "The signed detours of the motorway, or whose roads run over it, in the ranking's order.",
+                "items": {
+                  "$ref": "#/components/schemas/AlongDetour"
+                },
+                "type": "array"
+              },
+              "items": {
+                "description": "The motorway's messages (filed under its number, or their words start with it) in force, of sources checked within three of their cadences, within 2 km of its line: each relayed copy folded into the row that lists it, one site's messages folded, in the road's order (by their junction, none last).",
+                "items": {
+                  "$ref": "#/components/schemas/AlongMessage"
+                },
+                "type": "array"
+              },
+              "outcome": {
+                "description": "ok: messages or detours listed; empty: none of the motorway's within 2 km of its line; unavailable: the read failed; timeout: the read did not finish within the part deadline; withheld: the key may read none of the message sources.",
+                "enum": [
+                  "ok",
+                  "empty",
+                  "unavailable",
+                  "timeout",
+                  "withheld"
+                ],
+                "type": "string"
+              },
+              "policeSight": {
+                "description": "The police sight of each Land the motorway runs through, in the road's order; empty when its junctions name none or the part did not answer.",
+                "items": {
+                  "$ref": "#/components/schemas/AlongPoliceSight"
+                },
+                "type": "array"
+              },
+              "toldByLand": {
+                "description": "Relayed messages left to the Land's own source answering where they lie: not listed, not counted.",
+                "format": "int64",
+                "type": "integer"
+              },
+              "truncated": {
+                "description": "Whether the corridor held more than the 400 rows read.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "outcome",
+              "items",
+              "detours",
+              "policeSight",
+              "toldByLand",
+              "truncated"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "road": {
             "description": "The motorway without spaces.",
             "type": "string"
@@ -6109,6 +6641,8 @@
         },
         "required": [
           "road",
+          "messages",
+          "bridges",
           "webcams"
         ],
         "type": "object"
@@ -28141,7 +28675,7 @@
     },
     "/v1/motorways/{road}/along": {
       "get": {
-        "description": "What the platform's motorway page shows along one motorway, card by card, each part asked in needs with its own outcome: webcams (Hamburg's traffic-view cameras within 1 km of the motorway's line, while the camera list is current). The parts run side by side, each within its own deadline: one that fails or does not finish answers unavailable or timeout and the others still answer; one whose sources the key may not read answers withheld, named in meta.warnings. Credited are the sources of the parts that list rows. Needs the scope roads.",
+        "description": "What the platform's motorway page shows along one motorway, card by card, each part asked in needs with its own outcome: messages (the police and Land messages of the motorway within 2 km of its line, folded as the page folds them, with the signed detours they name and each Land's police sight), bridges (Schleswig-Holstein's bridge states along it, one read with the messages), webcams (Hamburg's traffic-view cameras within 1 km of the motorway's line, while the camera list is current). The parts run side by side, each within its own deadline: one that fails or does not finish answers unavailable or timeout and the others still answer; one whose sources the key may not read answers withheld, named in meta.warnings. Credited are the sources of the parts that list rows. Needs the scope roads.",
         "operationId": "listMotorwayAlong",
         "parameters": [
           {
@@ -28168,6 +28702,8 @@
               "description": "The parts to answer, comma-separated. Default: every part.",
               "items": {
                 "enum": [
+                  "messages",
+                  "bridges",
                   "webcams"
                 ],
                 "type": "string"
@@ -28199,6 +28735,8 @@
                     "value": {
                       "data": {
                         "road": "A101",
+                        "messages": null,
+                        "bridges": null,
                         "webcams": {
                           "outcome": "ok",
                           "lastChecked": "2026-03-29T23:59:00Z",
@@ -28270,6 +28808,182 @@
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/roads_alpha",
                             "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                          }
+                        ],
+                        "notes": {
+                          "condition": [],
+                          "purpose": []
+                        },
+                        "notesByFamily": {},
+                        "warnings": []
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/motorways/A101/along"
+                      }
+                    }
+                  },
+                  "messages": {
+                    "summary": "What lies along a motorway: the police and Land messages of the motorway within 2 km of its line and the bridge states along it, each at its junction",
+                    "value": {
+                      "data": {
+                        "road": "A101",
+                        "messages": {
+                          "outcome": "ok",
+                          "items": [
+                            {
+                              "kind": "accident",
+                              "sourceFamily": "traffic_sh",
+                              "authorFamily": "traffic_sh",
+                              "creditedFamilies": [
+                                "traffic_sh"
+                              ],
+                              "title": null,
+                              "place": null,
+                              "detail": "Unfall, rechter Fahrstreifen blockiert",
+                              "delaySeconds": null,
+                              "since": "2026-03-29T23:00:00Z",
+                              "until": null,
+                              "bothDirections": false,
+                              "copies": 1,
+                              "location": {
+                                "lat": 50.840925,
+                                "lon": 12.273215
+                              },
+                              "junction": {
+                                "id": "58:1:1001",
+                                "number": "1",
+                                "name": "Sausneskamp",
+                                "kind": "junction",
+                                "state": null,
+                                "lat": 50.840925,
+                                "lon": 12.273215
+                              }
+                            },
+                            {
+                              "kind": "warning",
+                              "sourceFamily": "traffic_sh",
+                              "authorFamily": "traffic_sh",
+                              "creditedFamilies": [
+                                "traffic_sh"
+                              ],
+                              "title": null,
+                              "place": "A101 Richtung Süd",
+                              "detail": "Gegenstände auf der Fahrbahn",
+                              "delaySeconds": null,
+                              "since": "2026-03-29T23:00:00Z",
+                              "until": null,
+                              "bothDirections": false,
+                              "copies": 1,
+                              "location": {
+                                "lat": 50.840925,
+                                "lon": 12.273215
+                              },
+                              "junction": {
+                                "id": "58:1:1001",
+                                "number": "1",
+                                "name": "Sausneskamp",
+                                "kind": "junction",
+                                "state": null,
+                                "lat": 50.840925,
+                                "lon": 12.273215
+                              }
+                            }
+                          ],
+                          "detours": [],
+                          "policeSight": [
+                            {
+                              "land": "07",
+                              "sight": "fresh"
+                            },
+                            {
+                              "land": "10",
+                              "sight": "fresh"
+                            },
+                            {
+                              "land": "06",
+                              "sight": "fresh"
+                            },
+                            {
+                              "land": "08",
+                              "sight": "missing"
+                            }
+                          ],
+                          "toldByLand": 0,
+                          "truncated": false
+                        },
+                        "bridges": {
+                          "outcome": "ok",
+                          "items": [
+                            {
+                              "sourceFamily": "bridges_sh",
+                              "name": "Autobahnbrücke Nord",
+                              "state": "closed",
+                              "text": "Sperrung für Fahrzeuge über 7,5 t",
+                              "location": {
+                                "lat": 50.840925,
+                                "lon": 12.273215
+                              },
+                              "junction": {
+                                "id": "58:1:1001",
+                                "number": "1",
+                                "name": "Sausneskamp",
+                                "kind": "junction",
+                                "state": null,
+                                "lat": 50.840925,
+                                "lon": 12.273215
+                              }
+                            }
+                          ]
+                        },
+                        "webcams": null
+                      },
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "en",
+                        "asOf": "2026-03-29T23:59:00Z",
+                        "freshness": [
+                          {
+                            "family": "bridges_sh",
+                            "dataAsOf": "2026-03-29T23:59:00Z",
+                            "ageS": 60,
+                            "staleAfterS": 900,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                          },
+                          {
+                            "family": "traffic_sh",
+                            "dataAsOf": "2026-03-29T23:59:00Z",
+                            "ageS": 60,
+                            "staleAfterS": 900,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "bridges_sh",
+                            "domain": "roads",
+                            "publisher": "bridges_sh",
+                            "text": "Synthetic data under the key bridges_sh, licence dl-de/by-2-0.",
+                            "licence": "dl-de/by-2-0",
+                            "licenceUrl": "https://licences.example/dl-de-by-2-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://bridges-sh.example/terms",
+                            "sourceUrl": "https://bridges-sh.example/terms"
+                          },
+                          {
+                            "family": "traffic_sh",
+                            "domain": "roads",
+                            "publisher": "traffic_sh",
+                            "text": "Synthetic data under the key traffic_sh, licence dl-de/by-2-0.",
+                            "licence": "dl-de/by-2-0",
+                            "licenceUrl": "https://licences.example/dl-de-by-2-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://traffic-sh.example/terms",
+                            "sourceUrl": "https://traffic-sh.example/terms"
                           }
                         ],
                         "notes": {

@@ -46,6 +46,11 @@ type Motorways interface {
 	// MotorwayWebcams returns the traffic-view cameras along the road, the
 	// camera ledger's newest check and the road's junctions.
 	MotorwayWebcams(ctx context.Context, road string) (roads.WebcamsRead, error)
+	// MotorwayMessages returns the events of the message sources families
+	// along the road in force at now, the municipalities the relay rule
+	// asks for, the police sources' newest checks, the road's Länder in its
+	// order and its junctions.
+	MotorwayMessages(ctx context.Context, road string, families []string, now time.Time) (roads.MessagesRead, error)
 }
 
 // TimelineAnswer is today on a motorway, hour by hour, with its provenance.

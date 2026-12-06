@@ -44,6 +44,23 @@ type motorwaysFake struct {
 	webcams      roads.WebcamsRead
 	webcamsErr   error
 	webcamsWait  bool
+	messages     roads.MessagesRead
+	messagesErr  error
+	messagesWait bool
+	messagesHit  int
+	gotMsgFams   []string
+	gotMsgRoad   string
+	gotMsgAt     time.Time
+}
+
+func (m *motorwaysFake) MotorwayMessages(ctx context.Context, road string, families []string, at time.Time) (roads.MessagesRead, error) {
+	m.gotMsgRoad, m.gotMsgFams, m.gotMsgAt = road, families, at
+	m.messagesHit++
+	if m.messagesWait {
+		<-ctx.Done()
+		return roads.MessagesRead{}, ctx.Err()
+	}
+	return m.messages, m.messagesErr
 }
 
 func (m *motorwaysFake) MotorwayWebcams(ctx context.Context, road string) (roads.WebcamsRead, error) {

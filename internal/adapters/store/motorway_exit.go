@@ -95,7 +95,7 @@ func readExitLive(ctx context.Context, tx pgx.Tx, road string, now time.Time, fr
 
 // readExitHeld reads the page's closures and works and its warnings the
 // summary worker wrote beside the road's row at its sweep, as the
-// platform's page takes them instead of asking again (#1169's held rows).
+// platform's page takes them instead of asking again (the summary worker's held rows).
 func readExitHeld(ctx context.Context, tx pgx.Tx, road string, out *roads.ExitRead) error {
 	rows, _ := run(ctx, tx, motorwayExitHeldListing, road)
 	var lerr, werr error

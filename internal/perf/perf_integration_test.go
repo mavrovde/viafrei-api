@@ -385,7 +385,7 @@ func open(t *testing.T) *rig {
 	list("state-timeline", "select distinct region_code from contract.admin_region where region_level = 'state' order by 1 limit 40",
 		"/v1/states/", "/timeline")
 	// The motorway page's reads beside its conditions, for each motorway.
-	for key, suffix := range map[string]string{"timeline": "/timeline", "motorway-weather": "/weather", "road-weather": "/road-weather", "crossings": "/crossings", "plans": "/plans", "motorway-places": "/places", "motorway-speed": "/speed-cameras", "car-parks": "/car-parks", "motorway-charging": "/charging"} {
+	for key, suffix := range map[string]string{"timeline": "/timeline", "motorway-weather": "/weather", "road-weather": "/road-weather", "crossings": "/crossings", "plans": "/plans", "motorway-places": "/places", "motorway-speed": "/speed-cameras", "car-parks": "/car-parks", "motorway-charging": "/charging", "along": "/along"} {
 		list(key, "select replace(road_ref, ' ', '') from contract.road where road_ref like 'A%' order by 1 limit 40", "/v1/motorways/", suffix)
 	}
 	// Around a German place: a keyed Gemeinde the boundary holds (any, with
@@ -699,6 +699,8 @@ func (r *rig) targetsOf(op string) []string {
 		return r.targets["crossings"]
 	case "listMotorwayPlans":
 		return r.targets["plans"]
+	case "listMotorwayAlong":
+		return r.targets["along"]
 	case "listMotorwayPlaces":
 		return r.targets["motorway-places"]
 	case "getStateFacts":

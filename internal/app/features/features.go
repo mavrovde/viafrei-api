@@ -178,6 +178,9 @@ type Settings struct {
 	Language string
 	// PartDeadline bounds each part of a composed answer.
 	PartDeadline time.Duration
+	// AlongPartDeadline bounds each part of what lies along a motorway;
+	// the parts run side by side.
+	AlongPartDeadline time.Duration
 	// EndedRetention is how long an ended road situation still answers.
 	EndedRetention time.Duration
 	// MotorwaySummaryFresh is how old the motorway summary may be and still

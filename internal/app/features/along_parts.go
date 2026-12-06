@@ -1,0 +1,128 @@
+package features
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"sync"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+)
+
+// AlongParts are the parts of what lies along a motorway the answer reads,
+// in their order.
+var AlongParts = []string{roads.AlongWebcams}
+
+// AlongQuery is what is asked of a motorway: the parts (none: every part).
+type AlongQuery struct {
+	Needs []string
+}
+
+// AlongAnswer is what lies along a motorway: each part asked (nil when not
+// asked) with its own outcome, and the provenance of the parts listed.
+type AlongAnswer struct {
+	Road    string
+	Webcams *roads.Webcams
+	// Failed are the parts that did not answer (timeout or unavailable)
+	// with the error that stopped each, for the log.
+	Failed []AlongFailure
+	Meta   Answer[struct{}]
+}
+
+// AlongFailure is a part that did not answer and why.
+type AlongFailure struct {
+	Part string
+	Err  error
+}
+
+// alongPart is one part to run: the families it reads and its read.
+type alongPart struct {
+	families []string
+	read     func(ctx context.Context) (outcome string, credited []string, err error)
+	// failed sets the part to its outcome when it does not answer, and
+	// withheld when the key may read none of its families.
+	failed func(outcome string)
+}
+
+// MotorwayAlong answers "what lies along this motorway" for key, as the
+// platform's motorway page shows it card by card. Each part asked runs side
+// by side within its own sub-deadline (compose.along_part_deadline) and
+// answers its own outcome: ok, empty, unavailable (its read failed, or its
+// source is not current), timeout, or withheld when the key may read none
+// of its sources (named in meta.warnings as partial). Credited are the
+// sources of the parts that list rows. A road the register does not hold is
+// roads.ErrUnknownRoad.
+func (s *Service) MotorwayAlong(ctx context.Context, key access.Record, road string, q AlongQuery) (AlongAnswer, error) {
+	r, err := s.repos.Roads.Road(ctx, road)
+	if err != nil {
+		return AlongAnswer{}, err
+	}
+	_, gate, err := s.gate(ctx, key)
+	if err != nil {
+		return AlongAnswer{}, err
+	}
+	now := s.now()
+	out := AlongAnswer{Road: r.Ref}
+	parts := map[string]alongPart{
+		roads.AlongWebcams: {
+			families: []string{roads.WebcamsFamily},
+			read: func(ctx context.Context) (string, []string, error) {
+				read, err := s.repos.Motorways.MotorwayWebcams(ctx, r.Ref)
+				if err != nil {
+					return "", nil, err
+				}
+				w := roads.WebcamsOf(read, now)
+				out.Webcams = &w
+				return w.Outcome, []string{roads.WebcamsFamily}, nil
+			},
+			failed: func(o string) { out.Webcams = &roads.Webcams{Outcome: o, Items: []roads.Webcam{}} },
+		},
+	}
+	var (
+		mu       sync.Mutex
+		wg       sync.WaitGroup
+		credited []string
+		partial  bool
+	)
+	for _, name := range AlongParts {
+		if len(q.Needs) > 0 && !slices.Contains(q.Needs, name) {
+			continue
+		}
+		p := parts[name]
+		if !slices.ContainsFunc(p.families, gate.Permits) {
+			p.failed(roads.OutcomeWithheld)
+			partial = true
+			continue
+		}
+		wg.Go(func() {
+			pctx, cancel := context.WithTimeout(ctx, s.set.AlongPartDeadline)
+			defer cancel()
+			outcome, fams, err := p.read(pctx)
+			mu.Lock()
+			defer mu.Unlock()
+			if err != nil {
+				out.Failed = append(out.Failed, AlongFailure{Part: name, Err: err})
+			}
+			switch {
+			case err != nil && (errors.Is(err, context.DeadlineExceeded) || s.set.IsTimeout != nil && s.set.IsTimeout(err)):
+				p.failed(roads.OutcomeTimeout)
+			case err != nil:
+				p.failed(roads.OutcomeUnavailable)
+			case outcome == roads.OutcomeOK:
+				credited = append(credited, fams...)
+			}
+		})
+	}
+	wg.Wait()
+	if err := ctx.Err(); err != nil {
+		return AlongAnswer{}, err
+	}
+	slices.Sort(credited)
+	attributed, err := s.attributed(ctx, slices.Compact(credited))
+	if err != nil {
+		return AlongAnswer{}, err
+	}
+	out.Meta = Answer[struct{}]{Families: attributed, Partial: partial, At: now}
+	return out, nil
+}

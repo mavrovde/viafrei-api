@@ -43,6 +43,9 @@ type Motorways interface {
 	// current sources among families at now, the sources not current, and,
 	// with place, the road's register.
 	MotorwayPlans(ctx context.Context, road string, families []string, now time.Time, place bool) (roads.MotorwayPlansRead, error)
+	// MotorwayWebcams returns the traffic-view cameras along the road, the
+	// camera ledger's newest check and the road's junctions.
+	MotorwayWebcams(ctx context.Context, road string) (roads.WebcamsRead, error)
 }
 
 // TimelineAnswer is today on a motorway, hour by hour, with its provenance.

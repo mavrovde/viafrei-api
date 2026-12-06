@@ -368,6 +368,11 @@ func crossField(c *Config) Errors {
 	if parts := len(features.Parts); c.Compose.PartDeadline*time.Duration(parts) > c.Deadline.Request-c.Deadline.Reserve {
 		out = append(out, fmt.Sprintf("compose.part_deadline: %s × %d parts is longer than deadline.request minus deadline.reserve", c.Compose.PartDeadline, parts))
 	}
+	// The parts along a motorway run side by side, each within its
+	// sub-deadline, inside the request's budget.
+	if c.Compose.AlongPartDeadline >= c.Deadline.Request-c.Deadline.Reserve {
+		out = append(out, fmt.Sprintf("compose.along_part_deadline: %s is not shorter than deadline.request minus deadline.reserve", c.Compose.AlongPartDeadline))
+	}
 	out = append(out, crossFieldAuth(c)...)
 	out = append(out, crossFieldCache(c)...)
 	out = append(out, crossFieldBudget(c)...)

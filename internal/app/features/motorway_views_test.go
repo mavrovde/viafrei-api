@@ -41,6 +41,18 @@ type motorwaysFake struct {
 	crossingsHit int
 	plans        roads.MotorwayPlansRead
 	gotPlace     bool
+	webcams      roads.WebcamsRead
+	webcamsErr   error
+	webcamsWait  bool
+}
+
+func (m *motorwaysFake) MotorwayWebcams(ctx context.Context, road string) (roads.WebcamsRead, error) {
+	m.gotRoad = road
+	if m.webcamsWait {
+		<-ctx.Done()
+		return roads.WebcamsRead{}, ctx.Err()
+	}
+	return m.webcams, m.webcamsErr
 }
 
 func (m *motorwaysFake) MotorwayRoadWeather(_ context.Context, road string, fams []string, at, from, until, oldest time.Time) (roads.RoadWeatherRead, error) {

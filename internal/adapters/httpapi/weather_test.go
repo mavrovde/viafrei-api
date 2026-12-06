@@ -311,6 +311,11 @@ func (f *fakeFeatures) MotorwayCrossings(_ context.Context, _ access.Record, roa
 	return f.mwCrossings, f.err
 }
 
+func (f *fakeFeatures) MotorwayAlong(_ context.Context, _ access.Record, road string, q features.AlongQuery) (features.AlongAnswer, error) {
+	f.gotMotorway, f.gotNeeds = road, q
+	return f.mwAlong, f.err
+}
+
 func (f *fakeFeatures) MotorwayPlans(_ context.Context, _ access.Record, road string) (features.PlansAnswer, error) {
 	f.gotMotorway = road
 	return f.mwPlans, f.err

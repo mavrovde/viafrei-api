@@ -146,6 +146,7 @@ func ExamplePlants(out io.Writer, profile string, seed uint64, contractVersion s
 	}
 	g.plantNow(at)
 	g.plantPlans(at)
+	g.plantWebcams(at)
 	g.w.end()
 	g.w.write(roadWeatherRows(at))
 	g.w.write(crossingRows)
@@ -346,6 +347,34 @@ func (g *gen) plantPlans(at time.Time) {
 	}
 	g.w.end()
 	g.w.write(planRows(at))
+}
+
+// WebcamsSource is the camera list of Hamburg's traffic-view cameras,
+// under its real key: a list of locations, never an image.
+const WebcamsSource = "hh_verkehrskameras"
+
+// webcamRows are two open cameras along RoadWeatherRoad, one 300 m north
+// of its first location-code point and one 600 m south of its second, and
+// a closed one at the first, so the examples' webcams part lists two; and
+// the camera list's hourly cadence in the feed catalogue.
+var webcamRows = "-- Cameras along " + RoadWeatherRoad + " (fixtures.webcamRows).\n" +
+	"with p as (select lcd, st_x(geom::geometry) lon, st_y(geom::geometry) lat, row_number() over (order by lcd) n\n" +
+	"             from public.tmc_locations where cid = 58 and tabcd = 1 and road_number = " + str(RoadWeatherRoad) + " order by lcd limit 2)\n" +
+	"insert into public.hh_cameras (camera_id, location_label, note, geom, first_seen_at, last_seen_at, source_feed, source_publisher, closed_at)\n" +
+	"select v.id, v.label, null, st_setsrid(st_makepoint(p.lon, p.lat + v.dlat), 4326), '2026-03-01T00:00:00Z', '2026-03-29T00:00:00Z', " + str(WebcamsSource) + ", 'Test', v.closed\n" +
+	"  from p join (values (1, 'ex-cam1', 'Autobahn Nord', 0.0027, null::timestamptz), (2, 'ex-cam2', 'Autobahn Süd', -0.0054, null::timestamptz),\n" +
+	"                      (1, 'ex-cam0', 'Autobahn alt', 0.0, '2026-03-01T00:00:00Z'::timestamptz)) v(n, id, label, dlat, closed) on v.n = p.n;\n" +
+	"insert into public.feed_catalog (feed_key, provider, display_name, licence_id, cadence_s)\n" +
+	"select " + str(WebcamsSource) + ", 'Test', 'Verkehrskameras', (select licence_id from public.feed_catalog limit 1), 3600\n" +
+	"    on conflict (feed_key) do update set cadence_s = 3600, closed_at = null;\n"
+
+// plantWebcams checks WebcamsSource, which the register holds, a minute
+// before at on an hourly cadence, and writes webcamRows.
+func (g *gen) plantWebcams(at time.Time) {
+	g.w.begin("source_freshness", "source_ref", "data_as_of", "confirmed_at", "confirm_interval_s")
+	g.w.row(str(WebcamsSource), ts(at.Add(-time.Minute)), ts(at.Add(-time.Minute)), num(3600))
+	g.w.end()
+	g.w.write(webcamRows)
 }
 
 // PlanPlants writes, beside a generated set, the motorway operator's

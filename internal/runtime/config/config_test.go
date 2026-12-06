@@ -213,13 +213,18 @@ func TestCrossFieldRules(t *testing.T) {
 		"health.ready_timeout:",
 		"db.statement_timeout_floor:",
 		"compose.part_deadline: 800ms × 2 parts is longer than deadline.request minus deadline.reserve",
+		"compose.along_part_deadline: 1.5s is not shorter than deadline.request minus deadline.reserve",
 	)
 	// One part fits the budget, every part together does not.
-	_, err = config.Load(config.Options{Environ: []string{"VFAPI_DEADLINE_REQUEST=1s", "VFAPI_COMPOSE_PART_DEADLINE=500ms"}})
+	_, err = config.Load(config.Options{Environ: []string{"VFAPI_DEADLINE_REQUEST=1s", "VFAPI_COMPOSE_PART_DEADLINE=500ms", "VFAPI_COMPOSE_ALONG_PART_DEADLINE=900ms"}})
 	assertRefused(t, err, "compose.part_deadline: 500ms × 2 parts is longer than deadline.request minus deadline.reserve")
-	if _, err := config.Load(config.Options{Environ: []string{"VFAPI_DEADLINE_REQUEST=1s", "VFAPI_COMPOSE_PART_DEADLINE=450ms"}}); err != nil {
+	if _, err := config.Load(config.Options{Environ: []string{"VFAPI_DEADLINE_REQUEST=1s", "VFAPI_COMPOSE_PART_DEADLINE=450ms", "VFAPI_COMPOSE_ALONG_PART_DEADLINE=900ms"}}); err != nil {
 		t.Errorf("every part fits the budget: %v", err)
 	}
+	// The parts along a motorway run side by side: each must end inside the
+	// request's budget.
+	_, err = config.Load(config.Options{Environ: []string{"VFAPI_DEADLINE_REQUEST=1s", "VFAPI_COMPOSE_PART_DEADLINE=450ms", "VFAPI_COMPOSE_ALONG_PART_DEADLINE=950ms"}})
+	assertRefused(t, err, "compose.along_part_deadline: 950ms is not shorter than deadline.request minus deadline.reserve")
 	// One stored body must fit the result cache; a cache of 0 bytes stores
 	// nothing, so any entry size is allowed with it.
 	_, err = config.Load(config.Options{Environ: []string{"VFAPI_CACHE_MAX_BYTES=1048576", "VFAPI_CACHE_MAX_ENTRY_BYTES=2097152"}})

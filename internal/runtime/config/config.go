@@ -254,10 +254,11 @@ type Refresh struct {
 
 // Compose holds the settings of composed answers.
 type Compose struct {
-	PartDeadline time.Duration `koanf:"part_deadline" default:"800ms" validate:"min=100ms,max=2s" desc:"Sub-deadline of each part of a composed answer (FR-BRIEF-003); a part that does not finish in it is reported timeout. The parts run one after the other, so this times the number of parts must not exceed deadline.request minus deadline.reserve."`
-	PerPartLimit int           `koanf:"per_part_limit" default:"5" validate:"min=1,max=20" desc:"Items per part of a composed answer when the request names no per_part_limit."`
-	NowCadence   time.Duration `koanf:"now_cadence" default:"1m" validate:"min=10s,max=1h" desc:"How often a tile of Germany now (getGermanyNow) can change: its cadenceSeconds, the interval the site asks it again in."`
-	NowStale     time.Duration `koanf:"now_transit_stale" default:"15m" validate:"min=1m,max=6h" desc:"The age past which a transit figure of Germany now (punctuality, main stations) is stale: three of the realtime trip reports' five-minute cycles, as the platform judges them."`
+	PartDeadline      time.Duration `koanf:"part_deadline" default:"800ms" validate:"min=100ms,max=2s" desc:"Sub-deadline of each part of a composed answer (FR-BRIEF-003); a part that does not finish in it is reported timeout. The parts run one after the other, so this times the number of parts must not exceed deadline.request minus deadline.reserve."`
+	AlongPartDeadline time.Duration `koanf:"along_part_deadline" default:"1500ms" validate:"min=100ms,max=2s" desc:"Sub-deadline of each part of what lies along a motorway (listMotorwayAlong): its parts run side by side, so this must be shorter than deadline.request minus deadline.reserve; a part that does not finish in it is answered timeout and the others still answer."`
+	PerPartLimit      int           `koanf:"per_part_limit" default:"5" validate:"min=1,max=20" desc:"Items per part of a composed answer when the request names no per_part_limit."`
+	NowCadence        time.Duration `koanf:"now_cadence" default:"1m" validate:"min=10s,max=1h" desc:"How often a tile of Germany now (getGermanyNow) can change: its cadenceSeconds, the interval the site asks it again in."`
+	NowStale          time.Duration `koanf:"now_transit_stale" default:"15m" validate:"min=1m,max=6h" desc:"The age past which a transit figure of Germany now (punctuality, main stations) is stale: three of the realtime trip reports' five-minute cycles, as the platform judges them."`
 }
 
 // RateLimit holds the per-address flood control and the rate-limit headers

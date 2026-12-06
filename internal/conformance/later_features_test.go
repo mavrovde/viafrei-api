@@ -102,6 +102,10 @@ func (laterFeatures) MotorwayPlans(context.Context, access.Record, string) (feat
 	return features.PlansAnswer{}, nil
 }
 
+func (laterFeatures) MotorwayAlong(context.Context, access.Record, string, features.AlongQuery) (features.AlongAnswer, error) {
+	return features.AlongAnswer{}, nil
+}
+
 func (laterFeatures) MotorwayPlaces(context.Context, access.Record, string) (features.PlacesAlongAnswer, error) {
 	return features.PlacesAlongAnswer{}, nil
 }

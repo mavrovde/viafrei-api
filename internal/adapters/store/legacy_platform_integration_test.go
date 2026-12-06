@@ -1781,6 +1781,13 @@ cross join lateral (` + site + `) b`
     from fresh f
    group by f.road
    order by f.road`
+	legacyReads["api_motorway_webcams"] = webcamsCorridorSQL(`(SELECT camera_id,
+    location_label,
+    geom,
+    last_seen_at,
+    closed_at
+   FROM public.hh_cameras c
+  WHERE (closed_at IS NULL))`)
 	legacyReads["api_motorway_plans_now"] = `  select e.feed_key, e.publication_id, e.source_id, e.road_number, e.event_type,
          jsonb_path_query_first(o.n, '$.generalPublicComment[*] ? (@.commentExtension[0].commentExtended[0].commentType2[0]."#text" == "roadworksName").comment[0].values[0].value[0]."#text"') #>> '{}' as name,
          jsonb_path_query_first(o.n, '$.groupOfLocations[0].**.roadName[0].values[0].value[0]."#text"') #>> '{}' as section,
@@ -3732,3 +3739,24 @@ select b.eva_nos, b.read_at, b.degraded, b.covers_until, b.departures
 // legacyPoiKey is, for the view's place of interest p, the platform's own
 // id of the same record (its open row), the id the view never had.
 var legacyPoiKey = `(select o.id from public.osm_pois o where ` + poiRef("o") + ` = p.poi_id and o.closed_at is null limit 1)`
+
+// webcamsCorridorSQL is the platform's hhCamerasCorridorSql over relation,
+// as it states it.
+func webcamsCorridorSQL(relation string) string {
+	return `
+  select c.camera_id, c.location_label, st_y(c.geom) as lat, st_x(c.geom) as lon, c.last_seen_at, c.distance_m
+    from (
+      select distinct on (c.camera_id) c.*
+        from unnest($1::float8[], $2::float8[]) as p(lon, lat)
+        cross join lateral (
+          select c.camera_id, c.location_label, c.geom, c.last_seen_at,
+                 ST_Distance(c.geom::geography, ST_SetSRID(ST_MakePoint(p.lon, p.lat), 4326)::geography) as distance_m
+            from ` + relation + ` c
+           where c.closed_at is null
+             and ST_DWithin(c.geom::geography, ST_SetSRID(ST_MakePoint(p.lon, p.lat), 4326)::geography, $3::float8)
+        ) c
+       order by c.camera_id, c.distance_m
+    ) c
+   order by c.distance_m, c.camera_id
+   limit $4::int`
+}

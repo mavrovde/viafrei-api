@@ -67,6 +67,7 @@ getMapWeatherDistricts	near
 listMotorwayCharging	composed
 listMotorwayCrossings	composed
 listMotorwayPlans	composed
+listMotorwayAlong	composed
 listMotorwayPlaces	composed
 getStateFacts	lookup
 getStateTimeline	near

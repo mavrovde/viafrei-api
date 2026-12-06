@@ -110,6 +110,7 @@ func TestBudgetUsesConfiguredDeadlineAndReserve(t *testing.T) {
 		"VFAPI_DEADLINE_RESERVE=200ms",
 		"VFAPI_DB_STATEMENT_TIMEOUT_FLOOR=300ms",
 		"VFAPI_COMPOSE_PART_DEADLINE=400ms",
+		"VFAPI_COMPOSE_ALONG_PART_DEADLINE=700ms",
 	}})
 	if err != nil {
 		t.Fatal(err)

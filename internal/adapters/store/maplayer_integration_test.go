@@ -146,27 +146,65 @@ func TestALiveMapFrameCountsEachRoadAtItsSweep(t *testing.T) {
 	}
 }
 
-// A settled frame, and the frame of the hour now is in for a minute, are
-// answered without a read.
+// A settled frame of today, and the frame of the hour now is in for a
+// minute, are answered without a read; a frame of the Berlin day before,
+// which the slider no longer offers (roads.FrameHours), is dropped when
+// today's frame is kept and is read again. The frame cache runs on a fixed
+// clock, in the first hour of a Berlin day (no hour of it is settled yet)
+// and at midday, so the test holds at any hour of the wall clock.
 func TestASettledFrameIsKept(t *testing.T) {
 	_, pdb := private(t, mapSeed...)
 	st, f := faultyOn(t, pdb.ReaderURL)
+	berlin, err := time.LoadLocation("Europe/Berlin")
+	if err != nil {
+		t.Fatal(err)
+	}
 	refs := []string{"A99"}
-	settled := time.Now().Truncate(time.Hour).Add(-time.Second)
-	current := time.Now()
-	for _, at := range []time.Time{settled, current} {
-		if _, err := st.MotorwayFrame(bounded(t), refs, at); err != nil {
-			t.Fatal(err)
-		}
-	}
-	f.arm(1)
-	if _, err := st.MotorwayFrame(bounded(t), refs, settled); err != nil {
-		t.Errorf("the settled frame was read again: %v", err)
-	}
-	// The current hour's frame answers for a minute after its read
-	// (frameFreshFor; the bound itself is the unit test's).
-	if _, err := st.MotorwayFrame(bounded(t), refs, current); err != nil {
-		t.Errorf("the current hour's frame was read again inside its bound: %v", err)
+	for _, c := range []struct {
+		name    string
+		now     time.Time
+		settled bool
+	}{
+		{"00:30 Berlin", time.Date(2026, 12, 5, 0, 30, 0, 0, berlin), false},
+		{"12:30 Berlin", time.Date(2026, 12, 4, 12, 30, 0, 0, berlin), true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			now := func() time.Time { return c.now }
+			hours := roads.FrameHours(c.now)
+			// The last second of the Berlin day before, read first.
+			yesterday := hours[0].At.Add(-time.Second)
+			ats := []time.Time{yesterday}
+			var settled []time.Time
+			for _, h := range hours {
+				if h.At.Before(c.now.Truncate(time.Hour)) {
+					settled = append(settled, h.At)
+				}
+			}
+			if (len(settled) > 0) != c.settled {
+				t.Fatalf("settled hours of today at %s: %v", c.name, settled)
+			}
+			ats = append(append(ats, settled...), c.now)
+			for _, at := range ats {
+				if _, err := st.MotorwayFrameAt(bounded(t), refs, at, now); err != nil {
+					t.Fatal(err)
+				}
+			}
+			f.arm(1)
+			defer f.arm(0)
+			for _, at := range settled {
+				if _, err := st.MotorwayFrameAt(bounded(t), refs, at, now); err != nil {
+					t.Errorf("the settled frame at %s was read again: %v", at, err)
+				}
+			}
+			// The current hour's frame answers for a minute after its read
+			// (frameFreshFor; the bound itself is the unit test's).
+			if _, err := st.MotorwayFrameAt(bounded(t), refs, c.now, now); err != nil {
+				t.Errorf("the current hour's frame was read again inside its bound: %v", err)
+			}
+			if _, err := st.MotorwayFrameAt(bounded(t), refs, yesterday, now); err == nil || !f.hasFired() {
+				t.Errorf("the frame of the day before was kept: %v", err)
+			}
+		})
 	}
 }
 

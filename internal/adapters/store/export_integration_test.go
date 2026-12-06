@@ -17,6 +17,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
 // HoldJunctionRead calls hold before each road's junction read of the
@@ -649,4 +651,11 @@ func (s *Store) KeptExitKeys() []string {
 		}
 	}
 	return out
+}
+
+// MotorwayFrameAt is MotorwayFrame with its frame cache on the clock now
+// (the store's own clock stays the wall clock, which the statement budget
+// measures against the read's deadline).
+func (s *Store) MotorwayFrameAt(ctx context.Context, refs []string, at time.Time, now func() time.Time) (map[string]roads.SituationCounts, error) {
+	return s.motorwayFrame(ctx, refs, at, now)
 }

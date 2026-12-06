@@ -209,7 +209,7 @@ func namedParity(t *testing.T, ctx context.Context, byName map[string]store.Name
 		}
 		// The comparison runs outside any request's budget: the role's
 		// per-read statement timeout would cancel a read whenever the
-		// machine is loaded (four parity shards side by side).
+		// machine is loaded (six parity shards side by side).
 		if _, err := tx.Exec(ctx, "select set_config('statement_timeout', $1, true)", strconv.FormatInt(time.Minute.Milliseconds(), 10)); err != nil {
 			t.Fatal(err)
 		}

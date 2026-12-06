@@ -381,3 +381,74 @@ func TestWorkflowsAreReadUnderBothExtensions(t *testing.T) {
 		t.Error("a .yaml workflow was not read, so no rule is applied to it")
 	}
 }
+
+// parityShardFindings lists where the parity shard counts disagree: the
+// ci.yml matrix must name exactly shards 1..n, every "$SHARD/n" and every
+// {1,...,n} of the gather job must name the same n, and so must the local
+// script's default and the Makefile's argument (TST-012: a run too long is
+// split into more jobs, and each place that counts them counts alike).
+func parityShardFindings(ci, script, makefile string) []string {
+	var out []string
+	m := regexp.MustCompile(`(?m)^\s*shard: \[([0-9, ]+)\]$`).FindStringSubmatch(ci)
+	if m == nil {
+		return []string{"ci.yml: no parity shard matrix"}
+	}
+	shards := strings.Split(strings.ReplaceAll(m[1], " ", ""), ",")
+	n := len(shards)
+	for i, s := range shards {
+		if s != fmt.Sprint(i+1) {
+			out = append(out, fmt.Sprintf("ci.yml: the matrix %v is not 1..%d", shards, n))
+			break
+		}
+	}
+	seq := make([]string, n)
+	for i := range seq {
+		seq[i] = fmt.Sprint(i + 1)
+	}
+	brace := "{" + strings.Join(seq, ",") + "}"
+	for _, x := range regexp.MustCompile(`\{[0-9,]+\}`).FindAllString(ci, -1) {
+		if x != brace {
+			out = append(out, "ci.yml: "+x+" is not "+brace)
+		}
+	}
+	for _, x := range regexp.MustCompile(`shard[^\n]*?/([0-9]+)[)"]`).FindAllStringSubmatch(ci, -1) {
+		if x[1] != fmt.Sprint(n) {
+			out = append(out, fmt.Sprintf("ci.yml: %q counts %s shards, the matrix %d", x[0], x[1], n))
+		}
+	}
+	if d := regexp.MustCompile(`(?m)^n=\$\{2:-([0-9]+)\}$`).FindStringSubmatch(script); d == nil || d[1] != fmt.Sprint(n) {
+		out = append(out, fmt.Sprintf("parity-shards.sh: its default is not the matrix's %d", n))
+	}
+	if a := regexp.MustCompile(`parity-shards\.sh coverage-parity\.out ([0-9]+)`).FindStringSubmatch(makefile); a == nil || a[1] != fmt.Sprint(n) {
+		out = append(out, fmt.Sprintf("Makefile: the parity shards it runs are not the matrix's %d", n))
+	}
+	return out
+}
+
+func TestTheParityShardsAreCountedAlike(t *testing.T) {
+	req.Covers(t, "TST-012")
+	read := func(p string) string {
+		b, err := os.ReadFile(filepath.Join(root, p))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	ci, script, makefile := string(readWorkflows(t)["ci.yml"]), read("scripts/parity-shards.sh"), read("Makefile")
+	for _, f := range parityShardFindings(ci, script, makefile) {
+		t.Error(f)
+	}
+	// each rule can say no
+	for name, bad := range map[string][3]string{
+		"matrix":   {strings.Replace(ci, "shard: [1, 2, 3, 4, 5, 6]", "shard: [1, 2, 3, 4, 5, 7]", 1), script, makefile},
+		"brace":    {strings.Replace(ci, "{1,2,3,4,5,6}", "{1,2,3,4}", 1), script, makefile},
+		"arg":      {strings.Replace(ci, `"$SHARD/6"`, `"$SHARD/4"`, 1), script, makefile},
+		"script":   {ci, strings.Replace(script, "n=${2:-6}", "n=${2:-4}", 1), makefile},
+		"make":     {ci, script, strings.Replace(makefile, "coverage-parity.out 6", "coverage-parity.out 4", 1)},
+		"nomatrix": {strings.Replace(ci, "shard: [", "shards: [", 1), script, makefile},
+	} {
+		if len(parityShardFindings(bad[0], bad[1], bad[2])) == 0 {
+			t.Errorf("a planted %s disagreement was not reported", name)
+		}
+	}
+}

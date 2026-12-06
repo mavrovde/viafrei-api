@@ -475,7 +475,7 @@ func replay(ctx context.Context, conn *pgx.Conn, c parityCheck, onMiss func(Pari
 	}
 	// The replay runs outside the request's budget, under replayBound: the
 	// role's per-read statement timeout would cancel the frozen statement
-	// whenever the machine is loaded (four parity shards side by side).
+	// whenever the machine is loaded (six parity shards side by side).
 	if _, err := tx.Exec(ctx, "select set_config('statement_timeout', $1, true)", strconv.FormatInt(replayBound.Milliseconds(), 10)); err != nil {
 		return err
 	}

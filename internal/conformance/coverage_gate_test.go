@@ -186,8 +186,8 @@ func TestCoverageGateIsWired(t *testing.T) {
 		"job parity-shard does not run a shard":            {"./internal/adapters/store -args -parity", "./internal/adapters/store"},
 		"job parity does not judge the shards":             {"go run ./internal/testkit/paritygather ", "true "},
 		"swallows a failure with || true":                  {"-coverprofile=coverage-integration.out", "-coverprofile=coverage-integration.out || :"},
-		"job parity-shard sets continue-on-error": {"    name: Store parity against the frozen views (PostGIS, shard ${{ matrix.shard }}/4)\n",
-			"    name: Store parity against the frozen views (PostGIS, shard ${{ matrix.shard }}/4)\n    continue-on-error: true\n"},
+		"job parity-shard sets continue-on-error": {"    name: Store parity against the frozen views (PostGIS, shard ${{ matrix.shard }}/6)\n",
+			"    name: Store parity against the frozen views (PostGIS, shard ${{ matrix.shard }}/6)\n    continue-on-error: true\n"},
 		"job parity sets continue-on-error": {"    name: Store parity against the frozen views (PostGIS)\n", "    name: Store parity against the frozen views (PostGIS)\n    continue-on-error: true\n"},
 		"job parity-shard step 4 (go test -tags integration (store parity against the frozen views)) swallows a failure with || true": {
 			"| tee test-parity.json | go run ./internal/testkit/gotestsum-lite", "| tee test-parity.json | go run ./internal/testkit/gotestsum-lite || true"},

@@ -2,14 +2,14 @@
 # parity-shards.sh OUT [N]
 #
 # The store's parity set as CI runs it (the parity-shard and parity jobs of
-# ci.yml), on this machine: N shards (default 4) side by side, each into a
+# ci.yml), on this machine: N shards (default 6, as ci.yml's matrix) side by side, each into a
 # profile and a -parity.ran file of its own, then judged together by
 # paritygather and merged into OUT. A shard that fails, or a statement no
 # shard proves, fails the script; the shards' logs are kept beside OUT.
 set -euo pipefail
 
 out=${1:?usage: parity-shards.sh OUT [N]}
-n=${2:-4}
+n=${2:-6}
 dir=$(dirname "$out")/parity-shards
 rm -rf "$dir"
 mkdir -p "$dir"

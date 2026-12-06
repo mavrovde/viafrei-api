@@ -12123,6 +12123,10 @@
           "value": "null"
         },
         {
+          "name": "data.zoneVerdict.exemptRoadName",
+          "value": "null"
+        },
+        {
           "name": "data.zoneVerdict.kind",
           "value": "inside"
         },
@@ -12147,12 +12151,20 @@
           "value": "green"
         },
         {
+          "name": "data.zoneVerdict.releasedAreaName",
+          "value": "null"
+        },
+        {
           "name": "data.zoneVerdict.transfer",
           "value": "null"
         },
         {
           "name": "data.zoneVerdict.zone",
           "value": "lez_alpha/z1"
+        },
+        {
+          "name": "data.zoneVerdict.zoneName",
+          "value": "Umweltzone Matfienland"
         },
         {
           "name": "meta.attribution[lez_alpha].family",
@@ -12403,11 +12415,43 @@
           "value": "false"
         },
         {
+          "name": "data.zoneCity.excluded",
+          "value": "false"
+        },
+        {
+          "name": "data.zoneCity.excludedText",
+          "value": "null"
+        },
+        {
+          "name": "data.zoneCity.liftedOn",
+          "value": "null"
+        },
+        {
           "name": "data.zoneCity.name",
           "value": "Matfienland"
         },
         {
           "name": "data.zoneCity.plakette",
+          "value": "null"
+        },
+        {
+          "name": "data.zoneCity.reviewedOn",
+          "value": "null"
+        },
+        {
+          "name": "data.zoneCity.source",
+          "value": "null"
+        },
+        {
+          "name": "data.zoneCity.sourceUrl",
+          "value": "null"
+        },
+        {
+          "name": "data.zoneCity.unconfirmed",
+          "value": "null"
+        },
+        {
+          "name": "data.zoneCity.unconfirmedNote",
           "value": "null"
         },
         {

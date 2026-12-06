@@ -267,3 +267,10 @@ denylist	internal/adapters/store/maplayer_integration_test.go	-	owner decision 2
 denylist	internal/adapters/store/maplayer_more.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
 denylist	internal/adapters/store/maplayer_more_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 vocabulary	internal/perf/etag_walk_integration_test.go	feed	owner decision 2026-11-23: the platform's source-check ledger this test seeds names its rows by this word
+denylist	api/examples/getMapStreets.json	-	the street database's source family id, as the platform's source register keys it and every answer's meta.attribution names it, is spelled as its table; a client reads the id, never the table
+denylist	api/openapi.json	-	the street layer's example, embedded from api/examples/getMapStreets.json, names the street database's source family id, spelled as its table; a client reads the id, never the table
+denylist	internal/adapters/store/map_streets.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/map_streets_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+denylist	internal/adapters/store/motorway_places.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/motorway_places_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+denylist	internal/domain/streets/streets.go	-	the street database's source family id, as the platform's source register keys it and every answer's meta.attribution names it, is spelled as its table; the domain names the id, never reads the table

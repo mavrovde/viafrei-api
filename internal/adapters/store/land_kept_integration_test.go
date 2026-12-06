@@ -131,7 +131,6 @@ func TestEveryStatementFaultLeavesTheLandCold(t *testing.T) {
 	})
 }
 
-// Every statement of one Land's kept read failing fails the read.
 // A lap the test waits for, with no clock over it, still names a Land
 // whose read failed cold: the planted negative of the laps above.
 func TestALapWithoutAClockNamesAFailedLandCold(t *testing.T) {
@@ -145,6 +144,7 @@ func TestALapWithoutAClockNamesAFailedLandCold(t *testing.T) {
 	}
 }
 
+// Every statement of one Land's kept read failing fails the read.
 func TestEveryStatementFaultFailsALandRead(t *testing.T) {
 	fst, f := faulty(t)
 	every := families(t, fst, "roads")

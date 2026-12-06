@@ -15,7 +15,7 @@ func TestTheTiersStayInsideThePermitPool(t *testing.T) {
 		"VFAPI_TIERS_STANDARD_RESERVED=1",
 		"VFAPI_TIERS_BULK_MAX_INFLIGHT=3",
 		"VFAPI_TIERS_PER_KEY_INFLIGHT=3",
-		"VFAPI_TIERS_CRITICAL_PER_KEY_INFLIGHT=3",
+		"VFAPI_TIERS_CRITICAL_PER_KEY_INFLIGHT=1",
 		"VFAPI_DEADLINE_REQUEST=1s",
 		"VFAPI_TIERS_CRITICAL_QUEUE_MAX_WAIT=1s",
 	}})
@@ -23,7 +23,7 @@ func TestTheTiersStayInsideThePermitPool(t *testing.T) {
 		"tiers.*.reserved: 3 reserved permits are more than db.pool_max 2",
 		"tiers.bulk.max_inflight: 3 is more than db.pool_max 2",
 		"tiers.per_key_inflight: 3 is more than db.pool_max 2",
-		"tiers.critical.per_key_inflight: 3 is more than db.pool_max 2",
+		"tiers.critical.per_key_inflight: 1 leaves less than one tiers.per_key_inflight share (3) of db.pool_max 2 to the other keys",
 		"tiers.critical.queue_max_wait: 1s must be less than deadline.request 1s",
 	)
 }
@@ -68,7 +68,8 @@ func TestTheSharedBudgetLeavesASlotAndEndsInsideTheDeadline(t *testing.T) {
 }
 
 // A small pool boots with the defaults: the critical tier's key share is
-// unset (0, the general share), so only a share set above the pool is refused.
+// unset (0, the general share), so only a set share is refused: a pool of one
+// leaves no room for a second key share beside it.
 func TestASmallPoolBootsWithTheDefaultKeyShares(t *testing.T) {
 	req.Covers(t, "CFG-004", "RATE-016")
 	c, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_POOL_MAX=1", "VFAPI_TIERS_CRITICAL_RESERVED=0", "VFAPI_TIERS_PER_KEY_INFLIGHT=1"}})
@@ -76,5 +77,22 @@ func TestASmallPoolBootsWithTheDefaultKeyShares(t *testing.T) {
 		t.Fatalf("a pool of one with the defaults: %v", err)
 	}
 	_, err = config.Load(config.Options{Environ: []string{"VFAPI_DB_POOL_MAX=1", "VFAPI_TIERS_CRITICAL_RESERVED=0", "VFAPI_TIERS_PER_KEY_INFLIGHT=1", "VFAPI_TIERS_CRITICAL_PER_KEY_INFLIGHT=2"}})
-	assertRefused(t, err, "tiers.critical.per_key_inflight: 2 is more than db.pool_max 1")
+	assertRefused(t, err, "tiers.critical.per_key_inflight: 2 leaves less than one tiers.per_key_inflight share (1) of db.pool_max 1 to the other keys")
+}
+
+// The sizing at pool 8 (#168): the MCP server's key may hold 4 of 8 permits
+// and the site's keys keep 4 it cannot take; one permit more is refused at
+// load, and 0 (the default) keeps the general share alone.
+func TestAServiceKeyLeavesTheOtherKeysAShare(t *testing.T) {
+	req.Covers(t, "CFG-004", "RATE-016")
+	env := []string{"VFAPI_DB_POOL_MAX=8", "VFAPI_TIERS_PER_KEY_INFLIGHT=4", "VFAPI_TIERS_CRITICAL_PER_KEY_INFLIGHT=4"}
+	c, err := config.Load(config.Options{Environ: env})
+	if err != nil || c.Tiers.Critical.PerKeyInflight != 4 {
+		t.Fatalf("the sizing at pool 8: %v", err)
+	}
+	_, err = config.Load(config.Options{Environ: append(env, "VFAPI_TIERS_CRITICAL_PER_KEY_INFLIGHT=5")})
+	assertRefused(t, err, "tiers.critical.per_key_inflight: 5 leaves less than one tiers.per_key_inflight share (4) of db.pool_max 8 to the other keys")
+	if _, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_POOL_MAX=8", "VFAPI_TIERS_PER_KEY_INFLIGHT=8"}}); err != nil {
+		t.Fatalf("no critical share set: %v", err)
+	}
 }

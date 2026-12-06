@@ -563,3 +563,39 @@ func TestTheFirstCutStatementIsKept(t *testing.T) {
 		t.Fatal("a cut without a tally")
 	}
 }
+
+// The site reserve at pool 8 (#168): with the MCP server's key on a share of
+// 4 and the general share 4, both keys full at once hold all 8 permits; each
+// key's next read is over its own share, so the full service key never takes
+// a permit the site's key reads with.
+func TestAFullServiceKeyLeavesTheSiteKeyItsShare(t *testing.T) {
+	req.Covers(t, "RATE-016")
+	s := settings(8)
+	s.PerKey = 4
+	s.Tiers[admission.Critical].PerKey = 4
+	s.Tiers[admission.Critical].MaxWait = 20 * time.Millisecond
+	s.Tiers[admission.Standard].MaxWait = 20 * time.Millisecond
+	c := admission.New(s, newClock().now)
+	var held []func()
+	for range 4 {
+		held = append(held, acquire(t, c, as(admission.Critical, "mcp")))
+	}
+	if _, err := c.AcquireRead(as(admission.Critical, "mcp")); !errors.Is(err, admission.ErrOverloaded) {
+		t.Fatalf("the service key's fifth read took a site permit: %v", err)
+	}
+	for range 4 {
+		held = append(held, acquire(t, c, as(admission.Standard, "site")))
+	}
+	if snap := c.Snapshot(); snap.Free != 0 || snap.Inflight[admission.Critical] != 4 || snap.Inflight[admission.Standard] != 4 {
+		t.Fatalf("the two keys' reads: %+v", snap)
+	}
+	if _, err := c.AcquireRead(as(admission.Standard, "site")); !errors.Is(err, admission.ErrOverloaded) {
+		t.Fatalf("the site key's fifth read: %v", err)
+	}
+	for _, r := range held {
+		r()
+	}
+	if snap := c.Snapshot(); snap.Free != 8 {
+		t.Fatalf("permits leaked: %+v", snap)
+	}
+}

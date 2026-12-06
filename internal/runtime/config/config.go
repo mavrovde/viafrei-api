@@ -290,7 +290,7 @@ type CriticalTier struct {
 	Reserved       int           `koanf:"reserved" default:"1" validate:"min=0,max=16" desc:"Permits kept for the critical tier that lower tiers cannot use (RATE-009)."`
 	QueueLen       int           `koanf:"queue_len" default:"32" validate:"min=0,max=1024" desc:"Critical requests that may wait for a permit; one more is shed."`
 	QueueMaxWait   time.Duration `koanf:"queue_max_wait" default:"800ms" validate:"min=0s,max=2s" desc:"Longest time a critical request waits for a permit before it is shed. Less than deadline.request."`
-	PerKeyInflight int           `koanf:"per_key_inflight" default:"0" validate:"min=0,max=16" desc:"Permits one key of a critical-tier plan may hold at once, in place of tiers.per_key_inflight; 0 keeps tiers.per_key_inflight: a service key that carries many users' calls (the MCP server's) needs as many as its callers run at once. At most db.pool_max."`
+	PerKeyInflight int           `koanf:"per_key_inflight" default:"0" validate:"min=0,max=16" desc:"Permits one key of a critical-tier plan may hold at once, in place of tiers.per_key_inflight; 0 keeps tiers.per_key_inflight: a service key that carries many users' calls (the MCP server's) needs as many as its callers run at once. A full such key must leave one tiers.per_key_inflight share to the other keys: at most db.pool_max minus tiers.per_key_inflight."`
 }
 
 // StandardTier is the middle tier.

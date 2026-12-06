@@ -113,14 +113,20 @@ select r.zone_key, r.zone_id, r.zone_role, r.name, r.city, r.publisher_name, r.i
        r.source_ref, r.changed_at, r.recorded_at, r.source_scope, r.source_place_code, r.source_city
 from r
 order by r.inside desc, r.dist, r.source_ref, r.zone_id`,
+		// The view predates the list's own words (viafrei-database 0372): the
+		// six texts are read from the list's table by the entry's key.
 		"api_zone_entries": `
-select e.entry_key, e.name, e.place_codes, e.plaque, e.covered, e.lifted_on, e.reviewed_on, e.source_name, e.source_url
+select e.entry_key, e.name, e.place_codes, e.plaque, e.covered, e.lifted_on, e.reviewed_on, e.source_name, e.source_url,
+       l.zone_de, l.zone_en, l.excluded_de, l.excluded_en, l.to_verify_de, l.to_verify_en
 from contract.low_emission_zone_entry e
+join public.lez_list_entries l on l.entry_key = e.entry_key
 where e.place_codes && $1::text[] and ` + permitted("e") + `
 order by e.entry_key`,
 		"api_zone_entry_named": `
-select e.entry_key, e.name, e.place_codes, e.plaque, e.covered, e.lifted_on, e.reviewed_on, e.source_name, e.source_url
+select e.entry_key, e.name, e.place_codes, e.plaque, e.covered, e.lifted_on, e.reviewed_on, e.source_name, e.source_url,
+       l.zone_de, l.zone_en, l.excluded_de, l.excluded_en, l.to_verify_de, l.to_verify_en
 from contract.low_emission_zone_entry e
+join public.lez_list_entries l on l.entry_key = e.entry_key
 where (e.entry_key = $1::text or $1::text = any(e.aliases)) and ` + permitted("e") + `
 order by e.entry_key limit 1`,
 		"api_fuel_near": `

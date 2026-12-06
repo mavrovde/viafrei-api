@@ -13,9 +13,15 @@ import (
 type ZoneCity struct {
 	// Name is the entry's name, or the asked city when none speaks for it.
 	Name string
-	// Zone is the entry's description of its zone; nil while the list
-	// carries none.
+	// Zone is the entry's description of its zone; nil for no entry.
 	Zone *string
+	// ExcludedText is why the zone's data is not published, on an excluded
+	// entry; nil on any other.
+	ExcludedText *string
+	// ToVerify is the entry's open doubt, the bare clause, and ToVerifyNote
+	// that doubt as the platform tells a reader of it; both nil when the
+	// entry has none.
+	ToVerify, ToVerifyNote *string
 	// Plakette is the plaque the zone takes; nil when none is stated.
 	Plakette *string
 	// Covered is whether the list holds an entry whose zone it states.
@@ -57,8 +63,27 @@ func CityOf(asked string, e *ListEntry, language string) ZoneCity {
 		return ZoneCity{Name: asked, Caveat: NoBoundaryCaveat(asked, language)}
 	}
 	reviewed := e.ReviewedOn
-	return ZoneCity{Name: e.Name, Plakette: e.Plaque, Covered: e.Covered, Excluded: !e.Covered, LiftedOn: e.LiftedOn,
-		ReviewedOn: &reviewed, SourceName: &e.SourceName, SourceURL: &e.SourceURL}
+	zone, excluded, doubt := e.Zone.De, e.Excluded.De, e.ToVerify.De
+	if language == "en" {
+		zone, excluded, doubt = e.Zone.En, e.Excluded.En, e.ToVerify.En
+	}
+	c := ZoneCity{Name: e.Name, Zone: &zone, Plakette: e.Plaque, Covered: e.Covered, Excluded: !e.Covered, ExcludedText: excluded, LiftedOn: e.LiftedOn,
+		ReviewedOn: &reviewed, SourceName: &e.SourceName, SourceURL: &e.SourceURL, ToVerify: doubt}
+	if doubt != nil {
+		note := UnverifiedNote(*doubt, language)
+		c.ToVerifyNote = &note
+	}
+	return c
+}
+
+// UnverifiedNote is what the platform tells a reader of an entry's open
+// doubt: which detail, and to read it at the source; in language ("en", or
+// German otherwise).
+func UnverifiedNote(doubt, language string) string {
+	if language == "en" {
+		return "not confirmed: " + doubt + " — check the source"
+	}
+	return "nicht bestätigt: " + doubt + " — bitte an der Quelle nachlesen"
 }
 
 // NoBoundaryCaveat is the condition the platform states for a place it

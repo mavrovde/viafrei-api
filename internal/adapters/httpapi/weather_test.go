@@ -267,10 +267,13 @@ func TestDrivingRulesZones(t *testing.T) {
 		c["reviewedOn"] != "2026-10-22" || c["source"] != "UBA" || c["sourceUrl"] != url {
 		t.Errorf("an entry: %v %v", c, notes)
 	}
-	f.zones = features.ZonesAnswer{City: &rules.ZoneCity{Name: "Hannover", Covered: true, LiftedOn: &lifted, ReviewedOn: &reviewed, SourceName: &uba, SourceURL: &url}}
+	zone, closed, doubt, note := "Aufgehoben.", "Geschlossene Lizenz.", "die Grenze", "nicht bestätigt: die Grenze — bitte an der Quelle nachlesen"
+	f.zones = features.ZonesAnswer{City: &rules.ZoneCity{Name: "Hannover", Covered: true, LiftedOn: &lifted, ReviewedOn: &reviewed, SourceName: &uba, SourceURL: &url,
+		Zone: &zone, ExcludedText: &closed, ToVerify: &doubt, ToVerifyNote: &note}}
 	body = decode(t, do(t, h, http.MethodGet, "/v1/driving-rules?topic=lez&ags=03241001", bearer))
 	c, _ = body["data"].(map[string]any)["zoneCity"].(map[string]any)
-	if c["liftedOn"] != "2024-02-22" || f.gotZones.AGS != "03241001" || f.gotZones.City != "" {
+	if c["liftedOn"] != "2024-02-22" || f.gotZones.AGS != "03241001" || f.gotZones.City != "" ||
+		c["zone"] != zone || c["excludedText"] != closed || c["unconfirmed"] != doubt || c["unconfirmedNote"] != note {
 		t.Errorf("by ags: %v %+v", c, f.gotZones)
 	}
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/driving-rules?topic=lez&ags=0324", bearer), 400, "invalid-parameter")

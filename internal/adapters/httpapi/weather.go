@@ -289,15 +289,20 @@ type DrivingRulesData struct {
 // ZoneCity is the curated zone list's entry for an asked city.
 type ZoneCity struct {
 	Name     string  `json:"name" doc:"The entry's name, or the asked city when the list holds none."`
-	Zone     *string `json:"zone" nullable:"true" doc:"The entry's description of its zone; null while the list carries none."`
+	Zone     *string `json:"zone" nullable:"true" doc:"The entry's description of its zone (what it covers, or that it was lifted and when), in the answer's language; null for no entry."`
 	Plakette *string `json:"plakette" nullable:"true" doc:"The plaque the zone takes (green); null when none is stated."`
 	Covered  bool    `json:"covered" doc:"Whether the list holds an entry whose zone it states."`
 	Excluded bool    `json:"excluded" doc:"The list holds an entry that deliberately states no zone: the zone's data is under a licence we may not pass on."`
-	LiftedOn *string `json:"liftedOn" nullable:"true" format:"date" doc:"The day the entry says the zone was lifted; null for a zone in force or no entry."`
+	// ExcludedText is the list's sentence for an excluded entry.
+	ExcludedText *string `json:"excludedText" nullable:"true" doc:"Why the zone's data is not published (a closed licence) and that this does not mean there is no zone, in the answer's language; null unless excluded."`
+	LiftedOn     *string `json:"liftedOn" nullable:"true" format:"date" doc:"The day the entry says the zone was lifted; null for a zone in force or no entry."`
 	// The entry's review and source.
 	ReviewedOn *string `json:"reviewedOn" nullable:"true" format:"date" doc:"When the entry was last read against its source; null for no entry."`
 	SourceName *string `json:"source" nullable:"true" doc:"The name of the entry's source; null for no entry."`
 	SourceURL  *string `json:"sourceUrl" nullable:"true" doc:"Where the entry's source is published; null for no entry."`
+	// The entry's open doubt.
+	ToVerify     *string `json:"unconfirmed" nullable:"true" doc:"The detail of the entry not confirmed, the bare clause in the answer's language; null when the entry has no open doubt."`
+	ToVerifyNote *string `json:"unconfirmedNote" nullable:"true" doc:"That doubt as the platform tells a reader of it (not confirmed: <doubt> — check the source); null when the entry has none."`
 }
 
 func zoneCity(c *rules.ZoneCity) *ZoneCity {
@@ -308,8 +313,8 @@ func zoneCity(c *rules.ZoneCity) *ZoneCity {
 		s := t.UTC().Format(time.DateOnly)
 		return &s
 	}
-	return &ZoneCity{Name: c.Name, Zone: c.Zone, Plakette: c.Plakette, Covered: c.Covered, Excluded: c.Excluded,
-		LiftedOn: day(c.LiftedOn), ReviewedOn: day(c.ReviewedOn), SourceName: c.SourceName, SourceURL: c.SourceURL}
+	return &ZoneCity{Name: c.Name, Zone: c.Zone, Plakette: c.Plakette, Covered: c.Covered, Excluded: c.Excluded, ExcludedText: c.ExcludedText,
+		LiftedOn: day(c.LiftedOn), ReviewedOn: day(c.ReviewedOn), SourceName: c.SourceName, SourceURL: c.SourceURL, ToVerify: c.ToVerify, ToVerifyNote: c.ToVerifyNote}
 }
 
 // zoneNames are the printed names of the verdict's zone, released area

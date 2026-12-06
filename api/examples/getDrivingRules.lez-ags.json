@@ -94,14 +94,17 @@
       "disclaimer": "Informational, not legal advice.",
       "zoneCity": {
         "name": "Hannover",
-        "zone": null,
+        "zone": "The low-emission zone was lifted on 22.02.2024 (Umweltbundesamt); no plaque is needed there any more — the signs on the spot still decide.",
         "plakette": null,
         "covered": true,
         "excluded": false,
+        "excludedText": null,
         "liftedOn": "2024-02-22",
         "reviewedOn": "2026-10-22",
         "source": "Umweltbundesamt, Liste der Umweltzonen in Deutschland",
-        "sourceUrl": "https://gis.uba.de/website/umweltzonen/index.php#uwz"
+        "sourceUrl": "https://gis.uba.de/website/umweltzonen/index.php#uwz",
+        "unconfirmed": null,
+        "unconfirmedNote": null
       }
     },
     "meta": {

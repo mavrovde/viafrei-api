@@ -19966,6 +19966,13 @@
             "description": "The list holds an entry that deliberately states no zone: the zone's data is under a licence we may not pass on.",
             "type": "boolean"
           },
+          "excludedText": {
+            "description": "Why the zone's data is not published (a closed licence) and that this does not mean there is no zone, in the answer's language; null unless excluded.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "liftedOn": {
             "description": "The day the entry says the zone was lifted; null for a zone in force or no entry.",
             "format": "date",
@@ -20007,8 +20014,22 @@
               "null"
             ]
           },
+          "unconfirmed": {
+            "description": "The detail of the entry not confirmed, the bare clause in the answer's language; null when the entry has no open doubt.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unconfirmedNote": {
+            "description": "That doubt as the platform tells a reader of it (not confirmed: \u003cdoubt\u003e — check the source); null when the entry has none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "zone": {
-            "description": "The entry's description of its zone; null while the list carries none.",
+            "description": "The entry's description of its zone (what it covers, or that it was lifted and when), in the answer's language; null for no entry.",
             "type": [
               "string",
               "null"
@@ -20021,10 +20042,13 @@
           "plakette",
           "covered",
           "excluded",
+          "excludedText",
           "liftedOn",
           "reviewedOn",
           "source",
-          "sourceUrl"
+          "sourceUrl",
+          "unconfirmed",
+          "unconfirmedNote"
         ],
         "type": "object"
       },
@@ -22660,14 +22684,17 @@
                         "disclaimer": "Informational, not legal advice.",
                         "zoneCity": {
                           "name": "Hannover",
-                          "zone": null,
+                          "zone": "The low-emission zone was lifted on 22.02.2024 (Umweltbundesamt); no plaque is needed there any more — the signs on the spot still decide.",
                           "plakette": null,
                           "covered": true,
                           "excluded": false,
+                          "excludedText": null,
                           "liftedOn": "2024-02-22",
                           "reviewedOn": "2026-10-22",
                           "source": "Umweltbundesamt, Liste der Umweltzonen in Deutschland",
-                          "sourceUrl": "https://gis.uba.de/website/umweltzonen/index.php#uwz"
+                          "sourceUrl": "https://gis.uba.de/website/umweltzonen/index.php#uwz",
+                          "unconfirmed": null,
+                          "unconfirmedNote": null
                         }
                       },
                       "meta": {

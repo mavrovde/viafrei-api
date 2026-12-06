@@ -49,8 +49,22 @@ func (s *Service) Motorways(ctx context.Context, key access.Record, q roads.Cata
 		// families consulted are named, and none of their conditions is
 		// carried (the platform's rule for an answer that states no row).
 		q.SummaryFresh = s.set.MotorwaySummaryFresh
-		ms, c, at, err := s.repos.Catalogue.Motorways(ctx, q, permitted, s.now())
+		read := q
+		if q.Near != nil {
+			read.Limit = roads.CatalogueDefaultLimit
+		}
+		ms, c, at, err := s.repos.Catalogue.Motorways(ctx, read, permitted, s.now())
 		counted, readAt = c, at
+		if err == nil && q.Near != nil {
+			// Around a position (the platform's index around a remembered
+			// place): the motorways whose overview line lies within the
+			// radius, nearest first.
+			var lines []roads.MapLine
+			if lines, err = s.repos.MapLayers.MotorwayLines(ctx); err != nil {
+				return nil, nil, err
+			}
+			ms = roads.AroundOf(ms, roads.MotorwaysNear(lines, q.Near.At, q.Near.RadiusKm), q.Limit)
+		}
 		return ms, motorwayFamilies(ms, c, permitted), err
 	})
 	if err != nil {

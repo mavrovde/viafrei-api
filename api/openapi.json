@@ -8110,6 +8110,11 @@
               "null"
             ]
           },
+          "distanceM": {
+            "description": "With at: its distance from the position in metres, to its overview line.",
+            "format": "int64",
+            "type": "integer"
+          },
           "ends": {
             "additionalProperties": false,
             "description": "Its two end junctions by their register names, in the order of the road (the location code list's chains laid end to end, spurs not counted as ends); null when the register holds fewer than two named junctions of it or both ends carry one name.",
@@ -26701,6 +26706,34 @@
             }
           },
           {
+            "description": "Only the motorways around this position (lat,lon), as the platform's motorway index lists them around a remembered place: each motorway whose overview line (its location-code chains in the maps' frame, simplified to 2 km) lies within radius_m of it, nearest first, eight at most (fewer with limit), each with its distanceM. The position must lie on the rounded cell grid (0.005 degrees of latitude, 0.0075 of longitude); a finer one is refused. It answers this request only: never stored, never logged.",
+            "explode": false,
+            "in": "query",
+            "name": "at",
+            "schema": {
+              "description": "Only the motorways around this position (lat,lon), as the platform's motorway index lists them around a remembered place: each motorway whose overview line (its location-code chains in the maps' frame, simplified to 2 km) lies within radius_m of it, nearest first, eight at most (fewer with limit), each with its distanceM. The position must lie on the rounded cell grid (0.005 degrees of latitude, 0.0075 of longitude); a finer one is refused. It answers this request only: never stored, never logged.",
+              "examples": [
+                "52.52,13.4025"
+              ],
+              "pattern": "^-?[0-9]{1,3}(\\.[0-9]+)?,-?[0-9]{1,3}(\\.[0-9]+)?$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "With at: the radius in metres, whole kilometres from 1 to 100; default 25000.",
+            "explode": false,
+            "in": "query",
+            "name": "radius_m",
+            "schema": {
+              "description": "With at: the radius in metres, whole kilometres from 1 to 100; default 25000.",
+              "format": "int64",
+              "maximum": 100000,
+              "minimum": 1000,
+              "multipleOf": 1000,
+              "type": "integer"
+            }
+          },
+          {
             "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
             "example": "en",
             "in": "query",
@@ -26788,6 +26821,72 @@
                           "meets": [
                             "A102"
                           ]
+                        }
+                      ],
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "en",
+                        "asOf": "2026-03-29T23:57:30Z",
+                        "freshness": [
+                          {
+                            "family": "roads_alpha",
+                            "dataAsOf": "2026-03-29T23:57:30Z",
+                            "ageS": 150,
+                            "staleAfterS": 900,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "roads_alpha",
+                            "domain": "roads",
+                            "publisher": "Nimbruß Datenwerk",
+                            "text": "Synthetic data from family alpha, licence CC BY 4.0.",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://alpha.example/terms/roads_alpha",
+                            "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                          }
+                        ],
+                        "notes": {
+                          "condition": [],
+                          "purpose": []
+                        },
+                        "notesByFamily": {},
+                        "warnings": [
+                          {
+                            "code": "partial",
+                            "detail": "A source family that could answer was withheld under the key's licence terms."
+                          }
+                        ]
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/motorways"
+                      }
+                    }
+                  },
+                  "near": {
+                    "summary": "The motorways around a position, nearest first, each with its distance",
+                    "value": {
+                      "data": [
+                        {
+                          "road": "A109",
+                          "name": "A109",
+                          "kilometres": null,
+                          "states": [],
+                          "junctions": 0,
+                          "situations": 0,
+                          "sourceFamily": "bast_lcl",
+                          "lamp": "amber",
+                          "counts": null,
+                          "ends": null,
+                          "worstDelayS": null,
+                          "distanceM": 386,
+                          "meets": []
                         }
                       ],
                       "meta": {

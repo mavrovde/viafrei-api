@@ -1,6 +1,7 @@
 package roads
 
 import (
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -22,6 +23,30 @@ type CatalogueQuery struct {
 	// SummaryFresh is how old the motorway summary may be and still count
 	// a motorway's situations now; 0 counts none.
 	SummaryFresh time.Duration
+	// Near, when set, lists only the motorways around its position
+	// (MotorwaysNear), nearest first, at most Limit of them.
+	Near *NearQuery
+}
+
+// AroundOf are the motorways of ms that near lists, in its order, each
+// with its distance, at most limit of them.
+func AroundOf(ms []Motorway, near []NearRoad, limit int) []Motorway {
+	at := make(map[string]int, len(ms))
+	for i, m := range ms {
+		at[m.Road] = i
+	}
+	out := []Motorway{}
+	for _, n := range near {
+		i, ok := at[n.Road]
+		if !ok || len(out) == limit {
+			continue
+		}
+		m := ms[i]
+		d := int(math.Round(n.Metres))
+		m.DistanceM = &d
+		out = append(out, m)
+	}
+	return out
 }
 
 // Motorway is one motorway of the catalogue.
@@ -57,6 +82,9 @@ type Motorway struct {
 	// Meets are the motorways it meets at an interchange or triangle, in
 	// road order (CompareRoads); empty when none.
 	Meets []string
+	// DistanceM is, for a catalogue asked around a position (Near), its
+	// distance from it in metres (MotorwaysNear, rounded); nil else.
+	DistanceM *int
 }
 
 // SituationCounts are a motorway's situations now by kind: closures, jams,

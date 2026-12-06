@@ -3,6 +3,7 @@ package features_test
 import (
 	"context"
 	"errors"
+	"math"
 	"slices"
 	"testing"
 	"time"
@@ -837,6 +838,38 @@ func TestMotorwayCatalogueCredits(t *testing.T) {
 	}
 	if f.readCalls != 0 {
 		t.Errorf("an empty catalogue read %d lamps", f.readCalls)
+	}
+}
+
+// TestTheCatalogueAroundAPositionIsItsNearMotorways: around a position the
+// catalogue lists the motorways whose overview line lies within the radius,
+// nearest first, each with its distance, at most the limit; read from the
+// whole catalogue, whatever the limit asked.
+func TestTheCatalogueAroundAPositionIsItsNearMotorways(t *testing.T) {
+	f := &catFake{roadFake: &roadFake{fake: &fake{reg: roadRegister}}, ms: []roads.Motorway{
+		{Road: "A1", Family: "ref"}, {Road: "A7", Family: "ref"}, {Road: "A44", Family: "ref"},
+	}}
+	east := func(km float64) [][]roads.LatLon {
+		d := km / (111.32 * math.Cos(51*math.Pi/180))
+		return [][]roads.LatLon{{{Lat: 50.9, Lon: 9 + d}, {Lat: 51.1, Lon: 9 + d}}}
+	}
+	m := &mapFake{lines: []roads.MapLine{{Road: "A44", Chains: east(-3)}, {Road: "A7", Chains: east(5)}, {Road: "A9", Chains: east(1)}, {Road: "A1", Chains: east(40)}}}
+	s := features.New(features.Repositories{Register: f, Roads: f, Catalogue: f, MapLayers: m}, features.Settings{Language: "en"}, func() time.Time { return now })
+	k := key("commercial", []access.Scope{"roads"}, "r1")
+	near := &roads.NearQuery{At: roads.LatLon{Lat: 51, Lon: 9}, RadiusKm: 25}
+	a, err := s.Motorways(context.Background(), k, roads.CatalogueQuery{Limit: 8, Near: near})
+	if err != nil || len(a.Motorways) != 2 || a.Motorways[0].Road != "A44" || *a.Motorways[0].DistanceM != 3000 || a.Motorways[1].Road != "A7" || f.gotQ.Limit != roads.CatalogueDefaultLimit {
+		t.Fatalf("%+v %v (read with limit %d)", a.Motorways, err, f.gotQ.Limit)
+	}
+	if a, err = s.Motorways(context.Background(), k, roads.CatalogueQuery{Limit: 1, Near: near}); err != nil || len(a.Motorways) != 1 || a.Motorways[0].Road != "A44" {
+		t.Fatalf("limit 1: %+v %v", a.Motorways, err)
+	}
+	if a, err = s.Motorways(context.Background(), k, roads.CatalogueQuery{Limit: 8}); err != nil || len(a.Motorways) != 3 || a.Motorways[0].DistanceM != nil {
+		t.Fatalf("no position: %+v %v", a.Motorways, err)
+	}
+	m.linesErr = errStore
+	if _, err = s.Motorways(context.Background(), k, roads.CatalogueQuery{Limit: 8, Near: near}); !errors.Is(err, errStore) {
+		t.Fatalf("lines: %v", err)
 	}
 }
 

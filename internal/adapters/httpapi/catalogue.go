@@ -2,9 +2,11 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
@@ -14,12 +16,32 @@ type MotorwaysInput struct {
 	Road  string `query:"road" maxLength:"6" pattern:"^[Aa] ?[0-9]{1,3}$" example:"A7" doc:"Only this motorway, with its junctions (exits) in number order."`
 	Limit int    `query:"limit" minimum:"1" maximum:"200" doc:"Most motorways; default 200 (every motorway)."`
 	// WithExits lists every motorway's junctions.
-	WithExits bool `query:"with_exits" doc:"true: every motorway listed carries its junctions (exits) in number order, as one asked with road does, so one answer holds every motorway junction; what the platform's site search matches a typed junction name against. Without it, or false, only a road asked alone carries them."`
+	WithExits bool   `query:"with_exits" doc:"true: every motorway listed carries its junctions (exits) in number order, as one asked with road does, so one answer holds every motorway junction; what the platform's site search matches a typed junction name against. Without it, or false, only a road asked alone carries them."`
+	At        string `query:"at" pattern:"^-?[0-9]{1,3}(\\.[0-9]+)?,-?[0-9]{1,3}(\\.[0-9]+)?$" example:"52.52,13.4025" doc:"Only the motorways around this position (lat,lon), as the platform's motorway index lists them around a remembered place: each motorway whose overview line (its location-code chains in the maps' frame, simplified to 2 km) lies within radius_m of it, nearest first, eight at most (fewer with limit), each with its distanceM. The position must lie on the rounded cell grid (0.005 degrees of latitude, 0.0075 of longitude); a finer one is refused. It answers this request only: never stored, never logged."`
+	RadiusM   int    `query:"radius_m" minimum:"1000" maximum:"100000" multipleOf:"1000" doc:"With at: the radius in metres, whole kilometres from 1 to 100; default 25000."`
 	road      string
+	near      *roads.NearQuery
 }
 
-// Resolve reads the road.
+// errOffCellGrid refuses a position finer than the rounded cell grid.
+var errOffCellGrid = errors.New("the position must lie on the rounded cell grid (0.005 degrees of latitude, 0.0075 of longitude)")
+
+// Resolve reads the road and the position.
 func (in *MotorwaysInput) Resolve(huma.Context) []error {
+	if in.At != "" {
+		p, err := geo.ParsePoint(in.At)
+		if err == nil && !roads.OnCellGrid(roads.LatLon{Lat: p.Lat, Lon: p.Lon}) {
+			err = errOffCellGrid
+		}
+		if err != nil {
+			return []error{&huma.ErrorDetail{Location: "query.at", Message: err.Error(), Value: in.At}}
+		}
+		km := roads.NearRadiusDefaultKm
+		if in.RadiusM != 0 {
+			km = in.RadiusM / 1000
+		}
+		in.near = &roads.NearQuery{At: roads.LatLon{Lat: p.Lat, Lon: p.Lon}, RadiusKm: km}
+	}
 	if in.Road == "" {
 		return nil
 	}
@@ -64,6 +86,7 @@ type MotorwayRow struct {
 	Counts       *MotorwayCounts `json:"counts" doc:"Its situations in force now by the four kinds the motorway summary counts (written once per Autobahn GmbH sweep); null when the summary is not current (older than the setting roads.motorway_summary_fresh, 30 minutes by default) or holds no row of it. The home's 'most affected' list ranks by closures + jams, then worstDelayS, then warnings, then roadworks."`
 	Ends         *MotorwayEnds   `json:"ends" doc:"Its two end junctions by their register names, in the order of the road (the location code list's chains laid end to end, spurs not counted as ends); null when the register holds fewer than two named junctions of it or both ends carry one name."`
 	WorstDelayS  *int            `json:"worstDelayS" nullable:"true" doc:"The longest delay, in seconds, a jam on it states now (the summary's worst item); null when none states one or the summary is not current."`
+	DistanceM    *int            `json:"distanceM,omitempty" doc:"With at: its distance from the position in metres, to its overview line."`
 	Meets        []string        `json:"meets" example:"[\"A1\",\"A3\"]" doc:"The motorways it meets at an interchange (Autobahnkreuz) or triangle (Autobahndreieck), by road number; empty when none. Two interchange points of the location code list are one interchange when they carry one name within 3 km, or lie within 200 m whatever their names."`
 }
 
@@ -105,8 +128,11 @@ func registerMotorways(api huma.API, s *server, op huma.Operation) {
 		limit := in.Limit
 		if limit == 0 {
 			limit = roads.CatalogueDefaultLimit
+			if in.near != nil {
+				limit = roads.NearListMax
+			}
 		}
-		a, err := s.features.Motorways(ctx, principalFrom(ctx).Key, roads.CatalogueQuery{State: in.State, Road: in.road, Limit: limit, WithExits: in.WithExits})
+		a, err := s.features.Motorways(ctx, principalFrom(ctx).Key, roads.CatalogueQuery{State: in.State, Road: in.road, Limit: limit, WithExits: in.WithExits, Near: in.near})
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}
@@ -114,7 +140,7 @@ func registerMotorways(api huma.API, s *server, op huma.Operation) {
 		for i, m := range a.Motorways {
 			out[i] = MotorwayRow{Road: m.Road, Name: m.Name, LengthKm: m.LengthKm, States: append([]string{}, m.States...),
 				Junctions: m.Junctions, Situations: m.Situations, SourceFamily: m.Family, Lamp: string(m.Lamp), WorstDelayS: m.WorstDelayS,
-				Meets: append([]string{}, m.Meets...)}
+				Meets: append([]string{}, m.Meets...), DistanceM: m.DistanceM}
 			if c := m.Counts; c != nil {
 				out[i].Counts = &MotorwayCounts{Closures: c.Closures, Jams: c.Jams, Warnings: c.Warnings, Roadworks: c.Roadworks}
 			}

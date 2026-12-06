@@ -375,7 +375,7 @@ func open(t *testing.T) *rig {
 	for key, suffix := range map[string]string{"timeline": "/timeline", "motorway-weather": "/weather", "road-weather": "/road-weather", "crossings": "/crossings", "motorway-places": "/places", "motorway-speed": "/speed-cameras", "car-parks": "/car-parks", "motorway-charging": "/charging"} {
 		list(key, "select replace(road_ref, ' ', '') from contract.road where road_ref like 'A%' order by 1 limit 40", "/v1/motorways/", suffix)
 	}
-	list("motorways", "select v from (values ('?limit=20'), ('?state=01'), ('?road=A100')) t(v)", "/v1/motorways", "")
+	list("motorways", "select v from (values ('?limit=20'), ('?state=01'), ('?road=A100'), ('?at=51.3,12.3&radius_m=100000')) t(v)", "/v1/motorways", "")
 	list("sources", "select v from (values (''), ('?domain=places'), ('?domain=roads')) t(v)", "/v1/sources", "")
 	// The live map: its lines, and its states now and at the latest past
 	// hour of the Berlin day (none at its first hour).

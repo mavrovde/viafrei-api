@@ -2,6 +2,7 @@ package httpapi_test
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
@@ -88,5 +89,37 @@ func TestListMotorwaysCarriesItsCountsEndsAndWorstDelay(t *testing.T) {
 		if v, ok := a9[k]; !ok || v != nil {
 			t.Errorf("A9 %s: %v", k, a9)
 		}
+	}
+}
+
+// TestListMotorwaysAroundAPositionAsksTheCellAndRadius: at asks the
+// catalogue around a position on the cell grid, eight at most by default,
+// 25 km unless radius_m says; a finer position or a radius off the whole
+// kilometres is refused.
+func TestListMotorwaysAroundAPositionAsksTheCellAndRadius(t *testing.T) {
+	d := 3000
+	f := &fakeFeatures{motorways: features.MotorwaysAnswer{Motorways: []roads.Motorway{
+		{Road: "A44", Name: "A44", States: []string{}, Family: "autobahn", Lamp: roads.Lamp("green"), DistanceM: &d}}}}
+	h := featureHandler(t, config.Defaults(), f, nil)
+	body := decode(t, do(t, h, http.MethodGet, "/v1/motorways?at=51.005,9.0075", bearer))
+	rows, _ := body["data"].([]any)
+	if len(rows) != 1 || rows[0].(map[string]any)["distanceM"] != float64(3000) || f.gotCat.Limit != roads.NearListMax ||
+		*f.gotCat.Near != (roads.NearQuery{At: roads.LatLon{Lat: 51.005, Lon: 9.0075}, RadiusKm: 25}) {
+		t.Fatalf("rows %v, query %+v", body, f.gotCat)
+	}
+	decode(t, do(t, h, http.MethodGet, "/v1/motorways?at=51.005,9.0075&radius_m=50000&limit=3", bearer))
+	if f.gotCat.Near.RadiusKm != 50 || f.gotCat.Limit != 3 {
+		t.Fatalf("query %+v", f.gotCat)
+	}
+	decode(t, do(t, h, http.MethodGet, "/v1/motorways", bearer))
+	if f.gotCat.Near != nil || f.gotCat.Limit != roads.CatalogueDefaultLimit {
+		t.Fatalf("no position: %+v", f.gotCat)
+	}
+	f.motorways.Motorways[0].DistanceM = nil
+	if strings.Contains(do(t, h, http.MethodGet, "/v1/motorways", bearer).Body.String(), "distanceM") {
+		t.Error("a row with no position states a distance")
+	}
+	for _, q := range []string{"at=51.001,9.0075", "at=51.005,9.0075&radius_m=1500", "at=51.005,9.0075&radius_m=101000", "at=51.005,9.0075&radius_m=0", "at=north"} {
+		assertProblem(t, do(t, h, http.MethodGet, "/v1/motorways?"+q, bearer), 400, "invalid-parameter")
 	}
 }

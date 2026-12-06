@@ -211,7 +211,8 @@ func noteWeatherLamp(ctx context.Context, a features.WeatherRisk) {
 type DrivingRulesInput struct {
 	Topic string `query:"topic" required:"true" maxLength:"64" pattern:"^[a-z][a-z0-9_]*$" example:"winter_tyres" doc:"The rule topic, for example lorry_sunday_ban, holiday_ban, speed_limits, winter_tyres, emission_zones, emergency_corridor. Open enumeration."`
 	At    string `query:"at" pattern:"^-?[0-9]{1,3}(\\.[0-9]+)?,-?[0-9]{1,3}(\\.[0-9]+)?$" example:"48.776,9.18" doc:"With topic lez: a position (lat,lon) checked against the published low-emission-zone boundaries: inside, in an area released at a zone's edge, outside with the nearest zone within 25 km, or unknown. Ignored for any other topic."`
-	City  string `query:"city" minLength:"2" maxLength:"60" example:"Stuttgart" doc:"With topic lez: the city whose published zone is named. Ignored for any other topic."`
+	City  string `query:"city" minLength:"2" maxLength:"60" example:"Stuttgart" doc:"With topic lez: the city whose curated list entry is named, matched by its name or an alias: only the fallback where the Gemeinde key is not known; a place matches its entry by ags, as the platform's place page does. Ignored for any other topic."`
+	AGS   string `query:"ags" pattern:"^[0-9]{8}$" example:"09162000" doc:"With topic lez and no city: a Gemeinde by its official key (AGS), whose curated list entry is named, as a place page names it; a Gemeinde with no entry gets no zoneCity and no caveat. Ignored for any other topic."`
 	point *geo.Point
 }
 
@@ -248,6 +249,10 @@ type ZoneVerdict struct {
 	Transfer   *string `json:"transfer" nullable:"true" doc:"The key of the released area it is in."`
 	ExemptRoad *string `json:"exemptRoad" nullable:"true" doc:"The key of an exempt road within 60 m."`
 	DistanceM  *int    `json:"distanceM" nullable:"true" doc:"Outside: the distance to the nearest zone in metres; null otherwise."`
+	// The names the platform's zone answer prints.
+	ZoneName         *string `json:"zoneName" nullable:"true" doc:"The zone's name as the platform prints it (a register zone by its city); null when no zone is named."`
+	ReleasedAreaName *string `json:"releasedAreaName" nullable:"true" doc:"The name of the released area it is in, as its publisher names it."`
+	ExemptRoadName   *string `json:"exemptRoadName" nullable:"true" doc:"The name of the exempt road within 60 m, a road the publisher lists as not part of the zone."`
 	ZoneFacts
 }
 
@@ -278,7 +283,7 @@ type DrivingRulesData struct {
 	Disclaimer Disclaimer        `json:"disclaimer"`
 	Zones      []LowEmissionZone `json:"zones,omitempty" doc:"With topic lez and a position: the published zone rows, inside first, then by distance."`
 	Verdict    *ZoneVerdict      `json:"zoneVerdict,omitempty" doc:"With topic lez and a position: the platform's verdict."`
-	ZoneCity   *ZoneCity         `json:"zoneCity,omitempty" doc:"With topic lez and a city: the curated list's entry for it, or the city uncovered (no entry is not that the city has no zone; the condition note says so)."`
+	ZoneCity   *ZoneCity         `json:"zoneCity,omitempty" doc:"With topic lez and a city: the curated list's entry for it, or the city uncovered (no entry is not that the city has no zone; the condition note says so). With an ags instead: that Gemeinde's entry, absent when it has none."`
 }
 
 // ZoneCity is the curated zone list's entry for an asked city.
@@ -287,6 +292,39 @@ type ZoneCity struct {
 	Zone     *string `json:"zone" nullable:"true" doc:"The entry's description of its zone; null while the list carries none."`
 	Plakette *string `json:"plakette" nullable:"true" doc:"The plaque the zone takes (green); null when none is stated."`
 	Covered  bool    `json:"covered" doc:"Whether the list holds an entry whose zone it states."`
+	Excluded bool    `json:"excluded" doc:"The list holds an entry that deliberately states no zone: the zone's data is under a licence we may not pass on."`
+	LiftedOn *string `json:"liftedOn" nullable:"true" format:"date" doc:"The day the entry says the zone was lifted; null for a zone in force or no entry."`
+	// The entry's review and source.
+	ReviewedOn *string `json:"reviewedOn" nullable:"true" format:"date" doc:"When the entry was last read against its source; null for no entry."`
+	SourceName *string `json:"source" nullable:"true" doc:"The name of the entry's source; null for no entry."`
+	SourceURL  *string `json:"sourceUrl" nullable:"true" doc:"Where the entry's source is published; null for no entry."`
+}
+
+func zoneCity(c *rules.ZoneCity) *ZoneCity {
+	day := func(t *time.Time) *string {
+		if t == nil {
+			return nil
+		}
+		s := t.UTC().Format(time.DateOnly)
+		return &s
+	}
+	return &ZoneCity{Name: c.Name, Zone: c.Zone, Plakette: c.Plakette, Covered: c.Covered, Excluded: c.Excluded,
+		LiftedOn: day(c.LiftedOn), ReviewedOn: day(c.ReviewedOn), SourceName: c.SourceName, SourceURL: c.SourceURL}
+}
+
+// zoneNames are the printed names of the verdict's zone, released area
+// and exempt road.
+func zoneNames(v *ZoneVerdict, r *rules.Verdict) {
+	if r.Zone != nil {
+		n := rules.ZoneName(r.Zone)
+		v.ZoneName = &n
+	}
+	if r.Transfer != nil {
+		v.ReleasedAreaName = &r.Transfer.Name
+	}
+	if r.ExemptRoad != nil {
+		v.ExemptRoadName = &r.ExemptRoad.Name
+	}
 }
 
 // Disclaimer is the sentence every rules answer carries. Its schema is an
@@ -330,13 +368,13 @@ func registerDrivingRules(api huma.API, s *server, op huma.Operation) {
 		var verdict *ZoneVerdict
 		var city *ZoneCity
 		var caveat string
-		if t.Code == "lez" && (in.point != nil || in.City != "") {
-			z, err := s.features.LowEmissionZones(ctx, principalFrom(ctx).Key, rules.ZoneQuery{At: in.point, City: in.City})
+		if t.Code == "lez" && (in.point != nil || in.City != "" || in.AGS != "") {
+			z, err := s.features.LowEmissionZones(ctx, principalFrom(ctx).Key, rules.ZoneQuery{At: in.point, City: in.City, AGS: in.AGS})
 			if err != nil {
 				return nil, s.featureProblem(ctx, err)
 			}
 			if c := z.City; c != nil {
-				city, caveat = &ZoneCity{Name: c.Name, Zone: c.Zone, Plakette: c.Plakette, Covered: c.Covered}, c.Caveat
+				city, caveat = zoneCity(c), c.Caveat
 			}
 			if in.point != nil {
 				zones = []LowEmissionZone{}
@@ -347,6 +385,7 @@ func registerDrivingRules(api huma.API, s *server, op huma.Operation) {
 			}
 			if v := z.Verdict; v != nil {
 				verdict = &ZoneVerdict{Kind: v.Kind, Zone: zoneKey(v.Zone), Transfer: zoneKey(v.Transfer), ExemptRoad: zoneKey(v.ExemptRoad), ZoneFacts: zoneFacts(z.Answer)}
+				zoneNames(verdict, v)
 				if v.Kind == "outside" && v.Zone != nil {
 					d := v.Zone.DistanceM
 					verdict.DistanceM = &d

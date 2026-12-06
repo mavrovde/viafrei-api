@@ -138,6 +138,25 @@ func TestLowEmissionZonesStatesThePlaqueAsThePlatform(t *testing.T) {
 	if _, err := plaqueService(f, "places").LowEmissionZones(context.Background(), k, rules.ZoneQuery{City: "Köln"}); !errors.Is(err, errStore) {
 		t.Errorf("city entry: %v", err)
 	}
+	// A Gemeinde asked by its key gets its entry by that key, no caveat
+	// without one; a city asked beside it is answered instead.
+	f = &plaqueFake{entries: entries}
+	if a, err := plaqueService(f, "places").LowEmissionZones(context.Background(), k, rules.ZoneQuery{AGS: gem}); err != nil || a.City == nil ||
+		a.City.Name != "Hannover" || !a.City.LiftedOn.Equal(lifted) || !slices.Equal(f.gotCodes, []string{gem}) || a.Verdict != nil {
+		t.Errorf("ags: %+v %v", a, err)
+	}
+	f = &plaqueFake{}
+	if a, err := plaqueService(f, "places").LowEmissionZones(context.Background(), k, rules.ZoneQuery{AGS: "99999999"}); err != nil || a.City != nil {
+		t.Errorf("ags with no entry: %+v %v", a, err)
+	}
+	f = &plaqueFake{entries: entries}
+	if a, err := plaqueService(f, "places").LowEmissionZones(context.Background(), k, rules.ZoneQuery{City: "Matfienland", AGS: gem}); err != nil || f.entryCalls != 0 || a.City.Name != "Matfienland" {
+		t.Errorf("city beside ags: %+v %v", a, err)
+	}
+	f = &plaqueFake{entryErr: errStore}
+	if _, err := plaqueService(f, "places").LowEmissionZones(context.Background(), k, rules.ZoneQuery{AGS: gem}); !errors.Is(err, errStore) {
+		t.Errorf("ags entry: %v", err)
+	}
 
 	for name, f := range map[string]*plaqueFake{
 		"zones":      {zoneErr: errStore},

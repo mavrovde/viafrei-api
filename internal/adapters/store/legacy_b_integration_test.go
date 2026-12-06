@@ -114,12 +114,12 @@ select r.zone_key, r.zone_id, r.zone_role, r.name, r.city, r.publisher_name, r.i
 from r
 order by r.inside desc, r.dist, r.source_ref, r.zone_id`,
 		"api_zone_entries": `
-select e.entry_key, e.name, e.place_codes, e.plaque, e.covered, e.lifted_on
+select e.entry_key, e.name, e.place_codes, e.plaque, e.covered, e.lifted_on, e.reviewed_on, e.source_name, e.source_url
 from contract.low_emission_zone_entry e
 where e.place_codes && $1::text[] and ` + permitted("e") + `
 order by e.entry_key`,
 		"api_zone_entry_named": `
-select e.entry_key, e.name, e.place_codes, e.plaque, e.covered, e.lifted_on
+select e.entry_key, e.name, e.place_codes, e.plaque, e.covered, e.lifted_on, e.reviewed_on, e.source_name, e.source_url
 from contract.low_emission_zone_entry e
 where (e.entry_key = $1::text or $1::text = any(e.aliases)) and ` + permitted("e") + `
 order by e.entry_key limit 1`,

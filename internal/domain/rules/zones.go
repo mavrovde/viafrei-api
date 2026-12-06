@@ -32,6 +32,10 @@ const (
 type ZoneQuery struct {
 	At   *geo.Point
 	City string
+	// AGS is a Gemeinde whose curated list entry is named, as the
+	// platform's place page names it (by its key, never by a name); unused
+	// with City.
+	AGS string
 }
 
 // Zone is one published zone row: a zone, a road it does not apply to
@@ -68,6 +72,10 @@ type ListEntry struct {
 	Plaque     *string
 	Covered    bool
 	LiftedOn   *time.Time
+	// ReviewedOn is when the entry was last read against its source;
+	// SourceName and SourceURL name that source.
+	ReviewedOn            time.Time
+	SourceName, SourceURL string
 }
 
 // Verdict is the zone answer of a point: inside a zone, in a released area,

@@ -2,6 +2,7 @@ package rules
 
 import (
 	"strings"
+	"time"
 
 	"golang.org/x/text/unicode/norm"
 )
@@ -19,6 +20,17 @@ type ZoneCity struct {
 	Plakette *string
 	// Covered is whether the list holds an entry whose zone it states.
 	Covered bool
+	// Excluded is an entry that deliberately states no zone: the zone's
+	// data is under a licence we may not pass on (the platform's excluded
+	// sentence).
+	Excluded bool
+	// LiftedOn is the day the entry says the zone was lifted; nil for a
+	// zone in force or no entry.
+	LiftedOn *time.Time
+	// ReviewedOn, SourceName and SourceURL are the entry's last review and
+	// its source; nil for no entry.
+	ReviewedOn            *time.Time
+	SourceName, SourceURL *string
 	// Caveat is the condition an answer for a city with no entry states:
 	// that no zone held is not that there is none. Empty for an entry.
 	Caveat string
@@ -44,7 +56,9 @@ func CityOf(asked string, e *ListEntry, language string) ZoneCity {
 	if e == nil {
 		return ZoneCity{Name: asked, Caveat: NoBoundaryCaveat(asked, language)}
 	}
-	return ZoneCity{Name: e.Name, Plakette: e.Plaque, Covered: e.Covered}
+	reviewed := e.ReviewedOn
+	return ZoneCity{Name: e.Name, Plakette: e.Plaque, Covered: e.Covered, Excluded: !e.Covered, LiftedOn: e.LiftedOn,
+		ReviewedOn: &reviewed, SourceName: &e.SourceName, SourceURL: &e.SourceURL}
 }
 
 // NoBoundaryCaveat is the condition the platform states for a place it

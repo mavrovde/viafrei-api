@@ -31,6 +31,10 @@ values ('testdorf', 'Testdorf', array['99000101', '99000102'], null, false, '202
 	if m := by["muenchen"]; len(by) != 3 || m.Name != "München" || m.Plaque == nil || *m.Plaque != "green" || !m.Covered || m.LiftedOn != nil {
 		t.Errorf("München: %+v of %d", m, len(by))
 	}
+	if m := by["muenchen"]; !m.ReviewedOn.Equal(time.Date(2026, 10, 22, 0, 0, 0, 0, time.UTC)) ||
+		m.SourceName != "Umweltbundesamt, Liste der Umweltzonen in Deutschland" || m.SourceURL != "https://gis.uba.de/website/umweltzonen/index.php#uwz" {
+		t.Errorf("München's review and source: %+v", m)
+	}
 	if h := by["hannover"]; h.Plaque != nil || h.LiftedOn == nil || !h.LiftedOn.Equal(time.Date(2024, 2, 22, 0, 0, 0, 0, time.UTC)) {
 		t.Errorf("Hannover, lifted: %+v", h)
 	}
@@ -50,6 +54,10 @@ func TestZoneEntryNamedReadsTheCuratedListByNameOrAlias(t *testing.T) {
 		if e, err := st.ZoneEntryNamed(bounded(t), name); err != nil || e == nil || e.Name != "München" || !e.Covered {
 			t.Errorf("%s: %+v %v", name, e, err)
 		}
+	}
+	// Düsseldorf's entry states no zone: its data may not be carried.
+	if e, err := st.ZoneEntryNamed(bounded(t), "dusseldorf"); err != nil || e == nil || e.Covered || e.Plaque != nil || e.SourceName == "" {
+		t.Errorf("Düsseldorf: %+v %v", e, err)
 	}
 	if e, err := st.ZoneEntryNamed(bounded(t), "matfienland"); err != nil || e != nil {
 		t.Errorf("no entry: %+v %v", e, err)

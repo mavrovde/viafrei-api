@@ -3227,7 +3227,7 @@
           },
           "zoneCity": {
             "$ref": "#/components/schemas/ZoneCity",
-            "description": "With topic lez and a city: the curated list's entry for it, or the city uncovered (no entry is not that the city has no zone; the condition note says so)."
+            "description": "With topic lez and a city: the curated list's entry for it, or the city uncovered (no entry is not that the city has no zone; the condition note says so). With an ags instead: that Gemeinde's entry, absent when it has none."
           },
           "zoneVerdict": {
             "$ref": "#/components/schemas/ZoneVerdict",
@@ -18244,12 +18244,46 @@
             "description": "Whether the list holds an entry whose zone it states.",
             "type": "boolean"
           },
+          "excluded": {
+            "description": "The list holds an entry that deliberately states no zone: the zone's data is under a licence we may not pass on.",
+            "type": "boolean"
+          },
+          "liftedOn": {
+            "description": "The day the entry says the zone was lifted; null for a zone in force or no entry.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "name": {
             "description": "The entry's name, or the asked city when the list holds none.",
             "type": "string"
           },
           "plakette": {
             "description": "The plaque the zone takes (green); null when none is stated.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reviewedOn": {
+            "description": "When the entry was last read against its source; null for no entry.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "description": "The name of the entry's source; null for no entry.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceUrl": {
+            "description": "Where the entry's source is published; null for no entry.",
             "type": [
               "string",
               "null"
@@ -18267,7 +18301,12 @@
           "name",
           "zone",
           "plakette",
-          "covered"
+          "covered",
+          "excluded",
+          "liftedOn",
+          "reviewedOn",
+          "source",
+          "sourceUrl"
         ],
         "type": "object"
       },
@@ -18300,6 +18339,13 @@
           },
           "exemptRoad": {
             "description": "The key of an exempt road within 60 m.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "exemptRoadName": {
+            "description": "The name of the exempt road within 60 m, a road the publisher lists as not part of the zone.",
             "type": [
               "string",
               "null"
@@ -18368,6 +18414,13 @@
               "null"
             ]
           },
+          "releasedAreaName": {
+            "description": "The name of the released area it is in, as its publisher names it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "transfer": {
             "description": "The key of the released area it is in.",
             "type": [
@@ -18381,6 +18434,13 @@
               "string",
               "null"
             ]
+          },
+          "zoneName": {
+            "description": "The zone's name as the platform prints it (a register zone by its city); null when no zone is named.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -18389,6 +18449,9 @@
           "transfer",
           "exemptRoad",
           "distanceM",
+          "zoneName",
+          "releasedAreaName",
+          "exemptRoadName",
           "plaque",
           "liftedOn",
           "dataDate",
@@ -20669,17 +20732,31 @@
             }
           },
           {
-            "description": "With topic lez: the city whose published zone is named. Ignored for any other topic.",
+            "description": "With topic lez: the city whose curated list entry is named, matched by its name or an alias: only the fallback where the Gemeinde key is not known; a place matches its entry by ags, as the platform's place page does. Ignored for any other topic.",
             "explode": false,
             "in": "query",
             "name": "city",
             "schema": {
-              "description": "With topic lez: the city whose published zone is named. Ignored for any other topic.",
+              "description": "With topic lez: the city whose curated list entry is named, matched by its name or an alias: only the fallback where the Gemeinde key is not known; a place matches its entry by ags, as the platform's place page does. Ignored for any other topic.",
               "examples": [
                 "Stuttgart"
               ],
               "maxLength": 60,
               "minLength": 2,
+              "type": "string"
+            }
+          },
+          {
+            "description": "With topic lez and no city: a Gemeinde by its official key (AGS), whose curated list entry is named, as a place page names it; a Gemeinde with no entry gets no zoneCity and no caveat. Ignored for any other topic.",
+            "explode": false,
+            "in": "query",
+            "name": "ags",
+            "schema": {
+              "description": "With topic lez and no city: a Gemeinde by its official key (AGS), whose curated list entry is named, as a place page names it; a Gemeinde with no entry gets no zoneCity and no caveat. Ignored for any other topic.",
+              "examples": [
+                "09162000"
+              ],
+              "pattern": "^[0-9]{8}$",
               "type": "string"
             }
           },
@@ -20739,6 +20816,141 @@
                         ],
                         "reviewedOn": "2026-02-01",
                         "disclaimer": "Informational, not legal advice."
+                      },
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "en",
+                        "asOf": "2026-10-22T00:00:00Z",
+                        "freshness": [
+                          {
+                            "family": "viafrei_rules",
+                            "dataAsOf": "2026-10-22T00:00:00Z",
+                            "ageS": 0,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": "2026-10-22T00:00:00Z"
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "viafrei_rules",
+                            "domain": "rules",
+                            "publisher": "Verkehrsregeln: ViaFrei, eigene Zusammenstellung aus amtlichen Quellen (StVO, StVZO, 35. BImSchV, StVG, EmoG, AFIR); jede Aussage mit Quelle und Prüfdatum — informativ, keine Rechtsberatung / Road rules: ViaFrei, our own compilation from official sources; every statement carries its source and the date it was read — informational, not legal advice",
+                            "text": "Verkehrsregeln: ViaFrei, eigene Zusammenstellung aus amtlichen Quellen (StVO, StVZO, 35. BImSchV, StVG, EmoG, AFIR); jede Aussage mit Quelle und Prüfdatum — informativ, keine Rechtsberatung / Road rules: ViaFrei, our own compilation from official sources; every statement carries its source and the date it was read — informational, not legal advice",
+                            "licence": "ViaFrei editorial content (informational, not legal advice)",
+                            "licenceUrl": "https://viafrei.de",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://viafrei.de",
+                            "sourceUrl": "https://viafrei.de"
+                          }
+                        ],
+                        "notes": {
+                          "condition": [],
+                          "purpose": []
+                        },
+                        "notesByFamily": {},
+                        "warnings": []
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/driving-rules"
+                      }
+                    }
+                  },
+                  "lez-ags": {
+                    "summary": "A Gemeinde's low-emission-zone entry, by its key",
+                    "value": {
+                      "data": {
+                        "topic": "lez",
+                        "title": "Low-emission zones and the Feinstaubplakette",
+                        "rules": [
+                          {
+                            "id": "lez.zones_exist",
+                            "text": "Many German cities have a low-emission zone (Umweltzone): you may only drive in with a valid Feinstaubplakette displayed on the windscreen — foreign vehicles included.",
+                            "legalBasis": "35. BImSchV",
+                            "sourceUrl": "https://www.gesetze-im-internet.de/bimschv_35_2007/",
+                            "basisNote": null,
+                            "reviewedOn": "2026-02-01",
+                            "unconfirmed": null
+                          },
+                          {
+                            "id": "lez.green_only",
+                            "text": "In practice every signposted Umweltzone today requires the green plaque (emission group 4). The supplementary sign under the zone sign is what actually decides which plaque applies.",
+                            "legalBasis": "Umweltbundesamt, Umweltzonen in Deutschland",
+                            "sourceUrl": "https://www.umweltbundesamt.de/themen/luft/luftschadstoffe/feinstaub/umweltzonen-in-deutschland",
+                            "basisNote": null,
+                            "reviewedOn": "2026-02-01",
+                            "unconfirmed": "whether any single zone still admits yellow or red plaques — if in doubt, the supplementary sign decides"
+                          },
+                          {
+                            "id": "lez.where_to_buy",
+                            "text": "You get the plaque at vehicle registration offices, technical inspection bodies (TÜV, DEKRA, GTÜ, KÜS) and approved garages. Bring the vehicle registration document (part I) or its foreign equivalent. It does not expire and belongs to that one vehicle.",
+                            "legalBasis": "§ 3 35. BImSchV",
+                            "sourceUrl": "https://www.gesetze-im-internet.de/bimschv_35_2007/",
+                            "basisNote": null,
+                            "reviewedOn": "2026-02-01",
+                            "unconfirmed": null
+                          },
+                          {
+                            "id": "lez.price",
+                            "text": "At an issuing office the fee is usually a few euros; online resellers charge considerably more.",
+                            "legalBasis": "35. BImSchV, Gebühr der Ausgabestelle",
+                            "sourceUrl": "https://www.gesetze-im-internet.de/bimschv_35_2007/",
+                            "basisNote": null,
+                            "reviewedOn": "2026-02-01",
+                            "unconfirmed": "the exact fee charged per issuing office"
+                          },
+                          {
+                            "id": "lez.penalty",
+                            "text": "Entering the zone without a valid plaque costs a fine in the order of €100.",
+                            "legalBasis": "Bußgeldkatalog-Verordnung (BKatV)",
+                            "sourceUrl": "https://www.gesetze-im-internet.de/bkatv_2013/",
+                            "basisNote": null,
+                            "reviewedOn": "2026-02-01",
+                            "unconfirmed": "the exact amount in the current fines catalogue"
+                          },
+                          {
+                            "id": "lez.foreign_stickers",
+                            "text": "A French Crit'Air sticker or any other foreign environmental badge is not valid in Germany — only the German Feinstaubplakette counts.",
+                            "legalBasis": "Umweltbundesamt, Umweltzonen in Deutschland",
+                            "sourceUrl": "https://www.umweltbundesamt.de/themen/luft/luftschadstoffe/feinstaub/umweltzonen-in-deutschland",
+                            "basisNote": null,
+                            "reviewedOn": "2026-02-01",
+                            "unconfirmed": null
+                          },
+                          {
+                            "id": "lez.signage",
+                            "text": "The zone starts at sign 270.1 and ends at sign 270.2; the plate underneath shows which plaques are admitted.",
+                            "legalBasis": "StVO Anlage 2, Zeichen 270.1 / 270.2",
+                            "sourceUrl": "https://www.gesetze-im-internet.de/stvo_2013/anlage_2.html",
+                            "basisNote": null,
+                            "reviewedOn": "2026-02-01",
+                            "unconfirmed": null
+                          },
+                          {
+                            "id": "lez.diesel_bans",
+                            "text": "Some cities additionally had diesel through-traffic bans that apply regardless of the plaque and have changed repeatedly — check the city's own page before you drive.",
+                            "legalBasis": "Umweltbundesamt, Umweltzonen in Deutschland",
+                            "sourceUrl": "https://www.umweltbundesamt.de/themen/luft/luftschadstoffe/feinstaub/umweltzonen-in-deutschland",
+                            "basisNote": null,
+                            "reviewedOn": "2026-02-01",
+                            "unconfirmed": "which diesel bans are still in force today (Stuttgart, Munich, Hamburg among others)"
+                          }
+                        ],
+                        "reviewedOn": "2026-02-01",
+                        "disclaimer": "Informational, not legal advice.",
+                        "zoneCity": {
+                          "name": "Hannover",
+                          "zone": null,
+                          "plakette": null,
+                          "covered": true,
+                          "excluded": false,
+                          "liftedOn": "2024-02-22",
+                          "reviewedOn": "2026-10-22",
+                          "source": "Umweltbundesamt, Liste der Umweltzonen in Deutschland",
+                          "sourceUrl": "https://gis.uba.de/website/umweltzonen/index.php#uwz"
+                        }
                       },
                       "meta": {
                         "requestId": "example-request-0001",

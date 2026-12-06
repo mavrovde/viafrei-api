@@ -334,6 +334,8 @@ func open(t *testing.T) *rig {
 		"from (select location as p from contract.place where region_code is not null and withdrawn_at is null) d order by 1 limit 40",
 		"/v1/weather-risk?at=", "")
 	list("rules", "select topic_code from contract.rule_topic order by 1 limit 40", "/v1/driving-rules?topic=", "")
+	// The zone list entry of each Gemeinde the list speaks for, by its key.
+	list("rules", "select c from (select distinct unnest(place_codes) c from public.lez_list_entries) e order by 1 limit 40", "/v1/driving-rules?topic=lez&ags=", "")
 	// The searches and lookups by name, code or position: each asks rows the
 	// fixture holds, the read the operation makes for them.
 	at := "select round(st_y(location)::numeric, 3)::text || ',' || round(st_x(location)::numeric, 3)::text from contract.%s where location is not null order by 1 limit 40"

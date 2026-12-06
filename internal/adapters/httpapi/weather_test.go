@@ -229,10 +229,20 @@ func TestDrivingRulesZones(t *testing.T) {
 	if v["distanceM"] != 420.0 || v["zone"] != "lez_alpha/z1" || data["zoneCity"] != nil || f.gotZones == nil || f.gotZones.City != "" {
 		t.Errorf("outside: %v, asked %+v", data, f.gotZones)
 	}
-	f.zones.Verdict.Kind = "inside"
+	if v["zoneName"] != "Umweltzone" || v["releasedAreaName"] != nil || v["exemptRoadName"] != nil {
+		t.Errorf("outside names: %v", v)
+	}
+	tr := rules.Zone{Key: "lez_alpha/t1", Role: "transfer", Name: "Gewerbegebiet Nord", Inside: true, Family: "lez_alpha"}
+	ex := rules.Zone{Key: "lez_alpha/e1", Role: "exempt_road", Name: "B 14", Family: "lez_alpha"}
+	f.zones.Verdict = &rules.Verdict{Kind: "inside", Zone: &z, Transfer: &tr, ExemptRoad: &ex}
 	data, _ = decode(t, do(t, h, http.MethodGet, "/v1/driving-rules?topic=lez&at=52.52,13.405", bearer))["data"].(map[string]any)
-	if v, _ = data["zoneVerdict"].(map[string]any); v["distanceM"] != nil {
-		t.Errorf("inside states no distance: %v", v)
+	if v, _ = data["zoneVerdict"].(map[string]any); v["distanceM"] != nil || v["releasedAreaName"] != "Gewerbegebiet Nord" || v["exemptRoadName"] != "B 14" {
+		t.Errorf("inside states no distance, and its extra names: %v", v)
+	}
+	f.zones.Verdict = &rules.Verdict{Kind: "transfer", Transfer: &tr}
+	data, _ = decode(t, do(t, h, http.MethodGet, "/v1/driving-rules?topic=lez&at=52.52,13.405", bearer))["data"].(map[string]any)
+	if v, _ = data["zoneVerdict"].(map[string]any); v["zoneName"] != nil || v["releasedAreaName"] != "Gewerbegebiet Nord" {
+		t.Errorf("transfer: %v", v)
 	}
 	green := "green"
 	f.zones = features.ZonesAnswer{City: &rules.ZoneCity{Name: "Matfienland", Caveat: "no zone held"}}
@@ -245,13 +255,25 @@ func TestDrivingRulesZones(t *testing.T) {
 		len(cond) != 1 || cond[0] != "no zone held" {
 		t.Errorf("a city with no entry: %v %v", data, notes)
 	}
-	f.zones = features.ZonesAnswer{City: &rules.ZoneCity{Name: "Berlin", Plakette: &green, Covered: true}}
+	if c["reviewedOn"] != nil || c["source"] != nil || c["liftedOn"] != nil || c["excluded"] != false {
+		t.Errorf("no entry states no source: %v", c)
+	}
+	reviewed, lifted, uba, url := time.Date(2026, 10, 22, 0, 0, 0, 0, time.UTC), time.Date(2024, 2, 22, 0, 0, 0, 0, time.UTC), "UBA", "https://uba.example"
+	f.zones = features.ZonesAnswer{City: &rules.ZoneCity{Name: "Berlin", Plakette: &green, Covered: true, ReviewedOn: &reviewed, SourceName: &uba, SourceURL: &url}}
 	body = decode(t, do(t, h, http.MethodGet, "/v1/driving-rules?topic=lez&city=Berlin", bearer))
 	c, _ = body["data"].(map[string]any)["zoneCity"].(map[string]any)
 	notes, _ = meta(t, body)["notes"].(map[string]any)
-	if cond, _ = notes["condition"].([]any); c["covered"] != true || c["plakette"] != "green" || len(cond) != 0 {
+	if cond, _ = notes["condition"].([]any); c["covered"] != true || c["plakette"] != "green" || len(cond) != 0 ||
+		c["reviewedOn"] != "2026-10-22" || c["source"] != "UBA" || c["sourceUrl"] != url {
 		t.Errorf("an entry: %v %v", c, notes)
 	}
+	f.zones = features.ZonesAnswer{City: &rules.ZoneCity{Name: "Hannover", Covered: true, LiftedOn: &lifted, ReviewedOn: &reviewed, SourceName: &uba, SourceURL: &url}}
+	body = decode(t, do(t, h, http.MethodGet, "/v1/driving-rules?topic=lez&ags=03241001", bearer))
+	c, _ = body["data"].(map[string]any)["zoneCity"].(map[string]any)
+	if c["liftedOn"] != "2024-02-22" || f.gotZones.AGS != "03241001" || f.gotZones.City != "" {
+		t.Errorf("by ags: %v %+v", c, f.gotZones)
+	}
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/driving-rules?topic=lez&ags=0324", bearer), 400, "invalid-parameter")
 }
 
 func TestWeatherAndRulesRefusals(t *testing.T) {

@@ -49,16 +49,11 @@ func registerMotorwayCarParks(api huma.API, s *server, op huma.Operation) {
 		if err := s.featuresOff(ctx); err != nil {
 			return nil, err
 		}
-		vs, versioned := s.cardVersions(ctx)
 		a, err := s.features.CarParksAlong(ctx, principalFrom(ctx).Key, in.road)
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}
-		tag, err := s.stableCardTag(ctx, vs, versioned)
-		if err != nil {
-			return nil, err
-		}
-		from, to, page, err := pageCardWithTag(ctx, len(a.CarParks), tag, in.CardPageQuery)
+		from, to, page, err := pageCard(ctx, len(a.CarParks), a.Meta.Families, in.CardPageQuery)
 		if err != nil {
 			return nil, err
 		}

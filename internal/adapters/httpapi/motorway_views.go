@@ -326,7 +326,7 @@ func registerMotorwayCrossings(api huma.API, s *server, op huma.Operation) {
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}
-		from, to, page, err := pageCard(ctx, s, len(a.Crossings), a.Meta.Families, in.CardPageQuery)
+		from, to, page, err := pageCard(ctx, len(a.Crossings), a.Meta.Families, in.CardPageQuery)
 		if err != nil {
 			return nil, err
 		}

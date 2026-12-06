@@ -3,7 +3,6 @@ package httpapi_test
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -24,20 +23,62 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
 
-// cardRig answers the motorway card lists from n entries each, with the
-// families' versions read from versions (nil: none read).
-func cardRig(t *testing.T, n int, versions *fakeVersions) (http.Handler, *fakeFeatures) {
-	return cardRigWith(t, n, versions, func(f *fakeFeatures) httpapi.Features { return f })
+// cardFeatures answers the motorway card lists as fakeFeatures does, each
+// answer resting on the transit family at version as its read observes it
+// (empty: the family states none); afterRead, when set, runs once a read
+// has answered, as a refresh that lands after the list was read.
+type cardFeatures struct {
+	*fakeFeatures
+	version   string
+	afterRead func()
 }
 
-func cardRigWith(t *testing.T, n int, versions *fakeVersions, wrap func(*fakeFeatures) httpapi.Features) (http.Handler, *fakeFeatures) {
+// observed is the answer's meta as a read at the current version states it,
+// and then lets afterRead land.
+func (f *cardFeatures) observed() features.Answer[struct{}] {
+	fam := transitFamily
+	fam.Version = f.version
+	if after := f.afterRead; after != nil {
+		f.afterRead = nil
+		defer after()
+	}
+	return features.Answer[struct{}]{Families: []provenance.Family{fam}, At: fixedNow}
+}
+
+func (f *cardFeatures) CarParksAlong(ctx context.Context, key access.Record, road string) (features.CarParksAlongAnswer, error) {
+	a, err := f.fakeFeatures.CarParksAlong(ctx, key, road)
+	a.Meta = f.observed()
+	return a, err
+}
+
+func (f *cardFeatures) MotorwayCrossings(ctx context.Context, key access.Record, road string) (features.CrossingsAnswer, error) {
+	a, err := f.fakeFeatures.MotorwayCrossings(ctx, key, road)
+	a.Meta = f.observed()
+	return a, err
+}
+
+func (f *cardFeatures) MotorwayCharging(ctx context.Context, key access.Record, road string) (features.MotorwayChargingAnswer, error) {
+	a, err := f.fakeFeatures.MotorwayCharging(ctx, key, road)
+	a.Meta = f.observed()
+	return a, err
+}
+
+func (f *cardFeatures) MotorwayPlaces(ctx context.Context, key access.Record, road string) (features.PlacesAlongAnswer, error) {
+	a, err := f.fakeFeatures.MotorwayPlaces(ctx, key, road)
+	a.Meta = f.observed()
+	return a, err
+}
+
+// cardRig answers the motorway card lists from n entries each, read at the
+// transit family's version; the platform's versions read states versions
+// (nil: none), which no cursor consults.
+func cardRig(t *testing.T, n int, version string, versions *fakeVersions) (http.Handler, *cardFeatures) {
 	t.Helper()
-	f := everyAnswer()
-	meta := features.Answer[struct{}]{Families: []provenance.Family{transitFamily}, At: fixedNow}
-	f.carParks = features.CarParksAlongAnswer{Road: "A3", Meta: meta}
-	f.mwCrossings = features.CrossingsAnswer{Meta: meta}
-	f.mcharging = features.MotorwayChargingAnswer{Road: "A3", Meta: meta}
-	f.mwPlaces = features.PlacesAlongAnswer{Road: "A3", Meta: meta}
+	f := &cardFeatures{fakeFeatures: everyAnswer(), version: version}
+	f.carParks = features.CarParksAlongAnswer{Road: "A3"}
+	f.mwCrossings = features.CrossingsAnswer{}
+	f.mcharging = features.MotorwayChargingAnswer{Road: "A3"}
+	f.mwPlaces = features.PlacesAlongAnswer{Road: "A3"}
 	for i := range n {
 		f.carParks.CarParks = append(f.carParks.CarParks, roads.PlacedCarPark{JunctionCarPark: roads.JunctionCarPark{ID: fmt.Sprintf("node/%d", i), Name: "P", At: geo.Point{Lat: 50, Lon: 7}}})
 		f.mwCrossings.Crossings = append(f.mwCrossings.Crossings, roads.Crossing{Junction: roads.Junction{ID: fmt.Sprintf("58:1:%d", i), Kind: "interchange"}})
@@ -47,7 +88,7 @@ func cardRigWith(t *testing.T, n int, versions *fakeVersions, wrap func(*fakeFea
 	cfg := config.Defaults()
 	cfg.Cache.Enabled = false
 	deps := httpapi.Deps{Config: cfg, Build: buildinfo.Info{Version: "t", Commit: "c"}, ContractVersion: "0.1", Now: func() time.Time { return fixedNow },
-		Auth: &lockedAuth{p: featureScopes()}, Sources: &fakeSources{register: fixtureRegister}, Features: wrap(f)}
+		Auth: &lockedAuth{p: featureScopes()}, Sources: &fakeSources{register: fixtureRegister}, Features: f}
 	if versions != nil {
 		deps.Versions = versions
 	}
@@ -58,65 +99,47 @@ func cardRigWith(t *testing.T, n int, versions *fakeVersions, wrap func(*fakeFea
 	return h, f
 }
 
-type changingCardFeatures struct {
-	*fakeFeatures
-	change func()
-}
+var cardPaths = []string{"/v1/motorways/A3/car-parks", "/v1/motorways/A3/crossings", "/v1/motorways/A3/charging", "/v1/motorways/A3/places"}
 
-func (f *changingCardFeatures) CarParksAlong(ctx context.Context, key access.Record, road string) (features.CarParksAlongAnswer, error) {
-	a, err := f.fakeFeatures.CarParksAlong(ctx, key, road)
-	f.change()
-	return a, err
-}
-
-func (f *changingCardFeatures) MotorwayCharging(ctx context.Context, key access.Record, road string) (features.MotorwayChargingAnswer, error) {
-	a, err := f.fakeFeatures.MotorwayCharging(ctx, key, road)
-	f.change()
-	return a, err
-}
-
-func TestCardListVersionChangesDuringRead(t *testing.T) {
-	for _, path := range []string{"/v1/motorways/A3/car-parks", "/v1/motorways/A3/charging"} {
-		for _, changeVersion := range []struct {
-			name   string
-			change func(*fakeVersions)
-		}{
-			{"contributing", func(v *fakeVersions) { v.vs["src-alpha-transit"] = "t2" }},
-			{"non-contributing", func(v *fakeVersions) { v.vs["other"] = "v2" }},
-			{"register", func(v *fakeVersions) { v.register = "reg-2" }},
-		} {
-			t.Run(path+"/"+changeVersion.name, func(t *testing.T) {
-				v := &fakeVersions{vs: map[string]string{"src-alpha-transit": "t1", "other": "v1"}, register: "reg-1"}
-				change := func() {}
-				h, _ := cardRigWith(t, 3, v, func(f *fakeFeatures) httpapi.Features {
-					return &changingCardFeatures{fakeFeatures: f, change: func() { change() }}
-				})
-				first := cardGet(t, h, path+"?limit=1")
-				cursor := *first.Meta.Page.NextCursor
-				change = func() { v.change(changeVersion.change) }
-				assertProblem(t, do(t, h, http.MethodGet, path+"?limit=1", bearer), 409, "cursor-stale")
-				assertProblem(t, do(t, h, http.MethodGet, path+"?limit=1&cursor="+cursor, bearer), 409, "cursor-stale")
-				change = func() {}
-				assertProblem(t, do(t, h, http.MethodGet, path+"?limit=1&cursor="+cursor, bearer), 409, "cursor-stale")
-				if p := cardGet(t, h, path+"?limit=1").Meta.Page; p.NextCursor == nil || *p.NextCursor == cursor {
-					t.Fatalf("new version: %+v", p)
-				}
-			})
-		}
-	}
-}
-
-func TestCardListVersionUnavailableAfterRead(t *testing.T) {
-	for _, path := range []string{"/v1/motorways/A3/car-parks", "/v1/motorways/A3/charging"} {
+// TestACardCursorFollowsTheVersionsItsListWasReadAt: each card's cursor
+// carries the versions of the list's own families as its read observed
+// them. A refresh of those families between pages makes the next page
+// cursor-stale; a refresh of any other family does not; a first page is
+// never refused, even when a refresh lands while it is read, and its cursor
+// then names the versions it was read at, which the next page no longer
+// finds.
+func TestACardCursorFollowsTheVersionsItsListWasReadAt(t *testing.T) {
+	req.Covers(t, "ENV-020", "ENV-040")
+	for _, path := range cardPaths {
 		t.Run(path, func(t *testing.T) {
-			v := &fakeVersions{vs: map[string]string{"src-alpha-transit": "t1"}, register: "reg-1"}
-			h, _ := cardRigWith(t, 3, v, func(f *fakeFeatures) httpapi.Features {
-				return &changingCardFeatures{fakeFeatures: f, change: func() {
-					v.change(func(v *fakeVersions) { v.err = errors.New("versions unread") })
-				}}
-			})
-			if p := cardGet(t, h, path+"?limit=1").Meta.Page; p.NextCursor == nil || *p.NextCursor != "1" {
-				t.Fatalf("versions unread after list: %+v", p)
+			v := &fakeVersions{vs: map[string]string{"src-alpha-transit": "t1", "src-other": "o1"}, register: "reg-1"}
+			h, f := cardRig(t, 5, "t1", v)
+			cursor := *cardGet(t, h, path+"?limit=2").Meta.Page.NextCursor
+
+			// Another family refreshes, and the platform's versions read
+			// states it: the list's cursor is still good.
+			v.change(func(v *fakeVersions) { v.vs["src-other"], v.register = "o2", "reg-2" })
+			if p := cardGet(t, h, path+"?limit=2&cursor="+cursor).Meta.Page; p.NextCursor == nil || !strings.HasPrefix(*p.NextCursor, "4.") {
+				t.Fatalf("after another family's refresh: %+v", p)
+			}
+
+			// The list's own family refreshes between pages.
+			f.version = "t2"
+			assertProblem(t, do(t, h, http.MethodGet, path+"?limit=2&cursor="+cursor, bearer), 409, "cursor-stale")
+
+			// A refresh lands while a first page is read: the page answers,
+			// and its cursor names the versions it was read at.
+			f.afterRead = func() { f.version = "t3" }
+			during := cardGet(t, h, path+"?limit=2").Meta.Page
+			if during.NextCursor == nil || *during.NextCursor == cursor {
+				t.Fatalf("first page during a refresh: %+v", during)
+			}
+			assertProblem(t, do(t, h, http.MethodGet, path+"?limit=2&cursor="+*during.NextCursor, bearer), 409, "cursor-stale")
+
+			// A first page after it pages on.
+			fresh := *cardGet(t, h, path+"?limit=2").Meta.Page.NextCursor
+			if p := cardGet(t, h, path+"?limit=2&cursor="+fresh).Meta.Page; p.NextCursor == nil || !strings.HasPrefix(*p.NextCursor, "4.") {
+				t.Fatalf("after the refresh: %+v", p)
 			}
 		})
 	}
@@ -181,9 +204,8 @@ func items(t *testing.T, b cardBody) []string {
 // page, and without versions the cursor is the offset alone.
 func TestMotorwayCardListsPageByCursor(t *testing.T) {
 	req.Covers(t, "ENV-020", "ENV-022", "ENV-040")
-	v := &fakeVersions{vs: map[string]string{"src-alpha-transit": "t1"}, register: "reg-1"}
-	h, _ := cardRig(t, 5, v)
-	for _, path := range []string{"/v1/motorways/A3/car-parks", "/v1/motorways/A3/crossings", "/v1/motorways/A3/charging", "/v1/motorways/A3/places"} {
+	h, f := cardRig(t, 5, "t1", nil)
+	for _, path := range cardPaths {
 		t.Run(path, func(t *testing.T) {
 			whole := cardGet(t, h, path)
 			if p := whole.Meta.Page; p.Limit != 5 || p.HasMore || p.NextCursor != nil || p.Total != 5 {
@@ -225,27 +247,20 @@ func TestMotorwayCardListsPageByCursor(t *testing.T) {
 	}
 	// A new version of a family the list rests on makes its cursors stale.
 	next := *cardGet(t, h, "/v1/motorways/A3/car-parks?limit=2").Meta.Page.NextCursor
-	v.mu.Lock()
-	v.vs["src-alpha-transit"] = "t2"
-	v.mu.Unlock()
-	h2, _ := cardRig(t, 5, v)
-	assertProblem(t, do(t, h2, http.MethodGet, "/v1/motorways/A3/car-parks?limit=2&cursor="+next, bearer), 409, "cursor-stale")
+	f.version = "t2"
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/motorways/A3/car-parks?limit=2&cursor="+next, bearer), 409, "cursor-stale")
 
-	// Without versions read, the cursor is the offset alone and never stale.
-	h3, _ := cardRig(t, 3, nil)
+	// Where no family of the list states a version, the cursor is the
+	// offset alone and never stale.
+	h3, _ := cardRig(t, 3, "", nil)
 	if p := cardGet(t, h3, "/v1/motorways/A3/car-parks?limit=2").Meta.Page; p.NextCursor == nil || *p.NextCursor != "2" {
 		t.Fatalf("no versions: %+v", p)
 	}
 	if p := cardGet(t, h3, "/v1/motorways/A3/car-parks?limit=2&cursor=2.00000000").Meta.Page; p.HasMore {
 		t.Fatalf("no versions, tagged cursor: %+v", p)
 	}
-	// A failed versions read mints the offset alone too.
-	h5, _ := cardRig(t, 3, &fakeVersions{err: errors.New("versions unread")})
-	if p := cardGet(t, h5, "/v1/motorways/A3/charging?limit=1").Meta.Page; p.NextCursor == nil || *p.NextCursor != "1" {
-		t.Fatalf("versions unread: %+v", p)
-	}
 	// An empty list answers its first page, and refuses any later one.
-	h4, _ := cardRig(t, 0, v)
+	h4, _ := cardRig(t, 0, "t1", nil)
 	if p := cardGet(t, h4, "/v1/motorways/A3/crossings").Meta.Page; p.Total != 0 || p.HasMore {
 		t.Fatalf("empty: %+v", p)
 	}

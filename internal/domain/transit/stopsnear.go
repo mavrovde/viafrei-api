@@ -3,6 +3,7 @@ package transit
 import (
 	"cmp"
 	"slices"
+	"strings"
 	"time"
 
 	"golang.org/x/text/collate"
@@ -35,6 +36,10 @@ type StopNear struct {
 	Metres float64
 	At     geo.Point
 	Family string
+	// Lines are the lines that call at the family, as the timetable's
+	// stop index lists them; StopIDs its stops' ids (without the
+	// timetable's prefix), which the service alerts name.
+	Lines, StopIDs []string
 }
 
 // NearStop is one stop listed around a position: a stop family, or two
@@ -58,10 +63,59 @@ type StopBoardsQuery struct {
 	Modes   []Mode
 }
 
+// union is a with each of b it does not hold appended, a not changed.
+func union(a, b []string) []string {
+	for _, v := range b {
+		if !slices.Contains(a, v) {
+			a = append(slices.Clone(a), v)
+		}
+	}
+	return a
+}
+
+// StopLine is one line calling at a listed stop and its travel mode.
+type StopLine struct {
+	Line string
+	Mode Mode
+}
+
+// StopLines are the lines of s as the platform's badges list them: German
+// order, numbers by their value ("2" before "10"), each with the mode of a
+// departure of it among calls (the stop's calls in the window, every mode),
+// else the stop's first mode the answer knows, else bus.
+func StopLines(s NearStop, calls []Departure) []StopLine {
+	byLine := map[string]Mode{}
+	for _, d := range calls {
+		if d.Line == nil || d.Mode == Other {
+			continue
+		}
+		if l := strings.TrimSpace(*d.Line); byLine[l] == "" {
+			byLine[l] = d.Mode
+		}
+	}
+	first := Mode("bus")
+	if i := slices.IndexFunc(s.Modes, func(m string) bool { return MapMode(m) != Other }); i >= 0 {
+		first = MapMode(s.Modes[i])
+	}
+	order := collate.New(language.German, collate.Numeric)
+	lines := slices.Clone(s.Lines)
+	slices.SortStableFunc(lines, func(a, b string) int { return order.CompareString(a, b) })
+	out := make([]StopLine, len(lines))
+	for i, l := range lines {
+		out[i] = StopLine{Line: l, Mode: cmp.Or(byLine[l], first)}
+	}
+	return out
+}
+
 // StopBoard is one listed stop with its departures as its board shows them.
 type StopBoard struct {
 	Stop  NearStop
 	Board BoardAnswer
+	// Lines are the stop's lines with their modes (StopLines).
+	Lines []StopLine
+	// Alerts are the service alerts in force that name one of its stops
+	// (StationAlerts over its stop ids), one per message.
+	Alerts []StationAlert
 	// Slug is the page slug of the DB register station the stop family is
 	// (StationSlug); nil when none.
 	Slug *string
@@ -94,11 +148,9 @@ func PickStops(rows []StopNear, limit int) []NearStop {
 		}
 		k := &kept[i]
 		k.Roots = append(k.Roots, f.Root)
-		for _, m := range f.Modes {
-			if !slices.Contains(k.Modes, m) {
-				k.Modes = append(slices.Clone(k.Modes), m)
-			}
-		}
+		k.Modes = union(k.Modes, f.Modes)
+		k.Lines = union(k.Lines, f.Lines)
+		k.StopIDs = union(k.StopIDs, f.StopIDs)
 	}
 	german := collate.New(language.German)
 	slices.SortStableFunc(kept, func(a, b NearStop) int {

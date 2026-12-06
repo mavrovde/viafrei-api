@@ -16462,9 +16462,46 @@
         ],
         "type": "object"
       },
+      "StopAlert": {
+        "additionalProperties": false,
+        "properties": {
+          "header": {
+            "description": "The publisher's headline, verbatim (German).",
+            "type": "string"
+          },
+          "lines": {
+            "description": "The stop's lines the alert names; empty when it names none of them.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "until": {
+            "description": "When it ends, as published; null when open-ended.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "header",
+          "lines",
+          "until"
+        ],
+        "type": "object"
+      },
       "StopBoard": {
         "additionalProperties": false,
         "properties": {
+          "alerts": {
+            "description": "The service alerts in force that name one of the stop's own stops, one per message (a message several sources carry listed once, every carrying source credited); empty when none. The alerts of the whole answer are at most 12.",
+            "items": {
+              "$ref": "#/components/schemas/StopAlert"
+            },
+            "type": "array"
+          },
           "departures": {
             "description": "Its departures as its board (listStationDepartures) shows them, at most per_stop; empty when none leaves in the window.",
             "items": {
@@ -16479,6 +16516,13 @@
           "id": {
             "description": "The stop family's id, as listStations answers a station's.",
             "type": "string"
+          },
+          "lines": {
+            "description": "The lines that call at the stop, as the timetable's stop index lists them, in German order with numbers by their value (2 before 10); whatever the window and modes asked.",
+            "items": {
+              "$ref": "#/components/schemas/StopLine"
+            },
+            "type": "array"
           },
           "location": {
             "$ref": "#/components/schemas/Position"
@@ -16508,7 +16552,9 @@
           "distanceM",
           "location",
           "departures",
-          "slug"
+          "slug",
+          "lines",
+          "alerts"
         ],
         "type": "object"
       },
@@ -16583,6 +16629,23 @@
           "fromLocal",
           "until",
           "untilLocal"
+        ],
+        "type": "object"
+      },
+      "StopLine": {
+        "additionalProperties": false,
+        "properties": {
+          "line": {
+            "type": "string"
+          },
+          "mode": {
+            "description": "Its mode: that of a departure of it in the window, else the stop's first mode. Open enumeration (rail, sbahn, subway, tram, bus, ferry, other); treat an unknown value as other.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "line",
+          "mode"
         ],
         "type": "object"
       },
@@ -41248,7 +41311,7 @@
     },
     "/v1/stop-boards": {
       "get": {
-        "description": "The stops around the position, as the platform's departures around a place list them, each with its next departures as its departure board shows them, all in one read. Needs the scope transit.",
+        "description": "The stops around the position, as the platform's departures around a place list them, each with its lines, its next departures as its departure board shows them and the service alerts naming it, all in one read. Needs the scope transit.",
         "operationId": "listStopBoards",
         "parameters": [
           {

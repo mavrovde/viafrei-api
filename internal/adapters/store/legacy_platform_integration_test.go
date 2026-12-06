@@ -3154,7 +3154,7 @@ select h.id, h.name, h.category, h.category_value, h.brand, h.operator,
    where ($1)::text = any (s.eva_nos) and s.source_id = any($2::text[])
    order by (s.eva_no = ($1)::text) desc, lpad(s.station_no, 9, '0')
    limit 1), (select s.station_no from station_index_live s where s.source_id = any($2::text[]) and s.ifopt = substring(regexp_replace($1::text, '^[0-9]+:', ''), '^(?:dhid:)?([a-z]{2}:[0-9]{5}:[0-9]+)') order by lpad(s.station_no, 9, '0') limit 1)))) m where m.source_id = any($2::text[])`
-	legacyReads["api_stops_near"] = `select (m.gtfs_feed_key || ':') || m.root_id, m.name, coalesce(m.modes, '{}'), m.metres, m.lat, m.lon, m.source_feed from (
+	legacyReads["api_stops_near"] = `select (m.gtfs_feed_key || ':') || m.root_id, m.name, coalesce(m.modes, '{}'), m.metres, m.lat, m.lon, m.source_feed, coalesce(m.lines, '{}'), coalesce(m.stop_ids, '{}') from (
   select l.loaded, s.gtfs_feed_key, s.source_feed, s.mode, s.root_id, s.name, s.modes, s.lines, s.stop_ids, s.metres, s.evas, s.station_nos, s.category, s.lat, s.lon
     from (select exists (select 1 from transit_stop_modes) as loaded) l
     left join lateral (

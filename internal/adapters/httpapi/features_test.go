@@ -76,6 +76,9 @@ type fakeFeatures struct {
 	cellErr       error
 	gotCell       weather.CellQuery
 	gotTopic      string
+	gotStates     []string
+	gotDays       int
+	outlookAt     time.Time
 	err           error
 	gotRoad       roads.CorridorQuery
 	gotArea       roads.AreaQuery

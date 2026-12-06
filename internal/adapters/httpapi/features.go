@@ -39,6 +39,7 @@ type Features interface {
 	RoadSituation(ctx context.Context, key access.Record, id string) (features.Answer[roads.Situation], error)
 	WeatherRisk(ctx context.Context, key access.Record, q weather.Query) (features.WeatherRisk, error)
 	DrivingRules(ctx context.Context, key access.Record, topic string) (rules.Topic, features.Answer[rules.Rule], error)
+	LorryBanOutlook(ctx context.Context, key access.Record, states []string, days int) (rules.BanOutlook, features.Answer[struct{}], error)
 	LowEmissionZones(ctx context.Context, key access.Record, q rules.ZoneQuery) (features.ZonesAnswer, error)
 	LorryRules(ctx context.Context, key access.Record, q roads.LorryQuery) (features.LorryAnswer, error)
 	Motorways(ctx context.Context, key access.Record, q roads.CatalogueQuery) (features.MotorwaysAnswer, error)
@@ -106,6 +107,7 @@ const schemaPrefix = "#/components/schemas/"
 
 var nullableObjects = []struct{ schema, member string }{
 	{"ChargePoint", "availability"},
+	{"LorryOutlookData", "now"},
 	{"BoardChoices", "dropped"},
 	{"BoardWindow", "choices"},
 	{"MotorwayWarning", "stretch"},

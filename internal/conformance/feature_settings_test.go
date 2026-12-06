@@ -94,6 +94,11 @@ func (f *askedFeatures) DrivingRules(_ context.Context, _ access.Record, topic s
 	return rules.Topic{}, features.Answer[rules.Rule]{}, rules.ErrUnknownTopic
 }
 
+func (f *askedFeatures) LorryBanOutlook(_ context.Context, _ access.Record, states []string, days int) (rules.BanOutlook, features.Answer[struct{}], error) {
+	f.asked = fmt.Sprintf("states=%v days=%d", states, days)
+	return rules.BanOutlook{}, features.Answer[struct{}]{}, access.ErrNonePermitted
+}
+
 func (f *askedFeatures) Stations(_ context.Context, _ access.Record, q transit.Query) (features.Answer[transit.Station], error) {
 	f.asked = fmt.Sprintf("radius=%d limit=%d", q.RadiusM, q.Limit)
 	return features.Answer[transit.Station]{}, nil

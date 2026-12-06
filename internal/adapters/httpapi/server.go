@@ -169,6 +169,7 @@ func operations() []operation {
 		{id: "getWatch", method: http.MethodGet, path: "/v1/watch", tag: "roads", keyed: true, scope: "roads", register: registerWatch},
 		{id: "getWeatherRisk", method: http.MethodGet, path: "/v1/weather-risk", tag: "weather", keyed: true, scope: "weather", register: registerWeatherRisk},
 		{id: "getDrivingRules", method: http.MethodGet, path: "/v1/driving-rules", tag: "rules", keyed: true, scope: "rules", register: registerDrivingRules},
+		{id: "getLorryBanOutlook", method: http.MethodGet, path: "/v1/lorry-rules/outlook", tag: "rules", keyed: true, scope: "rules", register: registerLorryBanOutlook},
 		{id: "getFuelStation", method: http.MethodGet, path: "/v1/fuel-options/{fuelId}", tag: "energy", keyed: true, scope: "energy", register: registerFuelStation},
 		{id: "getChargingSite", method: http.MethodGet, path: "/v1/charging-options/{chargingId}", tag: "energy", keyed: true, scope: "energy", register: registerChargingSite},
 		{id: "listFuelOptions", method: http.MethodGet, path: "/v1/fuel-options", tag: "energy", keyed: true, scope: "energy", register: registerFuel},

@@ -16,6 +16,7 @@ listRoadConditions	near
 getRoadSituation	lookup
 getWeatherRisk	near
 getDrivingRules	lookup
+getLorryBanOutlook	lookup
 listStations	near
 listFuelOptions	near
 listPlaces	lookup

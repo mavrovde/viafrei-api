@@ -4537,6 +4537,73 @@
         ],
         "type": "object"
       },
+      "LorryBanDay": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "description": "The day, in Europe/Berlin.",
+            "format": "date",
+            "type": "string"
+          },
+          "fromLocal": {
+            "description": "The ban's start, 00:00 Europe/Berlin.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "holiday": {
+            "description": "The § 30 Abs. 4 StVO holiday that day in a Land of the route; null when none.",
+            "enum": [
+              "neujahr",
+              "karfreitag",
+              "ostermontag",
+              "maifeiertag",
+              "himmelfahrt",
+              "pfingstmontag",
+              "fronleichnam",
+              "einheit",
+              "reformationstag",
+              "allerheiligen",
+              "weihnacht1",
+              "weihnacht2",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "states": {
+            "description": "The route's Länder the ban holds in that day: all of them unless it is a Land-only holiday on a weekday.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "sunday": {
+            "description": "Whether it is a Sunday (§ 30 Abs. 3 StVO).",
+            "type": "boolean"
+          },
+          "untilLocal": {
+            "description": "The ban's end, 22:00 Europe/Berlin.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "wholeRoute": {
+            "description": "Whether the ban holds in every Land of the route.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "date",
+          "sunday",
+          "holiday",
+          "states",
+          "wholeRoute",
+          "fromLocal",
+          "untilLocal"
+        ],
+        "type": "object"
+      },
       "LorryEnvelope": {
         "additionalProperties": false,
         "properties": {
@@ -4551,6 +4618,153 @@
           },
           "meta": {
             "$ref": "#/components/schemas/PagedMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta",
+          "links"
+        ],
+        "type": "object"
+      },
+      "LorryOutlookData": {
+        "additionalProperties": false,
+        "properties": {
+          "disclaimer": {
+            "description": "Always this sentence: the rules are informational, not legal advice.",
+            "enum": [
+              "Informational, not legal advice."
+            ],
+            "type": "string"
+          },
+          "next": {
+            "description": "The ban days after today within the window, in order, up to and including the next one on the whole route.",
+            "items": {
+              "$ref": "#/components/schemas/LorryBanDay"
+            },
+            "type": "array"
+          },
+          "now": {
+            "additionalProperties": false,
+            "description": "Today's ban while it lasts (before 22:00 Europe/Berlin on a ban day in a Land of the route); null otherwise.",
+            "properties": {
+              "date": {
+                "description": "The day, in Europe/Berlin.",
+                "format": "date",
+                "type": "string"
+              },
+              "fromLocal": {
+                "description": "The ban's start, 00:00 Europe/Berlin.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "holiday": {
+                "description": "The § 30 Abs. 4 StVO holiday that day in a Land of the route; null when none.",
+                "enum": [
+                  "neujahr",
+                  "karfreitag",
+                  "ostermontag",
+                  "maifeiertag",
+                  "himmelfahrt",
+                  "pfingstmontag",
+                  "fronleichnam",
+                  "einheit",
+                  "reformationstag",
+                  "allerheiligen",
+                  "weihnacht1",
+                  "weihnacht2",
+                  null
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "states": {
+                "description": "The route's Länder the ban holds in that day: all of them unless it is a Land-only holiday on a weekday.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "sunday": {
+                "description": "Whether it is a Sunday (§ 30 Abs. 3 StVO).",
+                "type": "boolean"
+              },
+              "untilLocal": {
+                "description": "The ban's end, 22:00 Europe/Berlin.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "wholeRoute": {
+                "description": "Whether the ban holds in every Land of the route.",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "date",
+              "sunday",
+              "holiday",
+              "states",
+              "wholeRoute",
+              "fromLocal",
+              "untilLocal"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "reviewedOn": {
+            "description": "When the § 30 Abs. 4 StVO holiday table was last read against its source.",
+            "format": "date",
+            "type": "string"
+          },
+          "states": {
+            "description": "The asked Länder, once each.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "summerSaturdays": {
+            "description": "The Saturdays of the holiday-season ban (Ferienreiseverordnung, 1 July to 31 August, 07:00 to 20:00 Europe/Berlin) in the window, today's while its hours last, up to the first whole-route ban day. The regulation lists the sections it holds on; this answer does not say whether a section of the route is listed.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "until": {
+            "description": "The end of today's ban, UTC; null when now is.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "states",
+          "now",
+          "until",
+          "next",
+          "summerSaturdays",
+          "reviewedOn",
+          "disclaimer"
+        ],
+        "type": "object"
+      },
+      "LorryOutlookEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/LorryOutlookData"
+          },
+          "links": {
+            "$ref": "#/components/schemas/Links"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/DataMeta"
           }
         },
         "required": [
@@ -22914,6 +23128,320 @@
         ],
         "x-example-request": "/v1/lorry-rules?vehicle=long_lorry\u0026road=A100",
         "x-required-scope": "roads"
+      }
+    },
+    "/v1/lorry-rules/outlook": {
+      "get": {
+        "description": "The § 30 StVO lorry-ban calendar of a route crossing the asked Länder: today's ban while it lasts, the ban days after today up to the next one on the whole route (a Land-only holiday first named with its Länder), and the holiday-season Saturdays, as the platform's motorway page states them. The calendar is the curated rules restated, with their review date and the disclaimer that they are informational, not legal advice. Needs the scope rules.",
+        "operationId": "getLorryBanOutlook",
+        "parameters": [
+          {
+            "description": "The Länder the route crosses, by their two-digit official key (01 Schleswig-Holstein … 16 Thüringen), comma-separated; the motorway page asks the Länder of the motorway.",
+            "explode": false,
+            "in": "query",
+            "name": "states",
+            "required": true,
+            "schema": {
+              "description": "The Länder the route crosses, by their two-digit official key (01 Schleswig-Holstein … 16 Thüringen), comma-separated; the motorway page asks the Länder of the motorway.",
+              "examples": [
+                "09,14"
+              ],
+              "maxLength": 47,
+              "pattern": "^(0[1-9]|1[0-6])(,(0[1-9]|1[0-6])){0,15}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "How many days after today the outlook looks ahead; the motorway page asks 7.",
+            "explode": false,
+            "in": "query",
+            "name": "days",
+            "schema": {
+              "default": 7,
+              "description": "How many days after today the outlook looks ahead; the motorway page asks 7.",
+              "format": "int64",
+              "maximum": 31,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "example": "en",
+            "in": "query",
+            "name": "lang",
+            "schema": {
+              "enum": [
+                "de",
+                "en"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "example": {
+                    "summary": "The lorry driving ban on a route, today and the next days",
+                    "value": {
+                      "data": {
+                        "states": [
+                          "09",
+                          "14"
+                        ],
+                        "now": null,
+                        "until": null,
+                        "next": [
+                          {
+                            "date": "2026-04-03",
+                            "sunday": false,
+                            "holiday": "karfreitag",
+                            "states": [
+                              "09",
+                              "14"
+                            ],
+                            "wholeRoute": true,
+                            "fromLocal": "2026-04-03T00:00:00+02:00",
+                            "untilLocal": "2026-04-03T22:00:00+02:00"
+                          }
+                        ],
+                        "summerSaturdays": [],
+                        "reviewedOn": "2026-10-08",
+                        "disclaimer": "Informational, not legal advice."
+                      },
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "en",
+                        "asOf": "2026-10-22T00:00:00Z",
+                        "freshness": [
+                          {
+                            "family": "viafrei_rules",
+                            "dataAsOf": "2026-10-22T00:00:00Z",
+                            "ageS": 0,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": "2026-10-22T00:00:00Z"
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "viafrei_rules",
+                            "domain": "rules",
+                            "publisher": "Verkehrsregeln: ViaFrei, eigene Zusammenstellung aus amtlichen Quellen (StVO, StVZO, 35. BImSchV, StVG, EmoG, AFIR); jede Aussage mit Quelle und Prüfdatum — informativ, keine Rechtsberatung / Road rules: ViaFrei, our own compilation from official sources; every statement carries its source and the date it was read — informational, not legal advice",
+                            "text": "Verkehrsregeln: ViaFrei, eigene Zusammenstellung aus amtlichen Quellen (StVO, StVZO, 35. BImSchV, StVG, EmoG, AFIR); jede Aussage mit Quelle und Prüfdatum — informativ, keine Rechtsberatung / Road rules: ViaFrei, our own compilation from official sources; every statement carries its source and the date it was read — informational, not legal advice",
+                            "licence": "ViaFrei editorial content (informational, not legal advice)",
+                            "licenceUrl": "https://viafrei.de",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://viafrei.de",
+                            "sourceUrl": "https://viafrei.de"
+                          }
+                        ],
+                        "notes": {
+                          "condition": [],
+                          "purpose": []
+                        },
+                        "notesByFamily": {},
+                        "warnings": []
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/lorry-rules/outlook"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/LorryOutlookEnvelope"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Age": {
+                "$ref": "#/components/headers/Age"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: If-None-Match names the answer's current ETag. Counts against the quota like any answer.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No key, or a key that is invalid, expired or revoked.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The key's plan lacks the operation's scope (scope-denied), or no source family that could answer is permitted to it (source-not-permitted, or terms-not-accepted when only the acceptance of terms is missing).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The operation is switched off on this instance (feature-disabled).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Refused by the key's rate (rate-limited), its quota (quota-exceeded) or the admission under load (overloaded; 503 when admission.shed_status says so).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "description": "Whole seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Storage did not answer in time (deadline-exhausted) or is unavailable (upstream-unavailable), or the admission refused the request under load (overloaded, when admission.shed_status is 503); retryable, with Retry-After. While storage cannot answer, a stored answer of the same request read no longer than the stale allowance of its domain (cache.stale_if_error) ago is sent instead, as a 200 with the served_stale warning and its Age.",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerKey": []
+          },
+          {
+            "headerKey": []
+          }
+        ],
+        "summary": "The lorry driving ban on a route, today and the next days",
+        "tags": [
+          "rules"
+        ],
+        "x-attribution": "The lorry-ban calendar restates the curated driving rules, published under every source family of the rules domain the key is entitled to, and each answer is attributed to all of them. Every answer lists each such family in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "curl",
+            "source": "curl -sS \"https://api.viafrei.de/v1/lorry-rules/outlook?states=09,14\u0026days=7\" \\\n  -H \"Authorization: Bearer $VIAFREI_API_KEY\""
+          }
+        ],
+        "x-example-request": "/v1/lorry-rules/outlook?states=09,14\u0026days=7",
+        "x-required-scope": "rules"
       }
     },
     "/v1/map/layers/motorways": {

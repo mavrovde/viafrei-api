@@ -1,0 +1,167 @@
+package features_test
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/mavrovde/viafrei-api/internal/app/features"
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/energy"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/parking"
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+)
+
+const exitPark = "mobilithek_park_bosch_static"
+
+// exitRegister is a straight road north along longitude 9 from latitude 50:
+// 21 points 0.01° apart, the junctions Alpha (code 100), Charlie (110) and
+// Echo (120), and a Tank- und Rastanlage at latitude 50.04.
+func exitRegister() roads.Register {
+	var r roads.Register
+	var chain []roads.RegisterPoint
+	for i := range 21 {
+		lat := 50 + 0.01*float64(i)
+		j := -1
+		if i%10 == 0 {
+			j = len(r.Junctions)
+			r.Junctions = append(r.Junctions, roads.RegisterJunction{Code: 100 + i, Name: []string{"Alpha", "Charlie", "Echo"}[i/10], Type: "AS", Lat: lat, Lon: 9})
+		}
+		chain = append(chain, roads.RegisterPoint{Code: 100 + i, Lat: lat, Lon: 9, Junction: j})
+	}
+	r.Line = [][]roads.RegisterPoint{chain}
+	r.Services = []roads.ServicePoint{{Code: 104, Name: "Rasthof", Lat: 50.04, Lon: 9}}
+	return r
+}
+
+// exitService is the exit service over f and m: its road A3, the register
+// of cpTerms, the junctions' register, the road operator and two parking
+// families, one the map may draw.
+func exitService(f *cpFake, m *motorwaysFake) (*features.Service, *roadFake) {
+	f.fake = &fake{texts: map[string]string{"op": "© op", "lsr": "© lsr"}, licences: map[string]string{"op": "CC BY 4.0", "lsr": "ODbL"}}
+	f.reg = append(slices.Clone(cpTerms),
+		access.Terms{Family: features.CorridorFamily, Domain: "roads", UseClasses: all, Version: "v1"},
+		access.Terms{Family: roads.MotorwayFamily, Domain: "roads", UseClasses: all, Version: "v1"},
+		access.Terms{Family: exitPark, Domain: "parking", UseClasses: all, Version: "v1"},
+		access.Terms{Family: "p_other", Domain: "parking", UseClasses: all, Version: "v1"})
+	r := &roadFake{road: roads.Road{Ref: "A3"}, fake: f.fake}
+	return features.New(features.Repositories{Register: f, Roads: r, Charging: f, ChargingPlaces: f, Parking: f, Motorways: m},
+		features.Settings{Language: "en", MotorwaySummaryFresh: 30 * time.Minute}, func() time.Time { return now }), r
+}
+
+func exitKey(drop ...string) access.Record {
+	return key("commercial", []access.Scope{"roads"}, slices.DeleteFunc([]string{"op", "lsr", "st", features.CorridorFamily, roads.MotorwayFamily, exitPark, "p_other"},
+		func(f string) bool { return slices.Contains(drop, f) })...)
+}
+
+func TestMotorwayExitListsEachCarriageway(t *testing.T) {
+	read := now.Add(-time.Minute)
+	lat, lon := 50.11, 9.0
+	f, m := &cpFake{}, &motorwaysFake{exit: roads.ExitRead{Register: exitRegister(),
+		Live:    roads.ExitLiveInput{Summary: &roads.ExitSummary{ReadAt: &read, Tick: &read, Closures: 1}},
+		Listing: []roads.RoadStatusLiveRow{{Road: "A3", Kind: "closure", ID: "c1", Title: cpStr("A3 | Alpha - Echo"), Subtitle: cpStr("Alpha -> Echo"), Lat: &lat, Lon: &lon}},
+	}}
+	s, _ := exitService(f, m)
+	f.recs = []energy.PlaceRecord{
+		{Source: "op", SiteID: "fast", Name: cpStr("Fast"), Location: geo.Point{Lat: 50.13, Lon: 9}},
+		{Source: "lsr", SiteID: "share", Location: geo.Point{Lat: 50.12, Lon: 9}},
+	}
+	f.parks = []parking.Site{{ID: "other", Family: "p_other", Location: geo.Point{Lat: 50.105, Lon: 9}}, {ID: "pk", Family: exitPark, Location: geo.Point{Lat: 50.14, Lon: 9}}}
+	ctx := context.Background()
+	a, err := s.MotorwayExit(ctx, exitKey(), "a3", "58:1:110")
+	if err != nil || a.Road != "A3" || a.Exit != 1 || len(a.Register.Junctions) != 3 {
+		t.Fatalf("%+v %v", a, err)
+	}
+	if !slices.Equal(m.gotExit, []any{"A3", now, 30 * time.Minute, true}) {
+		t.Errorf("read %v", m.gotExit)
+	}
+	w := a.Ways
+	if w.Live != roads.ExitLiveRead || len(w.Pos.Events) != 1 || w.Pos.Events[0].ID != "c1" || len(w.Neg.Events) != 0 {
+		t.Errorf("events %+v %+v", w.Pos.Events, w.Neg.Events)
+	}
+	if w.Pos.Next == nil || w.Pos.Next.ID != "fast" || w.Pos.Next.Kind != roads.StopCharging || w.Neg.Next == nil || w.Neg.Next.Kind != roads.StopService {
+		t.Errorf("next %+v %+v", w.Pos.Next, w.Neg.Next)
+	}
+	if fams := famNames(a.Meta.Families); !slices.Equal(fams, []string{roads.MotorwayFamily, features.CorridorFamily, "op"}) || a.Meta.Partial || !a.Meta.At.Equal(now) {
+		t.Errorf("families %v partial %v", fams, a.Meta.Partial)
+	}
+	// A drawable parking site nearer than the charger is the next stop.
+	f.parks = append(f.parks, parking.Site{ID: "near", Family: exitPark, Location: geo.Point{Lat: 50.115, Lon: 9}})
+	if a, _ = s.MotorwayExit(ctx, exitKey(), "A3", "58:1:110"); a.Ways.Pos.Next.ID != "near" || !slices.Contains(famNames(a.Meta.Families), exitPark) {
+		t.Errorf("parking next %+v", a.Ways.Pos.Next)
+	}
+	// A quiet road lists nothing and still credits the road operator.
+	m.exit.Live.Summary.Closures = 0
+	m.exit.Listing = nil
+	if a, _ = s.MotorwayExit(ctx, exitKey(), "A3", "58:1:110"); a.Ways.Live != roads.ExitLiveQuiet || len(a.Ways.Pos.Events) != 0 || !slices.Contains(famNames(a.Meta.Families), roads.MotorwayFamily) {
+		t.Errorf("quiet %+v", a.Ways)
+	}
+}
+
+func TestMotorwayExitWithoutTheLiveListsOrStops(t *testing.T) {
+	f, m := &cpFake{}, &motorwaysFake{exit: roads.ExitRead{Register: exitRegister()}}
+	s, _ := exitService(f, m)
+	ctx := context.Background()
+	a, err := s.MotorwayExit(ctx, exitKey(roads.MotorwayFamily, "op", "lsr", "st", exitPark, "p_other"), "A3", "58:1:100")
+	if err != nil || a.Ways.Live != roads.ExitLiveUnread || !a.Meta.Partial || m.gotExit[3] != false {
+		t.Fatalf("%+v %v", a, err)
+	}
+	if a.Ways.Pos.Next == nil || a.Ways.Pos.Next.Kind != roads.StopService || a.Ways.Neg.Next != nil {
+		t.Errorf("next %+v %+v", a.Ways.Pos.Next, a.Ways.Neg.Next)
+	}
+	if fams := famNames(a.Meta.Families); !slices.Equal(fams, []string{features.CorridorFamily}) {
+		t.Errorf("families %v", fams)
+	}
+	// One of two parking families permitted is partial too.
+	if a, err = s.MotorwayExit(ctx, exitKey("p_other"), "A3", "58:1:100"); err != nil || !a.Meta.Partial || a.Ways.Live != roads.ExitLiveUnread {
+		t.Errorf("one parking family: %+v %v", a.Meta, err)
+	}
+}
+
+func TestMotorwayExitRefusals(t *testing.T) {
+	ctx := context.Background()
+	f, m := &cpFake{}, &motorwaysFake{exit: roads.ExitRead{Register: exitRegister()}}
+	s, r := exitService(f, m)
+	if _, err := s.MotorwayExit(ctx, exitKey(), "A3", "58:1:999"); !errors.Is(err, roads.ErrUnknownExit) {
+		t.Errorf("unknown exit: %v", err)
+	}
+	if _, err := s.MotorwayExit(ctx, exitKey(features.CorridorFamily), "A3", "58:1:100"); !errors.Is(err, access.ErrNonePermitted) {
+		t.Errorf("no register: %v", err)
+	}
+	m.exit.Register.Line = nil
+	if _, err := s.MotorwayExit(ctx, exitKey(), "A3", "58:1:100"); !errors.Is(err, roads.ErrUnknownExit) {
+		t.Errorf("no line: %v", err)
+	}
+	m.exit.Register = exitRegister()
+	f.pkErr = errStore
+	if _, err := s.MotorwayExit(ctx, exitKey(), "A3", "58:1:100"); !errors.Is(err, errStore) {
+		t.Errorf("parking: %v", err)
+	}
+	f.pkErr, f.corrErr = nil, errStore
+	if _, err := s.MotorwayExit(ctx, exitKey(), "A3", "58:1:100"); !errors.Is(err, errStore) {
+		t.Errorf("charging: %v", err)
+	}
+	f.corrErr, m.exitErr = nil, errStore
+	if _, err := s.MotorwayExit(ctx, exitKey(), "A3", "58:1:100"); !errors.Is(err, errStore) {
+		t.Errorf("read: %v", err)
+	}
+	m.exitErr, f.provErr = nil, errStore
+	if _, err := s.MotorwayExit(ctx, exitKey(), "A3", "58:1:100"); !errors.Is(err, errStore) {
+		t.Errorf("attribution: %v", err)
+	}
+	f.provErr, f.regErr = nil, errStore
+	if _, err := s.MotorwayExit(ctx, exitKey(), "A3", "58:1:100"); !errors.Is(err, errStore) {
+		t.Errorf("charging register: %v", err)
+	}
+	f.regErr, f.fake.regErr = nil, errStore
+	if _, err := s.MotorwayExit(ctx, exitKey(), "A3", "58:1:100"); !errors.Is(err, errStore) {
+		t.Errorf("licence register: %v", err)
+	}
+	f.fake.regErr, r.roadErr = nil, roads.ErrUnknownRoad
+	if _, err := s.MotorwayExit(ctx, exitKey(), "A9", "58:1:100"); !errors.Is(err, roads.ErrUnknownRoad) {
+		t.Errorf("road: %v", err)
+	}
+}

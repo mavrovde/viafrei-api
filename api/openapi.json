@@ -4672,6 +4672,240 @@
         ],
         "type": "object"
       },
+      "ExitJunctionRef": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Its id, as listMotorways gives it.",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "junction",
+              "interchange",
+              "triangle"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "number": {
+            "description": "The junction number as signed.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "name",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "ExitWay": {
+        "additionalProperties": false,
+        "properties": {
+          "direction": {
+            "description": "pos runs towards the road's last junction in the register's order, neg towards its first.",
+            "enum": [
+              "pos",
+              "neg"
+            ],
+            "type": "string"
+          },
+          "next": {
+            "additionalProperties": false,
+            "description": "The nearest stop ahead within nextWithinM along the road and as the crow flies; null when none is.",
+            "properties": {
+              "aheadM": {
+                "description": "Where it lies along the road from the junction in this carriageway's direction of travel, in metres (0 or more; one at the junction counts both ways).",
+                "format": "int64",
+                "type": "integer"
+              },
+              "at": {
+                "$ref": "#/components/schemas/Position"
+              },
+              "distanceM": {
+                "format": "int64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "id": {
+                "description": "The location code point's id (service), else the site's id within its source family.",
+                "type": "string"
+              },
+              "kind": {
+                "description": "service: a Tank- und Rastanlage of the location code list; parking: a parking site of a source the map may draw; charging: a charging site whose licence the map may draw.",
+                "enum": [
+                  "service",
+                  "parking",
+                  "charging"
+                ],
+                "type": "string"
+              },
+              "maxPowerKw": {
+                "description": "A charging site's highest power in kW; null otherwise or when none is published.",
+                "format": "double",
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "sourceFamily": {
+                "description": "Its source family; its attribution is in meta.attribution.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "id",
+              "name",
+              "sourceFamily",
+              "maxPowerKw",
+              "aheadM",
+              "distanceM",
+              "at"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "situations": {
+            "description": "The road operator's situations on this carriageway within aroundM of the junction along the road, nearest first (then the one further back); one whose carriageway cannot be told is listed under both. Empty unless live is live.",
+            "items": {
+              "$ref": "#/components/schemas/ExitWaySituation"
+            },
+            "type": "array"
+          },
+          "towards": {
+            "additionalProperties": false,
+            "description": "The road's last (pos) or first (neg) named junction; null when the register names none.",
+            "properties": {
+              "id": {
+                "description": "Its id, as listMotorways gives it.",
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "junction",
+                  "interchange",
+                  "triangle"
+                ],
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "number": {
+                "description": "The junction number as signed.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "number",
+              "name",
+              "kind"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "direction",
+          "towards",
+          "situations",
+          "next"
+        ],
+        "type": "object"
+      },
+      "ExitWaySituation": {
+        "additionalProperties": false,
+        "properties": {
+          "aheadM": {
+            "description": "Where it lies along the road from the junction in this carriageway's direction of travel, in metres: positive ahead of the junction, negative before it.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "at": {
+            "$ref": "#/components/schemas/Position",
+            "description": "The point it was placed by: a jam's end when its extent is sent, else the point (of the row's copies, the one nearest the junction)."
+          },
+          "blocked": {
+            "description": "Roadworks the publisher marks as blocking the road.",
+            "type": "boolean"
+          },
+          "copies": {
+            "description": "Every id the row stands for: a closure or roadworks message the publisher sends once per direction or point is one row, as the platform's page folds it (same kind, blocking, stretch, words and scope).",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "distanceM": {
+            "description": "The same distance without its sign.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "description": "The situation's id (the first of its copies).",
+            "type": "string"
+          },
+          "kind": {
+            "description": "Roadworks the publisher marks as blocking the road are roadworks with blocked true, listed with the closures.",
+            "enum": [
+              "closure",
+              "roadworks",
+              "jam",
+              "warning"
+            ],
+            "type": "string"
+          },
+          "nearExitId": {
+            "description": "The junction nearest that point within 15 km; null when none is.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "description": "The publisher's title, as sent.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "copies",
+          "kind",
+          "title",
+          "blocked",
+          "aheadM",
+          "distanceM",
+          "at",
+          "nearExitId"
+        ],
+        "type": "object"
+      },
       "FacilitiesEnvelope": {
         "additionalProperties": false,
         "properties": {
@@ -8981,6 +9215,75 @@
           "state",
           "lat",
           "lon"
+        ],
+        "type": "object"
+      },
+      "MotorwayExitData": {
+        "additionalProperties": false,
+        "properties": {
+          "aroundM": {
+            "description": "How far along the road either side of the junction situations are listed, in metres.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "exit": {
+            "$ref": "#/components/schemas/ExitJunctionRef"
+          },
+          "live": {
+            "description": "Whether the road operator's live lists were read: live (situations listed), quiet (read, nothing on the road), unread (stale, not read in the last half hour, or the key may not read them).",
+            "enum": [
+              "live",
+              "quiet",
+              "unread"
+            ],
+            "type": "string"
+          },
+          "nextWithinM": {
+            "description": "How far the next stop is looked for, in metres.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "road": {
+            "description": "The motorway, as the register names it.",
+            "type": "string"
+          },
+          "ways": {
+            "description": "Both carriageways: pos, then neg.",
+            "items": {
+              "$ref": "#/components/schemas/ExitWay"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          }
+        },
+        "required": [
+          "road",
+          "exit",
+          "live",
+          "aroundM",
+          "nextWithinM",
+          "ways"
+        ],
+        "type": "object"
+      },
+      "MotorwayExitEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MotorwayExitData"
+          },
+          "links": {
+            "$ref": "#/components/schemas/Links"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/DataMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta",
+          "links"
         ],
         "type": "object"
       },
@@ -32670,6 +32973,389 @@
           }
         ],
         "x-example-request": "/v1/motorways/A101/crossings",
+        "x-required-scope": "roads"
+      }
+    },
+    "/v1/motorways/{road}/exits/{exitId}": {
+      "get": {
+        "description": "One junction of a motorway in both directions of travel, as the platform's exit page shows it first: for each carriageway the road operator's situations within 10 km of the junction along the road (closures, roadworks, jams, other warnings: a jam on the carriageway its extent runs on, another situation on the carriageways the directions it names run on, both when that cannot be told), and the next stop ahead within 100 km (a Tank- und Rastanlage of the location code list, a parking site of a source the map may draw, a charging site whose licence the map may draw). The situations are those of the road operator's sweep the page reads: the motorway summary's, else the last half hour's. A key that may not read the road operator reads live unread and the answer is partial; one that may not read the location code list is refused. Needs the scope roads.",
+        "operationId": "getMotorwayExit",
+        "parameters": [
+          {
+            "description": "The motorway, case-insensitive, with an optional space (A3, a 3), as getMotorwayConditions takes it.",
+            "in": "path",
+            "name": "road",
+            "required": true,
+            "schema": {
+              "description": "The motorway, case-insensitive, with an optional space (A3, a 3), as getMotorwayConditions takes it.",
+              "examples": [
+                "A3"
+              ],
+              "maxLength": 5,
+              "pattern": "^[Aa] ?[0-9]{1,3}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The junction, by the id listMotorways gives it.",
+            "in": "path",
+            "name": "exitId",
+            "required": true,
+            "schema": {
+              "description": "The junction, by the id listMotorways gives it.",
+              "examples": [
+                "58:1:10520"
+              ],
+              "maxLength": 12,
+              "pattern": "^58:1:[0-9]{1,6}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "example": "en",
+            "in": "query",
+            "name": "lang",
+            "schema": {
+              "enum": [
+                "de",
+                "en"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "example": {
+                    "summary": "A motorway exit in both directions: the situations near it and the next stop each way",
+                    "value": {
+                      "data": {
+                        "road": "A10",
+                        "exit": {
+                          "id": "58:1:990002",
+                          "number": "27",
+                          "name": "Falkensee",
+                          "kind": "junction"
+                        },
+                        "live": "live",
+                        "aroundM": 10000,
+                        "nextWithinM": 100000,
+                        "ways": [
+                          {
+                            "direction": "pos",
+                            "towards": {
+                              "id": "58:1:990003",
+                              "number": "28",
+                              "name": "Berlin-Spandau",
+                              "kind": "junction"
+                            },
+                            "situations": [],
+                            "next": null
+                          },
+                          {
+                            "direction": "neg",
+                            "towards": {
+                              "id": "58:1:990001",
+                              "number": "26",
+                              "name": "Dreieck Havelland",
+                              "kind": "triangle"
+                            },
+                            "situations": [
+                              {
+                                "id": "ex-c1",
+                                "copies": [
+                                  "ex-c1"
+                                ],
+                                "kind": "closure",
+                                "title": "A10 | AS Falkensee - AS Berlin-Spandau",
+                                "blocked": false,
+                                "aheadM": 0,
+                                "distanceM": 0,
+                                "at": {
+                                  "lat": 52.568,
+                                  "lon": 13.115
+                                },
+                                "nearExitId": "58:1:990002"
+                              },
+                              {
+                                "id": "ex-w1",
+                                "copies": [
+                                  "ex-w1"
+                                ],
+                                "kind": "jam",
+                                "title": "A10 | AS Berlin-Spandau - AS Falkensee",
+                                "blocked": false,
+                                "aheadM": -3166,
+                                "distanceM": 3166,
+                                "at": {
+                                  "lat": 52.565,
+                                  "lon": 13.125
+                                },
+                                "nearExitId": "58:1:990003"
+                              }
+                            ],
+                            "next": null
+                          }
+                        ]
+                      },
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "en",
+                        "asOf": "2026-03-29T23:59:00Z",
+                        "freshness": [
+                          {
+                            "family": "autobahn",
+                            "dataAsOf": "2026-03-29T23:59:00Z",
+                            "ageS": 60,
+                            "staleAfterS": 180,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                          },
+                          {
+                            "family": "bast_lcl",
+                            "dataAsOf": null,
+                            "ageS": null,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": null
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "autobahn",
+                            "domain": "roads",
+                            "publisher": "Verkehrsdaten: Autobahn GmbH des Bundes",
+                            "text": "Verkehrsdaten: Autobahn GmbH des Bundes",
+                            "licence": "open data (Autobahn GmbH)",
+                            "licenceUrl": "https://verkehr.autobahn.de",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://verkehr.autobahn.de",
+                            "sourceUrl": "https://verkehr.autobahn.de"
+                          },
+                          {
+                            "family": "bast_lcl",
+                            "domain": "roads",
+                            "publisher": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+                            "text": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+                          }
+                        ],
+                        "notes": {
+                          "condition": [],
+                          "purpose": []
+                        },
+                        "notesByFamily": {},
+                        "warnings": [
+                          {
+                            "code": "partial",
+                            "detail": "A source family that could answer was withheld under the key's licence terms."
+                          }
+                        ]
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/motorways/A10/exits/58:1:990002"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/MotorwayExitEnvelope"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Age": {
+                "$ref": "#/components/headers/Age"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: If-None-Match names the answer's current ETag. Counts against the quota like any answer.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No key, or a key that is invalid, expired or revoked.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The key's plan lacks the operation's scope (scope-denied), or no source family that could answer is permitted to it (source-not-permitted, or terms-not-accepted when only the acceptance of terms is missing).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The operation is switched off on this instance (feature-disabled), or the road register holds no such motorway or no such junction of it (not-found).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Refused by the key's rate (rate-limited), its quota (quota-exceeded) or the admission under load (overloaded; 503 when admission.shed_status says so).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "description": "Whole seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Storage did not answer in time (deadline-exhausted) or is unavailable (upstream-unavailable), or the admission refused the request under load (overloaded, when admission.shed_status is 503); retryable, with Retry-After. While storage cannot answer, a stored answer of the same request read no longer than the stale allowance of its domain (cache.stale_if_error) ago is sent instead, as a 200 with the served_stale warning and its Age.",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerKey": []
+          },
+          {
+            "headerKey": []
+          }
+        ],
+        "summary": "A motorway exit's both directions",
+        "tags": [
+          "roads"
+        ],
+        "x-attribution": "The junctions and the Tank- und Rastanlagen come from the location-code list; the situations from the road operator's live lists the key is entitled to (a key without them reads live unread and a partial answer); the parking and charging sites from the families of the parking and energy domains the key is entitled to and a map may draw. Every answer lists each source family that contributed in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "curl",
+            "source": "curl -sS \"https://api.viafrei.de/v1/motorways/A10/exits/58:1:990002\" \\\n  -H \"Authorization: Bearer $VIAFREI_API_KEY\""
+          }
+        ],
+        "x-example-request": "/v1/motorways/A10/exits/58:1:990002",
         "x-required-scope": "roads"
       }
     },

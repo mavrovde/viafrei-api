@@ -190,6 +190,10 @@ func (laterFeatures) MotorwayCharging(context.Context, access.Record, string) (f
 	return features.MotorwayChargingAnswer{}, nil
 }
 
+func (laterFeatures) MotorwayExit(context.Context, access.Record, string, string) (features.MotorwayExitAnswer, error) {
+	return features.MotorwayExitAnswer{}, nil
+}
+
 func (laterFeatures) MapMotorways(context.Context, access.Record) (features.MapMotorwaysAnswer, error) {
 	return features.MapMotorwaysAnswer{}, nil
 }

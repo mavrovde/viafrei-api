@@ -178,6 +178,8 @@ denylist	internal/adapters/store/along_context.go	-	owner decision 2026-11-23: t
 vocabulary	internal/adapters/store/along_context.go	feed	the platform's road context table's source column and its status ledger (feed_checks), by which the road context along a motorway is read and judged checked
 denylist	internal/adapters/store/along_context_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 vocabulary	internal/adapters/store/along_context_integration_test.go	feed	the platform's road context table's source column, which this test writes the crossings and detours under
+denylist	internal/adapters/store/motorway_exit_sql.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/motorway_exit_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/along_lorry.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
 denylist	internal/adapters/store/along_lorry_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 vocabulary	internal/adapters/store/along_lorry_integration_test.go	feed	the platform's lorry network tables' source column, which this test writes the restrictions and sections under

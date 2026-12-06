@@ -60,6 +60,11 @@ type Motorways interface {
 	// its error, and both failing answer unavailable), its register and its
 	// junctions; an error only when the line or the junctions fail.
 	MotorwayLorry(ctx context.Context, road string, families []string) (roads.LorryRead, error)
+	// MotorwayExit returns the road's register with its junctions' towns
+	// and, with live, the road operator's live half of its page at now
+	// (the summary row's lists while it is at most fresh old, else the
+	// tools' sweep of the last half hour).
+	MotorwayExit(ctx context.Context, road string, now time.Time, fresh time.Duration, live bool) (roads.ExitRead, error)
 }
 
 // TimelineAnswer is today on a motorway, hour by hour, with its provenance.

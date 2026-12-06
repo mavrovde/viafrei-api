@@ -190,6 +190,10 @@ union all (select 'none', vf_page_key('charging:' || s.source_feed || ':' || s.s
 union all select 'none', ''`),
 	"api_station_of_slug": casesOf(`(select g.slug from public.station_slugs g order by g.slug limit 3)
 union all select 'none'`),
+	// An exit's summary row: a road with a row, one without.
+	"api_motorway_exit_summary": casesOf(`select 'A1' union all select 'A999'`),
+	// The newest sweep of any road: at the fixture's newest, and before any.
+	"api_autobahn_newest_tick": casesOf(`select coalesce(max(observed_at), now()) from public.autobahn_events union all select timestamptz '2000-01-01'`),
 	"api_motorway_summary": casesOf(`select ` + platformlessFamilies + `, now(), 1800 union all select ` + platformlessFamilies + `, now(), 1000000000
 union all select '{}'::text[], now(), 1000000000`),
 	"api_now_jams_autobahn": func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
@@ -479,6 +483,8 @@ var platformlessDatabase = map[string]func(t *testing.T) string{
 	"api_motorway_summary": platformlessCopy(`insert into public.motorway_summary (road, refreshed_at, read_at, tick, closures, jams, warnings, roadworks, worst, sources)
 values ('A1', now(), now() - interval '1 minute', now() - interval '1 minute', 12, 1, 0, 79, '{"kind": "warning", "delay_s": 1080}', '{autobahn}'),
        ('A100', now(), now() - interval '1 minute', now() - interval '1 minute', 3, 0, 2, 5, '{"kind": "closure"}', '{autobahn}')`),
+	"api_motorway_exit_summary": platformlessCopy(`insert into public.motorway_summary (road, refreshed_at, read_at, tick, closures, jams, warnings, roadworks, sources)
+values ('A1', now(), now() - interval '1 minute', now() - interval '1 minute', 12, 1, 0, 79, '{autobahn}')`),
 	// a road's hours, as TestTheTimelineReadsTodaysHoursOfTheRoad plants them
 	// The A93 line and sites TestChargingCorridorReadsTheNearestSitesOfEachPoint plants.
 	"api_charging_corridor": platformlessCopy(corridorSeed...),

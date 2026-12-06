@@ -744,6 +744,11 @@ func NearOf(asked []Event, rows []NearRow) PlacesNear {
 	return p
 }
 
+// TitlePartsOf is a road operator's title split as the platform's
+// titleParts splits it: its stretch after a pipe and its words without the
+// road number and the publisher's references.
+func TitlePartsOf(road *string, title string) TitleParts { return titlePartsOf(road, title) }
+
 // TitleSection is the stretch a road operator's title names after its pipe
 // ("A565 | Bonn-Tannenbusch - Bonn-Endenich"), as titlePartsOf reads it;
 // nil when it names none.

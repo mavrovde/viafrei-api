@@ -1,0 +1,169 @@
+package features
+
+import (
+	"context"
+	"errors"
+	"regexp"
+	"slices"
+	"strconv"
+	"time"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/parking"
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+)
+
+// ExitParkingMax is how many parking sites a motorway's page reads along
+// it, as the platform's CORRIDOR_PARKING_MAX.
+const ExitParkingMax = 600
+
+// exitParkingFamilies are the parking sources the platform's motorway map
+// may draw (MAP_PARKING_SOURCES): the next stop is one of their sites.
+var exitParkingFamilies = []string{
+	"autobahn", "mobilithek_truckpark_static_geonutzv", "mobilithek_park_bosch_static",
+	"mobilithek_park_bosch_dyn", "mobilithek_park_thiersheim_static", "mobilithek_park_christophorus",
+}
+
+var (
+	// mapLicence are the licences whose rows a map may draw (MAP_LICENCE).
+	mapLicence = regexp.MustCompile(`^(CC0 1\.0|CC BY 4\.0|CC BY 3\.0 DE|CC BY|dl-de/by-2-0|dl-de/zero-2-0|GeoNutzV|open data \(Autobahn GmbH\))$`)
+	// mapUnready are the family ids a map never draws: one not yet open.
+	mapUnready = regexp.MustCompile(`(?i)pending|planned`)
+)
+
+// mapDrawable reports whether a map may draw a row of the family whose
+// source is src (mapDrawable): a licence of mapLicence with an attribution,
+// never a planned family.
+func mapDrawable(family string, src access.Source) bool {
+	return src.AttributionText != "" && mapLicence.MatchString(src.Licence) && !mapUnready.MatchString(family)
+}
+
+// MotorwayExitAnswer is an exit's both directions.
+type MotorwayExitAnswer struct {
+	Road string
+	// Register is the road's register the answer places by; Exit the
+	// junction's index in it.
+	Register roads.Register
+	Exit     int
+	Ways     roads.ExitWays
+	Meta     Answer[struct{}]
+}
+
+// MotorwayExit answers an exit's both directions for key as the platform's
+// exit page shows them first (roads.ExitWaysOf): per carriageway the road
+// operator's events within roads.ExitAroundM of the junction and the next
+// stop within roads.ExitNextM, a Tank- und Rastanlage of the location code
+// list, a parking site or a charger the map may draw. A key that may not
+// read the road operator reads its lists as unread, and the answer is
+// partial; one that may not read the location code list is refused
+// (access.ErrNonePermitted). A road the register does not hold is
+// roads.ErrUnknownRoad; a junction it does not hold roads.ErrUnknownExit.
+func (s *Service) MotorwayExit(ctx context.Context, key access.Record, road, exitID string) (MotorwayExitAnswer, error) {
+	r, err := s.repos.Roads.Road(ctx, road)
+	if err != nil {
+		return MotorwayExitAnswer{}, err
+	}
+	reg, gate, err := s.gate(ctx, key)
+	if err != nil {
+		return MotorwayExitAnswer{}, err
+	}
+	if !gate.Permits(CorridorFamily) {
+		return MotorwayExitAnswer{}, access.ErrNonePermitted
+	}
+	live, now, fresh := gate.Permits(roads.MotorwayFamily), s.now(), s.set.MotorwaySummaryFresh
+	read, err := s.repos.Motorways.MotorwayExit(ctx, r.Ref, now, fresh, live)
+	if err != nil {
+		return MotorwayExitAnswer{}, err
+	}
+	exit := slices.IndexFunc(read.Register.Junctions, func(j roads.RegisterJunction) bool { return "58:1:"+strconv.Itoa(j.Code) == exitID })
+	if exit < 0 {
+		return MotorwayExitAnswer{}, roads.ErrUnknownExit
+	}
+	in := roads.ExitInput{Register: read.Register, Exit: exit, Live: roads.ExitLiveUnread}
+	if live {
+		in.Live = roads.ExitLiveOf(read.Live, now, fresh)
+	}
+	if in.Live == roads.ExitLiveRead {
+		in.Events = roads.ExitEventsOf(read.Listing, read.Warnings)
+	}
+	var partial bool
+	if in.Charging, partial, err = s.exitChargers(ctx, key, r.Ref); err != nil {
+		return MotorwayExitAnswer{}, err
+	}
+	parkingPartial := false
+	if in.Parking, parkingPartial, err = s.exitParking(ctx, reg, gate, r.Ref, now); err != nil {
+		return MotorwayExitAnswer{}, err
+	}
+	ways, ok := roads.ExitWaysOf(in)
+	if !ok {
+		return MotorwayExitAnswer{}, roads.ErrUnknownExit
+	}
+	credited := []string{CorridorFamily}
+	if in.Live != roads.ExitLiveUnread {
+		credited = append(credited, roads.MotorwayFamily)
+	}
+	for _, n := range []*roads.ExitWayStop{ways.Pos.Next, ways.Neg.Next} {
+		if n != nil && !slices.Contains(credited, n.Family) {
+			credited = append(credited, n.Family)
+		}
+	}
+	slices.Sort(credited)
+	fams, err := s.attributed(ctx, credited)
+	if err != nil {
+		return MotorwayExitAnswer{}, err
+	}
+	return MotorwayExitAnswer{Road: r.Ref, Register: read.Register, Exit: exit, Ways: ways,
+		Meta: Answer[struct{}]{Families: fams, Partial: partial || parkingPartial || !live, At: now}}, nil
+}
+
+// exitChargers are the chargers along the road the map may draw, as the
+// motorway page lists them (MotorwayCharging), with whether a family that
+// could answer was withheld; none, and partial, when the key may read no
+// charging family.
+func (s *Service) exitChargers(ctx context.Context, key access.Record, road string) ([]roads.ExitStop, bool, error) {
+	a, err := s.MotorwayCharging(ctx, key, road)
+	if errors.Is(err, access.ErrNonePermitted) || errors.Is(err, access.ErrTermsNotAccepted) {
+		return nil, true, nil
+	}
+	if err != nil {
+		return nil, false, err
+	}
+	src := map[string]access.Source{}
+	for _, f := range a.Meta.Families {
+		src[f.Source.Family] = f.Source
+	}
+	var out []roads.ExitStop
+	for _, v := range a.Sites {
+		r := v.Record
+		if !mapDrawable(r.Source, src[r.Source]) {
+			continue
+		}
+		out = append(out, roads.ExitStop{Kind: roads.StopCharging, ID: r.SiteID, Name: r.Name, Family: r.Source,
+			At: roads.LatLon{Lat: r.Location.Lat, Lon: r.Location.Lon}, MaxPowerKw: v.MaxPowerKw})
+	}
+	return out, a.Meta.Partial, nil
+}
+
+// exitParking are the parking sites along the road of the sources the map
+// may draw, as the motorway page reads them (the parking corridor of the
+// families key may read, at most ExitParkingMax, the drawable kept), with
+// whether a family that could answer was withheld; none, and partial, when
+// the key may read no parking family (or only ones whose terms wait).
+func (s *Service) exitParking(ctx context.Context, reg []access.Terms, gate access.Gate, road string, now time.Time) ([]roads.ExitStop, bool, error) {
+	permitted, partial, err := gate.Answer(access.Answering(reg, "parking"))
+	if err != nil {
+		return nil, true, nil
+	}
+	sites, _, _, err := s.repos.Parking.ParkingNear(ctx, parking.Query{Road: road, Limit: ExitParkingMax}, permitted, permitted, now)
+	if err != nil {
+		return nil, false, err
+	}
+	var out []roads.ExitStop
+	for _, v := range sites {
+		if slices.Contains(exitParkingFamilies, v.Family) {
+			out = append(out, roads.ExitStop{Kind: roads.StopParking, ID: v.ID, Name: v.Name, Family: v.Family,
+				At: roads.LatLon{Lat: v.Location.Lat, Lon: v.Location.Lon}})
+		}
+	}
+	return out, partial, nil
+}

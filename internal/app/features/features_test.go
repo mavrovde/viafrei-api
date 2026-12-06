@@ -105,6 +105,7 @@ type fake struct {
 	gotTerms        []string
 	notes           map[string][]provenance.Note
 	texts           map[string]string
+	licences        map[string]string
 	readAt          *time.Time
 	next            *time.Time                      // the earliest future report both reads return
 	feeding         map[provenance.Dataset][]string // the families of each dataset; nil holds every family
@@ -161,7 +162,7 @@ func (f *fake) Provenance(ctx context.Context, fams []string, lang string) ([]pr
 	}
 	out := make([]provenance.Family, len(fams))
 	for i, s := range fams {
-		out[i] = provenance.Family{Source: access.Source{Family: s, AttributionText: f.texts[s]}, Notes: f.notes[s], ReadAt: f.readAt}
+		out[i] = provenance.Family{Source: access.Source{Family: s, AttributionText: f.texts[s], Licence: f.licences[s]}, Notes: f.notes[s], ReadAt: f.readAt}
 	}
 	return out, nil
 }

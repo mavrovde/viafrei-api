@@ -313,3 +313,16 @@ func TestJunctionKmWalksTheChainsAndNotTheirGaps(t *testing.T) {
 		t.Errorf("a short road: %v", *only.Junctions[1].Km)
 	}
 }
+
+func TestRegisterOfKeepsTheNamedServiceAreas(t *testing.T) {
+	r := RegisterOf([]LCLPoint{
+		{Code: 1, Type: 1, Subtype: 3, Name: "Nord", Next: 2, Lat: 50, Lon: 9.0},
+		{Code: 2, Type: 3, Subtype: 3, Name: "Rasthof Nord", Next: 3, Lat: 50, Lon: 9.1},
+		{Code: 3, Type: 3, Subtype: 3, Name: "", Next: 4, Lat: 50, Lon: 9.2},
+		{Code: 4, Type: 3, Subtype: 4, Name: "Rastplatz", Next: 5, Lat: 50, Lon: 9.3},
+		{Code: 5, Type: 1, Subtype: 3, Name: "Süd", Lat: 50, Lon: 9.4},
+	})
+	if want := []ServicePoint{{Code: 2, Name: "Rasthof Nord", Lat: 50, Lon: 9.1}}; !slices.Equal(r.Services, want) {
+		t.Errorf("services %+v", r.Services)
+	}
+}

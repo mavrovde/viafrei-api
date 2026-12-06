@@ -330,6 +330,12 @@ func open(t *testing.T) *rig {
   from public.tmc_locations t
   where t.cid = 58 and t.tabcd = 1 and t.tcd = 1 and t.road_number ~ '^A[1-9][0-9]{0,2}$' and t.geom is not null and t.name is not null
   group by t.road_number having count(*) >= 2 order by 1 limit 40`, "/v1/motorways/", "")
+	// Each motorway's middle junction by location code, as its exit page
+	// asks it.
+	list("motorway-exit", `select t.road_number || '/exits/58:1:' || percentile_disc(0.5) within group (order by t.lcd)
+  from public.tmc_locations t
+  where t.cid = 58 and t.tabcd = 1 and t.tcd = 1 and t.road_number ~ '^A[1-9][0-9]{0,2}$' and t.geom is not null and t.name is not null
+  group by t.road_number order by 1 limit 40`, "/v1/motorways/", "")
 	list("road-conditions", "select round(st_y(location)::numeric, 3)::text || ',' || round(st_x(location)::numeric, 3)::text from contract.junction order by 1 limit 40",
 		"/v1/road-conditions?at=", "&radius_m=50000")
 	// The weather and rules reads: the warnings at a place of a region (the
@@ -695,6 +701,8 @@ func (r *rig) targetsOf(op string) []string {
 		return r.targets["car-parks"]
 	case "listMotorwayCharging":
 		return r.targets["motorway-charging"]
+	case "getMotorwayExit":
+		return r.targets["motorway-exit"]
 	case "listMotorwayCrossings":
 		return r.targets["crossings"]
 	case "listMotorwayPlans":

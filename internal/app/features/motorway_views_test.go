@@ -63,6 +63,14 @@ type motorwaysFake struct {
 	lorryWait    bool
 	lorryHit     int
 	gotLorryFams []string
+	exit         roads.ExitRead
+	exitErr      error
+	gotExit      []any
+}
+
+func (m *motorwaysFake) MotorwayExit(_ context.Context, road string, at time.Time, fresh time.Duration, live bool) (roads.ExitRead, error) {
+	m.gotExit = []any{road, at, fresh, live}
+	return m.exit, m.exitErr
 }
 
 func (m *motorwaysFake) MotorwayLorry(ctx context.Context, road string, families []string) (roads.LorryRead, error) {

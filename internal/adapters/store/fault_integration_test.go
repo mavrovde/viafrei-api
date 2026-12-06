@@ -43,6 +43,19 @@ type fault struct {
 	runs  int // the named statement's runs since arm
 	seen  int
 	fired bool
+	// onFire, when set, runs as the armed statement fails: a test ends its
+	// context there, the fault a read meets past its deadline.
+	onFire func()
+}
+
+// fire runs onFire, if set.
+func (f *fault) fire() {
+	f.mu.Lock()
+	h := f.onFire
+	f.mu.Unlock()
+	if h != nil {
+		h()
+	}
 }
 
 func (f *fault) arm(at int) {
@@ -133,10 +146,12 @@ func (c *faultConn) Write(b []byte) (int, error) {
 			continue
 		}
 		if (p[0] == 'B' || p[0] == 'Q') && c.f.statement() {
+			c.f.fire()
 			_ = c.Close()
 			return 0, errInjected
 		}
 		if p[0] == 'B' && c.f.bound(bindStatement(p)) {
+			c.f.fire()
 			_ = c.Close()
 			return 0, errInjected
 		}

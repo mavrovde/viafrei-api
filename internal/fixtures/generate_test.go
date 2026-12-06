@@ -299,3 +299,21 @@ func TestExamplePlantsCoverTheJunctionLandsAndReportThePoints(t *testing.T) {
 		t.Errorf("a broken writer: %v", err)
 	}
 }
+
+// TestPlanPlantsWritesThePlansAndRefusesWhatGenerateRefuses: the plan rows
+// are written beside a generated set; an unknown profile and a broken
+// writer are errors.
+func TestPlanPlantsWritesThePlansAndRefusesWhatGenerateRefuses(t *testing.T) {
+	req.Covers(t, "TST-014")
+	at := fixtures.ReferenceInstant
+	var out bytes.Buffer
+	if err := fixtures.PlanPlants(&out, "tiny", 1, "0.1", at); err != nil || !strings.Contains(out.String(), "-- Plan rows, written by fixtures.PlanPlants") {
+		t.Fatalf("%v\n%.200s", err, out.String())
+	}
+	if err := fixtures.PlanPlants(io.Discard, "huge", 1, "0.1", at); err == nil || !strings.Contains(err.Error(), "unknown profile") {
+		t.Errorf("an unknown profile: %v", err)
+	}
+	if err := fixtures.PlanPlants(brokenWriter{}, "tiny", 1, "0.1", at); err == nil || !strings.Contains(err.Error(), "disk full") {
+		t.Errorf("a broken writer: %v", err)
+	}
+}

@@ -86,3 +86,24 @@ func TestTheTownsAlongAMotorwayAreAtTheirNearestExit(t *testing.T) {
 	}
 	failEach(t, fst, f, "MotorwayPlaces", call)
 }
+
+// TestATownHeldTwiceIsAlongByTheRowNearTheRoad: a Gemeinde the gazetteer
+// holds as two rows is along the road by the row near its exit, while the
+// motorways it is along are read from its first row by external id, as the
+// platform's statements do; when that row lies beyond every reach, the town
+// is along no motorway and no lamp page is read.
+func TestATownHeldTwiceIsAlongByTheRowNearTheRoad(t *testing.T) {
+	req.Covers(t, "FR-ROAD-004")
+	st, _ := private(t, append(slices.Clone(motorwayPlacesSeed),
+		`insert into public.autobahn_roads (road) values ('A96') on conflict do nothing`,
+		`insert into public.gazetteer_places (kind, name, name_norm, source_id, external_id, admin_code, population, geom) values
+		   ('city', 'Doppel', 'doppel', 'bkg_gvisys', 'vfr-08998009a', '08998009', 1000, st_setsrid(st_makepoint(8.0, 49.5), 4326)::geography),
+		   ('city', 'Doppel', 'doppel', 'bkg_gvisys', 'vfr-08998009b', '08998009', 1000, st_setsrid(st_makepoint(8.0, 48.5), 4326)::geography)`,
+		`insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, junction_no, name, pos_off_lcd, geom) values
+		   (58, 1, 960001, '22.0', 'P', 1, 3, 'A96', null, 'Doppel-Ost', null, vf_test.point(st_setsrid(st_makepoint(8.0065, 48.5), 4326)))`)...)
+	read, err := st.MotorwayPlaces(bounded(t), "A96", roads.Families{Roads: []string{"autobahn"}}, crossingsNow)
+	if err != nil || len(read.Places) != 1 || read.Places[0].Place.Name != "Doppel" || read.Places[0].ExitCode != 960001 ||
+		len(read.Places[0].Roads) != 0 || len(read.Pages) != 0 {
+		t.Fatalf("%+v %v", read, err)
+	}
+}

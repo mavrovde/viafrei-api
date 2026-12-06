@@ -123,10 +123,29 @@ type AlongBorders struct {
 	BorderLand bool               `json:"borderLand" doc:"Whether the motorway runs through a Land with a national border, where the platform's page says that only the listed register's crossings are named."`
 }
 
+// AlongStandingDetour is one standing signed detour of the motorway, from
+// the register of its Land.
+type AlongStandingDetour struct {
+	SourceFamily string            `json:"sourceFamily"`
+	UNumber      string            `json:"uNumber" doc:"The detour's number as signed (U 86)."`
+	Direction    *string           `json:"direction" nullable:"true" doc:"The destination of the direction it serves, as the register gives it."`
+	Extra        *string           `json:"extra" nullable:"true" doc:"The register's note on the direction, as published."`
+	FromNumber   *string           `json:"fromNumber" nullable:"true" doc:"The number of the junction it starts at, as the register gives it."`
+	From         *string           `json:"from" nullable:"true" doc:"The name of the junction it starts at, as the register gives it."`
+	ToNumber     *string           `json:"toNumber" nullable:"true" doc:"The number of the junction it ends at, as the register gives it."`
+	To           *string           `json:"to" nullable:"true" doc:"The name of the junction it ends at, as the register gives it."`
+	Route        *string           `json:"route" nullable:"true" doc:"Its route in the publisher's words."`
+	VersionDate  string            `json:"versionDate" format:"date" doc:"The date of the register's version it is read from."`
+	FromJunction *MotorwayJunction `json:"fromJunction" doc:"The motorway's junction its start is, found by the register's number (told apart by name when two share it); null when none is."`
+	ToJunction   *MotorwayJunction `json:"toJunction" doc:"The motorway's junction its end is, found as its start is; null when none is."`
+	Junction     *MotorwayJunction `json:"junction" doc:"The junction it is placed at: its start's, else its end's; null when neither is found."`
+}
+
 // AlongSignedDetours is the detours part: the signed motorway detours.
 type AlongSignedDetours struct {
-	Outcome string             `json:"outcome" enum:"ok,empty,unavailable,timeout,withheld" doc:"ok: detours listed; empty: none within 1 km of the line; unavailable: the read failed; timeout: the read did not finish within the part deadline; withheld: the key may read none of the detour sources."`
-	Items   []AlongContextItem `json:"items" doc:"The signed motorway detours (signs 460/455) within 1 km of the line in force on the Berlin day, whose source was checked within three of its cadences: each route named once (its nearest piece, of equally near ones the one running longest), nearest first, twenty at most."`
+	Outcome  string                `json:"outcome" enum:"ok,empty,unavailable,timeout,withheld" doc:"ok: detours listed; empty: none within 1 km of the line and none standing on the motorway; unavailable: the read failed; timeout: the read did not finish within the part deadline; withheld: the key may read none of the detour sources."`
+	Standing []AlongStandingDetour `json:"standing" doc:"The standing signed detours of the motorway in its Land's register (Baden-Württemberg's), of the register's newest version while its source was checked within three of its cadences, by number. The platform's page lists the first eight of the whole motorway and says how many more there are; on a stretch it lists every one placed in it."`
+	Items    []AlongContextItem    `json:"items" doc:"The signed motorway detours (signs 460/455) within 1 km of the line in force on the Berlin day, whose source was checked within three of its cadences: each route named once (its nearest piece, of equally near ones the one running longest), nearest first, twenty at most."`
 }
 
 // MotorwayAlongData is the answer of listMotorwayAlong.
@@ -238,7 +257,15 @@ func alongSignedDetours(d *roads.SignedDetours) *AlongSignedDetours {
 	if d == nil {
 		return nil
 	}
-	return &AlongSignedDetours{Outcome: d.Outcome, Items: alongContextItems(d.Items)}
+	standing := make([]AlongStandingDetour, len(d.Standing))
+	for i, x := range d.Standing {
+		_, from := alongPlace(nil, x.FromEnd)
+		_, to := alongPlace(nil, x.ToEnd)
+		_, at := alongPlace(nil, x.Junction)
+		standing[i] = AlongStandingDetour{SourceFamily: roads.BWDetourFamily, UNumber: x.UNumber, Direction: x.Direction, Extra: x.Extra,
+			FromNumber: x.FromNo, From: x.From, ToNumber: x.ToNo, To: x.To, Route: x.Route, VersionDate: x.VersionDate, FromJunction: from, ToJunction: to, Junction: at}
+	}
+	return &AlongSignedDetours{Outcome: d.Outcome, Items: alongContextItems(d.Items), Standing: standing}
 }
 
 func alongBridges(b *roads.Bridges) *AlongBridges {
@@ -264,7 +291,7 @@ func (s *server) logAlongFailures(ctx context.Context, failed []features.AlongFa
 
 func registerMotorwayAlong(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "What lies along a motorway"
-	op.Description = "What the platform's motorway page shows along one motorway, card by card, each part asked in needs with its own outcome: messages (the police and Land messages of the motorway within 2 km of its line, folded as the page folds them, with the signed detours they name and each Land's police sight), bridges (Schleswig-Holstein's bridge states along it, one read with the messages), borders (the motorway's own border crossings within 3 km of its line), detours (the signed motorway detours within 1 km of it, one read with the borders), webcams (Hamburg's traffic-view cameras within 1 km of the motorway's line, while the camera list is current). The parts run side by side, each within its own deadline: one that fails or does not finish answers unavailable or timeout and the others still answer; one whose sources the key may not read answers withheld, named in meta.warnings. Credited are the sources of the parts that list rows. Needs the scope roads."
+	op.Description = "What the platform's motorway page shows along one motorway, card by card, each part asked in needs with its own outcome: messages (the police and Land messages of the motorway within 2 km of its line, folded as the page folds them, with the signed detours they name and each Land's police sight), bridges (Schleswig-Holstein's bridge states along it, one read with the messages), borders (the motorway's own border crossings within 3 km of its line), detours (the signed motorway detours within 1 km of it and the standing detours on it, one read with the borders), webcams (Hamburg's traffic-view cameras within 1 km of the motorway's line, while the camera list is current). The parts run side by side, each within its own deadline: one that fails or does not finish answers unavailable or timeout and the others still answer; one whose sources the key may not read answers withheld, named in meta.warnings. Credited are the sources of the parts that list rows. Needs the scope roads."
 	featureResponses(api, &op, motorwayNotFoundDoc)
 	huma.Register(api, op, func(ctx context.Context, in *MotorwayAlongInput) (*MotorwayAlongOutput, error) {
 		if err := s.featuresOff(ctx); err != nil {

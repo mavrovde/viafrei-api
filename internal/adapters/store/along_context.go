@@ -78,6 +78,24 @@ select k.kind, x.source_feed, x.feature_id, x.variant, x.name, x.ref, x.detail_t
  order by k.ord, (x.variant is null) desc, x.distance_m, x.source_feed, x.feature_id`,
 	"float8[]", "float8[]", "timestamptz", "text", "text[]")
 
+// motorwayStandingDetours reads the open standing detours of the
+// register's newest version on the motorway $1, while its source was
+// checked within three of its cadences before $2 and its source rule gives
+// it to the key among the families $3: the platform's DETOURS_ON_ROADS
+// over the register's open rows, for one motorway, in the register's order.
+var motorwayStandingDetours = named("api_motorway_standing_detours", `
+select d.u_number, d.direction, d.extra, d.from_junction_no, d.from_junction,
+       d.to_junction_no, d.to_junction, d.route, to_char(d.version_date, 'YYYY-MM-DD') as version_date
+  from bw_detours d
+ where d.closed_at is null
+   and d.autobahn = $1::text
+   and '`+roads.BWDetourFamily+`' = any((`+ruledFamilies("$3::text[]")+`)::text[])
+   and exists (select 1 from feed_checks c
+                where c.feed_key = '`+roads.BWDetourFamily+`'
+                  and (c.checked_at > $2::timestamptz - make_interval(secs => 3 * coalesce(c.cadence_s, 600)) or (c.paused and c.checked_at is not null)))
+ order by d.u_number, d.id`,
+	"text", "timestamptz", "text[]")
+
 // contextRules is roads.ContextRules as the rows of a values list: kind,
 // radius, count, one per name, on the road itself, and the rule's order.
 func contextRules() string {
@@ -89,9 +107,10 @@ func contextRules() string {
 }
 
 // MotorwayContext reads the road context along the road: the rows of the
-// families along its register line, the Länder of its junctions in its
-// order, and its junctions when a row is read. A road with no line reads
-// no row.
+// families along its register line, its standing detours when the families
+// hold their register, the Länder of its junctions in its order, its
+// register's junctions, and its junctions when a row or a standing detour
+// is read. A road with no line reads no row.
 func (s *Store) MotorwayContext(ctx context.Context, road string, families []string, at time.Time) (roads.ContextRead, error) {
 	shapes, err := s.roadShapes(ctx)
 	if err != nil {
@@ -100,7 +119,7 @@ func (s *Store) MotorwayContext(ctx context.Context, road string, families []str
 	lons, lats := lineArrays(shapes[road].register)
 	lands := s.lands.current(s.nowFn(), s.roads.staleFor)
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (roads.ContextRead, error) {
-		out := roads.ContextRead{Rows: []roads.ContextRow{}, Lands: []string{}}
+		out := roads.ContextRead{Rows: []roads.ContextRow{}, Standing: []roads.StandingRow{}, Lands: []string{}}
 		if len(lons) > 0 && len(families) > 0 {
 			rows, _ := run(ctx, tx, motorwayContext, lons, lats, at, road, families)
 			var err error
@@ -113,16 +132,28 @@ func (s *Store) MotorwayContext(ctx context.Context, road string, families []str
 				return out, err
 			}
 		}
+		if slices.Contains(families, roads.BWDetourFamily) {
+			rows, _ := run(ctx, tx, motorwayStandingDetours, road, at, families)
+			var err error
+			if out.Standing, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (roads.StandingRow, error) {
+				var v roads.StandingRow
+				err := r.Scan(&v.UNumber, &v.Direction, &v.Extra, &v.FromNo, &v.From, &v.ToNo, &v.To, &v.Route, &v.VersionDate)
+				return v, err
+			}); err != nil {
+				return out, err
+			}
+		}
 		reg, err := registerOf(ctx, tx, shapes, lands, road)
 		if err != nil || reg == nil {
 			return out, err
 		}
+		out.Register = reg.Junctions
 		for _, j := range reg.Junctions {
 			if j.Land != nil && !slices.Contains(out.Lands, *j.Land) {
 				out.Lands = append(out.Lands, *j.Land)
 			}
 		}
-		if len(out.Rows) == 0 {
+		if len(out.Rows) == 0 && len(out.Standing) == 0 {
 			return out, nil
 		}
 		rows, _ := run(ctx, tx, motorwayExitsWarm, road)

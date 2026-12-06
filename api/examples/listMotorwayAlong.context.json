@@ -1,5 +1,5 @@
 {
-  "title": "What lies along a motorway: the border crossings on the motorway itself within 3 km of its line and the signed motorway detours within 1 km of it, each route once, each at its junction",
+  "title": "What lies along a motorway: the border crossings on the motorway itself within 3 km of its line, the signed motorway detours within 1 km of it (each route once) and the standing detours of its Land's register, each at its junction",
   "request": "/v1/motorways/A101/along?needs=borders,detours",
   "attribution": "The border crossings and the detours are read only from sources checked within three of their cadences, a detour only on the Berlin day its period holds; a crossing's state or wait is never stated. Every answer lists each source family that contributed in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
   "key": {
@@ -9,7 +9,8 @@
     ],
     "sources": [
       "bb_grenzuebergaenge",
-      "hh_bedarfsumleitungen"
+      "hh_bedarfsumleitungen",
+      "bw_bedarfsumleitungen"
     ]
   },
   "status": 200,
@@ -50,6 +51,54 @@
       },
       "detours": {
         "outcome": "ok",
+        "standing": [
+          {
+            "sourceFamily": "bw_bedarfsumleitungen",
+            "uNumber": "U 12",
+            "direction": "Süd",
+            "extra": null,
+            "fromNumber": "1",
+            "from": "Sausneskamp",
+            "toNumber": "9",
+            "to": "Fernhafen",
+            "route": "Über die B 101 und die L 3",
+            "versionDate": "2026-03-01",
+            "fromJunction": {
+              "id": "58:1:1001",
+              "number": "1",
+              "name": "Sausneskamp",
+              "kind": "junction",
+              "state": null,
+              "lat": 50.840925,
+              "lon": 12.273215
+            },
+            "toJunction": null,
+            "junction": {
+              "id": "58:1:1001",
+              "number": "1",
+              "name": "Sausneskamp",
+              "kind": "junction",
+              "state": null,
+              "lat": 50.840925,
+              "lon": 12.273215
+            }
+          },
+          {
+            "sourceFamily": "bw_bedarfsumleitungen",
+            "uNumber": "U 14",
+            "direction": "Nord",
+            "extra": "nur Lkw",
+            "fromNumber": null,
+            "from": null,
+            "toNumber": null,
+            "to": null,
+            "route": null,
+            "versionDate": "2026-03-01",
+            "fromJunction": null,
+            "toJunction": null,
+            "junction": null
+          }
+        ],
         "items": [
           {
             "sourceFamily": "hh_bedarfsumleitungen",
@@ -120,6 +169,14 @@
           "lastCheckedAt": "2026-03-29T23:59:00Z"
         },
         {
+          "family": "bw_bedarfsumleitungen",
+          "dataAsOf": "2026-03-29T23:59:00Z",
+          "ageS": 60,
+          "staleAfterS": 259200,
+          "stale": false,
+          "lastCheckedAt": "2026-03-29T23:59:00Z"
+        },
+        {
           "family": "hh_bedarfsumleitungen",
           "dataAsOf": "2026-03-29T23:59:00Z",
           "ageS": 60,
@@ -133,6 +190,18 @@
           "family": "bb_grenzuebergaenge",
           "domain": "roads",
           "publisher": "bb_grenzuebergaenge",
+          "text": "Synthetic data from family alpha, licence CC BY 4.0.",
+          "licence": "CC BY 4.0",
+          "licenceUrl": "https://licences.example/cc-by-4-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://alpha.example/terms/roads_alpha",
+          "sourceUrl": "https://alpha.example/terms/roads_alpha"
+        },
+        {
+          "family": "bw_bedarfsumleitungen",
+          "domain": "roads",
+          "publisher": "bw_bedarfsumleitungen",
           "text": "Synthetic data from family alpha, licence CC BY 4.0.",
           "licence": "CC BY 4.0",
           "licenceUrl": "https://licences.example/cc-by-4-0",

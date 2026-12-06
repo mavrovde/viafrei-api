@@ -164,7 +164,7 @@ func (s *Service) MotorwayAlong(ctx context.Context, key access.Record, road str
 			},
 		},
 		roads.AlongDetours: {
-			families: []string{roads.MotorwayDetourFamily},
+			families: roads.DetourFamilies,
 			read: func(context.Context) (string, []string, error) {
 				if err := contextOf(); err != nil {
 					return "", nil, err
@@ -174,7 +174,7 @@ func (s *Service) MotorwayAlong(ctx context.Context, key access.Record, road str
 				return d.Outcome, d.Credits, nil
 			},
 			failed: func(o string) {
-				out.Detours = &roads.SignedDetours{Outcome: o, Items: []roads.ContextItem{}, Credits: []string{}}
+				out.Detours = &roads.SignedDetours{Outcome: o, Items: []roads.ContextItem{}, Standing: []roads.StandingDetour{}, Credits: []string{}}
 			},
 		},
 		roads.AlongWebcams: {

@@ -138,7 +138,11 @@ func TestTheMotorwayAlongAnswersTheBordersAndDetours(t *testing.T) {
 			Junction:   &j}}},
 		Detours: &roads.SignedDetours{Outcome: roads.OutcomeOK, Items: []roads.ContextItem{{
 			ContextRow: roads.ContextRow{Kind: roads.MotorwayDetourKind, Family: roads.MotorwayDetourFamily, ID: "d1", Name: &route, Facts: map[string]any{"valid_from": "2026-12-01"},
-				At: geo.Point{Lat: 53.5, Lon: 10.0}, DistanceM: 299.6, LastSeenAt: seen}}}},
+				At: geo.Point{Lat: 53.5, Lon: 10.0}, DistanceM: 299.6, LastSeenAt: seen}}},
+			Standing: []roads.StandingDetour{
+				{StandingRow: roads.StandingRow{UNumber: "U 86", Direction: &route, FromNo: &class, VersionDate: "2026-10-12"}, FromEnd: &j, Junction: &j},
+				{StandingRow: roads.StandingRow{UNumber: "U 87", VersionDate: "2026-10-12"}},
+			}},
 	}}
 	h := featureHandler(t, config.Defaults(), f, nil)
 	w := do(t, h, http.MethodGet, "/v1/motorways/A11/along?needs=borders,detours", bearer)
@@ -157,6 +161,15 @@ func TestTheMotorwayAlongAnswersTheBordersAndDetours(t *testing.T) {
 	if dt["outcome"] != "ok" || di["name"] != "U 12" || di["distanceM"] != 300.0 || di["junction"] != nil || di["facts"].(map[string]any)["valid_from"] != "2026-12-01" ||
 		di["location"].(map[string]any)["lon"] != 10.0 || d["messages"] != nil {
 		t.Errorf("detours %v", dt)
+	}
+	st := dt["standing"].([]any)
+	s0, s1 := st[0].(map[string]any), st[1].(map[string]any)
+	if s0["sourceFamily"] != roads.BWDetourFamily || s0["uNumber"] != "U 86" || s0["direction"] != "U 12" || s0["fromNumber"] != "Straße" || s0["versionDate"] != "2026-10-12" ||
+		s0["fromJunction"].(map[string]any)["name"] != "Pomellen" || s0["toJunction"] != nil || s0["junction"] == nil || s0["route"] != nil {
+		t.Errorf("standing %v", s0)
+	}
+	if s1["fromJunction"] != nil || s1["junction"] != nil || s1["direction"] != nil {
+		t.Errorf("standing unplaced %v", s1)
 	}
 	f.mwAlong = features.AlongAnswer{Road: "A11"}
 	if d = decode(t, do(t, h, http.MethodGet, "/v1/motorways/A11/along", bearer))["data"].(map[string]any); d["borders"] != nil || d["detours"] != nil {

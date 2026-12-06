@@ -998,6 +998,253 @@
         ],
         "type": "object"
       },
+      "AlongStandingDetour": {
+        "additionalProperties": false,
+        "properties": {
+          "direction": {
+            "description": "The destination of the direction it serves, as the register gives it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "extra": {
+            "description": "The register's note on the direction, as published.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from": {
+            "description": "The name of the junction it starts at, as the register gives it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fromJunction": {
+            "additionalProperties": false,
+            "description": "The motorway's junction its start is, found by the register's number (told apart by name when two share it); null when none is.",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "junction",
+                  "interchange",
+                  "triangle"
+                ],
+                "type": "string"
+              },
+              "lat": {
+                "format": "double",
+                "type": "number"
+              },
+              "lon": {
+                "format": "double",
+                "type": "number"
+              },
+              "name": {
+                "type": "string"
+              },
+              "number": {
+                "description": "The junction number as signed.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "state": {
+                "description": "The Land it lies in (two-digit key).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "number",
+              "name",
+              "kind",
+              "state",
+              "lat",
+              "lon"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "fromNumber": {
+            "description": "The number of the junction it starts at, as the register gives it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "junction": {
+            "additionalProperties": false,
+            "description": "The junction it is placed at: its start's, else its end's; null when neither is found.",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "junction",
+                  "interchange",
+                  "triangle"
+                ],
+                "type": "string"
+              },
+              "lat": {
+                "format": "double",
+                "type": "number"
+              },
+              "lon": {
+                "format": "double",
+                "type": "number"
+              },
+              "name": {
+                "type": "string"
+              },
+              "number": {
+                "description": "The junction number as signed.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "state": {
+                "description": "The Land it lies in (two-digit key).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "number",
+              "name",
+              "kind",
+              "state",
+              "lat",
+              "lon"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "route": {
+            "description": "Its route in the publisher's words.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceFamily": {
+            "type": "string"
+          },
+          "to": {
+            "description": "The name of the junction it ends at, as the register gives it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "toJunction": {
+            "additionalProperties": false,
+            "description": "The motorway's junction its end is, found as its start is; null when none is.",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "junction",
+                  "interchange",
+                  "triangle"
+                ],
+                "type": "string"
+              },
+              "lat": {
+                "format": "double",
+                "type": "number"
+              },
+              "lon": {
+                "format": "double",
+                "type": "number"
+              },
+              "name": {
+                "type": "string"
+              },
+              "number": {
+                "description": "The junction number as signed.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "state": {
+                "description": "The Land it lies in (two-digit key).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "number",
+              "name",
+              "kind",
+              "state",
+              "lat",
+              "lon"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "toNumber": {
+            "description": "The number of the junction it ends at, as the register gives it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "uNumber": {
+            "description": "The detour's number as signed (U 86).",
+            "type": "string"
+          },
+          "versionDate": {
+            "description": "The date of the register's version it is read from.",
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sourceFamily",
+          "uNumber",
+          "direction",
+          "extra",
+          "fromNumber",
+          "from",
+          "toNumber",
+          "to",
+          "route",
+          "versionDate",
+          "fromJunction",
+          "toJunction",
+          "junction"
+        ],
+        "type": "object"
+      },
       "AlongWebcam": {
         "additionalProperties": false,
         "properties": {
@@ -6708,7 +6955,7 @@
                 "type": "array"
               },
               "outcome": {
-                "description": "ok: detours listed; empty: none within 1 km of the line; unavailable: the read failed; timeout: the read did not finish within the part deadline; withheld: the key may read none of the detour sources.",
+                "description": "ok: detours listed; empty: none within 1 km of the line and none standing on the motorway; unavailable: the read failed; timeout: the read did not finish within the part deadline; withheld: the key may read none of the detour sources.",
                 "enum": [
                   "ok",
                   "empty",
@@ -6717,10 +6964,18 @@
                   "withheld"
                 ],
                 "type": "string"
+              },
+              "standing": {
+                "description": "The standing signed detours of the motorway in its Land's register (Baden-Württemberg's), of the register's newest version while its source was checked within three of its cadences, by number. The platform's page lists the first eight of the whole motorway and says how many more there are; on a stretch it lists every one placed in it.",
+                "items": {
+                  "$ref": "#/components/schemas/AlongStandingDetour"
+                },
+                "type": "array"
               }
             },
             "required": [
               "outcome",
+              "standing",
               "items"
             ],
             "type": [
@@ -28877,7 +29132,7 @@
     },
     "/v1/motorways/{road}/along": {
       "get": {
-        "description": "What the platform's motorway page shows along one motorway, card by card, each part asked in needs with its own outcome: messages (the police and Land messages of the motorway within 2 km of its line, folded as the page folds them, with the signed detours they name and each Land's police sight), bridges (Schleswig-Holstein's bridge states along it, one read with the messages), borders (the motorway's own border crossings within 3 km of its line), detours (the signed motorway detours within 1 km of it, one read with the borders), webcams (Hamburg's traffic-view cameras within 1 km of the motorway's line, while the camera list is current). The parts run side by side, each within its own deadline: one that fails or does not finish answers unavailable or timeout and the others still answer; one whose sources the key may not read answers withheld, named in meta.warnings. Credited are the sources of the parts that list rows. Needs the scope roads.",
+        "description": "What the platform's motorway page shows along one motorway, card by card, each part asked in needs with its own outcome: messages (the police and Land messages of the motorway within 2 km of its line, folded as the page folds them, with the signed detours they name and each Land's police sight), bridges (Schleswig-Holstein's bridge states along it, one read with the messages), borders (the motorway's own border crossings within 3 km of its line), detours (the signed motorway detours within 1 km of it and the standing detours on it, one read with the borders), webcams (Hamburg's traffic-view cameras within 1 km of the motorway's line, while the camera list is current). The parts run side by side, each within its own deadline: one that fails or does not finish answers unavailable or timeout and the others still answer; one whose sources the key may not read answers withheld, named in meta.warnings. Credited are the sources of the parts that list rows. Needs the scope roads.",
         "operationId": "listMotorwayAlong",
         "parameters": [
           {
@@ -28935,7 +29190,7 @@
               "application/json": {
                 "examples": {
                   "context": {
-                    "summary": "What lies along a motorway: the border crossings on the motorway itself within 3 km of its line and the signed motorway detours within 1 km of it, each route once, each at its junction",
+                    "summary": "What lies along a motorway: the border crossings on the motorway itself within 3 km of its line, the signed motorway detours within 1 km of it (each route once) and the standing detours of its Land's register, each at its junction",
                     "value": {
                       "data": {
                         "road": "A101",
@@ -28973,6 +29228,54 @@
                         },
                         "detours": {
                           "outcome": "ok",
+                          "standing": [
+                            {
+                              "sourceFamily": "bw_bedarfsumleitungen",
+                              "uNumber": "U 12",
+                              "direction": "Süd",
+                              "extra": null,
+                              "fromNumber": "1",
+                              "from": "Sausneskamp",
+                              "toNumber": "9",
+                              "to": "Fernhafen",
+                              "route": "Über die B 101 und die L 3",
+                              "versionDate": "2026-03-01",
+                              "fromJunction": {
+                                "id": "58:1:1001",
+                                "number": "1",
+                                "name": "Sausneskamp",
+                                "kind": "junction",
+                                "state": null,
+                                "lat": 50.840925,
+                                "lon": 12.273215
+                              },
+                              "toJunction": null,
+                              "junction": {
+                                "id": "58:1:1001",
+                                "number": "1",
+                                "name": "Sausneskamp",
+                                "kind": "junction",
+                                "state": null,
+                                "lat": 50.840925,
+                                "lon": 12.273215
+                              }
+                            },
+                            {
+                              "sourceFamily": "bw_bedarfsumleitungen",
+                              "uNumber": "U 14",
+                              "direction": "Nord",
+                              "extra": "nur Lkw",
+                              "fromNumber": null,
+                              "from": null,
+                              "toNumber": null,
+                              "to": null,
+                              "route": null,
+                              "versionDate": "2026-03-01",
+                              "fromJunction": null,
+                              "toJunction": null,
+                              "junction": null
+                            }
+                          ],
                           "items": [
                             {
                               "sourceFamily": "hh_bedarfsumleitungen",
@@ -29043,6 +29346,14 @@
                             "lastCheckedAt": "2026-03-29T23:59:00Z"
                           },
                           {
+                            "family": "bw_bedarfsumleitungen",
+                            "dataAsOf": "2026-03-29T23:59:00Z",
+                            "ageS": 60,
+                            "staleAfterS": 259200,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                          },
+                          {
                             "family": "hh_bedarfsumleitungen",
                             "dataAsOf": "2026-03-29T23:59:00Z",
                             "ageS": 60,
@@ -29056,6 +29367,18 @@
                             "family": "bb_grenzuebergaenge",
                             "domain": "roads",
                             "publisher": "bb_grenzuebergaenge",
+                            "text": "Synthetic data from family alpha, licence CC BY 4.0.",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://alpha.example/terms/roads_alpha",
+                            "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                          },
+                          {
+                            "family": "bw_bedarfsumleitungen",
+                            "domain": "roads",
+                            "publisher": "bw_bedarfsumleitungen",
                             "text": "Synthetic data from family alpha, licence CC BY 4.0.",
                             "licence": "CC BY 4.0",
                             "licenceUrl": "https://licences.example/cc-by-4-0",

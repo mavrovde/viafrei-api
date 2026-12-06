@@ -17,7 +17,9 @@ import (
 // contextSeed is, at A101's junction Sausneskamp, a border crossing on the
 // road and one on another road; two pieces of one signed detour route, a
 // second route 5 km off the line, one closed and one whose period has not
-// begun; and a detour of a source not checked within its cadences.
+// begun; and a detour of a source not checked within its cadences; and the
+// standing detours of A101 (two open, one starting at junction 1, and one
+// closed) and one of the A4.
 func contextSeed() []string {
 	pt := func(dLat float64) string {
 		return "st_setsrid(st_makepoint(12.273215, " + strconv.FormatFloat(50.840925+dLat, 'f', -1, 64) + "), 4326)"
@@ -28,6 +30,13 @@ func contextSeed() []string {
 	}
 	rows := append(publisherFeed(roads.BorderFamily, "1 minute"), publisherFeed(roads.MotorwayDetourFamily, "1 minute")...)
 	rows = append(rows, publisherFeed("stale_detours", "2 hours")...)
+	rows = append(rows, publisherFeed(roads.BWDetourFamily, "1 minute")...)
+	rows = append(rows, `insert into public.bw_detours (version_date, source_url, sheet_row, autobahn, autobahn_raw, direction, u_number,
+	    from_junction_no, from_junction, to_junction_no, to_junction, route, first_seen_at, last_seen_at, closed_at, source_feed, source_publisher) values
+	  ('2026-10-12', 'https://bw.example/u.xlsx', 2, 'A101', 'A 101', 'Süd', 'U 2', '1', 'Sausneskamp', '99', 'Nirgendwo', 'über die B 1', now(), now(), null, 'bw_bedarfsumleitungen', 'p'),
+	  ('2026-10-12', 'https://bw.example/u.xlsx', 3, 'A101', 'A 101', null, 'U 1', null, null, null, null, null, now(), now(), null, 'bw_bedarfsumleitungen', 'p'),
+	  ('2026-10-12', 'https://bw.example/u.xlsx', 4, 'A101', 'A 101', null, 'U 3', null, null, null, null, null, now(), now(), now(), 'bw_bedarfsumleitungen', 'p'),
+	  ('2026-10-12', 'https://bw.example/u.xlsx', 5, 'A4', 'A 4', null, 'U 4', null, null, null, null, null, now(), now(), null, 'bw_bedarfsumleitungen', 'p')`)
 	return append(rows,
 		row(roads.BorderFamily, "b1", roads.BorderKind, "Grenze", "'A101'", "{}", pt(0.001), "null"),
 		row(roads.BorderFamily, "b2", roads.BorderKind, "Andere", "'A4'", "{}", pt(0.001), "null"),
@@ -47,7 +56,7 @@ func contextSeed() []string {
 func TestMotorwayContextReadsAlongTheLine(t *testing.T) {
 	st, pdb := private(t, contextSeed()...)
 	ctx := access.WithAudience(bounded(t), access.AudienceOwn)
-	fams := []string{roads.BorderFamily, roads.MotorwayDetourFamily, "stale_detours"}
+	fams := []string{roads.BorderFamily, roads.MotorwayDetourFamily, roads.BWDetourFamily, "stale_detours"}
 	r, err := st.MotorwayContext(ctx, "A101", fams, time.Now())
 	if err != nil {
 		t.Fatal(err)
@@ -62,9 +71,21 @@ func TestMotorwayContextReadsAlongTheLine(t *testing.T) {
 	if len(r.Lands) == 0 || len(r.Exits) == 0 || r.Exits[0].Order == nil {
 		t.Errorf("lands %v exits %+v", r.Lands, r.Exits)
 	}
+	if len(r.Standing) != 2 || r.Standing[0].UNumber != "U 1" || r.Standing[1].UNumber != "U 2" || *r.Standing[1].Direction != "Süd" ||
+		*r.Standing[1].Route != "über die B 1" || r.Standing[1].VersionDate != "2026-10-12" || len(r.Register) == 0 {
+		t.Errorf("standing %+v", r.Standing)
+	}
 	b, d := roads.ContextAlong(r)
-	if b.Outcome != roads.OutcomeOK || b.Items[0].Junction == nil || d.Outcome != roads.OutcomeOK {
+	if b.Outcome != roads.OutcomeOK || b.Items[0].Junction == nil || d.Outcome != roads.OutcomeOK || d.Standing[1].FromEnd == nil || d.Standing[1].ToEnd != nil {
 		t.Errorf("judged %+v %+v", b, d)
+	}
+	// the standing detours alone: read without a row, the junctions read for them
+	if r, err = st.MotorwayContext(ctx, "A101", []string{roads.BWDetourFamily}, time.Now()); err != nil || len(r.Rows) != 0 || len(r.Standing) != 2 || len(r.Exits) == 0 {
+		t.Errorf("standing alone: %+v %v", r, err)
+	}
+	// three hours on, past three of its cadences, the register counts as unchecked
+	if r, err = st.MotorwayContext(ctx, "A101", []string{roads.BWDetourFamily}, time.Now().Add(3*time.Hour)); err != nil || len(r.Standing) != 0 {
+		t.Errorf("unchecked: %+v %v", r.Standing, err)
 	}
 	if r, err = st.MotorwayContext(ctx, "A99", fams, time.Now()); err != nil || len(r.Rows) != 0 || r.Exits != nil || len(r.Lands) != 0 {
 		t.Errorf("no line: %+v %v", r, err)

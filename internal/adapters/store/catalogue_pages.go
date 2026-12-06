@@ -16,8 +16,9 @@ import (
 // catalogueStations are the station pages (the platform's station index):
 // every open register row ($1 its families) with a page slug, by its
 // current slug (the newest assigned), with the instant its record last
-// changed, and the register's name, town and category the site's search
-// finds it by. A timetable station whose page exists only because an
+// changed, the register's name, town and category the site's search
+// finds it by, and its Land and municipality key the station index groups
+// it by. A timetable station whose page exists only because an
 // underground OpenStreetMap station decided it is listed only when $1
 // holds that match's family. One row with the total and no page when the
 // page $2, $3 asks lies past the end.
@@ -25,15 +26,15 @@ import (
 //nolint:misspell // materialized is the SQL keyword
 var catalogueStations = namedOpaque("api_catalogue_stations", `
 with s as materialized (
-  select g.slug, s.updated_at, s.source_id, s.name, s.city, s.category::int category,
+  select g.slug, s.updated_at, s.source_id, s.name, s.city, s.category::int category, s.federal_state, s.municipality_code,
          (s.source_id = 'delfi_static' and s.ifopt is not null
           and exists (select 1 from station_metro_osm m where m.dhid = s.ifopt and m.decisive)) osm
   from db_stations s
   join lateral (select g.slug from station_slugs g where g.station_no = s.station_no order by g.assigned_at desc, g.slug limit 1) g on true
   where s.closed_at is null and s.source_id = any((`+ruledFamilies("$1::text[]")+`)::text[])),
-k as materialized (select s.slug, s.updated_at, s.source_id, s.osm, s.name, s.city, s.category from s where not s.osm or 'osm_underground_stations' = any((`+ruledFamilies("$1::text[]")+`)::text[])),
-p as (select k.slug, k.updated_at, k.source_id, k.osm, k.name, k.city, k.category from k order by k.slug collate "C" limit $2::int4 offset $3::int4)
-select t.n, p.slug, p.updated_at, p.source_id, coalesce(p.osm, false), p.name, p.city, p.category
+k as materialized (select s.slug, s.updated_at, s.source_id, s.osm, s.name, s.city, s.category, s.federal_state, s.municipality_code from s where not s.osm or 'osm_underground_stations' = any((`+ruledFamilies("$1::text[]")+`)::text[])),
+p as (select k.slug, k.updated_at, k.source_id, k.osm, k.name, k.city, k.category, k.federal_state, k.municipality_code from k order by k.slug collate "C" limit $2::int4 offset $3::int4)
+select t.n, p.slug, p.updated_at, p.source_id, coalesce(p.osm, false), p.name, p.city, p.category, p.federal_state, p.municipality_code
 from (select count(*)::int n from k) t
 left join p on true
 order by p.slug collate "C"`, "text[]", "integer", "integer")
@@ -182,13 +183,15 @@ func catalogueStationsPage(ctx context.Context, tx pgx.Tx, q catalogue.Query, fa
 		name   *string
 		town   *string
 		cat    *int
+		land   *string
+		muni   *string
 	)
 	rows, _ := run(ctx, tx, catalogueStations, families, q.Limit, q.Offset)
-	_, err := pgx.ForEachRow(rows, []any{&p.Total, &slug, &at, &family, &osm, &name, &town, &cat}, func() error {
+	_, err := pgx.ForEachRow(rows, []any{&p.Total, &slug, &at, &family, &osm, &name, &town, &cat, &land, &muni}, func() error {
 		if slug == nil {
 			return nil
 		}
-		p.Items = append(p.Items, catalogue.Entry{Slug: *slug, LastModified: at, Name: name, Town: town, Category: cat, Family: family})
+		p.Items = append(p.Items, catalogue.Entry{Slug: *slug, LastModified: at, Name: name, Town: town, Category: cat, Land: land, Municipality: muni, Family: family})
 		p.Families = append(p.Families, *family)
 		if osm {
 			p.Families = append(p.Families, "osm_underground_stations")

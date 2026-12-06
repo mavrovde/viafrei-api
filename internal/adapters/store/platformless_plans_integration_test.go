@@ -4,9 +4,12 @@ package store_test
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"reflect"
+	"regexp"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -26,6 +29,11 @@ const platformlessFamilies = `(select array_agg(source_ref order by source_ref) 
 // has its cases, so none escapes the plan checks the parity gives the rest.
 var platformlessCases = map[string]func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any{
 	"api_schema_facts": casesOf(`select`),
+	// A stretch of a road: the road's statements' cases, with its junctions.
+	"api_road_situations_stretch":    roadSituationStretchCases,
+	"api_road_messages_stretch":      roadMessageStretchCases,
+	"api_lamp_warnings_road_stretch": lampRoadStretchCases,
+	"api_states_road_stretch":        statesRoadStretchCases,
 	"api_board_arrivals": casesOf(`select x.stop_place_id, x.at, x.at + w.w, ` + platformlessFamilies + `
   from (select p.gtfs_feed_key::text || ':' || p.id stop_place_id,
                ((d.service_date + time '12:00') at time zone 'Europe/Berlin') - interval '12 hours' + st.arrival as at
@@ -165,6 +173,18 @@ select i.i, f.f from i, f union all select i.i, '{}'::text[] from i`),
 	"api_catalogue_roads": casesOf(`select f.f, v.t, v.d, v.c from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
   (values (now(), 30, 3.0::float8), (now() - interval '1 day', 1, 1.0::float8)) v(t, d, c)`),
 	"api_catalogue_states_tick": casesOf(`select ` + platformlessFamilies + ` union all select '{}'::text[]`),
+	"api_charging_site_towns": casesOf(`select v.lon, v.lat, f.f, 20000.0::float8, 5 from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
+  (select st_x(g.geom::geometry) + 0.01 lon, st_y(g.geom::geometry) lat from public.gazetteer_places g
+    where g.source_id = 'bkg_gvisys' and g.kind = 'city' and g.geom is not null order by g.admin_code limit 2) v`),
+	"api_charging_site_exit": casesOf(`select v.lon, v.lat, f.f, 3000.0::float8 from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
+  ((select st_x(t.geom::geometry) + 0.005 lon, st_y(t.geom::geometry) lat from public.tmc_locations t
+     where t.cid = 58 and t.tabcd = 1 and t.tcd = 1 and t.name is not null and t.geom is not null order by t.lcd limit 2)
+   union all select 3.0, 46.0) v`),
+	"api_map_towns": casesOf(`select f.f, v.p, v.l from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
+  (values (0, 12000), (100000, 400), (0, 1)) v(p, l)`),
+	"api_map_towns_in": casesOf(`select f.f, v.p, v.l, v.w, v.s, v.e, v.n from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
+  (values (0, 400, 6.5::float8, 50.5::float8, 7.5::float8, 51.2::float8), (0, 400, 5.8::float8, 47.2::float8, 15.1::float8, 55.1::float8),
+          (100000, 40, 13.0::float8, 52.3::float8, 13.8::float8, 52.7::float8)) v(p, l, w, s, e, n)`),
 	"api_catalogue_stations": casesOf(`select f.f, v.l, v.o from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
   (values (50, 0), (1, 1), (5, 1000000)) v(l, o)`),
 	"api_charging_slug_owner": casesOf(`(select c.slug, ''::text from public.energy_page_slugs c where c.kind = 'charging' order by c.slug limit 3)
@@ -173,6 +193,14 @@ union all (select 'none', vf_page_key('charging:' || s.source_feed || ':' || s.s
 union all select 'none', ''`),
 	"api_station_of_slug": casesOf(`(select g.slug from public.station_slugs g order by g.slug limit 3)
 union all select 'none'`),
+	// An exit's summary row: a road with a row, one without.
+	"api_parking_corridor":      parkingCorridorCases,
+	"api_motorway_exit_summary": casesOf(`select 'A1' union all select 'A999'`),
+	// The held lists: of a row that holds them, and of none.
+	"api_motorway_exit_held_listing":  casesOf(`select 'A1' union all select 'A999'`),
+	"api_motorway_exit_held_warnings": casesOf(`select 'A1' union all select 'A999'`),
+	// The newest sweep of any road: at the fixture's newest, and before any.
+	"api_autobahn_newest_tick": casesOf(`select coalesce(max(observed_at), now()) from public.autobahn_events union all select timestamptz '2000-01-01'`),
 	"api_motorway_summary": casesOf(`select ` + platformlessFamilies + `, now(), 1800 union all select ` + platformlessFamilies + `, now(), 1000000000
 union all select '{}'::text[], now(), 1000000000`),
 	"api_now_jams_autobahn": func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
@@ -210,6 +238,44 @@ union all select '{}'::text[], ` + platformlessFamilies + ` union all select arr
 	},
 	"api_now_reports": casesOf(`select v.t, f.f, ` + "1800, 5000, 3.0::float8" + ` from (values (now()), (now() - interval '1 day')) v(t),
   (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f`),
+	// the seeded road's line (its location-code points, as the register
+	// draws it) at the messages' time and a day before, of every family and
+	// none, and a road with no line
+	"api_motorway_messages": casesOf(`select v.t, f.f, null::text, 1800, 401, 3.0::float8, l.lons, l.lats, 2000.0::float8, true
+  from (values (now()), (now() - interval '1 day')) v(t), (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
+       (select array_agg(st_x(geom::geometry) order by lcd) lons, array_agg(st_y(geom::geometry) order by lcd) lats
+          from public.tmc_locations where cid = 58 and tabcd = 1 and road_number = 'A101' and geom is not null) l
+  union all select now(), ` + platformlessFamilies + `, null::text, 1800, 401, 3.0::float8, '{}'::float8[], '{}'::float8[], 2000.0::float8, false`),
+	// the seeded messages' point, and two points, one far off
+	"api_motorway_relay_munis": casesOf(`select p.lons, p.lats, 30000.0::float8
+  from (values (array[12.273215]::float8[], array[50.840925]::float8[]), (array[12.273215, -19.0]::float8[], array[50.840925, 75.0]::float8[])) p(lons, lats)`),
+	// the seeded road's line under the motorway rules at the context rows'
+	// time and a day before, of both families and none, and a road with no line
+	"api_motorway_context": casesOf(`select l.lons, l.lats, v.t, 'A101', f.f
+  from (values (now()), (now() - interval '1 day')) v(t),
+       (values (array['bb_grenzuebergaenge', 'hh_bedarfsumleitungen']), ('{}'::text[])) f(f),
+       (select array_agg(st_x(geom::geometry) order by lcd) lons, array_agg(st_y(geom::geometry) order by lcd) lats
+          from public.tmc_locations where cid = 58 and tabcd = 1 and road_number = 'A101' and geom is not null) l
+  union all select '{}'::float8[], '{}'::float8[], now(), 'A99', array['bb_grenzuebergaenge', 'hh_bedarfsumleitungen']`),
+	// the seeded motorway's standing detours now and three hours on (its
+	// register unchecked by then), of the register's family and none, and
+	// a motorway the register does not list
+	"api_motorway_standing_detours": casesOf(`select r.r, v.t, f.f
+  from (values ('A101'), ('A99')) r(r), (values (now()), (now() + interval '3 hours')) v(t),
+       (values (array['bw_bedarfsumleitungen']), ('{}'::text[])) f(f)`),
+	// the seeded road's line, of both networks' families and none, and a
+	// road with no line; each network its own statement
+	"api_motorway_lorry_sevas": casesOf(`select l.lons, l.lats, f.f
+  from (values (array['lorry_sevas_nrw', 'lorry_ivm_vorrangnetz']), ('{}'::text[])) f(f),
+       (select array_agg(st_x(geom::geometry) order by lcd) lons, array_agg(st_y(geom::geometry) order by lcd) lats
+          from public.tmc_locations where cid = 58 and tabcd = 1 and road_number = 'A101' and geom is not null) l
+  union all select '{}'::float8[], '{}'::float8[], array['lorry_sevas_nrw', 'lorry_ivm_vorrangnetz']`),
+	"api_motorway_lorry_ivm": casesOf(`select l.lons, l.lats, f.f
+  from (values (array['lorry_sevas_nrw', 'lorry_ivm_vorrangnetz']), ('{}'::text[])) f(f),
+       (select array_agg(st_x(geom::geometry) order by lcd) lons, array_agg(st_y(geom::geometry) order by lcd) lats
+          from public.tmc_locations where cid = 58 and tabcd = 1 and road_number = 'A101' and geom is not null) l
+  union all select '{}'::float8[], '{}'::float8[], array['lorry_sevas_nrw', 'lorry_ivm_vorrangnetz']`),
+	"api_feed_checks": casesOf(`select f.f from (values (array['traffic_sh', 'nms_events', 'traffic_bw']), ('{}'::text[])) f(f)`),
 	"api_now_stations": casesOf(`select f.f, v.t from (values (now()), (now() - interval '1 day')) v(t),
   (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f`),
 	"api_state_motorways": casesOf(`select f.f, v.t, l.l from (values ('{autobahn}'::text[]), ('{}'::text[])) f(f),
@@ -220,6 +286,23 @@ union all select '{}'::text[], ` + platformlessFamilies + ` union all select arr
 	"api_road_junction_towns": casesOf(`select 'A101', 10000::float8, 10000 union all select 'A101', 10000::float8, 0 union all select 'A999', 10000::float8, 10000`),
 	// around a town (by its slug's id and as a stop), floors, reaches and
 	// limits, and nowhere
+	// a frame holding the seed's streets, the same under a cap of one byte,
+	// and a frame of none
+	"api_map_streets_place":  casesOf(`select 380000::float8, 5902000::float8, 392000::float8, 5910000::float8, 30::float8, -280::float8, -6110::float8, 120000::int4 union all select 380000::float8, 5902000::float8, 392000::float8, 5910000::float8, 30::float8, -280::float8, -6110::float8, 1::int4 union all select 780000::float8, 5610000::float8, 785000::float8, 5615000::float8, 12.5::float8, -280::float8, -6110::float8, 120000::int4`),
+	"api_map_streets_radius": casesOf(`select 370000::float8, 5880000::float8, 420000::float8, 5920000::float8, 125::float8, -280::float8, -6110::float8, 120000::int4 union all select 370000::float8, 5880000::float8, 420000::float8, 5920000::float8, 125::float8, -280::float8, -6110::float8, 1::int4 union all select 780000::float8, 5560000::float8, 830000::float8, 5610000::float8, 125::float8, -280::float8, -6110::float8, 120000::int4`),
+	// a stretch's frame, Germany's, and Germany's under a cap of one byte
+	"api_map_streets_trunk": casesOf(`select 280000::float8, 5910000::float8, 480000::float8, 6010000::float8, 500::float8, -280::float8, -6110::float8, 120000::int4 union all select 280000::float8, 5240000::float8, 920000::float8, 6110000::float8, 2175::float8, -280::float8, -6110::float8, 120000::int4 union all select 280000::float8, 5240000::float8, 920000::float8, 6110000::float8, 2175::float8, -280::float8, -6110::float8, 1::int4`),
+	// a road with towns at its exits, one whose towns' nearest exit is
+	// unnamed, a road the list does not hold, reaches of none, and a limit
+	// of one
+	"api_motorway_places": casesOf(`select r.r, 100000::int4, 20000::int4, b.b, 8000::float8, 3000::float8, l.l
+  from (values ('A98'), ('A99'), ('A999')) r(r), (values (15000::float8), (0::float8)) b(b), (values (400::int4), (1::int4)) l(l)`),
+	// inside the planted boundary piece, beside it, and with no Gemeinde
+	// within reach
+	// a keyed Gemeinde, a closed one and a key no Gemeinde holds
+	"api_gemeinde_centroid":      casesOf(`select '09990001'::text union all select '09990002'::text union all select '09990003'::text`),
+	"api_point_in_germany":       casesOf(`select 30::float8, 40::float8 union all select 30::float8, 40.3::float8 union all select 13.4::float8, 52.5::float8`),
+	"api_point_nearest_gemeinde": casesOf(`select 30::float8, 40::float8, 50000::float8 union all select 30::float8, 41::float8, 50000::float8 union all select 30::float8, 40::float8, 0::float8`),
 	"api_place_neighbours": casesOf(`select x.lon, 47.5::float8, i.i, p.p, r.r, l.l from (values (8.0::float8), (0::float8)) x(lon),
   (values ((select g.id::text from gazetteer_places g where g.admin_code = '08998001' limit 1)), ('1:de:08:1'), ('')) i(i),
   (values (20000), (0)) p(p), (values (60000::float8), (5000::float8)) r(r), (values (7), (1)) l(l)`),
@@ -250,8 +333,17 @@ union all select '{}'::text[], ` + platformlessFamilies + ` union all select arr
 	"api_motorway_exits_every_warm": casesOf(`select '{A101,A102,A103,A104,A105}'::text[] union all select '{A101}' union all select '{A999}' union all select '{}'`),
 	// a road with interchanges (named, unnamed), one meeting no motorway,
 	// a road the list does not hold, and a reach of none
+	// an interchange of three points, a triangle with an unnamed point, one
+	// meeting none, a point the list does not hold, and a reach of none
+	"api_motorway_interchange": casesOf(`select 'A97', 970002, 3000::float8, 200::float8 union all select 'A97', 970003, 3000::float8, 200::float8
+union all select 'A97', 970004, 3000::float8, 200::float8 union all select 'A999', 1, 3000::float8, 200::float8 union all select 'A97', 970002, 0::float8, 0::float8`),
 	"api_motorway_crossings": casesOf(`select 'A97', 3000::float8, 200::float8 union all select 'A96', 3000::float8, 200::float8
 union all select 'A94', 3000::float8, 200::float8 union all select 'A999', 3000::float8, 200::float8 union all select 'A97', 0::float8, 0::float8`),
+	// every road of the seed, one road, one meeting none, a road the list
+	// does not hold, none, and a reach of none
+	"api_motorway_meets": casesOf(`select '{A91,A92,A93,A94,A95,A96,A97}'::text[], 3000::float8, 200::float8 union all select '{A97}', 3000::float8, 200::float8
+union all select '{A94}', 3000::float8, 200::float8 union all select '{A999}', 3000::float8, 200::float8 union all select '{}', 3000::float8, 200::float8
+union all select '{A97}', 0::float8, 0::float8`),
 	// the A96's and the A97's points of Kreuz Neun at the seed's time and
 	// now, every family and none, no point, and a reach of none
 	"api_crossing_lamp_messages": casesOf(`select f.f, v.t, q.r, q.c, m.m from (values ('2102-01-01T00:10:00Z'::timestamptz), (now())) v(t),
@@ -347,8 +439,16 @@ var platformlessDatabase = map[string]func(t *testing.T) string{
 	"api_now_jams_autobahn": platformlessCopy(nowJamsSeed...),
 	"api_now_jams_police":   platformlessCopy(nowJamsSeed...),
 	"api_now_reports":       platformlessCopy(nowReportsSeed...),
-	"api_now_junctions":     platformlessCopy(nowReportsSeed...),
-	"api_now_report_places": platformlessCopy(nowReportsSeed...),
+	// The messages of TestMotorwayMessagesReadTheCorridor.
+	"api_motorway_messages":         platformlessCopy(messagesSeed()...),
+	"api_motorway_relay_munis":      platformlessCopy(messagesSeed()...),
+	"api_motorway_context":          platformlessCopy(contextSeed()...),
+	"api_motorway_standing_detours": platformlessCopy(contextSeed()...),
+	"api_motorway_lorry_sevas":      platformlessCopy(lorrySeed()...),
+	"api_motorway_lorry_ivm":        platformlessCopy(lorrySeed()...),
+	"api_feed_checks":               platformlessCopy(messagesSeed()...),
+	"api_now_junctions":             platformlessCopy(nowReportsSeed...),
+	"api_now_report_places":         platformlessCopy(nowReportsSeed...),
 	// Reports inside the half hour and a city with its place page, as
 	// TestNowReadsThePunctualityOfEveryArea plants them.
 	"api_now_punctuality": platformlessCopy(freshDelays,
@@ -366,11 +466,21 @@ var platformlessDatabase = map[string]func(t *testing.T) string{
 	 select 'fuel', '', x.id, 'tanke-' || x.n, now() from (select f.id, row_number() over (order by f.id) n from public.fuel_stations f order by f.id limit 3) x
 	 on conflict do nothing`),
 	"api_motorway_crossings":     platformlessCopy(crossingsSeed...),
+	"api_motorway_interchange":   platformlessCopy(crossingsSeed...),
+	"api_motorway_meets":         platformlessCopy(crossingsSeed...),
 	"api_crossing_lamp_messages": platformlessCopy(crossingsSeed...),
 	"api_crossing_lamp_warnings": platformlessCopy(crossingsSeed...),
 	// The towns and junctions TestTheTownsAroundAPlaceAreAlongTheirNearestJunctions plants.
 	"api_place_neighbours": platformlessCopy(neighboursSeed...),
-	"api_places_motorways": platformlessCopy(neighboursSeed...),
+	"api_motorway_places":  platformlessCopy(motorwayPlacesSeed...),
+	// The boundary piece and Gemeinden TestAPositionIsJudgedByTheBoundaryAndTheNearestGemeinde plants.
+	"api_gemeinde_centroid":      platformlessCopy(positionSeed...),
+	"api_point_in_germany":       platformlessCopy(positionSeed...),
+	"api_point_nearest_gemeinde": platformlessCopy(positionSeed...),
+	"api_map_streets_place":      platformlessCopy(mapStreetsSeed...),
+	"api_map_streets_radius":     platformlessCopy(mapStreetsSeed...),
+	"api_map_streets_trunk":      platformlessCopy(mapStreetsSeed...),
+	"api_places_motorways":       platformlessCopy(neighboursSeed...),
 	// The towns and situations TestALandListsItsLargestTownsWithTheOperatorsSituations plants.
 	"api_land_towns":           platformlessCopy(landSeed...),
 	"api_land_town_situations": platformlessCopy(landSeed...),
@@ -385,6 +495,10 @@ var platformlessDatabase = map[string]func(t *testing.T) string{
 	"api_motorway_summary": platformlessCopy(`insert into public.motorway_summary (road, refreshed_at, read_at, tick, closures, jams, warnings, roadworks, worst, sources)
 values ('A1', now(), now() - interval '1 minute', now() - interval '1 minute', 12, 1, 0, 79, '{"kind": "warning", "delay_s": 1080}', '{autobahn}'),
        ('A100', now(), now() - interval '1 minute', now() - interval '1 minute', 3, 0, 2, 5, '{"kind": "closure"}', '{autobahn}')`),
+	"api_motorway_exit_summary": platformlessCopy(`insert into public.motorway_summary (road, refreshed_at, read_at, tick, closures, jams, warnings, roadworks, sources)
+values ('A1', now(), now() - interval '1 minute', now() - interval '1 minute', 12, 1, 0, 79, '{autobahn}')`),
+	"api_motorway_exit_held_listing":  platformlessCopy(heldSeed),
+	"api_motorway_exit_held_warnings": platformlessCopy(heldSeed),
 	// a road's hours, as TestTheTimelineReadsTodaysHoursOfTheRoad plants them
 	// The A93 line and sites TestChargingCorridorReadsTheNearestSitesOfEachPoint plants.
 	"api_charging_corridor": platformlessCopy(corridorSeed...),
@@ -451,7 +565,7 @@ func TestThePlatformlessStatementsSettleAndAnswerAsEitherPlan(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer func() { _ = c.Close(context.WithoutCancel(ctx)) }()
-			argSets := platformlessCases[name](t, ctx, c)
+			argSets := distinctCases(platformlessCases[name](t, ctx, c))
 			tx, err := c.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 			if err != nil {
 				t.Fatal(err)
@@ -519,4 +633,56 @@ func chargingBaysCases(*testing.T, context.Context, *pgx.Conn) [][]any {
 		}
 	}
 	return out
+}
+
+// distinctCases are the argument sets, each once, in their first order: a
+// case builder that maps several cases onto one (onStretchRoads moves every
+// road's case onto A101) would otherwise run the same reads again.
+func distinctCases(cases [][]any) [][]any {
+	seen := map[string]bool{}
+	var out [][]any
+	for _, c := range cases {
+		k := caseKey(c)
+		if !seen[k] {
+			seen[k] = true
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// caseKey is a case's arguments as text, an instant by its UTC value (not
+// its monotonic reading or zone).
+func caseKey(c []any) string {
+	var b strings.Builder
+	for _, v := range c {
+		if at, ok := v.(time.Time); ok {
+			v = at.UTC().Format(time.RFC3339Nano)
+		}
+		fmt.Fprintf(&b, "%T:%v\x00", v, v)
+	}
+	return b.String()
+}
+
+// parkingOrder is a parking list's order and cut.
+var parkingOrder = regexp.MustCompile(`(?s)\norder by .*?\nlimit [^\n]*\$11[^\n]*$`)
+
+// parkingCorridorCases are the corridor read's own cases. Past its order by,
+// its text is the road read's (api_parking_road), which the parity compares
+// under both plans and both audiences on every case of parkingCases; this
+// holds that, so what is left to compare is the order and the cut: every
+// road and the line or none, at the newest reading, uncut and cut to two.
+func parkingCorridorCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
+	t.Helper()
+	sql := map[string]string{}
+	for _, r := range store.NamedReads() {
+		sql[r.Name] = r.SQL
+	}
+	road, corridor := sql["api_parking_road"], sql["api_parking_corridor"]
+	if len(parkingOrder.FindAllString(road, -1)) != 1 || parkingOrder.ReplaceAllString(road, "") != parkingOrder.ReplaceAllString(corridor, "") {
+		t.Fatal("the corridor read is no longer the road read but for its order: give it the road read's cases")
+	}
+	return casesOf(`select * from (`+parkingCases(true, true)+`) c
+where c.k is null and c.am is null and c.free = 0 and cardinality(c.fs) > 0
+  and c.t = (select max(observed_at) - interval '1 second' from public.parking_occupancy)`)(t, ctx, c)
 }

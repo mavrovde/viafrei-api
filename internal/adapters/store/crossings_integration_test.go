@@ -190,3 +190,104 @@ func TestMotorwayCrossingsAreTheInterchangesOfTheRoad(t *testing.T) {
 		})
 	}
 }
+
+// TestTheCatalogueNamesTheMotorwaysEachOneMeets: the platform's catalogue
+// connections (MOTORWAY_INTERCHANGES_SQL): a road meets another at an
+// interchange or triangle point of the same name within 3 km, or any within
+// 200 m; a junction, a federal road or a point of another name farther off
+// meets none. Symmetric, in road order, on the list and on one road.
+func TestTheCatalogueNamesTheMotorwaysEachOneMeets(t *testing.T) {
+	req.Covers(t, "FR-ROAD-004")
+	st, _ := private(t, crossingsSeed...)
+	ms, _, _, err := st.Motorways(bounded(t), roads.CatalogueQuery{Limit: 200}, nil, crossingsNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, m := range ms {
+		got[m.Road] = strings.Join(m.Meets, ",")
+		if m.Meets == nil {
+			t.Errorf("%s: nil meets", m.Road)
+		}
+	}
+	for road, want := range map[string]string{"A97": "A95,A96", "A96": "A97", "A95": "A97", "A94": "", "A93": "", "A91": "A92", "A92": "A91"} {
+		if g, ok := got[road]; !ok || g != want {
+			t.Errorf("%s meets %q (listed %v), want %q", road, g, ok, want)
+		}
+	}
+	one, _, _, err := st.Motorways(bounded(t), roads.CatalogueQuery{Road: "A97", Limit: 200}, nil, crossingsNow)
+	if err != nil || len(one) != 1 || !slices.Equal(one[0].Meets, []string{"A95", "A96"}) {
+		t.Fatalf("one road: %+v %v", one, err)
+	}
+	// Its exits are placed along it by its register: the four named ones in
+	// the order of the road from 1, each kilometre at least the one before.
+	byOrder := map[int]float64{}
+	for _, e := range one[0].Exits {
+		if e.Order == nil || e.Km == nil {
+			t.Errorf("%s %s unplaced", e.ID, e.Name)
+			continue
+		}
+		byOrder[*e.Order] = *e.Km
+	}
+	if len(byOrder) != 4 || byOrder[1] != 0 {
+		t.Errorf("orders %v", byOrder)
+	}
+	for o := 2; o <= 4; o++ {
+		if byOrder[o] <= byOrder[o-1] {
+			t.Errorf("km at %d: %v", o, byOrder)
+		}
+	}
+	every, _, _, err := st.Motorways(bounded(t), roads.CatalogueQuery{Limit: 200, WithExits: true}, nil, crossingsNow)
+	for _, m := range every {
+		if m.Road == "A97" && (err != nil || !slices.EqualFunc(m.Exits, one[0].Exits, func(a, b roads.Junction) bool { return a.ID == b.ID && *a.Order == *b.Order && *a.Km == *b.Km })) {
+			t.Errorf("every road's A97 %+v: %v", m.Exits, err)
+		}
+	}
+}
+
+// An interchange's points as the national read joins them: Kreuz Neun of
+// the A97 is the A96's two points of that name and its own (not the A93's
+// exit nor the federal road's point); from the A96 it is the same three;
+// the triangle is its own point and the A95's unnamed one; the Fernkreuz
+// itself alone; a point the list does not hold none.
+func TestMotorwayInterchangeJoinsThePointsOfOneInterchange(t *testing.T) {
+	st, pdb := private(t, crossingsSeed...)
+	type pt struct {
+		road string
+		code int
+		name string
+	}
+	read := func(road string, code int) []pt {
+		t.Helper()
+		ps, err := st.MotorwayInterchange(bounded(t), road, code)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := []pt{}
+		for _, p := range ps {
+			out = append(out, pt{p.Road, p.Code, p.Name})
+		}
+		return out
+	}
+	neun := []pt{{"A96", 960001, "Kreuz Neun"}, {"A96", 960005, "Kreuz Neun"}, {"A97", 970002, "Kreuz Neun"}}
+	for _, c := range []struct {
+		road string
+		code int
+		want []pt
+	}{
+		{"A97", 970002, neun}, {"A96", 960005, neun},
+		{"A97", 970003, []pt{{"A95", 950003, ""}, {"A97", 970003, "Dreieck"}}},
+		{"A97", 970004, []pt{{"A97", 970004, "Fernkreuz"}}},
+		{"A91", 910001, []pt{{"A91", 910001, "Fernab"}, {"A92", 920001, "Fernab"}}},
+		{"A97", 999999, []pt{}},
+	} {
+		if got := read(c.road, c.code); !slices.Equal(got, c.want) {
+			t.Errorf("%s %d: %v, want %v", c.road, c.code, got, c.want)
+		}
+	}
+	fst, f := faultyOn(t, pdb.ReaderURL)
+	failEach(t, fst, f, "MotorwayInterchange", func(ctx context.Context, s *store.Store) error {
+		_, err := s.MotorwayInterchange(ctx, "A97", 970002)
+		return err
+	})
+}

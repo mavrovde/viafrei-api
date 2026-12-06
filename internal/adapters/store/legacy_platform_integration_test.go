@@ -1781,6 +1781,13 @@ cross join lateral (` + site + `) b`
     from fresh f
    group by f.road
    order by f.road`
+	legacyReads["api_motorway_webcams"] = webcamsCorridorSQL(`(SELECT camera_id,
+    location_label,
+    geom,
+    last_seen_at,
+    closed_at
+   FROM public.hh_cameras c
+  WHERE (closed_at IS NULL))`)
 	legacyReads["api_motorway_plans_now"] = `  select e.feed_key, e.publication_id, e.source_id, e.road_number, e.event_type,
          jsonb_path_query_first(o.n, '$.generalPublicComment[*] ? (@.commentExtension[0].commentExtended[0].commentType2[0]."#text" == "roadworksName").comment[0].values[0].value[0]."#text"') #>> '{}' as name,
          jsonb_path_query_first(o.n, '$.groupOfLocations[0].**.roadName[0].values[0].value[0]."#text"') #>> '{}' as section,
@@ -3138,7 +3145,7 @@ select h.id, h.name, h.category, h.category_value, h.brand, h.operator,
    order by (case when o.stop_ids && $3::text[] then 0 else 1 end), o.active_from desc nulls last, o.source_id, o.alert_id
    limit $6) m`
 	//nolint:misspell // the platform's names spell it so (has_travel_center, city center)
-	legacyReads["api_station_record"] = `select m.station_no, m.name, m.eva_no, m.eva_nos, m.slug, m.street, m.zipcode, m.city, m.federal_state, m.municipality_code, m.category::int, m.stepless_access, contract_stop_place_of(m.ifopt), m.lat, m.lon, m.last_seen_at, m.source_id, array_remove(array[case when m.has_parking then 'parking' end, case when m.has_bicycle_parking then 'bicycleParking' end, case when m.has_local_public_transport then 'localPublicTransport' end, case when m.has_public_facilities then 'publicFacilities' end, case when m.has_locker_system then 'lockerSystem' end, case when m.has_taxi_rank then 'taxiRank' end, case when m.has_travel_necessities then 'travelNecessities' end, case when m.has_wifi then 'wifi' end, case when m.has_travel_center then 'travelCentre' end, case when m.has_railway_mission then 'railwayMission' end, case when m.has_db_lounge then 'dbLounge' end, case when m.has_lost_and_found then 'lostAndFound' end, case when m.has_car_rental then 'carRental' end], null) from (
+	legacyReads["api_station_record"] = `select m.station_no, m.name, m.eva_no, m.eva_nos, m.ds100, m.ifopt, m.slug, m.street, m.zipcode, m.city, m.federal_state, m.municipality_code, m.category::int, m.stepless_access, contract_stop_place_of(m.ifopt), m.lat, m.lon, m.last_seen_at, m.source_id, array_remove(array[case when m.has_parking then 'parking' end, case when m.has_bicycle_parking then 'bicycleParking' end, case when m.has_local_public_transport then 'localPublicTransport' end, case when m.has_public_facilities then 'publicFacilities' end, case when m.has_locker_system then 'lockerSystem' end, case when m.has_taxi_rank then 'taxiRank' end, case when m.has_travel_necessities then 'travelNecessities' end, case when m.has_wifi then 'wifi' end, case when m.has_travel_center then 'travelCentre' end, case when m.has_railway_mission then 'railwayMission' end, case when m.has_db_lounge then 'dbLounge' end, case when m.has_lost_and_found then 'lostAndFound' end, case when m.has_car_rental then 'carRental' end], null) from (
   select s.station_no, s.slug, s.name, s.eva_no, s.eva_nos, s.ds100, s.ifopt, s.category, s.federal_state,
          s.municipality_code, s.street, s.zipcode, s.city,
          st_y(s.geom::geometry) as lat, st_x(s.geom::geometry) as lon,
@@ -3154,7 +3161,7 @@ select h.id, h.name, h.category, h.category_value, h.brand, h.operator,
    where ($1)::text = any (s.eva_nos) and s.source_id = any($2::text[])
    order by (s.eva_no = ($1)::text) desc, lpad(s.station_no, 9, '0')
    limit 1), (select s.station_no from station_index_live s where s.source_id = any($2::text[]) and s.ifopt = substring(regexp_replace($1::text, '^[0-9]+:', ''), '^(?:dhid:)?([a-z]{2}:[0-9]{5}:[0-9]+)') order by lpad(s.station_no, 9, '0') limit 1)))) m where m.source_id = any($2::text[])`
-	legacyReads["api_stops_near"] = `select (m.gtfs_feed_key || ':') || m.root_id, m.name, coalesce(m.modes, '{}'), m.metres, m.lat, m.lon, m.source_feed from (
+	legacyReads["api_stops_near"] = `select (m.gtfs_feed_key || ':') || m.root_id, m.name, coalesce(m.modes, '{}'), m.metres, m.lat, m.lon, m.source_feed, coalesce(m.lines, '{}'), coalesce(m.stop_ids, '{}') from (
   select l.loaded, s.gtfs_feed_key, s.source_feed, s.mode, s.root_id, s.name, s.modes, s.lines, s.stop_ids, s.metres, s.evas, s.station_nos, s.category, s.lat, s.lon
     from (select exists (select 1 from transit_stop_modes) as loaded) l
     left join lateral (
@@ -3732,3 +3739,24 @@ select b.eva_nos, b.read_at, b.degraded, b.covers_until, b.departures
 // legacyPoiKey is, for the view's place of interest p, the platform's own
 // id of the same record (its open row), the id the view never had.
 var legacyPoiKey = `(select o.id from public.osm_pois o where ` + poiRef("o") + ` = p.poi_id and o.closed_at is null limit 1)`
+
+// webcamsCorridorSQL is the platform's hhCamerasCorridorSql over relation,
+// as it states it.
+func webcamsCorridorSQL(relation string) string {
+	return `
+  select c.camera_id, c.location_label, st_y(c.geom) as lat, st_x(c.geom) as lon, c.last_seen_at, c.distance_m
+    from (
+      select distinct on (c.camera_id) c.*
+        from unnest($1::float8[], $2::float8[]) as p(lon, lat)
+        cross join lateral (
+          select c.camera_id, c.location_label, c.geom, c.last_seen_at,
+                 ST_Distance(c.geom::geography, ST_SetSRID(ST_MakePoint(p.lon, p.lat), 4326)::geography) as distance_m
+            from ` + relation + ` c
+           where c.closed_at is null
+             and ST_DWithin(c.geom::geography, ST_SetSRID(ST_MakePoint(p.lon, p.lat), 4326)::geography, $3::float8)
+        ) c
+       order by c.camera_id, c.distance_m
+    ) c
+   order by c.distance_m, c.camera_id
+   limit $4::int`
+}

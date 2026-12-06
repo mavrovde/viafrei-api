@@ -52,6 +52,21 @@ type StopBoard struct {
 	Location   Position    `json:"location"`
 	Departures []Departure `json:"departures" doc:"Its departures as its board (listStationDepartures) shows them, at most per_stop; empty when none leaves in the window."`
 	Slug       *string     `json:"slug" nullable:"true" example:"koeln-hbf" doc:"The page slug of the DB station the stop is (DB StaDa): its current one, as the station page is reached by it (getStationPage, listStationDepartures and listStationFacilities take it as stationId); null for a stop that is no DB station."`
+	Lines      []StopLine  `json:"lines" doc:"The lines that call at the stop, as the timetable's stop index lists them, in German order with numbers by their value (2 before 10); whatever the window and modes asked."`
+	Alerts     []StopAlert `json:"alerts" doc:"The service alerts in force that name one of the stop's own stops, one per message (a message several sources carry listed once, every carrying source credited); empty when none. The alerts of the whole answer are at most 12."`
+}
+
+// StopLine is one line calling at a stop.
+type StopLine struct {
+	Line string `json:"line"`
+	Mode string `json:"mode" doc:"Its mode: that of a departure of it in the window, else the stop's first mode. Open enumeration (rail, sbahn, subway, tram, bus, ferry, other); treat an unknown value as other."`
+}
+
+// StopAlert is one service alert naming a stop.
+type StopAlert struct {
+	Header string     `json:"header" doc:"The publisher's headline, verbatim (German)."`
+	Lines  []string   `json:"lines" doc:"The stop's lines the alert names; empty when it names none of them."`
+	Until  *time.Time `json:"until" nullable:"true" doc:"When it ends, as published; null when open-ended."`
 }
 
 // StopBoardsWindow is the window the boards cover.
@@ -84,7 +99,7 @@ type StopBoardsOutput struct {
 
 func registerStopBoards(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "The stops around a position with their next departures"
-	op.Description = "The stops around the position, as the platform's departures around a place list them, each with its next departures as its departure board shows them, all in one read. Needs the scope transit."
+	op.Description = "The stops around the position, as the platform's departures around a place list them, each with its lines, its next departures as its departure board shows them and the service alerts naming it, all in one read. Needs the scope transit."
 	featureResponses(api, &op, "Not used by this operation.")
 	op.Extensions[counterpartExtension] = "departures around a place"
 	huma.Register(api, op, func(ctx context.Context, in *StopBoardsInput) (*StopBoardsOutput, error) {
@@ -110,6 +125,13 @@ func registerStopBoards(api huma.API, s *server, op huma.Operation) {
 				DistanceM: int(math.Round(b.Stop.Metres)), Location: position(b.Stop.At), Departures: make([]Departure, len(b.Board.Rows)), Slug: b.Slug}
 			for j, d := range b.Board.Rows {
 				st.Departures[j] = departureRow(d)
+			}
+			st.Lines, st.Alerts = make([]StopLine, len(b.Lines)), make([]StopAlert, len(b.Alerts))
+			for j, l := range b.Lines {
+				st.Lines[j] = StopLine{Line: l.Line, Mode: string(l.Mode)}
+			}
+			for j, a := range b.Alerts {
+				st.Alerts[j] = StopAlert{Header: a.Header, Lines: nonNil(a.Lines), Until: utc(a.Until)}
 			}
 			data.Stops[i] = st
 		}

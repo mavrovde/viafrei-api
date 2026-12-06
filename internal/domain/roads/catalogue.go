@@ -1,6 +1,11 @@
 package roads
 
-import "time"
+import (
+	"math"
+	"strconv"
+	"strings"
+	"time"
+)
 
 // CatalogueDefaultLimit is how many motorways the catalogue lists when its
 // caller names no limit.
@@ -18,6 +23,30 @@ type CatalogueQuery struct {
 	// SummaryFresh is how old the motorway summary may be and still count
 	// a motorway's situations now; 0 counts none.
 	SummaryFresh time.Duration
+	// Near, when set, lists only the motorways around its position
+	// (MotorwaysNear), nearest first, at most Limit of them.
+	Near *NearQuery
+}
+
+// AroundOf are the motorways of ms that near lists, in its order, each
+// with its distance, at most limit of them.
+func AroundOf(ms []Motorway, near []NearRoad, limit int) []Motorway {
+	at := make(map[string]int, len(ms))
+	for i, m := range ms {
+		at[m.Road] = i
+	}
+	out := []Motorway{}
+	for _, n := range near {
+		i, ok := at[n.Road]
+		if !ok || len(out) == limit {
+			continue
+		}
+		m := ms[i]
+		d := int(math.Round(n.Metres))
+		m.DistanceM = &d
+		out = append(out, m)
+	}
+	return out
 }
 
 // Motorway is one motorway of the catalogue.
@@ -50,6 +79,12 @@ type Motorway struct {
 	// Lamp is its motorway Ampel now, as its own conditions answer states
 	// it (LampOf over every situation on it and the warnings it crosses).
 	Lamp Lamp
+	// Meets are the motorways it meets at an interchange or triangle, in
+	// road order (CompareRoads); empty when none.
+	Meets []string
+	// DistanceM is, for a catalogue asked around a position (Near), its
+	// distance from it in metres (MotorwaysNear, rounded); nil else.
+	DistanceM *int
 }
 
 // SituationCounts are a motorway's situations now by kind: closures, jams,
@@ -64,4 +99,25 @@ type Junction struct {
 	Number         *string
 	State          *string
 	Lat, Lon       float64
+	// Km is its kilometre along the road and Order its place in the road's
+	// order, from 1, as the register lays the road out (RegisterOf); both
+	// nil for a junction the register does not hold.
+	Km    *float64
+	Order *int
+}
+
+// PlaceExits sets the kilometre and order of each of exits (ids
+// "<country>:<table>:<location code>") from the road's register r.
+func PlaceExits(r Register, exits []Junction) {
+	at := make(map[string]int, len(r.Junctions))
+	for i, j := range r.Junctions {
+		at[strconv.Itoa(j.Code)] = i
+	}
+	for k, e := range exits {
+		code := e.ID[strings.LastIndex(e.ID, ":")+1:]
+		if i, ok := at[code]; ok {
+			order := i + 1
+			exits[k].Km, exits[k].Order = r.Junctions[i].Km, &order
+		}
+	}
 }

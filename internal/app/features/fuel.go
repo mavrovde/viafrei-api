@@ -7,6 +7,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
+	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 )
 
@@ -193,4 +194,43 @@ func (s *Service) ChargingSite(ctx context.Context, key access.Record, id string
 	}
 	a.HasMore, a.Partial = false, false
 	return a, nil
+}
+
+// ChargingSitePlaces is what site's own page names beside it, for key: the
+// Gemeinde its address's town names (energy.TownOf) when the key may read
+// the BKG gazetteer, and its nearest named motorway junction when it may
+// read the location code list; fams, the answer's families, with each
+// family a named place came from credited. A family the key may not read
+// leaves its place nil, never refused.
+func (s *Service) ChargingSitePlaces(ctx context.Context, key access.Record, site energy.Site, fams []provenance.Family) (energy.SiteContext, []provenance.Family, error) {
+	_, gate, err := s.gate(ctx, key)
+	if err != nil {
+		return energy.SiteContext{}, nil, err
+	}
+	var towns, exits []string
+	if gate.Permits(places.KreisFamily) {
+		towns = []string{places.KreisFamily}
+	}
+	if gate.Permits(CorridorFamily) {
+		exits = []string{CorridorFamily}
+	}
+	if towns == nil && exits == nil {
+		return energy.SiteContext{}, fams, nil
+	}
+	cands, exit, err := s.repos.Charging.ChargingSiteContext(ctx, site.Location, towns, exits)
+	if err != nil {
+		return energy.SiteContext{}, nil, err
+	}
+	out := energy.SiteContext{Town: energy.TownOf(site.Address.City, cands), Exit: exit}
+	var credited []string
+	if out.Town != nil {
+		credited = append(credited, places.KreisFamily)
+	}
+	if out.Exit != nil {
+		credited = append(credited, CorridorFamily)
+	}
+	if fams, err = s.withCredits(ctx, fams, credited); err != nil {
+		return energy.SiteContext{}, nil, err
+	}
+	return out, fams, nil
 }

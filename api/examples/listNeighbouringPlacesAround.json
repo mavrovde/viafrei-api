@@ -1,0 +1,90 @@
+{
+  "title": "The towns around a position, the town it lies by listed too, each measured from it",
+  "request": "/v1/neighbours?at=51.31,12.3525",
+  "attribution": "The towns are read from the BKG gazetteer, credited; the motorways they are along from the location-code list (BASt), credited when one is listed; each lamp reads the roads families and weather warnings the key is entitled to, credited when a lamp is judged. Every answer lists each source family that contributed in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+  "key": {
+    "useClass": "commercial",
+    "scopes": [
+      "places",
+      "roads",
+      "weather"
+    ],
+    "sources": [
+      "bkg_gvisys",
+      "bast_lcl",
+      "roads_alpha",
+      "dwd_eta"
+    ]
+  },
+  "status": 200,
+  "response": {
+    "data": [
+      {
+        "id": "58",
+        "name": "Leipzig",
+        "kind": "municipality",
+        "location": {
+          "lat": 51.33829,
+          "lon": 12.37793
+        },
+        "sourceFamily": "bkg_gvisys",
+        "districtCode": "14",
+        "distanceM": 3612,
+        "kreis": "kreisfreie Stadt",
+        "ags": "14713000",
+        "population": 619879,
+        "slug": "leipzig",
+        "motorways": [],
+        "lamp": null
+      }
+    ],
+    "meta": {
+      "requestId": "example-request-0001",
+      "generatedAt": "2026-03-30T00:00:00Z",
+      "language": "en",
+      "asOf": null,
+      "freshness": [
+        {
+          "family": "bkg_gvisys",
+          "dataAsOf": null,
+          "ageS": null,
+          "staleAfterS": 9007199254740991,
+          "stale": false,
+          "lastCheckedAt": null
+        }
+      ],
+      "attribution": [
+        {
+          "family": "bkg_gvisys",
+          "domain": "places",
+          "publisher": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+          "text": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+          "licence": "dl-de/by-2-0",
+          "licenceUrl": "https://licences.example/dl-de-by-2-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+          "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+        }
+      ],
+      "notes": {
+        "condition": [],
+        "purpose": []
+      },
+      "notesByFamily": {},
+      "warnings": [
+        {
+          "code": "partial",
+          "detail": "A source family that could answer was withheld under the key's licence terms."
+        }
+      ],
+      "page": {
+        "limit": 6,
+        "hasMore": false
+      }
+    },
+    "links": {
+      "self": "https://api.viafrei.de/v1/neighbours"
+    }
+  }
+}

@@ -284,6 +284,9 @@ func behaviours() map[string]behaviour {
 		"compose.part_deadline": {"300ms", func(t *testing.T, c *config.Config) string {
 			return wire.FeatureSettings(c).PartDeadline.String()
 		}},
+		"compose.along_part_deadline": {"900ms", func(t *testing.T, c *config.Config) string {
+			return wire.FeatureSettings(c).AlongPartDeadline.String()
+		}},
 		"compose.now_cadence": {"2m", func(t *testing.T, c *config.Config) string {
 			return wire.FeatureSettings(c).NowCadence.String()
 		}},
@@ -452,6 +455,9 @@ func TestEveryKeyChangesBehaviour(t *testing.T) {
 			}
 			if f.Key == "clock.fixed_now" { // a fixed clock only on a test instance
 				env = append(env, "VFAPI_AUTH_ENVIRONMENT=test")
+			}
+			if f.Key == "tiers.critical.per_key_inflight" { // a full service key leaves the general share (#168)
+				env = append(env, "VFAPI_TIERS_PER_KEY_INFLIGHT=2")
 			}
 			if f.Key == "admin.rp_id" { // the id must cover the origin's host
 				env = append(env, "VFAPI_ADMIN_ORIGIN=https://console.example.test")

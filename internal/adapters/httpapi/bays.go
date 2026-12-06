@@ -113,7 +113,7 @@ func baysEnvelope(s *server, ctx context.Context, a features.BaysAnswer, q parki
 	for i, b := range a.Items {
 		data.Bays[i] = ParkingBay{ID: b.ID, Kind: b.Kind, PublisherKind: b.PublisherKind, Street: b.Street, HouseNumber: b.HouseNumber,
 			Postcode: b.Postcode, City: b.City, Lat: b.Location.Lat, Lon: b.Location.Lon, DistanceM: b.DistanceM, Sensor: b.Sensor(),
-			State: b.State, MessageAt: b.MessageAt, Spaces: b.Spaces, ReservedWhen: b.ReservedWhen, SourceFamily: b.Family}
+			State: b.State, MessageAt: utc(b.MessageAt), Spaces: b.Spaces, ReservedWhen: b.ReservedWhen, SourceFamily: b.Family}
 	}
 	return ParkingBaysEnvelope{Data: data,
 		Meta:  PagedMeta{DataMeta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Page: Page{Limit: q.Limit, HasMore: c.Total > len(a.Items)}},

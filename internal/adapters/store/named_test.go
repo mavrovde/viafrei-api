@@ -63,6 +63,8 @@ func withoutTrafficEvents(sql string) string {
 		roadPageInForce,
 		// the reports tile's national read, which derives fields from the payload and answers the listed columns
 		nowReportsRelation,
+		// the motorway messages' read, which derives fields from the payload and answers the listed columns
+		motorwayMessagesRelation,
 		// the stored road operator item resolved, read by its named fields only
 		autobahnRawResolved,
 		// the exit catalogue's sweep rows, which decide a site in force as the platform does

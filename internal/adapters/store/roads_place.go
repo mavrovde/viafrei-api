@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"slices"
+	"strconv"
 
 	"github.com/jackc/pgx/v5"
 
@@ -52,9 +53,10 @@ func registerOf(ctx context.Context, tx pgx.Tx, shapes map[string]roadShape, lan
 			return nil, err
 		}
 	}
-	reg := roads.Register{Junctions: slices.Clone(sh.register.Junctions), Line: sh.register.Line}
+	reg := roads.Register{Junctions: slices.Clone(sh.register.Junctions), Line: sh.register.Line, Services: sh.register.Services}
 	for k := range reg.Junctions {
 		reg.Junctions[k].Town = l.towns[reg.Junctions[k].Code]
+		reg.Junctions[k].Land = l.byJunction["58:1:"+strconv.Itoa(reg.Junctions[k].Code)]
 	}
 	return &reg, nil
 }

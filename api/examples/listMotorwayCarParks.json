@@ -94,7 +94,13 @@
         "purpose": []
       },
       "notesByFamily": {},
-      "warnings": []
+      "warnings": [],
+      "page": {
+        "limit": 1,
+        "hasMore": false,
+        "nextCursor": null,
+        "total": 1
+      }
     },
     "links": {
       "self": "https://api.viafrei.de/v1/motorways/A101/car-parks"

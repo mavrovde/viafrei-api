@@ -78,11 +78,18 @@ func (s *Store) motorwaysAt(ctx context.Context, q roads.CatalogueQuery, familie
 		if err != nil || len(ms) == 0 {
 			return ms, err
 		}
-		if err := summaryCounts(ctx, tx, ms, families, now, q.SummaryFresh); err != nil || (q.Road == "" && !q.WithExits) {
+		if err := summaryCounts(ctx, tx, ms, families, now, q.SummaryFresh); err != nil {
+			return ms, err
+		}
+		if err := readMeets(ctx, tx, ms); err != nil || (q.Road == "" && !q.WithExits) {
 			return ms, err
 		}
 		if q.Road == "" {
-			return ms, allExits(ctx, tx, ms, lands)
+			err := allExits(ctx, tx, ms, lands)
+			for i := range ms {
+				roads.PlaceExits(shapes[ms[i].Road].register, ms[i].Exits)
+			}
+			return ms, err
 		}
 		res, _ = run(ctx, tx, exits, q.Road)
 		ms[0].Exits, err = pgx.CollectRows(res, func(r pgx.CollectableRow) (roads.Junction, error) {
@@ -93,6 +100,7 @@ func (s *Store) motorwaysAt(ctx context.Context, q roads.CatalogueQuery, familie
 			}
 			return j, err
 		})
+		roads.PlaceExits(shapes[q.Road].register, ms[0].Exits)
 		return ms, err
 	})
 	return ms, counted, err

@@ -1,0 +1,192 @@
+{
+  "title": "What lies along a motorway: the police and Land messages of the motorway within 2 km of its line and the bridge states along it, each at its junction",
+  "request": "/v1/motorways/A101/along?needs=messages,bridges",
+  "attribution": "The messages are read only from sources checked within three of their cadences; a relayed copy is folded into the row that lists it and credited there. Every answer lists each source family that contributed in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+  "key": {
+    "useClass": "consumer",
+    "scopes": [
+      "roads"
+    ],
+    "sources": [
+      "traffic_sh",
+      "bridges_sh"
+    ]
+  },
+  "status": 200,
+  "response": {
+    "data": {
+      "road": "A101",
+      "messages": {
+        "outcome": "ok",
+        "items": [
+          {
+            "kind": "accident",
+            "sourceFamily": "traffic_sh",
+            "authorFamily": "traffic_sh",
+            "creditedFamilies": [
+              "traffic_sh"
+            ],
+            "title": null,
+            "place": null,
+            "detail": "Unfall, rechter Fahrstreifen blockiert",
+            "delaySeconds": null,
+            "since": "2026-03-29T23:00:00Z",
+            "until": null,
+            "bothDirections": false,
+            "copies": 1,
+            "location": {
+              "lat": 50.840925,
+              "lon": 12.273215
+            },
+            "junction": {
+              "id": "58:1:1001",
+              "number": "1",
+              "name": "Sausneskamp",
+              "kind": "junction",
+              "state": null,
+              "lat": 50.840925,
+              "lon": 12.273215
+            }
+          },
+          {
+            "kind": "warning",
+            "sourceFamily": "traffic_sh",
+            "authorFamily": "traffic_sh",
+            "creditedFamilies": [
+              "traffic_sh"
+            ],
+            "title": null,
+            "place": "A101 Richtung Süd",
+            "detail": "Gegenstände auf der Fahrbahn",
+            "delaySeconds": null,
+            "since": "2026-03-29T23:00:00Z",
+            "until": null,
+            "bothDirections": false,
+            "copies": 1,
+            "location": {
+              "lat": 50.840925,
+              "lon": 12.273215
+            },
+            "junction": {
+              "id": "58:1:1001",
+              "number": "1",
+              "name": "Sausneskamp",
+              "kind": "junction",
+              "state": null,
+              "lat": 50.840925,
+              "lon": 12.273215
+            }
+          }
+        ],
+        "detours": [],
+        "policeSight": [
+          {
+            "land": "07",
+            "sight": "fresh"
+          },
+          {
+            "land": "10",
+            "sight": "fresh"
+          },
+          {
+            "land": "06",
+            "sight": "fresh"
+          },
+          {
+            "land": "08",
+            "sight": "missing"
+          }
+        ],
+        "toldByLand": 0,
+        "truncated": false
+      },
+      "bridges": {
+        "outcome": "ok",
+        "items": [
+          {
+            "sourceFamily": "bridges_sh",
+            "name": "Autobahnbrücke Nord",
+            "state": "closed",
+            "text": "Sperrung für Fahrzeuge über 7,5 t",
+            "location": {
+              "lat": 50.840925,
+              "lon": 12.273215
+            },
+            "junction": {
+              "id": "58:1:1001",
+              "number": "1",
+              "name": "Sausneskamp",
+              "kind": "junction",
+              "state": null,
+              "lat": 50.840925,
+              "lon": 12.273215
+            }
+          }
+        ]
+      },
+      "borders": null,
+      "detours": null,
+      "lorryNetwork": null,
+      "webcams": null
+    },
+    "meta": {
+      "requestId": "example-request-0001",
+      "generatedAt": "2026-03-30T00:00:00Z",
+      "language": "en",
+      "asOf": "2026-03-29T23:59:00Z",
+      "freshness": [
+        {
+          "family": "bridges_sh",
+          "dataAsOf": "2026-03-29T23:59:00Z",
+          "ageS": 60,
+          "staleAfterS": 900,
+          "stale": false,
+          "lastCheckedAt": "2026-03-29T23:59:00Z"
+        },
+        {
+          "family": "traffic_sh",
+          "dataAsOf": "2026-03-29T23:59:00Z",
+          "ageS": 60,
+          "staleAfterS": 900,
+          "stale": false,
+          "lastCheckedAt": "2026-03-29T23:59:00Z"
+        }
+      ],
+      "attribution": [
+        {
+          "family": "bridges_sh",
+          "domain": "roads",
+          "publisher": "bridges_sh",
+          "text": "Synthetic data under the key bridges_sh, licence dl-de/by-2-0.",
+          "licence": "dl-de/by-2-0",
+          "licenceUrl": "https://licences.example/dl-de-by-2-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://bridges-sh.example/terms",
+          "sourceUrl": "https://bridges-sh.example/terms"
+        },
+        {
+          "family": "traffic_sh",
+          "domain": "roads",
+          "publisher": "traffic_sh",
+          "text": "Synthetic data under the key traffic_sh, licence dl-de/by-2-0.",
+          "licence": "dl-de/by-2-0",
+          "licenceUrl": "https://licences.example/dl-de-by-2-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://traffic-sh.example/terms",
+          "sourceUrl": "https://traffic-sh.example/terms"
+        }
+      ],
+      "notes": {
+        "condition": [],
+        "purpose": []
+      },
+      "notesByFamily": {},
+      "warnings": []
+    },
+    "links": {
+      "self": "https://api.viafrei.de/v1/motorways/A101/along"
+    }
+  }
+}

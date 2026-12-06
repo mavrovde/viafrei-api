@@ -146,6 +146,10 @@ type ChargePoint struct {
 	// ConnectorTypes are the plug values the source publishes for the point,
 	// as published.
 	ConnectorTypes []string
+	// Terms are the terms (Terms) the register states the point meets;
+	// TermsSaid those it states either way (a term in neither is not
+	// stated).
+	Terms, TermsSaid []string
 }
 
 // Site is a charging site near the asked position.

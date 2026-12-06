@@ -180,6 +180,17 @@ func (s *Service) LowEmissionZones(ctx context.Context, key access.Record, q rul
 		}
 		c := rules.CityOf(q.City, e, s.lang(ctx))
 		city = &c
+	} else if q.AGS != "" {
+		// The platform's place page names a Gemeinde's entry by its key
+		// alone, and a Gemeinde with none gets no entry and no caveat.
+		es, err := s.repos.Rules.ZoneEntries(ctx, []string{q.AGS})
+		if err != nil {
+			return ZonesAnswer{}, err
+		}
+		if len(es) > 0 {
+			c := rules.CityOf(es[0].Name, &es[0], s.lang(ctx))
+			city = &c
+		}
 	}
 	if q.At == nil {
 		return ZonesAnswer{City: city}, nil

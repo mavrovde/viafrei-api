@@ -1449,13 +1449,14 @@ func affectedPlacesOf(ctx context.Context, tx pgx.Tx, families []string, by map[
 
 // stopsNear is today's stops-near probe (STOPS_NEAR_SQL): for each mode of
 // $4 in order, the $5 nearest stop families serving it within $3 metres of
-// the point ($1 lon, $2 lat), of the feeds of the families $6.
+// the point ($1 lon, $2 lat), of the feeds of the families $6, each with
+// the lines calling at it and its stops' ids.
 var stopsNear = named("api_stops_near", `
 select (n.gtfs_feed_key || ':') || n.root_id, n.name, coalesce(n.modes, '{}'), n.metres,
-       st_y(n.geom::geometry), st_x(n.geom::geometry), n.source_feed
+       st_y(n.geom::geometry), st_x(n.geom::geometry), n.source_feed, coalesce(n.lines, '{}'), coalesce(n.stop_ids, '{}')
 from unnest((select $4::text[])) with ordinality m(mode, ord)
 cross join lateral (
-  select t.gtfs_feed_key, t.root_id, t.name, t.modes, t.geom, f.source_feed,
+  select t.gtfs_feed_key, t.root_id, t.name, t.modes, t.lines, t.stop_ids, t.geom, f.source_feed,
          st_distance(t.geom, st_point((select $1::float8), (select $2::float8))::geography) metres
   from transit_stop_modes t
   join feeds f on f.gtfs_feed_key = t.gtfs_feed_key
@@ -1521,7 +1522,7 @@ func (s *Store) StopBoards(ctx context.Context, q transit.StopBoardsQuery, famil
 		rows, _ := run(ctx, tx, stopsNear, q.At.Lon, q.At.Lat, float64(q.RadiusM), transit.StopModes, transit.StopsPerMode, families)
 		near, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (transit.StopNear, error) {
 			var v transit.StopNear
-			err := r.Scan(&v.Root, &v.Name, &v.Modes, &v.Metres, &v.At.Lat, &v.At.Lon, &v.Family)
+			err := r.Scan(&v.Root, &v.Name, &v.Modes, &v.Metres, &v.At.Lat, &v.At.Lon, &v.Family, &v.Lines, &v.StopIDs)
 			return v, err
 		})
 		stops := transit.PickStops(near, q.Limit)
@@ -1556,7 +1557,7 @@ func (s *Store) StopBoards(ctx context.Context, q transit.StopBoardsQuery, famil
 		})
 		out := make([]transit.StopBoard, len(stops))
 		for i, st := range stops {
-			out[i] = transit.StopBoard{Stop: st, Board: transit.Board(calls[i], transit.DepartureQuery{From: q.From, Window: q.Window, Modes: q.Modes, Limit: q.PerStop})}
+			out[i] = transit.StopBoard{Stop: st, Lines: transit.StopLines(st, calls[i]), Board: transit.Board(calls[i], transit.DepartureQuery{From: q.From, Window: q.Window, Modes: q.Modes, Limit: q.PerStop})}
 		}
 		return out, err
 	})
@@ -1600,7 +1601,7 @@ func (s *Store) Platforms(ctx context.Context, evas, families []string) ([]trans
 //nolint:misspell // has_travel_center is the column
 var stationRecord = named("api_station_record", `
 with k as (select substring(regexp_replace((select $1::text), '^[0-9]+:', ''), '`+dhidOf+`') d)
-select s.station_no, s.name, s.eva_no, s.eva_nos, g.slug, s.street, s.zipcode, s.city, s.federal_state, s.municipality_code,
+select s.station_no, s.name, s.eva_no, s.eva_nos, s.ds100, s.ifopt, g.slug, s.street, s.zipcode, s.city, s.federal_state, s.municipality_code,
        s.category::int, s.stepless_access, contract_stop_place_of(s.ifopt), st_y(s.geom::geometry), st_x(s.geom::geometry),
        s.last_seen_at, s.source_id,
        array_remove(array[case when s.has_parking then 'parking' end, case when s.has_bicycle_parking then 'bicycleParking' end,
@@ -1625,7 +1626,7 @@ func (s *Store) StationRecord(ctx context.Context, id string, families []string)
 			v        transit.StationRecord
 			lat, lon *float64
 		)
-		err := runRow(ctx, tx, stationRecord, id, families).Scan(&v.StationNo, &v.Name, &v.EVANo, &v.EVANumbers, &v.Slug, &v.Street, &v.Zipcode,
+		err := runRow(ctx, tx, stationRecord, id, families).Scan(&v.StationNo, &v.Name, &v.EVANo, &v.EVANumbers, &v.DS100, &v.IFOPT, &v.Slug, &v.Street, &v.Zipcode,
 			&v.City, &v.Land, &v.Municipality, &v.Category, &v.SteplessAccess, &v.StopPlaceID, &lat, &lon, &v.SeenAt, &v.Family, &v.Flags)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return v, transit.ErrNotFound

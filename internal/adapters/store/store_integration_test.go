@@ -57,6 +57,17 @@ func TestMain(m *testing.M) {
 	os.Exit(code)
 }
 
+// lapped is a context for a keeper's lap in a test: it carries t and no
+// deadline of its own, so the test waits for the lap itself to end, when
+// its last read has answered or failed. Each read of the lap is bounded by
+// the keeper's own timeout, as on the server; one clock over the whole lap
+// names the Länder it never reached cold whenever the machine is busy, and
+// says nothing about the reads.
+func lapped(t *testing.T) context.Context {
+	t.Helper()
+	return store.WithTest(t.Context(), t)
+}
+
 func bounded(t *testing.T) context.Context {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), testBound)

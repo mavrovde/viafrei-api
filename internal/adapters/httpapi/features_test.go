@@ -28,6 +28,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/refresh"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/rules"
+	"github.com/mavrovde/viafrei-api/internal/domain/streets"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 	"github.com/mavrovde/viafrei-api/internal/domain/weather"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
@@ -38,11 +39,17 @@ import (
 // fakeFeatures answers every feature operation from fixed values and
 // records what it was asked.
 type fakeFeatures struct {
+	sources       []provenance.Family
+	sourcesMeta   features.Answer[struct{}]
 	motorways     features.MotorwaysAnswer
 	timeline      features.TimelineAnswer
 	mwWeather     features.MotorwayWeatherAnswer
 	mwRoad        features.MotorwayRoadWeatherAnswer
 	mwCrossings   features.CrossingsAnswer
+	mwPlans       features.PlansAnswer
+	mwAlong       features.AlongAnswer
+	gotNeeds      features.AlongQuery
+	mwPlaces      features.PlacesAlongAnswer
 	gotMotorway   string
 	gotCat        roads.CatalogueQuery
 	trainBoard    features.TrainBoardAnswer
@@ -76,6 +83,9 @@ type fakeFeatures struct {
 	cellErr       error
 	gotCell       weather.CellQuery
 	gotTopic      string
+	gotStates     []string
+	gotDays       int
+	outlookAt     time.Time
 	err           error
 	gotRoad       roads.CorridorQuery
 	gotArea       roads.AreaQuery
@@ -111,9 +121,15 @@ type fakeFeatures struct {
 	mapLines      features.MapMotorwaysAnswer
 	mapStates     features.MapMotorwayStatesAnswer
 	mapStations   features.MapRailStationsAnswer
+	mapTowns      features.MapTownsAnswer
+	mapStreets    features.MapStreetsAnswer
+	gotFrame      streets.Frame
+	gotTowns      places.MapTownsQuery
 	mapWeather    features.MapWeatherDistrictsAnswer
 	gotHour       *int
 	mcharging     features.MotorwayChargingAnswer
+	mexit         features.MotorwayExitAnswer
+	gotExitID     string
 	gotCarRoad    string
 	gotAlong      roads.SpeedAlongQuery
 	disruption    features.DisruptionAnswer
@@ -188,7 +204,8 @@ func chargingAnswer() features.Answer[energy.Site] {
 			ID: "cs-01-0000", Family: "src-alpha-energy", Name: sp("Laden"), Access: energy.AccessPublic,
 			Location: geo.Point{Lat: 52.5200004, Lon: 13.4049996}, DistanceM: 12,
 			Points: []energy.ChargePoint{
-				{ID: "cp-1", Current: &ac, MaxPowerKw: fp(22), Availability: &energy.Availability{State: energy.StateAvailable, ObservedAt: fixedNow.Add(-time.Minute).In(time.FixedZone("CET", 3600)), Family: "src-alpha-energy"}},
+				{ID: "cp-1", Current: &ac, MaxPowerKw: fp(22), Availability: &energy.Availability{State: energy.StateAvailable, ObservedAt: fixedNow.Add(-time.Minute).In(time.FixedZone("CET", 3600)), Family: "src-alpha-energy"},
+					Terms: []string{"card"}, TermsSaid: []string{"card", "open247"}},
 				{ID: "cp-2"},
 			},
 		}},
@@ -221,8 +238,8 @@ func overviewAnswer() features.Overview {
 
 func everyAnswer() *fakeFeatures {
 	return &fakeFeatures{charging: chargingAnswer(), parking: parkingAnswer(), overview: overviewAnswer(), conditions: conditionsAnswer(), situation: situationAnswer(), risk: riskAnswer(), topic: topicAnswer(), stations: stationsAnswer(), page: pageAnswer(),
-		refresh: refresh.Request{ID: "42", Source: "fuel-prices-de", State: refresh.NoneDue}, timeline: timelineAnswer(), mwWeather: motorwayWeatherAnswer(),
-		states: statesFake{facts: features.StateFactsAnswer{State: "09", Situations: features.TownSituationsRead}}}
+		refresh: refresh.Request{ID: "42", Source: "fuel-prices-de", State: refresh.NoneDue}, timeline: timelineAnswer(), mwWeather: motorwayWeatherAnswer(), mexit: exitAnswer(),
+		states: statesFake{facts: features.StateFactsAnswer{State: "09", Situations: features.TownSituationsRead}}, mapStreets: features.MapStreetsAnswer{Band: streets.Bands[0], Classes: []streets.Class{}}}
 }
 
 // motorwayWeatherAnswer is a warning over a stretch of two junctions.
@@ -343,6 +360,14 @@ func TestChargingOptionsAnswer(t *testing.T) {
 	}
 	if p1["current"] != nil || p1["maxPowerKw"] != nil || p1["availability"] != nil {
 		t.Errorf("unpublished point %v", p1)
+	}
+	// The terms as the register states them: true, false, or null when not
+	// stated; and no brand key without an operator.
+	if tm := p0["terms"].(map[string]any); tm["card"] != true || tm["open247"] != false || tm["free"] != nil || tm["public"] != nil {
+		t.Errorf("terms %v", tm)
+	}
+	if tm := p1["terms"].(map[string]any); tm["card"] != nil || len(tm) != 4 || site["operatorKey"] != nil {
+		t.Errorf("unstated terms %v, key %v", tm, site["operatorKey"])
 	}
 	// no EV bay near and a current source: null
 	for _, k := range []string{"bay", "sourceEnded"} {

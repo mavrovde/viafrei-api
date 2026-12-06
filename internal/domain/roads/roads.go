@@ -729,6 +729,10 @@ type CorridorQuery struct {
 	// Direction keeps the situations on this carriageway, on both, and
 	// those whose direction is unknown; DirectionBoth keeps every one.
 	Direction Direction
+	// Stretch, when set, keeps the situations inside the stretch between
+	// two of a registered motorway's exits (StretchOf), and reads the lamp's
+	// messages, weather warnings and Länder there.
+	Stretch *StretchQuery
 	Filter
 	Limit int
 	// Offset skips this many situations of the order: the page a cursor names.

@@ -88,10 +88,15 @@ func TestMain(m *testing.M) {
 
 // loadFixtures seeds the fixtures through the pinned image's test seed
 // (which adds the day partitions of the platform's time series the rows fall
-// in) and analyses them, as a database with a long history is.
+// in), with the motorway operator's strategy and planning sources and their
+// rows (fixtures.PlanPlants: the generated set registers neither), and
+// analyses them, as a database with a long history is.
 func loadFixtures(ctx context.Context) error {
 	var buf bytes.Buffer
 	if _, err := fixtures.Generate(&buf, *profile, 1, dbcontract.ContractVersion); err != nil {
+		return err
+	}
+	if err := fixtures.PlanPlants(&buf, *profile, 1, dbcontract.ContractVersion, fixtures.ReferenceInstant.AddDate(0, 0, 2)); err != nil {
 		return err
 	}
 	var err error
@@ -319,6 +324,18 @@ func open(t *testing.T) *rig {
 	}
 	list("motorway", "select replace(road_ref, ' ', '') from contract.road where road_ref like 'A%' order by 1 limit 40",
 		"/v1/motorways/", "/conditions")
+	// A stretch of each motorway: between its first junction and its middle
+	// one by location code, any two of its register's junctions.
+	list("motorway", `select t.road_number || '/conditions?from_exit=58:1:' || min(t.lcd) || '&to_exit=58:1:' || percentile_disc(0.5) within group (order by t.lcd)
+  from public.tmc_locations t
+  where t.cid = 58 and t.tabcd = 1 and t.tcd = 1 and t.road_number ~ '^A[1-9][0-9]{0,2}$' and t.geom is not null and t.name is not null
+  group by t.road_number having count(*) >= 2 order by 1 limit 40`, "/v1/motorways/", "")
+	// Each motorway's middle junction by location code, as its exit page
+	// asks it.
+	list("motorway-exit", `select t.road_number || '/exits/58:1:' || percentile_disc(0.5) within group (order by t.lcd)
+  from public.tmc_locations t
+  where t.cid = 58 and t.tabcd = 1 and t.tcd = 1 and t.road_number ~ '^A[1-9][0-9]{0,2}$' and t.geom is not null and t.name is not null
+  group by t.road_number order by 1 limit 40`, "/v1/motorways/", "")
 	list("road-conditions", "select round(st_y(location)::numeric, 3)::text || ',' || round(st_x(location)::numeric, 3)::text from contract.junction order by 1 limit 40",
 		"/v1/road-conditions?at=", "&radius_m=50000")
 	// The weather and rules reads: the warnings at a place of a region (the
@@ -328,6 +345,8 @@ func open(t *testing.T) *rig {
 		"from (select location as p from contract.place where region_code is not null and withdrawn_at is null) d order by 1 limit 40",
 		"/v1/weather-risk?at=", "")
 	list("rules", "select topic_code from contract.rule_topic order by 1 limit 40", "/v1/driving-rules?topic=", "")
+	// The zone list entry of each Gemeinde the list speaks for, by its key.
+	list("rules", "select c from (select distinct unnest(place_codes) c from public.lez_list_entries) e order by 1 limit 40", "/v1/driving-rules?topic=lez&ags=", "")
 	// The searches and lookups by name, code or position: each asks rows the
 	// fixture holds, the read the operation makes for them.
 	at := "select round(st_y(location)::numeric, 3)::text || ',' || round(st_x(location)::numeric, 3)::text from contract.%s where location is not null order by 1 limit 40"
@@ -372,10 +391,27 @@ func open(t *testing.T) *rig {
 	list("state-timeline", "select distinct region_code from contract.admin_region where region_level = 'state' order by 1 limit 40",
 		"/v1/states/", "/timeline")
 	// The motorway page's reads beside its conditions, for each motorway.
-	for key, suffix := range map[string]string{"timeline": "/timeline", "motorway-weather": "/weather", "road-weather": "/road-weather", "crossings": "/crossings", "motorway-speed": "/speed-cameras", "car-parks": "/car-parks", "motorway-charging": "/charging"} {
+	for key, suffix := range map[string]string{"timeline": "/timeline", "motorway-weather": "/weather", "road-weather": "/road-weather", "crossings": "/crossings", "plans": "/plans", "motorway-places": "/places", "motorway-speed": "/speed-cameras", "car-parks": "/car-parks", "motorway-charging": "/charging", "along": "/along"} {
 		list(key, "select replace(road_ref, ' ', '') from contract.road where road_ref like 'A%' order by 1 limit 40", "/v1/motorways/", suffix)
 	}
-	list("motorways", "select v from (values ('?limit=20'), ('?state=01'), ('?road=A100')) t(v)", "/v1/motorways", "")
+	// Around a German place: a keyed Gemeinde the boundary holds (any, with
+	// none loaded), on the cell grid, and a chosen Gemeinde by its AGS.
+	// The towns around a position: each keyed Gemeinde the boundary holds
+	// (any, with none loaded), on the cell grid.
+	list("neighbours-at", `select (round(st_y(g.geom::geometry)::numeric / 0.005) * 0.005)::text || ',' || (round(st_x(g.geom::geometry)::numeric / 0.0075) * 0.0075)::text
+  from public.gazetteer_places g
+  where g.closed_at is null and g.source_id = 'bkg_gvisys' and g.kind = 'city' and g.admin_code ~ '^[0-9]{8}$' and g.geom is not null
+    and (not exists (select 1 from public.osm_boundary_de) or exists (select 1 from public.osm_boundary_de b where st_covers(b.geom, g.geom::geometry)))
+  order by g.admin_code limit 40`, "/v1/neighbours?at=", "")
+	list("motorways", `select v from (values ('?limit=20'), ('?state=01'), ('?road=A100')) t(v)
+union all (select '?at=' || (round(st_y(g.geom::geometry)::numeric / 0.005) * 0.005)::text || ',' || (round(st_x(g.geom::geometry)::numeric / 0.0075) * 0.0075)::text || '&radius_m=100000'
+  from public.gazetteer_places g
+  where g.closed_at is null and g.source_id = 'bkg_gvisys' and g.kind = 'city' and g.admin_code ~ '^[0-9]{8}$' and g.geom is not null
+    and (not exists (select 1 from public.osm_boundary_de) or exists (select 1 from public.osm_boundary_de b where st_covers(b.geom, g.geom::geometry)))
+  order by g.admin_code limit 1)
+union all (select '?at=ags:' || g.admin_code || '&radius_m=100000' from public.gazetteer_places g
+  where g.closed_at is null and g.source_id = 'bkg_gvisys' and g.kind = 'city' and g.admin_code ~ '^[0-9]{8}$' and g.geom is not null
+  order by g.admin_code limit 1)`, "/v1/motorways", "")
 	list("sources", "select v from (values (''), ('?domain=places'), ('?domain=roads')) t(v)", "/v1/sources", "")
 	// The live map: its lines, and its states now and at the latest past
 	// hour of the Berlin day (none at its first hour).
@@ -609,6 +645,8 @@ func (r *rig) targetsOf(op string) []string {
 		return r.targets["weather"]
 	case "getDrivingRules":
 		return r.targets["rules"]
+	case "getLorryBanOutlook":
+		return []string{"/v1/lorry-rules/outlook?states=09", "/v1/lorry-rules/outlook?states=01,02,03,04,05,06,07,08,09,10,11,12,13,14,15,16&days=31"}
 	case "listFuelOptions":
 		return r.targets["/v1/fuel-options"]
 	case "listHydrogenOptions":
@@ -663,14 +701,24 @@ func (r *rig) targetsOf(op string) []string {
 		return r.targets["car-parks"]
 	case "listMotorwayCharging":
 		return r.targets["motorway-charging"]
+	case "getMotorwayExit":
+		return r.targets["motorway-exit"]
 	case "listMotorwayCrossings":
 		return r.targets["crossings"]
+	case "listMotorwayPlans":
+		return r.targets["plans"]
+	case "listMotorwayAlong":
+		return r.targets["along"]
+	case "listMotorwayPlaces":
+		return r.targets["motorway-places"]
 	case "getStateFacts":
 		return r.targets["state-facts"]
 	case "getStateTimeline":
 		return r.targets["state-timeline"]
 	case "listNeighbouringPlaces":
 		return r.targets["neighbours"]
+	case "listNeighbouringPlacesAround":
+		return r.targets["neighbours-at"]
 	case "listMotorways":
 		return r.targets["motorways"]
 	case "getMapMotorways":
@@ -679,6 +727,15 @@ func (r *rig) targetsOf(op string) []string {
 		return r.targets["motorway-states"]
 	case "getMapRailStations":
 		return r.targets["map-stations"]
+	case "getMapTowns":
+		// The national layer whole (the most rows one answer lists), the
+		// overview's towns, and one frame.
+		return []string{"/v1/map/layers/towns?limit=12000", "/v1/map/layers/towns?min_population=100000", "/v1/map/layers/towns?bbox=6.5,50.5,7.5,51.2"}
+	case "getMapStreets":
+		// Each band's frame: a place map, a radius map, a stretch and
+		// Germany whole.
+		return []string{"/v1/map/layers/streets?x=95&y=445&w=11.5&h=11.5", "/v1/map/layers/streets?x=80&y=420&w=57&h=57",
+			"/v1/map/layers/streets?x=50&y=300&w=250&h=180", "/v1/map/layers/streets?x=0&y=0&w=640&h=870"}
 	case "getMapWeatherDistricts":
 		return r.targets["map-weather"]
 	case "listSources":
@@ -735,7 +792,9 @@ func call(h http.Handler, target, ifNoneMatch string) (int, string, time.Duratio
 
 // request is the request of target: a GET of the path, or an ask written
 // "POST <path> <body>". A refresh is asked and read, and a fuel station's
-// page read, with the own key; everything else with the benchmark key.
+// page read, and a motorway's plans (their sources serve no business use,
+// so the commercial benchmark key is refused them), with the own key;
+// everything else with the benchmark key.
 func request(ctx context.Context, target string) *http.Request {
 	if rest, ok := strings.CutPrefix(target, http.MethodPost+" "); ok {
 		path, body, _ := strings.Cut(rest, " ")
@@ -746,7 +805,7 @@ func request(ctx context.Context, target string) *http.Request {
 	}
 	q := httptest.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	q.Header.Set("Authorization", "Bearer benchmark")
-	if strings.HasPrefix(target, "/v1/refreshes/") || strings.HasPrefix(target, "/v1/fuel-options") {
+	if strings.HasPrefix(target, "/v1/refreshes/") || strings.HasPrefix(target, "/v1/fuel-options") || strings.HasPrefix(target, "/v1/motorways/") && strings.HasSuffix(target, "/plans") {
 		q.Header.Set("Authorization", "Bearer "+ownBearer)
 	}
 	return q

@@ -3,6 +3,7 @@ package fixtures
 import (
 	"fmt"
 	"io"
+	"strings"
 	"time"
 )
 
@@ -144,12 +145,17 @@ func ExamplePlants(out io.Writer, profile string, seed uint64, contractVersion s
 		}
 	}
 	g.plantNow(at)
+	g.plantPlans(at)
+	g.plantWebcams(at)
+	g.plantMessages(at)
+	g.plantContext(at)
 	g.w.end()
 	g.w.write(roadWeatherRows(at))
 	g.w.write(crossingRows)
 	g.w.write(mapLineRows(at))
 	g.w.write(motorwayPageRows)
 	g.w.write(mapStationRows)
+	g.w.write(mapStreetRows)
 	// The generated statements leave their review day to the column's
 	// default, the day the fixture is loaded, so a recorded driving-rules
 	// example would drift with the calendar. The examples state the topics'
@@ -215,6 +221,26 @@ from (values ('Berlin Hbf', 1, 13.369402, 52.525084), ('Schömpingbach Hbf', 2, 
 where s.name = v.name and s.source_id = 'db_stada';
 `
 
+// mapStreetRows are two open OpenStreetMap streets in the examples' street
+// frame (x 100, y 200, 12 by 8 km of the maps' km frame: EPSG:25832 east
+// 380-392 km, north 5902-5910 km), a trunk road and a secondary road, and
+// the street cells refreshed from them, as the streets loader does: the
+// generated set holds no street.
+var mapStreetRows = "-- Two streets in the examples' street frame (fixtures.mapStreetRows).\n" +
+	"insert into public.osm_streets (osm_type, osm_id, cls, geom, geom_lo, extract_date, last_seen_at) values\n" +
+	"  ('way', 990001, 2, " + streetGeom(381000, 5905000, 384000, 5905000) + ", " + streetGeom(381000, 5905000, 384000, 5905000) + ", '2026-03-01', '2026-03-29T00:00:00Z'),\n" +
+	"  ('way', 990002, 4, " + streetGeom(386000, 5903000, 389000, 5908000) + ", " + streetGeom(386000, 5903000, 389000, 5908000) + ", '2026-03-01', '2026-03-29T00:00:00Z');\n" +
+	refreshView + "public.osm_street_tiles;\n" +
+	refreshView + "public.osm_street_tiles_lo;\n"
+
+// refreshView starts the statement that refreshes a materialised view.
+const refreshView = "refresh materialized view " //nolint:misspell // the SQL keyword
+
+// streetGeom is the line from (e0, n0) to (e1, n1) in EPSG:25832 metres.
+func streetGeom(e0, n0, e1, n1 int) string {
+	return fmt.Sprintf("st_setsrid(st_makeline(st_makepoint(%d, %d), st_makepoint(%d, %d)), 25832)", e0, n0, e1, n1)
+}
+
 // RoadWeatherRoad is the motorway the examples' road weather lies along.
 const RoadWeatherRoad = "A101"
 
@@ -269,3 +295,103 @@ var motorwayPageRows = "-- Along " + RoadWeatherRoad + " (fixtures.motorwayPageR
 	"insert into public.charging_points (source_feed, point_key, site_id, evse_id, current_type, max_power_kw, geom, connector_types)\n" +
 	"select s.source_feed, 'cs-a101-1', s.site_id, 'DE*SYN*EA101', 'DC', 150, s.geom, array['iec62196T2COMBO']\n" +
 	"  from public.charging_sites s where s.source_feed = 'afir_alpha' and s.site_id = 'cs-a101';\n"
+
+// planRows are, on RoadWeatherRoad, the motorway operator's strategy in
+// force at at (a detour by CrossingRoad) and two works plans of its
+// planning source: one at the road's first named point by its location
+// code, with its works name and lanes, starting a day after at; one in
+// force at at with no location. Only the plans answer reads them: no other
+// example's key reads either source.
+func planRows(at time.Time) string {
+	t := func(h int) string { return ts(at.Add(time.Duration(h) * time.Hour)) }
+	cols := "insert into public.road_events (feed_key, source_id, publication_id, version, payload, event_type, road_number, overall_start, overall_end, source_feed, feed_ts, first_seen_at, updated_at, last_seen_at)\n"
+	return "-- The operator's strategy and plans on " + RoadWeatherRoad + " (fixtures.planRows).\n" + cols +
+		"values ('routing_bab', 'bab', 'ex-s1', 1, '{\"situationRecord\": [{\"alternativeRoute\": [{\"roadNumber\": {\"#text\": \"" + CrossingRoad + "\"}}], " +
+		"\"generalPublicComment\": [{\"comment\": [{\"values\": [{\"value\": [{\"#text\": \"Umleitung über die " + CrossingRoad + "\"}]}]}]}]}]}', 'reroutingManagement', " +
+		str(RoadWeatherRoad) + ", " + t(-1) + ", " + t(2) + ", 'routing_bab', " + t(-1) + ", " + t(-1) + ", " + t(-1) + ", " + t(-1) + "),\n" +
+		"       ('roadworks_akd', 'mia', 'ex-a2', 1, '{\"situationRecord\": [{}]}', 'MaintenanceWorks', " + str(RoadWeatherRoad) + ", " + t(-2) + ", " + t(3) +
+		", 'roadworks_akd', " + t(-1) + ", " + t(-1) + ", " + t(-1) + ", " + t(-1) + ");\n" + cols +
+		"select 'roadworks_akd', 'mia', 'ex-a1', 1, jsonb_build_object('situationRecord', jsonb_build_array(jsonb_build_object(\n" +
+		"         'groupOfLocations', jsonb_build_array(jsonb_build_object('alertCMethod2PrimaryPointLocation', jsonb_build_array(jsonb_build_object('alertCLocation',\n" +
+		"           jsonb_build_array(jsonb_build_object('specificLocation', jsonb_build_array(jsonb_build_object('#text', t.lcd::text)))))),\n" +
+		"           'alertCDirectionCoded', jsonb_build_array(jsonb_build_object('#text', 'positive')))),\n" +
+		"         'impact', jsonb_build_array(jsonb_build_object('numberOfLanesRestricted', jsonb_build_array(jsonb_build_object('#text', '1')),\n" +
+		"           'originalNumberOfLanes', jsonb_build_array(jsonb_build_object('#text', '2')))),\n" +
+		"         'roadOrCarriagewayOrLaneManagementType', jsonb_build_array(jsonb_build_object('#text', 'laneClosures')),\n" +
+		"         'generalPublicComment', jsonb_build_array(jsonb_build_object('comment', jsonb_build_array(jsonb_build_object('values', jsonb_build_array(jsonb_build_object('value',\n" +
+		"           jsonb_build_array(jsonb_build_object('#text', 'Fahrbahnerneuerung " + RoadWeatherRoad + "')))))),\n" +
+		"           'commentExtension', jsonb_build_array(jsonb_build_object('commentExtended', jsonb_build_array(jsonb_build_object('commentType2',\n" +
+		"             jsonb_build_array(jsonb_build_object('#text', 'roadworksName'))))))))))),\n" +
+		"       'MaintenanceWorks', " + str(RoadWeatherRoad) + ", " + t(24) + ", " + t(32) + ", 'roadworks_akd', " + t(-1) + ", " + t(-1) + ", " + t(-1) + ", " + t(-1) + "\n" +
+		"  from public.tmc_locations t where t.cid = 58 and t.tabcd = 1 and t.road_number = " + str(RoadWeatherRoad) + " and t.tcd = 1 and t.name is not null order by t.lcd limit 1;\n"
+}
+
+// planSources are the motorway operator's strategy source and its planning
+// source, which the platform's register lacks, under their real keys and
+// use classes: free of charge, no sale or business use. Their offers name
+// no standard licence, so the synthetic rows carry one the set already
+// registers.
+var planSources = []struct{ ref string }{{"routing_bab"}, {"roadworks_akd"}}
+
+// plantPlans registers planSources, each checked a minute before at, and
+// writes planRows.
+func (g *gen) plantPlans(at time.Time) {
+	g.w.begin("source", "source_ref", "domain", "licence_code", "attribution_text", "changes_statement", "terms_url",
+		"acceptance_required", "use_classes", "freshness_target_s", "stale_after_s", "review_signed_on", "register_version")
+	for _, s := range planSources {
+		g.w.row(str(s.ref), str("roads"), str("CC BY 4.0"), str("Synthetic data under the key "+s.ref+", licence CC BY 4.0."), null,
+			str("https://"+strings.ReplaceAll(s.ref, "_", "-")+".example/terms"), boolean(false), array("consumer", "non_commercial"), num(900), num(2700),
+			date(time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC)), date(time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)))
+	}
+	g.w.begin("source_freshness", "source_ref", "data_as_of", "confirmed_at", "confirm_interval_s")
+	for _, s := range planSources {
+		g.w.row(str(s.ref), ts(at.Add(-time.Minute)), ts(at.Add(-time.Minute)), num(900))
+	}
+	g.w.end()
+	g.w.write(planRows(at))
+}
+
+// WebcamsSource is the camera list of Hamburg's traffic-view cameras,
+// under its real key: a list of locations, never an image.
+const WebcamsSource = "hh_verkehrskameras"
+
+// webcamRows are two open cameras along RoadWeatherRoad, one 300 m north
+// of its first location-code point and one 600 m south of its second, and
+// a closed one at the first, so the examples' webcams part lists two; and
+// the camera list's hourly cadence in the feed catalogue.
+var webcamRows = "-- Cameras along " + RoadWeatherRoad + " (fixtures.webcamRows).\n" +
+	"with p as (select lcd, st_x(geom::geometry) lon, st_y(geom::geometry) lat, row_number() over (order by lcd) n\n" +
+	"             from public.tmc_locations where cid = 58 and tabcd = 1 and road_number = " + str(RoadWeatherRoad) + " order by lcd limit 2)\n" +
+	"insert into public.hh_cameras (camera_id, location_label, note, geom, first_seen_at, last_seen_at, source_feed, source_publisher, closed_at)\n" +
+	"select v.id, v.label, null, st_setsrid(st_makepoint(p.lon, p.lat + v.dlat), 4326), '2026-03-01T00:00:00Z', '2026-03-29T00:00:00Z', " + str(WebcamsSource) + ", 'Test', v.closed\n" +
+	"  from p join (values (1, 'ex-cam1', 'Autobahn Nord', 0.0027, null::timestamptz), (2, 'ex-cam2', 'Autobahn Süd', -0.0054, null::timestamptz),\n" +
+	"                      (1, 'ex-cam0', 'Autobahn alt', 0.0, '2026-03-01T00:00:00Z'::timestamptz)) v(n, id, label, dlat, closed) on v.n = p.n;\n" +
+	"insert into public.feed_catalog (feed_key, provider, display_name, licence_id, cadence_s)\n" +
+	"select " + str(WebcamsSource) + ", 'Test', 'Verkehrskameras', (select licence_id from public.feed_catalog limit 1), 3600\n" +
+	"    on conflict (feed_key) do update set cadence_s = 3600, closed_at = null;\n"
+
+// plantWebcams checks WebcamsSource, which the register holds, a minute
+// before at on an hourly cadence, and writes webcamRows.
+func (g *gen) plantWebcams(at time.Time) {
+	g.w.begin("source_freshness", "source_ref", "data_as_of", "confirmed_at", "confirm_interval_s")
+	g.w.row(str(WebcamsSource), ts(at.Add(-time.Minute)), ts(at.Add(-time.Minute)), num(3600))
+	g.w.end()
+	g.w.write(webcamRows)
+}
+
+// PlanPlants writes, beside a generated set, the motorway operator's
+// strategy and planning sources with their rows on RoadWeatherRoad at at
+// (plantPlans), for a run that loads no ExamplePlants (the benchmarks).
+func PlanPlants(out io.Writer, profile string, seed uint64, contractVersion string, at time.Time) error {
+	g, _, err := generate(io.Discard, profile, seed, contractVersion)
+	if err != nil {
+		return err
+	}
+	g.w = newSQLWriter(out)
+	g.w.write("-- Plan rows, written by fixtures.PlanPlants. Fictional data, CC0 1.0.\n")
+	g.plantPlans(at)
+	if _, err := g.w.close(); err != nil {
+		return fmt.Errorf("fixtures: write: %w", err)
+	}
+	return nil
+}

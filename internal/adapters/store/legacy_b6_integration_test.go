@@ -58,7 +58,8 @@ total as (
 select s.site_id, s.source_ref, s.name, s.operator_name, s.access, s.lat, s.lon, s.dist,
        p.point_id, p.current_kind, p.power_max_kw::float8, o.availability, o.observed_at, o.source_ref,
        nx.next_at, (select t.n from total t),
-       w.street, w.house_number, w.postcode, w.city, g.slug, pc.connector_types
+       w.street, w.house_number, w.postcode, w.city, g.slug, pc.connector_types,
+       ` + termsHeld + `, ` + termsSaid + `
 from sites s
 left join own w on w.site_id = s.site_id
 left join pages g on g.source_ref = s.source_ref and g.lat = s.lat and g.lon = s.lon

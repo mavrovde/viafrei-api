@@ -35,8 +35,89 @@ type motorwaysFake struct {
 	gotRWFrom    time.Time
 	gotOldest    time.Time
 	crossings    roads.CrossingsRead
+	along        roads.AlongRead
+	alongHit     int
 	gotWeather   []string
 	crossingsHit int
+	plans        roads.MotorwayPlansRead
+	gotPlace     bool
+	webcams      roads.WebcamsRead
+	webcamsErr   error
+	webcamsWait  bool
+	messages     roads.MessagesRead
+	messagesErr  error
+	messagesWait bool
+	messagesHit  int
+	gotMsgFams   []string
+	gotMsgRoad   string
+	gotMsgAt     time.Time
+	context      roads.ContextRead
+	contextErr   error
+	contextWait  bool
+	contextHit   int
+	gotCtxFams   []string
+	gotCtxRoad   string
+	gotCtxAt     time.Time
+	lorry        roads.LorryRead
+	lorryErr     error
+	lorryWait    bool
+	lorryHit     int
+	gotLorryFams []string
+	exit         roads.ExitRead
+	exitErr      error
+	gotExit      []any
+	ix           []roads.InterchangePoint
+	ixErr        error
+	gotIx        []any
+}
+
+func (m *motorwaysFake) MotorwayInterchange(_ context.Context, road string, code int) ([]roads.InterchangePoint, error) {
+	m.gotIx = append(m.gotIx, road, code)
+	return m.ix, m.ixErr
+}
+
+func (m *motorwaysFake) MotorwayExit(_ context.Context, road string, at time.Time, fresh time.Duration, live bool) (roads.ExitRead, error) {
+	m.gotExit = []any{road, at, fresh, live}
+	return m.exit, m.exitErr
+}
+
+func (m *motorwaysFake) MotorwayLorry(ctx context.Context, road string, families []string) (roads.LorryRead, error) {
+	m.gotLorryFams = families
+	m.lorryHit++
+	if m.lorryWait {
+		<-ctx.Done()
+		return roads.LorryRead{}, ctx.Err()
+	}
+	return m.lorry, m.lorryErr
+}
+
+func (m *motorwaysFake) MotorwayContext(ctx context.Context, road string, families []string, at time.Time) (roads.ContextRead, error) {
+	m.gotCtxRoad, m.gotCtxFams, m.gotCtxAt = road, families, at
+	m.contextHit++
+	if m.contextWait {
+		<-ctx.Done()
+		return roads.ContextRead{}, ctx.Err()
+	}
+	return m.context, m.contextErr
+}
+
+func (m *motorwaysFake) MotorwayMessages(ctx context.Context, road string, families []string, at time.Time) (roads.MessagesRead, error) {
+	m.gotMsgRoad, m.gotMsgFams, m.gotMsgAt = road, families, at
+	m.messagesHit++
+	if m.messagesWait {
+		<-ctx.Done()
+		return roads.MessagesRead{}, ctx.Err()
+	}
+	return m.messages, m.messagesErr
+}
+
+func (m *motorwaysFake) MotorwayWebcams(ctx context.Context, road string) (roads.WebcamsRead, error) {
+	m.gotRoad = road
+	if m.webcamsWait {
+		<-ctx.Done()
+		return roads.WebcamsRead{}, ctx.Err()
+	}
+	return m.webcams, m.webcamsErr
 }
 
 func (m *motorwaysFake) MotorwayRoadWeather(_ context.Context, road string, fams []string, at, from, until, oldest time.Time) (roads.RoadWeatherRead, error) {
@@ -55,6 +136,17 @@ func (m *motorwaysFake) MotorwayCrossings(_ context.Context, road string, fams r
 	m.crossingsHit++
 	m.gotRoad, m.gotFams, m.gotWeather, m.gotNow = road, fams.Roads, fams.Weather, at
 	return m.crossings, m.err
+}
+
+func (m *motorwaysFake) MotorwayPlans(_ context.Context, road string, fams []string, at time.Time, place bool) (roads.MotorwayPlansRead, error) {
+	m.gotRoad, m.gotFams, m.gotNow, m.gotPlace = road, fams, at, place
+	return m.plans, m.err
+}
+
+func (m *motorwaysFake) MotorwayPlaces(_ context.Context, road string, fams roads.Families, at time.Time) (roads.AlongRead, error) {
+	m.alongHit++
+	m.gotRoad, m.gotFams, m.gotWeather, m.gotNow = road, fams.Roads, fams.Weather, at
+	return m.along, m.err
 }
 
 // PlaceNeighbours is neighboursFake's (neighbours_test.go): the motorway

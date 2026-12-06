@@ -16,6 +16,7 @@ listRoadConditions	near
 getRoadSituation	lookup
 getWeatherRisk	near
 getDrivingRules	lookup
+getLorryBanOutlook	lookup
 listStations	near
 listFuelOptions	near
 listPlaces	lookup
@@ -60,9 +61,16 @@ listMotorwayCarParks	along
 getMapMotorways	near
 listMotorwayStates	composed
 getMapRailStations	near
+getMapStreets	near
+getMapTowns	near
 getMapWeatherDistricts	near
 listMotorwayCharging	composed
+getMotorwayExit	composed
 listMotorwayCrossings	composed
+listMotorwayPlans	composed
+listMotorwayAlong	composed
+listMotorwayPlaces	composed
 getStateFacts	lookup
 getStateTimeline	near
 listNeighbouringPlaces	lookup
+listNeighbouringPlacesAround	lookup

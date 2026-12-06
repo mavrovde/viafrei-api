@@ -142,6 +142,17 @@ func TestTheTownsAroundAPlaceAreAlongTheirNearestJunctions(t *testing.T) {
 	if read, err = st.PlaceNeighbours(ctx, stop, q, false, fams, crossingsNow); err != nil || len(read.Neighbours) != 3 || read.Neighbours[0].Place.Name != "Mitte" {
 		t.Fatalf("from a stop: %+v %v", read.Neighbours, err)
 	}
+	// A point (no id, listNeighbouringPlacesAround): the town it lies by
+	// listed too, each measured from the point, 1.5 km east of Mitte (and
+	// 3 km west of Mittel).
+	pt := places.Place{Location: mitte.Location}
+	pt.Location.Lon += 0.02
+	if read, err = st.PlaceNeighbours(ctx, pt, q, false, fams, crossingsNow); err != nil || len(read.Neighbours) != 3 ||
+		read.Neighbours[0].Place.Name != "Mitte" || read.Neighbours[1].Place.Name != "Mittel" ||
+		*read.Neighbours[0].Place.DistanceM < 1400 || *read.Neighbours[0].Place.DistanceM > 1600 ||
+		*read.Neighbours[1].Place.DistanceM < 2900 || *read.Neighbours[1].Place.DistanceM > 3100 {
+		t.Fatalf("from a point: %+v %v", read.Neighbours, err)
+	}
 	// None around: no motorway read.
 	far := places.Place{ID: mitte.ID, Location: places.Place{}.Location}
 	if read, err = st.PlaceNeighbours(ctx, far, q, true, fams, crossingsNow); err != nil || len(read.Neighbours) != 0 {

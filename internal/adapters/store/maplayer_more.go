@@ -7,6 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 	"github.com/mavrovde/viafrei-api/internal/domain/weather"
 )
@@ -86,4 +87,46 @@ func (s *Store) MapWeatherDistricts(ctx context.Context, families []string, now 
 		return out, nil
 	})
 	return v.districts, v.next, err
+}
+
+// mapTowns are the towns the platform's maps draw as context (its
+// MAP_TOWNS_SQL, on the same table): the open Gemeinden of the BKG gazetteer
+// ($1 its families) with a label point, of at least $2 people, the $3
+// largest (then by name and key), each with its place page slug. The
+// population ranks and is not read out. mapTownsIn is the same within the
+// box $4..$7 (west, south, east, north): a statement of its own, so each
+// keeps one plan.
+var mapTowns, mapTownsIn = named("api_map_towns", mapTownsSQL(""), "text[]", "integer", "integer"),
+	named("api_map_towns_in", mapTownsSQL(`
+  and g.geom && st_makeenvelope($4::float8, $5::float8, $6::float8, $7::float8, 4326)::geography
+  and st_x(g.geom::geometry) between $4::float8 and $6::float8 and st_y(g.geom::geometry) between $5::float8 and $7::float8`),
+		"text[]", "integer", "integer", "float8", "float8", "float8", "float8")
+
+func mapTownsSQL(box string) string {
+	return `
+select g.admin_code, g.name, s.slug, st_y(g.geom::geometry), st_x(g.geom::geometry)
+from gazetteer_places g
+left join place_slugs s on s.ags = g.admin_code
+where ` + keyedGemeinde + ` and g.geom is not null
+  and 'bkg_gvisys' = any((select $1::text[])::text[])
+  and coalesce(g.population, 0) >= $2::integer` + box + `
+order by g.population desc nulls last, g.name, g.admin_code
+limit $3::integer`
+}
+
+// MapTowns returns the map's town layer of the families as q asks it
+// (mapTowns, mapTownsIn).
+func (s *Store) MapTowns(ctx context.Context, families []string, q places.MapTownsQuery) ([]places.MapTown, error) {
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]places.MapTown, error) {
+		var rows pgx.Rows
+		if b := q.Box; b != nil {
+			rows, _ = run(ctx, tx, mapTownsIn, families, q.MinPopulation, q.Limit, b.West, b.South, b.East, b.North)
+		} else {
+			rows, _ = run(ctx, tx, mapTowns, families, q.MinPopulation, q.Limit)
+		}
+		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (places.MapTown, error) {
+			var v places.MapTown
+			return v, r.Scan(&v.AGS, &v.Name, &v.Slug, &v.At.Lat, &v.At.Lon)
+		})
+	})
 }

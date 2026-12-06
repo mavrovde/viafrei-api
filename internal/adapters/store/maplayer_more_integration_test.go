@@ -13,6 +13,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 	"github.com/mavrovde/viafrei-api/internal/domain/weather"
 )
@@ -133,11 +134,82 @@ func TestTheLiveMapsWeatherIsEachKreissWarningsInForce(t *testing.T) {
 	}
 }
 
+// mapTownSeed are Gemeinden the map's town layer draws or does not, far
+// from every fixture town (lon 3, lat 47): three keyed open Gemeinden, one
+// without a slug, one without a population; a closed one, an unkeyed one
+// and a GeoNames city.
+var mapTownSeed = []string{
+	`insert into public.gazetteer_places (kind, name, name_norm, source_id, external_id, admin_code, population, geom, closed_at)
+	 values ('city', 'Mapt Gross', 'mapt gross', 'bkg_gvisys', 'mapt-1', '99100001', 500000, 'SRID=4326;POINT(3.1 47.1)', null),
+	        ('city', 'Mapt Mittel', 'mapt mittel', 'bkg_gvisys', 'mapt-2', '99100002', 50000, 'SRID=4326;POINT(3.5 47.5)', null),
+	        ('city', 'Mapt Klein', 'mapt klein', 'bkg_gvisys', 'mapt-3', '99100003', null, 'SRID=4326;POINT(3.9 47.9)', null),
+	        ('city', 'Mapt Zu', 'mapt zu', 'bkg_gvisys', 'mapt-4', '99100004', 900000, 'SRID=4326;POINT(3.2 47.2)', now()),
+	        ('city', 'Mapt Verband', 'mapt verband', 'bkg_gvisys', 'mapt-5', '991000', 900000, 'SRID=4326;POINT(3.2 47.2)', null),
+	        ('city', 'Mapt Geonames', 'mapt geonames', 'geonames', 'mapt-6', '99100006', 900000, 'SRID=4326;POINT(3.2 47.2)', null)`,
+	`insert into public.place_slugs (ags, slug, name, assigned_at)
+	 values ('99100001', 'mapt-gross', 'x', now()), ('99100002', 'mapt-mittel', 'x', now())`,
+}
+
+func TestTheMapsTownsAreTheGazetteersGemeindenLargestFirst(t *testing.T) {
+	st, cp := private(t)
+	ownerExec(t, cp, mapTownSeed...)
+	read := func(fams []string, q places.MapTownsQuery) []string {
+		t.Helper()
+		v, err := st.MapTowns(bounded(t), fams, q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, m := range v {
+			if strings.HasPrefix(m.Name, "Mapt ") {
+				slug := "-"
+				if m.Slug != nil {
+					slug = *m.Slug
+				}
+				out = append(out, m.AGS+"/"+m.Name+"/"+slug)
+			}
+		}
+		return out
+	}
+	box := &places.Box{West: 3, South: 47, East: 4, North: 48}
+	all := []string{"99100001/Mapt Gross/mapt-gross", "99100002/Mapt Mittel/mapt-mittel", "99100003/Mapt Klein/-"}
+	gaz := []string{"bkg_gvisys"}
+	for name, c := range map[string]struct {
+		fams []string
+		q    places.MapTownsQuery
+		want []string
+	}{
+		"the box, every size":           {gaz, places.MapTownsQuery{Box: box, Limit: 10}, all},
+		"the whole layer":               {gaz, places.MapTownsQuery{Limit: places.MapTownsMax}, all},
+		"the floor":                     {gaz, places.MapTownsQuery{Box: box, MinPopulation: 50000, Limit: 10}, all[:2]},
+		"the limit keeps the largest":   {gaz, places.MapTownsQuery{Box: box, Limit: 1}, all[:1]},
+		"a box beside them":             {gaz, places.MapTownsQuery{Box: &places.Box{West: 3.2, South: 47, East: 3.4, North: 48}, Limit: 10}, nil},
+		"a box holding the middle only": {gaz, places.MapTownsQuery{Box: &places.Box{West: 3.4, South: 47.4, East: 3.6, North: 47.6}, Limit: 10}, all[1:2]},
+		"another family":                {[]string{"geonames"}, places.MapTownsQuery{Box: box, Limit: 10}, nil},
+	} {
+		if got := read(c.fams, c.q); !slices.Equal(got, c.want) {
+			t.Errorf("%s: %v, want %v", name, got, c.want)
+		}
+	}
+	v, err := st.MapTowns(bounded(t), gaz, places.MapTownsQuery{Box: box, Limit: 1})
+	if err != nil || len(v) != 1 || v[0].At != (geo.Point{Lat: 47.1, Lon: 3.1}) {
+		t.Errorf("the point: %+v %v", v, err)
+	}
+}
+
 func TestTheLiveMapsLayersFailOnEachStatement(t *testing.T) {
 	_, pdb := private(t, mapStationSeed...)
 	fst, f := faultyOn(t, pdb.ReaderURL)
 	failEach(t, fst, f, "MapRailStations", func(ctx context.Context, s *store.Store) error {
 		_, err := s.MapRailStations(ctx, []string{transit.MapStationFamily})
+		return err
+	})
+	failEach(t, fst, f, "MapTowns", func(ctx context.Context, s *store.Store) error {
+		_, err := s.MapTowns(ctx, []string{"bkg_gvisys"}, places.MapTownsQuery{Limit: 1})
+		return err
+	})
+	failEach(t, fst, f, "MapTowns in a box", func(ctx context.Context, s *store.Store) error {
+		_, err := s.MapTowns(ctx, []string{"bkg_gvisys"}, places.MapTownsQuery{Box: &places.Box{West: 3, South: 47, East: 4, North: 48}, Limit: 1})
 		return err
 	})
 	failEach(t, fst, f, "MapWeatherDistricts", func(ctx context.Context, s *store.Store) error {

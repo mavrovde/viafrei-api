@@ -76,6 +76,10 @@ func (f *cachedFeatures) DrivingRules(context.Context, access.Record, string) (r
 	return rules.Topic{}, features.Answer[rules.Rule]{}, nil
 }
 
+func (f *cachedFeatures) LorryBanOutlook(context.Context, access.Record, []string, int) (rules.BanOutlook, features.Answer[struct{}], error) {
+	return rules.BanOutlook{}, features.Answer[struct{}]{}, nil
+}
+
 func (f *cachedFeatures) Stations(context.Context, access.Record, transit.Query) (features.Answer[transit.Station], error) {
 	return features.Answer[transit.Station]{}, nil
 }

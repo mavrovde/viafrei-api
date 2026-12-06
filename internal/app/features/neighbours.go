@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
@@ -55,6 +56,42 @@ func (s *Service) PlaceNeighbours(ctx context.Context, key access.Record, id str
 	if err != nil {
 		return NeighboursAnswer{}, err
 	}
+	return s.neighboursOf(ctx, reg, gate, place, q)
+}
+
+// PlaceNeighboursAt answers "which towns lie around this point" for key,
+// as the platform's "Nachbarorte" card lists them around a point (a fuel
+// station's, a charging site's or an exit's block): a position on the cell
+// grid the platform judges a German place (places.PositionFacts; else
+// places.ErrOutsideGermany), the towns of q around it measured from it, the
+// town it lies in not left out; otherwise as PlaceNeighbours.
+func (s *Service) PlaceNeighboursAt(ctx context.Context, key access.Record, at geo.Point, q roads.NeighboursQuery) (NeighboursAnswer, error) {
+	reg, gate, err := s.gate(ctx, key)
+	if err == nil {
+		err = s.acceptance(ctx, reg)
+	}
+	if err == nil {
+		_, _, err = gate.Answer(access.Answering(reg, "places"))
+	}
+	if err == nil && !gate.Permits(places.KreisFamily) {
+		err = access.ErrNonePermitted
+	}
+	if err != nil {
+		return NeighboursAnswer{}, err
+	}
+	f, err := s.repos.MapLayers.PositionFacts(ctx, at)
+	if err == nil && !f.InGermany() {
+		err = places.ErrOutsideGermany
+	}
+	if err != nil {
+		return NeighboursAnswer{}, err
+	}
+	return s.neighboursOf(ctx, reg, gate, places.Place{Location: at}, q)
+}
+
+// neighboursOf reads the towns of q around place, its own Gemeinde (none
+// for a point) left out, for the key of reg under gate.
+func (s *Service) neighboursOf(ctx context.Context, reg []access.Terms, gate access.Gate, place places.Place, q roads.NeighboursQuery) (NeighboursAnswer, error) {
 	along := gate.Permits(CorridorFamily)
 	var (
 		fams                  roads.Families

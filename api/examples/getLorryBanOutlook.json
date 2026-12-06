@@ -1,0 +1,81 @@
+{
+  "title": "The lorry driving ban on a route, today and the next days",
+  "request": "/v1/lorry-rules/outlook?states=09,14\u0026days=7",
+  "attribution": "The lorry-ban calendar restates the curated driving rules, published under every source family of the rules domain the key is entitled to, and each answer is attributed to all of them. Every answer lists each such family in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+  "key": {
+    "useClass": "commercial",
+    "scopes": [
+      "rules"
+    ],
+    "sources": [
+      "viafrei_rules"
+    ]
+  },
+  "status": 200,
+  "response": {
+    "data": {
+      "states": [
+        "09",
+        "14"
+      ],
+      "now": null,
+      "until": null,
+      "next": [
+        {
+          "date": "2026-04-03",
+          "sunday": false,
+          "holiday": "karfreitag",
+          "states": [
+            "09",
+            "14"
+          ],
+          "wholeRoute": true,
+          "fromLocal": "2026-04-03T00:00:00+02:00",
+          "untilLocal": "2026-04-03T22:00:00+02:00"
+        }
+      ],
+      "summerSaturdays": [],
+      "reviewedOn": "2026-10-08",
+      "disclaimer": "Informational, not legal advice."
+    },
+    "meta": {
+      "requestId": "example-request-0001",
+      "generatedAt": "2026-03-30T00:00:00Z",
+      "language": "en",
+      "asOf": "2026-10-22T00:00:00Z",
+      "freshness": [
+        {
+          "family": "viafrei_rules",
+          "dataAsOf": "2026-10-22T00:00:00Z",
+          "ageS": 0,
+          "staleAfterS": 9007199254740991,
+          "stale": false,
+          "lastCheckedAt": "2026-10-22T00:00:00Z"
+        }
+      ],
+      "attribution": [
+        {
+          "family": "viafrei_rules",
+          "domain": "rules",
+          "publisher": "Verkehrsregeln: ViaFrei, eigene Zusammenstellung aus amtlichen Quellen (StVO, StVZO, 35. BImSchV, StVG, EmoG, AFIR); jede Aussage mit Quelle und Prüfdatum — informativ, keine Rechtsberatung / Road rules: ViaFrei, our own compilation from official sources; every statement carries its source and the date it was read — informational, not legal advice",
+          "text": "Verkehrsregeln: ViaFrei, eigene Zusammenstellung aus amtlichen Quellen (StVO, StVZO, 35. BImSchV, StVG, EmoG, AFIR); jede Aussage mit Quelle und Prüfdatum — informativ, keine Rechtsberatung / Road rules: ViaFrei, our own compilation from official sources; every statement carries its source and the date it was read — informational, not legal advice",
+          "licence": "ViaFrei editorial content (informational, not legal advice)",
+          "licenceUrl": "https://viafrei.de",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://viafrei.de",
+          "sourceUrl": "https://viafrei.de"
+        }
+      ],
+      "notes": {
+        "condition": [],
+        "purpose": []
+      },
+      "notesByFamily": {},
+      "warnings": []
+    },
+    "links": {
+      "self": "https://api.viafrei.de/v1/lorry-rules/outlook"
+    }
+  }
+}

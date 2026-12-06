@@ -35,6 +35,40 @@ type Motorways interface {
 	// junction and the lamp page of each such junction of the families fams
 	// at now.
 	PlaceNeighbours(ctx context.Context, at places.Place, q roads.NeighboursQuery, along bool, fams roads.Families, now time.Time) (roads.NeighboursRead, error)
+	// MotorwayPlaces returns the towns along the road in road order, each
+	// with the motorways it is along and the lamp page of each such
+	// junction of the families fams at now.
+	MotorwayPlaces(ctx context.Context, road string, fams roads.Families, now time.Time) (roads.AlongRead, error)
+	// MotorwayPlans returns the road's strategies' and plans' rows of the
+	// current sources among families at now, the sources not current, and,
+	// with place, the road's register.
+	MotorwayPlans(ctx context.Context, road string, families []string, now time.Time, place bool) (roads.MotorwayPlansRead, error)
+	// MotorwayWebcams returns the traffic-view cameras along the road, the
+	// camera ledger's newest check and the road's junctions.
+	MotorwayWebcams(ctx context.Context, road string) (roads.WebcamsRead, error)
+	// MotorwayMessages returns the events of the message sources families
+	// along the road in force at now, the municipalities the relay rule
+	// asks for, the police sources' newest checks, the road's Länder in its
+	// order and its junctions.
+	MotorwayMessages(ctx context.Context, road string, families []string, now time.Time) (roads.MessagesRead, error)
+	// MotorwayContext returns the road context rows of the families along
+	// the road (its border crossings and signed motorway detours) at now,
+	// the road's Länder in its order and its junctions.
+	MotorwayContext(ctx context.Context, road string, families []string, now time.Time) (roads.ContextRead, error)
+	// MotorwayLorry returns the two ODbL lorry networks' rows of the
+	// families along the road, one read per network (a failed one carries
+	// its error, and both failing answer unavailable), its register and its
+	// junctions; an error only when the line or the junctions fail.
+	MotorwayLorry(ctx context.Context, road string, families []string) (roads.LorryRead, error)
+	// MotorwayExit returns the road's register with its junctions' towns
+	// and, with live, the road operator's live half of its page at now
+	// (the summary row's lists while it is at most fresh old, else the
+	// tools' sweep of the last half hour).
+	MotorwayExit(ctx context.Context, road string, now time.Time, fresh time.Duration, live bool) (roads.ExitRead, error)
+	// MotorwayInterchange returns the points of the interchange the point
+	// code of road is, as the national interchange read joins them, the
+	// point itself among them.
+	MotorwayInterchange(ctx context.Context, road string, code int) ([]roads.InterchangePoint, error)
 }
 
 // TimelineAnswer is today on a motorway, hour by hour, with its provenance.

@@ -6,7 +6,10 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+	"github.com/mavrovde/viafrei-api/internal/domain/streets"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 	"github.com/mavrovde/viafrei-api/internal/domain/weather"
 )
@@ -16,6 +19,12 @@ type MapLayers interface {
 	// MotorwayLines returns every motorway's line (roads.MapLinesOf over
 	// the location code list's points), by road reference.
 	MotorwayLines(ctx context.Context) ([]roads.MapLine, error)
+	// PositionFacts returns what a position is judged by: the national
+	// boundary's answer and the nearest Gemeinde (places.PositionFacts).
+	PositionFacts(ctx context.Context, at geo.Point) (places.PositionFacts, error)
+	// GemeindeCentroid returns the point of the open, keyed Gemeinde under
+	// ags; nil when none is.
+	GemeindeCentroid(ctx context.Context, ags string) (*geo.Point, error)
 	// MotorwayCountsNow returns the counts of each motorway the motorway
 	// summary counts at now, while it is at most fresh old and its sources
 	// are of families; a road without a row is absent.
@@ -33,6 +42,12 @@ type MapLayers interface {
 	// level 1 or above in force at now, by key, their levels as read, and
 	// when they next change with the clock alone (nil for never).
 	MapWeatherDistricts(ctx context.Context, families []string, now time.Time) ([]weather.District, *time.Time, error)
+	// MapTowns returns the map's town layer of families as q asks it: the
+	// open Gemeinden, largest first.
+	MapTowns(ctx context.Context, families []string, q places.MapTownsQuery) ([]places.MapTown, error)
+	// MapStreets returns the streets of the frame in its band, per class,
+	// as the platform's maps read them (before streets.Drawable).
+	MapStreets(ctx context.Context, f streets.Frame) ([]streets.Class, error)
 }
 
 // mapLineFamilies are the families the live map's lines may name: the
@@ -268,4 +283,40 @@ func (s *Service) MapWeatherDistricts(ctx context.Context, key access.Record, ho
 	}
 	out.Meta = meta
 	return out, nil
+}
+
+// mapTownFamilies are the families the map's town layer may name: the BKG
+// gazetteer, whose Gemeinden it draws.
+func mapTownFamilies(reg []access.Terms) []string {
+	var out []string
+	for _, t := range reg {
+		if t.Family == places.KreisFamily {
+			out = append(out, t.Family)
+		}
+	}
+	return out
+}
+
+// MapTownsAnswer is the map's town layer.
+type MapTownsAnswer struct {
+	Towns []places.MapTown
+	Meta  Answer[struct{}]
+}
+
+// MapTowns answers the map's town layer for key as q asks it, as the
+// platform's maps draw their context: the open Gemeinden of the BKG
+// gazetteer, largest first. A key that may not read the gazetteer is
+// refused (access.ErrNonePermitted).
+func (s *Service) MapTowns(ctx context.Context, key access.Record, q places.MapTownsQuery) (MapTownsAnswer, error) {
+	v, meta, err := listedFrom(ctx, s, key, mapTownFamilies, "", true, func(permitted []string) ([]places.MapTown, []string, error) {
+		t, err := s.repos.MapLayers.MapTowns(ctx, permitted, q)
+		if err != nil || len(t) == 0 {
+			return []places.MapTown{}, nil, err
+		}
+		return t, []string{places.KreisFamily}, nil
+	})
+	if err != nil {
+		return MapTownsAnswer{}, err
+	}
+	return MapTownsAnswer{Towns: v, Meta: meta}, nil
 }

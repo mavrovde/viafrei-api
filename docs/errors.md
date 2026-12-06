@@ -116,6 +116,18 @@ Status `429` · Overloaded · retryable.
 The service is shedding load by priority tier. Some instances answer `503`
 instead. Wait `Retry-After` seconds.
 
+### cursor-stale
+Status `409` · Cursor stale · not retryable.
+A motorway card list's cursor was minted on data that has changed since, so
+the pages before and after it would not join. Ask the first page again.
+
+Known limit: a card's rows and the versions its cursor carries are read in
+two snapshots a few milliseconds apart (the list, then its families'
+provenance). A refresh that commits between them gives page 1 the new tag
+over the old rows, so the next page is not refused. The charging card cannot
+share one snapshot today: its register, corridor, liveness and last-message
+reads are separate transactions.
+
 ### internal
 Status `500` · Internal error · retryable.
 An unexpected fault. Quote the request id.

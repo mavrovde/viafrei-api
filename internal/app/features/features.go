@@ -11,6 +11,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
@@ -46,6 +47,11 @@ type Charging interface {
 	// ChargingSiteOfSlug is the id of the site a charging page slug names,
 	// the record its place's page stands for; "" when it names none.
 	ChargingSiteOfSlug(ctx context.Context, slug string) (string, error)
+	// ChargingSiteContext reads what a charging site's page names beside
+	// it at at: its town candidates, of the gazetteer families towns, and
+	// its nearest named motorway junction, of the families exits; nil for
+	// none.
+	ChargingSiteContext(ctx context.Context, at geo.Point, towns, exits []string) ([]energy.TownCandidate, *energy.SiteExit, error)
 }
 
 // Parking is the port to the parking store.
@@ -172,6 +178,9 @@ type Settings struct {
 	Language string
 	// PartDeadline bounds each part of a composed answer.
 	PartDeadline time.Duration
+	// AlongPartDeadline bounds each part of what lies along a motorway;
+	// the parts run side by side.
+	AlongPartDeadline time.Duration
 	// EndedRetention is how long an ended road situation still answers.
 	EndedRetention time.Duration
 	// MotorwaySummaryFresh is how old the motorway summary may be and still

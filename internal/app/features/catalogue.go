@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
@@ -49,8 +51,36 @@ func (s *Service) Motorways(ctx context.Context, key access.Record, q roads.Cata
 		// families consulted are named, and none of their conditions is
 		// carried (the platform's rule for an answer that states no row).
 		q.SummaryFresh = s.set.MotorwaySummaryFresh
-		ms, c, at, err := s.repos.Catalogue.Motorways(ctx, q, permitted, s.now())
+		read := q
+		if q.Near != nil {
+			if err := s.nearPlace(ctx, q.Near); err != nil {
+				return nil, nil, err
+			}
+			read.Limit = roads.CatalogueDefaultLimit
+			read.Near = nil
+		}
+		ms, c, at, err := s.repos.Catalogue.Motorways(ctx, read, permitted, s.now())
 		counted, readAt = c, at
+		if err == nil && q.Near != nil {
+			// Around a position (the platform's index around a remembered
+			// place): the motorways whose overview line lies within the
+			// radius, nearest first.
+			var lines []roads.MapLine
+			if lines, err = s.repos.MapLayers.MotorwayLines(ctx); err != nil {
+				return nil, nil, err
+			}
+			kept := make(map[string]struct{}, len(ms))
+			for _, m := range ms {
+				kept[m.Road] = struct{}{}
+			}
+			var eligible []roads.MapLine
+			for _, line := range lines {
+				if _, ok := kept[line.Road]; ok {
+					eligible = append(eligible, line)
+				}
+			}
+			ms = roads.AroundOf(ms, roads.MotorwaysNear(eligible, q.Near.At, q.Near.RadiusKm), q.Limit)
+		}
 		return ms, motorwayFamilies(ms, c, permitted), err
 	})
 	if err != nil {
@@ -132,4 +162,27 @@ func oldestRead(at time.Time, reads ...time.Time) time.Time {
 		}
 	}
 	return at
+}
+
+// nearPlace settles the place the motorways are listed around, as the
+// platform's index around a remembered place reads it: a chosen Gemeinde
+// at its centroid, or a position on the cell grid judged a German place.
+// Neither is a German place: places.ErrOutsideGermany, the index staying
+// the country's.
+func (s *Service) nearPlace(ctx context.Context, near *roads.NearQuery) error {
+	if near.AGS != "" {
+		p, err := s.repos.MapLayers.GemeindeCentroid(ctx, near.AGS)
+		if err == nil && p == nil {
+			err = places.ErrOutsideGermany
+		}
+		if err == nil {
+			near.At = roads.LatLon{Lat: p.Lat, Lon: p.Lon}
+		}
+		return err
+	}
+	f, err := s.repos.MapLayers.PositionFacts(ctx, geo.Point{Lat: near.At.Lat, Lon: near.At.Lon})
+	if err == nil && !f.InGermany() {
+		err = places.ErrOutsideGermany
+	}
+	return err
 }

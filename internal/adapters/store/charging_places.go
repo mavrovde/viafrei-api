@@ -103,6 +103,8 @@ type placePoint struct {
 	SourceTs         *time.Time `json:"feedTs"`
 	LastUpdated      *time.Time `json:"lastUpdated"`
 	ExchangeProtocol *string    `json:"exchangeProtocol"`
+	Terms            []string   `json:"terms"`
+	TermsSaid        []string   `json:"termsSaid"`
 }
 
 // ChargingPlaceRecords reads the records of the platform's site read

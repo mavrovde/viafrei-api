@@ -268,7 +268,7 @@ func registerMotorwayRoadWeather(api huma.API, s *server, op huma.Operation) {
 		for i, st := range a.Stations {
 			hs := make([]MotorwayRoadHour, len(st.Hours))
 			for j, h := range st.Hours {
-				hs[j] = MotorwayRoadHour{RoadForecastHour: RoadForecastHour{ValidAt: h.ValidAt, ValidAtLocal: local(h.ValidAt), RunAt: h.RunAt,
+				hs[j] = MotorwayRoadHour{RoadForecastHour: RoadForecastHour{ValidAt: h.ValidAt.UTC(), ValidAtLocal: local(h.ValidAt), RunAt: h.RunAt.UTC(),
 					RoadCondition: h.Class, SurfaceTempC: h.SurfaceTempC}, AirTempC: h.AirTempC, RainMm: h.RainMm, SnowMm: h.SnowMm}
 			}
 			out[i] = MotorwayRoadStation{ID: st.ID, Name: st.Name, SegmentType: st.Segment, PositionSource: st.PositionSource,
@@ -279,7 +279,7 @@ func registerMotorwayRoadWeather(api huma.API, s *server, op huma.Operation) {
 			}
 		}
 		return &MotorwayRoadWeatherOutput{CacheControl: noStore, Body: MotorwayRoadWeatherEnvelope{
-			Data: MotorwayRoadWeatherData{Road: a.Road, RunAt: a.RunAt, Stale: a.Stale, Available: a.Available, Stations: out},
+			Data: MotorwayRoadWeatherData{Road: a.Road, RunAt: utc(a.RunAt), Stale: a.Stale, Available: a.Available, Stations: out},
 			Meta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Links: s.selfLink(ctx)}}, nil
 	})
 }
@@ -303,7 +303,7 @@ type MotorwayCrossing struct {
 // MotorwayCrossingsEnvelope is the enveloped answer of listMotorwayCrossings.
 type MotorwayCrossingsEnvelope struct {
 	Data  []MotorwayCrossing `json:"data" doc:"In road order."`
-	Meta  DataMeta           `json:"meta"`
+	Meta  CardMeta           `json:"meta"`
 	Links Links              `json:"links"`
 }
 
@@ -317,7 +317,8 @@ func registerMotorwayCrossings(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "Where a motorway meets other motorways"
 	op.Description = "The interchanges and triangles of one motorway, as the platform's motorway page lists them on its crossings card: in road order with each one's kilometre, each with the motorways that meet it there (an interchange or triangle point of another motorway of the same name within 3 km, or any within 200 m), each at its own point of the interchange with its lamp there now. The card is read from the location code list (BASt): a key that may not read it is refused (source-not-permitted). Credited are the list when an interchange is listed and, when a lamp is judged, the roads and weather families the lamps read. Needs the scope roads."
 	featureResponses(api, &op, motorwayNotFoundDoc)
-	huma.Register(api, op, func(ctx context.Context, in *MotorwayRoadInput) (*MotorwayCrossingsOutput, error) {
+	cardResponses(api, &op)
+	huma.Register(api, op, func(ctx context.Context, in *MotorwayCardInput) (*MotorwayCrossingsOutput, error) {
 		if err := s.featuresOff(ctx); err != nil {
 			return nil, err
 		}
@@ -325,8 +326,12 @@ func registerMotorwayCrossings(api huma.API, s *server, op huma.Operation) {
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}
-		out := make([]MotorwayCrossing, len(a.Crossings))
-		for i, c := range a.Crossings {
+		from, to, page, err := pageCard(ctx, len(a.Crossings), a.Meta.Families, in.CardPageQuery)
+		if err != nil {
+			return nil, err
+		}
+		out := make([]MotorwayCrossing, to-from)
+		for i, c := range a.Crossings[from:to] {
 			out[i] = MotorwayCrossing{Junction: motorwayJunction(c.Junction), Km: c.Km, Roads: make([]MotorwayCrossingRoad, len(c.Roads))}
 			for k, o := range c.Roads {
 				out[i].Roads[k] = MotorwayCrossingRoad{Road: o.Road, Junction: motorwayJunction(o.At)}
@@ -337,6 +342,6 @@ func registerMotorwayCrossings(api huma.API, s *server, op huma.Operation) {
 			}
 		}
 		return &MotorwayCrossingsOutput{CacheControl: noStore, Body: MotorwayCrossingsEnvelope{Data: out,
-			Meta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Links: s.selfLink(ctx)}}, nil
+			Meta: CardMeta{DataMeta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Page: page}, Links: s.selfLink(ctx)}}, nil
 	})
 }

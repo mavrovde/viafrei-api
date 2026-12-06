@@ -14,7 +14,7 @@ Five profiles are merged. A block counts as covered when any of them ran it.
 | `coverage-unit.out` | `go test -coverpkg=./...` (Unit and handler tests job) | everything a unit or handler test can reach |
 | `coverage-integration.out` | `go test -tags integration -coverpkg=./...` against a throwaway PostGIS container (testcontainers) | the store, the generated queries and the container harness |
 | `coverage-perf.out` | `go test -p 1 -tags integration -coverpkg=./... ./internal/perf`, alone, as its budgets time the queries | the query budgets |
-| `coverage-parity.out` | `go test -tags integration -coverpkg=./... ./internal/adapters/store -args -parity -parity.shard=k/4 -parity.ran=FILE` in four shards side by side (the Store parity shard jobs), judged together by `internal/testkit/paritygather` and merged by the Store parity job (`scripts/parity-shards.sh` locally) | the store's comparison of each named statement with the frozen view statement it replaced. It is a verification set of its own, like the benchmark: its replays would spend a test's 2 s bound (TST-012), and it lives until the views are dropped |
+| `coverage-parity.out` | `go test -tags integration -coverpkg=./... ./internal/adapters/store -args -parity -parity.shard=k/6 -parity.ran=FILE` in six shards side by side (the Store parity shard jobs), judged together by `internal/testkit/paritygather` and merged by the Store parity job (`scripts/parity-shards.sh` locally) | the store's comparison of each named statement with the frozen view statement it replaced. It is a verification set of its own, like the benchmark: its replays would spend a test's 2 s bound (TST-012), and it lives until the views are dropped |
 | `coverage-boot.out` | `scripts/boot-coverage.sh`: every main package built with `-cover` and run once | `func main()` itself |
 
 `internal/testkit/covergate` merges them, prints the table per package (also in
@@ -77,7 +77,7 @@ each survivor of the first run was either killed by a new test or removed
 by restructuring (a `switch`'s case expressions are reported as not covered,
 so the rules use `if` chains).
 
-The full run is cut into twenty parallel jobs of about the same cost.
+The full run is cut into twenty-two parallel jobs of about the same cost.
 `mutgate` cuts the scope into units, one Gremlins run each: a package under a
 scope root, or, for a package too costly for one run, a group of its files,
 and for a file too costly alone, a group of its mutators. A unit's run
@@ -99,7 +99,7 @@ or a shard that selects no unit is exit 2. The gather is exit 2 when a unit
 has no report or has two, and the gate is exit 2 on a report that holds a
 mutant of another unit; it is red unless every shard ended green.
 `internal/testkit/mutgate/shard_test.go` proves the units of the real scope
-disjoint and complete, the twenty shards none empty and each within the
+disjoint and complete, the twenty-two shards none empty and each within the
 budget of 9 minutes of work. One mutator of one file is a unit nothing cuts
 further, so one above the budget is red with "its tests must get cheaper":
 a mutant that never ends costs Gremlins' timeout (30 times the coverage
@@ -110,7 +110,7 @@ matrix and the fan-in.
 
 Run it locally with `scripts/mutation.sh pr origin/main` or
 `scripts/mutation.sh full`; or run the shards side by side with
-`scripts/mutation.sh shard K/20 DIR/shard-K` and gather them with
+`scripts/mutation.sh shard K/22 DIR/shard-K` and gather them with
 `scripts/mutation.sh gather DIR`. The script runs Gremlins as
 `go run github.com/go-gremlins/gremlins/cmd/gremlins@v0.6.0`, as CI runs its
 other tools: the version is verified against the checksum database and never

@@ -1,0 +1,248 @@
+{
+  "title": "The lorry networks along a motorway: the two ODbL lorry networks, NRW.Mobidrom's SEVAS and ivm's Lkw-Vorrangnetz, each a block of its own counted apart, their restrictions and priority sections within 100 m of the line placed at the junctions, with the share-alike offer",
+  "request": "/v1/motorways/A101/along?needs=lorry_network\u0026lang=en",
+  "attribution": "The lorry networks are for information only: the signs on site bind, and the data is not for route guidance. Both networks are ODbL databases: the answer states the share-alike offer once for every network with a block (lorryNetwork.odblOffer), and meta.attribution carries the offer's page. Every answer lists each source family that contributed in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+  "key": {
+    "useClass": "consumer",
+    "scopes": [
+      "roads"
+    ],
+    "sources": [
+      "lorry_sevas_nrw",
+      "lorry_ivm_vorrangnetz",
+      "bast_lcl"
+    ]
+  },
+  "status": 200,
+  "response": {
+    "data": {
+      "road": "A101",
+      "messages": null,
+      "bridges": null,
+      "borders": null,
+      "detours": null,
+      "lorryNetwork": {
+        "outcome": "ok",
+        "blocks": [
+          {
+            "network": "sevas",
+            "publisher": "NRW.Mobidrom (SEVAS)",
+            "kinds": [
+              {
+                "kind": "height",
+                "count": 1
+              }
+            ],
+            "restrictions": 1,
+            "prioritySegments": 1,
+            "priorityRoutes": 1,
+            "creditedFamilies": [
+              "lorry_sevas_nrw"
+            ],
+            "odblDatabases": [
+              "SEVAS (NRW.Mobidrom)"
+            ],
+            "items": [
+              {
+                "sourceFamily": "lorry_sevas_nrw",
+                "id": "1",
+                "kind": "height",
+                "sign": "265",
+                "value": 3.8,
+                "unit": "m",
+                "additionalSigns": [
+                  "Anlieger frei"
+                ],
+                "times": "6-22 h",
+                "days": "Mo-Fr",
+                "street": "Brückenweg",
+                "municipality": "Sausneskamp",
+                "location": {
+                  "lat": 50.841225,
+                  "lon": 12.273215
+                },
+                "junctionFrom": {
+                  "id": "58:1:1001",
+                  "number": "1",
+                  "name": "Sausneskamp",
+                  "kind": "junction",
+                  "state": null,
+                  "lat": 50.840925,
+                  "lon": 12.273215
+                },
+                "junctionTo": {
+                  "id": "58:1:1001",
+                  "number": "1",
+                  "name": "Sausneskamp",
+                  "kind": "junction",
+                  "state": null,
+                  "lat": 50.840925,
+                  "lon": 12.273215
+                }
+              }
+            ],
+            "stretches": [
+              {
+                "text": "a route the publisher recommends for lorries – not an obligation and not a permission; the signs on site apply",
+                "sections": 1,
+                "location": {
+                  "lat": 50.840925,
+                  "lon": 12.273215
+                },
+                "junctionFrom": {
+                  "id": "58:1:1001",
+                  "number": "1",
+                  "name": "Sausneskamp",
+                  "kind": "junction",
+                  "state": null,
+                  "lat": 50.840925,
+                  "lon": 12.273215
+                },
+                "junctionTo": {
+                  "id": "58:1:1001",
+                  "number": "1",
+                  "name": "Sausneskamp",
+                  "kind": "junction",
+                  "state": null,
+                  "lat": 50.840925,
+                  "lon": 12.273215
+                }
+              }
+            ],
+            "itemsLeftOut": 0,
+            "sectionsLeftOut": 0,
+            "unplaced": 0
+          },
+          {
+            "network": "ivm",
+            "publisher": "ivm Frankfurt RheinMain",
+            "kinds": [],
+            "restrictions": 0,
+            "prioritySegments": 1,
+            "priorityRoutes": 1,
+            "creditedFamilies": [
+              "lorry_ivm_vorrangnetz"
+            ],
+            "odblDatabases": [
+              "Lkw-Vorrangnetz Frankfurt RheinMain (ivm)"
+            ],
+            "items": [],
+            "stretches": [
+              {
+                "text": "a route the publisher recommends for lorries – not an obligation and not a permission; the signs on site apply",
+                "sections": 1,
+                "location": {
+                  "lat": 50.840925,
+                  "lon": 12.273215
+                },
+                "junctionFrom": {
+                  "id": "58:1:1001",
+                  "number": "1",
+                  "name": "Sausneskamp",
+                  "kind": "junction",
+                  "state": null,
+                  "lat": 50.840925,
+                  "lon": 12.273215
+                },
+                "junctionTo": {
+                  "id": "58:1:1001",
+                  "number": "1",
+                  "name": "Sausneskamp",
+                  "kind": "junction",
+                  "state": null,
+                  "lat": 50.840925,
+                  "lon": 12.273215
+                }
+              }
+            ],
+            "itemsLeftOut": 0,
+            "sectionsLeftOut": 0,
+            "unplaced": 0
+          }
+        ],
+        "note": "For information only: only the signs on site are binding; the data is not meant for route guidance.",
+        "odblOffer": "The entries from “SEVAS (NRW.Mobidrom)” and “Lkw-Vorrangnetz Frankfurt RheinMain (ivm)” on this card come from our databases derived from them (each ODbL 1.0; the geometry comes from OpenStreetMap). We send a complete machine-readable copy (CSV) of each of these databases under the ODbL 1.0 free of charge on request – contact details in the Impressum."
+      },
+      "webcams": null
+    },
+    "meta": {
+      "requestId": "example-request-0001",
+      "generatedAt": "2026-03-30T00:00:00Z",
+      "language": "en",
+      "asOf": null,
+      "freshness": [
+        {
+          "family": "bast_lcl",
+          "dataAsOf": null,
+          "ageS": null,
+          "staleAfterS": 9007199254740991,
+          "stale": false,
+          "lastCheckedAt": null
+        },
+        {
+          "family": "lorry_ivm_vorrangnetz",
+          "dataAsOf": null,
+          "ageS": null,
+          "staleAfterS": 9007199254740991,
+          "stale": false,
+          "lastCheckedAt": null
+        },
+        {
+          "family": "lorry_sevas_nrw",
+          "dataAsOf": null,
+          "ageS": null,
+          "staleAfterS": 9007199254740991,
+          "stale": false,
+          "lastCheckedAt": null
+        }
+      ],
+      "attribution": [
+        {
+          "family": "bast_lcl",
+          "domain": "roads",
+          "publisher": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+          "text": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+          "licence": "CC BY 4.0",
+          "licenceUrl": "https://licences.example/cc-by-4-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+          "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+        },
+        {
+          "family": "lorry_ivm_vorrangnetz",
+          "domain": "roads",
+          "publisher": "Lkw-Vorrangnetz Frankfurt RheinMain: ivm Region Frankfurt RheinMain, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), Lkw-Lotse Region Frankfurt RheinMain – Lkw-Vorrangnetz (Mobilithek-Datensatz https://mobilithek.info/offers/551813029077901312), Februar 2021: Darstellung für ViaFrei angepasst; Geometrie: © OpenStreetMap-Mitwirkende, Open Database License 1.0 (opendatacommons.org/licenses/odbl/1-0/)",
+          "text": "Lkw-Vorrangnetz Frankfurt RheinMain: ivm Region Frankfurt RheinMain, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), Lkw-Lotse Region Frankfurt RheinMain – Lkw-Vorrangnetz (Mobilithek-Datensatz https://mobilithek.info/offers/551813029077901312), Februar 2021: Darstellung für ViaFrei angepasst; Geometrie: © OpenStreetMap-Mitwirkende, Open Database License 1.0 (opendatacommons.org/licenses/odbl/1-0/)",
+          "licence": "ODbL 1.0",
+          "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+          "shareAlike": true,
+          "shareAlikeOffer": "https://viafrei.de/impressum",
+          "termsUrl": "https://mobilithek.info/offers/551813029077901312",
+          "sourceUrl": "https://mobilithek.info/offers/551813029077901312"
+        },
+        {
+          "family": "lorry_sevas_nrw",
+          "domain": "roads",
+          "publisher": "Lkw-Navigationsdaten NRW: NRW.Mobidrom GmbH (SEVAS), Datenlizenz Deutschland – Zero – Version 2.0; Geometrie: © OpenStreetMap-Mitwirkende, Open Database License 1.0 (opendatacommons.org/licenses/odbl/1-0/)",
+          "text": "Lkw-Navigationsdaten NRW: NRW.Mobidrom GmbH (SEVAS), Datenlizenz Deutschland – Zero – Version 2.0; Geometrie: © OpenStreetMap-Mitwirkende, Open Database License 1.0 (opendatacommons.org/licenses/odbl/1-0/)",
+          "licence": "ODbL 1.0",
+          "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+          "shareAlike": true,
+          "shareAlikeOffer": "https://viafrei.de/impressum",
+          "termsUrl": "https://sevas.nrw.de/osm/sevas?SERVICE=WMS\u0026VERSION=1.3.0\u0026REQUEST=GetCapabilities",
+          "sourceUrl": "https://sevas.nrw.de/osm/sevas?SERVICE=WMS\u0026VERSION=1.3.0\u0026REQUEST=GetCapabilities"
+        }
+      ],
+      "notes": {
+        "condition": [],
+        "purpose": []
+      },
+      "notesByFamily": {},
+      "warnings": []
+    },
+    "links": {
+      "self": "https://api.viafrei.de/v1/motorways/A101/along"
+    }
+  }
+}

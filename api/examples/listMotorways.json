@@ -18,7 +18,7 @@
       {
         "road": "A10",
         "name": "A10",
-        "kilometres": null,
+        "kilometres": 6.2,
         "states": [
           "11"
         ],
@@ -31,7 +31,8 @@
           "from": "Dreieck Havelland",
           "to": "Berlin-Spandau"
         },
-        "worstDelayS": null
+        "worstDelayS": null,
+        "meets": []
       },
       {
         "road": "A100",
@@ -53,7 +54,8 @@
           "from": "Seirkieckwerder",
           "to": "Diembrämwerder"
         },
-        "worstDelayS": null
+        "worstDelayS": null,
+        "meets": []
       },
       {
         "road": "A101",
@@ -74,7 +76,10 @@
           "from": "Sausneskamp",
           "to": "Beßdeitbrück"
         },
-        "worstDelayS": null
+        "worstDelayS": null,
+        "meets": [
+          "A102"
+        ]
       }
     ],
     "meta": {

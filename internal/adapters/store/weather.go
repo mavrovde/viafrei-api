@@ -332,9 +332,11 @@ func (s *Store) Zones(ctx context.Context, q rules.ZoneQuery, families []string,
 }
 
 // zoneEntries are the entries of the curated zone list that speak for any of
-// the Gemeinde keys $1.
+// the Gemeinde keys $1, with their own words in German and English: the
+// zone, the excluded sentence and the open doubt.
 var zoneEntries = named("api_zone_entries", `
-select e.entry_key, e.name, e.place_codes, e.plaque, e.covered, e.lifted_on
+select e.entry_key, e.name, e.place_codes, e.plaque, e.covered, e.lifted_on, e.reviewed_on, e.source_name, e.source_url,
+       e.zone_de, e.zone_en, e.excluded_de, e.excluded_en, e.to_verify_de, e.to_verify_en
 from lez_list_entries e
 where e.place_codes && (select $1::text[])
 order by e.entry_key`, "text[]")
@@ -342,7 +344,8 @@ order by e.entry_key`, "text[]")
 // zoneEntryNamed is the entry of the curated zone list whose key or an alias
 // is $1.
 var zoneEntryNamed = named("api_zone_entry_named", `
-select e.entry_key, e.name, e.place_codes, e.plaque, e.covered, e.lifted_on
+select e.entry_key, e.name, e.place_codes, e.plaque, e.covered, e.lifted_on, e.reviewed_on, e.source_name, e.source_url,
+       e.zone_de, e.zone_en, e.excluded_de, e.excluded_en, e.to_verify_de, e.to_verify_en
 from lez_list_entries e
 where (e.entry_key = (select $1::text) or (select $1::text) = any(e.aliases))
 order by e.entry_key limit 1`, "text")
@@ -354,7 +357,8 @@ func (s *Store) ZoneEntries(ctx context.Context, codes []string) ([]rules.ListEn
 		res, _ := run(ctx, tx, zoneEntries, codes)
 		return pgx.CollectRows(res, func(r pgx.CollectableRow) (rules.ListEntry, error) {
 			var e rules.ListEntry
-			err := r.Scan(&e.Key, &e.Name, &e.PlaceCodes, &e.Plaque, &e.Covered, &e.LiftedOn)
+			err := r.Scan(&e.Key, &e.Name, &e.PlaceCodes, &e.Plaque, &e.Covered, &e.LiftedOn, &e.ReviewedOn, &e.SourceName, &e.SourceURL,
+				&e.Zone.De, &e.Zone.En, &e.Excluded.De, &e.Excluded.En, &e.ToVerify.De, &e.ToVerify.En)
 			return e, err
 		})
 	})
@@ -368,7 +372,8 @@ func (s *Store) ZoneEntryNamed(ctx context.Context, name string) (*rules.ListEnt
 		res, _ := run(ctx, tx, zoneEntryNamed, name)
 		es, err := pgx.CollectRows(res, func(r pgx.CollectableRow) (rules.ListEntry, error) {
 			var e rules.ListEntry
-			err := r.Scan(&e.Key, &e.Name, &e.PlaceCodes, &e.Plaque, &e.Covered, &e.LiftedOn)
+			err := r.Scan(&e.Key, &e.Name, &e.PlaceCodes, &e.Plaque, &e.Covered, &e.LiftedOn, &e.ReviewedOn, &e.SourceName, &e.SourceURL,
+				&e.Zone.De, &e.Zone.En, &e.Excluded.De, &e.Excluded.En, &e.ToVerify.De, &e.ToVerify.En)
 			return e, err
 		})
 		return first(es), err

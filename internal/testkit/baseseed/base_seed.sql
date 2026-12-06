@@ -987,12 +987,32 @@ BEGIN
 END $$;
 
 -- One entry of the curated zone list: the migration's entries stay; a seeded
--- entry is added beside them.
+-- entry is added beside them. The zone texts (0372: NOT NULL) follow the
+-- curated list's own forms: a lifted zone says when it was lifted, a zone
+-- whose data is under a closed licence says it exists and, in excluded_*,
+-- why it is not published (only there: the table refuses the sentence on a
+-- covered entry), an entry with no plaque says there is no zone (the
+-- list's no-zone sentence, its first clause), any other zone points to the
+-- signs; no doubt is seeded.
 CREATE OR REPLACE FUNCTION vf_test.seed_low_emission_zone_entry() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  uncovered boolean := NOT coalesce(NEW.covered, true);
+  lifted text := to_char(NEW.lifted_on, 'DD.MM.YYYY');
 BEGIN
-  INSERT INTO public.lez_list_entries (entry_key, name, aliases, place_codes, plaque, covered, lifted_on, reviewed_on, source_url, source_name)
-  VALUES (NEW.entry_key, NEW.name, coalesce(NEW.aliases, '{}'), NEW.place_codes, NEW.plaque, coalesce(NEW.covered, true), NEW.lifted_on,
-          coalesce(NEW.reviewed_on, current_date), coalesce(NEW.source_url, 'https://example.org/zones'), coalesce(NEW.source_name, 'Test'));
+  INSERT INTO public.lez_list_entries (entry_key, name, aliases, place_codes, plaque, covered, lifted_on, reviewed_on, source_url, source_name,
+                                       zone_de, zone_en, excluded_de, excluded_en)
+  VALUES (NEW.entry_key, NEW.name, coalesce(NEW.aliases, '{}'), NEW.place_codes, NEW.plaque, NOT uncovered, NEW.lifted_on,
+          coalesce(NEW.reviewed_on, current_date), coalesce(NEW.source_url, 'https://example.org/zones'), coalesce(NEW.source_name, 'Test'),
+          CASE WHEN lifted IS NOT NULL THEN 'Die Umweltzone wurde am ' || lifted || ' aufgehoben (Umweltbundesamt); eine Plakette ist dort nicht mehr nötig — maßgeblich bleibt die Beschilderung vor Ort.'
+               WHEN uncovered THEN NEW.name || ' hat eine Umweltzone — welche Straßen dazugehören, steht hier aber nicht.'
+               WHEN NEW.plaque IS NULL THEN NEW.name || ' hat keine Umweltzone und verlangt keine Plakette.'
+               ELSE 'Umweltzone laut Umweltbundesamt; welche Straßen dazugehören, zeigt die Beschilderung (Zeichen 270.1).' END,
+          CASE WHEN lifted IS NOT NULL THEN 'The low-emission zone was lifted on ' || lifted || ' (Umweltbundesamt); no plaque is needed there any more — the signs on the spot still decide.'
+               WHEN uncovered THEN NEW.name || ' does have a low-emission zone — but which streets belong to it is not stated here.'
+               WHEN NEW.plaque IS NULL THEN NEW.name || ' has no low-emission zone and requires no plaque.'
+               ELSE 'Low-emission zone per the Umweltbundesamt; which streets belong to it is shown by the signs (sign 270.1).' END,
+          CASE WHEN uncovered THEN 'Die Zonendaten für ' || NEW.name || ' stehen unter einer geschlossenen Lizenz, die uns die Weitergabe verbietet. Das heißt ausdrücklich nicht, dass es keine Zone gibt.' END,
+          CASE WHEN uncovered THEN 'The zone data for ' || NEW.name || ' is under a closed licence that forbids us to pass it on. This expressly does not mean there is no zone.' END);
   PERFORM vf_test.seed_check(TG_TABLE_NAME, to_jsonb(NEW));
   RETURN NEW;
 END $$;

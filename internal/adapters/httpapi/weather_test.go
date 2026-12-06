@@ -229,10 +229,20 @@ func TestDrivingRulesZones(t *testing.T) {
 	if v["distanceM"] != 420.0 || v["zone"] != "lez_alpha/z1" || data["zoneCity"] != nil || f.gotZones == nil || f.gotZones.City != "" {
 		t.Errorf("outside: %v, asked %+v", data, f.gotZones)
 	}
-	f.zones.Verdict.Kind = "inside"
+	if v["zoneName"] != "Umweltzone" || v["releasedAreaName"] != nil || v["exemptRoadName"] != nil {
+		t.Errorf("outside names: %v", v)
+	}
+	tr := rules.Zone{Key: "lez_alpha/t1", Role: "transfer", Name: "Gewerbegebiet Nord", Inside: true, Family: "lez_alpha"}
+	ex := rules.Zone{Key: "lez_alpha/e1", Role: "exempt_road", Name: "B 14", Family: "lez_alpha"}
+	f.zones.Verdict = &rules.Verdict{Kind: "inside", Zone: &z, Transfer: &tr, ExemptRoad: &ex}
 	data, _ = decode(t, do(t, h, http.MethodGet, "/v1/driving-rules?topic=lez&at=52.52,13.405", bearer))["data"].(map[string]any)
-	if v, _ = data["zoneVerdict"].(map[string]any); v["distanceM"] != nil {
-		t.Errorf("inside states no distance: %v", v)
+	if v, _ = data["zoneVerdict"].(map[string]any); v["distanceM"] != nil || v["releasedAreaName"] != "Gewerbegebiet Nord" || v["exemptRoadName"] != "B 14" {
+		t.Errorf("inside states no distance, and its extra names: %v", v)
+	}
+	f.zones.Verdict = &rules.Verdict{Kind: "transfer", Transfer: &tr}
+	data, _ = decode(t, do(t, h, http.MethodGet, "/v1/driving-rules?topic=lez&at=52.52,13.405", bearer))["data"].(map[string]any)
+	if v, _ = data["zoneVerdict"].(map[string]any); v["zoneName"] != nil || v["releasedAreaName"] != "Gewerbegebiet Nord" {
+		t.Errorf("transfer: %v", v)
 	}
 	green := "green"
 	f.zones = features.ZonesAnswer{City: &rules.ZoneCity{Name: "Matfienland", Caveat: "no zone held"}}
@@ -245,13 +255,28 @@ func TestDrivingRulesZones(t *testing.T) {
 		len(cond) != 1 || cond[0] != "no zone held" {
 		t.Errorf("a city with no entry: %v %v", data, notes)
 	}
-	f.zones = features.ZonesAnswer{City: &rules.ZoneCity{Name: "Berlin", Plakette: &green, Covered: true}}
+	if c["reviewedOn"] != nil || c["source"] != nil || c["liftedOn"] != nil || c["excluded"] != false {
+		t.Errorf("no entry states no source: %v", c)
+	}
+	reviewed, lifted, uba, url := time.Date(2026, 10, 22, 0, 0, 0, 0, time.UTC), time.Date(2024, 2, 22, 0, 0, 0, 0, time.UTC), "UBA", "https://uba.example"
+	f.zones = features.ZonesAnswer{City: &rules.ZoneCity{Name: "Berlin", Plakette: &green, Covered: true, ReviewedOn: &reviewed, SourceName: &uba, SourceURL: &url}}
 	body = decode(t, do(t, h, http.MethodGet, "/v1/driving-rules?topic=lez&city=Berlin", bearer))
 	c, _ = body["data"].(map[string]any)["zoneCity"].(map[string]any)
 	notes, _ = meta(t, body)["notes"].(map[string]any)
-	if cond, _ = notes["condition"].([]any); c["covered"] != true || c["plakette"] != "green" || len(cond) != 0 {
+	if cond, _ = notes["condition"].([]any); c["covered"] != true || c["plakette"] != "green" || len(cond) != 0 ||
+		c["reviewedOn"] != "2026-10-22" || c["source"] != "UBA" || c["sourceUrl"] != url {
 		t.Errorf("an entry: %v %v", c, notes)
 	}
+	zone, closed, doubt, note := "Aufgehoben.", "Geschlossene Lizenz.", "die Grenze", "nicht bestätigt: die Grenze — bitte an der Quelle nachlesen"
+	f.zones = features.ZonesAnswer{City: &rules.ZoneCity{Name: "Hannover", Covered: true, LiftedOn: &lifted, ReviewedOn: &reviewed, SourceName: &uba, SourceURL: &url,
+		Zone: &zone, ExcludedText: &closed, ToVerify: &doubt, ToVerifyNote: &note}}
+	body = decode(t, do(t, h, http.MethodGet, "/v1/driving-rules?topic=lez&ags=03241001", bearer))
+	c, _ = body["data"].(map[string]any)["zoneCity"].(map[string]any)
+	if c["liftedOn"] != "2024-02-22" || f.gotZones.AGS != "03241001" || f.gotZones.City != "" ||
+		c["zone"] != zone || c["excludedText"] != closed || c["unconfirmed"] != doubt || c["unconfirmedNote"] != note {
+		t.Errorf("by ags: %v %+v", c, f.gotZones)
+	}
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/driving-rules?topic=lez&ags=0324", bearer), 400, "invalid-parameter")
 }
 
 func TestWeatherAndRulesRefusals(t *testing.T) {
@@ -271,7 +296,7 @@ func (f *fakeFeatures) LorryRules(context.Context, access.Record, roads.LorryQue
 }
 
 func (f *fakeFeatures) Sources(context.Context, access.Record, string) ([]provenance.Family, features.Answer[struct{}], error) {
-	return nil, features.Answer[struct{}]{}, f.err
+	return f.sources, f.sourcesMeta, f.err
 }
 
 func (f *fakeFeatures) Motorways(_ context.Context, _ access.Record, q roads.CatalogueQuery) (features.MotorwaysAnswer, error) {
@@ -287,6 +312,21 @@ func (f *fakeFeatures) MotorwayRoadWeather(_ context.Context, _ access.Record, r
 func (f *fakeFeatures) MotorwayCrossings(_ context.Context, _ access.Record, road string) (features.CrossingsAnswer, error) {
 	f.gotMotorway = road
 	return f.mwCrossings, f.err
+}
+
+func (f *fakeFeatures) MotorwayAlong(_ context.Context, _ access.Record, road string, q features.AlongQuery) (features.AlongAnswer, error) {
+	f.gotMotorway, f.gotNeeds = road, q
+	return f.mwAlong, f.err
+}
+
+func (f *fakeFeatures) MotorwayPlans(_ context.Context, _ access.Record, road string) (features.PlansAnswer, error) {
+	f.gotMotorway = road
+	return f.mwPlans, f.err
+}
+
+func (f *fakeFeatures) MotorwayPlaces(_ context.Context, _ access.Record, road string) (features.PlacesAlongAnswer, error) {
+	f.gotMotorway = road
+	return f.mwPlaces, f.err
 }
 
 func (f *fakeFeatures) MotorwayWeather(_ context.Context, _ access.Record, road string) (features.MotorwayWeatherAnswer, error) {

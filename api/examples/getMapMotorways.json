@@ -23,6 +23,31 @@
             "coordinates": [
               [
                 [
+                  13.0631,
+                  52.5935
+                ],
+                [
+                  13.0938,
+                  52.5739
+                ],
+                [
+                  13.1365,
+                  52.5622
+                ]
+              ]
+            ]
+          },
+          "properties": {
+            "road": "A10"
+          }
+        },
+        {
+          "type": "Feature",
+          "geometry": {
+            "type": "MultiLineString",
+            "coordinates": [
+              [
+                [
                   12.3,
                   51.3
                 ],

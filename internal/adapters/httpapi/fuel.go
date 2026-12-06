@@ -208,7 +208,7 @@ func registerFuel(api huma.API, s *server, op huma.Operation) {
 			data[i].Prices = shownPrices(site, data[i].OpenState, data[i].Prices)
 		}
 		query := FuelQueryMeta{At: position(q.At), RadiusM: q.RadiusM, Sort: q.Sort, Matched: a.Matched,
-			DroppedClosed: a.DroppedClosed, DroppedUnknown: a.DroppedUnknown, DroppedNotWholeDay: a.DroppedNotWholeDay, OpenAt: a.OpenAt}
+			DroppedClosed: a.DroppedClosed, DroppedUnknown: a.DroppedUnknown, DroppedNotWholeDay: a.DroppedNotWholeDay, OpenAt: utc(a.OpenAt)}
 		fuelCoverage(&query, a.Coverage, data, q.Fuel)
 		return &FuelOutput{CacheControl: privateNoStore, Body: FuelEnvelope{
 			Data: data, OSMWithoutPrice: osmFuelStations(a.OSMWithoutPrice),

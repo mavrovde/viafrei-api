@@ -49,6 +49,13 @@ func (s *Store) RoadStatus(ctx context.Context, q roads.RoadStatusQuery) (roads.
 	})
 }
 
+// scanStrategyRow is one row of the strategies' and plans' statement.
+func scanStrategyRow(r pgx.CollectableRow) (roads.StrategyRow, error) {
+	var v roads.StrategyRow
+	return v, r.Scan(&v.Family, &v.SourceID, &v.PublicationID, &v.Road, &v.EventType, &v.From, &v.To, &v.Name, &v.Section, &v.Via, &v.Words,
+		&v.CauseValues, &v.CommentValues, &v.WindowFrom, &v.WindowTo, &v.NowInForce, &v.OnRoad, &v.Lat, &v.Lon, &v.Facts, &v.Windows)
+}
+
 func scanRoadStatusLive(r pgx.CollectableRow) (roads.RoadStatusLiveRow, error) {
 	var v roads.RoadStatusLiveRow
 	var rank int64
@@ -108,13 +115,47 @@ func readStrategies(ctx context.Context, tx pgx.Tx, q roads.RoadStatusQuery, out
 	}
 	rows, _ = run(ctx, tx, roadStatusStrategy, current, []string{q.Road}, q.Now, q.Now.Add(roads.StrategyPlanDays*24*time.Hour),
 		roads.StrategyPlanMax, roads.StrategyFamilies)
-	out.Strategies, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (roads.StrategyRow, error) {
-		var v roads.StrategyRow
-		var onRoad, windows *int
-		var lat, lon *float64
-		var facts any
-		return v, r.Scan(&v.Family, &v.SourceID, &v.PublicationID, &v.Road, &v.EventType, &v.From, &v.To, &v.Name, &v.Section, &v.Via, &v.Words,
-			&v.CauseValues, &v.CommentValues, &v.WindowFrom, &v.WindowTo, &v.NowInForce, &onRoad, &lat, &lon, &facts, &windows)
-	})
+	out.Strategies, err = pgx.CollectRows(rows, scanStrategyRow)
 	return err
+}
+
+// MotorwayPlans reads the switched strategies and the plans of families on
+// road at now, as the platform's motorway page reads them: the sources'
+// checks, then over the current ones the strategies' and plans' statement
+// (StrategyPlanMax a road, StrategyPlanDays ahead), the plans placed on the
+// road's register when place is set.
+func (s *Store) MotorwayPlans(ctx context.Context, road string, families []string, now time.Time, place bool) (roads.MotorwayPlansRead, error) {
+	var shapes map[string]roadShape
+	if place {
+		var err error
+		if shapes, err = s.roadShapes(ctx); err != nil {
+			return roads.MotorwayPlansRead{}, err
+		}
+	}
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (roads.MotorwayPlansRead, error) {
+		var out roads.MotorwayPlansRead
+		if len(families) == 0 {
+			return out, nil
+		}
+		rows, _ := run(ctx, tx, roadStatusChecks, families)
+		checks, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (roads.SourceCheck, error) {
+			var v roads.SourceCheck
+			return v, r.Scan(&v.Family, &v.CadenceS, &v.CheckedAt, &v.Paused)
+		})
+		if err != nil {
+			return out, err
+		}
+		current, stale := roads.CurrentStrategyFamilies(families, checks, now)
+		out.Stale = stale
+		if len(current) == 0 {
+			return out, nil
+		}
+		rows, _ = run(ctx, tx, roadStatusStrategy, current, []string{road}, now, now.Add(roads.StrategyPlanDays*24*time.Hour),
+			roads.StrategyPlanMax, roads.StrategyFamilies)
+		if out.Rows, err = pgx.CollectRows(rows, scanStrategyRow); err != nil || !place {
+			return out, err
+		}
+		out.Register, err = registerOf(ctx, tx, shapes, s.lands.current(s.nowFn(), s.roads.staleFor), road)
+		return out, err
+	})
 }

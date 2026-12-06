@@ -354,3 +354,10 @@ func TestNearOfKeepsTheNamersJunctions(t *testing.T) {
 		t.Errorf("%+v", p)
 	}
 }
+
+func TestTitlePartsOfIsTheSplitItself(t *testing.T) {
+	road := "A1"
+	if p, q := TitlePartsOf(&road, "A1 | Nord - Süd"), titlePartsOf(&road, "A1 | Nord - Süd"); str(p.Section) != str(q.Section) || str(p.Section) != "Nord - Süd" || p.What != q.What {
+		t.Errorf("%+v %+v", p, q)
+	}
+}

@@ -1,0 +1,240 @@
+{
+  "title": "What the motorway operator recommends and plans on a motorway, each plan placed on its junctions",
+  "request": "/v1/motorways/A101/plans",
+  "attribution": "The strategies are read from the motorway operator's strategy sources and the plans from its planning source, each only while its source was checked within three of its cycles; the BASt location-code list is credited beside a strategy located through it and when a plan is placed on it. Every answer lists each source family that contributed in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+  "key": {
+    "useClass": "consumer",
+    "scopes": [
+      "roads"
+    ],
+    "sources": [
+      "routing_bab",
+      "roadworks_akd",
+      "bast_lcl",
+      "bkg_gvisys"
+    ]
+  },
+  "status": 200,
+  "response": {
+    "data": {
+      "road": "A101",
+      "strategies": [
+        {
+          "road": "A101",
+          "sourceFamily": "routing_bab",
+          "id": "bab#ex-s1",
+          "kind": "detour",
+          "via": "A102",
+          "words": "Umleitung über die A102",
+          "title": null,
+          "titleEnglish": null,
+          "wordsEnglish": null,
+          "from": null,
+          "to": null,
+          "since": "2026-03-29T23:00:00Z",
+          "until": "2026-03-30T02:00:00Z"
+        }
+      ],
+      "plans": [
+        {
+          "id": "mia#ex-a2",
+          "sourceFamily": "roadworks_akd",
+          "now": true,
+          "window": {
+            "from": "2026-03-29T22:00:00Z",
+            "fromLocal": "2026-03-30T00:00:00+02:00",
+            "until": "2026-03-30T03:00:00Z",
+            "untilLocal": "2026-03-30T05:00:00+02:00"
+          },
+          "moreWindows": 0,
+          "where": null,
+          "title": null,
+          "eventType": "MaintenanceWorks",
+          "location": null,
+          "facts": {
+            "locationFrom": null,
+            "locationTo": null,
+            "senses": [],
+            "lanes": {
+              "restricted": null,
+              "total": null,
+              "closed": null
+            },
+            "hardShoulderClosed": false,
+            "speedKmh": null,
+            "management": [],
+            "worksType": null,
+            "ends": []
+          },
+          "impact": [],
+          "what": {
+            "code": null,
+            "measure": null,
+            "terms": []
+          },
+          "direction": {
+            "kind": "unknown",
+            "toward": null
+          },
+          "mapPoint": null,
+          "place": null
+        },
+        {
+          "id": "mia#ex-a1",
+          "sourceFamily": "roadworks_akd",
+          "now": false,
+          "window": {
+            "from": "2026-03-31T00:00:00Z",
+            "fromLocal": "2026-03-31T02:00:00+02:00",
+            "until": "2026-03-31T08:00:00Z",
+            "untilLocal": "2026-03-31T10:00:00+02:00"
+          },
+          "moreWindows": 0,
+          "where": "Fahrbahnerneuerung A101",
+          "title": "Fahrbahnerneuerung A101",
+          "eventType": "MaintenanceWorks",
+          "location": null,
+          "facts": {
+            "locationFrom": 1001,
+            "locationTo": null,
+            "senses": [
+              "positive"
+            ],
+            "lanes": {
+              "restricted": 1,
+              "total": 2,
+              "closed": null
+            },
+            "hardShoulderClosed": false,
+            "speedKmh": null,
+            "management": [
+              "laneClosures"
+            ],
+            "worksType": null,
+            "ends": []
+          },
+          "impact": [
+            {
+              "code": "lanes_closed",
+              "n": 1,
+              "of": 2
+            }
+          ],
+          "what": {
+            "code": null,
+            "measure": "Fahrbahnerneuerung A101",
+            "terms": [
+              "surfaceRenewal"
+            ]
+          },
+          "direction": {
+            "kind": "toward",
+            "toward": "Beßdeitbrück"
+          },
+          "mapPoint": {
+            "lat": 50.840925,
+            "lon": 12.273215
+          },
+          "place": {
+            "from": {
+              "code": 1001,
+              "number": "1",
+              "name": "Sausneskamp",
+              "kind": "junction"
+            },
+            "to": {
+              "code": 1001,
+              "number": "1",
+              "name": "Sausneskamp",
+              "kind": "junction"
+            },
+            "town": null,
+            "land": "07",
+            "placer": "viafrei"
+          }
+        }
+      ],
+      "morePlans": 0,
+      "sourcesNotRead": []
+    },
+    "meta": {
+      "requestId": "example-request-0001",
+      "generatedAt": "2026-03-30T00:00:00Z",
+      "language": "en",
+      "asOf": "2026-03-29T23:59:00Z",
+      "freshness": [
+        {
+          "family": "bast_lcl",
+          "dataAsOf": null,
+          "ageS": null,
+          "staleAfterS": 9007199254740991,
+          "stale": false,
+          "lastCheckedAt": null
+        },
+        {
+          "family": "roadworks_akd",
+          "dataAsOf": "2026-03-29T23:59:00Z",
+          "ageS": 60,
+          "staleAfterS": 2700,
+          "stale": false,
+          "lastCheckedAt": "2026-03-29T23:59:00Z"
+        },
+        {
+          "family": "routing_bab",
+          "dataAsOf": "2026-03-29T23:59:00Z",
+          "ageS": 60,
+          "staleAfterS": 2700,
+          "stale": false,
+          "lastCheckedAt": "2026-03-29T23:59:00Z"
+        }
+      ],
+      "attribution": [
+        {
+          "family": "bast_lcl",
+          "domain": "roads",
+          "publisher": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+          "text": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+          "licence": "CC BY 4.0",
+          "licenceUrl": "https://licences.example/cc-by-4-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+          "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+        },
+        {
+          "family": "roadworks_akd",
+          "domain": "roads",
+          "publisher": "roadworks_akd",
+          "text": "Synthetic data under the key roadworks_akd, licence CC BY 4.0.",
+          "licence": "CC BY 4.0",
+          "licenceUrl": "https://licences.example/cc-by-4-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://roadworks-akd.example/terms",
+          "sourceUrl": "https://roadworks-akd.example/terms"
+        },
+        {
+          "family": "routing_bab",
+          "domain": "roads",
+          "publisher": "routing_bab",
+          "text": "Synthetic data under the key routing_bab, licence CC BY 4.0.",
+          "licence": "CC BY 4.0",
+          "licenceUrl": "https://licences.example/cc-by-4-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://routing-bab.example/terms",
+          "sourceUrl": "https://routing-bab.example/terms"
+        }
+      ],
+      "notes": {
+        "condition": [],
+        "purpose": []
+      },
+      "notesByFamily": {},
+      "warnings": []
+    },
+    "links": {
+      "self": "https://api.viafrei.de/v1/motorways/A101/plans"
+    }
+  }
+}

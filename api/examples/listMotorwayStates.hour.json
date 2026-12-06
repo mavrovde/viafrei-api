@@ -29,6 +29,17 @@
       ],
       "roads": [
         {
+          "road": "A10",
+          "state": "free",
+          "works": false,
+          "counts": {
+            "closures": 0,
+            "jams": 0,
+            "warnings": 0,
+            "roadworks": 0
+          }
+        },
+        {
           "road": "A109",
           "state": "jam",
           "works": true,

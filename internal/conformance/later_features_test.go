@@ -16,6 +16,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/refresh"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/rules"
+	"github.com/mavrovde/viafrei-api/internal/domain/streets"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 	"github.com/mavrovde/viafrei-api/internal/domain/weather"
 )
@@ -97,6 +98,18 @@ func (laterFeatures) MotorwayCrossings(context.Context, access.Record, string) (
 	return features.CrossingsAnswer{}, nil
 }
 
+func (laterFeatures) MotorwayPlans(context.Context, access.Record, string) (features.PlansAnswer, error) {
+	return features.PlansAnswer{}, nil
+}
+
+func (laterFeatures) MotorwayAlong(context.Context, access.Record, string, features.AlongQuery) (features.AlongAnswer, error) {
+	return features.AlongAnswer{}, nil
+}
+
+func (laterFeatures) MotorwayPlaces(context.Context, access.Record, string) (features.PlacesAlongAnswer, error) {
+	return features.PlacesAlongAnswer{}, nil
+}
+
 func (laterFeatures) MotorwayWeather(context.Context, access.Record, string) (features.MotorwayWeatherAnswer, error) {
 	return features.MotorwayWeatherAnswer{}, nil
 }
@@ -115,6 +128,10 @@ func (laterFeatures) FuelStation(context.Context, access.Record, string, time.Du
 
 func (laterFeatures) ChargingSite(context.Context, access.Record, string, time.Duration) (features.Answer[energy.Site], error) {
 	return features.Answer[energy.Site]{}, nil
+}
+
+func (laterFeatures) ChargingSitePlaces(_ context.Context, _ access.Record, _ energy.Site, fams []provenance.Family) (energy.SiteContext, []provenance.Family, error) {
+	return energy.SiteContext{}, fams, nil
 }
 
 func (laterFeatures) National(context.Context, access.Record, time.Duration) (features.NationalAnswer, error) {
@@ -149,6 +166,10 @@ func (laterFeatures) PlaceNeighbours(context.Context, access.Record, string, roa
 	return features.NeighboursAnswer{}, nil
 }
 
+func (laterFeatures) PlaceNeighboursAt(context.Context, access.Record, geo.Point, roads.NeighboursQuery) (features.NeighboursAnswer, error) {
+	return features.NeighboursAnswer{}, nil
+}
+
 func (laterFeatures) StateFacts(context.Context, access.Record, string) (features.StateFactsAnswer, error) {
 	return features.StateFactsAnswer{}, nil
 }
@@ -169,6 +190,10 @@ func (laterFeatures) MotorwayCharging(context.Context, access.Record, string) (f
 	return features.MotorwayChargingAnswer{}, nil
 }
 
+func (laterFeatures) MotorwayExit(context.Context, access.Record, string, string) (features.MotorwayExitAnswer, error) {
+	return features.MotorwayExitAnswer{}, nil
+}
+
 func (laterFeatures) MapMotorways(context.Context, access.Record) (features.MapMotorwaysAnswer, error) {
 	return features.MapMotorwaysAnswer{}, nil
 }
@@ -179,6 +204,14 @@ func (laterFeatures) MapMotorwayStates(context.Context, access.Record, *int) (fe
 
 func (laterFeatures) MapRailStations(context.Context, access.Record) (features.MapRailStationsAnswer, error) {
 	return features.MapRailStationsAnswer{}, nil
+}
+
+func (laterFeatures) MapStreets(context.Context, access.Record, streets.Frame) (features.MapStreetsAnswer, error) {
+	return features.MapStreetsAnswer{}, nil
+}
+
+func (laterFeatures) MapTowns(context.Context, access.Record, places.MapTownsQuery) (features.MapTownsAnswer, error) {
+	return features.MapTownsAnswer{}, nil
 }
 
 func (laterFeatures) MapWeatherDistricts(context.Context, access.Record, *int) (features.MapWeatherDistrictsAnswer, error) {

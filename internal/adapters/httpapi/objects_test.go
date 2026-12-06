@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -26,19 +28,25 @@ import (
 
 // objectsFake holds the answers of the by-id and national reads.
 type objectsFake struct {
-	fuel     energy.FuelStationPage
-	fuelMeta features.Answer[struct{}]
-	gotID    string
-	gotAge   time.Duration
-	national features.NationalAnswer
-	affected []transit.Affected
-	page     catalogue.Page
-	now      features.NowAnswer
-	asked    []now.Topic
-	gotPage  catalogue.Query
-	gotLimit int
-	gotState string
-	coverage places.Coverage
+	// sitePlaces is what ChargingSitePlaces names, its families appended
+	// to the answer's; placesErr fails it; gotPlaces is the site asked.
+	sitePlaces     energy.SiteContext
+	sitePlacesFams []provenance.Family
+	placesErr      error
+	gotPlaces      *energy.Site
+	fuel           energy.FuelStationPage
+	fuelMeta       features.Answer[struct{}]
+	gotID          string
+	gotAge         time.Duration
+	national       features.NationalAnswer
+	affected       []transit.Affected
+	page           catalogue.Page
+	now            features.NowAnswer
+	asked          []now.Topic
+	gotPage        catalogue.Query
+	gotLimit       int
+	gotState       string
+	coverage       places.Coverage
 }
 
 func (f *fakeFeatures) FuelStation(_ context.Context, _ access.Record, id string, held time.Duration) (energy.FuelStationPage, features.Answer[struct{}], error) {
@@ -49,6 +57,11 @@ func (f *fakeFeatures) FuelStation(_ context.Context, _ access.Record, id string
 func (f *fakeFeatures) ChargingSite(_ context.Context, _ access.Record, id string, age time.Duration) (features.Answer[energy.Site], error) {
 	f.objects.gotID, f.objects.gotAge = id, age
 	return f.charging, f.err
+}
+
+func (f *fakeFeatures) ChargingSitePlaces(_ context.Context, _ access.Record, site energy.Site, fams []provenance.Family) (energy.SiteContext, []provenance.Family, error) {
+	f.objects.gotPlaces = &site
+	return f.objects.sitePlaces, append(slices.Clone(fams), f.objects.sitePlacesFams...), f.objects.placesErr
 }
 
 func TestFuelStationByID(t *testing.T) {
@@ -126,6 +139,32 @@ func TestChargingSiteByID(t *testing.T) {
 		t.Errorf("no plugs %s", got)
 	}
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), &fakeFeatures{err: energy.ErrNotFound}, nil), http.MethodGet, "/v1/charging-options/nope", bearer), 404, "not-found")
+	if data["town"] != nil || data["nearestExit"] != nil || f.objects.gotPlaces == nil || f.objects.gotPlaces.ID != f.charging.Items[0].ID {
+		t.Fatalf("no places: %v, asked %+v", data, f.objects.gotPlaces)
+	}
+	// The places the page names beside the site, each family they came
+	// from credited after the site's own.
+	no, slug := "25", "koeln"
+	f.objects.sitePlaces = energy.SiteContext{
+		Town: &energy.SiteTown{AGS: "05315000", Name: "Köln", Slug: &slug},
+		Exit: &energy.SiteExit{Road: "A3", JunctionNo: &no, Name: "Köln-Mülheim", DistanceM: 1200},
+	}
+	f.objects.sitePlacesFams = []provenance.Family{{Source: access.Source{Family: "bast_lcl", AttributionText: "BASt", Licence: "dl-de/by-2-0", LicenceURL: "https://www.govdata.de/dl-de/by-2-0"}}}
+	w = do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/charging-options/cs-01-0000", bearer)
+	body := decode(t, w)
+	data, _ = body["data"].(map[string]any)
+	if got := fmt.Sprint(data["town"], data["nearestExit"]); w.Code != http.StatusOK ||
+		got != "map[ags:05315000 name:Köln slug:koeln] map[distanceM:1200 junctionNo:25 name:Köln-Mülheim road:A3 slug:exit-25-koeln-muelheim]" {
+		t.Fatalf("places: %d %s", w.Code, got)
+	}
+	if meta := fmt.Sprint(body["meta"]); !strings.Contains(meta, "bast_lcl") {
+		t.Errorf("the exit's family is not credited: %s", meta)
+	}
+	f.objects.placesErr = errors.New("places")
+	if w := do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/charging-options/cs-01-0000", bearer); w.Code < 500 {
+		t.Errorf("a failed places read: %d", w.Code)
+	}
+	f.objects.placesErr, f.objects.sitePlaces, f.objects.sitePlacesFams = nil, energy.SiteContext{}, nil
 	// A site's id is its family and the provider's key, as the list answers
 	// it: a key holds a comma (a position), a space, an umlaut or a sign.
 	for _, id := range []string{"bnetza_lsr:54.323293,10.122765:1a6a82f4cba3", "afir_x:Lade (Süd) & Co@1+2"} {
@@ -253,7 +292,7 @@ func (f *fakeFeatures) CataloguePage(_ context.Context, key access.Record, q cat
 func TestCatalogueListsOneKindByCursor(t *testing.T) {
 	f := everyAnswer()
 	at := fixedNow
-	f.objects.page = catalogue.Page{Total: 3, HasMore: true, Items: []catalogue.Entry{{Slug: "aachen-hbf", LastModified: &at}, {Slug: "koeln-hbf"}}}
+	f.objects.page = catalogue.Page{Total: 3, HasMore: true, Items: []catalogue.Entry{{Slug: "aachen-hbf", LastModified: &at, Land: sp("Nordrhein-Westfalen"), Municipality: sp("05334002")}, {Slug: "koeln-hbf"}}}
 	f.objects.fuelMeta = features.Answer[struct{}]{Families: []provenance.Family{fresh}, At: fixedNow}
 	h := featureHandler(t, config.Defaults(), f, nil)
 	w := do(t, h, http.MethodGet, "/v1/catalogue/stations?limit=2", bearer)
@@ -264,7 +303,8 @@ func TestCatalogueListsOneKindByCursor(t *testing.T) {
 	data := body["data"].(map[string]any)
 	items := data["items"].([]any)
 	if data["kind"] != "stations" || data["total"] != 3.0 || len(items) != 2 || items[0].(map[string]any)["slug"] != "aachen-hbf" ||
-		items[1].(map[string]any)["lastModified"] != nil {
+		items[1].(map[string]any)["lastModified"] != nil || items[0].(map[string]any)["land"] != "Nordrhein-Westfalen" ||
+		items[0].(map[string]any)["municipalityCode"] != "05334002" || items[1].(map[string]any)["land"] != nil {
 		t.Errorf("data %v", data)
 	}
 	if p := body["meta"].(map[string]any)["page"].(map[string]any); p["nextCursor"] != "2" || p["hasMore"] != true {

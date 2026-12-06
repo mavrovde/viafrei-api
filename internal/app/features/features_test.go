@@ -45,10 +45,16 @@ type fake struct {
 	regErr, provErr, chErr, pkErr, plErr error
 	// slugs are the site ids of ChargingSiteOfSlug; slugErr fails it;
 	// gotSiteID is the site id ChargingNear was asked.
-	slugs     map[string]string
-	slugErr   error
-	gotSiteID string
-	gotSlugs  bool
+	slugs   map[string]string
+	slugErr error
+	// siteTowns and siteExit are what ChargingSiteContext reads; siteCtxErr
+	// fails it; gotSiteCtx are its town and exit families.
+	siteTowns  []energy.TownCandidate
+	siteExit   *energy.SiteExit
+	siteCtxErr error
+	gotSiteCtx [][]string
+	gotSiteID  string
+	gotSlugs   bool
 	// scope is what ParkingRoadScope counts; scopeErr fails it; gotScope are
 	// its listed, occupancy and gated families.
 	scope      parking.Scope
@@ -99,6 +105,7 @@ type fake struct {
 	gotTerms        []string
 	notes           map[string][]provenance.Note
 	texts           map[string]string
+	licences        map[string]string
 	readAt          *time.Time
 	next            *time.Time                      // the earliest future report both reads return
 	feeding         map[provenance.Dataset][]string // the families of each dataset; nil holds every family
@@ -155,7 +162,7 @@ func (f *fake) Provenance(ctx context.Context, fams []string, lang string) ([]pr
 	}
 	out := make([]provenance.Family, len(fams))
 	for i, s := range fams {
-		out[i] = provenance.Family{Source: access.Source{Family: s, AttributionText: f.texts[s]}, Notes: f.notes[s], ReadAt: f.readAt}
+		out[i] = provenance.Family{Source: access.Source{Family: s, AttributionText: f.texts[s], Licence: f.licences[s]}, Notes: f.notes[s], ReadAt: f.readAt}
 	}
 	return out, nil
 }
@@ -177,6 +184,11 @@ func (f *fake) ChargingInRadius(_ context.Context, q energy.Query, fams []string
 
 func (f *fake) ChargingSiteOfSlug(_ context.Context, slug string) (string, error) {
 	return f.slugs[slug], f.slugErr
+}
+
+func (f *fake) ChargingSiteContext(_ context.Context, _ geo.Point, towns, exits []string) ([]energy.TownCandidate, *energy.SiteExit, error) {
+	f.gotSiteCtx = [][]string{towns, exits}
+	return f.siteTowns, f.siteExit, f.siteCtxErr
 }
 
 func (f *fake) ParkingNear(_ context.Context, _ parking.Query, listed, occ []string, at time.Time) ([]parking.Site, bool, *time.Time, error) {
@@ -773,6 +785,15 @@ func TestARoadParkingAnswerCountsItsScopeAsTheListKeepsIt(t *testing.T) {
 	if a, err = service(f, nil).Parking(ctx, key("commercial", allScopes, everything...), parking.Query{}); err != nil || a.Scope != nil || f.scopeCalls != 0 {
 		t.Errorf("around a position: %+v, %d reads, %v", a.Scope, f.scopeCalls, err)
 	}
+	// A key that may use the location-code points is credited with their
+	// register on every road search, whatever the corridor found.
+	f.reg = append(slices.Clone(register), access.Terms{Family: features.CorridorFamily, Domain: "places", UseClasses: all, Version: "v1"})
+	f.gotProv = nil
+	if a, err = service(f, nil).Parking(ctx, key("commercial", allScopes, append(slices.Clone(everything), features.CorridorFamily)...), parking.Query{Road: "A7"}); err != nil ||
+		!slices.Contains(f.gotProv[len(f.gotProv)-1], features.CorridorFamily) {
+		t.Errorf("corridor credit: %v, %v", f.gotProv, err)
+	}
+	f.reg = nil
 	f.scopeErr = errStore
 	if _, err = service(f, nil).Parking(ctx, key("commercial", allScopes, everything...), parking.Query{Road: "A7"}); !errors.Is(err, errStore) {
 		t.Errorf("a failed count: %v", err)

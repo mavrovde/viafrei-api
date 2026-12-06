@@ -112,6 +112,15 @@ jobs:
           set -o pipefail
           mapfile -t pkgs < <(go list -tags integration ./... | grep -v '/internal/perf$')
           go test -race -p 1 -count=1 -tags integration -covermode=atomic -coverpkg=./... -coverprofile=coverage-integration.out -json "${pkgs[@]}" | tee test-integration.json | go run ./internal/testkit/gotestsum-lite
+      - name: go test -tags integration (the recorded examples, in a zone that is not UTC)
+        # The store reads instants in the process's zone; every instant an
+        # answer states is in UTC (TestEveryInstantAnAnswerStatesIsInUTC), so
+        # the examples recorded in one zone replay in any other. The runner
+        # runs in UTC, so the run above cannot see an instant passed on as
+        # read; this one, fourteen hours east, does.
+        run: |
+          set -o pipefail
+          TZ=Pacific/Kiritimati go test -race -count=1 -tags integration -json ./internal/testkit/examplerun | tee test-examples-tz.json | go run ./internal/testkit/gotestsum-lite
       - name: go test -tags integration (internal/perf alone, its budgets time the queries)
         run: |
           set -o pipefail
@@ -124,6 +133,7 @@ jobs:
             test-integration.json
             coverage-integration.out
             test-perf.json
+            test-examples-tz.json
             coverage-perf.out
           retention-days: 30
           if-no-files-found: error
@@ -132,17 +142,20 @@ jobs:
     # The named statements against the frozen view statements they replaced:
     # a verification set of its own (as the benchmark and internal/perf are),
     # whose replays are not a test's time (TST-012 judges the integration
-    # step only); it lives until the views are dropped. The set runs in four
-    # shards side by side, each well inside the job cap: shard k runs every
-    # fourth test of the package and its part of the synthetic world, fails
-    # on a miss, and writes what it compared for the parity job to judge.
-    name: Store parity against the frozen views (PostGIS, shard ${{ matrix.shard }}/4)
+    # step only); it lives until the views are dropped. The set runs in six
+    # shards side by side, each well inside the job cap: shard 1 is the
+    # world shard (TestResolveTheWorldOverTheStatements alone, every
+    # question), shards 2 to 6 each run every fifth other test of the
+    # package and their part of the named statements; each test runs in
+    # one shard (TestTheShardsPartitionThePackage), fails on a miss, and
+    # writes what it compared for the parity job to judge.
+    name: Store parity against the frozen views (PostGIS, shard ${{ matrix.shard }}/6)
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -168,7 +181,7 @@ jobs:
           SHARD: ${{ matrix.shard }}
         run: |
           set -o pipefail
-          go test -race -count=1 -tags integration -covermode=atomic -coverpkg=./... -coverprofile=coverage-parity.out -json ./internal/adapters/store -args -parity -parity.shard="$SHARD/4" -parity.ran="$PWD/parity-ran.json" | tee test-parity.json | go run ./internal/testkit/gotestsum-lite
+          go test -race -count=1 -tags integration -covermode=atomic -coverpkg=./... -coverprofile=coverage-parity.out -json ./internal/adapters/store -args -parity -parity.shard="$SHARD/6" -parity.ran="$PWD/parity-ran.json" | tee test-parity.json | go run ./internal/testkit/gotestsum-lite
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -181,7 +194,7 @@ jobs:
           if-no-files-found: error
 
   parity:
-    # The four shards judged together: every named statement ran in some
+    # The six shards judged together: every named statement ran in some
     # shard and compared rows in some shard (no shard alone can say), and
     # their profiles merged into the one the coverage gate reads.
     name: Store parity against the frozen views (PostGIS)
@@ -202,12 +215,12 @@ jobs:
       - name: Every named statement ran and compared rows, over the shards
         run: |
           set -o pipefail
-          go run ./internal/testkit/paritygather parity-shards/test-parity-shard-{1,2,3,4}/parity-ran.json
+          go run ./internal/testkit/paritygather parity-shards/test-parity-shard-{1,2,3,4,5,6}/parity-ran.json
       - name: The shards' profiles, merged
         run: |
           set -o pipefail
-          go run ./internal/testkit/covergate -min 0 -exclusions test/coverage-exclusions.txt -o coverage-parity.out parity-shards/test-parity-shard-{1,2,3,4}/coverage-parity.out
-          cat parity-shards/test-parity-shard-{1,2,3,4}/test-parity.json > test-parity.json
+          go run ./internal/testkit/covergate -min 0 -exclusions test/coverage-exclusions.txt -o coverage-parity.out parity-shards/test-parity-shard-{1,2,3,4,5,6}/coverage-parity.out
+          cat parity-shards/test-parity-shard-{1,2,3,4,5,6}/test-parity.json > test-parity.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

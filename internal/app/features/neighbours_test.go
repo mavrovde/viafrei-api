@@ -9,6 +9,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
@@ -145,6 +146,46 @@ func TestTheTownsAroundAPlaceCarryTheirMotorwaysLamps(t *testing.T) {
 	}
 	r.provErr, r.regErr = nil, errStore
 	if _, err = s.PlaceNeighbours(ctx, k, "hier", q); !errors.Is(err, errStore) {
+		t.Fatalf("register: %v", err)
+	}
+}
+
+// Around a position: a German place as the platform judges one, read as a
+// place of no Gemeinde of its own at the position; a position abroad, a
+// failed judgement or a key without the gazetteer reads no town.
+func TestTheTownsAroundAPositionAreAGermanPlacesTowns(t *testing.T) {
+	r := &roadFake{road: roads.Road{Ref: "A3"}, fake: &fake{}}
+	m := &neighboursFake{motorwaysFake: &motorwaysFake{}, read: neighboursOf()}
+	r.reg = append(slices.Clone(motorwayRegister), access.Terms{Family: places.KreisFamily, Domain: "places", UseClasses: all, Version: "v1"},
+		access.Terms{Family: "p1", Domain: "places", UseClasses: all, Version: "v1"})
+	ml := &mapFake{}
+	s := features.New(features.Repositories{Register: r, Roads: r, Places: r, Motorways: m, MapLayers: ml}, features.Settings{Language: "en"}, func() time.Time { return now })
+	ctx := context.Background()
+	q := roads.NeighboursQuery{MinPopulation: 20000, RadiusM: 60000, Limit: 6}
+	k := key("commercial", []access.Scope{"places", "roads", "weather"}, places.KreisFamily, roads.MotorwayFamily, features.CorridorFamily, "r1", "w1")
+	at := geo.Point{Lat: 51.31, Lon: 12.3525}
+	a, err := s.PlaceNeighboursAt(ctx, k, at, q)
+	if err != nil || m.gotAt.ID != "" || m.gotAt.Location != at || ml.gotPosition != at || len(a.Neighbours) != 3 || a.Neighbours[1].Roads[0].Lamp == nil {
+		t.Fatalf("asked %+v, answered %+v: %v", m.gotAt, a, err)
+	}
+	m.neighboursHit = 0
+	ml.facts = &places.PositionFacts{Loaded: true}
+	if _, err = s.PlaceNeighboursAt(ctx, k, at, q); !errors.Is(err, places.ErrOutsideGermany) || m.neighboursHit != 0 {
+		t.Fatalf("abroad: %v", err)
+	}
+	ml.factsErr = errStore
+	if _, err = s.PlaceNeighboursAt(ctx, k, at, q); !errors.Is(err, errStore) || m.neighboursHit != 0 {
+		t.Fatalf("judgement: %v", err)
+	}
+	ml.facts, ml.factsErr = nil, nil
+	if _, err = s.PlaceNeighboursAt(ctx, key("commercial", []access.Scope{"places", "roads"}, features.CorridorFamily), at, q); !errors.Is(err, access.ErrNonePermitted) || m.neighboursHit != 0 {
+		t.Fatalf("no gazetteer: %v", err)
+	}
+	if _, err = s.PlaceNeighboursAt(ctx, key("commercial", []access.Scope{"places", "roads"}, "p1", features.CorridorFamily), at, q); !errors.Is(err, access.ErrNonePermitted) || m.neighboursHit != 0 {
+		t.Fatalf("another gazetteer: %v", err)
+	}
+	r.regErr = errStore
+	if _, err = s.PlaceNeighboursAt(ctx, k, at, q); !errors.Is(err, errStore) {
 		t.Fatalf("register: %v", err)
 	}
 }

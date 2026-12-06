@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -319,10 +320,98 @@ func TestStopBoardsAreGatedAndAttributed(t *testing.T) {
 		"read":       {&trFake{stopErr: errStore}, full, errStore},
 		"post-check": {&trFake{stopBoards: []transit.StopBoard{{Stop: transit.NearStop{StopNear: transit.StopNear{Family: "t2"}}}}}, full, features.ErrGateViolation},
 		"provenance": {&trFake{fake: &fake{provErr: errStore}}, full, errStore},
+		"alerts":     {&trFake{alertErr: errStore, stopBoards: []transit.StopBoard{{Stop: transit.NearStop{StopNear: transit.StopNear{Family: "t1", StopIDs: []string{"s1"}}}}}}, full, errStore},
 	} {
 		if _, err := trService(c.f).StopBoards(context.Background(), c.k, q); !errors.Is(err, c.want) {
 			t.Errorf("%s: %v, want %v", name, err, c.want)
 		}
+	}
+}
+
+func TestStopBoardsCreditMergedStopsWithoutDepartures(t *testing.T) {
+	stops := transit.PickStops([]transit.StopNear{
+		{Root: "1:a", Name: "Stop", Family: "t1", Lines: []string{"1"}, Metres: 10},
+		{Root: "2:b", Name: "Stop", Family: "t2", Lines: []string{"2"}, Metres: 20},
+	}, 1)
+	if len(stops) != 1 {
+		t.Fatalf("stops: %+v", stops)
+	}
+	board := transit.StopBoard{Stop: stops[0], Lines: transit.StopLines(stops[0], nil)}
+	f := &trFake{stopBoards: []transit.StopBoard{board}}
+	q := transit.StopBoardsQuery{Limit: 1}
+	a, err := trService(f).StopBoards(context.Background(), key("consumer", []access.Scope{"transit"}, "t1", "t2"), q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(a.Items) != 1 || len(a.Items[0].Board.Rows) != 0 || len(a.Items[0].Lines) != 2 ||
+		a.Items[0].Lines[1].Line != "2" || !slices.Equal(names(a.Families), []string{"t1", "t2"}) {
+		t.Fatalf("merged board and credits: %+v", a)
+	}
+	for _, family := range a.Families {
+		if family.Labels {
+			t.Errorf("contributing family %s marked as label", family.Source.Family)
+		}
+	}
+	if _, err := trService(f).StopBoards(context.Background(), key("commercial", []access.Scope{"transit"}, "t1"), q); !errors.Is(err, features.ErrGateViolation) {
+		t.Errorf("disallowed merged family: %v", err)
+	}
+
+	stops = transit.PickStops([]transit.StopNear{
+		{Root: "1:a", Name: "Stop", Family: "t1", Metres: 10},
+		{Root: "2:b", Name: "Stop", Family: "delfi_static", Lines: []string{"2"}, Metres: 20},
+	}, 1)
+	f = &trFake{
+		fake:       &fake{reg: append(slices.Clone(trRegister), access.Terms{Family: "delfi_static", Domain: "transit", UseClasses: all, Version: "v1"})},
+		stopBoards: []transit.StopBoard{{Stop: stops[0]}},
+		slugRows:   []transit.StationSlug{{ID: "1:a", Slug: "stop", Family: "delfi_static"}},
+	}
+	a, err = trService(f).StopBoards(context.Background(), key("consumer", []access.Scope{"transit"}, "t1", "delfi_static"), q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.Items[0].Slug == nil || !slices.Equal(names(a.Families), []string{"delfi_static", "t1"}) || a.Families[0].Labels {
+		t.Errorf("merged family also naming slug: %+v", a)
+	}
+}
+
+// Each stop lists the alerts naming one of its own stops, read once for
+// every stop, with the stop's lines they name; their families are credited.
+func TestStopBoardsListTheAlertsNamingEachStop(t *testing.T) {
+	req.Covers(t, "FR-TRANSIT-002")
+	stop := func(root string, ids, lines []string) transit.StopBoard {
+		return transit.StopBoard{Stop: transit.NearStop{StopNear: transit.StopNear{Root: root, Family: "t1", StopIDs: ids, Lines: lines}}}
+	}
+	f := &trFake{stopBoards: []transit.StopBoard{stop("1:a", []string{"s2", "s1"}, []string{"5"}), stop("1:b", []string{"s3", "s1"}, nil), stop("1:c", nil, nil)},
+		alertRows: []transit.StationAlertRow{
+			{ID: "a1", MessageKey: "a1", Header: "Umleitung", StopIDs: []string{"s2"}, Lines: []string{"5", "7"}, CarriedBy: []string{"t2"}, Family: "t2"},
+			{ID: "a2", MessageKey: "a2", Header: "Aufzug", StopIDs: []string{"s1"}, CarriedBy: []string{"t2"}, Family: "t2"},
+		}}
+	a, err := trService(f).StopBoards(context.Background(), key("consumer", []access.Scope{"transit"}, "t1", "t2"), transit.StopBoardsQuery{Limit: 8})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(f.gotAlerts.IDs, []string{"s1", "s2", "s3"}) || len(f.gotAlerts.Lines) != 0 || len(f.gotAlerts.Kreis) != 0 || !f.gotAlerts.Now.Equal(now) {
+		t.Errorf("asked %+v", f.gotAlerts)
+	}
+	heads := func(as []transit.StationAlert) (out []string) {
+		for _, x := range as {
+			out = append(out, x.Header+":"+strings.Join(x.Lines, ","))
+		}
+		return out
+	}
+	if got := heads(a.Items[0].Alerts); !slices.Equal(got, []string{"Umleitung:5", "Aufzug:"}) {
+		t.Errorf("a: %v", got)
+	}
+	if got := heads(a.Items[1].Alerts); !slices.Equal(got, []string{"Aufzug:"}) || a.Items[2].Alerts == nil || len(a.Items[2].Alerts) != 0 {
+		t.Errorf("b, c: %v %v", got, a.Items[2].Alerts)
+	}
+	if !slices.Equal(names(a.Families), []string{"t1", "t2"}) {
+		t.Errorf("credits %v", names(a.Families))
+	}
+	// No stop id: nothing asked.
+	g := &trFake{stopBoards: []transit.StopBoard{stop("1:c", nil, nil)}, alertErr: errStore}
+	if a, err := trService(g).StopBoards(context.Background(), key("commercial", []access.Scope{"transit"}, "t1"), transit.StopBoardsQuery{Limit: 8}); err != nil || a.Items[0].Alerts != nil {
+		t.Errorf("no ids: %+v %v", a, err)
 	}
 }
 

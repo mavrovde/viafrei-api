@@ -37,6 +37,8 @@
               "8001002",
               "8001003"
             ],
+            "ds100": null,
+            "ifopt": "de:01002:9001",
             "slug": "seed-ijaijceeccig",
             "street": null,
             "zipcode": null,

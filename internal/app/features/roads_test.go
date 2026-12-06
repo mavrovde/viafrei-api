@@ -3,6 +3,8 @@ package features_test
 import (
 	"context"
 	"errors"
+	"fmt"
+	"math"
 	"slices"
 	"testing"
 	"time"
@@ -10,6 +12,8 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/ampel"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
@@ -837,6 +841,107 @@ func TestMotorwayCatalogueCredits(t *testing.T) {
 	}
 	if f.readCalls != 0 {
 		t.Errorf("an empty catalogue read %d lamps", f.readCalls)
+	}
+}
+
+// TestTheCatalogueAroundAPositionIsItsNearMotorways: around a position the
+// catalogue lists the motorways whose overview line lies within the radius,
+// nearest first, each with its distance, at most the limit; read from the
+// whole catalogue, whatever the limit asked.
+func TestTheCatalogueAroundAPositionIsItsNearMotorways(t *testing.T) {
+	f := &catFake{roadFake: &roadFake{fake: &fake{reg: roadRegister}}, ms: []roads.Motorway{
+		{Road: "A1", Family: "ref"}, {Road: "A7", Family: "ref"}, {Road: "A44", Family: "ref"},
+	}}
+	east := func(km float64) [][]roads.LatLon {
+		d := km / (111.32 * math.Cos(51*math.Pi/180))
+		return [][]roads.LatLon{{{Lat: 50.9, Lon: 9 + d}, {Lat: 51.1, Lon: 9 + d}}}
+	}
+	m := &mapFake{lines: []roads.MapLine{{Road: "A44", Chains: east(-3)}, {Road: "A7", Chains: east(5)}, {Road: "A9", Chains: east(1)}, {Road: "A1", Chains: east(40)}}}
+	s := features.New(features.Repositories{Register: f, Roads: f, Catalogue: f, MapLayers: m}, features.Settings{Language: "en"}, func() time.Time { return now })
+	k := key("commercial", []access.Scope{"roads"}, "r1")
+	near := &roads.NearQuery{At: roads.LatLon{Lat: 51, Lon: 9}, RadiusKm: 25}
+	a, err := s.Motorways(context.Background(), k, roads.CatalogueQuery{Limit: 8, Near: near})
+	if err != nil || len(a.Motorways) != 2 || a.Motorways[0].Road != "A44" || *a.Motorways[0].DistanceM != 3000 || a.Motorways[1].Road != "A7" || f.gotQ.Limit != roads.CatalogueDefaultLimit || f.gotQ.Near != nil {
+		t.Fatalf("%+v %v (read with query %+v)", a.Motorways, err, f.gotQ)
+	}
+	if a, err = s.Motorways(context.Background(), k, roads.CatalogueQuery{Limit: 1, Near: near}); err != nil || len(a.Motorways) != 1 || a.Motorways[0].Road != "A44" {
+		t.Fatalf("limit 1: %+v %v", a.Motorways, err)
+	}
+	if a, err = s.Motorways(context.Background(), k, roads.CatalogueQuery{Limit: 8}); err != nil || len(a.Motorways) != 3 || a.Motorways[0].DistanceM != nil {
+		t.Fatalf("no position: %+v %v", a.Motorways, err)
+	}
+	if m.gotPosition != (geo.Point{Lat: 51, Lon: 9}) {
+		t.Errorf("judged %v", m.gotPosition)
+	}
+	m.linesErr = errStore
+	if _, err = s.Motorways(context.Background(), k, roads.CatalogueQuery{Limit: 8, Near: near}); !errors.Is(err, errStore) {
+		t.Fatalf("lines: %v", err)
+	}
+	// A position that is no German place has nothing around it, and a
+	// judgement that fails fails the answer.
+	m.facts = &places.PositionFacts{Loaded: true}
+	if _, err = s.Motorways(context.Background(), k, roads.CatalogueQuery{Limit: 8, Near: near}); !errors.Is(err, places.ErrOutsideGermany) {
+		t.Fatalf("abroad: %v", err)
+	}
+	m.factsErr = errStore
+	if _, err = s.Motorways(context.Background(), k, roads.CatalogueQuery{Limit: 8, Near: near}); !errors.Is(err, errStore) {
+		t.Fatalf("judgement: %v", err)
+	}
+	// A chosen Gemeinde is listed around at its centroid, never judged; no
+	// such Gemeinde is no German place, and a read that fails fails it.
+	m.factsErr, m.linesErr, m.gotPosition = nil, nil, geo.Point{}
+	m.centroid = &geo.Point{Lat: 51, Lon: 9}
+	byKey := &roads.NearQuery{AGS: "09162000", RadiusKm: 25}
+	if got, err := s.Motorways(context.Background(), k, roads.CatalogueQuery{Limit: 8, Near: byKey}); err != nil || m.gotAGS != "09162000" || byKey.At != (roads.LatLon{Lat: 51, Lon: 9}) || m.gotPosition != (geo.Point{}) || len(got.Motorways) == 0 || f.gotQ.Near != nil {
+		t.Fatalf("by key: %+v %v", got, err)
+	}
+	m.centroid = nil
+	if _, err = s.Motorways(context.Background(), k, roads.CatalogueQuery{Limit: 8, Near: &roads.NearQuery{AGS: "09999999"}}); !errors.Is(err, places.ErrOutsideGermany) {
+		t.Fatalf("no such Gemeinde: %v", err)
+	}
+	m.centroidErr = errStore
+	if _, err = s.Motorways(context.Background(), k, roads.CatalogueQuery{Limit: 8, Near: &roads.NearQuery{AGS: "09162000"}}); !errors.Is(err, errStore) {
+		t.Fatalf("centroid: %v", err)
+	}
+}
+
+func TestCatalogueNearFiltersLinesBeforeNearCap(t *testing.T) {
+	f := &catFake{roadFake: &roadFake{fake: &fake{reg: roadRegister}}, ms: []roads.Motorway{{Road: "A50"}, {Road: "A60"}}}
+	line := func(road string, lon float64) roads.MapLine {
+		return roads.MapLine{Road: road, Chains: [][]roads.LatLon{{{Lat: 50.9, Lon: lon}, {Lat: 51.1, Lon: lon}}}}
+	}
+	m := &mapFake{}
+	for i := 1; i <= roads.NearListMax; i++ {
+		m.lines = append(m.lines, line(fmt.Sprintf("A%d", i), 9))
+	}
+	m.lines = append(m.lines, line("A60", 9.2), line("A50", 9.1))
+	s := features.New(features.Repositories{Register: f, Roads: f, Catalogue: f, MapLayers: m}, features.Settings{Language: "en"}, func() time.Time { return now })
+	k := key("commercial", roadsScope, "r1")
+	for _, tc := range []struct {
+		q    roads.CatalogueQuery
+		ms   []roads.Motorway
+		want []string
+	}{
+		{roads.CatalogueQuery{State: "09", WithExits: true, Limit: 8}, []roads.Motorway{{Road: "A50"}, {Road: "A60"}}, []string{"A50", "A60"}},
+		{roads.CatalogueQuery{Road: "A50", Limit: 1}, []roads.Motorway{{Road: "A50"}}, []string{"A50"}},
+	} {
+		q := tc.q
+		f.ms = tc.ms
+		q.Near = &roads.NearQuery{At: roads.LatLon{Lat: 51, Lon: 9}, RadiusKm: 25}
+		a, err := s.Motorways(context.Background(), k, q)
+		var got []string
+		for _, motorway := range a.Motorways {
+			got = append(got, motorway.Road)
+		}
+		if err != nil || !slices.Equal(got, tc.want) {
+			t.Fatalf("query %+v: motorways %+v, error %v", q, a.Motorways, err)
+		}
+		if f.gotQ.Near != nil || f.gotQ.State != q.State || f.gotQ.Road != q.Road || f.gotQ.WithExits != q.WithExits || f.gotQ.Limit != roads.CatalogueDefaultLimit {
+			t.Errorf("storage query %+v", f.gotQ)
+		}
+	}
+	if len(m.lines) != roads.NearListMax+2 || m.lines[0].Road != "A1" {
+		t.Errorf("map lines were modified: %+v", m.lines)
 	}
 }
 

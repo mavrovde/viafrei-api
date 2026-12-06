@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -673,6 +674,40 @@ from contract.parking_facility where facility_id = any('{`+strings.Join(statedID
 		if !strings.HasPrefix(s.ID, "p:") || s.DistanceM != 0 || i > 0 && s.Name != nil && sites[i-1].Name != nil && *s.Name < *sites[i-1].Name {
 			t.Errorf("along %s: %+v", road, s)
 		}
+	}
+	// The motorway page's order and cut (Nearest): the same sites, the
+	// road-filed ones no point of the line is near first, then by the
+	// distance to the nearest point of the line, then by row.
+	nearest, _, _, err := st.ParkingNear(bounded(t), parking.Query{Road: road, Nearest: true, Limit: 100}, listed, listed, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, byName := make([]string, len(nearest)), make([]string, len(sites))
+	for i, s := range nearest {
+		got[i] = s.ID
+	}
+	for i, s := range sites {
+		byName[i] = s.ID
+	}
+	if !slices.Equal(slices.Sorted(slices.Values(got)), slices.Sorted(slices.Values(byName))) || len(got) == 0 {
+		t.Fatalf("the nearest read lists %v, the road read %v", got, byName)
+	}
+	// the order of the sites' own points by the line's points, then by row id
+	rows := make([]string, len(nearest))
+	for i, s := range nearest {
+		rows[i] = fmt.Sprintf("(%q, %v, %v)", s.ID, s.Location.Lon, s.Location.Lat)
+	}
+	var wantOrder string
+	owner(t, `select string_agg(v.id, ',' order by (select min(st_distance(st_setsrid(st_makepoint(v.lon, v.lat), 4326)::geography, d.geom::geography))
+    from st_dumppoints((select l.line from contract_road_shape('`+road+`') l(line, length_km, states))::geometry) d
+    where st_dwithin(st_setsrid(st_makepoint(v.lon, v.lat), 4326)::geography, d.geom::geography, `+strconv.Itoa(parking.CorridorM)+`)) nulls first, split_part(v.id, ':', 2)::bigint)
+  from (values `+strings.ReplaceAll(strings.Join(rows, ", "), `"`, `'`)+`) v(id, lon, lat)`, &wantOrder)
+	if strings.Join(got, ",") != wantOrder {
+		t.Errorf("nearest order %v, want %s", got, wantOrder)
+	}
+	first, _, _, err := st.ParkingNear(bounded(t), parking.Query{Road: road, Nearest: true, Limit: 1}, listed, listed, time.Now())
+	if err != nil || len(first) != 1 || first[0].ID != got[0] {
+		t.Errorf("the cut keeps %v %v, not %s", first, err, got[0])
 	}
 }
 

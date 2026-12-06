@@ -208,6 +208,19 @@ func TestDeparturesAndAnUnknownStation(t *testing.T) {
 	if err != nil || i < 0 || len(bs[i].Board.Rows) == 0 || len(bs[i].Board.Rows) > len(want.Rows) || bs[i].Board.Rows[0].JourneyID != want.Rows[0].JourneyID {
 		t.Errorf("%s around: %+v (its board %+v): %v", station, bs, want.Rows, err)
 	}
+	// Its lines and stop ids are the stop index's, each line of its board
+	// with the mode of a departure of it.
+	if i >= 0 {
+		b := bs[i]
+		if len(b.Stop.StopIDs) == 0 || len(b.Lines) == 0 || len(b.Lines) != len(b.Stop.Lines) {
+			t.Errorf("%s lines %+v ids %v", station, b.Lines, b.Stop.StopIDs)
+		}
+		for _, d := range b.Board.Rows {
+			if j := slices.IndexFunc(b.Lines, func(l transit.StopLine) bool { return d.Line != nil && l.Line == *d.Line }); d.Line != nil && d.Mode != transit.Other && (j < 0 || b.Lines[j].Mode == "") {
+				t.Errorf("%s line %v not listed with a mode: %+v", station, *d.Line, b.Lines)
+			}
+		}
+	}
 	if bs, err := pst.StopBoards(bounded(t), transit.StopBoardsQuery{At: geo.Point{Lat: 54.9, Lon: 5}, RadiusM: 5000, Limit: 8, PerStop: 4, From: at, Window: time.Hour}, fams); err != nil || len(bs) != 0 {
 		t.Errorf("none: %+v %v", bs, err)
 	}

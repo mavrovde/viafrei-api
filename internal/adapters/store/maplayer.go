@@ -173,8 +173,13 @@ func (s *Store) MotorwayCountsNow(ctx context.Context, families []string, now ti
 // at a time and kept (frameCache): a settled one until the Berlin day ends,
 // the one of the hour now is in for frameFreshFor.
 func (s *Store) MotorwayFrame(ctx context.Context, refs []string, at time.Time) (map[string]roads.SituationCounts, error) {
+	return s.motorwayFrame(ctx, refs, at, s.nowFn)
+}
+
+// motorwayFrame is MotorwayFrame with the frame cache on the clock now.
+func (s *Store) motorwayFrame(ctx context.Context, refs []string, at time.Time, now func() time.Time) (map[string]roads.SituationCounts, error) {
 	key := fmt.Sprintf("%d|%s", at.UnixNano(), familiesKey(refs))
-	return s.frames.frame(ctx, key, at, s.nowFn, func(ctx context.Context) (map[string]roads.SituationCounts, error) {
+	return s.frames.frame(ctx, key, at, now, func(ctx context.Context) (map[string]roads.SituationCounts, error) {
 		return s.readFrame(ctx, refs, at)
 	})
 }

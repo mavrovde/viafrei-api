@@ -105,7 +105,14 @@ the queue of its plan's tier, `critical`, `standard` or `bulk`:
   timeout, refused by the breaker, or whose transaction could not be opened
   measured the deadline or the failure, not storage, and would keep shedding
   healthy requests after storage recovers;
-- no key holds more than `tiers.per_key_inflight` permits (RATE-016).
+- no key holds more than `tiers.per_key_inflight` permits (RATE-016). A key
+  of a critical-tier plan holds up to `tiers.critical.per_key_inflight`
+  instead, when it is set: a service key that carries many users' calls, such
+  as the MCP server's, needs as many permits as its callers run at once. A
+  full such key must leave one general share to the other keys, so the
+  configuration is refused unless the two shares fit in `db.pool_max` (#168):
+  at `db.pool_max` 8, for example, `tiers.critical.per_key_inflight` 4 beside
+  `tiers.per_key_inflight` 4.
 
 `Retry-After` on an `overloaded` refusal is the estimated time for the
 queues to drain, at least one second. The refusal is told apart from the

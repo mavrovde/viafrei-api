@@ -1,0 +1,71 @@
+{
+  "title": "The streets under a map frame, per class, as SVG path data",
+  "request": "/v1/map/layers/streets?x=100\u0026y=200\u0026w=12\u0026h=8",
+  "attribution": "The streets are drawn from the OpenStreetMap street database (© OpenStreetMap contributors, ODbL 1.0), credited in meta.attribution with its share-alike offer when a class is drawn; a key that may not read it is refused. Every answer lists each source family that contributed in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+  "key": {
+    "useClass": "commercial",
+    "scopes": [
+      "site"
+    ],
+    "sources": [
+      "osm_streets"
+    ]
+  },
+  "status": 200,
+  "response": {
+    "data": {
+      "band": "place",
+      "classes": [
+        {
+          "class": 2,
+          "ways": 1,
+          "d": "M 101 205 L 104 205"
+        },
+        {
+          "class": 4,
+          "ways": 1,
+          "d": "M 106 207 L 109 202"
+        }
+      ]
+    },
+    "meta": {
+      "requestId": "example-request-0001",
+      "generatedAt": "2026-03-30T00:00:00Z",
+      "language": "en",
+      "asOf": null,
+      "freshness": [
+        {
+          "family": "osm_streets",
+          "dataAsOf": null,
+          "ageS": null,
+          "staleAfterS": 9007199254740991,
+          "stale": false,
+          "lastCheckedAt": null
+        }
+      ],
+      "attribution": [
+        {
+          "family": "osm_streets",
+          "domain": "places",
+          "publisher": "Straßen: © OpenStreetMap-Mitwirkende, ODbL 1.0",
+          "text": "Straßen: © OpenStreetMap-Mitwirkende, ODbL 1.0",
+          "licence": "ODbL 1.0",
+          "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+          "shareAlike": true,
+          "shareAlikeOffer": "https://viafrei.de/impressum",
+          "termsUrl": "https://www.openstreetmap.org/copyright",
+          "sourceUrl": "https://www.openstreetmap.org/copyright"
+        }
+      ],
+      "notes": {
+        "condition": [],
+        "purpose": []
+      },
+      "notesByFamily": {},
+      "warnings": []
+    },
+    "links": {
+      "self": "https://api.viafrei.de/v1/map/layers/streets"
+    }
+  }
+}

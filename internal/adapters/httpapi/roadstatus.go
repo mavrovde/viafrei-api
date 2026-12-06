@@ -104,7 +104,7 @@ func roadStatusBlock(a *roads.RoadStatusAnswer) *RoadStatusBlock {
 		return nil
 	}
 	k := a.Counts
-	out := &RoadStatusBlock{WindowEnd: a.WindowEnd, Hidden: a.Hidden, HiddenClosures: a.HiddenClosed, CanRaise: a.CanRaise, PlannedNoCoords: true,
+	out := &RoadStatusBlock{WindowEnd: a.WindowEnd.UTC(), Hidden: a.Hidden, HiddenClosures: a.HiddenClosed, CanRaise: a.CanRaise, PlannedNoCoords: true,
 		Counts: RoadStatusCounts{Closed: k.Closed, Restricted: k.Restricted, Planned: k.Planned, Programme: k.Programme, Current: k.Current, Total: k.Total,
 			CurrentFamilies: append([]string{}, k.CurrentFamilies...)},
 		Items: make([]RoadStatusItem, len(a.Items)), SourcesAnswered: make([]RoadStatusSource, len(a.Answered)),
@@ -114,18 +114,38 @@ func roadStatusBlock(a *roads.RoadStatusAnswer) *RoadStatusBlock {
 			Extent: v.Extent, Description: append([]string{}, v.Description...), Segments: v.Segments, EventType: v.EventType, Publisher: v.Publisher,
 			PublicationID: v.PublicationID, PlaceText: v.PlaceText, DetailText: v.DetailText, SiteName: v.SiteName, SectionName: v.SectionName, Cause: v.Cause,
 			ReferentFrom: v.RefFrom, ReferentTo: v.RefTo, Detour: v.Detour, DetourVia: v.DetourVia, DetourVehicles: v.DetourVehicles,
-			WindowStarts: append([]*time.Time{}, v.WindowStarts...), WindowEnds: append([]*time.Time{}, v.WindowEnds...), WindowCount: v.WindowCount,
-			ClosureFrom: v.ClosureFrom, ClosureTo: v.ClosureTo, From: v.From, To: v.To, MeasureTo: v.MeasureTo, Lat: v.Lat, Lon: v.Lon}
+			WindowStarts: utcEach(v.WindowStarts), WindowEnds: utcEach(v.WindowEnds), WindowCount: v.WindowCount,
+			ClosureFrom: utc(v.ClosureFrom), ClosureTo: utc(v.ClosureTo), From: utc(v.From), To: utc(v.To), MeasureTo: utc(v.MeasureTo), Lat: v.Lat, Lon: v.Lon}
 	}
 	for i, v := range a.Answered {
-		out.SourcesAnswered[i] = RoadStatusSource{Family: v.Family, AsOf: v.AsOf}
+		out.SourcesAnswered[i] = RoadStatusSource{Family: v.Family, AsOf: utc(v.AsOf)}
 	}
 	for i, v := range a.Strategies {
-		out.Guidance[i] = RoadStatusGuidance{Road: v.Road, Family: v.Family, ID: v.ID, Kind: v.Kind, Via: v.Via, Words: v.Words, Title: v.Title,
-			TitleEn: v.TitleEn, WordsEn: v.WordsEn, From: v.From, To: v.To, Since: v.Since, Until: v.Until}
+		out.Guidance[i] = roadStatusGuidance(v)
 	}
 	for i, v := range a.StrategiesStale {
-		out.GuidanceNotRead[i] = RoadStatusStaleCheck{Family: v.Family, CheckedAt: v.CheckedAt}
+		out.GuidanceNotRead[i] = roadStatusStaleCheck(v)
+	}
+	return out
+}
+
+// roadStatusGuidance is a strategy as the answers state it, its window in
+// UTC whatever zone the store read it in.
+func roadStatusGuidance(v roads.Strategy) RoadStatusGuidance {
+	return RoadStatusGuidance{Road: v.Road, Family: v.Family, ID: v.ID, Kind: v.Kind, Via: v.Via, Words: v.Words, Title: v.Title,
+		TitleEn: v.TitleEn, WordsEn: v.WordsEn, From: v.From, To: v.To, Since: utc(v.Since), Until: utc(v.Until)}
+}
+
+// roadStatusStaleCheck is a source not read for its age, its check in UTC.
+func roadStatusStaleCheck(v roads.SourceCheck) RoadStatusStaleCheck {
+	return RoadStatusStaleCheck{Family: v.Family, CheckedAt: utc(v.CheckedAt)}
+}
+
+// utcEach is each instant of ts in UTC, a nil one kept nil; never nil.
+func utcEach(ts []*time.Time) []*time.Time {
+	out := make([]*time.Time, len(ts))
+	for i, t := range ts {
+		out[i] = utc(t)
 	}
 	return out
 }

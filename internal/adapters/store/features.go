@@ -84,14 +84,21 @@ var pointFilter = `($6::float8 <= 0 or p.power_max_kw >= $6)
     and ($13::text[] is null or ` + termsHeld + ` @> $13::text[])`
 
 // termsHeld is the array of the charging terms point p meets, the
-// platform's rule per term.
-var termsHeld = `array_remove(array[
-      case when (case p.opening_hours_kind when 'always' then true when 'restricted' then false end) then 'open247' end,
-      case when p.payment_card then 'card' end,
+// platform's rule per term; termsSaid the array of those the register
+// states either way (the same rules, not null).
+var termsHeld, termsSaid = termsArray("then"), termsArray("is not null then")
+
+// termsArray is the array of the terms whose rule over point p is followed
+// by cond ("then": it holds; "is not null then": it is stated).
+func termsArray(cond string) string {
+	return `array_remove(array[
+      case when (case p.opening_hours_kind when 'always' then true when 'restricted' then false end) ` + cond + ` 'open247' end,
+      case when (p.payment_card) ` + cond + ` 'card' end,
       case when (case when p.free_of_charge is not null then p.free_of_charge when p.price_per_kwh > 0 then false
                       when p.price_adhoc_zero = false then false
-                      when p.price_adhoc_zero and p.price_updated_at >= $8::timestamptz - interval '` + strconv.Itoa(energy.FreePriceMaxAgeDays) + ` days' then true end) then 'free' end,
-      case when (case p.parking_access when 'public' then true when 'customers' then false end) then 'public' end]::text[], null)`
+                      when p.price_adhoc_zero and p.price_updated_at >= $8::timestamptz - interval '` + strconv.Itoa(energy.FreePriceMaxAgeDays) + ` days' then true end) ` + cond + ` 'free' end,
+      case when (case p.parking_access when 'public' then true when 'customers' then false end) ` + cond + ` 'public' end]::text[], null)`
+}
 
 // ChargingNear reads the charging sites of the given families within the
 // radius, nearest first, then by id, each with its charge points (under a
@@ -139,16 +146,16 @@ func (s *Store) ChargingNear(ctx context.Context, q energy.Query, families []str
 				power                   *float64
 				observed                *time.Time
 				family                  *string
-				plugs                   []string
+				plugs, held, said       []string
 			)
 			a := &v.site.Address
 			err := r.Scan(&v.site.ID, &v.site.Family, &v.site.Name, &v.site.Operator, &access,
 				&v.site.Location.Lat, &v.site.Location.Lon, &v.site.DistanceM,
 				&pointID, &current, &power, &state, &observed, &family, &v.next, &v.total,
-				&a.Street, &a.HouseNumber, &a.Postcode, &a.City, &v.site.Slug, &plugs)
+				&a.Street, &a.HouseNumber, &a.Postcode, &a.City, &v.site.Slug, &plugs, &held, &said)
 			v.site.Access = energy.MapAccess(access)
 			if pointID != nil {
-				v.point = &energy.ChargePoint{ID: *pointID, Current: energy.MapCurrent(current), MaxPowerKw: power, ConnectorTypes: plugs}
+				v.point = &energy.ChargePoint{ID: *pointID, Current: energy.MapCurrent(current), MaxPowerKw: power, ConnectorTypes: plugs, Terms: held, TermsSaid: said}
 				if state != nil {
 					v.point.Availability = &energy.Availability{State: energy.MapState(*state), ObservedAt: observed.UTC(), Family: *family}
 				}
@@ -354,14 +361,23 @@ func parkingReading(t, at string) string {
 }
 
 // parkingNext is the earliest report after now of a facility the read
-// keeps; parkingList the facilities, each with its newest report.
-func parkingStatements(road bool) (next, list stmt) {
+// keeps; parkingList the facilities, each with its newest report. With
+// nearest, the road's list in the motorway page's order and cut, and no
+// next statement of its own.
+func parkingStatements(road, nearest bool) (next, list stmt) {
 	q := parking.Query{}
 	name := "near"
 	if road {
 		q.Road, name = "road", "road"
 	}
 	where, order := parkingWhere(q)
+	if nearest {
+		// The motorway page's cut (MOTORWAY_PARKING_SQL): the road-filed
+		// sites no point of the line ($12) is near first, then the nearest.
+		name, order = "corridor", `(select min(st_distance(`+parkingLocation+`::geography, d.geom::geography))
+  from st_dumppoints($12::text::geometry) d
+  where st_dwithin(`+parkingLocation+`::geography, d.geom::geography, `+strconv.Itoa(parking.CorridorM)+`)) nulls first, f.raw_id`
+	}
 	nextSQL := parkingHere + `
 select min(nx.next_at)
 from ` + parkingFacilities + ` f
@@ -399,13 +415,19 @@ limit $11`
 	if road {
 		nt, lt = append(nt, "text"), append(lt, "text")
 	}
-	return named("api_parking_next_"+name, opaqued(nextSQL, nt...), nt...), named("api_parking_"+name, opaqued(listSQL, lt...), lt...)
+	list = named("api_parking_"+name, opaqued(listSQL, lt...), lt...)
+	if nearest {
+		// The road's next report is the road read's (parkingNextRoad).
+		return stmt{}, list
+	}
+	return named("api_parking_next_"+name, opaqued(nextSQL, nt...), nt...), list
 }
 
 // The parking reads, built once: by position and along a road.
 var (
-	parkingNextNear, parkingNear = parkingStatements(false)
-	parkingNextRoad, parkingRoad = parkingStatements(true)
+	parkingNextNear, parkingNear = parkingStatements(false, false)
+	parkingNextRoad, parkingRoad = parkingStatements(true, false)
+	_, parkingCorridor           = parkingStatements(true, true)
 	parkingRoadScope             = parkingScopeStatement()
 )
 
@@ -510,6 +532,9 @@ func (s *Store) ParkingNear(ctx context.Context, q parking.Query, listed, occupa
 		next, list := parkingNextNear, parkingNear
 		if q.Road != "" {
 			next, list = parkingNextRoad, parkingRoad
+			if q.Nearest {
+				list = parkingCorridor
+			}
 		}
 		nextRows, _ := run(ctx, tx, next, parkingArgs(q, line, q.At.Lat, q.At.Lon, listed, occupancy, float64(q.RadiusM), now, parkingKind(q), parkingAmenities(q), q.Road)...)
 		var nextErr error
@@ -659,7 +684,8 @@ total as (
 select s.site_id, s.source_ref, s.name, s.operator_name, s.access, s.lat, s.lon, s.dist,
        p.point_id, p.current_kind, p.power_max_kw::float8, o.availability, o.observed_at, o.source_ref,
        nx.next_at, (select t.n from total t),
-       s.street, s.house_number, s.postcode, s.city, g.slug, p.connector_types
+       s.street, s.house_number, s.postcode, s.city, g.slug, p.connector_types,
+       ` + termsHeld + `, ` + termsSaid + `
 from sites s
 left join pages g on g.source_ref = s.source_ref and g.lat = s.lat and g.lon = s.lon
 left join ` + chargePointRows + ` p on p.source_feed = s.source_ref and p.raw_site = s.origin_key and ` + pointFilter + `

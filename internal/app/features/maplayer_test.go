@@ -9,7 +9,10 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+	"github.com/mavrovde/viafrei-api/internal/domain/streets"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 	"github.com/mavrovde/viafrei-api/internal/domain/weather"
 )
@@ -25,11 +28,49 @@ type mapFake struct {
 	gotFresh               time.Duration
 	lineCalls, countsCalls int
 	stations               []transit.MapStation
+	towns                  []places.MapTown
+	gotTowns               places.MapTownsQuery
+	streetRows             []streets.Class
+	gotFrame               streets.Frame
 	districts              []weather.District
 	next                   *time.Time
 	layerErr               error
 	layerCalls             int
 	gotLayerFams           []string
+	facts                  *places.PositionFacts
+	factsErr               error
+	gotPosition            geo.Point
+	centroid               *geo.Point
+	centroidErr            error
+	gotAGS                 string
+}
+
+// GemeindeCentroid answers centroid.
+func (m *mapFake) GemeindeCentroid(_ context.Context, ags string) (*geo.Point, error) {
+	m.gotAGS = ags
+	return m.centroid, m.centroidErr
+}
+
+// PositionFacts answers facts, or a position in Germany when none are set.
+func (m *mapFake) PositionFacts(_ context.Context, at geo.Point) (places.PositionFacts, error) {
+	m.gotPosition = at
+	if m.facts != nil {
+		return *m.facts, m.factsErr
+	}
+	near := 1000.0
+	return places.PositionFacts{Loaded: true, Inside: true, NearestM: &near}, m.factsErr
+}
+
+func (m *mapFake) MapStreets(_ context.Context, f streets.Frame) ([]streets.Class, error) {
+	m.layerCalls++
+	m.gotFrame = f
+	return m.streetRows, m.layerErr
+}
+
+func (m *mapFake) MapTowns(_ context.Context, fams []string, q places.MapTownsQuery) ([]places.MapTown, error) {
+	m.layerCalls++
+	m.gotLayerFams, m.gotTowns = fams, q
+	return m.towns, m.layerErr
 }
 
 func (m *mapFake) MapRailStations(_ context.Context, fams []string) ([]transit.MapStation, error) {
@@ -213,7 +254,36 @@ func TestMapMotorwayStatesFollowTheKeysFamilies(t *testing.T) {
 
 var layerRegister = append(slices.Clone(motorwayRegister),
 	access.Terms{Family: transit.MapStationFamily, Domain: "transit", UseClasses: all, Version: "v1"},
-	access.Terms{Family: "w2", Domain: "weather", UseClasses: all, Version: "v1"})
+	access.Terms{Family: "w2", Domain: "weather", UseClasses: all, Version: "v1"},
+	access.Terms{Family: places.KreisFamily, Domain: "places", UseClasses: all, Version: "v1"})
+
+func TestMapTownsAreTheGazetteersGemeinden(t *testing.T) {
+	m, s := newMap(t)
+	m.reg = layerRegister
+	ctx := context.Background()
+	slug := "koeln"
+	m.towns = []places.MapTown{{AGS: "05315000", Name: "Köln", Slug: &slug}}
+	q := places.MapTownsQuery{Box: &places.Box{West: 6, South: 50, East: 8, North: 51}, MinPopulation: 100000, Limit: 40}
+	k := key("commercial", []access.Scope{"places"}, places.KreisFamily, "w1")
+	a, err := s.MapTowns(ctx, k, q)
+	if err != nil || len(a.Towns) != 1 || !slices.Equal(m.gotLayerFams, []string{places.KreisFamily}) || m.gotTowns.Limit != 40 || m.gotTowns.Box == nil ||
+		!slices.Equal(famNames(a.Meta.Families), []string{places.KreisFamily}) {
+		t.Fatalf("%+v %v %v", a, m.gotLayerFams, err)
+	}
+	// None: none credited, an empty list.
+	m.towns = nil
+	if a, err = s.MapTowns(ctx, k, q); err != nil || a.Towns == nil || len(a.Towns) != 0 || len(a.Meta.Families) != 0 {
+		t.Fatalf("none: %+v %v", a, err)
+	}
+	m.layerErr = errStore
+	if _, err = s.MapTowns(ctx, k, q); !errors.Is(err, errStore) {
+		t.Fatalf("store: %v", err)
+	}
+	m.layerErr, m.layerCalls = nil, 0
+	if _, err = s.MapTowns(ctx, key("commercial", []access.Scope{"places"}, "w1"), q); !errors.Is(err, access.ErrNonePermitted) || m.layerCalls != 0 {
+		t.Fatalf("not permitted: %v after %d reads", err, m.layerCalls)
+	}
+}
 
 func TestMapRailStationsAreTheRegistersHubs(t *testing.T) {
 	m, s := newMap(t)
@@ -286,5 +356,33 @@ func TestMapWeatherDistrictsNowAndAtAnHour(t *testing.T) {
 	m.layerErr = nil
 	if _, err = s.MapWeatherDistricts(ctx, key("commercial", weatherScope, transit.MapStationFamily), nil); !errors.Is(err, access.ErrNonePermitted) {
 		t.Fatalf("not permitted: %v", err)
+	}
+}
+
+func TestMapStreetsAreTheDrawableClassesOfTheFrame(t *testing.T) {
+	m, s := newMap(t)
+	m.reg = append(slices.Clone(layerRegister), access.Terms{Family: streets.Family, Domain: "places", UseClasses: all, Version: "v1"})
+	ctx := context.Background()
+	d := "M 1 2 L 3 4"
+	m.streetRows = []streets.Class{{Class: 3, Ways: 2, D: &d, Bytes: len(d)}, {Class: 2, Ways: 5, D: &d, Bytes: len(d)}}
+	f := streets.Frame{X: 95, Y: 445, W: 11.5, H: 11.5}
+	k := key("commercial", []access.Scope{"site"}, streets.Family, places.KreisFamily)
+	a, err := s.MapStreets(ctx, k, f)
+	if err != nil || m.gotFrame != f || a.Band.Name != "place" || len(a.Classes) != 2 || a.Classes[0].Class != 2 ||
+		!slices.Equal(famNames(a.Meta.Families), []string{streets.Family}) {
+		t.Fatalf("%+v %v", a, err)
+	}
+	// No street drawn: none credited, so no credit or offer is stated.
+	m.streetRows = []streets.Class{{Class: 2, D: nil, Bytes: 200_000}}
+	if a, err = s.MapStreets(ctx, k, streets.Frame{W: 300, H: 10}); err != nil || a.Classes == nil || len(a.Classes) != 0 || len(a.Meta.Families) != 0 || a.Band.Name != "road" {
+		t.Fatalf("none: %+v %v", a, err)
+	}
+	m.layerErr = errStore
+	if _, err = s.MapStreets(ctx, k, f); !errors.Is(err, errStore) {
+		t.Fatalf("store: %v", err)
+	}
+	m.layerErr, m.layerCalls = nil, 0
+	if _, err = s.MapStreets(ctx, key("commercial", []access.Scope{"site"}, places.KreisFamily), f); !errors.Is(err, access.ErrNonePermitted) || m.layerCalls != 0 {
+		t.Fatalf("not permitted: %v after %d reads", err, m.layerCalls)
 	}
 }

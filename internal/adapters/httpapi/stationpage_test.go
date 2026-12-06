@@ -22,7 +22,7 @@ func pageAnswer() features.StationPage {
 	secs["lifts"] = features.PageSection{}
 	return features.StationPage{
 		Meta: features.Answer[struct{}]{Families: []provenance.Family{transitFamily}, At: fixedNow},
-		Record: transit.StationRecord{StationNo: "2514", Name: "Hamburg Hbf", Slug: &slug, Land: &land, At: &geo.Point{Lat: 53.55, Lon: 10.01},
+		Record: transit.StationRecord{StationNo: "2514", Name: "Hamburg Hbf", DS100: sp("AH"), IFOPT: sp("de:02000:100"), Slug: &slug, Land: &land, At: &geo.Point{Lat: 53.55, Lon: 10.01},
 			Flags: []string{"wifi"}},
 		Sections: secs,
 		Ampel: transit.RailAmpel{Lamp: "yellow", Trips: 3, Reasons: []transit.RailReason{{Kind: "alert", Lamp: "yellow", N: 1}},
@@ -58,7 +58,7 @@ func TestStationPageAnswer(t *testing.T) {
 	}
 	h0 := secs[0].(map[string]any)["header"].(map[string]any)
 	l3 := secs[3].(map[string]any)
-	if h0["land"] != "Hamburg" || l3["asOf"] != nil || secs[7].(map[string]any)["facilities"].(map[string]any)["location"] == nil {
+	if h0["land"] != "Hamburg" || h0["ds100"] != "AH" || h0["ifopt"] != "de:02000:100" || l3["asOf"] != nil || secs[7].(map[string]any)["facilities"].(map[string]any)["location"] == nil {
 		t.Errorf("sections %v", secs)
 	}
 	f.page.Record.Land = sp("Bayern")
@@ -85,7 +85,8 @@ func TestStationPageAnswer(t *testing.T) {
 	f.page.Link = &transit.StopLink{Slug: "jungfernstieg", Key: "de-02000-11950-1-119004"}
 	data, _ = decode(t, do(t, h, http.MethodGet, "/v1/stations/1:de:02000:11950:1:119004/page?lang=en", bearer))["data"].(map[string]any)
 	h0 = data["sections"].([]any)[0].(map[string]any)["header"].(map[string]any)
-	if data["pageUrl"] != "https://viafrei.de/en/station/jungfernstieg/stop/de-02000-11950-1-119004" || h0["stationNo"] != nil || h0["slug"] != nil {
+	if data["pageUrl"] != "https://viafrei.de/en/station/jungfernstieg/stop/de-02000-11950-1-119004" || h0["stationNo"] != nil || h0["slug"] != nil ||
+		h0["ds100"] != nil || h0["ifopt"] != nil {
 		t.Errorf("stop %v", data)
 	}
 	f.page.Link = nil

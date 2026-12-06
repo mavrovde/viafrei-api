@@ -40,6 +40,8 @@ type PageHeader struct {
 	StationNo  *string  `json:"stationNo" nullable:"true" doc:"DB's register number; null for a stop the register does not hold, which is paged from its own name, point, departures and facilities."`
 	EVANo      *string  `json:"eva" nullable:"true" doc:"The main EVA number; null when the register gives none."`
 	EVANumbers []string `json:"evaNumbers"`
+	DS100      *string  `json:"ds100" nullable:"true" doc:"DB's operating-point abbreviation (Betriebsstellenkürzel, DS100/RIL100); null when the register gives none, and for a stop the register does not hold."`
+	IFOPT      *string  `json:"ifopt" nullable:"true" doc:"The station's IFOPT (DHID) as the register states it; null when it states none, and for a stop the register does not hold."`
 	Slug       *string  `json:"slug" nullable:"true" doc:"The station page's slug on viafrei.de; null for a stop the register does not hold."`
 	Street     *string  `json:"street" nullable:"true"`
 	Zipcode    *string  `json:"zipcode" nullable:"true"`
@@ -185,12 +187,13 @@ func stationPageData(p features.StationPage, lang string) *StationPageData {
 	if en, ok := landsEn[strOr(land)]; ok && lang == "en" {
 		land = &en
 	}
-	var url, stationNo, slug *string
+	var url, stationNo, slug, ds100, ifopt *string
 	switch {
 	case !p.Stop:
 		sl := strOr(r.Slug)
 		u := stationPageOrigin + lang + "/station/" + sl
 		url, stationNo, slug = &u, &r.StationNo, &sl
+		ds100, ifopt = r.DS100, r.IFOPT
 	case p.Link != nil:
 		u := stationPageOrigin + lang + "/station/" + p.Link.Slug + "/stop/" + p.Link.Key
 		url = &u
@@ -201,7 +204,7 @@ func stationPageData(p features.StationPage, lang string) *StationPageData {
 		ps := PageSection{ID: id, AsOf: utc(sec.At), Sources: nonNil(sec.Sources)}
 		switch id {
 		case "header":
-			ps.Header = &PageHeader{Name: r.Name, StationNo: stationNo, EVANo: r.EVANo, EVANumbers: nonNil(r.EVANumbers), Slug: slug, Street: r.Street,
+			ps.Header = &PageHeader{Name: r.Name, StationNo: stationNo, EVANo: r.EVANo, EVANumbers: nonNil(r.EVANumbers), DS100: ds100, IFOPT: ifopt, Slug: slug, Street: r.Street,
 				Zipcode: r.Zipcode, City: r.City, Land: land, Category: r.Category}
 		case "rail_ampel":
 			lines := make([]PageRailLine, len(p.Ampel.Lines))

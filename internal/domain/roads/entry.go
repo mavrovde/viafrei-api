@@ -34,6 +34,9 @@ type RegisterJunction struct {
 	Lat, Lon float64
 	Town     *Town
 	Km       *float64
+	// Land is the two-digit key of the Land it lies in; nil when none was
+	// read.
+	Land *string
 }
 
 // RegisterPoint is one location-code point of the register's line, with the
@@ -50,6 +53,17 @@ type RegisterPoint struct {
 type Register struct {
 	Junctions []RegisterJunction
 	Line      [][]RegisterPoint
+	// Services are the line's Tank- und Rastanlagen (location code type
+	// P3.3) with a name, in line order.
+	Services []ServicePoint
+}
+
+// ServicePoint is a Tank- und Rastanlage of the location code list (type
+// 3, subtype 3) on a motorway's line: its code, its name and its point.
+type ServicePoint struct {
+	Code     int
+	Name     string
+	Lat, Lon float64
 }
 
 // RegisterOf is a motorway's register from its location-code points, built
@@ -78,6 +92,9 @@ func RegisterOf(points []LCLPoint) Register {
 				j = -1
 			}
 			line[i] = RegisterPoint{Code: p.Code, Lat: p.Lat, Lon: p.Lon, Junction: j}
+			if p.Type == 3 && p.Subtype == 3 && p.Name != "" {
+				out.Services = append(out.Services, ServicePoint{Code: p.Code, Name: p.Name, Lat: p.Lat, Lon: p.Lon})
+			}
 		}
 		out.Line = append(out.Line, line)
 	}
@@ -333,10 +350,17 @@ func (r Register) namedJunctions(name string) []int {
 // junction pair it lies between, in the direction of travel where its
 // direction is known (From == To when it lies at one junction), the town of
 // the stretch, and the stretch in register order. The zero value (no From)
-// is not placed.
+// is not placed. Land is the Land of the stretch (its town's junction's,
+// else its second junction's). By and Point are set by PlacePlan only: who
+// placed it (viafrei by its location codes or point, publisher by the ends
+// its title names) and its map point (the stretch's middle, the junction,
+// else the plan's own point; nil when none).
 type Placement struct {
 	From, To *RegisterJunction
 	Town     *Town
+	Land     *string
+	By       string
+	Point    *LatLon
 	lo, hi   int
 }
 
@@ -347,11 +371,15 @@ func (p Placement) Placed() bool { return p.From != nil }
 func (r Register) place(lo, hi int) Placement {
 	a, b := min(lo, hi), max(lo, hi)
 	ja, jb := r.Junctions[a], r.Junctions[b]
-	town := ja.Town
-	if town == nil {
-		town = jb.Town
+	near := ja
+	if ja.Town == nil {
+		near = jb
 	}
-	return Placement{From: &ja, To: &jb, Town: town, lo: a, hi: b}
+	land := near.Land
+	if land == nil {
+		land = jb.Land
+	}
+	return Placement{From: &ja, To: &jb, Town: near.Town, Land: land, lo: a, hi: b}
 }
 
 // placeOn places a situation with points (its own point) and its

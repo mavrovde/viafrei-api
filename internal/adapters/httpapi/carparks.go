@@ -30,7 +30,7 @@ type MotorwayCarParksData struct {
 // MotorwayCarParksEnvelope is the enveloped answer of listMotorwayCarParks.
 type MotorwayCarParksEnvelope struct {
 	Data  MotorwayCarParksData `json:"data"`
-	Meta  DataMeta             `json:"meta"`
+	Meta  CardMeta             `json:"meta"`
 	Links Links                `json:"links"`
 }
 
@@ -44,7 +44,8 @@ func registerMotorwayCarParks(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "OpenStreetMap's car parks at a motorway's junctions"
 	op.Description = fmt.Sprintf("OpenStreetMap's car parks off one motorway, as the platform's motorway page lists them beside its parking sites: at each junction of the road's location codes the 3 nearest within 1 km that are named, not named for one group of users only (residents, staff, lorries, bicycles and the like) and open to the public by their access tags; two of one parking name within 150 m are one, the one read first (by the junctions' location codes, then distance). The page also drops a car park that is one of the parking sites it shows beside them (one within %d m of such a site, or within %d m of one of the same parking name); this list does not read those sites, so that cut is left to the client, by that rule, against the rows of listMotorwayParking it shows. The list is ODbL: its credit is in meta.attribution. An empty list credits no family. Needs the scope parking.", parking.OSMTwinM, parking.OSMNamedTwinM)
 	featureResponses(api, &op, motorwayNotFoundDoc)
-	huma.Register(api, op, func(ctx context.Context, in *MotorwayRoadInput) (*MotorwayCarParksOutput, error) {
+	cardResponses(api, &op)
+	huma.Register(api, op, func(ctx context.Context, in *MotorwayCardInput) (*MotorwayCarParksOutput, error) {
 		if err := s.featuresOff(ctx); err != nil {
 			return nil, err
 		}
@@ -52,8 +53,12 @@ func registerMotorwayCarParks(api huma.API, s *server, op huma.Operation) {
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}
-		out := make([]MotorwayCarPark, len(a.CarParks))
-		for i, c := range a.CarParks {
+		from, to, page, err := pageCard(ctx, len(a.CarParks), a.Meta.Families, in.CardPageQuery)
+		if err != nil {
+			return nil, err
+		}
+		out := make([]MotorwayCarPark, to-from)
+		for i, c := range a.CarParks[from:to] {
 			out[i] = MotorwayCarPark{ID: c.ID, Name: c.Name, Street: c.Street, HouseNumber: c.HouseNumber,
 				Location: position(c.At), DistanceM: c.Metres, ExtractDate: c.ExtractDate}
 			if a.Junctions {
@@ -63,6 +68,6 @@ func registerMotorwayCarParks(api huma.API, s *server, op huma.Operation) {
 		}
 		return &MotorwayCarParksOutput{CacheControl: noStore, Body: MotorwayCarParksEnvelope{
 			Data: MotorwayCarParksData{Road: a.Road, CarParks: out},
-			Meta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Links: s.selfLink(ctx)}}, nil
+			Meta: CardMeta{DataMeta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Page: page}, Links: s.selfLink(ctx)}}, nil
 	})
 }

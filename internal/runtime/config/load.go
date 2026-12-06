@@ -368,6 +368,11 @@ func crossField(c *Config) Errors {
 	if parts := len(features.Parts); c.Compose.PartDeadline*time.Duration(parts) > c.Deadline.Request-c.Deadline.Reserve {
 		out = append(out, fmt.Sprintf("compose.part_deadline: %s × %d parts is longer than deadline.request minus deadline.reserve", c.Compose.PartDeadline, parts))
 	}
+	// The parts along a motorway run side by side, each within its
+	// sub-deadline, inside the request's budget.
+	if c.Compose.AlongPartDeadline >= c.Deadline.Request-c.Deadline.Reserve {
+		out = append(out, fmt.Sprintf("compose.along_part_deadline: %s is not shorter than deadline.request minus deadline.reserve", c.Compose.AlongPartDeadline))
+	}
 	out = append(out, crossFieldAuth(c)...)
 	out = append(out, crossFieldCache(c)...)
 	out = append(out, crossFieldBudget(c)...)
@@ -406,8 +411,12 @@ func crossFieldTiers(c *Config) Errors {
 	if t.PerKeyInflight > c.DB.PoolMax {
 		out = append(out, fmt.Sprintf("tiers.per_key_inflight: %d is more than db.pool_max %d", t.PerKeyInflight, c.DB.PoolMax))
 	}
-	if t.Critical.PerKeyInflight > c.DB.PoolMax {
-		out = append(out, fmt.Sprintf("tiers.critical.per_key_inflight: %d is more than db.pool_max %d", t.Critical.PerKeyInflight, c.DB.PoolMax))
+	// A full service key (the MCP server's, on a critical-tier plan) leaves
+	// the other keys one general share, so it never takes the permits the
+	// site's keys read with (#168).
+	if t.Critical.PerKeyInflight > 0 && t.Critical.PerKeyInflight+t.PerKeyInflight > c.DB.PoolMax {
+		out = append(out, fmt.Sprintf("tiers.critical.per_key_inflight: %d leaves less than one tiers.per_key_inflight share (%d) of db.pool_max %d to the other keys",
+			t.Critical.PerKeyInflight, t.PerKeyInflight, c.DB.PoolMax))
 	}
 	for _, w := range []struct {
 		key  string

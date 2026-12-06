@@ -286,7 +286,12 @@ func (s *Service) StopBoards(ctx context.Context, key access.Record, q transit.S
 	if err != nil {
 		return StopBoards{}, err
 	}
-	var contributed, labels, listed []string
+	alertFams, err := s.stopAlerts(ctx, permitted, bs)
+	if err != nil {
+		return StopBoards{}, err
+	}
+	contributed := alertFams
+	var labels, listed []string
 	for i, b := range bs {
 		if sl, ok := slugs[b.Stop.Root]; ok {
 			v := sl.Slug
@@ -296,6 +301,8 @@ func (s *Service) StopBoards(ctx context.Context, key access.Record, q transit.S
 		}
 		contributed = append(contributed, b.Stop.Family)
 		listed = append(listed, b.Stop.Family)
+		contributed = append(contributed, b.Stop.Families...)
+		listed = append(listed, b.Stop.Families...)
 		for _, d := range b.Board.Rows {
 			contributed = append(contributed, d.Families...)
 			listed = append(listed, d.Families...)
@@ -328,6 +335,39 @@ type StationFacilities struct {
 	// EVA number or none listed.
 	Platforms   []transit.StationPlatforms
 	PlatformsAt *time.Time
+}
+
+// stopAlerts gives each of bs the service alerts in force of the families
+// permitted that name one of its stops, as the platform's stops around a
+// station list them: one read for every stop's ids (the station page's
+// statement, at most transit.StationAlertsLimit, no line asked), then the
+// messages that name one of a stop's own ids, each with the stop's lines it
+// names (transit.StationAlerts). It returns
+// the families that carry an alert listed.
+func (s *Service) stopAlerts(ctx context.Context, permitted []string, bs []transit.StopBoard) ([]string, error) {
+	q := transit.StationAlertsQuery{Now: s.now(), IDs: []string{}, Lines: []string{}, Kreis: []string{}}
+	for _, b := range bs {
+		q.IDs = appendNew(q.IDs, b.Stop.StopIDs...)
+	}
+	fams := []string{}
+	if len(q.IDs) == 0 {
+		return fams, nil
+	}
+	slices.Sort(q.IDs)
+	rows, err := s.repos.Transit.StationAlerts(ctx, q, permitted)
+	if err != nil {
+		return nil, err
+	}
+	for i, b := range bs {
+		bs[i].Alerts = []transit.StationAlert{}
+		for _, a := range transit.StationAlerts(rows, b.Stop.StopIDs, b.Stop.Lines) {
+			if a.AtStation {
+				bs[i].Alerts = append(bs[i].Alerts, a)
+				fams = appendNew(fams, a.CarriedBy...)
+			}
+		}
+	}
+	return fams, nil
 }
 
 // Facilities answers "do the lifts work at this station" for key, as

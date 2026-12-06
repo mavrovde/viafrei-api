@@ -54,7 +54,7 @@ func keptIsLive(t *testing.T, from, to int) {
 	var buf bytes.Buffer
 	kept := keptLandStore(t, &buf)
 	f := roads.Families{Roads: families(t, kept, "roads")}
-	if cold := kept.WarmLands(bounded(t), []roads.Families{f}); len(cold) != 0 {
+	if cold := kept.WarmLands(lapped(t), []roads.Families{f}); len(cold) != 0 {
 		t.Fatalf("the lap left %d Länder cold: %v", len(cold), cold)
 	}
 	live := seeded(t)
@@ -102,7 +102,7 @@ func TestAnUnkeptLandQuestionIsReadLive(t *testing.T) {
 	var buf bytes.Buffer
 	kept := keptLandStore(t, &buf)
 	f := roads.Families{Roads: families(t, kept, "roads")}
-	kept.WarmLands(bounded(t), []roads.Families{f})
+	kept.WarmLands(lapped(t), []roads.Families{f})
 	for name, q := range map[string]roads.AreaQuery{
 		"accidents":    {State: "09", Classes: []roads.Class{roads.ClassMotorway}, Filter: roads.Filter{Kinds: []roads.Kind{roads.KindAccident}, MinSeverity: roads.SeverityInfo}, Limit: 100},
 		"a later page": {State: "09", Classes: []roads.Class{roads.ClassMotorway}, Filter: roads.Filter{MinSeverity: roads.SeverityInfo}, Limit: 100, Offset: 100},
@@ -129,6 +129,19 @@ func TestEveryStatementFaultLeavesTheLandCold(t *testing.T) {
 		}
 		return nil
 	})
+}
+
+// A lap the test waits for, with no clock over it, still names a Land
+// whose read failed cold: the planted negative of the laps above.
+func TestALapWithoutAClockNamesAFailedLandCold(t *testing.T) {
+	fst, f := faulty(t)
+	every := families(t, fst, "roads")
+	kept := fst.WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2)
+	f.arm(1)
+	cold := kept.WarmLands(lapped(t), []roads.Families{{Roads: every}})
+	if !f.hasFired() || len(cold) != 1 {
+		t.Fatalf("fired %t, cold %d: %v", f.hasFired(), len(cold), cold)
+	}
 }
 
 // Every statement of one Land's kept read failing fails the read.
@@ -185,7 +198,7 @@ func TestAKeptLandPageIsTheLivePageForItsAudience(t *testing.T) {
 	kept := keptLandStore(t, &buf)
 	f := roads.Families{Roads: families(t, kept, "roads")}
 	own := func(t *testing.T) context.Context { return access.WithAudience(bounded(t), access.AudienceOwn) }
-	if cold := kept.WarmLands(own(t), []roads.Families{f}); len(cold) != 0 {
+	if cold := kept.WarmLands(access.WithAudience(lapped(t), access.AudienceOwn), []roads.Families{f}); len(cold) != 0 {
 		t.Fatalf("the lap left %d Länder cold: %v", len(cold), cold)
 	}
 	live := seeded(t)
@@ -233,7 +246,7 @@ func TestKeptNationalAndAffectedAreTheLiveReadsAtTheirRead(t *testing.T) {
 		if _, err := kept.AffectedStations(ctx(t), transitFams, time.Now(), 10, ""); err != nil {
 			t.Fatal(err)
 		}
-		if cold := kept.WarmKept(ctx(t)); len(cold) != 0 {
+		if cold := kept.WarmKept(access.WithAudience(lapped(t), aud)); len(cold) != 0 {
 			t.Fatalf("%s: cold after the lap: %v", aud, cold)
 		}
 		for _, d := range national.Domains {
@@ -490,24 +503,29 @@ func TestAfterTheStartLapTheNationalAndAffectedAnswerFromKeptReads(t *testing.T)
 // read runs for the audience that asked (#365). An audience a test keeps
 // each within the per-test bound (TST-012).
 func TestAKeptLandReadRunsForItsAudience(t *testing.T) {
-	if listed := keptListedFor(t, access.AudienceOwn); listed == 0 {
-		t.Fatal("the own key's kept Länder list none of its situations")
-	}
+	keptListedFor(t, access.AudienceOwn, func(t *testing.T, listed int) {
+		if listed == 0 {
+			t.Fatal("the own key's kept Länder list none of its situations")
+		}
+	})
 }
 
 // A public key's kept Land read lists none of the rows open to ViaFrei's
 // own keys only.
 func TestAPublicKeptLandReadListsNoOwnRows(t *testing.T) {
-	if listed := keptListedFor(t, access.AudiencePublic); listed != 0 {
-		t.Fatalf("the public key's kept Länder list %d own-only situations", listed)
-	}
+	keptListedFor(t, access.AudiencePublic, func(t *testing.T, listed int) {
+		if listed != 0 {
+			t.Fatalf("the public key's kept Länder list %d own-only situations", listed)
+		}
+	})
 }
 
-// keptListedFor opens every road family to the own keys only, registers
-// every Land's first site question for aud, runs the lap on a context of no
-// audience, as the keeper's steps do, and counts the situations each Land's
-// kept read lists for aud.
-func keptListedFor(t *testing.T, aud access.Audience) int {
+// keptListedFor opens every road family to the own keys only (the setup,
+// in t), then, in one leaf of its own, which TST-012 times, registers every
+// Land's first site question for aud, runs the lap on a context of no
+// audience, as the keeper's steps do, counts the situations each Land's
+// kept read lists for aud, and hands the count to check.
+func keptListedFor(t *testing.T, aud access.Audience, check func(t *testing.T, listed int)) {
 	t.Helper()
 	st, cp := private(t)
 	every := families(t, st, "roads")
@@ -515,24 +533,26 @@ func keptListedFor(t *testing.T, aud access.Audience) int {
 	var buf bytes.Buffer
 	kept := st.WithLogger(slog.New(slog.NewTextHandler(&buf, nil))).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2)
 	f := roads.Families{Roads: every}
-	ctx := func(t *testing.T) context.Context { return access.WithAudience(bounded(t), aud) }
-	first := store.KeptLandQueries[0]
-	first.State = "01"
-	if _, err := kept.SituationsNear(ctx(t), first, f, time.Now()); err != nil {
-		t.Fatal(err)
-	}
-	if cold := kept.WarmKept(bounded(t)); len(cold) != 0 {
-		t.Fatalf("%s: cold %v", aud, cold)
-	}
-	listed := 0
-	for n := 1; n <= 16; n++ {
-		q := store.KeptLandQueries[0]
-		q.State = fmt.Sprintf("%02d", n)
-		got, err := kept.SituationsNear(ctx(t), q, f, time.Now())
-		if err != nil || got.ReadAt.IsZero() {
-			t.Fatalf("%s %s: kept %t, %v", aud, q.State, !got.ReadAt.IsZero(), err)
+	t.Run(string(aud)+" key over the 16 Länder", func(t *testing.T) {
+		ctx := func(t *testing.T) context.Context { return access.WithAudience(bounded(t), aud) }
+		first := store.KeptLandQueries[0]
+		first.State = "01"
+		if _, err := kept.SituationsNear(ctx(t), first, f, time.Now()); err != nil {
+			t.Fatal(err)
 		}
-		listed += len(got.Items)
-	}
-	return listed
+		if cold := kept.WarmKept(lapped(t)); len(cold) != 0 {
+			t.Fatalf("%s: cold %v", aud, cold)
+		}
+		listed := 0
+		for n := 1; n <= 16; n++ {
+			q := store.KeptLandQueries[0]
+			q.State = fmt.Sprintf("%02d", n)
+			got, err := kept.SituationsNear(ctx(t), q, f, time.Now())
+			if err != nil || got.ReadAt.IsZero() {
+				t.Fatalf("%s %s: kept %t, %v", aud, q.State, !got.ReadAt.IsZero(), err)
+			}
+			listed += len(got.Items)
+		}
+		check(t, listed)
+	})
 }

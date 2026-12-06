@@ -91,7 +91,7 @@ type DB struct {
 	CancelGrace            time.Duration `koanf:"cancel_grace" default:"100ms" validate:"min=10ms,max=1s" desc:"Time a cancel request gets to land before the connection is abandoned."`
 	ApplicationName        string        `koanf:"application_name" default:"viafrei-api" validate:"required,max=63" desc:"application_name reported to the database."`
 	QueryExecMode          string        `koanf:"query_exec_mode" default:"cache_statement" validate:"oneof=cache_statement cache_describe describe_exec exec simple_protocol" desc:"How statements are sent: cache_statement prepares each statement once per connection and reuses it; the others are the driver's fallbacks for a pooler that cannot keep prepared statements."`
-	StatementCacheCapacity int           `koanf:"statement_cache_capacity" default:"320" validate:"min=1,max=4096" desc:"Prepared statements (or descriptions) cached per connection under cache_statement and cache_describe."`
+	StatementCacheCapacity int           `koanf:"statement_cache_capacity" default:"384" validate:"min=1,max=4096" desc:"Prepared statements (or descriptions) cached per connection under cache_statement and cache_describe."`
 	RegisterSnapshotTTL    time.Duration `koanf:"register_snapshot_ttl" default:"1s" validate:"min=0s,max=10s" desc:"How often the source register (the licence terms and holds of every family) is read again off the request path; requests answer from the last read. A change of terms or a hold reaches answers within this plus one read. 0s reads it on every request."`
 	RegisterStaleFor       time.Duration `koanf:"register_stale_for" default:"5s" validate:"min=1s,max=60s" desc:"How long the last register read still answers while the next reads fail; past it a request reads the register itself, and fails if that fails. Never shorter than register_snapshot_ttl."`
 	RoadSnapshotTTL        time.Duration `koanf:"road_snapshot_ttl" default:"5m" validate:"min=0s,max=1h" desc:"How often every motorway's length, Länder and line (derived per read from the BASt location code list, milliseconds a road), and the Länder of its junctions (one read a road), are read again off the request path; the motorway list, its Land filter, one motorway's exits and the parking along a motorway answer from the last read. A reloaded location code list or road register reaches answers within this plus one read. 0s reads them on every request."`
@@ -254,10 +254,11 @@ type Refresh struct {
 
 // Compose holds the settings of composed answers.
 type Compose struct {
-	PartDeadline time.Duration `koanf:"part_deadline" default:"800ms" validate:"min=100ms,max=2s" desc:"Sub-deadline of each part of a composed answer (FR-BRIEF-003); a part that does not finish in it is reported timeout. The parts run one after the other, so this times the number of parts must not exceed deadline.request minus deadline.reserve."`
-	PerPartLimit int           `koanf:"per_part_limit" default:"5" validate:"min=1,max=20" desc:"Items per part of a composed answer when the request names no per_part_limit."`
-	NowCadence   time.Duration `koanf:"now_cadence" default:"1m" validate:"min=10s,max=1h" desc:"How often a tile of Germany now (getGermanyNow) can change: its cadenceSeconds, the interval the site asks it again in."`
-	NowStale     time.Duration `koanf:"now_transit_stale" default:"15m" validate:"min=1m,max=6h" desc:"The age past which a transit figure of Germany now (punctuality, main stations) is stale: three of the realtime trip reports' five-minute cycles, as the platform judges them."`
+	PartDeadline      time.Duration `koanf:"part_deadline" default:"800ms" validate:"min=100ms,max=2s" desc:"Sub-deadline of each part of a composed answer (FR-BRIEF-003); a part that does not finish in it is reported timeout. The parts run one after the other, so this times the number of parts must not exceed deadline.request minus deadline.reserve."`
+	AlongPartDeadline time.Duration `koanf:"along_part_deadline" default:"1500ms" validate:"min=100ms,max=2s" desc:"Sub-deadline of each part of what lies along a motorway (listMotorwayAlong): its parts run side by side, so this must be shorter than deadline.request minus deadline.reserve; a part that does not finish in it is answered timeout and the others still answer."`
+	PerPartLimit      int           `koanf:"per_part_limit" default:"5" validate:"min=1,max=20" desc:"Items per part of a composed answer when the request names no per_part_limit."`
+	NowCadence        time.Duration `koanf:"now_cadence" default:"1m" validate:"min=10s,max=1h" desc:"How often a tile of Germany now (getGermanyNow) can change: its cadenceSeconds, the interval the site asks it again in."`
+	NowStale          time.Duration `koanf:"now_transit_stale" default:"15m" validate:"min=1m,max=6h" desc:"The age past which a transit figure of Germany now (punctuality, main stations) is stale: three of the realtime trip reports' five-minute cycles, as the platform judges them."`
 }
 
 // RateLimit holds the per-address flood control and the rate-limit headers
@@ -290,7 +291,7 @@ type CriticalTier struct {
 	Reserved       int           `koanf:"reserved" default:"1" validate:"min=0,max=16" desc:"Permits kept for the critical tier that lower tiers cannot use (RATE-009)."`
 	QueueLen       int           `koanf:"queue_len" default:"32" validate:"min=0,max=1024" desc:"Critical requests that may wait for a permit; one more is shed."`
 	QueueMaxWait   time.Duration `koanf:"queue_max_wait" default:"800ms" validate:"min=0s,max=2s" desc:"Longest time a critical request waits for a permit before it is shed. Less than deadline.request."`
-	PerKeyInflight int           `koanf:"per_key_inflight" default:"0" validate:"min=0,max=16" desc:"Permits one key of a critical-tier plan may hold at once, in place of tiers.per_key_inflight; 0 keeps tiers.per_key_inflight: a service key that carries many users' calls (the MCP server's) needs as many as its callers run at once. At most db.pool_max."`
+	PerKeyInflight int           `koanf:"per_key_inflight" default:"0" validate:"min=0,max=16" desc:"Permits one key of a critical-tier plan may hold at once, in place of tiers.per_key_inflight; 0 keeps tiers.per_key_inflight: a service key that carries many users' calls (the MCP server's) needs as many as its callers run at once. A full such key must leave one tiers.per_key_inflight share to the other keys: at most db.pool_max minus tiers.per_key_inflight."`
 }
 
 // StandardTier is the middle tier.

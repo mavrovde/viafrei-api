@@ -30,6 +30,8 @@ type StationRecord struct {
 	Name           string
 	EVANo          *string
 	EVANumbers     []string
+	DS100          *string
+	IFOPT          *string
 	Slug           *string
 	Street         *string
 	Zipcode        *string

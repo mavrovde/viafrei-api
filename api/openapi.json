@@ -9828,6 +9828,13 @@
               "null"
             ]
           },
+          "ds100": {
+            "description": "DB's operating-point abbreviation (Betriebsstellenkürzel, DS100/RIL100); null when the register gives none, and for a stop the register does not hold.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "eva": {
             "description": "The main EVA number; null when the register gives none.",
             "type": [
@@ -9840,6 +9847,13 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "ifopt": {
+            "description": "The station's IFOPT (DHID) as the register states it; null when it states none, and for a stop the register does not hold.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "land": {
             "description": "The Land, named in the language asked.",
@@ -9883,6 +9897,8 @@
           "stationNo",
           "eva",
           "evaNumbers",
+          "ds100",
+          "ifopt",
           "slug",
           "street",
           "zipcode",
@@ -40011,6 +40027,8 @@
                                 "8001002",
                                 "8001003"
                               ],
+                              "ds100": null,
+                              "ifopt": null,
                               "slug": "seed-ijaijceeccig",
                               "street": null,
                               "zipcode": null,

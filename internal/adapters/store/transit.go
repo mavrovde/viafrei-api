@@ -1600,7 +1600,7 @@ func (s *Store) Platforms(ctx context.Context, evas, families []string) ([]trans
 //nolint:misspell // has_travel_center is the column
 var stationRecord = named("api_station_record", `
 with k as (select substring(regexp_replace((select $1::text), '^[0-9]+:', ''), '`+dhidOf+`') d)
-select s.station_no, s.name, s.eva_no, s.eva_nos, g.slug, s.street, s.zipcode, s.city, s.federal_state, s.municipality_code,
+select s.station_no, s.name, s.eva_no, s.eva_nos, s.ds100, s.ifopt, g.slug, s.street, s.zipcode, s.city, s.federal_state, s.municipality_code,
        s.category::int, s.stepless_access, contract_stop_place_of(s.ifopt), st_y(s.geom::geometry), st_x(s.geom::geometry),
        s.last_seen_at, s.source_id,
        array_remove(array[case when s.has_parking then 'parking' end, case when s.has_bicycle_parking then 'bicycleParking' end,
@@ -1625,7 +1625,7 @@ func (s *Store) StationRecord(ctx context.Context, id string, families []string)
 			v        transit.StationRecord
 			lat, lon *float64
 		)
-		err := runRow(ctx, tx, stationRecord, id, families).Scan(&v.StationNo, &v.Name, &v.EVANo, &v.EVANumbers, &v.Slug, &v.Street, &v.Zipcode,
+		err := runRow(ctx, tx, stationRecord, id, families).Scan(&v.StationNo, &v.Name, &v.EVANo, &v.EVANumbers, &v.DS100, &v.IFOPT, &v.Slug, &v.Street, &v.Zipcode,
 			&v.City, &v.Land, &v.Municipality, &v.Category, &v.SteplessAccess, &v.StopPlaceID, &lat, &lon, &v.SeenAt, &v.Family, &v.Flags)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return v, transit.ErrNotFound

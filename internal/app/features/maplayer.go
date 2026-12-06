@@ -8,6 +8,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+	"github.com/mavrovde/viafrei-api/internal/domain/streets"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 	"github.com/mavrovde/viafrei-api/internal/domain/weather"
 )
@@ -37,6 +38,9 @@ type MapLayers interface {
 	// MapTowns returns the map's town layer of families as q asks it: the
 	// open Gemeinden, largest first.
 	MapTowns(ctx context.Context, families []string, q places.MapTownsQuery) ([]places.MapTown, error)
+	// MapStreets returns the streets of the frame in its band, per class,
+	// as the platform's maps read them (before streets.Drawable).
+	MapStreets(ctx context.Context, f streets.Frame) ([]streets.Class, error)
 }
 
 // mapLineFamilies are the families the live map's lines may name: the

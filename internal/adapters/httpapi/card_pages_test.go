@@ -14,6 +14,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/buildinfo"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
@@ -29,9 +30,11 @@ func cardRig(t *testing.T, n int, versions *fakeVersions) (http.Handler, *fakeFe
 	f.carParks = features.CarParksAlongAnswer{Road: "A3", Meta: meta}
 	f.mwCrossings = features.CrossingsAnswer{Meta: meta}
 	f.mcharging = features.MotorwayChargingAnswer{Road: "A3", Meta: meta}
+	f.mwPlaces = features.PlacesAlongAnswer{Road: "A3", Meta: meta}
 	for i := range n {
 		f.carParks.CarParks = append(f.carParks.CarParks, roads.PlacedCarPark{JunctionCarPark: roads.JunctionCarPark{ID: fmt.Sprintf("node/%d", i), Name: "P", At: geo.Point{Lat: 50, Lon: 7}}})
 		f.mwCrossings.Crossings = append(f.mwCrossings.Crossings, roads.Crossing{Junction: roads.Junction{ID: fmt.Sprintf("58:1:%d", i), Kind: "interchange"}})
+		f.mwPlaces.Places = append(f.mwPlaces.Places, roads.AlongPlace{Place: places.Place{ID: fmt.Sprint(i), Name: "Ort", Kind: "municipality"}, Exit: roads.Junction{ID: "58:1:1", Kind: "junction"}})
 		f.mcharging.Sites = append(f.mcharging.Sites, features.MotorwayChargingSite{Judged: energy.Judged{Record: energy.PlaceRecord{Source: "src-alpha-energy", SiteID: fmt.Sprintf("s%d", i), Location: geo.Point{Lat: 52, Lon: 7}}}})
 	}
 	deps := httpapi.Deps{Config: config.Defaults(), Build: buildinfo.Info{Version: "t", Commit: "c"}, ContractVersion: "0.1", Now: func() time.Time { return fixedNow },
@@ -79,7 +82,7 @@ func TestMotorwayCardListsPageByCursor(t *testing.T) {
 	req.Covers(t, "FR-ROADS-001", "ENV-040")
 	v := &fakeVersions{vs: map[string]string{"src-alpha-transit": "t1"}, register: "reg-1"}
 	h, _ := cardRig(t, 5, v)
-	for _, path := range []string{"/v1/motorways/A3/car-parks", "/v1/motorways/A3/crossings", "/v1/motorways/A3/charging"} {
+	for _, path := range []string{"/v1/motorways/A3/car-parks", "/v1/motorways/A3/crossings", "/v1/motorways/A3/charging", "/v1/motorways/A3/places"} {
 		t.Run(path, func(t *testing.T) {
 			whole := cardGet(t, h, path)
 			if p := whole.Meta.Page; p.Limit != 5 || p.HasMore || p.NextCursor != nil || p.Total != 5 {

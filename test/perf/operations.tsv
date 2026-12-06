@@ -61,10 +61,12 @@ listMotorwayCarParks	along
 getMapMotorways	near
 listMotorwayStates	composed
 getMapRailStations	near
+getMapStreets	near
 getMapTowns	near
 getMapWeatherDistricts	near
 listMotorwayCharging	composed
 listMotorwayCrossings	composed
+listMotorwayPlaces	composed
 getStateFacts	lookup
 getStateTimeline	near
 listNeighbouringPlaces	lookup

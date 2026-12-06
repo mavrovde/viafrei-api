@@ -35,6 +35,8 @@ type motorwaysFake struct {
 	gotRWFrom    time.Time
 	gotOldest    time.Time
 	crossings    roads.CrossingsRead
+	along        roads.AlongRead
+	alongHit     int
 	gotWeather   []string
 	crossingsHit int
 }
@@ -55,6 +57,12 @@ func (m *motorwaysFake) MotorwayCrossings(_ context.Context, road string, fams r
 	m.crossingsHit++
 	m.gotRoad, m.gotFams, m.gotWeather, m.gotNow = road, fams.Roads, fams.Weather, at
 	return m.crossings, m.err
+}
+
+func (m *motorwaysFake) MotorwayPlaces(_ context.Context, road string, fams roads.Families, at time.Time) (roads.AlongRead, error) {
+	m.alongHit++
+	m.gotRoad, m.gotFams, m.gotWeather, m.gotNow = road, fams.Roads, fams.Weather, at
+	return m.along, m.err
 }
 
 // PlaceNeighbours is neighboursFake's (neighbours_test.go): the motorway

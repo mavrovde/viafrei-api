@@ -14,6 +14,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+	"github.com/mavrovde/viafrei-api/internal/domain/streets"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 	"github.com/mavrovde/viafrei-api/internal/domain/weather"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
@@ -27,6 +28,11 @@ func (f *fakeFeatures) MapMotorways(_ context.Context, key access.Record) (featu
 func (f *fakeFeatures) MapMotorwayStates(_ context.Context, key access.Record, hour *int) (features.MapMotorwayStatesAnswer, error) {
 	f.gotKey, f.gotHour = key, hour
 	return f.mapStates, f.err
+}
+
+func (f *fakeFeatures) MapStreets(_ context.Context, key access.Record, fr streets.Frame) (features.MapStreetsAnswer, error) {
+	f.gotKey, f.gotFrame = key, fr
+	return f.mapStreets, f.err
 }
 
 func (f *fakeFeatures) MapTowns(_ context.Context, key access.Record, q places.MapTownsQuery) (features.MapTownsAnswer, error) {
@@ -295,4 +301,31 @@ func TestMapTownsIsAFeatureCollectionOfPoints(t *testing.T) {
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), nil, nil), http.MethodGet, "/v1/map/layers/towns", bearer), 404, "feature-disabled")
 	f.err = access.ErrNonePermitted
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/map/layers/towns", bearer), 403, "source-not-permitted")
+}
+
+func TestMapStreetsAreTheFramesClasses(t *testing.T) {
+	f := everyAnswer()
+	d := "M 95.1 -445.2 L 96 -446"
+	f.mapStreets = features.MapStreetsAnswer{Band: streets.Bands[0], Classes: []streets.Class{{Class: 2, Ways: 3, D: &d, Bytes: len(d)}},
+		Meta: features.Answer[struct{}]{Families: []provenance.Family{lclFamily}, At: fixedNow}}
+	h := featureHandler(t, config.Defaults(), f, nil)
+	w := do(t, h, http.MethodGet, "/v1/map/layers/streets?x=95&y=445&w=11.5&h=11.5", bearer)
+	body := w.Body.String()
+	if w.Code != http.StatusOK || f.gotFrame != (streets.Frame{X: 95, Y: 445, W: 11.5, H: 11.5}) {
+		t.Fatalf("status %d, asked %+v: %s", w.Code, f.gotFrame, body)
+	}
+	for _, want := range []string{`"data":{"band":"place","classes":[{"class":2,"ways":3,"d":"M 95.1 -445.2 L 96 -446"}]}`, `"attribution"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("answer lacks %s: %s", want, body)
+		}
+	}
+	f.mapStreets = features.MapStreetsAnswer{Band: streets.Bands[3], Classes: []streets.Class{}}
+	if body := do(t, h, http.MethodGet, "/v1/map/layers/streets?x=0&y=0&w=640&h=870", bearer).Body.String(); !strings.Contains(body, `"data":{"band":"road","classes":[]}`) {
+		t.Errorf("none: %s", body)
+	}
+	for _, q := range []string{"x=0&y=0&w=0&h=1", "x=0&y=0&w=1&h=1001", "x=-1001&y=0&w=1&h=1", "x=0&y=2001&w=1&h=1", "y=0&w=1&h=1", "x=a&y=0&w=1&h=1"} {
+		assertProblem(t, do(t, h, http.MethodGet, "/v1/map/layers/streets?"+q, bearer), 400, "invalid-parameter")
+	}
+	assertProblem(t, do(t, featureHandler(t, config.Defaults(), &fakeFeatures{err: access.ErrNonePermitted}, nil), http.MethodGet, "/v1/map/layers/streets?x=0&y=0&w=1&h=1", bearer), 403, "source-not-permitted")
+	assertProblem(t, do(t, featureHandler(t, config.Defaults(), nil, nil), http.MethodGet, "/v1/map/layers/streets?x=0&y=0&w=1&h=1", bearer), 404, "feature-disabled")
 }

@@ -258,6 +258,174 @@
         ],
         "type": "object"
       },
+      "AlongPlace": {
+        "additionalProperties": false,
+        "properties": {
+          "ags": {
+            "description": "The place's own official key when it is an AGS (Amtlicher Gemeindeschlüssel): a Gemeinde's eight digits, a district's five, a Land's two. Absent when the place has none, as a stop and a motorway have none.",
+            "type": "string"
+          },
+          "class": {
+            "description": "The town's class by its population, as the platform's towns card marks it: big from 100,000 inhabitants, mid from 20,000, small any other.",
+            "enum": [
+              "big",
+              "mid",
+              "small"
+            ],
+            "type": "string"
+          },
+          "distanceM": {
+            "description": "Distance from at in metres. Present when at is.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "districtCode": {
+            "description": "The official key of the district or Land the place lies in; null when not recorded.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "exit": {
+            "$ref": "#/components/schemas/MotorwayExit",
+            "description": "The junction of the road the town is along: the road's junction nearest the town's point, with its kilometre and order along the road (listMotorways' exits)."
+          },
+          "exitM": {
+            "description": "How far the town's point lies from that junction, in metres.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "geonameId": {
+            "description": "For a city district (kind locality), its GeoNames id: the key the platform's district picker names it by. Absent for any other place.",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "description": "Open enumeration; treat an unknown value as other.",
+            "enum": [
+              "municipality",
+              "district",
+              "locality",
+              "region",
+              "state",
+              "station_area",
+              "postcode",
+              "other"
+            ],
+            "type": "string"
+          },
+          "kreis": {
+            "description": "The Kreis the place lies in, in German, as the platform's place search states it: kreisfreie Stadt for a town that is one, else Kreis and the district's name (kreisfreie Stadt and the name for a place in one; the name alone when it says Kreis or Region itself). Absent when none can be named, as for a district, a Land, a city-state and a stop.",
+            "type": "string"
+          },
+          "lamp": {
+            "description": "The town's state on the platform's card: the worst lamp of its motorways; null when none was judged.",
+            "enum": [
+              "green",
+              "amber",
+              "red",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "location": {
+            "$ref": "#/components/schemas/Position"
+          },
+          "motorways": {
+            "description": "Every motorway the town is along (this one too), nearest first, each with its lamp at the town's nearest junction of it, as listNeighbouringPlaces states it.",
+            "items": {
+              "$ref": "#/components/schemas/NeighbourMotorway"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nameEn": {
+            "description": "The place's English name where it differs from name (Munich for München), as the platform's place search states it. Absent else.",
+            "type": "string"
+          },
+          "partOf": {
+            "description": "For a city district (kind locality), the municipality it is part of; its Land and Kreis are that municipality's (districtCode, kreis). Absent for any other place.",
+            "type": "string"
+          },
+          "population": {
+            "description": "The place's population where the gazetteer holds one. Absent else, as for a stop, a junction and a motorway.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "postcode": {
+            "description": "For a postcode (kind postcode), its five digits; the place's name is then its town (the town most of its addresses name, else the nearest Gemeinde within 15 km; the postcode itself when neither names one), its location the centre of its addresses and its id postcode: and the digits. The row is computed from OpenStreetMap's addresses (ODbL), not one of them. Absent for any other place.",
+            "examples": [
+              "10115"
+            ],
+            "pattern": "^[0-9]{5}$",
+            "type": "string"
+          },
+          "slug": {
+            "description": "For a municipality with a place page, that page's slug (koeln), the key getPlaceOverview takes and listCatalogue kind=places names. Absent for any other place.",
+            "type": "string"
+          },
+          "sourceFamily": {
+            "type": "string"
+          },
+          "website": {
+            "description": "The town's official website, as Wikidata states it (P856, CC0) and the platform checked on load: an https address. Null when none is held; the platform then links its own place page.",
+            "format": "uri",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "class",
+          "exit",
+          "exitM",
+          "website",
+          "motorways",
+          "lamp",
+          "districtCode",
+          "id",
+          "name",
+          "kind",
+          "location",
+          "sourceFamily"
+        ],
+        "type": "object"
+      },
+      "AlongPlacesEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "description": "In the order of the road, then the larger town first.",
+            "items": {
+              "$ref": "#/components/schemas/AlongPlace"
+            },
+            "type": "array"
+          },
+          "links": {
+            "$ref": "#/components/schemas/Links"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/CardMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta",
+          "links"
+        ],
+        "type": "object"
+      },
       "Area": {
         "additionalProperties": false,
         "properties": {
@@ -5438,6 +5606,81 @@
         "properties": {
           "data": {
             "$ref": "#/components/schemas/RailStations"
+          },
+          "links": {
+            "$ref": "#/components/schemas/Links"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/DataMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta",
+          "links"
+        ],
+        "type": "object"
+      },
+      "MapStreetClass": {
+        "additionalProperties": false,
+        "properties": {
+          "class": {
+            "description": "The road class: 2 trunk, 3 primary, 4 secondary, 5 tertiary, 6 residential. Class 1, the motorway, is never drawn: the maps' motorways are the location code list's.",
+            "format": "int64",
+            "maximum": 6,
+            "minimum": 2,
+            "type": "integer"
+          },
+          "d": {
+            "description": "The class's ways merged and simplified to 2.5 m per km of the frame's larger side, as absolute SVG path data in the maps' km frame (x east, y south of the frame's origin, three decimals), unclipped: a client clips to the frame.",
+            "type": "string"
+          },
+          "ways": {
+            "description": "How many OpenStreetMap ways the class collects in the frame.",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "class",
+          "ways",
+          "d"
+        ],
+        "type": "object"
+      },
+      "MapStreets": {
+        "additionalProperties": false,
+        "properties": {
+          "band": {
+            "description": "The zoom band the frame's larger side chooses, as the platform's maps: place to 20 km (classes 2-6), radius to 80 km (2-4), stretch to 250 km and road beyond (2).",
+            "enum": [
+              "place",
+              "radius",
+              "stretch",
+              "road"
+            ],
+            "type": "string"
+          },
+          "classes": {
+            "description": "The classes a map can draw, most important first: a class with no street is left out, and the list ends at the first class whose path would exceed 120,000 bytes (a map draws its classes in order and stops at the first that does not fit). Empty when none is drawn.",
+            "items": {
+              "$ref": "#/components/schemas/MapStreetClass"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "band",
+          "classes"
+        ],
+        "type": "object"
+      },
+      "MapStreetsEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MapStreets"
           },
           "links": {
             "$ref": "#/components/schemas/Links"
@@ -24834,6 +25077,348 @@
         "x-required-scope": "transit"
       }
     },
+    "/v1/map/layers/streets": {
+      "get": {
+        "description": "The street layer of one map frame, as the platform's maps draw it: the OpenStreetMap streets (ODbL 1.0) of the frame's zoom band, per road class, merged, simplified and written as SVG path data in the maps' km frame. The street database is a share-alike database of its own: whenever a client draws a street it must show the credit in meta.attribution and offer the database as its share-alike offer states, as the platform prints both under every map that draws a street; both are stated exactly when a class is answered. Served to the site's own key only. Needs the scope site.",
+        "operationId": "getMapStreets",
+        "parameters": [
+          {
+            "description": "The frame's west edge in the maps' km frame: kilometres east of 280 km east in EPSG:25832 (the platform's VG2500 frame).",
+            "explode": false,
+            "in": "query",
+            "name": "x",
+            "required": true,
+            "schema": {
+              "description": "The frame's west edge in the maps' km frame: kilometres east of 280 km east in EPSG:25832 (the platform's VG2500 frame).",
+              "examples": [
+                95
+              ],
+              "format": "double",
+              "maximum": 2000,
+              "minimum": -1000,
+              "type": "number"
+            }
+          },
+          {
+            "description": "The frame's north edge in the maps' km frame: kilometres south of 6110 km north in EPSG:25832.",
+            "explode": false,
+            "in": "query",
+            "name": "y",
+            "required": true,
+            "schema": {
+              "description": "The frame's north edge in the maps' km frame: kilometres south of 6110 km north in EPSG:25832.",
+              "examples": [
+                445
+              ],
+              "format": "double",
+              "maximum": 2000,
+              "minimum": -1000,
+              "type": "number"
+            }
+          },
+          {
+            "description": "The frame's width in km.",
+            "explode": false,
+            "in": "query",
+            "name": "w",
+            "required": true,
+            "schema": {
+              "description": "The frame's width in km.",
+              "examples": [
+                11.5
+              ],
+              "exclusiveMinimum": 0,
+              "format": "double",
+              "maximum": 1000,
+              "type": "number"
+            }
+          },
+          {
+            "description": "The frame's height in km.",
+            "explode": false,
+            "in": "query",
+            "name": "h",
+            "required": true,
+            "schema": {
+              "description": "The frame's height in km.",
+              "examples": [
+                11.5
+              ],
+              "exclusiveMinimum": 0,
+              "format": "double",
+              "maximum": 1000,
+              "type": "number"
+            }
+          },
+          {
+            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "example": "en",
+            "in": "query",
+            "name": "lang",
+            "schema": {
+              "enum": [
+                "de",
+                "en"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "example": {
+                    "summary": "The streets under a map frame, per class, as SVG path data",
+                    "value": {
+                      "data": {
+                        "band": "place",
+                        "classes": [
+                          {
+                            "class": 2,
+                            "ways": 1,
+                            "d": "M 101 205 L 104 205"
+                          },
+                          {
+                            "class": 4,
+                            "ways": 1,
+                            "d": "M 106 207 L 109 202"
+                          }
+                        ]
+                      },
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "en",
+                        "asOf": null,
+                        "freshness": [
+                          {
+                            "family": "osm_streets",
+                            "dataAsOf": null,
+                            "ageS": null,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": null
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "osm_streets",
+                            "domain": "places",
+                            "publisher": "Straßen: © OpenStreetMap-Mitwirkende, ODbL 1.0",
+                            "text": "Straßen: © OpenStreetMap-Mitwirkende, ODbL 1.0",
+                            "licence": "ODbL 1.0",
+                            "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+                            "shareAlike": true,
+                            "shareAlikeOffer": "https://viafrei.de/impressum",
+                            "termsUrl": "https://www.openstreetmap.org/copyright",
+                            "sourceUrl": "https://www.openstreetmap.org/copyright"
+                          }
+                        ],
+                        "notes": {
+                          "condition": [],
+                          "purpose": []
+                        },
+                        "notesByFamily": {},
+                        "warnings": []
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/map/layers/streets"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/MapStreetsEnvelope"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Age": {
+                "$ref": "#/components/headers/Age"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: If-None-Match names the answer's current ETag. Counts against the quota like any answer.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No key, or a key that is invalid, expired or revoked.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The key's plan lacks the operation's scope (scope-denied), or no source family that could answer is permitted to it (source-not-permitted, or terms-not-accepted when only the acceptance of terms is missing).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The operation is switched off on this instance (feature-disabled).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Refused by the key's rate (rate-limited), its quota (quota-exceeded) or the admission under load (overloaded; 503 when admission.shed_status says so).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "description": "Whole seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Storage did not answer in time (deadline-exhausted) or is unavailable (upstream-unavailable), or the admission refused the request under load (overloaded, when admission.shed_status is 503); retryable, with Retry-After. While storage cannot answer, a stored answer of the same request read no longer than the stale allowance of its domain (cache.stale_if_error) ago is sent instead, as a 200 with the served_stale warning and its Age.",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerKey": []
+          },
+          {
+            "headerKey": []
+          }
+        ],
+        "summary": "The streets a map draws under its marks",
+        "tags": [
+          "places"
+        ],
+        "x-attribution": "The streets are drawn from the OpenStreetMap street database (© OpenStreetMap contributors, ODbL 1.0), credited in meta.attribution with its share-alike offer when a class is drawn; a key that may not read it is refused. Every answer lists each source family that contributed in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "curl",
+            "source": "curl -sS \"https://api.viafrei.de/v1/map/layers/streets?x=100\u0026y=200\u0026w=12\u0026h=8\" \\\n  -H \"Authorization: Bearer $VIAFREI_API_KEY\""
+          }
+        ],
+        "x-example-request": "/v1/map/layers/streets?x=100\u0026y=200\u0026w=12\u0026h=8",
+        "x-required-scope": "site"
+      }
+    },
     "/v1/map/layers/towns": {
       "get": {
         "description": "The town layer the platform's maps draw under their marks: the open Gemeinden of the BKG gazetteer (GN250, the official name and label point; never a GeoNames, station or road row), the largest first, as GeoJSON Points with the official key, the name and the place page slug, in data as a FeatureCollection. bbox cuts one map frame, min_population the overview's towns; the population ranks the layer and is not answered. The layer changes when the gazetteer is reloaded; the ETag follows its version, so a revalidation answers 304 until then. Its credit is in meta.attribution. Needs the scope places.",
@@ -28610,6 +29195,495 @@
         "x-example-request": "/v1/motorways/A101/parking-options?kind=rest_area\u0026facilities=toilet\u0026limit=2\u0026accept_terms=sid-terms-1",
         "x-mcp-counterpart": "parking search",
         "x-required-scope": "parking"
+      }
+    },
+    "/v1/motorways/{road}/places": {
+      "get": {
+        "description": "The towns along one motorway, as the platform's motorway page lists them on its towns card: the open Gemeinden of the BKG gazetteer whose point lies within its class's reach of a junction (Anschlussstelle) of the road (15 km for a town of 100,000 or more, 8 km for one of 20,000 or more, else 3 km), each once at its nearest junction, in the order of the road and the larger first; each with its official website where one is held, the motorways it is along with their lamps at its nearest junction of each, and the worst of them. The card is read from the gazetteer and the location code list (BASt): a key that may not read both is refused (source-not-permitted). Needs the scope roads.",
+        "operationId": "listMotorwayPlaces",
+        "parameters": [
+          {
+            "description": "The motorway, case-insensitive, with an optional space (A3, a 3), as getMotorwayConditions takes it.",
+            "in": "path",
+            "name": "road",
+            "required": true,
+            "schema": {
+              "description": "The motorway, case-insensitive, with an optional space (A3, a 3), as getMotorwayConditions takes it.",
+              "examples": [
+                "A3"
+              ],
+              "maxLength": 5,
+              "pattern": "^[Aa] ?[0-9]{1,3}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Most entries of the page; default every entry from the cursor on (one page).",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "description": "Most entries of the page; default every entry from the cursor on (one page).",
+              "format": "int64",
+              "maximum": 500,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The meta.page.nextCursor of the page before; omit for the first page. A cursor minted on data that has changed since is refused with 409 cursor-stale (ask the first page again); one past the last entry with 400.",
+            "explode": false,
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "description": "The meta.page.nextCursor of the page before; omit for the first page. A cursor minted on data that has changed since is refused with 409 cursor-stale (ask the first page again); one past the last entry with 400.",
+              "maxLength": 14,
+              "pattern": "^[0-9]{1,5}(\\.[0-9a-f]{8})?$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "example": "en",
+            "in": "query",
+            "name": "lang",
+            "schema": {
+              "enum": [
+                "de",
+                "en"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "example": {
+                    "summary": "Which towns lie along a motorway, each at its exit with its motorways' lamps",
+                    "value": {
+                      "data": [
+                        {
+                          "id": "9",
+                          "name": "Gemeinde 07",
+                          "kind": "municipality",
+                          "location": {
+                            "lat": 50.840925,
+                            "lon": 12.273215
+                          },
+                          "sourceFamily": "bkg_gvisys",
+                          "districtCode": "07",
+                          "ags": "07000000",
+                          "class": "small",
+                          "exit": {
+                            "id": "58:1:1001",
+                            "number": "1",
+                            "name": "Sausneskamp",
+                            "kind": "junction",
+                            "state": null,
+                            "lat": 50.840925,
+                            "lon": 12.273215,
+                            "km": 0,
+                            "order": 1
+                          },
+                          "exitM": 0,
+                          "website": null,
+                          "motorways": [
+                            {
+                              "road": "A101",
+                              "lamp": "amber"
+                            }
+                          ],
+                          "lamp": "amber"
+                        },
+                        {
+                          "id": "10",
+                          "name": "Gemeinde 10",
+                          "kind": "municipality",
+                          "location": {
+                            "lat": 51.703899,
+                            "lon": 10.291756
+                          },
+                          "sourceFamily": "bkg_gvisys",
+                          "districtCode": "10",
+                          "ags": "10000000",
+                          "class": "small",
+                          "exit": {
+                            "id": "58:1:1002",
+                            "number": "2",
+                            "name": "Scheirlauckingen",
+                            "kind": "junction",
+                            "state": null,
+                            "lat": 51.703899,
+                            "lon": 10.291756,
+                            "km": 0,
+                            "order": 2
+                          },
+                          "exitM": 0,
+                          "website": null,
+                          "motorways": [
+                            {
+                              "road": "A101",
+                              "lamp": "amber"
+                            }
+                          ],
+                          "lamp": "amber"
+                        },
+                        {
+                          "id": "14",
+                          "name": "Gemeinde 06",
+                          "kind": "municipality",
+                          "location": {
+                            "lat": 50.199384,
+                            "lon": 10.399815
+                          },
+                          "sourceFamily": "bkg_gvisys",
+                          "districtCode": "06",
+                          "ags": "06000000",
+                          "class": "small",
+                          "exit": {
+                            "id": "58:1:1006",
+                            "number": "6",
+                            "name": "Melschaunstedt",
+                            "kind": "junction",
+                            "state": null,
+                            "lat": 50.199384,
+                            "lon": 10.399815,
+                            "km": 0,
+                            "order": 6
+                          },
+                          "exitM": 0,
+                          "website": null,
+                          "motorways": [
+                            {
+                              "road": "A101",
+                              "lamp": "amber"
+                            }
+                          ],
+                          "lamp": "amber"
+                        }
+                      ],
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "en",
+                        "asOf": "2026-03-29T23:57:30Z",
+                        "freshness": [
+                          {
+                            "family": "bast_lcl",
+                            "dataAsOf": null,
+                            "ageS": null,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": null
+                          },
+                          {
+                            "family": "bkg_gvisys",
+                            "dataAsOf": null,
+                            "ageS": null,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": null
+                          },
+                          {
+                            "family": "dwd_eta",
+                            "dataAsOf": "2026-03-29T23:57:30Z",
+                            "ageS": 150,
+                            "staleAfterS": 900,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                          },
+                          {
+                            "family": "roads_alpha",
+                            "dataAsOf": "2026-03-29T23:57:30Z",
+                            "ageS": 150,
+                            "staleAfterS": 900,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "bast_lcl",
+                            "domain": "roads",
+                            "publisher": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+                            "text": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+                          },
+                          {
+                            "family": "bkg_gvisys",
+                            "domain": "places",
+                            "publisher": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+                            "text": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+                            "licence": "dl-de/by-2-0",
+                            "licenceUrl": "https://licences.example/dl-de-by-2-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                          },
+                          {
+                            "family": "dwd_eta",
+                            "domain": "weather",
+                            "publisher": "Golmil Datenwerk",
+                            "text": "Synthetic data from family eta, licence dl-de/by-2-0.",
+                            "licence": "dl-de/by-2-0",
+                            "licenceUrl": "https://licences.example/dl-de-by-2-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://eta.example/terms/dwd_eta",
+                            "sourceUrl": "https://eta.example/terms/dwd_eta"
+                          },
+                          {
+                            "family": "roads_alpha",
+                            "domain": "roads",
+                            "publisher": "Nimbruß Datenwerk",
+                            "text": "Synthetic data from family alpha, licence CC BY 4.0.",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://alpha.example/terms/roads_alpha",
+                            "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                          }
+                        ],
+                        "notes": {
+                          "condition": [],
+                          "purpose": []
+                        },
+                        "notesByFamily": {},
+                        "warnings": [
+                          {
+                            "code": "partial",
+                            "detail": "A source family that could answer was withheld under the key's licence terms."
+                          }
+                        ],
+                        "page": {
+                          "limit": 3,
+                          "hasMore": false,
+                          "nextCursor": null,
+                          "total": 3
+                        }
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/motorways/A101/places"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/AlongPlacesEnvelope"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Age": {
+                "$ref": "#/components/headers/Age"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: If-None-Match names the answer's current ETag. Counts against the quota like any answer.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No key, or a key that is invalid, expired or revoked.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The key's plan lacks the operation's scope (scope-denied), or no source family that could answer is permitted to it (source-not-permitted, or terms-not-accepted when only the acceptance of terms is missing).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The operation is switched off on this instance (feature-disabled), or the road register holds no such motorway (not-found).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The cursor was minted on data that has changed since (cursor-stale): ask the first page again.",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Refused by the key's rate (rate-limited), its quota (quota-exceeded) or the admission under load (overloaded; 503 when admission.shed_status says so).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "description": "Whole seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Storage did not answer in time (deadline-exhausted) or is unavailable (upstream-unavailable), or the admission refused the request under load (overloaded, when admission.shed_status is 503); retryable, with Retry-After. While storage cannot answer, a stored answer of the same request read no longer than the stale allowance of its domain (cache.stale_if_error) ago is sent instead, as a 200 with the served_stale warning and its Age.",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerKey": []
+          },
+          {
+            "headerKey": []
+          }
+        ],
+        "summary": "Which towns lie along a motorway",
+        "tags": [
+          "roads"
+        ],
+        "x-attribution": "The towns are read from the BKG gazetteer and the exits from the location-code list (BASt), both credited when a town is listed; the towns' websites from Wikidata (CC0, no credit owed); each lamp reads the roads families and weather warnings the key is entitled to, credited when a lamp is judged. Every answer lists each source family that contributed in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "curl",
+            "source": "curl -sS \"https://api.viafrei.de/v1/motorways/A101/places\" \\\n  -H \"Authorization: Bearer $VIAFREI_API_KEY\""
+          }
+        ],
+        "x-example-request": "/v1/motorways/A101/places",
+        "x-required-scope": "roads"
       }
     },
     "/v1/motorways/{road}/road-weather": {

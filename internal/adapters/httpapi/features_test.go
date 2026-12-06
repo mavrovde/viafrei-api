@@ -28,6 +28,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/refresh"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/rules"
+	"github.com/mavrovde/viafrei-api/internal/domain/streets"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 	"github.com/mavrovde/viafrei-api/internal/domain/weather"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
@@ -43,6 +44,7 @@ type fakeFeatures struct {
 	mwWeather     features.MotorwayWeatherAnswer
 	mwRoad        features.MotorwayRoadWeatherAnswer
 	mwCrossings   features.CrossingsAnswer
+	mwPlaces      features.PlacesAlongAnswer
 	gotMotorway   string
 	gotCat        roads.CatalogueQuery
 	trainBoard    features.TrainBoardAnswer
@@ -115,6 +117,8 @@ type fakeFeatures struct {
 	mapStates     features.MapMotorwayStatesAnswer
 	mapStations   features.MapRailStationsAnswer
 	mapTowns      features.MapTownsAnswer
+	mapStreets    features.MapStreetsAnswer
+	gotFrame      streets.Frame
 	gotTowns      places.MapTownsQuery
 	mapWeather    features.MapWeatherDistrictsAnswer
 	gotHour       *int
@@ -228,7 +232,7 @@ func overviewAnswer() features.Overview {
 func everyAnswer() *fakeFeatures {
 	return &fakeFeatures{charging: chargingAnswer(), parking: parkingAnswer(), overview: overviewAnswer(), conditions: conditionsAnswer(), situation: situationAnswer(), risk: riskAnswer(), topic: topicAnswer(), stations: stationsAnswer(), page: pageAnswer(),
 		refresh: refresh.Request{ID: "42", Source: "fuel-prices-de", State: refresh.NoneDue}, timeline: timelineAnswer(), mwWeather: motorwayWeatherAnswer(),
-		states: statesFake{facts: features.StateFactsAnswer{State: "09", Situations: features.TownSituationsRead}}}
+		states: statesFake{facts: features.StateFactsAnswer{State: "09", Situations: features.TownSituationsRead}}, mapStreets: features.MapStreetsAnswer{Band: streets.Bands[0], Classes: []streets.Class{}}}
 }
 
 // motorwayWeatherAnswer is a warning over a stretch of two junctions.

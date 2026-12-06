@@ -232,6 +232,17 @@ union all select '{}'::text[], ` + platformlessFamilies + ` union all select arr
 	"api_road_junction_towns": casesOf(`select 'A101', 10000::float8, 10000 union all select 'A101', 10000::float8, 0 union all select 'A999', 10000::float8, 10000`),
 	// around a town (by its slug's id and as a stop), floors, reaches and
 	// limits, and nowhere
+	// a frame holding the seed's streets, the same under a cap of one byte,
+	// and a frame of none
+	"api_map_streets_place":  casesOf(`select 380000::float8, 5902000::float8, 392000::float8, 5910000::float8, 30::float8, -280::float8, -6110::float8, 120000::int4 union all select 380000::float8, 5902000::float8, 392000::float8, 5910000::float8, 30::float8, -280::float8, -6110::float8, 1::int4 union all select 780000::float8, 5610000::float8, 785000::float8, 5615000::float8, 12.5::float8, -280::float8, -6110::float8, 120000::int4`),
+	"api_map_streets_radius": casesOf(`select 370000::float8, 5880000::float8, 420000::float8, 5920000::float8, 125::float8, -280::float8, -6110::float8, 120000::int4 union all select 370000::float8, 5880000::float8, 420000::float8, 5920000::float8, 125::float8, -280::float8, -6110::float8, 1::int4 union all select 780000::float8, 5560000::float8, 830000::float8, 5610000::float8, 125::float8, -280::float8, -6110::float8, 120000::int4`),
+	// a stretch's frame, Germany's, and Germany's under a cap of one byte
+	"api_map_streets_trunk": casesOf(`select 280000::float8, 5910000::float8, 480000::float8, 6010000::float8, 500::float8, -280::float8, -6110::float8, 120000::int4 union all select 280000::float8, 5240000::float8, 920000::float8, 6110000::float8, 2175::float8, -280::float8, -6110::float8, 120000::int4 union all select 280000::float8, 5240000::float8, 920000::float8, 6110000::float8, 2175::float8, -280::float8, -6110::float8, 1::int4`),
+	// a road with towns at its exits, one whose towns' nearest exit is
+	// unnamed, a road the list does not hold, reaches of none, and a limit
+	// of one
+	"api_motorway_places": casesOf(`select r.r, 100000::int4, 20000::int4, b.b, 8000::float8, 3000::float8, l.l
+  from (values ('A98'), ('A99'), ('A999')) r(r), (values (15000::float8), (0::float8)) b(b), (values (400::int4), (1::int4)) l(l)`),
 	"api_place_neighbours": casesOf(`select x.lon, 47.5::float8, i.i, p.p, r.r, l.l from (values (8.0::float8), (0::float8)) x(lon),
   (values ((select g.id::text from gazetteer_places g where g.admin_code = '08998001' limit 1)), ('1:de:08:1'), ('')) i(i),
   (values (20000), (0)) p(p), (values (60000::float8), (5000::float8)) r(r), (values (7), (1)) l(l)`),
@@ -387,8 +398,12 @@ var platformlessDatabase = map[string]func(t *testing.T) string{
 	"api_crossing_lamp_messages": platformlessCopy(crossingsSeed...),
 	"api_crossing_lamp_warnings": platformlessCopy(crossingsSeed...),
 	// The towns and junctions TestTheTownsAroundAPlaceAreAlongTheirNearestJunctions plants.
-	"api_place_neighbours": platformlessCopy(neighboursSeed...),
-	"api_places_motorways": platformlessCopy(neighboursSeed...),
+	"api_place_neighbours":   platformlessCopy(neighboursSeed...),
+	"api_motorway_places":    platformlessCopy(motorwayPlacesSeed...),
+	"api_map_streets_place":  platformlessCopy(mapStreetsSeed...),
+	"api_map_streets_radius": platformlessCopy(mapStreetsSeed...),
+	"api_map_streets_trunk":  platformlessCopy(mapStreetsSeed...),
+	"api_places_motorways":   platformlessCopy(neighboursSeed...),
 	// The towns and situations TestALandListsItsLargestTownsWithTheOperatorsSituations plants.
 	"api_land_towns":           platformlessCopy(landSeed...),
 	"api_land_town_situations": platformlessCopy(landSeed...),

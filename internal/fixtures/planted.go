@@ -150,6 +150,7 @@ func ExamplePlants(out io.Writer, profile string, seed uint64, contractVersion s
 	g.w.write(mapLineRows(at))
 	g.w.write(motorwayPageRows)
 	g.w.write(mapStationRows)
+	g.w.write(mapStreetRows)
 	// The generated statements leave their review day to the column's
 	// default, the day the fixture is loaded, so a recorded driving-rules
 	// example would drift with the calendar. The examples state the topics'
@@ -214,6 +215,26 @@ update public.db_stations s set category = v.category, geom = st_setsrid(st_make
 from (values ('Berlin Hbf', 1, 13.369402, 52.525084), ('Schömpingbach Hbf', 2, 10.131976, 54.314982)) v(name, category, lon, lat)
 where s.name = v.name and s.source_id = 'db_stada';
 `
+
+// mapStreetRows are two open OpenStreetMap streets in the examples' street
+// frame (x 100, y 200, 12 by 8 km of the maps' km frame: EPSG:25832 east
+// 380-392 km, north 5902-5910 km), a trunk road and a secondary road, and
+// the street cells refreshed from them, as the streets loader does: the
+// generated set holds no street.
+var mapStreetRows = "-- Two streets in the examples' street frame (fixtures.mapStreetRows).\n" +
+	"insert into public.osm_streets (osm_type, osm_id, cls, geom, geom_lo, extract_date, last_seen_at) values\n" +
+	"  ('way', 990001, 2, " + streetGeom(381000, 5905000, 384000, 5905000) + ", " + streetGeom(381000, 5905000, 384000, 5905000) + ", '2026-03-01', '2026-03-29T00:00:00Z'),\n" +
+	"  ('way', 990002, 4, " + streetGeom(386000, 5903000, 389000, 5908000) + ", " + streetGeom(386000, 5903000, 389000, 5908000) + ", '2026-03-01', '2026-03-29T00:00:00Z');\n" +
+	refreshView + "public.osm_street_tiles;\n" +
+	refreshView + "public.osm_street_tiles_lo;\n"
+
+// refreshView starts the statement that refreshes a materialised view.
+const refreshView = "refresh materialized view " //nolint:misspell // the SQL keyword
+
+// streetGeom is the line from (e0, n0) to (e1, n1) in EPSG:25832 metres.
+func streetGeom(e0, n0, e1, n1 int) string {
+	return fmt.Sprintf("st_setsrid(st_makeline(st_makepoint(%d, %d), st_makepoint(%d, %d)), 25832)", e0, n0, e1, n1)
+}
 
 // RoadWeatherRoad is the motorway the examples' road weather lies along.
 const RoadWeatherRoad = "A101"

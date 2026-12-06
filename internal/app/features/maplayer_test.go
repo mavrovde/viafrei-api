@@ -11,6 +11,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+	"github.com/mavrovde/viafrei-api/internal/domain/streets"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 	"github.com/mavrovde/viafrei-api/internal/domain/weather"
 )
@@ -28,11 +29,19 @@ type mapFake struct {
 	stations               []transit.MapStation
 	towns                  []places.MapTown
 	gotTowns               places.MapTownsQuery
+	streetRows             []streets.Class
+	gotFrame               streets.Frame
 	districts              []weather.District
 	next                   *time.Time
 	layerErr               error
 	layerCalls             int
 	gotLayerFams           []string
+}
+
+func (m *mapFake) MapStreets(_ context.Context, f streets.Frame) ([]streets.Class, error) {
+	m.layerCalls++
+	m.gotFrame = f
+	return m.streetRows, m.layerErr
 }
 
 func (m *mapFake) MapTowns(_ context.Context, fams []string, q places.MapTownsQuery) ([]places.MapTown, error) {
@@ -324,5 +333,33 @@ func TestMapWeatherDistrictsNowAndAtAnHour(t *testing.T) {
 	m.layerErr = nil
 	if _, err = s.MapWeatherDistricts(ctx, key("commercial", weatherScope, transit.MapStationFamily), nil); !errors.Is(err, access.ErrNonePermitted) {
 		t.Fatalf("not permitted: %v", err)
+	}
+}
+
+func TestMapStreetsAreTheDrawableClassesOfTheFrame(t *testing.T) {
+	m, s := newMap(t)
+	m.reg = append(slices.Clone(layerRegister), access.Terms{Family: streets.Family, Domain: "places", UseClasses: all, Version: "v1"})
+	ctx := context.Background()
+	d := "M 1 2 L 3 4"
+	m.streetRows = []streets.Class{{Class: 3, Ways: 2, D: &d, Bytes: len(d)}, {Class: 2, Ways: 5, D: &d, Bytes: len(d)}}
+	f := streets.Frame{X: 95, Y: 445, W: 11.5, H: 11.5}
+	k := key("commercial", []access.Scope{"site"}, streets.Family, places.KreisFamily)
+	a, err := s.MapStreets(ctx, k, f)
+	if err != nil || m.gotFrame != f || a.Band.Name != "place" || len(a.Classes) != 2 || a.Classes[0].Class != 2 ||
+		!slices.Equal(famNames(a.Meta.Families), []string{streets.Family}) {
+		t.Fatalf("%+v %v", a, err)
+	}
+	// No street drawn: none credited, so no credit or offer is stated.
+	m.streetRows = []streets.Class{{Class: 2, D: nil, Bytes: 200_000}}
+	if a, err = s.MapStreets(ctx, k, streets.Frame{W: 300, H: 10}); err != nil || a.Classes == nil || len(a.Classes) != 0 || len(a.Meta.Families) != 0 || a.Band.Name != "road" {
+		t.Fatalf("none: %+v %v", a, err)
+	}
+	m.layerErr = errStore
+	if _, err = s.MapStreets(ctx, k, f); !errors.Is(err, errStore) {
+		t.Fatalf("store: %v", err)
+	}
+	m.layerErr, m.layerCalls = nil, 0
+	if _, err = s.MapStreets(ctx, key("commercial", []access.Scope{"site"}, places.KreisFamily), f); !errors.Is(err, access.ErrNonePermitted) || m.layerCalls != 0 {
+		t.Fatalf("not permitted: %v after %d reads", err, m.layerCalls)
 	}
 }

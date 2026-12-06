@@ -24,6 +24,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/refresh"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/rules"
+	"github.com/mavrovde/viafrei-api/internal/domain/streets"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 	"github.com/mavrovde/viafrei-api/internal/domain/weather"
 )
@@ -47,6 +48,7 @@ type Features interface {
 	MotorwayWeather(ctx context.Context, key access.Record, road string) (features.MotorwayWeatherAnswer, error)
 	MotorwayRoadWeather(ctx context.Context, key access.Record, road string) (features.MotorwayRoadWeatherAnswer, error)
 	MotorwayCrossings(ctx context.Context, key access.Record, road string) (features.CrossingsAnswer, error)
+	MotorwayPlaces(ctx context.Context, key access.Record, road string) (features.PlacesAlongAnswer, error)
 	Sources(ctx context.Context, key access.Record, domain string) ([]provenance.Family, features.Answer[struct{}], error)
 	Stations(ctx context.Context, key access.Record, q transit.Query) (features.Answer[transit.Station], error)
 	Departures(ctx context.Context, key access.Record, q transit.DepartureQuery) (features.Board, error)
@@ -72,6 +74,7 @@ type Features interface {
 	MapMotorwayStates(ctx context.Context, key access.Record, hour *int) (features.MapMotorwayStatesAnswer, error)
 	MapRailStations(ctx context.Context, key access.Record) (features.MapRailStationsAnswer, error)
 	MapTowns(ctx context.Context, key access.Record, q places.MapTownsQuery) (features.MapTownsAnswer, error)
+	MapStreets(ctx context.Context, key access.Record, f streets.Frame) (features.MapStreetsAnswer, error)
 	MapWeatherDistricts(ctx context.Context, key access.Record, hour *int) (features.MapWeatherDistrictsAnswer, error)
 	Disruptions(ctx context.Context, key access.Record, q transit.DisruptionQuery) (features.DisruptionAnswer, error)
 	Nearby(ctx context.Context, key access.Record, q features.NearbyQuery) (features.NearbyAnswer, error)

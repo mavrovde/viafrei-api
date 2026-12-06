@@ -16,6 +16,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/refresh"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/rules"
+	"github.com/mavrovde/viafrei-api/internal/domain/streets"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 	"github.com/mavrovde/viafrei-api/internal/domain/weather"
 )
@@ -95,6 +96,10 @@ func (laterFeatures) MotorwayRoadWeather(context.Context, access.Record, string)
 
 func (laterFeatures) MotorwayCrossings(context.Context, access.Record, string) (features.CrossingsAnswer, error) {
 	return features.CrossingsAnswer{}, nil
+}
+
+func (laterFeatures) MotorwayPlaces(context.Context, access.Record, string) (features.PlacesAlongAnswer, error) {
+	return features.PlacesAlongAnswer{}, nil
 }
 
 func (laterFeatures) MotorwayWeather(context.Context, access.Record, string) (features.MotorwayWeatherAnswer, error) {
@@ -183,6 +188,10 @@ func (laterFeatures) MapMotorwayStates(context.Context, access.Record, *int) (fe
 
 func (laterFeatures) MapRailStations(context.Context, access.Record) (features.MapRailStationsAnswer, error) {
 	return features.MapRailStationsAnswer{}, nil
+}
+
+func (laterFeatures) MapStreets(context.Context, access.Record, streets.Frame) (features.MapStreetsAnswer, error) {
+	return features.MapStreetsAnswer{}, nil
 }
 
 func (laterFeatures) MapTowns(context.Context, access.Record, places.MapTownsQuery) (features.MapTownsAnswer, error) {

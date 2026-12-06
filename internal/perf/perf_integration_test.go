@@ -372,7 +372,7 @@ func open(t *testing.T) *rig {
 	list("state-timeline", "select distinct region_code from contract.admin_region where region_level = 'state' order by 1 limit 40",
 		"/v1/states/", "/timeline")
 	// The motorway page's reads beside its conditions, for each motorway.
-	for key, suffix := range map[string]string{"timeline": "/timeline", "motorway-weather": "/weather", "road-weather": "/road-weather", "crossings": "/crossings", "motorway-speed": "/speed-cameras", "car-parks": "/car-parks", "motorway-charging": "/charging"} {
+	for key, suffix := range map[string]string{"timeline": "/timeline", "motorway-weather": "/weather", "road-weather": "/road-weather", "crossings": "/crossings", "motorway-places": "/places", "motorway-speed": "/speed-cameras", "car-parks": "/car-parks", "motorway-charging": "/charging"} {
 		list(key, "select replace(road_ref, ' ', '') from contract.road where road_ref like 'A%' order by 1 limit 40", "/v1/motorways/", suffix)
 	}
 	list("motorways", "select v from (values ('?limit=20'), ('?state=01'), ('?road=A100')) t(v)", "/v1/motorways", "")
@@ -667,6 +667,8 @@ func (r *rig) targetsOf(op string) []string {
 		return r.targets["motorway-charging"]
 	case "listMotorwayCrossings":
 		return r.targets["crossings"]
+	case "listMotorwayPlaces":
+		return r.targets["motorway-places"]
 	case "getStateFacts":
 		return r.targets["state-facts"]
 	case "getStateTimeline":
@@ -685,6 +687,11 @@ func (r *rig) targetsOf(op string) []string {
 		// The national layer whole (the most rows one answer lists), the
 		// overview's towns, and one frame.
 		return []string{"/v1/map/layers/towns?limit=12000", "/v1/map/layers/towns?min_population=100000", "/v1/map/layers/towns?bbox=6.5,50.5,7.5,51.2"}
+	case "getMapStreets":
+		// Each band's frame: a place map, a radius map, a stretch and
+		// Germany whole.
+		return []string{"/v1/map/layers/streets?x=95&y=445&w=11.5&h=11.5", "/v1/map/layers/streets?x=80&y=420&w=57&h=57",
+			"/v1/map/layers/streets?x=50&y=300&w=250&h=180", "/v1/map/layers/streets?x=0&y=0&w=640&h=870"}
 	case "getMapWeatherDistricts":
 		return r.targets["map-weather"]
 	case "listSources":

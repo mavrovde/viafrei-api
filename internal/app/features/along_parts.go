@@ -12,7 +12,7 @@ import (
 
 // AlongParts are the parts of what lies along a motorway the answer reads,
 // in their order.
-var AlongParts = []string{roads.AlongMessages, roads.AlongBridges, roads.AlongBorders, roads.AlongDetours, roads.AlongWebcams}
+var AlongParts = []string{roads.AlongMessages, roads.AlongBridges, roads.AlongBorders, roads.AlongDetours, roads.AlongLorry, roads.AlongWebcams}
 
 // AlongQuery is what is asked of a motorway: the parts (none: every part).
 type AlongQuery struct {
@@ -27,6 +27,7 @@ type AlongAnswer struct {
 	Bridges  *roads.Bridges
 	Borders  *roads.Borders
 	Detours  *roads.SignedDetours
+	Lorry    *roads.Lorry
 	Webcams  *roads.Webcams
 	// Failed are the parts that did not answer (timeout or unavailable)
 	// with the error that stopped each, for the log.
@@ -122,6 +123,7 @@ func (s *Service) MotorwayAlong(ctx context.Context, key access.Record, road str
 		contextDone.Do(func() { borders, detours = roads.ContextAlong(read) })
 		return nil
 	}
+	var lorryFailed []error
 	parts := map[string]alongPart{
 		roads.AlongMessages: {
 			families: slices.DeleteFunc(slices.Clone(roads.MessageFamilies), func(f string) bool { return f == roads.BridgeFamily }),
@@ -177,6 +179,34 @@ func (s *Service) MotorwayAlong(ctx context.Context, key access.Record, road str
 				out.Detours = &roads.SignedDetours{Outcome: o, Items: []roads.ContextItem{}, Standing: []roads.StandingDetour{}, Credits: []string{}}
 			},
 		},
+		roads.AlongLorry: {
+			families: roads.LorryODbLFamilies,
+			read: func(ctx context.Context) (string, []string, error) {
+				var readable []string
+				for _, f := range roads.LorryODbLFamilies {
+					if gate.Permits(f) {
+						readable = append(readable, f)
+					}
+				}
+				read, err := s.repos.Motorways.MotorwayLorry(ctx, r.Ref, readable)
+				if err != nil {
+					return "", nil, err
+				}
+				// A network whose read failed costs its block; the part
+				// answers the other's, and the failure is logged.
+				for _, n := range read.Networks {
+					if n.Err != nil {
+						lorryFailed = append(lorryFailed, n.Err)
+					}
+				}
+				l := roads.LorryAlong(read, readable)
+				out.Lorry = &l
+				return l.Outcome, l.Credits, nil
+			},
+			failed: func(o string) {
+				out.Lorry = &roads.Lorry{Outcome: o, Blocks: []roads.LorryBlock{}, Credits: []string{}}
+			},
+		},
 		roads.AlongWebcams: {
 			families: []string{roads.WebcamsFamily},
 			read: func(ctx context.Context) (string, []string, error) {
@@ -229,6 +259,9 @@ func (s *Service) MotorwayAlong(ctx context.Context, key access.Record, road str
 	wg.Wait()
 	if err := ctx.Err(); err != nil {
 		return AlongAnswer{}, err
+	}
+	for _, err := range lorryFailed {
+		out.Failed = append(out.Failed, AlongFailure{Part: roads.AlongLorry, Err: err})
 	}
 	slices.Sort(credited)
 	attributed, err := s.attributed(ctx, slices.Compact(credited))

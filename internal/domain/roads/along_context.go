@@ -139,7 +139,7 @@ func ContextAlong(r ContextRead) (Borders, SignedDetours) {
 	b := Borders{Items: []ContextItem{}, Credits: []string{}, BorderLand: slices.ContainsFunc(r.Lands, func(l string) bool { return slices.Contains(BorderLands, l) })}
 	d := SignedDetours{Items: []ContextItem{}, Standing: []StandingDetour{}, Credits: []string{}}
 	for _, row := range r.Standing {
-		x := StandingDetour{StandingRow: row, FromEnd: exitOf(r, detourEnd(r.Register, row.FromNo, row.From)), ToEnd: exitOf(r, detourEnd(r.Register, row.ToNo, row.To))}
+		x := StandingDetour{StandingRow: row, FromEnd: exitByCode(r.Exits, detourEnd(r.Register, row.FromNo, row.From)), ToEnd: exitByCode(r.Exits, detourEnd(r.Register, row.ToNo, row.To))}
 		x.Junction = x.FromEnd
 		if x.Junction == nil {
 			x.Junction = x.ToEnd
@@ -195,14 +195,14 @@ func detourEnd(reg []RegisterJunction, no, name *string) *RegisterJunction {
 	return &named[0]
 }
 
-// exitOf is the motorway's junction of the register junction e (by its
+// exitByCode is the motorway's junction of the register junction e (by its
 // location code), nil when e is nil or the road lists no such junction.
-func exitOf(r ContextRead, e *RegisterJunction) *Junction {
+func exitByCode(exits []Junction, e *RegisterJunction) *Junction {
 	if e == nil {
 		return nil
 	}
 	code := ":" + strconv.Itoa(e.Code)
-	for _, j := range r.Exits {
+	for _, j := range exits {
 		if strings.HasSuffix(j.ID, code) {
 			return &j
 		}

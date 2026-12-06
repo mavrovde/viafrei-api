@@ -55,6 +55,11 @@ type Motorways interface {
 	// the road (its border crossings and signed motorway detours) at now,
 	// the road's Länder in its order and its junctions.
 	MotorwayContext(ctx context.Context, road string, families []string, now time.Time) (roads.ContextRead, error)
+	// MotorwayLorry returns the two ODbL lorry networks' rows of the
+	// families along the road, one read per network (a failed one carries
+	// its error, and both failing answer unavailable), its register and its
+	// junctions; an error only when the line or the junctions fail.
+	MotorwayLorry(ctx context.Context, road string, families []string) (roads.LorryRead, error)
 }
 
 // TimelineAnswer is today on a motorway, hour by hour, with its provenance.

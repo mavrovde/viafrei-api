@@ -152,6 +152,7 @@
           }
         ]
       },
+      "lorryNetwork": null,
       "webcams": null
     },
     "meta": {

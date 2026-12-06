@@ -176,3 +176,47 @@ func TestTheMotorwayAlongAnswersTheBordersAndDetours(t *testing.T) {
 		t.Errorf("not asked %v", d)
 	}
 }
+
+// The lorry networks part: each network's block counted apart, its
+// restrictions and stretches at their junctions, the note and the offer in
+// the answer's language; no offer without a block.
+func TestTheMotorwayAlongAnswersTheLorryNetworks(t *testing.T) {
+	j := roads.Junction{ID: "58:1:9", Name: "Kreuz Ost", Kind: "junction", Lat: 51.2, Lon: 7.1}
+	value, sign, lat, lon := 3.8, "265", 51.21, 7.12
+	f := &fakeFeatures{mwAlong: features.AlongAnswer{Road: "A1", Lorry: &roads.Lorry{Outcome: roads.OutcomeOK, Credits: []string{"lorry_sevas_nrw"}, Blocks: []roads.LorryBlock{{
+		Network: roads.LorryNetworks[0], Kinds: []roads.LorryKindCount{{Kind: "height", N: 2}}, Restrictions: 2, PrioritySegments: 4, PriorityRoutes: 1,
+		Credits: []string{"lorry_sevas_nrw"}, ODbLDatabases: []string{"SEVAS (NRW.Mobidrom)"}, ItemsLeftOut: 1, Unplaced: 2,
+		Items: []roads.LorryRestriction{
+			{LorryAlongItem: roads.LorryAlongItem{ID: 42, Family: "lorry_sevas_nrw", Kind: "height", Sign: &sign, Value: &value, Exceptions: []string{"Anlieger frei"}, Lat: &lat, Lon: &lon}, From: &j, To: &j},
+			{LorryAlongItem: roads.LorryAlongItem{ID: 43, Family: "lorry_sevas_nrw", Kind: "height"}},
+		},
+		Stretches: []roads.LorryStretch{{From: &j, At: roads.LatLon{Lat: 51.2, Lon: 7.1}, Sections: 4}},
+	}}}}}
+	h := featureHandler(t, config.Defaults(), f, nil)
+	w := do(t, h, http.MethodGet, "/v1/motorways/A1/along?needs=lorry_network&lang=en", bearer)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", w.Code, w.Body)
+	}
+	l := decode(t, w)["data"].(map[string]any)["lorryNetwork"].(map[string]any)
+	b := l["blocks"].([]any)[0].(map[string]any)
+	if l["outcome"] != "ok" || !strings.HasPrefix(l["note"].(string), "For information only") || !strings.Contains(l["odblOffer"].(string), "“SEVAS (NRW.Mobidrom)”") ||
+		b["network"] != "sevas" || b["publisher"] != "NRW.Mobidrom (SEVAS)" || b["restrictions"] != 2.0 || b["prioritySegments"] != 4.0 || b["itemsLeftOut"] != 1.0 ||
+		b["unplaced"] != 2.0 || b["kinds"].([]any)[0].(map[string]any)["count"] != 2.0 {
+		t.Errorf("lorry %v", l)
+	}
+	items := b["items"].([]any)
+	i0, i1 := items[0].(map[string]any), items[1].(map[string]any)
+	if i0["id"] != "42" || i0["value"] != 3.8 || i0["sign"] != "265" || i0["additionalSigns"].([]any)[0] != "Anlieger frei" || i0["location"].(map[string]any)["lat"] != 51.21 ||
+		i0["junctionFrom"].(map[string]any)["name"] != "Kreuz Ost" || i1["location"] != nil || i1["junctionTo"] != nil || len(i1["additionalSigns"].([]any)) != 0 {
+		t.Errorf("items %v", items)
+	}
+	s := b["stretches"].([]any)[0].(map[string]any)
+	if !strings.Contains(s["text"].(string), "not an obligation") || s["sections"] != 4.0 || s["junctionTo"] != nil || s["junctionFrom"] == nil {
+		t.Errorf("stretch %v", s)
+	}
+	f.mwAlong.Lorry = &roads.Lorry{Outcome: roads.OutcomeEmpty, Blocks: []roads.LorryBlock{}, Credits: []string{}}
+	l = decode(t, do(t, h, http.MethodGet, "/v1/motorways/A1/along?needs=lorry_network&lang=de", bearer))["data"].(map[string]any)["lorryNetwork"].(map[string]any)
+	if l["outcome"] != "empty" || l["odblOffer"] != nil || !strings.HasPrefix(l["note"].(string), "Nur zur Information") {
+		t.Errorf("empty %v", l)
+	}
+}

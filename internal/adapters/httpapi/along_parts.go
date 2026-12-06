@@ -3,6 +3,8 @@ package httpapi
 import (
 	"context"
 	"math"
+	"slices"
+	"strconv"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -15,7 +17,7 @@ import (
 // MotorwayAlongInput asks what lies along a motorway.
 type MotorwayAlongInput struct {
 	MotorwayRoadInput
-	Needs []string `query:"needs" enum:"messages,bridges,borders,detours,webcams" doc:"The parts to answer, comma-separated. Default: every part."`
+	Needs []string `query:"needs" enum:"messages,bridges,borders,detours,lorry_network,webcams" doc:"The parts to answer, comma-separated. Default: every part."`
 }
 
 // AlongWebcam is one traffic-view camera along the motorway.
@@ -148,6 +150,67 @@ type AlongSignedDetours struct {
 	Items    []AlongContextItem    `json:"items" doc:"The signed motorway detours (signs 460/455) within 1 km of the line in force on the Berlin day, whose source was checked within three of its cadences: each route named once (its nearest piece, of equally near ones the one running longest), nearest first, twenty at most."`
 }
 
+// AlongLorryKind is how many distinct restrictions of one kind a network
+// holds on or at the motorway.
+type AlongLorryKind struct {
+	Kind  string `json:"kind" doc:"The restriction kind as the publisher's database files it (height, weight, width, length, axle_load, ban, ...). Open enumeration."`
+	Count int    `json:"count" doc:"How many distinct restrictions of the kind, each counted once however many rows it spans."`
+}
+
+// AlongLorryRestriction is one restriction of a network on or at the
+// motorway.
+type AlongLorryRestriction struct {
+	SourceFamily    string            `json:"sourceFamily"`
+	ID              string            `json:"id" doc:"The row's id in the network's database."`
+	Kind            string            `json:"kind" doc:"The restriction kind as the publisher's database files it. Open enumeration."`
+	Sign            *string           `json:"sign" nullable:"true" doc:"The traffic sign number as published; null when none."`
+	Value           *float64          `json:"value" nullable:"true" doc:"The limit as published, in unit; null when the publisher states none (a measured limit without a value is not one of zero)."`
+	Unit            *string           `json:"unit" nullable:"true" doc:"The unit of value as published; null when none."`
+	AdditionalSigns []string          `json:"additionalSigns" doc:"The publisher's additional signs (Zusatzzeichen), verbatim."`
+	Times           *string           `json:"times" nullable:"true" doc:"The hours it holds, as published; null when none."`
+	Days            *string           `json:"days" nullable:"true" doc:"The days it holds, in the publisher's (German) words; null when none."`
+	Street          *string           `json:"street" nullable:"true" doc:"The street it is on, as published (SEVAS's own column); null when none."`
+	Municipality    *string           `json:"municipality" nullable:"true" doc:"The municipality it is in, as published; null when none."`
+	Location        *Position         `json:"location" doc:"Its point nearest the motorway's line (a map point, never a route); null when it has none."`
+	JunctionFrom    *MotorwayJunction `json:"junctionFrom" doc:"The junction it is placed at, placed by us from its point on the motorway's location codes (the first of the two it lies between); null when the motorway lists no such junction."`
+	JunctionTo      *MotorwayJunction `json:"junctionTo" doc:"The second junction it lies between; the same as junctionFrom when it lies at one; null when the motorway lists no such junction."`
+}
+
+// AlongLorryStretch is one network's priority sections joined between
+// junctions.
+type AlongLorryStretch struct {
+	Text         string            `json:"text" doc:"What the stretch is, as the platform words it, in the answer's language: a route the publisher recommends for lorries, neither an obligation nor a permission."`
+	Sections     int               `json:"sections" doc:"How many of the network's priority sections it joins (those that overlap or meet at a junction)."`
+	Location     Position          `json:"location" doc:"Its map point: its middle junction's."`
+	JunctionFrom *MotorwayJunction `json:"junctionFrom" doc:"The junction it starts at, placed by us on the motorway's location codes; null when the motorway lists no such junction."`
+	JunctionTo   *MotorwayJunction `json:"junctionTo" doc:"The junction it ends at; the same as junctionFrom for a stretch at one junction; null when the motorway lists no such junction."`
+}
+
+// AlongLorryBlock is one ODbL lorry network's block.
+type AlongLorryBlock struct {
+	Network          string                  `json:"network" enum:"sevas,ivm" doc:"sevas: NRW.Mobidrom's SEVAS; ivm: ivm's Lkw-Vorrangnetz Frankfurt RheinMain."`
+	Publisher        string                  `json:"publisher" doc:"The publisher the block names."`
+	Kinds            []AlongLorryKind        `json:"kinds" doc:"Its restrictions on or at the motorway by kind, most first."`
+	Restrictions     int                     `json:"restrictions" doc:"Its restrictions on or at the motorway, each once: never added to another network's."`
+	PrioritySegments int                     `json:"prioritySegments" doc:"Its priority-network sections on the motorway."`
+	PriorityRoutes   int                     `json:"priorityRoutes" doc:"The routes those sections belong to."`
+	CreditedFamilies []string                `json:"creditedFamilies" doc:"The families of its rows; each one's credit is in meta.attribution."`
+	OdblDatabases    []string                `json:"odblDatabases" doc:"The ODbL databases among them, by the name the share-alike offer gives each."`
+	Items            []AlongLorryRestriction `json:"items" doc:"Its restrictions, each once, placed on the motorway's junctions, in the road's order: the first 300 along the road (the counts above are never taken from the list)."`
+	Stretches        []AlongLorryStretch     `json:"stretches" doc:"Its priority sections joined where they meet, placed on the motorway's junctions, in the road's order (from the first 3000 sections along the road); a stretch of this network never joins another's."`
+	ItemsLeftOut     int                     `json:"itemsLeftOut" doc:"Restrictions the list leaves out past its bound; 0 when none."`
+	SectionsLeftOut  int                     `json:"sectionsLeftOut" doc:"Priority sections the list leaves out past its bound; 0 when none."`
+	Unplaced         int                     `json:"unplaced" doc:"Restrictions and sections the motorway's location codes could not place: counted, never listed as placed."`
+}
+
+// AlongLorry is the lorry networks part.
+type AlongLorry struct {
+	Outcome   string            `json:"outcome" enum:"ok,empty,unavailable,timeout,withheld" doc:"ok: a network holds rows on or at the motorway; empty: neither does (its region is elsewhere: no block says none, and empty is no all-clear); unavailable: both reads failed; timeout: the reads did not finish within the part deadline; withheld: the key may read neither network."`
+	Blocks    []AlongLorryBlock `json:"blocks" doc:"One block per ODbL lorry network with a row within 100 m of the motorway's line, SEVAS first, each counted apart. A network whose read failed has no block (the part still answers the other's). Never a signal of the road's state, never a route; not for navigation."`
+	Note      string            `json:"note" doc:"What the platform states once under the networks, in the answer's language: for information only, the signs on site bind, the data is not for route guidance."`
+	OdblOffer *string           `json:"odblOffer" nullable:"true" doc:"The share-alike offer stated once for every ODbL database with a block, in the answer's language (the page it names is meta.attribution's shareAlikeOffer); null when no block."`
+}
+
 // MotorwayAlongData is the answer of listMotorwayAlong.
 type MotorwayAlongData struct {
 	Road     string              `json:"road" doc:"The motorway without spaces."`
@@ -155,6 +218,7 @@ type MotorwayAlongData struct {
 	Bridges  *AlongBridges       `json:"bridges" doc:"The bridges part; null when not asked."`
 	Borders  *AlongBorders       `json:"borders" doc:"The borders part; null when not asked."`
 	Detours  *AlongSignedDetours `json:"detours" doc:"The detours part; null when not asked."`
+	Lorry    *AlongLorry         `json:"lorryNetwork" doc:"The lorry networks part; null when not asked."`
 	Webcams  *AlongWebcams       `json:"webcams" doc:"The webcams part; null when not asked."`
 }
 
@@ -268,6 +332,58 @@ func alongSignedDetours(d *roads.SignedDetours) *AlongSignedDetours {
 	return &AlongSignedDetours{Outcome: d.Outcome, Items: alongContextItems(d.Items), Standing: standing}
 }
 
+// alongJunctions are a placement's two junctions as the answer names them.
+func alongJunctions(from, to *roads.Junction) (*MotorwayJunction, *MotorwayJunction) {
+	_, a := alongPlace(nil, from)
+	_, b := alongPlace(nil, to)
+	return a, b
+}
+
+func alongLorry(l *roads.Lorry, language string) *AlongLorry {
+	if l == nil {
+		return nil
+	}
+	out := &AlongLorry{Outcome: l.Outcome, Blocks: make([]AlongLorryBlock, len(l.Blocks)), Note: roads.LorryNote(language)}
+	var dbs []string
+	for i, b := range l.Blocks {
+		block := AlongLorryBlock{Network: b.Network.Key, Publisher: b.Network.Publisher, Kinds: make([]AlongLorryKind, len(b.Kinds)),
+			Restrictions: b.Restrictions, PrioritySegments: b.PrioritySegments, PriorityRoutes: b.PriorityRoutes, CreditedFamilies: b.Credits,
+			OdblDatabases: b.ODbLDatabases, Items: make([]AlongLorryRestriction, len(b.Items)), Stretches: make([]AlongLorryStretch, len(b.Stretches)),
+			ItemsLeftOut: b.ItemsLeftOut, SectionsLeftOut: b.SectionsLeftOut, Unplaced: b.Unplaced}
+		for k, x := range b.Kinds {
+			block.Kinds[k] = AlongLorryKind{Kind: x.Kind, Count: x.N}
+		}
+		for k, x := range b.Items {
+			var loc *Position
+			if x.Lat != nil && x.Lon != nil {
+				loc = &Position{Lat: *x.Lat, Lon: *x.Lon}
+			}
+			from, to := alongJunctions(x.From, x.To)
+			signs := x.Exceptions
+			if signs == nil {
+				signs = []string{}
+			}
+			block.Items[k] = AlongLorryRestriction{SourceFamily: x.Family, ID: strconv.FormatInt(x.ID, 10), Kind: x.Kind, Sign: x.Sign, Value: x.Value, Unit: x.Unit,
+				AdditionalSigns: signs, Times: x.Times, Days: x.Days, Street: x.Street, Municipality: x.Municipality, Location: loc, JunctionFrom: from, JunctionTo: to}
+		}
+		for k, x := range b.Stretches {
+			from, to := alongJunctions(x.From, x.To)
+			block.Stretches[k] = AlongLorryStretch{Text: roads.LorryPriorityPlain(language), Sections: x.Sections, Location: Position{Lat: x.At.Lat, Lon: x.At.Lon},
+				JunctionFrom: from, JunctionTo: to}
+		}
+		for _, d := range b.ODbLDatabases {
+			if !slices.Contains(dbs, d) {
+				dbs = append(dbs, d)
+			}
+		}
+		out.Blocks[i] = block
+	}
+	if offer := roads.LorryODbLOffer(dbs, language); offer != "" {
+		out.OdblOffer = &offer
+	}
+	return out
+}
+
 func alongBridges(b *roads.Bridges) *AlongBridges {
 	if b == nil {
 		return nil
@@ -291,7 +407,7 @@ func (s *server) logAlongFailures(ctx context.Context, failed []features.AlongFa
 
 func registerMotorwayAlong(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "What lies along a motorway"
-	op.Description = "What the platform's motorway page shows along one motorway, card by card, each part asked in needs with its own outcome: messages (the police and Land messages of the motorway within 2 km of its line, folded as the page folds them, with the signed detours they name and each Land's police sight), bridges (Schleswig-Holstein's bridge states along it, one read with the messages), borders (the motorway's own border crossings within 3 km of its line), detours (the signed motorway detours within 1 km of it and the standing detours on it, one read with the borders), webcams (Hamburg's traffic-view cameras within 1 km of the motorway's line, while the camera list is current). The parts run side by side, each within its own deadline: one that fails or does not finish answers unavailable or timeout and the others still answer; one whose sources the key may not read answers withheld, named in meta.warnings. Credited are the sources of the parts that list rows. Needs the scope roads."
+	op.Description = "What the platform's motorway page shows along one motorway, card by card, each part asked in needs with its own outcome: messages (the police and Land messages of the motorway within 2 km of its line, folded as the page folds them, with the signed detours they name and each Land's police sight), bridges (Schleswig-Holstein's bridge states along it, one read with the messages), borders (the motorway's own border crossings within 3 km of its line), detours (the signed motorway detours within 1 km of it and the standing detours on it, one read with the borders), lorry_network (the two ODbL lorry networks, NRW.Mobidrom's SEVAS and ivm's Lkw-Vorrangnetz, each a block of its own counted apart: their restrictions and priority sections within 100 m of the line, with the share-alike offer; for information, never a route), webcams (Hamburg's traffic-view cameras within 1 km of the motorway's line, while the camera list is current). The parts run side by side, each within its own deadline: one that fails or does not finish answers unavailable or timeout and the others still answer; one whose sources the key may not read answers withheld, named in meta.warnings. Credited are the sources of the parts that list rows. Needs the scope roads."
 	featureResponses(api, &op, motorwayNotFoundDoc)
 	huma.Register(api, op, func(ctx context.Context, in *MotorwayAlongInput) (*MotorwayAlongOutput, error) {
 		if err := s.featuresOff(ctx); err != nil {
@@ -303,7 +419,7 @@ func registerMotorwayAlong(api huma.API, s *server, op huma.Operation) {
 		}
 		s.logAlongFailures(ctx, a.Failed)
 		data := MotorwayAlongData{Road: a.Road, Messages: alongMessages(a.Messages), Bridges: alongBridges(a.Bridges),
-			Borders: alongBorders(a.Borders), Detours: alongSignedDetours(a.Detours), Webcams: alongWebcams(a.Webcams)}
+			Borders: alongBorders(a.Borders), Detours: alongSignedDetours(a.Detours), Lorry: alongLorry(a.Lorry, answerLanguage(ctx)), Webcams: alongWebcams(a.Webcams)}
 		return &MotorwayAlongOutput{CacheControl: noStore, Body: MotorwayAlongEnvelope{Data: data,
 			Meta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, alongPartialDetail), Links: s.selfLink(ctx)}}, nil
 	})

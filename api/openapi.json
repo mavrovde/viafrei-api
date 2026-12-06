@@ -631,6 +631,487 @@
         ],
         "type": "object"
       },
+      "AlongLorryBlock": {
+        "additionalProperties": false,
+        "properties": {
+          "creditedFamilies": {
+            "description": "The families of its rows; each one's credit is in meta.attribution.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "items": {
+            "description": "Its restrictions, each once, placed on the motorway's junctions, in the road's order: the first 300 along the road (the counts above are never taken from the list).",
+            "items": {
+              "$ref": "#/components/schemas/AlongLorryRestriction"
+            },
+            "type": "array"
+          },
+          "itemsLeftOut": {
+            "description": "Restrictions the list leaves out past its bound; 0 when none.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "kinds": {
+            "description": "Its restrictions on or at the motorway by kind, most first.",
+            "items": {
+              "$ref": "#/components/schemas/AlongLorryKind"
+            },
+            "type": "array"
+          },
+          "network": {
+            "description": "sevas: NRW.Mobidrom's SEVAS; ivm: ivm's Lkw-Vorrangnetz Frankfurt RheinMain.",
+            "enum": [
+              "sevas",
+              "ivm"
+            ],
+            "type": "string"
+          },
+          "odblDatabases": {
+            "description": "The ODbL databases among them, by the name the share-alike offer gives each.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "priorityRoutes": {
+            "description": "The routes those sections belong to.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "prioritySegments": {
+            "description": "Its priority-network sections on the motorway.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "publisher": {
+            "description": "The publisher the block names.",
+            "type": "string"
+          },
+          "restrictions": {
+            "description": "Its restrictions on or at the motorway, each once: never added to another network's.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "sectionsLeftOut": {
+            "description": "Priority sections the list leaves out past its bound; 0 when none.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "stretches": {
+            "description": "Its priority sections joined where they meet, placed on the motorway's junctions, in the road's order (from the first 3000 sections along the road); a stretch of this network never joins another's.",
+            "items": {
+              "$ref": "#/components/schemas/AlongLorryStretch"
+            },
+            "type": "array"
+          },
+          "unplaced": {
+            "description": "Restrictions and sections the motorway's location codes could not place: counted, never listed as placed.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "network",
+          "publisher",
+          "kinds",
+          "restrictions",
+          "prioritySegments",
+          "priorityRoutes",
+          "creditedFamilies",
+          "odblDatabases",
+          "items",
+          "stretches",
+          "itemsLeftOut",
+          "sectionsLeftOut",
+          "unplaced"
+        ],
+        "type": "object"
+      },
+      "AlongLorryKind": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "description": "How many distinct restrictions of the kind, each counted once however many rows it spans.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "description": "The restriction kind as the publisher's database files it (height, weight, width, length, axle_load, ban, ...). Open enumeration.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "count"
+        ],
+        "type": "object"
+      },
+      "AlongLorryRestriction": {
+        "additionalProperties": false,
+        "properties": {
+          "additionalSigns": {
+            "description": "The publisher's additional signs (Zusatzzeichen), verbatim.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "days": {
+            "description": "The days it holds, in the publisher's (German) words; null when none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "The row's id in the network's database.",
+            "type": "string"
+          },
+          "junctionFrom": {
+            "additionalProperties": false,
+            "description": "The junction it is placed at, placed by us from its point on the motorway's location codes (the first of the two it lies between); null when the motorway lists no such junction.",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "junction",
+                  "interchange",
+                  "triangle"
+                ],
+                "type": "string"
+              },
+              "lat": {
+                "format": "double",
+                "type": "number"
+              },
+              "lon": {
+                "format": "double",
+                "type": "number"
+              },
+              "name": {
+                "type": "string"
+              },
+              "number": {
+                "description": "The junction number as signed.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "state": {
+                "description": "The Land it lies in (two-digit key).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "number",
+              "name",
+              "kind",
+              "state",
+              "lat",
+              "lon"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "junctionTo": {
+            "additionalProperties": false,
+            "description": "The second junction it lies between; the same as junctionFrom when it lies at one; null when the motorway lists no such junction.",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "junction",
+                  "interchange",
+                  "triangle"
+                ],
+                "type": "string"
+              },
+              "lat": {
+                "format": "double",
+                "type": "number"
+              },
+              "lon": {
+                "format": "double",
+                "type": "number"
+              },
+              "name": {
+                "type": "string"
+              },
+              "number": {
+                "description": "The junction number as signed.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "state": {
+                "description": "The Land it lies in (two-digit key).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "number",
+              "name",
+              "kind",
+              "state",
+              "lat",
+              "lon"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "kind": {
+            "description": "The restriction kind as the publisher's database files it. Open enumeration.",
+            "type": "string"
+          },
+          "location": {
+            "additionalProperties": false,
+            "description": "Its point nearest the motorway's line (a map point, never a route); null when it has none.",
+            "properties": {
+              "lat": {
+                "description": "Latitude in decimal degrees.",
+                "format": "double",
+                "maximum": 90,
+                "minimum": -90,
+                "type": "number"
+              },
+              "lon": {
+                "description": "Longitude in decimal degrees.",
+                "format": "double",
+                "maximum": 180,
+                "minimum": -180,
+                "type": "number"
+              }
+            },
+            "required": [
+              "lat",
+              "lon"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "municipality": {
+            "description": "The municipality it is in, as published; null when none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sign": {
+            "description": "The traffic sign number as published; null when none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceFamily": {
+            "type": "string"
+          },
+          "street": {
+            "description": "The street it is on, as published (SEVAS's own column); null when none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "times": {
+            "description": "The hours it holds, as published; null when none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unit": {
+            "description": "The unit of value as published; null when none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "value": {
+            "description": "The limit as published, in unit; null when the publisher states none (a measured limit without a value is not one of zero).",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "sourceFamily",
+          "id",
+          "kind",
+          "sign",
+          "value",
+          "unit",
+          "additionalSigns",
+          "times",
+          "days",
+          "street",
+          "municipality",
+          "location",
+          "junctionFrom",
+          "junctionTo"
+        ],
+        "type": "object"
+      },
+      "AlongLorryStretch": {
+        "additionalProperties": false,
+        "properties": {
+          "junctionFrom": {
+            "additionalProperties": false,
+            "description": "The junction it starts at, placed by us on the motorway's location codes; null when the motorway lists no such junction.",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "junction",
+                  "interchange",
+                  "triangle"
+                ],
+                "type": "string"
+              },
+              "lat": {
+                "format": "double",
+                "type": "number"
+              },
+              "lon": {
+                "format": "double",
+                "type": "number"
+              },
+              "name": {
+                "type": "string"
+              },
+              "number": {
+                "description": "The junction number as signed.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "state": {
+                "description": "The Land it lies in (two-digit key).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "number",
+              "name",
+              "kind",
+              "state",
+              "lat",
+              "lon"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "junctionTo": {
+            "additionalProperties": false,
+            "description": "The junction it ends at; the same as junctionFrom for a stretch at one junction; null when the motorway lists no such junction.",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "junction",
+                  "interchange",
+                  "triangle"
+                ],
+                "type": "string"
+              },
+              "lat": {
+                "format": "double",
+                "type": "number"
+              },
+              "lon": {
+                "format": "double",
+                "type": "number"
+              },
+              "name": {
+                "type": "string"
+              },
+              "number": {
+                "description": "The junction number as signed.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "state": {
+                "description": "The Land it lies in (two-digit key).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "number",
+              "name",
+              "kind",
+              "state",
+              "lat",
+              "lon"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "location": {
+            "$ref": "#/components/schemas/Position",
+            "description": "Its map point: its middle junction's."
+          },
+          "sections": {
+            "description": "How many of the network's priority sections it joins (those that overlap or meet at a junction).",
+            "format": "int64",
+            "type": "integer"
+          },
+          "text": {
+            "description": "What the stretch is, as the platform words it, in the answer's language: a route the publisher recommends for lorries, neither an obligation nor a permission.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "sections",
+          "location",
+          "junctionFrom",
+          "junctionTo"
+        ],
+        "type": "object"
+      },
       "AlongMessage": {
         "additionalProperties": false,
         "properties": {
@@ -6983,6 +7464,51 @@
               "null"
             ]
           },
+          "lorryNetwork": {
+            "additionalProperties": false,
+            "description": "The lorry networks part; null when not asked.",
+            "properties": {
+              "blocks": {
+                "description": "One block per ODbL lorry network with a row within 100 m of the motorway's line, SEVAS first, each counted apart. A network whose read failed has no block (the part still answers the other's). Never a signal of the road's state, never a route; not for navigation.",
+                "items": {
+                  "$ref": "#/components/schemas/AlongLorryBlock"
+                },
+                "type": "array"
+              },
+              "note": {
+                "description": "What the platform states once under the networks, in the answer's language: for information only, the signs on site bind, the data is not for route guidance.",
+                "type": "string"
+              },
+              "odblOffer": {
+                "description": "The share-alike offer stated once for every ODbL database with a block, in the answer's language (the page it names is meta.attribution's shareAlikeOffer); null when no block.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "outcome": {
+                "description": "ok: a network holds rows on or at the motorway; empty: neither does (its region is elsewhere: no block says none, and empty is no all-clear); unavailable: both reads failed; timeout: the reads did not finish within the part deadline; withheld: the key may read neither network.",
+                "enum": [
+                  "ok",
+                  "empty",
+                  "unavailable",
+                  "timeout",
+                  "withheld"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "outcome",
+              "blocks",
+              "note",
+              "odblOffer"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "messages": {
             "additionalProperties": false,
             "description": "The messages part; null when not asked.",
@@ -7100,6 +7626,7 @@
           "bridges",
           "borders",
           "detours",
+          "lorryNetwork",
           "webcams"
         ],
         "type": "object"
@@ -29159,7 +29686,7 @@
     },
     "/v1/motorways/{road}/along": {
       "get": {
-        "description": "What the platform's motorway page shows along one motorway, card by card, each part asked in needs with its own outcome: messages (the police and Land messages of the motorway within 2 km of its line, folded as the page folds them, with the signed detours they name and each Land's police sight), bridges (Schleswig-Holstein's bridge states along it, one read with the messages), borders (the motorway's own border crossings within 3 km of its line), detours (the signed motorway detours within 1 km of it and the standing detours on it, one read with the borders), webcams (Hamburg's traffic-view cameras within 1 km of the motorway's line, while the camera list is current). The parts run side by side, each within its own deadline: one that fails or does not finish answers unavailable or timeout and the others still answer; one whose sources the key may not read answers withheld, named in meta.warnings. Credited are the sources of the parts that list rows. Needs the scope roads.",
+        "description": "What the platform's motorway page shows along one motorway, card by card, each part asked in needs with its own outcome: messages (the police and Land messages of the motorway within 2 km of its line, folded as the page folds them, with the signed detours they name and each Land's police sight), bridges (Schleswig-Holstein's bridge states along it, one read with the messages), borders (the motorway's own border crossings within 3 km of its line), detours (the signed motorway detours within 1 km of it and the standing detours on it, one read with the borders), lorry_network (the two ODbL lorry networks, NRW.Mobidrom's SEVAS and ivm's Lkw-Vorrangnetz, each a block of its own counted apart: their restrictions and priority sections within 100 m of the line, with the share-alike offer; for information, never a route), webcams (Hamburg's traffic-view cameras within 1 km of the motorway's line, while the camera list is current). The parts run side by side, each within its own deadline: one that fails or does not finish answers unavailable or timeout and the others still answer; one whose sources the key may not read answers withheld, named in meta.warnings. Credited are the sources of the parts that list rows. Needs the scope roads.",
         "operationId": "listMotorwayAlong",
         "parameters": [
           {
@@ -29190,6 +29717,7 @@
                   "bridges",
                   "borders",
                   "detours",
+                  "lorry_network",
                   "webcams"
                 ],
                 "type": "string"
@@ -29356,6 +29884,7 @@
                             }
                           ]
                         },
+                        "lorryNetwork": null,
                         "webcams": null
                       },
                       "meta": {
@@ -29448,6 +29977,7 @@
                         "bridges": null,
                         "borders": null,
                         "detours": null,
+                        "lorryNetwork": null,
                         "webcams": {
                           "outcome": "ok",
                           "lastChecked": "2026-03-29T23:59:00Z",
@@ -29519,6 +30049,240 @@
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/roads_alpha",
                             "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                          }
+                        ],
+                        "notes": {
+                          "condition": [],
+                          "purpose": []
+                        },
+                        "notesByFamily": {},
+                        "warnings": []
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/motorways/A101/along"
+                      }
+                    }
+                  },
+                  "lorry": {
+                    "summary": "The lorry networks along a motorway: the two ODbL lorry networks, NRW.Mobidrom's SEVAS and ivm's Lkw-Vorrangnetz, each a block of its own counted apart, their restrictions and priority sections within 100 m of the line placed at the junctions, with the share-alike offer",
+                    "value": {
+                      "data": {
+                        "road": "A101",
+                        "messages": null,
+                        "bridges": null,
+                        "borders": null,
+                        "detours": null,
+                        "lorryNetwork": {
+                          "outcome": "ok",
+                          "blocks": [
+                            {
+                              "network": "sevas",
+                              "publisher": "NRW.Mobidrom (SEVAS)",
+                              "kinds": [
+                                {
+                                  "kind": "height",
+                                  "count": 1
+                                }
+                              ],
+                              "restrictions": 1,
+                              "prioritySegments": 1,
+                              "priorityRoutes": 1,
+                              "creditedFamilies": [
+                                "lorry_sevas_nrw"
+                              ],
+                              "odblDatabases": [
+                                "SEVAS (NRW.Mobidrom)"
+                              ],
+                              "items": [
+                                {
+                                  "sourceFamily": "lorry_sevas_nrw",
+                                  "id": "1",
+                                  "kind": "height",
+                                  "sign": "265",
+                                  "value": 3.8,
+                                  "unit": "m",
+                                  "additionalSigns": [
+                                    "Anlieger frei"
+                                  ],
+                                  "times": "6-22 h",
+                                  "days": "Mo-Fr",
+                                  "street": "Brückenweg",
+                                  "municipality": "Sausneskamp",
+                                  "location": {
+                                    "lat": 50.841225,
+                                    "lon": 12.273215
+                                  },
+                                  "junctionFrom": {
+                                    "id": "58:1:1001",
+                                    "number": "1",
+                                    "name": "Sausneskamp",
+                                    "kind": "junction",
+                                    "state": null,
+                                    "lat": 50.840925,
+                                    "lon": 12.273215
+                                  },
+                                  "junctionTo": {
+                                    "id": "58:1:1001",
+                                    "number": "1",
+                                    "name": "Sausneskamp",
+                                    "kind": "junction",
+                                    "state": null,
+                                    "lat": 50.840925,
+                                    "lon": 12.273215
+                                  }
+                                }
+                              ],
+                              "stretches": [
+                                {
+                                  "text": "a route the publisher recommends for lorries – not an obligation and not a permission; the signs on site apply",
+                                  "sections": 1,
+                                  "location": {
+                                    "lat": 50.840925,
+                                    "lon": 12.273215
+                                  },
+                                  "junctionFrom": {
+                                    "id": "58:1:1001",
+                                    "number": "1",
+                                    "name": "Sausneskamp",
+                                    "kind": "junction",
+                                    "state": null,
+                                    "lat": 50.840925,
+                                    "lon": 12.273215
+                                  },
+                                  "junctionTo": {
+                                    "id": "58:1:1001",
+                                    "number": "1",
+                                    "name": "Sausneskamp",
+                                    "kind": "junction",
+                                    "state": null,
+                                    "lat": 50.840925,
+                                    "lon": 12.273215
+                                  }
+                                }
+                              ],
+                              "itemsLeftOut": 0,
+                              "sectionsLeftOut": 0,
+                              "unplaced": 0
+                            },
+                            {
+                              "network": "ivm",
+                              "publisher": "ivm Frankfurt RheinMain",
+                              "kinds": [],
+                              "restrictions": 0,
+                              "prioritySegments": 1,
+                              "priorityRoutes": 1,
+                              "creditedFamilies": [
+                                "lorry_ivm_vorrangnetz"
+                              ],
+                              "odblDatabases": [
+                                "Lkw-Vorrangnetz Frankfurt RheinMain (ivm)"
+                              ],
+                              "items": [],
+                              "stretches": [
+                                {
+                                  "text": "a route the publisher recommends for lorries – not an obligation and not a permission; the signs on site apply",
+                                  "sections": 1,
+                                  "location": {
+                                    "lat": 50.840925,
+                                    "lon": 12.273215
+                                  },
+                                  "junctionFrom": {
+                                    "id": "58:1:1001",
+                                    "number": "1",
+                                    "name": "Sausneskamp",
+                                    "kind": "junction",
+                                    "state": null,
+                                    "lat": 50.840925,
+                                    "lon": 12.273215
+                                  },
+                                  "junctionTo": {
+                                    "id": "58:1:1001",
+                                    "number": "1",
+                                    "name": "Sausneskamp",
+                                    "kind": "junction",
+                                    "state": null,
+                                    "lat": 50.840925,
+                                    "lon": 12.273215
+                                  }
+                                }
+                              ],
+                              "itemsLeftOut": 0,
+                              "sectionsLeftOut": 0,
+                              "unplaced": 0
+                            }
+                          ],
+                          "note": "For information only: only the signs on site are binding; the data is not meant for route guidance.",
+                          "odblOffer": "The entries from “SEVAS (NRW.Mobidrom)” and “Lkw-Vorrangnetz Frankfurt RheinMain (ivm)” on this card come from our databases derived from them (each ODbL 1.0; the geometry comes from OpenStreetMap). We send a complete machine-readable copy (CSV) of each of these databases under the ODbL 1.0 free of charge on request – contact details in the Impressum."
+                        },
+                        "webcams": null
+                      },
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "en",
+                        "asOf": null,
+                        "freshness": [
+                          {
+                            "family": "bast_lcl",
+                            "dataAsOf": null,
+                            "ageS": null,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": null
+                          },
+                          {
+                            "family": "lorry_ivm_vorrangnetz",
+                            "dataAsOf": null,
+                            "ageS": null,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": null
+                          },
+                          {
+                            "family": "lorry_sevas_nrw",
+                            "dataAsOf": null,
+                            "ageS": null,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": null
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "bast_lcl",
+                            "domain": "roads",
+                            "publisher": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+                            "text": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+                          },
+                          {
+                            "family": "lorry_ivm_vorrangnetz",
+                            "domain": "roads",
+                            "publisher": "Lkw-Vorrangnetz Frankfurt RheinMain: ivm Region Frankfurt RheinMain, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), Lkw-Lotse Region Frankfurt RheinMain – Lkw-Vorrangnetz (Mobilithek-Datensatz https://mobilithek.info/offers/551813029077901312), Februar 2021: Darstellung für ViaFrei angepasst; Geometrie: © OpenStreetMap-Mitwirkende, Open Database License 1.0 (opendatacommons.org/licenses/odbl/1-0/)",
+                            "text": "Lkw-Vorrangnetz Frankfurt RheinMain: ivm Region Frankfurt RheinMain, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), Lkw-Lotse Region Frankfurt RheinMain – Lkw-Vorrangnetz (Mobilithek-Datensatz https://mobilithek.info/offers/551813029077901312), Februar 2021: Darstellung für ViaFrei angepasst; Geometrie: © OpenStreetMap-Mitwirkende, Open Database License 1.0 (opendatacommons.org/licenses/odbl/1-0/)",
+                            "licence": "ODbL 1.0",
+                            "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+                            "shareAlike": true,
+                            "shareAlikeOffer": "https://viafrei.de/impressum",
+                            "termsUrl": "https://mobilithek.info/offers/551813029077901312",
+                            "sourceUrl": "https://mobilithek.info/offers/551813029077901312"
+                          },
+                          {
+                            "family": "lorry_sevas_nrw",
+                            "domain": "roads",
+                            "publisher": "Lkw-Navigationsdaten NRW: NRW.Mobidrom GmbH (SEVAS), Datenlizenz Deutschland – Zero – Version 2.0; Geometrie: © OpenStreetMap-Mitwirkende, Open Database License 1.0 (opendatacommons.org/licenses/odbl/1-0/)",
+                            "text": "Lkw-Navigationsdaten NRW: NRW.Mobidrom GmbH (SEVAS), Datenlizenz Deutschland – Zero – Version 2.0; Geometrie: © OpenStreetMap-Mitwirkende, Open Database License 1.0 (opendatacommons.org/licenses/odbl/1-0/)",
+                            "licence": "ODbL 1.0",
+                            "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+                            "shareAlike": true,
+                            "shareAlikeOffer": "https://viafrei.de/impressum",
+                            "termsUrl": "https://sevas.nrw.de/osm/sevas?SERVICE=WMS\u0026VERSION=1.3.0\u0026REQUEST=GetCapabilities",
+                            "sourceUrl": "https://sevas.nrw.de/osm/sevas?SERVICE=WMS\u0026VERSION=1.3.0\u0026REQUEST=GetCapabilities"
                           }
                         ],
                         "notes": {
@@ -29648,6 +30412,7 @@
                         },
                         "borders": null,
                         "detours": null,
+                        "lorryNetwork": null,
                         "webcams": null
                       },
                       "meta": {

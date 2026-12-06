@@ -40,8 +40,29 @@ var contextRows = "-- Road context along " + RoadWeatherRoad + " (fixtures.conte
 	"select k, 'Test', k, (select licence_id from public.feed_catalog limit 1), 86400 from unnest(array['bb_grenzuebergaenge', 'hh_bedarfsumleitungen', 'bw_bedarfsumleitungen']) k\n" +
 	"    on conflict (feed_key) do update set cadence_s = 86400, closed_at = null;\n"
 
+// lorryAlongRows are, near RoadWeatherRoad's first location-code point, the
+// two ODbL lorry networks under their real keys, which the platform's
+// register holds: in SEVAS, a height restriction of two rows of one route
+// group and a priority section of a route; in ivm, a priority section of a
+// category. So the examples' lorry networks part lists both blocks.
+var lorryAlongRows = "-- The lorry networks along " + RoadWeatherRoad + " (fixtures.lorryAlongRows).\n" +
+	"insert into public.lorry_sevas (source_feed, feature_key, layer, group_id, kind, value, unit, sign, exceptions, times, days, street, municipality,\n" +
+	"    geom, first_seen_at, source_publisher)\n" +
+	"select 'lorry_sevas_nrw', v.k, v.layer, v.g, v.kind, v.value, v.unit, v.sign, v.ex, v.times, v.days, v.street, 'Sausneskamp',\n" +
+	"       st_setsrid(st_makepoint(st_x(t.geom::geometry), st_y(t.geom::geometry) + v.dlat), 4326)::geography, '2026-03-01T00:00:00Z', 'Test'\n" +
+	"  from (select geom from public.tmc_locations where cid = 58 and tabcd = 1 and road_number = " + str(RoadWeatherRoad) + " order by lcd limit 1) t\n" +
+	"  cross join (values\n" +
+	"    ('ex-s1', 'restriction', 'g7', 'height', 3.8, 'm', '265', array['Anlieger frei'], '6-22 h', 'Mo-Fr', 'Brückenweg', 0.0003),\n" +
+	"    ('ex-s2', 'restriction', 'g7', 'height', 3.8, 'm', '265', array['Anlieger frei'], '6-22 h', 'Mo-Fr', 'Brückenweg', 0.0004),\n" +
+	"    ('ex-s3', 'priority_route', 'r3', null, null, null, null, array[]::text[], null, null, null, 0.0002)\n" +
+	"  ) v(k, layer, g, kind, value, unit, sign, ex, times, days, street, dlat);\n" +
+	"insert into public.lorry_ivm (source_feed, feature_key, layer, category, geom, first_seen_at, source_publisher)\n" +
+	"select 'lorry_ivm_vorrangnetz', 'ex-i1', 'priority_route', 'Vorrangnetz Stufe 1',\n" +
+	"       st_setsrid(st_makepoint(st_x(t.geom::geometry), st_y(t.geom::geometry) + 0.0002), 4326)::geography, '2026-03-01T00:00:00Z', 'Test'\n" +
+	"  from (select geom from public.tmc_locations where cid = 58 and tabcd = 1 and road_number = " + str(RoadWeatherRoad) + " order by lcd limit 1) t;\n"
+
 // plantContext checks contextSources, each a minute before at
-// on a daily cadence, and writes contextRows.
+// on a daily cadence, and writes contextRows and lorryAlongRows.
 func (g *gen) plantContext(at time.Time) {
 	g.w.begin("source_freshness", "source_ref", "data_as_of", "confirmed_at", "confirm_interval_s")
 	for _, s := range contextSources {
@@ -49,4 +70,5 @@ func (g *gen) plantContext(at time.Time) {
 	}
 	g.w.end()
 	g.w.write(contextRows)
+	g.w.write(lorryAlongRows)
 }

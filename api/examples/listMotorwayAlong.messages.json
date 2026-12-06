@@ -126,6 +126,7 @@
       },
       "borders": null,
       "detours": null,
+      "lorryNetwork": null,
       "webcams": null
     },
     "meta": {

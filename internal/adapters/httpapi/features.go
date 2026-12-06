@@ -190,6 +190,8 @@ var nullableObjects = []struct{ schema, member string }{
 	{"AlongDetour", "location"}, {"AlongDetour", "junction"},
 	{"MotorwayAlongData", "borders"}, {"MotorwayAlongData", "detours"}, {"AlongContextItem", "junction"},
 	{"AlongStandingDetour", "fromJunction"}, {"AlongStandingDetour", "toJunction"}, {"AlongStandingDetour", "junction"}, {"AlongBridge", "location"}, {"AlongBridge", "junction"},
+	{"MotorwayAlongData", "lorryNetwork"}, {"AlongLorryRestriction", "location"}, {"AlongLorryRestriction", "junctionFrom"}, {"AlongLorryRestriction", "junctionTo"},
+	{"AlongLorryStretch", "junctionFrom"}, {"AlongLorryStretch", "junctionTo"},
 	{"MotorwayPlanEntry", "facts"},
 	{"MotorwayPlanEntry", "place"},
 	{"MotorwayPlanPlace", "town"},

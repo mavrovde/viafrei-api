@@ -1,0 +1,105 @@
+//go:build integration
+
+package store_test
+
+import (
+	"context"
+	"slices"
+	"strconv"
+	"testing"
+
+	"github.com/mavrovde/viafrei-api/internal/adapters/store"
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+)
+
+// lorrySeed is, at A101's junction Sausneskamp: in SEVAS, one height
+// restriction of two rows (one route group) 30 m off the line, a weight
+// restriction 1 km off it, a closed one, a priority section of a route,
+// (the tables hold their own sources' rows only); in ivm, a priority
+// section of a category and a ban of its sign layer (a separate layer, no
+// ODbL network).
+func lorrySeed() []string {
+	pt := func(dLat float64) string {
+		return "st_setsrid(st_makepoint(12.273215, " + strconv.FormatFloat(50.840925+dLat, 'f', -1, 64) + "), 4326)::geography"
+	}
+	sevas := func(feed, key, layer, group, kind, value, street, geom, closed string) string {
+		return `insert into public.lorry_sevas (source_feed, feature_key, layer, group_id, kind, value, unit, sign, exceptions, times, street, municipality, geom, first_seen_at, closed_at, source_publisher)
+		  values ('` + feed + `', '` + key + `', '` + layer + `', ` + group + `, ` + kind + `, ` + value + `, 'm', '265', array['Anlieger frei'], '6-22', ` + street + `, 'Sausneskamp', ` + geom + `, now(), ` + closed + `, 'p')`
+	}
+	ivm := func(feed, key, layer, kind, category, geom string) string {
+		return `insert into public.lorry_ivm (source_feed, feature_key, layer, kind, category, geom, first_seen_at, source_publisher)
+		  values ('` + feed + `', '` + key + `', '` + layer + `', ` + kind + `, ` + category + `, ` + geom + `, now(), 'p')`
+	}
+	return []string{
+		sevas("lorry_sevas_nrw", "s1", "restriction", "'g1'", "'height'", "3.8", "'Hauptstraße'", pt(0.0003), "null"),
+		sevas("lorry_sevas_nrw", "s2", "restriction", "'g1'", "'height'", "3.8", "'Hauptstraße'", pt(0.0002), "null"),
+		sevas("lorry_sevas_nrw", "s3", "restriction", "null", "'weight'", "7.5", "null", pt(0.01), "null"),
+		sevas("lorry_sevas_nrw", "s4", "restriction", "null", "'width'", "2", "null", pt(0.0001), "now()"),
+		sevas("lorry_sevas_nrw", "s5", "priority_route", "'r1'", "null", "null", "null", pt(0.0004), "null"),
+		ivm("lorry_ivm_beschilderung", "i1", "restriction", "'ban'", "null", pt(0.0001)),
+		ivm("lorry_ivm_vorrangnetz", "i2", "priority_route", "null", "'Vorrangnetz'", pt(0.0005)),
+	}
+}
+
+// The two ODbL networks along the motorway, each its own read: SEVAS's
+// restriction counted once by its route group, the far and closed rows
+// left out, its priority section with its route; ivm's section with its
+// category, its sign layer left out; the register, and the junctions read
+// for the entries. A road with no line or no family reads no row; a fault fails
+// each read, carried as its network's error.
+func TestMotorwayLorryReadsEachNetworkAlongTheLine(t *testing.T) {
+	st, pdb := private(t, lorrySeed()...)
+	ctx := access.WithAudience(bounded(t), access.AudienceOwn)
+	fams := []string{"lorry_sevas_nrw", "lorry_ivm_vorrangnetz"}
+	r, err := st.MotorwayLorry(ctx, "A101", fams)
+	if err != nil || len(r.Networks) != 2 || r.Networks[0].Err != nil || r.Networks[1].Err != nil {
+		t.Fatalf("read %+v %v", r, err)
+	}
+	s, v := r.Networks[0].Row, r.Networks[1].Row
+	if !slices.Equal(s.Kinds, []roads.LorryKindCount{{Kind: "height", N: 1}}) || len(s.Priority) != 1 || s.Priority[0].Segments != 1 || s.Priority[0].Routes != 1 ||
+		*s.Priority[0].Category != "priority_route" || !slices.Equal(s.Families, []string{"lorry_sevas_nrw"}) || s.ItemsTotal != 1 || s.SectionsTotal != 1 {
+		t.Errorf("sevas %+v", s)
+	}
+	if len(s.Items) != 1 || s.Items[0].Kind != "height" || *s.Items[0].Value != 3.8 || *s.Items[0].Street != "Hauptstraße" || *s.Items[0].Municipality != "Sausneskamp" ||
+		!slices.Equal(s.Items[0].Exceptions, []string{"Anlieger frei"}) || *s.Items[0].Times != "6-22" || s.Items[0].Lat == nil || s.Items[0].K0 < 1 || len(s.Sections) != 1 {
+		t.Errorf("sevas items %+v sections %+v", s.Items, s.Sections)
+	}
+	if len(v.Kinds) != 0 || *v.Priority[0].Category != "Vorrangnetz" || v.Priority[0].Routes != 1 || len(v.Items) != 0 || !slices.Equal(v.Families, []string{"lorry_ivm_vorrangnetz"}) ||
+		len(v.Sections) != 1 || v.Sections[0].From.Lat == 0 {
+		t.Errorf("ivm %+v", v)
+	}
+	if len(r.Register.Junctions) == 0 || len(r.Exits) == 0 {
+		t.Errorf("register %d exits %d", len(r.Register.Junctions), len(r.Exits))
+	}
+	l := roads.LorryAlong(r, fams)
+	if l.Outcome != roads.OutcomeOK || len(l.Blocks) != 2 || len(l.Blocks[0].Items) != 1 || l.Blocks[0].Items[0].From == nil {
+		t.Errorf("judged %+v", l)
+	}
+	// one network's family: the other reads no row
+	if r, err = st.MotorwayLorry(ctx, "A101", []string{"lorry_ivm_vorrangnetz"}); err != nil || len(r.Networks[0].Row.Families) != 0 || len(r.Networks[1].Row.Families) != 1 {
+		t.Errorf("ivm alone %+v %v", r, err)
+	}
+	if r, err = st.MotorwayLorry(ctx, "A99", fams); err != nil || r.Networks[0].Row != nil || r.Exits != nil {
+		t.Errorf("no line: %+v %v", r, err)
+	}
+	if r, err = st.MotorwayLorry(ctx, "A101", nil); err != nil || r.Networks[1].Row != nil || len(r.Register.Junctions) == 0 {
+		t.Errorf("no family: %+v %v", r, err)
+	}
+	// no entry along the line: no junctions read
+	if r, err = st.MotorwayLorry(ctx, "A101", []string{"lorry_none"}); err != nil || r.Exits != nil || r.Networks[0].Row == nil {
+		t.Errorf("no entry: %+v %v", r, err)
+	}
+	fst, f := faultyOn(t, pdb.ReaderURL)
+	failEach(t, fst, f, "MotorwayLorry", func(ctx context.Context, s *store.Store) error {
+		r, err := s.MotorwayLorry(access.WithAudience(ctx, access.AudienceOwn), "A101", fams)
+		if err == nil {
+			for _, n := range r.Networks {
+				if n.Err != nil {
+					return n.Err
+				}
+			}
+		}
+		return err
+	})
+}

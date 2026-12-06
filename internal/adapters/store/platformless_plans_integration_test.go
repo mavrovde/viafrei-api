@@ -252,6 +252,18 @@ union all select '{}'::text[], ` + platformlessFamilies + ` union all select arr
 	"api_motorway_standing_detours": casesOf(`select r.r, v.t, f.f
   from (values ('A101'), ('A99')) r(r), (values (now()), (now() + interval '3 hours')) v(t),
        (values (array['bw_bedarfsumleitungen']), ('{}'::text[])) f(f)`),
+	// the seeded road's line, of both networks' families and none, and a
+	// road with no line; each network its own statement
+	"api_motorway_lorry_sevas": casesOf(`select l.lons, l.lats, f.f
+  from (values (array['lorry_sevas_nrw', 'lorry_ivm_vorrangnetz']), ('{}'::text[])) f(f),
+       (select array_agg(st_x(geom::geometry) order by lcd) lons, array_agg(st_y(geom::geometry) order by lcd) lats
+          from public.tmc_locations where cid = 58 and tabcd = 1 and road_number = 'A101' and geom is not null) l
+  union all select '{}'::float8[], '{}'::float8[], array['lorry_sevas_nrw', 'lorry_ivm_vorrangnetz']`),
+	"api_motorway_lorry_ivm": casesOf(`select l.lons, l.lats, f.f
+  from (values (array['lorry_sevas_nrw', 'lorry_ivm_vorrangnetz']), ('{}'::text[])) f(f),
+       (select array_agg(st_x(geom::geometry) order by lcd) lons, array_agg(st_y(geom::geometry) order by lcd) lats
+          from public.tmc_locations where cid = 58 and tabcd = 1 and road_number = 'A101' and geom is not null) l
+  union all select '{}'::float8[], '{}'::float8[], array['lorry_sevas_nrw', 'lorry_ivm_vorrangnetz']`),
 	"api_feed_checks": casesOf(`select f.f from (values (array['traffic_sh', 'nms_events', 'traffic_bw']), ('{}'::text[])) f(f)`),
 	"api_now_stations": casesOf(`select f.f, v.t from (values (now()), (now() - interval '1 day')) v(t),
   (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f`),
@@ -417,6 +429,8 @@ var platformlessDatabase = map[string]func(t *testing.T) string{
 	"api_motorway_relay_munis":      platformlessCopy(messagesSeed()...),
 	"api_motorway_context":          platformlessCopy(contextSeed()...),
 	"api_motorway_standing_detours": platformlessCopy(contextSeed()...),
+	"api_motorway_lorry_sevas":      platformlessCopy(lorrySeed()...),
+	"api_motorway_lorry_ivm":        platformlessCopy(lorrySeed()...),
 	"api_feed_checks":               platformlessCopy(messagesSeed()...),
 	"api_now_junctions":             platformlessCopy(nowReportsSeed...),
 	"api_now_report_places":         platformlessCopy(nowReportsSeed...),

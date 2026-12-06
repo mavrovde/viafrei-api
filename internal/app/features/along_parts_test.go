@@ -20,7 +20,7 @@ func alongService(r *roadFake, m *motorwaysFake, isTimeout func(error) bool) *fe
 		r.fake = &fake{}
 	}
 	r.reg = append(append([]access.Terms{}, motorwayRegister...), access.Terms{Family: roads.WebcamsFamily, Domain: "roads", UseClasses: all, Version: "v1"})
-	for _, f := range append(slices.Clone(roads.MessageFamilies), roads.ContextFamilies...) {
+	for _, f := range append(append(slices.Clone(roads.MessageFamilies), roads.ContextFamilies...), roads.LorryODbLFamilies...) {
 		r.reg = append(r.reg, access.Terms{Family: f, Domain: "roads", UseClasses: all, Version: "v1"})
 	}
 	return features.New(features.Repositories{Register: r, Roads: r, Motorways: m},
@@ -193,5 +193,38 @@ func TestTheMotorwayAlongReadsTheRoadContextOnce(t *testing.T) {
 	m.contextErr, m.contextWait = nil, true
 	if a, err = s.MotorwayAlong(ctx, k, "A11", features.AlongQuery{Needs: []string{roads.AlongDetours}}); err != nil || a.Detours.Outcome != roads.OutcomeTimeout {
 		t.Errorf("late %+v %v", a, err)
+	}
+}
+
+// The lorry networks part reads the ODbL networks the key may read, one
+// read per network: a failed network costs its block and is logged, both
+// failing is unavailable, a key that may read neither is withheld.
+func TestTheMotorwayAlongAnswersTheLorryNetworks(t *testing.T) {
+	row := roads.LorryAlongRow{Families: []string{"lorry_ivm_vorrangnetz"}, Kinds: []roads.LorryKindCount{{Kind: "ban", N: 1}}}
+	r, m := &roadFake{road: roads.Road{Ref: "A5"}}, &motorwaysFake{lorry: roads.LorryRead{Networks: []roads.LorryNetworkRead{{Err: errors.New("sevas down")}, {Row: &row}}}}
+	s := alongService(r, m, nil)
+	ctx := context.Background()
+	needs := features.AlongQuery{Needs: []string{roads.AlongLorry}}
+	k := key("commercial", []access.Scope{"roads"}, "lorry_ivm_vorrangnetz")
+	a, err := s.MotorwayAlong(ctx, k, "A5", needs)
+	if err != nil || a.Lorry == nil || a.Lorry.Outcome != roads.OutcomeOK || len(a.Lorry.Blocks) != 1 || !slices.Equal(m.gotLorryFams, []string{"lorry_ivm_vorrangnetz"}) ||
+		len(a.Failed) != 1 || a.Failed[0].Part != roads.AlongLorry || len(a.Meta.Families) != 1 || a.Messages != nil {
+		t.Fatalf("lorry %+v %v %v", a, err, m.gotLorryFams)
+	}
+	m.lorry = roads.LorryRead{Networks: []roads.LorryNetworkRead{{Err: errors.New("sevas down")}, {Err: errors.New("ivm down")}}}
+	if a, err = s.MotorwayAlong(ctx, k, "A5", needs); err != nil || a.Lorry.Outcome != roads.OutcomeUnavailable || len(a.Failed) != 2 || len(a.Meta.Families) != 0 {
+		t.Errorf("both networks %+v %v", a, err)
+	}
+	m.lorryErr = errors.New("line down")
+	if a, err = s.MotorwayAlong(ctx, k, "A5", needs); err != nil || a.Lorry.Outcome != roads.OutcomeUnavailable || a.Lorry.Blocks == nil || len(a.Meta.Families) != 0 {
+		t.Errorf("failed %+v %v", a.Lorry, err)
+	}
+	m.lorryErr, m.lorryWait = nil, true
+	if a, err = s.MotorwayAlong(ctx, k, "A5", needs); err != nil || a.Lorry.Outcome != roads.OutcomeTimeout {
+		t.Errorf("late %+v %v", a.Lorry, err)
+	}
+	m.lorryWait = false
+	if a, err = s.MotorwayAlong(ctx, key("commercial", []access.Scope{"roads"}, roads.WebcamsFamily), "A5", needs); err != nil || a.Lorry.Outcome != roads.OutcomeWithheld || !a.Meta.Partial {
+		t.Errorf("withheld %+v %v", a.Lorry, err)
 	}
 }

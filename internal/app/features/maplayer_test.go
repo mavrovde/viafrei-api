@@ -9,6 +9,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/streets"
@@ -36,6 +37,19 @@ type mapFake struct {
 	layerErr               error
 	layerCalls             int
 	gotLayerFams           []string
+	facts                  *places.PositionFacts
+	factsErr               error
+	gotPosition            geo.Point
+}
+
+// PositionFacts answers facts, or a position in Germany when none are set.
+func (m *mapFake) PositionFacts(_ context.Context, at geo.Point) (places.PositionFacts, error) {
+	m.gotPosition = at
+	if m.facts != nil {
+		return *m.facts, m.factsErr
+	}
+	near := 1000.0
+	return places.PositionFacts{Loaded: true, Inside: true, NearestM: &near}, m.factsErr
 }
 
 func (m *mapFake) MapStreets(_ context.Context, f streets.Frame) ([]streets.Class, error) {

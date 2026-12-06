@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/streets"
@@ -18,6 +19,9 @@ type MapLayers interface {
 	// MotorwayLines returns every motorway's line (roads.MapLinesOf over
 	// the location code list's points), by road reference.
 	MotorwayLines(ctx context.Context) ([]roads.MapLine, error)
+	// PositionFacts returns what a position is judged by: the national
+	// boundary's answer and the nearest Gemeinde (places.PositionFacts).
+	PositionFacts(ctx context.Context, at geo.Point) (places.PositionFacts, error)
 	// MotorwayCountsNow returns the counts of each motorway the motorway
 	// summary counts at now, while it is at most fresh old and its sources
 	// are of families; a road without a row is absent.

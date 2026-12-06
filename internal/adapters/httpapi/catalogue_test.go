@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
+	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
 )
@@ -119,6 +120,9 @@ func TestListMotorwaysAroundAPositionAsksTheCellAndRadius(t *testing.T) {
 	if strings.Contains(do(t, h, http.MethodGet, "/v1/motorways", bearer).Body.String(), "distanceM") {
 		t.Error("a row with no position states a distance")
 	}
+	f.err = places.ErrOutsideGermany
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/motorways?at=47.005,9.0075", bearer), 404, "not-found")
+	f.err = nil
 	for _, q := range []string{"at=51.001,9.0075", "at=51.005,9.0075&radius_m=1500", "at=51.005,9.0075&radius_m=101000", "at=51.005,9.0075&radius_m=0", "at=north"} {
 		assertProblem(t, do(t, h, http.MethodGet, "/v1/motorways?"+q, bearer), 400, "invalid-parameter")
 	}

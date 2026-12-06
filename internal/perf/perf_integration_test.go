@@ -375,7 +375,14 @@ func open(t *testing.T) *rig {
 	for key, suffix := range map[string]string{"timeline": "/timeline", "motorway-weather": "/weather", "road-weather": "/road-weather", "crossings": "/crossings", "motorway-places": "/places", "motorway-speed": "/speed-cameras", "car-parks": "/car-parks", "motorway-charging": "/charging"} {
 		list(key, "select replace(road_ref, ' ', '') from contract.road where road_ref like 'A%' order by 1 limit 40", "/v1/motorways/", suffix)
 	}
-	list("motorways", "select v from (values ('?limit=20'), ('?state=01'), ('?road=A100'), ('?at=51.3,12.3&radius_m=100000')) t(v)", "/v1/motorways", "")
+	// Around a German place: a keyed Gemeinde the boundary holds (any, with
+	// none loaded), on the cell grid.
+	list("motorways", `select v from (values ('?limit=20'), ('?state=01'), ('?road=A100')) t(v)
+union all (select '?at=' || (round(st_y(g.geom::geometry)::numeric / 0.005) * 0.005)::text || ',' || (round(st_x(g.geom::geometry)::numeric / 0.0075) * 0.0075)::text || '&radius_m=100000'
+  from public.gazetteer_places g
+  where g.closed_at is null and g.source_id = 'bkg_gvisys' and g.kind = 'city' and g.admin_code ~ '^[0-9]{8}$' and g.geom is not null
+    and (not exists (select 1 from public.osm_boundary_de) or exists (select 1 from public.osm_boundary_de b where st_covers(b.geom, g.geom::geometry)))
+  order by g.admin_code limit 1)`, "/v1/motorways", "")
 	list("sources", "select v from (values (''), ('?domain=places'), ('?domain=roads')) t(v)", "/v1/sources", "")
 	// The live map: its lines, and its states now and at the latest past
 	// hour of the Berlin day (none at its first hour).

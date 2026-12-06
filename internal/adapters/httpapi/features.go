@@ -479,6 +479,8 @@ func (s *server) featureProblem(ctx context.Context, err error) *Problem {
 		return newProblem(ctx, SlugNotFound, "No station with this id.", 0)
 	case errors.Is(err, energy.ErrNotFound):
 		return newProblem(ctx, SlugNotFound, "No filling station or charging site with this id.", 0)
+	case errors.Is(err, places.ErrOutsideGermany):
+		return newProblem(ctx, SlugNotFound, "No German place at this position.", 0)
 	case errors.Is(err, places.ErrNotFound):
 		return newProblem(ctx, SlugNotFound, "No place with this id.", 0)
 	case errors.Is(err, roads.ErrUnknownRoad):

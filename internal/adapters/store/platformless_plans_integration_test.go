@@ -243,6 +243,10 @@ union all select '{}'::text[], ` + platformlessFamilies + ` union all select arr
 	// of one
 	"api_motorway_places": casesOf(`select r.r, 100000::int4, 20000::int4, b.b, 8000::float8, 3000::float8, l.l
   from (values ('A98'), ('A99'), ('A999')) r(r), (values (15000::float8), (0::float8)) b(b), (values (400::int4), (1::int4)) l(l)`),
+	// inside the planted boundary piece, beside it, and with no Gemeinde
+	// within reach
+	"api_point_in_germany":       casesOf(`select 30::float8, 40::float8 union all select 30::float8, 40.3::float8 union all select 13.4::float8, 52.5::float8`),
+	"api_point_nearest_gemeinde": casesOf(`select 30::float8, 40::float8, 50000::float8 union all select 30::float8, 41::float8, 50000::float8 union all select 30::float8, 40::float8, 0::float8`),
 	"api_place_neighbours": casesOf(`select x.lon, 47.5::float8, i.i, p.p, r.r, l.l from (values (8.0::float8), (0::float8)) x(lon),
   (values ((select g.id::text from gazetteer_places g where g.admin_code = '08998001' limit 1)), ('1:de:08:1'), ('')) i(i),
   (values (20000), (0)) p(p), (values (60000::float8), (5000::float8)) r(r), (values (7), (1)) l(l)`),
@@ -398,12 +402,15 @@ var platformlessDatabase = map[string]func(t *testing.T) string{
 	"api_crossing_lamp_messages": platformlessCopy(crossingsSeed...),
 	"api_crossing_lamp_warnings": platformlessCopy(crossingsSeed...),
 	// The towns and junctions TestTheTownsAroundAPlaceAreAlongTheirNearestJunctions plants.
-	"api_place_neighbours":   platformlessCopy(neighboursSeed...),
-	"api_motorway_places":    platformlessCopy(motorwayPlacesSeed...),
-	"api_map_streets_place":  platformlessCopy(mapStreetsSeed...),
-	"api_map_streets_radius": platformlessCopy(mapStreetsSeed...),
-	"api_map_streets_trunk":  platformlessCopy(mapStreetsSeed...),
-	"api_places_motorways":   platformlessCopy(neighboursSeed...),
+	"api_place_neighbours": platformlessCopy(neighboursSeed...),
+	"api_motorway_places":  platformlessCopy(motorwayPlacesSeed...),
+	// The boundary piece and Gemeinden TestAPositionIsJudgedByTheBoundaryAndTheNearestGemeinde plants.
+	"api_point_in_germany":       platformlessCopy(positionSeed...),
+	"api_point_nearest_gemeinde": platformlessCopy(positionSeed...),
+	"api_map_streets_place":      platformlessCopy(mapStreetsSeed...),
+	"api_map_streets_radius":     platformlessCopy(mapStreetsSeed...),
+	"api_map_streets_trunk":      platformlessCopy(mapStreetsSeed...),
+	"api_places_motorways":       platformlessCopy(neighboursSeed...),
 	// The towns and situations TestALandListsItsLargestTownsWithTheOperatorsSituations plants.
 	"api_land_towns":           platformlessCopy(landSeed...),
 	"api_land_town_situations": platformlessCopy(landSeed...),

@@ -11,6 +11,8 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/ampel"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
@@ -867,9 +869,22 @@ func TestTheCatalogueAroundAPositionIsItsNearMotorways(t *testing.T) {
 	if a, err = s.Motorways(context.Background(), k, roads.CatalogueQuery{Limit: 8}); err != nil || len(a.Motorways) != 3 || a.Motorways[0].DistanceM != nil {
 		t.Fatalf("no position: %+v %v", a.Motorways, err)
 	}
+	if m.gotPosition != (geo.Point{Lat: 51, Lon: 9}) {
+		t.Errorf("judged %v", m.gotPosition)
+	}
 	m.linesErr = errStore
 	if _, err = s.Motorways(context.Background(), k, roads.CatalogueQuery{Limit: 8, Near: near}); !errors.Is(err, errStore) {
 		t.Fatalf("lines: %v", err)
+	}
+	// A position that is no German place has nothing around it, and a
+	// judgement that fails fails the answer.
+	m.facts = &places.PositionFacts{Loaded: true}
+	if _, err = s.Motorways(context.Background(), k, roads.CatalogueQuery{Limit: 8, Near: near}); !errors.Is(err, places.ErrOutsideGermany) {
+		t.Fatalf("abroad: %v", err)
+	}
+	m.factsErr = errStore
+	if _, err = s.Motorways(context.Background(), k, roads.CatalogueQuery{Limit: 8, Near: near}); !errors.Is(err, errStore) {
+		t.Fatalf("judgement: %v", err)
 	}
 }
 

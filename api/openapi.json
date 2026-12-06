@@ -27026,7 +27026,7 @@
                 }
               }
             },
-            "description": "The operation is switched off on this instance (feature-disabled).",
+            "description": "The operation is switched off on this instance (feature-disabled), or at is no German place (not-found): the platform judges it as its index around a remembered place does, inside the national boundary with a Gemeinde within 50 km (with no boundary loaded, a Gemeinde within 15 km), and shows nothing around a position abroad.",
             "headers": {
               "RateLimit": {
                 "$ref": "#/components/headers/RateLimit"

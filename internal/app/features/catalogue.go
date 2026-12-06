@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
@@ -51,6 +53,15 @@ func (s *Service) Motorways(ctx context.Context, key access.Record, q roads.Cata
 		q.SummaryFresh = s.set.MotorwaySummaryFresh
 		read := q
 		if q.Near != nil {
+			// A position that is no German place has nothing around it:
+			// the platform's index stays the country's.
+			f, err := s.repos.MapLayers.PositionFacts(ctx, geo.Point{Lat: q.Near.At.Lat, Lon: q.Near.At.Lon})
+			if err == nil && !f.InGermany() {
+				err = places.ErrOutsideGermany
+			}
+			if err != nil {
+				return nil, nil, err
+			}
 			read.Limit = roads.CatalogueDefaultLimit
 		}
 		ms, c, at, err := s.repos.Catalogue.Motorways(ctx, read, permitted, s.now())

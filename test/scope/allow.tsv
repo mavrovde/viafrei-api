@@ -274,3 +274,6 @@ denylist	internal/adapters/store/map_streets_integration_test.go	-	owner decisio
 denylist	internal/adapters/store/motorway_places.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
 denylist	internal/adapters/store/motorway_places_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/domain/streets/streets.go	-	the street database's source family id, as the platform's source register keys it and every answer's meta.attribution names it, is spelled as its table; the domain names the id, never reads the table
+denylist	internal/adapters/store/position.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/position_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+denylist	internal/perf/perf_integration_test.go	-	the motorways-around target picks a German place as the read judges one (a Gemeinde of the gazetteer the national boundary holds), reading the tables the store's statements read under the owner decision of 2026-11-23

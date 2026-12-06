@@ -120,7 +120,7 @@ type MotorwaysOutput struct {
 func registerMotorways(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "The motorways: length, Länder, junctions, situations now"
 	op.Description = "The motorway catalogue (the site's motorway index, list, top list and exits): each motorway with its length, the Länder it runs through, its junction count, the count of its situations in force now, its lamp and the motorways it meets; with road, its junctions in number order. By road number. MCP counterpart: motorway traffic. Needs the scope roads."
-	featureResponses(api, &op, featureOffDoc)
+	featureResponses(api, &op, "The operation is switched off on this instance (feature-disabled), or at is no German place (not-found): the platform judges it as its index around a remembered place does, inside the national boundary with a Gemeinde within 50 km (with no boundary loaded, a Gemeinde within 15 km), and shows nothing around a position abroad.")
 	huma.Register(api, op, func(ctx context.Context, in *MotorwaysInput) (*MotorwaysOutput, error) {
 		if err := s.featuresOff(ctx); err != nil {
 			return nil, err

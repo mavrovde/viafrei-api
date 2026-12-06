@@ -156,14 +156,13 @@ func registerMotorwayPlans(api huma.API, s *server, op huma.Operation) {
 		data := MotorwayPlansData{Road: a.Road, Strategies: make([]RoadStatusGuidance, len(a.Strategies)), Plans: make([]MotorwayPlanEntry, len(a.Plans)),
 			MorePlans: a.More, SourcesNotRead: make([]RoadStatusStaleCheck, len(a.Stale))}
 		for i, v := range a.Strategies {
-			data.Strategies[i] = RoadStatusGuidance{Road: v.Road, Family: v.Family, ID: v.ID, Kind: v.Kind, Via: v.Via, Words: v.Words, Title: v.Title,
-				TitleEn: v.TitleEn, WordsEn: v.WordsEn, From: v.From, To: v.To, Since: v.Since, Until: v.Until}
+			data.Strategies[i] = roadStatusGuidance(v)
 		}
 		for i, p := range a.Plans {
 			data.Plans[i] = motorwayPlan(p)
 		}
 		for i, v := range a.Stale {
-			data.SourcesNotRead[i] = RoadStatusStaleCheck{Family: v.Family, CheckedAt: v.CheckedAt}
+			data.SourcesNotRead[i] = roadStatusStaleCheck(v)
 		}
 		return &MotorwayPlansOutput{CacheControl: noStore, Body: MotorwayPlansEnvelope{Data: data,
 			Meta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, false, partialDetail), Links: s.selfLink(ctx)}}, nil

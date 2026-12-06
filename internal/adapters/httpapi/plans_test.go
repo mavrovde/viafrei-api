@@ -30,8 +30,11 @@ func TestTheMotorwayPlansStateTheOperatorsPlans(t *testing.T) {
 	code, measure, toward := "maintenanceWorks", "Fahrbahnerneuerung", "Alpha"
 	pl.What = roads.What{Code: &code, Measure: &measure, Terms: []string{"surfaceRenewal"}}
 	pl.Direction = roads.PlanDirection{Kind: "toward", Toward: &toward}
+	// A strategy's window as the store reads it, in the process's zone: the
+	// answer states it in UTC whatever that zone is.
+	sinceBerlin := from.In(time.FixedZone("CET", 3600))
 	f := &fakeFeatures{mwPlans: features.PlansAnswer{Road: "A3", MotorwayPlans: roads.MotorwayPlans{
-		Strategies: []roads.Strategy{{Road: "A3", Family: "routing_bab", ID: "s#1", Kind: "detour", Via: &via}},
+		Strategies: []roads.Strategy{{Road: "A3", Family: "routing_bab", ID: "s#1", Kind: "detour", Via: &via, Since: &sinceBerlin}},
 		Plans:      []roads.Plan{pl, {Road: "A3", Family: "roadworks_akd", ID: "a#4", Direction: roads.PlanDirection{Kind: "unknown"}}}, More: 4,
 		Stale: []roads.SourceCheck{{Family: "routing_bayern", CheckedAt: &checked}}}}}
 	h := featureHandler(t, config.Defaults(), f, nil)
@@ -45,7 +48,7 @@ func TestTheMotorwayPlansStateTheOperatorsPlans(t *testing.T) {
 	p, bare := ps[0].(map[string]any), ps[1].(map[string]any)
 	win, facts, place := p["window"].(map[string]any), p["facts"].(map[string]any), p["place"].(map[string]any)
 	impact := p["impact"].([]any)
-	if d["road"] != "A3" || d["morePlans"] != 4.0 || st["via"] != "A5" || st["sourceFamily"] != "routing_bab" ||
+	if d["road"] != "A3" || d["morePlans"] != 4.0 || st["via"] != "A5" || st["sourceFamily"] != "routing_bab" || st["since"] != "2026-12-07T20:00:00Z" ||
 		d["sourcesNotRead"].([]any)[0].(map[string]any)["lastChecked"] != "2026-12-06T08:00:00Z" {
 		t.Errorf("answer %v", d)
 	}

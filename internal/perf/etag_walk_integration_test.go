@@ -53,10 +53,12 @@ func conditionalOps(t *testing.T) map[string]bool {
 var noETagOnFixture = map[string]string{
 	"getMapMotorways":          "the fixture draws no motorway line: every target answers an empty layer",
 	"getMapRailStations":       "the fixture holds no station the layer draws: every target answers an empty layer",
+	"getMapStreets":            "the fixture holds no street the layer draws: every band's frame answers an empty layer",
 	"listMotorwayCarParks":     "the fixture holds no car park along a motorway it lists: every target answers none",
 	"listMotorwayCharging":     "the fixture holds no charging site along a motorway it lists: every target answers none",
 	"listMotorwayRoadWeather":  "the fixture holds no road-weather station along a motorway it lists: every target answers none",
 	"listMotorwayStates":       "the fixture holds no motorway state hour: every target answers no road",
+	"listMotorwayAlong":        "the messages and bridges parts' families are withheld from both of the rig's keys: every answer is partial",
 	"listMotorwayCrossings":    "an answering family is withheld from both of the rig's keys: every answer is partial",
 	"listMotorwaySpeedCameras": "an answering family is withheld from both of the rig's keys: every answer is partial",
 	"listParkingBays":          "an answering family is withheld from both of the rig's keys: every answer is partial",

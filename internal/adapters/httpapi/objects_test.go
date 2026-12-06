@@ -253,7 +253,7 @@ func (f *fakeFeatures) CataloguePage(_ context.Context, key access.Record, q cat
 func TestCatalogueListsOneKindByCursor(t *testing.T) {
 	f := everyAnswer()
 	at := fixedNow
-	f.objects.page = catalogue.Page{Total: 3, HasMore: true, Items: []catalogue.Entry{{Slug: "aachen-hbf", LastModified: &at}, {Slug: "koeln-hbf"}}}
+	f.objects.page = catalogue.Page{Total: 3, HasMore: true, Items: []catalogue.Entry{{Slug: "aachen-hbf", LastModified: &at, Land: sp("Nordrhein-Westfalen"), Municipality: sp("05334002")}, {Slug: "koeln-hbf"}}}
 	f.objects.fuelMeta = features.Answer[struct{}]{Families: []provenance.Family{fresh}, At: fixedNow}
 	h := featureHandler(t, config.Defaults(), f, nil)
 	w := do(t, h, http.MethodGet, "/v1/catalogue/stations?limit=2", bearer)
@@ -264,7 +264,8 @@ func TestCatalogueListsOneKindByCursor(t *testing.T) {
 	data := body["data"].(map[string]any)
 	items := data["items"].([]any)
 	if data["kind"] != "stations" || data["total"] != 3.0 || len(items) != 2 || items[0].(map[string]any)["slug"] != "aachen-hbf" ||
-		items[1].(map[string]any)["lastModified"] != nil {
+		items[1].(map[string]any)["lastModified"] != nil || items[0].(map[string]any)["land"] != "Nordrhein-Westfalen" ||
+		items[0].(map[string]any)["municipalityCode"] != "05334002" || items[1].(map[string]any)["land"] != nil {
 		t.Errorf("data %v", data)
 	}
 	if p := body["meta"].(map[string]any)["page"].(map[string]any); p["nextCursor"] != "2" || p["hasMore"] != true {

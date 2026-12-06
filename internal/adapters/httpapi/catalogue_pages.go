@@ -45,6 +45,8 @@ type CatalogueEntry struct {
 	Name         *string    `json:"name" nullable:"true" example:"Köln Hbf" doc:"A station's name, as the station register states it; null for every other kind."`
 	Town         *string    `json:"town" nullable:"true" example:"Köln" doc:"The town of a station's address, as the station register states it; null when it states none, and for every other kind."`
 	Category     *int       `json:"category" nullable:"true" minimum:"1" maximum:"7" example:"1" doc:"A station's DB station category (1 the largest, 7 the smallest); null when the register states none, for a station of the timetable alone, and for every other kind."`
+	Land         *string    `json:"land" nullable:"true" example:"Nordrhein-Westfalen" doc:"A station's Land, as the station register names it (the station index groups by it); null when it names none, and for every other kind."`
+	Municipality *string    `json:"municipalityCode" nullable:"true" example:"05315000" doc:"A station's municipality key (AGS), as the station register states it; null when it states none, and for every other kind."`
 	SourceFamily *string    `json:"sourceFamily" nullable:"true" doc:"The source family a station's record is read from; its attribution is in meta.attribution. null for every other kind."`
 }
 
@@ -100,7 +102,7 @@ func registerCatalogue(api huma.API, s *server, op huma.Operation) {
 		}
 		items := make([]CatalogueEntry, len(p.Items))
 		for i, e := range p.Items {
-			items[i] = CatalogueEntry{Slug: e.Slug, Name: e.Name, Town: e.Town, Category: e.Category, SourceFamily: e.Family}
+			items[i] = CatalogueEntry{Slug: e.Slug, Name: e.Name, Town: e.Town, Category: e.Category, Land: e.Land, Municipality: e.Municipality, SourceFamily: e.Family}
 			if e.LastModified != nil {
 				t := e.LastModified.UTC()
 				items[i].LastModified = &t

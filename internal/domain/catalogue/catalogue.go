@@ -45,7 +45,10 @@ type Entry struct {
 	LastModified *time.Time
 	Name, Town   *string
 	Category     *int
-	Family       *string
+	// Land and Municipality are a station's Land (as the register names
+	// it) and municipality key; nil for every other kind.
+	Land, Municipality *string
+	Family             *string
 }
 
 // Page is one page of a kind's records, in slug order, with how many there

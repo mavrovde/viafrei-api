@@ -25,6 +25,8 @@
           "name": null,
           "town": null,
           "category": null,
+          "land": null,
+          "municipalityCode": null,
           "sourceFamily": null
         },
         {
@@ -33,6 +35,8 @@
           "name": null,
           "town": null,
           "category": null,
+          "land": null,
+          "municipalityCode": null,
           "sourceFamily": null
         },
         {
@@ -41,6 +45,8 @@
           "name": null,
           "town": null,
           "category": null,
+          "land": null,
+          "municipalityCode": null,
           "sourceFamily": null
         }
       ]

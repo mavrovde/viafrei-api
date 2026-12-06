@@ -808,9 +808,29 @@
               "null"
             ]
           },
+          "land": {
+            "description": "A station's Land, as the station register names it (the station index groups by it); null when it names none, and for every other kind.",
+            "examples": [
+              "Nordrhein-Westfalen"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "lastModified": {
             "description": "When the record's data last changed; null when unknown. A charging site's is the day (midnight UTC) its data last changed.",
             "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "municipalityCode": {
+            "description": "A station's municipality key (AGS), as the station register states it; null when it states none, and for every other kind.",
+            "examples": [
+              "05315000"
+            ],
             "type": [
               "string",
               "null"
@@ -854,6 +874,8 @@
           "name",
           "town",
           "category",
+          "land",
+          "municipalityCode",
           "sourceFamily"
         ],
         "type": "object"
@@ -18530,6 +18552,8 @@
                             "name": null,
                             "town": null,
                             "category": null,
+                            "land": null,
+                            "municipalityCode": null,
                             "sourceFamily": null
                           },
                           {
@@ -18538,6 +18562,8 @@
                             "name": null,
                             "town": null,
                             "category": null,
+                            "land": null,
+                            "municipalityCode": null,
                             "sourceFamily": null
                           },
                           {
@@ -18546,6 +18572,8 @@
                             "name": null,
                             "town": null,
                             "category": null,
+                            "land": null,
+                            "municipalityCode": null,
                             "sourceFamily": null
                           }
                         ]

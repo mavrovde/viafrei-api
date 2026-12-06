@@ -85,7 +85,11 @@ func (s *Store) motorwaysAt(ctx context.Context, q roads.CatalogueQuery, familie
 			return ms, err
 		}
 		if q.Road == "" {
-			return ms, allExits(ctx, tx, ms, lands)
+			err := allExits(ctx, tx, ms, lands)
+			for i := range ms {
+				roads.PlaceExits(shapes[ms[i].Road].register, ms[i].Exits)
+			}
+			return ms, err
 		}
 		res, _ = run(ctx, tx, exits, q.Road)
 		ms[0].Exits, err = pgx.CollectRows(res, func(r pgx.CollectableRow) (roads.Junction, error) {
@@ -96,6 +100,7 @@ func (s *Store) motorwaysAt(ctx context.Context, q roads.CatalogueQuery, familie
 			}
 			return j, err
 		})
+		roads.PlaceExits(shapes[q.Road].register, ms[0].Exits)
 		return ms, err
 	})
 	return ms, counted, err

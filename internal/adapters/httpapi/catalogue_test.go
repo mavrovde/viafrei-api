@@ -10,10 +10,10 @@ import (
 )
 
 func TestListMotorwaysStatesARoadsJunctionsInNumberOrder(t *testing.T) {
-	no, state, km := "12", "BY", 778.0
+	no, state, km, at, order := "12", "BY", 778.0, 412.3, 7
 	f := &fakeFeatures{motorways: features.MotorwaysAnswer{Motorways: []roads.Motorway{{
 		Road: "A3", Name: "A3", LengthKm: &km, States: []string{"BY"}, Junctions: 1, Family: "autobahn", Lamp: roads.Lamp("amber"),
-		Exits: []roads.Junction{{ID: "j-1", Number: &no, Name: "Regensburg", Kind: "junction", State: &state, Lat: 49.0, Lon: 12.1}},
+		Exits: []roads.Junction{{ID: "j-1", Number: &no, Name: "Regensburg", Kind: "junction", State: &state, Lat: 49.0, Lon: 12.1, Km: &at, Order: &order}},
 	}}}}
 	body := decode(t, do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/motorways?road=A3", bearer))
 	rows, _ := body["data"].([]any)
@@ -22,7 +22,8 @@ func TestListMotorwaysStatesARoadsJunctionsInNumberOrder(t *testing.T) {
 	}
 	row, _ := rows[0].(map[string]any)
 	exits, _ := row["exits"].([]any)
-	if row["lamp"] != "amber" || len(exits) != 1 || exits[0].(map[string]any)["number"] != "12" {
+	if row["lamp"] != "amber" || len(exits) != 1 || exits[0].(map[string]any)["number"] != "12" || exits[0].(map[string]any)["km"] != 412.3 ||
+		exits[0].(map[string]any)["order"] != 7.0 {
 		t.Errorf("row %v", row)
 	}
 	if f.gotCat.Road != "A3" || f.gotCat.Limit != 200 || f.gotCat.WithExits {
@@ -45,7 +46,7 @@ func TestListMotorwaysWithExitsAsksEveryRoadsJunctions(t *testing.T) {
 	}
 	for i, name := range []string{"Heiligenhafen-Ost", "Oberhausen"} {
 		exits, _ := rows[i].(map[string]any)["exits"].([]any)
-		if len(exits) != 1 || exits[0].(map[string]any)["name"] != name {
+		if len(exits) != 1 || exits[0].(map[string]any)["name"] != name || exits[0].(map[string]any)["km"] != nil || exits[0].(map[string]any)["order"] != nil {
 			t.Errorf("row %d: %v", i, rows[i])
 		}
 	}

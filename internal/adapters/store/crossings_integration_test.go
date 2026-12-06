@@ -217,6 +217,30 @@ func TestTheCatalogueNamesTheMotorwaysEachOneMeets(t *testing.T) {
 	}
 	one, _, _, err := st.Motorways(bounded(t), roads.CatalogueQuery{Road: "A97", Limit: 200}, nil, crossingsNow)
 	if err != nil || len(one) != 1 || !slices.Equal(one[0].Meets, []string{"A95", "A96"}) {
-		t.Errorf("one road: %+v %v", one, err)
+		t.Fatalf("one road: %+v %v", one, err)
+	}
+	// Its exits are placed along it by its register: the four named ones in
+	// the order of the road from 1, each kilometre at least the one before.
+	byOrder := map[int]float64{}
+	for _, e := range one[0].Exits {
+		if e.Order == nil || e.Km == nil {
+			t.Errorf("%s %s unplaced", e.ID, e.Name)
+			continue
+		}
+		byOrder[*e.Order] = *e.Km
+	}
+	if len(byOrder) != 4 || byOrder[1] != 0 {
+		t.Errorf("orders %v", byOrder)
+	}
+	for o := 2; o <= 4; o++ {
+		if byOrder[o] <= byOrder[o-1] {
+			t.Errorf("km at %d: %v", o, byOrder)
+		}
+	}
+	every, _, _, err := st.Motorways(bounded(t), roads.CatalogueQuery{Limit: 200, WithExits: true}, nil, crossingsNow)
+	for _, m := range every {
+		if m.Road == "A97" && (err != nil || !slices.EqualFunc(m.Exits, one[0].Exits, func(a, b roads.Junction) bool { return a.ID == b.ID && *a.Order == *b.Order && *a.Km == *b.Km })) {
+			t.Errorf("every road's A97 %+v: %v", m.Exits, err)
+		}
 	}
 }

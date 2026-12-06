@@ -6985,6 +6985,79 @@
         ],
         "type": "object"
       },
+      "MotorwayExit": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "junction",
+              "interchange",
+              "triangle"
+            ],
+            "type": "string"
+          },
+          "km": {
+            "description": "Its kilometre along the road as the platform's motorway page measures it: walked along the location code list's chains in the order of the road from the start of the first, the gap between two chains not counted, one decimal; a spur's junction takes the kilometre of the main point nearest the spur. Not the signed Autobahn kilometre. Null for a junction the road's register does not hold.",
+            "examples": [
+              412.3
+            ],
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "lat": {
+            "format": "double",
+            "type": "number"
+          },
+          "lon": {
+            "format": "double",
+            "type": "number"
+          },
+          "name": {
+            "type": "string"
+          },
+          "number": {
+            "description": "The junction number as signed.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "order": {
+            "description": "Its place among the road's named junctions in the order of the road, from 1; a stretch between two exits is every junction whose order lies between theirs. Null for a junction the road's register does not hold.",
+            "format": "int64",
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "state": {
+            "description": "The Land it lies in (two-digit key).",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "km",
+          "order",
+          "id",
+          "number",
+          "name",
+          "kind",
+          "state",
+          "lat",
+          "lon"
+        ],
+        "type": "object"
+      },
       "MotorwayJunction": {
         "additionalProperties": false,
         "properties": {
@@ -7817,7 +7890,7 @@
           "exits": {
             "description": "With road, or with_exits: its junctions in number order.",
             "items": {
-              "$ref": "#/components/schemas/MotorwayJunction"
+              "$ref": "#/components/schemas/MotorwayExit"
             },
             "type": "array"
           },
@@ -26081,7 +26154,8 @@
                             "from": "Dreieck Havelland",
                             "to": "Berlin-Spandau"
                           },
-                          "worstDelayS": null
+                          "worstDelayS": null,
+                          "meets": []
                         },
                         {
                           "road": "A100",
@@ -26103,7 +26177,8 @@
                             "from": "Seirkieckwerder",
                             "to": "Diembrämwerder"
                           },
-                          "worstDelayS": null
+                          "worstDelayS": null,
+                          "meets": []
                         },
                         {
                           "road": "A101",
@@ -26124,7 +26199,10 @@
                             "from": "Sausneskamp",
                             "to": "Beßdeitbrück"
                           },
-                          "worstDelayS": null
+                          "worstDelayS": null,
+                          "meets": [
+                            "A102"
+                          ]
                         }
                       ],
                       "meta": {

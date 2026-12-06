@@ -42,21 +42,29 @@ type MotorwayJunction struct {
 	Lon    float64 `json:"lon"`
 }
 
+// MotorwayExit is one junction of a motorway the catalogue lists, with its
+// place along the road.
+type MotorwayExit struct {
+	MotorwayJunction
+	Km    *float64 `json:"km" nullable:"true" example:"412.3" doc:"Its kilometre along the road as the platform's motorway page measures it: walked along the location code list's chains in the order of the road from the start of the first, the gap between two chains not counted, one decimal; a spur's junction takes the kilometre of the main point nearest the spur. Not the signed Autobahn kilometre. Null for a junction the road's register does not hold."`
+	Order *int     `json:"order" nullable:"true" minimum:"1" doc:"Its place among the road's named junctions in the order of the road, from 1; a stretch between two exits is every junction whose order lies between theirs. Null for a junction the road's register does not hold."`
+}
+
 // MotorwayRow is one motorway of the catalogue.
 type MotorwayRow struct {
-	Road         string             `json:"road"`
-	Name         string             `json:"name"`
-	LengthKm     *float64           `json:"kilometres" nullable:"true" doc:"Its length in km."`
-	States       []string           `json:"states" doc:"The Länder it runs through (two-digit keys)."`
-	Junctions    int                `json:"junctions"`
-	Situations   int                `json:"situations" doc:"Its situations in force now (closures, roadworks, jams, ...)."`
-	Exits        []MotorwayJunction `json:"exits,omitempty" doc:"With road, or with_exits: its junctions in number order."`
-	SourceFamily string             `json:"sourceFamily"`
-	Lamp         string             `json:"lamp" enum:"green,amber,red" doc:"Its motorway Ampel now, as getMotorwayConditions states it for the whole road."`
-	Counts       *MotorwayCounts    `json:"counts" doc:"Its situations in force now by the four kinds the motorway summary counts (written once per Autobahn GmbH sweep); null when the summary is not current (older than the setting roads.motorway_summary_fresh, 30 minutes by default) or holds no row of it. The home's 'most affected' list ranks by closures + jams, then worstDelayS, then warnings, then roadworks."`
-	Ends         *MotorwayEnds      `json:"ends" doc:"Its two end junctions by their register names, in the order of the road (the location code list's chains laid end to end, spurs not counted as ends); null when the register holds fewer than two named junctions of it or both ends carry one name."`
-	WorstDelayS  *int               `json:"worstDelayS" nullable:"true" doc:"The longest delay, in seconds, a jam on it states now (the summary's worst item); null when none states one or the summary is not current."`
-	Meets        []string           `json:"meets" example:"[\"A1\",\"A3\"]" doc:"The motorways it meets at an interchange (Autobahnkreuz) or triangle (Autobahndreieck), by road number; empty when none. Two interchange points of the location code list are one interchange when they carry one name within 3 km, or lie within 200 m whatever their names."`
+	Road         string          `json:"road"`
+	Name         string          `json:"name"`
+	LengthKm     *float64        `json:"kilometres" nullable:"true" doc:"Its length in km."`
+	States       []string        `json:"states" doc:"The Länder it runs through (two-digit keys)."`
+	Junctions    int             `json:"junctions"`
+	Situations   int             `json:"situations" doc:"Its situations in force now (closures, roadworks, jams, ...)."`
+	Exits        []MotorwayExit  `json:"exits,omitempty" doc:"With road, or with_exits: its junctions in number order."`
+	SourceFamily string          `json:"sourceFamily"`
+	Lamp         string          `json:"lamp" enum:"green,amber,red" doc:"Its motorway Ampel now, as getMotorwayConditions states it for the whole road."`
+	Counts       *MotorwayCounts `json:"counts" doc:"Its situations in force now by the four kinds the motorway summary counts (written once per Autobahn GmbH sweep); null when the summary is not current (older than the setting roads.motorway_summary_fresh, 30 minutes by default) or holds no row of it. The home's 'most affected' list ranks by closures + jams, then worstDelayS, then warnings, then roadworks."`
+	Ends         *MotorwayEnds   `json:"ends" doc:"Its two end junctions by their register names, in the order of the road (the location code list's chains laid end to end, spurs not counted as ends); null when the register holds fewer than two named junctions of it or both ends carry one name."`
+	WorstDelayS  *int            `json:"worstDelayS" nullable:"true" doc:"The longest delay, in seconds, a jam on it states now (the summary's worst item); null when none states one or the summary is not current."`
+	Meets        []string        `json:"meets" example:"[\"A1\",\"A3\"]" doc:"The motorways it meets at an interchange (Autobahnkreuz) or triangle (Autobahndreieck), by road number; empty when none. Two interchange points of the location code list are one interchange when they carry one name within 3 km, or lie within 200 m whatever their names."`
 }
 
 // MotorwayCounts are a motorway's situations now by kind.
@@ -114,7 +122,7 @@ func registerMotorways(api huma.API, s *server, op huma.Operation) {
 				out[i].Ends = &MotorwayEnds{From: e.From, To: e.To}
 			}
 			for _, j := range m.Exits {
-				out[i].Exits = append(out[i].Exits, motorwayJunction(j))
+				out[i].Exits = append(out[i].Exits, MotorwayExit{MotorwayJunction: motorwayJunction(j), Km: j.Km, Order: j.Order})
 			}
 		}
 		return &MotorwaysOutput{CacheControl: noStore, Body: MotorwaysEnvelope{Data: out,

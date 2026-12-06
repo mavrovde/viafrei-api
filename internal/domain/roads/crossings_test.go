@@ -37,3 +37,15 @@ func TestCrossingsFollowTheRegister(t *testing.T) {
 		t.Error("a register with no junction holds a crossing")
 	}
 }
+
+func TestExitsArePlacedByTheRegister(t *testing.T) {
+	k0, k1 := 0.0, 12.5
+	r := Register{Junctions: []RegisterJunction{{Code: 970003, Km: &k0}, {Code: 970001, Km: &k1}, {Code: 970009}}}
+	exits := []Junction{{ID: "58:1:970001"}, {ID: "58:1:970003"}, {ID: "58:1:970002"}, {ID: "58:1:970009"}}
+	PlaceExits(r, exits)
+	if *exits[0].Km != 12.5 || *exits[0].Order != 2 || *exits[1].Km != 0 || *exits[1].Order != 1 || exits[2].Km != nil || exits[2].Order != nil ||
+		exits[3].Km != nil || *exits[3].Order != 3 {
+		t.Errorf("%+v", exits)
+	}
+	PlaceExits(Register{}, nil)
+}

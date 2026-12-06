@@ -1,6 +1,10 @@
 package roads
 
-import "time"
+import (
+	"strconv"
+	"strings"
+	"time"
+)
 
 // CatalogueDefaultLimit is how many motorways the catalogue lists when its
 // caller names no limit.
@@ -67,4 +71,25 @@ type Junction struct {
 	Number         *string
 	State          *string
 	Lat, Lon       float64
+	// Km is its kilometre along the road and Order its place in the road's
+	// order, from 1, as the register lays the road out (RegisterOf); both
+	// nil for a junction the register does not hold.
+	Km    *float64
+	Order *int
+}
+
+// PlaceExits sets the kilometre and order of each of exits (ids
+// "<country>:<table>:<location code>") from the road's register r.
+func PlaceExits(r Register, exits []Junction) {
+	at := make(map[string]int, len(r.Junctions))
+	for i, j := range r.Junctions {
+		at[strconv.Itoa(j.Code)] = i
+	}
+	for k, e := range exits {
+		code := e.ID[strings.LastIndex(e.ID, ":")+1:]
+		if i, ok := at[code]; ok {
+			order := i + 1
+			exits[k].Km, exits[k].Order = r.Junctions[i].Km, &order
+		}
+	}
 }

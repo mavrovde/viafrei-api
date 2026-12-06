@@ -45,9 +45,11 @@ const (
 	WebcamsFreshIntervals = 3
 )
 
-// WebcamsViewOn is where a person views the images: the record's own link
-// to the Hamburg traffic portal.
-const WebcamsViewOn = "http://geoportal-hamburg.de/verkehrsportal/"
+// WebcamsViewOn is where a person views the images: the Hamburg traffic
+// portal the record links to. The record's link is plain http, which the
+// portal answers with a permanent redirect to this same path over https;
+// the answer names the address the portal serves (read 2026-12-06).
+const WebcamsViewOn = "https://geoportal-hamburg.de/verkehrsportal/"
 
 // WebcamRow is one open camera within the corridor: its id, its location
 // label, its point and its distance from the nearest point of the line.

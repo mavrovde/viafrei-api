@@ -79,7 +79,7 @@ func cardGet(t *testing.T, h http.Handler, target string) cardBody {
 // cursor-stale, one past the end 400; without a limit the whole rest is one
 // page, and without versions the cursor is the offset alone.
 func TestMotorwayCardListsPageByCursor(t *testing.T) {
-	req.Covers(t, "FR-ROADS-001", "ENV-040")
+	req.Covers(t, "ENV-020", "ENV-022", "ENV-040")
 	v := &fakeVersions{vs: map[string]string{"src-alpha-transit": "t1"}, register: "reg-1"}
 	h, _ := cardRig(t, 5, v)
 	for _, path := range []string{"/v1/motorways/A3/car-parks", "/v1/motorways/A3/crossings", "/v1/motorways/A3/charging", "/v1/motorways/A3/places"} {

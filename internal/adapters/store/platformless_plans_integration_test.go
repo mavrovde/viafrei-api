@@ -4,9 +4,12 @@ package store_test
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"reflect"
+	"regexp"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -191,7 +194,7 @@ union all select 'none', ''`),
 	"api_station_of_slug": casesOf(`(select g.slug from public.station_slugs g order by g.slug limit 3)
 union all select 'none'`),
 	// An exit's summary row: a road with a row, one without.
-	"api_parking_corridor":      casesOf(parkingCases(true, true)),
+	"api_parking_corridor":      parkingCorridorCases,
 	"api_motorway_exit_summary": casesOf(`select 'A1' union all select 'A999'`),
 	// The held lists: of a row that holds them, and of none.
 	"api_motorway_exit_held_listing":  casesOf(`select 'A1' union all select 'A999'`),
@@ -562,7 +565,7 @@ func TestThePlatformlessStatementsSettleAndAnswerAsEitherPlan(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer func() { _ = c.Close(context.WithoutCancel(ctx)) }()
-			argSets := platformlessCases[name](t, ctx, c)
+			argSets := distinctCases(platformlessCases[name](t, ctx, c))
 			tx, err := c.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 			if err != nil {
 				t.Fatal(err)
@@ -630,4 +633,56 @@ func chargingBaysCases(*testing.T, context.Context, *pgx.Conn) [][]any {
 		}
 	}
 	return out
+}
+
+// distinctCases are the argument sets, each once, in their first order: a
+// case builder that maps several cases onto one (onStretchRoads moves every
+// road's case onto A101) would otherwise run the same reads again.
+func distinctCases(cases [][]any) [][]any {
+	seen := map[string]bool{}
+	var out [][]any
+	for _, c := range cases {
+		k := caseKey(c)
+		if !seen[k] {
+			seen[k] = true
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// caseKey is a case's arguments as text, an instant by its UTC value (not
+// its monotonic reading or zone).
+func caseKey(c []any) string {
+	var b strings.Builder
+	for _, v := range c {
+		if at, ok := v.(time.Time); ok {
+			v = at.UTC().Format(time.RFC3339Nano)
+		}
+		fmt.Fprintf(&b, "%T:%v\x00", v, v)
+	}
+	return b.String()
+}
+
+// parkingOrder is a parking list's order and cut.
+var parkingOrder = regexp.MustCompile(`(?s)\norder by .*?\nlimit [^\n]*\$11[^\n]*$`)
+
+// parkingCorridorCases are the corridor read's own cases. Past its order by,
+// its text is the road read's (api_parking_road), which the parity compares
+// under both plans and both audiences on every case of parkingCases; this
+// holds that, so what is left to compare is the order and the cut: every
+// road and the line or none, at the newest reading, uncut and cut to two.
+func parkingCorridorCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
+	t.Helper()
+	sql := map[string]string{}
+	for _, r := range store.NamedReads() {
+		sql[r.Name] = r.SQL
+	}
+	road, corridor := sql["api_parking_road"], sql["api_parking_corridor"]
+	if len(parkingOrder.FindAllString(road, -1)) != 1 || parkingOrder.ReplaceAllString(road, "") != parkingOrder.ReplaceAllString(corridor, "") {
+		t.Fatal("the corridor read is no longer the road read but for its order: give it the road read's cases")
+	}
+	return casesOf(`select * from (`+parkingCases(true, true)+`) c
+where c.k is null and c.am is null and c.free = 0 and cardinality(c.fs) > 0
+  and c.t = (select max(observed_at) - interval '1 second' from public.parking_occupancy)`)(t, ctx, c)
 }

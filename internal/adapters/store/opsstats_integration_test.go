@@ -119,10 +119,13 @@ func TestTheStatementStatisticsAreTheDatabases(t *testing.T) {
 			t.Fatal("no counters read: the counters subtest failed")
 		}
 		// The database's own row, read by its owner: the same counters, under
-		// the reader's role and the explain's identifier.
+		// the reader's role and the explain's identifier, of this database
+		// (the statistics are the cluster's: another test's database runs
+		// the same statement under its own row).
 		var calls, plansN int64
 		if err := conn.QueryRow(ctx, `select s.calls, s.plans from public.pg_stat_statements(false) s
- where s.userid = 'api_reader'::regrole and s.toplevel and s.queryid = $1`, id).Scan(&calls, &plansN); err != nil {
+ where s.userid = 'api_reader'::regrole and s.toplevel and s.queryid = $1
+   and s.dbid = (select d.oid from pg_catalog.pg_database d where d.datname = current_database())`, id).Scan(&calls, &plansN); err != nil {
 			t.Fatal(err)
 		}
 		// The owner's read follows the store's last one, which it counted too.

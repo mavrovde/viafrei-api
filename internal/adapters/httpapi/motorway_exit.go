@@ -59,14 +59,30 @@ type ExitWay struct {
 	Next       *ExitWayStop       `json:"next" doc:"The nearest stop ahead within nextWithinM along the road and as the crow flies; null when none is."`
 }
 
+// ExitInterchangeRoad is one motorway's point of an interchange.
+type ExitInterchangeRoad struct {
+	Road   string  `json:"road" doc:"The motorway, as the register names it."`
+	ExitID string  `json:"exitId" doc:"Its point of the interchange, by the id listMotorways gives that motorway's junctions; getMotorwayExit answers it under that road."`
+	Number *string `json:"number" nullable:"true" doc:"The junction number as signed."`
+	Name   string  `json:"name" doc:"The point's name in the location code list."`
+}
+
+// ExitInterchange is the interchange or triangle a junction is.
+type ExitInterchange struct {
+	Kind  string                `json:"kind" enum:"interchange,triangle"`
+	Name  string                `json:"name" doc:"The location code list's name at the canonical point."`
+	Roads []ExitInterchangeRoad `json:"roads" minItems:"2" doc:"Every motorway's named point of it, by the motorways' number, then by location code; the first is the canonical point, the one address the interchange is listed under. The asked junction is among them."`
+}
+
 // MotorwayExitData is the data of getMotorwayExit.
 type MotorwayExitData struct {
-	Road        string          `json:"road" doc:"The motorway, as the register names it."`
-	Exit        ExitJunctionRef `json:"exit"`
-	Live        string          `json:"live" enum:"live,quiet,unread" doc:"Whether the road operator's live lists were read: live (situations listed), quiet (read, nothing on the road), unread (stale, not read in the last half hour, or the key may not read them)."`
-	AroundM     int             `json:"aroundM" doc:"How far along the road either side of the junction situations are listed, in metres."`
-	NextWithinM int             `json:"nextWithinM" doc:"How far the next stop is looked for, in metres."`
-	Ways        []ExitWay       `json:"ways" minItems:"2" maxItems:"2" doc:"Both carriageways: pos, then neg."`
+	Road        string           `json:"road" doc:"The motorway, as the register names it."`
+	Exit        ExitJunctionRef  `json:"exit"`
+	Live        string           `json:"live" enum:"live,quiet,unread" doc:"Whether the road operator's live lists were read: live (situations listed), quiet (read, nothing on the road), unread (stale, not read in the last half hour, or the key may not read them)."`
+	AroundM     int              `json:"aroundM" doc:"How far along the road either side of the junction situations are listed, in metres."`
+	NextWithinM int              `json:"nextWithinM" doc:"How far the next stop is looked for, in metres."`
+	Ways        []ExitWay        `json:"ways" minItems:"2" maxItems:"2" doc:"Both carriageways: pos, then neg."`
+	Interchange *ExitInterchange `json:"interchange" doc:"The interchange (Autobahnkreuz) or triangle (Autobahndreieck) the junction is, as one place of every motorway it joins: points of two motorways with the same name within 3 km, or within 200 m whatever their names, are one. Null for any other junction, an unnamed one, or one that joins no other motorway."`
 }
 
 // MotorwayExitEnvelope is the enveloped answer of getMotorwayExit.
@@ -129,9 +145,25 @@ func registerMotorwayExit(api huma.API, s *server, op huma.Operation) {
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}
+		if a.LiveFailed != nil {
+			s.log.WarnContext(ctx, "the road operator's lists of a motorway exit did not answer; they read as unread", "requestId", RequestIDFrom(ctx), "road", a.Road, "error", a.LiveFailed)
+			noteDegraded(ctx)
+		}
 		return &MotorwayExitOutput{CacheControl: noStore, Body: MotorwayExitEnvelope{
 			Data: MotorwayExitData{Road: a.Road, Exit: *exitRef(a.Register, a.Exit), Live: string(a.Ways.Live), AroundM: roads.ExitAroundM, NextWithinM: roads.ExitNextM,
-				Ways: []ExitWay{exitWay(a.Register, a.Ways.Pos), exitWay(a.Register, a.Ways.Neg)}},
+				Ways: []ExitWay{exitWay(a.Register, a.Ways.Pos), exitWay(a.Register, a.Ways.Neg)}, Interchange: exitInterchange(a.Interchange)},
 			Meta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Links: s.selfLink(ctx)}}, nil
 	})
+}
+
+// exitInterchange is the interchange as answered; nil for none.
+func exitInterchange(x *roads.Interchange) *ExitInterchange {
+	if x == nil {
+		return nil
+	}
+	out := &ExitInterchange{Kind: *junctionKind(x.Kind), Name: x.Name, Roads: make([]ExitInterchangeRoad, len(x.Points))}
+	for i, p := range x.Points {
+		out.Roads[i] = ExitInterchangeRoad{Road: p.Road, ExitID: "58:1:" + strconv.Itoa(p.Code), Number: p.No, Name: p.Name}
+	}
+	return out
 }

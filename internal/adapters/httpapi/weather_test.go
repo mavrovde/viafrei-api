@@ -296,7 +296,7 @@ func (f *fakeFeatures) LorryRules(context.Context, access.Record, roads.LorryQue
 }
 
 func (f *fakeFeatures) Sources(context.Context, access.Record, string) ([]provenance.Family, features.Answer[struct{}], error) {
-	return nil, features.Answer[struct{}]{}, f.err
+	return f.sources, f.sourcesMeta, f.err
 }
 
 func (f *fakeFeatures) Motorways(_ context.Context, _ access.Record, q roads.CatalogueQuery) (features.MotorwaysAnswer, error) {

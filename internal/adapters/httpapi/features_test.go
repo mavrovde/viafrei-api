@@ -39,6 +39,8 @@ import (
 // fakeFeatures answers every feature operation from fixed values and
 // records what it was asked.
 type fakeFeatures struct {
+	sources       []provenance.Family
+	sourcesMeta   features.Answer[struct{}]
 	motorways     features.MotorwaysAnswer
 	timeline      features.TimelineAnswer
 	mwWeather     features.MotorwayWeatherAnswer

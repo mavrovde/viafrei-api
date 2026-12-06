@@ -361,14 +361,23 @@ func parkingReading(t, at string) string {
 }
 
 // parkingNext is the earliest report after now of a facility the read
-// keeps; parkingList the facilities, each with its newest report.
-func parkingStatements(road bool) (next, list stmt) {
+// keeps; parkingList the facilities, each with its newest report. With
+// nearest, the road's list in the motorway page's order and cut, and no
+// next statement of its own.
+func parkingStatements(road, nearest bool) (next, list stmt) {
 	q := parking.Query{}
 	name := "near"
 	if road {
 		q.Road, name = "road", "road"
 	}
 	where, order := parkingWhere(q)
+	if nearest {
+		// The motorway page's cut (MOTORWAY_PARKING_SQL): the road-filed
+		// sites no point of the line ($12) is near first, then the nearest.
+		name, order = "corridor", `(select min(st_distance(`+parkingLocation+`::geography, d.geom::geography))
+  from st_dumppoints($12::text::geometry) d
+  where st_dwithin(`+parkingLocation+`::geography, d.geom::geography, `+strconv.Itoa(parking.CorridorM)+`)) nulls first, f.raw_id`
+	}
 	nextSQL := parkingHere + `
 select min(nx.next_at)
 from ` + parkingFacilities + ` f
@@ -406,13 +415,19 @@ limit $11`
 	if road {
 		nt, lt = append(nt, "text"), append(lt, "text")
 	}
-	return named("api_parking_next_"+name, opaqued(nextSQL, nt...), nt...), named("api_parking_"+name, opaqued(listSQL, lt...), lt...)
+	list = named("api_parking_"+name, opaqued(listSQL, lt...), lt...)
+	if nearest {
+		// The road's next report is the road read's (parkingNextRoad).
+		return stmt{}, list
+	}
+	return named("api_parking_next_"+name, opaqued(nextSQL, nt...), nt...), list
 }
 
 // The parking reads, built once: by position and along a road.
 var (
-	parkingNextNear, parkingNear = parkingStatements(false)
-	parkingNextRoad, parkingRoad = parkingStatements(true)
+	parkingNextNear, parkingNear = parkingStatements(false, false)
+	parkingNextRoad, parkingRoad = parkingStatements(true, false)
+	_, parkingCorridor           = parkingStatements(true, true)
 	parkingRoadScope             = parkingScopeStatement()
 )
 
@@ -517,6 +532,9 @@ func (s *Store) ParkingNear(ctx context.Context, q parking.Query, listed, occupa
 		next, list := parkingNextNear, parkingNear
 		if q.Road != "" {
 			next, list = parkingNextRoad, parkingRoad
+			if q.Nearest {
+				list = parkingCorridor
+			}
 		}
 		nextRows, _ := run(ctx, tx, next, parkingArgs(q, line, q.At.Lat, q.At.Lon, listed, occupancy, float64(q.RadiusM), now, parkingKind(q), parkingAmenities(q), q.Road)...)
 		var nextErr error

@@ -66,6 +66,14 @@ type motorwaysFake struct {
 	exit         roads.ExitRead
 	exitErr      error
 	gotExit      []any
+	ix           []roads.InterchangePoint
+	ixErr        error
+	gotIx        []any
+}
+
+func (m *motorwaysFake) MotorwayInterchange(_ context.Context, road string, code int) ([]roads.InterchangePoint, error) {
+	m.gotIx = append(m.gotIx, road, code)
+	return m.ix, m.ixErr
 }
 
 func (m *motorwaysFake) MotorwayExit(_ context.Context, road string, at time.Time, fresh time.Duration, live bool) (roads.ExitRead, error) {

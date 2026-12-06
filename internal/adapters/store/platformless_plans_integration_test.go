@@ -191,7 +191,11 @@ union all select 'none', ''`),
 	"api_station_of_slug": casesOf(`(select g.slug from public.station_slugs g order by g.slug limit 3)
 union all select 'none'`),
 	// An exit's summary row: a road with a row, one without.
+	"api_parking_corridor":      casesOf(parkingCases(true, true)),
 	"api_motorway_exit_summary": casesOf(`select 'A1' union all select 'A999'`),
+	// The held lists: of a row that holds them, and of none.
+	"api_motorway_exit_held_listing":  casesOf(`select 'A1' union all select 'A999'`),
+	"api_motorway_exit_held_warnings": casesOf(`select 'A1' union all select 'A999'`),
 	// The newest sweep of any road: at the fixture's newest, and before any.
 	"api_autobahn_newest_tick": casesOf(`select coalesce(max(observed_at), now()) from public.autobahn_events union all select timestamptz '2000-01-01'`),
 	"api_motorway_summary": casesOf(`select ` + platformlessFamilies + `, now(), 1800 union all select ` + platformlessFamilies + `, now(), 1000000000
@@ -326,6 +330,10 @@ union all select '{}'::text[], ` + platformlessFamilies + ` union all select arr
 	"api_motorway_exits_every_warm": casesOf(`select '{A101,A102,A103,A104,A105}'::text[] union all select '{A101}' union all select '{A999}' union all select '{}'`),
 	// a road with interchanges (named, unnamed), one meeting no motorway,
 	// a road the list does not hold, and a reach of none
+	// an interchange of three points, a triangle with an unnamed point, one
+	// meeting none, a point the list does not hold, and a reach of none
+	"api_motorway_interchange": casesOf(`select 'A97', 970002, 3000::float8, 200::float8 union all select 'A97', 970003, 3000::float8, 200::float8
+union all select 'A97', 970004, 3000::float8, 200::float8 union all select 'A999', 1, 3000::float8, 200::float8 union all select 'A97', 970002, 0::float8, 0::float8`),
 	"api_motorway_crossings": casesOf(`select 'A97', 3000::float8, 200::float8 union all select 'A96', 3000::float8, 200::float8
 union all select 'A94', 3000::float8, 200::float8 union all select 'A999', 3000::float8, 200::float8 union all select 'A97', 0::float8, 0::float8`),
 	// every road of the seed, one road, one meeting none, a road the list
@@ -455,6 +463,7 @@ var platformlessDatabase = map[string]func(t *testing.T) string{
 	 select 'fuel', '', x.id, 'tanke-' || x.n, now() from (select f.id, row_number() over (order by f.id) n from public.fuel_stations f order by f.id limit 3) x
 	 on conflict do nothing`),
 	"api_motorway_crossings":     platformlessCopy(crossingsSeed...),
+	"api_motorway_interchange":   platformlessCopy(crossingsSeed...),
 	"api_motorway_meets":         platformlessCopy(crossingsSeed...),
 	"api_crossing_lamp_messages": platformlessCopy(crossingsSeed...),
 	"api_crossing_lamp_warnings": platformlessCopy(crossingsSeed...),
@@ -485,6 +494,8 @@ values ('A1', now(), now() - interval '1 minute', now() - interval '1 minute', 1
        ('A100', now(), now() - interval '1 minute', now() - interval '1 minute', 3, 0, 2, 5, '{"kind": "closure"}', '{autobahn}')`),
 	"api_motorway_exit_summary": platformlessCopy(`insert into public.motorway_summary (road, refreshed_at, read_at, tick, closures, jams, warnings, roadworks, sources)
 values ('A1', now(), now() - interval '1 minute', now() - interval '1 minute', 12, 1, 0, 79, '{autobahn}')`),
+	"api_motorway_exit_held_listing":  platformlessCopy(heldSeed),
+	"api_motorway_exit_held_warnings": platformlessCopy(heldSeed),
 	// a road's hours, as TestTheTimelineReadsTodaysHoursOfTheRoad plants them
 	// The A93 line and sites TestChargingCorridorReadsTheNearestSitesOfEachPoint plants.
 	"api_charging_corridor": platformlessCopy(corridorSeed...),

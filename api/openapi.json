@@ -4672,6 +4672,37 @@
         ],
         "type": "object"
       },
+      "ExitInterchangeRoad": {
+        "additionalProperties": false,
+        "properties": {
+          "exitId": {
+            "description": "Its point of the interchange, by the id listMotorways gives that motorway's junctions; getMotorwayExit answers it under that road.",
+            "type": "string"
+          },
+          "name": {
+            "description": "The point's name in the location code list.",
+            "type": "string"
+          },
+          "number": {
+            "description": "The junction number as signed.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "road": {
+            "description": "The motorway, as the register names it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "road",
+          "exitId",
+          "number",
+          "name"
+        ],
+        "type": "object"
+      },
       "ExitJunctionRef": {
         "additionalProperties": false,
         "properties": {
@@ -9229,6 +9260,40 @@
           "exit": {
             "$ref": "#/components/schemas/ExitJunctionRef"
           },
+          "interchange": {
+            "additionalProperties": false,
+            "description": "The interchange (Autobahnkreuz) or triangle (Autobahndreieck) the junction is, as one place of every motorway it joins: points of two motorways with the same name within 3 km, or within 200 m whatever their names, are one. Null for any other junction, an unnamed one, or one that joins no other motorway.",
+            "properties": {
+              "kind": {
+                "enum": [
+                  "interchange",
+                  "triangle"
+                ],
+                "type": "string"
+              },
+              "name": {
+                "description": "The location code list's name at the canonical point.",
+                "type": "string"
+              },
+              "roads": {
+                "description": "Every motorway's named point of it, by the motorways' number, then by location code; the first is the canonical point, the one address the interchange is listed under. The asked junction is among them.",
+                "items": {
+                  "$ref": "#/components/schemas/ExitInterchangeRoad"
+                },
+                "minItems": 2,
+                "type": "array"
+              }
+            },
+            "required": [
+              "kind",
+              "name",
+              "roads"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "live": {
             "description": "Whether the road operator's live lists were read: live (situations listed), quiet (read, nothing on the road), unread (stale, not read in the last half hour, or the key may not read them).",
             "enum": [
@@ -9263,7 +9328,8 @@
           "live",
           "aroundM",
           "nextWithinM",
-          "ways"
+          "ways",
+          "interchange"
         ],
         "type": "object"
       },
@@ -27333,6 +27399,31 @@
                               "coordinates": [
                                 [
                                   [
+                                    13.0631,
+                                    52.5935
+                                  ],
+                                  [
+                                    13.0938,
+                                    52.5739
+                                  ],
+                                  [
+                                    13.1365,
+                                    52.5622
+                                  ]
+                                ]
+                              ]
+                            },
+                            "properties": {
+                              "road": "A10"
+                            }
+                          },
+                          {
+                            "type": "Feature",
+                            "geometry": {
+                              "type": "MultiLineString",
+                              "coordinates": [
+                                [
+                                  [
                                     12.3,
                                     51.3
                                   ],
@@ -29036,6 +29127,12 @@
                         ],
                         "roads": [
                           {
+                            "road": "A10",
+                            "state": null,
+                            "works": false,
+                            "counts": null
+                          },
+                          {
                             "road": "A109",
                             "state": null,
                             "works": false,
@@ -29105,6 +29202,17 @@
                           }
                         ],
                         "roads": [
+                          {
+                            "road": "A10",
+                            "state": "free",
+                            "works": false,
+                            "counts": {
+                              "closures": 0,
+                              "jams": 0,
+                              "warnings": 0,
+                              "roadworks": 0
+                            }
+                          },
                           {
                             "road": "A109",
                             "state": "jam",
@@ -29620,7 +29728,7 @@
                         {
                           "road": "A10",
                           "name": "A10",
-                          "kilometres": null,
+                          "kilometres": 6.2,
                           "states": [
                             "11"
                           ],
@@ -33073,8 +33181,8 @@
                                 "kind": "closure",
                                 "title": "A10 | AS Falkensee - AS Berlin-Spandau",
                                 "blocked": false,
-                                "aheadM": 0,
-                                "distanceM": 0,
+                                "aheadM": -1576,
+                                "distanceM": 1576,
                                 "at": {
                                   "lat": 52.568,
                                   "lon": 13.115
@@ -33089,8 +33197,8 @@
                                 "kind": "jam",
                                 "title": "A10 | AS Berlin-Spandau - AS Falkensee",
                                 "blocked": false,
-                                "aheadM": -3166,
-                                "distanceM": 3166,
+                                "aheadM": -2329,
+                                "distanceM": 2329,
                                 "at": {
                                   "lat": 52.565,
                                   "lon": 13.125
@@ -33100,7 +33208,8 @@
                             ],
                             "next": null
                           }
-                        ]
+                        ],
+                        "interchange": null
                       },
                       "meta": {
                         "requestId": "example-request-0001",

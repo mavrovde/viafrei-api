@@ -146,6 +146,12 @@ func nowRows(at time.Time) string {
 		pt(13.1150, 52.5680), "::geography, 'autobahn'),\n")
 	w("  (", t(1), ", ", road, ", 'warning', 'ex-w1', 'A10 | AS Berlin-Spandau - AS Falkensee', 'Dreieck Oranienburg -> Dreieck Havelland', 'QUEUING_TRAFFIC', 900, ",
 		pt(13.1250, 52.5650), "::geography, 'autobahn');\n")
+	// The junctions' neighbour links, as the location-code list chains a
+	// road's points (the junction relation carries none): Dreieck Havelland,
+	// Falkensee, Berlin-Spandau, each the positive neighbour of the one
+	// before, so the road's line runs through them and a report's place
+	// along it is measured.
+	w("update public.tmc_locations set pos_off_lcd = lcd + 1 where cid = 58 and tabcd = 1 and road_number = ", road, " and lcd in (990001, 990002);\n")
 	// The road operator's named junctions, which a report is placed by.
 	w("insert into public.gazetteer_places (kind, name, name_norm, source_id, external_id, road, geom, first_seen_at, last_seen_at) values\n")
 	w("  ('junction', 'AS Falkensee', 'as falkensee', 'autobahn', 'ex-j-falkensee', ", road, ", ", pt(13.0938, 52.5739), "::geography, ", loaded, ", ", loaded, "),\n")

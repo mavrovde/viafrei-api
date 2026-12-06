@@ -46,7 +46,14 @@ type MotorwayExitAnswer struct {
 	Register roads.Register
 	Exit     int
 	Ways     roads.ExitWays
-	Meta     Answer[struct{}]
+	// Interchange is the interchange or triangle the exit is, with every
+	// motorway's point of it (roads.InterchangeOf); nil for any other.
+	Interchange *roads.Interchange
+	Meta        Answer[struct{}]
+	// LiveFailed is the road operator's read error when that read failed:
+	// the answer reads its lists as unread, as the platform's page does,
+	// and the caller logs it.
+	LiveFailed error
 }
 
 // MotorwayExit answers an exit's both directions for key as the platform's
@@ -55,7 +62,8 @@ type MotorwayExitAnswer struct {
 // stop within roads.ExitNextM, a Tank- und Rastanlage of the location code
 // list, a parking site or a charger the map may draw. A key that may not
 // read the road operator reads its lists as unread, and the answer is
-// partial; one that may not read the location code list is refused
+// partial; a failed read of them reads them as unread too, the error in
+// LiveFailed. One that may not read the location code list is refused
 // (access.ErrNonePermitted). A road the register does not hold is
 // roads.ErrUnknownRoad; a junction it does not hold roads.ErrUnknownExit.
 func (s *Service) MotorwayExit(ctx context.Context, key access.Record, road, exitID string) (MotorwayExitAnswer, error) {
@@ -80,11 +88,11 @@ func (s *Service) MotorwayExit(ctx context.Context, key access.Record, road, exi
 		return MotorwayExitAnswer{}, roads.ErrUnknownExit
 	}
 	in := roads.ExitInput{Register: read.Register, Exit: exit, Live: roads.ExitLiveUnread}
-	if live {
+	if live && read.LiveFailed == nil {
 		in.Live = roads.ExitLiveOf(read.Live, now, fresh)
 	}
 	if in.Live == roads.ExitLiveRead {
-		in.Events = roads.ExitEventsOf(read.Listing, read.Warnings)
+		in.Events = roads.ExitEventsOf(read.Register, read.Listing, read.Warnings)
 	}
 	var partial bool
 	if in.Charging, partial, err = s.exitChargers(ctx, key, r.Ref); err != nil {
@@ -97,6 +105,14 @@ func (s *Service) MotorwayExit(ctx context.Context, key access.Record, road, exi
 	ways, ok := roads.ExitWaysOf(in)
 	if !ok {
 		return MotorwayExitAnswer{}, roads.ErrUnknownExit
+	}
+	var ix *roads.Interchange
+	if j := read.Register.Junctions[exit]; roads.IsInterchange(j) {
+		points, err := s.repos.Motorways.MotorwayInterchange(ctx, r.Ref, j.Code)
+		if err != nil {
+			return MotorwayExitAnswer{}, err
+		}
+		ix = roads.InterchangeOf(r.Ref, j, points)
 	}
 	credited := []string{CorridorFamily}
 	if in.Live != roads.ExitLiveUnread {
@@ -112,7 +128,7 @@ func (s *Service) MotorwayExit(ctx context.Context, key access.Record, road, exi
 	if err != nil {
 		return MotorwayExitAnswer{}, err
 	}
-	return MotorwayExitAnswer{Road: r.Ref, Register: read.Register, Exit: exit, Ways: ways,
+	return MotorwayExitAnswer{Road: r.Ref, Register: read.Register, Exit: exit, Ways: ways, Interchange: ix, LiveFailed: read.LiveFailed,
 		Meta: Answer[struct{}]{Families: fams, Partial: partial || parkingPartial || !live, At: now}}, nil
 }
 
@@ -146,7 +162,7 @@ func (s *Service) exitChargers(ctx context.Context, key access.Record, road stri
 
 // exitParking are the parking sites along the road of the sources the map
 // may draw, as the motorway page reads them (the parking corridor of the
-// families key may read, at most ExitParkingMax, the drawable kept), with
+// families key may read, the nearest ExitParkingMax, the drawable kept), with
 // whether a family that could answer was withheld; none, and partial, when
 // the key may read no parking family (or only ones whose terms wait).
 func (s *Service) exitParking(ctx context.Context, reg []access.Terms, gate access.Gate, road string, now time.Time) ([]roads.ExitStop, bool, error) {
@@ -154,7 +170,7 @@ func (s *Service) exitParking(ctx context.Context, reg []access.Terms, gate acce
 	if err != nil {
 		return nil, true, nil
 	}
-	sites, _, _, err := s.repos.Parking.ParkingNear(ctx, parking.Query{Road: road, Limit: ExitParkingMax}, permitted, permitted, now)
+	sites, _, _, err := s.repos.Parking.ParkingNear(ctx, parking.Query{Road: road, Nearest: true, Limit: ExitParkingMax}, permitted, permitted, now)
 	if err != nil {
 		return nil, false, err
 	}

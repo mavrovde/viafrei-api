@@ -103,18 +103,22 @@ func ExitLiveOf(in ExitLiveInput, at time.Time, fresh time.Duration) ExitLive {
 // ExitRead is what an exit's both directions are read from: the road's
 // register with its junctions' towns (empty when the road has none), the
 // live state's input, and at the sweep the road operator's closures and
-// works (the road status listing) and its warnings.
+// works (the road status listing) and its warnings. LiveFailed is the live
+// half's read error, when that read failed: the page then reads the live
+// half as unread (its liveOf says error), the register still answering.
 type ExitRead struct {
-	Register Register
-	Live     ExitLiveInput
-	Listing  []RoadStatusLiveRow
-	Warnings []MotorwayEventRow
+	Register   Register
+	Live       ExitLiveInput
+	Listing    []RoadStatusLiveRow
+	Warnings   []MotorwayEventRow
+	LiveFailed error
 }
 
 // ExitEventsOf are the page's live items in its order: the closures (and
-// the works the publisher blocks), the other works, each list folded
-// (FoldExitEvents), then the jams and the other warnings as listed.
-func ExitEventsOf(listing []RoadStatusLiveRow, warnings []MotorwayEventRow) []ExitEvent {
+// the works the publisher blocks), the other works, each list folded by
+// title (FoldExitEvents) and then by what a reader sees on the register r
+// (FoldSeen), then the jams and the other warnings as listed.
+func ExitEventsOf(r Register, listing []RoadStatusLiveRow, warnings []MotorwayEventRow) []ExitEvent {
 	var closures, works, jams, others []ExitEvent
 	for _, r := range listing {
 		if e := ListingEvent(r); e.Kind == "closure" || e.Blocked {
@@ -130,7 +134,7 @@ func ExitEventsOf(listing []RoadStatusLiveRow, warnings []MotorwayEventRow) []Ex
 			others = append(others, e)
 		}
 	}
-	return slices.Concat(FoldExitEvents(closures), FoldExitEvents(works), jams, others)
+	return slices.Concat(FoldSeen(r, FoldExitEvents(closures)), FoldSeen(r, FoldExitEvents(works)), jams, others)
 }
 
 // ExitEvent is one live item of the road operator on the page: a closure,
@@ -147,6 +151,9 @@ type ExitEvent struct {
 	// or works' scope: the fold's key.
 	Section, What *string
 	Scope         ampel.ClosureScope
+	// Stated are the windows a closure's or works' description states
+	// (StatedWindowsOf), which the platform's seen fold reads.
+	Stated []StatedWindow
 	// At is the item's own point, its first copy's (nil: none); Directions
 	// are the directions the copies name ("X → Y") and Points the copies'
 	// points, each once.
@@ -202,7 +209,8 @@ func exitEvent(kind, id, road string, title, subtitle *string, lat, lon *float64
 		e.Points = append(e.Points, *e.At)
 	}
 	if kind == "closure" || kind == "roadworks" {
-		e.Scope = ampel.ClosureScopeOf(descriptionLines(description), subtitle)
+		lines := descriptionLines(description)
+		e.Scope, e.Stated = ampel.ClosureScopeOf(lines, subtitle), StatedWindowsOf(lines)
 	}
 	return e
 }

@@ -1,7 +1,9 @@
 package httpapi_test
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"testing"
@@ -40,7 +42,8 @@ func exitAnswer() features.MotorwayExitAnswer {
 
 func TestMotorwayExitAnswersBothCarriageways(t *testing.T) {
 	f := everyAnswer()
-	h := featureHandler(t, config.Defaults(), f, nil)
+	var log bytes.Buffer
+	h := featureHandler(t, config.Defaults(), f, &log)
 	w := do(t, h, http.MethodGet, "/v1/motorways/a%203/exits/58:1:101", bearer)
 	body := w.Body.String()
 	if w.Code != http.StatusOK || f.gotCarRoad != "A3" || f.gotExitID != "58:1:101" {
@@ -54,6 +57,24 @@ func TestMotorwayExitAnswersBothCarriageways(t *testing.T) {
 		if !strings.Contains(body, want) {
 			t.Errorf("answer lacks %s: %s", want, body)
 		}
+	}
+	if strings.Contains(log.String(), "did not answer") || !strings.Contains(body, `"interchange":null`) {
+		t.Errorf("logged %s: %s", log.String(), body)
+	}
+	// An interchange: its kind, name and every motorway's point, canonical first.
+	twenty := "20"
+	f.mexit.Interchange = &roads.Interchange{Kind: "AD", Name: "Dreieck Heumar", Points: []roads.InterchangePoint{
+		{Road: "A3", Code: 101, Name: "Heumar"}, {Road: "A4", Code: 401, No: &twenty, Name: "Heumar"}}}
+	if w = do(t, h, http.MethodGet, "/v1/motorways/A3/exits/58:1:101", bearer); !strings.Contains(w.Body.String(),
+		`"interchange":{"kind":"triangle","name":"Dreieck Heumar","roads":[{"road":"A3","exitId":"58:1:101","number":null,"name":"Heumar"},{"road":"A4","exitId":"58:1:401","number":"20","name":"Heumar"}]}`) {
+		t.Errorf("interchange: %s", w.Body)
+	}
+	f.mexit.Interchange = nil
+	// A failed read of the road operator answers unread and is logged.
+	f.mexit.Ways.Live, f.mexit.LiveFailed = roads.ExitLiveUnread, errors.New("boom")
+	if w = do(t, h, http.MethodGet, "/v1/motorways/A3/exits/58:1:101", bearer); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"live":"unread"`) ||
+		!strings.Contains(log.String(), "did not answer") || !strings.Contains(log.String(), "boom") {
+		t.Errorf("failed read: %d %s; log %s", w.Code, w.Body, log.String())
 	}
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), nil, nil), http.MethodGet, "/v1/motorways/A3/exits/58:1:101", bearer), 404, "feature-disabled")
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/motorways/A3/exits/1:101", bearer), 400, "invalid-parameter")

@@ -144,6 +144,12 @@ type Query struct {
 	// near At: the platform's corridor (CorridorM of the road's points, or
 	// filed under the road by their source), in name order, with no distance.
 	Road string
+	// Nearest, with Road, orders and cuts the road's sites as the
+	// platform's motorway page reads them (MOTORWAY_PARKING_SQL): the sites
+	// filed under the road that no point of it is near first, then by the
+	// distance to the nearest point, then by the facility's row; Limit cuts
+	// that order.
+	Nearest bool
 	// Kind keeps only the sites whose source stores this kind (the
 	// platform's car_park, park_and_ride or truck); empty keeps every kind.
 	Kind string

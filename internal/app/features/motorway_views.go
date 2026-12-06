@@ -65,6 +65,10 @@ type Motorways interface {
 	// (the summary row's lists while it is at most fresh old, else the
 	// tools' sweep of the last half hour).
 	MotorwayExit(ctx context.Context, road string, now time.Time, fresh time.Duration, live bool) (roads.ExitRead, error)
+	// MotorwayInterchange returns the points of the interchange the point
+	// code of road is, as the national interchange read joins them, the
+	// point itself among them.
+	MotorwayInterchange(ctx context.Context, road string, code int) ([]roads.InterchangePoint, error)
 }
 
 // TimelineAnswer is today on a motorway, hour by hour, with its provenance.

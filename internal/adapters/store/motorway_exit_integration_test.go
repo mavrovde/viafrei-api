@@ -4,7 +4,10 @@ package store_test
 
 import (
 	"context"
+	"encoding/json"
+	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -86,6 +89,93 @@ func TestMotorwayExitReadsTheRegisterAndTheLiveHalf(t *testing.T) {
 	ownerExec(t, pdb, `insert into public.motorway_summary (road, refreshed_at, read_at, tick, closures, jams, warnings, roadworks, sources)
 		 select 'A99', now(), now() - interval '1 minute', max(observed_at), 1, 1, 0, 1, '{autobahn}'::text[] from public.autobahn_events where road = 'A99'`)
 	failEach(t, fst, f, "MotorwayExit summary", func(ctx context.Context, s *store.Store) error {
+		_, err := s.MotorwayExit(ctx, "A99", now, fresh, true)
+		return err
+	})
+}
+
+// heldSeed is a summary row of A1 holding the page's lists the worker
+// wrote beside it: one closure and one jam, in the platform's columns.
+const heldSeed = `insert into public.motorway_summary (road, refreshed_at, read_at, tick, closures, jams, warnings, roadworks, sources, page_listing, page_warnings)
+values ('A1', now(), now() - interval '1 minute', now() - interval '1 minute', 1, 1, 0, 0, '{autobahn}',
+  jsonb_build_array(jsonb_build_object('feed_key', 'autobahn', 'road', 'A1', 'kind', 'closure', 'ext_id', 'held1', 'title', 'A1 | Held', 'subtitle', 'Nord -> Süd',
+    'extent', null, 'lat', 53.5, 'lon', 10.1, 'is_blocked', 'true', 'start_ts', null, 'description', jsonb_build_array('Sperrung'), 'observed_at', now(),
+    'distance_m', null, 'segments', 1, 'total_rows', 3, 'total_closed', 2, 'near_rows', 0, 'near_closed', 0, 'feed_keys', jsonb_build_array('autobahn'), 'class_rn', '1')),
+  jsonb_build_array(jsonb_build_object('road', 'A1', 'kind', 'warning', 'ext_id', 'held2', 'title', 'A1 | Stau', 'subtitle', 'Nord -> Süd',
+    'abnormal_traffic_type', 'QUEUING_TRAFFIC', 'delay_s', 600, 'extent', null, 'lat', 53.5, 'lon', 10.1, 'start_ts', null, 'starts_at', null,
+    'description', jsonb_build_array('Stau'), 'is_blocked', 'false', 'avg_speed', '20', 'segments', 2, 'filed_road', 'A1',
+    'site_ext_ids', jsonb_build_array('held2', 'held3'), 'site_extents', jsonb_build_array(null, null), 'route_recommendation', null)))`
+
+// heldJSON writes rows as the platform's summary worker writes them beside
+// a summary row: each row's statement columns by name.
+func heldJSON(t *testing.T, listing []roads.RoadStatusLiveRow, warnings []roads.MotorwayEventRow) (string, string) {
+	t.Helper()
+	ls := make([]map[string]any, len(listing))
+	for i, r := range listing {
+		ls[i] = map[string]any{"feed_key": r.Family, "road": r.Road, "kind": r.Kind, "ext_id": r.ID, "title": r.Title, "subtitle": r.Subtitle,
+			"extent": r.Extent, "lat": r.Lat, "lon": r.Lon, "is_blocked": r.Blocked, "start_ts": r.Start, "description": r.Description,
+			"observed_at": r.ObservedAt, "distance_m": r.DistanceM, "segments": r.Segments, "total_rows": r.Total, "total_closed": r.Closed,
+			"near_rows": r.Near, "near_closed": r.NearClose, "feed_keys": r.Families, "class_rn": "1"}
+	}
+	ws := make([]map[string]any, len(warnings))
+	for i, r := range warnings {
+		var rec any
+		if r.RouteRecommendations != nil {
+			rec = json.RawMessage(r.RouteRecommendations)
+		}
+		ws[i] = map[string]any{"road": r.Road, "kind": r.Kind, "ext_id": r.ID, "title": r.Title, "subtitle": r.Subtitle,
+			"abnormal_traffic_type": r.TrafficType, "delay_s": r.DelayS, "extent": r.Extent, "lat": r.Lat, "lon": r.Lon, "start_ts": r.StartText,
+			"starts_at": r.StartsAt, "description": r.Description, "is_blocked": r.Blocked, "avg_speed": r.AverageKmh, "segments": r.Segments,
+			"filed_road": r.FiledRoad, "site_ext_ids": r.SiteIDs, "site_extents": r.SiteExtents, "route_recommendation": rec}
+	}
+	a, err := json.Marshal(ls)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := json.Marshal(ws)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(a), string(b)
+}
+
+// A fresh summary row holding the page's lists (page_listing and
+// page_warnings, which the summary worker writes beside the row at its
+// sweep) is read for them, as the platform's page takes them instead of
+// asking again: the same rows the statements answer at that sweep, in the
+// same order; a row holding only one of them is asked again.
+func TestMotorwayExitTakesTheListsHeldBesideTheSummary(t *testing.T) {
+	st, pdb := private(t, exitSeed()...)
+	now, fresh := time.Now(), 30*time.Minute
+	asked, err := st.MotorwayExit(bounded(t), "A99", now, fresh, true)
+	if err != nil || len(asked.Listing) == 0 || len(asked.Warnings) == 0 {
+		t.Fatalf("asked %+v %v", asked, err)
+	}
+	listing, warnings := heldJSON(t, asked.Listing, asked.Warnings)
+	ownerExec(t, pdb, `update public.motorway_summary set page_listing = '`+listing+`'::jsonb, page_warnings = '`+warnings+`'::jsonb where road = 'A99'`)
+	held, err := st.MotorwayExit(bounded(t), "A99", now, fresh, true)
+	if err != nil || !reflect.DeepEqual(held.Listing, asked.Listing) || !reflect.DeepEqual(held.Warnings, asked.Warnings) || held.Live.Listed != asked.Live.Listed {
+		t.Fatalf("held %+v %+v, asked %+v %+v (%v)", held.Listing, held.Warnings, asked.Listing, asked.Warnings, err)
+	}
+	// The held rows are what is read, not the sweep's.
+	ownerExec(t, pdb, `update public.motorway_summary set page_listing = '[]'::jsonb, page_warnings = '[]'::jsonb where road = 'A99'`)
+	if r, err := st.MotorwayExit(bounded(t), "A99", now, fresh, true); err != nil || len(r.Listing) != 0 || len(r.Warnings) != 0 || r.Live.Listed != 0 {
+		t.Errorf("held empty %+v %+v %v", r.Listing, r.Warnings, err)
+	}
+	// Only one of them held: both asked again.
+	ownerExec(t, pdb, `update public.motorway_summary set page_warnings = null where road = 'A99'`)
+	if r, err := st.MotorwayExit(bounded(t), "A99", now, fresh, true); err != nil || !reflect.DeepEqual(r.Listing, asked.Listing) || !reflect.DeepEqual(r.Warnings, asked.Warnings) {
+		t.Errorf("half held %+v %+v %v", r.Listing, r.Warnings, err)
+	}
+	// The planted row of the platform's columns reads whole.
+	st, pdb = private(t, append(exitSeed(), `delete from public.motorway_summary where road = 'A99'`, strings.ReplaceAll(heldSeed, "'A1'", "'A99'"))...)
+	r, err := st.MotorwayExit(bounded(t), "A99", now, fresh, true)
+	if err != nil || len(r.Listing) != 1 || r.Listing[0].ID != "held1" || r.Live.Listed != 3 || r.Listing[0].Closed != 2 || !slices.Equal(r.Listing[0].Families, []string{"autobahn"}) ||
+		len(r.Warnings) != 1 || !r.Warnings[0].IsJam() || !slices.Equal(r.Warnings[0].SiteIDs, []string{"held2", "held3"}) || r.Warnings[0].Segments != 2 {
+		t.Fatalf("planted %+v %+v %v", r.Listing, r.Warnings, err)
+	}
+	fst, f := faultyOn(t, pdb.ReaderURL)
+	failEach(t, fst, f, "MotorwayExit held", func(ctx context.Context, s *store.Store) error {
 		_, err := s.MotorwayExit(ctx, "A99", now, fresh, true)
 		return err
 	})

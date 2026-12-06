@@ -99,6 +99,13 @@ func TestMotorwayExitListsEachCarriageway(t *testing.T) {
 	if a, _ = s.MotorwayExit(ctx, exitKey(), "A3", "58:1:110"); a.Ways.Live != roads.ExitLiveQuiet || len(a.Ways.Pos.Events) != 0 || !slices.Contains(famNames(a.Meta.Families), roads.MotorwayFamily) {
 		t.Errorf("quiet %+v", a.Ways)
 	}
+	// A failed read of the road operator reads its lists as unread, as the
+	// platform's page does, and hands the error on.
+	m.exit.LiveFailed = errStore
+	if a, err = s.MotorwayExit(ctx, exitKey(), "A3", "58:1:110"); err != nil || a.Ways.Live != roads.ExitLiveUnread || !errors.Is(a.LiveFailed, errStore) ||
+		slices.Contains(famNames(a.Meta.Families), roads.MotorwayFamily) {
+		t.Errorf("failed read: %+v %v", a, err)
+	}
 }
 
 func TestMotorwayExitWithoutTheLiveListsOrStops(t *testing.T) {
@@ -163,5 +170,29 @@ func TestMotorwayExitRefusals(t *testing.T) {
 	f.fake.regErr, r.roadErr = nil, roads.ErrUnknownRoad
 	if _, err := s.MotorwayExit(ctx, exitKey(), "A9", "58:1:100"); !errors.Is(err, roads.ErrUnknownRoad) {
 		t.Errorf("road: %v", err)
+	}
+}
+
+// An interchange exit names its interchange from the national read of its
+// point (roads.InterchangeOf); an exit that is none asks nothing, and a
+// failed read fails the answer.
+func TestMotorwayExitNamesItsInterchange(t *testing.T) {
+	ctx := context.Background()
+	reg := exitRegister()
+	reg.Junctions[1].Type = "AK"
+	f, m := &cpFake{}, &motorwaysFake{exit: roads.ExitRead{Register: reg},
+		ix: []roads.InterchangePoint{{Road: "A3", Code: 110, Name: "Charlie"}, {Road: "A1", Code: 7, Name: "Charlie"}}}
+	s, _ := exitService(f, m)
+	a, err := s.MotorwayExit(ctx, exitKey(), "A3", "58:1:110")
+	if err != nil || a.Interchange == nil || a.Interchange.Name != "Charlie" || len(a.Interchange.Points) != 2 || a.Interchange.Points[0].Road != "A1" ||
+		!slices.Equal(m.gotIx, []any{"A3", 110}) {
+		t.Fatalf("%+v %v %v", a.Interchange, m.gotIx, err)
+	}
+	if a, err = s.MotorwayExit(ctx, exitKey(), "A3", "58:1:100"); err != nil || a.Interchange != nil || len(m.gotIx) != 2 {
+		t.Errorf("an exit: %+v %v %v", a.Interchange, m.gotIx, err)
+	}
+	m.ixErr = errStore
+	if _, err := s.MotorwayExit(ctx, exitKey(), "A3", "58:1:110"); !errors.Is(err, errStore) {
+		t.Errorf("read: %v", err)
 	}
 }

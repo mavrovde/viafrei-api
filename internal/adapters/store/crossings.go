@@ -34,6 +34,41 @@ where a.cid = 58 and a.tabcd = 1 and a.tcd = 1 and a.stcd in (1, 2) and a.geom i
   and a.road_number = (select $1::text)
 order by a.lcd, b.road_number, b.lcd`, "text", "float8", "float8")
 
+// interchangePoints is the interchange of the point $2 of the road $1 as
+// the platform's national interchange read joins it (MOTORWAY_INTERCHANGES_SQL,
+// grouped by interchangesOfRows): every AK or AD point of a motorway
+// reached from it over pairs of such points of two motorways with the same
+// name within $3 metres, or any within $4; each with its number and name
+// (empty when the list names it not). The point itself is in it.
+var interchangePoints = named("api_motorway_interchange", `
+with recursive c(road, lcd) as (
+  select (select $1::text), (select $2::int)
+  union
+  select b.road_number, b.lcd
+  from c
+  join tmc_locations a on a.cid = 58 and a.tabcd = 1 and a.tcd = 1 and a.stcd in (1, 2) and a.geom is not null
+    and a.road_number = c.road and a.lcd = c.lcd
+  join tmc_locations b on b.cid = 58 and b.tabcd = 1 and b.tcd = 1 and b.stcd in (1, 2) and b.road_number <> a.road_number
+    and b.road_number ~ '^A[1-9][0-9]{0,2}$' and b.geom is not null
+    and st_dwithin(b.geom, a.geom, (select $3::float8)) and (b.name = a.name or st_dwithin(b.geom, a.geom, (select $4::float8)))
+)
+select c.road, c.lcd, t.junction_no, coalesce(t.name, '')
+from c
+join tmc_locations t on t.cid = 58 and t.tabcd = 1 and t.road_number = c.road and t.lcd = c.lcd
+order by c.road, c.lcd`, "text", "int", "float8", "float8")
+
+// MotorwayInterchange reads the points of the interchange the point code
+// of road is, as the platform's national interchange read joins them.
+func (s *Store) MotorwayInterchange(ctx context.Context, road string, code int) ([]roads.InterchangePoint, error) {
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]roads.InterchangePoint, error) {
+		rows, _ := run(ctx, tx, interchangePoints, road, code, float64(roads.InterchangeNameM), float64(roads.InterchangeSameM))
+		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (roads.InterchangePoint, error) {
+			var p roads.InterchangePoint
+			return p, r.Scan(&p.Road, &p.Code, &p.No, &p.Name)
+		})
+	})
+}
+
 // motorwayMeets are the motorways each road of $1 meets at an interchange,
 // as the platform's catalogue reads them (MOTORWAY_INTERCHANGES_SQL, the
 // connections of its motorway index): an interchange or triangle point of

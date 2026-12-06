@@ -109,7 +109,7 @@ func TestTheLiveRowsAsItems(t *testing.T) {
 // The page's order: the closures and the blocked works, the other works,
 // the jams, the other warnings.
 func TestExitEventsOfIsThePagesOrder(t *testing.T) {
-	got := ExitEventsOf([]RoadStatusLiveRow{
+	got := ExitEventsOf(Register{}, []RoadStatusLiveRow{
 		{Kind: "roadworks", ID: "w1", Title: ptr("A7 | Baustelle")}, {Kind: "closure", ID: "c1", Title: ptr("A7 | Sperrung")},
 		{Kind: "roadworks", ID: "b1", Title: ptr("A7 | Vollsperrung"), Blocked: ptr("true")},
 	}, []MotorwayEventRow{{Kind: "warning", ID: "o1"}, {Kind: "warning", ID: "j1", TrafficType: ptr("stationaryTraffic")}})

@@ -57,8 +57,8 @@
               "kind": "closure",
               "title": "A10 | AS Falkensee - AS Berlin-Spandau",
               "blocked": false,
-              "aheadM": 0,
-              "distanceM": 0,
+              "aheadM": -1576,
+              "distanceM": 1576,
               "at": {
                 "lat": 52.568,
                 "lon": 13.115
@@ -73,8 +73,8 @@
               "kind": "jam",
               "title": "A10 | AS Berlin-Spandau - AS Falkensee",
               "blocked": false,
-              "aheadM": -3166,
-              "distanceM": 3166,
+              "aheadM": -2329,
+              "distanceM": 2329,
               "at": {
                 "lat": 52.565,
                 "lon": 13.125
@@ -84,7 +84,8 @@
           ],
           "next": null
         }
-      ]
+      ],
+      "interchange": null
     },
     "meta": {
       "requestId": "example-request-0001",

@@ -14,7 +14,8 @@ import (
 // directions by: the road's register with its junctions' towns and, with
 // live, the road operator's live half as the platform's motorway page reads
 // it. With the road's summary row: at the row's sweep, while the row is at
-// most fresh old, the closures and works and the warnings. Without one: the
+// most fresh old, the closures and works and the warnings (those the
+// worker wrote beside the row at that sweep, else read at it). Without one: the
 // road's sweep of the last half hour (else the newest sweep of any road),
 // and at it the lists and the counts.
 func (s *Store) MotorwayExit(ctx context.Context, road string, now time.Time, fresh time.Duration, live bool) (roads.ExitRead, error) {
@@ -33,19 +34,38 @@ func (s *Store) MotorwayExit(ctx context.Context, road string, now time.Time, fr
 		if !live {
 			return out, nil
 		}
-		return out, readExitLive(ctx, tx, road, now, fresh, &out)
+		// The live half under a savepoint of its own: a failed statement
+		// rolls back to it, and the page reads the half as unread (its
+		// liveOf says error) beside the register already read. A read cut
+		// by its deadline or its caller is the read's own failure.
+		sp, err := tx.Begin(ctx)
+		if err != nil {
+			return out, err
+		}
+		if err := readExitLive(ctx, sp, road, now, fresh, &out); err != nil {
+			if ctx.Err() != nil {
+				return out, err
+			}
+			out = roads.ExitRead{Register: out.Register, LiveFailed: err}
+			return out, sp.Rollback(ctx)
+		}
+		return out, sp.Commit(ctx)
 	})
 }
 
 // readExitLive reads the live half of an exit's page into out.
 func readExitLive(ctx context.Context, tx pgx.Tx, road string, now time.Time, fresh time.Duration, out *roads.ExitRead) error {
 	var sum roads.ExitSummary
-	err := runRow(ctx, tx, motorwayExitSummary, road).Scan(&sum.ReadAt, &sum.Tick, &sum.Closures, &sum.Jams, &sum.Warnings, &sum.Roadworks)
+	var held bool
+	err := runRow(ctx, tx, motorwayExitSummary, road).Scan(&sum.ReadAt, &sum.Tick, &sum.Closures, &sum.Jams, &sum.Warnings, &sum.Roadworks, &held)
 	switch {
 	case err == nil:
 		out.Live.Summary = &sum
 		if sum.Tick == nil || sum.ReadAt == nil || now.Sub(*sum.ReadAt) > fresh {
 			return nil
+		}
+		if held {
+			return readExitHeld(ctx, tx, road, out)
 		}
 		return readExitLists(ctx, tx, road, *sum.Tick, now, out)
 	case !errors.Is(err, pgx.ErrNoRows):
@@ -71,6 +91,21 @@ func readExitLive(ctx context.Context, tx pgx.Tx, road string, now time.Time, fr
 		return v, r.Scan(&name, &v.Kind, &v.N, &v.Jams, &v.Announced, &v.AnnouncedFrom)
 	})
 	return errors.Join(err, readExitLists(ctx, tx, road, out.Live.Tick, now, out))
+}
+
+// readExitHeld reads the page's closures and works and its warnings the
+// summary worker wrote beside the road's row at its sweep, as the
+// platform's page takes them instead of asking again (#1169's held rows).
+func readExitHeld(ctx context.Context, tx pgx.Tx, road string, out *roads.ExitRead) error {
+	rows, _ := run(ctx, tx, motorwayExitHeldListing, road)
+	var lerr, werr error
+	out.Listing, lerr = pgx.CollectRows(rows, scanRoadStatusLive)
+	if len(out.Listing) > 0 {
+		out.Live.Listed = out.Listing[0].Total
+	}
+	rows, _ = run(ctx, tx, motorwayExitHeldWarnings, road)
+	out.Warnings, werr = pgx.CollectRows(rows, scanMotorwayEvent)
+	return errors.Join(lerr, werr)
 }
 
 // readExitLists reads, at the sweep tick, the page's closures and works

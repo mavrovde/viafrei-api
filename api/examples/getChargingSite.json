@@ -17,6 +17,7 @@
       "id": "afir_alpha:cs-01-0002",
       "name": "Kansilkamp Laden",
       "operator": "Raungul Strom",
+      "operatorKey": "raungul",
       "location": {
         "lat": 47.638705,
         "lon": 7.750173
@@ -37,14 +38,26 @@
             "state": "available",
             "observedAt": "2026-03-29T23:52:00Z"
           },
-          "connectors": []
+          "connectors": [],
+          "terms": {
+            "open247": null,
+            "card": null,
+            "free": null,
+            "public": null
+          }
         },
         {
           "id": "DE*SYN*E000021",
           "current": "ac",
           "maxPowerKw": 22,
           "availability": null,
-          "connectors": []
+          "connectors": [],
+          "terms": {
+            "open247": null,
+            "card": null,
+            "free": null,
+            "public": null
+          }
         },
         {
           "id": "DE*SYN*E000022",
@@ -54,7 +67,13 @@
             "state": "stale",
             "observedAt": "2026-03-29T18:49:58Z"
           },
-          "connectors": []
+          "connectors": [],
+          "terms": {
+            "open247": null,
+            "card": null,
+            "free": null,
+            "public": null
+          }
         },
         {
           "id": "DE*SYN*E000023",
@@ -64,7 +83,13 @@
             "state": "stale",
             "observedAt": "2026-03-29T07:19:35Z"
           },
-          "connectors": []
+          "connectors": [],
+          "terms": {
+            "open247": null,
+            "card": null,
+            "free": null,
+            "public": null
+          }
         }
       ],
       "sourceFamily": "afir_alpha",

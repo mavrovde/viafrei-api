@@ -1038,6 +1038,10 @@
               "number",
               "null"
             ]
+          },
+          "terms": {
+            "$ref": "#/components/schemas/ChargeTerms",
+            "description": "The point's terms of use as its register states them (the terms the conditions filter keeps by): true or false as stated, null when not stated."
           }
         },
         "required": [
@@ -1045,7 +1049,48 @@
           "current",
           "maxPowerKw",
           "availability",
-          "connectors"
+          "connectors",
+          "terms"
+        ],
+        "type": "object"
+      },
+      "ChargeTerms": {
+        "additionalProperties": false,
+        "properties": {
+          "card": {
+            "description": "Payment by card at the point.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "free": {
+            "description": "Free of charge: as the register states it, else false for a price above zero, else true for an ad-hoc price of zero dated within the last 90 days.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "open247": {
+            "description": "Open around the clock (the register's opening hours: always, or restricted).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "public": {
+            "description": "Parking open to the public (false: for customers only).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "open247",
+          "card",
+          "free",
+          "public"
         ],
         "type": "object"
       },
@@ -1674,6 +1719,16 @@
               "null"
             ]
           },
+          "operatorKey": {
+            "description": "The operator's brand key: the first word of three letters or more (or a short brand) that is not a legal-form or generic word, lower case, as the operator filter matches by; null when the operator names no brand or none is published.",
+            "examples": [
+              "enbw"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "place": {
             "$ref": "#/components/schemas/ChargingPlace",
             "description": "Only with group=place: the place this item stands for. The item is then its first record, name is the place's label (its name and address, never a record id), and chargePoints are every record's points."
@@ -1718,6 +1773,7 @@
           "id",
           "name",
           "operator",
+          "operatorKey",
           "location",
           "distanceM",
           "access",
@@ -19005,6 +19061,7 @@
                           "id": "afir_alpha:cs-01-0001",
                           "name": "Kansilkamp Laden",
                           "operator": "Löckbrau Strom",
+                          "operatorKey": "löckbrau",
                           "location": {
                             "lat": 47.612837,
                             "lon": 7.828273
@@ -19025,7 +19082,13 @@
                                 "state": "available",
                                 "observedAt": "2026-03-29T23:55:00Z"
                               },
-                              "connectors": []
+                              "connectors": [],
+                              "terms": {
+                                "open247": null,
+                                "card": null,
+                                "free": null,
+                                "public": null
+                              }
                             },
                             {
                               "id": "DE*SYN*E000011",
@@ -19035,7 +19098,13 @@
                                 "state": "occupied",
                                 "observedAt": "2026-03-29T23:48:00Z"
                               },
-                              "connectors": []
+                              "connectors": [],
+                              "terms": {
+                                "open247": null,
+                                "card": null,
+                                "free": null,
+                                "public": null
+                              }
                             },
                             {
                               "id": "DE*SYN*E000012",
@@ -19045,7 +19114,13 @@
                                 "state": "stale",
                                 "observedAt": "2026-03-29T03:28:20Z"
                               },
-                              "connectors": []
+                              "connectors": [],
+                              "terms": {
+                                "open247": null,
+                                "card": null,
+                                "free": null,
+                                "public": null
+                              }
                             }
                           ],
                           "sourceFamily": "afir_alpha",
@@ -19063,6 +19138,7 @@
                           "id": "afir_alpha:cs-01-0002",
                           "name": "Kansilkamp Laden",
                           "operator": "Raungul Strom",
+                          "operatorKey": "raungul",
                           "location": {
                             "lat": 47.638705,
                             "lon": 7.750173
@@ -19083,14 +19159,26 @@
                                 "state": "available",
                                 "observedAt": "2026-03-29T23:52:00Z"
                               },
-                              "connectors": []
+                              "connectors": [],
+                              "terms": {
+                                "open247": null,
+                                "card": null,
+                                "free": null,
+                                "public": null
+                              }
                             },
                             {
                               "id": "DE*SYN*E000021",
                               "current": "ac",
                               "maxPowerKw": 22,
                               "availability": null,
-                              "connectors": []
+                              "connectors": [],
+                              "terms": {
+                                "open247": null,
+                                "card": null,
+                                "free": null,
+                                "public": null
+                              }
                             },
                             {
                               "id": "DE*SYN*E000022",
@@ -19100,7 +19188,13 @@
                                 "state": "stale",
                                 "observedAt": "2026-03-29T18:49:58Z"
                               },
-                              "connectors": []
+                              "connectors": [],
+                              "terms": {
+                                "open247": null,
+                                "card": null,
+                                "free": null,
+                                "public": null
+                              }
                             },
                             {
                               "id": "DE*SYN*E000023",
@@ -19110,7 +19204,13 @@
                                 "state": "stale",
                                 "observedAt": "2026-03-29T07:19:35Z"
                               },
-                              "connectors": []
+                              "connectors": [],
+                              "terms": {
+                                "open247": null,
+                                "card": null,
+                                "free": null,
+                                "public": null
+                              }
                             }
                           ],
                           "sourceFamily": "afir_alpha",
@@ -19424,6 +19524,7 @@
                         "id": "afir_alpha:cs-01-0002",
                         "name": "Kansilkamp Laden",
                         "operator": "Raungul Strom",
+                        "operatorKey": "raungul",
                         "location": {
                           "lat": 47.638705,
                           "lon": 7.750173
@@ -19444,14 +19545,26 @@
                               "state": "available",
                               "observedAt": "2026-03-29T23:52:00Z"
                             },
-                            "connectors": []
+                            "connectors": [],
+                            "terms": {
+                              "open247": null,
+                              "card": null,
+                              "free": null,
+                              "public": null
+                            }
                           },
                           {
                             "id": "DE*SYN*E000021",
                             "current": "ac",
                             "maxPowerKw": 22,
                             "availability": null,
-                            "connectors": []
+                            "connectors": [],
+                            "terms": {
+                              "open247": null,
+                              "card": null,
+                              "free": null,
+                              "public": null
+                            }
                           },
                           {
                             "id": "DE*SYN*E000022",
@@ -19461,7 +19574,13 @@
                               "state": "stale",
                               "observedAt": "2026-03-29T18:49:58Z"
                             },
-                            "connectors": []
+                            "connectors": [],
+                            "terms": {
+                              "open247": null,
+                              "card": null,
+                              "free": null,
+                              "public": null
+                            }
                           },
                           {
                             "id": "DE*SYN*E000023",
@@ -19471,7 +19590,13 @@
                               "state": "stale",
                               "observedAt": "2026-03-29T07:19:35Z"
                             },
-                            "connectors": []
+                            "connectors": [],
+                            "terms": {
+                              "open247": null,
+                              "card": null,
+                              "free": null,
+                              "public": null
+                            }
                           }
                         ],
                         "sourceFamily": "afir_alpha",

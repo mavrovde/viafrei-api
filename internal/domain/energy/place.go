@@ -167,6 +167,9 @@ type PlacePoint struct {
 	SourceTs         *time.Time
 	LastUpdated      *time.Time
 	ExchangeProtocol *string
+	// Terms are the terms (Terms) the register states the point meets;
+	// TermsSaid those it states either way.
+	Terms, TermsSaid []string
 }
 
 // statusRow is the point's newest status, or nil.

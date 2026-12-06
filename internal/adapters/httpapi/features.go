@@ -612,6 +612,40 @@ type ChargePoint struct {
 	MaxPowerKw   *float64            `json:"maxPowerKw" nullable:"true" doc:"The point's highest power in kW; null when not published."`
 	Availability *Availability       `json:"availability" doc:"The last report; null when none is published, or when the last one says nothing (its state unknown or not a known code)."`
 	Connectors   []ChargingConnector `json:"connectors" doc:"The point's plugs as its source publishes them, each named in the answer's language, with the point's power and a count of 1; empty when none is published (never inferred from the power)."`
+	Terms        ChargeTerms         `json:"terms" doc:"The point's terms of use as its register states them (the terms the conditions filter keeps by): true or false as stated, null when not stated."`
+}
+
+// ChargeTerms are a charge point's terms of use, each true, false, or null
+// when its register does not state it.
+type ChargeTerms struct {
+	Open247 *bool `json:"open247" nullable:"true" doc:"Open around the clock (the register's opening hours: always, or restricted)."`
+	Card    *bool `json:"card" nullable:"true" doc:"Payment by card at the point."`
+	Free    *bool `json:"free" nullable:"true" doc:"Free of charge: as the register states it, else false for a price above zero, else true for an ad-hoc price of zero dated within the last 90 days."`
+	Public  *bool `json:"public" nullable:"true" doc:"Parking open to the public (false: for customers only)."`
+}
+
+// chargeTermsOf are the terms of a point that meets held of the terms said.
+func chargeTermsOf(held, said []string) ChargeTerms {
+	of := func(k string) *bool {
+		if !slices.Contains(said, k) {
+			return nil
+		}
+		v := slices.Contains(held, k)
+		return &v
+	}
+	return ChargeTerms{Open247: of("open247"), Card: of("card"), Free: of("free"), Public: of("public")}
+}
+
+// operatorKeyOf is an operator name's brand key (energy.OperatorKey), nil
+// when it names none or there is no name.
+func operatorKeyOf(name *string) *string {
+	if name == nil {
+		return nil
+	}
+	if k, ok := energy.OperatorKey(*name); ok {
+		return &k
+	}
+	return nil
 }
 
 // ChargingSummary sums up a site.
@@ -626,6 +660,7 @@ type ChargingSite struct {
 	ID           string               `json:"id"`
 	Name         *string              `json:"name" nullable:"true"`
 	Operator     *string              `json:"operator" nullable:"true"`
+	OperatorKey  *string              `json:"operatorKey" nullable:"true" example:"enbw" doc:"The operator's brand key: the first word of three letters or more (or a short brand) that is not a legal-form or generic word, lower case, as the operator filter matches by; null when the operator names no brand or none is published."`
 	Location     Position             `json:"location"`
 	DistanceM    int                  `json:"distanceM" doc:"Distance from the asked position, in metres."`
 	Access       string               `json:"access" enum:"public,restricted,unknown,other" doc:"Open enumeration; treat an unknown value as other."`
@@ -714,7 +749,7 @@ func chargingSites(ctx context.Context, a features.Answer[energy.Site], maxAge t
 	for i, v := range a.Items {
 		sum := v.Summarise(a.At, limit)
 		item := ChargingSite{
-			ID: v.ID, Name: v.Name, Operator: v.Operator, Location: position(v.Location), DistanceM: v.DistanceM,
+			ID: v.ID, Name: v.Name, Operator: v.Operator, OperatorKey: operatorKeyOf(v.Operator), Location: position(v.Location), DistanceM: v.DistanceM,
 			Access: string(v.Access), ChargePoints: []ChargePoint{}, SourceFamily: v.Family,
 			Summary: ChargingSummary{ChargePoints: sum.ChargePoints, AvailableNow: sum.AvailableNow, MaxPowerKw: sum.MaxPowerKw},
 			Slug:    v.Slug,
@@ -722,7 +757,7 @@ func chargingSites(ctx context.Context, a features.Answer[energy.Site], maxAge t
 		}
 		lang := answerLanguage(ctx)
 		for _, p := range v.Points {
-			cp := ChargePoint{ID: p.ID, MaxPowerKw: p.MaxPowerKw, Connectors: pointConnectors(p, lang)}
+			cp := ChargePoint{ID: p.ID, MaxPowerKw: p.MaxPowerKw, Connectors: pointConnectors(p, lang), Terms: chargeTermsOf(p.Terms, p.TermsSaid)}
 			if p.Current != nil {
 				c := string(*p.Current)
 				cp.Current = &c

@@ -30,7 +30,8 @@ func placesAnswer() features.PlacesAnswer {
 	op := energy.PlaceRecord{Source: "src-alpha-energy", SiteID: "a", Name: sp("Q-Park Aquarée"), Operator: sp("Q-Park"), Street: sp("Spandauer Str."),
 		HouseNumber: sp("1"), Postcode: sp("10178"), City: sp("Berlin"), Location: at, DistanceM: 12.4,
 		Points: []energy.PlacePoint{
-			{PointKey: "k1", EvseID: sp("DE*QPK*E1"), ConnectorTypes: []string{"iec62196T2COMBO", "iec62196T2"}, MaxPowerKw: fp(150)},
+			{PointKey: "k1", EvseID: sp("DE*QPK*E1"), ConnectorTypes: []string{"iec62196T2COMBO", "iec62196T2"}, MaxPowerKw: fp(150),
+				Terms: []string{"public"}, TermsSaid: []string{"public", "free"}},
 			{PointKey: "k2", ConnectorTypes: []string{"iec62196T2", "iec62196T2"}, MaxPowerKw: fp(22)},
 			{PointKey: "k3", ConnectorTypes: []string{"iec62196T2COMBO"}, MaxPowerKw: fp(300)},
 		}}
@@ -83,9 +84,11 @@ func TestChargingOptionsByPlace(t *testing.T) {
 			ID           string
 			Name         string
 			DistanceM    int
+			OperatorKey  *string
 			ChargePoints []struct {
 				ID           string
 				Availability *struct{ State, ObservedAt string }
+				Terms        struct{ Open247, Card, Free, Public *bool }
 			}
 			Summary struct {
 				ChargePoints int
@@ -113,6 +116,10 @@ func TestChargingOptionsByPlace(t *testing.T) {
 	if d0.ChargePoints[0].ID != "DE*QPK*E1" || d0.ChargePoints[1].ID != "src-alpha-energy:k2" || d0.ChargePoints[0].Availability.State != "available" ||
 		d0.ChargePoints[2].Availability.State != "out_of_order" || d0.ChargePoints[3].Availability != nil {
 		t.Errorf("the points: %+v", d0.ChargePoints)
+	}
+	if tm := d0.ChargePoints[0].Terms; tm.Public == nil || !*tm.Public || tm.Free == nil || *tm.Free || tm.Card != nil || tm.Open247 != nil ||
+		d0.OperatorKey == nil || *d0.OperatorKey != "park" {
+		t.Errorf("the terms %+v, brand key %v", tm, d0.OperatorKey)
 	}
 	if d0.Summary.ChargePoints != 4 || *d0.Summary.AvailableNow != 1 || *d0.Summary.MaxPowerKw != 300 {
 		t.Errorf("the summary: %+v", d0.Summary)

@@ -71,6 +71,21 @@ order by array_position(array['fixed', 'section_control', 'mobile_announced', 'm
          c.valid_from nulls last, coalesce(c.street, c.location_text, ''), c.camera_id
 limit $6::int`, "float8", "float8", "float8", "date", "text[]", "int")
 
+// speedOfficialPlace is speedOfficial for a place page: the rows in the
+// circle and the Gemeinde $7's rows that have no point (a street of a
+// town's list), as today's place statement (SPEED_AT_PLACE_SQL) reads
+// them, in the same order and counted together. The Gemeinde arm comes
+// first, as today's: a generic plan then never builds the point for a row
+// the Gemeinde's index returns with no geometry.
+var speedOfficialPlace = named("api_speed_official_place", `select `+speedColumns+`
+from `+speedOfficialRows+` c
+where ((c.geom is null and c.admin_code = $7::text) or `+speedNear+`)
+  and (c.kind <> 'mobile_announced' or coalesce(c.valid_to, c.valid_from) >= $4::date)
+  and c.source_ref = `+speedFamilies+`
+order by array_position(array['fixed', 'section_control', 'mobile_announced', 'measuring_site'], c.kind),
+         c.valid_from nulls last, coalesce(c.street, c.location_text, ''), c.camera_id
+limit $6::int`, "float8", "float8", "float8", "date", "text[]", "int", "text")
+
 // speedCellOf is the Gemeinde of a point (a geography expression) as the
 // platform's speed cut keys it: the nearest open BKG municipality point with
 // its eight-digit key, a distance tie broken by key. As today's statement
@@ -354,8 +369,13 @@ func (s *Store) SpeedCameras(ctx context.Context, q roads.SpeedQuery, families [
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (roads.SpeedCameras, error) {
 		var out roads.SpeedCameras
 		today := q.Today.Format("2006-01-02")
-		rows, _ := run(ctx, tx, speedOfficial, q.At.Lon, q.At.Lat, float64(q.RadiusM), today, families, q.Limit)
-		official, err := pgx.CollectRows(rows, scanSpeed(false))
+		args := []any{q.At.Lon, q.At.Lat, float64(q.RadiusM), today, families, q.Limit}
+		official := speedOfficial
+		if q.AGS != "" {
+			official, args = speedOfficialPlace, append(args, q.AGS)
+		}
+		rows, _ := run(ctx, tx, official, args...)
+		officials, err := pgx.CollectRows(rows, scanSpeed(false))
 		if err != nil {
 			return out, err
 		}
@@ -368,7 +388,7 @@ func (s *Store) SpeedCameras(ctx context.Context, q roads.SpeedQuery, families [
 		if err != nil {
 			return out, err
 		}
-		out.Official, out.OfficialTotal = speedBlock(official)
+		out.Official, out.OfficialTotal = speedBlock(officials)
 		out.OSM, out.OSMTotal = speedBlock(osm)
 		return out, nil
 	})

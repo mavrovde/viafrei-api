@@ -43711,16 +43711,27 @@
             }
           },
           {
-            "description": "Most locations of each block; default 20. Each block's total says how many the area holds.",
+            "description": "Most locations of each block (1 to 200); default 20. The platform's place page reads 200. Each block's total says how many the area holds.",
             "explode": false,
             "in": "query",
             "name": "limit",
             "schema": {
-              "description": "Most locations of each block; default 20. Each block's total says how many the area holds.",
+              "description": "Most locations of each block (1 to 200); default 20. The platform's place page reads 200. Each block's total says how many the area holds.",
               "format": "int64",
-              "maximum": 50,
+              "maximum": 200,
               "minimum": 1,
               "type": "integer"
+            }
+          },
+          {
+            "description": "A Gemeinde's eight-digit official key. With it, the official block also holds that Gemeinde's locations that have no point (a street of its town's list, location null), as the platform's place page lists its Gemeinde's; they are ordered and counted with the rest. Without it, only located rows in the area are read.",
+            "explode": false,
+            "in": "query",
+            "name": "ags",
+            "schema": {
+              "description": "A Gemeinde's eight-digit official key. With it, the official block also holds that Gemeinde's locations that have no point (a street of its town's list, location null), as the platform's place page lists its Gemeinde's; they are ordered and counted with the rest. Without it, only located rows in the area are read.",
+              "pattern": "^[0-9]{8}$",
+              "type": "string"
             }
           },
           {

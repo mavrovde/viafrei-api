@@ -53,6 +53,13 @@ func TestSpeedCamerasAnswer(t *testing.T) {
 		t.Errorf("defaults: %d %+v", w.Code, f.gotSpeed)
 	}
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/speed-cameras?at=50.94,6.96&radius_m=26000", bearer), 400, "invalid-parameter")
+	// the place page's read: 200 rows and its Gemeinde's key
+	w = do(t, h, http.MethodGet, "/v1/speed-cameras?at=50.94,6.96&limit=200&ags=05315000", bearer)
+	if w.Code != http.StatusOK || f.gotSpeed.Limit != 200 || f.gotSpeed.AGS != "05315000" {
+		t.Errorf("place read: %d %+v", w.Code, f.gotSpeed)
+	}
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/speed-cameras?at=50.94,6.96&limit=201", bearer), 400, "invalid-parameter")
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/speed-cameras?at=50.94,6.96&ags=0531500", bearer), 400, "invalid-parameter")
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), nil, nil), http.MethodGet, "/v1/speed-cameras?at=50.94,6.96", bearer), 404, "feature-disabled")
 	f.err = access.ErrNonePermitted
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/speed-cameras?at=50.94,6.96", bearer), 403, "source-not-permitted")

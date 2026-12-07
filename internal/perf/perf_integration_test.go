@@ -350,7 +350,7 @@ func open(t *testing.T) *rig {
 	// The searches and lookups by name, code or position: each asks rows the
 	// fixture holds, the read the operation makes for them.
 	at := "select round(st_y(location)::numeric, 3)::text || ',' || round(st_x(location)::numeric, 3)::text from contract.%s where location is not null order by 1 limit 40"
-	list("speed", fmt.Sprintf(at, "speed_camera"), "/v1/speed-cameras?at=", "&radius_m=10000")
+	list("speed", fmt.Sprintf(at, "speed_camera"), "/v1/speed-cameras?at=", "&radius_m=10000&limit=200&ags=05315000")
 	list("sharing", fmt.Sprintf(at, "sharing_station"), "/v1/sharing-options?at=", "&radius_m=5000")
 	list("location", fmt.Sprintf(at, "place"), "/v1/location?at=", "")
 	list("lorry", fmt.Sprintf(at, "junction"), "/v1/lorry-rules?vehicle=long_lorry&at=", "")

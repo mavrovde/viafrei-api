@@ -42,7 +42,8 @@
           ],
           "absent": []
         },
-        "nearbyAmenities": []
+        "nearbyAmenities": [],
+        "alsoSourceFamilies": []
       }
     ],
     "meta": {

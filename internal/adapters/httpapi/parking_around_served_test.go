@@ -50,3 +50,29 @@ func TestParkingAroundIsServed(t *testing.T) {
 		t.Errorf("getNearby without: %d %s", w.Code, w.Body)
 	}
 }
+
+// TestParkingShareAlikeApartIsServed: share_alike=apart asks for the
+// share-alike blocks, each served under meta.around.shareAlike, and a
+// folded site names its twins' families; the default asks none.
+func TestParkingShareAlikeApartIsServed(t *testing.T) {
+	req.Covers(t, "FR-PARK-002", "LIC-010")
+	f := everyAnswer()
+	f.parking.Items[0].Also = []string{"src-delta-parking"}
+	f.parking.Around = &parking.Around{ShareAlike: []parking.ShareAlikeBlock{{Family: "src-alpha-parking", Sites: []parking.Site{f.parking.Items[0]}, HasMore: true}}}
+	h := featureHandler(t, config.Defaults(), f, nil)
+	w := do(t, h, http.MethodGet, "/v1/parking-options?at=52.52,13.405&share_alike=apart", bearer)
+	for _, want := range []string{`"shareAlike":[{"sourceFamily":"src-alpha-parking","sites":[{`, `"hasMore":true}]`, `"alsoSourceFamilies":["src-delta-parking"]`} {
+		if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), want) {
+			t.Errorf("listParkingOptions lacks %s: %d %s", want, w.Code, w.Body)
+		}
+	}
+	if !f.gotPark.ShareAlikeApart {
+		t.Error("share_alike=apart did not ask apart")
+	}
+	if w = do(t, h, http.MethodGet, "/v1/parking-options?at=52.52,13.405&share_alike=listed", bearer); w.Code != http.StatusOK || f.gotPark.ShareAlikeApart {
+		t.Errorf("listed: %d, apart %v", w.Code, f.gotPark.ShareAlikeApart)
+	}
+	if w = do(t, h, http.MethodGet, "/v1/parking-options?at=52.52,13.405&share_alike=both", bearer); w.Code != http.StatusBadRequest {
+		t.Errorf("an unknown value: %d", w.Code)
+	}
+}

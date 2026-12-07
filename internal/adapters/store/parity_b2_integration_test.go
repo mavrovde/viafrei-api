@@ -45,10 +45,12 @@ select pt.lat, pt.lon, v.fs, v.r from (select st_y(geom::geometry) lat, st_x(geo
 		"api_provenance": `select v.fs, l.l from (select array_agg(source_ref) fs from public.contract_sources union all select '{}'::text[]
        union all select array_agg(source_ref) from (select source_ref from public.contract_sources order by source_ref limit 3) x) v,
   (values ('de'), ('en'), ('fr')) l(l)`,
-		"api_parking_next_near": parkingCases(false, false),
-		"api_parking_near":      parkingCases(false, true),
-		"api_parking_next_road": parkingCases(true, false),
-		"api_parking_road":      parkingCases(true, true),
+		"api_parking_next_near":        parkingCases(false, false),
+		"api_parking_near":             parkingCases(false, true),
+		"api_parking_near_own":         parkingCases(false, true),
+		"api_parking_near_share_alike": parkingCases(false, true),
+		"api_parking_next_road":        parkingCases(true, false),
+		"api_parking_road":             parkingCases(true, true),
 		"api_hydrogen_near": `with fam as (select array_agg(distinct source_feed) f from public.hydrogen_stations),
 pt as (select st_x(geom::geometry) lon, st_y(geom::geometry) lat from public.hydrogen_stations where geom is not null
        union all values (13.405::float8, 52.52::float8))

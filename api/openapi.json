@@ -14008,6 +14008,13 @@
       "ParkingListing": {
         "additionalProperties": false,
         "properties": {
+          "alsoSourceFamilies": {
+            "description": "The families of the other sources that publish this same site (its twins, by the platform's twin rule: the registry's edges between an operator's table and a broader one, and the bundles that yield to a publisher's own row near them), folded into this one item and credited in meta.attribution; empty when none. The occupancy is then this item's own while it is current, else a twin's current one (its family in occupancy is credited), and none when every source's report is stale.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "amenities": {
             "$ref": "#/components/schemas/ParkingAmenities",
             "description": "The amenities the site's own publisher states it has and states it lacks; an amenity in neither is unknown, never absent."
@@ -14130,7 +14137,8 @@
           "termsRequired",
           "sourceFamily",
           "amenities",
-          "nearbyAmenities"
+          "nearbyAmenities",
+          "alsoSourceFamilies"
         ],
         "type": "object"
       },
@@ -14167,12 +14175,23 @@
                   "array",
                   "null"
                 ]
+              },
+              "shareAlike": {
+                "description": "With share_alike=apart: the share-alike databases' sites within the radius (the list's filters applied), one block per family, the family with the nearest site first; empty when none lies there; null when not asked.",
+                "items": {
+                  "$ref": "#/components/schemas/ShareAlikeParking"
+                },
+                "type": [
+                  "array",
+                  "null"
+                ]
               }
             },
             "required": [
               "osmCarParks",
               "osmDataAsOf",
-              "roadContext"
+              "roadContext",
+              "shareAlike"
             ],
             "type": [
               "object",
@@ -14335,6 +14354,13 @@
       "ParkingSite": {
         "additionalProperties": false,
         "properties": {
+          "alsoSourceFamilies": {
+            "description": "The families of the other sources that publish this same site (its twins, by the platform's twin rule: the registry's edges between an operator's table and a broader one, and the bundles that yield to a publisher's own row near them), folded into this one item and credited in meta.attribution; empty when none. The occupancy is then this item's own while it is current, else a twin's current one (its family in occupancy is credited), and none when every source's report is stale.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "amenities": {
             "$ref": "#/components/schemas/ParkingAmenities",
             "description": "The amenities the site's own publisher states it has and states it lacks; an amenity in neither is unknown, never absent."
@@ -14454,7 +14480,8 @@
           "termsRequired",
           "sourceFamily",
           "amenities",
-          "nearbyAmenities"
+          "nearbyAmenities",
+          "alsoSourceFamilies"
         ],
         "type": "object"
       },
@@ -17407,6 +17434,32 @@
           "relation",
           "bytes",
           "rows"
+        ],
+        "type": "object"
+      },
+      "ShareAlikeParking": {
+        "additionalProperties": false,
+        "properties": {
+          "hasMore": {
+            "description": "True when the radius holds more of its sites than the limit.",
+            "type": "boolean"
+          },
+          "sites": {
+            "description": "Its sites, nearest first, then by id, at most the limit; never folded with the list's or with each other.",
+            "items": {
+              "$ref": "#/components/schemas/ParkingSite"
+            },
+            "type": "array"
+          },
+          "sourceFamily": {
+            "description": "The family; its attribution, with its share-alike offer, is in meta.attribution.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sourceFamily",
+          "sites",
+          "hasMore"
         ],
         "type": "object"
       },
@@ -33623,7 +33676,8 @@
                             ],
                             "absent": []
                           },
-                          "nearbyAmenities": []
+                          "nearbyAmenities": [],
+                          "alsoSourceFamilies": []
                         }
                       ],
                       "meta": {
@@ -38692,6 +38746,20 @@
             }
           },
           {
+            "description": "Where the sites of the share-alike databases (CC BY-SA, ODbL; their meta.attribution entries say shareAlike) go. listed (the default): in the list, by distance, as before. apart: not in the list but in meta.around.shareAlike, one block per family with its own limit, never folded, compared or counted with the list, as the platform's place page keeps them in blocks of their own under their own credit.",
+            "explode": false,
+            "in": "query",
+            "name": "share_alike",
+            "schema": {
+              "description": "Where the sites of the share-alike databases (CC BY-SA, ODbL; their meta.attribution entries say shareAlike) go. listed (the default): in the list, by distance, as before. apart: not in the list but in meta.around.shareAlike, one block per family with its own limit, never folded, compared or counted with the list, as the platform's place page keeps them in blocks of their own under their own credit.",
+              "enum": [
+                "listed",
+                "apart"
+              ],
+              "type": "string"
+            }
+          },
+          {
             "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
             "example": "en",
             "in": "query",
@@ -38739,7 +38807,8 @@
                             ],
                             "absent": []
                           },
-                          "nearbyAmenities": []
+                          "nearbyAmenities": [],
+                          "alsoSourceFamilies": []
                         }
                       ],
                       "meta": {
@@ -38797,7 +38866,8 @@
                         "around": {
                           "osmCarParks": null,
                           "osmDataAsOf": null,
-                          "roadContext": []
+                          "roadContext": [],
+                          "shareAlike": null
                         }
                       },
                       "links": {

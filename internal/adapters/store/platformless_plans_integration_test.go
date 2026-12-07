@@ -377,6 +377,11 @@ union all select '{}'::text[], '2026-03-29 12:00Z'::timestamptz, 'A101', '2026-0
 	"api_speed_official_along": casesOf(`select s.a, s.b, s.c, s.d, 500::float8, x.day, x.f, 200
   from (values ('{9.0}'::float8[], '{47.5}'::float8[], '{9.1}'::float8[], '{47.5}'::float8[]), ('{-19.0}'::float8[], '{75.0}'::float8[], '{-19.0}'::float8[], '{75.0}'::float8[])) s(a, b, c, d),
        (values ('2026-03-30'::date, array['speed_alpha', 'osm_speed_cameras']), (current_date, '{}'::text[])) x(day, f)`),
+	// the official read's cases, with a Gemeinde of unlocated rows, one of
+	// none, and a key no Gemeinde has
+	"api_speed_official_place": casesOf(`select s.*, a.a from (` + speedCases + `) s,
+  (select coalesce((select ags from public.speed_enforcement where geom is null and ags is not null limit 1), '05315000') a
+   union all values ('09162000'), ('00000000')) a`),
 	"api_speed_osm_along": casesOf(`select s.a, s.b, s.c, s.d, 500::float8, x.day, x.f, 200, x.cells
   from (values ('{9.0}'::float8[], '{47.5}'::float8[], '{9.1}'::float8[], '{47.5}'::float8[]), ('{-19.0}'::float8[], '{75.0}'::float8[], '{-19.0}'::float8[], '{75.0}'::float8[])) s(a, b, c, d),
        (values ('2026-03-30'::date, array['speed_alpha', 'osm_speed_cameras'], '{08999002}'::text[]), (current_date, '{}'::text[], '{}'::text[])) x(day, f, cells)`),

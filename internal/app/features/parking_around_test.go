@@ -128,3 +128,58 @@ func TestAPublishersWarningGoesWithItsFigures(t *testing.T) {
 		}
 	}
 }
+
+// Asked apart, the share-alike databases' sites are read on their own and
+// answered in blocks beside the list, never folded with it; the list reads
+// the other tables alone, twice its limit, and its twins fold.
+func TestParkingShareAlikeApart(t *testing.T) {
+	req.Covers(t, "FR-PARK-002", "LIC-010")
+	at := geo.Point{Lat: 51.2, Lon: 6.8}
+	id := str("K1")
+	f := &fake{
+		parks: []parking.Site{
+			{ID: "p:1", Family: "park_nrw_parken", StoredKind: "car_park", ExternalID: id, Location: at},
+			{ID: "p:2", Family: "park_koeln_static", StoredKind: "car_park", ExternalID: id, Location: at},
+			{ID: "p:3", Family: "p1", Location: at},
+		},
+		shared: []parking.Site{{ID: "bysa:1", Family: "park_nrw_pr", Location: at, ShareAlike: true, Occupancy: free(4, "park_nrw_pr")}},
+	}
+	f.reg = append(slices.Clone(aroundRegister),
+		access.Terms{Family: "park_nrw_parken", Domain: "parking", UseClasses: all, Version: "v1"},
+		access.Terms{Family: "park_koeln_static", Domain: "parking", UseClasses: all, Version: "v1"},
+		access.Terms{Family: "park_nrw_pr", Domain: "parking", UseClasses: all, Version: "v1"},
+	)
+	q := parking.Query{At: at, RadiusM: 1000, Limit: 1, Kind: "garage", ShareAlikeApart: true}
+	a, err := service(f, nil).Parking(context.Background(), key("commercial", allScopes, "p1", "park_nrw_parken", "park_koeln_static", "park_nrw_pr"), q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(f.gotTables, []parking.Tables{parking.TablesOwn, parking.TablesShareAlike}) {
+		t.Errorf("tables read %v", f.gotTables)
+	}
+	if len(a.Items) != 1 || a.Items[0].ID != "p:2" || !slices.Equal(a.Items[0].Also, []string{"park_nrw_parken"}) || !a.HasMore {
+		t.Errorf("the folded list %+v, more %v", a.Items, a.HasMore)
+	}
+	if a.Around == nil || len(a.Around.ShareAlike) != 1 || a.Around.ShareAlike[0].Family != "park_nrw_pr" || a.Around.ShareAlike[0].Sites[0].ID != "bysa:1" {
+		t.Errorf("the share-alike blocks %+v", a.Around)
+	}
+	if fams := names(a.Families); !slices.Contains(fams, "park_nrw_pr") || !slices.Contains(fams, "park_nrw_parken") {
+		t.Errorf("credited %v", fams)
+	}
+
+	// Only share-alike sites in the circle: the answer is theirs.
+	f.parks, f.gotTables = nil, nil
+	if a, err = service(f, nil).Parking(context.Background(), key("commercial", allScopes, "p1", "park_nrw_pr"), q); err != nil || len(a.Items) != 0 || len(a.Around.ShareAlike) != 1 {
+		t.Errorf("share-alike alone: %+v, %v", a, err)
+	}
+	// A failed share-alike read fails the answer.
+	f.sharedErr = errStore
+	if _, err = service(f, nil).Parking(context.Background(), key("commercial", allScopes, "p1", "park_nrw_pr"), q); !errors.Is(err, errStore) {
+		t.Errorf("a failed share-alike read: %v", err)
+	}
+	// A road search never splits: one read of the road's sites.
+	f.sharedErr, f.gotTables = nil, nil
+	if _, err = service(f, nil).Parking(context.Background(), key("commercial", allScopes, "p1"), parking.Query{Road: "A1", Limit: 1, ShareAlikeApart: true}); err != nil || slices.ContainsFunc(f.gotTables, func(t parking.Tables) bool { return t != parking.TablesAll }) {
+		t.Errorf("a road search read %v (%v)", f.gotTables, err)
+	}
+}

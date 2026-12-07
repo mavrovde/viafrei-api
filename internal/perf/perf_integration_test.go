@@ -298,6 +298,13 @@ func open(t *testing.T) *rig {
 	}
 	near("charging_site", "/v1/charging-options")
 	near("parking_facility", "/v1/parking-options")
+	// Every other parking question reads the share-alike databases apart,
+	// the place page's two reads in one answer.
+	for i := range r.targets["/v1/parking-options"] {
+		if i%2 == 1 {
+			r.targets["/v1/parking-options"][i] += "&share_alike=apart"
+		}
+	}
 	near("fuel_station", "/v1/fuel-options")
 	near("hydrogen_station", "/v1/hydrogen-options")
 	near("stop_place", "/v1/nearby")

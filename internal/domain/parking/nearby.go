@@ -369,6 +369,39 @@ type Around struct {
 	OSMAsked    bool
 	Context     []ContextRow
 	ContextRead bool
+	// ShareAlike are the share-alike databases' sites, read apart from the
+	// list (Query.ShareAlikeApart): nil when not asked.
+	ShareAlike []ShareAlikeBlock
+}
+
+// ShareAlikeBlock is one share-alike family's sites near the position,
+// nearest first, at most the limit, and whether the circle holds more.
+type ShareAlikeBlock struct {
+	Family  string
+	Sites   []Site
+	HasMore bool
+}
+
+// ShareAlikeBlocks groups the share-alike sites read (nearest first) by
+// family, in the order each family's nearest site comes, each block cut to
+// limit; empty, never nil, when none is read.
+func ShareAlikeBlocks(sites []Site, limit int) []ShareAlikeBlock {
+	out := []ShareAlikeBlock{}
+	at := map[string]int{}
+	for _, s := range sites {
+		i, ok := at[s.Family]
+		if !ok {
+			i = len(out)
+			at[s.Family] = i
+			out = append(out, ShareAlikeBlock{Family: s.Family, Sites: []Site{}})
+		}
+		if len(out[i].Sites) == limit {
+			out[i].HasMore = true
+			continue
+		}
+		out[i].Sites = append(out[i].Sites, s)
+	}
+	return out
 }
 
 // AroundQuery is what the store reads beside a parking list: the amenities

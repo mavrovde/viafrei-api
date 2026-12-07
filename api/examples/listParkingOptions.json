@@ -42,7 +42,8 @@
           ],
           "absent": []
         },
-        "nearbyAmenities": []
+        "nearbyAmenities": [],
+        "alsoSourceFamilies": []
       }
     ],
     "meta": {
@@ -100,7 +101,8 @@
       "around": {
         "osmCarParks": null,
         "osmDataAsOf": null,
-        "roadContext": []
+        "roadContext": [],
+        "shareAlike": null
       }
     },
     "links": {

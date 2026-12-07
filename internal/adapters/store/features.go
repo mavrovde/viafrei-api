@@ -235,25 +235,42 @@ const parkingHere = `with here as (select st_setsrid(st_makepoint($2, $1), 4326)
 // as the facilities' location indexes hold it.
 const parkingLocation = `st_pointonsurface(f.geom::geometry)::geometry(Point,4326)`
 
-// parkingFacilities are the facilities of the four parking tables in one
-// shape (tbl and raw_id name the row; facility_id is the platform's id, the
-// table's prefix and the row's id): the platform's own (not deleted), the
-// CC BY-SA and ODbL lists without amenities, and the SID's without an
-// operator or a road.
-const parkingFacilities = `(
+// parkingFacilitiesOf are the facilities of the parking tables of set in
+// one shape (tbl and raw_id name the row; facility_id is the platform's id,
+// the table's prefix and the row's id): the platform's own (not deleted),
+// the CC BY-SA and ODbL lists without amenities, and the SID's without an
+// operator or a road. The set is every table, the tables of no share-alike
+// licence, or the two share-alike ones.
+func parkingFacilitiesOf(set parking.Tables) string {
+	own := `
   select 'p' tbl, x.id raw_id, 'p:' || x.id facility_id, x.name, x.kind, x.operator, x.road, x.geom, x.source_feed, x.closed_at,
-         x.confidentiality, x.facilities, x.facilities_absent
-  from parking_facilities x where x.deleted_at is null
-  union all
-  select 'bysa', x.id, 'bysa:' || x.id, x.name, x.kind, x.operator, x.road, x.geom, x.source_feed, x.closed_at, x.confidentiality, '{}'::text[], '{}'::text[]
+         x.confidentiality, x.facilities, x.facilities_absent, x.external_id
+  from parking_facilities x where x.deleted_at is null`
+	shared := `
+  select 'bysa' tbl, x.id raw_id, 'bysa:' || x.id facility_id, x.name, x.kind, x.operator, x.road, x.geom, x.source_feed, x.closed_at,
+         x.confidentiality, '{}'::text[] facilities, '{}'::text[] facilities_absent, x.external_id
   from parking_facilities_bysa x
   union all
-  select 'odbl', x.id, 'odbl:' || x.id, x.name, x.kind, x.operator, x.road, x.geom, x.source_feed, x.closed_at, x.confidentiality, '{}'::text[], '{}'::text[]
-  from parking_facilities_odbl x
-  union all
+  select 'odbl', x.id, 'odbl:' || x.id, x.name, x.kind, x.operator, x.road, x.geom, x.source_feed, x.closed_at, x.confidentiality, '{}'::text[], '{}'::text[], x.external_id
+  from parking_facilities_odbl x`
+	sid := `
   select 'sid', x.id, 'sid:' || x.id, x.name, x.kind, null::text, null::text, x.geom, x.source_feed, x.closed_at, x.confidentiality,
-         x.facilities, x.facilities_absent
-  from parking_facilities_sid x)`
+         x.facilities, x.facilities_absent, x.external_id
+  from parking_facilities_sid x`
+	switch set {
+	case parking.TablesOwn:
+		return `(` + own + `
+  union all` + sid + `)`
+	case parking.TablesShareAlike:
+		return `(` + shared + `)`
+	}
+	return `(` + own + `
+  union all` + shared + `
+  union all` + sid + `)`
+}
+
+// parkingFacilities are the facilities of every parking table.
+var parkingFacilities = parkingFacilitiesOf(parking.TablesAll)
 
 // parkingOccupancy are the occupancy reports of facility f that cond (over
 // the reports t) keeps, from its own table's reports (the CC BY-SA list has
@@ -365,11 +382,20 @@ func parkingReading(t, at string) string {
 // nearest, the road's list in the motorway page's order and cut, and no
 // next statement of its own.
 func parkingStatements(road, nearest bool) (next, list stmt) {
+	return parkingStatementsOf(road, nearest, parking.TablesAll)
+}
+
+// parkingTableNames name a list read over a set other than every table.
+var parkingTableNames = map[parking.Tables]string{parking.TablesAll: "", parking.TablesOwn: "_own", parking.TablesShareAlike: "_share_alike"}
+
+// parkingStatementsOf are parkingStatements over the tables of set.
+func parkingStatementsOf(road, nearest bool, set parking.Tables) (next, list stmt) {
 	q := parking.Query{}
 	name := "near"
 	if road {
 		q.Road, name = "road", "road"
 	}
+	name += parkingTableNames[set]
 	where, order := parkingWhere(q)
 	if nearest {
 		// The motorway page's cut (MOTORWAY_PARKING_SQL): the road-filed
@@ -394,8 +420,9 @@ select f.facility_id, f.source_feed, f.name, f.operator,
        st_y(` + parkingLocation + `), st_x(` + parkingLocation + `),
        ` + parkingDistance(q) + `,
        o.free_spaces, o.total_spaces, o.occupancy_status, o.observed_at, o.source_ref,
-       f.facilities, f.facilities_absent
-from ` + parkingFacilities + ` f
+       f.facilities, f.facilities_absent, f.kind, f.external_id, f.tbl in ('bysa', 'odbl'),
+       o.observed_at < $7 - make_interval(secs => coalesce((select max(s.stale_after_s) from (` + parkingStale + `) s), ` + strconv.Itoa(parking.UnknownStaleS) + `))
+from ` + parkingFacilitiesOf(set) + ` f
 cross join here
 left join lateral (
   select o.spaces_free free_spaces, o.spaces_total total_spaces, ` + parkingStatus + ` occupancy_status, o.observed_at, o.source_feed source_ref
@@ -429,6 +456,12 @@ var (
 	parkingNextRoad, parkingRoad = parkingStatements(true, false)
 	_, parkingCorridor           = parkingStatements(true, true)
 	parkingRoadScope             = parkingScopeStatement()
+	// A position read split by licence (parking.Query.Tables): the tables
+	// of no share-alike licence, and the share-alike ones; their next
+	// report is the whole circle's (parkingNextNear).
+	_, parkingNearOwn        = parkingStatementsOf(false, false, parking.TablesOwn)
+	_, parkingNearShareAlike = parkingStatementsOf(false, false, parking.TablesShareAlike)
+	parkingNearOf            = map[parking.Tables]*stmt{parking.TablesAll: &parkingNear, parking.TablesOwn: &parkingNearOwn, parking.TablesShareAlike: &parkingNearShareAlike}
 )
 
 // parkingScopeStatement counts what the road's list (parkingRoad) keeps
@@ -529,7 +562,7 @@ func (s *Store) ParkingNear(ctx context.Context, q parking.Query, listed, occupa
 		// leaves out may qualify once a later report takes effect. A failure
 		// aborts the transaction, so the next statement fails too and both
 		// surface together.
-		next, list := parkingNextNear, parkingNear
+		next, list := parkingNextNear, *parkingNearOf[q.Tables]
 		if q.Road != "" {
 			next, list = parkingNextRoad, parkingRoad
 			if q.Nearest {
@@ -550,13 +583,14 @@ func (s *Store) ParkingNear(ctx context.Context, q parking.Query, listed, occupa
 				observed    *time.Time
 				family      *string
 				has, lacks  []string
+				stale       *bool
 			)
 			err := r.Scan(&v.ID, &v.Family, &v.Name, &v.Operator, &kind, &v.Location.Lat, &v.Location.Lon, &v.DistanceM,
-				&free, &total, &state, &observed, &family, &has, &lacks)
+				&free, &total, &state, &observed, &family, &has, &lacks, &v.StoredKind, &v.ExternalID, &v.ShareAlike, &stale)
 			v.Kind = parking.MapKind(kind)
 			v.Amenities = parking.StatedOf(has, lacks)
 			if state != nil {
-				v.Occupancy = &parking.Occupancy{Free: free, Total: total, State: parking.MapState(*state), ObservedAt: observed.UTC(), Family: *family}
+				v.Occupancy = &parking.Occupancy{Free: free, Total: total, State: parking.MapState(*state), ObservedAt: observed.UTC(), Family: *family, Stale: *stale}
 			}
 			return v, err
 		})

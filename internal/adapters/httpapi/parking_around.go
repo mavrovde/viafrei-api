@@ -4,6 +4,7 @@ import (
 	"math"
 	"time"
 
+	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
 )
 
@@ -54,6 +55,14 @@ type ParkingAround struct {
 	OSMCarParks []OSMCarPark         `json:"osmCarParks" nullable:"true" doc:"OpenStreetMap's car parks (ODbL; no capacity, no occupancy) within the radius that are none of the listed sites, nearest first, same-named ones as one, at most the limit; null when not read: a lorry or rest-area question, or a key that may not read OpenStreetMap. Credited in meta.attribution, with its share-alike offer, only when one is listed."`
 	OSMDataAsOf *string              `json:"osmDataAsOf" nullable:"true" format:"date" doc:"The newest OpenStreetMap extract day of the car parks listed; null when none is listed."`
 	RoadContext []ParkingContextItem `json:"roadContext" nullable:"true" doc:"The city's coach places within 2 km and on-street bay rules within 300 m, three of each at most, the coach places for parking first; empty where no city publishes them; null when not read: a question with a kind, free_min or facilities."`
+	ShareAlike  []ShareAlikeParking  `json:"shareAlike" nullable:"true" doc:"With share_alike=apart: the share-alike databases' sites within the radius (the list's filters applied), one block per family, the family with the nearest site first; empty when none lies there; null when not asked."`
+}
+
+// ShareAlikeParking is one share-alike family's sites near the position.
+type ShareAlikeParking struct {
+	SourceFamily string        `json:"sourceFamily" doc:"The family; its attribution, with its share-alike offer, is in meta.attribution."`
+	Sites        []ParkingSite `json:"sites" doc:"Its sites, nearest first, then by id, at most the limit; never folded with the list's or with each other."`
+	HasMore      bool          `json:"hasMore" doc:"True when the radius holds more of its sites than the limit."`
 }
 
 func nearbyAmenities(n []parking.Nearby) []NearbyAmenity {
@@ -83,6 +92,13 @@ func parkingAround(a *parking.Around) *ParkingAround {
 	if a.OSMAsked {
 		out.OSMCarParks = osmCarParks(a.OSMCarParks)
 		out.OSMDataAsOf = parking.OSMDataAsOf(a.OSMCarParks)
+	}
+	if a.ShareAlike != nil {
+		out.ShareAlike = make([]ShareAlikeParking, len(a.ShareAlike))
+		for i, b := range a.ShareAlike {
+			sites, _ := rangedParkingSites(features.Answer[parking.Site]{Items: b.Sites})
+			out.ShareAlike[i] = ShareAlikeParking{SourceFamily: b.Family, Sites: sites, HasMore: b.HasMore}
+		}
 	}
 	if a.ContextRead {
 		out.RoadContext = make([]ParkingContextItem, len(a.Context))

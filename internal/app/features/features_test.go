@@ -83,6 +83,9 @@ type fake struct {
 	inRadiusErr                          error
 	gotInRadius                          *energy.Query
 	parks                                []parking.Site
+	shared                               []parking.Site
+	sharedErr                            error
+	gotTables                            []parking.Tables
 	place                                places.Place
 	gotFamilies, gotListed, gotOccupancy []string
 	gotStops                             []string
@@ -191,7 +194,11 @@ func (f *fake) ChargingSiteContext(_ context.Context, _ geo.Point, towns, exits 
 	return f.siteTowns, f.siteExit, f.siteCtxErr
 }
 
-func (f *fake) ParkingNear(_ context.Context, _ parking.Query, listed, occ []string, at time.Time) ([]parking.Site, bool, *time.Time, error) {
+func (f *fake) ParkingNear(_ context.Context, q parking.Query, listed, occ []string, at time.Time) ([]parking.Site, bool, *time.Time, error) {
+	f.gotTables = append(f.gotTables, q.Tables)
+	if q.Tables == parking.TablesShareAlike {
+		return slices.Clone(f.shared), false, nil, f.sharedErr
+	}
 	f.gotListed, f.gotOccupancy, f.gotNow = listed, occ, at
 	return slices.Clone(f.parks), false, f.next, f.pkErr
 }

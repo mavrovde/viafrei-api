@@ -67,6 +67,10 @@ type Occupancy struct {
 	ObservedAt  time.Time
 	// Family is the source family of the report.
 	Family string
+	// Stale is set when the report is older than three of its family's
+	// cadences (ten minutes when the family states none): a past report,
+	// not the site's state now.
+	Stale bool
 }
 
 // Site is a parking site near the asked position.
@@ -89,6 +93,16 @@ type Site struct {
 	Occupancy     *Occupancy
 	// Amenities are the amenities the site's own publisher states.
 	Amenities Stated
+	// StoredKind and ExternalID are the source's own kind and id, which the
+	// twin rule reads.
+	StoredKind string
+	ExternalID *string
+	// ShareAlike is set for a site of a share-alike database (CC BY-SA,
+	// ODbL), which is never folded, compared or counted with the others.
+	ShareAlike bool
+	// Also are the families of the twins this site stands for (FoldTwins),
+	// credited beside it.
+	Also []string
 }
 
 // Stated are the amenities a site's own publisher states it has and states
@@ -165,7 +179,35 @@ type Query struct {
 	// Around asks for the amenities near each listed site and the road
 	// context near the place (ContextAsked says which questions read it).
 	Around bool
+	// Tables, for a read around a position, are the tables read: every
+	// one (the zero value), those of no share-alike licence, or the
+	// share-alike ones. A road read reads the platform's own table alone.
+	Tables Tables
+	// ShareAlikeApart asks for the share-alike databases' sites apart from
+	// the list, each family a block of its own (Around.ShareAlike), never
+	// folded, compared or counted with the list.
+	ShareAlikeApart bool
 }
+
+// Tables is a set of the parking tables, by licence.
+type Tables int
+
+// The sets: every table, those of no share-alike licence (the platform's
+// own and the SID's), the share-alike ones (CC BY-SA, ODbL).
+const (
+	TablesAll Tables = iota
+	TablesOwn
+	TablesShareAlike
+)
+
+// TwinFetch is how many times the limit a list reads before its twins are
+// folded (FoldSites) and it is cut to the limit.
+const TwinFetch = 2
+
+// UnknownStaleS is how old, in seconds, a report of a family that states
+// no cadence may be before it is stale: three of the slowest cadence seen
+// (600 s), as the platform's rule.
+const UnknownStaleS = 1800
 
 // CorridorM is how far from one of a motorway's location-code points a
 // facility is still on the motorway, in metres: the platform's corridor.

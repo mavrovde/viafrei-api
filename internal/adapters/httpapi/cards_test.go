@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"regexp"
 	"slices"
@@ -48,17 +49,48 @@ func TestThePlaceCardsAreEachTheirOwnOperationsAnswer(t *testing.T) {
 		if w.Code != http.StatusOK {
 			t.Fatalf("%s: %d %s", lang, w.Code, w.Body)
 		}
+		type credits struct {
+			Attribution []struct {
+				Family    string `json:"family"`
+				Publisher string `json:"publisher"`
+				Text      string `json:"text"`
+			} `json:"attribution"`
+		}
 		var body struct {
 			Data map[string]struct {
 				Status int             `json:"status"`
 				Answer json.RawMessage `json:"answer"`
 			} `json:"data"`
+			Meta credits `json:"meta"`
 		}
 		if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
 			t.Fatal(err)
 		}
 		if len(body.Data) != len(cardTargets) {
 			t.Fatalf("%s: cards %d, want %d", lang, len(body.Data), len(cardTargets))
+		}
+		// meta.attribution credits every family a card credits, once.
+		want := map[string]string{}
+		for _, c := range body.Data {
+			var own struct {
+				Meta credits `json:"meta"`
+			}
+			if err := json.Unmarshal(c.Answer, &own); err != nil {
+				t.Fatal(err)
+			}
+			for _, a := range own.Meta.Attribution {
+				want[a.Family] = a.Publisher + "|" + a.Text
+			}
+		}
+		got := map[string]string{}
+		for _, a := range body.Meta.Attribution {
+			if _, twice := got[a.Family]; twice {
+				t.Errorf("%s: meta.attribution credits %s twice", lang, a.Family)
+			}
+			got[a.Family] = a.Publisher + "|" + a.Text
+		}
+		if len(want) == 0 || !maps.Equal(got, want) {
+			t.Errorf("%s: meta.attribution %v, want the cards' %v", lang, got, want)
 		}
 		for name, target := range cardTargets {
 			own := do(t, h, http.MethodGet, target+sep(target)+"lang="+lang, bearer)
@@ -87,9 +119,13 @@ func TestAPointsCardsLeaveOutTheNeighboursAndAFailedCardIsItsOwn(t *testing.T) {
 	if w.Code != http.StatusOK || w.Header().Get("Cache-Control") != "no-store" || w.Header().Get("ETag") != "" {
 		t.Fatalf("%d %v %s", w.Code, w.Header(), w.Body)
 	}
-	data, _ := decode(t, w)["data"].(map[string]any)
+	answer := decode(t, w)
+	data, _ := answer["data"].(map[string]any)
 	if _, ok := data["neighbours"]; ok || len(data) != len(cardTargets)-1 {
 		t.Fatalf("cards %v", data)
+	}
+	if credits, ok := answer["meta"].(map[string]any)["attribution"].([]any); !ok || len(credits) != 0 {
+		t.Errorf("no card answered, yet meta.attribution is %v", answer["meta"])
 	}
 	for name, c := range data {
 		if st := c.(map[string]any)["status"]; st == 200.0 {

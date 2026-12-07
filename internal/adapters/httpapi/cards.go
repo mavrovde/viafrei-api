@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/json"
 	"net/http"
 	"net/url"
 	"slices"
@@ -114,10 +115,17 @@ type PlaceCardsData struct {
 	Neighbours *PlaceCard `json:"neighbours,omitempty" doc:"With place: listNeighbouringPlaces of the place."`
 }
 
+// PlaceCardsMeta is the meta member of listPlaceCards: the request's, and
+// every source family the answered cards credit, once.
+type PlaceCardsMeta struct {
+	ResponseMeta
+	Attribution []Attribution `json:"attribution" doc:"Every source family an answered card credits in its own meta.attribution, once, in the order of the cards: the credits a client shows when it shows the cards together. Each card's own meta keeps its attribution, notes and freshness."`
+}
+
 // PlaceCardsEnvelope is the enveloped answer of listPlaceCards.
 type PlaceCardsEnvelope struct {
 	Data  PlaceCardsData `json:"data"`
-	Meta  ResponseMeta   `json:"meta"`
+	Meta  PlaceCardsMeta `json:"meta"`
 	Links Links          `json:"links"`
 }
 
@@ -159,7 +167,7 @@ func (w *cardWriter) Write(b []byte) (int, error) {
 
 func registerPlaceCards(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "The cards of a place page, in one read"
-	op.Description = "Every card of the site's place page in one request: each card is the answer its own operation gives the query the page asks it with (named on each card), status and body the same JSON, compacted, with its own attribution and freshness. A card that fails carries its problem and the others are answered: the request answers 200 whenever its input is valid. With place, the neighbouring towns card too. The cards' storage reads take their admission permits one by one, at most admission.cards_inflight at once, and read the sources' attribution once for all of them. Cache-Control max-age is the shortest of the answered cards' remaining ones, and at most cache.cards_failed_max_age while a card failed for a passing cause (5xx, 429, 408); a card refused for good (another 4xx) does not shorten it. The ETag stands for every card's own and each failed card's status. An answered card with no validator (an unversioned answer), or every card failing, makes the answer no-store. Needs the scope site."
+	op.Description = "Every card of the site's place page in one request: each card is the answer its own operation gives the query the page asks it with (named on each card), status and body the same JSON, compacted, with its own attribution and freshness. A card that fails carries its problem and the others are answered: the request answers 200 whenever its input is valid. With place, the neighbouring towns card too. The cards' storage reads take their admission permits one by one, at most admission.cards_inflight at once, and read the sources' attribution once for all of them. Cache-Control max-age is the shortest of the answered cards' remaining ones, and at most cache.cards_failed_max_age while a card failed for a passing cause (5xx, 429, 408); a card refused for good (another 4xx) does not shorten it. The ETag stands for every card's own and each failed card's status. An answered card with no validator (an unversioned answer), or every card failing, makes the answer no-store. meta.attribution lists every family the answered cards credit, once. Needs the scope site."
 	featureResponses(api, &op, featureOffDoc)
 	op.Middlewares = append(op.Middlewares, cardsHeaders)
 	huma.Register(api, op, func(ctx context.Context, in *PlaceCardsInput) (*PlaceCardsOutput, error) {
@@ -207,9 +215,37 @@ func registerPlaceCards(api huma.API, s *server, op huma.Operation) {
 			out.Status = http.StatusNotModified
 			return out, nil
 		}
-		out.Body = &PlaceCardsEnvelope{Data: data, Meta: s.envelopeMeta(ctx), Links: s.selfLink(ctx)}
+		meta := PlaceCardsMeta{ResponseMeta: s.envelopeMeta(ctx), Attribution: cardsAttribution(answers)}
+		out.Body = &PlaceCardsEnvelope{Data: data, Meta: meta, Links: s.selfLink(ctx)}
 		return out, nil
 	})
+}
+
+// cardsAttribution is every family the answered cards credit, once, in
+// the order of the cards and of each card's meta.attribution.
+func cardsAttribution(answers []*cardAnswer) []Attribution {
+	out := []Attribution{}
+	seen := map[string]bool{}
+	for _, a := range answers {
+		if a == nil || a.status != http.StatusOK {
+			continue
+		}
+		var body struct {
+			Meta struct {
+				Attribution []Attribution `json:"attribution"`
+			} `json:"meta"`
+		}
+		// A card's 200 is its operation's envelope; a body that is not one
+		// credits nothing.
+		_ = json.Unmarshal(a.body, &body)
+		for _, at := range body.Meta.Attribution {
+			if !seen[at.Family] {
+				seen[at.Family] = true
+				out = append(out, at)
+			}
+		}
+	}
+	return out
 }
 
 // rawJSON is a card's body as JSON, unchanged; a body that is empty (a

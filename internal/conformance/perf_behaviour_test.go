@@ -11,6 +11,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/httpapi"
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
+	"github.com/mavrovde/viafrei-api/internal/app/auth"
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
@@ -235,6 +236,11 @@ func perfBehaviours() map[string]behaviour {
 		// An answer read two minutes ago is served stale within five
 		// minutes, not within one, and never for a family listed.
 		"cache.no_stale_families": {"fam-energy", cacheStale("energy")},
+		// A card failed for a passing cause caps the bundle's max-age.
+		"cache.cards_failed_max_age": {"1s", cardsWithAFailedCard},
+		"admission.cards_inflight": {"1", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(c.CardsBound())
+		}},
 	}
 	for _, d := range []string{"places", "roads", "energy", "parking", "transit", "accessibility", "weather", "rules", "default"} {
 		domain := d
@@ -261,4 +267,43 @@ func (f *cachedFeatures) Facilities(context.Context, access.Record, transit.Faci
 
 func (f *cachedFeatures) HydrogenStations(context.Context, access.Record, energy.HydrogenQuery) (features.HydrogenStations, error) {
 	return features.HydrogenStations{}, nil
+}
+
+// cardScopes authenticates every key with the scope site and the parking
+// and energy scopes, so listPlaceCards answers.
+type cardScopes struct{}
+
+func (cardScopes) Authenticate(context.Context, string, string) (auth.Principal, error) {
+	return auth.Principal{Key: access.Record{Plan: access.Plan{Scopes: []access.Scope{"site", "energy", "parking"}}}}, nil
+}
+
+// failingParking answers the charging card and fails the parking reads.
+type failingParking struct{ cachedFeatures }
+
+func (*failingParking) Parking(context.Context, access.Record, parking.Query) (features.Answer[parking.Site], error) {
+	return features.Answer[parking.Site]{}, store.ErrUnavailable
+}
+
+func (*failingParking) ParkingBays(context.Context, access.Record, parking.BayQuery) (features.BaysAnswer, error) {
+	return features.BaysAnswer{}, store.ErrUnavailable
+}
+
+// cardsWithAFailedCard asks listPlaceCards while the charging card answers
+// and storage fails the parking cards' reads, and reports the answer's
+// Cache-Control.
+func cardsWithAFailedCard(t *testing.T, c *config.Config) string {
+	t.Helper()
+	f := &failingParking{cachedFeatures{domain: "energy", sites: 1}}
+	h, err := httpapi.NewHandler(httpapi.Deps{Config: c, ContractVersion: "0.1", Auth: cardScopes{}, Features: f, Versions: &countedVersions{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	r := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/v1/place-cards?at=1,2", nil)
+	r.Header.Set("Authorization", "Bearer k")
+	h.ServeHTTP(w, r)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", w.Code, w.Body)
+	}
+	return w.Header().Get("Cache-Control")
 }

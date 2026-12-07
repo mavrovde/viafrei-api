@@ -47,6 +47,11 @@ func warmStatements(names []string) ([]stmt, error) {
 	return out, nil
 }
 
+// WarmSettings are the start warm-up's settings: the connections it opens
+// (db.warm_connections, 0 for every one of db.pool_max) and the statements
+// each new connection prepares (db.warm_statements).
+func (s *Store) WarmSettings() Warmth { return Warmth{Conns: s.warmConns, Stmts: s.warmStmts} }
+
 // WarmPool opens db.warm_connections connections (every one of db.pool_max
 // when 0) before the instance is ready, side by side; each prepares
 // db.warm_statements as it opens (PoolConfig's AfterConnect). It only

@@ -15047,13 +15047,45 @@
             "$ref": "#/components/schemas/Links"
           },
           "meta": {
-            "$ref": "#/components/schemas/ResponseMeta"
+            "$ref": "#/components/schemas/PlaceCardsMeta"
           }
         },
         "required": [
           "data",
           "meta",
           "links"
+        ],
+        "type": "object"
+      },
+      "PlaceCardsMeta": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "description": "Every source family an answered card credits in its own meta.attribution, once, in the order of the cards: the credits a client shows when it shows the cards together. Each card's own meta keeps its attribution, notes and freshness.",
+            "items": {
+              "$ref": "#/components/schemas/Attribution"
+            },
+            "type": "array"
+          },
+          "generatedAt": {
+            "description": "When the service produced this body.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "language": {
+            "description": "The language of the texts in data (BCP 47).",
+            "type": "string"
+          },
+          "requestId": {
+            "description": "The request id, equal to the X-Request-Id header.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attribution",
+          "requestId",
+          "generatedAt",
+          "language"
         ],
         "type": "object"
       },
@@ -41023,7 +41055,7 @@
     },
     "/v1/place-cards": {
       "get": {
-        "description": "Every card of the site's place page in one request: each card is the answer its own operation gives the query the page asks it with (named on each card), status and body the same JSON, compacted, with its own attribution and freshness. A card that fails carries its problem and the others are answered: the request answers 200 whenever its input is valid. With place, the neighbouring towns card too. The cards' storage reads take their admission permits one by one, at most admission.cards_inflight at once, and read the sources' attribution once for all of them. Cache-Control max-age is the shortest of the answered cards' remaining ones, and at most cache.cards_failed_max_age while a card failed for a passing cause (5xx, 429, 408); a card refused for good (another 4xx) does not shorten it. The ETag stands for every card's own and each failed card's status. An answered card with no validator (an unversioned answer), or every card failing, makes the answer no-store. Needs the scope site.",
+        "description": "Every card of the site's place page in one request: each card is the answer its own operation gives the query the page asks it with (named on each card), status and body the same JSON, compacted, with its own attribution and freshness. A card that fails carries its problem and the others are answered: the request answers 200 whenever its input is valid. With place, the neighbouring towns card too. The cards' storage reads take their admission permits one by one, at most admission.cards_inflight at once, and read the sources' attribution once for all of them. Cache-Control max-age is the shortest of the answered cards' remaining ones, and at most cache.cards_failed_max_age while a card failed for a passing cause (5xx, 429, 408); a card refused for good (another 4xx) does not shorten it. The ETag stands for every card's own and each failed card's status. An answered card with no validator (an unversioned answer), or every card failing, makes the answer no-store. meta.attribution lists every family the answered cards credit, once. Needs the scope site.",
         "operationId": "listPlaceCards",
         "parameters": [
           {
@@ -41089,6 +41121,1099 @@
           "200": {
             "content": {
               "application/json": {
+                "examples": {
+                  "example": {
+                    "summary": "The cards of the Berlin place page, in one read",
+                    "value": {
+                      "data": {
+                        "roads": {
+                          "status": 200,
+                          "answer": {
+                            "data": {
+                              "area": {
+                                "at": {
+                                  "lat": 52.52,
+                                  "lon": 13.405
+                                },
+                                "radiusM": 5000
+                              },
+                              "counts": [],
+                              "sourceStamps": [
+                                {
+                                  "family": "dwd_alpha",
+                                  "lastCheckedAt": "2026-03-29T23:57:30Z",
+                                  "unchangedSince": "2026-03-29T23:57:30Z",
+                                  "possiblyStale": false
+                                },
+                                {
+                                  "family": "dwd_eta",
+                                  "lastCheckedAt": "2026-03-29T23:57:30Z",
+                                  "unchangedSince": "2026-03-29T23:57:30Z",
+                                  "possiblyStale": false
+                                },
+                                {
+                                  "family": "roads_alpha",
+                                  "lastCheckedAt": "2026-03-29T23:57:30Z",
+                                  "unchangedSince": "2026-03-29T23:57:30Z",
+                                  "possiblyStale": false
+                                }
+                              ],
+                              "lamp": "amber",
+                              "lampReason": "limited_sight",
+                              "lampReasons": [
+                                {
+                                  "reason": "limited_sight",
+                                  "lamp": "amber",
+                                  "count": 3
+                                }
+                              ],
+                              "sight": [
+                                {
+                                  "group": "roads",
+                                  "state": "missing",
+                                  "family": "bast_lcl",
+                                  "land": null
+                                },
+                                {
+                                  "group": "roads",
+                                  "state": "fresh",
+                                  "family": "osm_speed_cameras",
+                                  "land": null
+                                },
+                                {
+                                  "group": "roads",
+                                  "state": "fresh",
+                                  "family": "roads_alpha",
+                                  "land": null
+                                },
+                                {
+                                  "group": "roads",
+                                  "state": "fresh",
+                                  "family": "speed_alpha",
+                                  "land": null
+                                },
+                                {
+                                  "group": "roads",
+                                  "state": "missing",
+                                  "family": null,
+                                  "land": null
+                                },
+                                {
+                                  "group": "weather",
+                                  "state": "missing",
+                                  "family": null,
+                                  "land": null
+                                },
+                                {
+                                  "group": "messages",
+                                  "state": "fresh",
+                                  "family": null,
+                                  "land": "11"
+                                }
+                              ],
+                              "situations": []
+                            },
+                            "meta": {
+                              "requestId": "example-request-0001",
+                              "generatedAt": "2026-03-30T00:00:00Z",
+                              "language": "en",
+                              "asOf": "2026-03-29T23:57:30Z",
+                              "freshness": [
+                                {
+                                  "family": "dwd_alpha",
+                                  "dataAsOf": "2026-03-29T23:57:30Z",
+                                  "ageS": 150,
+                                  "staleAfterS": 900,
+                                  "stale": false,
+                                  "lastCheckedAt": "2026-03-29T23:57:30Z"
+                                },
+                                {
+                                  "family": "dwd_eta",
+                                  "dataAsOf": "2026-03-29T23:57:30Z",
+                                  "ageS": 150,
+                                  "staleAfterS": 900,
+                                  "stale": false,
+                                  "lastCheckedAt": "2026-03-29T23:57:30Z"
+                                },
+                                {
+                                  "family": "roads_alpha",
+                                  "dataAsOf": "2026-03-29T23:57:30Z",
+                                  "ageS": 150,
+                                  "staleAfterS": 900,
+                                  "stale": false,
+                                  "lastCheckedAt": "2026-03-29T23:57:30Z"
+                                }
+                              ],
+                              "attribution": [
+                                {
+                                  "family": "dwd_alpha",
+                                  "domain": "weather",
+                                  "publisher": "Sirfeim Datenwerk",
+                                  "text": "Synthetic data from family alpha, licence CC BY 4.0.",
+                                  "licence": "CC BY 4.0",
+                                  "licenceUrl": "https://licences.example/cc-by-4-0",
+                                  "shareAlike": false,
+                                  "shareAlikeOffer": null,
+                                  "termsUrl": "https://alpha.example/terms/dwd_alpha",
+                                  "sourceUrl": "https://alpha.example/terms/dwd_alpha"
+                                },
+                                {
+                                  "family": "dwd_eta",
+                                  "domain": "weather",
+                                  "publisher": "Golmil Datenwerk",
+                                  "text": "Synthetic data from family eta, licence dl-de/by-2-0.",
+                                  "licence": "dl-de/by-2-0",
+                                  "licenceUrl": "https://licences.example/dl-de-by-2-0",
+                                  "shareAlike": false,
+                                  "shareAlikeOffer": null,
+                                  "termsUrl": "https://eta.example/terms/dwd_eta",
+                                  "sourceUrl": "https://eta.example/terms/dwd_eta"
+                                },
+                                {
+                                  "family": "roads_alpha",
+                                  "domain": "roads",
+                                  "publisher": "Nimbruß Datenwerk",
+                                  "text": "Synthetic data from family alpha, licence CC BY 4.0.",
+                                  "licence": "CC BY 4.0",
+                                  "licenceUrl": "https://licences.example/cc-by-4-0",
+                                  "shareAlike": false,
+                                  "shareAlikeOffer": null,
+                                  "termsUrl": "https://alpha.example/terms/roads_alpha",
+                                  "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                                }
+                              ],
+                              "notes": {
+                                "condition": [],
+                                "purpose": []
+                              },
+                              "notesByFamily": {},
+                              "warnings": [
+                                {
+                                  "code": "partial",
+                                  "detail": "A source family that could answer was withheld under the key's licence terms."
+                                }
+                              ],
+                              "page": {
+                                "limit": 20,
+                                "hasMore": false,
+                                "nextCursor": null
+                              },
+                              "query": {
+                                "at": {
+                                  "lat": 52.52,
+                                  "lon": 13.405
+                                },
+                                "radiusM": 5000,
+                                "kinds": [],
+                                "minSeverity": "info",
+                                "roadClasses": []
+                              }
+                            },
+                            "links": {
+                              "self": "https://api.viafrei.de/v1/road-conditions"
+                            }
+                          }
+                        },
+                        "weather": {
+                          "status": 200,
+                          "answer": {
+                            "data": {
+                              "lamp": "amber",
+                              "warnings": [],
+                              "truncated": false,
+                              "roadWeather": [],
+                              "roadForecast": [],
+                              "roadForecastLoaded": false
+                            },
+                            "meta": {
+                              "requestId": "example-request-0001",
+                              "generatedAt": "2026-03-30T00:00:00Z",
+                              "language": "en",
+                              "asOf": "2026-03-29T23:57:30Z",
+                              "freshness": [
+                                {
+                                  "family": "dwd_alpha",
+                                  "dataAsOf": "2026-03-29T23:57:30Z",
+                                  "ageS": 150,
+                                  "staleAfterS": 900,
+                                  "stale": false,
+                                  "lastCheckedAt": "2026-03-29T23:57:30Z"
+                                },
+                                {
+                                  "family": "dwd_eta",
+                                  "dataAsOf": "2026-03-29T23:57:30Z",
+                                  "ageS": 150,
+                                  "staleAfterS": 900,
+                                  "stale": false,
+                                  "lastCheckedAt": "2026-03-29T23:57:30Z"
+                                }
+                              ],
+                              "attribution": [
+                                {
+                                  "family": "dwd_alpha",
+                                  "domain": "weather",
+                                  "publisher": "Sirfeim Datenwerk",
+                                  "text": "Synthetic data from family alpha, licence CC BY 4.0.",
+                                  "licence": "CC BY 4.0",
+                                  "licenceUrl": "https://licences.example/cc-by-4-0",
+                                  "shareAlike": false,
+                                  "shareAlikeOffer": null,
+                                  "termsUrl": "https://alpha.example/terms/dwd_alpha",
+                                  "sourceUrl": "https://alpha.example/terms/dwd_alpha"
+                                },
+                                {
+                                  "family": "dwd_eta",
+                                  "domain": "weather",
+                                  "publisher": "Golmil Datenwerk",
+                                  "text": "Synthetic data from family eta, licence dl-de/by-2-0.",
+                                  "licence": "dl-de/by-2-0",
+                                  "licenceUrl": "https://licences.example/dl-de-by-2-0",
+                                  "shareAlike": false,
+                                  "shareAlikeOffer": null,
+                                  "termsUrl": "https://eta.example/terms/dwd_eta",
+                                  "sourceUrl": "https://eta.example/terms/dwd_eta"
+                                }
+                              ],
+                              "notes": {
+                                "condition": [],
+                                "purpose": []
+                              },
+                              "notesByFamily": {},
+                              "warnings": [
+                                {
+                                  "code": "partial",
+                                  "detail": "A source family that could answer was withheld under the key's licence terms."
+                                }
+                              ],
+                              "query": {
+                                "at": {
+                                  "lat": 52.52,
+                                  "lon": 13.405
+                                },
+                                "minLevel": 0,
+                                "hazards": []
+                              }
+                            },
+                            "links": {
+                              "self": "https://api.viafrei.de/v1/weather-risk"
+                            }
+                          }
+                        },
+                        "parking": {
+                          "status": 200,
+                          "answer": {
+                            "data": [],
+                            "meta": {
+                              "requestId": "example-request-0001",
+                              "generatedAt": "2026-03-30T00:00:00Z",
+                              "language": "en",
+                              "asOf": null,
+                              "freshness": [],
+                              "attribution": [],
+                              "notes": {
+                                "condition": [],
+                                "purpose": []
+                              },
+                              "notesByFamily": {},
+                              "warnings": [
+                                {
+                                  "code": "partial",
+                                  "detail": "A source family that could answer was withheld under the key's licence terms."
+                                }
+                              ],
+                              "page": {
+                                "limit": 20,
+                                "hasMore": false
+                              },
+                              "query": {
+                                "at": {
+                                  "lat": 52.52,
+                                  "lon": 13.405
+                                },
+                                "radiusM": 5000,
+                                "freeMin": 0
+                              },
+                              "around": {
+                                "osmCarParks": [],
+                                "osmDataAsOf": null,
+                                "roadContext": [],
+                                "shareAlike": null
+                              }
+                            },
+                            "links": {
+                              "self": "https://api.viafrei.de/v1/parking-options"
+                            }
+                          }
+                        },
+                        "lorryParks": {
+                          "status": 200,
+                          "answer": {
+                            "data": [],
+                            "meta": {
+                              "requestId": "example-request-0001",
+                              "generatedAt": "2026-03-30T00:00:00Z",
+                              "language": "en",
+                              "asOf": null,
+                              "freshness": [],
+                              "attribution": [],
+                              "notes": {
+                                "condition": [],
+                                "purpose": []
+                              },
+                              "notesByFamily": {},
+                              "warnings": [
+                                {
+                                  "code": "partial",
+                                  "detail": "A source family that could answer was withheld under the key's licence terms."
+                                }
+                              ],
+                              "page": {
+                                "limit": 3,
+                                "hasMore": false
+                              },
+                              "query": {
+                                "at": {
+                                  "lat": 52.52,
+                                  "lon": 13.405
+                                },
+                                "radiusM": 15000,
+                                "freeMin": 0,
+                                "kind": "truck"
+                              },
+                              "around": null
+                            },
+                            "links": {
+                              "self": "https://api.viafrei.de/v1/parking-options"
+                            }
+                          }
+                        },
+                        "restAreas": {
+                          "status": 200,
+                          "answer": {
+                            "data": [],
+                            "meta": {
+                              "requestId": "example-request-0001",
+                              "generatedAt": "2026-03-30T00:00:00Z",
+                              "language": "en",
+                              "asOf": null,
+                              "freshness": [],
+                              "attribution": [],
+                              "notes": {
+                                "condition": [],
+                                "purpose": []
+                              },
+                              "notesByFamily": {},
+                              "warnings": [
+                                {
+                                  "code": "partial",
+                                  "detail": "A source family that could answer was withheld under the key's licence terms."
+                                }
+                              ],
+                              "page": {
+                                "limit": 3,
+                                "hasMore": false
+                              },
+                              "query": {
+                                "at": {
+                                  "lat": 52.52,
+                                  "lon": 13.405
+                                },
+                                "radiusM": 15000,
+                                "freeMin": 0,
+                                "kind": "rest_area"
+                              },
+                              "around": null
+                            },
+                            "links": {
+                              "self": "https://api.viafrei.de/v1/parking-options"
+                            }
+                          }
+                        },
+                        "charging": {
+                          "status": 200,
+                          "answer": {
+                            "data": [],
+                            "meta": {
+                              "requestId": "example-request-0001",
+                              "generatedAt": "2026-03-30T00:00:00Z",
+                              "language": "en",
+                              "asOf": null,
+                              "freshness": [],
+                              "attribution": [],
+                              "notes": {
+                                "condition": [],
+                                "purpose": []
+                              },
+                              "notesByFamily": {},
+                              "warnings": [
+                                {
+                                  "code": "partial",
+                                  "detail": "A source family that could answer was withheld under the key's licence terms."
+                                }
+                              ],
+                              "page": {
+                                "limit": 5,
+                                "hasMore": false,
+                                "total": 0
+                              },
+                              "query": {
+                                "at": {
+                                  "lat": 52.52,
+                                  "lon": 13.405
+                                },
+                                "radiusM": 5000,
+                                "minKw": 0,
+                                "onlyAvailable": false,
+                                "access": "public"
+                              },
+                              "inRadius": 0
+                            },
+                            "links": {
+                              "self": "https://api.viafrei.de/v1/charging-options"
+                            }
+                          }
+                        },
+                        "nearby": {
+                          "status": 200,
+                          "answer": {
+                            "data": {
+                              "junctions": [],
+                              "junctionsFrom": "osm",
+                              "needs": [
+                                {
+                                  "need": "groceries",
+                                  "radiusM": 5000,
+                                  "widened": true,
+                                  "places": [],
+                                  "total": 0
+                                },
+                                {
+                                  "need": "health",
+                                  "radiusM": 5000,
+                                  "widened": true,
+                                  "places": [],
+                                  "total": 0
+                                },
+                                {
+                                  "need": "money",
+                                  "radiusM": 5000,
+                                  "widened": true,
+                                  "places": [],
+                                  "total": 0
+                                },
+                                {
+                                  "need": "food",
+                                  "radiusM": 5000,
+                                  "widened": true,
+                                  "places": [],
+                                  "total": 0
+                                },
+                                {
+                                  "need": "lodging",
+                                  "radiusM": 5000,
+                                  "widened": true,
+                                  "places": [],
+                                  "total": 0
+                                },
+                                {
+                                  "need": "garage",
+                                  "radiusM": 5000,
+                                  "widened": true,
+                                  "places": [],
+                                  "total": 0
+                                },
+                                {
+                                  "need": "police",
+                                  "radiusM": 5000,
+                                  "widened": true,
+                                  "places": [],
+                                  "total": 0
+                                },
+                                {
+                                  "need": "toilets",
+                                  "radiusM": 5000,
+                                  "widened": true,
+                                  "places": [],
+                                  "total": 0
+                                }
+                              ]
+                            },
+                            "meta": {
+                              "requestId": "example-request-0001",
+                              "generatedAt": "2026-03-30T00:00:00Z",
+                              "language": "en",
+                              "asOf": null,
+                              "freshness": [
+                                {
+                                  "family": "bkg_gvisys",
+                                  "dataAsOf": null,
+                                  "ageS": null,
+                                  "staleAfterS": 9007199254740991,
+                                  "stale": false,
+                                  "lastCheckedAt": null
+                                },
+                                {
+                                  "family": "geonames",
+                                  "dataAsOf": null,
+                                  "ageS": null,
+                                  "staleAfterS": 9007199254740991,
+                                  "stale": false,
+                                  "lastCheckedAt": null
+                                },
+                                {
+                                  "family": "osm",
+                                  "dataAsOf": null,
+                                  "ageS": null,
+                                  "staleAfterS": 9007199254740991,
+                                  "stale": false,
+                                  "lastCheckedAt": null
+                                }
+                              ],
+                              "attribution": [
+                                {
+                                  "family": "bkg_gvisys",
+                                  "domain": "places",
+                                  "publisher": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+                                  "text": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+                                  "licence": "dl-de/by-2-0",
+                                  "licenceUrl": "https://licences.example/dl-de-by-2-0",
+                                  "shareAlike": false,
+                                  "shareAlikeOffer": null,
+                                  "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                                  "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                                },
+                                {
+                                  "family": "geonames",
+                                  "domain": "places",
+                                  "publisher": "Ortsdaten: © GeoNames (CC BY 4.0), bearbeitet",
+                                  "text": "Ortsdaten: © GeoNames (CC BY 4.0), bearbeitet",
+                                  "licence": "CC BY 4.0",
+                                  "licenceUrl": "https://licences.example/cc-by-4-0",
+                                  "shareAlike": false,
+                                  "shareAlikeOffer": null,
+                                  "termsUrl": "https://download.geonames.org/export/dump/",
+                                  "sourceUrl": "https://download.geonames.org/export/dump/"
+                                },
+                                {
+                                  "family": "osm",
+                                  "domain": "places",
+                                  "publisher": "OSM-Standortdaten: © OpenStreetMap-Mitwirkende, ODbL 1.0",
+                                  "text": "OSM-Standortdaten: © OpenStreetMap-Mitwirkende, ODbL 1.0",
+                                  "licence": "ODbL 1.0",
+                                  "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+                                  "shareAlike": true,
+                                  "shareAlikeOffer": "https://viafrei.de/impressum",
+                                  "termsUrl": "https://www.openstreetmap.org/copyright",
+                                  "sourceUrl": "https://www.openstreetmap.org/copyright"
+                                }
+                              ],
+                              "notes": {
+                                "condition": [],
+                                "purpose": []
+                              },
+                              "notesByFamily": {},
+                              "warnings": [
+                                {
+                                  "code": "partial",
+                                  "detail": "A source family that could answer was withheld under the key's licence terms."
+                                }
+                              ],
+                              "parts": [
+                                {
+                                  "part": "junction",
+                                  "status": "ok"
+                                },
+                                {
+                                  "part": "needs",
+                                  "status": "ok"
+                                }
+                              ]
+                            },
+                            "links": {
+                              "self": "https://api.viafrei.de/v1/nearby"
+                            }
+                          }
+                        },
+                        "stops": {
+                          "status": 200,
+                          "answer": {
+                            "data": {
+                              "location": {
+                                "lat": 52.52,
+                                "lon": 13.405
+                              },
+                              "window": {
+                                "from": "2026-03-30T00:00:00Z",
+                                "fromLocal": "2026-03-30T02:00:00+02:00",
+                                "until": "2026-03-30T01:00:00Z",
+                                "untilLocal": "2026-03-30T03:00:00+02:00"
+                              },
+                              "stops": []
+                            },
+                            "meta": {
+                              "requestId": "example-request-0001",
+                              "generatedAt": "2026-03-30T00:00:00Z",
+                              "language": "en",
+                              "asOf": "2026-03-29T12:00:00Z",
+                              "freshness": [
+                                {
+                                  "family": "delfi_static",
+                                  "dataAsOf": "2026-03-29T12:00:00Z",
+                                  "ageS": 43200,
+                                  "staleAfterS": 259200,
+                                  "stale": false,
+                                  "lastCheckedAt": "2026-03-29T12:00:00Z"
+                                }
+                              ],
+                              "attribution": [
+                                {
+                                  "family": "delfi_static",
+                                  "domain": "transit",
+                                  "publisher": "Fahrplandaten: DELFI e.V., CC BY 4.0, bearbeitet",
+                                  "text": "Fahrplandaten: DELFI e.V., CC BY 4.0, bearbeitet",
+                                  "licence": "CC BY 4.0",
+                                  "licenceUrl": "https://licences.example/cc-by-4-0",
+                                  "shareAlike": false,
+                                  "shareAlikeOffer": null,
+                                  "termsUrl": "https://www.opendata-oepnv.de",
+                                  "sourceUrl": "https://www.opendata-oepnv.de"
+                                }
+                              ],
+                              "notes": {
+                                "condition": [],
+                                "purpose": []
+                              },
+                              "notesByFamily": {},
+                              "warnings": [
+                                {
+                                  "code": "partial",
+                                  "detail": "A source family that could answer was withheld under the key's licence terms."
+                                }
+                              ]
+                            },
+                            "links": {
+                              "self": "https://api.viafrei.de/v1/stop-boards"
+                            }
+                          }
+                        },
+                        "speed": {
+                          "status": 200,
+                          "answer": {
+                            "data": {
+                              "official": [],
+                              "officialTotal": 0,
+                              "osm": [],
+                              "osmTotal": 0
+                            },
+                            "meta": {
+                              "requestId": "example-request-0001",
+                              "generatedAt": "2026-03-30T00:00:00Z",
+                              "language": "en",
+                              "asOf": null,
+                              "freshness": [],
+                              "attribution": [],
+                              "notes": {
+                                "condition": [
+                                  "Note on use (§ 23 Abs. 1c StVO): a person driving a vehicle may not, while driving, operate or use any technical device or app function that shows or disrupts traffic enforcement. This also applies to a passenger's smartphone if the driver benefits from it (OLG Karlsruhe). A violation costs €75 and one point in Flensburg. This information is meant only for planning before setting off or during a stop. The locations come from official and open sources and may be incomplete or out of date; mobile checks are possible at any time and anywhere. Always keep to the speed limit in force. Not legal advice."
+                                ],
+                                "purpose": []
+                              },
+                              "notesByFamily": {},
+                              "warnings": [
+                                {
+                                  "code": "partial",
+                                  "detail": "A source family that could answer was withheld under the key's licence terms."
+                                }
+                              ],
+                              "page": {
+                                "limit": 50,
+                                "hasMore": false
+                              }
+                            },
+                            "links": {
+                              "self": "https://api.viafrei.de/v1/speed-cameras"
+                            }
+                          }
+                        },
+                        "bays": {
+                          "status": 200,
+                          "answer": {
+                            "data": {
+                              "kind": "disabled",
+                              "counts": {
+                                "total": 0,
+                                "sensors": 0,
+                                "free": 0,
+                                "occupied": 0,
+                                "unknown": 0,
+                                "staticSites": 0,
+                                "staticSpaces": 0
+                              },
+                              "bays": []
+                            },
+                            "meta": {
+                              "requestId": "example-request-0001",
+                              "generatedAt": "2026-03-30T00:00:00Z",
+                              "language": "en",
+                              "asOf": null,
+                              "freshness": [],
+                              "attribution": [],
+                              "notes": {
+                                "condition": [],
+                                "purpose": []
+                              },
+                              "notesByFamily": {},
+                              "warnings": [
+                                {
+                                  "code": "partial",
+                                  "detail": "A source family that could answer was withheld under the key's licence terms."
+                                }
+                              ],
+                              "page": {
+                                "limit": 3,
+                                "hasMore": false
+                              }
+                            },
+                            "links": {
+                              "self": "https://api.viafrei.de/v1/parking-bays"
+                            }
+                          }
+                        },
+                        "rules": {
+                          "status": 200,
+                          "answer": {
+                            "data": {
+                              "topic": "lez",
+                              "title": "Low-emission zones and the Feinstaubplakette",
+                              "rules": [
+                                {
+                                  "id": "lez.zones_exist",
+                                  "text": "Many German cities have a low-emission zone (Umweltzone): you may only drive in with a valid Feinstaubplakette displayed on the windscreen — foreign vehicles included.",
+                                  "legalBasis": "35. BImSchV",
+                                  "sourceUrl": "https://www.gesetze-im-internet.de/bimschv_35_2007/",
+                                  "basisNote": null,
+                                  "reviewedOn": "2026-02-01",
+                                  "unconfirmed": null
+                                },
+                                {
+                                  "id": "lez.green_only",
+                                  "text": "In practice every signposted Umweltzone today requires the green plaque (emission group 4). The supplementary sign under the zone sign is what actually decides which plaque applies.",
+                                  "legalBasis": "Umweltbundesamt, Umweltzonen in Deutschland",
+                                  "sourceUrl": "https://www.umweltbundesamt.de/themen/luft/luftschadstoffe/feinstaub/umweltzonen-in-deutschland",
+                                  "basisNote": null,
+                                  "reviewedOn": "2026-02-01",
+                                  "unconfirmed": "whether any single zone still admits yellow or red plaques — if in doubt, the supplementary sign decides"
+                                },
+                                {
+                                  "id": "lez.where_to_buy",
+                                  "text": "You get the plaque at vehicle registration offices, technical inspection bodies (TÜV, DEKRA, GTÜ, KÜS) and approved garages. Bring the vehicle registration document (part I) or its foreign equivalent. It does not expire and belongs to that one vehicle.",
+                                  "legalBasis": "§ 3 35. BImSchV",
+                                  "sourceUrl": "https://www.gesetze-im-internet.de/bimschv_35_2007/",
+                                  "basisNote": null,
+                                  "reviewedOn": "2026-02-01",
+                                  "unconfirmed": null
+                                },
+                                {
+                                  "id": "lez.price",
+                                  "text": "At an issuing office the fee is usually a few euros; online resellers charge considerably more.",
+                                  "legalBasis": "35. BImSchV, Gebühr der Ausgabestelle",
+                                  "sourceUrl": "https://www.gesetze-im-internet.de/bimschv_35_2007/",
+                                  "basisNote": null,
+                                  "reviewedOn": "2026-02-01",
+                                  "unconfirmed": "the exact fee charged per issuing office"
+                                },
+                                {
+                                  "id": "lez.penalty",
+                                  "text": "Entering the zone without a valid plaque costs a fine in the order of €100.",
+                                  "legalBasis": "Bußgeldkatalog-Verordnung (BKatV)",
+                                  "sourceUrl": "https://www.gesetze-im-internet.de/bkatv_2013/",
+                                  "basisNote": null,
+                                  "reviewedOn": "2026-02-01",
+                                  "unconfirmed": "the exact amount in the current fines catalogue"
+                                },
+                                {
+                                  "id": "lez.foreign_stickers",
+                                  "text": "A French Crit'Air sticker or any other foreign environmental badge is not valid in Germany — only the German Feinstaubplakette counts.",
+                                  "legalBasis": "Umweltbundesamt, Umweltzonen in Deutschland",
+                                  "sourceUrl": "https://www.umweltbundesamt.de/themen/luft/luftschadstoffe/feinstaub/umweltzonen-in-deutschland",
+                                  "basisNote": null,
+                                  "reviewedOn": "2026-02-01",
+                                  "unconfirmed": null
+                                },
+                                {
+                                  "id": "lez.signage",
+                                  "text": "The zone starts at sign 270.1 and ends at sign 270.2; the plate underneath shows which plaques are admitted.",
+                                  "legalBasis": "StVO Anlage 2, Zeichen 270.1 / 270.2",
+                                  "sourceUrl": "https://www.gesetze-im-internet.de/stvo_2013/anlage_2.html",
+                                  "basisNote": null,
+                                  "reviewedOn": "2026-02-01",
+                                  "unconfirmed": null
+                                },
+                                {
+                                  "id": "lez.diesel_bans",
+                                  "text": "Some cities additionally had diesel through-traffic bans that apply regardless of the plaque and have changed repeatedly — check the city's own page before you drive.",
+                                  "legalBasis": "Umweltbundesamt, Umweltzonen in Deutschland",
+                                  "sourceUrl": "https://www.umweltbundesamt.de/themen/luft/luftschadstoffe/feinstaub/umweltzonen-in-deutschland",
+                                  "basisNote": null,
+                                  "reviewedOn": "2026-02-01",
+                                  "unconfirmed": "which diesel bans are still in force today (Stuttgart, Munich, Hamburg among others)"
+                                }
+                              ],
+                              "reviewedOn": "2026-02-01",
+                              "disclaimer": "Informational, not legal advice.",
+                              "zoneVerdict": {
+                                "kind": "unknown",
+                                "zone": null,
+                                "transfer": null,
+                                "exemptRoad": null,
+                                "distanceM": null,
+                                "zoneName": null,
+                                "releasedAreaName": null,
+                                "exemptRoadName": null,
+                                "plaque": null,
+                                "liftedOn": null,
+                                "dataDate": null,
+                                "boundaryReadAt": null
+                              },
+                              "zoneCity": {
+                                "name": "Berlin",
+                                "zone": "Zone covering the area inside the S-Bahn ring; the ring road itself is outside it.",
+                                "plakette": "green",
+                                "covered": true,
+                                "excluded": false,
+                                "excludedText": null,
+                                "liftedOn": null,
+                                "reviewedOn": "2026-10-22",
+                                "source": "Umweltbundesamt, Liste der Umweltzonen in Deutschland",
+                                "sourceUrl": "https://gis.uba.de/website/umweltzonen/index.php#uwz",
+                                "unconfirmed": null,
+                                "unconfirmedNote": null
+                              }
+                            },
+                            "meta": {
+                              "requestId": "example-request-0001",
+                              "generatedAt": "2026-03-30T00:00:00Z",
+                              "language": "en",
+                              "asOf": "2026-10-22T00:00:00Z",
+                              "freshness": [
+                                {
+                                  "family": "viafrei_rules",
+                                  "dataAsOf": "2026-10-22T00:00:00Z",
+                                  "ageS": 0,
+                                  "staleAfterS": 9007199254740991,
+                                  "stale": false,
+                                  "lastCheckedAt": "2026-10-22T00:00:00Z"
+                                }
+                              ],
+                              "attribution": [
+                                {
+                                  "family": "viafrei_rules",
+                                  "domain": "rules",
+                                  "publisher": "Verkehrsregeln: ViaFrei, eigene Zusammenstellung aus amtlichen Quellen (StVO, StVZO, 35. BImSchV, StVG, EmoG, AFIR); jede Aussage mit Quelle und Prüfdatum — informativ, keine Rechtsberatung / Road rules: ViaFrei, our own compilation from official sources; every statement carries its source and the date it was read — informational, not legal advice",
+                                  "text": "Verkehrsregeln: ViaFrei, eigene Zusammenstellung aus amtlichen Quellen (StVO, StVZO, 35. BImSchV, StVG, EmoG, AFIR); jede Aussage mit Quelle und Prüfdatum — informativ, keine Rechtsberatung / Road rules: ViaFrei, our own compilation from official sources; every statement carries its source and the date it was read — informational, not legal advice",
+                                  "licence": "ViaFrei editorial content (informational, not legal advice)",
+                                  "licenceUrl": "https://viafrei.de",
+                                  "shareAlike": false,
+                                  "shareAlikeOffer": null,
+                                  "termsUrl": "https://viafrei.de",
+                                  "sourceUrl": "https://viafrei.de"
+                                }
+                              ],
+                              "notes": {
+                                "condition": [],
+                                "purpose": []
+                              },
+                              "notesByFamily": {},
+                              "warnings": []
+                            },
+                            "links": {
+                              "self": "https://api.viafrei.de/v1/driving-rules"
+                            }
+                          }
+                        },
+                        "neighbours": {
+                          "status": 200,
+                          "answer": {
+                            "data": [
+                              {
+                                "id": "58",
+                                "name": "Leipzig",
+                                "kind": "municipality",
+                                "location": {
+                                  "lat": 51.33829,
+                                  "lon": 12.37793
+                                },
+                                "sourceFamily": "bkg_gvisys",
+                                "districtCode": "14",
+                                "distanceM": 30673,
+                                "kreis": "kreisfreie Stadt",
+                                "ags": "14713000",
+                                "population": 619879,
+                                "slug": "leipzig",
+                                "motorways": [],
+                                "lamp": null
+                              }
+                            ],
+                            "meta": {
+                              "requestId": "example-request-0001",
+                              "generatedAt": "2026-03-30T00:00:00Z",
+                              "language": "en",
+                              "asOf": null,
+                              "freshness": [
+                                {
+                                  "family": "bkg_gvisys",
+                                  "dataAsOf": null,
+                                  "ageS": null,
+                                  "staleAfterS": 9007199254740991,
+                                  "stale": false,
+                                  "lastCheckedAt": null
+                                }
+                              ],
+                              "attribution": [
+                                {
+                                  "family": "bkg_gvisys",
+                                  "domain": "places",
+                                  "publisher": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+                                  "text": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+                                  "licence": "dl-de/by-2-0",
+                                  "licenceUrl": "https://licences.example/dl-de-by-2-0",
+                                  "shareAlike": false,
+                                  "shareAlikeOffer": null,
+                                  "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                                  "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                                }
+                              ],
+                              "notes": {
+                                "condition": [],
+                                "purpose": []
+                              },
+                              "notesByFamily": {},
+                              "warnings": [
+                                {
+                                  "code": "partial",
+                                  "detail": "A source family that could answer was withheld under the key's licence terms."
+                                }
+                              ],
+                              "page": {
+                                "limit": 6,
+                                "hasMore": false
+                              }
+                            },
+                            "links": {
+                              "self": "https://api.viafrei.de/v1/places/berlin/neighbours"
+                            }
+                          }
+                        }
+                      },
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "en",
+                        "attribution": [
+                          {
+                            "family": "dwd_alpha",
+                            "domain": "weather",
+                            "publisher": "Sirfeim Datenwerk",
+                            "text": "Synthetic data from family alpha, licence CC BY 4.0.",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://alpha.example/terms/dwd_alpha",
+                            "sourceUrl": "https://alpha.example/terms/dwd_alpha"
+                          },
+                          {
+                            "family": "dwd_eta",
+                            "domain": "weather",
+                            "publisher": "Golmil Datenwerk",
+                            "text": "Synthetic data from family eta, licence dl-de/by-2-0.",
+                            "licence": "dl-de/by-2-0",
+                            "licenceUrl": "https://licences.example/dl-de-by-2-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://eta.example/terms/dwd_eta",
+                            "sourceUrl": "https://eta.example/terms/dwd_eta"
+                          },
+                          {
+                            "family": "roads_alpha",
+                            "domain": "roads",
+                            "publisher": "Nimbruß Datenwerk",
+                            "text": "Synthetic data from family alpha, licence CC BY 4.0.",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://alpha.example/terms/roads_alpha",
+                            "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                          },
+                          {
+                            "family": "bkg_gvisys",
+                            "domain": "places",
+                            "publisher": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+                            "text": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+                            "licence": "dl-de/by-2-0",
+                            "licenceUrl": "https://licences.example/dl-de-by-2-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                          },
+                          {
+                            "family": "geonames",
+                            "domain": "places",
+                            "publisher": "Ortsdaten: © GeoNames (CC BY 4.0), bearbeitet",
+                            "text": "Ortsdaten: © GeoNames (CC BY 4.0), bearbeitet",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://download.geonames.org/export/dump/",
+                            "sourceUrl": "https://download.geonames.org/export/dump/"
+                          },
+                          {
+                            "family": "osm",
+                            "domain": "places",
+                            "publisher": "OSM-Standortdaten: © OpenStreetMap-Mitwirkende, ODbL 1.0",
+                            "text": "OSM-Standortdaten: © OpenStreetMap-Mitwirkende, ODbL 1.0",
+                            "licence": "ODbL 1.0",
+                            "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+                            "shareAlike": true,
+                            "shareAlikeOffer": "https://viafrei.de/impressum",
+                            "termsUrl": "https://www.openstreetmap.org/copyright",
+                            "sourceUrl": "https://www.openstreetmap.org/copyright"
+                          },
+                          {
+                            "family": "delfi_static",
+                            "domain": "transit",
+                            "publisher": "Fahrplandaten: DELFI e.V., CC BY 4.0, bearbeitet",
+                            "text": "Fahrplandaten: DELFI e.V., CC BY 4.0, bearbeitet",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://www.opendata-oepnv.de",
+                            "sourceUrl": "https://www.opendata-oepnv.de"
+                          },
+                          {
+                            "family": "viafrei_rules",
+                            "domain": "rules",
+                            "publisher": "Verkehrsregeln: ViaFrei, eigene Zusammenstellung aus amtlichen Quellen (StVO, StVZO, 35. BImSchV, StVG, EmoG, AFIR); jede Aussage mit Quelle und Prüfdatum — informativ, keine Rechtsberatung / Road rules: ViaFrei, our own compilation from official sources; every statement carries its source and the date it was read — informational, not legal advice",
+                            "text": "Verkehrsregeln: ViaFrei, eigene Zusammenstellung aus amtlichen Quellen (StVO, StVZO, 35. BImSchV, StVG, EmoG, AFIR); jede Aussage mit Quelle und Prüfdatum — informativ, keine Rechtsberatung / Road rules: ViaFrei, our own compilation from official sources; every statement carries its source and the date it was read — informational, not legal advice",
+                            "licence": "ViaFrei editorial content (informational, not legal advice)",
+                            "licenceUrl": "https://viafrei.de",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://viafrei.de",
+                            "sourceUrl": "https://viafrei.de"
+                          }
+                        ]
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/place-cards"
+                      }
+                    }
+                  }
+                },
                 "schema": {
                   "$ref": "#/components/schemas/PlaceCardsEnvelope"
                 }
@@ -41250,6 +42375,15 @@
         "tags": [
           "places"
         ],
+        "x-attribution": "Each card is read from the source families of its own domain the key is entitled to, under the licence gate on its own, and carries its own meta.attribution, meta.notes and meta.freshness as its operation answers them. The bundle's meta.attribution lists every family an answered card credits, once: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data. A card's notes carry any condition or purpose the licence attaches, verbatim; families withheld by the key's licence terms are named in that card's meta.warnings, never silently dropped.",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "curl",
+            "source": "curl -sS \"https://api.viafrei.de/v1/place-cards?at=52.52,13.405\u0026place=berlin\u0026city=Berlin\" \\\n  -H \"Authorization: Bearer $VIAFREI_API_KEY\""
+          }
+        ],
+        "x-example-request": "/v1/place-cards?at=52.52,13.405\u0026place=berlin\u0026city=Berlin",
         "x-required-scope": "site"
       }
     },

@@ -62,9 +62,12 @@ type Store struct {
 	budget               SharedBudget
 	pace                 pace
 	log                  *slog.Logger
-	breaker              *breaker.Breaker
-	reg                  registerSnapshot
-	roads                roadSnapshot
+	// connLog is the logger of the statements a new connection's server
+	// refuses to prepare (PoolConfig's AfterConnect); WithLogger sets it.
+	connLog *connLog
+	breaker *breaker.Breaker
+	reg     registerSnapshot
+	roads   roadSnapshot
 	// mapLines is the last read of the live map's motorway lines, renewed
 	// with the road shapes (KeepRoads).
 	mapLines snapshot[roads.MapLine]
@@ -113,7 +116,21 @@ func (s *Store) WithBreaker(b *breaker.Breaker) *Store {
 // receive (the default is slog's).
 func (s *Store) WithLogger(l *slog.Logger) *Store {
 	s.log = l
+	s.connLog.set(l)
 	return s
+}
+
+// connLog is the logger a pool's AfterConnect logs with: the store's,
+// once WithLogger names it, slog's until then.
+type connLog struct{ l atomic.Pointer[slog.Logger] }
+
+func (c *connLog) set(l *slog.Logger) { c.l.Store(l) }
+
+func (c *connLog) get() *slog.Logger {
+	if l := c.l.Load(); l != nil {
+		return l
+	}
+	return slog.Default()
 }
 
 // WithAdmission puts the priority admission in front of every read: a read
@@ -136,6 +153,12 @@ var execModes = map[string]pgx.QueryExecMode{
 // PoolConfig translates the configuration into a pgx pool configuration.
 // Exposed so tests can observe that each db.* key reaches the driver.
 func PoolConfig(cfg *config.Config) (*pgxpool.Config, error) {
+	return poolConfig(cfg, &connLog{})
+}
+
+// poolConfig is PoolConfig, its connections' refused statements logged
+// with log.
+func poolConfig(cfg *config.Config, log *connLog) (*pgxpool.Config, error) {
 	pc, err := pgxpool.ParseConfig(cfg.DB.URL.Reveal())
 	if err != nil {
 		// Never wrap the parse error: it may quote the URL, password included.
@@ -167,19 +190,22 @@ func PoolConfig(cfg *config.Config) (*pgxpool.Config, error) {
 	if err != nil {
 		return nil, err
 	}
-	pc.AfterConnect = func(ctx context.Context, c *pgx.Conn) error { return prepareAll(ctx, c, hot) }
+	pc.AfterConnect = func(ctx context.Context, c *pgx.Conn) error { return prepareAll(ctx, c, hot, log.get()) }
 	return pc, nil
 }
 
 // Open creates the pool. It does not wait for storage: readiness reports it.
 func Open(ctx context.Context, cfg *config.Config) (*Store, error) {
-	pc, err := PoolConfig(cfg)
+	log := &connLog{}
+	pc, err := poolConfig(cfg, log)
 	if err != nil {
 		return nil, err
 	}
 	// NewWithConfig fails only on a pool configuration PoolConfig never
 	// builds (pool bounds are validated); it does not connect.
-	return New(invariant.Must(pgxpool.NewWithConfig(ctx, pc)), cfg), nil
+	s := New(invariant.Must(pgxpool.NewWithConfig(ctx, pc)), cfg)
+	s.connLog = log
+	return s, nil
 }
 
 // New wraps an existing pool.
@@ -192,6 +218,7 @@ func New(pool *pgxpool.Pool, cfg *config.Config) *Store {
 		nowFn:   time.Now,
 		pace:    realPace,
 		log:     slog.Default(),
+		connLog: &connLog{},
 		reg:     registerSnapshot{ttl: cfg.DB.RegisterSnapshotTTL, staleFor: max(cfg.DB.RegisterSnapshotTTL, cfg.DB.RegisterStaleFor)},
 		roads:   roadSnapshot{ttl: cfg.DB.RoadSnapshotTTL, staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
 		// The live map's lines are read and kept with the road shapes
@@ -525,7 +552,7 @@ func (s *Store) open(ctx context.Context, n int, stmts []stmt) (Warmth, error) {
 		// Held until every connection is warmed, so each acquire opens
 		// another one rather than taking back one already warm.
 		defer c.Release()
-		wg.Go(func() { t.add(prepareAll(ctx, c.Conn(), stmts), true) })
+		wg.Go(func() { t.add(prepareAll(ctx, c.Conn(), stmts, s.log), true) })
 	}
 	wg.Wait()
 	return Warmth{Conns: t.warmed, Stmts: len(stmts)}, errors.Join(t.errs...)
@@ -551,14 +578,19 @@ func (t *tally) add(err error, conn bool) {
 	}
 }
 
-// prepareAll prepares stmts on c; a server error preparing one is not an
-// error of the warm-up (see Warm).
-func prepareAll(ctx context.Context, c *pgx.Conn, stmts []stmt) error {
+// prepareAll prepares stmts on c. A statement the server refuses to
+// prepare is not an error of the warm-up (see Warm): the read that runs it
+// answers that error. Each refusal is logged at warn, with the statement's
+// name, its SQLSTATE and the connection's server process, every time.
+func prepareAll(ctx context.Context, c *pgx.Conn, stmts []stmt, log *slog.Logger) error {
 	for _, st := range stmts {
 		if _, err := c.Prepare(ctx, st.Name, st.SQL); err != nil {
-			if _, server := errors.AsType[*pgconn.PgError](err); !server {
+			pgErr, server := errors.AsType[*pgconn.PgError](err)
+			if !server {
 				return fmt.Errorf("store: warm: %s: %w", st.Name, err)
 			}
+			log.Warn("store: the server refused to prepare a statement", "statement", st.Name, "sqlstate", pgErr.Code,
+				"message", pgErr.Message, "pid", c.PgConn().PID())
 		}
 	}
 	return nil

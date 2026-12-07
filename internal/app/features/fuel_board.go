@@ -1,0 +1,54 @@
+package features
+
+import (
+	"context"
+	"time"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/energy"
+)
+
+// FuelBoards is the national fuel board's read.
+type FuelBoards interface {
+	// FuelBoard reads the board at the instant at (energy.FuelBoardRow, in
+	// the board's order): held is the held window, window the cache window.
+	FuelBoard(ctx context.Context, at time.Time, held, window time.Duration) ([]energy.FuelBoardRow, error)
+}
+
+// FuelBoard answers the national fuel board for key, as the platform builds
+// it at the service's now (energy.BuildFuelBoard), window being the cache
+// window. The board is the site's alone: a key without the scope site, or
+// one some family feeding the prices or the gazetteer is not permitted to,
+// is refused access.ErrNonePermitted, as the board reads every family whole.
+func (s *Service) FuelBoard(ctx context.Context, key access.Record, window time.Duration) (energy.FuelBoard, error) {
+	if !key.Plan.Has(access.ScopeSite) {
+		return energy.FuelBoard{}, access.ErrNonePermitted
+	}
+	reg, gate, err := s.gate(ctx, key)
+	if err != nil {
+		return energy.FuelBoard{}, err
+	}
+	answering, err := s.fuelAnswering(ctx, reg)
+	if err != nil {
+		return energy.FuelBoard{}, err
+	}
+	_, partial, err := gate.Answer(answering)
+	if err != nil {
+		return energy.FuelBoard{}, err
+	}
+	// Every station's town is read from the gazetteer, and the answer
+	// credits it: a key the gazetteer's family is not permitted to is
+	// refused the board whole, as it is for a partial fuel family.
+	if partial || !gate.Permits(gazetteerFamily) {
+		return energy.FuelBoard{}, access.ErrNonePermitted
+	}
+	held := max(energy.FuelPriceHeldS*time.Second, window)
+	at := s.now()
+	rows, err := s.repos.FuelBoards.FuelBoard(ctx, at, held, window)
+	if err != nil {
+		return energy.FuelBoard{}, err
+	}
+	b := energy.BuildFuelBoard(rows, window)
+	b.At = at
+	return b, nil
+}

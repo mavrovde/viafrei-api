@@ -265,3 +265,72 @@ func nonEmpty(s string) *string {
 	}
 	return &s
 }
+
+// fuelBoard reads the national fuel board as the platform's board read
+// takes it: each station's newest price per grade (a positive price, the
+// station not reported closed, not retracted), observed up to $1 and inside
+// the held window $2 seconds; per Land, the current stations first (inside
+// the cache window $4 seconds), cheapest E10, E5, then diesel, then the
+// newest, then by their words; at most $3 a Land, with how many the Land
+// holds. The platform reads it through a view granted to its own role
+// alone; this is that view inlined on the base tables it reads, with the
+// same retraction filter. The row of no Land carries the unplaced count.
+// No family filter: the board is the platform's, read whole, as it does.
+var fuelBoard = named("api_fuel_board", `
+with p as (
+  select f.station_id, max(f.observed_at) observed_at,
+         max(f.price) filter (where f.product = 'e5') e5,
+         max(f.price) filter (where f.product = 'e10') e10,
+         max(f.price) filter (where f.product = 'diesel') diesel
+  from fuel_price_latest f
+  where f.deleted_at is null and f.price is not null and f.price > 0 and f.is_open is not false
+  group by f.station_id
+),
+v as (
+  select s.land, s.brand, s.name, s.street, s.house_no, s.postcode, s.city, p.e5, p.e10, p.diesel, p.observed_at, s.town_places
+  from p join fuel_stations s on s.id = p.station_id and s.deleted_at is null
+),
+b as (
+  select v.land, v.brand, v.name, v.street, v.house_no, v.postcode, v.city, v.e5, v.e10, v.diesel, v.observed_at, v.town_places,
+         (v.observed_at > (select $1::timestamptz) - make_interval(secs => (select $4::int8))) as current
+  from v
+  where v.observed_at <= (select $1::timestamptz)
+    and v.observed_at > (select $1::timestamptz) - make_interval(secs => (select $2::int8))
+),
+r as (
+  select b.land, b.brand, b.name, b.street, b.house_no, b.postcode, b.city, b.e5, b.e10, b.diesel, b.observed_at, b.town_places, b.current,
+         row_number() over (partition by b.land
+                            order by b.current desc,
+                                     case when b.current then b.e10 end asc nulls last,
+                                     case when b.current then b.e5 end asc nulls last,
+                                     case when b.current then b.diesel end asc nulls last,
+                                     b.observed_at desc,
+                                     b.brand, b.name, b.street, b.house_no, b.postcode) as rn,
+         count(*) over (partition by b.land)::int as land_count
+  from b
+)
+select land, brand, name, street, house_no, postcode, city,
+       e5::text, e10::text, diesel::text,
+       observed_at, current, land_count, town_places
+from r
+where rn <= (select $3::int8)
+order by land nulls last, rn`, "timestamptz", "int8", "int8", "int8")
+
+// FuelBoard reads the board at the instant at (features.FuelBoard): held is
+// the held window, window the cache window.
+func (s *Store) FuelBoard(ctx context.Context, at time.Time, held, window time.Duration) ([]energy.FuelBoardRow, error) {
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]energy.FuelBoardRow, error) {
+		rows, _ := run(ctx, tx, fuelBoard, at, int64(held/time.Second), int64(energy.FuelBoardPerLand), int64(window/time.Second))
+		var out []energy.FuelBoardRow
+		var r energy.FuelBoardRow
+		_, err := pgx.ForEachRow(rows, []any{&r.Land, &r.Brand, &r.Name, &r.Street, &r.HouseNo, &r.Postcode, &r.City,
+			&r.E5, &r.E10, &r.Diesel, &r.ObservedAt, &r.Current, &r.LandCount, &r.TownPlaces}, func() error {
+			out = append(out, r)
+			// The next row's places are decoded afresh, never into this
+			// row's array.
+			r.TownPlaces = nil
+			return nil
+		})
+		return out, err
+	})
+}

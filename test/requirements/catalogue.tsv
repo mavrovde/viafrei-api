@@ -155,6 +155,7 @@ FR-ENERGY-004	MUST	Contract	Contract	Spec-Endpoints-Energy-and-Parking
 FR-ENERGY-005	MUST	Security	Non-functional system	Spec-Endpoints-Energy-and-Parking
 FR-ENERGY-006	MUST	Handler	Component integration	Spec-Endpoints-Energy-and-Parking
 FR-ENERGY-007	MUST	Unit	Component	Spec-Endpoints-Energy-and-Parking
+FR-ENERGY-008	MUST	Handler	Component integration	Spec-Endpoints-Energy-and-Parking
 FR-GEN-001	MUST	Lint	Static	Spec-Resource-Model
 FR-GEN-002	MUST	Parity	Contract	Spec-Resource-Model
 FR-GEN-003	MUST	Lint	Static	Spec-Resource-Model

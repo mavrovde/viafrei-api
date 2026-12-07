@@ -19,6 +19,7 @@ getDrivingRules	lookup
 getLorryBanOutlook	lookup
 listStations	near
 listFuelOptions	near
+getFuelBoard	composed
 listPlaces	lookup
 listStationDepartures	lookup
 listStationFacilities	lookup

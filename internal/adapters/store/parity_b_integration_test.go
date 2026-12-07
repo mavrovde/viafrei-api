@@ -5,6 +5,7 @@ package store_test
 import (
 	"context"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -222,4 +223,100 @@ func parkingLandsCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
 func init() {
 	namedCases["api_parking_lands_address"] = parkingLandsCases
 	namedCases["api_parking_lands_centroid"] = parkingLandsCases
+}
+
+// fuelBoardAt is the instant the planted board is about: past every seeded
+// price, so the planted stations alone are inside its held window.
+var fuelBoardAt = time.Date(2030, 1, 1, 12, 0, 0, 0, time.UTC)
+
+// plantFuelBoard plants a board around fuelBoardAt and removes it when the
+// test ends: in Nordrhein-Westfalen five stations, four current (two tied
+// on E10, one with no E10) and one dated, so the bound of three cuts; in
+// Bayern one dated station, its town places stored; two stations of no
+// Land; and what the board never reads: a closed station's price, a zero
+// price, a retracted price and a retracted station.
+func plantFuelBoard(t *testing.T, ctx context.Context, owner string) {
+	t.Helper()
+	o, err := pgx.Connect(ctx, owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = o.Close(context.WithoutCancel(ctx)) }()
+	at := fuelBoardAt
+	for _, sql := range []string{
+		`insert into public.fuel_stations (id, name, brand, street, house_no, postcode, city, geom, source_feed)
+		 select 'fbp-' || k.id, k.name, k.brand, 'Musterweg', k.id, '99999', k.city, st_setsrid(st_makepoint(9, 50), 4326)::geography, 'tankerkoenig'
+		 from (values ('01', 'Eins', 'Alpha', 'Musterstadt'), ('02', 'Zwei', 'Beta', 'Musterstadt'), ('03', 'Drei', 'Alpha', 'Musterstadt'),
+		              ('04', 'Vier', null, 'Musterstadt'), ('05', 'Fünf', 'Gamma', null), ('06', 'Sechs', 'Delta', 'Frankfurt'),
+		              ('07', 'Sieben', 'Alpha', 'Nirgendwo'), ('08', 'Acht', 'Beta', 'Nirgendwo'), ('09', 'Neun', 'Alpha', 'Musterstadt'),
+		              ('10', 'Zehn', 'Alpha', 'Musterstadt'), ('11', 'Elf', 'Alpha', 'Musterstadt')) k(id, name, brand, city)
+		 where not exists (select 1 from public.fuel_stations s where s.id = 'fbp-' || k.id)`,
+		`update public.fuel_stations set land = case when id in ('fbp-01', 'fbp-02', 'fbp-03', 'fbp-04', 'fbp-05', 'fbp-09', 'fbp-10', 'fbp-11') then '05'
+		   when id = 'fbp-06' then '09' end,
+		   town_places = case when id = 'fbp-06' then '[{"ags": "0641", "name": "Frankfurt"}, {"ags": "06412000", "name": "Frankfurt am Main"}]'::jsonb
+		   when id = 'fbp-01' then '[]'::jsonb end
+		 where id like 'fbp-%'`,
+		`update public.fuel_stations set deleted_at = now() where id = 'fbp-11'`,
+		`insert into public.fuel_price_latest (station_id, product, price, is_open, observed_at, source_feed)
+		 select 'fbp-' || p.id, p.product, p.price, p.open, $1::timestamptz - make_interval(secs => p.age), 'tankerkoenig'
+		 from (values ('01', 'e10', 1.739, true, 60), ('01', 'e5', 1.799, true, 60), ('02', 'e10', 1.739, true, 120), ('02', 'diesel', 1.659, null, 120),
+		              ('03', 'e10', 1.709, true, 300), ('04', 'e5', 1.759, true, 600), ('05', 'diesel', 1.599, true, 7200),
+		              ('06', 'e10', 1.689, true, 90000), ('07', 'e5', 1.819, true, 30), ('08', 'e5', 1.829, true, 200000),
+		              ('09', 'e10', 1.599, false, 60), ('10', 'e10', 0, true, 60), ('10', 'e5', 1.5, true, 60),
+		              ('11', 'e10', 1.499, true, 60)) p(id, product, price, open, age)
+		 on conflict (station_id, product) do nothing`,
+		`update public.fuel_price_latest set deleted_at = now() where station_id = 'fbp-10' and product = 'e5'`,
+	} {
+		var args []any
+		if strings.Contains(sql, "$1") {
+			args = []any{at}
+		}
+		_, err := o.Exec(ctx, sql, args...)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Cleanup(func() {
+		ctx := context.WithoutCancel(ctx)
+		o, err := pgx.Connect(ctx, owner)
+		if err == nil {
+			_, err = o.Exec(ctx, `delete from public.fuel_price_latest where station_id like 'fbp-%'`)
+			if err == nil {
+				_, err = o.Exec(ctx, `delete from public.fuel_stations where id like 'fbp-%'`)
+			}
+			_ = o.Close(ctx)
+		}
+		if err != nil {
+			t.Error(err)
+		}
+	})
+}
+
+// fuelBoardCases are the board's cases: the planted instant, an hour and
+// four days on, the seeded prices' newest minute; each under the cache
+// window of 30 minutes and of a month, three a Land and one.
+func fuelBoardCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
+	t.Helper()
+	plantFuelBoard(t, ctx, db.OwnerURL)
+	instants := []time.Time{fuelBoardAt, fuelBoardAt.Add(time.Hour), fuelBoardAt.Add(96 * time.Hour)}
+	var seeded *time.Time
+	if err := c.QueryRow(ctx, `select max(observed_at) + interval '1 minute' from public.fuel_price_latest where station_id not like 'fbp-%'`).Scan(&seeded); err != nil {
+		t.Fatal(err)
+	}
+	if seeded != nil {
+		instants = append(instants, *seeded)
+	}
+	var out [][]any
+	for _, at := range instants {
+		for _, w := range []int64{1800, 86400 * 30} {
+			for _, n := range []int64{3, 1} {
+				out = append(out, []any{at, max(int64(259200), w), n, w})
+			}
+		}
+	}
+	return out
+}
+
+func init() {
+	namedCases["api_fuel_board"] = fuelBoardCases
 }

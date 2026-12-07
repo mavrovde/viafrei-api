@@ -119,8 +119,11 @@ type operation struct {
 	// legacy: served on the public listener only as a deprecated alias of
 	// the health listener's answer, with a Deprecation header (0.2 clients
 	// probed the public listener).
-	legacy   bool
-	scope    access.Scope // the scope a keyed operation needs (SEC-020); empty for none
+	legacy bool
+	scope  access.Scope // the scope a keyed operation needs (SEC-020); empty for none
+	// bare: the operation takes no parameter at all, not even lang (its
+	// strings are German or unlocalised values).
+	bare     bool
 	register func(api huma.API, s *server, op huma.Operation)
 }
 
@@ -179,6 +182,7 @@ func operations() []operation {
 		{id: "getLorryBanOutlook", method: http.MethodGet, path: "/v1/lorry-rules/outlook", tag: "rules", keyed: true, scope: "rules", register: registerLorryBanOutlook},
 		{id: "getFuelStation", method: http.MethodGet, path: "/v1/fuel-options/{fuelId}", tag: "energy", keyed: true, scope: "energy", register: registerFuelStation},
 		{id: "getChargingSite", method: http.MethodGet, path: "/v1/charging-options/{chargingId}", tag: "energy", keyed: true, scope: "energy", register: registerChargingSite},
+		{id: "getFuelBoard", method: http.MethodGet, path: "/v1/fuel/board", tag: "energy", keyed: true, bare: true, register: registerFuelBoard},
 		{id: "listFuelOptions", method: http.MethodGet, path: "/v1/fuel-options", tag: "energy", keyed: true, scope: "energy", register: registerFuel},
 		{id: "listHydrogenOptions", method: http.MethodGet, path: "/v1/hydrogen-options", tag: "energy", keyed: true, scope: "energy", register: registerHydrogen},
 		{id: "listSpeedCameras", method: http.MethodGet, path: "/v1/speed-cameras", tag: "roads", keyed: true, scope: "roads", register: registerSpeed},
@@ -462,7 +466,7 @@ func build(d Deps, extra []operation, surf surface) (http.Handler, func() []byte
 			hop.Extensions = map[string]any{scopeExtension: string(op.scope)}
 		}
 		op.register(api, s, hop)
-		if op.keyed && op.method == http.MethodGet {
+		if op.keyed && op.method == http.MethodGet && !op.bare {
 			documentLang(api.OpenAPI().Paths[op.path].Get)
 		}
 		if op.legacy && surf == onPublic {

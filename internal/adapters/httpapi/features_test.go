@@ -57,6 +57,9 @@ type fakeFeatures struct {
 	placeLorry    features.PlaceLorryAnswer
 	facilErr      map[string]error
 	facilCalls    int
+	fuelBoard     energy.FuelBoard
+	fuelBoardErr  error
+	fbWindow      time.Duration
 	sharingErr    error
 	placeLorryErr error
 	zonesErr      error
@@ -244,7 +247,8 @@ func overviewAnswer() features.Overview {
 func everyAnswer() *fakeFeatures {
 	return &fakeFeatures{charging: chargingAnswer(), parking: parkingAnswer(), overview: overviewAnswer(), conditions: conditionsAnswer(), situation: situationAnswer(), risk: riskAnswer(), topic: topicAnswer(), stations: stationsAnswer(), page: pageAnswer(),
 		refresh: refresh.Request{ID: "42", Source: "fuel-prices-de", State: refresh.NoneDue}, timeline: timelineAnswer(), mwWeather: motorwayWeatherAnswer(), mexit: exitAnswer(),
-		states: statesFake{facts: features.StateFactsAnswer{State: "09", Situations: features.TownSituationsRead}}, mapStreets: features.MapStreetsAnswer{Band: streets.Bands[0], Classes: []streets.Class{}}}
+		states: statesFake{facts: features.StateFactsAnswer{State: "09", Situations: features.TownSituationsRead}}, mapStreets: features.MapStreetsAnswer{Band: streets.Bands[0], Classes: []streets.Class{}},
+		fuelBoard: boardAnswer()}
 }
 
 // motorwayWeatherAnswer is a warning over a stretch of two junctions.

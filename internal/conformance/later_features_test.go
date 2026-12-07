@@ -126,6 +126,10 @@ func (laterFeatures) MotorwayTimeline(context.Context, access.Record, string) (f
 	return features.TimelineAnswer{}, nil
 }
 
+func (laterFeatures) FuelBoard(context.Context, access.Record, time.Duration) (energy.FuelBoard, error) {
+	return energy.FuelBoard{}, nil
+}
+
 func (laterFeatures) FuelStation(context.Context, access.Record, string, time.Duration) (energy.FuelStationPage, features.Answer[struct{}], error) {
 	return energy.FuelStationPage{}, features.Answer[struct{}]{}, nil
 }

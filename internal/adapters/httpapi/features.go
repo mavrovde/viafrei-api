@@ -65,6 +65,7 @@ type Features interface {
 	Places(ctx context.Context, key access.Record, q places.Query) (features.Answer[places.Place], error)
 	ResolvePlace(ctx context.Context, key access.Record, text string) (features.ResolveAnswer, error)
 	FuelStations(ctx context.Context, key access.Record, q energy.FuelQuery) (features.FuelStations, error)
+	FuelBoard(ctx context.Context, key access.Record, window time.Duration) (energy.FuelBoard, error)
 	FuelStation(ctx context.Context, key access.Record, id string, held time.Duration) (energy.FuelStationPage, features.Answer[struct{}], error)
 	ChargingSite(ctx context.Context, key access.Record, id string, statusMaxAge time.Duration) (features.Answer[energy.Site], error)
 	ChargingSitePlaces(ctx context.Context, key access.Record, site energy.Site, fams []provenance.Family) (energy.SiteContext, []provenance.Family, error)
@@ -200,6 +201,7 @@ var nullableObjects = []struct{ schema, member string }{
 	{"MotorwayPlanEntry", "facts"},
 	{"MotorwayPlanEntry", "place"},
 	{"MotorwayPlanPlace", "town"},
+	{"FuelBoardStation", "town"},
 	{"StationsQuery", "at"},
 	{"WarningArea", "geometry"},
 	{"WeatherWarning", "english"},

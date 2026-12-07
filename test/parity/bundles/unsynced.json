@@ -15872,6 +15872,70 @@
       ]
     },
     {
+      "id": "national-transit-pending",
+      "operation": "getNationalSummary",
+      "counterpart": "home",
+      "request": "/v1/germany",
+      "key": {
+        "useClass": "consumer",
+        "scopes": [
+          "transit"
+        ],
+        "sources": [
+          "delfi_rt_tu"
+        ],
+        "accepted": null
+      },
+      "now": "2026-03-30T00:00:00Z",
+      "apiOnly": "The home's scheduled bus and tram slot (/internal/tiles/transit) is pending: the platform renders it as arriving, with no figure, no credit and no source data. The national answer for that tile's family states no stop board; this golden holds that none is answered.",
+      "facts": [
+        {
+          "name": "data.charging",
+          "value": "[]"
+        },
+        {
+          "name": "data.facilities",
+          "value": "[]"
+        },
+        {
+          "name": "data.fuel",
+          "value": "[]"
+        },
+        {
+          "name": "data.parking",
+          "value": "[]"
+        },
+        {
+          "name": "data.punctuality",
+          "value": "[]"
+        },
+        {
+          "name": "data.situations",
+          "value": "[]"
+        },
+        {
+          "name": "data.states",
+          "value": "[]"
+        },
+        {
+          "name": "data.warnings",
+          "value": "[]"
+        },
+        {
+          "name": "meta.attribution[delfi_rt_tu].family",
+          "value": "delfi_rt_tu"
+        },
+        {
+          "name": "meta.notes.condition",
+          "value": "[]"
+        },
+        {
+          "name": "meta.notes.purpose",
+          "value": "[]"
+        }
+      ]
+    },
+    {
       "id": "fuel-refreshed",
       "operation": "listFuelOptions",
       "counterpart": "filling station search",

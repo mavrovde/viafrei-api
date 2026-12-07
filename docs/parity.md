@@ -171,6 +171,10 @@ bundle neither answers it nor may state it. `sources-places` (the domain
 filter), `places-coverage` and `national-summary` are api-only (lead ruling
 2026-11-17): site parity of the last two comes with the web switch to the
 API. A question's `ruling` keeps the lead's ruling on how it is compared.
+`national-transit-pending` is api-only too: the home's scheduled bus and
+tram slot (`/internal/tiles/transit`) is pending on the platform, rendered
+as arriving with no figure and no source data, and the golden holds that the
+national answer for that tile's family states no stop board.
 
 `charging-reserved` is asked at the same place 7 minutes after a point
 reported `reserved`. Both sides must answer it `occupied`: a reserved point

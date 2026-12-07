@@ -112,8 +112,13 @@ func TestDatabaseReads(t *testing.T) {
 	if !w.dock.called("exec -T db psql -U owner -d test_contract") || !w.dock.called("interval '220 milliseconds'") {
 		t.Errorf("calls %q", w.dock.calls)
 	}
-	if n, err := w.r.busy(ctx); err != nil || n != 0 {
+	if n, err := w.r.busy(ctx, time.Second); err != nil || n != 0 {
 		t.Errorf("busy %d %v", n, err)
+	}
+	// A leak is a backend left in its state; the instance's own reads off the
+	// request path each start a state of their own and are not counted.
+	if !w.dock.called("state <> 'idle' and now() - state_change > interval '1000 milliseconds'") {
+		t.Errorf("busy counts backends regardless of how long they have been busy: %q", w.dock.calls)
 	}
 	// Both count the instance under test alone: the instance with the
 	// result cache reads as the same role under another name.
@@ -137,7 +142,7 @@ func TestDatabaseReads(t *testing.T) {
 		if _, err := w.r.backends(ctx); err == nil {
 			t.Errorf("%s: backends passed", name)
 		}
-		if _, err := w.r.busy(ctx); err == nil {
+		if _, err := w.r.busy(ctx, time.Second); err == nil {
 			t.Errorf("%s: busy passed", name)
 		}
 		if _, err := w.r.rss(ctx); err == nil {

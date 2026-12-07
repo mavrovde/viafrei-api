@@ -2198,6 +2198,24 @@
       "apiOnly": "The MCP side has no matching form (the coverage resource counts places per platform kind, with no family or Land; the home's national tiles are HTML); site parity comes with the web switch to the API (lead ruling 2026-11-17)."
     },
     {
+      "id": "national-transit-pending",
+      "operation": "getNationalSummary",
+      "counterpart": "home",
+      "request": "/v1/germany",
+      "key": {
+        "useClass": "consumer",
+        "scopes": [
+          "transit"
+        ],
+        "sources": [
+          "delfi_rt_tu"
+        ],
+        "accepted": null
+      },
+      "now": "2026-03-30T00:00:00Z",
+      "apiOnly": "The home's scheduled bus and tram slot (/internal/tiles/transit) is pending: the platform renders it as arriving, with no figure, no credit and no source data. The national answer for that tile's family states no stop board; this golden holds that none is answered."
+    },
+    {
       "id": "fuel-refreshed",
       "operation": "listFuelOptions",
       "counterpart": "filling station search",

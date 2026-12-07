@@ -1,6 +1,6 @@
-# source web 0.4.0 dd76ac72890eb5713f50d679ba37f3c969349737
+# source web 0.8.1 49dee43920f8c71a4a1ecb0c00a919e0cb8be192
 # expanded /internal/map/{} = rail,kreise,rail-sa
-# expanded /internal/tiles/{} = punctuality,lifts,reports,jams,lorry,charging,station,fuel,carparks
+# expanded /internal/tiles/{} = punctuality,lifts,reports,jams,lorry,charging,station,fuel,carparks,roads,transit
 # expanded /internal/{} = fuel/{}/area,charging/{}/area,station/{}/area,exit/{}/{}/area
 # expanded /internal/{}/{} = fuel,charging
 # path	places asked from
@@ -63,4 +63,6 @@
 /internal/tiles/lorry	3
 /internal/tiles/punctuality	3
 /internal/tiles/reports	3
+/internal/tiles/roads	3
 /internal/tiles/station	3
+/internal/tiles/transit	3

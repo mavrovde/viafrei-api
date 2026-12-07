@@ -49,6 +49,8 @@ web:/internal/state/{}	listStateRoadConditions?state,listStateWeatherWarnings,li
 web:/internal/news/traffic	listStateRoadConditions?kinds	state-roads-10-closures	-
 web:/internal/tiles/jams	getNationalSummary,listStateRoadConditions?kinds	state-roads-10-closures	-
 web:/internal/tiles/reports	getNationalSummary,listStateRoadConditions	state-roads-10-closures	-
+web:/internal/tiles/roads	getNationalSummary,listStateRoadConditions	state-roads-10-closures	-
+web:/internal/tiles/transit	getNationalSummary	national-transit-pending	-
 web:/internal/motorway/overlay	listStateRoadConditions?road_class	state-roads-10-closures	-
 web:/internal/map/live	getNationalSummary,listStateRoadConditions?road_class	state-roads-10-closures	-
 web:/internal/tiles/lorry	getNationalSummary,listLorryRules?at	lorry-near	-

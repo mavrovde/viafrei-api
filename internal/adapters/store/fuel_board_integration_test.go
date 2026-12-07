@@ -18,7 +18,7 @@ import (
 // decoded on their own; never a closed station's price, a zero price, a
 // retracted price or station.
 func TestFuelBoardReadsTheBoardsRows(t *testing.T) {
-	req.Covers(t, "FR-ENERGY-002")
+	req.Covers(t, "FR-ENERGY-008")
 	st, cp := private(t)
 	plantFuelBoard(t, bounded(t), cp.OwnerURL)
 	rows, err := st.FuelBoard(bounded(t), fuelBoardAt, 72*time.Hour, 30*time.Minute)

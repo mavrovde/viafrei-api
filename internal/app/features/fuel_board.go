@@ -18,8 +18,8 @@ type FuelBoards interface {
 // FuelBoard answers the national fuel board for key, as the platform builds
 // it at the service's now (energy.BuildFuelBoard), window being the cache
 // window. The board is the site's alone: a key without the scope site, or
-// one some family feeding the prices is not permitted to, is refused
-// access.ErrNonePermitted, as the board reads every family whole.
+// one some family feeding the prices or the gazetteer is not permitted to,
+// is refused access.ErrNonePermitted, as the board reads every family whole.
 func (s *Service) FuelBoard(ctx context.Context, key access.Record, window time.Duration) (energy.FuelBoard, error) {
 	if !key.Plan.Has(access.ScopeSite) {
 		return energy.FuelBoard{}, access.ErrNonePermitted
@@ -36,7 +36,10 @@ func (s *Service) FuelBoard(ctx context.Context, key access.Record, window time.
 	if err != nil {
 		return energy.FuelBoard{}, err
 	}
-	if partial {
+	// Every station's town is read from the gazetteer, and the answer
+	// credits it: a key the gazetteer's family is not permitted to is
+	// refused the board whole, as it is for a partial fuel family.
+	if partial || !gate.Permits(gazetteerFamily) {
 		return energy.FuelBoard{}, access.ErrNonePermitted
 	}
 	held := max(energy.FuelPriceHeldS*time.Second, window)

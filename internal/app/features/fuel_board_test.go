@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"testing"
 	"time"
 
@@ -33,19 +34,20 @@ func fbService(f *fbFake) *features.Service {
 	if f.fake == nil {
 		f.fake = &fake{}
 	}
-	f.reg = fuRegister
+	f.reg = append(slices.Clone(fuRegister), access.Terms{Family: "bkg_gvisys", Domain: "places", UseClasses: all, Version: "v1"})
 	return features.New(features.Repositories{Register: f, FuelBoards: f}, features.Settings{Language: "de"}, func() time.Time { return now })
 }
 
-// siteKey is the site's key: consumer, the scope site, every fuel family.
+// siteKey is the site's key: consumer, the scope site, every fuel family
+// and the gazetteer's.
 func siteKey() access.Record {
-	return key("consumer", []access.Scope{"energy", access.ScopeSite}, "f1", "f2")
+	return key("consumer", []access.Scope{"energy", access.ScopeSite}, "f1", "f2", "bkg_gvisys")
 }
 
 // The board is read at the service's now over the held window (three days,
 // or the cache window when longer) and built as the platform builds it.
 func TestFuelBoardIsReadAndBuilt(t *testing.T) {
-	req.Covers(t, "FR-ENERGY-002", "SEC-030")
+	req.Covers(t, "FR-ENERGY-008", "SEC-030")
 	land := "05"
 	f := &fbFake{rows: []energy.FuelBoardRow{{Land: &land, LandCount: 9, ObservedAt: now}, {LandCount: 2}}}
 	b, err := fbService(f).FuelBoard(context.Background(), siteKey(), 30*time.Minute)
@@ -64,7 +66,7 @@ func TestFuelBoardIsReadAndBuilt(t *testing.T) {
 }
 
 // Only the site's key reads the board: any other key, a key that some
-// family feeding the prices is not permitted to, is refused
+// family feeding the prices or the gazetteer's is not permitted to, is refused
 // source-not-permitted and nothing is read (FB2).
 func TestFuelBoardRefusals(t *testing.T) {
 	req.Covers(t, "SEC-030", "SEC-033")
@@ -78,9 +80,11 @@ func TestFuelBoardRefusals(t *testing.T) {
 		"no site scope":  {&fbFake{}, key("consumer", []access.Scope{"energy"}, "f1", "f2"), access.ErrNonePermitted},
 		"commercial":     {&fbFake{}, key("commercial", []access.Scope{"energy", access.ScopeSite}, "f1", "f2"), access.ErrNonePermitted},
 		"none permitted": {&fbFake{}, key("consumer", []access.Scope{access.ScopeSite}), access.ErrNonePermitted},
-		"register":       {&fbFake{fake: &fake{regErr: errStore}}, siteKey(), errStore},
-		"feeding":        {&fbFake{fake: &fake{feedErr: errStore}}, siteKey(), errStore},
-		"read":           {&fbFake{readErr: errStore}, siteKey(), errStore},
+		// Every fuel family, but not the gazetteer's the towns are read from.
+		"no gazetteer": {&fbFake{}, key("consumer", []access.Scope{"energy", access.ScopeSite}, "f1", "f2"), access.ErrNonePermitted},
+		"register":     {&fbFake{fake: &fake{regErr: errStore}}, siteKey(), errStore},
+		"feeding":      {&fbFake{fake: &fake{feedErr: errStore}}, siteKey(), errStore},
+		"read":         {&fbFake{readErr: errStore}, siteKey(), errStore},
 	} {
 		_, err := fbService(c.f).FuelBoard(context.Background(), c.k, 30*time.Minute)
 		if !errors.Is(err, c.want) {
@@ -103,7 +107,7 @@ func (c *roundTripCounter) RoundTrip(*http.Request) (*http.Response, error) {
 // The board reads the contract tables alone: no request leaves it, so no
 // provider is called and no provider key is wanted (FB7).
 func TestFuelBoardSendsNoRequest(t *testing.T) {
-	req.Covers(t, "FR-ENERGY-002")
+	req.Covers(t, "FR-ENERGY-008")
 	c := &roundTripCounter{}
 	was := http.DefaultTransport
 	http.DefaultTransport = c

@@ -42,7 +42,7 @@ func boardAnswer() energy.FuelBoard {
 // the credits and the note each once, the register's strings verbatim, and
 // is kept by no cache: private, no-store, no validator.
 func TestFuelBoardAnswer(t *testing.T) {
-	req.Covers(t, "FR-ENERGY-002")
+	req.Covers(t, "FR-ENERGY-008")
 	f := everyAnswer()
 	h := featureHandler(t, config.Defaults(), f, nil)
 	w := do(t, h, http.MethodGet, "/v1/fuel/board", bearer)
@@ -53,9 +53,15 @@ func TestFuelBoardAnswer(t *testing.T) {
 		t.Errorf("Cache-Control %q", cc)
 	}
 	for _, h := range []string{"ETag", "Last-Modified"} {
-		if v := w.Header().Get(h); v != "" {
+		if v, ok := w.Header()[h]; ok {
 			t.Errorf("%s %q", h, v)
 		}
+	}
+	// No cache variance: the cache layer's Vary (the key and the language
+	// headers) is never set on the board. The compression every answer
+	// passes adds its Accept-Encoding alone.
+	if v := w.Header().Values("Vary"); !slices.Equal(v, []string{"Accept-Encoding"}) {
+		t.Errorf("Vary %q, want only the compression's Accept-Encoding", v)
 	}
 	if f.fbWindow != 30*time.Minute {
 		t.Errorf("window %v, want fuel.price_fresh", f.fbWindow)
@@ -168,7 +174,7 @@ func TestAssertBoardKeysRefusesIdsAndPositions(t *testing.T) {
 // is refused 400, another method 405, another spelling of the path 404
 // (HEAD answers as GET, as every GET does: methods_test).
 func TestFuelBoardTakesNothing(t *testing.T) {
-	req.Covers(t, "FR-ENERGY-002")
+	req.Covers(t, "FR-ENERGY-008")
 	f := everyAnswer()
 	h := featureHandler(t, config.Defaults(), f, nil)
 	for _, q := range []string{"?land=01", "?" + access.AcceptParameter + "=x", "?lang=de", "?"} {
@@ -195,11 +201,14 @@ func TestFuelBoardTakesNothing(t *testing.T) {
 	}
 }
 
-// A key the board is not for is refused source-not-permitted.
+// A key the board is not for is refused source-not-permitted; with the
+// features off the board is not served.
 func TestFuelBoardRefusal(t *testing.T) {
-	req.Covers(t, "FR-ENERGY-002")
+	req.Covers(t, "FR-ENERGY-008")
 	f := everyAnswer()
 	f.fuelBoardErr = access.ErrNonePermitted
 	h := featureHandlerAs(t, config.Defaults(), f, nil, noSiteScopes())
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/fuel/board", bearer), 403, "source-not-permitted")
+	// With the features off the board is not served at all.
+	assertProblem(t, do(t, featureHandler(t, config.Defaults(), nil, nil), http.MethodGet, "/v1/fuel/board", bearer), 404, "feature-disabled")
 }

@@ -13,7 +13,7 @@ import (
 // fuel board (and every fuel read) never reads it (FB7). The words are the
 // provider's and its register's, in any case.
 func TestNoSettingHoldsAFuelProvidersKey(t *testing.T) {
-	req.Covers(t, "FR-ENERGY-002")
+	req.Covers(t, "FR-ENERGY-008")
 	var walk func(t reflect.Type, path string)
 	n := 0
 	walk = func(typ reflect.Type, path string) {

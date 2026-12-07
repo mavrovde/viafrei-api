@@ -36,6 +36,10 @@ type SpeedQuery struct {
 	RadiusM int
 	Today   time.Time
 	Limit   int
+	// AGS is a Gemeinde's eight-digit key, or empty: with one, the official
+	// rows of that Gemeinde that have no point (a street of a town's list)
+	// are read too, as the platform's place page reads its Gemeinde's.
+	AGS string
 }
 
 // SpeedAlongQuery asks for the published locations along the motorway Road

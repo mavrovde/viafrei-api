@@ -43,6 +43,7 @@ type Features interface {
 	LorryBanOutlook(ctx context.Context, key access.Record, states []string, days int) (rules.BanOutlook, features.Answer[struct{}], error)
 	LowEmissionZones(ctx context.Context, key access.Record, q rules.ZoneQuery) (features.ZonesAnswer, error)
 	LorryRules(ctx context.Context, key access.Record, q roads.LorryQuery) (features.LorryAnswer, error)
+	PlaceLorry(ctx context.Context, key access.Record, at geo.Point) (features.PlaceLorryAnswer, error)
 	Motorways(ctx context.Context, key access.Record, q roads.CatalogueQuery) (features.MotorwaysAnswer, error)
 	MotorwayTimeline(ctx context.Context, key access.Record, road string) (features.TimelineAnswer, error)
 	MotorwayWeather(ctx context.Context, key access.Record, road string) (features.MotorwayWeatherAnswer, error)
@@ -938,6 +939,8 @@ type ParkingInput struct {
 	Near
 	TermsAcceptance
 	ParkingFilters
+	Include    []string `query:"include" uniqueItems:"true" enum:"disabled_bays" doc:"What else to answer in meta.around, comma-separated: disabled_bays (the on-street bays reserved for a disabled parking permit within 1000 m, the three nearest, as listParkingBays answers kind=disabled; the platform's parking search shows them beside its list)."`
+	ShareAlike string   `query:"share_alike" enum:"listed,apart" doc:"Where the sites of the share-alike databases (CC BY-SA, ODbL; their meta.attribution entries say shareAlike) go. listed (the default): in the list, by distance, as before. apart: not in the list but in meta.around.shareAlike, one block per family with its own limit, never folded, compared or counted with the list, as the platform's place page keeps them in blocks of their own under their own credit."`
 }
 
 // Resolve reads the position and the accepted terms: both embedded inputs
@@ -958,17 +961,20 @@ type Occupancy struct {
 // without a distance: an item of listMotorwayParking and of the nearby
 // answer.
 type ParkingListing struct {
-	ID              string           `json:"id"`
-	Name            *string          `json:"name" nullable:"true"`
-	Operator        *string          `json:"operator" nullable:"true"`
-	Kind            string           `json:"kind" enum:"garage,lot,park_and_ride,on_street,rest_area,truck_parking,other" doc:"Open enumeration; treat an unknown value as other."`
-	Location        Position         `json:"location"`
-	DistanceM       *int             `json:"distanceM" nullable:"true" doc:"Distance from the asked position, in metres; null along a motorway (no point was asked) and for a site whose terms need accepting (a Toll Collect site), which the platform names without a distance."`
-	Occupancy       *Occupancy       `json:"occupancy" doc:"The last report; null when none is published, or while the terms are not accepted."`
-	TermsRequired   bool             `json:"termsRequired" doc:"True when the occupancy is withheld until the family's terms are accepted."`
-	SourceFamily    string           `json:"sourceFamily" doc:"The source family of the item; its attribution is in meta.attribution."`
-	Amenities       ParkingAmenities `json:"amenities" doc:"The amenities the site's own publisher states it has and states it lacks; an amenity in neither is unknown, never absent."`
-	NearbyAmenities []NearbyAmenity  `json:"nearbyAmenities" nullable:"true" doc:"What OpenStreetMap maps near the site (500 m around a city car park, park and ride or other site, else 300 m; along a motorway 300 m): the nearest named entry of each amenity, none the site's publisher states, nearest first, five at most; null when not read (a nearby search, a place overview)."`
+	ID                 string           `json:"id"`
+	Name               *string          `json:"name" nullable:"true"`
+	Operator           *string          `json:"operator" nullable:"true"`
+	Kind               string           `json:"kind" enum:"garage,lot,park_and_ride,on_street,rest_area,truck_parking,other" doc:"Open enumeration; treat an unknown value as other."`
+	Location           Position         `json:"location"`
+	DistanceM          *int             `json:"distanceM" nullable:"true" doc:"Distance from the asked position, in metres; null along a motorway (no point was asked) and for a site whose terms need accepting (a Toll Collect site), which the platform names without a distance."`
+	Occupancy          *Occupancy       `json:"occupancy" doc:"The last report; null when none is published, or while the terms are not accepted."`
+	TermsRequired      bool             `json:"termsRequired" doc:"True when the occupancy is withheld until the family's terms are accepted."`
+	SourceFamily       string           `json:"sourceFamily" doc:"The source family of the item; its attribution is in meta.attribution."`
+	Amenities          ParkingAmenities `json:"amenities" doc:"The amenities the site's own publisher states it has and states it lacks; an amenity in neither is unknown, never absent."`
+	NearbyAmenities    []NearbyAmenity  `json:"nearbyAmenities" nullable:"true" doc:"What OpenStreetMap maps near the site (500 m around a city car park, park and ride or other site, else 300 m; along a motorway 300 m): the nearest named entry of each amenity, none the site's publisher states, nearest first, five at most; null when not read (a nearby search, a place overview)."`
+	AlsoSourceFamilies []string         `json:"alsoSourceFamilies" doc:"The families of the other sources that publish this same site (its twins, by the platform's twin rule: the registry's edges between an operator's table and a broader one, and the bundles that yield to a publisher's own row near them), folded into this one item and credited in meta.attribution; empty when none. The occupancy is then this item's own while it is current, else a twin's current one (its family in occupancy is credited), and none when every source's report is stale."`
+	Road               *string          `json:"road" nullable:"true" doc:"The road the publisher files the site under (A 7, B 27); null when it names none."`
+	CapacityTruck      *int             `json:"capacityTruck" nullable:"true" doc:"The lorry spaces the publisher states; null when it states none or 0."`
 }
 
 // ParkingAmenities are a site's stated amenities, in the platform's order.
@@ -1036,6 +1042,7 @@ func parkingSites(a features.Answer[parking.Site]) ([]ParkingListing, bool) {
 		item := ParkingListing{
 			ID: v.ID, Name: v.Name, Operator: v.Operator, Kind: string(v.Kind), Location: position(v.Location),
 			TermsRequired: v.TermsRequired, SourceFamily: v.Family, Amenities: parkingAmenities(v.Amenities), NearbyAmenities: siteNearby(a.Around, i),
+			AlsoSourceFamilies: nonNil(v.Also), Road: v.Road, CapacityTruck: v.CapacityTruck,
 		}
 		if !v.Unranged {
 			d := v.DistanceM
@@ -1090,21 +1097,46 @@ func registerParking(api huma.API, s *server, op huma.Operation) {
 		if err := s.featuresOff(ctx); err != nil {
 			return nil, err
 		}
-		q := in.query(parking.Query{At: in.point, RadiusM: s.radius(in.RadiusM), Limit: s.limit(in.Limit), CarParks: true, Around: true})
-		a, meta, err := s.parkingAnswer(in.with(ctx), q)
+		q := in.query(parking.Query{At: in.point, RadiusM: s.radius(in.RadiusM), Limit: s.limit(in.Limit), CarParks: true, Around: true,
+			ShareAlikeApart: in.ShareAlike == "apart"})
+		var bays *features.BaysAnswer
+		bq := parking.BayQuery{At: q.At, Kind: parking.BayKinds[0], RadiusM: parkingDisabledBaysRadiusM, Limit: parkingDisabledBaysLimit}
+		if slices.Contains(in.Include, "disabled_bays") {
+			b, err := s.features.ParkingBays(ctx, principalFrom(ctx).Key, bq)
+			if err != nil {
+				return nil, s.featureProblem(ctx, err)
+			}
+			bays = &b
+		}
+		a, meta, err := s.parkingAnswer(in.with(ctx), q, bays)
 		if err != nil {
 			return nil, err
 		}
 		meta.Query = ParkingQuery{NearQuery: NearQuery{At: position(q.At), RadiusM: q.RadiusM}, ParkingFilterQuery: parkingFilterQuery(q)}
-		meta.Around = parkingAround(a.Around)
+		meta.Around = parkingAround(a.Around, answerLanguage(ctx))
+		if bays != nil {
+			if meta.Around == nil {
+				meta.Around = &ParkingAround{}
+			}
+			d := baysData(*bays, bq)
+			meta.Around.DisabledBays = &d
+		}
 		data, _ := rangedParkingSites(a)
 		return &ParkingOutput{CacheControl: noStore, Body: ParkingEnvelope{Data: data, Meta: meta, Links: s.selfLink(ctx)}}, nil
 	})
 }
 
+// The disabled-badge bays listParkingOptions answers with
+// include=disabled_bays, as the platform's parking search reads them.
+const (
+	parkingDisabledBaysRadiusM = 1000
+	parkingDisabledBaysLimit   = 3
+)
+
 // parkingAnswer asks the parking search and builds its data and meta, but
-// for meta.query.
-func (s *server) parkingAnswer(ctx context.Context, q parking.Query) (features.Answer[parking.Site], ParkingMeta, error) {
+// for meta.query; bays, when read beside it, credit the families of the
+// bays they list and their own partial answer.
+func (s *server) parkingAnswer(ctx context.Context, q parking.Query, bays *features.BaysAnswer) (features.Answer[parking.Site], ParkingMeta, error) {
 	a, err := s.features.Parking(ctx, principalFrom(ctx).Key, q)
 	if err != nil {
 		return a, ParkingMeta{}, s.featureProblem(ctx, err)
@@ -1116,8 +1148,12 @@ func (s *server) parkingAnswer(ctx context.Context, q parking.Query) (features.A
 	if withheld {
 		detail += " " + termsDetail
 	}
+	fams, partial := a.Families, a.Partial
+	if bays != nil {
+		fams, partial = withBayFamilies(fams, *bays), partial || bays.Meta.Partial
+	}
 	return a, ParkingMeta{
-		DataMeta: s.dataMeta(ctx, a.Families, a.At, a.Partial, detail),
+		DataMeta: s.dataMeta(ctx, fams, a.At, partial, detail),
 		Page:     Page{Limit: q.Limit, HasMore: a.HasMore},
 		Terms:    termsOffers(a.Terms),
 	}, nil
@@ -1191,7 +1227,7 @@ func registerMotorwayParking(api huma.API, s *server, op huma.Operation) {
 			return nil, err
 		}
 		q := in.query(parking.Query{Road: in.road, Limit: s.limit(in.Limit), Around: true})
-		a, meta, err := s.parkingAnswer(in.with(ctx), q)
+		a, meta, err := s.parkingAnswer(in.with(ctx), q, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -1239,17 +1275,20 @@ type ParkingPart struct {
 // distance: the /v1 contract states one for each (VER-001), a Toll Collect
 // site's too, which the platform names without one.
 type ParkingSite struct {
-	ID              string           `json:"id"`
-	Name            *string          `json:"name" nullable:"true"`
-	Operator        *string          `json:"operator" nullable:"true"`
-	Kind            string           `json:"kind" enum:"garage,lot,park_and_ride,on_street,rest_area,truck_parking,other" doc:"Open enumeration; treat an unknown value as other."`
-	Location        Position         `json:"location"`
-	DistanceM       int              `json:"distanceM" doc:"Distance from the asked position, in metres."`
-	Occupancy       *Occupancy       `json:"occupancy" doc:"The last report; null when none is published, or while the terms are not accepted."`
-	TermsRequired   bool             `json:"termsRequired" doc:"True when the occupancy is withheld until the family's terms are accepted."`
-	SourceFamily    string           `json:"sourceFamily" doc:"The source family of the item; its attribution is in meta.attribution."`
-	Amenities       ParkingAmenities `json:"amenities" doc:"The amenities the site's own publisher states it has and states it lacks; an amenity in neither is unknown, never absent."`
-	NearbyAmenities []NearbyAmenity  `json:"nearbyAmenities" nullable:"true" doc:"What OpenStreetMap maps near the site (500 m around a city car park, park and ride or other site, else 300 m; along a motorway 300 m): the nearest named entry of each amenity, none the site's publisher states, nearest first, five at most; null when not read (a nearby search, a place overview)."`
+	ID                 string           `json:"id"`
+	Name               *string          `json:"name" nullable:"true"`
+	Operator           *string          `json:"operator" nullable:"true"`
+	Kind               string           `json:"kind" enum:"garage,lot,park_and_ride,on_street,rest_area,truck_parking,other" doc:"Open enumeration; treat an unknown value as other."`
+	Location           Position         `json:"location"`
+	DistanceM          int              `json:"distanceM" doc:"Distance from the asked position, in metres."`
+	Occupancy          *Occupancy       `json:"occupancy" doc:"The last report; null when none is published, or while the terms are not accepted."`
+	TermsRequired      bool             `json:"termsRequired" doc:"True when the occupancy is withheld until the family's terms are accepted."`
+	SourceFamily       string           `json:"sourceFamily" doc:"The source family of the item; its attribution is in meta.attribution."`
+	Amenities          ParkingAmenities `json:"amenities" doc:"The amenities the site's own publisher states it has and states it lacks; an amenity in neither is unknown, never absent."`
+	NearbyAmenities    []NearbyAmenity  `json:"nearbyAmenities" nullable:"true" doc:"What OpenStreetMap maps near the site (500 m around a city car park, park and ride or other site, else 300 m; along a motorway 300 m): the nearest named entry of each amenity, none the site's publisher states, nearest first, five at most; null when not read (a nearby search, a place overview)."`
+	AlsoSourceFamilies []string         `json:"alsoSourceFamilies" doc:"The families of the other sources that publish this same site (its twins, by the platform's twin rule: the registry's edges between an operator's table and a broader one, and the bundles that yield to a publisher's own row near them), folded into this one item and credited in meta.attribution; empty when none. The occupancy is then this item's own while it is current, else a twin's current one (its family in occupancy is credited), and none when every source's report is stale."`
+	Road               *string          `json:"road" nullable:"true" doc:"The road the publisher files the site under (A 7, B 27); null when it names none."`
+	CapacityTruck      *int             `json:"capacityTruck" nullable:"true" doc:"The lorry spaces the publisher states; null when it states none or 0."`
 }
 
 // rangedParkingSites are the sites of an answer around a position, each
@@ -1260,7 +1299,8 @@ func rangedParkingSites(a features.Answer[parking.Site]) ([]ParkingSite, bool) {
 	for i, v := range listed {
 		out[i] = ParkingSite{ID: v.ID, Name: v.Name, Operator: v.Operator, Kind: v.Kind, Location: v.Location,
 			DistanceM: a.Items[i].DistanceM, Occupancy: v.Occupancy, TermsRequired: v.TermsRequired, SourceFamily: v.SourceFamily, Amenities: v.Amenities,
-			NearbyAmenities: v.NearbyAmenities}
+			NearbyAmenities: v.NearbyAmenities, AlsoSourceFamilies: v.AlsoSourceFamilies,
+			Road: v.Road, CapacityTruck: v.CapacityTruck}
 	}
 	return out, withheld
 }

@@ -66,3 +66,11 @@ func TestOneRowPerUnitAndTwinsAreMarked(t *testing.T) {
 		t.Errorf("no twin: %+v", l.Rows)
 	}
 }
+
+// Only a stop of the national timetable has a station a facility read can
+// know.
+func TestFacilitiesKnowable(t *testing.T) {
+	if !FacilitiesKnowable("1:de:05315:11201") || FacilitiesKnowable("7:de:05315:11201") || FacilitiesKnowable("de:05315:11201") {
+		t.Error("knowable stops")
+	}
+}

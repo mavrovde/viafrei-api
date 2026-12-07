@@ -42,7 +42,10 @@
           ],
           "absent": []
         },
-        "nearbyAmenities": []
+        "nearbyAmenities": [],
+        "alsoSourceFamilies": [],
+        "road": "A105",
+        "capacityTruck": null
       }
     ],
     "meta": {
@@ -100,7 +103,8 @@
       "around": {
         "osmCarParks": null,
         "osmDataAsOf": null,
-        "roadContext": []
+        "roadContext": [],
+        "shareAlike": null
       }
     },
     "links": {

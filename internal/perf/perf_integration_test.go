@@ -298,9 +298,24 @@ func open(t *testing.T) *rig {
 	}
 	near("charging_site", "/v1/charging-options")
 	near("parking_facility", "/v1/parking-options")
+	// Every other parking question reads the share-alike databases apart
+	// and the disabled-badge bays beside the list, the place page's reads
+	// in one answer.
+	for i := range r.targets["/v1/parking-options"] {
+		if i%2 == 1 {
+			r.targets["/v1/parking-options"][i] += "&share_alike=apart&include=disabled_bays"
+		}
+	}
 	near("fuel_station", "/v1/fuel-options")
 	near("hydrogen_station", "/v1/hydrogen-options")
 	near("stop_place", "/v1/nearby")
+	// Every third question around a place asks for the motorways nearest
+	// beside the defaults, the place page's motorway card in one answer.
+	for i := range r.targets["/v1/nearby"] {
+		if i%3 == 2 {
+			r.targets["/v1/nearby"][i] += "&categories=fuel,charging,parking,station,junction,motorways"
+		}
+	}
 	near("stop_place", "/v1/stations")
 	ids, err := pgx.CollectRows(must(conn.Query(ctx,
 		"select place_id from contract.place where withdrawn_at is null order by prominence desc, place_id limit 40")), pgx.RowTo[string])
@@ -338,6 +353,13 @@ func open(t *testing.T) *rig {
   group by t.road_number order by 1 limit 40`, "/v1/motorways/", "")
 	list("road-conditions", "select round(st_y(location)::numeric, 3)::text || ',' || round(st_x(location)::numeric, 3)::text from contract.junction order by 1 limit 40",
 		"/v1/road-conditions?at=", "&radius_m=50000")
+	// Every third area asks for the lorry facts and the permit families
+	// beside the situations, the place page's road card in one answer.
+	for i := range r.targets["road-conditions"] {
+		if i%3 == 2 {
+			r.targets["road-conditions"][i] += "&include=lorry,permits"
+		}
+	}
 	// The weather and rules reads: the warnings at a place of a region (the
 	// platform matches a warning by its region, and its contract views state
 	// neither a region's boundary nor a warning's area), and each rule topic.
@@ -350,7 +372,7 @@ func open(t *testing.T) *rig {
 	// The searches and lookups by name, code or position: each asks rows the
 	// fixture holds, the read the operation makes for them.
 	at := "select round(st_y(location)::numeric, 3)::text || ',' || round(st_x(location)::numeric, 3)::text from contract.%s where location is not null order by 1 limit 40"
-	list("speed", fmt.Sprintf(at, "speed_camera"), "/v1/speed-cameras?at=", "&radius_m=10000")
+	list("speed", fmt.Sprintf(at, "speed_camera"), "/v1/speed-cameras?at=", "&radius_m=10000&limit=200&ags=05315000")
 	list("sharing", fmt.Sprintf(at, "sharing_station"), "/v1/sharing-options?at=", "&radius_m=5000")
 	list("location", fmt.Sprintf(at, "place"), "/v1/location?at=", "")
 	list("lorry", fmt.Sprintf(at, "junction"), "/v1/lorry-rules?vehicle=long_lorry&at=", "")
@@ -381,6 +403,14 @@ func open(t *testing.T) *rig {
 		"/v1/stations/", "/departures?from="+r.now.Add(-2*time.Hour).UTC().Format(time.RFC3339)+"&duration_min=240")
 	list("facilities", "select distinct stop_place_id from contract.station_facility order by 1 limit 40", "/v1/stations/", "/facilities")
 	list("stop-boards", fmt.Sprintf(at, "stop_place"), "/v1/stop-boards?at=", "&radius_m=1000&limit=5")
+	// Every third asks for the stops' facilities and the sharing beside the
+	// boards, the place page's station card in one answer, at the most
+	// boards a page asks (each stop's facilities a read of its own).
+	for i := range r.targets["stop-boards"] {
+		if i%3 == 2 {
+			r.targets["stop-boards"][i] = strings.Replace(r.targets["stop-boards"][i], "&limit=5", "&limit=20", 1) + "&include=facilities,sharing"
+		}
+	}
 	list("disruptions", "select region_code from contract.admin_region order by 1 limit 40", "/v1/transit-disruptions?area=", "")
 	list("states", "select distinct region_code from contract.admin_region where region_level = 'state' order by 1 limit 40",
 		"/v1/states/", "/road-conditions?road_class=motorway")

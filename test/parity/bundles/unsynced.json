@@ -1840,6 +1840,14 @@
       "now": "2026-03-30T00:00:00Z",
       "facts": [
         {
+          "name": "data[p:27].alsoSourceFamilies",
+          "value": "[]"
+        },
+        {
+          "name": "data[p:27].capacityTruck",
+          "value": "null"
+        },
+        {
           "name": "data[p:27].distanceM",
           "value": "18079"
         },
@@ -1886,6 +1894,10 @@
         {
           "name": "data[p:27].operator",
           "value": "Biesem Parkraum"
+        },
+        {
+          "name": "data[p:27].road",
+          "value": "A105"
         },
         {
           "name": "data[p:27].sourceFamily",
@@ -1938,6 +1950,14 @@
       "now": "2026-03-30T00:00:00Z",
       "facts": [
         {
+          "name": "data[p:27].alsoSourceFamilies",
+          "value": "[]"
+        },
+        {
+          "name": "data[p:27].capacityTruck",
+          "value": "null"
+        },
+        {
           "name": "data[p:27].id",
           "value": "p:27"
         },
@@ -1982,12 +2002,24 @@
           "value": "Biesem Parkraum"
         },
         {
+          "name": "data[p:27].road",
+          "value": "A105"
+        },
+        {
           "name": "data[p:27].sourceFamily",
           "value": "park_alpha"
         },
         {
           "name": "data[p:27].termsRequired",
           "value": "false"
+        },
+        {
+          "name": "data[sid:7].alsoSourceFamilies",
+          "value": "[]"
+        },
+        {
+          "name": "data[sid:7].capacityTruck",
+          "value": "null"
         },
         {
           "name": "data[sid:7].id",
@@ -2031,6 +2063,10 @@
         },
         {
           "name": "data[sid:7].operator",
+          "value": "null"
+        },
+        {
+          "name": "data[sid:7].road",
           "value": "null"
         },
         {
@@ -8792,6 +8828,14 @@
       "now": "2026-03-30T00:00:00Z",
       "facts": [
         {
+          "name": "data[p:27].alsoSourceFamilies",
+          "value": "[]"
+        },
+        {
+          "name": "data[p:27].capacityTruck",
+          "value": "null"
+        },
+        {
           "name": "data[p:27].id",
           "value": "p:27"
         },
@@ -8834,6 +8878,10 @@
         {
           "name": "data[p:27].operator",
           "value": "Biesem Parkraum"
+        },
+        {
+          "name": "data[p:27].road",
+          "value": "A105"
         },
         {
           "name": "data[p:27].sourceFamily",
@@ -8887,6 +8935,14 @@
       "now": "2026-03-30T00:00:00Z",
       "facts": [
         {
+          "name": "data[p:9].alsoSourceFamilies",
+          "value": "[]"
+        },
+        {
+          "name": "data[p:9].capacityTruck",
+          "value": "null"
+        },
+        {
           "name": "data[p:9].distanceM",
           "value": "null"
         },
@@ -8933,6 +8989,10 @@
         {
           "name": "data[p:9].operator",
           "value": "Maunklur Parkraum"
+        },
+        {
+          "name": "data[p:9].road",
+          "value": "A101"
         },
         {
           "name": "data[p:9].sourceFamily",
@@ -11315,6 +11375,14 @@
           "value": "22"
         },
         {
+          "name": "data.parking.sites[p:31].alsoSourceFamilies",
+          "value": "[]"
+        },
+        {
+          "name": "data.parking.sites[p:31].capacityTruck",
+          "value": "null"
+        },
+        {
           "name": "data.parking.sites[p:31].id",
           "value": "p:31"
         },
@@ -11337,6 +11405,10 @@
         {
           "name": "data.parking.sites[p:31].occupancy.free",
           "value": "87"
+        },
+        {
+          "name": "data.parking.sites[p:31].road",
+          "value": "null"
         },
         {
           "name": "data.parking.sites[p:31].sourceFamily",

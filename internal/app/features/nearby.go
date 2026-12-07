@@ -8,8 +8,10 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 )
 
@@ -21,6 +23,10 @@ type Nearby interface {
 	// NeedPlaces returns, per need of q, the nearest places.NeedRows places
 	// of its kinds within places.NeedMaxM.
 	NeedPlaces(ctx context.Context, q places.NearbyQuery, families []string) (map[string]places.NeedFound, error)
+	// NearestMotorways returns the motorways nearest at by their nearest
+	// junction, at most limit, none when families lacks the location code
+	// list.
+	NearestMotorways(ctx context.Context, at geo.Point, limit int, families []string) ([]roads.NearestMotorway, error)
 }
 
 // The vehicle categories of the what-is-around answer, as the platform's:
@@ -55,6 +61,7 @@ type NearbyAnswer struct {
 	// JunctionsFrom is the source the junctions came from
 	// (places.JunctionsFromOSM or places.JunctionsFromGazetteer).
 	JunctionsFrom string
+	Motorways     *Answer[NearbyMotorway]
 	Needs         map[string]places.NeedPick
 	Parts         []PartResult
 	Meta          Answer[struct{}]
@@ -62,7 +69,7 @@ type NearbyAnswer struct {
 
 // nearbyScope is the scope each category needs; a need needs places. The
 // junctions are the motorway location table's, a roads source.
-var nearbyScope = map[string]access.Scope{"fuel": "energy", "charging": "energy", "parking": "parking", "station": "transit", "junction": "roads"}
+var nearbyScope = map[string]access.Scope{"fuel": "energy", "charging": "energy", "parking": "parking", "station": "transit", "junction": "roads", "motorways": "roads"}
 
 // Nearby answers "what is around me" for key as the platform's
 // what-is-around answer: each asked category on its own, the nearest three
@@ -151,6 +158,8 @@ func (s *Service) nearbyPart(ctx context.Context, key access.Record, c string, q
 			out.Stations = &a
 		}
 		return meta(a), err
+	case "motorways":
+		return s.nearbyMotorways(ctx, key, q, out)
 	}
 	jq := q.At
 	jq.Limit = n

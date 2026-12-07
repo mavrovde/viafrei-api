@@ -15,7 +15,11 @@ import (
 
 func (f *fakeFeatures) Facilities(ctx context.Context, key access.Record, q transit.FacilityQuery) (features.StationFacilities, error) {
 	f.gotKey, f.gotFacil = key, q
+	f.facilCalls++
 	f.gotLang, _ = features.LanguageOf(ctx)
+	if err, ok := f.facilErr[q.StationID]; ok {
+		return features.StationFacilities{}, err
+	}
 	return f.facilities, f.err
 }
 

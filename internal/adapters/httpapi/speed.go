@@ -12,7 +12,7 @@ import (
 
 // The speed-camera search, as the platform's: an area, not an order, 5 km
 // around the position by default and at most 25 km; 20 locations per block
-// by default and at most 50.
+// by default and at most 200, as many as the platform's place page reads.
 const (
 	speedDefaultRadiusM = 5000
 	speedDefaultLimit   = 20
@@ -21,8 +21,9 @@ const (
 // SpeedInput is the input of listSpeedCameras.
 type SpeedInput struct {
 	AtPosition
-	RadiusM int `query:"radius_m" minimum:"1000" maximum:"25000" doc:"The area around the position in metres (1000 to 25000); default 5000. An area, not an order: the lists are never sorted by distance."`
-	Limit   int `query:"limit" minimum:"1" maximum:"50" doc:"Most locations of each block; default 20. Each block's total says how many the area holds."`
+	RadiusM int    `query:"radius_m" minimum:"1000" maximum:"25000" doc:"The area around the position in metres (1000 to 25000); default 5000. An area, not an order: the lists are never sorted by distance."`
+	Limit   int    `query:"limit" minimum:"1" maximum:"200" doc:"Most locations of each block (1 to 200); default 20. The platform's place page reads 200. Each block's total says how many the area holds."`
+	AGS     string `query:"ags" pattern:"^[0-9]{8}$" doc:"A Gemeinde's eight-digit official key. With it, the official block also holds that Gemeinde's locations that have no point (a street of its town's list, location null), as the platform's place page lists its Gemeinde's; they are ordered and counted with the rest. Without it, only located rows in the area are read."`
 }
 
 // SpeedCamera is a published speed check location.
@@ -96,7 +97,7 @@ func registerSpeed(api huma.API, s *server, op huma.Operation) {
 		if err := s.featuresOff(ctx); err != nil {
 			return nil, err
 		}
-		q := roads.SpeedQuery{At: in.point, RadiusM: in.RadiusM, Limit: in.Limit}
+		q := roads.SpeedQuery{At: in.point, RadiusM: in.RadiusM, Limit: in.Limit, AGS: in.AGS}
 		if q.RadiusM == 0 {
 			q.RadiusM = speedDefaultRadiusM
 		}

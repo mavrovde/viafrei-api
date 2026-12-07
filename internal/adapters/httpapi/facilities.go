@@ -6,6 +6,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 )
 
@@ -171,20 +172,25 @@ func registerFacilities(api huma.API, s *server, op huma.Operation) {
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}
-		rows := make([]StationFacility, len(a.Items))
-		for i, f := range a.Items {
-			rows[i] = StationFacility{ID: f.ID, Kind: f.Kind, Position: f.Position, State: f.State, SourceFamily: f.Family, EquipmentNo: f.EquipmentNo,
-				StateExplanation: f.StateExplanation, NameShared: f.NameShared}
-		}
 		return &FacilitiesOutput{CacheControl: noStore, Body: FacilitiesEnvelope{
-			Data: StationFacilitiesData{
-				Station:    FacilityStation{Name: a.Station.Name},
-				Counts:     FacilityCounts{Active: a.Active, Inactive: a.Inactive, Unknown: a.Unknown},
-				Facilities: rows,
-				Platforms:  platformsOf(a.Platforms, a.PlatformsAt),
-			},
+			Data:  facilitiesData(a),
 			Meta:  PagedMeta{DataMeta: s.dataMeta(ctx, a.Families, a.At, a.Partial, partialDetail), Page: Page{Limit: q.Limit, HasMore: a.HasMore}},
 			Links: s.selfLink(ctx),
 		}}, nil
 	})
+}
+
+// facilitiesData is the data of a station's facilities answer.
+func facilitiesData(a features.StationFacilities) StationFacilitiesData {
+	rows := make([]StationFacility, len(a.Items))
+	for i, f := range a.Items {
+		rows[i] = StationFacility{ID: f.ID, Kind: f.Kind, Position: f.Position, State: f.State, SourceFamily: f.Family, EquipmentNo: f.EquipmentNo,
+			StateExplanation: f.StateExplanation, NameShared: f.NameShared}
+	}
+	return StationFacilitiesData{
+		Station:    FacilityStation{Name: a.Station.Name},
+		Counts:     FacilityCounts{Active: a.Active, Inactive: a.Inactive, Unknown: a.Unknown},
+		Facilities: rows,
+		Platforms:  platformsOf(a.Platforms, a.PlatformsAt),
+	}
 }

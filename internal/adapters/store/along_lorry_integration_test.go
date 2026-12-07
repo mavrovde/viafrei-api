@@ -6,10 +6,12 @@ import (
 	"context"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
@@ -102,4 +104,44 @@ func TestMotorwayLorryReadsEachNetworkAlongTheLine(t *testing.T) {
 		}
 		return err
 	})
+}
+
+// placeLorrySeed is lorrySeed with SEVAS's restrictions of the kinds the
+// platform's place statement groups (max_height, max_weight).
+func placeLorrySeed() []string {
+	out := lorrySeed()
+	for i, q := range out {
+		q = strings.Replace(q, "'height'", "'max_height'", 1)
+		out[i] = strings.Replace(q, "'weight'", "'max_weight'", 1)
+	}
+	return out
+}
+
+// The lorry facts around a place: each network's own read, SEVAS's height
+// restriction once by its route group and named by its street, its
+// priority section; ivm's priority section by category; Bremen's and the
+// cities' networks covering nothing there; without a family, no network
+// answers.
+func TestPlaceLorryReadsEachNetworkAroundThePoint(t *testing.T) {
+	st, _ := private(t, placeLorrySeed()...)
+	at := geo.Point{Lat: 50.840925, Lon: 12.273215}
+	fams := []string{"lorry_sevas_nrw", "lorry_ivm_vorrangnetz", "lorry_ivm_beschilderung", "lorry_hb_durchfahrtshoehen", "lorry_koeln_verbindungen"}
+	r, err := st.PlaceLorry(bounded(t), at, fams)
+	if err != nil || len(r.Networks) != len(roads.LorryPlaceNetworks) {
+		t.Fatalf("read %+v %v", r, err)
+	}
+	s, v, hb, city := r.Networks[0], r.Networks[1], r.Networks[2], r.Networks[3]
+	if !s.Covered || len(s.Groups) == 0 || len(s.Restrictions) == 0 || s.Restrictions[0].Street == nil || *s.Restrictions[0].Street != "Hauptstraße" ||
+		len(s.Priority) != 1 || s.Priority[0].Routes != 1 || !slices.Equal(s.Credited(fams), []string{"lorry_sevas_nrw"}) {
+		t.Errorf("sevas %+v", s)
+	}
+	if !v.Covered || len(v.Restrictions) != 0 || len(v.Priority) != 1 || !slices.Equal(v.Credited(fams), []string{"lorry_ivm_vorrangnetz"}) {
+		t.Errorf("ivm %+v %v", v, v.Credited(fams))
+	}
+	if hb.Covered || city.Covered || len(hb.Credited(fams)) != 0 || len(city.Credited(fams)) != 0 || len(r.Long) != 0 {
+		t.Errorf("hb %+v city %+v long %+v", hb, city, r.Long)
+	}
+	if r, err = st.PlaceLorry(bounded(t), at, nil); err != nil || r.Networks[0].Covered || len(r.Networks[0].Groups) != 0 {
+		t.Errorf("no family: %+v %v", r.Networks[0], err)
+	}
 }

@@ -2,12 +2,14 @@ package httpapi
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 )
 
 // The on-street bays (G4): the bays a municipality publishes as reserved for
@@ -107,6 +109,25 @@ func registerParkingBays(api huma.API, s *server, op huma.Operation) {
 }
 
 func baysEnvelope(s *server, ctx context.Context, a features.BaysAnswer, q parking.BayQuery) ParkingBaysEnvelope {
+	return ParkingBaysEnvelope{Data: baysData(a, q),
+		Meta:  PagedMeta{DataMeta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Page: Page{Limit: q.Limit, HasMore: a.Counts.Total > len(a.Items)}},
+		Links: s.selfLink(ctx)}
+}
+
+// withBayFamilies are fams and the families of the bays a lists, each once.
+func withBayFamilies(fams []provenance.Family, a features.BaysAnswer) []provenance.Family {
+	out := slices.Clone(fams)
+	for _, f := range a.Meta.Families {
+		listed := slices.ContainsFunc(a.Items, func(b parking.Bay) bool { return b.Family == f.Source.Family })
+		if listed && !slices.ContainsFunc(out, func(g provenance.Family) bool { return g.Source.Family == f.Source.Family }) {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// baysData is the data of a bays answer.
+func baysData(a features.BaysAnswer, q parking.BayQuery) ParkingBaysData {
 	c := a.Counts
 	data := ParkingBaysData{Kind: q.Kind, Bays: make([]ParkingBay, len(a.Items)), Counts: ParkingBayCounts{Total: c.Total, Sensors: c.Sensors,
 		Free: c.Free, Occupied: c.Occupied, Unknown: c.Unknown(), StaticSites: c.StaticSites, StaticSpaces: c.StaticSpaces}}
@@ -115,7 +136,5 @@ func baysEnvelope(s *server, ctx context.Context, a features.BaysAnswer, q parki
 			Postcode: b.Postcode, City: b.City, Lat: b.Location.Lat, Lon: b.Location.Lon, DistanceM: b.DistanceM, Sensor: b.Sensor(),
 			State: b.State, MessageAt: utc(b.MessageAt), Spaces: b.Spaces, ReservedWhen: b.ReservedWhen, SourceFamily: b.Family}
 	}
-	return ParkingBaysEnvelope{Data: data,
-		Meta:  PagedMeta{DataMeta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Page: Page{Limit: q.Limit, HasMore: c.Total > len(a.Items)}},
-		Links: s.selfLink(ctx)}
+	return data
 }

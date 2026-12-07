@@ -44,6 +44,33 @@ const legacyParkingKind = `case when (select x.kind from (
     select 'sid:' || id, kind from parking_facilities_sid) x where x.facility_id = f.facility_id) = 'car_park'
   then 'garage' else f.parking_kind end`
 
+// legacyParkingTwinFacts are what the twin rule and the share-alike split
+// read of a site, which the view does not carry: its own row's stored kind
+// and publisher's id (the facility table its id names), whether that table
+// is a share-alike one, and whether its reading has outlived three of its
+// family's cadences (the view's stale bound; 1800 s when it states none).
+const legacyParkingTwinFacts = `(select x.kind from (
+    select 'p:' || id facility_id, kind, external_id from parking_facilities union all
+    select 'bysa:' || id, kind, external_id from parking_facilities_bysa union all
+    select 'odbl:' || id, kind, external_id from parking_facilities_odbl union all
+    select 'sid:' || id, kind, external_id from parking_facilities_sid) x where x.facility_id = f.facility_id),
+       (select x.external_id from (
+    select 'p:' || id facility_id, external_id from parking_facilities union all
+    select 'bysa:' || id, external_id from parking_facilities_bysa union all
+    select 'odbl:' || id, external_id from parking_facilities_odbl union all
+    select 'sid:' || id, external_id from parking_facilities_sid) x where x.facility_id = f.facility_id),
+       f.facility_id like 'bysa:%' or f.facility_id like 'odbl:%',
+       o.observed_at < $7::timestamptz - make_interval(secs => coalesce((select s.stale_after_s from contract.source s where s.source_ref = o.source_ref), 1800)),
+       (select x.road from (
+    select 'p:' || id facility_id, road from parking_facilities union all
+    select 'bysa:' || id, road from parking_facilities_bysa union all
+    select 'odbl:' || id, road from parking_facilities_odbl) x where x.facility_id = f.facility_id),
+       (select nullif(greatest(x.capacity_truck, 0), 0) from (
+    select 'p:' || id facility_id, capacity_truck from parking_facilities union all
+    select 'bysa:' || id, capacity_truck from parking_facilities_bysa union all
+    select 'odbl:' || id, capacity_truck from parking_facilities_odbl union all
+    select 'sid:' || id, capacity_truck from parking_facilities_sid) x where x.facility_id = f.facility_id)`
+
 // legacyParkingReading keeps a report o of the view as a site's reading
 // since the newest-reading rule (#226 D): its own tick row (the tick table
 // its id names, at its instant and family) is one of the two days up to
@@ -78,7 +105,7 @@ select f.facility_id, f.source_ref, f.name, f.operator_name, ` + legacyParkingKi
        st_y(f.location), st_x(f.location),
        ` + legacyParkingDistance(q) + `,
        o.free_spaces, o.total_spaces, o.occupancy_status, o.observed_at, o.source_ref,
-       f.amenities, f.amenities_absent
+       f.amenities, f.amenities_absent, ` + legacyParkingTwinFacts + `
 from contract.parking_facility f
 cross join here
 left join lateral (
@@ -103,4 +130,17 @@ limit $11`
 func init() {
 	legacyReads["api_parking_next_near"], legacyReads["api_parking_near"] = legacyParking(false)
 	legacyReads["api_parking_next_road"], legacyReads["api_parking_road"] = legacyParking(true)
+	// The position read split by licence: the view's rows of the tables of
+	// no share-alike licence, and of the share-alike ones.
+	next, list := legacyParking(false)
+	split := func(cond string) string {
+		i := strings.LastIndex(list, "\norder by ")
+		return list[:i] + "\n  and " + cond + list[i:]
+	}
+	own, shared := `not (f.facility_id like 'bysa:%' or f.facility_id like 'odbl:%')`, `(f.facility_id like 'bysa:%' or f.facility_id like 'odbl:%')`
+	legacyReads["api_parking_near_own"] = split(own)
+	legacyReads["api_parking_near_share_alike"] = split(shared)
+	// The next report's read, split the same way: the condition ends it.
+	legacyReads["api_parking_next_near_own"] = next + "\n  and " + own
+	legacyReads["api_parking_next_near_share_alike"] = next + "\n  and " + shared
 }

@@ -83,6 +83,12 @@ type fake struct {
 	inRadiusErr                          error
 	gotInRadius                          *energy.Query
 	parks                                []parking.Site
+	shared                               []parking.Site
+	sharedErr                            error
+	lands                                map[geo.Point]string
+	landsErr                             error
+	gotLandsAt                           [][]geo.Point
+	gotTables                            []parking.Tables
 	place                                places.Place
 	gotFamilies, gotListed, gotOccupancy []string
 	gotStops                             []string
@@ -191,9 +197,22 @@ func (f *fake) ChargingSiteContext(_ context.Context, _ geo.Point, towns, exits 
 	return f.siteTowns, f.siteExit, f.siteCtxErr
 }
 
-func (f *fake) ParkingNear(_ context.Context, _ parking.Query, listed, occ []string, at time.Time) ([]parking.Site, bool, *time.Time, error) {
+func (f *fake) ParkingNear(_ context.Context, q parking.Query, listed, occ []string, at time.Time) ([]parking.Site, bool, *time.Time, error) {
+	f.gotTables = append(f.gotTables, q.Tables)
+	if q.Tables == parking.TablesShareAlike {
+		return slices.Clone(f.shared), false, nil, f.sharedErr
+	}
 	f.gotListed, f.gotOccupancy, f.gotNow = listed, occ, at
 	return slices.Clone(f.parks), false, f.next, f.pkErr
+}
+
+func (f *fake) LandsAt(_ context.Context, at []geo.Point) ([]string, error) {
+	f.gotLandsAt = append(f.gotLandsAt, at)
+	out := make([]string, len(at))
+	for i, p := range at {
+		out[i] = f.lands[p]
+	}
+	return out, f.landsErr
 }
 
 func (f *fake) ParkingRoadScope(_ context.Context, q parking.Query, listed, occ, gated []string, at time.Time) (parking.Scope, error) {

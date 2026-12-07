@@ -236,3 +236,44 @@ func TestAPlaceWithOnlyAWebcamHoldsNoCamera(t *testing.T) {
 		t.Errorf("%+v %v", got, err)
 	}
 }
+
+// A place page's read (q.AGS) also holds its Gemeinde's official rows that
+// have no point, as today's place statement reads them: ordered and counted
+// with the located rows of the circle; a row of another Gemeinde with no
+// point is not read, and without the key none is.
+func TestAPlacePageReadsItsGemeindesUnlocatedRows(t *testing.T) {
+	st := seeded(t)
+	plant(t, `insert into vf_seed.speed_camera (camera_id, camera_kind, enforces, location, max_speed_kmh, name, street, admin_code, data_as_of, valid_from, valid_to, source_ref, recorded_at)
+values ('se:990101', 'fixed', 'speed', st_setsrid(st_makepoint(-18.0, 77.0), 4326), 50, 'Suedfeld', 'Am Markt', '99000101', '2026-03-01', null, null, 'speed_alpha', '2026-03-28T00:00:00Z'),
+       ('se:990102', 'fixed', 'speed', null, 30, 'Suedfeld', 'Bahnhofstraße', '99000101', '2026-03-01', null, null, 'speed_alpha', '2026-03-28T00:00:00Z'),
+       ('se:990103', 'fixed', 'speed', null, 30, 'Anderswo', 'Lindenweg', '99000102', '2026-03-01', null, null, 'speed_alpha', '2026-03-28T00:00:00Z')`)
+	q := roads.SpeedQuery{At: geo.Point{Lat: 77.0, Lon: -18.0}, RadiusM: 5000, Today: time.Date(2026, 3, 30, 0, 0, 0, 0, time.UTC), Limit: 200}
+	fams := families(t, st, "roads")
+	ids := func(q roads.SpeedQuery) ([]string, int) {
+		t.Helper()
+		got, err := st.SpeedCameras(bounded(t), q, fams)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, c := range got.Official {
+			out = append(out, c.ID)
+			if c.ID == "se:990102" && c.Location != nil {
+				t.Errorf("an unlocated row has a location: %+v", c.Location)
+			}
+		}
+		return out, got.OfficialTotal
+	}
+	if got, n := ids(q); !slices.Equal(got, []string{"se:990101"}) || n != 1 {
+		t.Errorf("without a key: %v (%d)", got, n)
+	}
+	q.AGS = "99000101"
+	// by kind, first day, then street: Am Markt before Bahnhofstraße
+	if got, n := ids(q); !slices.Equal(got, []string{"se:990101", "se:990102"}) || n != 2 {
+		t.Errorf("with the key: %v (%d)", got, n)
+	}
+	q.Limit = 1
+	if got, n := ids(q); !slices.Equal(got, []string{"se:990101"}) || n != 2 {
+		t.Errorf("limit 1: %v (%d)", got, n)
+	}
+}

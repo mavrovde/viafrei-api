@@ -146,6 +146,26 @@ where closed_at is null and geom is not null and kind = 'junction'
   and source_id = any($4::text[])
 order by geom <-> st_point($1::float8, $2::float8)::geography
 limit $5::int8`,
+		// The motorways nearest a position are the platform's motorway card
+		// read (MOTORWAYS_NEAR over the motorway_points_live view, inlined:
+		// api_reader reads no view); the family gate is the store's own.
+		"api_nearby_motorways": `select n.road, n.lcd, n.junction_no, n.name, n.lat, n.lon, round(n.metres)::int
+  from (
+    select distinct on (k.road) k.*
+      from (
+        select p.road, p.lcd, p.stcd, p.junction_no, p.name,
+               st_y(p.geom::geometry) as lat, st_x(p.geom::geometry) as lon,
+               st_distance(p.geom, st_point($1::float8, $2::float8)::geography) as metres
+          from (select t.road_number road, t.lcd, t.stcd, t.junction_no, t.name, t.geom, t.tcd from tmc_locations t
+                where t.cid = 58 and t.tabcd = 1 and t.road_number ~ '^A[1-9][0-9]{0,2}$') p
+         where p.tcd = 1
+         order by p.geom <-> st_point($1::float8, $2::float8)::geography
+         limit $3::int
+      ) k
+     order by k.road, k.metres, k.lcd
+  ) n
+ order by n.metres, n.road
+ limit $4::int`,
 		// The junction number (junction_no) the read did not carry before is
 		// read from the same point's row, as the named statement reads it.
 		"api_junction_roads_lcl": `select u.ord::int, p.road, p.name, p.d, p.junction_no

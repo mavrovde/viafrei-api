@@ -13,6 +13,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
 // The parity cases of the location, lookup, nearby, state and road reads,
@@ -37,6 +38,7 @@ func init() {
 	// the junction tests plant them and replay the read (-parity).
 	namedCases["api_nearby_junctions_gazetteer"] = nearbyJunctionCases
 	namedCases["api_junction_roads_lcl"] = junctionRoadCases
+	namedCases["api_nearby_motorways"] = nearestMotorwayCases
 	namedCases["api_state_warnings"] = stateWarningCases
 	namedCases["api_state_alerts"] = stateAlertCases
 	namedCases["api_state_alerts_every"] = stateAlertEveryCases
@@ -449,4 +451,15 @@ func statesNearCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
 
 func statesStateCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
 	return [][]any{{"de"}, {"09"}, {"zz"}}
+}
+
+// nearestMotorwayCases are the location code list's points, each moved off,
+// and points far from any, read with the card's sizes and with one junction
+// or one motorway.
+func nearestMotorwayCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
+	var out [][]any
+	for _, p := range positions(t, ctx, c, `select st_y(geom::geometry), st_x(geom::geometry) from public.tmc_locations where geom is not null order by 1, 2`) {
+		out = append(out, []any{p[1], p[0], roads.NearestJunctionsRead, roads.NearestMotorwaysMax}, []any{p[1], p[0], 1, 3}, []any{p[1], p[0], roads.NearestJunctionsRead, 1})
+	}
+	return out
 }

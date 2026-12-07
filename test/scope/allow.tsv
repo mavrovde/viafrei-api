@@ -6,6 +6,7 @@
 column	api/openapi.json	contractVersion	the version of the read contract itself is public by design (FR-SVC-003); the contract is the published interface, not storage
 column	api/openapi.json	licenceUrl	member name of the attribution object fixed by Spec: Data Licensing and Attribution, section 2; the licence vocabulary, not a storage name
 column	api/openapi.json	shareAlike	member name of the attribution object fixed by Spec: Data Licensing and Attribution, section 2; the licence vocabulary, not a storage name
+column	api/openapi.json	share_alike	query parameter of listParkingOptions named for the licence vocabulary of the attribution object (shareAlike, Spec: Data Licensing and Attribution, section 2): where the share-alike databases' sites go; not a storage name
 column	api/openapi.json	termsUrl	member name of the attribution object fixed by Spec: Data Licensing and Attribution, section 2; the licence vocabulary, not a storage name
 column	api/openapi.json	dataAsOf	member name of the freshness entry fixed by Spec: Common Envelope, meta.freshness; the envelope vocabulary, not a storage name
 column	api/openapi.json	observedAt	member name of a reported state fixed by Spec: Resource Model, observations; the resource vocabulary, not a storage name
@@ -301,3 +302,10 @@ denylist	internal/adapters/store/position_integration_test.go	-	owner decision 2
 denylist	internal/perf/perf_integration_test.go	-	the motorways-around target picks a German place as the read judges one (a Gemeinde of the gazetteer the national boundary holds), reading the tables the store's statements read under the owner decision of 2026-11-23
 vocabulary	api/examples/getMotorwayConditions.stretch.json	datex	a situation id exactly as the read contract gives a Land or city traffic message (the generated fixture id it was answered with); the id is the read contract's, opaque to a client; an opaque id is asked of the database lane
 denylist	internal/adapters/store/roads_stretch_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+denylist	internal/adapters/store/parking_tables_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+denylist	internal/adapters/store/nearby_motorways.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/road_lorry_sql.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+vocabulary	internal/adapters/store/road_lorry_sql.go	feed	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word
+denylist	internal/adapters/store/legacy_lorry_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+vocabulary	internal/adapters/store/legacy_lorry_integration_test.go	feed	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word
+denylist	internal/adapters/store/parity_lorry_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables

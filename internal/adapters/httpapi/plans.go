@@ -6,6 +6,8 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/mavrovde/viafrei-api/internal/app/features"
+
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
@@ -153,20 +155,25 @@ func registerMotorwayPlans(api huma.API, s *server, op huma.Operation) {
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}
-		data := MotorwayPlansData{Road: a.Road, Strategies: make([]RoadStatusGuidance, len(a.Strategies)), Plans: make([]MotorwayPlanEntry, len(a.Plans)),
-			MorePlans: a.More, SourcesNotRead: make([]RoadStatusStaleCheck, len(a.Stale))}
-		for i, v := range a.Strategies {
-			data.Strategies[i] = roadStatusGuidance(v)
-		}
-		for i, p := range a.Plans {
-			data.Plans[i] = motorwayPlan(p)
-		}
-		for i, v := range a.Stale {
-			data.SourcesNotRead[i] = roadStatusStaleCheck(v)
-		}
-		return &MotorwayPlansOutput{CacheControl: noStore, Body: MotorwayPlansEnvelope{Data: data,
+		return &MotorwayPlansOutput{CacheControl: noStore, Body: MotorwayPlansEnvelope{Data: motorwayPlansData(a),
 			Meta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, false, partialDetail), Links: s.selfLink(ctx)}}, nil
 	})
+}
+
+// motorwayPlansData is the data of a plans answer.
+func motorwayPlansData(a features.PlansAnswer) MotorwayPlansData {
+	data := MotorwayPlansData{Road: a.Road, Strategies: make([]RoadStatusGuidance, len(a.Strategies)), Plans: make([]MotorwayPlanEntry, len(a.Plans)),
+		MorePlans: a.More, SourcesNotRead: make([]RoadStatusStaleCheck, len(a.Stale))}
+	for i, v := range a.Strategies {
+		data.Strategies[i] = roadStatusGuidance(v)
+	}
+	for i, p := range a.Plans {
+		data.Plans[i] = motorwayPlan(p)
+	}
+	for i, v := range a.Stale {
+		data.SourcesNotRead[i] = roadStatusStaleCheck(v)
+	}
+	return data
 }
 
 // PlanWindow is a plan's window; either end may be unstated.

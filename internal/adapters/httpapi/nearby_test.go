@@ -14,6 +14,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
@@ -82,4 +83,37 @@ func TestNearbyAnswer(t *testing.T) {
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/nearby?at=50.94,6.96", bearer), 403, "source-not-permitted")
 	f.err = access.ErrNonePermitted
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/nearby?at=50.94,6.96", bearer), 403, "source-not-permitted")
+}
+
+// TestNearbyMotorwaysAreServed: categories=motorways answers each motorway
+// by its nearest junction with its catalogue row and its plans, or null
+// for either, matching the contract.
+func TestNearbyMotorwaysAreServed(t *testing.T) {
+	req.Covers(t, "FR-BRIEF-005")
+	f := everyAnswer()
+	no, name, jams := "5", "Frankfurt-Süd", 2
+	f.nearby = features.NearbyAnswer{
+		Motorways: &features.Answer[features.NearbyMotorway]{Items: []features.NearbyMotorway{
+			{NearestMotorway: roads.NearestMotorway{Road: "A3", Code: 7, Number: &no, Name: &name, At: geo.Point{Lat: 50.08, Lon: 8.6}, DistanceM: 900},
+				Motorway: &roads.Motorway{Road: "A3", Name: "A3", Family: "src-alpha-roads", Lamp: roads.LampAmber, Counts: &roads.SituationCounts{Jams: jams}},
+				Plans:    &features.PlansAnswer{Road: "A3"}},
+			{NearestMotorway: roads.NearestMotorway{Road: "A5", Code: 8, DistanceM: 4000}}}},
+		Parts: []features.PartResult{{Part: "motorways", Status: features.StatusOK}},
+		Meta:  features.Answer[struct{}]{Families: []provenance.Family{transitFamily}, At: fixedNow},
+	}
+	h := featureHandler(t, config.Defaults(), f, nil)
+	w := do(t, h, http.MethodGet, "/v1/nearby?at=50.1,8.6&categories=motorways", bearer)
+	body := w.Body.String()
+	if w.Code != http.StatusOK || !slices.Equal(f.gotNearby.Categories, []string{"motorways"}) {
+		t.Fatalf("status %d, asked %v: %s", w.Code, f.gotNearby.Categories, body)
+	}
+	for _, want := range []string{
+		`"motorways":[{"road":"A3","junction":{"code":7,"number":"5","name":"Frankfurt-Süd","location":{"lat":50.08,"lon":8.6},"distanceM":900},"sourceFamily":"bast_lcl","motorway":{"road":"A3"`,
+		`"lamp":"amber","counts":{"closures":0,"jams":2,`, `"plans":{"road":"A3","strategies":[],"plans":[]`,
+		`{"road":"A5","junction":{"code":8,"number":null,"name":null,"location":{"lat":0,"lon":0},"distanceM":4000},"sourceFamily":"bast_lcl"}`,
+		`"part":"motorways","status":"ok"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("answer lacks %s: %s", want, body)
+		}
+	}
 }

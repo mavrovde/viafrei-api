@@ -1,11 +1,15 @@
 package httpapi_test
 
 import (
+	"errors"
+	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
@@ -65,5 +69,68 @@ func TestStopBoardsAnswer(t *testing.T) {
 	f.err = transit.ErrNotFound
 	if w := do(t, h, http.MethodGet, "/v1/stop-boards?at=50.94,6.96", bearer); w.Code == http.StatusOK {
 		t.Errorf("an error answered %d", w.Code)
+	}
+}
+
+// With include=facilities each stop the facility read knows carries its
+// lifts and platforms (a stop it does not know, or the key may read no
+// facility family of, none), and a stop of a timetable no facility read
+// knows is not read at all; with include=sharing the answer carries the
+// sharing around the position at listSharingOptions' defaults; each
+// credited in meta once; without include, neither; a key that may read no
+// sharing family gets no block; a fault of either read is the answer's.
+func TestStopBoardsInclude(t *testing.T) {
+	f := everyAnswer()
+	f.stops = features.StopBoards{Answer: features.Answer[transit.StopBoard]{Items: []transit.StopBoard{
+		{Stop: transit.NearStop{StopNear: transit.StopNear{Root: "1:de:05315:11201", Name: "Köln Hbf", Family: "src-alpha-transit"}}},
+		{Stop: transit.NearStop{StopNear: transit.StopNear{Root: "1:de:05315:1", Name: "Dom", Family: "src-alpha-transit"}}},
+		{Stop: transit.NearStop{StopNear: transit.StopNear{Root: "1:de:05315:2", Name: "Rhein", Family: "src-alpha-transit"}}},
+		{Stop: transit.NearStop{StopNear: transit.StopNear{Root: "7:de:05315:3", Name: "Ufer", Family: "src-alpha-transit"}}},
+	}, Families: []provenance.Family{transitFamily}, At: fixedNow}}
+	f.facilities.Families = []provenance.Family{transitFamily, fresh}
+	f.facilErr = map[string]error{"1:de:05315:1": transit.ErrNotFound, "1:de:05315:2": access.ErrNonePermitted}
+	f.sharing.Meta = features.Answer[struct{}]{Families: []provenance.Family{place}, Partial: true, At: fixedNow}
+	h := featureHandler(t, config.Defaults(), f, nil)
+	w := do(t, h, http.MethodGet, "/v1/stop-boards?at=50.94,6.96&include=facilities,sharing", bearer)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", w.Code, w.Body)
+	}
+	body := decode(t, w)
+	data, _ := body["data"].(map[string]any)
+	stops, _ := data["stops"].([]any)
+	s0, _ := stops[0].(map[string]any)
+	s1, _ := stops[1].(map[string]any)
+	if _, ok := s0["facilities"].(map[string]any); !ok {
+		t.Errorf("facilities of a known stop: %v", s0)
+	}
+	if _, ok := s1["facilities"]; ok {
+		t.Errorf("facilities of an unknown stop: %v", s1["facilities"])
+	}
+	if s3, _ := stops[3].(map[string]any); f.facilCalls != 3 || s3["facilities"] != nil {
+		t.Errorf("%d facility reads; the other timetable's stop %v", f.facilCalls, s3["facilities"])
+	}
+	if _, ok := data["sharing"].(map[string]any); !ok || f.gotSharing.RadiusM != 1000 || !f.gotSharing.OnlyAvailable {
+		t.Errorf("sharing %v, asked %+v", data["sharing"], f.gotSharing)
+	}
+	att := fmt.Sprint(meta(t, body)["attribution"])
+	if strings.Count(att, transitFamily.Source.Family) != 1 || !strings.Contains(att, fresh.Source.Family) || !strings.Contains(att, place.Source.Family) {
+		t.Errorf("attribution %s", att)
+	}
+	plain, _ := decode(t, do(t, h, http.MethodGet, "/v1/stop-boards?at=50.94,6.96", bearer))["data"].(map[string]any)
+	if _, ok := plain["sharing"]; ok {
+		t.Errorf("sharing without include")
+	}
+	f.sharingErr = access.ErrNonePermitted
+	none, _ := decode(t, do(t, h, http.MethodGet, "/v1/stop-boards?at=50.94,6.96&include=sharing", bearer))["data"].(map[string]any)
+	if _, ok := none["sharing"]; ok {
+		t.Errorf("sharing of a key that may read none")
+	}
+	f.sharingErr = errors.New("store down")
+	if w := do(t, h, http.MethodGet, "/v1/stop-boards?at=50.94,6.96&include=sharing", bearer); w.Code < 500 {
+		t.Errorf("sharing fault: %d", w.Code)
+	}
+	f.sharingErr, f.facilErr["1:de:05315:11201"] = nil, errors.New("store down")
+	if w := do(t, h, http.MethodGet, "/v1/stop-boards?at=50.94,6.96&include=facilities", bearer); w.Code < 500 {
+		t.Errorf("facilities fault: %d", w.Code)
 	}
 }

@@ -14,7 +14,7 @@ import (
 // member, and a block not read is null.
 func TestParkingAround(t *testing.T) {
 	req.Covers(t, "FR-PARK-002")
-	if parkingAround(nil) != nil || siteNearby(nil, 0) != nil || siteNearby(&parking.Around{}, 0) != nil {
+	if parkingAround(nil, "") != nil || siteNearby(nil, 0) != nil || siteNearby(&parking.Around{}, 0) != nil {
 		t.Fatal("nothing asked is null")
 	}
 	d := "2026-10-27"
@@ -28,7 +28,7 @@ func TestParkingAround(t *testing.T) {
 		Context: []parking.ContextRow{{Kind: "coach_parking", Family: "hh", ID: "x", Name: &n, Facts: map[string]any{"coaches": 3.0}, At: geo.Point{Lat: 5, Lon: 6},
 			DistanceM: 99.4, LastSeenAt: seen, Total: 4, Variants: map[string]int{"parking": 4}, PartsIn: 1}},
 	}
-	got := parkingAround(a)
+	got := parkingAround(a, "")
 	want := &ParkingAround{
 		OSMCarParks: []OSMCarPark{{ID: "way/1", Name: &name, Location: Position{Lat: 3, Lon: 4}, DistanceM: 13}},
 		OSMDataAsOf: &d,
@@ -44,7 +44,7 @@ func TestParkingAround(t *testing.T) {
 	if got := siteNearby(a, 1); got == nil || len(got) != 0 {
 		t.Errorf("a site with none: %+v", got)
 	}
-	if got := parkingAround(&parking.Around{}); got.OSMCarParks != nil || got.RoadContext != nil || got.OSMDataAsOf != nil {
+	if got := parkingAround(&parking.Around{}, ""); got.OSMCarParks != nil || got.RoadContext != nil || got.OSMDataAsOf != nil {
 		t.Errorf("not read: %+v", got)
 	}
 }

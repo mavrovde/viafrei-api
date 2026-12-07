@@ -1,0 +1,59 @@
+package store
+
+import (
+	"context"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+)
+
+// lorryPlace are the platform's lorry place statements, one a network
+// (roads.LorryPlaceNetworks), over the network's live relation: $1 lon,
+// $2 lat, $3 the radius, $4 how many named restrictions a group lists, $5
+// the coverage distance, $6 the families that may answer. One row: whether
+// the network covers the point, its kinds, groups, named restrictions and
+// priority sections (jsonb, as the platform aggregates them), the city
+// network's covering families and every lorry file's read instant. Their
+// text is the platform's (road_lorry_sql.go) with each row projection
+// written out.
+var lorryPlace = func() map[string]stmt {
+	out := map[string]stmt{}
+	for _, n := range roads.LorryPlaceNetworks {
+		out[n.Key] = named("api_lorry_place_"+n.Key, lorryPlaceSQL[n.Key], "float8", "float8", "float8", "int", "float8", "text[]")
+	}
+	return out
+}()
+
+// lorryLongNear is the long-lorry network's roads within $3 metres of ($1
+// lon, $2 lat), of the families $5, each with its sections there and the
+// nearest one's distance, nearest first, at most $4 (LORRY_LONG_NEAR).
+var lorryLongNear = named("api_lorry_long_near", lorryLongNearSQL, "float8", "float8", "float8", "int", "text[]")
+
+// PlaceLorry reads the lorry facts around at over families: each network's
+// statement, then the long-lorry roads, in one read.
+func (s *Store) PlaceLorry(ctx context.Context, at geo.Point, families []string) (roads.PlaceLorryFacts, error) {
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (roads.PlaceLorryFacts, error) {
+		out := roads.PlaceLorryFacts{Networks: make([]roads.PlaceLorry, 0, len(roads.LorryPlaceNetworks))}
+		for _, n := range roads.LorryPlaceNetworks {
+			p := roads.PlaceLorry{Network: n.Key}
+			// zones: stored, never shown (the platform's ruling); read and
+			// left.
+			var zones any
+			if err := runRow(ctx, tx, lorryPlace[n.Key], at.Lon, at.Lat, float64(roads.LorryPlaceRadiusM), roads.LorryPlaceNamed, float64(roads.LorryPlaceCoverageM), families).
+				Scan(&p.Covered, &p.Kinds, &p.Groups, &p.Restrictions, &p.Priority, &zones, &p.CoveredFamilies, &p.Reads); err != nil {
+				return out, err
+			}
+			out.Networks = append(out.Networks, p)
+		}
+		rows, _ := run(ctx, tx, lorryLongNear, at.Lon, at.Lat, float64(roads.LorryLongNearM), roads.LorryLongNearMax, families)
+		long, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (roads.LorryLongRoad, error) {
+			var l roads.LorryLongRoad
+			err := r.Scan(&l.Road, &l.Family, &l.Segments, &l.NearestM)
+			return l, err
+		})
+		out.Long = long
+		return out, err
+	})
+}

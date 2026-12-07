@@ -13,6 +13,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
@@ -487,6 +488,7 @@ type RoadConditionsInput struct {
 	SituationWindow
 	RoadClass []string `query:"road_class" enum:"motorway,federal,state,urban,other" doc:"Only situations on roads of these classes, comma-separated; other keeps the classes that cannot be mapped. Default: every class held."`
 	Cursor    string   `query:"cursor" pattern:"^[0-9]{1,4}$" doc:"The meta.page.nextCursor of the page before; omit for the first page."`
+	Include   []string `query:"include" uniqueItems:"true" enum:"lorry,permits" doc:"What else to answer in data, comma-separated: lorry (data.lorry: each lorry network's restrictions and priority sections within 5 km and the long-lorry roads within 25 km, as the platform's road card shows them beside the road status; credited in meta like the situations), permits (data.permitFamilies: the families of the answer whose rows are permits a city has granted, not works observed under way, as the platform's road status marks them)."`
 	offset    int
 }
 
@@ -508,14 +510,16 @@ type Area struct {
 // states none, and the /v1 contract keeps both (VER-001), so the parity
 // harness leaves them out (parity.Default).
 type RoadConditionsData struct {
-	Area        Area            `json:"area"`
-	Counts      []FamilyCount   `json:"counts" doc:"How many situations the filters keep, by source family, before limit and cursor (the platform's counts per publisher), in family order; empty when none."`
-	Stamps      []SourceStamp   `json:"sourceStamps" doc:"The Stand of every attributed source family, as the platform's road status states each source's beside its credit, in family order: when it was last checked, when its data last changed, and whether it is possibly out of date. A family with neither instant has none."`
-	Lamp        string          `json:"lamp" enum:"green,amber,red" doc:"The lamp over the question's scope (the road and direction, or the radius), whatever kinds and min_severity keep in the list, by the platform's motorway Ampel (amber is its yellow). It reads every situation in the scope as its record is read (the motorway operator's event, any other traffic message, a bridge's state) and every official weather warning in force in an area the road crosses, or within the radius. Red: a closure of the carriageway; a safety message by its words on any kind (a wrong-way driver, an object, a person or an animal on the road, an accident with the road closed); a closed bridge; a jam with a delay of 30 minutes or more; a weather warning of level 3 or 4. Amber: a closed entry, exit or junction link; a shorter jam or one with no delay; a weather warning of level 1 or 2; any other message (an accident without a closure, a restricted bridge, a situation that cannot be mapped); roadworks or a lane restriction on the carriageway (works on a ramp give no colour); or limited sight: a roads family stale or without data, a roads family the key may not read (meta.partial), the weather warnings not readable with the key or their source not current, or a state in scope whose traffic messages no current roads family the key may read covers. A situation's severity does not colour the lamp. Green when nothing gives a colour and every group read is current, which is no guarantee that the road is free."`
-	LampReason  *string         `json:"lampReason" nullable:"true" enum:"road_closed,ramp_closed,safety,bridge_closed,long_jam,jam,weather_warning,slippery,warning,narrowing,limited_sight" doc:"Why the lamp has its colour: the first of its reasons, a red one before any amber one, and inside a colour in the platform's order, which is this enumeration's order; null for green. slippery is never given while the read contract holds no road-weather forecast. Open enumeration."`
-	LampReasons []LampReason    `json:"lampReasons" doc:"Every reason of the lamp with how many give it, in lampReason's order (lampReason is the first); empty for green."`
-	Sight       []LampSight     `json:"sight" doc:"The sight of every group the lamp read; any group not fresh keeps the lamp from green (limited_sight)."`
-	Situations  []RoadSituation `json:"situations" doc:"What the platform's road status lists around a position: the closures, the roadworks and lane restrictions, and the jams, whatever kinds asks beyond them (a hazard, an accident or a weather report is not listed). Ordered by severity descending, then distance, then id; distanceM is rounded to 100 m, as the platform states it in tenths of a kilometre."`
+	Area           Area            `json:"area"`
+	Counts         []FamilyCount   `json:"counts" doc:"How many situations the filters keep, by source family, before limit and cursor (the platform's counts per publisher), in family order; empty when none."`
+	Stamps         []SourceStamp   `json:"sourceStamps" doc:"The Stand of every attributed source family, as the platform's road status states each source's beside its credit, in family order: when it was last checked, when its data last changed, and whether it is possibly out of date. A family with neither instant has none."`
+	Lamp           string          `json:"lamp" enum:"green,amber,red" doc:"The lamp over the question's scope (the road and direction, or the radius), whatever kinds and min_severity keep in the list, by the platform's motorway Ampel (amber is its yellow). It reads every situation in the scope as its record is read (the motorway operator's event, any other traffic message, a bridge's state) and every official weather warning in force in an area the road crosses, or within the radius. Red: a closure of the carriageway; a safety message by its words on any kind (a wrong-way driver, an object, a person or an animal on the road, an accident with the road closed); a closed bridge; a jam with a delay of 30 minutes or more; a weather warning of level 3 or 4. Amber: a closed entry, exit or junction link; a shorter jam or one with no delay; a weather warning of level 1 or 2; any other message (an accident without a closure, a restricted bridge, a situation that cannot be mapped); roadworks or a lane restriction on the carriageway (works on a ramp give no colour); or limited sight: a roads family stale or without data, a roads family the key may not read (meta.partial), the weather warnings not readable with the key or their source not current, or a state in scope whose traffic messages no current roads family the key may read covers. A situation's severity does not colour the lamp. Green when nothing gives a colour and every group read is current, which is no guarantee that the road is free."`
+	LampReason     *string         `json:"lampReason" nullable:"true" enum:"road_closed,ramp_closed,safety,bridge_closed,long_jam,jam,weather_warning,slippery,warning,narrowing,limited_sight" doc:"Why the lamp has its colour: the first of its reasons, a red one before any amber one, and inside a colour in the platform's order, which is this enumeration's order; null for green. slippery is never given while the read contract holds no road-weather forecast. Open enumeration."`
+	LampReasons    []LampReason    `json:"lampReasons" doc:"Every reason of the lamp with how many give it, in lampReason's order (lampReason is the first); empty for green."`
+	Sight          []LampSight     `json:"sight" doc:"The sight of every group the lamp read; any group not fresh keeps the lamp from green (limited_sight)."`
+	Lorry          *RoadLorry      `json:"lorry,omitempty" doc:"With include=lorry: what holds for a lorry around the position; absent otherwise."`
+	PermitFamilies []string        `json:"permitFamilies,omitempty" doc:"With include=permits: the families credited in meta whose rows are permits a city has granted (genehmigte Arbeiten), so a listed site may not be under way; empty when none; absent without include=permits."`
+	Situations     []RoadSituation `json:"situations" doc:"What the platform's road status lists around a position: the closures, the roadworks and lane restrictions, and the jams, whatever kinds asks beyond them (a hazard, an accident or a weather report is not listed). Ordered by severity descending, then distance, then id; distanceM is rounded to 100 m, as the platform states it in tenths of a kilometre."`
 }
 
 // RoadConditionsQuery is meta.query of listRoadConditions.
@@ -566,6 +570,28 @@ func registerRoadConditions(api huma.API, s *server, op huma.Operation) {
 			return nil, s.featureProblem(ctx, err)
 		}
 		noteLamp(ctx, c)
+		fams, partial := c.Families, c.Partial
+		var lorry *RoadLorry
+		if slices.Contains(in.Include, "lorry") {
+			l, err := s.features.PlaceLorry(ctx, principalFrom(ctx).Key, q.At)
+			if err != nil {
+				return nil, s.featureProblem(ctx, err)
+			}
+			lorry = roadLorry(l, answerLanguage(ctx))
+			// A family both reads credit is credited once, as
+			// stopBoardsIncluded credits it.
+			fams = slices.Clone(fams)
+			for _, f := range l.Meta.Families {
+				if !slices.ContainsFunc(fams, func(g provenance.Family) bool { return g.Source.Family == f.Source.Family }) {
+					fams = append(fams, f)
+				}
+			}
+			partial = partial || l.Meta.Partial
+		}
+		var permits []string
+		if slices.Contains(in.Include, "permits") {
+			permits = permitFamilies(fams)
+		}
 		listed := roadSituations(c.Items)
 		for i := range listed {
 			if listed[i].DistanceM != nil {
@@ -575,17 +601,19 @@ func registerRoadConditions(api huma.API, s *server, op huma.Operation) {
 		}
 		return &RoadConditionsOutput{CacheControl: noStore, Body: RoadConditionsEnvelope{
 			Data: RoadConditionsData{
-				Area:        Area{At: position(q.At), RadiusM: q.RadiusM},
-				Lamp:        string(c.Lamp),
-				LampReason:  lampReason(c.Reason),
-				LampReasons: lampReasons(c),
-				Sight:       lampSight(c),
-				Counts:      familyCounts(c.Counts),
-				Stamps:      sourceStamps(c.Stamps, c.At),
-				Situations:  listed,
+				Area:           Area{At: position(q.At), RadiusM: q.RadiusM},
+				Lamp:           string(c.Lamp),
+				LampReason:     lampReason(c.Reason),
+				LampReasons:    lampReasons(c),
+				Sight:          lampSight(c),
+				Counts:         familyCounts(c.Counts),
+				Stamps:         sourceStamps(c.Stamps, c.At),
+				Situations:     listed,
+				Lorry:          lorry,
+				PermitFamilies: permits,
 			},
 			Meta: RoadConditionsMeta{
-				DataMeta: s.dataMeta(ctx, c.Families, c.At, c.Partial, partialDetail),
+				DataMeta: s.dataMeta(ctx, fams, c.At, partial, partialDetail),
 				Page:     cursorPage(q.Limit, q.Offset, c.HasMore, len(c.Items)),
 				Query:    RoadConditionsQuery{NearQuery: NearQuery{At: position(q.At), RadiusM: q.RadiusM}, FilterQuery: filterQuery(q.Filter), RoadClasses: types},
 			},

@@ -369,8 +369,8 @@ func soak(ctx context.Context, r *runner, o *outcome) {
 		o.add("resident memory read throughout", false, "%d reads%s", len(rss), errSuffix(rssErr))
 	}
 	_ = sleep(ctx, r.p.sample)
-	busy, err := r.busy(ctx)
-	o.add("no storage connection left busy after the load (no leak)", err == nil && busy == 0, "%d busy%s", busy, errSuffix(err))
+	busy, err := r.busy(ctx, r.p.sample)
+	o.add("no storage connection left busy after the load (no leak)", err == nil && busy == 0, "%d busy since the load ended%s", busy, errSuffix(err))
 }
 
 func median(v []int64) int64 {

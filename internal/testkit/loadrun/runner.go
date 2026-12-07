@@ -263,9 +263,14 @@ func (r *runner) backends(ctx context.Context) (sample, error) {
 	return s, nil
 }
 
-// busy counts the instance under test's backends that are not idle.
-func (r *runner) busy(ctx context.Context) (int, error) {
-	out, err := r.psql(ctx, fmt.Sprintf("select count(*) from pg_stat_activity where usename = 'api_reader' and application_name = '%s' and state <> 'idle'", r.app))
+// busy counts the instance under test's backends that are not idle and have
+// been in that state for longer than held: a connection the load left busy
+// stays in its state, while the instance's own reads off the request path
+// (the source register every second, the kept reads, readiness), on the same
+// pool and under the same name, each enter a state of their own when they
+// start. Counting every backend not idle at one instant counted those too.
+func (r *runner) busy(ctx context.Context, held time.Duration) (int, error) {
+	out, err := r.psql(ctx, fmt.Sprintf("select count(*) from pg_stat_activity where usename = 'api_reader' and application_name = '%s' and state <> 'idle' and now() - state_change > interval '%d milliseconds'", r.app, held.Milliseconds()))
 	if err != nil {
 		return 0, err
 	}

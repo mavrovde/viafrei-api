@@ -136,6 +136,7 @@ internal/domain/places/resolve_town.go:INVERT_LOOPCTRL	3.60	unit internal_domain
 internal/domain/places/resolve_town.go:INVERT_NEGATIVES	3.60	unit internal_domain_places.42 of run 45751491495: 205 s of mutation for 57 mutants
 internal/domain/provenance	0.19	unit internal_domain_provenance of run 45751491495: 6 s of mutation for 33 mutants
 internal/domain/refresh	0.14	internal_domain_refresh run locally (run 45751491495 did not finish it): 0 s of mutation for 4 mutants, times 3.7
+internal/domain/roads	0.86	the mean of the six roads units run 47733935579 finished (roads.1 to roads.5 and roads.7): 1676 s for 1938 mutants; their files without a row of their own were priced at defaultCost
 internal/domain/roads/catalogue.go	0.64	internal_domain_roads.1 run locally (run 45751491495 did not finish it): 60 s of mutation for 348 mutants, times 3.7
 internal/domain/roads/lorry.go	0.64	internal_domain_roads.1 run locally (run 45751491495 did not finish it): 60 s of mutation for 348 mutants, times 3.7
 internal/domain/roads/motorway.go	0.64	internal_domain_roads.1 run locally (run 45751491495 did not finish it): 60 s of mutation for 348 mutants, times 3.7

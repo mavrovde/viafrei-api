@@ -3,10 +3,13 @@
 package store_test
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
@@ -23,6 +26,7 @@ func TestParkingNearSplitsTheTablesByLicence(t *testing.T) {
 	st := seeded(t)
 	listed := families(t, st, "parking")
 	var at geo.Point
+	plantShareAlike(t, bounded(t))
 	owner(t, `select st_y(geom::geometry), st_x(geom::geometry) from public.parking_facilities_bysa where geom is not null and closed_at is null order by id limit 1`, &at.Lat, &at.Lon)
 	read := func(set parking.Tables, radius int) []parking.Site {
 		t.Helper()
@@ -84,4 +88,49 @@ order by o.observed_at desc limit 1`, &fid, &fAt.Lat, &fAt.Lon, &report, &after)
 	if stale(report.Add(after)) || !stale(report.Add(after+time.Second)) {
 		t.Errorf("the stale threshold of %s is not %v after its report", fid, after)
 	}
+}
+
+// plantShareAlike plants, the fixtures holding none, two share-alike sites
+// (one CC BY-SA, one ODbL) where the first two of the platform's own lie, of
+// their families and with their publishers' ids, and removes them when the
+// test ends.
+func plantShareAlike(t *testing.T, ctx context.Context) {
+	t.Helper()
+	o, err := pgx.Connect(ctx, db.OwnerURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = o.Close(context.WithoutCancel(ctx)) }()
+	if _, err := o.Exec(ctx, `insert into vf_seed.parking_facility (facility_id, name, parking_kind, operator_name, location, acceptance_required,
+    source_ref, origin_key, recorded_at, changed_at, confidentiality)
+  select k.prefix || (990000 + f.n), f.name, 'park_and_ride', f.operator, f.geom::geometry, false, f.source_feed, 'sa-' || f.id, f.first_seen_at, f.updated_at, f.confidentiality
+  from (select x.*, row_number() over (order by x.id) n from public.parking_facilities x
+        where x.geom is not null and x.closed_at is null and x.deleted_at is null order by x.id limit 2) f
+  join (values (1, 'bysa:'), (2, 'odbl:')) k(n, prefix) on k.n = f.n`); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		ctx := context.WithoutCancel(ctx)
+		o, err := pgx.Connect(ctx, db.OwnerURL)
+		if err == nil {
+			_, err = o.Exec(ctx, `delete from public.parking_facilities_bysa where id = 990001;
+delete from public.parking_facilities_odbl where id = 990002`)
+			_ = o.Close(ctx)
+		}
+		if err != nil {
+			t.Error(err)
+		}
+	})
+}
+
+// shareAlikeParkingCases are the position read's cases over the planted
+// share-alike sites.
+func shareAlikeParkingCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
+	t.Helper()
+	plantShareAlike(t, ctx)
+	return casesOf(parkingCases(false, true))(t, ctx, c)
+}
+
+func init() {
+	namedCases["api_parking_near_share_alike"] = shareAlikeParkingCases
 }

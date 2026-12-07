@@ -131,6 +131,15 @@ func shareAlikeParkingCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]
 	return casesOf(parkingCases(false, true))(t, ctx, c)
 }
 
+// shareAlikeNextCases are the next report's cases over the planted
+// share-alike sites.
+func shareAlikeNextCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
+	t.Helper()
+	plantShareAlike(t, ctx)
+	return casesOf(parkingCases(false, false))(t, ctx, c)
+}
+
 func init() {
 	namedCases["api_parking_near_share_alike"] = shareAlikeParkingCases
+	namedCases["api_parking_next_near_share_alike"] = shareAlikeNextCases
 }

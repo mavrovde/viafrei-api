@@ -407,7 +407,7 @@ func parkingStatementsOf(road, nearest bool, set parking.Tables) (next, list stm
 	}
 	nextSQL := parkingHere + `
 select min(nx.next_at)
-from ` + parkingFacilities + ` f
+from ` + parkingFacilitiesOf(set) + ` f
 cross join here
 cross join lateral (
   select min(o.observed_at) next_at

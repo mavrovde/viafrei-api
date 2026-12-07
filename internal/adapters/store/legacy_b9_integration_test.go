@@ -132,11 +132,15 @@ func init() {
 	legacyReads["api_parking_next_road"], legacyReads["api_parking_road"] = legacyParking(true)
 	// The position read split by licence: the view's rows of the tables of
 	// no share-alike licence, and of the share-alike ones.
-	_, list := legacyParking(false)
+	next, list := legacyParking(false)
 	split := func(cond string) string {
 		i := strings.LastIndex(list, "\norder by ")
 		return list[:i] + "\n  and " + cond + list[i:]
 	}
-	legacyReads["api_parking_near_own"] = split(`not (f.facility_id like 'bysa:%' or f.facility_id like 'odbl:%')`)
-	legacyReads["api_parking_near_share_alike"] = split(`(f.facility_id like 'bysa:%' or f.facility_id like 'odbl:%')`)
+	own, shared := `not (f.facility_id like 'bysa:%' or f.facility_id like 'odbl:%')`, `(f.facility_id like 'bysa:%' or f.facility_id like 'odbl:%')`
+	legacyReads["api_parking_near_own"] = split(own)
+	legacyReads["api_parking_near_share_alike"] = split(shared)
+	// The next report's read, split the same way: the condition ends it.
+	legacyReads["api_parking_next_near_own"] = next + "\n  and " + own
+	legacyReads["api_parking_next_near_share_alike"] = next + "\n  and " + shared
 }

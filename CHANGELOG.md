@@ -9,6 +9,18 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.7.0](https://github.com/mavrovde/viafrei-api/compare/v2.6.0...v2.7.0) (2026-12-07)
+
+
+### Added
+
+* the website's motorway, exit and zone reads — along parts, exit ways, zone words on viafrei-database 0.12.0 ([#408](https://github.com/mavrovde/viafrei-api/issues/408)) ([713f416](https://github.com/mavrovde/viafrei-api/commit/713f416dd73b60f5be63b01d896e4abf5f5122bd))
+
+
+### Fixed
+
+* **release:** the site inventory is exported from viafrei-web 0.8.1 and its tiles are served ([#410](https://github.com/mavrovde/viafrei-api/issues/410)) ([adcd075](https://github.com/mavrovde/viafrei-api/commit/adcd0758538043dac69a6168d1aabe8fa17c3bd9))
+
 ## [2.6.0](https://github.com/mavrovde/viafrei-api/compare/v2.5.4...v2.6.0) (2026-12-05)
 
 

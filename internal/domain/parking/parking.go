@@ -82,6 +82,10 @@ type Site struct {
 	Kind      Kind
 	Location  geo.Point
 	DistanceM int
+	// Road is the road the publisher files the site under; CapacityTruck
+	// the lorry spaces it states, nil for none or 0.
+	Road          *string
+	CapacityTruck *int
 	// Unranged is set when the site is stated without a distance, as the
 	// platform states it: along a motorway (no point was asked), and a site
 	// of a family whose terms need accepting (a Toll Collect site, which

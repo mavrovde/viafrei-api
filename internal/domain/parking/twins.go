@@ -16,53 +16,53 @@ import (
 // The platform's parking twin rule: one lot published by two sources is
 // answered once. The platform's parking search and its pages run one rule
 // (its source registry's "supersedes" edges, the provider-level edges, and
-// the feeds that yield to any other row near them), so its site and its
+// the families that yield to any other row near them), so its site and its
 // tool list the same lots; listParkingOptions folds by the same rule.
 
-// twinRule is one edge: a row of Feed (the broader table) within Within
-// metres of a row of the edge's operator feed is that operator's lot and is
+// twinRule is one edge: a row of Family (the broader table) within Within
+// metres of a row of the edge's operator family is that operator's lot and is
 // hidden behind it. SameExternalID asks the publisher's ids to agree too
 // (a neighbour is never a twin), AnyKind lets the kinds differ, and
 // SameNameWithin widens the radius for a pair whose names fold alike.
 type twinRule struct {
-	Feed           string
+	Family         string
 	Within         float64
 	SameExternalID bool
 	AnyKind        bool
 	SameNameWithin float64
 }
 
-// twinRules are the edges by the operator's feed (the row kept): the
+// twinRules are the edges by the operator's family (the row kept): the
 // registry's supersedes edges and the provider-level ones, as the platform
 // states them.
 var twinRules = map[string][]twinRule{
 	// The registry's edges.
-	"park_koeln_static":         {{Feed: "park_nrw_parken", Within: 500, SameExternalID: true}},
-	"park_christophorus_static": {{Feed: "truckpark_static", Within: 300}},
-	"park_bosch_static":         {{Feed: "truckpark_static", Within: 300}},
-	"park_thiersheim_static":    {{Feed: "truckpark_static", Within: 300}},
-	"hh_park_ride":              {{Feed: "hh_parkhaeuser", Within: 50, AnyKind: true}},
-	"muc_park_ride":             {{Feed: "muc_parkhaeuser", Within: 100, AnyKind: true}},
-	"kiel_park_ride":            {{Feed: "kiel_parkplaetze", Within: 10, AnyKind: true}},
+	"park_koeln_static":         {{Family: "park_nrw_parken", Within: 500, SameExternalID: true}},
+	"park_christophorus_static": {{Family: "truckpark_static", Within: 300}},
+	"park_bosch_static":         {{Family: "truckpark_static", Within: 300}},
+	"park_thiersheim_static":    {{Family: "truckpark_static", Within: 300}},
+	"hh_park_ride":              {{Family: "hh_parkhaeuser", Within: 50, AnyKind: true}},
+	"muc_park_ride":             {{Family: "muc_parkhaeuser", Within: 100, AnyKind: true}},
+	"kiel_park_ride":            {{Family: "kiel_parkplaetze", Within: 10, AnyKind: true}},
 	// The provider-level edges.
-	"truckpark_static":     {{Feed: "autobahn", Within: 100, SameExternalID: true}},
-	"park_nrw_parken":      {{Feed: "park_wuppertal_static", Within: 500, SameExternalID: true}},
-	"leipzig_pr":           {{Feed: "park_leipzig_pr_static", Within: 60, SameNameWithin: 500}},
-	"park_konstanz_static": {{Feed: "parkapi_bw_konstanz", Within: 120, AnyKind: true}},
+	"truckpark_static":     {{Family: "autobahn", Within: 100, SameExternalID: true}},
+	"park_nrw_parken":      {{Family: "park_wuppertal_static", Within: 500, SameExternalID: true}},
+	"leipzig_pr":           {{Family: "park_leipzig_pr_static", Within: 60, SameNameWithin: 500}},
+	"park_konstanz_static": {{Family: "parkapi_bw_konstanz", Within: 120, AnyKind: true}},
 }
 
-// parkAPIPrefix is the prefix of every feed of MobiData BW's ParkAPI
+// parkAPIPrefix is the prefix of every family of MobiData BW's ParkAPI
 // bundle, one per register id.
 const parkAPIPrefix = "parkapi_bw_"
 
-// yieldRadius is how near another feed's row a row of this feed yields to
-// it (a bundle that republishes other publishers' sites); 0 for a feed that
+// yieldRadius is how near another family's row a row of this family yields to
+// it (a bundle that republishes other publishers' sites); 0 for a family that
 // does not yield.
-func yieldRadius(feed string) float64 {
+func yieldRadius(family string) float64 {
 	switch {
-	case strings.HasPrefix(feed, parkAPIPrefix):
+	case strings.HasPrefix(family, parkAPIPrefix):
 		return 30
-	case feed == "vrr_park_ride":
+	case family == "vrr_park_ride":
 		return 50
 	}
 	return 0
@@ -72,10 +72,10 @@ func yieldRadius(feed string) float64 {
 // be shown, in seconds: a registry fact of the source, not a tunable.
 const parkAPIMaxAgeS = 1800
 
-// maxReadingAge is a feed's declared maximum age of a reading that may be
-// shown; 0 when the feed declares none.
-func maxReadingAge(feed string) time.Duration {
-	if strings.HasPrefix(feed, parkAPIPrefix) {
+// maxReadingAge is a family's declared maximum age of a reading that may be
+// shown; 0 when the family declares none.
+func maxReadingAge(family string) time.Duration {
+	if strings.HasPrefix(family, parkAPIPrefix) {
 		return time.Duration(parkAPIMaxAgeS) * time.Second
 	}
 	return 0
@@ -137,7 +137,7 @@ func (r twinRule) radiusOf(a, b TwinRow) float64 {
 
 // matches reports whether row x is operator op's twin under r.
 func (r twinRule) matches(op, x TwinRow) bool {
-	if r.Feed != x.Family || (!r.AnyKind && op.StoredKind != x.StoredKind) || metresBetween(op.At, x.At) > r.radiusOf(op, x) {
+	if r.Family != x.Family || (!r.AnyKind && op.StoredKind != x.StoredKind) || metresBetween(op.At, x.At) > r.radiusOf(op, x) {
 		return false
 	}
 	if !r.SameExternalID {
@@ -148,7 +148,7 @@ func (r twinRule) matches(op, x TwinRow) bool {
 }
 
 // hasShownReading reports whether the row carries a reading that will be
-// shown: one within its feed's declared maximum age.
+// shown: one within its family's declared maximum age.
 func hasShownReading(r TwinRow, now time.Time) bool {
 	if r.Occupancy == nil {
 		return false
@@ -166,10 +166,10 @@ func hasFreshReading(r TwinRow, now time.Time) bool {
 // FoldTwins folds rows by the platform's twin rule and answers, for each
 // hidden row's index, the index of the row answered in its place: a row of
 // a broader table near the operator's own row of the same lot is hidden
-// behind it (the edges), and a row of a yielding feed near any other feed's
-// row yields to it; between two yielding rows of different feeds, within
+// behind it (the edges), and a row of a yielding family near any other family's
+// row yields to it; between two yielding rows of different families, within
 // the smaller radius, the row with a shown reading stays, else the first.
-// Two rows of one yielding feed are never compared.
+// Two rows of one yielding family are never compared.
 func FoldTwins(rows []TwinRow, now time.Time) map[int]int {
 	by := map[int]int{}
 	for i, r := range rows {
@@ -190,7 +190,7 @@ func FoldTwins(rows []TwinRow, now time.Time) map[int]int {
 	return out
 }
 
-// operatorOf is the first row whose feed has an edge that r is the twin of.
+// operatorOf is the first row whose family has an edge that r is the twin of.
 func operatorOf(rows []TwinRow, r TwinRow) (int, bool) {
 	for j, op := range rows {
 		for _, rule := range twinRules[op.Family] {
@@ -203,8 +203,8 @@ func operatorOf(rows []TwinRow, r TwinRow) (int, bool) {
 }
 
 // yieldedTo is the row the yielding row i yields to: the first row of a
-// feed that does not yield within own metres, else the first better row of
-// another yielding feed within the smaller radius.
+// family that does not yield within own metres, else the first better row of
+// another yielding family within the smaller radius.
 func yieldedTo(rows []TwinRow, i int, own float64, now time.Time) (int, bool) {
 	r := rows[i]
 	for j, x := range rows {

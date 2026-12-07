@@ -14019,6 +14019,14 @@
             "$ref": "#/components/schemas/ParkingAmenities",
             "description": "The amenities the site's own publisher states it has and states it lacks; an amenity in neither is unknown, never absent."
           },
+          "capacityTruck": {
+            "description": "The lorry spaces the publisher states; null when it states none or 0.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "distanceM": {
             "description": "Distance from the asked position, in metres; null along a motorway (no point was asked) and for a site whose terms need accepting (a Toll Collect site), which the platform names without a distance.",
             "format": "int64",
@@ -14117,6 +14125,13 @@
               "null"
             ]
           },
+          "road": {
+            "description": "The road the publisher files the site under (A 7, B 27); null when it names none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "sourceFamily": {
             "description": "The source family of the item; its attribution is in meta.attribution.",
             "type": "string"
@@ -14138,7 +14153,9 @@
           "sourceFamily",
           "amenities",
           "nearbyAmenities",
-          "alsoSourceFamilies"
+          "alsoSourceFamilies",
+          "road",
+          "capacityTruck"
         ],
         "type": "object"
       },
@@ -14148,6 +14165,10 @@
           "around": {
             "additionalProperties": false,
             "properties": {
+              "disabledBays": {
+                "$ref": "#/components/schemas/ParkingBaysData",
+                "description": "With include=disabled_bays: the on-street bays reserved for a disabled parking permit within 1000 m, the three nearest, with the counts of every one in that radius, as listParkingBays answers kind=disabled; their families are credited in meta.attribution when one is listed; absent when not asked. A bay is not a car park: never one of the list's sites."
+              },
               "osmCarParks": {
                 "description": "OpenStreetMap's car parks (ODbL; no capacity, no occupancy) within the radius that are none of the listed sites, nearest first, same-named ones as one, at most the limit; null when not read: a lorry or rest-area question, or a key that may not read OpenStreetMap. Credited in meta.attribution, with its share-alike offer, only when one is listed.",
                 "items": {
@@ -14365,6 +14386,14 @@
             "$ref": "#/components/schemas/ParkingAmenities",
             "description": "The amenities the site's own publisher states it has and states it lacks; an amenity in neither is unknown, never absent."
           },
+          "capacityTruck": {
+            "description": "The lorry spaces the publisher states; null when it states none or 0.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "distanceM": {
             "description": "Distance from the asked position, in metres.",
             "format": "int64",
@@ -14460,6 +14489,13 @@
               "null"
             ]
           },
+          "road": {
+            "description": "The road the publisher files the site under (A 7, B 27); null when it names none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "sourceFamily": {
             "description": "The source family of the item; its attribution is in meta.attribution.",
             "type": "string"
@@ -14481,7 +14517,9 @@
           "sourceFamily",
           "amenities",
           "nearbyAmenities",
-          "alsoSourceFamilies"
+          "alsoSourceFamilies",
+          "road",
+          "capacityTruck"
         ],
         "type": "object"
       },
@@ -17440,9 +17478,28 @@
       "ShareAlikeParking": {
         "additionalProperties": false,
         "properties": {
+          "database": {
+            "description": "The share-alike database the sites come from: trucklounge (ENMO's Trucklounge Ecopark lorry parks, ODbL 1.0, with their own occupancy), nrw_pr (P+R NRW, CC BY-SA). Open enumeration; treat an unknown value as other.",
+            "enum": [
+              "trucklounge",
+              "nrw_pr"
+            ],
+            "type": "string"
+          },
+          "databaseName": {
+            "description": "The database's own name, to print as a name (Trucklounge Ecopark, P+R NRW).",
+            "type": "string"
+          },
           "hasMore": {
             "description": "True when the radius holds more of its sites than the limit.",
             "type": "boolean"
+          },
+          "offer": {
+            "description": "The ODbL 1.0 offer to print beside the block's sites, in the answer's language (its link word names the page meta.attribution's shareAlikeOffer leads to); null for a database that owes none (CC BY-SA).",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "sites": {
             "description": "Its sites, nearest first, then by id, at most the limit; never folded with the list's or with each other.",
@@ -17458,6 +17515,9 @@
         },
         "required": [
           "sourceFamily",
+          "database",
+          "databaseName",
+          "offer",
           "sites",
           "hasMore"
         ],
@@ -33677,7 +33737,9 @@
                             "absent": []
                           },
                           "nearbyAmenities": [],
-                          "alsoSourceFamilies": []
+                          "alsoSourceFamilies": [],
+                          "road": "A101",
+                          "capacityTruck": null
                         }
                       ],
                       "meta": {
@@ -38746,6 +38808,23 @@
             }
           },
           {
+            "description": "What else to answer in meta.around, comma-separated: disabled_bays (the on-street bays reserved for a disabled parking permit within 1000 m, the three nearest, as listParkingBays answers kind=disabled; the platform's parking search shows them beside its list).",
+            "explode": false,
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "description": "What else to answer in meta.around, comma-separated: disabled_bays (the on-street bays reserved for a disabled parking permit within 1000 m, the three nearest, as listParkingBays answers kind=disabled; the platform's parking search shows them beside its list).",
+              "items": {
+                "enum": [
+                  "disabled_bays"
+                ],
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
+            }
+          },
+          {
             "description": "Where the sites of the share-alike databases (CC BY-SA, ODbL; their meta.attribution entries say shareAlike) go. listed (the default): in the list, by distance, as before. apart: not in the list but in meta.around.shareAlike, one block per family with its own limit, never folded, compared or counted with the list, as the platform's place page keeps them in blocks of their own under their own credit.",
             "explode": false,
             "in": "query",
@@ -38808,7 +38887,9 @@
                             "absent": []
                           },
                           "nearbyAmenities": [],
-                          "alsoSourceFamilies": []
+                          "alsoSourceFamilies": [],
+                          "road": "A105",
+                          "capacityTruck": null
                         }
                       ],
                       "meta": {

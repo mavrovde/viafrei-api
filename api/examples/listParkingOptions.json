@@ -43,7 +43,9 @@
           "absent": []
         },
         "nearbyAmenities": [],
-        "alsoSourceFamilies": []
+        "alsoSourceFamilies": [],
+        "road": "A105",
+        "capacityTruck": null
       }
     ],
     "meta": {

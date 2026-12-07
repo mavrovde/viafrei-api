@@ -380,6 +380,9 @@ type ShareAlikeBlock struct {
 	Family  string
 	Sites   []Site
 	HasMore bool
+	// Database is the share-alike database the family's sites come from
+	// (ShareAlikeDatabaseOf), and Name its own name.
+	Database, Name string
 }
 
 // ShareAlikeBlocks groups the share-alike sites read (nearest first) by
@@ -393,7 +396,8 @@ func ShareAlikeBlocks(sites []Site, limit int) []ShareAlikeBlock {
 		if !ok {
 			i = len(out)
 			at[s.Family] = i
-			out = append(out, ShareAlikeBlock{Family: s.Family, Sites: []Site{}})
+			db, name := ShareAlikeDatabaseOf(s.ID)
+			out = append(out, ShareAlikeBlock{Family: s.Family, Sites: []Site{}, Database: db, Name: name})
 		}
 		if len(out[i].Sites) == limit {
 			out[i].HasMore = true

@@ -7,8 +7,10 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
@@ -58,10 +60,17 @@ func TestParkingShareAlikeApartIsServed(t *testing.T) {
 	req.Covers(t, "FR-PARK-002", "LIC-010")
 	f := everyAnswer()
 	f.parking.Items[0].Also = []string{"src-delta-parking"}
-	f.parking.Around = &parking.Around{ShareAlike: []parking.ShareAlikeBlock{{Family: "src-alpha-parking", Sites: []parking.Site{f.parking.Items[0]}, HasMore: true}}}
+	road, truck := "A 7", 40
+	f.parking.Items[0].Road, f.parking.Items[0].CapacityTruck = &road, &truck
+	f.parking.Around = &parking.Around{ShareAlike: []parking.ShareAlikeBlock{
+		{Family: "src-alpha-parking", Sites: []parking.Site{f.parking.Items[0]}, HasMore: true, Database: parking.DatabaseTrucklounge, Name: "Trucklounge Ecopark"},
+		{Family: "src-beta-parking", Sites: []parking.Site{}, Database: parking.DatabaseNRWPR, Name: "P+R NRW"}}}
 	h := featureHandler(t, config.Defaults(), f, nil)
 	w := do(t, h, http.MethodGet, "/v1/parking-options?at=52.52,13.405&share_alike=apart", bearer)
-	for _, want := range []string{`"shareAlike":[{"sourceFamily":"src-alpha-parking","sites":[{`, `"hasMore":true}]`, `"alsoSourceFamilies":["src-delta-parking"]`} {
+	for _, want := range []string{
+		`"shareAlike":[{"sourceFamily":"src-alpha-parking","database":"trucklounge","databaseName":"Trucklounge Ecopark","offer":"These entries come from our database derived from “Trucklounge Ecopark”`,
+		`"hasMore":true}`, `"alsoSourceFamilies":["src-delta-parking"]`,
+		`{"sourceFamily":"src-beta-parking","database":"nrw_pr","databaseName":"P+R NRW","offer":null,"sites":[]`, `"alsoSourceFamilies":["src-delta-parking"],"road":"A 7","capacityTruck":40`} {
 		if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), want) {
 			t.Errorf("listParkingOptions lacks %s: %d %s", want, w.Code, w.Body)
 		}
@@ -75,4 +84,42 @@ func TestParkingShareAlikeApartIsServed(t *testing.T) {
 	if w = do(t, h, http.MethodGet, "/v1/parking-options?at=52.52,13.405&share_alike=both", bearer); w.Code != http.StatusBadRequest {
 		t.Errorf("an unknown value: %d", w.Code)
 	}
+}
+
+// TestParkingDisabledBaysAreServed: include=disabled_bays answers the
+// disabled-badge bays within 1000 m, the three nearest, under
+// meta.around.disabledBays, crediting the families of the bays it lists
+// (each once) and no other; without it none is read; a failed bays read
+// fails the answer.
+func TestParkingDisabledBaysAreServed(t *testing.T) {
+	req.Covers(t, "FR-PARK-001", "FR-PARK-002")
+	f := everyAnswer()
+	f.parking.Around = nil
+	bays, unlisted := transitFamily, transitFamily
+	bays.Source.Family, unlisted.Source.Family = "src-alpha-bays", "src-beta-bays"
+	f.bays = features.BaysAnswer{Bays: parking.Bays{Items: []parking.Bay{{ID: "b1", Kind: "disabled", Location: geo.Point{Lat: 51.51, Lon: 7.46}, DistanceM: 40,
+		Family: "src-alpha-bays"}}, Counts: parking.BayCounts{Total: 5, Sensors: 5}},
+		Meta: features.Answer[struct{}]{Families: []provenance.Family{bays, unlisted, bays}, At: fixedNow}}
+	h := featureHandler(t, config.Defaults(), f, nil)
+	w := do(t, h, http.MethodGet, "/v1/parking-options?at=51.51,7.46&include=disabled_bays", bearer)
+	body := w.Body.String()
+	for _, want := range []string{`"around":{"osmCarParks":null,"osmDataAsOf":null,"roadContext":null,"disabledBays":{"kind":"disabled","counts":{"total":5,`,
+		`"bays":[{"id":"b1","kind":"disabled"`, `"family":"src-alpha-bays"`} {
+		if w.Code != http.StatusOK || !strings.Contains(body, want) {
+			t.Errorf("listParkingOptions lacks %s: %d %s", want, w.Code, body)
+		}
+	}
+	if strings.Contains(body, `"family":"src-beta-bays"`) || strings.Count(body, `"family":"src-alpha-bays","domain"`) != 1 {
+		t.Errorf("credits a family it lists no bay of, or one twice: %s", body)
+	}
+	if q := f.gotBays; q.Kind != "disabled" || q.RadiusM != 1000 || q.Limit != 3 || q.OnlyFree || q.At != (geo.Point{Lat: 51.51, Lon: 7.46}) {
+		t.Errorf("bays asked %+v", q)
+	}
+	f.gotBays = parking.BayQuery{}
+	if w = do(t, h, http.MethodGet, "/v1/parking-options?at=51.51,7.46", bearer); w.Code != http.StatusOK || f.gotBays.Kind != "" || strings.Contains(w.Body.String(), "disabledBays") {
+		t.Errorf("without include: %d %+v", w.Code, f.gotBays)
+	}
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/parking-options?at=51.51,7.46&include=everything", bearer), 400, "invalid-parameter")
+	f.err = access.ErrNonePermitted
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/parking-options?at=51.51,7.46&include=disabled_bays", bearer), 403, "source-not-permitted")
 }

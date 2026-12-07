@@ -52,15 +52,19 @@ type ParkingContextItem struct {
 // ParkingAround is meta.around of listParkingOptions: what the platform's
 // parking search shows beside its list.
 type ParkingAround struct {
-	OSMCarParks []OSMCarPark         `json:"osmCarParks" nullable:"true" doc:"OpenStreetMap's car parks (ODbL; no capacity, no occupancy) within the radius that are none of the listed sites, nearest first, same-named ones as one, at most the limit; null when not read: a lorry or rest-area question, or a key that may not read OpenStreetMap. Credited in meta.attribution, with its share-alike offer, only when one is listed."`
-	OSMDataAsOf *string              `json:"osmDataAsOf" nullable:"true" format:"date" doc:"The newest OpenStreetMap extract day of the car parks listed; null when none is listed."`
-	RoadContext []ParkingContextItem `json:"roadContext" nullable:"true" doc:"The city's coach places within 2 km and on-street bay rules within 300 m, three of each at most, the coach places for parking first; empty where no city publishes them; null when not read: a question with a kind, free_min or facilities."`
-	ShareAlike  []ShareAlikeParking  `json:"shareAlike" nullable:"true" doc:"With share_alike=apart: the share-alike databases' sites within the radius (the list's filters applied), one block per family, the family with the nearest site first; empty when none lies there; null when not asked."`
+	OSMCarParks  []OSMCarPark         `json:"osmCarParks" nullable:"true" doc:"OpenStreetMap's car parks (ODbL; no capacity, no occupancy) within the radius that are none of the listed sites, nearest first, same-named ones as one, at most the limit; null when not read: a lorry or rest-area question, or a key that may not read OpenStreetMap. Credited in meta.attribution, with its share-alike offer, only when one is listed."`
+	OSMDataAsOf  *string              `json:"osmDataAsOf" nullable:"true" format:"date" doc:"The newest OpenStreetMap extract day of the car parks listed; null when none is listed."`
+	RoadContext  []ParkingContextItem `json:"roadContext" nullable:"true" doc:"The city's coach places within 2 km and on-street bay rules within 300 m, three of each at most, the coach places for parking first; empty where no city publishes them; null when not read: a question with a kind, free_min or facilities."`
+	DisabledBays *ParkingBaysData     `json:"disabledBays,omitempty" doc:"With include=disabled_bays: the on-street bays reserved for a disabled parking permit within 1000 m, the three nearest, with the counts of every one in that radius, as listParkingBays answers kind=disabled; their families are credited in meta.attribution when one is listed; absent when not asked. A bay is not a car park: never one of the list's sites."`
+	ShareAlike   []ShareAlikeParking  `json:"shareAlike" nullable:"true" doc:"With share_alike=apart: the share-alike databases' sites within the radius (the list's filters applied), one block per family, the family with the nearest site first; empty when none lies there; null when not asked."`
 }
 
 // ShareAlikeParking is one share-alike family's sites near the position.
 type ShareAlikeParking struct {
 	SourceFamily string        `json:"sourceFamily" doc:"The family; its attribution, with its share-alike offer, is in meta.attribution."`
+	Database     string        `json:"database" enum:"trucklounge,nrw_pr" doc:"The share-alike database the sites come from: trucklounge (ENMO's Trucklounge Ecopark lorry parks, ODbL 1.0, with their own occupancy), nrw_pr (P+R NRW, CC BY-SA). Open enumeration; treat an unknown value as other."`
+	DatabaseName string        `json:"databaseName" doc:"The database's own name, to print as a name (Trucklounge Ecopark, P+R NRW)."`
+	Offer        *string       `json:"offer" nullable:"true" doc:"The ODbL 1.0 offer to print beside the block's sites, in the answer's language (its link word names the page meta.attribution's shareAlikeOffer leads to); null for a database that owes none (CC BY-SA)."`
 	Sites        []ParkingSite `json:"sites" doc:"Its sites, nearest first, then by id, at most the limit; never folded with the list's or with each other."`
 	HasMore      bool          `json:"hasMore" doc:"True when the radius holds more of its sites than the limit."`
 }
@@ -84,7 +88,7 @@ func osmCarParks(rows []parking.OSMCarPark) []OSMCarPark {
 
 // parkingAround is meta.around of an answer; nil when nothing beside the
 // list was asked.
-func parkingAround(a *parking.Around) *ParkingAround {
+func parkingAround(a *parking.Around, language string) *ParkingAround {
 	if a == nil {
 		return nil
 	}
@@ -97,7 +101,10 @@ func parkingAround(a *parking.Around) *ParkingAround {
 		out.ShareAlike = make([]ShareAlikeParking, len(a.ShareAlike))
 		for i, b := range a.ShareAlike {
 			sites, _ := rangedParkingSites(features.Answer[parking.Site]{Items: b.Sites})
-			out.ShareAlike[i] = ShareAlikeParking{SourceFamily: b.Family, Sites: sites, HasMore: b.HasMore}
+			out.ShareAlike[i] = ShareAlikeParking{SourceFamily: b.Family, Database: b.Database, DatabaseName: b.Name, Sites: sites, HasMore: b.HasMore}
+			if offer := parking.ShareAlikeOffer(b.Database, language); offer != "" {
+				out.ShareAlike[i].Offer = &offer
+			}
 		}
 	}
 	if a.ContextRead {

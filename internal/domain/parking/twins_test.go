@@ -3,6 +3,7 @@ package parking
 import (
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -101,9 +102,9 @@ func TestFoldTwinsKindsNamesChains(t *testing.T) {
 	}
 }
 
-// A yielding feed's row yields to any other feed's row near it, of any
-// kind; between two yielding feeds the row with a shown reading stays, else
-// the first; two rows of one yielding feed are never compared.
+// A yielding family's row yields to any other family's row near it, of any
+// kind; between two yielding families the row with a shown reading stays, else
+// the first; two rows of one yielding family are never compared.
 func TestFoldTwinsYields(t *testing.T) {
 	rows := []TwinRow{
 		{Family: "vrr_park_ride", StoredKind: "park_and_ride", At: east(0)},
@@ -121,7 +122,7 @@ func TestFoldTwinsYields(t *testing.T) {
 	got := FoldTwins(rows, twinNow)
 	// 2 yields to 3 (a shown reading); 5 to 4 (neither, 4 first); 6's
 	// reading is past ParkAPI's maximum age, so 7 (first? no: 6 is first)
-	// hides 7; the two ulm rows are one feed; the lone VRR row stays.
+	// hides 7; the two ulm rows are one family; the lone VRR row stays.
 	want := map[int]int{0: 1, 2: 3, 5: 4, 7: 6}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("stand-ins %v, want %v", got, want)
@@ -209,5 +210,20 @@ func TestShareAlikeBlocksGroupByFamily(t *testing.T) {
 	}
 	if got := ShareAlikeBlocks(nil, 2); got == nil || len(got) != 0 {
 		t.Errorf("none: %#v", got)
+	}
+}
+
+func TestShareAlikeDatabasesAndTheirOffer(t *testing.T) {
+	got := ShareAlikeBlocks([]Site{{ID: "odbl:1", Family: "t"}, {ID: "bysa:2", Family: "n"}, {ID: "p:3", Family: "o"}}, 2)
+	if got[0].Database != DatabaseTrucklounge || got[0].Name != "Trucklounge Ecopark" || got[1].Database != DatabaseNRWPR || got[1].Name != "P+R NRW" || got[2].Database != "" {
+		t.Errorf("databases %+v", got)
+	}
+	de, en := ShareAlikeOffer(DatabaseTrucklounge, "de"), ShareAlikeOffer(DatabaseTrucklounge, "en")
+	if !strings.Contains(de, "„Trucklounge Ecopark“") || !strings.Contains(de, "ODbL 1.0") || !strings.HasSuffix(de, "Kontakt im Impressum.") ||
+		!strings.Contains(en, "“Trucklounge Ecopark”") || !strings.HasSuffix(en, "contact details in the imprint.") {
+		t.Errorf("offers %q %q", de, en)
+	}
+	if ShareAlikeOffer(DatabaseNRWPR, "de") != "" || ShareAlikeOffer("", "en") != "" {
+		t.Error("a database that owes no offer states one")
 	}
 }

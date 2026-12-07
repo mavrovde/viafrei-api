@@ -244,18 +244,19 @@ const parkingLocation = `st_pointonsurface(f.geom::geometry)::geometry(Point,432
 func parkingFacilitiesOf(set parking.Tables) string {
 	own := `
   select 'p' tbl, x.id raw_id, 'p:' || x.id facility_id, x.name, x.kind, x.operator, x.road, x.geom, x.source_feed, x.closed_at,
-         x.confidentiality, x.facilities, x.facilities_absent, x.external_id
+         x.confidentiality, x.facilities, x.facilities_absent, x.external_id, x.capacity_truck
   from parking_facilities x where x.deleted_at is null`
 	shared := `
   select 'bysa' tbl, x.id raw_id, 'bysa:' || x.id facility_id, x.name, x.kind, x.operator, x.road, x.geom, x.source_feed, x.closed_at,
-         x.confidentiality, '{}'::text[] facilities, '{}'::text[] facilities_absent, x.external_id
+         x.confidentiality, '{}'::text[] facilities, '{}'::text[] facilities_absent, x.external_id, x.capacity_truck
   from parking_facilities_bysa x
   union all
-  select 'odbl', x.id, 'odbl:' || x.id, x.name, x.kind, x.operator, x.road, x.geom, x.source_feed, x.closed_at, x.confidentiality, '{}'::text[], '{}'::text[], x.external_id
+  select 'odbl', x.id, 'odbl:' || x.id, x.name, x.kind, x.operator, x.road, x.geom, x.source_feed, x.closed_at, x.confidentiality, '{}'::text[], '{}'::text[], x.external_id,
+         x.capacity_truck
   from parking_facilities_odbl x`
 	sid := `
   select 'sid', x.id, 'sid:' || x.id, x.name, x.kind, null::text, null::text, x.geom, x.source_feed, x.closed_at, x.confidentiality,
-         x.facilities, x.facilities_absent, x.external_id
+         x.facilities, x.facilities_absent, x.external_id, x.capacity_truck
   from parking_facilities_sid x`
 	switch set {
 	case parking.TablesOwn:
@@ -421,7 +422,8 @@ select f.facility_id, f.source_feed, f.name, f.operator,
        ` + parkingDistance(q) + `,
        o.free_spaces, o.total_spaces, o.occupancy_status, o.observed_at, o.source_ref,
        f.facilities, f.facilities_absent, f.kind, f.external_id, f.tbl in ('bysa', 'odbl'),
-       o.observed_at < $7 - make_interval(secs => coalesce((select max(s.stale_after_s) from (` + parkingStale + `) s), ` + strconv.Itoa(parking.UnknownStaleS) + `))
+       o.observed_at < $7 - make_interval(secs => coalesce((select max(s.stale_after_s) from (` + parkingStale + `) s), ` + strconv.Itoa(parking.UnknownStaleS) + `)),
+       f.road, case when f.capacity_truck > 0 then f.capacity_truck end
 from ` + parkingFacilitiesOf(set) + ` f
 cross join here
 left join lateral (
@@ -586,7 +588,7 @@ func (s *Store) ParkingNear(ctx context.Context, q parking.Query, listed, occupa
 				stale       *bool
 			)
 			err := r.Scan(&v.ID, &v.Family, &v.Name, &v.Operator, &kind, &v.Location.Lat, &v.Location.Lon, &v.DistanceM,
-				&free, &total, &state, &observed, &family, &has, &lacks, &v.StoredKind, &v.ExternalID, &v.ShareAlike, &stale)
+				&free, &total, &state, &observed, &family, &has, &lacks, &v.StoredKind, &v.ExternalID, &v.ShareAlike, &stale, &v.Road, &v.CapacityTruck)
 			v.Kind = parking.MapKind(kind)
 			v.Amenities = parking.StatedOf(has, lacks)
 			if state != nil {

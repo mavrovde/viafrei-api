@@ -60,7 +60,16 @@ const legacyParkingTwinFacts = `(select x.kind from (
     select 'odbl:' || id, external_id from parking_facilities_odbl union all
     select 'sid:' || id, external_id from parking_facilities_sid) x where x.facility_id = f.facility_id),
        f.facility_id like 'bysa:%' or f.facility_id like 'odbl:%',
-       o.observed_at < $7::timestamptz - make_interval(secs => coalesce((select s.stale_after_s from contract.source s where s.source_ref = o.source_ref), 1800))`
+       o.observed_at < $7::timestamptz - make_interval(secs => coalesce((select s.stale_after_s from contract.source s where s.source_ref = o.source_ref), 1800)),
+       (select x.road from (
+    select 'p:' || id facility_id, road from parking_facilities union all
+    select 'bysa:' || id, road from parking_facilities_bysa union all
+    select 'odbl:' || id, road from parking_facilities_odbl) x where x.facility_id = f.facility_id),
+       (select nullif(greatest(x.capacity_truck, 0), 0) from (
+    select 'p:' || id facility_id, capacity_truck from parking_facilities union all
+    select 'bysa:' || id, capacity_truck from parking_facilities_bysa union all
+    select 'odbl:' || id, capacity_truck from parking_facilities_odbl union all
+    select 'sid:' || id, capacity_truck from parking_facilities_sid) x where x.facility_id = f.facility_id)`
 
 // legacyParkingReading keeps a report o of the view as a site's reading
 // since the newest-reading rule (#226 D): its own tick row (the tick table

@@ -189,7 +189,7 @@ func nearbyEnvelope(s *server, ctx context.Context, a features.NearbyAnswer, q f
 	if a.Parking != nil {
 		v, _ := parkingSites(*a.Parking)
 		data.Parking = &v
-		if p := parkingAround(a.Parking.Around); p != nil && p.OSMCarParks != nil {
+		if p := parkingAround(a.Parking.Around, ""); p != nil && p.OSMCarParks != nil {
 			data.OSMParking = &p.OSMCarParks
 		}
 	}

@@ -220,10 +220,14 @@ func amendNullableObjects(api huma.API) {
 	}
 	inlined := []string{}
 	for _, n := range nullableObjects {
-		// Every operation of the catalogue is always registered, so the
-		// schema exists. The referenced object is written inline, typed
-		// object or null.
-		s := reg[n.schema]
+		// A schema exists only while an operation that answers it is
+		// registered: an operation endpoints.disabled names is not, and
+		// its schemas are not in the document, so nothing is inlined. The
+		// referenced object is written inline, typed object or null.
+		s, ok := reg[n.schema]
+		if !ok {
+			continue
+		}
 		ref := s.Properties[n.member]
 		name := strings.TrimPrefix(ref.Ref, schemaPrefix)
 		inline := *reg[name]

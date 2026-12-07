@@ -128,3 +128,52 @@ func TestACardTheKeyOrTheInstanceRefusesCarriesItsRefusal(t *testing.T) {
 		t.Fatalf("roads: %v", roads)
 	}
 }
+
+// cardOps are the operations of the place cards and the cards each answers.
+var cardOps = map[string][]string{
+	"listRoadConditions":     {"roads"},
+	"getWeatherRisk":         {"weather"},
+	"listParkingOptions":     {"parking", "lorryParks", "restAreas"},
+	"listChargingOptions":    {"charging"},
+	"listNearby":             {"nearby"},
+	"listStopBoards":         {"stops"},
+	"listSpeedCameras":       {"speed"},
+	"listParkingBays":        {"bays"},
+	"getDrivingRules":        {"rules"},
+	"listNeighbouringPlaces": {"neighbours"},
+}
+
+// Any one card operation the instance switches off is switched off on its
+// own and as its cards, and every other card still answers: the instance
+// boots with each one off.
+func TestEachCardOperationSwitchedOffIsOffAloneAndAsItsCards(t *testing.T) {
+	req.Covers(t, "FR-PLACE-009", "CFG-008")
+	for op, cards := range cardOps {
+		t.Run(op, func(t *testing.T) {
+			cfg := config.Defaults()
+			cfg.Endpoints.Disabled = []string{op}
+			h := featureHandler(t, cfg, everyAnswer(), nil)
+			own := do(t, h, http.MethodGet, cardTargets[cards[0]], bearer)
+			if own.Code != http.StatusNotFound || !strings.Contains(own.Body.String(), "feature-disabled") {
+				t.Fatalf("own: %d %s", own.Code, own.Body)
+			}
+			w := do(t, h, http.MethodGet, "/v1/place-cards?at=52.52,13.405&place=berlin&city=Berlin", bearer)
+			data, _ := decode(t, w)["data"].(map[string]any)
+			if w.Code != http.StatusOK || len(data) != len(cardTargets) {
+				t.Fatalf("%d %s", w.Code, w.Body)
+			}
+			for name, c := range data {
+				want := 200.0
+				if slices.Contains(cards, name) {
+					want = 404.0
+				}
+				if st := c.(map[string]any)["status"]; st != want {
+					t.Errorf("%s: %v, want %v", name, st, want)
+				}
+			}
+		})
+	}
+	if len(cardOps) != 10 {
+		t.Fatalf("card operations %d", len(cardOps))
+	}
+}

@@ -21,6 +21,7 @@ type nmFake struct {
 	*catFake
 	near     []roads.NearestMotorway
 	nearErr  error
+	catErr   error
 	gotFams  []string
 	gotLimit int
 	gotAt    geo.Point
@@ -37,6 +38,14 @@ func (f *nmFake) NeedPlaces(context.Context, places.NearbyQuery, []string) (map[
 func (f *nmFake) NearestMotorways(_ context.Context, at geo.Point, limit int, families []string) ([]roads.NearestMotorway, error) {
 	f.gotAt, f.gotLimit, f.gotFams = at, limit, families
 	return slices.Clone(f.near), f.nearErr
+}
+
+// Motorways is the catalogue's read, failing with catErr when it is set.
+func (f *nmFake) Motorways(ctx context.Context, q roads.CatalogueQuery, fams []string, now time.Time) ([]roads.Motorway, []string, time.Time, error) {
+	if f.catErr != nil {
+		return nil, nil, time.Time{}, f.catErr
+	}
+	return f.catFake.Motorways(ctx, q, fams, now)
 }
 
 func nmService(f *nmFake, m *motorwaysFake) *features.Service {
@@ -99,7 +108,11 @@ func TestNearbyMotorwaysAnswerTheCard(t *testing.T) {
 	if _, err = s.Nearby(ctx, k, q); !errors.Is(err, features.ErrNoPart) {
 		t.Errorf("plans failed: %v", err)
 	}
-	f.roadErr = nil
+	f.roadErr, f.catErr = nil, errStore
+	if _, err = s.Nearby(ctx, k, q); !errors.Is(err, features.ErrNoPart) {
+		t.Errorf("catalogue failed: %v", err)
+	}
+	f.catErr = nil
 	// None near: nothing more is read and nothing credited.
 	f.near = nil
 	if a, err = s.Nearby(ctx, k, q); err != nil || len(a.Motorways.Items) != 0 || len(a.Motorways.Families) != 0 {

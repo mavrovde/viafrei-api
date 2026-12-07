@@ -101,12 +101,14 @@ type Repositories struct {
 	Parking        Parking
 	Places         Places
 	// Resolver is the place resolver's reads.
-	Resolver    Resolver
-	Roads       Roads
-	Weather     Weather
-	Rules       Rules
-	Transit     Transit
-	Fuel        Fuel
+	Resolver Resolver
+	Roads    Roads
+	Weather  Weather
+	Rules    Rules
+	Transit  Transit
+	Fuel     Fuel
+	// FuelBoards is the national fuel board's read.
+	FuelBoards  FuelBoards
 	Hydrogen    Hydrogen
 	Speed       Speed
 	Sharing     Sharing

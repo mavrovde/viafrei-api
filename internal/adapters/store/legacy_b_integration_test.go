@@ -250,3 +250,48 @@ cross join lateral (
    limit 1) l
 order by 1`
 }
+
+// The platform's national fuel board read (its digest's board statement),
+// frozen: $1 the instant, $2 the held window in seconds, $3 the stations a
+// Land, $4 the cache window in seconds. The platform reads it through its
+// board view, granted to its own role alone; the view's definition is
+// written here as a common table expression of the same name, word for word,
+// over the same live relations, so the statement below it is the platform's
+// own, unchanged.
+func init() {
+	legacyReads["api_fuel_board"] = `
+with fuel_station_board_live as (
+  SELECT s.land, s.brand, s.name, s.street, s.house_no, s.postcode, s.city, p.e5, p.e10, p.diesel, p.observed_at, s.town_places
+  FROM (SELECT f.station_id, max(f.observed_at) AS observed_at,
+          max(f.price) FILTER (WHERE f.product = 'e5') AS e5, max(f.price) FILTER (WHERE f.product = 'e10') AS e10,
+          max(f.price) FILTER (WHERE f.product = 'diesel') AS diesel
+        FROM (SELECT * FROM public.fuel_price_latest WHERE deleted_at IS NULL) f
+        WHERE f.price IS NOT NULL AND f.price > 0 AND f.is_open IS NOT FALSE
+        GROUP BY f.station_id) p
+  JOIN (SELECT * FROM public.fuel_stations WHERE deleted_at IS NULL) s ON s.id = p.station_id
+),
+b as (
+  select v.*, (v.observed_at > $1::timestamptz - make_interval(secs => $4::int)) as current
+    from fuel_station_board_live v
+   where v.observed_at <= $1::timestamptz
+     and v.observed_at >  $1::timestamptz - make_interval(secs => $2::int)
+),
+r as (
+  select b.*,
+         row_number() over (partition by b.land
+                            order by b.current desc,
+                                     case when b.current then b.e10 end asc nulls last,
+                                     case when b.current then b.e5 end asc nulls last,
+                                     case when b.current then b.diesel end asc nulls last,
+                                     b.observed_at desc,
+                                     b.brand, b.name, b.street, b.house_no, b.postcode) as rn,
+         count(*) over (partition by b.land)::int as land_count
+    from b
+)
+select land, brand, name, street, house_no, postcode, city,
+       e5::text as e5, e10::text as e10, diesel::text as diesel,
+       observed_at, current, land_count, town_places
+  from r
+ where rn <= $3::int
+ order by land nulls last, rn`
+}

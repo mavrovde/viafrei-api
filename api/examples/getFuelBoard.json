@@ -1,0 +1,794 @@
+{
+  "title": "The national fuel board of the site",
+  "request": "/v1/fuel/board",
+  "attribution": "The board is read for the site's own key alone. Its two credits travel in the body, each once: meta.attribution holds the prices' line, then the gazetteer's line for the Länder, meta.attributionUrl where the prices' line links, and meta.notes.purpose the MTS-K's note on the purpose the prices may be used for, German and verbatim; a client shows all three beside the board.",
+  "key": {
+    "useClass": "consumer",
+    "scopes": [
+      "site",
+      "energy"
+    ],
+    "sources": [
+      "tankerkoenig_gamma"
+    ],
+    "audience": "own"
+  },
+  "status": 200,
+  "response": {
+    "data": {
+      "lands": [
+        {
+          "ags": "01",
+          "name": "Schleswig-Holstein",
+          "nameEn": "Schleswig-Holstein",
+          "heldCount": 2,
+          "stations": [
+            {
+              "brand": "Belnan",
+              "name": "Belnan Namüningen",
+              "street": null,
+              "houseNo": null,
+              "postcode": null,
+              "city": null,
+              "town": null,
+              "prices": {
+                "e5": "2.062",
+                "e10": "1.633",
+                "diesel": "1.799"
+              },
+              "observedAt": "2026-03-30T00:00:00Z",
+              "current": true
+            },
+            {
+              "brand": "Dumnie",
+              "name": "Dumnie Schömpingbach",
+              "street": null,
+              "houseNo": null,
+              "postcode": null,
+              "city": null,
+              "town": null,
+              "prices": {
+                "e5": "1.684",
+                "e10": "1.681",
+                "diesel": "1.651"
+              },
+              "observedAt": "2026-03-30T00:00:00Z",
+              "current": true
+            }
+          ]
+        },
+        {
+          "ags": "02",
+          "name": "Hamburg",
+          "nameEn": "Hamburg",
+          "heldCount": 4,
+          "stations": [
+            {
+              "brand": "Benhen",
+              "name": "Benhen Kansilkamp",
+              "street": null,
+              "houseNo": null,
+              "postcode": null,
+              "city": null,
+              "town": null,
+              "prices": {
+                "e5": "2.095",
+                "e10": "1.742",
+                "diesel": "1.535"
+              },
+              "observedAt": "2026-03-30T00:00:00Z",
+              "current": true
+            },
+            {
+              "brand": "Sockri",
+              "name": "Sockri Nombörbrück",
+              "street": null,
+              "houseNo": null,
+              "postcode": null,
+              "city": null,
+              "town": null,
+              "prices": {
+                "e5": "2.077",
+                "e10": "1.798",
+                "diesel": "2.081"
+              },
+              "observedAt": "2026-03-30T00:00:00Z",
+              "current": true
+            },
+            {
+              "brand": "Wauckfüs",
+              "name": "Wauckfüs Nombörbrück",
+              "street": null,
+              "houseNo": null,
+              "postcode": null,
+              "city": null,
+              "town": null,
+              "prices": {
+                "e5": "2.152",
+                "e10": "1.923",
+                "diesel": "1.695"
+              },
+              "observedAt": "2026-03-30T00:00:00Z",
+              "current": true
+            }
+          ]
+        },
+        {
+          "ags": "03",
+          "name": "Niedersachsen",
+          "nameEn": "Lower Saxony",
+          "heldCount": 2,
+          "stations": [
+            {
+              "brand": "Wauckfüs",
+              "name": "Wauckfüs Wötmienkamp",
+              "street": null,
+              "houseNo": null,
+              "postcode": null,
+              "city": null,
+              "town": null,
+              "prices": {
+                "e5": "1.830",
+                "e10": "1.690",
+                "diesel": "1.681"
+              },
+              "observedAt": "2026-03-30T00:00:00Z",
+              "current": true
+            },
+            {
+              "brand": "Wauckfüs",
+              "name": "Wauckfüs Wötmienkamp",
+              "street": null,
+              "houseNo": null,
+              "postcode": null,
+              "city": null,
+              "town": null,
+              "prices": {
+                "e5": "1.817",
+                "e10": "2.109",
+                "diesel": "2.013"
+              },
+              "observedAt": "2026-03-30T00:00:00Z",
+              "current": true
+            }
+          ]
+        },
+        {
+          "ags": "04",
+          "name": "Bremen",
+          "nameEn": "Bremen",
+          "heldCount": 3,
+          "stations": [
+            {
+              "brand": "Dumnie",
+              "name": "Dumnie Törscheibach",
+              "street": null,
+              "houseNo": null,
+              "postcode": null,
+              "city": null,
+              "town": null,
+              "prices": {
+                "e5": "2.148",
+                "e10": "1.592",
+                "diesel": "1.660"
+              },
+              "observedAt": "2026-03-30T00:00:00Z",
+              "current": true
+            },
+            {
+              "brand": "Belnan",
+              "name": "Belnan Törscheibach",
+              "street": null,
+              "houseNo": null,
+              "postcode": null,
+              "city": null,
+              "town": null,
+              "prices": {
+                "e5": "1.701",
+                "e10": "1.729",
+                "diesel": "1.650"
+              },
+              "observedAt": "2026-03-30T00:00:00Z",
+              "current": true
+            },
+            {
+              "brand": "Belnan",
+              "name": "Belnan Homußstedt",
+              "street": null,
+              "houseNo": null,
+              "postcode": null,
+              "city": null,
+              "town": null,
+              "prices": {
+                "e5": "1.845",
+                "e10": "1.935",
+                "diesel": "1.893"
+              },
+              "observedAt": "2026-03-30T00:00:00Z",
+              "current": true
+            }
+          ]
+        },
+        {
+          "ags": "05",
+          "name": "Nordrhein-Westfalen",
+          "nameEn": "North Rhine-Westphalia",
+          "heldCount": 2,
+          "stations": [
+            {
+              "brand": "Benhen",
+              "name": "Benhen Halschüßau",
+              "street": null,
+              "houseNo": null,
+              "postcode": null,
+              "city": null,
+              "town": null,
+              "prices": {
+                "e5": "1.951",
+                "e10": "1.539",
+                "diesel": "2.039"
+              },
+              "observedAt": "2026-03-30T00:00:00Z",
+              "current": true
+            },
+            {
+              "brand": "Benhen",
+              "name": "Benhen Straßenbrück-Ölau an der Au",
+              "street": null,
+              "houseNo": null,
+              "postcode": null,
+              "city": null,
+              "town": null,
+              "prices": {
+                "e5": "1.550",
+                "e10": "1.935",
+                "diesel": "1.824"
+              },
+              "observedAt": "2026-03-30T00:00:00Z",
+              "current": true
+            }
+          ]
+        },
+        {
+          "ags": "06",
+          "name": "Hessen",
+          "nameEn": "Hesse",
+          "heldCount": 2,
+          "stations": [
+            {
+              "brand": "Wauckfüs",
+              "name": "Wauckfüs Sönlaurkamp",
+              "street": null,
+              "houseNo": null,
+              "postcode": null,
+              "city": null,
+              "town": null,
+              "prices": {
+                "e5": "1.836",
+                "e10": "1.613",
+                "diesel": "1.540"
+              },
+              "observedAt": "2026-03-30T00:00:00Z",
+              "current": true
+            },
+            {
+              "brand": "Benhen",
+              "name": "Benhen Gickseßbrück",
+              "street": null,
+              "houseNo": null,
+              "postcode": null,
+              "city": null,
+              "town": null,
+              "prices": {
+                "e5": "1.816",
+                "e10": "2.198",
+                "diesel": "2.156"
+              },
+              "observedAt": "2026-03-30T00:00:00Z",
+              "current": true
+            }
+          ]
+        },
+        {
+          "ags": "07",
+          "name": "Rheinland-Pfalz",
+          "nameEn": "Rhineland-Palatinate",
+          "heldCount": 4,
+          "stations": [
+            {
+              "brand": "Benhen",
+              "name": "Benhen Bassiengrode",
+              "street": null,
+              "houseNo": null,
+              "postcode": null,
+              "city": null,
+              "town": null,
+              "prices": {
+                "e5": "1.632",
+                "e10": "1.545",
+                "diesel": "2.159"
+              },
+              "observedAt": "2026-03-30T00:00:00Z",
+              "current": true
+            },
+            {
+              "brand": "Wauckfüs",
+              "name": "Wauckfüs Wänmurfeld",
+              "street": null,
+              "houseNo": null,
+              "postcode": null,
+              "city": null,
+              "town": null,
+              "prices": {
+                "e5": "1.933",
+                "e10": "1.964",
+                "diesel": "1.513"
+              },
+              "observedAt": "2026-03-30T00:00:00Z",
+              "current": true
+            },
+            {
+              "brand": "Sockri",
+              "name": "Sockri Nenwöcktal",
+              "street": null,
+              "houseNo": null,
+              "postcode": null,
+              "city": null,
+              "town": null,
+              "prices": {
+                "e5": "2.193",
+                "e10": "2.052",
+                "diesel": "2.067"
+              },
+              "observedAt": "2026-03-30T00:00:00Z",
+              "current": true
+            }
+          ]
+        },
+        {
+          "ags": "08",
+          "name": "Baden-Württemberg",
+          "nameEn": "Baden-Württemberg",
+          "heldCount": 3,
+          "stations": [
+            {
+              "brand": "Sockri",
+              "name": "Sockri Zeimgreistedt",
+              "street": null,
+              "houseNo": null,
+              "postcode": null,
+              "city": null,
+              "town": null,
+              "prices": {
+                "e5": "1.758",
+                "e10": "1.516",
+                "diesel": "1.744"
+              },
+              "observedAt": "2026-03-30T00:00:00Z",
+              "current": true
+            },
+            {
+              "brand": "Belnan",
+              "name": "Belnan Ditmoau",
+              "street": null,
+              "houseNo": null,
+              "postcode": null,
+              "city": null,
+              "town": null,
+              "prices": {
+                "e5": "1.662",
+                "e10": "2.034",
+                "diesel": "1.686"
+              },
+              "observedAt": "2026-03-30T00:00:00Z",
+              "current": true
+            },
+            {
+              "brand": "Benhen",
+              "name": "Benhen Hitpänghausen",
+              "street": null,
+              "houseNo": null,
+              "postcode": null,
+              "city": null,
+              "town": null,
+              "prices": {
+                "e5": "1.650",
+                "e10": "2.064",
+                "diesel": "1.642"
+              },
+              "observedAt": "2026-03-30T00:00:00Z",
+              "current": true
+            }
+          ]
+        },
+        {
+          "ags": "09",
+          "name": "Bayern",
+          "nameEn": "Bavaria",
+          "heldCount": 3,
+          "stations": [
+            {
+              "brand": "Belnan",
+              "name": "Belnan Nilgrolwerder",
+              "street": null,
+              "houseNo": null,
+              "postcode": null,
+              "city": null,
+              "town": null,
+              "prices": {
+                "e5": "2.171",
+                "e10": "1.567",
+                "diesel": "1.818"
+              },
+              "observedAt": "2026-03-30T00:00:00Z",
+              "current": true
+            },
+            {
+              "brand": "Dumnie",
+              "name": "Dumnie Büngrutbach",
+              "street": null,
+              "houseNo": null,
+              "postcode": null,
+              "city": null,
+              "town": null,
+              "prices": {
+                "e5": "1.549",
+                "e10": "1.671",
+                "diesel": "2.163"
+              },
+              "observedAt": "2026-03-30T00:00:00Z",
+              "current": true
+            },
+            {
+              "brand": "Sickdut",
+              "name": "Sickdut Hilbraulfeld",
+              "street": null,
+              "houseNo": null,
+              "postcode": null,
+              "city": null,
+              "town": null,
+              "prices": {
+                "e5": "2.081",
+                "e10": "2.109",
+                "diesel": "1.554"
+              },
+              "observedAt": "2026-03-30T00:00:00Z",
+              "current": true
+            }
+          ]
+        },
+        {
+          "ags": "10",
+          "name": "Saarland",
+          "nameEn": "Saarland",
+          "heldCount": 4,
+          "stations": [
+            {
+              "brand": "Wauckfüs",
+              "name": "Wauckfüs Masgierbach",
+              "street": null,
+              "houseNo": null,
+              "postcode": null,
+              "city": null,
+              "town": null,
+              "prices": {
+                "e5": "1.694",
+                "e10": "1.550",
+                "diesel": "1.919"
+              },
+              "observedAt": "2026-03-30T00:00:00Z",
+              "current": true
+            },
+            {
+              "brand": "Belnan",
+              "name": "Belnan Bätklomwerder",
+              "street": null,
+              "houseNo": null,
+              "postcode": null,
+              "city": null,
+              "town": null,
+              "prices": {
+                "e5": "2.100",
+                "e10": "1.886",
+                "diesel": "1.926"
+              },
+              "observedAt": "2026-03-30T00:00:00Z",
+              "current": true
+            },
+            {
+              "brand": "Dumnie",
+              "name": "Dumnie Rürgröckwerder",
+              "street": null,
+              "houseNo": null,
+              "postcode": null,
+              "city": null,
+              "town": null,
+              "prices": {
+                "e5": "1.604",
+                "e10": "1.893",
+                "diesel": "2.194"
+              },
+              "observedAt": "2026-03-30T00:00:00Z",
+              "current": true
+            }
+          ]
+        },
+        {
+          "ags": "11",
+          "name": "Berlin",
+          "nameEn": "Berlin",
+          "heldCount": 1,
+          "stations": [
+            {
+              "brand": "Benhen",
+              "name": "Benhen Sutmöckheim",
+              "street": null,
+              "houseNo": null,
+              "postcode": null,
+              "city": null,
+              "town": null,
+              "prices": {
+                "e5": "2.044",
+                "e10": "2.170",
+                "diesel": "1.599"
+              },
+              "observedAt": "2026-03-30T00:00:00Z",
+              "current": true
+            }
+          ]
+        },
+        {
+          "ags": "12",
+          "name": "Brandenburg",
+          "nameEn": "Brandenburg",
+          "heldCount": 3,
+          "stations": [
+            {
+              "brand": "Benhen",
+              "name": "Benhen Paulstörhausen",
+              "street": null,
+              "houseNo": null,
+              "postcode": null,
+              "city": null,
+              "town": null,
+              "prices": {
+                "e5": "1.836",
+                "e10": "1.537",
+                "diesel": "2.055"
+              },
+              "observedAt": "2026-03-30T00:00:00Z",
+              "current": true
+            },
+            {
+              "brand": "Sockri",
+              "name": "Sockri Sorlückau",
+              "street": null,
+              "houseNo": null,
+              "postcode": null,
+              "city": null,
+              "town": null,
+              "prices": {
+                "e5": "1.679",
+                "e10": "1.626",
+                "diesel": "1.980"
+              },
+              "observedAt": "2026-03-30T00:00:00Z",
+              "current": true
+            },
+            {
+              "brand": "Dumnie",
+              "name": "Dumnie Famgickrode",
+              "street": null,
+              "houseNo": null,
+              "postcode": null,
+              "city": null,
+              "town": null,
+              "prices": {
+                "e5": "1.747",
+                "e10": "2.065",
+                "diesel": "1.951"
+              },
+              "observedAt": "2026-03-30T00:00:00Z",
+              "current": true
+            }
+          ]
+        },
+        {
+          "ags": "13",
+          "name": "Mecklenburg-Vorpommern",
+          "nameEn": "Mecklenburg-Western Pomerania",
+          "heldCount": 2,
+          "stations": [
+            {
+              "brand": "Sickdut",
+              "name": "Sickdut Zietdülbrück",
+              "street": null,
+              "houseNo": null,
+              "postcode": null,
+              "city": null,
+              "town": null,
+              "prices": {
+                "e5": "2.143",
+                "e10": "1.852",
+                "diesel": "1.604"
+              },
+              "observedAt": "2026-03-30T00:00:00Z",
+              "current": true
+            },
+            {
+              "brand": "Sockri",
+              "name": "Sockri Pucknaungheim",
+              "street": null,
+              "houseNo": null,
+              "postcode": null,
+              "city": null,
+              "town": null,
+              "prices": {
+                "e5": "1.755",
+                "e10": "1.911",
+                "diesel": "1.879"
+              },
+              "observedAt": "2026-03-30T00:00:00Z",
+              "current": true
+            }
+          ]
+        },
+        {
+          "ags": "14",
+          "name": "Sachsen",
+          "nameEn": "Saxony",
+          "heldCount": 4,
+          "stations": [
+            {
+              "brand": "Sickdut",
+              "name": "Sickdut Klürzoringen",
+              "street": null,
+              "houseNo": null,
+              "postcode": null,
+              "city": null,
+              "town": null,
+              "prices": {
+                "e5": "1.572",
+                "e10": "1.604",
+                "diesel": "2.185"
+              },
+              "observedAt": "2026-03-30T00:00:00Z",
+              "current": true
+            },
+            {
+              "brand": "Sockri",
+              "name": "Sockri Womzonau",
+              "street": null,
+              "houseNo": null,
+              "postcode": null,
+              "city": null,
+              "town": null,
+              "prices": {
+                "e5": "1.543",
+                "e10": "1.766",
+                "diesel": "1.501"
+              },
+              "observedAt": "2026-03-30T00:00:00Z",
+              "current": true
+            },
+            {
+              "brand": "Wauckfüs",
+              "name": "Wauckfüs Klürzoringen",
+              "street": null,
+              "houseNo": null,
+              "postcode": null,
+              "city": null,
+              "town": null,
+              "prices": {
+                "e5": "1.577",
+                "e10": "2.179",
+                "diesel": "1.583"
+              },
+              "observedAt": "2026-03-30T00:00:00Z",
+              "current": true
+            }
+          ]
+        },
+        {
+          "ags": "15",
+          "name": "Sachsen-Anhalt",
+          "nameEn": "Saxony-Anhalt",
+          "heldCount": 5,
+          "stations": [
+            {
+              "brand": "Benhen",
+              "name": "Benhen Bomstolstedt",
+              "street": null,
+              "houseNo": null,
+              "postcode": null,
+              "city": null,
+              "town": null,
+              "prices": {
+                "e5": "1.949",
+                "e10": "1.731",
+                "diesel": "1.719"
+              },
+              "observedAt": "2026-03-30T00:00:00Z",
+              "current": true
+            },
+            {
+              "brand": "Sickdut",
+              "name": "Sickdut Rusrüsstedt",
+              "street": null,
+              "houseNo": null,
+              "postcode": null,
+              "city": null,
+              "town": null,
+              "prices": {
+                "e5": "2.198",
+                "e10": "1.805",
+                "diesel": "2.170"
+              },
+              "observedAt": "2026-03-30T00:00:00Z",
+              "current": true
+            },
+            {
+              "brand": "Sickdut",
+              "name": "Sickdut Rusrüsstedt",
+              "street": null,
+              "houseNo": null,
+              "postcode": null,
+              "city": null,
+              "town": null,
+              "prices": {
+                "e5": "1.903",
+                "e10": "2.052",
+                "diesel": "1.774"
+              },
+              "observedAt": "2026-03-30T00:00:00Z",
+              "current": true
+            }
+          ]
+        },
+        {
+          "ags": "16",
+          "name": "Thüringen",
+          "nameEn": "Thuringia",
+          "heldCount": 1,
+          "stations": [
+            {
+              "brand": "Belnan",
+              "name": "Belnan Pieckfoßbrück",
+              "street": null,
+              "houseNo": null,
+              "postcode": null,
+              "city": null,
+              "town": null,
+              "prices": {
+                "e5": "1.667",
+                "e10": "2.116",
+                "diesel": "1.637"
+              },
+              "observedAt": "2026-03-30T00:00:00Z",
+              "current": true
+            }
+          ]
+        }
+      ],
+      "unplacedCount": 0,
+      "windowSeconds": 1800,
+      "heldSeconds": 259200
+    },
+    "meta": {
+      "requestId": "example-request-0001",
+      "generatedAt": "2026-03-30T00:00:00Z",
+      "language": "en",
+      "attribution": [
+        "Tankstellenpreise: Tankerkönig.de — MTS-K, CC BY 4.0, bearbeitet",
+        "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)"
+      ],
+      "attributionUrl": "https://creativecommons.tankerkoenig.de",
+      "notes": {
+        "purpose": "Hinweis zu den Kraftstoffpreisdaten (MTS-K): Diese Daten dürfen ausschließlich zum Zweck der Verbraucherinformation verwendet werden; daher ist insbesondere eine Verwendung der Daten zur Information der Mineralölwirtschaft und/oder ihrer IT-Dienstleister nicht erlaubt."
+      }
+    },
+    "links": {
+      "self": "https://api.viafrei.de/v1/fuel/board"
+    }
+  }
+}

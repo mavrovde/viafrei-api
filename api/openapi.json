@@ -5096,6 +5096,325 @@
         ],
         "type": "object"
       },
+      "FuelBoardData": {
+        "additionalProperties": false,
+        "properties": {
+          "heldSeconds": {
+            "description": "The held window: a station priced this recently is on the board.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "lands": {
+            "description": "The sixteen Länder, in key order, each listed even with no station.",
+            "items": {
+              "$ref": "#/components/schemas/FuelBoardLand"
+            },
+            "maxItems": 16,
+            "minItems": 16,
+            "type": "array"
+          },
+          "unplacedCount": {
+            "description": "How many stations priced in the held window no Land is known for; never listed.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "windowSeconds": {
+            "description": "The cache window: a price this young is current.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "lands",
+          "unplacedCount",
+          "windowSeconds",
+          "heldSeconds"
+        ],
+        "type": "object"
+      },
+      "FuelBoardEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/FuelBoardData"
+          },
+          "links": {
+            "$ref": "#/components/schemas/Links"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/FuelBoardMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta",
+          "links"
+        ],
+        "type": "object"
+      },
+      "FuelBoardLand": {
+        "additionalProperties": false,
+        "properties": {
+          "ags": {
+            "description": "The Land's two-digit key.",
+            "examples": [
+              "01"
+            ],
+            "type": "string"
+          },
+          "heldCount": {
+            "description": "How many stations of the Land hold a price in the held window.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "description": "The Land's German name.",
+            "examples": [
+              "Schleswig-Holstein"
+            ],
+            "type": "string"
+          },
+          "nameEn": {
+            "description": "The Land's English name.",
+            "examples": [
+              "Schleswig-Holstein"
+            ],
+            "type": "string"
+          },
+          "stations": {
+            "description": "At most three stations: the current ones first, cheapest Super E10, Super E5, then Diesel; then the older ones, newest first. Empty when the Land holds none.",
+            "items": {
+              "$ref": "#/components/schemas/FuelBoardStation"
+            },
+            "maxItems": 3,
+            "type": "array"
+          }
+        },
+        "required": [
+          "ags",
+          "name",
+          "nameEn",
+          "heldCount",
+          "stations"
+        ],
+        "type": "object"
+      },
+      "FuelBoardMeta": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "description": "The credits to show beside the board, each once: the prices' line, then the gazetteer's line for the Länder.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "attributionUrl": {
+            "description": "Where the prices' credit links.",
+            "format": "uri",
+            "type": "string"
+          },
+          "generatedAt": {
+            "description": "When the service produced this body.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "language": {
+            "description": "The language of the texts in data (BCP 47).",
+            "type": "string"
+          },
+          "notes": {
+            "$ref": "#/components/schemas/FuelBoardNotes"
+          },
+          "requestId": {
+            "description": "The request id, equal to the X-Request-Id header.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attribution",
+          "attributionUrl",
+          "notes",
+          "requestId",
+          "generatedAt",
+          "language"
+        ],
+        "type": "object"
+      },
+      "FuelBoardNotes": {
+        "additionalProperties": false,
+        "properties": {
+          "purpose": {
+            "description": "The MTS-K's note on the purpose the prices may be used for, German, verbatim; shown beside the board.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "purpose"
+        ],
+        "type": "object"
+      },
+      "FuelBoardPrices": {
+        "additionalProperties": false,
+        "properties": {
+          "diesel": {
+            "description": "Diesel, in euros, as published; null when none.",
+            "examples": [
+              "1.659"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "e10": {
+            "description": "Super E10, in euros, as published; null when none.",
+            "examples": [
+              "1.739"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "e5": {
+            "description": "Super E5, in euros, as published; null when none.",
+            "examples": [
+              "1.799"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "e5",
+          "e10",
+          "diesel"
+        ],
+        "type": "object"
+      },
+      "FuelBoardStation": {
+        "additionalProperties": false,
+        "properties": {
+          "brand": {
+            "description": "The brand, as published.",
+            "examples": [
+              "Musterbrand"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "city": {
+            "description": "The town, as published.",
+            "examples": [
+              "Musterstadt"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "current": {
+            "description": "True when reported inside the cache window (windowSeconds); an older price is listed after the current ones and never ranked by price.",
+            "type": "boolean"
+          },
+          "houseNo": {
+            "description": "The house number, as published.",
+            "examples": [
+              "1"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "The station's name, as published.",
+            "examples": [
+              "Muster Tankstelle"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "observedAt": {
+            "description": "When the newest of the prices was reported (UTC).",
+            "format": "date-time",
+            "type": "string"
+          },
+          "postcode": {
+            "description": "The postcode, as published.",
+            "examples": [
+              "99999"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "prices": {
+            "$ref": "#/components/schemas/FuelBoardPrices"
+          },
+          "street": {
+            "description": "The street, as published.",
+            "examples": [
+              "Musterstraße"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "town": {
+            "additionalProperties": false,
+            "description": "The Gemeinde the town names among the five nearest, as the site links it; null when none matches.",
+            "properties": {
+              "ags": {
+                "description": "The Gemeinde's eight-digit key.",
+                "examples": [
+                  "99999999"
+                ],
+                "type": "string"
+              },
+              "name": {
+                "description": "The Gemeinde's name.",
+                "examples": [
+                  "Musterstadt"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "ags",
+              "name"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "brand",
+          "name",
+          "street",
+          "houseNo",
+          "postcode",
+          "city",
+          "town",
+          "prices",
+          "observedAt",
+          "current"
+        ],
+        "type": "object"
+      },
       "FuelEnvelope": {
         "additionalProperties": false,
         "properties": {
@@ -25147,6 +25466,958 @@
         "x-example-request": "/v1/fuel-options/00000000-0000-4000-8000-000000000002",
         "x-mcp-counterpart": "filling station search",
         "x-required-scope": "energy"
+      }
+    },
+    "/v1/fuel/board": {
+      "get": {
+        "description": "The site's national fuel board: the sixteen Länder in key order, each with how many stations hold a price in the held window and at most three of them, current first and cheapest Super E10, Super E5, then Diesel, then the older ones newest first; each with its published words and newest prices, never an id or a position. Stations no Land is known for are counted, never listed. Takes no parameter and no body. Only the site's own key may read it: every other key is refused source-not-permitted. Never cached by anyone: private, no-store.",
+        "operationId": "getFuelBoard",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "example": {
+                    "summary": "The national fuel board of the site",
+                    "value": {
+                      "data": {
+                        "lands": [
+                          {
+                            "ags": "01",
+                            "name": "Schleswig-Holstein",
+                            "nameEn": "Schleswig-Holstein",
+                            "heldCount": 2,
+                            "stations": [
+                              {
+                                "brand": "Belnan",
+                                "name": "Belnan Namüningen",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "prices": {
+                                  "e5": "2.062",
+                                  "e10": "1.633",
+                                  "diesel": "1.799"
+                                },
+                                "observedAt": "2026-03-30T00:00:00Z",
+                                "current": true
+                              },
+                              {
+                                "brand": "Dumnie",
+                                "name": "Dumnie Schömpingbach",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "prices": {
+                                  "e5": "1.684",
+                                  "e10": "1.681",
+                                  "diesel": "1.651"
+                                },
+                                "observedAt": "2026-03-30T00:00:00Z",
+                                "current": true
+                              }
+                            ]
+                          },
+                          {
+                            "ags": "02",
+                            "name": "Hamburg",
+                            "nameEn": "Hamburg",
+                            "heldCount": 4,
+                            "stations": [
+                              {
+                                "brand": "Benhen",
+                                "name": "Benhen Kansilkamp",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "prices": {
+                                  "e5": "2.095",
+                                  "e10": "1.742",
+                                  "diesel": "1.535"
+                                },
+                                "observedAt": "2026-03-30T00:00:00Z",
+                                "current": true
+                              },
+                              {
+                                "brand": "Sockri",
+                                "name": "Sockri Nombörbrück",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "prices": {
+                                  "e5": "2.077",
+                                  "e10": "1.798",
+                                  "diesel": "2.081"
+                                },
+                                "observedAt": "2026-03-30T00:00:00Z",
+                                "current": true
+                              },
+                              {
+                                "brand": "Wauckfüs",
+                                "name": "Wauckfüs Nombörbrück",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "prices": {
+                                  "e5": "2.152",
+                                  "e10": "1.923",
+                                  "diesel": "1.695"
+                                },
+                                "observedAt": "2026-03-30T00:00:00Z",
+                                "current": true
+                              }
+                            ]
+                          },
+                          {
+                            "ags": "03",
+                            "name": "Niedersachsen",
+                            "nameEn": "Lower Saxony",
+                            "heldCount": 2,
+                            "stations": [
+                              {
+                                "brand": "Wauckfüs",
+                                "name": "Wauckfüs Wötmienkamp",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "prices": {
+                                  "e5": "1.830",
+                                  "e10": "1.690",
+                                  "diesel": "1.681"
+                                },
+                                "observedAt": "2026-03-30T00:00:00Z",
+                                "current": true
+                              },
+                              {
+                                "brand": "Wauckfüs",
+                                "name": "Wauckfüs Wötmienkamp",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "prices": {
+                                  "e5": "1.817",
+                                  "e10": "2.109",
+                                  "diesel": "2.013"
+                                },
+                                "observedAt": "2026-03-30T00:00:00Z",
+                                "current": true
+                              }
+                            ]
+                          },
+                          {
+                            "ags": "04",
+                            "name": "Bremen",
+                            "nameEn": "Bremen",
+                            "heldCount": 3,
+                            "stations": [
+                              {
+                                "brand": "Dumnie",
+                                "name": "Dumnie Törscheibach",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "prices": {
+                                  "e5": "2.148",
+                                  "e10": "1.592",
+                                  "diesel": "1.660"
+                                },
+                                "observedAt": "2026-03-30T00:00:00Z",
+                                "current": true
+                              },
+                              {
+                                "brand": "Belnan",
+                                "name": "Belnan Törscheibach",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "prices": {
+                                  "e5": "1.701",
+                                  "e10": "1.729",
+                                  "diesel": "1.650"
+                                },
+                                "observedAt": "2026-03-30T00:00:00Z",
+                                "current": true
+                              },
+                              {
+                                "brand": "Belnan",
+                                "name": "Belnan Homußstedt",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "prices": {
+                                  "e5": "1.845",
+                                  "e10": "1.935",
+                                  "diesel": "1.893"
+                                },
+                                "observedAt": "2026-03-30T00:00:00Z",
+                                "current": true
+                              }
+                            ]
+                          },
+                          {
+                            "ags": "05",
+                            "name": "Nordrhein-Westfalen",
+                            "nameEn": "North Rhine-Westphalia",
+                            "heldCount": 2,
+                            "stations": [
+                              {
+                                "brand": "Benhen",
+                                "name": "Benhen Halschüßau",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "prices": {
+                                  "e5": "1.951",
+                                  "e10": "1.539",
+                                  "diesel": "2.039"
+                                },
+                                "observedAt": "2026-03-30T00:00:00Z",
+                                "current": true
+                              },
+                              {
+                                "brand": "Benhen",
+                                "name": "Benhen Straßenbrück-Ölau an der Au",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "prices": {
+                                  "e5": "1.550",
+                                  "e10": "1.935",
+                                  "diesel": "1.824"
+                                },
+                                "observedAt": "2026-03-30T00:00:00Z",
+                                "current": true
+                              }
+                            ]
+                          },
+                          {
+                            "ags": "06",
+                            "name": "Hessen",
+                            "nameEn": "Hesse",
+                            "heldCount": 2,
+                            "stations": [
+                              {
+                                "brand": "Wauckfüs",
+                                "name": "Wauckfüs Sönlaurkamp",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "prices": {
+                                  "e5": "1.836",
+                                  "e10": "1.613",
+                                  "diesel": "1.540"
+                                },
+                                "observedAt": "2026-03-30T00:00:00Z",
+                                "current": true
+                              },
+                              {
+                                "brand": "Benhen",
+                                "name": "Benhen Gickseßbrück",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "prices": {
+                                  "e5": "1.816",
+                                  "e10": "2.198",
+                                  "diesel": "2.156"
+                                },
+                                "observedAt": "2026-03-30T00:00:00Z",
+                                "current": true
+                              }
+                            ]
+                          },
+                          {
+                            "ags": "07",
+                            "name": "Rheinland-Pfalz",
+                            "nameEn": "Rhineland-Palatinate",
+                            "heldCount": 4,
+                            "stations": [
+                              {
+                                "brand": "Benhen",
+                                "name": "Benhen Bassiengrode",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "prices": {
+                                  "e5": "1.632",
+                                  "e10": "1.545",
+                                  "diesel": "2.159"
+                                },
+                                "observedAt": "2026-03-30T00:00:00Z",
+                                "current": true
+                              },
+                              {
+                                "brand": "Wauckfüs",
+                                "name": "Wauckfüs Wänmurfeld",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "prices": {
+                                  "e5": "1.933",
+                                  "e10": "1.964",
+                                  "diesel": "1.513"
+                                },
+                                "observedAt": "2026-03-30T00:00:00Z",
+                                "current": true
+                              },
+                              {
+                                "brand": "Sockri",
+                                "name": "Sockri Nenwöcktal",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "prices": {
+                                  "e5": "2.193",
+                                  "e10": "2.052",
+                                  "diesel": "2.067"
+                                },
+                                "observedAt": "2026-03-30T00:00:00Z",
+                                "current": true
+                              }
+                            ]
+                          },
+                          {
+                            "ags": "08",
+                            "name": "Baden-Württemberg",
+                            "nameEn": "Baden-Württemberg",
+                            "heldCount": 3,
+                            "stations": [
+                              {
+                                "brand": "Sockri",
+                                "name": "Sockri Zeimgreistedt",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "prices": {
+                                  "e5": "1.758",
+                                  "e10": "1.516",
+                                  "diesel": "1.744"
+                                },
+                                "observedAt": "2026-03-30T00:00:00Z",
+                                "current": true
+                              },
+                              {
+                                "brand": "Belnan",
+                                "name": "Belnan Ditmoau",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "prices": {
+                                  "e5": "1.662",
+                                  "e10": "2.034",
+                                  "diesel": "1.686"
+                                },
+                                "observedAt": "2026-03-30T00:00:00Z",
+                                "current": true
+                              },
+                              {
+                                "brand": "Benhen",
+                                "name": "Benhen Hitpänghausen",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "prices": {
+                                  "e5": "1.650",
+                                  "e10": "2.064",
+                                  "diesel": "1.642"
+                                },
+                                "observedAt": "2026-03-30T00:00:00Z",
+                                "current": true
+                              }
+                            ]
+                          },
+                          {
+                            "ags": "09",
+                            "name": "Bayern",
+                            "nameEn": "Bavaria",
+                            "heldCount": 3,
+                            "stations": [
+                              {
+                                "brand": "Belnan",
+                                "name": "Belnan Nilgrolwerder",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "prices": {
+                                  "e5": "2.171",
+                                  "e10": "1.567",
+                                  "diesel": "1.818"
+                                },
+                                "observedAt": "2026-03-30T00:00:00Z",
+                                "current": true
+                              },
+                              {
+                                "brand": "Dumnie",
+                                "name": "Dumnie Büngrutbach",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "prices": {
+                                  "e5": "1.549",
+                                  "e10": "1.671",
+                                  "diesel": "2.163"
+                                },
+                                "observedAt": "2026-03-30T00:00:00Z",
+                                "current": true
+                              },
+                              {
+                                "brand": "Sickdut",
+                                "name": "Sickdut Hilbraulfeld",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "prices": {
+                                  "e5": "2.081",
+                                  "e10": "2.109",
+                                  "diesel": "1.554"
+                                },
+                                "observedAt": "2026-03-30T00:00:00Z",
+                                "current": true
+                              }
+                            ]
+                          },
+                          {
+                            "ags": "10",
+                            "name": "Saarland",
+                            "nameEn": "Saarland",
+                            "heldCount": 4,
+                            "stations": [
+                              {
+                                "brand": "Wauckfüs",
+                                "name": "Wauckfüs Masgierbach",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "prices": {
+                                  "e5": "1.694",
+                                  "e10": "1.550",
+                                  "diesel": "1.919"
+                                },
+                                "observedAt": "2026-03-30T00:00:00Z",
+                                "current": true
+                              },
+                              {
+                                "brand": "Belnan",
+                                "name": "Belnan Bätklomwerder",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "prices": {
+                                  "e5": "2.100",
+                                  "e10": "1.886",
+                                  "diesel": "1.926"
+                                },
+                                "observedAt": "2026-03-30T00:00:00Z",
+                                "current": true
+                              },
+                              {
+                                "brand": "Dumnie",
+                                "name": "Dumnie Rürgröckwerder",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "prices": {
+                                  "e5": "1.604",
+                                  "e10": "1.893",
+                                  "diesel": "2.194"
+                                },
+                                "observedAt": "2026-03-30T00:00:00Z",
+                                "current": true
+                              }
+                            ]
+                          },
+                          {
+                            "ags": "11",
+                            "name": "Berlin",
+                            "nameEn": "Berlin",
+                            "heldCount": 1,
+                            "stations": [
+                              {
+                                "brand": "Benhen",
+                                "name": "Benhen Sutmöckheim",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "prices": {
+                                  "e5": "2.044",
+                                  "e10": "2.170",
+                                  "diesel": "1.599"
+                                },
+                                "observedAt": "2026-03-30T00:00:00Z",
+                                "current": true
+                              }
+                            ]
+                          },
+                          {
+                            "ags": "12",
+                            "name": "Brandenburg",
+                            "nameEn": "Brandenburg",
+                            "heldCount": 3,
+                            "stations": [
+                              {
+                                "brand": "Benhen",
+                                "name": "Benhen Paulstörhausen",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "prices": {
+                                  "e5": "1.836",
+                                  "e10": "1.537",
+                                  "diesel": "2.055"
+                                },
+                                "observedAt": "2026-03-30T00:00:00Z",
+                                "current": true
+                              },
+                              {
+                                "brand": "Sockri",
+                                "name": "Sockri Sorlückau",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "prices": {
+                                  "e5": "1.679",
+                                  "e10": "1.626",
+                                  "diesel": "1.980"
+                                },
+                                "observedAt": "2026-03-30T00:00:00Z",
+                                "current": true
+                              },
+                              {
+                                "brand": "Dumnie",
+                                "name": "Dumnie Famgickrode",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "prices": {
+                                  "e5": "1.747",
+                                  "e10": "2.065",
+                                  "diesel": "1.951"
+                                },
+                                "observedAt": "2026-03-30T00:00:00Z",
+                                "current": true
+                              }
+                            ]
+                          },
+                          {
+                            "ags": "13",
+                            "name": "Mecklenburg-Vorpommern",
+                            "nameEn": "Mecklenburg-Western Pomerania",
+                            "heldCount": 2,
+                            "stations": [
+                              {
+                                "brand": "Sickdut",
+                                "name": "Sickdut Zietdülbrück",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "prices": {
+                                  "e5": "2.143",
+                                  "e10": "1.852",
+                                  "diesel": "1.604"
+                                },
+                                "observedAt": "2026-03-30T00:00:00Z",
+                                "current": true
+                              },
+                              {
+                                "brand": "Sockri",
+                                "name": "Sockri Pucknaungheim",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "prices": {
+                                  "e5": "1.755",
+                                  "e10": "1.911",
+                                  "diesel": "1.879"
+                                },
+                                "observedAt": "2026-03-30T00:00:00Z",
+                                "current": true
+                              }
+                            ]
+                          },
+                          {
+                            "ags": "14",
+                            "name": "Sachsen",
+                            "nameEn": "Saxony",
+                            "heldCount": 4,
+                            "stations": [
+                              {
+                                "brand": "Sickdut",
+                                "name": "Sickdut Klürzoringen",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "prices": {
+                                  "e5": "1.572",
+                                  "e10": "1.604",
+                                  "diesel": "2.185"
+                                },
+                                "observedAt": "2026-03-30T00:00:00Z",
+                                "current": true
+                              },
+                              {
+                                "brand": "Sockri",
+                                "name": "Sockri Womzonau",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "prices": {
+                                  "e5": "1.543",
+                                  "e10": "1.766",
+                                  "diesel": "1.501"
+                                },
+                                "observedAt": "2026-03-30T00:00:00Z",
+                                "current": true
+                              },
+                              {
+                                "brand": "Wauckfüs",
+                                "name": "Wauckfüs Klürzoringen",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "prices": {
+                                  "e5": "1.577",
+                                  "e10": "2.179",
+                                  "diesel": "1.583"
+                                },
+                                "observedAt": "2026-03-30T00:00:00Z",
+                                "current": true
+                              }
+                            ]
+                          },
+                          {
+                            "ags": "15",
+                            "name": "Sachsen-Anhalt",
+                            "nameEn": "Saxony-Anhalt",
+                            "heldCount": 5,
+                            "stations": [
+                              {
+                                "brand": "Benhen",
+                                "name": "Benhen Bomstolstedt",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "prices": {
+                                  "e5": "1.949",
+                                  "e10": "1.731",
+                                  "diesel": "1.719"
+                                },
+                                "observedAt": "2026-03-30T00:00:00Z",
+                                "current": true
+                              },
+                              {
+                                "brand": "Sickdut",
+                                "name": "Sickdut Rusrüsstedt",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "prices": {
+                                  "e5": "2.198",
+                                  "e10": "1.805",
+                                  "diesel": "2.170"
+                                },
+                                "observedAt": "2026-03-30T00:00:00Z",
+                                "current": true
+                              },
+                              {
+                                "brand": "Sickdut",
+                                "name": "Sickdut Rusrüsstedt",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "prices": {
+                                  "e5": "1.903",
+                                  "e10": "2.052",
+                                  "diesel": "1.774"
+                                },
+                                "observedAt": "2026-03-30T00:00:00Z",
+                                "current": true
+                              }
+                            ]
+                          },
+                          {
+                            "ags": "16",
+                            "name": "Thüringen",
+                            "nameEn": "Thuringia",
+                            "heldCount": 1,
+                            "stations": [
+                              {
+                                "brand": "Belnan",
+                                "name": "Belnan Pieckfoßbrück",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "prices": {
+                                  "e5": "1.667",
+                                  "e10": "2.116",
+                                  "diesel": "1.637"
+                                },
+                                "observedAt": "2026-03-30T00:00:00Z",
+                                "current": true
+                              }
+                            ]
+                          }
+                        ],
+                        "unplacedCount": 0,
+                        "windowSeconds": 1800,
+                        "heldSeconds": 259200
+                      },
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "en",
+                        "attribution": [
+                          "Tankstellenpreise: Tankerkönig.de — MTS-K, CC BY 4.0, bearbeitet",
+                          "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)"
+                        ],
+                        "attributionUrl": "https://creativecommons.tankerkoenig.de",
+                        "notes": {
+                          "purpose": "Hinweis zu den Kraftstoffpreisdaten (MTS-K): Diese Daten dürfen ausschließlich zum Zweck der Verbraucherinformation verwendet werden; daher ist insbesondere eine Verwendung der Daten zur Information der Mineralölwirtschaft und/oder ihrer IT-Dienstleister nicht erlaubt."
+                        }
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/fuel/board"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/FuelBoardEnvelope"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No key, or a key that is invalid, expired or revoked.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The key is not the site's own (source-not-permitted).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The operation is switched off on this instance (feature-disabled).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Refused by the key's rate (rate-limited), its quota (quota-exceeded) or the admission under load (overloaded; 503 when admission.shed_status says so).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "description": "Whole seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Storage did not answer in time (deadline-exhausted) or is unavailable (upstream-unavailable), or the admission refused the request under load (overloaded, when admission.shed_status is 503); retryable, with Retry-After. While storage cannot answer, a stored answer of the same request read no longer than the stale allowance of its domain (cache.stale_if_error) ago is sent instead, as a 200 with the served_stale warning and its Age.",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerKey": []
+          },
+          {
+            "headerKey": []
+          }
+        ],
+        "summary": "The national fuel board of the site",
+        "tags": [
+          "energy"
+        ],
+        "x-attribution": "The board is read for the site's own key alone. Its two credits travel in the body, each once: meta.attribution holds the prices' line, then the gazetteer's line for the Länder, meta.attributionUrl where the prices' line links, and meta.notes.purpose the MTS-K's note on the purpose the prices may be used for, German and verbatim; a client shows all three beside the board.",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "curl",
+            "source": "curl -sS \"https://api.viafrei.de/v1/fuel/board\" \\\n  -H \"Authorization: Bearer $VIAFREI_API_KEY\""
+          }
+        ],
+        "x-example-request": "/v1/fuel/board"
       }
     },
     "/v1/germany": {

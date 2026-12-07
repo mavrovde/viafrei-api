@@ -17,7 +17,7 @@ import (
 )
 
 func (f *fakeFeatures) ParkingBays(_ context.Context, key access.Record, q parking.BayQuery) (features.BaysAnswer, error) {
-	f.gotKey, f.gotBays = key, q
+	f.record(func() { f.gotKey, f.gotBays = key, q })
 	return f.bays, f.err
 }
 

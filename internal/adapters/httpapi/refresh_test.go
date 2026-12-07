@@ -16,12 +16,12 @@ import (
 )
 
 func (f *fakeFeatures) RequestRefresh(_ context.Context, key access.Record, a refresh.Ask) (refresh.Request, error) {
-	f.gotKey, f.gotRefresh = key, a
+	f.record(func() { f.gotKey, f.gotRefresh = key, a })
 	return f.refresh, f.refreshErr
 }
 
 func (f *fakeFeatures) Refresh(_ context.Context, key access.Record, id string) (refresh.Request, error) {
-	f.gotKey, f.gotRefID = key, id
+	f.record(func() { f.gotKey, f.gotRefID = key, id })
 	return f.refresh, f.refreshErr
 }
 

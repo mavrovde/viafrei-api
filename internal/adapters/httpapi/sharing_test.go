@@ -15,7 +15,7 @@ import (
 )
 
 func (f *fakeFeatures) Sharing(_ context.Context, key access.Record, q transit.SharingQuery) (features.SharingAnswer, error) {
-	f.gotKey, f.gotSharing = key, q
+	f.record(func() { f.gotKey, f.gotSharing = key, q })
 	if f.sharingErr != nil {
 		return features.SharingAnswer{}, f.sharingErr
 	}

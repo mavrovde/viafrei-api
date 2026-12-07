@@ -19,22 +19,22 @@ import (
 )
 
 func (f *fakeFeatures) WeatherRisk(_ context.Context, key access.Record, q weather.Query) (features.WeatherRisk, error) {
-	f.gotKey, f.gotRisk = key, q
+	f.record(func() { f.gotKey, f.gotRisk = key, q })
 	return f.risk, f.err
 }
 
 func (f *fakeFeatures) WeatherCell(_ context.Context, key access.Record, target string, at *geo.Point, minLevel int) (features.CellAnswer, error) {
-	f.gotKey, f.gotCell = key, weather.CellQuery{Cell: target, At: at, MinLevel: minLevel}
+	f.record(func() { f.gotKey, f.gotCell = key, weather.CellQuery{Cell: target, At: at, MinLevel: minLevel} })
 	return f.cell, f.cellErr
 }
 
 func (f *fakeFeatures) LowEmissionZones(_ context.Context, _ access.Record, q rules.ZoneQuery) (features.ZonesAnswer, error) {
-	f.gotZones = &q
+	f.record(func() { f.gotZones = &q })
 	return f.zones, f.zonesErr
 }
 
 func (f *fakeFeatures) DrivingRules(_ context.Context, key access.Record, topic string) (rules.Topic, features.Answer[rules.Rule], error) {
-	f.gotKey, f.gotTopic = key, topic
+	f.record(func() { f.gotKey, f.gotTopic = key, topic })
 	return f.topic, features.Answer[rules.Rule]{Items: f.topic.Rules, Families: []provenance.Family{rulesFamily}, At: fixedNow}, f.err
 }
 
@@ -304,46 +304,46 @@ func (f *fakeFeatures) Sources(context.Context, access.Record, string) ([]proven
 }
 
 func (f *fakeFeatures) Motorways(_ context.Context, _ access.Record, q roads.CatalogueQuery) (features.MotorwaysAnswer, error) {
-	f.gotCat = q
+	f.record(func() { f.gotCat = q })
 	return f.motorways, f.err
 }
 
 func (f *fakeFeatures) MotorwayRoadWeather(_ context.Context, _ access.Record, road string) (features.MotorwayRoadWeatherAnswer, error) {
-	f.gotMotorway = road
+	f.record(func() { f.gotMotorway = road })
 	return f.mwRoad, f.err
 }
 
 func (f *fakeFeatures) MotorwayCrossings(_ context.Context, _ access.Record, road string) (features.CrossingsAnswer, error) {
-	f.gotMotorway = road
+	f.record(func() { f.gotMotorway = road })
 	return f.mwCrossings, f.err
 }
 
 func (f *fakeFeatures) MotorwayAlong(_ context.Context, _ access.Record, road string, q features.AlongQuery) (features.AlongAnswer, error) {
-	f.gotMotorway, f.gotNeeds = road, q
+	f.record(func() { f.gotMotorway, f.gotNeeds = road, q })
 	return f.mwAlong, f.err
 }
 
 func (f *fakeFeatures) MotorwayPlans(_ context.Context, _ access.Record, road string) (features.PlansAnswer, error) {
-	f.gotMotorway = road
+	f.record(func() { f.gotMotorway = road })
 	return f.mwPlans, f.err
 }
 
 func (f *fakeFeatures) MotorwayPlaces(_ context.Context, _ access.Record, road string) (features.PlacesAlongAnswer, error) {
-	f.gotMotorway = road
+	f.record(func() { f.gotMotorway = road })
 	return f.mwPlaces, f.err
 }
 
 func (f *fakeFeatures) MotorwayWeather(_ context.Context, _ access.Record, road string) (features.MotorwayWeatherAnswer, error) {
-	f.gotMotorway = road
+	f.record(func() { f.gotMotorway = road })
 	return f.mwWeather, f.err
 }
 
 func (f *fakeFeatures) StateTimeline(_ context.Context, _ access.Record, state string) (features.TimelineAnswer, error) {
-	f.states.gotLand = state
+	f.record(func() { f.states.gotLand = state })
 	return f.timeline, f.err
 }
 
 func (f *fakeFeatures) MotorwayTimeline(_ context.Context, _ access.Record, road string) (features.TimelineAnswer, error) {
-	f.gotMotorway = road
+	f.record(func() { f.gotMotorway = road })
 	return f.timeline, f.err
 }

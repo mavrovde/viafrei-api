@@ -13,7 +13,7 @@ import (
 )
 
 func (f *fakeFeatures) ResolvePlace(_ context.Context, key access.Record, text string) (features.ResolveAnswer, error) {
-	f.gotKey, f.gotResolve = key, text
+	f.record(func() { f.gotKey, f.gotResolve = key, text })
 	return f.resolved, f.err
 }
 

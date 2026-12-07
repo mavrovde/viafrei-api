@@ -27,17 +27,17 @@ type statesFake struct {
 }
 
 func (f *fakeFeatures) StateWarnings(_ context.Context, _ access.Record, land string) ([]weather.StateWarning, features.Answer[struct{}], error) {
-	f.states.gotLand = land
+	f.record(func() { f.states.gotLand = land })
 	return f.states.warnings, f.states.meta, f.err
 }
 
 func (f *fakeFeatures) StateAlerts(_ context.Context, _ access.Record, land string, limit int) (features.StateAlertsAnswer, error) {
-	f.states.gotLand, f.states.gotLimit = land, limit
+	f.record(func() { f.states.gotLand, f.states.gotLimit = land, limit })
 	return f.states.alerts, f.err
 }
 
 func (f *fakeFeatures) StateFacts(_ context.Context, _ access.Record, state string) (features.StateFactsAnswer, error) {
-	f.states.gotLand = state
+	f.record(func() { f.states.gotLand = state })
 	return f.states.facts, f.err
 }
 

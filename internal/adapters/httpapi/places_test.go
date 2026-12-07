@@ -18,7 +18,7 @@ import (
 )
 
 func (f *fakeFeatures) Places(_ context.Context, key access.Record, q places.Query) (features.Answer[places.Place], error) {
-	f.gotKey, f.gotPlaces = key, q
+	f.record(func() { f.gotKey, f.gotPlaces = key, q })
 	return f.places, f.err
 }
 

@@ -22,12 +22,12 @@ type neighboursFake struct {
 }
 
 func (f *fakeFeatures) PlaceNeighboursAt(_ context.Context, _ access.Record, at geo.Point, q roads.NeighboursQuery) (features.NeighboursAnswer, error) {
-	f.neighbours.gotAt, f.neighbours.gotQ = at, q
+	f.record(func() { f.neighbours.gotAt, f.neighbours.gotQ = at, q })
 	return f.neighbours.answer, f.err
 }
 
 func (f *fakeFeatures) PlaceNeighbours(_ context.Context, _ access.Record, id string, q roads.NeighboursQuery) (features.NeighboursAnswer, error) {
-	f.neighbours.gotID, f.neighbours.gotQ = id, q
+	f.record(func() { f.neighbours.gotID, f.neighbours.gotQ = id, q })
 	return f.neighbours.answer, f.err
 }
 

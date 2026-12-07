@@ -17,7 +17,7 @@ import (
 )
 
 func (f *fakeFeatures) LorryBanOutlook(_ context.Context, key access.Record, states []string, days int) (rules.BanOutlook, features.Answer[struct{}], error) {
-	f.gotKey, f.gotStates, f.gotDays = key, states, days
+	f.record(func() { f.gotKey, f.gotStates, f.gotDays = key, states, days })
 	at := fixedNow
 	if !f.outlookAt.IsZero() {
 		at = f.outlookAt

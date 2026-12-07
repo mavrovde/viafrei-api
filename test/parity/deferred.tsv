@@ -38,6 +38,15 @@ C	listMotorways	extra	data[*].counts	the count of a motorway's situations in for
 C	listMotorways	extra	data[*].ends	the named junctions at either end of a motorway, as its location-code list orders them
 C	listMotorways	extra	data[*].worstDelayS	the worst delay a jam on the motorway states now, null where none does
 C	listMotorwayParking	extra	data[*].nearbyAmenities	the amenities near a site
+C	listParkingOptions	extra	data[*].alsoSourceFamilies	the families of the other sources that publish the same site, folded into one row
+C	listParkingOptions	extra	data[*].road	the road a site lies on, as its source states it, null where none does
+C	listParkingOptions	extra	data[*].capacityTruck	the lorry spaces of a site, null where its source states none
+C	listMotorwayParking	extra	data[*].alsoSourceFamilies	the families of the other sources that publish the same site, folded into one row
+C	listMotorwayParking	extra	data[*].road	the road a site lies on, as its source states it, null where none does
+C	listMotorwayParking	extra	data[*].capacityTruck	the lorry spaces of a site, null where its source states none
+C	getPlaceOverview	extra	data.parking.sites[*].alsoSourceFamilies	the families of the other sources that publish the same site, folded into one row
+C	getPlaceOverview	extra	data.parking.sites[*].road	the road a site lies on, as its source states it, null where none does
+C	getPlaceOverview	extra	data.parking.sites[*].capacityTruck	the lorry spaces of a site, null where its source states none
 C	listMotorwayParking	extra	data[*].distanceM	a site's distance from the asked position
 C	getPlaceOverview	extra	data.parking.sites[*].nearbyAmenities	the amenities near a site
 C	listStationDepartures	extra	data.window.timetableLoadedAt	when the timetable read was loaded

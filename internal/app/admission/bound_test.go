@@ -82,3 +82,36 @@ func TestARefusedBoundedReadGivesItsBoundBack(t *testing.T) {
 	other()
 	acquire(t, c, ctx)()
 }
+
+// A read that waits for its request's bound and then for a permit waits
+// once: both within its tier's longest wait together.
+func TestABoundedReadWaitsItsTiersWaitOnceInAll(t *testing.T) {
+	req.Covers(t, "RATE-011", "FR-PLACE-009")
+	c := admission.New(settings(2), nil) // the tier's longest wait is 300 ms
+	ctx := admission.WithBound(as(admission.Standard, "k"), 1)
+	first, err := c.AcquireRead(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := acquire(t, c, as(admission.Standard, "o"))
+	defer other()
+	// Another key queues for a permit, so the first read's permit goes to it
+	// when the first read ends, and the bounded read waits on for one.
+	queued := make(chan func(), 1)
+	go func() { queued <- acquire(t, c, as(admission.Standard, "q")) }()
+	waitUntil(t, "the other key queues", func() bool { return c.Snapshot().Waiting[admission.Standard] > 0 })
+	go func() {
+		time.Sleep(200 * time.Millisecond)
+		first(true)
+	}()
+	start := time.Now()
+	_, err = c.AcquireRead(ctx)
+	took := time.Since(start)
+	(<-queued)()
+	if !errors.Is(err, admission.ErrOverloaded) || took > 400*time.Millisecond {
+		t.Fatalf("refused %v after %s: the bound's wait and the permit's wait are one", err, took)
+	}
+	if took < 200*time.Millisecond {
+		t.Fatalf("answered after %s, before the bound was free", took)
+	}
+}

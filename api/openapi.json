@@ -14956,7 +14956,7 @@
         "additionalProperties": false,
         "properties": {
           "answer": {
-            "description": "The body the card's own operation answers with, byte for byte: its envelope (data, meta with the card's own attribution and freshness, links) on a 200, its problem otherwise."
+            "description": "The body the card's own operation answers with, the same JSON, compacted: its envelope (data, meta with the card's own attribution and freshness, links) on a 200, its problem otherwise."
           },
           "status": {
             "description": "The status the card's own operation answers with: 200, or the status of its problem.",
@@ -41023,7 +41023,7 @@
     },
     "/v1/place-cards": {
       "get": {
-        "description": "Every card of the site's place page in one request: each card is the answer its own operation gives the query the page asks it with (named on each card), status and body byte for byte, with its own attribution and freshness. A card that fails carries its problem and the others are answered: the request answers 200 whenever its input is valid. With place, the neighbouring towns card too. The cards' storage reads take their admission permits one by one, at most admission.cards_inflight at once, and read the sources' attribution once for all of them. Cache-Control max-age is the shortest of the cards' remaining ones and the ETag stands for all the cards' own: a card with none (a problem, or an answer never stored) makes the answer no-store. Needs the scope site.",
+        "description": "Every card of the site's place page in one request: each card is the answer its own operation gives the query the page asks it with (named on each card), status and body the same JSON, compacted, with its own attribution and freshness. A card that fails carries its problem and the others are answered: the request answers 200 whenever its input is valid. With place, the neighbouring towns card too. The cards' storage reads take their admission permits one by one, at most admission.cards_inflight at once, and read the sources' attribution once for all of them. Cache-Control max-age is the shortest of the cards' remaining ones and the ETag stands for all the cards' own: a card with none (a problem, or an answer never stored) makes the answer no-store. Needs the scope site.",
         "operationId": "listPlaceCards",
         "parameters": [
           {
@@ -41057,12 +41057,12 @@
             }
           },
           {
-            "description": "The town's name, as the driving rules card asks getDrivingRules for the low-emission zone (topic lez) with it.",
+            "description": "The town's name, as the driving rules card asks getDrivingRules for the low-emission zone (topic lez) with it. A city outside 2 to 60 characters is refused with 400 invalid-parameter for the whole request, so a client leaves such a name out: the refusal answers no card.",
             "explode": false,
             "in": "query",
             "name": "city",
             "schema": {
-              "description": "The town's name, as the driving rules card asks getDrivingRules for the low-emission zone (topic lez) with it.",
+              "description": "The town's name, as the driving rules card asks getDrivingRules for the low-emission zone (topic lez) with it. A city outside 2 to 60 characters is refused with 400 invalid-parameter for the whole request, so a client leaves such a name out: the refusal answers no card.",
               "examples": [
                 "Köln"
               ],

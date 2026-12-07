@@ -47,7 +47,10 @@ func atQuery(pairs ...string) func(string, *PlaceCardsInput) url.Values {
 }
 
 // placeCards are the cards of a place page, in the page's order, each with
-// the query the site asks it with (the site's place page reads, 0.9).
+// the query the site asks it with. The radii, limits, kinds and needs are
+// the place page's own queries, and the site's place page (its reads as of
+// its release 0.9) is their source: a change there is made here with it, or
+// the bundle stops answering the cards the page shows.
 var placeCards = []placeCard{
 	{name: "roads", op: "listRoadConditions", path: "/v1/road-conditions", query: atQuery("radius_m", "5000", "limit", "20")},
 	{name: "weather", op: "getWeatherRisk", path: "/v1/weather-risk", query: atQuery()},
@@ -84,14 +87,14 @@ func cardOperations() []string {
 type PlaceCardsInput struct {
 	AtPosition
 	Place string `query:"place" maxLength:"80" pattern:"^[A-Za-z0-9_.-]+$" example:"koeln" doc:"The place whose page it is: its id, as listPlaces answers it, or its place page slug. Adds the neighbouring towns card (listNeighbouringPlaces). Without it, the cards of a position."`
-	City  string `query:"city" minLength:"2" maxLength:"60" example:"Köln" doc:"The town's name, as the driving rules card asks getDrivingRules for the low-emission zone (topic lez) with it."`
+	City  string `query:"city" minLength:"2" maxLength:"60" example:"Köln" doc:"The town's name, as the driving rules card asks getDrivingRules for the low-emission zone (topic lez) with it. A city outside 2 to 60 characters is refused with 400 invalid-parameter for the whole request, so a client leaves such a name out: the refusal answers no card."`
 }
 
 // PlaceCard is one card's answer: the status and the body its own
 // operation answers the same request with.
 type PlaceCard struct {
 	Status int `json:"status" doc:"The status the card's own operation answers with: 200, or the status of its problem."`
-	Answer any `json:"answer" doc:"The body the card's own operation answers with, byte for byte: its envelope (data, meta with the card's own attribution and freshness, links) on a 200, its problem otherwise."`
+	Answer any `json:"answer" doc:"The body the card's own operation answers with, the same JSON, compacted: its envelope (data, meta with the card's own attribution and freshness, links) on a 200, its problem otherwise."`
 }
 
 // PlaceCardsData are the cards; a card whose operation failed carries its
@@ -156,7 +159,7 @@ func (w *cardWriter) Write(b []byte) (int, error) {
 
 func registerPlaceCards(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "The cards of a place page, in one read"
-	op.Description = "Every card of the site's place page in one request: each card is the answer its own operation gives the query the page asks it with (named on each card), status and body byte for byte, with its own attribution and freshness. A card that fails carries its problem and the others are answered: the request answers 200 whenever its input is valid. With place, the neighbouring towns card too. The cards' storage reads take their admission permits one by one, at most admission.cards_inflight at once, and read the sources' attribution once for all of them. Cache-Control max-age is the shortest of the cards' remaining ones and the ETag stands for all the cards' own: a card with none (a problem, or an answer never stored) makes the answer no-store. Needs the scope site."
+	op.Description = "Every card of the site's place page in one request: each card is the answer its own operation gives the query the page asks it with (named on each card), status and body the same JSON, compacted, with its own attribution and freshness. A card that fails carries its problem and the others are answered: the request answers 200 whenever its input is valid. With place, the neighbouring towns card too. The cards' storage reads take their admission permits one by one, at most admission.cards_inflight at once, and read the sources' attribution once for all of them. Cache-Control max-age is the shortest of the cards' remaining ones and the ETag stands for all the cards' own: a card with none (a problem, or an answer never stored) makes the answer no-store. Needs the scope site."
 	featureResponses(api, &op, featureOffDoc)
 	op.Middlewares = append(op.Middlewares, cardsHeaders)
 	huma.Register(api, op, func(ctx context.Context, in *PlaceCardsInput) (*PlaceCardsOutput, error) {
@@ -243,15 +246,12 @@ type cardHeadersKey struct{}
 // readCards asks every card of in at once, through the cards' own
 // operations under this request's key, its admission (at most
 // admission.cards_inflight permits held at once) and one shared read of the
-// sources' attribution. Each card ends a reserve before the request does, so
-// the answer is written in time; nil is a card not asked.
+// sources' attribution. The cards share the request's deadline unchanged:
+// admission takes deadline.reserve off it once, for each storage read, as
+// for any request's read, and that is the time left to write the answer.
+// nil is a card not asked.
 func (s *server) readCards(ctx context.Context, in *PlaceCardsInput) []*cardAnswer {
 	ctx = provenance.WithShared(admission.WithBound(ctx, s.cfg.CardsBound()))
-	if d, ok := ctx.Deadline(); ok {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithDeadline(ctx, d.Add(-s.cfg.Deadline.Reserve))
-		defer cancel()
-	}
 	hdr, _ := ctx.Value(cardHeadersKey{}).(http.Header)
 	answers := make([]*cardAnswer, len(placeCards))
 	var wg sync.WaitGroup

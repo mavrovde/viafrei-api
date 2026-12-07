@@ -177,3 +177,14 @@ func TestEachCardOperationSwitchedOffIsOffAloneAndAsItsCards(t *testing.T) {
 		t.Fatalf("card operations %d", len(cardOps))
 	}
 }
+
+// A city the rules card could not ask with refuses the whole request.
+func TestAPlaceCardsCityOutOfBoundsIsRefused(t *testing.T) {
+	req.Covers(t, "FR-PLACE-009")
+	h := featureHandler(t, config.Defaults(), everyAnswer(), nil)
+	for _, city := range []string{"K", strings.Repeat("x", 61)} {
+		if w := do(t, h, http.MethodGet, "/v1/place-cards?at=52.52,13.405&city="+city, bearer); w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), "query.city") {
+			t.Errorf("%q: %d %s", city, w.Code, w.Body)
+		}
+	}
+}

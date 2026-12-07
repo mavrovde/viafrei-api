@@ -109,7 +109,8 @@ tests a watchdog over the whole test binary: a loop mutant that also writes
 on every turn grows by tens of MiB a second, and a few of them under
 Gremlins' own timeout filled a runner's memory until the 2.7.0 release's
 shard was cancelled; `internal/domain/roads/main_test.go` ends such a run
-after 15 s with exit status 1, which Gremlins counts as killed. A conformance test
+after 10 s (per `-count` pass) with exit status 1, which Gremlins counts as
+killed, and leaves a fuzz run unbounded. A conformance test
 holds `mutation.yml` to the
 matrix and the fan-in.
 

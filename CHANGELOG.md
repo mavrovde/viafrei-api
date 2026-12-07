@@ -9,6 +9,13 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.7.1](https://github.com/mavrovde/viafrei-api/compare/v2.7.0...v2.7.1) (2026-12-07)
+
+
+### Fixed
+
+* **mutation:** hung roads mutants end at 10 s and the full run is 24 shards ([#411](https://github.com/mavrovde/viafrei-api/issues/411)) ([7d08bdb](https://github.com/mavrovde/viafrei-api/commit/7d08bdbd0c742e293392f69fcc73b0502605fc77))
+
 ## [2.7.0](https://github.com/mavrovde/viafrei-api/compare/v2.6.0...v2.7.0) (2026-12-07)
 
 

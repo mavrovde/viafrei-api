@@ -61,7 +61,7 @@ func nmService(f *nmFake, m *motorwaysFake) *features.Service {
 // catalogue lacks has none, a key that may read no plan source reads no
 // plans, and a failed read fails the category alone.
 func TestNearbyMotorwaysAnswerTheCard(t *testing.T) {
-	req.Covers(t, "FR-NEAR-001")
+	req.Covers(t, "FR-PLACE-001")
 	two := 2
 	f := &nmFake{catFake: &catFake{roadFake: &roadFake{fake: &fake{}, road: roads.Road{Ref: "A3"}},
 		ms: []roads.Motorway{{Road: "A3", Family: roads.MotorwayFamily, Counts: &roads.SituationCounts{Jams: 2}, WorstDelayS: &two}, {Road: "A1", Family: roads.MotorwayFamily}}},

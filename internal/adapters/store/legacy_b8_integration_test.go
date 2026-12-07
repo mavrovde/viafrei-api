@@ -2,6 +2,8 @@
 
 package store
 
+import "strings"
+
 // The frozen view statements of the freshness and provenance reads
 // (legacyReads).
 
@@ -50,4 +52,7 @@ join contract.licence l using (licence_code)
 left join contract.source_freshness f using (source_ref)
 where s.source_ref = any($1::text[])
 order by s.source_ref`
+	// every family's provenance, as a page's cards read it once (FR-PLACE-009).
+	legacyReads["api_provenance_all"] = strings.ReplaceAll(strings.Replace(legacyReads["api_provenance"],
+		"where s.source_ref = any($1::text[])\n", "", 1), "$2::text", "$1::text")
 }

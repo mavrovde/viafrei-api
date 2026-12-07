@@ -82,7 +82,8 @@ type HTTP struct {
 // DB holds the storage settings of the read-only role.
 type DB struct {
 	URL                    Secret        `koanf:"url" secret:"true" desc:"Connection URL of the service's read-only role. Required to serve. Secret: environment or *_FILE only."`
-	PoolMax                int           `koanf:"pool_max" default:"4" validate:"min=1,max=16" desc:"Largest number of pooled connections."`
+	PoolMax                int           `koanf:"pool_max" default:"4" validate:"min=1,max=64" desc:"Largest number of pooled connections. At most db.reader_connection_limit."`
+	ReaderConnectionLimit  int           `koanf:"reader_connection_limit" default:"16" validate:"min=1,max=1000" desc:"The connection limit the database gives the service's read-only role, as the database release deploying it sets it: db.pool_max must fit in it, with room for a second pod while a rollout replaces the first."`
 	PoolMin                int           `koanf:"pool_min" default:"1" validate:"min=0,max=16" desc:"Connections kept open when idle. At most pool_max."`
 	ConnectTimeout         time.Duration `koanf:"connect_timeout" default:"2s" validate:"min=100ms,max=30s" desc:"Time allowed to open one connection."`
 	MaxConnLifetime        time.Duration `koanf:"max_conn_lifetime" default:"12h" validate:"min=1m,max=24h" desc:"A connection older than this is closed after use, and its prepared statements with it: the next connection plans each statement afresh until the plan cache settles, which takes five runs of a statement on that connection. A statement asked a few dozen times an hour over the pool reaches five runs on a connection only when the connection lives for hours. Never longer than max_conn_idle."`
@@ -309,12 +310,23 @@ type BulkTier struct {
 	MaxInflight  int           `koanf:"max_inflight" default:"1" validate:"min=0,max=16" desc:"Permits the bulk tier may hold at once, however many are free (RATE-009). 0 keeps bulk out of storage. At most db.pool_max."`
 }
 
+// CardsBound is the permits one bundled card read may hold at once:
+// admission.cards_inflight, or half of tiers.per_key_inflight rounded up when
+// it is 0.
+func (c *Config) CardsBound() int {
+	if c.Admission.CardsInflight > 0 {
+		return c.Admission.CardsInflight
+	}
+	return (c.Tiers.PerKeyInflight + 1) / 2
+}
+
 // Admission holds the admission controller's settings.
 type Admission struct {
-	AgingAfter  time.Duration `koanf:"aging_after" default:"500ms" validate:"min=0s,max=2s" desc:"A waiter older than this is promoted one tier, so no tier starves (RATE-010). 0s promotes every waiter at once."`
-	EWMAAlpha   float64       `koanf:"ewma_alpha" default:"0.2" validate:"min=0.01,max=1" desc:"Weight of the newest storage service time in the moving average the wait estimate uses (RATE-011)."`
-	CutHalfLife time.Duration `koanf:"cut_half_life" default:"5s" validate:"min=0s,max=5m" desc:"Half-life of the hold time of the newest read a deadline cut: a refusal's Retry-After is never shorter than the queues take to drain at it. It never enters the wait estimate. 0s keeps Retry-After on the moving average alone."`
-	ShedStatus  int           `koanf:"shed_status" default:"429" validate:"oneof=429 503" desc:"HTTP status of an overloaded refusal: 429 or 503. The problem type is overloaded either way, with Retry-After."`
+	AgingAfter    time.Duration `koanf:"aging_after" default:"500ms" validate:"min=0s,max=2s" desc:"A waiter older than this is promoted one tier, so no tier starves (RATE-010). 0s promotes every waiter at once."`
+	EWMAAlpha     float64       `koanf:"ewma_alpha" default:"0.2" validate:"min=0.01,max=1" desc:"Weight of the newest storage service time in the moving average the wait estimate uses (RATE-011)."`
+	CutHalfLife   time.Duration `koanf:"cut_half_life" default:"5s" validate:"min=0s,max=5m" desc:"Half-life of the hold time of the newest read a deadline cut: a refusal's Retry-After is never shorter than the queues take to drain at it. It never enters the wait estimate. 0s keeps Retry-After on the moving average alone."`
+	ShedStatus    int           `koanf:"shed_status" default:"429" validate:"oneof=429 503" desc:"HTTP status of an overloaded refusal: 429 or 503. The problem type is overloaded either way, with Retry-After."`
+	CardsInflight int           `koanf:"cards_inflight" default:"0" validate:"min=0,max=16" desc:"Permits one bundled card read (listPlaceCards) may hold at once: its cards' storage reads take their permits one by one, as any read does, at most this many at a time, so one page never takes its key's whole share. 0 is half of tiers.per_key_inflight, rounded up (2 of the default 4). At most tiers.per_key_inflight."`
 }
 
 // Breaker holds the settings of the circuit breaker in front of storage

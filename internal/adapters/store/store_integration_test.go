@@ -169,8 +169,13 @@ func TestReaderRoleLimits(t *testing.T) {
 	if err := owner.QueryRow(ctx, "select rolsuper, rolinherit, rolconnlimit from pg_roles where rolname = $1", dbcontract.ReaderRole).Scan(&super, &inherit, &limit); err != nil {
 		t.Fatal(err)
 	}
-	// 16 is the largest db.pool_max (internal/dbcontract TestRoleLimitCoversPoolMax).
-	if super || inherit || limit != 16 {
+	// The role's limit is db.reader_connection_limit's default, the
+	// database release's own (internal/dbcontract TestRoleLimitCoversPoolMax).
+	cfg, err := config.Load(config.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if super || inherit || limit != cfg.DB.ReaderConnectionLimit {
 		t.Fatalf("role attributes: super=%v inherit=%v connlimit=%d", super, inherit, limit)
 	}
 	conn, err := pgx.Connect(ctx, db.ReaderURL)

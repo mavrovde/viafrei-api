@@ -18,7 +18,3 @@ const AccessRole = "api_access"
 
 // AccessSchemaVersion is the newest access.schema_version this build expects.
 const AccessSchemaVersion = 3
-
-// ReaderConnectionLimit is the connection limit the database gives
-// ReaderRole: the largest pool the configuration accepts must fit in it.
-const ReaderConnectionLimit = 16

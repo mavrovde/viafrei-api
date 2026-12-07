@@ -181,6 +181,7 @@ FR-PLACE-005	MUST	Handler	Component integration	Spec-Endpoints-Places
 FR-PLACE-006	MUST	Unit	Component	Spec-Endpoints-Places
 FR-PLACE-007	MUST	Handler	Component integration	Spec-Endpoints-Places
 FR-PLACE-008	MUST	Review	Static	Spec-Endpoints-Places
+FR-PLACE-009	MUST	Handler	Component integration	Spec-Endpoints-Places
 FR-ROAD-001	MUST	Unit	Component	Spec-Endpoints-Roads
 FR-ROAD-002	MUST	Mapping	Integration	Spec-Endpoints-Roads
 FR-ROAD-003	MUST	Unit	Component	Spec-Endpoints-Roads

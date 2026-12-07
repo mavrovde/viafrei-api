@@ -96,3 +96,21 @@ func TestAServiceKeyLeavesTheOtherKeysAShare(t *testing.T) {
 		t.Fatalf("no critical share set: %v", err)
 	}
 }
+
+// A bundled card read holds half its key's share by default, a set bound
+// when one is set, never more than the share.
+func TestTheCardsBoundIsHalfTheKeysShareOrItsOwn(t *testing.T) {
+	req.Covers(t, "CFG-004", "FR-PLACE-009")
+	for env, want := range map[string]int{"": 2, "VFAPI_TIERS_PER_KEY_INFLIGHT=8": 4, "VFAPI_TIERS_PER_KEY_INFLIGHT=1": 1, "VFAPI_ADMISSION_CARDS_INFLIGHT=3": 3} {
+		var environ []string
+		if env != "" {
+			environ = []string{env, "VFAPI_DB_POOL_MAX=8"}
+		}
+		c, err := config.Load(config.Options{Environ: environ})
+		if err != nil || c.CardsBound() != want {
+			t.Errorf("%q: %v %v", env, c, err)
+		}
+	}
+	_, err := config.Load(config.Options{Environ: []string{"VFAPI_ADMISSION_CARDS_INFLIGHT=5"}})
+	assertRefused(t, err, "admission.cards_inflight: 5 is more than tiers.per_key_inflight 4")
+}

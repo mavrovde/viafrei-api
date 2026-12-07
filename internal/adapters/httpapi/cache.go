@@ -530,7 +530,8 @@ func cacheable(op *huma.Operation) bool {
 	// validated (no-store). Fuel answers are kept out of the shared cache
 	// by the steward's ruling of 2026-12-01 (api#345): each is read for the
 	// request it answers and sent private, no-store.
-	return ok && scope != access.ScopeOps && !slices.Contains(uncachedOperations, op.OperationID)
+	// listPlaceCards validates its own answer from its cards' (cardsValidator).
+	return ok && scope != access.ScopeOps && !slices.Contains(uncachedOperations, op.OperationID) && op.OperationID != "listPlaceCards"
 }
 
 // cache is the HTTP cache of the data operations (Performance-and-Caching).

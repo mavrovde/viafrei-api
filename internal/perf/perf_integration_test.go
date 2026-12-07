@@ -376,6 +376,11 @@ func open(t *testing.T) *rig {
 	list("sharing", fmt.Sprintf(at, "sharing_station"), "/v1/sharing-options?at=", "&radius_m=5000")
 	list("location", fmt.Sprintf(at, "place"), "/v1/location?at=", "")
 	list("lorry", fmt.Sprintf(at, "junction"), "/v1/lorry-rules?vehicle=long_lorry&at=", "")
+	// A place page's cards in one read (FR-PLACE-009): the most prominent
+	// places by their position and id, and the same positions as points.
+	list("place-cards", "select round(st_y(location)::numeric, 3)::text || ',' || round(st_x(location)::numeric, 3)::text || '&place=' || place_id "+
+		"from contract.place where withdrawn_at is null and location is not null order by prominence desc, place_id limit 10", "/v1/place-cards?at=", "")
+	list("place-cards", fmt.Sprintf(at, "place"), "/v1/place-cards?at=", "&lang=en")
 	// named asks each pair of the query (a, b) as prefix + a + middle + b, each escaped for a query string.
 	named := func(key, query, prefix, middle string) {
 		rows, err := conn.Query(ctx, query)
@@ -797,6 +802,8 @@ func (r *rig) targetsOf(op string) []string {
 		return r.targets["catalogue"]
 	case "getGermanyNow":
 		return r.targets["now"]
+	case "listPlaceCards":
+		return r.targets["place-cards"]
 	case "getFuelBoard":
 		return r.targets["fuel-board"]
 	case "createRefresh":

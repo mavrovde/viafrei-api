@@ -79,7 +79,9 @@ type Deps struct {
 }
 
 type server struct {
-	cfg             *config.Config
+	cfg *config.Config
+	// cards serves the cards of listPlaceCards (cardsRouter).
+	cards           http.Handler
 	ready           Readiness
 	log             *slog.Logger
 	build           buildinfo.Info
@@ -188,6 +190,7 @@ func operations() []operation {
 		{id: "listSpeedCameras", method: http.MethodGet, path: "/v1/speed-cameras", tag: "roads", keyed: true, scope: "roads", register: registerSpeed},
 		{id: "listSharingOptions", method: http.MethodGet, path: "/v1/sharing-options", tag: "transit", keyed: true, scope: "transit", register: registerSharing},
 		{id: "listTransitDisruptions", method: http.MethodGet, path: "/v1/transit-disruptions", tag: "transit", keyed: true, scope: "transit", register: registerDisruptions},
+		{id: "listPlaceCards", method: http.MethodGet, path: "/v1/place-cards", tag: "places", keyed: true, scope: access.ScopeSite, register: registerPlaceCards},
 		{id: "listNearby", method: http.MethodGet, path: "/v1/nearby", tag: "places", keyed: true, scope: "places", register: registerNearby},
 		{id: "listAddresses", method: http.MethodGet, path: "/v1/addresses", tag: "places", keyed: true, scope: "places", register: registerAddress},
 		{id: "listPois", method: http.MethodGet, path: "/v1/pois", tag: "places", keyed: true, scope: "places", register: registerPois},
@@ -472,6 +475,9 @@ func build(d Deps, extra []operation, surf surface) (http.Handler, func() []byte
 		if op.legacy && surf == onPublic {
 			documentDeprecation(api.OpenAPI().Paths[op.path].Get)
 		}
+	}
+	if surf == onPublic {
+		s.cards = s.cardsRouter(ops, disabled, hc)
 	}
 	// The document describes the public listener; the health listener
 	// serves none.

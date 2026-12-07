@@ -1,0 +1,382 @@
+package httpapi
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/base64"
+	"net/http"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/danielgtaylor/huma/v2/adapters/humachi"
+	"github.com/go-chi/chi/v5"
+
+	"github.com/mavrovde/viafrei-api/internal/app/admission"
+	"github.com/mavrovde/viafrei-api/internal/app/features"
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
+)
+
+// placeCard is one card of a place page as the site reads it: the
+// operation that answers it and its query at the page's position.
+type placeCard struct {
+	name  string
+	op    string
+	path  string
+	query func(at string, in *PlaceCardsInput) url.Values
+	// place: only with a place (its path names it).
+	place bool
+}
+
+// placeNeeds are the everyday needs of the place page's nearby card.
+const placeNeeds = "junction,groceries,health,money,food,lodging,garage,police,toilets"
+
+func atQuery(pairs ...string) func(string, *PlaceCardsInput) url.Values {
+	return func(at string, _ *PlaceCardsInput) url.Values {
+		q := url.Values{"at": {at}}
+		for i := 0; i+1 < len(pairs); i += 2 {
+			q.Set(pairs[i], pairs[i+1])
+		}
+		return q
+	}
+}
+
+// placeCards are the cards of a place page, in the page's order, each with
+// the query the site asks it with (the site's place page reads, 0.9).
+var placeCards = []placeCard{
+	{name: "roads", op: "listRoadConditions", path: "/v1/road-conditions", query: atQuery("radius_m", "5000", "limit", "20")},
+	{name: "weather", op: "getWeatherRisk", path: "/v1/weather-risk", query: atQuery()},
+	{name: "parking", op: "listParkingOptions", path: "/v1/parking-options", query: atQuery("radius_m", "5000", "limit", "20")},
+	{name: "lorryParks", op: "listParkingOptions", path: "/v1/parking-options", query: atQuery("radius_m", "15000", "limit", "3", "kind", "truck")},
+	{name: "restAreas", op: "listParkingOptions", path: "/v1/parking-options", query: atQuery("radius_m", "15000", "limit", "3", "kind", "rest_area")},
+	{name: "charging", op: "listChargingOptions", path: "/v1/charging-options", query: atQuery("radius_m", "5000", "limit", "5")},
+	{name: "nearby", op: "listNearby", path: "/v1/nearby", query: atQuery("radius_m", "15000", "categories", placeNeeds)},
+	{name: "stops", op: "listStopBoards", path: "/v1/stop-boards", query: atQuery("radius_m", "5000")},
+	{name: "speed", op: "listSpeedCameras", path: "/v1/speed-cameras", query: atQuery("radius_m", "5000", "limit", "50")},
+	{name: "bays", op: "listParkingBays", path: "/v1/parking-bays", query: atQuery("kind", "disabled", "radius_m", "1000", "limit", "3")},
+	{name: "rules", op: "getDrivingRules", path: "/v1/driving-rules", query: func(at string, in *PlaceCardsInput) url.Values {
+		q := url.Values{"topic": {"lez"}, "at": {at}}
+		if in.City != "" {
+			q.Set("city", in.City)
+		}
+		return q
+	}},
+	{name: "neighbours", op: "listNeighbouringPlaces", path: "/v1/places/{placeId}/neighbours", place: true, query: func(string, *PlaceCardsInput) url.Values { return url.Values{} }},
+}
+
+// cardOperations are the operations the cards are answered by.
+func cardOperations() []string {
+	var ids []string
+	for _, c := range placeCards {
+		if !slices.Contains(ids, c.op) {
+			ids = append(ids, c.op)
+		}
+	}
+	return ids
+}
+
+// PlaceCardsInput is the input of listPlaceCards.
+type PlaceCardsInput struct {
+	AtPosition
+	Place string `query:"place" maxLength:"80" pattern:"^[A-Za-z0-9_.-]+$" example:"koeln" doc:"The place whose page it is: its id, as listPlaces answers it, or its place page slug. Adds the neighbouring towns card (listNeighbouringPlaces). Without it, the cards of a position."`
+	City  string `query:"city" minLength:"2" maxLength:"60" example:"Köln" doc:"The town's name, as the driving rules card asks getDrivingRules for the low-emission zone (topic lez) with it."`
+}
+
+// PlaceCard is one card's answer: the status and the body its own
+// operation answers the same request with.
+type PlaceCard struct {
+	Status int `json:"status" doc:"The status the card's own operation answers with: 200, or the status of its problem."`
+	Answer any `json:"answer" doc:"The body the card's own operation answers with, byte for byte: its envelope (data, meta with the card's own attribution and freshness, links) on a 200, its problem otherwise."`
+}
+
+// PlaceCardsData are the cards; a card whose operation failed carries its
+// problem, and the others are answered all the same.
+type PlaceCardsData struct {
+	Roads      PlaceCard  `json:"roads" doc:"listRoadConditions at the position, radius_m 5000, limit 20."`
+	Weather    PlaceCard  `json:"weather" doc:"getWeatherRisk at the position."`
+	Parking    PlaceCard  `json:"parking" doc:"listParkingOptions at the position, radius_m 5000, limit 20."`
+	LorryParks PlaceCard  `json:"lorryParks" doc:"listParkingOptions at the position, radius_m 15000, limit 3, kind truck."`
+	RestAreas  PlaceCard  `json:"restAreas" doc:"listParkingOptions at the position, radius_m 15000, limit 3, kind rest_area."`
+	Charging   PlaceCard  `json:"charging" doc:"listChargingOptions at the position, radius_m 5000, limit 5."`
+	Nearby     PlaceCard  `json:"nearby" doc:"listNearby at the position, radius_m 15000, the junctions and the everyday needs."`
+	Stops      PlaceCard  `json:"stops" doc:"listStopBoards at the position, radius_m 5000."`
+	Speed      PlaceCard  `json:"speed" doc:"listSpeedCameras at the position, radius_m 5000, limit 50."`
+	Bays       PlaceCard  `json:"bays" doc:"listParkingBays at the position, kind disabled, radius_m 1000, limit 3."`
+	Rules      PlaceCard  `json:"rules" doc:"getDrivingRules, topic lez, at the position, with city when given."`
+	Neighbours *PlaceCard `json:"neighbours,omitempty" doc:"With place: listNeighbouringPlaces of the place."`
+}
+
+// PlaceCardsEnvelope is the enveloped answer of listPlaceCards.
+type PlaceCardsEnvelope struct {
+	Data  PlaceCardsData `json:"data"`
+	Meta  ResponseMeta   `json:"meta"`
+	Links Links          `json:"links"`
+}
+
+// PlaceCardsOutput is the response of listPlaceCards.
+type PlaceCardsOutput struct {
+	Status       int
+	ETag         string `header:"ETag"`
+	CacheControl string `header:"Cache-Control"`
+	Vary         string `header:"Vary"`
+	Body         *PlaceCardsEnvelope
+}
+
+// cardAnswer is a card's answer as its operation wrote it.
+type cardAnswer struct {
+	status int
+	header http.Header
+	body   []byte
+}
+
+// cardWriter records a card's answer.
+type cardWriter struct {
+	header http.Header
+	status int
+	body   bytes.Buffer
+}
+
+func (w *cardWriter) Header() http.Header { return w.header }
+
+func (w *cardWriter) WriteHeader(code int) {
+	if w.status == 0 {
+		w.status = code
+	}
+}
+
+func (w *cardWriter) Write(b []byte) (int, error) {
+	w.WriteHeader(http.StatusOK)
+	return w.body.Write(b)
+}
+
+func registerPlaceCards(api huma.API, s *server, op huma.Operation) {
+	op.Summary = "The cards of a place page, in one read"
+	op.Description = "Every card of the site's place page in one request: each card is the answer its own operation gives the query the page asks it with (named on each card), status and body byte for byte, with its own attribution and freshness. A card that fails carries its problem and the others are answered: the request answers 200 whenever its input is valid. With place, the neighbouring towns card too. The cards' storage reads take their admission permits one by one, at most admission.cards_inflight at once, and read the sources' attribution once for all of them. Cache-Control max-age is the shortest of the cards' remaining ones and the ETag stands for all the cards' own: a card with none (a problem, or an answer never stored) makes the answer no-store. Needs the scope site."
+	featureResponses(api, &op, featureOffDoc)
+	op.Middlewares = append(op.Middlewares, cardsHeaders)
+	huma.Register(api, op, func(ctx context.Context, in *PlaceCardsInput) (*PlaceCardsOutput, error) {
+		if err := s.featuresOff(ctx); err != nil {
+			return nil, err
+		}
+		answers := s.readCards(ctx, in)
+		var data PlaceCardsData
+		for i, c := range placeCards {
+			a := answers[i]
+			if a == nil {
+				continue
+			}
+			pc := PlaceCard{Status: a.status, Answer: rawJSON(a.body)}
+			switch c.name {
+			case "roads":
+				data.Roads = pc
+			case "weather":
+				data.Weather = pc
+			case "parking":
+				data.Parking = pc
+			case "lorryParks":
+				data.LorryParks = pc
+			case "restAreas":
+				data.RestAreas = pc
+			case "charging":
+				data.Charging = pc
+			case "nearby":
+				data.Nearby = pc
+			case "stops":
+				data.Stops = pc
+			case "speed":
+				data.Speed = pc
+			case "bays":
+				data.Bays = pc
+			case "rules":
+				data.Rules = pc
+			default:
+				data.Neighbours = &pc
+			}
+		}
+		etag, cc := cardsValidator(answers)
+		out := &PlaceCardsOutput{Status: http.StatusOK, ETag: etag, CacheControl: cc, Vary: varyOn}
+		if etag != "" && etagMatch(ifNoneMatch(ctx), etag) {
+			out.Status = http.StatusNotModified
+			return out, nil
+		}
+		out.Body = &PlaceCardsEnvelope{Data: data, Meta: s.envelopeMeta(ctx), Links: s.selfLink(ctx)}
+		return out, nil
+	})
+}
+
+// rawJSON is a card's body as JSON, unchanged; a body that is empty (a
+// HEAD, never asked) is null.
+type rawJSON []byte
+
+// MarshalJSON writes the body as it is.
+func (r rawJSON) MarshalJSON() ([]byte, error) {
+	if len(r) == 0 {
+		return []byte("null"), nil
+	}
+	return r, nil
+}
+
+type inmKey struct{}
+
+// ifNoneMatch is the If-None-Match of the request under ctx (cardsHeaders).
+func ifNoneMatch(ctx context.Context) string {
+	v, _ := ctx.Value(inmKey{}).(string)
+	return v
+}
+
+// cardsHeaders keeps the request's If-None-Match, Accept and
+// Accept-Language for listPlaceCards: its cards are asked with the same
+// representation, so each shares its operation's stored answers.
+func cardsHeaders(ctx huma.Context, next func(huma.Context)) {
+	c := context.WithValue(ctx.Context(), inmKey{}, ctx.Header("If-None-Match"))
+	c = context.WithValue(c, cardHeadersKey{}, http.Header{"Accept": {ctx.Header("Accept")}, "Accept-Language": {ctx.Header("Accept-Language")}})
+	next(huma.WithContext(ctx, c))
+}
+
+type cardHeadersKey struct{}
+
+// readCards asks every card of in at once, through the cards' own
+// operations under this request's key, its admission (at most
+// admission.cards_inflight permits held at once) and one shared read of the
+// sources' attribution. Each card ends a reserve before the request does, so
+// the answer is written in time; nil is a card not asked.
+func (s *server) readCards(ctx context.Context, in *PlaceCardsInput) []*cardAnswer {
+	ctx = provenance.WithShared(admission.WithBound(ctx, s.cfg.CardsBound()))
+	if d, ok := ctx.Deadline(); ok {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithDeadline(ctx, d.Add(-s.cfg.Deadline.Reserve))
+		defer cancel()
+	}
+	hdr, _ := ctx.Value(cardHeadersKey{}).(http.Header)
+	answers := make([]*cardAnswer, len(placeCards))
+	var wg sync.WaitGroup
+	for i, c := range placeCards {
+		if c.place && in.Place == "" {
+			continue
+		}
+		q := c.query(in.At, in)
+		if l, ok := features.LanguageOf(ctx); ok {
+			q.Set(langParameter, l)
+		}
+		path := strings.Replace(c.path, "{placeId}", in.Place, 1)
+		wg.Go(func() {
+			// A route context of its own: the request's is listPlaceCards'.
+			// Its own path too: a card's links and problems name its
+			// operation's path, as on its own.
+			rc := requestFrom(ctx)
+			rc.path = path
+			rctx := context.WithValue(context.WithValue(ctx, chi.RouteCtxKey, chi.NewRouteContext()), ctxKey{}, rc)
+			r, _ := http.NewRequestWithContext(rctx, http.MethodGet, path+"?"+q.Encode(), nil)
+			r.RequestURI = r.URL.RequestURI()
+			for k, v := range hdr {
+				if v[0] != "" {
+					r.Header[k] = v
+				}
+			}
+			w := &cardWriter{header: http.Header{}}
+			s.cards.ServeHTTP(w, r)
+			answers[i] = &cardAnswer{status: w.status, header: w.header, body: w.body.Bytes()}
+		})
+	}
+	wg.Wait()
+	return answers
+}
+
+// cardsValidator is the ETag and Cache-Control of the cards' answers: the
+// ETag stands for every card's own and max-age is the shortest of their
+// remaining ones (max-age less Age); a card with no ETag makes the answer
+// no-store, with none.
+func cardsValidator(answers []*cardAnswer) (etag, cacheControl string) {
+	h := sha256.New()
+	maxAge := -1
+	for i, a := range answers {
+		if a == nil {
+			continue
+		}
+		tag := a.header.Get("ETag")
+		left, ok := remainingMaxAge(a.header)
+		if a.status != http.StatusOK || tag == "" || !ok {
+			return "", "no-store"
+		}
+		h.Write([]byte(placeCards[i].name))
+		h.Write([]byte{0})
+		h.Write([]byte(tag))
+		h.Write([]byte{0})
+		if maxAge < 0 || left < maxAge {
+			maxAge = left
+		}
+	}
+	return `W/"` + base64.RawURLEncoding.EncodeToString(h.Sum(nil)[:18]) + `"`, "private, max-age=" + strconv.Itoa(maxAge)
+}
+
+// remainingMaxAge is a stored answer's max-age less its Age, at least 0;
+// false when its Cache-Control states no max-age.
+func remainingMaxAge(h http.Header) (int, bool) {
+	cc := h.Get("Cache-Control")
+	i := strings.Index(cc, "max-age=")
+	if i < 0 {
+		return 0, false
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(strings.SplitN(cc[i+len("max-age="):], ",", 2)[0]))
+	if err != nil {
+		return 0, false
+	}
+	age, _ := strconv.Atoi(h.Get("Age"))
+	return max(n-age, 0), true
+}
+
+// cardsRouter serves the cards' operations to listPlaceCards only, in
+// process: they run as they do on their own paths (the strict query, the
+// scope, the stored answers and the language), under the request's key
+// already authenticated and gated once, metered and counted once, as the
+// one request it is.
+func (s *server) cardsRouter(ops []operation, disabled map[string]bool, hc huma.Config) http.Handler {
+	router := chi.NewRouter()
+	api := humachi.New(router, huma.Config{
+		OpenAPI: &huma.OpenAPI{OpenAPI: hc.OpenAPI.OpenAPI, Info: hc.Info, Components: &huma.Components{
+			Schemas: huma.NewMapRegistry("#/components/schemas/", huma.DefaultSchemaNamer),
+		}},
+		Formats: hc.Formats, DefaultFormat: hc.DefaultFormat,
+	})
+	api.UseMiddleware(strictQuery(api), cardScope(api), s.cache)
+	ids := cardOperations()
+	for _, op := range ops {
+		if !slices.Contains(ids, op.id) {
+			continue
+		}
+		if disabled[op.id] {
+			router.Method(op.method, op.path, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				writeProblem(w, newProblem(r.Context(), SlugFeatureDisabled, "This operation is switched off.", 0))
+			}))
+			continue
+		}
+		op.register(api, s, huma.Operation{
+			OperationID: op.id, Method: op.method, Path: op.path, Tags: []string{op.tag},
+			Responses: keyedResponses(api), Middlewares: huma.Middlewares{askLanguage(api)},
+			Metadata: map[string]any{scopeExtension: op.scope}, Extensions: map[string]any{scopeExtension: string(op.scope)},
+		})
+		documentLang(api.OpenAPI().Paths[op.path].Get)
+	}
+	return router
+}
+
+// cardScope checks a card's operation's scope against the request's key,
+// as authenticate does on the operation's own path; the key was
+// authenticated, gated and metered once, for listPlaceCards. A card's
+// refusal stays its own (the request is metered as the one it is).
+func cardScope(api huma.API) func(huma.Context, func(huma.Context)) {
+	return func(ctx huma.Context, next func(huma.Context)) {
+		scope, _ := ctx.Operation().Metadata[scopeExtension].(access.Scope)
+		if !principalFrom(ctx.Context()).Key.Plan.Has(scope) {
+			p := newProblem(ctx.Context(), SlugScopeDenied, "The key's plan does not include the scope "+string(scope)+".", 0)
+			_ = huma.WriteErr(api, ctx, p.Status, p.Detail, p)
+			return
+		}
+		next(huma.WithContext(ctx, context.WithValue(ctx.Context(), outcomeKey{}, &outcome{})))
+	}
+}

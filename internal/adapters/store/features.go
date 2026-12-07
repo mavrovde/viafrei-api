@@ -47,15 +47,34 @@ func (s *Store) Provenance(ctx context.Context, families []string, lang string) 
 	if r, ok := s.keptProvenance(ctx, families, lang, s.provenanceAt); ok {
 		return r, nil
 	}
+	if sh := provenance.SharedOf(ctx); sh != nil {
+		return sh.Pick(ctx, families, lang, s.provenanceOfAll)
+	}
 	return s.provenanceAt(ctx, families, lang)
+}
+
+// provenanceAllRead is provenanceRead of every family, with the notes in $1:
+// a family's row does not depend on the families read with it.
+var provenanceAllRead = named("api_provenance_all", strings.ReplaceAll(strings.Replace(provenanceRead.SQL,
+	"s.source_ref = any((select $1::text[])::text[]) and ", "", 1), "$2::text", "$1::text"), "text")
+
+// provenanceOfAll reads the provenance of every family in lang, for a
+// request that shares one read among its answers (provenance.WithShared).
+func (s *Store) provenanceOfAll(ctx context.Context, lang string) ([]provenance.Family, error) {
+	return s.readProvenance(ctx, provenanceAllRead, lang)
 }
 
 // provenanceAt reads the provenance of families in lang now (Provenance).
 func (s *Store) provenanceAt(ctx context.Context, families []string, lang string) ([]provenance.Family, error) {
+	return s.readProvenance(ctx, provenanceRead, families, lang)
+}
+
+// readProvenance runs a provenance statement with args.
+func (s *Store) readProvenance(ctx context.Context, st stmt, args ...any) ([]provenance.Family, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]provenance.Family, error) {
 		// A failed query surfaces through CollectRows (pgx returns it from
 		// rows.Err as well).
-		rows, _ := run(ctx, tx, provenanceRead, families, lang)
+		rows, _ := run(ctx, tx, st, args...)
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (provenance.Family, error) {
 			var (
 				f            provenance.Family

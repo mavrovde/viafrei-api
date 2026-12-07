@@ -74,4 +74,5 @@ listMotorwayPlaces	composed
 getStateFacts	lookup
 getStateTimeline	near
 listNeighbouringPlaces	lookup
+listPlaceCards	composed
 listNeighbouringPlacesAround	lookup

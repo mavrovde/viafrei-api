@@ -1,0 +1,130 @@
+package httpapi_test
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/runtime/config"
+	"github.com/mavrovde/viafrei-api/internal/testkit/req"
+)
+
+// cardTargets are the cards of a place page and the request each card's
+// own operation answers, as the site asks it.
+var cardTargets = map[string]string{
+	"roads":      "/v1/road-conditions?at=52.52,13.405&limit=20&radius_m=5000",
+	"weather":    "/v1/weather-risk?at=52.52,13.405",
+	"parking":    "/v1/parking-options?at=52.52,13.405&limit=20&radius_m=5000",
+	"lorryParks": "/v1/parking-options?at=52.52,13.405&kind=truck&limit=3&radius_m=15000",
+	"restAreas":  "/v1/parking-options?at=52.52,13.405&kind=rest_area&limit=3&radius_m=15000",
+	"charging":   "/v1/charging-options?at=52.52,13.405&limit=5&radius_m=5000",
+	"nearby":     "/v1/nearby?at=52.52,13.405&categories=junction,groceries,health,money,food,lodging,garage,police,toilets&radius_m=15000",
+	"stops":      "/v1/stop-boards?at=52.52,13.405&radius_m=5000",
+	"speed":      "/v1/speed-cameras?at=52.52,13.405&limit=50&radius_m=5000",
+	"bays":       "/v1/parking-bays?at=52.52,13.405&kind=disabled&limit=3&radius_m=1000",
+	"rules":      "/v1/driving-rules?at=52.52,13.405&city=Berlin&topic=lez",
+	"neighbours": "/v1/places/berlin/neighbours",
+}
+
+var requestIDs = regexp.MustCompile(`"requestId":"[^"]*"`)
+
+// sameAnswer is body with its request id blanked: two requests differ in it
+// only.
+func sameAnswer(b []byte) string {
+	return requestIDs.ReplaceAllString(string(b), `"requestId":""`)
+}
+
+func TestThePlaceCardsAreEachTheirOwnOperationsAnswer(t *testing.T) {
+	req.Covers(t, "FR-PLACE-009")
+	for _, lang := range []string{"de", "en"} {
+		h := featureHandler(t, config.Defaults(), everyAnswer(), nil)
+		w := do(t, h, http.MethodGet, "/v1/place-cards?at=52.52,13.405&place=berlin&city=Berlin&lang="+lang, bearer)
+		if w.Code != http.StatusOK {
+			t.Fatalf("%s: %d %s", lang, w.Code, w.Body)
+		}
+		var body struct {
+			Data map[string]struct {
+				Status int             `json:"status"`
+				Answer json.RawMessage `json:"answer"`
+			} `json:"data"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		if len(body.Data) != len(cardTargets) {
+			t.Fatalf("%s: cards %d, want %d", lang, len(body.Data), len(cardTargets))
+		}
+		for name, target := range cardTargets {
+			own := do(t, h, http.MethodGet, target+sep(target)+"lang="+lang, bearer)
+			card := body.Data[name]
+			var compact bytes.Buffer
+			_ = json.Compact(&compact, own.Body.Bytes())
+			if card.Status != own.Code || sameAnswer(card.Answer) != sameAnswer(compact.Bytes()) {
+				t.Errorf("%s %s: card %d %s\nown %d %s", lang, name, card.Status, card.Answer, own.Code, own.Body)
+			}
+		}
+	}
+}
+
+func sep(target string) string {
+	if strings.Contains(target, "?") {
+		return "&"
+	}
+	return "?"
+}
+
+func TestAPointsCardsLeaveOutTheNeighboursAndAFailedCardIsItsOwn(t *testing.T) {
+	req.Covers(t, "FR-PLACE-009")
+	f := everyAnswer()
+	f.err = errors.New("storage down")
+	w := do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/place-cards?at=52.52,13.405", bearer)
+	if w.Code != http.StatusOK || w.Header().Get("Cache-Control") != "no-store" || w.Header().Get("ETag") != "" {
+		t.Fatalf("%d %v %s", w.Code, w.Header(), w.Body)
+	}
+	data, _ := decode(t, w)["data"].(map[string]any)
+	if _, ok := data["neighbours"]; ok || len(data) != len(cardTargets)-1 {
+		t.Fatalf("cards %v", data)
+	}
+	for name, c := range data {
+		if st := c.(map[string]any)["status"]; st == 200.0 {
+			t.Errorf("%s answered %v with storage down", name, st)
+		}
+	}
+}
+
+func TestThePlaceCardsNeedTheScopeSite(t *testing.T) {
+	req.Covers(t, "FR-PLACE-009")
+	w := do(t, featureHandlerAs(t, config.Defaults(), everyAnswer(), nil, noSiteScopes()), http.MethodGet, "/v1/place-cards?at=52.52,13.405", bearer)
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	if w := do(t, featureHandler(t, config.Defaults(), nil, nil), http.MethodGet, "/v1/place-cards?at=52.52,13.405", bearer); w.Code != http.StatusNotFound {
+		t.Fatalf("features off: %d %s", w.Code, w.Body)
+	}
+}
+
+func TestACardTheKeyOrTheInstanceRefusesCarriesItsRefusal(t *testing.T) {
+	req.Covers(t, "FR-PLACE-009")
+	cfg := config.Defaults()
+	cfg.Endpoints.Disabled = []string{"listParkingBays"}
+	p := featureScopes()
+	p.Key.Plan.Scopes = slices.DeleteFunc(slices.Clone(p.Key.Plan.Scopes), func(s access.Scope) bool { return s == "roads" })
+	h := featureHandlerAs(t, cfg, everyAnswer(), nil, p)
+	w := do(t, h, http.MethodGet, "/v1/place-cards?at=52.52,13.405", http.Header{"Authorization": bearer["Authorization"], "Accept-Language": {"de"}})
+	data, _ := decode(t, w)["data"].(map[string]any)
+	speed, _ := data["bays"].(map[string]any)
+	roads, _ := data["roads"].(map[string]any)
+	weather, _ := data["weather"].(map[string]any)
+	if w.Code != http.StatusOK || speed["status"] != 404.0 || roads["status"] != 403.0 || weather["status"] != 200.0 {
+		t.Fatalf("%d speed %v roads %v weather %v", w.Code, speed["status"], roads["status"], weather["status"])
+	}
+	if typ := roads["answer"].(map[string]any)["type"]; !strings.HasSuffix(typ.(string), "/scope-denied") {
+		t.Fatalf("roads: %v", roads)
+	}
+}

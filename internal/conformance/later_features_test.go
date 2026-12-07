@@ -82,6 +82,10 @@ func (laterFeatures) LorryRules(context.Context, access.Record, roads.LorryQuery
 	return features.LorryAnswer{}, nil
 }
 
+func (laterFeatures) PlaceLorry(context.Context, access.Record, geo.Point) (features.PlaceLorryAnswer, error) {
+	return features.PlaceLorryAnswer{}, nil
+}
+
 func (laterFeatures) Sources(context.Context, access.Record, string) ([]provenance.Family, features.Answer[struct{}], error) {
 	return nil, features.Answer[struct{}]{}, nil
 }

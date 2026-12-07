@@ -9,14 +9,21 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
 type lorryRepo struct {
 	*fake
 	rules []roads.LorryRule
+	place roads.PlaceLorryFacts
 	err   error
 	got   []string
+}
+
+func (l *lorryRepo) PlaceLorry(_ context.Context, _ geo.Point, fams []string) (roads.PlaceLorryFacts, error) {
+	l.got = fams
+	return l.place, l.err
 }
 
 func (l *lorryRepo) LorryRules(_ context.Context, _ roads.LorryQuery, fams []string) ([]roads.LorryRule, error) {
@@ -69,5 +76,27 @@ func TestSourcesListsWhatTheKeyMayRead(t *testing.T) {
 	f.regErr = errStore
 	if _, _, err := s.Sources(ctx, k, "energy"); !errors.Is(err, errStore) {
 		t.Fatalf("register: %v", err)
+	}
+}
+
+// PlaceLorry reads the roads families the key may read and credits, by
+// network, the families of the facts each states, and the long-lorry
+// roads' families once; the meta credits each once; a store fault is the
+// answer's error.
+func TestPlaceLorryCreditsEachNetworksFacts(t *testing.T) {
+	l := &lorryRepo{fake: &fake{}, place: roads.PlaceLorryFacts{
+		Networks: []roads.PlaceLorry{{Network: "sevas", Covered: true, Groups: []roads.PlaceLorryGroup{{Group: "height", N: 1, Families: []string{"rd"}}}}, {Network: "ivm"}},
+		Long:     []roads.LorryLongRoad{{Road: "A1", Family: "rd"}, {Road: "A2", Family: "rd"}},
+	}}
+	s := features.New(features.Repositories{Register: l, Lorry: l}, features.Settings{Language: "en"}, func() time.Time { return now })
+	k := key("commercial", []access.Scope{"roads"}, "rd")
+	got, err := s.PlaceLorry(context.Background(), k, geo.Point{Lat: 50, Lon: 7})
+	if err != nil || len(got.Credited) != 2 || !slices.Equal(got.Credited[0], []string{"rd"}) || len(got.Credited[1]) != 0 ||
+		!slices.Equal(got.LongCredited, []string{"rd"}) || !slices.Equal(l.got, []string{"rd"}) || !slices.Equal(names(got.Meta.Families), []string{"rd"}) {
+		t.Fatalf("%+v %v, read %v", got, err, l.got)
+	}
+	l.err = errStore
+	if _, err := s.PlaceLorry(context.Background(), k, geo.Point{}); !errors.Is(err, errStore) {
+		t.Fatalf("store: %v", err)
 	}
 }

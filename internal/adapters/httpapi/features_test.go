@@ -54,6 +54,8 @@ type fakeFeatures struct {
 	gotCat        roads.CatalogueQuery
 	trainBoard    features.TrainBoardAnswer
 	lorry         features.LorryAnswer
+	placeLorry    features.PlaceLorryAnswer
+	placeLorryErr error
 	zonesErr      error
 	refresh       refresh.Request
 	refreshErr    error

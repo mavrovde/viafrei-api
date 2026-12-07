@@ -295,6 +295,10 @@ func (f *fakeFeatures) LorryRules(context.Context, access.Record, roads.LorryQue
 	return f.lorry, f.err
 }
 
+func (f *fakeFeatures) PlaceLorry(context.Context, access.Record, geo.Point) (features.PlaceLorryAnswer, error) {
+	return f.placeLorry, f.placeLorryErr
+}
+
 func (f *fakeFeatures) Sources(context.Context, access.Record, string) ([]provenance.Family, features.Answer[struct{}], error) {
 	return f.sources, f.sourcesMeta, f.err
 }

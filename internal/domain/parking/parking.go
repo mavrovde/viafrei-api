@@ -210,7 +210,10 @@ const TwinFetch = 2
 
 // UnknownStaleS is how old, in seconds, a report of a family that states
 // no cadence may be before it is stale: three of the slowest cadence seen
-// (600 s), as the platform's rule.
+// (600 s), as the platform's rule. It is also the maximum age the
+// platform's parking registry gives MobiData BW's ParkAPI families
+// (parkapi_bw_*), which the read contract holds no column for; like
+// roads.PermitFamilies, it is kept here from that registry by hand.
 const UnknownStaleS = 1800
 
 // CorridorM is how far from one of a motorway's location-code points a

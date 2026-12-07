@@ -43,6 +43,7 @@ type Features interface {
 	LorryBanOutlook(ctx context.Context, key access.Record, states []string, days int) (rules.BanOutlook, features.Answer[struct{}], error)
 	LowEmissionZones(ctx context.Context, key access.Record, q rules.ZoneQuery) (features.ZonesAnswer, error)
 	LorryRules(ctx context.Context, key access.Record, q roads.LorryQuery) (features.LorryAnswer, error)
+	PlaceLorry(ctx context.Context, key access.Record, at geo.Point) (features.PlaceLorryAnswer, error)
 	Motorways(ctx context.Context, key access.Record, q roads.CatalogueQuery) (features.MotorwaysAnswer, error)
 	MotorwayTimeline(ctx context.Context, key access.Record, road string) (features.TimelineAnswer, error)
 	MotorwayWeather(ctx context.Context, key access.Record, road string) (features.MotorwayWeatherAnswer, error)

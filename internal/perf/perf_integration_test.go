@@ -353,6 +353,13 @@ func open(t *testing.T) *rig {
   group by t.road_number order by 1 limit 40`, "/v1/motorways/", "")
 	list("road-conditions", "select round(st_y(location)::numeric, 3)::text || ',' || round(st_x(location)::numeric, 3)::text from contract.junction order by 1 limit 40",
 		"/v1/road-conditions?at=", "&radius_m=50000")
+	// Every third area asks for the lorry facts and the permit families
+	// beside the situations, the place page's road card in one answer.
+	for i := range r.targets["road-conditions"] {
+		if i%3 == 2 {
+			r.targets["road-conditions"][i] += "&include=lorry,permits"
+		}
+	}
 	// The weather and rules reads: the warnings at a place of a region (the
 	// platform matches a warning by its region, and its contract views state
 	// neither a region's boundary nor a warning's area), and each rule topic.

@@ -9,6 +9,13 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.9.0](https://github.com/mavrovde/viafrei-api/compare/v2.8.0...v2.9.0) (2026-12-07)
+
+
+### Added
+
+* **places:** the place cards in one read, GET /v1/place-cards ([#416](https://github.com/mavrovde/viafrei-api/issues/416)) ([a48a3b9](https://github.com/mavrovde/viafrei-api/commit/a48a3b9bdfa8ffeb8153c64be5d3ea9ea5806b1b))
+
 ## [2.8.0](https://github.com/mavrovde/viafrei-api/compare/v2.7.1...v2.8.0) (2026-12-07)
 
 

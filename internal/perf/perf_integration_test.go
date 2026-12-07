@@ -259,6 +259,11 @@ func open(t *testing.T) *rig {
 	}
 	t.Cleanup(pool.Close)
 	r := &rig{cfg: cfg, st: store.New(pool, cfg), sql: c, now: fixtures.ReferenceInstant.AddDate(0, 0, 2), targets: map[string][]string{}}
+	// The service opens its pool's connections before it is ready, each
+	// with the hot statements prepared (store.WarmPool); so does the rig.
+	if _, err := r.st.WarmPool(ctx); err != nil {
+		t.Fatal(err)
+	}
 	// The service reads the road shapes and junction Länder in the
 	// background from its start (KeepRoads); the rig reads them once.
 	if err := r.st.WarmRoads(ctx); err != nil {
@@ -376,6 +381,11 @@ func open(t *testing.T) *rig {
 	list("sharing", fmt.Sprintf(at, "sharing_station"), "/v1/sharing-options?at=", "&radius_m=5000")
 	list("location", fmt.Sprintf(at, "place"), "/v1/location?at=", "")
 	list("lorry", fmt.Sprintf(at, "junction"), "/v1/lorry-rules?vehicle=long_lorry&at=", "")
+	// A place page's cards in one read (FR-PLACE-009): the most prominent
+	// places by their position and id, and the same positions as points.
+	list("place-cards", "select round(st_y(location)::numeric, 3)::text || ',' || round(st_x(location)::numeric, 3)::text || '&place=' || place_id "+
+		"from contract.place where withdrawn_at is null and location is not null order by prominence desc, place_id limit 10", "/v1/place-cards?at=", "")
+	list("place-cards", fmt.Sprintf(at, "place"), "/v1/place-cards?at=", "&lang=en")
 	// named asks each pair of the query (a, b) as prefix + a + middle + b, each escaped for a query string.
 	named := func(key, query, prefix, middle string) {
 		rows, err := conn.Query(ctx, query)
@@ -797,6 +807,8 @@ func (r *rig) targetsOf(op string) []string {
 		return r.targets["catalogue"]
 	case "getGermanyNow":
 		return r.targets["now"]
+	case "listPlaceCards":
+		return r.targets["place-cards"]
 	case "getFuelBoard":
 		return r.targets["fuel-board"]
 	case "createRefresh":
@@ -1173,4 +1185,36 @@ func relations(plan any, parts map[string]bool) (scanned, seq []string) {
 	}
 	walk(plan)
 	return scanned, seq
+}
+
+// The statements a place page's cards run are the ones every connection
+// prepares as it opens (db.warm_statements' default): a card whose read
+// changes without the list leaves its statement cold on a new connection.
+func TestThePlacePagesStatementsArePreparedAsAConnectionOpens(t *testing.T) {
+	req.Covers(t, "FR-PLACE-009")
+	r := open(t)
+	h := r.handler(t, false)
+	ran := func() map[string]int64 {
+		r.sql.mu.Lock()
+		defer r.sql.mu.Unlock()
+		m := map[string]int64{}
+		for k, v := range r.sql.count {
+			if strings.HasPrefix(k, "api_") {
+				m[k] = v.Load()
+			}
+		}
+		return m
+	}
+	before := ran()
+	for _, target := range r.targetsOf("listPlaceCards")[:12] {
+		if code, _, _ := call(h, target, ""); code != http.StatusOK {
+			t.Fatalf("%s answered %d", target, code)
+		}
+	}
+	hot := store.PlacePageStatements()
+	for name, n := range ran() {
+		if n > before[name] && !slices.Contains(hot, name) {
+			t.Errorf("a place page runs %s, which a new connection does not prepare", name)
+		}
+	}
 }

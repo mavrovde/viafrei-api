@@ -18,7 +18,7 @@ import (
 )
 
 func (f *fakeFeatures) TrainBoard(_ context.Context, key access.Record, q features.TrainBoardQuery) (features.TrainBoardAnswer, error) {
-	f.gotKey, f.gotEVA, f.gotTrainBoard = key, q.EVA, q
+	f.record(func() { f.gotKey, f.gotEVA, f.gotTrainBoard = key, q.EVA, q })
 	return f.trainBoard, f.err
 }
 

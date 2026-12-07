@@ -15,7 +15,7 @@ import (
 )
 
 func (f *fakeFeatures) Disruptions(_ context.Context, key access.Record, q transit.DisruptionQuery) (features.DisruptionAnswer, error) {
-	f.gotKey, f.gotDisrupt = key, q
+	f.record(func() { f.gotKey, f.gotDisrupt = key, q })
 	return f.disruption, f.err
 }
 

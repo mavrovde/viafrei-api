@@ -411,6 +411,17 @@ func crossFieldTiers(c *Config) Errors {
 	if t.PerKeyInflight > c.DB.PoolMax {
 		out = append(out, fmt.Sprintf("tiers.per_key_inflight: %d is more than db.pool_max %d", t.PerKeyInflight, c.DB.PoolMax))
 	}
+	if c.Admission.CardsInflight > t.PerKeyInflight {
+		out = append(out, fmt.Sprintf("admission.cards_inflight: %d is more than tiers.per_key_inflight %d", c.Admission.CardsInflight, t.PerKeyInflight))
+	}
+	if c.DB.WarmConnections > c.DB.PoolMax {
+		out = append(out, fmt.Sprintf("db.warm_connections: %d is more than db.pool_max %d", c.DB.WarmConnections, c.DB.PoolMax))
+	}
+	// A rollout runs the new pod beside the old one: both pools fit in the
+	// role's limit.
+	if 2*c.DB.PoolMax > c.DB.ReaderConnectionLimit {
+		out = append(out, fmt.Sprintf("db.pool_max: %d is more than half of db.reader_connection_limit %d (a rollout runs two pods)", c.DB.PoolMax, c.DB.ReaderConnectionLimit))
+	}
 	// A full service key (the MCP server's, on a critical-tier plan) leaves
 	// the other keys one general share, so it never takes the permits the
 	// site's keys read with (#168).

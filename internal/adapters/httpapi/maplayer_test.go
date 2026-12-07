@@ -21,32 +21,32 @@ import (
 )
 
 func (f *fakeFeatures) MapMotorways(_ context.Context, key access.Record) (features.MapMotorwaysAnswer, error) {
-	f.gotKey = key
+	f.record(func() { f.gotKey = key })
 	return f.mapLines, f.err
 }
 
 func (f *fakeFeatures) MapMotorwayStates(_ context.Context, key access.Record, hour *int) (features.MapMotorwayStatesAnswer, error) {
-	f.gotKey, f.gotHour = key, hour
+	f.record(func() { f.gotKey, f.gotHour = key, hour })
 	return f.mapStates, f.err
 }
 
 func (f *fakeFeatures) MapStreets(_ context.Context, key access.Record, fr streets.Frame) (features.MapStreetsAnswer, error) {
-	f.gotKey, f.gotFrame = key, fr
+	f.record(func() { f.gotKey, f.gotFrame = key, fr })
 	return f.mapStreets, f.err
 }
 
 func (f *fakeFeatures) MapTowns(_ context.Context, key access.Record, q places.MapTownsQuery) (features.MapTownsAnswer, error) {
-	f.gotKey, f.gotTowns = key, q
+	f.record(func() { f.gotKey, f.gotTowns = key, q })
 	return f.mapTowns, f.err
 }
 
 func (f *fakeFeatures) MapRailStations(_ context.Context, key access.Record) (features.MapRailStationsAnswer, error) {
-	f.gotKey = key
+	f.record(func() { f.gotKey = key })
 	return f.mapStations, f.err
 }
 
 func (f *fakeFeatures) MapWeatherDistricts(_ context.Context, key access.Record, hour *int) (features.MapWeatherDistrictsAnswer, error) {
-	f.gotKey, f.gotHour = key, hour
+	f.record(func() { f.gotKey, f.gotHour = key, hour })
 	return f.mapWeather, f.err
 }
 

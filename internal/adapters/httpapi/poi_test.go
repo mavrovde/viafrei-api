@@ -15,7 +15,7 @@ import (
 )
 
 func (f *fakeFeatures) Pois(_ context.Context, key access.Record, q places.PoiQuery) (features.PoiAnswer, error) {
-	f.gotKey, f.gotPoi = key, q
+	f.record(func() { f.gotKey, f.gotPoi = key, q })
 	return f.pois, f.err
 }
 

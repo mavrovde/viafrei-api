@@ -50,17 +50,17 @@ type objectsFake struct {
 }
 
 func (f *fakeFeatures) FuelStation(_ context.Context, _ access.Record, id string, held time.Duration) (energy.FuelStationPage, features.Answer[struct{}], error) {
-	f.objects.gotID, f.objects.gotAge = id, held
+	f.record(func() { f.objects.gotID, f.objects.gotAge = id, held })
 	return f.objects.fuel, f.objects.fuelMeta, f.err
 }
 
 func (f *fakeFeatures) ChargingSite(_ context.Context, _ access.Record, id string, age time.Duration) (features.Answer[energy.Site], error) {
-	f.objects.gotID, f.objects.gotAge = id, age
+	f.record(func() { f.objects.gotID, f.objects.gotAge = id, age })
 	return f.charging, f.err
 }
 
 func (f *fakeFeatures) ChargingSitePlaces(_ context.Context, _ access.Record, site energy.Site, fams []provenance.Family) (energy.SiteContext, []provenance.Family, error) {
-	f.objects.gotPlaces = &site
+	f.record(func() { f.objects.gotPlaces = &site })
 	return f.objects.sitePlaces, append(slices.Clone(fams), f.objects.sitePlacesFams...), f.objects.placesErr
 }
 
@@ -205,7 +205,7 @@ func TestPressureSaysOneWord(t *testing.T) {
 }
 
 func (f *fakeFeatures) National(_ context.Context, _ access.Record, window time.Duration) (features.NationalAnswer, error) {
-	f.objects.gotAge = window
+	f.record(func() { f.objects.gotAge = window })
 	return f.objects.national, f.err
 }
 
@@ -272,13 +272,13 @@ func TestNationalSummarySortsTheSections(t *testing.T) {
 }
 
 func (f *fakeFeatures) AffectedStations(_ context.Context, _ access.Record, limit int, state string) ([]transit.Affected, features.Answer[struct{}], error) {
-	f.objects.gotState = state
-	f.objects.gotLimit = limit
+	f.record(func() { f.objects.gotState = state })
+	f.record(func() { f.objects.gotLimit = limit })
 	return f.objects.affected, f.objects.fuelMeta, f.err
 }
 
 func (f *fakeFeatures) CataloguePage(_ context.Context, key access.Record, q catalogue.Query) (catalogue.Page, features.Answer[struct{}], error) {
-	f.objects.gotPage = q
+	f.record(func() { f.objects.gotPage = q })
 	if q.Kind == catalogue.Charging && !key.Plan.Has("energy") {
 		return catalogue.Page{}, features.Answer[struct{}]{}, features.ErrScopeDenied
 	}
@@ -334,7 +334,7 @@ func TestCatalogueListsOneKindByCursor(t *testing.T) {
 }
 
 func (f *fakeFeatures) Now(_ context.Context, _ access.Record, topics []now.Topic) (features.NowAnswer, error) {
-	f.objects.asked = topics
+	f.record(func() { f.objects.asked = topics })
 	return f.objects.now, f.err
 }
 

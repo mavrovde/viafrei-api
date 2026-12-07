@@ -327,6 +327,75 @@ func New(s Settings, now func() time.Time) *Controller {
 // would keep the estimate at the deadline after storage has recovered and
 // shed healthy requests at once.
 func (c *Controller) AcquireRead(ctx context.Context) (release func(answered bool), err error) {
+	b, _ := ctx.Value(boundKey{}).(chan struct{})
+	if b == nil {
+		return c.acquire(ctx, 0)
+	}
+	waited, err := c.takeBound(ctx, b)
+	if err != nil {
+		return nil, err
+	}
+	r, err := c.acquire(ctx, waited)
+	if err != nil {
+		<-b
+		return nil, err
+	}
+	var once sync.Once
+	return func(answered bool) {
+		r(answered)
+		once.Do(func() { <-b })
+	}, nil
+}
+
+type boundKey struct{}
+
+// WithBound returns ctx whose storage reads hold at most n permits at once,
+// all together: the reads of one request that runs several answers at the
+// same time (a page's cards) take their permits one by one, as any read
+// does, so admission counts every connection they use, and no more than n
+// of them at once, so one such request never takes the whole pool. A read
+// waits for one of the n in its tier's queue time, as for a permit, and the
+// wait counts as admission wait: the wait for one of the n and the wait for
+// the permit after it are one wait, within the tier's longest wait and up
+// to deadline.reserve before the request's deadline, as one read's. n below
+// 1 is 1.
+func WithBound(ctx context.Context, n int) context.Context {
+	return context.WithValue(ctx, boundKey{}, make(chan struct{}, max(n, 1)))
+}
+
+// takeBound takes one of the request's bounded permits (WithBound) within
+// its tier's longest wait and what is left of its deadline, and says how
+// long it waited: a refusal when that passes, ctx's error when the request
+// ends first.
+func (c *Controller) takeBound(ctx context.Context, b chan struct{}) (waited time.Duration, err error) {
+	start := c.now()
+	select {
+	case b <- struct{}{}:
+		return 0, nil
+	default:
+	}
+	budget := c.s.Tiers[callerFrom(ctx).Tier].MaxWait
+	if d, ok := ctx.Deadline(); ok {
+		budget = min(budget, d.Sub(start)-c.s.Reserve)
+	}
+	timer := time.NewTimer(max(budget, 0))
+	defer timer.Stop()
+	defer func() { addWait(ctx, waited) }()
+	select {
+	case b <- struct{}{}:
+		return c.now().Sub(start), nil
+	case <-ctx.Done():
+		return c.now().Sub(start), ctx.Err()
+	case <-timer.C:
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		return c.now().Sub(start), c.refusal(c.now())
+	}
+}
+
+// acquire is AcquireRead without a request's bound; waited is the time the
+// read already waited for its bound, spent of the tier's longest wait.
+func (c *Controller) acquire(ctx context.Context, waited time.Duration) (release func(answered bool), err error) {
 	caller := callerFrom(ctx)
 	ts := c.s.Tiers[caller.Tier]
 	w := &waiter{caller: caller, ready: make(chan struct{})}
@@ -341,7 +410,7 @@ func (c *Controller) AcquireRead(ctx context.Context) (release func(answered boo
 		c.mu.Unlock()
 		return c.releaser(ctx, w), nil
 	}
-	budget := ts.MaxWait
+	budget := ts.MaxWait - waited
 	if d, ok := ctx.Deadline(); ok {
 		budget = min(budget, d.Sub(now)-c.s.Reserve)
 	}

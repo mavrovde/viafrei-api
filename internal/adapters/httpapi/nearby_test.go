@@ -20,7 +20,7 @@ import (
 )
 
 func (f *fakeFeatures) Nearby(_ context.Context, key access.Record, q features.NearbyQuery) (features.NearbyAnswer, error) {
-	f.gotKey, f.gotNearby = key, q
+	f.record(func() { f.gotKey, f.gotNearby = key, q })
 	return f.nearby, f.err
 }
 

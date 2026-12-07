@@ -45,6 +45,7 @@ select pt.lat, pt.lon, v.fs, v.r from (select st_y(geom::geometry) lat, st_x(geo
 		"api_provenance": `select v.fs, l.l from (select array_agg(source_ref) fs from public.contract_sources union all select '{}'::text[]
        union all select array_agg(source_ref) from (select source_ref from public.contract_sources order by source_ref limit 3) x) v,
   (values ('de'), ('en'), ('fr')) l(l)`,
+		"api_provenance_all":        `select l from (values ('de'), ('en'), ('fr')) l(l)`,
 		"api_parking_next_near":     parkingCases(false, false),
 		"api_parking_near":          parkingCases(false, true),
 		"api_parking_near_own":      parkingCases(false, true),

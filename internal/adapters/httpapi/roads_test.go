@@ -24,17 +24,17 @@ import (
 )
 
 func (f *fakeFeatures) MotorwayConditions(_ context.Context, key access.Record, q roads.CorridorQuery) (features.Conditions, error) {
-	f.gotKey, f.gotRoad = key, q
+	f.record(func() { f.gotKey, f.gotRoad = key, q })
 	return f.conditions, f.err
 }
 
 func (f *fakeFeatures) RoadConditions(_ context.Context, key access.Record, q roads.AreaQuery) (features.Conditions, error) {
-	f.gotKey, f.gotArea = key, q
+	f.record(func() { f.gotKey, f.gotArea = key, q })
 	return f.conditions, f.err
 }
 
 func (f *fakeFeatures) RoadSituation(_ context.Context, key access.Record, id string) (features.Answer[roads.Situation], error) {
-	f.gotKey, f.gotSitID = key, id
+	f.record(func() { f.gotKey, f.gotSitID = key, id })
 	return f.situation, f.err
 }
 

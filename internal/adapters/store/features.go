@@ -20,23 +20,28 @@ import (
 // contract and hand the domain its own model, mapping every stored code
 // through the domain's mapping (ENV-051). No storage name leaves this package.
 
-// provenanceRead is the attribution of the families $1 (as sourcesRead),
-// the publisher's website, the stale bound, the feed status and the
-// register notes in $2.
-var provenanceRead = named("api_provenance", `
-with `+sourceCTE(true)+`,
-fresh as (`+freshnessRows+`)
-select s.source_ref, s.domain, s.publisher_name, s.attribution_text, s.licence_code, `+licenceURL("s.licence_code")+`,
+// provenanceRows is the provenance read of the families filter selects,
+// with the register notes in lang: the attribution (as sourcesRead), the
+// publisher's website, the stale bound and the feed status.
+func provenanceRows(filter, lang string) string {
+	return `
+with ` + sourceCTE(true) + `,
+fresh as (` + freshnessRows + `)
+select s.source_ref, s.domain, s.publisher_name, s.attribution_text, s.licence_code, ` + licenceURL("s.licence_code") + `,
        s.share_alike_offer_url is not null, s.share_alike_offer_url, s.terms_page, s.website, s.stale_after_s,
-       f.data_as_of, f.confirmed_at, `+familyVersion+`,
+       f.data_as_of, f.confirmed_at, ` + familyVersion + `,
        array(select n.note_kind from contract_sources c join source_register_notes n on n.source_id = c.register_id
-             where c.source_ref = s.source_ref and n.lang = (select $2::text) order by n.note_kind, n.body),
+             where c.source_ref = s.source_ref and n.lang = (select ` + lang + `) order by n.note_kind, n.body),
        array(select n.body from contract_sources c join source_register_notes n on n.source_id = c.register_id
-             where c.source_ref = s.source_ref and n.lang = (select $2::text) order by n.note_kind, n.body)
+             where c.source_ref = s.source_ref and n.lang = (select ` + lang + `) order by n.note_kind, n.body)
 from src s
 left join fresh f on f.source_ref = s.source_ref
-where s.source_ref = any((select $1::text[])::text[]) and s.publisher_name is not null and s.licence_code is not null
-order by s.source_ref`, "text[]", "text")
+where ` + filter + `s.publisher_name is not null and s.licence_code is not null
+order by s.source_ref`
+}
+
+// provenanceRead is the provenance of the families $1, the notes in $2.
+var provenanceRead = named("api_provenance", provenanceRows("s.source_ref = any((select $1::text[])::text[]) and ", "$2::text"), "text[]", "text")
 
 // Provenance reads the attribution, the notes in lang and the freshness of
 // the given families only.
@@ -47,15 +52,34 @@ func (s *Store) Provenance(ctx context.Context, families []string, lang string) 
 	if r, ok := s.keptProvenance(ctx, families, lang, s.provenanceAt); ok {
 		return r, nil
 	}
+	if sh := provenance.SharedOf(ctx); sh != nil {
+		return sh.Pick(ctx, families, lang, s.provenanceOfAll)
+	}
 	return s.provenanceAt(ctx, families, lang)
+}
+
+// provenanceAllRead is the provenance of every family, the notes in $1: a
+// family's row does not depend on the families read with it, so each
+// answer's rows are its own read's (TestASharedProvenanceReadIsEachReadsOwn).
+var provenanceAllRead = named("api_provenance_all", provenanceRows("", "$1::text"), "text")
+
+// provenanceOfAll reads the provenance of every family in lang, for a
+// request that shares one read among its answers (provenance.WithShared).
+func (s *Store) provenanceOfAll(ctx context.Context, lang string) ([]provenance.Family, error) {
+	return s.readProvenance(ctx, provenanceAllRead, lang)
 }
 
 // provenanceAt reads the provenance of families in lang now (Provenance).
 func (s *Store) provenanceAt(ctx context.Context, families []string, lang string) ([]provenance.Family, error) {
+	return s.readProvenance(ctx, provenanceRead, families, lang)
+}
+
+// readProvenance runs a provenance statement with args.
+func (s *Store) readProvenance(ctx context.Context, st stmt, args ...any) ([]provenance.Family, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]provenance.Family, error) {
 		// A failed query surfaces through CollectRows (pgx returns it from
 		// rows.Err as well).
-		rows, _ := run(ctx, tx, provenanceRead, families, lang)
+		rows, _ := run(ctx, tx, st, args...)
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (provenance.Family, error) {
 			var (
 				f            provenance.Family

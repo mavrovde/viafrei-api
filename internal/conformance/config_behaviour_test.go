@@ -104,13 +104,25 @@ func behaviours() map[string]behaviour {
 			return get(t, c, "/v1/meta").Header().Get("Strict-Transport-Security")
 		}},
 		"db.url":               {"postgres://reader:pw@other.invalid:6001/x", poolConfig},
-		"db.pool_max":          {"9", poolConfig},
+		"db.pool_max":          {"7", poolConfig},
 		"db.pool_min":          {"0", poolConfig},
 		"db.connect_timeout":   {"500ms", poolConfig},
 		"db.max_conn_lifetime": {"10m", poolConfig},
 		"db.max_conn_idle":     {"20h", poolConfig},
 		"db.cancel_grace":      {"400ms", poolConfig},
 		"db.application_name":  {"another-name", poolConfig},
+		// Only a pool of at most half the role's limit is accepted.
+		"db.reader_connection_limit": {"40", func(t *testing.T, c *config.Config) string {
+			_, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_URL=" + baseURL, "VFAPI_DB_POOL_MAX=12",
+				"VFAPI_DB_READER_CONNECTION_LIMIT=" + strconv.Itoa(c.DB.ReaderConnectionLimit)}})
+			return fmt.Sprint(err == nil)
+		}},
+		"db.warm_connections": {"3", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprintf("%+v", store.New(nil, c).WarmSettings())
+		}},
+		"db.warm_statements": {"api_provenance_all", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprintf("%+v", store.New(nil, c).WarmSettings())
+		}},
 		"db.register_snapshot_ttl": {"3s", func(t *testing.T, c *config.Config) string {
 			ttl, _ := store.New(nil, c).RegisterSnapshot()
 			return ttl.String()

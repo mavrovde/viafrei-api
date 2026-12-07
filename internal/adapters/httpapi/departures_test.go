@@ -18,17 +18,17 @@ import (
 )
 
 func (f *fakeFeatures) StationPage(_ context.Context, _ access.Record, q features.StationPageQuery) (features.StationPage, error) {
-	f.gotPage = q
+	f.record(func() { f.gotPage = q })
 	return f.page, f.pageErr
 }
 
 func (f *fakeFeatures) StopBoards(_ context.Context, _ access.Record, q transit.StopBoardsQuery) (features.StopBoards, error) {
-	f.gotStops = q
+	f.record(func() { f.gotStops = q })
 	return f.stops, f.err
 }
 
 func (f *fakeFeatures) Departures(_ context.Context, key access.Record, q transit.DepartureQuery) (features.Board, error) {
-	f.gotKey, f.gotBoard = key, q
+	f.record(func() { f.gotKey, f.gotBoard = key, q })
 	b := f.board
 	if b.Choices.Names == nil {
 		// as the service's board always states them (transit.ChoicesOf)

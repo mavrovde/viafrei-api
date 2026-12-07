@@ -175,10 +175,18 @@ func serve(environ []string, stderr io.Writer) int {
 		// The start lap (#365): the instance is ready once the site's slow
 		// questions are kept, or at kept_warm_deadline; /healthz answers
 		// meanwhile.
+		// Before either, the pool's connections are opened with the hot
+		// statements prepared (db.warm_connections, db.warm_statements).
 		if svc, ok := deps.Features.(*features.Service); ok && kept.RefreshAt > 0 {
-			go warmup.Run(ctx, wire.WarmupSettings(cfg), as, svc, st, time.Now, log, ready.Open)
+			go func() {
+				_, _ = st.WarmPool(ctx)
+				warmup.Run(ctx, wire.WarmupSettings(cfg), as, svc, st, time.Now, log, ready.Open)
+			}()
 		} else {
-			ready.Open()
+			go func() {
+				_, _ = st.WarmPool(ctx)
+				ready.Open()
+			}()
 		}
 		// The refresh requests are kept 30 days after they were asked, in
 		// any state (the data-steward's privacy ruling); pruned hourly.

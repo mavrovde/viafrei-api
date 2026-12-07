@@ -7,6 +7,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"log/slog"
 	"maps"
 	"slices"
 	"strconv"
@@ -82,7 +83,13 @@ func PreparableReads(ctx context.Context, c *pgx.Conn) (int, error) {
 
 // PrepareOne is prepareAll of one statement of the given text.
 func PrepareOne(ctx context.Context, c *pgx.Conn, sql string) error {
-	return prepareAll(ctx, c, []stmt{{Name: "api_warm_probe", SQL: sql}})
+	return prepareAll(ctx, c, []stmt{{Name: "api_warm_probe", SQL: sql}}, slog.Default())
+}
+
+// PrepareLogged prepares one statement, name and sql, on c the way a new
+// connection prepares the hot statements, its refusal logged with log.
+func PrepareLogged(ctx context.Context, c *pgx.Conn, name, sql string, log *slog.Logger) error {
+	return prepareAll(ctx, c, []stmt{{Name: name, SQL: sql}}, log)
 }
 
 // WithReferenceVersions keeps the reference fingerprints of the versions read

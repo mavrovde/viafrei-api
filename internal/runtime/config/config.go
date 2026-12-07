@@ -82,8 +82,9 @@ type HTTP struct {
 // DB holds the storage settings of the read-only role.
 type DB struct {
 	URL                    Secret        `koanf:"url" secret:"true" desc:"Connection URL of the service's read-only role. Required to serve. Secret: environment or *_FILE only."`
-	PoolMax                int           `koanf:"pool_max" default:"4" validate:"min=1,max=16" desc:"Largest number of pooled connections."`
-	PoolMin                int           `koanf:"pool_min" default:"1" validate:"min=0,max=16" desc:"Connections kept open when idle. At most pool_max."`
+	PoolMax                int           `koanf:"pool_max" default:"4" validate:"min=1,max=64" desc:"Largest number of pooled connections. At most half of db.reader_connection_limit, so a rollout's two pods fit in it."`
+	ReaderConnectionLimit  int           `koanf:"reader_connection_limit" default:"16" validate:"min=1,max=1000" desc:"The connection limit the database gives the service's read-only role, as the database release deploying it sets it: twice db.pool_max must fit in it: a second pod runs while a rollout replaces the first."`
+	PoolMin                int           `koanf:"pool_min" default:"1" validate:"min=0,max=64" desc:"Connections kept open when idle. At most pool_max."`
 	ConnectTimeout         time.Duration `koanf:"connect_timeout" default:"2s" validate:"min=100ms,max=30s" desc:"Time allowed to open one connection."`
 	MaxConnLifetime        time.Duration `koanf:"max_conn_lifetime" default:"12h" validate:"min=1m,max=24h" desc:"A connection older than this is closed after use, and its prepared statements with it: the next connection plans each statement afresh until the plan cache settles, which takes five runs of a statement on that connection. A statement asked a few dozen times an hour over the pool reaches five runs on a connection only when the connection lives for hours. Never longer than max_conn_idle."`
 	MaxConnIdle            time.Duration `koanf:"max_conn_idle" default:"12h" validate:"min=10s,max=24h" desc:"An idle connection older than this is closed. Never shorter than max_conn_lifetime: a connection closed sooner takes its prepared statements and their settled plans with it, and the off-request snapshot reads (every 5 to 10 minutes) would each land on a new connection and be planned again."`
@@ -92,6 +93,8 @@ type DB struct {
 	ApplicationName        string        `koanf:"application_name" default:"viafrei-api" validate:"required,max=63" desc:"application_name reported to the database."`
 	QueryExecMode          string        `koanf:"query_exec_mode" default:"cache_statement" validate:"oneof=cache_statement cache_describe describe_exec exec simple_protocol" desc:"How statements are sent: cache_statement prepares each statement once per connection and reuses it; the others are the driver's fallbacks for a pooler that cannot keep prepared statements."`
 	StatementCacheCapacity int           `koanf:"statement_cache_capacity" default:"384" validate:"min=1,max=4096" desc:"Prepared statements (or descriptions) cached per connection under cache_statement and cache_describe."`
+	WarmConnections        int           `koanf:"warm_connections" default:"0" validate:"min=0,max=64" desc:"Connections the instance opens before it is ready, each with db.warm_statements prepared, so the first requests find them open: 0 opens every one of db.pool_max. At most db.pool_max."`
+	WarmStatements         []string      `koanf:"warm_statements" default:"" validate:"max=256" desc:"The named statements every new connection prepares as it opens, so no request pays their parse and analysis: empty prepares the place page's (the statements of listPlaceCards' cards and the sources' provenance). A name that is not a statement of the service refuses boot. Comma-separated in the environment."`
 	RegisterSnapshotTTL    time.Duration `koanf:"register_snapshot_ttl" default:"1s" validate:"min=0s,max=10s" desc:"How often the source register (the licence terms and holds of every family) is read again off the request path; requests answer from the last read. A change of terms or a hold reaches answers within this plus one read. 0s reads it on every request."`
 	RegisterStaleFor       time.Duration `koanf:"register_stale_for" default:"5s" validate:"min=1s,max=60s" desc:"How long the last register read still answers while the next reads fail; past it a request reads the register itself, and fails if that fails. Never shorter than register_snapshot_ttl."`
 	RoadSnapshotTTL        time.Duration `koanf:"road_snapshot_ttl" default:"5m" validate:"min=0s,max=1h" desc:"How often every motorway's length, Länder and line (derived per read from the BASt location code list, milliseconds a road), and the Länder of its junctions (one read a road), are read again off the request path; the motorway list, its Land filter, one motorway's exits and the parking along a motorway answer from the last read. A reloaded location code list or road register reaches answers within this plus one read. 0s reads them on every request."`
@@ -309,12 +312,23 @@ type BulkTier struct {
 	MaxInflight  int           `koanf:"max_inflight" default:"1" validate:"min=0,max=16" desc:"Permits the bulk tier may hold at once, however many are free (RATE-009). 0 keeps bulk out of storage. At most db.pool_max."`
 }
 
+// CardsBound is the permits one bundled card read may hold at once:
+// admission.cards_inflight, or half of tiers.per_key_inflight rounded up when
+// it is 0.
+func (c *Config) CardsBound() int {
+	if c.Admission.CardsInflight > 0 {
+		return c.Admission.CardsInflight
+	}
+	return (c.Tiers.PerKeyInflight + 1) / 2
+}
+
 // Admission holds the admission controller's settings.
 type Admission struct {
-	AgingAfter  time.Duration `koanf:"aging_after" default:"500ms" validate:"min=0s,max=2s" desc:"A waiter older than this is promoted one tier, so no tier starves (RATE-010). 0s promotes every waiter at once."`
-	EWMAAlpha   float64       `koanf:"ewma_alpha" default:"0.2" validate:"min=0.01,max=1" desc:"Weight of the newest storage service time in the moving average the wait estimate uses (RATE-011)."`
-	CutHalfLife time.Duration `koanf:"cut_half_life" default:"5s" validate:"min=0s,max=5m" desc:"Half-life of the hold time of the newest read a deadline cut: a refusal's Retry-After is never shorter than the queues take to drain at it. It never enters the wait estimate. 0s keeps Retry-After on the moving average alone."`
-	ShedStatus  int           `koanf:"shed_status" default:"429" validate:"oneof=429 503" desc:"HTTP status of an overloaded refusal: 429 or 503. The problem type is overloaded either way, with Retry-After."`
+	AgingAfter    time.Duration `koanf:"aging_after" default:"500ms" validate:"min=0s,max=2s" desc:"A waiter older than this is promoted one tier, so no tier starves (RATE-010). 0s promotes every waiter at once."`
+	EWMAAlpha     float64       `koanf:"ewma_alpha" default:"0.2" validate:"min=0.01,max=1" desc:"Weight of the newest storage service time in the moving average the wait estimate uses (RATE-011)."`
+	CutHalfLife   time.Duration `koanf:"cut_half_life" default:"5s" validate:"min=0s,max=5m" desc:"Half-life of the hold time of the newest read a deadline cut: a refusal's Retry-After is never shorter than the queues take to drain at it. It never enters the wait estimate. 0s keeps Retry-After on the moving average alone."`
+	ShedStatus    int           `koanf:"shed_status" default:"429" validate:"oneof=429 503" desc:"HTTP status of an overloaded refusal: 429 or 503. The problem type is overloaded either way, with Retry-After."`
+	CardsInflight int           `koanf:"cards_inflight" default:"0" validate:"min=0,max=16" desc:"Permits one bundled card read (listPlaceCards) may hold at once: its cards' storage reads take their permits one by one, as any read does, at most this many at a time, so one page never takes its key's whole share. 0 is half of tiers.per_key_inflight, rounded up (2 of the default 4). At most tiers.per_key_inflight."`
 }
 
 // Breaker holds the settings of the circuit breaker in front of storage
@@ -352,14 +366,15 @@ const MaxKeyLifetime = 1095 * Day
 // Cache holds HTTP caching and the in-process result cache
 // (Performance-and-Caching).
 type Cache struct {
-	Enabled       bool              `koanf:"enabled" default:"true" desc:"Send ETag and Cache-Control on data answers, answer a matching If-None-Match with 304, and keep the result cache. false sends Cache-Control: no-store and caches nothing."`
-	MaxBytes      int               `koanf:"max_bytes" default:"33554432" validate:"min=0,max=1073741824" desc:"Byte budget of the result cache's stored bodies; the least recently used entry is dropped first. 0 stores no body (ETag and 304 still work)."`
-	MaxEntryBytes int               `koanf:"max_entry_bytes" default:"524288" validate:"min=1024,max=16777216" desc:"Largest body the result cache stores, in bytes. At most cache.max_bytes when that is above 0."`
-	MaxEntries    int               `koanf:"max_entries" default:"10000" validate:"min=1,max=1000000" desc:"Most entries the result cache holds, with or without a body; the least recently used entry is dropped first. Each entry also counts against cache.max_bytes with its key, validator, versions and headers."`
-	VersionsTTL   time.Duration     `koanf:"versions_ttl" default:"1s" validate:"min=100ms,max=60s" desc:"How long one read of the source families' freshness versions is reused to answer If-None-Match before the handler runs; the service reads them in the background, each read starting the TTL less the last read's duration and a tenth of the TTL after the last one, and a request reads them itself only when the last read is older."`
-	MaxAge        CacheMaxAge       `koanf:"max_age"`
-	StaleIfError  CacheStaleIfError `koanf:"stale_if_error"`
-	NoStale       []string          `koanf:"no_stale_families" default:"" desc:"Source families whose answers are never served stale: an answer read from any of them is 503 while storage is unavailable, whatever cache.stale_if_error allows its domain. Comma-separated in the environment."`
+	Enabled           bool              `koanf:"enabled" default:"true" desc:"Send ETag and Cache-Control on data answers, answer a matching If-None-Match with 304, and keep the result cache. false sends Cache-Control: no-store and caches nothing."`
+	MaxBytes          int               `koanf:"max_bytes" default:"33554432" validate:"min=0,max=1073741824" desc:"Byte budget of the result cache's stored bodies; the least recently used entry is dropped first. 0 stores no body (ETag and 304 still work)."`
+	MaxEntryBytes     int               `koanf:"max_entry_bytes" default:"524288" validate:"min=1024,max=16777216" desc:"Largest body the result cache stores, in bytes. At most cache.max_bytes when that is above 0."`
+	MaxEntries        int               `koanf:"max_entries" default:"10000" validate:"min=1,max=1000000" desc:"Most entries the result cache holds, with or without a body; the least recently used entry is dropped first. Each entry also counts against cache.max_bytes with its key, validator, versions and headers."`
+	VersionsTTL       time.Duration     `koanf:"versions_ttl" default:"1s" validate:"min=100ms,max=60s" desc:"How long one read of the source families' freshness versions is reused to answer If-None-Match before the handler runs; the service reads them in the background, each read starting the TTL less the last read's duration and a tenth of the TTL after the last one, and a request reads them itself only when the last read is older."`
+	CardsFailedMaxAge time.Duration     `koanf:"cards_failed_max_age" default:"15s" validate:"min=1s,max=5m" desc:"Max-age a place-cards answer (listPlaceCards) keeps at most while one of its cards failed for a passing cause (a 5xx, 429 or 408): the card is asked again this soon. The default is breaker.open_for's, the time an open storage breaker refuses reads anyway. A card refused for good (another 4xx) does not shorten it."`
+	MaxAge            CacheMaxAge       `koanf:"max_age"`
+	StaleIfError      CacheStaleIfError `koanf:"stale_if_error"`
+	NoStale           []string          `koanf:"no_stale_families" default:"" desc:"Source families whose answers are never served stale: an answer read from any of them is 503 while storage is unavailable, whatever cache.stale_if_error allows its domain. Comma-separated in the environment."`
 }
 
 // CacheStaleIfError is the stale allowance of each data domain (NFR-RES-004,

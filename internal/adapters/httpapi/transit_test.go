@@ -18,7 +18,7 @@ import (
 )
 
 func (f *fakeFeatures) Stations(_ context.Context, key access.Record, q transit.Query) (features.Answer[transit.Station], error) {
-	f.gotKey, f.gotStation = key, q
+	f.record(func() { f.gotKey, f.gotStation = key, q })
 	return f.stations, f.err
 }
 

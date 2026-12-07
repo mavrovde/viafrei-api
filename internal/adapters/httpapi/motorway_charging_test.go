@@ -17,7 +17,7 @@ import (
 )
 
 func (f *fakeFeatures) MotorwayCharging(_ context.Context, key access.Record, road string) (features.MotorwayChargingAnswer, error) {
-	f.gotKey, f.gotCarRoad = key, road
+	f.record(func() { f.gotKey, f.gotCarRoad = key, road })
 	return f.mcharging, f.err
 }
 

@@ -2,6 +2,8 @@
 
 package store
 
+import "strings"
+
 // The frozen view statements of the freshness and provenance reads
 // (legacyReads).
 
@@ -50,4 +52,12 @@ join contract.licence l using (licence_code)
 left join contract.source_freshness f using (source_ref)
 where s.source_ref = any($1::text[])
 order by s.source_ref`
+	// every family's provenance, as a page's cards read it once (FR-PLACE-009):
+	// the frozen read without its family filter, the notes' language in $1.
+	all := strings.ReplaceAll(strings.Replace(legacyReads["api_provenance"],
+		"where s.source_ref = any($1::text[])\n", "", 1), "$2::text", "$1::text")
+	if strings.Contains(all, "source_ref = any(") || strings.Contains(all, "$2") || !strings.Contains(all, "n.lang = $1::text") {
+		panic("api_provenance_all: the frozen read kept its family filter or its $2")
+	}
+	legacyReads["api_provenance_all"] = all
 }

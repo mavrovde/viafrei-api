@@ -17,7 +17,7 @@ import (
 )
 
 func (f *fakeFeatures) HydrogenStations(_ context.Context, key access.Record, q energy.HydrogenQuery) (features.HydrogenStations, error) {
-	f.gotKey, f.gotHydro = key, q
+	f.record(func() { f.gotKey, f.gotHydro = key, q })
 	return f.hydrogen, f.err
 }
 

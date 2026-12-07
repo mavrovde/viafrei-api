@@ -18,7 +18,7 @@ import (
 )
 
 func (f *fakeFeatures) FuelStations(_ context.Context, key access.Record, q energy.FuelQuery) (features.FuelStations, error) {
-	f.gotKey, f.gotFuel = key, q
+	f.record(func() { f.gotKey, f.gotFuel = key, q })
 	return f.fuel, f.err
 }
 

@@ -17,7 +17,7 @@ import (
 )
 
 func (f *fakeFeatures) SpeedCameras(_ context.Context, key access.Record, q roads.SpeedQuery) (features.SpeedAnswer, error) {
-	f.gotKey, f.gotSpeed = key, q
+	f.record(func() { f.gotKey, f.gotSpeed = key, q })
 	return f.speed, f.err
 }
 
@@ -88,7 +88,7 @@ func TestSpeedCamerasNoneHeld(t *testing.T) {
 }
 
 func (f *fakeFeatures) SpeedAlong(_ context.Context, key access.Record, q roads.SpeedAlongQuery) (features.SpeedAlongAnswer, error) {
-	f.gotKey, f.gotAlong = key, q
+	f.record(func() { f.gotKey, f.gotAlong = key, q })
 	return f.speedAlong, f.err
 }
 

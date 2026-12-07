@@ -16,7 +16,7 @@ import (
 )
 
 func (f *fakeFeatures) MotorwayExit(_ context.Context, key access.Record, road, exitID string) (features.MotorwayExitAnswer, error) {
-	f.gotKey, f.gotCarRoad, f.gotExitID = key, road, exitID
+	f.record(func() { f.gotKey, f.gotCarRoad, f.gotExitID = key, road, exitID })
 	return f.mexit, f.err
 }
 

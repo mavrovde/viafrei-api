@@ -15,7 +15,7 @@ import (
 )
 
 func (f *fakeFeatures) Addresses(_ context.Context, key access.Record, q places.AddressQuery) (features.AddressAnswer, error) {
-	f.gotKey, f.gotAddress = key, q
+	f.record(func() { f.gotKey, f.gotAddress = key, q })
 	return f.addresses, f.err
 }
 

@@ -17,7 +17,7 @@ import (
 )
 
 func (f *fakeFeatures) FuelBoard(_ context.Context, key access.Record, window time.Duration) (energy.FuelBoard, error) {
-	f.gotKey, f.fbWindow = key, window
+	f.record(func() { f.gotKey, f.fbWindow = key, window })
 	return f.fuelBoard, f.fuelBoardErr
 }
 

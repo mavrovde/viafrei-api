@@ -10,6 +10,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -153,26 +154,36 @@ type fakeFeatures struct {
 	location      features.LocationAnswer
 	gotLoc        places.LocationQuery
 	gotAccept     []string
+	// mu guards the fields a call records: a bundled read (listPlaceCards)
+	// asks its cards side by side.
+	mu sync.Mutex
+}
+
+// record runs set, the recording of one call, under the fake's lock.
+func (f *fakeFeatures) record(set func()) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	set()
 }
 
 func (f *fakeFeatures) Charging(_ context.Context, key access.Record, q energy.Query) (features.Answer[energy.Site], error) {
-	f.gotKey, f.gotCharge = key, q
-	f.chargeCall++
+	f.record(func() { f.gotKey, f.gotCharge = key, q })
+	f.record(func() { f.chargeCall++ })
 	return f.charging, f.err
 }
 
 func (f *fakeFeatures) ChargingPlaces(_ context.Context, key access.Record, q features.PlaceQuery) (features.PlacesAnswer, error) {
-	f.gotKey, f.gotPlaceQ = key, q
+	f.record(func() { f.gotKey, f.gotPlaceQ = key, q })
 	return f.chargePlaces, f.err
 }
 
 func (f *fakeFeatures) Parking(ctx context.Context, key access.Record, q parking.Query) (features.Answer[parking.Site], error) {
-	f.gotKey, f.gotPark, f.gotAccept = key, q, access.AcceptedFrom(ctx)
+	f.record(func() { f.gotKey, f.gotPark, f.gotAccept = key, q, access.AcceptedFrom(ctx) })
 	return f.parking, f.err
 }
 
 func (f *fakeFeatures) Overview(ctx context.Context, key access.Record, q features.OverviewQuery) (features.Overview, error) {
-	f.gotKey, f.gotOver, f.gotAccept = key, q, access.AcceptedFrom(ctx)
+	f.record(func() { f.gotKey, f.gotOver, f.gotAccept = key, q, access.AcceptedFrom(ctx) })
 	return f.overview, f.err
 }
 

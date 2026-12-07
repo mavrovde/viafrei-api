@@ -1,0 +1,118 @@
+package httpapi
+
+import (
+	"context"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/danielgtaylor/huma/v2/humatest"
+
+	"github.com/mavrovde/viafrei-api/internal/runtime/config"
+	"github.com/mavrovde/viafrei-api/internal/testkit/req"
+)
+
+// stubFeatures is a feature service never asked: the cards are stubbed.
+type stubFeatures struct{ Features }
+
+func TestTheCardsValidatorIsTheirsTogether(t *testing.T) {
+	req.Covers(t, "FR-PLACE-009")
+	ok := func(tag, cc, age string) *cardAnswer {
+		h := http.Header{"Etag": {tag}, "Cache-Control": {cc}}
+		if age != "" {
+			h.Set("Age", age)
+		}
+		return &cardAnswer{status: http.StatusOK, header: h}
+	}
+	failed := func(status int) *cardAnswer { return &cardAnswer{status: status, header: http.Header{}} }
+	answers := make([]*cardAnswer, len(placeCards))
+	answers[0] = ok(`W/"a"`, "private, max-age=60", "10")
+	answers[1] = ok(`W/"b"`, "private, max-age=30", "")
+	etag, cc := cardsValidator(answers, 15)
+	if !strings.HasPrefix(etag, `W/"`) || cc != "private, max-age=30" {
+		t.Fatalf("%q %q", etag, cc)
+	}
+	answers[1] = ok(`W/"c"`, "private, max-age=30", "")
+	if other, _ := cardsValidator(answers, 15); other == etag {
+		t.Fatal("a card's new ETag kept the answer's")
+	}
+	answers[1] = ok(`W/"b"`, "private, max-age=30", "45")
+	if _, cc := cardsValidator(answers, 15); cc != "private, max-age=0" {
+		t.Fatalf("an aged card: %q", cc)
+	}
+	// An answered card without a validator is on its own: no-store.
+	for _, bad := range []*cardAnswer{ok("", "private, max-age=30", ""), ok(`W/"b"`, "no-store", ""), ok(`W/"b"`, "private, max-age=x", "")} {
+		answers[1] = bad
+		if etag, cc := cardsValidator(answers, 15); etag != "" || cc != "no-store" {
+			t.Errorf("%v: %q %q", bad, etag, cc)
+		}
+	}
+	answers[1] = ok(`W/"b"`, "private, max-age=30", "")
+	whole, _ := cardsValidator(answers, 15)
+	// A card that failed for a passing cause is asked again soon; one
+	// refused for good keeps the others' max-age; the ETag carries each
+	// failed card's status.
+	tags := map[string]bool{whole: true}
+	for status, want := range map[int]string{
+		http.StatusServiceUnavailable: "private, max-age=15", http.StatusInternalServerError: "private, max-age=15",
+		http.StatusGatewayTimeout: "private, max-age=15", http.StatusTooManyRequests: "private, max-age=15",
+		http.StatusRequestTimeout: "private, max-age=15", http.StatusNotFound: "private, max-age=30",
+		http.StatusForbidden: "private, max-age=30",
+	} {
+		answers[2] = failed(status)
+		etag, cc := cardsValidator(answers, 15)
+		if cc != want || etag == "" || tags[etag] {
+			t.Errorf("%d: %q %q", status, etag, cc)
+		}
+		tags[etag] = true
+	}
+	answers[2] = failed(http.StatusServiceUnavailable)
+	if _, cc := cardsValidator(answers, 60); cc != "private, max-age=30" {
+		t.Errorf("a failed card's max-age above the others': %q", cc)
+	}
+	// Every card failed: nothing to keep.
+	for i := range answers {
+		answers[i] = failed(http.StatusNotFound)
+	}
+	answers[3] = nil
+	if etag, cc := cardsValidator(answers, 15); etag != "" || cc != "no-store" {
+		t.Errorf("every card failed: %q %q", etag, cc)
+	}
+	if b, _ := rawJSON(nil).MarshalJSON(); string(b) != "null" {
+		t.Fatalf("empty body: %s", b)
+	}
+}
+
+func TestThePlaceCardsAnswerNotModifiedOnTheirETag(t *testing.T) {
+	req.Covers(t, "FR-PLACE-009")
+	_, api := humatest.New(t)
+	s := &server{cfg: config.Defaults(), features: stubFeatures{}, now: time.Now, at: time.Now,
+		cards: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if _, ok := r.Context().Deadline(); !ok {
+				t.Error("a card without the request's deadline")
+			}
+			w.Header().Set("ETag", `W/"`+r.URL.Path+`"`)
+			w.Header().Set("Cache-Control", "private, max-age=60")
+			_, _ = w.Write([]byte(`{"data":[]}`))
+		})}
+	registerPlaceCards(api, s, huma.Operation{OperationID: "listPlaceCards", Method: http.MethodGet, Path: "/v1/place-cards",
+		Responses: map[string]*huma.Response{}, Middlewares: huma.Middlewares{withTestDeadline}})
+	first := api.Get("/v1/place-cards?at=52.52,13.405&place=koeln")
+	etag := first.Header().Get("ETag")
+	if first.Code != http.StatusOK || etag == "" || !strings.Contains(first.Body.String(), `"neighbours":{"status":200,"answer":{"data":[]}}`) {
+		t.Fatalf("%d %v %s", first.Code, first.Header(), first.Body)
+	}
+	again := api.Get("/v1/place-cards?at=52.52,13.405&place=koeln", "If-None-Match: "+etag)
+	if again.Code != http.StatusNotModified || again.Body.Len() != 0 {
+		t.Fatalf("%d %s", again.Code, again.Body)
+	}
+}
+
+// withTestDeadline gives the request a deadline, as withDeadline does.
+func withTestDeadline(ctx huma.Context, next func(huma.Context)) {
+	c, cancel := context.WithTimeout(ctx.Context(), time.Second)
+	defer cancel()
+	next(huma.WithContext(ctx, c))
+}

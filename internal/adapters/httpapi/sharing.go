@@ -118,6 +118,13 @@ func registerSharing(api huma.API, s *server, op huma.Operation) {
 }
 
 func sharingEnvelope(s *server, ctx context.Context, a features.SharingAnswer, limit int) SharingEnvelope {
+	return SharingEnvelope{Data: sharingData(a),
+		Meta:  PagedMeta{DataMeta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Page: Page{Limit: limit, HasMore: a.InRadius > len(a.Stations)}},
+		Links: s.selfLink(ctx)}
+}
+
+// sharingData is the data of a sharing answer.
+func sharingData(a features.SharingAnswer) SharingData {
 	now := a.Meta.At
 	data := SharingData{Stations: make([]SharingStation, len(a.Stations)), InRadius: a.InRadius,
 		Vehicles: SharingVehicles{Count: len(a.Vehicles), AtLeast: a.VehiclesCapped, Nearest: []SharingVehicle{}}}
@@ -133,7 +140,5 @@ func sharingEnvelope(s *server, ctx context.Context, a features.SharingAnswer, l
 				Propulsion: v.Propulsion, RangeM: v.RangeM, SourceFamily: v.Family})
 		}
 	}
-	return SharingEnvelope{Data: data,
-		Meta:  PagedMeta{DataMeta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Page: Page{Limit: limit, HasMore: a.InRadius > len(a.Stations)}},
-		Links: s.selfLink(ctx)}
+	return data
 }

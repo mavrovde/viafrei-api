@@ -304,3 +304,8 @@ vocabulary	api/examples/getMotorwayConditions.stretch.json	datex	a situation id 
 denylist	internal/adapters/store/roads_stretch_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/parking_tables_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/nearby_motorways.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/road_lorry_sql.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+vocabulary	internal/adapters/store/road_lorry_sql.go	feed	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word
+denylist	internal/adapters/store/legacy_lorry_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+vocabulary	internal/adapters/store/legacy_lorry_integration_test.go	feed	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word
+denylist	internal/adapters/store/parity_lorry_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables

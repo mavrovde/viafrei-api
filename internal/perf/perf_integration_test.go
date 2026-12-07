@@ -403,6 +403,13 @@ func open(t *testing.T) *rig {
 		"/v1/stations/", "/departures?from="+r.now.Add(-2*time.Hour).UTC().Format(time.RFC3339)+"&duration_min=240")
 	list("facilities", "select distinct stop_place_id from contract.station_facility order by 1 limit 40", "/v1/stations/", "/facilities")
 	list("stop-boards", fmt.Sprintf(at, "stop_place"), "/v1/stop-boards?at=", "&radius_m=1000&limit=5")
+	// Every third asks for the stops' facilities and the sharing beside the
+	// boards, the place page's station card in one answer.
+	for i := range r.targets["stop-boards"] {
+		if i%3 == 2 {
+			r.targets["stop-boards"][i] += "&include=facilities,sharing"
+		}
+	}
 	list("disruptions", "select region_code from contract.admin_region order by 1 limit 40", "/v1/transit-disruptions?area=", "")
 	list("states", "select distinct region_code from contract.admin_region where region_level = 'state' order by 1 limit 40",
 		"/v1/states/", "/road-conditions?road_class=motorway")

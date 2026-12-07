@@ -20071,6 +20071,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "facilities": {
+            "$ref": "#/components/schemas/StationFacilitiesData",
+            "description": "With include=facilities: the stop's lifts and escalators and its platforms, as listStationFacilities answers them by default; absent otherwise, and for a stop the key may read no facility family of."
+          },
           "id": {
             "description": "The stop family's id, as listStations answers a station's.",
             "type": "string"
@@ -20122,6 +20126,10 @@
           "location": {
             "$ref": "#/components/schemas/Position",
             "description": "The position asked."
+          },
+          "sharing": {
+            "$ref": "#/components/schemas/SharingData",
+            "description": "With include=sharing: the sharing stations and vehicles within 1000 m, as listSharingOptions answers them by default; absent otherwise, and for a key that may read no sharing family."
           },
           "stops": {
             "description": "The stops, as today's departures around a place pick them: the nearest railway or S-Bahn station first wherever it lies in the radius, then the nearest stops by distance; a stop filed twice under one name within 300 m listed once. Empty when no stop lies in the radius.",
@@ -48735,6 +48743,24 @@
               },
               "maxItems": 7,
               "type": "array"
+            }
+          },
+          {
+            "description": "What else to answer, comma-separated, as the platform's station card shows it beside the departures: facilities (each stop's lifts and escalators with their state and its platforms, as listStationFacilities answers them, in stops[].facilities), sharing (the sharing stations and free-floating vehicles within 1000 m of the position, as listSharingOptions answers them by default, in data.sharing). Each credited in meta.",
+            "explode": false,
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "description": "What else to answer, comma-separated, as the platform's station card shows it beside the departures: facilities (each stop's lifts and escalators with their state and its platforms, as listStationFacilities answers them, in stops[].facilities), sharing (the sharing stations and free-floating vehicles within 1000 m of the position, as listSharingOptions answers them by default, in data.sharing). Each credited in meta.",
+              "items": {
+                "enum": [
+                  "facilities",
+                  "sharing"
+                ],
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
             }
           },
           {

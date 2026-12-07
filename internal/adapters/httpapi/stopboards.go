@@ -3,12 +3,17 @@ package httpapi
 import (
 	"cmp"
 	"context"
+	"errors"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 )
 
@@ -28,6 +33,7 @@ type StopBoardsInput struct {
 	From        time.Time `query:"from" doc:"Start of the window (RFC 3339 with an offset); default: now."`
 	DurationMin int       `query:"duration_min" minimum:"5" maximum:"1440" doc:"Length of the window in minutes; default 60."`
 	Modes       []string  `query:"modes" maxItems:"7" doc:"Keep only departures of these modes (comma-separated): rail, sbahn, subway, tram, bus, ferry, other. Default: every mode. The stops listed are the same."`
+	Include     []string  `query:"include" uniqueItems:"true" enum:"facilities,sharing" doc:"What else to answer, comma-separated, as the platform's station card shows it beside the departures: facilities (each stop's lifts and escalators with their state and its platforms, as listStationFacilities answers them, in stops[].facilities), sharing (the sharing stations and free-floating vehicles within 1000 m of the position, as listSharingOptions answers them by default, in data.sharing). Each credited in meta."`
 	modes       []transit.Mode
 }
 
@@ -45,15 +51,16 @@ func (in *StopBoardsInput) Resolve(ctx huma.Context) []error {
 
 // StopBoard is one stop listed around the position with its departures.
 type StopBoard struct {
-	ID         string      `json:"id" doc:"The stop family's id, as listStations answers a station's."`
-	Name       string      `json:"name"`
-	StopID     string      `json:"stopId" doc:"The stop id as the timetable spells it, without the prefix of the timetable it is read from: listStationDepartures takes id, and the timetable stop id is what a passenger information system prints."`
-	DistanceM  int         `json:"distanceM"`
-	Location   Position    `json:"location"`
-	Departures []Departure `json:"departures" doc:"Its departures as its board (listStationDepartures) shows them, at most per_stop; empty when none leaves in the window."`
-	Slug       *string     `json:"slug" nullable:"true" example:"koeln-hbf" doc:"The page slug of the DB station the stop is (DB StaDa): its current one, as the station page is reached by it (getStationPage, listStationDepartures and listStationFacilities take it as stationId); null for a stop that is no DB station."`
-	Lines      []StopLine  `json:"lines" doc:"The lines that call at the stop, as the timetable's stop index lists them, in German order with numbers by their value (2 before 10); whatever the window and modes asked."`
-	Alerts     []StopAlert `json:"alerts" doc:"The service alerts in force that name one of the stop's own stops, one per message (a message several sources carry listed once, every carrying source credited); empty when none. The alerts of the whole answer are at most 12."`
+	ID         string                 `json:"id" doc:"The stop family's id, as listStations answers a station's."`
+	Name       string                 `json:"name"`
+	StopID     string                 `json:"stopId" doc:"The stop id as the timetable spells it, without the prefix of the timetable it is read from: listStationDepartures takes id, and the timetable stop id is what a passenger information system prints."`
+	DistanceM  int                    `json:"distanceM"`
+	Location   Position               `json:"location"`
+	Departures []Departure            `json:"departures" doc:"Its departures as its board (listStationDepartures) shows them, at most per_stop; empty when none leaves in the window."`
+	Slug       *string                `json:"slug" nullable:"true" example:"koeln-hbf" doc:"The page slug of the DB station the stop is (DB StaDa): its current one, as the station page is reached by it (getStationPage, listStationDepartures and listStationFacilities take it as stationId); null for a stop that is no DB station."`
+	Lines      []StopLine             `json:"lines" doc:"The lines that call at the stop, as the timetable's stop index lists them, in German order with numbers by their value (2 before 10); whatever the window and modes asked."`
+	Alerts     []StopAlert            `json:"alerts" doc:"The service alerts in force that name one of the stop's own stops, one per message (a message several sources carry listed once, every carrying source credited); empty when none. The alerts of the whole answer are at most 12."`
+	Facilities *StationFacilitiesData `json:"facilities,omitempty" doc:"With include=facilities: the stop's lifts and escalators and its platforms, as listStationFacilities answers them by default; absent otherwise, and for a stop the key may read no facility family of."`
 }
 
 // StopLine is one line calling at a stop.
@@ -81,6 +88,7 @@ type StopBoardsWindow struct {
 type StopBoardsData struct {
 	Location Position         `json:"location" doc:"The position asked."`
 	Window   StopBoardsWindow `json:"window"`
+	Sharing  *SharingData     `json:"sharing,omitempty" doc:"With include=sharing: the sharing stations and vehicles within 1000 m, as listSharingOptions answers them by default; absent otherwise, and for a key that may read no sharing family."`
 	Stops    []StopBoard      `json:"stops" doc:"The stops, as today's departures around a place pick them: the nearest railway or S-Bahn station first wherever it lies in the radius, then the nearest stops by distance; a stop filed twice under one name within 300 m listed once. Empty when no stop lies in the radius."`
 }
 
@@ -135,7 +143,57 @@ func registerStopBoards(api huma.API, s *server, op huma.Operation) {
 			}
 			data.Stops[i] = st
 		}
+		fams, partial, err := s.stopBoardsIncluded(ctx, in.Include, q.At, a.Families, a.Partial, &data)
+		if err != nil {
+			return nil, s.featureProblem(ctx, err)
+		}
 		return &StopBoardsOutput{CacheControl: noStore, Body: StopBoardsEnvelope{Data: data,
-			Meta: s.dataMeta(ctx, a.Families, a.At, a.Partial, partialDetail), Links: s.selfLink(ctx)}}, nil
+			Meta: s.dataMeta(ctx, fams, a.At, partial, partialDetail), Links: s.selfLink(ctx)}}, nil
 	})
+}
+
+// stopBoardsIncluded answers what include asks beside the boards into data:
+// each stop's facilities, the sharing around at. It returns the families
+// to credit (the boards' fams and those of what it added, each once) and
+// whether any part is partial. A stop the key may read no facility family
+// of, or that no facility read knows, has none; a key that may read no
+// sharing family gets no sharing block.
+func (s *server) stopBoardsIncluded(ctx context.Context, include []string, at geo.Point, fams []provenance.Family, partial bool, data *StopBoardsData) ([]provenance.Family, bool, error) {
+	fams = slices.Clone(fams)
+	add := func(more []provenance.Family, p bool) {
+		for _, f := range more {
+			if !slices.ContainsFunc(fams, func(g provenance.Family) bool { return g.Source.Family == f.Source.Family }) {
+				fams = append(fams, f)
+			}
+		}
+		partial = partial || p
+	}
+	key := principalFrom(ctx).Key
+	if slices.Contains(include, "facilities") {
+		for i := range data.Stops {
+			f, err := s.features.Facilities(ctx, key, transit.FacilityQuery{StationID: data.Stops[i].ID, Limit: facilitiesDefaultLimit})
+			if errors.Is(err, access.ErrNonePermitted) || errors.Is(err, transit.ErrNotFound) {
+				continue
+			}
+			if err != nil {
+				return nil, false, err
+			}
+			d := facilitiesData(f)
+			data.Stops[i].Facilities = &d
+			add(f.Families, f.Partial)
+		}
+	}
+	if slices.Contains(include, "sharing") {
+		sh, err := s.features.Sharing(ctx, key, transit.SharingQuery{At: at, RadiusM: sharingDefaultRadiusM, Limit: sharingDefaultLimit, OnlyAvailable: true})
+		switch {
+		case errors.Is(err, access.ErrNonePermitted):
+		case err != nil:
+			return nil, false, err
+		default:
+			d := sharingData(sh)
+			data.Sharing = &d
+			add(sh.Meta.Families, sh.Meta.Partial)
+		}
+	}
+	return fams, partial, nil
 }

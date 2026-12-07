@@ -55,6 +55,8 @@ type fakeFeatures struct {
 	trainBoard    features.TrainBoardAnswer
 	lorry         features.LorryAnswer
 	placeLorry    features.PlaceLorryAnswer
+	facilErr      map[string]error
+	sharingErr    error
 	placeLorryErr error
 	zonesErr      error
 	refresh       refresh.Request

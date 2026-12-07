@@ -20,36 +20,6 @@ const (
 	landByCentroidM = "20000"
 )
 
-// landsByAddress reads, for each point ($1 longitudes, $2 latitudes), the
-// Land extract of the nearest open address within landByAddressM.
-var landsByAddress = named("api_parking_lands_address", `
-select p.i::int, l.land
-from unnest((select $1::float8[]), (select $2::float8[])) with ordinality as p(lon, lat, i)
-cross join lateral (
-  select a.land
-  from osm_addresses a
-  where a.closed_at is null and a.land is not null and a.geom is not null
-    and st_dwithin(a.geom, st_setsrid(st_makepoint(p.lon, p.lat), 4326)::geography, `+landByAddressM+`)
-  order by a.geom <-> st_setsrid(st_makepoint(p.lon, p.lat), 4326)::geography
-  limit 1) l
-order by 1`, "float8[]", "float8[]")
-
-// landsByCentroid reads, for each point ($1 longitudes, $2 latitudes), the
-// Land key of the nearest open Gemeinde within landByCentroidM, of any key
-// of at least the Land's two digits.
-var landsByCentroid = named("api_parking_lands_centroid", `
-select p.i::int, l.land
-from unnest((select $1::float8[]), (select $2::float8[])) with ordinality as p(lon, lat, i)
-cross join lateral (
-  select left(g.admin_code, 2) land
-  from gazetteer_places g
-  where g.closed_at is null and g.source_id = 'bkg_gvisys' and g.kind = 'city'
-    and g.admin_code ~ '^[0-9]{2,}' and g.geom is not null
-    and st_dwithin(g.geom, st_setsrid(st_makepoint(p.lon, p.lat), 4326)::geography, `+landByCentroidM+`)
-  order by g.geom <-> st_setsrid(st_makepoint(p.lon, p.lat), 4326)::geography
-  limit 1) l
-order by 1`, "float8[]", "float8[]")
-
 // LandsAt reads the Land each point lies in (features.Parking), "" where
 // the rule names none.
 func (s *Store) LandsAt(ctx context.Context, at []geo.Point) ([]string, error) {

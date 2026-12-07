@@ -256,9 +256,9 @@ func alone(name string) bool {
 
 // plants reports whether the cases of the statement name plant rows of
 // their own, which their test removes when it ends (kreisCases,
-// placeCases, plantNeedPlaces, shareAlikeParkingCases, shareAlikeNextCases): those run one after the other, before the rest.
+// placeCases, plantNeedPlaces, shareAlikeParkingCases, shareAlikeNextCases, parkingLandsCases): those run one after the other, before the rest.
 func plants(name string) bool {
-	return name == "api_kreis_names" || name == "api_parking_near_share_alike" || name == "api_parking_next_near_share_alike" || name == "api_place_by_id" || strings.HasPrefix(name, "api_nearby_need_")
+	return name == "api_kreis_names" || name == "api_parking_near_share_alike" || name == "api_parking_next_near_share_alike" || name == "api_place_by_id" || strings.HasPrefix(name, "api_nearby_need_") || strings.HasPrefix(name, "api_parking_lands_")
 }
 
 // settlingRuns are the runs after which the plan cache, left to choose,

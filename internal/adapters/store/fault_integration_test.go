@@ -376,6 +376,10 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 			_, err := s.Timeline(ctx, "A1", now.Add(-24*time.Hour), now)
 			return err
 		},
+		"LandsAt": func(ctx context.Context, s *store.Store) error {
+			_, err := s.LandsAt(ctx, []geo.Point{berlin})
+			return err
+		},
 		"PlaceLorry": func(ctx context.Context, s *store.Store) error {
 			_, err := s.PlaceLorry(ctx, berlin, every)
 			return err

@@ -120,9 +120,10 @@ func TestFoldTwinsYields(t *testing.T) {
 		{Family: "vrr_park_ride", StoredKind: "park_and_ride", At: east(6000)},
 	}
 	got := FoldTwins(rows, twinNow)
-	// 2 yields to 3 (a shown reading); 5 to 4 (neither, 4 first); 6's
-	// reading is past ParkAPI's maximum age, so 7 (first? no: 6 is first)
-	// hides 7; the two ulm rows are one family; the lone VRR row stays.
+	// 2 yields to 3 (3 shows a reading); 5 to 4 (neither shows one, so the
+	// first stays); 6's reading is past ParkAPI's maximum age, so neither 6
+	// nor 7 shows one and 7 yields to the first, 6; the two ulm rows are one
+	// family; the lone VRR row stays.
 	want := map[int]int{0: 1, 2: 3, 5: 4, 7: 6}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("stand-ins %v, want %v", got, want)
@@ -166,8 +167,8 @@ func TestChooseReadingFailsOver(t *testing.T) {
 	}
 }
 
-// The site's lines: a hidden twin leaves its place, the site standing for
-// it keeps its own and credits it, and its reading fails over; a
+// The site's lines: each lot at the place of its first row, the site
+// standing for a hidden twin credits it and its reading fails over; a
 // share-alike site is never compared and stays where it is.
 func TestFoldSitesAsTheSiteLinesThem(t *testing.T) {
 	sites := []Site{
@@ -183,20 +184,19 @@ func TestFoldSitesAsTheSiteLinesThem(t *testing.T) {
 	for _, s := range got {
 		ids = append(ids, s.ID)
 	}
-	if !slices.Equal(ids, []string{"bysa:1", "p:2", "p:3", "p:5"}) {
+	if !slices.Equal(ids, []string{"p:2", "bysa:1", "p:3", "p:5"}) {
 		t.Fatalf("lines %v", ids)
 	}
-	if !slices.Equal(got[1].Also, []string{"park_nrw_parken"}) || got[1].Occupancy.Family != "park_nrw_dyn" {
-		t.Errorf("the kept Köln line: %+v", got[1])
+	if !slices.Equal(got[0].Also, []string{"park_nrw_parken"}) || got[0].Occupancy.Family != "park_nrw_dyn" {
+		t.Errorf("the kept Köln line: %+v", got[0])
 	}
-	if got[0].Also != nil || got[2].Also != nil || got[2].Occupancy != nil {
-		t.Errorf("untouched lines: %+v %+v", got[0], got[2])
+	if got[1].Also != nil || got[2].Also != nil || got[2].Occupancy != nil {
+		t.Errorf("untouched lines: %+v %+v", got[1], got[2])
 	}
 	// Wuppertal's copy hidden behind NRW's bundle row; both stale: no count.
 	if !slices.Equal(got[3].Also, []string{"park_wuppertal_static"}) || got[3].Occupancy != nil {
 		t.Errorf("the withheld line: %+v", got[3])
 	}
-	// A loop of stand-ins keeps both rows, each crediting the other.
 	if got := FoldSites(nil, twinNow); len(got) != 0 {
 		t.Errorf("none: %v", got)
 	}
@@ -225,5 +225,22 @@ func TestShareAlikeDatabasesAndTheirOffer(t *testing.T) {
 	}
 	if ShareAlikeOffer(DatabaseNRWPR, "de") != "" || ShareAlikeOffer("", "en") != "" {
 		t.Error("a database that owes no offer states one")
+	}
+}
+
+// A twin inside the limit and the site standing for it beyond it: the lot
+// takes the twin's place, so cutting the folded list to the limit keeps it.
+func TestFoldSitesPlacesALotAtItsFirstRow(t *testing.T) {
+	sites := []Site{
+		{ID: "p:1", Family: "park_nrw_parken", StoredKind: "car_park", ExternalID: sp("K1"), Location: east(0)},
+		{ID: "p:2", Family: "park_other", StoredKind: "car_park", Location: east(500)},
+		{ID: "p:3", Family: "park_koeln_static", StoredKind: "car_park", ExternalID: sp("K1"), Location: east(0)},
+	}
+	got := FoldSites(sites, twinNow)
+	if len(got) != 2 || got[0].ID != "p:3" || !slices.Equal(got[0].Also, []string{"park_nrw_parken"}) || got[1].ID != "p:2" {
+		t.Fatalf("lines %+v", got)
+	}
+	if cut := got[:1]; cut[0].ID != "p:3" {
+		t.Errorf("cut to one: %+v", cut)
 	}
 }

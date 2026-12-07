@@ -171,6 +171,11 @@ func (s *server) stopBoardsIncluded(ctx context.Context, include []string, at ge
 	key := principalFrom(ctx).Key
 	if slices.Contains(include, "facilities") {
 		for i := range data.Stops {
+			// A stop of a timetable no facility read knows is not read:
+			// its read would answer no facility.
+			if !transit.FacilitiesKnowable(data.Stops[i].ID) {
+				continue
+			}
 			f, err := s.features.Facilities(ctx, key, transit.FacilityQuery{StationID: data.Stops[i].ID, Limit: facilitiesDefaultLimit})
 			if errors.Is(err, access.ErrNonePermitted) || errors.Is(err, transit.ErrNotFound) {
 				continue

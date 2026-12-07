@@ -1,7 +1,7 @@
 package store
 
-// Code generated from the platform's lorry place statements (their every
-// column projection written out, as the store reads no row whole); DO NOT EDIT.
+// Code generated from the platform's lorry place statements (scratch generator); the texts are the platform's,
+// each column projection written out, as the store reads no row whole.
 
 // lorryPlaceSQL is each lorry network's place statement, by network.
 //

@@ -72,3 +72,25 @@ func TestStatedOfReadsAsThePlatform(t *testing.T) {
 		t.Errorf("none %+v", n)
 	}
 }
+
+// A regional register speaks for its own Land: P+R NRW's row in
+// Baden-Württemberg is outside it, one in NRW or of no known Land is not,
+// and a national register is never outside.
+func TestOutsideRegisterLand(t *testing.T) {
+	for _, c := range []struct {
+		family, land string
+		want         bool
+	}{
+		{"park_nrw_pr", "08", true},
+		{"park_nrw_pr", "05", false},
+		{"park_nrw_pr", "", false},
+		{"park_trucklounge_static", "08", false},
+	} {
+		if got := parking.OutsideRegisterLand(c.family, c.land); got != c.want {
+			t.Errorf("%s in %q: %v", c.family, c.land, got)
+		}
+	}
+	if land, ok := parking.RegisterLandOf("park_nrw_pr"); !ok || land != "05" {
+		t.Errorf("P+R NRW's Land %q %v", land, ok)
+	}
+}

@@ -13,6 +13,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
@@ -577,7 +578,15 @@ func registerRoadConditions(api huma.API, s *server, op huma.Operation) {
 				return nil, s.featureProblem(ctx, err)
 			}
 			lorry = roadLorry(l, answerLanguage(ctx))
-			fams, partial = append(slices.Clone(fams), l.Meta.Families...), partial || l.Meta.Partial
+			// A family both reads credit is credited once, as
+			// stopBoardsIncluded credits it.
+			fams = slices.Clone(fams)
+			for _, f := range l.Meta.Families {
+				if !slices.ContainsFunc(fams, func(g provenance.Family) bool { return g.Source.Family == f.Source.Family }) {
+					fams = append(fams, f)
+				}
+			}
+			partial = partial || l.Meta.Partial
 		}
 		var permits []string
 		if slices.Contains(in.Include, "permits") {

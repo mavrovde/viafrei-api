@@ -404,10 +404,11 @@ func open(t *testing.T) *rig {
 	list("facilities", "select distinct stop_place_id from contract.station_facility order by 1 limit 40", "/v1/stations/", "/facilities")
 	list("stop-boards", fmt.Sprintf(at, "stop_place"), "/v1/stop-boards?at=", "&radius_m=1000&limit=5")
 	// Every third asks for the stops' facilities and the sharing beside the
-	// boards, the place page's station card in one answer.
+	// boards, the place page's station card in one answer, at the most
+	// boards a page asks (each stop's facilities a read of its own).
 	for i := range r.targets["stop-boards"] {
 		if i%3 == 2 {
-			r.targets["stop-boards"][i] += "&include=facilities,sharing"
+			r.targets["stop-boards"][i] = strings.Replace(r.targets["stop-boards"][i], "&limit=5", "&limit=20", 1) + "&include=facilities,sharing"
 		}
 	}
 	list("disruptions", "select region_code from contract.admin_region order by 1 limit 40", "/v1/transit-disruptions?area=", "")

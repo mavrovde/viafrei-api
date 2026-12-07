@@ -85,6 +85,9 @@ type fake struct {
 	parks                                []parking.Site
 	shared                               []parking.Site
 	sharedErr                            error
+	lands                                map[geo.Point]string
+	landsErr                             error
+	gotLandsAt                           [][]geo.Point
 	gotTables                            []parking.Tables
 	place                                places.Place
 	gotFamilies, gotListed, gotOccupancy []string
@@ -201,6 +204,15 @@ func (f *fake) ParkingNear(_ context.Context, q parking.Query, listed, occ []str
 	}
 	f.gotListed, f.gotOccupancy, f.gotNow = listed, occ, at
 	return slices.Clone(f.parks), false, f.next, f.pkErr
+}
+
+func (f *fake) LandsAt(_ context.Context, at []geo.Point) ([]string, error) {
+	f.gotLandsAt = append(f.gotLandsAt, at)
+	out := make([]string, len(at))
+	for i, p := range at {
+		out[i] = f.lands[p]
+	}
+	return out, f.landsErr
 }
 
 func (f *fake) ParkingRoadScope(_ context.Context, q parking.Query, listed, occ, gated []string, at time.Time) (parking.Scope, error) {

@@ -183,3 +183,58 @@ func TestParkingShareAlikeApart(t *testing.T) {
 		t.Errorf("a road search read %v (%v)", f.gotTables, err)
 	}
 }
+
+// A regional register speaks for its own Land: a P+R NRW site whose point
+// lies in Baden-Württemberg is dropped from the share-alike block and from
+// the list, the one in NRW and a national register's stay; only the
+// regional register's sites are placed, in one read per list; a failed
+// placement fails the answer.
+func TestParkingKeepsARegionalRegisterInItsLand(t *testing.T) {
+	inNRW, inBW := geo.Point{Lat: 51.2, Lon: 6.8}, geo.Point{Lat: 51.2001, Lon: 6.8001}
+	f := &fake{
+		shared: []parking.Site{
+			{ID: "bysa:1", Family: "park_nrw_pr", Location: inBW, ShareAlike: true},
+			{ID: "bysa:2", Family: "park_nrw_pr", Location: inNRW, ShareAlike: true},
+			{ID: "odbl:1", Family: "park_trucklounge_static", Location: inBW, ShareAlike: true},
+		},
+		lands: map[geo.Point]string{inNRW: "05", inBW: "08"},
+	}
+	f.reg = append(slices.Clone(aroundRegister),
+		access.Terms{Family: "park_nrw_pr", Domain: "parking", UseClasses: all, Version: "v1"},
+		access.Terms{Family: "park_trucklounge_static", Domain: "parking", UseClasses: all, Version: "v1"},
+	)
+	k := key("commercial", allScopes, "p1", "park_nrw_pr", "park_trucklounge_static")
+	q := parking.Query{At: inNRW, RadiusM: 1000, Limit: 5, ShareAlikeApart: true}
+	a, err := service(f, nil).Parking(context.Background(), k, q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, b := range a.Around.ShareAlike {
+		for _, s := range b.Sites {
+			ids = append(ids, s.ID)
+		}
+	}
+	slices.Sort(ids)
+	if !slices.Equal(ids, []string{"bysa:2", "odbl:1"}) {
+		t.Errorf("share-alike sites %v", ids)
+	}
+	if len(f.gotLandsAt) != 1 || !slices.Equal(f.gotLandsAt[0], []geo.Point{inBW, inNRW}) {
+		t.Errorf("placed %v", f.gotLandsAt)
+	}
+	// Read with the list, the same rule.
+	f.parks, f.shared, f.gotLandsAt = f.shared, nil, nil
+	q.ShareAlikeApart = false
+	if a, err = service(f, nil).Parking(context.Background(), k, q); err != nil || len(a.Items) != 2 || a.Items[0].ID != "bysa:2" {
+		t.Errorf("the list %+v (%v)", a.Items, err)
+	}
+	f.landsErr = errStore
+	if _, err = service(f, nil).Parking(context.Background(), k, q); !errors.Is(err, errStore) {
+		t.Errorf("a failed placement: %v", err)
+	}
+	f.parks, f.shared = nil, []parking.Site{{ID: "bysa:1", Family: "park_nrw_pr", Location: inBW, ShareAlike: true}}
+	q.ShareAlikeApart = true
+	if _, err = service(f, nil).Parking(context.Background(), k, q); !errors.Is(err, errStore) {
+		t.Errorf("a failed placement apart: %v", err)
+	}
+}

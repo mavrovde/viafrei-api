@@ -41,13 +41,14 @@ func placeLorryAnswer() features.PlaceLorryAnswer {
 // With include=lorry the area's answer carries each lorry network as its
 // own block, with its own credit and ODbL databases, one ODbL offer for
 // them all, the long-lorry roads, and the lorry families in meta; with
-// include=permits the permit families among the credited; without either,
+// include=permits the permit families among the credited; a family both
+// reads credit, once; without either,
 // neither field; a lorry read fault is the answer's problem.
 func TestRoadConditionsIncludeLorryAndPermits(t *testing.T) {
 	f := everyAnswer()
 	f.placeLorry = placeLorryAnswer()
 	koeln := provenance.Family{Source: access.Source{Family: "koeln_baustellen", Domain: "roads", Publisher: "P", AttributionText: "T", Licence: "L", LicenceURL: "https://licences.example/k"}, StaleAfter: time.Hour}
-	f.conditions.Families = append(slices.Clone(f.conditions.Families), koeln)
+	f.conditions.Families = append(slices.Clone(f.conditions.Families), koeln, f.placeLorry.Meta.Families[0])
 	h := featureHandler(t, config.Defaults(), f, nil)
 	w := do(t, h, http.MethodGet, "/v1/road-conditions?at=50.8,12.2&include=lorry,permits", bearer)
 	if w.Code != http.StatusOK {
@@ -84,7 +85,7 @@ func TestRoadConditionsIncludeLorryAndPermits(t *testing.T) {
 		f, _ := x["family"].(string)
 		credited = append(credited, f)
 	}
-	if !slices.Contains(credited, "lorry_sevas_nrw") || !strings.Contains(fmt.Sprint(m["warnings"]), "partial") {
+	if n := len(slices.DeleteFunc(slices.Clone(credited), func(f string) bool { return f != "lorry_sevas_nrw" })); n != 1 || !strings.Contains(fmt.Sprint(m["warnings"]), "partial") {
 		t.Errorf("meta %v", m)
 	}
 	plain := decode(t, do(t, h, http.MethodGet, "/v1/road-conditions?at=50.8,12.2", bearer))

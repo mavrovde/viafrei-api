@@ -3,6 +3,7 @@ package transit
 import (
 	"cmp"
 	"slices"
+	"strings"
 	"time"
 
 	"golang.org/x/text/collate"
@@ -119,4 +120,17 @@ func ListFacilities(all []Facility, q FacilityQuery) Facilities {
 		out.Rows = out.Rows[:q.Limit]
 	}
 	return out
+}
+
+// facilityStopPrefix is the prefix of the stop ids whose station a facility
+// read can know: the national timetable's (its timetable key 1), the one
+// timetable whose stops DB files its lifts and escalators under (the
+// store's station facility relation reads no other).
+const facilityStopPrefix = "1:"
+
+// FacilitiesKnowable reports whether a facility read can know the station
+// of the stop id: false for a stop of any other timetable, whose read
+// answers no facility.
+func FacilitiesKnowable(stopID string) bool {
+	return strings.HasPrefix(stopID, facilityStopPrefix)
 }

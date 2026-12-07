@@ -56,6 +56,7 @@ type fakeFeatures struct {
 	lorry         features.LorryAnswer
 	placeLorry    features.PlaceLorryAnswer
 	facilErr      map[string]error
+	facilCalls    int
 	sharingErr    error
 	placeLorryErr error
 	zonesErr      error

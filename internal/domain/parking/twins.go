@@ -294,11 +294,13 @@ func ChooseReading(rows []TwinRow, kept int, standIn map[int]int, now time.Time)
 	return ReadingOwn, kept
 }
 
-// FoldSites answers each lot once, as the platform's parking lines do: the
-// sites of no share-alike database folded by FoldTwins in the list's order
-// (a hidden twin leaves its place; the site standing for it keeps its own),
-// each with the families of the twins it stands for (Also, credited beside
-// it) and the twins' failover of the reading (ChooseReading). A
+// FoldSites answers each lot once, as the platform's parking search does:
+// the sites of no share-alike database folded by FoldTwins, each lot at the
+// place of its first row in the list's order (the site standing for a
+// hidden twin takes that twin's place when the twin comes first, so a lot
+// read near the head of the list is never cut with its stand-in beyond the
+// limit), each with the families of the twins it stands for (Also, credited
+// beside it) and the twins' failover of the reading (ChooseReading). A
 // share-alike site is never compared and stays where it is.
 func FoldSites(sites []Site, now time.Time) []Site {
 	row := make([]int, len(sites)) // the twin row of each site; -1 for a share-alike one
@@ -319,6 +321,13 @@ func FoldSites(sites []Site, now time.Time) []Site {
 			shown[k] = true
 		}
 	}
+	siteOf := make([]int, len(rows)) // the site of each twin row
+	for i, k := range row {
+		if k >= 0 {
+			siteOf[k] = i
+		}
+	}
+	placed := map[int]bool{}
 	out := make([]Site, 0, len(sites))
 	for i, s := range sites {
 		k := row[i]
@@ -326,9 +335,16 @@ func FoldSites(sites []Site, now time.Time) []Site {
 			out = append(out, s)
 			continue
 		}
-		if _, hidden := standIn[k]; hidden && !shown[k] {
+		// A row hidden behind a twin that is not itself shown in place
+		// (a loop keeps both) gives its place to the row that stays.
+		if to, hidden := standIn[k]; hidden && !shown[k] {
+			k = to
+		}
+		if placed[k] {
 			continue
 		}
+		placed[k] = true
+		s = sites[siteOf[k]]
 		s.Also = also[k]
 		switch c, from := ChooseReading(rows, k, standIn, now); c {
 		case ReadingLend:

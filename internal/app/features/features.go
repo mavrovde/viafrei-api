@@ -62,6 +62,9 @@ type Parking interface {
 	// the free-space filter, if any. Occupancy is read from the occupancy
 	// families only and never after now.
 	ParkingNear(ctx context.Context, q parking.Query, listed, occupancy []string, now time.Time) ([]parking.Site, bool, *time.Time, error)
+	// LandsAt reads the Land each point lies in by the platform's one
+	// point-to-Land rule, "" where it names none.
+	LandsAt(ctx context.Context, at []geo.Point) ([]string, error)
 	// ParkingAround reads what q asks beside a parking list: the amenities
 	// near each site, OpenStreetMap's car parks and the road context.
 	ParkingAround(ctx context.Context, q parking.AroundQuery) (parking.AroundRead, error)
@@ -609,6 +612,38 @@ func (s *Service) coverageOfKind(ctx context.Context, q parking.Query, listed, p
 	return out, nil
 }
 
+// insideRegisterLand keeps a regional register's sites where they belong,
+// inside its own Land, as the platform's parking search does
+// (parking.OutsideRegisterLand): only the sites of a register that has a
+// Land are placed, in one read.
+func (s *Service) insideRegisterLand(ctx context.Context, sites []parking.Site) ([]parking.Site, error) {
+	var at []geo.Point
+	var which []int
+	for i, site := range sites {
+		if _, regional := parking.RegisterLandOf(site.Family); regional {
+			at, which = append(at, site.Location), append(which, i)
+		}
+	}
+	if len(at) == 0 {
+		return sites, nil
+	}
+	lands, err := s.repos.Parking.LandsAt(ctx, at)
+	if err != nil {
+		return nil, err
+	}
+	outside := map[int]bool{}
+	for j, i := range which {
+		outside[i] = parking.OutsideRegisterLand(sites[i].Family, lands[j])
+	}
+	kept := sites[:0:0]
+	for i, site := range sites {
+		if !outside[i] {
+			kept = append(kept, site)
+		}
+	}
+	return kept, nil
+}
+
 // coverageScan bounds the sites a coverage read takes.
 const coverageScan = 200
 
@@ -636,6 +671,9 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 		fq.Tables = parking.TablesOwn
 	}
 	sites, more, next, err := s.repos.Parking.ParkingNear(ctx, fq, listed, permitted, now)
+	if err == nil {
+		sites, err = s.insideRegisterLand(ctx, sites)
+	}
 	if err != nil {
 		return Answer[parking.Site]{}, err
 	}
@@ -674,7 +712,10 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 		// limit: never folded, compared or counted with the list.
 		sq := q
 		sq.Tables = parking.TablesShareAlike
-		if shared, _, _, err = s.repos.Parking.ParkingNear(ctx, sq, permitted, permitted, now); err != nil {
+		if shared, _, _, err = s.repos.Parking.ParkingNear(ctx, sq, permitted, permitted, now); err == nil {
+			shared, err = s.insideRegisterLand(ctx, shared)
+		}
+		if err != nil {
 			return Answer[parking.Site]{}, err
 		}
 		for _, site := range shared {

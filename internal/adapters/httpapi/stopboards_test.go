@@ -74,7 +74,8 @@ func TestStopBoardsAnswer(t *testing.T) {
 
 // With include=facilities each stop the facility read knows carries its
 // lifts and platforms (a stop it does not know, or the key may read no
-// facility family of, none); with include=sharing the answer carries the
+// facility family of, none), and a stop of a timetable no facility read
+// knows is not read at all; with include=sharing the answer carries the
 // sharing around the position at listSharingOptions' defaults; each
 // credited in meta once; without include, neither; a key that may read no
 // sharing family gets no block; a fault of either read is the answer's.
@@ -84,6 +85,7 @@ func TestStopBoardsInclude(t *testing.T) {
 		{Stop: transit.NearStop{StopNear: transit.StopNear{Root: "1:de:05315:11201", Name: "Köln Hbf", Family: "src-alpha-transit"}}},
 		{Stop: transit.NearStop{StopNear: transit.StopNear{Root: "1:de:05315:1", Name: "Dom", Family: "src-alpha-transit"}}},
 		{Stop: transit.NearStop{StopNear: transit.StopNear{Root: "1:de:05315:2", Name: "Rhein", Family: "src-alpha-transit"}}},
+		{Stop: transit.NearStop{StopNear: transit.StopNear{Root: "7:de:05315:3", Name: "Ufer", Family: "src-alpha-transit"}}},
 	}, Families: []provenance.Family{transitFamily}, At: fixedNow}}
 	f.facilities.Families = []provenance.Family{transitFamily, fresh}
 	f.facilErr = map[string]error{"1:de:05315:1": transit.ErrNotFound, "1:de:05315:2": access.ErrNonePermitted}
@@ -103,6 +105,9 @@ func TestStopBoardsInclude(t *testing.T) {
 	}
 	if _, ok := s1["facilities"]; ok {
 		t.Errorf("facilities of an unknown stop: %v", s1["facilities"])
+	}
+	if s3, _ := stops[3].(map[string]any); f.facilCalls != 3 || s3["facilities"] != nil {
+		t.Errorf("%d facility reads; the other timetable's stop %v", f.facilCalls, s3["facilities"])
 	}
 	if _, ok := data["sharing"].(map[string]any); !ok || f.gotSharing.RadiusM != 1000 || !f.gotSharing.OnlyAvailable {
 		t.Errorf("sharing %v, asked %+v", data["sharing"], f.gotSharing)

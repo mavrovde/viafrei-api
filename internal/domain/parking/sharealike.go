@@ -43,3 +43,26 @@ func ShareAlikeOffer(key, language string) string {
 	}
 	return "Diese Einträge stammen aus unserer aus „Trucklounge Ecopark“ abgeleiteten Datenbank. Die Datenbank, die wir öffentlich nutzen – ohne die Einträge, die der Herausgeber als vertraulich kennzeichnet –, senden wir als maschinenlesbare Kopie (CSV) unter der ODbL 1.0 auf Anfrage kostenlos – Kontakt im Impressum."
 }
+
+// registerLands are the Länder the regional registers speak for, by
+// family: P+R NRW lists the car parks of North Rhine-Westphalia. A
+// national register has none. Kept from the platform's source registry (each
+// regional register's Land), where the rule is that a regional register
+// speaks for its own Land only.
+var registerLands = map[string]string{"park_nrw_pr": "05"}
+
+// RegisterLandOf is the Land the register of family speaks for; false for
+// a national register.
+func RegisterLandOf(family string) (string, bool) {
+	land, ok := registerLands[family]
+	return land, ok
+}
+
+// OutsideRegisterLand reports a site of a regional register whose own point
+// lies in another Land (land, "" when unknown): the publisher's coordinate
+// error, which the platform's parking search does not list. A site of a
+// national register, or one whose Land is unknown, is never outside.
+func OutsideRegisterLand(family, land string) bool {
+	own, ok := registerLands[family]
+	return ok && land != "" && land != own
+}

@@ -9,6 +9,14 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.8.0](https://github.com/mavrovde/viafrei-api/compare/v2.7.1...v2.8.0) (2026-12-07)
+
+
+### Added
+
+* **fuel:** the site's national fuel board, GET /v1/fuel/board ([#414](https://github.com/mavrovde/viafrei-api/issues/414)) ([5004b06](https://github.com/mavrovde/viafrei-api/commit/5004b060d22c0c03b528c6a12879426e7df3f84b))
+* site reads, release 2 (parking twins and bays, road lorry block, stop-board facilities, nearby motorways) ([#413](https://github.com/mavrovde/viafrei-api/issues/413)) ([d25536f](https://github.com/mavrovde/viafrei-api/commit/d25536f977c14796820217f19b09e63c38673326))
+
 ## [2.7.1](https://github.com/mavrovde/viafrei-api/compare/v2.7.0...v2.7.1) (2026-12-07)
 
 

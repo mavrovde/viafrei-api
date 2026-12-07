@@ -159,7 +159,7 @@ func (w *cardWriter) Write(b []byte) (int, error) {
 
 func registerPlaceCards(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "The cards of a place page, in one read"
-	op.Description = "Every card of the site's place page in one request: each card is the answer its own operation gives the query the page asks it with (named on each card), status and body the same JSON, compacted, with its own attribution and freshness. A card that fails carries its problem and the others are answered: the request answers 200 whenever its input is valid. With place, the neighbouring towns card too. The cards' storage reads take their admission permits one by one, at most admission.cards_inflight at once, and read the sources' attribution once for all of them. Cache-Control max-age is the shortest of the cards' remaining ones and the ETag stands for all the cards' own: a card with none (a problem, or an answer never stored) makes the answer no-store. Needs the scope site."
+	op.Description = "Every card of the site's place page in one request: each card is the answer its own operation gives the query the page asks it with (named on each card), status and body the same JSON, compacted, with its own attribution and freshness. A card that fails carries its problem and the others are answered: the request answers 200 whenever its input is valid. With place, the neighbouring towns card too. The cards' storage reads take their admission permits one by one, at most admission.cards_inflight at once, and read the sources' attribution once for all of them. Cache-Control max-age is the shortest of the answered cards' remaining ones, and at most cache.cards_failed_max_age while a card failed for a passing cause (5xx, 429, 408); a card refused for good (another 4xx) does not shorten it. The ETag stands for every card's own and each failed card's status. An answered card with no validator (an unversioned answer), or every card failing, makes the answer no-store. Needs the scope site."
 	featureResponses(api, &op, featureOffDoc)
 	op.Middlewares = append(op.Middlewares, cardsHeaders)
 	huma.Register(api, op, func(ctx context.Context, in *PlaceCardsInput) (*PlaceCardsOutput, error) {
@@ -201,7 +201,7 @@ func registerPlaceCards(api huma.API, s *server, op huma.Operation) {
 				data.Neighbours = &pc
 			}
 		}
-		etag, cc := cardsValidator(answers)
+		etag, cc := cardsValidator(answers, int(s.cfg.Cache.CardsFailedMaxAge.Seconds()))
 		out := &PlaceCardsOutput{Status: http.StatusOK, ETag: etag, CacheControl: cc, Vary: varyOn}
 		if etag != "" && etagMatch(ifNoneMatch(ctx), etag) {
 			out.Status = http.StatusNotModified
@@ -287,31 +287,58 @@ func (s *server) readCards(ctx context.Context, in *PlaceCardsInput) []*cardAnsw
 	return answers
 }
 
-// cardsValidator is the ETag and Cache-Control of the cards' answers: the
-// ETag stands for every card's own and max-age is the shortest of their
-// remaining ones (max-age less Age); a card with no ETag makes the answer
-// no-store, with none.
-func cardsValidator(answers []*cardAnswer) (etag, cacheControl string) {
+// cardsValidator is the ETag and Cache-Control of the cards' answers. The
+// ETag stands for every card's own and, for a card that failed, its
+// status. Max-age is the shortest remaining one (max-age less Age) of the
+// answered cards, and at most failedMaxAge while a card failed for a
+// passing cause (transientCard), so it is asked again soon; a card refused
+// for good (another 4xx: not found, switched off, not in the key's scope)
+// stays refused until its input or the instance changes, and does not
+// shorten it. An answered card with no validator (an unversioned answer)
+// makes the answer no-store, as that card is on its own; so does a bundle
+// whose every card failed, which has no answer to keep.
+func cardsValidator(answers []*cardAnswer, failedMaxAge int) (etag, cacheControl string) {
 	h := sha256.New()
-	maxAge := -1
+	maxAge, answered := -1, false
+	shorten := func(n int) {
+		if maxAge < 0 || n < maxAge {
+			maxAge = n
+		}
+	}
 	for i, a := range answers {
 		if a == nil {
 			continue
 		}
-		tag := a.header.Get("ETag")
-		left, ok := remainingMaxAge(a.header)
-		if a.status != http.StatusOK || tag == "" || !ok {
-			return "", "no-store"
-		}
 		h.Write([]byte(placeCards[i].name))
 		h.Write([]byte{0})
+		if a.status != http.StatusOK {
+			h.Write([]byte("status:" + strconv.Itoa(a.status)))
+			h.Write([]byte{0})
+			if transientCard(a.status) {
+				shorten(failedMaxAge)
+			}
+			continue
+		}
+		tag := a.header.Get("ETag")
+		left, ok := remainingMaxAge(a.header)
+		if tag == "" || !ok {
+			return "", "no-store"
+		}
+		answered = true
 		h.Write([]byte(tag))
 		h.Write([]byte{0})
-		if maxAge < 0 || left < maxAge {
-			maxAge = left
-		}
+		shorten(left)
+	}
+	if !answered {
+		return "", "no-store"
 	}
 	return `W/"` + base64.RawURLEncoding.EncodeToString(h.Sum(nil)[:18]) + `"`, "private, max-age=" + strconv.Itoa(maxAge)
+}
+
+// transientCard is a card status that may answer otherwise on the next
+// ask: a server error, too many requests, or a request timeout.
+func transientCard(status int) bool {
+	return status >= 500 || status == http.StatusTooManyRequests || status == http.StatusRequestTimeout
 }
 
 // remainingMaxAge is a stored answer's max-age less its Age, at least 0;

@@ -55,13 +55,16 @@ type Store struct {
 	// warm is Warm, the warm-up of a trial read (warmed); tests replace it.
 	warm    func(context.Context) (Warmth, error)
 	warming warming
-	admit   *admission.Controller
-	budget  SharedBudget
-	pace    pace
-	log     *slog.Logger
-	breaker *breaker.Breaker
-	reg     registerSnapshot
-	roads   roadSnapshot
+	// warmConns and warmStmts are db.warm_connections and how many
+	// statements each new connection prepares (WarmPool).
+	warmConns, warmStmts int
+	admit                *admission.Controller
+	budget               SharedBudget
+	pace                 pace
+	log                  *slog.Logger
+	breaker              *breaker.Breaker
+	reg                  registerSnapshot
+	roads                roadSnapshot
 	// mapLines is the last read of the live map's motorway lines, renewed
 	// with the road shapes (KeepRoads).
 	mapLines snapshot[roads.MapLine]
@@ -158,6 +161,13 @@ func PoolConfig(cfg *config.Config) (*pgxpool.Config, error) {
 	// A connection that comes back in any state other than idle is destroyed
 	// instead of being returned to the pool.
 	pc.AfterRelease = func(c *pgx.Conn) bool { return c.PgConn().TxStatus() == 'I' }
+	// Every new connection prepares the hot statements as it opens
+	// (db.warm_statements), so no request pays their parse and analysis.
+	hot, err := warmStatements(cfg.DB.WarmStatements)
+	if err != nil {
+		return nil, err
+	}
+	pc.AfterConnect = func(ctx context.Context, c *pgx.Conn) error { return prepareAll(ctx, c, hot) }
 	return pc, nil
 }
 
@@ -186,9 +196,13 @@ func New(pool *pgxpool.Pool, cfg *config.Config) *Store {
 		roads:   roadSnapshot{ttl: cfg.DB.RoadSnapshotTTL, staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
 		// The live map's lines are read and kept with the road shapes
 		// (readRoadsAndLands); only how long they answer is their own.
-		mapLines: snapshot[roads.MapLine]{staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
-		holders:  feedingSnapshot{ttl: cfg.DB.FeedingSnapshotTTL, staleFor: max(cfg.DB.FeedingSnapshotTTL, cfg.DB.FeedingStaleFor)},
-		refs:     references{ttl: cfg.DB.ReferenceVersionsTTL},
+		mapLines:  snapshot[roads.MapLine]{staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
+		holders:   feedingSnapshot{ttl: cfg.DB.FeedingSnapshotTTL, staleFor: max(cfg.DB.FeedingSnapshotTTL, cfg.DB.FeedingStaleFor)},
+		refs:      references{ttl: cfg.DB.ReferenceVersionsTTL},
+		warmConns: cfg.DB.WarmConnections,
+	}
+	if hot, err := warmStatements(cfg.DB.WarmStatements); err == nil {
+		s.warmStmts = len(hot)
 	}
 	s.warm = s.Warm
 	return s
@@ -491,8 +505,13 @@ type Warmth struct {
 // that error; a connection that cannot be opened or is lost is Warm's
 // error, the connections already warmed counted all the same.
 func (s *Store) Warm(ctx context.Context) (Warmth, error) {
-	n := int(s.pool.Config().MaxConns)
-	stmts := ranList()
+	return s.open(ctx, int(s.pool.Config().MaxConns), ranList())
+}
+
+// open opens n connections, each held until all are, so each acquire opens
+// another one, and prepares stmts on each as soon as it is open, side by
+// side (Warm, WarmPool).
+func (s *Store) open(ctx context.Context, n int, stmts []stmt) (Warmth, error) {
 	var (
 		wg sync.WaitGroup
 		t  tally

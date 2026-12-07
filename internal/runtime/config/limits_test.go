@@ -114,3 +114,12 @@ func TestTheCardsBoundIsHalfTheKeysShareOrItsOwn(t *testing.T) {
 	_, err := config.Load(config.Options{Environ: []string{"VFAPI_ADMISSION_CARDS_INFLIGHT=5"}})
 	assertRefused(t, err, "admission.cards_inflight: 5 is more than tiers.per_key_inflight 4")
 }
+
+func TestTheWarmConnectionsFitThePool(t *testing.T) {
+	req.Covers(t, "CFG-004")
+	if _, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_WARM_CONNECTIONS=4"}}); err != nil {
+		t.Fatal(err)
+	}
+	_, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_WARM_CONNECTIONS=5"}})
+	assertRefused(t, err, "db.warm_connections: 5 is more than db.pool_max 4")
+}

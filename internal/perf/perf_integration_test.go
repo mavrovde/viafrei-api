@@ -259,6 +259,11 @@ func open(t *testing.T) *rig {
 	}
 	t.Cleanup(pool.Close)
 	r := &rig{cfg: cfg, st: store.New(pool, cfg), sql: c, now: fixtures.ReferenceInstant.AddDate(0, 0, 2), targets: map[string][]string{}}
+	// The service opens its pool's connections before it is ready, each
+	// with the hot statements prepared (store.WarmPool); so does the rig.
+	if _, err := r.st.WarmPool(ctx); err != nil {
+		t.Fatal(err)
+	}
 	// The service reads the road shapes and junction Länder in the
 	// background from its start (KeepRoads); the rig reads them once.
 	if err := r.st.WarmRoads(ctx); err != nil {
@@ -1180,4 +1185,36 @@ func relations(plan any, parts map[string]bool) (scanned, seq []string) {
 	}
 	walk(plan)
 	return scanned, seq
+}
+
+// The statements a place page's cards run are the ones every connection
+// prepares as it opens (db.warm_statements' default): a card whose read
+// changes without the list leaves its statement cold on a new connection.
+func TestThePlacePagesStatementsArePreparedAsAConnectionOpens(t *testing.T) {
+	req.Covers(t, "FR-PLACE-009")
+	r := open(t)
+	h := r.handler(t, false)
+	ran := func() map[string]int64 {
+		r.sql.mu.Lock()
+		defer r.sql.mu.Unlock()
+		m := map[string]int64{}
+		for k, v := range r.sql.count {
+			if strings.HasPrefix(k, "api_") {
+				m[k] = v.Load()
+			}
+		}
+		return m
+	}
+	before := ran()
+	for _, target := range r.targetsOf("listPlaceCards")[:12] {
+		if code, _, _ := call(h, target, ""); code != http.StatusOK {
+			t.Fatalf("%s answered %d", target, code)
+		}
+	}
+	hot := store.PlacePageStatements()
+	for name, n := range ran() {
+		if n > before[name] && !slices.Contains(hot, name) {
+			t.Errorf("a place page runs %s, which a new connection does not prepare", name)
+		}
+	}
 }

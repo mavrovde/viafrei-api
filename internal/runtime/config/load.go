@@ -414,6 +414,9 @@ func crossFieldTiers(c *Config) Errors {
 	if c.Admission.CardsInflight > t.PerKeyInflight {
 		out = append(out, fmt.Sprintf("admission.cards_inflight: %d is more than tiers.per_key_inflight %d", c.Admission.CardsInflight, t.PerKeyInflight))
 	}
+	if c.DB.WarmConnections > c.DB.PoolMax {
+		out = append(out, fmt.Sprintf("db.warm_connections: %d is more than db.pool_max %d", c.DB.WarmConnections, c.DB.PoolMax))
+	}
 	// A rollout runs the new pod beside the old one: both pools fit in the
 	// role's limit.
 	if 2*c.DB.PoolMax > c.DB.ReaderConnectionLimit {

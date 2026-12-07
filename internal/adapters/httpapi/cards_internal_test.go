@@ -26,31 +26,59 @@ func TestTheCardsValidatorIsTheirsTogether(t *testing.T) {
 		}
 		return &cardAnswer{status: http.StatusOK, header: h}
 	}
+	failed := func(status int) *cardAnswer { return &cardAnswer{status: status, header: http.Header{}} }
 	answers := make([]*cardAnswer, len(placeCards))
 	answers[0] = ok(`W/"a"`, "private, max-age=60", "10")
 	answers[1] = ok(`W/"b"`, "private, max-age=30", "")
-	etag, cc := cardsValidator(answers)
+	etag, cc := cardsValidator(answers, 15)
 	if !strings.HasPrefix(etag, `W/"`) || cc != "private, max-age=30" {
 		t.Fatalf("%q %q", etag, cc)
 	}
 	answers[1] = ok(`W/"c"`, "private, max-age=30", "")
-	if other, _ := cardsValidator(answers); other == etag {
+	if other, _ := cardsValidator(answers, 15); other == etag {
 		t.Fatal("a card's new ETag kept the answer's")
 	}
 	answers[1] = ok(`W/"b"`, "private, max-age=30", "45")
-	if _, cc := cardsValidator(answers); cc != "private, max-age=0" {
+	if _, cc := cardsValidator(answers, 15); cc != "private, max-age=0" {
 		t.Fatalf("an aged card: %q", cc)
 	}
-	for _, bad := range []*cardAnswer{
-		ok("", "private, max-age=30", ""),
-		ok(`W/"b"`, "no-store", ""),
-		ok(`W/"b"`, "private, max-age=x", ""),
-		{status: http.StatusServiceUnavailable, header: http.Header{"Etag": {`W/"b"`}, "Cache-Control": {"max-age=1"}}},
-	} {
+	// An answered card without a validator is on its own: no-store.
+	for _, bad := range []*cardAnswer{ok("", "private, max-age=30", ""), ok(`W/"b"`, "no-store", ""), ok(`W/"b"`, "private, max-age=x", "")} {
 		answers[1] = bad
-		if etag, cc := cardsValidator(answers); etag != "" || cc != "no-store" {
+		if etag, cc := cardsValidator(answers, 15); etag != "" || cc != "no-store" {
 			t.Errorf("%v: %q %q", bad, etag, cc)
 		}
+	}
+	answers[1] = ok(`W/"b"`, "private, max-age=30", "")
+	whole, _ := cardsValidator(answers, 15)
+	// A card that failed for a passing cause is asked again soon; one
+	// refused for good keeps the others' max-age; the ETag carries each
+	// failed card's status.
+	tags := map[string]bool{whole: true}
+	for status, want := range map[int]string{
+		http.StatusServiceUnavailable: "private, max-age=15", http.StatusInternalServerError: "private, max-age=15",
+		http.StatusGatewayTimeout: "private, max-age=15", http.StatusTooManyRequests: "private, max-age=15",
+		http.StatusRequestTimeout: "private, max-age=15", http.StatusNotFound: "private, max-age=30",
+		http.StatusForbidden: "private, max-age=30",
+	} {
+		answers[2] = failed(status)
+		etag, cc := cardsValidator(answers, 15)
+		if cc != want || etag == "" || tags[etag] {
+			t.Errorf("%d: %q %q", status, etag, cc)
+		}
+		tags[etag] = true
+	}
+	answers[2] = failed(http.StatusServiceUnavailable)
+	if _, cc := cardsValidator(answers, 60); cc != "private, max-age=30" {
+		t.Errorf("a failed card's max-age above the others': %q", cc)
+	}
+	// Every card failed: nothing to keep.
+	for i := range answers {
+		answers[i] = failed(http.StatusNotFound)
+	}
+	answers[3] = nil
+	if etag, cc := cardsValidator(answers, 15); etag != "" || cc != "no-store" {
+		t.Errorf("every card failed: %q %q", etag, cc)
 	}
 	if b, _ := rawJSON(nil).MarshalJSON(); string(b) != "null" {
 		t.Fatalf("empty body: %s", b)

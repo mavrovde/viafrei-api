@@ -309,6 +309,13 @@ func open(t *testing.T) *rig {
 	near("fuel_station", "/v1/fuel-options")
 	near("hydrogen_station", "/v1/hydrogen-options")
 	near("stop_place", "/v1/nearby")
+	// Every third question around a place asks for the motorways nearest
+	// beside the defaults, the place page's motorway card in one answer.
+	for i := range r.targets["/v1/nearby"] {
+		if i%3 == 2 {
+			r.targets["/v1/nearby"][i] += "&categories=fuel,charging,parking,station,junction,motorways"
+		}
+	}
 	near("stop_place", "/v1/stations")
 	ids, err := pgx.CollectRows(must(conn.Query(ctx,
 		"select place_id from contract.place where withdrawn_at is null order by prominence desc, place_id limit 40")), pgx.RowTo[string])

@@ -3,10 +3,12 @@
 package store_test
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
 // The junctions near a position are OpenStreetMap's nodes, rest areas left
@@ -49,5 +51,34 @@ func TestJunctionsNearArePlacedOnTheirMotorway(t *testing.T) {
 	js, err = st.Junctions(bounded(t), places.NearbyQuery{At: geo.Point{Lat: 54.9, Lon: 5.0}, RadiusM: 5000, Limit: 3}, fams)
 	if err != nil || js.From != places.JunctionsFromOSM || len(js.Rows) != 0 {
 		t.Errorf("none: %+v %v", js, err)
+	}
+}
+
+// The motorways nearest a position are named by their nearest junction of
+// the location code list, one a motorway, nearest first, with no radius;
+// none without the list among the families.
+func TestNearestMotorwaysAreNamedByTheirNearestJunction(t *testing.T) {
+	st, _ := private(t,
+		`insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, name, junction_no, geom)
+		 values (58, 1, 990011, '22.0', 'P', 1, 3, 'A73', 'Nürnberg-Hafen', '58', vf_test.point(st_setsrid(st_makepoint(11.0405, 49.4002), 4326))),
+		        (58, 1, 990012, '22.0', 'P', 1, 3, 'A73', 'Nürnberg-Zollhaus', '59', vf_test.point(st_setsrid(st_makepoint(11.0605, 49.4102), 4326))),
+		        (58, 1, 990013, '22.0', 'P', 1, 1, 'A6', 'Kreuz Nürnberg-Süd', null, vf_test.point(st_setsrid(st_makepoint(11.1401, 49.4001), 4326))),
+		        (58, 1, 990014, '22.0', 'P', 3, 1, 'A9', 'Parkplatz', null, vf_test.point(st_setsrid(st_makepoint(11.0400, 49.4000), 4326)))`)
+	at := geo.Point{Lat: 49.4, Lon: 11.04}
+	ms, err := st.NearestMotorways(bounded(t), at, 6, every(t))
+	if err != nil || len(ms) < 2 || ms[0].Road != "A73" || ms[0].Code != 990011 || ms[0].Number == nil || *ms[0].Number != "58" ||
+		ms[0].Name == nil || *ms[0].Name != "Nürnberg-Hafen" || ms[0].DistanceM > 100 || ms[1].Road != "A6" || ms[1].Number != nil {
+		t.Fatalf("near: %+v %v", ms, err)
+	}
+	for i, m := range ms {
+		if m.Road == "A9" || (i > 0 && m.DistanceM < ms[i-1].DistanceM) || slices.ContainsFunc(ms[:i], func(o roads.NearestMotorway) bool { return o.Road == m.Road }) {
+			t.Errorf("row %d: %+v", i, m)
+		}
+	}
+	if ms, err = st.NearestMotorways(bounded(t), at, 1, every(t)); err != nil || len(ms) != 1 {
+		t.Errorf("one: %+v %v", ms, err)
+	}
+	if ms, err = st.NearestMotorways(bounded(t), at, 6, []string{"osm"}); err != nil || ms == nil || len(ms) != 0 {
+		t.Errorf("without the list: %+v %v", ms, err)
 	}
 }

@@ -120,6 +120,23 @@ type MotorwaysOutput struct {
 	Body         MotorwaysEnvelope
 }
 
+// motorwayRow is a motorway's row of the catalogue.
+func motorwayRow(m roads.Motorway) MotorwayRow {
+	out := MotorwayRow{Road: m.Road, Name: m.Name, LengthKm: m.LengthKm, States: append([]string{}, m.States...),
+		Junctions: m.Junctions, Situations: m.Situations, SourceFamily: m.Family, Lamp: string(m.Lamp), WorstDelayS: m.WorstDelayS,
+		Meets: append([]string{}, m.Meets...), DistanceM: m.DistanceM}
+	if c := m.Counts; c != nil {
+		out.Counts = &MotorwayCounts{Closures: c.Closures, Jams: c.Jams, Warnings: c.Warnings, Roadworks: c.Roadworks}
+	}
+	if e := m.Ends; e != nil {
+		out.Ends = &MotorwayEnds{From: e.From, To: e.To}
+	}
+	for _, j := range m.Exits {
+		out.Exits = append(out.Exits, MotorwayExit{MotorwayJunction: motorwayJunction(j), Km: j.Km, Order: j.Order})
+	}
+	return out
+}
+
 func registerMotorways(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "The motorways: length, Länder, junctions, situations now"
 	op.Description = "The motorway catalogue (the site's motorway index, list, top list and exits): each motorway with its length, the Länder it runs through, its junction count, the count of its situations in force now, its lamp and the motorways it meets; with road, its junctions in number order. By road number. MCP counterpart: motorway traffic. Needs the scope roads."
@@ -141,18 +158,7 @@ func registerMotorways(api huma.API, s *server, op huma.Operation) {
 		}
 		out := make([]MotorwayRow, len(a.Motorways))
 		for i, m := range a.Motorways {
-			out[i] = MotorwayRow{Road: m.Road, Name: m.Name, LengthKm: m.LengthKm, States: append([]string{}, m.States...),
-				Junctions: m.Junctions, Situations: m.Situations, SourceFamily: m.Family, Lamp: string(m.Lamp), WorstDelayS: m.WorstDelayS,
-				Meets: append([]string{}, m.Meets...), DistanceM: m.DistanceM}
-			if c := m.Counts; c != nil {
-				out[i].Counts = &MotorwayCounts{Closures: c.Closures, Jams: c.Jams, Warnings: c.Warnings, Roadworks: c.Roadworks}
-			}
-			if e := m.Ends; e != nil {
-				out[i].Ends = &MotorwayEnds{From: e.From, To: e.To}
-			}
-			for _, j := range m.Exits {
-				out[i].Exits = append(out[i].Exits, MotorwayExit{MotorwayJunction: motorwayJunction(j), Km: j.Km, Order: j.Order})
-			}
+			out[i] = motorwayRow(m)
 		}
 		return &MotorwaysOutput{CacheControl: noStore, Body: MotorwaysEnvelope{Data: out,
 			Meta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Links: s.selfLink(ctx)}}, nil

@@ -376,6 +376,10 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 			_, err := s.Timeline(ctx, "A1", now.Add(-24*time.Hour), now)
 			return err
 		},
+		"NearestMotorways": func(ctx context.Context, s *store.Store) error {
+			_, err := s.NearestMotorways(ctx, berlin, 3, every)
+			return err
+		},
 		"Junctions": func(ctx context.Context, s *store.Store) error {
 			_, err := s.Junctions(ctx, places.NearbyQuery{At: berlin, RadiusM: 50000, Limit: 5}, every)
 			return err

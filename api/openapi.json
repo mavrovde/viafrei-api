@@ -11482,6 +11482,13 @@
             ],
             "type": "string"
           },
+          "motorways": {
+            "description": "With motorways: the motorways nearest the position by their nearest junction of the BASt location code list (an Anschlussstelle, Kreuz or Dreieck), one item a motorway, nearest first, three at most, with no radius, so the nearest motorway is named even where none is close; each with its catalogue row and the motorway operator's plans on it, as the platform's place page shows its motorway card.",
+            "items": {
+              "$ref": "#/components/schemas/NearbyMotorway"
+            },
+            "type": "array"
+          },
           "needs": {
             "description": "The asked everyday needs, in the order asked.",
             "items": {
@@ -11711,6 +11718,76 @@
         ],
         "type": "object"
       },
+      "NearbyMotorway": {
+        "additionalProperties": false,
+        "properties": {
+          "junction": {
+            "$ref": "#/components/schemas/NearbyMotorwayJunction",
+            "description": "Its junction nearest the position."
+          },
+          "motorway": {
+            "$ref": "#/components/schemas/MotorwayRow",
+            "description": "Its row of listMotorways: its situations now by kind (counts), its lamp, its longest delay; absent when the catalogue holds no row of it."
+          },
+          "plans": {
+            "$ref": "#/components/schemas/MotorwayPlansData",
+            "description": "The motorway operator's switched strategies and plans on it, as listMotorwayPlans answers them; absent when the key may read none of their sources."
+          },
+          "road": {
+            "description": "The motorway without spaces.",
+            "type": "string"
+          },
+          "sourceFamily": {
+            "description": "The location code list's family, credited in meta.attribution.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "road",
+          "junction",
+          "sourceFamily"
+        ],
+        "type": "object"
+      },
+      "NearbyMotorwayJunction": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "description": "Its location code in the BASt location code list.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "distanceM": {
+            "description": "Its distance from the position, in metres.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Position"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "number": {
+            "description": "Its number in the list; null when it has none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "code",
+          "number",
+          "name",
+          "location",
+          "distanceM"
+        ],
+        "type": "object"
+      },
       "NearbyPartStatus": {
         "additionalProperties": false,
         "properties": {
@@ -11721,6 +11798,7 @@
               "parking",
               "station",
               "junction",
+              "motorways",
               "needs"
             ],
             "type": "string"
@@ -37252,12 +37330,12 @@
             }
           },
           {
-            "description": "The categories, comma-separated. Default: fuel, charging, parking, station and junction. An everyday need (groceries to cash_machine) only when named; pharmacy (OpenStreetMap's amenity=pharmacy and healthcare=pharmacy, a part of health) and cash_machine (amenity=atm, a part of money) are each a need of their own, each in its own radius of 1 or 2 km, widened up to 5 km where fewer than three are near. safety, the former name of police and toilets, answers as both.",
+            "description": "The categories, comma-separated. Default: fuel, charging, parking, station and junction. motorways (the motorways nearest the position, as the platform's place page lists them on its motorway card) only when named. An everyday need (groceries to cash_machine) only when named; pharmacy (OpenStreetMap's amenity=pharmacy and healthcare=pharmacy, a part of health) and cash_machine (amenity=atm, a part of money) are each a need of their own, each in its own radius of 1 or 2 km, widened up to 5 km where fewer than three are near. safety, the former name of police and toilets, answers as both.",
             "explode": false,
             "in": "query",
             "name": "categories",
             "schema": {
-              "description": "The categories, comma-separated. Default: fuel, charging, parking, station and junction. An everyday need (groceries to cash_machine) only when named; pharmacy (OpenStreetMap's amenity=pharmacy and healthcare=pharmacy, a part of health) and cash_machine (amenity=atm, a part of money) are each a need of their own, each in its own radius of 1 or 2 km, widened up to 5 km where fewer than three are near. safety, the former name of police and toilets, answers as both.",
+              "description": "The categories, comma-separated. Default: fuel, charging, parking, station and junction. motorways (the motorways nearest the position, as the platform's place page lists them on its motorway card) only when named. An everyday need (groceries to cash_machine) only when named; pharmacy (OpenStreetMap's amenity=pharmacy and healthcare=pharmacy, a part of health) and cash_machine (amenity=atm, a part of money) are each a need of their own, each in its own radius of 1 or 2 km, widened up to 5 km where fewer than three are near. safety, the former name of police and toilets, answers as both.",
               "items": {
                 "enum": [
                   "fuel",
@@ -37265,6 +37343,7 @@
                   "parking",
                   "station",
                   "junction",
+                  "motorways",
                   "groceries",
                   "health",
                   "money",

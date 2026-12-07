@@ -10,7 +10,9 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
@@ -103,6 +105,10 @@ func (f *nbFake) Facilities(context.Context, string, []string, time.Time) ([]tra
 func (f *nbFake) Junctions(_ context.Context, q places.NearbyQuery, fams []string) (places.Junctions, error) {
 	f.gotJFams = fams
 	return places.Junctions{From: places.JunctionsFromOSM, Rows: f.junctions}, f.jErr
+}
+
+func (f *nbFake) NearestMotorways(context.Context, geo.Point, int, []string) ([]roads.NearestMotorway, error) {
+	return nil, nil
 }
 
 func (f *nbFake) NeedPlaces(_ context.Context, q places.NearbyQuery, _ []string) (map[string]places.NeedFound, error) {

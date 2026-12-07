@@ -303,3 +303,4 @@ denylist	internal/perf/perf_integration_test.go	-	the motorways-around target pi
 vocabulary	api/examples/getMotorwayConditions.stretch.json	datex	a situation id exactly as the read contract gives a Land or city traffic message (the generated fixture id it was answered with); the id is the read contract's, opaque to a client; an opaque id is asked of the database lane
 denylist	internal/adapters/store/roads_stretch_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/parking_tables_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+denylist	internal/adapters/store/nearby_motorways.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them

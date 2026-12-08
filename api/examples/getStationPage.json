@@ -109,7 +109,9 @@
             }
           }
         }
-      ]
+      ],
+      "odblDatabases": [],
+      "odblOffer": null
     },
     "meta": {
       "requestId": "example-request-0001",

@@ -27,7 +27,8 @@
           "category": null,
           "land": null,
           "municipalityCode": null,
-          "sourceFamily": null
+          "sourceFamily": null,
+          "odblDatabases": []
         },
         {
           "slug": "hamburg",
@@ -37,7 +38,8 @@
           "category": null,
           "land": null,
           "municipalityCode": null,
-          "sourceFamily": null
+          "sourceFamily": null,
+          "odblDatabases": []
         },
         {
           "slug": "muenchen",
@@ -47,9 +49,11 @@
           "category": null,
           "land": null,
           "municipalityCode": null,
-          "sourceFamily": null
+          "sourceFamily": null,
+          "odblDatabases": []
         }
-      ]
+      ],
+      "odblOffer": null
     },
     "meta": {
       "requestId": "example-request-0001",

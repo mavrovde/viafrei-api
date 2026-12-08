@@ -3144,8 +3144,16 @@ select h.id, h.name, h.category, h.category_value, h.brand, h.operator,
       or (o.line_names && $4::text[] and o.kreise && $5::text[])
    order by (case when o.stop_ids && $3::text[] then 0 else 1 end), o.active_from desc nulls last, o.source_id, o.alert_id
    limit $6) m`
+	// The OSM-decided mark is the platform's too: its station read marks a
+	// row osm_decided when it is the timetable's, has an IFOPT and the view
+	// station_metro_osm_decided (the decisive rows' DHIDs) names that IFOPT,
+	// read in a statement of its own and merged in its code. The reference
+	// states that condition with the view's body, as the reader is not
+	// granted the view; and, as it gates every row on the key's families
+	// ($2), it gates such a station on the match's family too: the page
+	// exists only because of the match, so a key not permitted it has none.
 	//nolint:misspell // the platform's names spell it so (has_travel_center, city center)
-	legacyReads["api_station_record"] = `select m.station_no, m.name, m.eva_no, m.eva_nos, m.ds100, m.ifopt, m.slug, m.street, m.zipcode, m.city, m.federal_state, m.municipality_code, m.category::int, m.stepless_access, contract_stop_place_of(m.ifopt), m.lat, m.lon, m.last_seen_at, m.source_id, array_remove(array[case when m.has_parking then 'parking' end, case when m.has_bicycle_parking then 'bicycleParking' end, case when m.has_local_public_transport then 'localPublicTransport' end, case when m.has_public_facilities then 'publicFacilities' end, case when m.has_locker_system then 'lockerSystem' end, case when m.has_taxi_rank then 'taxiRank' end, case when m.has_travel_necessities then 'travelNecessities' end, case when m.has_wifi then 'wifi' end, case when m.has_travel_center then 'travelCentre' end, case when m.has_railway_mission then 'railwayMission' end, case when m.has_db_lounge then 'dbLounge' end, case when m.has_lost_and_found then 'lostAndFound' end, case when m.has_car_rental then 'carRental' end], null) from (
+	legacyReads["api_station_record"] = `select m.station_no, m.name, m.eva_no, m.eva_nos, m.ds100, m.ifopt, m.slug, m.street, m.zipcode, m.city, m.federal_state, m.municipality_code, m.category::int, m.stepless_access, contract_stop_place_of(m.ifopt), m.lat, m.lon, m.last_seen_at, m.source_id, (m.source_id = 'delfi_static' and m.ifopt is not null and exists (select 1 from station_metro_osm d where d.dhid = m.ifopt and d.decisive)), array_remove(array[case when m.has_parking then 'parking' end, case when m.has_bicycle_parking then 'bicycleParking' end, case when m.has_local_public_transport then 'localPublicTransport' end, case when m.has_public_facilities then 'publicFacilities' end, case when m.has_locker_system then 'lockerSystem' end, case when m.has_taxi_rank then 'taxiRank' end, case when m.has_travel_necessities then 'travelNecessities' end, case when m.has_wifi then 'wifi' end, case when m.has_travel_center then 'travelCentre' end, case when m.has_railway_mission then 'railwayMission' end, case when m.has_db_lounge then 'dbLounge' end, case when m.has_lost_and_found then 'lostAndFound' end, case when m.has_car_rental then 'carRental' end], null) from (
   select s.station_no, s.slug, s.name, s.eva_no, s.eva_nos, s.ds100, s.ifopt, s.category, s.federal_state,
          s.municipality_code, s.street, s.zipcode, s.city,
          st_y(s.geom::geometry) as lat, st_x(s.geom::geometry) as lon,
@@ -3160,7 +3168,9 @@ select h.id, h.name, h.category, h.category_value, h.brand, h.operator,
     from station_index_live s
    where ($1)::text = any (s.eva_nos) and s.source_id = any($2::text[])
    order by (s.eva_no = ($1)::text) desc, lpad(s.station_no, 9, '0')
-   limit 1), (select s.station_no from station_index_live s where s.source_id = any($2::text[]) and s.ifopt = substring(regexp_replace($1::text, '^[0-9]+:', ''), '^(?:dhid:)?([a-z]{2}:[0-9]{5}:[0-9]+)') order by lpad(s.station_no, 9, '0') limit 1)))) m where m.source_id = any($2::text[])`
+   limit 1), (select s.station_no from station_index_live s where s.source_id = any($2::text[]) and s.ifopt = substring(regexp_replace($1::text, '^[0-9]+:', ''), '^(?:dhid:)?([a-z]{2}:[0-9]{5}:[0-9]+)') order by lpad(s.station_no, 9, '0') limit 1)))) m where m.source_id = any($2::text[])
+   and ('osm_underground_stations' = any($2::text[])
+        or not (m.source_id = 'delfi_static' and m.ifopt is not null and exists (select 1 from station_metro_osm d where d.dhid = m.ifopt and d.decisive)))`
 	legacyReads["api_stops_near"] = `select (m.gtfs_feed_key || ':') || m.root_id, m.name, coalesce(m.modes, '{}'), m.metres, m.lat, m.lon, m.source_feed, coalesce(m.lines, '{}'), coalesce(m.stop_ids, '{}') from (
   select l.loaded, s.gtfs_feed_key, s.source_feed, s.mode, s.root_id, s.name, s.modes, s.lines, s.stop_ids, s.metres, s.evas, s.station_nos, s.category, s.lat, s.lon
     from (select exists (select 1 from transit_stop_modes) as loaded) l

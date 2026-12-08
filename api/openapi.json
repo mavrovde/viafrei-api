@@ -5455,41 +5455,6 @@
         ],
         "type": "object"
       },
-      "FuelBoardTown": {
-        "additionalProperties": false,
-        "properties": {
-          "ags": {
-            "description": "The Gemeinde's eight-digit key.",
-            "examples": [
-              "99999999"
-            ],
-            "type": "string"
-          },
-          "name": {
-            "description": "The Gemeinde's name.",
-            "examples": [
-              "Musterstadt"
-            ],
-            "type": "string"
-          },
-          "slug": {
-            "description": "The Gemeinde's page slug the site links its place page by; null when none is stored.",
-            "examples": [
-              "musterstadt"
-            ],
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "ags",
-          "name",
-          "slug"
-        ],
-        "type": "object"
-      },
       "FuelEnvelope": {
         "additionalProperties": false,
         "properties": {
@@ -6034,8 +5999,43 @@
             ]
           },
           "town": {
-            "$ref": "#/components/schemas/FuelBoardTown",
-            "description": "The Gemeinde the station's town names among the five nearest, as the site links it; null when none matches."
+            "additionalProperties": false,
+            "description": "The Gemeinde the station's town names among the five nearest, as the site links it; null when none matches.",
+            "properties": {
+              "ags": {
+                "description": "The Gemeinde's eight-digit key.",
+                "examples": [
+                  "99999999"
+                ],
+                "type": "string"
+              },
+              "name": {
+                "description": "The Gemeinde's name.",
+                "examples": [
+                  "Musterstadt"
+                ],
+                "type": "string"
+              },
+              "slug": {
+                "description": "The Gemeinde's page slug the site links its place page by; null when none is stored.",
+                "examples": [
+                  "musterstadt"
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "ags",
+              "name",
+              "slug"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
           }
         },
         "required": [
@@ -23470,7 +23470,8 @@
                             "category": null,
                             "land": null,
                             "municipalityCode": null,
-                            "sourceFamily": null
+                            "sourceFamily": null,
+                            "odblDatabases": []
                           },
                           {
                             "slug": "hamburg",
@@ -23480,7 +23481,8 @@
                             "category": null,
                             "land": null,
                             "municipalityCode": null,
-                            "sourceFamily": null
+                            "sourceFamily": null,
+                            "odblDatabases": []
                           },
                           {
                             "slug": "muenchen",
@@ -23490,9 +23492,11 @@
                             "category": null,
                             "land": null,
                             "municipalityCode": null,
-                            "sourceFamily": null
+                            "sourceFamily": null,
+                            "odblDatabases": []
                           }
-                        ]
+                        ],
+                        "odblOffer": null
                       },
                       "meta": {
                         "requestId": "example-request-0001",
@@ -25924,6 +25928,72 @@
                     "summary": "The national fuel board of the site",
                     "value": {
                       "data": {
+                        "summary": {
+                          "grades": [
+                            {
+                              "grade": "diesel",
+                              "label": "Diesel",
+                              "unit": "EUR/l",
+                              "newestPriceAt": "2026-03-30T00:00:00Z",
+                              "cheapest": {
+                                "price": "1.501",
+                                "stationName": "Sockri Womzonau",
+                                "brand": "Sockri",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "land": "14",
+                                "observedAt": "2026-03-30T00:00:00Z"
+                              },
+                              "median": "1.774"
+                            },
+                            {
+                              "grade": "e10",
+                              "label": "Super E10",
+                              "unit": "EUR/l",
+                              "newestPriceAt": "2026-03-30T00:00:00Z",
+                              "cheapest": {
+                                "price": "1.516",
+                                "stationName": "Sockri Zeimgreistedt",
+                                "brand": "Sockri",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "land": "08",
+                                "observedAt": "2026-03-30T00:00:00Z"
+                              },
+                              "median": "1.893"
+                            },
+                            {
+                              "grade": "e5",
+                              "label": "Super E5",
+                              "unit": "EUR/l",
+                              "newestPriceAt": "2026-03-30T00:00:00Z",
+                              "cheapest": {
+                                "price": "1.543",
+                                "stationName": "Sockri Womzonau",
+                                "brand": "Sockri",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "land": "14",
+                                "observedAt": "2026-03-30T00:00:00Z"
+                              },
+                              "median": "1.836"
+                            }
+                          ],
+                          "sampleStations": 45,
+                          "sampleFrom": "2026-03-30T00:00:00Z",
+                          "sampleTo": "2026-03-30T00:00:00Z",
+                          "windowSeconds": 1800,
+                          "qualifier": "These figures describe the stations ViaFrei observes — a sample, not every filling station in Germany. Each price is our last observation, with the time we made it."
+                        },
                         "lands": [
                           {
                             "ags": "01",
@@ -26693,7 +26763,33 @@
                         "attributionUrl": "https://creativecommons.tankerkoenig.de",
                         "notes": {
                           "purpose": "Hinweis zu den Kraftstoffpreisdaten (MTS-K): Diese Daten dürfen ausschließlich zum Zweck der Verbraucherinformation verwendet werden; daher ist insbesondere eine Verwendung der Daten zur Information der Mineralölwirtschaft und/oder ihrer IT-Dienstleister nicht erlaubt."
-                        }
+                        },
+                        "credits": [
+                          {
+                            "family": "bkg_gvisys",
+                            "domain": "places",
+                            "publisher": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+                            "text": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+                            "licence": "dl-de/by-2-0",
+                            "licenceUrl": "https://licences.example/dl-de-by-2-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                          },
+                          {
+                            "family": "tankerkoenig_gamma",
+                            "domain": "energy",
+                            "publisher": "Zausklaum Datenwerk",
+                            "text": "Synthetic data from family gamma, licence CC BY 4.0.",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://gamma.example/terms/tankerkoenig_gamma",
+                            "sourceUrl": "https://gamma.example/terms/tankerkoenig_gamma"
+                          }
+                        ]
                       },
                       "links": {
                         "self": "https://api.viafrei.de/v1/fuel/board"
@@ -51436,7 +51532,9 @@
                               }
                             }
                           }
-                        ]
+                        ],
+                        "odblDatabases": [],
+                        "odblOffer": null
                       },
                       "meta": {
                         "requestId": "example-request-0001",

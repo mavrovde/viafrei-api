@@ -2,6 +2,8 @@ package httpapi
 
 import (
 	"context"
+	"encoding/json"
+	"reflect"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -78,17 +80,17 @@ type FuelBoardData struct {
 // name, the Gemeinde its town names, its Land and when it was observed.
 // Never an id or a position.
 type FuelSummaryCheapest struct {
-	_           struct{}       `nullable:"true"`
-	Price       string         `json:"price" example:"1.599" doc:"In euros per unit, as published."`
-	StationName *string        `json:"stationName" nullable:"true" example:"Muster Tankstelle" doc:"The station's name, as published."`
-	Brand       *string        `json:"brand" nullable:"true" example:"Muster" doc:"The station's brand, as published."`
-	Street      *string        `json:"street" nullable:"true" example:"Musterweg" doc:"The station's street, as published."`
-	HouseNo     *string        `json:"houseNo" nullable:"true" example:"1" doc:"The station's house number, as published."`
-	Postcode    *string        `json:"postcode" nullable:"true" example:"99999" doc:"The station's postcode, as published."`
-	City        *string        `json:"city" nullable:"true" example:"Musterstadt" doc:"The station's town, as published."`
-	Town        *FuelBoardTown `json:"town" doc:"The Gemeinde the station's town names among the five nearest, as the site links it; null when none matches."`
-	Land        *string        `json:"land" nullable:"true" example:"05" doc:"The two-digit key of the Land the station lies in, from the gazetteer; null when none is known."`
-	ObservedAt  time.Time      `json:"observedAt" doc:"When the price was observed (UTC)."`
+	_           struct{}         `nullable:"true"`
+	Price       string           `json:"price" example:"1.599" doc:"In euros per unit, as published."`
+	StationName *string          `json:"stationName" nullable:"true" example:"Muster Tankstelle" doc:"The station's name, as published."`
+	Brand       *string          `json:"brand" nullable:"true" example:"Muster" doc:"The station's brand, as published."`
+	Street      *string          `json:"street" nullable:"true" example:"Musterweg" doc:"The station's street, as published."`
+	HouseNo     *string          `json:"houseNo" nullable:"true" example:"1" doc:"The station's house number, as published."`
+	Postcode    *string          `json:"postcode" nullable:"true" example:"99999" doc:"The station's postcode, as published."`
+	City        *string          `json:"city" nullable:"true" example:"Musterstadt" doc:"The station's town, as published."`
+	Town        NullableFuelTown `json:"town" doc:"The Gemeinde the station's town names among the five nearest, as the site links it; null when none matches."`
+	Land        *string          `json:"land" nullable:"true" example:"05" doc:"The two-digit key of the Land the station lies in, from the gazetteer; null when none is known."`
+	ObservedAt  time.Time        `json:"observedAt" doc:"When the price was observed (UTC)."`
 }
 
 // FuelSummaryGrade is one MTS-K grade of the summary.
@@ -113,6 +115,21 @@ type FuelSummaryData struct {
 	Qualifier      string             `json:"qualifier" doc:"The sentence the figures are shown with, in the answer's language: they describe the stations ViaFrei observes, a sample, not every filling station in Germany."`
 }
 
+// NullableFuelTown is a station's Gemeinde or null: its schema is the
+// town's, inline, with null allowed, wherever it is used (a second use of
+// a pointer to FuelBoardTown is a reference that does not allow null).
+type NullableFuelTown struct{ Town *FuelBoardTown }
+
+// MarshalJSON writes the town, or null.
+func (n NullableFuelTown) MarshalJSON() ([]byte, error) { return json.Marshal(n.Town) }
+
+// Schema is the town's schema, inline, with null allowed.
+func (NullableFuelTown) Schema(r huma.Registry) *huma.Schema {
+	s := huma.SchemaFromType(r, reflect.TypeFor[FuelBoardTown]())
+	s.Nullable = true
+	return s
+}
+
 // townOf is the Gemeinde of a station's town as the answer states it; nil
 // for none.
 func townOf(t *energy.FuelTown) *FuelBoardTown {
@@ -129,7 +146,7 @@ func fuelSummaryData(sum energy.FuelSummary, windowS int64, lang string) FuelSum
 		row := FuelSummaryGrade{Grade: g.Product, Label: g.Label, Unit: g.Unit, Median: g.Median, NewestPriceAt: utcOf(g.LastSeen)}
 		if g.Price != nil && g.ObservedAt != nil {
 			row.Cheapest = &FuelSummaryCheapest{Price: *g.Price, StationName: g.Name, Brand: g.Brand, Street: g.Street, HouseNo: g.HouseNo, Postcode: g.Postcode,
-				City: g.City, Town: townOf(g.Town), Land: g.Land, ObservedAt: g.ObservedAt.UTC()}
+				City: g.City, Town: NullableFuelTown{townOf(g.Town)}, Land: g.Land, ObservedAt: g.ObservedAt.UTC()}
 		}
 		out.Grades[i] = row
 	}

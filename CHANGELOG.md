@@ -9,6 +9,14 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.10.1](https://github.com/mavrovde/viafrei-api/compare/v2.10.0...v2.10.1) (2026-12-08)
+
+
+### Fixed
+
+* a shared collator no longer panics concurrent boards; a read's panic no longer ends the process ([#429](https://github.com/mavrovde/viafrei-api/issues/429)) ([5da118b](https://github.com/mavrovde/viafrei-api/commit/5da118b4a3c0d5417f0cb67ee844d1804e635262))
+* **inventory:** the site inventory is exported again from viafrei-web 0.11.0 ([#427](https://github.com/mavrovde/viafrei-api/issues/427)) ([cd5aa8e](https://github.com/mavrovde/viafrei-api/commit/cd5aa8ed1605426726c0b9f96fea888690c3ab51))
+
 ## [2.10.0](https://github.com/mavrovde/viafrei-api/compare/v2.9.0...v2.10.0) (2026-12-08)
 
 

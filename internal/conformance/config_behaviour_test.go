@@ -142,13 +142,15 @@ func behaviours() map[string]behaviour {
 		"db.reference_versions_ttl": {"7m", func(t *testing.T, c *config.Config) string {
 			return store.New(nil, c).ReferenceVersions().String()
 		}},
-		"db.kept_refresh_at":    {"2m", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).RefreshAt.String() }},
-		"db.kept_stale_for":     {"7m", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).StaleFor.String() }},
-		"db.kept_idle":          {"2h", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).Idle.String() }},
-		"db.kept_timeout":       {"9s", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).Timeout.String() }},
-		"db.kept_tick":          {"20s", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).Tick.String() }},
-		"db.kept_reads_at_once": {"3", func(t *testing.T, c *config.Config) string { return strconv.Itoa(wire.KeptSettings(c).ReadsAtOnce) }},
-		"db.kept_key_id":        {"another-key", func(t *testing.T, c *config.Config) string { return wire.WarmupSettings(c).KeyID }},
+		"db.kept_refresh_at":          {"2m", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).RefreshAt.String() }},
+		"db.kept_stale_for":           {"7m", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).StaleFor.String() }},
+		"db.kept_motorway_refresh_at": {"2m", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).MotorwayRefreshAt.String() }},
+		"db.kept_motorway_stale_for":  {"7m", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).MotorwayStaleFor.String() }},
+		"db.kept_idle":                {"2h", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).Idle.String() }},
+		"db.kept_timeout":             {"9s", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).Timeout.String() }},
+		"db.kept_tick":                {"20s", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).Tick.String() }},
+		"db.kept_reads_at_once":       {"3", func(t *testing.T, c *config.Config) string { return strconv.Itoa(wire.KeptSettings(c).ReadsAtOnce) }},
+		"db.kept_key_id":              {"another-key", func(t *testing.T, c *config.Config) string { return wire.WarmupSettings(c).KeyID }},
 		"db.kept_warm_deadline": {"30s", func(t *testing.T, c *config.Config) string {
 			return wire.WarmupSettings(c).Deadline.String()
 		}},

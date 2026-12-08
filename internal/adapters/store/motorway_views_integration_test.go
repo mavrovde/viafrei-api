@@ -38,6 +38,25 @@ func TestTheTimelineReadsTodaysHoursOfTheRoad(t *testing.T) {
 	}
 }
 
+// TestATimelineJamWithNoSecondLineIsRead: a NULL element of the ledger's
+// second lines is a jam with none (the empty one), not a failed read.
+func TestATimelineJamWithNoSecondLineIsRead(t *testing.T) {
+	st, _ := private(t,
+		`insert into public.autobahn_jam_hours (hour_start, road, jam_titles, jam_subtitles) values
+		 ('2026-03-28 23:00Z', 'A98', array['A98 | Stau', 'A98 | Stau 2'], array[null, 'München -> Salzburg'])`)
+	at := time.Date(2026, 3, 28, 23, 0, 0, 0, time.UTC)
+	rows, err := st.Timeline(bounded(t), "A98", at, at)
+	if err != nil || len(rows) != 1 {
+		t.Fatalf("rows %+v %v", rows, err)
+	}
+	if s := rows[0].Subtitles; len(s) != 2 || s[0] != "" || s[1] != "München -> Salzburg" {
+		t.Errorf("second lines %q", s)
+	}
+	if tl := roads.TimelineOf("A98", rows, at); tl.Hours[0].Jams != 2 || tl.Hours[0].Items[0].Subtitle != nil || *tl.Hours[0].Items[1].Subtitle != "München -> Salzburg" {
+		t.Errorf("timeline %+v", tl.Hours[0])
+	}
+}
+
 // motorwayWarningsAt is the instant TestTheWeatherCardReadsTheWarningsOnTheRoad reads at.
 var motorwayWarningsAt = time.Date(2103, 1, 1, 0, 0, 0, 0, time.UTC)
 

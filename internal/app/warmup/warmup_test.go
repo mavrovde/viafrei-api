@@ -14,6 +14,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/warmup"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
+	"github.com/mavrovde/viafrei-api/internal/domain/now"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 )
@@ -37,6 +38,7 @@ type fake struct {
 	warmFor  access.Audience
 	motorQ   roads.CatalogueQuery
 	alertsOf string
+	topics   []now.Topic
 }
 
 func (f *fake) Lookup(_ context.Context, id string) (access.Record, error) {
@@ -85,6 +87,13 @@ func (f *fake) StateAlerts(ctx context.Context, _ access.Record, land string, _ 
 	return features.StateAlertsAnswer{}, f.answer
 }
 
+func (f *fake) Now(ctx context.Context, _ access.Record, topics []now.Topic) (features.NowAnswer, error) {
+	f.steps = append(f.steps, "now")
+	f.topics = topics
+	f.asked = append(f.asked, access.AudienceOf(ctx))
+	return features.NowAnswer{}, f.answer
+}
+
 func (f *fake) WarmKept(ctx context.Context) []string {
 	f.steps = append(f.steps, "warm")
 	_, f.deadline = ctx.Deadline()
@@ -120,25 +129,28 @@ func run(t *testing.T, f *fake, s warmup.Settings) (string, bool) {
 func TestTheLapAsksTheSitesQuestionsThenWarmsThenOpens(t *testing.T) {
 	f := &fake{}
 	log, opened := run(t, f, set)
-	want := []string{"lookup", "land", "land", "national", "affected", "exits", "motorways", "alerts", "warm", "open"}
+	want := []string{"lookup", "land", "land", "land", "land", "national", "affected", "exits", "motorways", "alerts", "now", "warm", "open"}
 	if !opened || !slices.Equal(f.steps, want) {
 		t.Fatalf("steps %v, want %v", f.steps, want)
 	}
 	if f.gotKey != "site" || f.win != time.Hour || f.limit != 10 || !f.deadline {
 		t.Fatalf("asked with key %q, window %v, limit %d, deadline %t", f.gotKey, f.win, f.limit, f.deadline)
 	}
+	// Each question of one Land, then of the whole country.
+	var states []string
 	for _, q := range f.land {
-		if q.State != "01" {
-			t.Fatalf("a Land question asked of %q, want one Land", q.State)
-		}
+		states = append(states, q.State)
+	}
+	if !slices.Equal(states, []string{"01", "01", "de", "de"}) {
+		t.Fatalf("the Land questions asked of %v, want one Land's and the whole country's", states)
 	}
 	if q := f.land[1]; !q.From.Equal(at) || !q.Until.Equal(at.Add(7*24*time.Hour)) {
 		t.Fatalf("the horizon question's window %v..%v, want the lap's instant and its horizon", q.From, q.Until)
 	}
 	// #402: the catalogue as the site's Land page asks it, every road with
 	// the operation's limit; a Land's service alerts.
-	if f.motorQ != (roads.CatalogueQuery{Limit: 200}) || f.alertsOf != "01" {
-		t.Fatalf("motorways asked %+v, alerts of %q", f.motorQ, f.alertsOf)
+	if f.motorQ != (roads.CatalogueQuery{Limit: 200}) || f.alertsOf != "01" || !slices.Equal(f.topics, now.Topics) {
+		t.Fatalf("motorways asked %+v, alerts of %q, Germany now of %v", f.motorQ, f.alertsOf, f.topics)
 	}
 	if !f.land[0].From.IsZero() {
 		t.Fatal("a question without a horizon was given a window")
@@ -171,7 +183,7 @@ func TestAFailedQuestionIsLoggedAndTheLapGoesOn(t *testing.T) {
 	if !opened || !slices.Contains(f.steps, "warm") {
 		t.Fatalf("steps %v", f.steps)
 	}
-	for _, q := range []string{"question=land", "question=national", "question=affected_stations", "question=catalogue_exits", "question=motorways", "question=state_alerts"} {
+	for _, q := range []string{"question=land", "question=national", "question=affected_stations", "question=catalogue_exits", "question=motorways", "question=state_alerts", "question=germany_now"} {
 		if !strings.Contains(log, q) {
 			t.Fatalf("log %q lacks %q", log, q)
 		}
@@ -200,7 +212,7 @@ func TestNoLapWithoutTheSiteKey(t *testing.T) {
 func TestTheLapAsksForTheSiteKeysAudience(t *testing.T) {
 	f := &fake{audience: access.AudienceOwn}
 	run(t, f, set)
-	if !slices.Equal(f.asked, slices.Repeat([]access.Audience{access.AudienceOwn}, 5)) || f.page.Kind != catalogue.Exits {
+	if !slices.Equal(f.asked, slices.Repeat([]access.Audience{access.AudienceOwn}, 8)) || f.page.Kind != catalogue.Exits {
 		t.Fatalf("asked for %v, want the own audience of the site key", f.asked)
 	}
 	// The lap reads the kept reads on a context of no audience: each runs

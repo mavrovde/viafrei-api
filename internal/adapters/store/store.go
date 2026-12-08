@@ -90,10 +90,18 @@ type Store struct {
 	alertsKept    *kept[keptValue[[]transit.StateAlertRow]]
 	// provKept keeps the provenance those answers read (#402).
 	provKept *kept[keptValue[[]provenance.Family]]
-	refs     references
-	facts    schemaFacts
-	regKept  registerKept
-	cells    officialCells
+	// nowKept keeps the reads of Germany now's tiles off the request path,
+	// one entry per read, audience and family set (nowKeptRead).
+	nowKept *kept[keptValue[any]]
+	// motorwayKept keeps the reads of one motorway's page off the request
+	// path at its own cadence (WithMotorwayKeeper, motorwayKeptRead); nil
+	// when off.
+	motorwayKept *kept[keptValue[any]]
+
+	refs    references
+	facts   schemaFacts
+	regKept registerKept
+	cells   officialCells
 	// jamHist keeps the oldest hour of the jam history (jamHistoryTTL).
 	jamHist jamHistory
 	// jamPlaces keeps the Land of each jam of the day (LandJamHours).

@@ -1152,7 +1152,48 @@ where e.event_id = $1 and e.withdrawn_at is null and e.source_ref = any($2)
 // states of the road's junctions.
 // A situation's road reference is compared in its canonical form, as the
 // road's is: A1 and A 1 are one road.
+//
+// The question of a motorway's page (the whole registered road, every
+// situation in force, the first page) is answered from its kept read while
+// it holds one (motorwayKeptRead), as of that read (Page.ReadAt).
 func (s *Store) SituationsOnRoad(ctx context.Context, q roads.CorridorQuery, fams roads.Families, now time.Time) (roads.Page, error) {
+	if !onePageQuestion(q) {
+		return s.situationsOnRoadAt(ctx, q, fams, now)
+	}
+	p, at, err := motorwayKeptRead(ctx, s, "road_situations",
+		[]string{q.Road, string(q.Direction), strconv.Itoa(q.Limit), familiesOf(fams)}, now,
+		func(ctx context.Context, at time.Time) (roads.Page, error) {
+			return s.situationsOnRoadAt(ctx, q, fams, at)
+		}, clonePage)
+	p.ReadAt = at
+	return p, err
+}
+
+// onePageQuestion reports whether q is the question of a motorway's page:
+// a registered road, whole, every situation in force, from the first one.
+// Any other is read on its request.
+func onePageQuestion(q roads.CorridorQuery) bool {
+	f := q.Filter
+	return !q.Unregistered && q.Stretch == nil && q.Offset == 0 && len(f.Kinds) == 0 && f.MinSeverity == "" &&
+		f.From.IsZero() && f.Until.IsZero() && f.Horizon == 0 && !f.Ahead && f.Listed == nil
+}
+
+// familiesOf is a read's family sets in a fixed form, each sorted.
+func familiesOf(f roads.Families) string {
+	return "roads=" + familiesKey(f.Roads) + " weather=" + familiesKey(f.Weather) + " plans=" + familiesKey(f.MotorwayPlans)
+}
+
+// clonePage copies what a caller may change of a kept page: its lists and
+// maps; their elements are never changed.
+func clonePage(p roads.Page) roads.Page {
+	p.Items, p.Messages, p.Warnings, p.Sources = slices.Clone(p.Items), slices.Clone(p.Messages), slices.Clone(p.Warnings), slices.Clone(p.Sources)
+	p.Motorways, p.States = slices.Clone(p.Motorways), slices.Clone(p.States)
+	p.Counts, p.Elsewhere, p.Coverage, p.Confirmations = maps.Clone(p.Counts), maps.Clone(p.Elsewhere), maps.Clone(p.Coverage), maps.Clone(p.Confirmations)
+	return p
+}
+
+// situationsOnRoadAt reads q's situations on the road at now (SituationsOnRoad).
+func (s *Store) situationsOnRoadAt(ctx context.Context, q roads.CorridorQuery, fams roads.Families, now time.Time) (roads.Page, error) {
 	start, end := q.Window(now)
 	args := append(filterArgs(q.Filter, fams.Roads, now), q.Road, string(q.Direction), codes(roads.Compass()), q.Limit+1, start, end, q.Offset, q.Unregistered)
 	var sc scope

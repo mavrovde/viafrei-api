@@ -133,3 +133,13 @@ func TestMotorwayChargingSaysWhenAnEndedSourceLastPublished(t *testing.T) {
 		t.Fatalf("last bodies: %v", err)
 	}
 }
+
+// The charging card answered from a kept read is as of that read.
+func TestTheMotorwayChargingCardIsAsOfItsKeptRead(t *testing.T) {
+	f := &cpFake{keptAt: now.Add(-3 * time.Minute)}
+	s, _ := mcService(f)
+	a, err := s.MotorwayCharging(context.Background(), key("commercial", []access.Scope{"energy"}, "op", "lsr", "st", features.CorridorFamily), "A3")
+	if err != nil || !a.Meta.At.Equal(f.keptAt) {
+		t.Fatalf("as of %v, want %v (%v)", a.Meta.At, f.keptAt, err)
+	}
+}

@@ -57,6 +57,9 @@ type MotorwayChargingAnswer struct {
 // junctions' register is credited only when a site is placed at one. A road
 // the register does not hold is roads.ErrUnknownRoad.
 func (s *Service) MotorwayCharging(ctx context.Context, key access.Record, road string) (MotorwayChargingAnswer, error) {
+	// A kept read of the motorway's page answers as of its read, and the
+	// answer is never newer than its oldest kept read (WithKept).
+	ctx = provenance.WithKept(ctx)
 	r, err := s.repos.Roads.Road(ctx, road)
 	if err != nil {
 		return MotorwayChargingAnswer{}, err
@@ -92,7 +95,7 @@ func (s *Service) MotorwayCharging(ctx context.Context, key access.Record, road 
 	if err != nil {
 		return MotorwayChargingAnswer{}, err
 	}
-	out.Meta = Answer[struct{}]{Families: provenance.MarkLive(fams, live), Partial: partial, At: now}
+	out.Meta = Answer[struct{}]{Families: provenance.MarkLive(fams, live), Partial: partial, At: oldestRead(now, provenance.KeptReadAt(ctx))}
 	return out, nil
 }
 

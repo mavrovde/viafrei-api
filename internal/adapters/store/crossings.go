@@ -167,7 +167,29 @@ order by pts.ref, pts.lcd, w.id`, "text[]", "timestamptz", "text[]", "int4[]", "
 // MotorwayCrossings reads the crossings of the motorway road (a canonical
 // reference) in its register's order, and the lamp page of every other
 // motorway's named point of them, of the families fams at now.
+//
+// It is answered from its kept read while it holds one (motorwayKeptRead),
+// as of that read: the instant is noted on ctx (provenance.NoteKeptRead).
 func (s *Store) MotorwayCrossings(ctx context.Context, road string, fams roads.Families, now time.Time) (roads.CrossingsRead, error) {
+	r, _, err := motorwayKeptRead(ctx, s, "motorway_crossings", []string{road, familiesOf(fams)}, now,
+		func(ctx context.Context, at time.Time) (roads.CrossingsRead, error) {
+			return s.motorwayCrossingsAt(ctx, road, fams, at)
+		}, cloneCrossings)
+	return r, err
+}
+
+// cloneCrossings copies what a caller may change of a kept read of a
+// road's crossings: each crossing's motorways, whose lamps the answer sets.
+func cloneCrossings(r roads.CrossingsRead) roads.CrossingsRead {
+	r.Crossings = slices.Clone(r.Crossings)
+	for i := range r.Crossings {
+		r.Crossings[i].Roads = slices.Clone(r.Crossings[i].Roads)
+	}
+	return r
+}
+
+// motorwayCrossingsAt reads the road's crossings at now (MotorwayCrossings).
+func (s *Store) motorwayCrossingsAt(ctx context.Context, road string, fams roads.Families, now time.Time) (roads.CrossingsRead, error) {
 	shapes, err := s.roadShapes(ctx)
 	if err != nil {
 		return roads.CrossingsRead{}, err

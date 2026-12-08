@@ -32,6 +32,9 @@ type CrossingsAnswer struct {
 // lamps consulted. A road the register does not hold is
 // roads.ErrUnknownRoad.
 func (s *Service) MotorwayCrossings(ctx context.Context, key access.Record, road string) (CrossingsAnswer, error) {
+	// A kept read of the motorway's page answers as of its read, and the
+	// answer is never newer than its oldest kept read (WithKept).
+	ctx = provenance.WithKept(ctx)
 	r, err := s.repos.Roads.Road(ctx, road)
 	if err != nil {
 		return CrossingsAnswer{}, err
@@ -87,5 +90,5 @@ func (s *Service) MotorwayCrossings(ctx context.Context, key access.Record, road
 	if err != nil {
 		return CrossingsAnswer{}, err
 	}
-	return CrossingsAnswer{Road: r.Ref, Crossings: read.Crossings, Meta: Answer[struct{}]{Families: attributed, Partial: partial, At: now}}, nil
+	return CrossingsAnswer{Road: r.Ref, Crossings: read.Crossings, Meta: Answer[struct{}]{Families: attributed, Partial: partial, At: oldestRead(now, provenance.KeptReadAt(ctx))}}, nil
 }

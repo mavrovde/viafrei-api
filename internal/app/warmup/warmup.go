@@ -13,6 +13,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
+	nowtiles "github.com/mavrovde/viafrei-api/internal/domain/now"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 )
@@ -25,6 +26,7 @@ type Site interface {
 	CataloguePage(ctx context.Context, key access.Record, q catalogue.Query) (catalogue.Page, features.Answer[struct{}], error)
 	Motorways(ctx context.Context, key access.Record, q roads.CatalogueQuery) (features.MotorwaysAnswer, error)
 	StateAlerts(ctx context.Context, key access.Record, land string, limit int) (features.StateAlertsAnswer, error)
+	Now(ctx context.Context, key access.Record, topics []nowtiles.Topic) (features.NowAnswer, error)
 }
 
 // Keys reads a key's record by its id.
@@ -46,7 +48,7 @@ type Settings struct {
 	// warmed or not.
 	Deadline time.Duration
 	// Land are the site's Land questions, without their Land: each is asked
-	// of one Land, which registers every Land.
+	// of one Land, which registers every Land, and of the whole country.
 	Land []roads.AreaQuery
 	// FuelWindow is the national picture's fuel window (fuel.price_fresh).
 	FuelWindow time.Duration
@@ -85,14 +87,18 @@ func Run(ctx context.Context, set Settings, keys Keys, site Site, kept Kept, now
 			log.Warn("kept: start lap question failed", "question", question, "err", err)
 		}
 	}
-	for _, q := range set.Land {
-		q.State = "01"
-		if q.Horizon > 0 {
-			at := now()
-			q.From, q.Until = at, at.Add(q.Horizon)
+	// One Land registers every Land; the whole country (de, the national
+	// state page) is kept apart and registers itself.
+	for _, state := range []string{"01", "de"} {
+		for _, q := range set.Land {
+			q.State = state
+			if q.Horizon > 0 {
+				at := now()
+				q.From, q.Until = at, at.Add(q.Horizon)
+			}
+			_, err := site.RoadConditions(ctx, key, q)
+			asked("land", err)
 		}
-		_, err := site.RoadConditions(ctx, key, q)
-		asked("land", err)
 	}
 	_, err = site.National(ctx, key, set.FuelWindow)
 	asked("national", err)
@@ -110,6 +116,9 @@ func Run(ctx context.Context, set Settings, keys Keys, site Site, kept Kept, now
 	// Land is answered from.
 	_, err = site.StateAlerts(ctx, key, "01", 1)
 	asked("state_alerts", err)
+	// Germany now, every tile: its question registers each tile's read.
+	_, err = site.Now(ctx, key, nowtiles.Topics)
+	asked("germany_now", err)
 	// Each kept read runs for the audience that registered it, never the
 	// lap's.
 	cold := kept.WarmKept(lap)

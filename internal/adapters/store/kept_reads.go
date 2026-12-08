@@ -32,9 +32,10 @@ const affectedKeptLimit = 50
 
 // WithKeeper keeps the site's slow reads off the request path (#365): the
 // Land questions (keptLandQueries), the national picture by domain, the
-// affected stations, the exit catalogue's rows (#357), and the motorway
+// affected stations, the exit catalogue's rows (#357), the motorway
 // catalogue, its lamps, the Länder's service alerts and the provenance of
-// the families those answers read (#402). Each key asked is read again
+// the families those answers read (#402), and the reads of Germany now's
+// tiles (nowKeptRead). Each key asked is read again
 // every refreshAt, under timeout, and answered until staleFor; one not
 // asked in idle is dropped (db.kept_*). The keepers together run at most
 // readsAtOnce reads at once, at least one (#402): each read holds one of
@@ -61,6 +62,7 @@ func (s *Store) WithKeeper(refreshAt, staleFor, idle, timeout time.Duration, rea
 	s.lampsKept = newKept[keptValue[map[string]roads.Page]]("road_lamps", set, s.nowFn, s.log)
 	s.alertsKept = newKept[keptValue[[]transit.StateAlertRow]]("state_alerts", set, s.nowFn, s.log)
 	s.provKept = newKept[keptValue[[]provenance.Family]]("provenance", set, s.nowFn, s.log)
+	s.nowKept = newKept[keptValue[any]]("germany_now", set, s.nowFn, s.log)
 	return s
 }
 
@@ -79,6 +81,10 @@ func (s *Store) Keep(ctx context.Context, tick time.Duration) {
 	wg.Go(func() { s.lampsKept.keep(ctx, tick) })
 	wg.Go(func() { s.alertsKept.keep(ctx, tick) })
 	wg.Go(func() { s.provKept.keep(ctx, tick) })
+	wg.Go(func() { s.nowKept.keep(ctx, tick) })
+	if s.motorwayKept != nil {
+		wg.Go(func() { s.motorwayKept.keep(ctx, tick) })
+	}
 	wg.Wait()
 }
 
@@ -91,10 +97,11 @@ func (s *Store) WarmKept(ctx context.Context) []string {
 		return nil
 	}
 	var cold []string
-	for _, w := range []struct {
+	type keeper = struct {
 		name string
 		warm func(context.Context) []string
-	}{
+	}
+	keepers := []keeper{
 		{s.landKept.kept.name, s.landKept.kept.warm},
 		{s.nationalKept.name, s.nationalKept.warm},
 		{s.affectedKept.name, s.affectedKept.warm},
@@ -105,7 +112,14 @@ func (s *Store) WarmKept(ctx context.Context) []string {
 		{s.lampsKept.name, s.lampsKept.warm},
 		{s.alertsKept.name, s.alertsKept.warm},
 		{s.provKept.name, s.provKept.warm},
-	} {
+		{s.nowKept.name, s.nowKept.warm},
+	}
+	// A motorway's reads are registered by their questions alone: the lap
+	// warms the roads its questions asked, none when they asked none.
+	if s.motorwayKept != nil {
+		keepers = append(keepers, keeper{s.motorwayKept.name, s.motorwayKept.warm})
+	}
+	for _, w := range keepers {
 		for _, key := range w.warm(ctx) {
 			cold = append(cold, w.name+":"+key)
 		}

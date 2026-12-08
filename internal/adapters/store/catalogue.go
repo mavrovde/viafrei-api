@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -30,10 +31,23 @@ import (
 //
 // With WithKeeper, a list of every road or of one Land's (no Road) comes from
 // its kept read (#402) while it holds one, as of that read (readAt; zero
-// when read now).
+// when read now). One road's row comes from the kept reads of its
+// motorway's page (WithMotorwayKeeper) while they hold it, as of that read.
 func (s *Store) Motorways(ctx context.Context, q roads.CatalogueQuery, families []string, now time.Time) (ms []roads.Motorway, counted []string, readAt time.Time, err error) {
 	if r, ok := s.keptMotorways(ctx, q, families, s.motorwaysAt); ok {
 		return slices.Clone(r.v.ms), slices.Clone(r.v.counted), r.at, nil
+	}
+	if q.Road != "" && q.Near == nil {
+		inputs := []string{q.Road, "state=" + q.State, "limit=" + strconv.Itoa(q.Limit), "exits=" + strconv.FormatBool(q.WithExits),
+			"fresh=" + strconv.Itoa(int(q.SummaryFresh.Seconds())), familiesKey(families)}
+		l, at, err := motorwayKeptRead(ctx, s, "motorway_list", inputs, now,
+			func(ctx context.Context, at time.Time) (motorwayList, error) {
+				ms, counted, err := s.motorwaysAt(ctx, q, families, at)
+				return motorwayList{ms: ms, counted: counted}, err
+			}, func(l motorwayList) motorwayList {
+				return motorwayList{ms: slices.Clone(l.ms), counted: slices.Clone(l.counted)}
+			})
+		return l.ms, l.counted, at, err
 	}
 	ms, counted, err = s.motorwaysAt(ctx, q, families, now)
 	return ms, counted, time.Time{}, err

@@ -31,6 +31,9 @@ type PlacesAlongAnswer struct {
 // judged lamp consulted; the websites (Wikidata, CC0) need no credit. A road
 // the register does not hold is roads.ErrUnknownRoad.
 func (s *Service) MotorwayPlaces(ctx context.Context, key access.Record, road string) (PlacesAlongAnswer, error) {
+	// A kept read of the motorway's page answers as of its read, and the
+	// answer is never newer than its oldest kept read (WithKept).
+	ctx = provenance.WithKept(ctx)
 	r, err := s.repos.Roads.Road(ctx, road)
 	if err != nil {
 		return PlacesAlongAnswer{}, err
@@ -81,5 +84,5 @@ func (s *Service) MotorwayPlaces(ctx context.Context, key access.Record, road st
 	if err != nil {
 		return PlacesAlongAnswer{}, err
 	}
-	return PlacesAlongAnswer{Road: r.Ref, Places: read.Places, Meta: Answer[struct{}]{Families: attributed, Partial: partial, At: now}}, nil
+	return PlacesAlongAnswer{Road: r.Ref, Places: read.Places, Meta: Answer[struct{}]{Families: attributed, Partial: partial, At: oldestRead(now, provenance.KeptReadAt(ctx))}}, nil
 }

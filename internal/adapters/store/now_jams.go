@@ -191,7 +191,16 @@ func jamPoints() (lons, lats []float64, ags []string) {
 
 // NowJamsPolice reads the police jam messages around the cities of the
 // police sources families, each city's place of the gazetteers places.
+//
+// From the kept read when it holds one (nowKeptRead).
 func (s *Store) NowJamsPolice(ctx context.Context, families, places []string, at time.Time) ([]now.PoliceJamRow, error) {
+	return nowKeptRead(ctx, s, "jams_police", [][]string{families, places}, at, func(ctx context.Context, at time.Time) ([]now.PoliceJamRow, error) {
+		return s.nowJamsPoliceAt(ctx, families, places, at)
+	})
+}
+
+// nowJamsPoliceAt reads the police jam messages around the cities at at.
+func (s *Store) nowJamsPoliceAt(ctx context.Context, families, places []string, at time.Time) ([]now.PoliceJamRow, error) {
 	lons, lats, ags := jamPoints()
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]now.PoliceJamRow, error) {
 		rows, _ := run(ctx, tx, nowJamsPolice, lons, lats, families, at, float64(now.JamRadiusM), now.JamRows,
@@ -214,7 +223,17 @@ func (s *Store) NowJamsPolice(ctx context.Context, families, places []string, at
 
 // NowJamsMotorway reads the road operator's jam warnings around the cities
 // of the sources families.
+//
+// From the kept read when it holds one (nowKeptRead).
 func (s *Store) NowJamsMotorway(ctx context.Context, families []string, at time.Time) ([]now.MotorwayJamRow, error) {
+	return nowKeptRead(ctx, s, "jams_motorway", [][]string{families}, at, func(ctx context.Context, at time.Time) ([]now.MotorwayJamRow, error) {
+		return s.nowJamsMotorwayAt(ctx, families, at)
+	})
+}
+
+// nowJamsMotorwayAt reads the road operator's jam warnings around the
+// cities at at.
+func (s *Store) nowJamsMotorwayAt(ctx context.Context, families []string, at time.Time) ([]now.MotorwayJamRow, error) {
 	lons, lats, _ := jamPoints()
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]now.MotorwayJamRow, error) {
 		rows, _ := run(ctx, tx, nowJamsAutobahn, lons, lats, float64(now.JamRadiusM), now.JamRows, families, at, now.JamSweepS)

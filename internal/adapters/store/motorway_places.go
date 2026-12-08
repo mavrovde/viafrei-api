@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -63,7 +64,29 @@ func placeKindOf(a string) string {
 // roads.AlongPlacesMax read; each with the motorways it is
 // along and the lamp page of each of their junctions of the families fams at
 // now (placesMotorways, crossingPages).
+//
+// It is answered from its kept read while it holds one (motorwayKeptRead),
+// as of that read: the instant is noted on ctx (provenance.NoteKeptRead).
 func (s *Store) MotorwayPlaces(ctx context.Context, road string, fams roads.Families, now time.Time) (roads.AlongRead, error) {
+	r, _, err := motorwayKeptRead(ctx, s, "motorway_places", []string{road, familiesOf(fams)}, now,
+		func(ctx context.Context, at time.Time) (roads.AlongRead, error) {
+			return s.motorwayPlacesAt(ctx, road, fams, at)
+		}, cloneAlong)
+	return r, err
+}
+
+// cloneAlong copies what a caller may change of a kept read of the towns
+// along a road: each town's motorways, whose lamps the answer sets.
+func cloneAlong(r roads.AlongRead) roads.AlongRead {
+	r.Places = slices.Clone(r.Places)
+	for i := range r.Places {
+		r.Places[i].Roads = slices.Clone(r.Places[i].Roads)
+	}
+	return r
+}
+
+// motorwayPlacesAt reads the towns along the road at now (MotorwayPlaces).
+func (s *Store) motorwayPlacesAt(ctx context.Context, road string, fams roads.Families, now time.Time) (roads.AlongRead, error) {
 	shapes, err := s.roadShapes(ctx)
 	if err != nil {
 		return roads.AlongRead{}, err

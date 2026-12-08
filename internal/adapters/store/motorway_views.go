@@ -23,14 +23,24 @@ where h.road = (select $1::text)
 order by h.hour_start`, "text", "timestamptz", "timestamptz")
 
 // Timeline reads the road's hours of the hourly jam ledger from from to
-// until, earliest first.
+// until, earliest first. A jam the ledger lists with no second line (a
+// NULL element of jam_subtitles) has the empty one, as the platform's
+// motorway page reads it and as the Land's day does: scanned into a
+// string, the NULL failed the whole read and answered 503.
 func (s *Store) Timeline(ctx context.Context, road string, from, until time.Time) ([]roads.TimelineRow, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]roads.TimelineRow, error) {
 		rows, _ := run(ctx, tx, motorwayTimeline, road, from, until)
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (roads.TimelineRow, error) {
 			var x roads.TimelineRow
-			err := r.Scan(&x.Start, &x.Titles, &x.Subtitles)
+			var subtitles []*string
+			err := r.Scan(&x.Start, &x.Titles, &subtitles)
 			x.Start = x.Start.UTC()
+			x.Subtitles = make([]string, len(subtitles))
+			for i, sub := range subtitles {
+				if sub != nil {
+					x.Subtitles[i] = *sub
+				}
+			}
 			return x, err
 		})
 	})

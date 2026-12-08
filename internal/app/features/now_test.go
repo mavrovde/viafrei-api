@@ -10,6 +10,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	live "github.com/mavrovde/viafrei-api/internal/domain/now"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 )
 
 type nowFake struct {
@@ -37,10 +38,14 @@ type nowFake struct {
 	motorway         []live.MotorwayJamRow
 	motorwayErr      error
 	motorwayAsked    bool
+	// keptAt, when set, is the instant a kept read answered the
+	// punctuality read at (the store's keeper notes it on the request).
+	keptAt time.Time
 }
 
-func (f *nowFake) NowPunctuality(_ context.Context, families []string) ([]live.AreaRow, error) {
+func (f *nowFake) NowPunctuality(ctx context.Context, families []string) ([]live.AreaRow, error) {
 	f.punctualityAsked = families
+	provenance.NoteKeptRead(ctx, f.keptAt)
 	return f.areas, f.areaErr
 }
 
@@ -127,3 +132,23 @@ func TestGermanyNowTilesAnswerOnTheirOwn(t *testing.T) {
 
 // transitTopics are the two transit tiles.
 var transitTopics = []live.Topic{live.Punctuality, live.Station}
+
+// A tile answered from a kept read (the store's keeper, off the request
+// path) makes the answer as of that read, its oldest: ages count from it,
+// never from the request's instant; read live, the answer is as of now.
+func TestGermanyNowIsAsOfItsOldestKeptRead(t *testing.T) {
+	reg := []access.Terms{{Family: "tripupdates", Domain: "roads", UseClasses: all, Version: "v1"}}
+	f := &nowFake{fake: &fake{reg: reg}, areas: []live.AreaRow{{Level: "all", Area: "de", Observed: 4}}}
+	s := features.New(features.Repositories{Register: f, Now: f},
+		features.Settings{Language: "en", NowCadence: time.Minute, NowStale: 15 * time.Minute, PartDeadline: time.Minute}, func() time.Time { return now })
+	k := key("commercial", []access.Scope{access.ScopeSite}, "tripupdates")
+	a, err := s.Now(context.Background(), k, []live.Topic{live.Punctuality})
+	if err != nil || !a.Meta.At.Equal(now) {
+		t.Fatalf("read live: as of %v, want %v (%v)", a.Meta.At, now, err)
+	}
+	f.keptAt = now.Add(-40 * time.Second)
+	a, err = s.Now(context.Background(), k, []live.Topic{live.Punctuality})
+	if err != nil || !a.Meta.At.Equal(f.keptAt) || a.Tiles[0].Outcome != live.OutcomeOK {
+		t.Fatalf("from a kept read: as of %v, want %v (%+v %v)", a.Meta.At, f.keptAt, a.Tiles, err)
+	}
+}

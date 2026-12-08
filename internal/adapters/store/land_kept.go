@@ -69,11 +69,16 @@ func variantKey(q roads.AreaQuery) string {
 		join(codes(q.Classes)), join(codes(q.Kinds)), join(codes(q.Listed)), q.MinSeverity, q.Horizon, q.Ahead, q.Limit, q.MinDuration, q.MinAge, q.Starting)
 }
 
-// landVariant answers q's variant key when q is kept: a Land 01 to 16, the
-// first page, a window that is none or a horizon, and one of
-// keptLandQueries. de and a window of days are read live.
+// nationalState is the whole country's code among the Länder (the national
+// state page asks the Land questions of it).
+const nationalState = "de"
+
+// landVariant answers q's variant key when q is kept: a Land 01 to 16 or
+// the whole country (de), the first page, a window that is none or a
+// horizon, and one of keptLandQueries. A window of days is read live.
 func landVariant(q roads.AreaQuery) (string, bool) {
-	if len(q.State) != 2 || q.State < "01" || q.State > "16" || q.Offset != 0 {
+	land := len(q.State) == 2 && q.State >= "01" && q.State <= "16"
+	if (!land && q.State != nationalState) || q.Offset != 0 {
 		return "", false
 	}
 	if q.Horizon == 0 && (!q.From.IsZero() || !q.Until.IsZero()) {
@@ -131,9 +136,18 @@ type landKeeper struct {
 // askEvery registers every Land, 01 to 16, with each of qs for fams, and
 // answers each Land key's read.
 func (s *Store) askEvery(aud access.Audience, fams roads.Families, qs []roads.AreaQuery) map[string]func(context.Context) (landRead, error) {
-	reads := map[string]func(context.Context) (landRead, error){}
+	var states []string
 	for n := 1; n <= 16; n++ {
-		state := fmt.Sprintf("%02d", n)
+		states = append(states, fmt.Sprintf("%02d", n))
+	}
+	return s.askOf(aud, fams, qs, states...)
+}
+
+// askOf registers each of states with each of qs for fams, and answers each
+// state key's read.
+func (s *Store) askOf(aud access.Audience, fams roads.Families, qs []roads.AreaQuery, states ...string) map[string]func(context.Context) (landRead, error) {
+	reads := map[string]func(context.Context) (landRead, error){}
+	for _, state := range states {
 		key := landKey(aud, state, fams)
 		for _, q := range qs {
 			q.State = state
@@ -145,11 +159,12 @@ func (s *Store) askEvery(aud access.Audience, fams roads.Families, qs []roads.Ar
 }
 
 // registerFamilies answers whether the family set fams of the kind ahead
-// was not registered within idle; it is then marked registered at now.
-func (l *landKeeper) registerFamilies(aud access.Audience, fams roads.Families, ahead bool, now time.Time) bool {
+// was not registered within idle for area (the sixteen Länder: "", or the
+// whole country: de); it is then marked registered at now.
+func (l *landKeeper) registerFamilies(aud access.Audience, fams roads.Families, ahead bool, area string, now time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	k := fmt.Sprintf("%s|ahead=%t", landKey(aud, "", fams), ahead)
+	k := fmt.Sprintf("%s|ahead=%t", landKey(aud, area, fams), ahead)
 	if at, ok := l.families[k]; ok && now.Sub(at) < l.idle {
 		return false
 	}
@@ -195,16 +210,27 @@ func (s *Store) keptLand(ctx context.Context, q roads.AreaQuery, fams roads.Fami
 	// The first question of a family set (and the first after idle)
 	// registers every Land with every kept question that reads that set (the
 	// same kind of question: ahead or not), so the keeper's next step reads
-	// them all: the lap.
+	// them all: the lap. A question of the whole country registers the
+	// whole country alone, one read: the Länder are not asked with it.
 	aud := access.AudienceOf(ctx)
-	if s.landKept.registerFamilies(aud, fams, q.Ahead, s.nowFn()) {
+	area := ""
+	if q.State == nationalState {
+		area = nationalState
+	}
+	if s.landKept.registerFamilies(aud, fams, q.Ahead, area, s.nowFn()) {
 		var same []roads.AreaQuery
 		for _, k := range keptLandQueries {
 			if k.Ahead == q.Ahead {
 				same = append(same, k)
 			}
 		}
-		for key, read := range s.askEvery(aud, fams, same) {
+		var reads map[string]func(context.Context) (landRead, error)
+		if area == nationalState {
+			reads = s.askOf(aud, fams, same, nationalState)
+		} else {
+			reads = s.askEvery(aud, fams, same)
+		}
+		for key, read := range reads {
 			s.landKept.kept.lookup(key, read, false)
 		}
 	}

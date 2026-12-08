@@ -114,12 +114,17 @@ type Kept struct {
 	RefreshAt, StaleFor, Idle, Timeout, Tick time.Duration
 	// ReadsAtOnce is how many kept reads the keepers run at once (#402).
 	ReadsAtOnce int
+	// MotorwayRefreshAt and MotorwayStaleFor are the cadence and the stale
+	// bound of the kept reads of one motorway's page, in place of RefreshAt
+	// and StaleFor.
+	MotorwayRefreshAt, MotorwayStaleFor time.Duration
 }
 
 // KeptSettings are the keepers' settings of cfg.
 func KeptSettings(cfg *config.Config) Kept {
 	return Kept{RefreshAt: cfg.DB.KeptRefreshAt, StaleFor: cfg.DB.KeptStaleFor, Idle: cfg.DB.KeptIdle, Timeout: cfg.DB.KeptTimeout, Tick: cfg.DB.KeptTick,
-		ReadsAtOnce: keptReadsAtOnce(cfg.DB.KeptReadsAtOnce, cfg.DB.PoolMax)}
+		ReadsAtOnce:       keptReadsAtOnce(cfg.DB.KeptReadsAtOnce, cfg.DB.PoolMax),
+		MotorwayRefreshAt: cfg.DB.KeptMotorwayRefreshAt, MotorwayStaleFor: cfg.DB.KeptMotorwayStaleFor}
 }
 
 // keptReadsAtOnce is the keepers' slots (db.kept_reads_at_once), fewer than

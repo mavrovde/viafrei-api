@@ -13,6 +13,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
@@ -60,9 +61,13 @@ type cpFake struct {
 	exits       []roads.Junction
 	corrErr     error
 	gotCorridor string
+	// keptAt, when set, is the kept read the corridor is answered from
+	// (provenance.NoteKeptRead).
+	keptAt time.Time
 }
 
-func (f *cpFake) ChargingCorridor(_ context.Context, road string, radiusM float64, limit int, _ energy.SourceRegister, _ time.Time) ([]energy.PlaceRecord, []roads.Junction, error) {
+func (f *cpFake) ChargingCorridor(ctx context.Context, road string, radiusM float64, limit int, _ energy.SourceRegister, _ time.Time) ([]energy.PlaceRecord, []roads.Junction, error) {
+	provenance.NoteKeptRead(ctx, f.keptAt)
 	f.gotCorridor = fmt.Sprintf("%s %g %d", road, radiusM, limit)
 	return f.recs, f.exits, f.corrErr
 }

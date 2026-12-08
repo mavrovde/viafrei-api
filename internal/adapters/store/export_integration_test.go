@@ -669,3 +669,9 @@ func (s *Store) KeptExitKeys() []string {
 func (s *Store) MotorwayFrameAt(ctx context.Context, refs []string, at time.Time, now func() time.Time) (map[string]roads.SituationCounts, error) {
 	return s.motorwayFrame(ctx, refs, at, now)
 }
+
+// RoadLandsHeld reports whether the background road read holds every
+// road's junction Länder, younger than the road snapshot's stale bound.
+func (s *Store) RoadLandsHeld() bool {
+	return s.lands.current(s.nowFn(), s.roads.staleFor) != nil
+}

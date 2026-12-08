@@ -234,8 +234,8 @@ func TestTheMotorwayAlongAnswersTheLorryNetworks(t *testing.T) {
 func TestAnAlongPartThatPanicsPanicsOnTheRequestsGoroutine(t *testing.T) {
 	m := &motorwaysFake{webcamsPanic: "index out of range [2] with length 0"}
 	defer func() {
-		if v := recover(); v != m.webcamsPanic {
-			t.Fatalf("raised %v, want the part's panic", v)
+		if p, ok := recover().(*features.PartPanic); !ok || p.Value != m.webcamsPanic || len(p.Stack) == 0 {
+			t.Fatalf("raised %v, want the part's panic with its stack", p)
 		}
 	}()
 	_, _ = alongService(&roadFake{road: roads.Road{Ref: "A1"}}, m, nil).MotorwayAlong(context.Background(),

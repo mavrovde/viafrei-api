@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"runtime/debug"
 	"sort"
 	"sync"
 	"time"
@@ -171,20 +170,12 @@ func (k *kept[V]) refresh(ctx context.Context, key string) {
 		// last good answer goes on being served.
 		defer func() {
 			if p := recover(); p != nil {
-				rp, ok := p.(*ReadPanic)
-				if !ok {
-					rp = &ReadPanic{Value: p, Stack: debug.Stack()}
-				}
-				err = rp
+				err = asReadPanic(p)
 			}
 		}()
 		return read(rctx)
 	})
 	took := k.now().Sub(start)
-	if rp, ok := errors.AsType[*ReadPanic](err); ok {
-		k.log.Error("kept: refresh panicked", "read", k.name, "key", key, "took_ms", took.Milliseconds(), "panic", rp.Value, "stack", string(rp.Stack))
-		return
-	}
 	if err != nil {
 		k.mu.Lock()
 		served := -1.0
@@ -192,6 +183,10 @@ func (k *kept[V]) refresh(ctx context.Context, key string) {
 			served = k.now().Sub(e.at).Seconds()
 		}
 		k.mu.Unlock()
+		if rp, ok := errors.AsType[*ReadPanic](err); ok {
+			k.log.Error("kept: refresh panicked", "read", k.name, "key", key, "took_ms", took.Milliseconds(), "served_age_s", served, "panic", rp.Value, "stack", string(rp.Stack))
+			return
+		}
 		k.log.Warn("kept: refresh failed", "read", k.name, "key", key, "took_ms", took.Milliseconds(), "err", err, "served_age_s", served)
 		return
 	}

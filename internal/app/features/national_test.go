@@ -3,7 +3,9 @@ package features_test
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -141,31 +143,68 @@ func TestNationalReadsNoMoreThanTheKeysShareAtOnce(t *testing.T) {
 	}
 }
 
-// panicNat panics in the energy read.
+// panicNat panics in the energy read with a bare value, and in the roads
+// read as a store read does, with its value and its stack (readPanic).
 type panicNat struct{ *fake }
 
 func (panicNat) National(_ context.Context, d string, _ []string, _ time.Time, _ time.Duration) (national.Read, error) {
-	if d == "energy" {
+	switch d {
+	case "energy":
 		panic("energy read")
+	case "roads":
+		panic(&readPanic{value: "roads read", stack: []byte("roads.go:1")})
 	}
 	return national.Read{}, nil
 }
 
+// readPanic is a panic carrying its value and its stack, as
+// store.ReadPanic.
+type readPanic struct {
+	value any
+	stack []byte
+}
+
+func (p *readPanic) PanicValue() any { return p.value }
+func (p *readPanic) StackOf() []byte { return p.stack }
+
 // A read's panic reaches the caller's goroutine, where the handler's
 // recovery answers it (ERR-008), not the read's own, which would end the
-// process.
+// process. Every part's panic is logged at error with its stack, a bare
+// value's taken where it was raised; one is raised again, with its stack.
 func TestNationalRaisesAReadsPanicInTheCaller(t *testing.T) {
 	f := panicNat{&fake{reg: natRegister}}
-	svc := features.New(features.Repositories{Register: f, National: f}, features.Settings{Language: "en"}, func() time.Time { return now })
+	var logs syncLog
+	svc := features.New(features.Repositories{Register: f, National: f}, features.Settings{Language: "en"}, func() time.Time { return now }).
+		WithLogger(slog.New(slog.NewJSONHandler(&logs, nil)))
 	k := key("commercial", []access.Scope{"roads", "energy"}, "r1", "e1")
 	defer func() {
-		if r := recover(); r != "energy read" {
-			t.Errorf("recovered %v, want the energy read's panic", r)
+		r := recover()
+		p, ok := r.(interface {
+			PanicValue() any
+			StackOf() []byte
+		})
+		if !ok || (p.PanicValue() != "energy read" && p.PanicValue() != "roads read") || len(p.StackOf()) == 0 {
+			t.Errorf("recovered %v, want a read's panic with its stack", r)
+		}
+		l := logs.String()
+		if strings.Count(l, `"level":"ERROR","msg":"panic in a part read","answer":"national"`) != 2 ||
+			!strings.Contains(l, `"part":"energy","panic":"energy read","stack":"goroutine`) ||
+			!strings.Contains(l, `"part":"roads","panic":"roads read","stack":"roads.go:1"`) {
+			t.Errorf("log %s, want each part's panic with its stack", l)
 		}
 	}()
 	_, _ = svc.National(context.Background(), k, time.Hour)
 	t.Error("National returned, want the read's panic")
 }
+
+// syncLog is a log buffer the part goroutines write at once.
+type syncLog struct {
+	mu sync.Mutex
+	b  strings.Builder
+}
+
+func (l *syncLog) Write(p []byte) (int, error) { l.mu.Lock(); defer l.mu.Unlock(); return l.b.Write(p) }
+func (l *syncLog) String() string              { l.mu.Lock(); defer l.mu.Unlock(); return l.b.String() }
 
 func TestNationalReadsEveryScopedDomain(t *testing.T) {
 	f := &natFake{rows: map[string][]national.Row{

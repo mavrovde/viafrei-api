@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -117,6 +118,9 @@ func (r *snapshot[T]) join(ctx context.Context, now func() time.Time, read func(
 		f = r.start(ctx, now, read)
 		r.mu.Unlock()
 		f.run()
+		if rp, ok := errors.AsType[*ReadPanic](f.err); ok {
+			panic(rp) // on the request's goroutine, where the handler's recovery answers it (ERR-008)
+		}
 		if f.err != nil {
 			return nil, f.err
 		}
@@ -159,8 +163,22 @@ func (s *Store) KeepRegister(ctx context.Context) {
 func (r *snapshot[T]) keep(ctx context.Context, step func(context.Context) error, log *slog.Logger, warn string) {
 	tick := time.NewTicker(r.ttl)
 	defer tick.Stop()
+	// The loop's goroutine is no request's: a read's panic, raised there,
+	// would end the process. It fails the step instead, logged at error
+	// with its stack, and the next tick reads again.
+	safeStep := func() (err error) {
+		defer func() {
+			if p := recover(); p != nil {
+				err = asReadPanic(p)
+			}
+		}()
+		return step(ctx)
+	}
 	for {
-		if err := step(ctx); err != nil && ctx.Err() == nil {
+		err := safeStep()
+		if rp, ok := errors.AsType[*ReadPanic](err); ok {
+			log.Error(warn, "panic", rp.Value, "stack", string(rp.Stack))
+		} else if err != nil && ctx.Err() == nil {
 			log.Warn(warn, "err", err)
 		}
 		select {
@@ -191,7 +209,18 @@ func (r *snapshot[T]) start(ctx context.Context, now func() time.Time, read func
 	f := &flight[T]{done: make(chan struct{})}
 	f.run = func() {
 		at := now()
-		f.items, f.err = read(ctx)
+		func() {
+			// A read's panic ends this read as its failure, so the flight
+			// is cleared and the next read starts; the caller on a
+			// request's goroutine raises it again (join), the background
+			// loop logs it (keep).
+			defer func() {
+				if p := recover(); p != nil {
+					f.items, f.err = nil, asReadPanic(p)
+				}
+			}()
+			f.items, f.err = read(ctx)
+		}()
 		r.mu.Lock()
 		if f.err == nil {
 			r.items, r.at = slices.Clone(f.items), at

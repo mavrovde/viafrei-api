@@ -41,7 +41,6 @@ func (s *Service) National(ctx context.Context, key access.Record, fuelWindow ti
 		rows      []national.Row
 		readAt    time.Time
 		err       error
-		panicked  any
 	}
 	var parts []*part
 	var consulted []string
@@ -78,26 +77,21 @@ func (s *Service) National(ctx context.Context, key access.Record, fuelWindow ti
 	}
 	slots := make(chan struct{}, n)
 	var wg sync.WaitGroup
+	// A panic of a read is taken and raised again in the request's
+	// goroutine below, where the handler's recovery answers it (ERR-008):
+	// left in its own goroutine it would end the process.
+	panics := partPanics{log: s.log, answer: "national"}
 	for _, p := range parts {
-		wg.Go(func() {
+		panics.do(&wg, p.domain, func() {
 			slots <- struct{}{}
 			defer func() { <-slots }()
-			// A panic of a read is taken here and raised again in the
-			// request's goroutine below, where the handler's recovery
-			// answers it (ERR-008): left in this goroutine it would end
-			// the process.
-			defer func() { p.panicked = recover() }()
 			var r national.Read
 			r, p.err = s.repos.National.National(ctx, p.domain, p.permitted, now, fuelWindow)
 			p.rows, p.readAt = r.Rows, r.ReadAt
 		})
 	}
 	wg.Wait()
-	for _, p := range parts {
-		if p.panicked != nil {
-			panic(p.panicked)
-		}
-	}
+	panics.raise()
 	// A part read from a kept read (#365) is as of its read: the answer is
 	// as of its oldest part.
 	at := now

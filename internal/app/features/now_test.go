@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -167,8 +168,8 @@ func TestANowPartThatPanicsPanicsOnTheRequestsGoroutine(t *testing.T) {
 	s := features.New(features.Repositories{Register: f, Now: f},
 		features.Settings{Language: "en", NowCadence: time.Minute, NowStale: 15 * time.Minute, PartDeadline: time.Minute}, func() time.Time { return now })
 	defer func() {
-		if v := recover(); v != f.areaPanic {
-			t.Fatalf("raised %v, want the part's panic", v)
+		if p, ok := recover().(*features.PartPanic); !ok || p.Value != f.areaPanic || len(p.Stack) == 0 || !strings.Contains(p.Error(), "index out of range") {
+			t.Fatalf("raised %v, want the part's panic with its stack", p)
 		}
 	}()
 	_, _ = s.Now(context.Background(), key("commercial", []access.Scope{access.ScopeSite}, "tripupdates"), []live.Topic{live.Punctuality})

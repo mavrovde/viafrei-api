@@ -435,7 +435,7 @@ func TestKeptRefreshThatPanicsFailsAndIsLogged(t *testing.T) {
 			t.Fatalf("%s panic: %d, %t; want the last good answer", name, v, has)
 		}
 		line := buf.String()
-		for _, want := range []string{`level=ERROR msg="kept: refresh panicked"`, "read=test", "key=08", `panic="index out of range [2] with length 0"`, "stack="} {
+		for _, want := range []string{`level=ERROR msg="kept: refresh panicked"`, "read=test", "key=08", "served_age_s=60", `panic="index out of range [2] with length 0"`, "stack="} {
 			if !strings.Contains(line, want) {
 				t.Fatalf("%s panic: log %q lacks %q", name, line, want)
 			}

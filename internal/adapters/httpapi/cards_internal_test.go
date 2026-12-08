@@ -1,7 +1,9 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
+	"log/slog"
 	"net/http"
 	"strings"
 	"testing"
@@ -115,4 +117,41 @@ func withTestDeadline(ctx huma.Context, next func(huma.Context)) {
 	c, cancel := context.WithTimeout(ctx.Context(), time.Second)
 	defer cancel()
 	next(huma.WithContext(ctx, c))
+}
+
+// A card that panics, before or after it started its answer, and one that
+// panics with http.ErrAbortHandler, is that card's own 500, logged at error
+// with its stack; the other cards are answered and nothing is raised again
+// on the card's goroutine, where it would end the process.
+func TestACardsPanicIsItsOwn500WhateverItRaises(t *testing.T) {
+	req.Covers(t, "FR-PLACE-009")
+	for name, card := range map[string]func(w http.ResponseWriter){
+		"after writing": func(w http.ResponseWriter) {
+			_, _ = w.Write([]byte(`{"data":`))
+			panic("index out of range [2] with length 0")
+		},
+		"with the abort":      func(http.ResponseWriter) { panic(http.ErrAbortHandler) },
+		"after writing abort": func(w http.ResponseWriter) { w.WriteHeader(http.StatusOK); panic(http.ErrAbortHandler) },
+	} {
+		_, api := humatest.New(t)
+		var logs bytes.Buffer
+		s := &server{cfg: config.Defaults(), features: stubFeatures{}, now: time.Now, at: time.Now, log: slog.New(slog.NewJSONHandler(&logs, nil)),
+			cards: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if strings.HasPrefix(r.URL.Path, "/v1/stop-boards") {
+					card(w)
+				}
+				w.Header().Set("Cache-Control", "private, max-age=60")
+				_, _ = w.Write([]byte(`{"data":[]}`))
+			})}
+		registerPlaceCards(api, s, huma.Operation{OperationID: "listPlaceCards", Method: http.MethodGet, Path: "/v1/place-cards",
+			Responses: map[string]*huma.Response{}, Middlewares: huma.Middlewares{withTestDeadline}})
+		w := api.Get("/v1/place-cards?at=52.52,13.405")
+		body := w.Body.String()
+		if w.Code != http.StatusOK || !strings.Contains(body, `"stops":{"status":500,`) || !strings.Contains(body, `"weather":{"status":200,`) {
+			t.Fatalf("%s: %d %s", name, w.Code, body)
+		}
+		if l := logs.String(); !strings.Contains(l, `"level":"ERROR","msg":"panic"`) || !strings.Contains(l, `"card":"stops"`) || !strings.Contains(l, `"stack":"goroutine`) {
+			t.Fatalf("%s: log %s", name, l)
+		}
+	}
 }

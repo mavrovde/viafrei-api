@@ -219,3 +219,45 @@ func TestAnOSMDecidedStationPageCreditsTheMatch(t *testing.T) {
 		t.Errorf("a register station: %v %v %v", p.Sections["header"].Sources, names(p.Meta.Families), err)
 	}
 }
+
+// A station of the timetable's register is credited to the zHV that keys
+// it, in its header and flags, as the site's station page credits it,
+// while its departures keep the timetable's credit and the post-check
+// stays on the family it was read from (a key not permitted the zHV
+// reads the page, while a section contributing the zHV itself is refused
+// it); a stop the register does not hold keeps its board's.
+func TestATimetableStationPageCreditsTheZHV(t *testing.T) {
+	f := pageFake()
+	f.record.Family, f.station.Family = transit.TimetableFamily, transit.TimetableFamily
+	for i := range f.calls {
+		f.calls[i].Family, f.calls[i].Families = transit.TimetableFamily, []string{transit.TimetableFamily}
+	}
+	f.alertRows = nil
+	f.fake = &fake{}
+	f.reg = append(slices.Clone(trRegister), access.Terms{Family: transit.TimetableFamily, Domain: "transit", UseClasses: all, Version: "v1"})
+	k := key("commercial", []access.Scope{"transit"}, transit.TimetableFamily, "a1", "a2")
+	p, err := trService(f).StationPage(context.Background(), k, features.StationPageQuery{StationID: "8000001", Departures: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := func(id string) []string { return p.Sections[id].Sources }
+	if !slices.Equal(src("header"), []string{transit.ZHVFamily}) || !slices.Equal(src("parking_charging"), []string{transit.ZHVFamily}) ||
+		slices.Contains(src("departures"), transit.ZHVFamily) || !slices.Contains(src("departures"), transit.TimetableFamily) {
+		t.Errorf("sources %+v", p.Sections)
+	}
+	if got := names(p.Meta.Families); !slices.Contains(got, transit.ZHVFamily) || !slices.Contains(got, transit.TimetableFamily) {
+		t.Errorf("credits %v", got)
+	}
+	// only the record's own slots are read as the timetable: a section that
+	// itself contributes the zHV is refused for a key not permitted it
+	f.facilities[0].Family, f.facilities[0].Listing = transit.ZHVFamily, ""
+	if _, err := trService(f).StationPage(context.Background(), k, features.StationPageQuery{StationID: "8000001", Departures: 1}); !errors.Is(err, access.ErrForbiddenItem) {
+		t.Errorf("a zHV lift: %v", err)
+	}
+	f.facilities[0].Family, f.facilities[0].Listing = "a1", "a1"
+	f.recErr = transit.ErrNotFound
+	if p, err = trService(f).StationPage(context.Background(), k, features.StationPageQuery{StationID: "1:de:1:1", Departures: 1}); err != nil ||
+		!slices.Equal(p.Sections["header"].Sources, []string{transit.TimetableFamily}) || slices.Contains(names(p.Meta.Families), transit.ZHVFamily) {
+		t.Errorf("a stop: %v %v %v", p.Sections["header"].Sources, names(p.Meta.Families), err)
+	}
+}

@@ -48,7 +48,7 @@ type CatalogueEntry struct {
 	Category      *int       `json:"category" nullable:"true" minimum:"1" maximum:"7" example:"1" doc:"A station's DB station category (1 the largest, 7 the smallest); null when the register states none, for a station of the timetable alone, and for every other kind."`
 	Land          *string    `json:"land" nullable:"true" example:"Nordrhein-Westfalen" doc:"A station's Land, as the station register names it (the station index groups by it); null when it names none, and for every other kind."`
 	Municipality  *string    `json:"municipalityCode" nullable:"true" example:"05315000" doc:"A station's municipality key (AGS), as the station register states it; null when it states none, and for every other kind."`
-	SourceFamily  *string    `json:"sourceFamily" nullable:"true" doc:"The source family a station's record is read from; its attribution is in meta.attribution. null for every other kind."`
+	SourceFamily  *string    `json:"sourceFamily" nullable:"true" doc:"The source family a station's record is credited to (the central stop register for a station of the timetable's register, which it keys); its attribution is in meta.attribution. null for every other kind."`
 	OdblDatabases []string   `json:"odblDatabases" doc:"The ODbL databases the entry is shown by, by the name the share-alike offer gives each: OpenStreetMap for a station whose page exists only because a stop was matched to an underground OpenStreetMap station (osm_underground_stations, credited in meta.attribution); empty otherwise and for every other kind."`
 }
 

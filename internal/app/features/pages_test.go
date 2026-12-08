@@ -10,16 +10,18 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
+	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 )
 
 type pagesFake struct {
 	*fake
 	asked []string
+	items []catalogue.Entry
 }
 
 func (f *pagesFake) Catalogue(_ context.Context, _ catalogue.Query, families []string, _ time.Time) (catalogue.Page, error) {
 	f.asked = slices.Sorted(slices.Values(families))
-	return catalogue.Page{Families: families}, nil
+	return catalogue.Page{Families: families, Items: slices.Clone(f.items)}, nil
 }
 
 // TestExitPagesReadRoadsParkingAndTheJunctionList: the exit pages are read
@@ -52,5 +54,35 @@ func TestExitPagesReadRoadsParkingAndTheJunctionList(t *testing.T) {
 	}
 	if _, _, err := s.CataloguePage(ctx, key("commercial", []access.Scope{"roads"}, srcs...), catalogue.Query{Kind: "junctions"}); !errors.Is(err, catalogue.ErrUnknownKind) {
 		t.Errorf("unknown kind: %v", err)
+	}
+}
+
+// The station catalogue credits the zHV for the timetable register's
+// stations and names it as their family, as the site's station catalogue
+// does, while the post-check stays on the families read (a key not
+// permitted the zHV reads the page); any other kind keeps its families.
+func TestTheStationCatalogueCreditsTheZHV(t *testing.T) {
+	ctx := context.Background()
+	reg := []access.Terms{{Family: transit.TimetableFamily, Domain: "transit", UseClasses: all, Version: "v1"},
+		{Family: "db_stada", Domain: "transit", UseClasses: all, Version: "v1"},
+		{Family: "autobahn", Domain: "roads", UseClasses: all, Version: "v1"}}
+	tt, stada := transit.TimetableFamily, "db_stada"
+	f := &pagesFake{fake: &fake{reg: reg}, items: []catalogue.Entry{{Slug: "a", Family: &tt}, {Slug: "b", Family: &stada}, {Slug: "c"}}}
+	s := features.New(features.Repositories{Register: f, Pages: f}, features.Settings{Language: "en"}, func() time.Time { return now })
+	k := key("commercial", []access.Scope{"transit", "roads"}, tt, stada, "autobahn")
+	p, a, err := s.CataloguePage(ctx, k, catalogue.Query{Kind: catalogue.Stations, Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *p.Items[0].Family != transit.ZHVFamily || *p.Items[1].Family != stada || p.Items[2].Family != nil {
+		t.Errorf("entries %+v", p.Items)
+	}
+	if got := names(a.Families); !slices.Contains(got, transit.ZHVFamily) || !slices.Contains(got, stada) || slices.Contains(got, tt) {
+		t.Errorf("credits %v", got)
+	}
+	f.items = []catalogue.Entry{{Slug: "a", Family: &tt}}
+	if p, a, err = s.CataloguePage(ctx, k, catalogue.Query{Kind: catalogue.States, Limit: 10}); err != nil || *p.Items[0].Family != tt ||
+		!slices.Equal(names(a.Families), []string{"autobahn"}) {
+		t.Errorf("states %+v %v %v", p.Items, names(a.Families), err)
 	}
 }

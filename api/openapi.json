@@ -2418,7 +2418,7 @@
             "type": "string"
           },
           "sourceFamily": {
-            "description": "The source family a station's record is read from; its attribution is in meta.attribution. null for every other kind.",
+            "description": "The source family a station's record is credited to (the central stop register for a station of the timetable's register, which it keys); its attribution is in meta.attribution. null for every other kind.",
             "type": [
               "string",
               "null"

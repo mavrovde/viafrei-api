@@ -7,6 +7,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
+	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 )
 
 // Pages is the port of the catalogue of reference records.
@@ -43,8 +44,22 @@ func (s *Service) CataloguePage(ctx context.Context, key access.Record, q catalo
 	if q.Kind == catalogue.Exits {
 		answering = func(reg []access.Terms) []string { return exitFamilies(reg, key) }
 	}
-	return listedFrom(ctx, s, key, answering, "", true, func(permitted []string) (catalogue.Page, []string, error) {
+	var credit func([]string) []string
+	if q.Kind == catalogue.Stations {
+		// a station of the timetable's register is credited to the zHV
+		// that keys it, as the site's station catalogue credits it
+		credit = transit.StationRecordCredits
+	}
+	return listedCredited(ctx, s, key, answering, "", true, credit, func(permitted []string) (catalogue.Page, []string, error) {
 		p, err := s.repos.Pages.Catalogue(ctx, q, permitted, s.now())
+		if credit != nil {
+			for i := range p.Items {
+				if f := p.Items[i].Family; f != nil {
+					c := transit.StationRecordCredit(*f)
+					p.Items[i].Family = &c
+				}
+			}
+		}
 		return p, p.Families, err
 	})
 }

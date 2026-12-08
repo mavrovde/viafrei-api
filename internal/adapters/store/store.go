@@ -420,6 +420,22 @@ type ReadPanic struct {
 
 func (p *ReadPanic) Error() string { return fmt.Sprintf("%v\n\n%s", p.Value, p.Stack) }
 
+// PanicValue is the value the read panicked with.
+func (p *ReadPanic) PanicValue() any { return p.Value }
+
+// StackOf is the stack of the read's goroutine.
+func (p *ReadPanic) StackOf() []byte { return p.Stack }
+
+// asReadPanic is p, a recovered panic, as a ReadPanic: itself when a read
+// raised it again (ReadValue), else with the stack of the goroutine that
+// recovers it.
+func asReadPanic(p any) *ReadPanic {
+	if rp, ok := p.(*ReadPanic); ok {
+		return rp
+	}
+	return &ReadPanic{Value: p, Stack: debug.Stack()}
+}
+
 // outcome is what the read goroutine hands back: the result and error of
 // fn, or its panic, and how far the read got towards storage.
 type outcome[T any] struct {

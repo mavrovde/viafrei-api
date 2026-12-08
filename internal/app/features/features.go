@@ -6,6 +6,7 @@ package features
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
 	"time"
 
@@ -226,11 +227,20 @@ type Service struct {
 	set       Settings
 	now       func() time.Time
 	refreshes *Refreshes
+	// log takes the panics of the reads an answer runs on goroutines of
+	// their own (partPanics); slog's default until WithLogger.
+	log *slog.Logger
 }
 
 // New returns the service.
 func New(repos Repositories, set Settings, now func() time.Time) *Service {
-	return &Service{repos: repos, set: set, now: now}
+	return &Service{repos: repos, set: set, now: now, log: slog.Default()}
+}
+
+// WithLogger has the service log to log.
+func (s *Service) WithLogger(log *slog.Logger) *Service {
+	s.log = log
+	return s
 }
 
 // Answer is a gated list answer.

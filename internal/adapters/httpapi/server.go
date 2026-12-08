@@ -477,6 +477,8 @@ func build(d Deps, extra []operation, surf surface) (http.Handler, func() []byte
 		}
 	}
 	if surf == onPublic {
+		// A card runs on a goroutine of its own (readCards), which
+		// recovers its panic.
 		s.cards = s.cardsRouter(ops, disabled, hc)
 	}
 	// The document describes the public listener; the health listener

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"runtime/debug"
 	"slices"
 	"strconv"
 	"strings"
@@ -314,6 +315,20 @@ func (s *server) readCards(ctx context.Context, in *PlaceCardsInput) []*cardAnsw
 					r.Header[k] = v
 				}
 			}
+			// The card runs on this goroutine, outside the server's
+			// recoverPanics, where a panic would end the process: it is
+			// the card's own 500, logged with its stack. Its answer is
+			// buffered, so a 500 is always possible, even after the card
+			// started writing; nothing is raised again (not even
+			// http.ErrAbortHandler).
+			defer func() {
+				if v := recover(); v != nil {
+					s.log.ErrorContext(rctx, "panic", "requestId", RequestIDFrom(rctx), "card", c.name, "panic", v, "stack", string(debug.Stack()))
+					fw := &cardWriter{header: http.Header{}}
+					writeProblem(fw, newProblem(rctx, SlugInternal, "An unexpected fault occurred; quote the request id.", 0))
+					answers[i] = &cardAnswer{status: fw.status, header: fw.header, body: fw.body.Bytes()}
+				}
+			}()
 			w := &cardWriter{header: http.Header{}}
 			s.cards.ServeHTTP(w, r)
 			answers[i] = &cardAnswer{status: w.status, header: w.header, body: w.body.Bytes()}

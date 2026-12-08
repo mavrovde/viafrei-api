@@ -228,3 +228,17 @@ func TestTheMotorwayAlongAnswersTheLorryNetworks(t *testing.T) {
 		t.Errorf("withheld %+v %v", a.Lorry, err)
 	}
 }
+
+// A part read that panics on its own goroutine is raised again on the
+// request's, where the handler's recovery answers it (ERR-008).
+func TestAnAlongPartThatPanicsPanicsOnTheRequestsGoroutine(t *testing.T) {
+	m := &motorwaysFake{webcamsPanic: "index out of range [2] with length 0"}
+	defer func() {
+		if p, ok := recover().(*features.PartPanic); !ok || p.Value != m.webcamsPanic || len(p.Stack) == 0 {
+			t.Fatalf("raised %v, want the part's panic with its stack", p)
+		}
+	}()
+	_, _ = alongService(&roadFake{road: roads.Road{Ref: "A1"}}, m, nil).MotorwayAlong(context.Background(),
+		key("commercial", []access.Scope{"roads"}, roads.WebcamsFamily), "A1", features.AlongQuery{})
+	t.Fatal("no panic raised")
+}

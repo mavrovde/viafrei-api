@@ -227,6 +227,7 @@ func (s *Service) MotorwayAlong(ctx context.Context, key access.Record, road str
 		credited []string
 		partial  bool
 	)
+	panics := partPanics{log: s.log, answer: "along"}
 	for _, name := range AlongParts {
 		if len(q.Needs) > 0 && !slices.Contains(q.Needs, name) {
 			continue
@@ -237,7 +238,7 @@ func (s *Service) MotorwayAlong(ctx context.Context, key access.Record, road str
 			partial = true
 			continue
 		}
-		wg.Go(func() {
+		panics.do(&wg, name, func() {
 			pctx, cancel := context.WithTimeout(ctx, s.set.AlongPartDeadline)
 			defer cancel()
 			outcome, fams, err := p.read(pctx)
@@ -257,6 +258,7 @@ func (s *Service) MotorwayAlong(ctx context.Context, key access.Record, road str
 		})
 	}
 	wg.Wait()
+	panics.raise()
 	if err := ctx.Err(); err != nil {
 		return AlongAnswer{}, err
 	}

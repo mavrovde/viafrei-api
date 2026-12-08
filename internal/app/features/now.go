@@ -103,6 +103,7 @@ func (s *Service) Now(ctx context.Context, key access.Record, topics []now.Topic
 	stationFamilies, _ := split(access.Answering(reg, "transit")...)
 	tiles := make([]NowTile, len(topics))
 	var wg sync.WaitGroup
+	parts := partPanics{log: s.log, answer: "now"}
 	for i, topic := range topics {
 		tiles[i] = NowTile{Topic: topic, Cadence: s.set.NowCadence, Seen: now.Seen{StaleAfter: stale}, Sources: []string{}, Missing: []string{}}
 		t := &tiles[i]
@@ -113,7 +114,7 @@ func (s *Service) Now(ctx context.Context, key access.Record, topics []now.Topic
 				t.Outcome = now.OutcomeWithheld
 				continue
 			}
-			wg.Go(func() {
+			parts.do(&wg, string(topic), func() {
 				ctx, cancel := s.partContext(ctx)
 				defer cancel()
 				s.nowReports(ctx, t, permitted)
@@ -127,7 +128,7 @@ func (s *Service) Now(ctx context.Context, key access.Record, topics []now.Topic
 				t.Outcome = now.OutcomeWithheld
 				continue
 			}
-			wg.Go(func() {
+			parts.do(&wg, string(topic), func() {
 				ctx, cancel := s.partContext(ctx)
 				defer cancel()
 				s.nowJams(ctx, t, permitted)
@@ -143,7 +144,7 @@ func (s *Service) Now(ctx context.Context, key access.Record, topics []now.Topic
 			t.Outcome = now.OutcomeWithheld
 			continue
 		}
-		wg.Go(func() {
+		parts.do(&wg, string(topic), func() {
 			ctx, cancel := s.partContext(ctx)
 			defer cancel()
 			switch topic {
@@ -178,6 +179,7 @@ func (s *Service) Now(ctx context.Context, key access.Record, topics []now.Topic
 		})
 	}
 	wg.Wait()
+	parts.raise()
 	var credited []string
 	partial := false
 	for _, t := range tiles {

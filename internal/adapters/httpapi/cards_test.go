@@ -224,3 +224,28 @@ func TestAPlaceCardsCityOutOfBoundsIsRefused(t *testing.T) {
 		}
 	}
 }
+
+// A card that panics is that card's own 500, logged with the panic: the
+// other cards are answered and the process goes on. A card runs on its own
+// goroutine, outside the server's panic handling, where an unrecovered
+// panic ends the process (a stop board's read did, in prod).
+func TestACardThatPanicsIsItsOwnFault(t *testing.T) {
+	req.Covers(t, "FR-PLACE-009")
+	f := everyAnswer()
+	f.stopsPanic = "index out of range [2] with length 0"
+	var logs bytes.Buffer
+	w := do(t, featureHandler(t, config.Defaults(), f, &logs), http.MethodGet, "/v1/place-cards?at=52.52,13.405", bearer)
+	if w.Code != http.StatusOK {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	data, _ := decode(t, w)["data"].(map[string]any)
+	for name, c := range data {
+		st := c.(map[string]any)["status"]
+		if name == "stops" && st != 500.0 || name != "stops" && st != 200.0 {
+			t.Errorf("%s answered %v", name, st)
+		}
+	}
+	if !strings.Contains(logs.String(), `"msg":"panic"`) || !strings.Contains(logs.String(), "index out of range [2] with length 0") {
+		t.Errorf("the card's panic is not logged: %s", logs.String())
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -15,9 +16,11 @@ import (
 
 type nowFake struct {
 	*fake
-	areas            []live.AreaRow
-	stations         []live.StationRow
-	areaErr, stErr   error
+	areas          []live.AreaRow
+	stations       []live.StationRow
+	areaErr, stErr error
+	// areaPanic, when set, is what NowPunctuality panics with.
+	areaPanic        any
 	stationFamilies  []string
 	stationsAt       time.Time
 	punctualityAsked []string
@@ -45,6 +48,9 @@ type nowFake struct {
 
 func (f *nowFake) NowPunctuality(ctx context.Context, families []string) ([]live.AreaRow, error) {
 	f.punctualityAsked = families
+	if f.areaPanic != nil {
+		panic(f.areaPanic)
+	}
 	provenance.NoteKeptRead(ctx, f.keptAt)
 	return f.areas, f.areaErr
 }
@@ -151,4 +157,21 @@ func TestGermanyNowIsAsOfItsOldestKeptRead(t *testing.T) {
 	if err != nil || !a.Meta.At.Equal(f.keptAt) || a.Tiles[0].Outcome != live.OutcomeOK {
 		t.Fatalf("from a kept read: as of %v, want %v (%+v %v)", a.Meta.At, f.keptAt, a.Tiles, err)
 	}
+}
+
+// A part read that panics on its own goroutine is raised again on the
+// request's, where the handler's recovery answers it (ERR-008): on the
+// part's goroutine it would end the process.
+func TestANowPartThatPanicsPanicsOnTheRequestsGoroutine(t *testing.T) {
+	reg := []access.Terms{{Family: "tripupdates", Domain: "roads", UseClasses: all, Version: "v1"}}
+	f := &nowFake{fake: &fake{reg: reg}, areaPanic: "index out of range [2] with length 0"}
+	s := features.New(features.Repositories{Register: f, Now: f},
+		features.Settings{Language: "en", NowCadence: time.Minute, NowStale: 15 * time.Minute, PartDeadline: time.Minute}, func() time.Time { return now })
+	defer func() {
+		if p, ok := recover().(*features.PartPanic); !ok || p.Value != f.areaPanic || len(p.Stack) == 0 || !strings.Contains(p.Error(), "index out of range") {
+			t.Fatalf("raised %v, want the part's panic with its stack", p)
+		}
+	}()
+	_, _ = s.Now(context.Background(), key("commercial", []access.Scope{access.ScopeSite}, "tripupdates"), []live.Topic{live.Punctuality})
+	t.Fatal("no panic raised")
 }

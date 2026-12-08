@@ -24,6 +24,9 @@ func (f *fakeFeatures) StationPage(_ context.Context, _ access.Record, q feature
 
 func (f *fakeFeatures) StopBoards(_ context.Context, _ access.Record, q transit.StopBoardsQuery) (features.StopBoards, error) {
 	f.record(func() { f.gotStops = q })
+	if f.stopsPanic != nil {
+		panic(f.stopsPanic)
+	}
 	return f.stops, f.err
 }
 

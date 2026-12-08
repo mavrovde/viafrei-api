@@ -411,3 +411,40 @@ func TestTheStoresKeepersShareTheirSlots(t *testing.T) {
 		t.Fatalf("%d slots for 0 configured, want 1", cap(none.alertsKept.set.slots))
 	}
 }
+
+// A kept read that panics fails its refresh, logged as an error with the
+// panic and its stack; the keeper goes on and the last good answer is
+// served. The keeper's goroutine is no request's: left there, the panic
+// would end the process. A read's panic reaches the keeper as ReadValue
+// raises it again (a ReadPanic), or as itself.
+func TestKeptRefreshThatPanicsFailsAndIsLogged(t *testing.T) {
+	for name, raised := range map[string]any{"a read's": &ReadPanic{Value: "index out of range [2] with length 0", Stack: []byte("collate.go:249")}, "its own": "index out of range [2] with length 0"} {
+		k, c, buf := newTestKept(t)
+		ok := true
+		read := func(context.Context) (int, error) {
+			if ok {
+				return 3, nil
+			}
+			panic(raised)
+		}
+		keptHeld(t, k, "08", read)
+		ok = false
+		c.add(60 * time.Second)
+		k.step(context.Background(), 10*time.Second)
+		if v, _, has := k.lookup("08", read, false); !has || v != 3 {
+			t.Fatalf("%s panic: %d, %t; want the last good answer", name, v, has)
+		}
+		line := buf.String()
+		for _, want := range []string{`level=ERROR msg="kept: refresh panicked"`, "read=test", "key=08", "served_age_s=60", `panic="index out of range [2] with length 0"`, "stack="} {
+			if !strings.Contains(line, want) {
+				t.Fatalf("%s panic: log %q lacks %q", name, line, want)
+			}
+		}
+		k.mu.Lock()
+		inFlight := k.entries["08"].flight != nil
+		k.mu.Unlock()
+		if inFlight {
+			t.Fatalf("%s panic left the read in flight", name)
+		}
+	}
+}

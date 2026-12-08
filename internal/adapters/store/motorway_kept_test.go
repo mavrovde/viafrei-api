@@ -2,6 +2,8 @@ package store
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"slices"
 	"testing"
 	"time"
@@ -197,13 +199,14 @@ func TestKeptMotorwayReadsAreCopied(t *testing.T) {
 
 // The charging along a motorway is kept under its register's content; a
 // register that cannot be encoded (an answers-until past the year 9999,
-// beyond what time.Time encodes) gives no key, and the read fails rather
-// than sharing another register's read or reaching the database.
+// beyond what time.Time encodes) gives no key, and the read fails with that
+// encoding error itself, before any kept or live read.
 func TestAChargingRegisterWithNoKeyFailsTheCorridorRead(t *testing.T) {
 	never := time.Date(10000, 1, 1, 0, 0, 0, 0, time.UTC)
 	reg := energy.SourceRegister{Sites: []energy.SiteSource{{Key: "op", AnswersUntil: &never}}}
 	recs, exits, err := motorwayKeeper().ChargingCorridor(context.Background(), "A8", 1000, 250, reg, motorwayKeeperAt)
-	if err == nil || recs != nil || exits != nil {
-		t.Fatalf("read %v %v with no key: %v", recs, exits, err)
+	var enc *json.MarshalerError
+	if !errors.As(err, &enc) || recs != nil || exits != nil {
+		t.Fatalf("read %v %v with no key: %v, want the register's encoding error", recs, exits, err)
 	}
 }

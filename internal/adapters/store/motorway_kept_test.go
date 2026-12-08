@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
@@ -191,5 +192,18 @@ func TestKeptMotorwayReadsAreCopied(t *testing.T) {
 	cc.Crossings[0].Roads[0].Lamp = &lamp
 	if cross.Crossings[0].Roads[0].Lamp != nil {
 		t.Error("a crossing's road was written through its copy")
+	}
+}
+
+// The charging along a motorway is kept under its register's content; a
+// register that cannot be encoded (an answers-until past the year 9999,
+// beyond what time.Time encodes) gives no key, and the read fails rather
+// than sharing another register's read or reaching the database.
+func TestAChargingRegisterWithNoKeyFailsTheCorridorRead(t *testing.T) {
+	never := time.Date(10000, 1, 1, 0, 0, 0, 0, time.UTC)
+	reg := energy.SourceRegister{Sites: []energy.SiteSource{{Key: "op", AnswersUntil: &never}}}
+	recs, exits, err := motorwayKeeper().ChargingCorridor(context.Background(), "A8", 1000, 250, reg, motorwayKeeperAt)
+	if err == nil || recs != nil || exits != nil {
+		t.Fatalf("read %v %v with no key: %v", recs, exits, err)
 	}
 }

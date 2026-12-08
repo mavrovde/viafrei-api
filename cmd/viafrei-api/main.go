@@ -123,7 +123,7 @@ func serve(environ []string, stderr io.Writer) int {
 	go st.KeepRoads(ctx)
 	// The site's slow questions are read off the request path (#365).
 	kept := wire.KeptSettings(cfg)
-	st.WithKeeper(kept.RefreshAt, kept.StaleFor, kept.Idle, kept.Timeout, kept.ReadsAtOnce)
+	st.WithKeeper(kept.RefreshAt, kept.StaleFor, kept.Idle, kept.Timeout, kept.ReadsAtOnce).WithMotorwayKeeper(kept.MotorwayRefreshAt, kept.MotorwayStaleFor)
 	go st.Keep(ctx, kept.Tick)
 	go st.KeepFeeding(ctx)
 	// The per-statement plan statistics: switched off (feature-disabled)

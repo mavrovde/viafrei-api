@@ -3,6 +3,7 @@ package wire_test
 import (
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
@@ -16,7 +17,11 @@ import (
 func TestTheKeptSettingsAreTheConfigured(t *testing.T) {
 	c := config.Defaults()
 	k := wire.KeptSettings(c)
-	if k != (wire.Kept{RefreshAt: c.DB.KeptRefreshAt, StaleFor: c.DB.KeptStaleFor, Idle: c.DB.KeptIdle, Timeout: c.DB.KeptTimeout, Tick: c.DB.KeptTick, ReadsAtOnce: c.DB.KeptReadsAtOnce}) || k.ReadsAtOnce != 2 {
+	if k != (wire.Kept{RefreshAt: c.DB.KeptRefreshAt, StaleFor: c.DB.KeptStaleFor, Idle: c.DB.KeptIdle, Timeout: c.DB.KeptTimeout, Tick: c.DB.KeptTick, ReadsAtOnce: c.DB.KeptReadsAtOnce,
+		MotorwayRefreshAt: c.DB.KeptMotorwayRefreshAt, MotorwayStaleFor: c.DB.KeptMotorwayStaleFor}) || k.ReadsAtOnce != 2 ||
+		// A motorway's page is kept at the platform's own cadence: the
+		// road operator's sweep, answered through two of them.
+		k.MotorwayRefreshAt != 5*time.Minute || k.MotorwayStaleFor != 10*time.Minute {
 		t.Fatalf("kept settings %+v", k)
 	}
 	// #402: the keepers' slots leave the requests one connection at least.

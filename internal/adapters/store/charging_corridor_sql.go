@@ -2,6 +2,10 @@ package store
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -156,14 +160,43 @@ var chargingCorridor = named("api_charging_corridor", chargingCorridorOf(chargin
 // within radiusM of a point of its line, at most limit, under the register
 // at now, with the road's junctions when a site is read. A road with no
 // line reads none (features.MotorwayCharging).
+//
+// It is answered from its kept read while it holds one (motorwayKeptRead),
+// as of that read: the instant is noted on ctx (provenance.NoteKeptRead).
+// The register is part of the read's key by its content, so a register
+// read anew with other terms is another read.
 func (s *Store) ChargingCorridor(ctx context.Context, road string, radiusM float64, limit int, reg energy.SourceRegister, now time.Time) ([]energy.PlaceRecord, []roads.Junction, error) {
-	shapes, err := s.roadShapes(ctx)
+	fp, err := json.Marshal(reg)
 	if err != nil {
 		return nil, nil, err
 	}
+	sum := sha256.Sum256(fp)
+	v, _, err := motorwayKeptRead(ctx, s, "charging_corridor",
+		[]string{road, strconv.FormatFloat(radiusM, 'g', -1, 64), strconv.Itoa(limit), hex.EncodeToString(sum[:])}, now,
+		func(ctx context.Context, at time.Time) (corridorRead, error) {
+			return s.chargingCorridorAt(ctx, road, radiusM, limit, reg, at)
+		}, func(r corridorRead) corridorRead {
+			return corridorRead{recs: slices.Clone(r.recs), exits: slices.Clone(r.exits)}
+		})
+	return v.recs, v.exits, err
+}
+
+// corridorRead is a read of the charging along a road: its sites and the
+// road's junctions.
+type corridorRead struct {
+	recs  []energy.PlaceRecord
+	exits []roads.Junction
+}
+
+// chargingCorridorAt reads the charging along road at now (ChargingCorridor).
+func (s *Store) chargingCorridorAt(ctx context.Context, road string, radiusM float64, limit int, reg energy.SourceRegister, now time.Time) (corridorRead, error) {
+	shapes, err := s.roadShapes(ctx)
+	if err != nil {
+		return corridorRead{}, err
+	}
 	line := shapes[road].corridor
 	if len(line.Lons) == 0 {
-		return nil, nil, nil
+		return corridorRead{}, nil
 	}
 	status, _ := reg.StatusKeys()
 	window, _ := reg.WidestWindow()
@@ -174,12 +207,8 @@ func (s *Store) ChargingCorridor(ctx context.Context, road string, radiusM float
 	}
 	pairStatus, pairMaster := reg.Pairs()
 	twins, twinM := reg.Twins()
-	type read struct {
-		recs  []energy.PlaceRecord
-		exits []roads.Junction
-	}
-	v, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (read, error) {
-		var out read
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (corridorRead, error) {
+		var out corridorRead
 		rows, _ := run(ctx, tx, chargingCorridor, line.Lons, line.Lats, radiusM, int64(limit), nonNil(reg.Masters(now)), (*float64)(nil),
 			[]string(nil), status, int(window/time.Second), now, now.Add(-energy.DeltaTrustHorizon), rankKeys, rank32,
 			pairStatus, pairMaster, twins, twinM)
@@ -196,5 +225,4 @@ func (s *Store) ChargingCorridor(ctx context.Context, road string, radiusM float
 		})
 		return out, err
 	})
-	return v.recs, v.exits, err
 }

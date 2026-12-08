@@ -93,6 +93,11 @@ type Store struct {
 	// nowKept keeps the reads of Germany now's tiles off the request path,
 	// one entry per read, audience and family set (nowKeptRead).
 	nowKept *kept[keptValue[any]]
+	// motorwayKept keeps the reads of one motorway's page off the request
+	// path at its own cadence (WithMotorwayKeeper, motorwayKeptRead); nil
+	// when off.
+	motorwayKept *kept[keptValue[any]]
+
 	refs    references
 	facts   schemaFacts
 	regKept registerKept

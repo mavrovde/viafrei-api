@@ -82,6 +82,9 @@ func (s *Store) Keep(ctx context.Context, tick time.Duration) {
 	wg.Go(func() { s.alertsKept.keep(ctx, tick) })
 	wg.Go(func() { s.provKept.keep(ctx, tick) })
 	wg.Go(func() { s.nowKept.keep(ctx, tick) })
+	if s.motorwayKept != nil {
+		wg.Go(func() { s.motorwayKept.keep(ctx, tick) })
+	}
 	wg.Wait()
 }
 
@@ -94,10 +97,11 @@ func (s *Store) WarmKept(ctx context.Context) []string {
 		return nil
 	}
 	var cold []string
-	for _, w := range []struct {
+	type keeper = struct {
 		name string
 		warm func(context.Context) []string
-	}{
+	}
+	keepers := []keeper{
 		{s.landKept.kept.name, s.landKept.kept.warm},
 		{s.nationalKept.name, s.nationalKept.warm},
 		{s.affectedKept.name, s.affectedKept.warm},
@@ -109,7 +113,13 @@ func (s *Store) WarmKept(ctx context.Context) []string {
 		{s.alertsKept.name, s.alertsKept.warm},
 		{s.provKept.name, s.provKept.warm},
 		{s.nowKept.name, s.nowKept.warm},
-	} {
+	}
+	// A motorway's reads are registered by their questions alone: the lap
+	// warms the roads its questions asked, none when they asked none.
+	if s.motorwayKept != nil {
+		keepers = append(keepers, keeper{s.motorwayKept.name, s.motorwayKept.warm})
+	}
+	for _, w := range keepers {
 		for _, key := range w.warm(ctx) {
 			cold = append(cold, w.name+":"+key)
 		}

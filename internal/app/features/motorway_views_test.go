@@ -18,23 +18,26 @@ import (
 
 // motorwaysFake is the motorway page's reads beside its conditions.
 type motorwaysFake struct {
-	rows         []roads.TimelineRow
-	land         roads.LandJamHours
-	gotReach     float64
-	err          error
-	gotRoad      string
-	gotFrom      time.Time
-	gotUntil     time.Time
-	timelineHit  int
-	warnings     roads.RoadWarnings
-	gotFams      []string
-	gotNow       time.Time
-	gotLimit     int
-	warningsHit  int
-	roadWeather  roads.RoadWeatherRead
-	gotRWFrom    time.Time
-	gotOldest    time.Time
-	crossings    roads.CrossingsRead
+	rows        []roads.TimelineRow
+	land        roads.LandJamHours
+	gotReach    float64
+	err         error
+	gotRoad     string
+	gotFrom     time.Time
+	gotUntil    time.Time
+	timelineHit int
+	warnings    roads.RoadWarnings
+	gotFams     []string
+	gotNow      time.Time
+	gotLimit    int
+	warningsHit int
+	roadWeather roads.RoadWeatherRead
+	gotRWFrom   time.Time
+	gotOldest   time.Time
+	crossings   roads.CrossingsRead
+	// keptAt, when set, is the kept read the crossings and the towns are
+	// answered from (provenance.NoteKeptRead).
+	keptAt       time.Time
 	along        roads.AlongRead
 	alongHit     int
 	gotWeather   []string
@@ -132,8 +135,9 @@ func (m *motorwaysFake) MotorwayWarnings(_ context.Context, road string, fams []
 	return m.warnings, m.err
 }
 
-func (m *motorwaysFake) MotorwayCrossings(_ context.Context, road string, fams roads.Families, at time.Time) (roads.CrossingsRead, error) {
+func (m *motorwaysFake) MotorwayCrossings(ctx context.Context, road string, fams roads.Families, at time.Time) (roads.CrossingsRead, error) {
 	m.crossingsHit++
+	provenance.NoteKeptRead(ctx, m.keptAt)
 	m.gotRoad, m.gotFams, m.gotWeather, m.gotNow = road, fams.Roads, fams.Weather, at
 	return m.crossings, m.err
 }
@@ -143,8 +147,9 @@ func (m *motorwaysFake) MotorwayPlans(_ context.Context, road string, fams []str
 	return m.plans, m.err
 }
 
-func (m *motorwaysFake) MotorwayPlaces(_ context.Context, road string, fams roads.Families, at time.Time) (roads.AlongRead, error) {
+func (m *motorwaysFake) MotorwayPlaces(ctx context.Context, road string, fams roads.Families, at time.Time) (roads.AlongRead, error) {
 	m.alongHit++
+	provenance.NoteKeptRead(ctx, m.keptAt)
 	m.gotRoad, m.gotFams, m.gotWeather, m.gotNow = road, fams.Roads, fams.Weather, at
 	return m.along, m.err
 }
@@ -459,5 +464,22 @@ func TestTheWeatherCardsFailWithoutTheRegister(t *testing.T) {
 	}
 	if _, err := s.MotorwayRoadWeather(context.Background(), k, "A3"); !errors.Is(err, errStore) {
 		t.Fatalf("road weather: %v", err)
+	}
+}
+
+// The crossings and towns cards answered from a kept read are as of that
+// read, not of the request.
+func TestTheMotorwayCardsAreAsOfTheirKeptRead(t *testing.T) {
+	r, m := &roadFake{road: roads.Road{Ref: "A3"}}, &motorwaysFake{crossings: crossingsOf3(), along: alongOf3(), keptAt: now.Add(-3 * time.Minute)}
+	s := motorwayViews(r, m)
+	r.reg = append(slices.Clone(motorwayRegister), access.Terms{Family: places.KreisFamily, Domain: "places", UseClasses: all, Version: "v1"})
+	k := key("commercial", []access.Scope{"places", "roads", "weather"}, places.KreisFamily, roads.MotorwayFamily, features.CorridorFamily, "r1", "w1")
+	c, err := s.MotorwayCrossings(context.Background(), k, "A3")
+	if err != nil || !c.Meta.At.Equal(m.keptAt) {
+		t.Fatalf("crossings as of %v, want %v (%v)", c.Meta.At, m.keptAt, err)
+	}
+	a, err := s.MotorwayPlaces(context.Background(), k, "A3")
+	if err != nil || !a.Meta.At.Equal(m.keptAt) {
+		t.Fatalf("towns as of %v, want %v (%v)", a.Meta.At, m.keptAt, err)
 	}
 }

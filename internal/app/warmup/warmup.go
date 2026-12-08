@@ -13,6 +13,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
+	nowtiles "github.com/mavrovde/viafrei-api/internal/domain/now"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 )
@@ -25,6 +26,7 @@ type Site interface {
 	CataloguePage(ctx context.Context, key access.Record, q catalogue.Query) (catalogue.Page, features.Answer[struct{}], error)
 	Motorways(ctx context.Context, key access.Record, q roads.CatalogueQuery) (features.MotorwaysAnswer, error)
 	StateAlerts(ctx context.Context, key access.Record, land string, limit int) (features.StateAlertsAnswer, error)
+	Now(ctx context.Context, key access.Record, topics []nowtiles.Topic) (features.NowAnswer, error)
 }
 
 // Keys reads a key's record by its id.
@@ -110,6 +112,9 @@ func Run(ctx context.Context, set Settings, keys Keys, site Site, kept Kept, now
 	// Land is answered from.
 	_, err = site.StateAlerts(ctx, key, "01", 1)
 	asked("state_alerts", err)
+	// Germany now, every tile: its question registers each tile's read.
+	_, err = site.Now(ctx, key, nowtiles.Topics)
+	asked("germany_now", err)
 	// Each kept read runs for the audience that registered it, never the
 	// lap's.
 	cold := kept.WarmKept(lap)

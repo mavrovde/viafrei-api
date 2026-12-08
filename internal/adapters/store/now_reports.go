@@ -224,8 +224,16 @@ select t.road_number, coalesce(t.junction_no, ''), btrim(t.name), coalesce(t.stc
    and '`+catalogue.ExitRegisterFamily+`' = any((`+ruledFamilies("$2::text[]")+`)::text[])
  order by t.road_number, t.lcd`, "text[]", "text[]")
 
-// NowReports reads the reports in force at at of the families.
+// NowReports reads the reports in force at at of the families, from the
+// kept read when it holds one (nowKeptRead).
 func (s *Store) NowReports(ctx context.Context, families []string, at time.Time) ([]now.ReportRow, error) {
+	return nowKeptRead(ctx, s, "reports", [][]string{families}, at, func(ctx context.Context, at time.Time) ([]now.ReportRow, error) {
+		return s.nowReportsAt(ctx, families, at)
+	})
+}
+
+// nowReportsAt reads the reports in force at at of the families now.
+func (s *Store) nowReportsAt(ctx context.Context, families []string, at time.Time) ([]now.ReportRow, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]now.ReportRow, error) {
 		rows, _ := run(ctx, tx, nowReports, at, families, now.ReportsAutobahnFreshS, now.ReportRows, float64(now.ReportsCheckedIntervals))
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (now.ReportRow, error) {

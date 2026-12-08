@@ -76,8 +76,15 @@ var nowStations = namedOpaque("api_now_stations", `SELECT s.ord, s.dhids[1] AS d
  ORDER BY s.ord`, "text[]", "timestamp with time zone")
 
 // NowPunctuality reads every area's punctuality of the families
-// (features.Now).
+// (features.Now), from the kept read when it holds one (nowKeptRead).
 func (s *Store) NowPunctuality(ctx context.Context, families []string) ([]now.AreaRow, error) {
+	return nowKeptRead(ctx, s, "punctuality", [][]string{families}, s.nowFn(), func(ctx context.Context, _ time.Time) ([]now.AreaRow, error) {
+		return s.nowPunctualityNow(ctx, families)
+	})
+}
+
+// nowPunctualityNow reads every area's punctuality of the families now.
+func (s *Store) nowPunctualityNow(ctx context.Context, families []string) ([]now.AreaRow, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]now.AreaRow, error) {
 		rows, _ := run(ctx, tx, nowPunctuality, "de", families)
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (now.AreaRow, error) {
@@ -89,8 +96,16 @@ func (s *Store) NowPunctuality(ctx context.Context, families []string) ([]now.Ar
 }
 
 // NowStations reads the main stations' last half hour, each named by the
-// register's rows of the families (features.Now).
+// register's rows of the families (features.Now), from the kept read when
+// it holds one (nowKeptRead).
 func (s *Store) NowStations(ctx context.Context, families []string, at time.Time) ([]now.StationRow, error) {
+	return nowKeptRead(ctx, s, "stations", [][]string{families}, at, func(ctx context.Context, at time.Time) ([]now.StationRow, error) {
+		return s.nowStationsAt(ctx, families, at)
+	})
+}
+
+// nowStationsAt reads the main stations' half hour up to at.
+func (s *Store) nowStationsAt(ctx context.Context, families []string, at time.Time) ([]now.StationRow, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]now.StationRow, error) {
 		rows, _ := run(ctx, tx, nowStations, families, at)
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (now.StationRow, error) {

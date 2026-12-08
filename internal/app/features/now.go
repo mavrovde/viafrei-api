@@ -10,6 +10,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
 	"github.com/mavrovde/viafrei-api/internal/domain/now"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 )
 
@@ -68,10 +69,16 @@ type NowAnswer struct {
 // Now answers the topics for key, a key of the site's scope: each tile
 // read on its own, at the same time, from the families the key may read;
 // a tile whose read fails or is withheld says so and the others answer.
+//
+// The tiles' reads and their provenance may come from kept reads, read
+// again off the request path (the store's keeper), as the platform's
+// digest answers the home from its last round: the answer is then as of
+// its oldest read.
 func (s *Service) Now(ctx context.Context, key access.Record, topics []now.Topic) (NowAnswer, error) {
 	if !key.Plan.Has(access.ScopeSite) {
 		return NowAnswer{}, ErrScopeDenied
 	}
+	ctx = provenance.WithKept(ctx)
 	reg, gate, err := s.gate(ctx, key)
 	if err != nil {
 		return NowAnswer{}, err
@@ -181,7 +188,8 @@ func (s *Service) Now(ctx context.Context, key access.Record, topics []now.Topic
 	if err != nil {
 		return NowAnswer{}, err
 	}
-	return NowAnswer{Tiles: tiles, Meta: Answer[struct{}]{Families: fams, Partial: partial, At: s.now()}}, nil
+	at := oldestRead(s.now(), provenance.KeptReadAt(ctx))
+	return NowAnswer{Tiles: tiles, Meta: Answer[struct{}]{Families: fams, Partial: partial, At: at}}, nil
 }
 
 // partContext is ctx bounded by the part deadline, when one is set.

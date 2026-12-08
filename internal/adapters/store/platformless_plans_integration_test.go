@@ -28,7 +28,15 @@ const platformlessFamilies = `(select array_agg(source_ref order by source_ref) 
 // no platform statement to compare with (store.NoPlatformRead): every one
 // has its cases, so none escapes the plan checks the parity gives the rest.
 var platformlessCases = map[string]func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any{
+	// The planted board's instant and a month on, under the cache window of
+	// 30 minutes and of a month.
+	"api_fuel_summary": func(*testing.T, context.Context, *pgx.Conn) [][]any {
+		return [][]any{{fuelBoardAt, int64(1800)}, {fuelBoardAt, int64(86400 * 30)}, {fuelBoardAt.Add(720 * time.Hour), int64(1800)}}
+	},
 	"api_schema_facts": casesOf(`select`),
+	// Keys with a slug, one without and none at all.
+	"api_town_slugs": casesOf(`select array(select ags from place_slugs order by ags limit 3) || '00000000'::text
+	                           union all select '{}'::text[]`),
 	// A stretch of a road: the road's statements' cases, with its junctions.
 	"api_road_situations_stretch":    roadSituationStretchCases,
 	"api_road_messages_stretch":      roadMessageStretchCases,
@@ -434,6 +442,18 @@ func platformlessFamilyList(t *testing.T, ctx context.Context, c *pgx.Conn) []st
 // lacks, the reader URL of a private copy that plants them, as the
 // statement's own test does.
 var platformlessDatabase = map[string]func(t *testing.T) string{
+	// The board TestFuelSummaryReadsTheTilesFigures plants.
+	"api_fuel_summary": func(t *testing.T) string {
+		_, pdb := private(t)
+		plantFuelBoard(t, context.Background(), pdb.OwnerURL)
+		return pdb.ReaderURL
+	},
+	// The slug TestTownSlugsReadEachKeysSlug plants.
+	"api_town_slugs": func(t *testing.T) string {
+		_, pdb := private(t)
+		ownerExec(t, pdb, `insert into public.place_slugs (ags, slug, name, assigned_at) values ('99000021', 'vfr-fuel-town', 'x', now())`)
+		return pdb.ReaderURL
+	},
 	// The statement statistics on a copy no other test reads, so the
 	// counters do not move between the two plans' reads.
 	"api_ops_statement_counters": platformlessCopy(),

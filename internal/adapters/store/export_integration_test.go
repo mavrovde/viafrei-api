@@ -270,6 +270,8 @@ var parity = flag.Bool("parity", false, "compare every named statement with the 
 // noPlatformRead are the named statements the platform has no statement
 // of, so none to compare with, each with its reason.
 var noPlatformRead = map[string]string{
+	"api_town_slugs":                  "the stored page slug of the Gemeinden the fuel board and its summary name, by their keys; the platform links a place by the slug it renders with its page, never reading slugs for a list of keys",
+	"api_fuel_summary":                "the national fuel summary the site's fuel board shows, as the platform's fuel tile reads it, but its cheapest station's town is the Gemeinden the station stores (as the board's are) and it adds the station's Land, so its rows differ from the platform's statement by design; its rows are asserted on their own (TestFuelSummaryReadsTheTilesFigures)",
 	"api_schema_facts":                "the API's own read of the database's schema, of which reads it takes (stops.search_fold); it answers no question",
 	"api_register_probe":              "the API's own probe of the row versions its register cache is read from; it answers no question",
 	"api_charging_feed_register":      "the platform holds the charging feed register as code, not as a table it reads",

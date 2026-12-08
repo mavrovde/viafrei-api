@@ -12,6 +12,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
@@ -35,6 +36,24 @@ func boardAnswer() energy.FuelBoard {
 	}
 	b := energy.BuildFuelBoard(rows, 30*time.Minute)
 	b.At = fixedNow
+	from, seen := fixedNow.Add(-25*time.Minute), fixedNow.Add(-10*time.Minute)
+	b.Summary = energy.BuildFuelSummary([]energy.FuelSummaryRow{
+		{Product: "diesel", Label: "Diesel", Unit: "EUR/l", Price: s("1.599"), Name: s("Muster Tankstelle"), Brand: s("Muster"), Street: s("Musterweg"), HouseNo: s("1"),
+			Postcode: s("99999"), City: s("Musterstadt"), Land: &land,
+			TownPlaces: []energy.FuelTown{{AGS: "99999999", Name: "Musterstadt"}}, ObservedAt: &seen, Median: s("1.689"), StationCount: 12,
+			WindowFrom: &from, WindowTo: &seen, LastSeen: &seen},
+		{Product: "e10", Label: "Super E10", Unit: "EUR/l"},
+	})
+	slug := "musterstadt"
+	for _, t := range b.Towns() {
+		if t.AGS == "99999999" {
+			t.Slug = &slug
+		}
+	}
+	b.Credits = []provenance.Family{
+		{Source: access.Source{Family: "tankerkoenig", Domain: "energy", AttributionText: energy.FuelBoardAttribution, Licence: "CC BY 4.0", LicenceURL: "https://creativecommons.org/licenses/by/4.0/"}},
+		{Source: access.Source{Family: "bkg_gvisys", Domain: "places", AttributionText: energy.FuelBoardGazetteerText, Licence: "dl-de/by-2-0", LicenceURL: "https://www.govdata.de/dl-de/by-2-0"}},
+	}
 	return b
 }
 
@@ -103,8 +122,33 @@ func TestFuelBoardAnswer(t *testing.T) {
 	town, _ := first["town"].(map[string]any)
 	if sh["name"] != "Schleswig-Holstein" || sh["nameEn"] != "Schleswig-Holstein" || sh["heldCount"] != 7.0 || len(sts) != 2 ||
 		prices["e5"] != "1.799" || prices["e10"] != "1.739" || prices["diesel"] != nil || first["current"] != true ||
-		first["observedAt"] != "2026-03-29T01:20:00Z" || town["ags"] != "99999999" || second["town"] != nil || second["current"] != false {
+		first["observedAt"] != "2026-03-29T01:20:00Z" || town["ags"] != "99999999" || town["slug"] != "musterstadt" || second["town"] != nil || second["current"] != false {
 		t.Errorf("Schleswig-Holstein %v", sh)
+	}
+	sum, _ := data["summary"].(map[string]any)
+	grades, _ := sum["grades"].([]any)
+	diesel, _ := grades[0].(map[string]any)
+	cheap, _ := diesel["cheapest"].(map[string]any)
+	ctown, _ := cheap["town"].(map[string]any)
+	e10, _ := grades[1].(map[string]any)
+	if len(grades) != 2 || diesel["grade"] != "diesel" || cheap["price"] != "1.599" || cheap["observedAt"] != "2026-03-29T01:20:00Z" ||
+		cheap["stationName"] != "Muster Tankstelle" || cheap["land"] != "01" || ctown["ags"] != "99999999" || ctown["slug"] != "musterstadt" ||
+		diesel["median"] != "1.689" || sum["sampleStations"] != 12.0 || sum["windowSeconds"] != 1800.0 ||
+		e10["grade"] != "e10" || e10["cheapest"] != nil || e10["median"] != nil || e10["newestPriceAt"] != nil || e10["label"] != "Super E10" ||
+		diesel["label"] != "Diesel" || diesel["unit"] != "EUR/l" || diesel["newestPriceAt"] != "2026-03-29T01:20:00Z" ||
+		sum["sampleFrom"] != "2026-03-29T01:05:00Z" || sum["sampleTo"] != "2026-03-29T01:20:00Z" ||
+		cheap["brand"] != "Muster" || cheap["street"] != "Musterweg" || cheap["houseNo"] != "1" || cheap["postcode"] != "99999" || cheap["city"] != "Musterstadt" {
+		t.Errorf("summary %v", sum)
+	}
+	if !strings.HasPrefix(sum["qualifier"].(string), "These figures describe the stations ViaFrei observes") {
+		t.Errorf("qualifier %v", sum["qualifier"])
+	}
+	credits, _ := meta["credits"].([]any)
+	tk, _ := credits[0].(map[string]any)
+	bkg, _ := credits[1].(map[string]any)
+	if len(credits) != 2 || tk["family"] != "tankerkoenig" || tk["text"] != want[0] || tk["licence"] != "CC BY 4.0" ||
+		bkg["family"] != "bkg_gvisys" || bkg["text"] != want[1] || bkg["licenceUrl"] != "https://www.govdata.de/dl-de/by-2-0" {
+		t.Errorf("structured credits %v", credits)
 	}
 	assertBoardKeys(t, body)
 }
@@ -116,6 +160,10 @@ var boardKeys = map[string]bool{
 	"ags": true, "name": true, "nameEn": true, "heldCount": true, "stations": true,
 	"brand": true, "street": true, "houseNo": true, "postcode": true, "city": true, "town": true,
 	"prices": true, "e5": true, "e10": true, "diesel": true, "observedAt": true, "current": true,
+	"summary": true, "grades": true, "grade": true, "cheapest": true, "price": true, "stationName": true, "land": true, "slug": true,
+	"median": true, "sampleStations": true, "qualifier": true, "sampleFrom": true, "sampleTo": true, "newestPriceAt": true, "label": true, "unit": true,
+	"credits": true, "family": true, "domain": true, "publisher": true, "text": true, "licence": true, "licenceUrl": true, "shareAlike": true,
+	"shareAlikeOffer": true, "termsUrl": true, "sourceUrl": true,
 	"requestId": true, "generatedAt": true, "language": true, "attribution": true, "attributionUrl": true, "notes": true, "purpose": true,
 }
 

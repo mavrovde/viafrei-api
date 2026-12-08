@@ -36,8 +36,9 @@ type FuelBoardPrices struct {
 
 // FuelBoardTown is the Gemeinde a station's town names.
 type FuelBoardTown struct {
-	AGS  string `json:"ags" example:"99999999" doc:"The Gemeinde's eight-digit key."`
-	Name string `json:"name" example:"Musterstadt" doc:"The Gemeinde's name."`
+	AGS  string  `json:"ags" example:"99999999" doc:"The Gemeinde's eight-digit key."`
+	Name string  `json:"name" example:"Musterstadt" doc:"The Gemeinde's name."`
+	Slug *string `json:"slug" nullable:"true" example:"musterstadt" doc:"The Gemeinde's page slug the site links its place page by; null when none is stored."`
 }
 
 // FuelBoardStation is one station of the board: its published words, its
@@ -66,10 +67,77 @@ type FuelBoardLand struct {
 
 // FuelBoardData is the data member of getFuelBoard.
 type FuelBoardData struct {
+	Summary       FuelSummaryData `json:"summary" doc:"The national summary shown above the board, as today's fuel tile shows it."`
 	Lands         []FuelBoardLand `json:"lands" minItems:"16" maxItems:"16" doc:"The sixteen Länder, in key order, each listed even with no station."`
 	UnplacedCount int             `json:"unplacedCount" doc:"How many stations priced in the held window no Land is known for; never listed."`
 	WindowSeconds int64           `json:"windowSeconds" doc:"The cache window: a price this young is current."`
 	HeldSeconds   int64           `json:"heldSeconds" doc:"The held window: a station priced this recently is on the board."`
+}
+
+// FuelSummaryCheapest is a grade's cheapest current price: the station's
+// name, the Gemeinde its town names, its Land and when it was observed.
+// Never an id or a position.
+type FuelSummaryCheapest struct {
+	_           struct{}       `nullable:"true"`
+	Price       string         `json:"price" example:"1.599" doc:"In euros per unit, as published."`
+	StationName *string        `json:"stationName" nullable:"true" example:"Muster Tankstelle" doc:"The station's name, as published."`
+	Brand       *string        `json:"brand" nullable:"true" example:"Muster" doc:"The station's brand, as published."`
+	Street      *string        `json:"street" nullable:"true" example:"Musterweg" doc:"The station's street, as published."`
+	HouseNo     *string        `json:"houseNo" nullable:"true" example:"1" doc:"The station's house number, as published."`
+	Postcode    *string        `json:"postcode" nullable:"true" example:"99999" doc:"The station's postcode, as published."`
+	City        *string        `json:"city" nullable:"true" example:"Musterstadt" doc:"The station's town, as published."`
+	Town        *FuelBoardTown `json:"town" doc:"The Gemeinde the station's town names among the five nearest, as the site links it; null when none matches."`
+	Land        *string        `json:"land" nullable:"true" example:"05" doc:"The two-digit key of the Land the station lies in, from the gazetteer; null when none is known."`
+	ObservedAt  time.Time      `json:"observedAt" doc:"When the price was observed (UTC)."`
+}
+
+// FuelSummaryGrade is one MTS-K grade of the summary.
+type FuelSummaryGrade struct {
+	Grade         string               `json:"grade" example:"diesel" doc:"The grade's code: diesel, e10 or e5."`
+	Label         string               `json:"label" example:"Diesel" doc:"The grade's name, as the register states it."`
+	Unit          string               `json:"unit" example:"EUR/l" doc:"The unit its prices are in."`
+	NewestPriceAt *time.Time           `json:"newestPriceAt" nullable:"true" doc:"When the newest price of the grade held at all was observed (UTC), current or not; null when none is held."`
+	Cheapest      *FuelSummaryCheapest `json:"cheapest" doc:"The cheapest current price among the stations ViaFrei observes (the newer observation, then the station's name, breaking a tie); null when none is current."`
+	Median        *string              `json:"median" nullable:"true" example:"1.689" doc:"The median of the grade's current prices, in euros per unit, rounded to the tenth of a cent; null when none is current."`
+}
+
+// FuelSummaryData is the national summary today's fuel tile shows above the
+// board: per grade the cheapest current price and the median, the sample,
+// and the sentence the figures are shown with.
+type FuelSummaryData struct {
+	Grades         []FuelSummaryGrade `json:"grades" doc:"The active MTS-K grades in code order (diesel, e10, e5), each listed even with no current price."`
+	SampleStations int                `json:"sampleStations" doc:"How many stations the median of the first grade holding one was taken over; 0 when no grade holds a median."`
+	SampleFrom     *time.Time         `json:"sampleFrom" nullable:"true" doc:"The oldest observation the sample's median was taken over (UTC); null, with sampleTo, when no grade holds a median."`
+	SampleTo       *time.Time         `json:"sampleTo" nullable:"true" doc:"The newest observation the figures show (UTC); null, with sampleFrom, when no grade holds a median."`
+	WindowSeconds  int64              `json:"windowSeconds" doc:"The cache window the figures are taken over: a price this young is current."`
+	Qualifier      string             `json:"qualifier" doc:"The sentence the figures are shown with, in the answer's language: they describe the stations ViaFrei observes, a sample, not every filling station in Germany."`
+}
+
+// townOf is the Gemeinde of a station's town as the answer states it; nil
+// for none.
+func townOf(t *energy.FuelTown) *FuelBoardTown {
+	if t == nil {
+		return nil
+	}
+	return &FuelBoardTown{AGS: t.AGS, Name: t.Name, Slug: t.Slug}
+}
+
+// fuelSummaryData is the summary as the answer states it, in lang.
+func fuelSummaryData(sum energy.FuelSummary, windowS int64, lang string) FuelSummaryData {
+	out := FuelSummaryData{Grades: make([]FuelSummaryGrade, len(sum.Grades)), WindowSeconds: windowS, Qualifier: energy.FuelSummaryQualifier(lang)}
+	for i, g := range sum.Grades {
+		row := FuelSummaryGrade{Grade: g.Product, Label: g.Label, Unit: g.Unit, Median: g.Median, NewestPriceAt: utcOf(g.LastSeen)}
+		if g.Price != nil && g.ObservedAt != nil {
+			row.Cheapest = &FuelSummaryCheapest{Price: *g.Price, StationName: g.Name, Brand: g.Brand, Street: g.Street, HouseNo: g.HouseNo, Postcode: g.Postcode,
+				City: g.City, Town: townOf(g.Town), Land: g.Land, ObservedAt: g.ObservedAt.UTC()}
+		}
+		out.Grades[i] = row
+	}
+	if sum.Sample != nil {
+		out.SampleStations = sum.Sample.Stations
+		out.SampleFrom, out.SampleTo = utcOf(&sum.Sample.From), utcOf(&sum.Sample.To)
+	}
+	return out
 }
 
 // FuelBoardNotes are the board's notes.
@@ -84,6 +152,7 @@ type FuelBoardMeta struct {
 	Attribution    []string       `json:"attribution" minItems:"2" maxItems:"2" doc:"The credits to show beside the board, each once: the prices' line, then the gazetteer's line for the Länder."`
 	AttributionURL string         `json:"attributionUrl" format:"uri" doc:"Where the prices' credit links."`
 	Notes          FuelBoardNotes `json:"notes"`
+	Credits        []Attribution  `json:"credits" doc:"The credits of attribution in the structured form meta.attribution has in every other answer, one per family the board and its summary read, each with its register line, licence and links: the prices' families, then the gazetteer's."`
 }
 
 // FuelBoardEnvelope is the enveloped answer of getFuelBoard.
@@ -116,22 +185,23 @@ func registerFuelBoard(api huma.API, s *server, op huma.Operation) {
 		for i, l := range b.Lands {
 			sts := make([]FuelBoardStation, len(l.Stations))
 			for j, st := range l.Stations {
-				var town *FuelBoardTown
-				if st.Town != nil {
-					town = &FuelBoardTown{AGS: st.Town.AGS, Name: st.Town.Name}
-				}
 				sts[j] = FuelBoardStation{Brand: st.Brand, Name: st.Name, Street: st.Street, HouseNo: st.HouseNo, Postcode: st.Postcode, City: st.City,
-					Town: town, Prices: FuelBoardPrices{E5: st.E5, E10: st.E10, Diesel: st.Diesel}, ObservedAt: st.ObservedAt.UTC(), Current: st.Current}
+					Town: townOf(st.Town), Prices: FuelBoardPrices{E5: st.E5, E10: st.E10, Diesel: st.Diesel}, ObservedAt: st.ObservedAt.UTC(), Current: st.Current}
 			}
 			lands[i] = FuelBoardLand{AGS: l.AGS, Name: l.Name, NameEn: l.NameEn, HeldCount: l.Held, Stations: sts}
 		}
 		meta := FuelBoardMeta{ResponseMeta: s.envelopeMeta(ctx),
 			Attribution:    []string{energy.FuelBoardAttribution, energy.FuelBoardGazetteerText},
 			AttributionURL: energy.FuelBoardAttributionURL,
-			Notes:          FuelBoardNotes{Purpose: energy.MTSKConsumerNote}}
+			Notes:          FuelBoardNotes{Purpose: energy.MTSKConsumerNote},
+			Credits:        make([]Attribution, len(b.Credits))}
+		for i, f := range b.Credits {
+			meta.Credits[i] = attribution(f.Source)
+		}
 		meta.GeneratedAt = b.At.UTC()
 		return &FuelBoardOutput{CacheControl: privateNoStore, Body: FuelBoardEnvelope{
-			Data:  FuelBoardData{Lands: lands, UnplacedCount: b.Unplaced, WindowSeconds: b.WindowS, HeldSeconds: b.HeldS},
+			Data: FuelBoardData{Summary: fuelSummaryData(b.Summary, b.WindowS, answerLanguage(ctx)), Lands: lands, UnplacedCount: b.Unplaced, WindowSeconds: b.WindowS,
+				HeldSeconds: b.HeldS},
 			Meta:  meta,
 			Links: s.selfLink(ctx),
 		}}, nil

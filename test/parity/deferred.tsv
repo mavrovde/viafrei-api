@@ -30,6 +30,8 @@ C	listAddresses	extra	data.addresses[*].objects	what is mapped at the door (#193
 C	listAddresses	extra	data.addresses[*].osmType	the OpenStreetMap element type of the address (#193)
 C	getStationPage	extra	data.sections[lifts]	the page's lift section, as the site shows it
 C	getStationPage	extra	data.sections[platforms]	the page's platform section, as the site shows it
+C	getStationPage	extra	data.odblDatabases	the databases offered under the ODbL a station's page is derived from: OpenStreetMap for a station the underground-station match decided, as the site's sources card names it; none otherwise
+C	getStationPage	extra	data.odblOffer	the ODbL share-alike offer of such a station's page in the answer's language, as the site's sources card states it; null otherwise
 C	getStationPage	extra	data.sections[step_free_now]	the page's step-free section, as the site shows it
 C	getStationPage	extra	data.sections[service_alerts]	the page's service-alert section, as the site shows it
 C	getStationPage	extra	data.sections[parking_charging]	the page's parking and charging section, as the site shows it

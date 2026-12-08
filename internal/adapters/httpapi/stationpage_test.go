@@ -101,3 +101,28 @@ func TestStationPageAnswer(t *testing.T) {
 		t.Errorf("failure %d", w.Code)
 	}
 }
+
+// TestAnOSMDecidedStationPageStatesTheODbLOffer: a station whose page exists
+// only because of the OpenStreetMap match names OpenStreetMap among its ODbL
+// databases and states the share-alike offer in the language asked, as
+// today's sources card does; every other station names none and no offer.
+func TestAnOSMDecidedStationPageStatesTheODbLOffer(t *testing.T) {
+	req.Covers(t, "FR-TRANSIT-001")
+	f := everyAnswer()
+	h := featureHandler(t, config.Defaults(), f, nil)
+	data, _ := decode(t, do(t, h, http.MethodGet, "/v1/stations/8002549/page", bearer))["data"].(map[string]any)
+	if dbs, ok := data["odblDatabases"].([]any); !ok || len(dbs) != 0 || data["odblOffer"] != nil {
+		t.Errorf("a register station: %v %v", data["odblDatabases"], data["odblOffer"])
+	}
+	f.page.Record.OSMDecided = true
+	for lang, want := range map[string]string{
+		"de": "Die Zuordnung der Haltestellen zu unterirdischen Stationen aus OpenStreetMap bieten wir als vollständige, maschinenlesbare Kopie (CSV) unter der ODbL 1.0 kostenlos auf Anfrage an; Kontakt im Impressum.",
+		"en": "We offer the matching of stops to underground stations from OpenStreetMap as a complete machine-readable copy (CSV) under ODbL 1.0, free of charge on request; contact in the Impressum.",
+	} {
+		data, _ = decode(t, do(t, h, http.MethodGet, "/v1/stations/8002549/page?lang="+lang, bearer))["data"].(map[string]any)
+		dbs, _ := data["odblDatabases"].([]any)
+		if len(dbs) != 1 || dbs[0] != "OpenStreetMap" || data["odblOffer"] != want {
+			t.Errorf("%s: %v %v", lang, dbs, data["odblOffer"])
+		}
+	}
+}

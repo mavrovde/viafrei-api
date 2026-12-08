@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 )
 
 // The national fuel board the site prints, as the platform's board builds
@@ -38,6 +39,9 @@ const (
 type FuelTown struct {
 	AGS  string `json:"ags"`
 	Name string `json:"name"`
+	// Slug is the Gemeinde's stored page slug (nil: none stored), set after
+	// the read (FuelBoard.Towns).
+	Slug *string `json:"-"`
 }
 
 // FuelBoardRow is one station of the board as read: its Land (nil when it
@@ -83,6 +87,11 @@ type FuelBoard struct {
 	WindowS int64
 	// HeldS is the held window every count names.
 	HeldS int64
+	// Summary is the national summary shown above the board.
+	Summary FuelSummary
+	// Credits are the families the board and its summary credit, each with
+	// its register line: the prices' families, then the gazetteer's.
+	Credits []provenance.Family
 }
 
 // BuildFuelBoard is the board of rows (read in the board's own order) as
@@ -128,4 +137,115 @@ func FuelTownOf(city *string, places []FuelTown) *FuelTown {
 		return nil
 	}
 	return &FuelTown{AGS: t.AGS, Name: t.Name}
+}
+
+// The national summary the board's page shows above the board, as today's
+// fuel tile builds it: per MTS-K grade, the cheapest current price among
+// the stations ViaFrei observes with its station and when it was observed,
+// and the median of those current prices with how many stations it was
+// taken over and its window; never a series, a figure per Land or brand,
+// a station id or a position. The figures describe a sample, never the
+// country: FuelSummaryQualifier says so in the answer's language.
+
+// FuelSummaryRow is one grade of the summary as read: its code, label and
+// unit, the cheapest current price with its station's words, Land, stored
+// Gemeinden and observation instant (all nil when nothing current is held),
+// the median with its sample and window, and the newest price held at all.
+type FuelSummaryRow struct {
+	Product, Label, Unit                   string
+	Price                                  *string
+	Brand, Name, Street, HouseNo, Postcode *string
+	City, Land                             *string
+	TownPlaces                             []FuelTown
+	ObservedAt                             *time.Time
+	Median                                 *string
+	StationCount                           int
+	WindowFrom, WindowTo                   *time.Time
+	LastSeen                               *time.Time
+}
+
+// FuelSummaryGrade is one grade of the summary, with the Gemeinde its
+// cheapest station's town names (nil: the town stays text).
+type FuelSummaryGrade struct {
+	FuelSummaryRow
+	Town *FuelTown
+}
+
+// FuelSample is the sample the summary names beside the median: how many
+// stations it was taken over and its window, from its first observation to
+// the newest the summary shows.
+type FuelSample struct {
+	Stations int
+	From, To time.Time
+}
+
+// FuelSummary is the summary: every grade, in code order, and its sample
+// (nil when no grade holds a median, or its window is unknown).
+type FuelSummary struct {
+	Grades []FuelSummaryGrade
+	Sample *FuelSample
+}
+
+// BuildFuelSummary is the summary of rows as today's tile builds it: each
+// grade with its town; the sample of the first grade (in code order) that
+// holds a median, its window ending at the newest observation the summary
+// shows (a shown grade's cheapest or newest price) when that is newer than
+// the median's own end.
+func BuildFuelSummary(rows []FuelSummaryRow) FuelSummary {
+	s := FuelSummary{Grades: make([]FuelSummaryGrade, 0, len(rows))}
+	var newest *time.Time
+	later := func(t *time.Time) {
+		if t != nil && (newest == nil || t.After(*newest)) {
+			newest = t
+		}
+	}
+	var med *FuelSummaryRow
+	for i, r := range rows {
+		s.Grades = append(s.Grades, FuelSummaryGrade{FuelSummaryRow: r, Town: FuelTownOf(r.City, r.TownPlaces)})
+		if r.Price == nil && r.Median == nil {
+			continue
+		}
+		later(r.LastSeen)
+		later(r.ObservedAt)
+		if med == nil && r.Median != nil {
+			med = &rows[i]
+		}
+	}
+	if med == nil || med.WindowFrom == nil || med.WindowTo == nil {
+		return s
+	}
+	to := *med.WindowTo
+	if newest != nil && newest.After(to) {
+		to = *newest
+	}
+	s.Sample = &FuelSample{Stations: med.StationCount, From: *med.WindowFrom, To: to}
+	return s
+}
+
+// FuelSummaryQualifier is the sentence the summary is shown with, in the
+// answer's language: today's tile's words.
+func FuelSummaryQualifier(language string) string {
+	if language == "en" {
+		return "These figures describe the stations ViaFrei observes — a sample, not every filling station in Germany. Each price is our last observation, with the time we made it."
+	}
+	return "Diese Zahlen beschreiben die von ViaFrei beobachteten Tankstellen — eine Stichprobe, nicht jede Tankstelle in Deutschland. Jeder Preis ist unsere letzte Beobachtung, mit dem Zeitpunkt der Beobachtung."
+}
+
+// Towns are the Gemeinden the board and its summary name, each once per
+// station or grade naming it, for their slugs to be set.
+func (b *FuelBoard) Towns() []*FuelTown {
+	var out []*FuelTown
+	for i := range b.Lands {
+		for j := range b.Lands[i].Stations {
+			if t := b.Lands[i].Stations[j].Town; t != nil {
+				out = append(out, t)
+			}
+		}
+	}
+	for i := range b.Summary.Grades {
+		if t := b.Summary.Grades[i].Town; t != nil {
+			out = append(out, t)
+		}
+	}
+	return out
 }

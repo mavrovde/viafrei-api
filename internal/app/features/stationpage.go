@@ -113,13 +113,35 @@ func (s *Service) StationPage(ctx context.Context, key access.Record, q StationP
 	if seen.After(now) {
 		seen = now
 	}
-	out.Sections["header"] = PageSection{At: &seen, Sources: []string{rec.Family}}
+	// The register's record is credited to the zHV that keys it when it is
+	// the timetable's, as the site's station page credits it; a stop the
+	// register does not hold is named by its board and keeps that credit.
+	recCredit := rec.Family
+	if !stop {
+		recCredit = transit.StationRecordCredit(rec.Family)
+	}
+	header := []string{recCredit}
+	if rec.OSMDecided {
+		// the page exists only because of the OpenStreetMap match: its
+		// header credits the match (ODbL 1.0), as today's sources card does
+		header = append(header, transit.OSMStationsFamily)
+	}
+	out.Sections["header"] = PageSection{At: &seen, Sources: header}
 	flags := []string{}
 	if len(rec.Flags) > 0 {
-		flags = []string{rec.Family}
+		flags = []string{recCredit}
 	}
 	out.Sections["parking_charging"] = PageSection{At: &seen, Sources: flags}
-	contributed := []string{rec.Family}
+	// readOf is, for a section whose slot credits the record, its sources
+	// with that slot naming the family the record was read from: the
+	// gate's post-check is on the families read.
+	readHeader, readFlags := slices.Clone(header), slices.Clone(flags)
+	readHeader[0] = rec.Family
+	if len(readFlags) > 0 {
+		readFlags[0] = rec.Family
+	}
+	readOf := map[string][]string{"header": readHeader, "parking_charging": readFlags}
+	contributed, readFams := slices.Clone(header), slices.Clone(readHeader)
 	if rec.StopPlaceID != nil {
 		if !stop {
 			window.StationID = *rec.StopPlaceID
@@ -213,15 +235,23 @@ func (s *Service) StationPage(ctx context.Context, key access.Record, q StationP
 		if len(out.Blocked) > 0 || slices.ContainsFunc(out.StepFree, func(p transit.StepFreePlatform) bool { return p.Lift != "none" }) {
 			step = appendNew(step, liftFams...)
 		}
+		readStep := slices.Clone(step)
 		if len(platFams) == 0 {
-			step = appendNew(step, rec.Family)
+			step = appendNew(step, recCredit)
+			readStep = appendNew(readStep, rec.Family)
 		}
+		readOf["step_free_now"] = readStep
 		out.Sections["step_free_now"] = PageSection{At: &at, Sources: step}
 	}
-	for _, sec := range out.Sections {
+	for id, sec := range out.Sections {
 		contributed = append(contributed, sec.Sources...)
+		if read, ok := readOf[id]; ok {
+			readFams = append(readFams, read...)
+		} else {
+			readFams = append(readFams, sec.Sources...)
+		}
 	}
-	if err := gate.Check(contributed); err != nil {
+	if err := gate.Check(readFams); err != nil {
 		return StationPage{}, err
 	}
 	fams, err := s.creditsOf(ctx, contributed)

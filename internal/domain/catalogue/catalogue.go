@@ -49,6 +49,9 @@ type Entry struct {
 	// it) and municipality key; nil for every other kind.
 	Land, Municipality *string
 	Family             *string
+	// OSMDecided marks a station whose page exists only because an
+	// underground OpenStreetMap station decided it (ODbL 1.0).
+	OSMDecided bool
 }
 
 // Page is one page of a kind's records, in slug order, with how many there

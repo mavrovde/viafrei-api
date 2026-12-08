@@ -1597,6 +1597,9 @@ func (s *Store) Platforms(ctx context.Context, evas, families []string) ([]trans
 // is a bare DHID: both hold for every open row on prod, 2026-11-25); a
 // regular expression over every row took 150 ms.
 // A row with no page slug is not on the index, as the live view joins it.
+// A timetable station whose page exists only because an underground
+// OpenStreetMap station decided it (the catalogue's rule) is answered only
+// when $2 holds that match's family, and is marked so (osm).
 //
 //nolint:misspell // has_travel_center is the column
 var stationRecord = named("api_station_record", `
@@ -1604,6 +1607,8 @@ with k as (select substring(regexp_replace((select $1::text), '^[0-9]+:', ''), '
 select s.station_no, s.name, s.eva_no, s.eva_nos, s.ds100, s.ifopt, g.slug, s.street, s.zipcode, s.city, s.federal_state, s.municipality_code,
        s.category::int, s.stepless_access, contract_stop_place_of(s.ifopt), st_y(s.geom::geometry), st_x(s.geom::geometry),
        s.last_seen_at, s.source_id,
+       (s.source_id = 'delfi_static' and s.ifopt is not null
+        and exists (select 1 from station_metro_osm m where m.dhid = s.ifopt and m.decisive)) osm,
        array_remove(array[case when s.has_parking then 'parking' end, case when s.has_bicycle_parking then 'bicycleParking' end,
          case when s.has_local_public_transport then 'localPublicTransport' end, case when s.has_public_facilities then 'publicFacilities' end,
          case when s.has_locker_system then 'lockerSystem' end, case when s.has_taxi_rank then 'taxiRank' end,
@@ -1615,6 +1620,9 @@ from db_stations s
 join lateral (select g.slug from station_slugs g where g.station_no = s.station_no order by g.assigned_at desc, g.slug limit 1) g on true
 where s.closed_at is null and s.source_id = any((select $2::text[])::text[])
   and (s.station_no = (select $1::text) or s.eva_nos @> array[(select $1::text)] or s.ifopt = (select k.d from k))
+  and ('`+transit.OSMStationsFamily+`' = any((select $2::text[])::text[])
+       or not (s.source_id = 'delfi_static' and s.ifopt is not null
+               and exists (select 1 from station_metro_osm m where m.dhid = s.ifopt and m.decisive)))
 order by (s.station_no = (select $1::text)) desc, (s.eva_no = (select $1::text)) desc, (s.source_id = 'db_stada') desc, s.station_no
 limit 1`, "text", "text[]")
 
@@ -1627,7 +1635,7 @@ func (s *Store) StationRecord(ctx context.Context, id string, families []string)
 			lat, lon *float64
 		)
 		err := runRow(ctx, tx, stationRecord, id, families).Scan(&v.StationNo, &v.Name, &v.EVANo, &v.EVANumbers, &v.DS100, &v.IFOPT, &v.Slug, &v.Street, &v.Zipcode,
-			&v.City, &v.Land, &v.Municipality, &v.Category, &v.SteplessAccess, &v.StopPlaceID, &lat, &lon, &v.SeenAt, &v.Family, &v.Flags)
+			&v.City, &v.Land, &v.Municipality, &v.Category, &v.SteplessAccess, &v.StopPlaceID, &lat, &lon, &v.SeenAt, &v.Family, &v.OSMDecided, &v.Flags)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return v, transit.ErrNotFound
 		}

@@ -334,3 +334,80 @@ func (s *Store) FuelBoard(ctx context.Context, at time.Time, held, window time.D
 		return out, err
 	})
 }
+
+// fuelSummary reads the national summary as today's fuel tile reads it
+// (the platform's FUEL_DIGEST_SQL): per active MTS-K grade, the cheapest
+// current price (a positive price, the station not reported closed, not
+// retracted, observed up to $1 and inside the cache window $2 seconds; the
+// newer observation, then the station's name, breaking a tie) with its
+// station's words, Land and stored Gemeinden; the median of those prices
+// rounded to the tenth of a cent, how many there are and their window; and
+// the newest price held for the grade at all. The platform reads it
+// through views granted to its own role; this is them inlined on the base
+// tables, with the same retraction filter. No family filter: the summary
+// is the platform's, read whole, as the board is.
+var fuelSummary = named("api_fuel_summary", `
+with fresh as (
+  select f.product, f.price, f.observed_at, s.name station, s.brand, s.street, s.house_no, s.postcode, s.city, s.land, s.town_places
+  from fuel_price_latest f
+  join fuel_stations s on s.id = f.station_id and s.deleted_at is null
+  where f.deleted_at is null and f.price is not null and f.price > 0 and f.is_open is not false
+    and f.observed_at <= (select $1::timestamptz)
+    and f.observed_at > (select $1::timestamptz) - make_interval(secs => (select $2::int8))
+),
+cheapest as (
+  select distinct on (product) product, price, observed_at, station, brand, street, house_no, postcode, city, land, town_places
+  from fresh
+  order by product, price asc, observed_at desc, station asc
+),
+agg as (
+  select product, percentile_cont(0.5) within group (order by price) median_price, count(*)::int station_count,
+         min(observed_at) window_from, max(observed_at) window_to
+  from fresh
+  group by product
+),
+ever as (
+  select product, max(observed_at) last_seen_any
+  from fuel_price_latest
+  where deleted_at is null and price is not null
+  group by product
+)
+select pr.code, pr.label, pr.unit, c.price::text, c.brand, c.station, c.street, c.house_no, c.postcode, c.city, c.land, c.town_places,
+       c.observed_at, round(a.median_price::numeric, 3)::text, coalesce(a.station_count, 0), a.window_from, a.window_to, e.last_seen_any
+from fuel_products pr
+left join cheapest c on c.product = pr.code
+left join agg a on a.product = pr.code
+left join ever e on e.product = pr.code
+where pr.active and pr.mtsk
+order by pr.code`, "timestamptz", "int8")
+
+// FuelSummary reads the national summary at the instant at
+// (features.FuelBoard): window is the cache window.
+func (s *Store) FuelSummary(ctx context.Context, at time.Time, window time.Duration) ([]energy.FuelSummaryRow, error) {
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]energy.FuelSummaryRow, error) {
+		rows, _ := run(ctx, tx, fuelSummary, at, int64(window/time.Second))
+		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (energy.FuelSummaryRow, error) {
+			var v energy.FuelSummaryRow
+			err := r.Scan(&v.Product, &v.Label, &v.Unit, &v.Price, &v.Brand, &v.Name, &v.Street, &v.HouseNo, &v.Postcode, &v.City, &v.Land, &v.TownPlaces,
+				&v.ObservedAt, &v.Median, &v.StationCount, &v.WindowFrom, &v.WindowTo, &v.LastSeen)
+			return v, err
+		})
+	})
+}
+
+// townSlugs reads the stored page slug of each Gemeinde key of $1 that has
+// one, as the API's other place links read it (place_slugs by its key).
+var townSlugs = named("api_town_slugs", `
+select s.ags, s.slug from place_slugs s where s.ags = any((select $1::text[])::text[]) order by s.ags`, "text[]")
+
+// TownSlugs reads the stored page slug of each of the Gemeinde keys ags
+// that has one; a key with none is absent.
+func (s *Store) TownSlugs(ctx context.Context, ags []string) (map[string]string, error) {
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (map[string]string, error) {
+		rows, _ := run(ctx, tx, townSlugs, ags)
+		out := map[string]string{}
+		var a, slug string
+		_, err := pgx.ForEachRow(rows, []any{&a, &slug}, func() error { out[a] = slug; return nil })
+		return out, err
+	})
+}

@@ -420,3 +420,17 @@ func TestTheRoadListChangesWithTheClockAlone(t *testing.T) {
 		}
 	}
 }
+
+// The slugs are read per Gemeinde key from place_slugs: a key with none is
+// absent, and no key reads none.
+func TestTownSlugsReadEachKeysSlug(t *testing.T) {
+	st, cp := private(t)
+	ownerExec(t, cp, `insert into public.place_slugs (ags, slug, name, assigned_at) values ('99000021', 'vfr-fuel-town', 'x', now())`)
+	got, err := st.TownSlugs(bounded(t), []string{"99000021", "99000022"})
+	if err != nil || len(got) != 1 || got["99000021"] != "vfr-fuel-town" {
+		t.Errorf("slugs %v %v", got, err)
+	}
+	if got, err := st.TownSlugs(bounded(t), nil); err != nil || len(got) != 0 {
+		t.Errorf("no key: %v %v", got, err)
+	}
+}

@@ -10,6 +10,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	refs "github.com/mavrovde/viafrei-api/internal/domain/catalogue"
+	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 )
 
 // CatalogueInput is the input of listCatalogue.
@@ -40,21 +41,23 @@ func (in *CatalogueInput) Resolve(ctx huma.Context) []error {
 
 // CatalogueEntry is one record of a kind.
 type CatalogueEntry struct {
-	Slug         string     `json:"slug" doc:"The record's slug (for a Land's road: <land>/<road>, nw/l249; for a junction: <motorway>/<junction>)."`
-	LastModified *time.Time `json:"lastModified" nullable:"true" doc:"When the record's data last changed; null when unknown. A charging site's is the day (midnight UTC) its data last changed."`
-	Name         *string    `json:"name" nullable:"true" example:"Köln Hbf" doc:"A station's name, as the station register states it; null for every other kind."`
-	Town         *string    `json:"town" nullable:"true" example:"Köln" doc:"The town of a station's address, as the station register states it; null when it states none, and for every other kind."`
-	Category     *int       `json:"category" nullable:"true" minimum:"1" maximum:"7" example:"1" doc:"A station's DB station category (1 the largest, 7 the smallest); null when the register states none, for a station of the timetable alone, and for every other kind."`
-	Land         *string    `json:"land" nullable:"true" example:"Nordrhein-Westfalen" doc:"A station's Land, as the station register names it (the station index groups by it); null when it names none, and for every other kind."`
-	Municipality *string    `json:"municipalityCode" nullable:"true" example:"05315000" doc:"A station's municipality key (AGS), as the station register states it; null when it states none, and for every other kind."`
-	SourceFamily *string    `json:"sourceFamily" nullable:"true" doc:"The source family a station's record is read from; its attribution is in meta.attribution. null for every other kind."`
+	Slug          string     `json:"slug" doc:"The record's slug (for a Land's road: <land>/<road>, nw/l249; for a junction: <motorway>/<junction>)."`
+	LastModified  *time.Time `json:"lastModified" nullable:"true" doc:"When the record's data last changed; null when unknown. A charging site's is the day (midnight UTC) its data last changed."`
+	Name          *string    `json:"name" nullable:"true" example:"Köln Hbf" doc:"A station's name, as the station register states it; null for every other kind."`
+	Town          *string    `json:"town" nullable:"true" example:"Köln" doc:"The town of a station's address, as the station register states it; null when it states none, and for every other kind."`
+	Category      *int       `json:"category" nullable:"true" minimum:"1" maximum:"7" example:"1" doc:"A station's DB station category (1 the largest, 7 the smallest); null when the register states none, for a station of the timetable alone, and for every other kind."`
+	Land          *string    `json:"land" nullable:"true" example:"Nordrhein-Westfalen" doc:"A station's Land, as the station register names it (the station index groups by it); null when it names none, and for every other kind."`
+	Municipality  *string    `json:"municipalityCode" nullable:"true" example:"05315000" doc:"A station's municipality key (AGS), as the station register states it; null when it states none, and for every other kind."`
+	SourceFamily  *string    `json:"sourceFamily" nullable:"true" doc:"The source family a station's record is credited to (the central stop register for a station of the timetable's register, which it keys); its attribution is in meta.attribution. null for every other kind."`
+	OdblDatabases []string   `json:"odblDatabases" doc:"The ODbL databases the entry is shown by, by the name the share-alike offer gives each: OpenStreetMap for a station whose page exists only because a stop was matched to an underground OpenStreetMap station (osm_underground_stations, credited in meta.attribution); empty otherwise and for every other kind."`
 }
 
 // CatalogueData is the data member of listCatalogue.
 type CatalogueData struct {
-	Kind  string           `json:"kind" enum:"stations,places,charging,roads,states,exits"`
-	Total int              `json:"total" doc:"How many records of the kind there are, of the families the key may read."`
-	Items []CatalogueEntry `json:"items" doc:"Places by population, the largest first; the Länder by their official key; exits by motorway number, then in road order (the junction number; a junction without one last); stations and roads by slug; charging sites in the charging site list's key order."`
+	Kind      string           `json:"kind" enum:"stations,places,charging,roads,states,exits"`
+	Total     int              `json:"total" doc:"How many records of the kind there are, of the families the key may read."`
+	Items     []CatalogueEntry `json:"items" doc:"Places by population, the largest first; the Länder by their official key; exits by motorway number, then in road order (the junction number; a junction without one last); stations and roads by slug; charging sites in the charging site list's key order."`
+	OdblOffer *string          `json:"odblOffer" nullable:"true" doc:"The offer of a machine-readable copy of the ODbL databases the page's entries name, in the answer's language, as the station index states it once under a list naming such a station; null when no entry names one."`
 }
 
 // CatalogueMeta is the meta member of listCatalogue.
@@ -100,16 +103,22 @@ func registerCatalogue(api huma.API, s *server, op huma.Operation) {
 		if !p.ChangesAt.IsZero() {
 			noteChangesAt(ctx, p.ChangesAt)
 		}
+		lang := answerLanguage(ctx)
+		var offer *string
 		items := make([]CatalogueEntry, len(p.Items))
 		for i, e := range p.Items {
-			items[i] = CatalogueEntry{Slug: e.Slug, Name: e.Name, Town: e.Town, Category: e.Category, Land: e.Land, Municipality: e.Municipality, SourceFamily: e.Family}
+			dbs, o := transit.OSMStationsODbL(e.OSMDecided, lang)
+			if o != "" {
+				offer = &o
+			}
+			items[i] = CatalogueEntry{Slug: e.Slug, Name: e.Name, Town: e.Town, Category: e.Category, Land: e.Land, Municipality: e.Municipality, SourceFamily: e.Family, OdblDatabases: dbs}
 			if e.LastModified != nil {
 				t := e.LastModified.UTC()
 				items[i].LastModified = &t
 			}
 		}
 		return &CatalogueOutput{CacheControl: noStore, Body: CatalogueEnvelope{
-			Data: CatalogueData{Kind: in.Kind, Total: p.Total, Items: items},
+			Data: CatalogueData{Kind: in.Kind, Total: p.Total, Items: items, OdblOffer: offer},
 			Meta: CatalogueMeta{DataMeta: s.dataMeta(ctx, a.Families, a.At, a.Partial, partialDetail),
 				Page: cursorPage(limit, offset, p.HasMore, len(items))},
 			Links: s.selfLink(ctx)}}, nil

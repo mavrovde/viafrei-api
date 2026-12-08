@@ -2331,6 +2331,13 @@
             ],
             "type": "string"
           },
+          "odblOffer": {
+            "description": "The offer of a machine-readable copy of the ODbL databases the page's entries name, in the answer's language, as the station index states it once under a list naming such a station; null when no entry names one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "total": {
             "description": "How many records of the kind there are, of the families the key may read.",
             "format": "int64",
@@ -2340,7 +2347,8 @@
         "required": [
           "kind",
           "total",
-          "items"
+          "items",
+          "odblOffer"
         ],
         "type": "object"
       },
@@ -2398,12 +2406,19 @@
               "null"
             ]
           },
+          "odblDatabases": {
+            "description": "The ODbL databases the entry is shown by, by the name the share-alike offer gives each: OpenStreetMap for a station whose page exists only because a stop was matched to an underground OpenStreetMap station (osm_underground_stations, credited in meta.attribution); empty otherwise and for every other kind.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "slug": {
             "description": "The record's slug (for a Land's road: \u003cland\u003e/\u003croad\u003e, nw/l249; for a junction: \u003cmotorway\u003e/\u003cjunction\u003e).",
             "type": "string"
           },
           "sourceFamily": {
-            "description": "The source family a station's record is read from; its attribution is in meta.attribution. null for every other kind.",
+            "description": "The source family a station's record is credited to (the central stop register for a station of the timetable's register, which it keys); its attribution is in meta.attribution. null for every other kind.",
             "type": [
               "string",
               "null"
@@ -2428,7 +2443,8 @@
           "category",
           "land",
           "municipalityCode",
-          "sourceFamily"
+          "sourceFamily",
+          "odblDatabases"
         ],
         "type": "object"
       },
@@ -5113,6 +5129,10 @@
             "minItems": 16,
             "type": "array"
           },
+          "summary": {
+            "$ref": "#/components/schemas/FuelSummaryData",
+            "description": "The national summary shown above the board, as today's fuel tile shows it."
+          },
           "unplacedCount": {
             "description": "How many stations priced in the held window no Land is known for; never listed.",
             "format": "int64",
@@ -5125,6 +5145,7 @@
           }
         },
         "required": [
+          "summary",
           "lands",
           "unplacedCount",
           "windowSeconds",
@@ -5216,6 +5237,13 @@
             "format": "uri",
             "type": "string"
           },
+          "credits": {
+            "description": "The credits of attribution in the structured form meta.attribution has in every other answer, one per family the board and its summary read, each with its register line, licence and links: the prices' families, then the gazetteer's.",
+            "items": {
+              "$ref": "#/components/schemas/Attribution"
+            },
+            "type": "array"
+          },
           "generatedAt": {
             "description": "When the service produced this body.",
             "format": "date-time",
@@ -5237,6 +5265,7 @@
           "attribution",
           "attributionUrl",
           "notes",
+          "credits",
           "requestId",
           "generatedAt",
           "language"
@@ -5389,11 +5418,22 @@
                   "Musterstadt"
                 ],
                 "type": "string"
+              },
+              "slug": {
+                "description": "The Gemeinde's page slug the site links its place page by; null when none is stored.",
+                "examples": [
+                  "musterstadt"
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
               "ags",
-              "name"
+              "name",
+              "slug"
             ],
             "type": [
               "object",
@@ -5870,6 +5910,256 @@
           "data",
           "meta",
           "links"
+        ],
+        "type": "object"
+      },
+      "FuelSummaryCheapest": {
+        "additionalProperties": false,
+        "properties": {
+          "brand": {
+            "description": "The station's brand, as published.",
+            "examples": [
+              "Muster"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "city": {
+            "description": "The station's town, as published.",
+            "examples": [
+              "Musterstadt"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "houseNo": {
+            "description": "The station's house number, as published.",
+            "examples": [
+              "1"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "land": {
+            "description": "The two-digit key of the Land the station lies in, from the gazetteer; null when none is known.",
+            "examples": [
+              "05"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "observedAt": {
+            "description": "When the price was observed (UTC).",
+            "format": "date-time",
+            "type": "string"
+          },
+          "postcode": {
+            "description": "The station's postcode, as published.",
+            "examples": [
+              "99999"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "price": {
+            "description": "In euros per unit, as published.",
+            "examples": [
+              "1.599"
+            ],
+            "type": "string"
+          },
+          "stationName": {
+            "description": "The station's name, as published.",
+            "examples": [
+              "Muster Tankstelle"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "street": {
+            "description": "The station's street, as published.",
+            "examples": [
+              "Musterweg"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "town": {
+            "additionalProperties": false,
+            "description": "The Gemeinde the station's town names among the five nearest, as the site links it; null when none matches.",
+            "properties": {
+              "ags": {
+                "description": "The Gemeinde's eight-digit key.",
+                "examples": [
+                  "99999999"
+                ],
+                "type": "string"
+              },
+              "name": {
+                "description": "The Gemeinde's name.",
+                "examples": [
+                  "Musterstadt"
+                ],
+                "type": "string"
+              },
+              "slug": {
+                "description": "The Gemeinde's page slug the site links its place page by; null when none is stored.",
+                "examples": [
+                  "musterstadt"
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "ags",
+              "name",
+              "slug"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "price",
+          "stationName",
+          "brand",
+          "street",
+          "houseNo",
+          "postcode",
+          "city",
+          "town",
+          "land",
+          "observedAt"
+        ],
+        "type": [
+          "object",
+          "null"
+        ]
+      },
+      "FuelSummaryData": {
+        "additionalProperties": false,
+        "properties": {
+          "grades": {
+            "description": "The active MTS-K grades in code order (diesel, e10, e5), each listed even with no current price.",
+            "items": {
+              "$ref": "#/components/schemas/FuelSummaryGrade"
+            },
+            "type": "array"
+          },
+          "qualifier": {
+            "description": "The sentence the figures are shown with, in the answer's language: they describe the stations ViaFrei observes, a sample, not every filling station in Germany.",
+            "type": "string"
+          },
+          "sampleFrom": {
+            "description": "The oldest observation the sample's median was taken over (UTC); null, with sampleTo, when no grade holds a median.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sampleStations": {
+            "description": "How many stations the median of the first grade holding one was taken over; 0 when no grade holds a median.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "sampleTo": {
+            "description": "The newest observation the figures show (UTC); null, with sampleFrom, when no grade holds a median.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "windowSeconds": {
+            "description": "The cache window the figures are taken over: a price this young is current.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "grades",
+          "sampleStations",
+          "sampleFrom",
+          "sampleTo",
+          "windowSeconds",
+          "qualifier"
+        ],
+        "type": "object"
+      },
+      "FuelSummaryGrade": {
+        "additionalProperties": false,
+        "properties": {
+          "cheapest": {
+            "$ref": "#/components/schemas/FuelSummaryCheapest",
+            "description": "The cheapest current price among the stations ViaFrei observes (the newer observation, then the station's name, breaking a tie); null when none is current."
+          },
+          "grade": {
+            "description": "The grade's code: diesel, e10 or e5.",
+            "examples": [
+              "diesel"
+            ],
+            "type": "string"
+          },
+          "label": {
+            "description": "The grade's name, as the register states it.",
+            "examples": [
+              "Diesel"
+            ],
+            "type": "string"
+          },
+          "median": {
+            "description": "The median of the grade's current prices, in euros per unit, rounded to the tenth of a cent; null when none is current.",
+            "examples": [
+              "1.689"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "newestPriceAt": {
+            "description": "When the newest price of the grade held at all was observed (UTC), current or not; null when none is held.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unit": {
+            "description": "The unit its prices are in.",
+            "examples": [
+              "EUR/l"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "grade",
+          "label",
+          "unit",
+          "newestPriceAt",
+          "cheapest",
+          "median"
         ],
         "type": "object"
       },
@@ -20181,6 +20471,20 @@
           "data": {
             "additionalProperties": false,
             "properties": {
+              "odblDatabases": {
+                "description": "The ODbL databases the page shows data of, by the name the share-alike offer gives each: OpenStreetMap for a station whose page exists only because a stop was matched to an underground OpenStreetMap station (its header then credits osm_underground_stations in meta.attribution); empty otherwise.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "odblOffer": {
+                "description": "The offer of a machine-readable copy of odblDatabases under the ODbL 1.0, in the answer's language, as the station page states it under its credits; null when odblDatabases is empty.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "pageUrl": {
                 "description": "The station's page on viafrei.de, in the language asked. For a stop the register does not hold, its page under the nearest station page that lists it among the stops around it (the bus, tram and U-Bahn stops within 400 m of the station, eight at most, the station's own left out), /\u003clang\u003e/station/\u003cslug\u003e/stop/\u003ckey\u003e with key the stop family's id, colons as hyphens; null when no station page lists it.",
                 "type": [
@@ -20198,7 +20502,9 @@
             },
             "required": [
               "pageUrl",
-              "sections"
+              "sections",
+              "odblDatabases",
+              "odblOffer"
             ],
             "type": [
               "object",
@@ -23164,7 +23470,8 @@
                             "category": null,
                             "land": null,
                             "municipalityCode": null,
-                            "sourceFamily": null
+                            "sourceFamily": null,
+                            "odblDatabases": []
                           },
                           {
                             "slug": "hamburg",
@@ -23174,7 +23481,8 @@
                             "category": null,
                             "land": null,
                             "municipalityCode": null,
-                            "sourceFamily": null
+                            "sourceFamily": null,
+                            "odblDatabases": []
                           },
                           {
                             "slug": "muenchen",
@@ -23184,9 +23492,11 @@
                             "category": null,
                             "land": null,
                             "municipalityCode": null,
-                            "sourceFamily": null
+                            "sourceFamily": null,
+                            "odblDatabases": []
                           }
-                        ]
+                        ],
+                        "odblOffer": null
                       },
                       "meta": {
                         "requestId": "example-request-0001",
@@ -25618,6 +25928,72 @@
                     "summary": "The national fuel board of the site",
                     "value": {
                       "data": {
+                        "summary": {
+                          "grades": [
+                            {
+                              "grade": "diesel",
+                              "label": "Diesel",
+                              "unit": "EUR/l",
+                              "newestPriceAt": "2026-03-30T00:00:00Z",
+                              "cheapest": {
+                                "price": "1.501",
+                                "stationName": "Sockri Womzonau",
+                                "brand": "Sockri",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "land": "14",
+                                "observedAt": "2026-03-30T00:00:00Z"
+                              },
+                              "median": "1.774"
+                            },
+                            {
+                              "grade": "e10",
+                              "label": "Super E10",
+                              "unit": "EUR/l",
+                              "newestPriceAt": "2026-03-30T00:00:00Z",
+                              "cheapest": {
+                                "price": "1.516",
+                                "stationName": "Sockri Zeimgreistedt",
+                                "brand": "Sockri",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "land": "08",
+                                "observedAt": "2026-03-30T00:00:00Z"
+                              },
+                              "median": "1.893"
+                            },
+                            {
+                              "grade": "e5",
+                              "label": "Super E5",
+                              "unit": "EUR/l",
+                              "newestPriceAt": "2026-03-30T00:00:00Z",
+                              "cheapest": {
+                                "price": "1.543",
+                                "stationName": "Sockri Womzonau",
+                                "brand": "Sockri",
+                                "street": null,
+                                "houseNo": null,
+                                "postcode": null,
+                                "city": null,
+                                "town": null,
+                                "land": "14",
+                                "observedAt": "2026-03-30T00:00:00Z"
+                              },
+                              "median": "1.836"
+                            }
+                          ],
+                          "sampleStations": 45,
+                          "sampleFrom": "2026-03-30T00:00:00Z",
+                          "sampleTo": "2026-03-30T00:00:00Z",
+                          "windowSeconds": 1800,
+                          "qualifier": "These figures describe the stations ViaFrei observes — a sample, not every filling station in Germany. Each price is our last observation, with the time we made it."
+                        },
                         "lands": [
                           {
                             "ags": "01",
@@ -26387,7 +26763,33 @@
                         "attributionUrl": "https://creativecommons.tankerkoenig.de",
                         "notes": {
                           "purpose": "Hinweis zu den Kraftstoffpreisdaten (MTS-K): Diese Daten dürfen ausschließlich zum Zweck der Verbraucherinformation verwendet werden; daher ist insbesondere eine Verwendung der Daten zur Information der Mineralölwirtschaft und/oder ihrer IT-Dienstleister nicht erlaubt."
-                        }
+                        },
+                        "credits": [
+                          {
+                            "family": "bkg_gvisys",
+                            "domain": "places",
+                            "publisher": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+                            "text": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+                            "licence": "dl-de/by-2-0",
+                            "licenceUrl": "https://licences.example/dl-de-by-2-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                          },
+                          {
+                            "family": "tankerkoenig_gamma",
+                            "domain": "energy",
+                            "publisher": "Zausklaum Datenwerk",
+                            "text": "Synthetic data from family gamma, licence CC BY 4.0.",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://gamma.example/terms/tankerkoenig_gamma",
+                            "sourceUrl": "https://gamma.example/terms/tankerkoenig_gamma"
+                          }
+                        ]
                       },
                       "links": {
                         "self": "https://api.viafrei.de/v1/fuel/board"
@@ -51130,7 +51532,9 @@
                               }
                             }
                           }
-                        ]
+                        ],
+                        "odblDatabases": [],
+                        "odblOffer": null
                       },
                       "meta": {
                         "requestId": "example-request-0001",

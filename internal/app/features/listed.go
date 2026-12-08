@@ -41,6 +41,14 @@ func listedBoard[T any](ctx context.Context, s *Service, key access.Record,
 // listedFrom is listed over the families answering picks from the register.
 func listedFrom[T any](ctx context.Context, s *Service, key access.Record, answering func([]access.Terms) []string, dataset provenance.Dataset, own bool,
 	read func(permitted []string) (T, []string, error)) (T, Answer[struct{}], error) {
+	return listedCredited(ctx, s, key, answering, dataset, own, nil, read)
+}
+
+// listedCredited is listedFrom crediting, for an answer of its own
+// families, the families credit names for those read (nil: themselves);
+// the gate's post-check stays on the families read.
+func listedCredited[T any](ctx context.Context, s *Service, key access.Record, answering func([]access.Terms) []string, dataset provenance.Dataset, own bool,
+	credit func([]string) []string, read func(permitted []string) (T, []string, error)) (T, Answer[struct{}], error) {
 	var zero T
 	reg, gate, err := s.gate(ctx, key)
 	if err != nil {
@@ -59,7 +67,11 @@ func listedFrom[T any](ctx context.Context, s *Service, key access.Record, answe
 	}
 	var fams []provenance.Family
 	if own {
-		fams, err = s.creditsOf(ctx, contributed)
+		credited := contributed
+		if credit != nil {
+			credited = credit(contributed)
+		}
+		fams, err = s.creditsOf(ctx, credited)
 	} else {
 		consulted := permitted
 		if len(contributed) == 0 && dataset != "" {

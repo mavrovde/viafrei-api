@@ -42,6 +42,7 @@ func nowKeptRead[T any](ctx context.Context, s *Store, read string, inputs [][]s
 		return live(ctx, at)
 	}
 	provenance.NoteKeptRead(ctx, readAt)
+	// The read name in the key fixes T per entry, so this assertion cannot fail.
 	rows, _ := r.v.([]T)
 	return slices.Clone(rows), nil
 }

@@ -51,7 +51,6 @@ var (
 	// the line and paragraph separators and the byte order mark).
 	sectionRange = regexp.MustCompile(`^[\s\p{Zs}\x{2028}\x{2029}\x{feff}]*[-–—][\s\p{Zs}\x{2028}\x{2029}\x{feff}]*[a-zA-Z]`)
 	bareTrack    = regexp.MustCompile(`^(\d{1,3})[a-z]$`)
-	german       = collate.New(language.German)
 )
 
 // PlatformKey is a platform's key, as today's platformNumberKey: its number
@@ -401,6 +400,9 @@ var placeOrder = map[string]int{PlaceTrack: 0, PlacePlain: 0, PlaceStop: 1, Plac
 // ChoicesOf reads the choices of the rows under the filter f, with the
 // station's track register and step-free tracks (nil when unknown).
 func ChoicesOf(rows []Placed, f BoardFilter, tracks, stepFree map[string]bool) BoardChoices {
+	// A collator of its own: one holds its iterators' state and is not
+	// safe for concurrent use, and boards are built at once.
+	german := collate.New(language.German)
 	placesUnder := func(g BoardFilter) []PlaceChoice {
 		kinds := placeKindsOf(g.Travel)
 		by := map[string]*PlaceChoice{}

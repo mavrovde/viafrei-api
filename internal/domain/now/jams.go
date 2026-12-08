@@ -136,13 +136,12 @@ type JamLine struct {
 }
 
 var (
-	jamRoadsRe  = regexp.MustCompile(`^[` + jsSpaceClass + `]*((?:[AB]\d{1,3}[A-Za-z]?)(?:[` + jsSpaceClass + `]*,[` + jsSpaceClass + `]*[AB]\d{1,3}[A-Za-z]?)*)(?:[` + jsSpaceClass + `,]|$)`)
-	jamRoadSep  = regexp.MustCompile(`[` + jsSpaceClass + `]*,[` + jsSpaceClass + `]*`)
-	jamToward   = regexp.MustCompile(`\bRichtung[` + jsSpaceClass + `]+([^\n\r\x{2028}\x{2029}]+?)[` + jsSpaceClass + `]*$`)
-	jamQueue    = regexp.MustCompile(`(?i)(\d+(?:,\d+)?)[` + jsSpaceClass + `]*km[` + jsSpaceClass + `]+(?:Stau|stockender|zähfließender|dichter)`)
-	jamDigits   = regexp.MustCompile(`^\d+$`)
-	jamLineBrk  = regexp.MustCompile(`[` + jsSpaceClass + `]*\n[` + jsSpaceClass + `]*`)
-	jamCollator = collate.New(language.English)
+	jamRoadsRe = regexp.MustCompile(`^[` + jsSpaceClass + `]*((?:[AB]\d{1,3}[A-Za-z]?)(?:[` + jsSpaceClass + `]*,[` + jsSpaceClass + `]*[AB]\d{1,3}[A-Za-z]?)*)(?:[` + jsSpaceClass + `,]|$)`)
+	jamRoadSep = regexp.MustCompile(`[` + jsSpaceClass + `]*,[` + jsSpaceClass + `]*`)
+	jamToward  = regexp.MustCompile(`\bRichtung[` + jsSpaceClass + `]+([^\n\r\x{2028}\x{2029}]+?)[` + jsSpaceClass + `]*$`)
+	jamQueue   = regexp.MustCompile(`(?i)(\d+(?:,\d+)?)[` + jsSpaceClass + `]*km[` + jsSpaceClass + `]+(?:Stau|stockender|zähfließender|dichter)`)
+	jamDigits  = regexp.MustCompile(`^\d+$`)
+	jamLineBrk = regexp.MustCompile(`[` + jsSpaceClass + `]*\n[` + jsSpaceClass + `]*`)
 )
 
 // jamRoads are the motorway or federal road numbers a police message opens
@@ -189,6 +188,8 @@ func jamQueueKm(text string, length *string) *float64 {
 // same road within 3 km tells (a twin's delay goes onto the police line);
 // with how many twins and relayed copies were folded.
 func foldJams(police []PoliceJamRow, motorway []MotorwayJamRow) (lines []JamLine, twins, relayed int) {
+	// a collator of its own: one is not safe for concurrent use
+	jamCollator := collate.New(language.English)
 	originator := map[string]int{}
 	for i, r := range police {
 		if _, ok := originator[r.ID]; !ok && *r.Family != NationwideJamFamily {
@@ -321,6 +322,8 @@ func orMinus(v *float64) float64 {
 // source. A current source counts only when asked is among the police
 // sources the key asked for.
 func BuildJams(police []PoliceJamRow, asked []string, motorway []MotorwayJamRow, motorwayAsked bool, staleAfter time.Duration) (JamsFigures, Seen) {
+	// a collator of its own: one is not safe for concurrent use
+	jamCollator := collate.New(language.English)
 	f := JamsFigures{Cities: []JamCityCount{}, Longest: []JamShown{}, Families: []string{}}
 	var current []string
 	if len(police) > 0 {

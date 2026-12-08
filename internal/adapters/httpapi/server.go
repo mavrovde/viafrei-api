@@ -477,7 +477,10 @@ func build(d Deps, extra []operation, surf surface) (http.Handler, func() []byte
 		}
 	}
 	if surf == onPublic {
-		s.cards = s.cardsRouter(ops, disabled, hc)
+		// A card runs on a goroutine of its own (readCards), outside the
+		// server's recoverPanics: its own turns a card's panic into that
+		// card's 500, logged, as the operation alone answers it.
+		s.cards = recoverPanics(s.log)(s.cardsRouter(ops, disabled, hc))
 	}
 	// The document describes the public listener; the health listener
 	// serves none.

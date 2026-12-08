@@ -35,6 +35,8 @@ type motorwaysFake struct {
 	gotRWFrom   time.Time
 	gotOldest   time.Time
 	crossings   roads.CrossingsRead
+	// webcamsPanic, when set, is what MotorwayWebcams panics with.
+	webcamsPanic any
 	// keptAt, when set, is the kept read the crossings and the towns are
 	// answered from (provenance.NoteKeptRead).
 	keptAt       time.Time
@@ -116,6 +118,9 @@ func (m *motorwaysFake) MotorwayMessages(ctx context.Context, road string, famil
 
 func (m *motorwaysFake) MotorwayWebcams(ctx context.Context, road string) (roads.WebcamsRead, error) {
 	m.gotRoad = road
+	if m.webcamsPanic != nil {
+		panic(m.webcamsPanic)
+	}
 	if m.webcamsWait {
 		<-ctx.Done()
 		return roads.WebcamsRead{}, ctx.Err()

@@ -2,7 +2,9 @@ package store
 
 import (
 	"context"
+	"errors"
 	"log/slog"
+	"runtime/debug"
 	"sort"
 	"sync"
 	"time"
@@ -162,8 +164,27 @@ func (k *kept[V]) refresh(ctx context.Context, key string) {
 	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), k.set.timeout)
 	defer cancel()
 	start := k.now()
-	_, _, err := k.finish(e, done, start, func() (V, error) { return read(rctx) })
+	_, _, err := k.finish(e, done, start, func() (v V, err error) {
+		// The keeper's goroutine is no request's: a read's panic, raised
+		// again here by ReadValue, would end the process. It fails this
+		// refresh instead, with its stack, logged as an error below; the
+		// last good answer goes on being served.
+		defer func() {
+			if p := recover(); p != nil {
+				rp, ok := p.(*ReadPanic)
+				if !ok {
+					rp = &ReadPanic{Value: p, Stack: debug.Stack()}
+				}
+				err = rp
+			}
+		}()
+		return read(rctx)
+	})
 	took := k.now().Sub(start)
+	if rp, ok := errors.AsType[*ReadPanic](err); ok {
+		k.log.Error("kept: refresh panicked", "read", k.name, "key", key, "took_ms", took.Milliseconds(), "panic", rp.Value, "stack", string(rp.Stack))
+		return
+	}
 	if err != nil {
 		k.mu.Lock()
 		served := -1.0

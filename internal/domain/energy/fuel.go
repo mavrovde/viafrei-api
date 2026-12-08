@@ -242,10 +242,11 @@ func RankFuel(stations []FuelStation, q FuelQuery, now time.Time) FuelAnswer {
 		}
 		out.Stations = append(out.Stations, s)
 	}
+	german := collate.New(language.German) // one per sort, not per comparison; never shared
 	slices.SortStableFunc(out.Stations, func(a, b FuelStation) int {
 		switch q.Sort {
 		case "name":
-			return collate.New(language.German).CompareString(a.Label(), b.Label())
+			return german.CompareString(a.Label(), b.Label())
 		case "price":
 			pa, pb := a.Price(q.Fuel), b.Price(q.Fuel)
 			ca, cb := pa != nil && pa.Current(now, q.Window), pb != nil && pb.Current(now, q.Window)

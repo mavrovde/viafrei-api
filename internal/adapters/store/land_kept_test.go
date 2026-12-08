@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"maps"
 	"reflect"
 	"slices"
 	"testing"
@@ -88,13 +89,15 @@ func TestEveryFieldALandListReadsIsInTheVariantKey(t *testing.T) {
 
 func TestOnlyTheSiteLandQuestionsAreKept(t *testing.T) {
 	at := time.Date(2026, 12, 3, 17, 0, 0, 0, time.UTC)
-	for _, q := range keptLandQueries {
-		q.State = "09"
-		if q.Horizon > 0 {
-			q.From, q.Until = at, at.Add(q.Horizon)
-		}
-		if _, ok := landVariant(q); !ok {
-			t.Errorf("a site question is not kept: %s", variantKey(q))
+	for _, state := range []string{"09", "de"} {
+		for _, q := range keptLandQueries {
+			q.State = state
+			if q.Horizon > 0 {
+				q.From, q.Until = at, at.Add(q.Horizon)
+			}
+			if _, ok := landVariant(q); !ok {
+				t.Errorf("a site question of %s is not kept: %s", state, variantKey(q))
+			}
 		}
 	}
 	land := func(edit func(q *roads.AreaQuery)) roads.AreaQuery {
@@ -111,7 +114,9 @@ func TestOnlyTheSiteLandQuestionsAreKept(t *testing.T) {
 		"another severity":         land(func(q *roads.AreaQuery) { q.MinSeverity = roads.SeverityMajor }),
 		"another horizon":          land(func(q *roads.AreaQuery) { q.Horizon, q.Ahead = 3*24*time.Hour, true }),
 		"a window of days":         land(func(q *roads.AreaQuery) { q.From, q.Until, q.Ahead = at, at.Add(48*time.Hour), true }),
-		"the whole country":        land(func(q *roads.AreaQuery) { q.State = "de" }),
+		"a later page of de":       land(func(q *roads.AreaQuery) { q.State, q.Offset = "de", 20 }),
+		"a window of days of de":   land(func(q *roads.AreaQuery) { q.State, q.From, q.Until, q.Ahead = "de", at, at.Add(48*time.Hour), true }),
+		"another code":             land(func(q *roads.AreaQuery) { q.State = "DE" }),
 		"no Land":                  land(func(q *roads.AreaQuery) { q.State = "" }),
 		"a Land code out of range": land(func(q *roads.AreaQuery) { q.State = "17" }),
 		"a Land code before 01":    land(func(q *roads.AreaQuery) { q.State = "00" }),
@@ -196,7 +201,7 @@ func TestAKeptReadWithoutTheQuestionIsReadLive(t *testing.T) {
 	warmKeys(t.Context(), s.landKept.kept, map[string]func(context.Context) (landRead, error){
 		landKey(access.AudiencePublic, "09", fams): func(context.Context) (landRead, error) { return landRead{lists: map[string]listRead{}}, nil },
 	})
-	s.landKept.registerFamilies(access.AudiencePublic, fams, q.Ahead, time.Now())
+	s.landKept.registerFamilies(access.AudiencePublic, fams, q.Ahead, "", time.Now())
 	if _, _, ok := s.landKept.kept.lookup(landKey(access.AudiencePublic, "09", fams), nil, false); !ok {
 		t.Fatal("the Land holds no read: the question below would read live for another reason")
 	}
@@ -219,17 +224,74 @@ func TestAFamilySetIsRegisteredAgainAfterIdle(t *testing.T) {
 	fams := roads.Families{Roads: []string{"a"}}
 	t0 := time.Date(2026, 12, 3, 21, 0, 0, 0, time.UTC)
 	pub := access.AudiencePublic
-	if !s.landKept.registerFamilies(pub, fams, false, t0) {
+	if !s.landKept.registerFamilies(pub, fams, false, "", t0) {
 		t.Fatal("the first question did not register")
 	}
-	if s.landKept.registerFamilies(pub, fams, false, t0.Add(59*time.Minute)) {
+	if s.landKept.registerFamilies(pub, fams, false, "", t0.Add(59*time.Minute)) {
 		t.Fatal("registered again within idle")
 	}
-	if !s.landKept.registerFamilies(pub, fams, true, t0.Add(time.Minute)) {
+	if !s.landKept.registerFamilies(pub, fams, true, "", t0.Add(time.Minute)) {
 		t.Fatal("the ahead questions share the plain ones' registration")
 	}
-	if !s.landKept.registerFamilies(pub, fams, false, t0.Add(time.Hour)) {
+	if !s.landKept.registerFamilies(pub, fams, false, "", t0.Add(time.Hour)) {
 		t.Fatal("not registered again after idle")
+	}
+	// The whole country registers apart from the Länder of the same set.
+	if !s.landKept.registerFamilies(pub, fams, false, nationalState, t0.Add(time.Hour)) {
+		t.Fatal("the whole country shares the Länder's registration")
+	}
+}
+
+// The whole country (de), the national state page, is kept as one read,
+// registered by its own first question with every kept question of its
+// kind: the Länder are not registered with it, nor it with them. The
+// question reads live until the keeper's step has read it, then answers
+// from that read for the audience that asked.
+func TestTheWholeCountryIsKeptAsOneRead(t *testing.T) {
+	s := (&Store{nowFn: time.Now}).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2)
+	fams := roads.Families{Roads: []string{"a"}}
+	ctx := access.WithAudience(t.Context(), access.AudienceOwn)
+	q := keptLandQueries[0]
+	q.State = nationalState
+	if _, ok := s.keptLand(ctx, q, fams); ok {
+		t.Fatal("answered before any read")
+	}
+	if len(s.landKept.kept.entries) != 1 {
+		t.Fatalf("registered %d reads, want the whole country's alone", len(s.landKept.kept.entries))
+	}
+	key := landKey(access.AudienceOwn, nationalState, fams)
+	asked := s.landKept.askedOf(key)
+	var want []string
+	for _, k := range keptLandQueries {
+		if k.Ahead == q.Ahead {
+			k.State = nationalState
+			want = append(want, variantKey(k))
+		}
+	}
+	slices.Sort(want)
+	if got := slices.Sorted(maps.Keys(asked)); !slices.Equal(got, want) {
+		t.Fatalf("de asked %v, want every kept question of its kind %v", got, want)
+	}
+	// The keeper's read stands in for the store's (read here without storage).
+	v, _ := landVariant(q)
+	var readFor []access.Audience
+	s.landKept.kept.entries[key].read = func(ctx context.Context) (landRead, error) {
+		readFor = append(readFor, access.AudienceOf(ctx))
+		return landRead{at: time.Now(), lists: map[string]listRead{v: {}}}, nil
+	}
+	s.landKept.kept.step(ctx, 10*time.Second)
+	if p, ok := s.keptLand(ctx, q, fams); !ok || p.ReadAt.IsZero() || len(readFor) != 1 {
+		t.Fatalf("de after the keeper's read: %+v %t, read %d times", p, ok, len(readFor))
+	}
+	if _, ok := s.keptLand(t.Context(), q, fams); ok {
+		t.Fatal("an own key's kept read answered a public request")
+	}
+	// A Land's first question registers the Länder, never the whole country again.
+	l := keptLandQueries[0]
+	l.State = "09"
+	s.keptLand(ctx, l, fams)
+	if n := len(s.landKept.kept.entries); n != 1+1+16 {
+		t.Fatalf("%d reads registered, want de (own and public) and the sixteen Länder", n)
 	}
 }
 

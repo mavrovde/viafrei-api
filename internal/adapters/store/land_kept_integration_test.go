@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -36,31 +37,51 @@ func keptLandStore(t *testing.T, buf *bytes.Buffer) *store.Store {
 // Every kept Land question answers what the same question read live at the
 // kept read's instant answers (#365): the kept read runs the same statements.
 // Four Länder a test, each within the per-test bound (TST-012).
-func TestAKeptLandPageIsTheLivePageAtItsRead(t *testing.T) { keptIsLive(t, 1, 4) }
+func TestAKeptLandPageIsTheLivePageAtItsRead(t *testing.T) { keptIsLive(t, landsOf(1, 4)...) }
 
 // As TestAKeptLandPageIsTheLivePageAtItsRead, for the Länder 05 to 08.
-func TestAKeptLandPageIsTheLivePageAtItsReadInTheWest(t *testing.T) { keptIsLive(t, 5, 8) }
+func TestAKeptLandPageIsTheLivePageAtItsReadInTheWest(t *testing.T) { keptIsLive(t, landsOf(5, 8)...) }
 
 // As TestAKeptLandPageIsTheLivePageAtItsRead, for the Länder 09 to 12.
-func TestAKeptLandPageIsTheLivePageAtItsReadInTheSouth(t *testing.T) { keptIsLive(t, 9, 12) }
+func TestAKeptLandPageIsTheLivePageAtItsReadInTheSouth(t *testing.T) {
+	keptIsLive(t, landsOf(9, 12)...)
+}
 
 // As TestAKeptLandPageIsTheLivePageAtItsRead, for the Länder 13 to 16.
-func TestAKeptLandPageIsTheLivePageAtItsReadInTheEast(t *testing.T) { keptIsLive(t, 13, 16) }
+func TestAKeptLandPageIsTheLivePageAtItsReadInTheEast(t *testing.T) {
+	keptIsLive(t, landsOf(13, 16)...)
+}
 
-// keptIsLive compares each kept Land question of the Länder from to to with
-// the same question read live at the kept read's instant.
-func keptIsLive(t *testing.T, from, to int) {
+// As TestAKeptLandPageIsTheLivePageAtItsRead, for the whole country (de),
+// the national state page, kept as one read of its own.
+func TestTheKeptWholeCountryIsTheLivePageAtItsRead(t *testing.T) { keptIsLive(t, "de") }
+
+// landsOf are the Land codes from to to.
+func landsOf(from, to int) []string {
+	var out []string
+	for n := from; n <= to; n++ {
+		out = append(out, fmt.Sprintf("%02d", n))
+	}
+	return out
+}
+
+// keptIsLive compares each kept Land question of the states (Länder, or
+// de) with the same question read live at the kept read's instant.
+func keptIsLive(t *testing.T, states ...string) {
 	t.Helper()
 	var buf bytes.Buffer
 	kept := keptLandStore(t, &buf)
 	f := roads.Families{Roads: families(t, kept, "roads")}
-	if cold := kept.WarmLands(lapped(t), []roads.Families{f}); len(cold) != 0 {
-		t.Fatalf("the lap left %d Länder cold: %v", len(cold), cold)
+	warm := kept.WarmLands
+	if slices.Contains(states, "de") {
+		warm = kept.WarmCountry
+	}
+	if cold := warm(lapped(t), []roads.Families{f}); len(cold) != 0 {
+		t.Fatalf("the lap left %d cold: %v", len(cold), cold)
 	}
 	live := seeded(t)
 	listed := 0
-	for n := from; n <= to; n++ {
-		state := fmt.Sprintf("%02d", n)
+	for _, state := range states {
 		for _, q := range store.KeptLandQueries {
 			q.State = state
 			asked := time.Now()

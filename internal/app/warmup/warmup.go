@@ -48,7 +48,7 @@ type Settings struct {
 	// warmed or not.
 	Deadline time.Duration
 	// Land are the site's Land questions, without their Land: each is asked
-	// of one Land, which registers every Land.
+	// of one Land, which registers every Land, and of the whole country.
 	Land []roads.AreaQuery
 	// FuelWindow is the national picture's fuel window (fuel.price_fresh).
 	FuelWindow time.Duration
@@ -87,14 +87,18 @@ func Run(ctx context.Context, set Settings, keys Keys, site Site, kept Kept, now
 			log.Warn("kept: start lap question failed", "question", question, "err", err)
 		}
 	}
-	for _, q := range set.Land {
-		q.State = "01"
-		if q.Horizon > 0 {
-			at := now()
-			q.From, q.Until = at, at.Add(q.Horizon)
+	// One Land registers every Land; the whole country (de, the national
+	// state page) is kept apart and registers itself.
+	for _, state := range []string{"01", "de"} {
+		for _, q := range set.Land {
+			q.State = state
+			if q.Horizon > 0 {
+				at := now()
+				q.From, q.Until = at, at.Add(q.Horizon)
+			}
+			_, err := site.RoadConditions(ctx, key, q)
+			asked("land", err)
 		}
-		_, err := site.RoadConditions(ctx, key, q)
-		asked("land", err)
 	}
 	_, err = site.National(ctx, key, set.FuelWindow)
 	asked("national", err)

@@ -129,17 +129,20 @@ func run(t *testing.T, f *fake, s warmup.Settings) (string, bool) {
 func TestTheLapAsksTheSitesQuestionsThenWarmsThenOpens(t *testing.T) {
 	f := &fake{}
 	log, opened := run(t, f, set)
-	want := []string{"lookup", "land", "land", "national", "affected", "exits", "motorways", "alerts", "now", "warm", "open"}
+	want := []string{"lookup", "land", "land", "land", "land", "national", "affected", "exits", "motorways", "alerts", "now", "warm", "open"}
 	if !opened || !slices.Equal(f.steps, want) {
 		t.Fatalf("steps %v, want %v", f.steps, want)
 	}
 	if f.gotKey != "site" || f.win != time.Hour || f.limit != 10 || !f.deadline {
 		t.Fatalf("asked with key %q, window %v, limit %d, deadline %t", f.gotKey, f.win, f.limit, f.deadline)
 	}
+	// Each question of one Land, then of the whole country.
+	var states []string
 	for _, q := range f.land {
-		if q.State != "01" {
-			t.Fatalf("a Land question asked of %q, want one Land", q.State)
-		}
+		states = append(states, q.State)
+	}
+	if !slices.Equal(states, []string{"01", "01", "de", "de"}) {
+		t.Fatalf("the Land questions asked of %v, want one Land's and the whole country's", states)
 	}
 	if q := f.land[1]; !q.From.Equal(at) || !q.Until.Equal(at.Add(7*24*time.Hour)) {
 		t.Fatalf("the horizon question's window %v..%v, want the lap's instant and its horizon", q.From, q.Until)
@@ -209,7 +212,7 @@ func TestNoLapWithoutTheSiteKey(t *testing.T) {
 func TestTheLapAsksForTheSiteKeysAudience(t *testing.T) {
 	f := &fake{audience: access.AudienceOwn}
 	run(t, f, set)
-	if !slices.Equal(f.asked, slices.Repeat([]access.Audience{access.AudienceOwn}, 6)) || f.page.Kind != catalogue.Exits {
+	if !slices.Equal(f.asked, slices.Repeat([]access.Audience{access.AudienceOwn}, 8)) || f.page.Kind != catalogue.Exits {
 		t.Fatalf("asked for %v, want the own audience of the site key", f.asked)
 	}
 	// The lap reads the kept reads on a context of no audience: each runs

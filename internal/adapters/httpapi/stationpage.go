@@ -118,8 +118,10 @@ type PageFacilities struct {
 
 // StationPageData is the data of getStationPage.
 type StationPageData struct {
-	PageURL  *string       `json:"pageUrl" nullable:"true" doc:"The station's page on viafrei.de, in the language asked. For a stop the register does not hold, its page under the nearest station page that lists it among the stops around it (the bus, tram and U-Bahn stops within 400 m of the station, eight at most, the station's own left out), /<lang>/station/<slug>/stop/<key> with key the stop family's id, colons as hyphens; null when no station page lists it."`
-	Sections []PageSection `json:"sections" doc:"header, rail_ampel, step_free_now, lifts, platforms, departures, service_alerts, parking_charging, in this order, each present."`
+	PageURL       *string       `json:"pageUrl" nullable:"true" doc:"The station's page on viafrei.de, in the language asked. For a stop the register does not hold, its page under the nearest station page that lists it among the stops around it (the bus, tram and U-Bahn stops within 400 m of the station, eight at most, the station's own left out), /<lang>/station/<slug>/stop/<key> with key the stop family's id, colons as hyphens; null when no station page lists it."`
+	Sections      []PageSection `json:"sections" doc:"header, rail_ampel, step_free_now, lifts, platforms, departures, service_alerts, parking_charging, in this order, each present."`
+	OdblDatabases []string      `json:"odblDatabases" doc:"The ODbL databases the page shows data of, by the name the share-alike offer gives each: OpenStreetMap for a station whose page exists only because a stop was matched to an underground OpenStreetMap station (its header then credits osm_underground_stations in meta.attribution); empty otherwise."`
+	OdblOffer     *string       `json:"odblOffer" nullable:"true" doc:"The offer of a machine-readable copy of odblDatabases under the ODbL 1.0, in the answer's language, as the station page states it under its credits; null when odblDatabases is empty."`
 }
 
 // StationPageEnvelope is the enveloped answer of getStationPage.
@@ -198,7 +200,11 @@ func stationPageData(p features.StationPage, lang string) *StationPageData {
 		u := stationPageOrigin + lang + "/station/" + p.Link.Slug + "/stop/" + p.Link.Key
 		url = &u
 	}
-	out := &StationPageData{PageURL: url}
+	dbs, offer := transit.OSMStationsODbL(r.OSMDecided, lang)
+	out := &StationPageData{PageURL: url, OdblDatabases: dbs}
+	if offer != "" {
+		out.OdblOffer = &offer
+	}
 	for _, id := range features.PageSections {
 		sec := p.Sections[id]
 		ps := PageSection{ID: id, AsOf: utc(sec.At), Sources: nonNil(sec.Sources)}

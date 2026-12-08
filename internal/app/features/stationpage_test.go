@@ -195,3 +195,27 @@ func TestStationPageReadsDBsBoard(t *testing.T) {
 		t.Errorf("board read: %v", err)
 	}
 }
+
+// TestAnOSMDecidedStationPageCreditsTheMatch: the header of a station whose
+// page exists only because of the OpenStreetMap match credits the match's
+// family beside the register's, and the answer credits it; a key that may
+// not read the match is refused as for any family it may not read.
+func TestAnOSMDecidedStationPageCreditsTheMatch(t *testing.T) {
+	f := pageFake()
+	f.record.OSMDecided = true
+	f.fake = &fake{}
+	f.reg = append(slices.Clone(trRegister), access.Terms{Family: transit.OSMStationsFamily, Domain: "transit", UseClasses: all, Version: "v1"})
+	k := key("commercial", []access.Scope{"transit"}, "t1", "a1", "a2", transit.OSMStationsFamily)
+	p, err := trService(f).StationPage(context.Background(), k, features.StationPageQuery{StationID: "8000001", Departures: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(p.Sections["header"].Sources, []string{"t1", transit.OSMStationsFamily}) || !slices.Contains(names(p.Meta.Families), transit.OSMStationsFamily) {
+		t.Errorf("header %v credits %v", p.Sections["header"].Sources, names(p.Meta.Families))
+	}
+	f.record.OSMDecided = false
+	if p, err = trService(f).StationPage(context.Background(), k, features.StationPageQuery{StationID: "8000001", Departures: 1}); err != nil ||
+		!slices.Equal(p.Sections["header"].Sources, []string{"t1"}) || slices.Contains(names(p.Meta.Families), transit.OSMStationsFamily) {
+		t.Errorf("a register station: %v %v %v", p.Sections["header"].Sources, names(p.Meta.Families), err)
+	}
+}

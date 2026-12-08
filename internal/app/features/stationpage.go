@@ -113,13 +113,19 @@ func (s *Service) StationPage(ctx context.Context, key access.Record, q StationP
 	if seen.After(now) {
 		seen = now
 	}
-	out.Sections["header"] = PageSection{At: &seen, Sources: []string{rec.Family}}
+	header := []string{rec.Family}
+	if rec.OSMDecided {
+		// the page exists only because of the OpenStreetMap match: its
+		// header credits the match (ODbL 1.0), as today's sources card does
+		header = append(header, transit.OSMStationsFamily)
+	}
+	out.Sections["header"] = PageSection{At: &seen, Sources: header}
 	flags := []string{}
 	if len(rec.Flags) > 0 {
 		flags = []string{rec.Family}
 	}
 	out.Sections["parking_charging"] = PageSection{At: &seen, Sources: flags}
-	contributed := []string{rec.Family}
+	contributed := slices.Clone(header)
 	if rec.StopPlaceID != nil {
 		if !stop {
 			window.StationID = *rec.StopPlaceID

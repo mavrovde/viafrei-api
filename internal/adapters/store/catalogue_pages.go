@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
+	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 )
 
 // The catalogue's reads: the pages of one kind, as the site's sitemaps and
@@ -191,10 +192,10 @@ func catalogueStationsPage(ctx context.Context, tx pgx.Tx, q catalogue.Query, fa
 		if slug == nil {
 			return nil
 		}
-		p.Items = append(p.Items, catalogue.Entry{Slug: *slug, LastModified: at, Name: name, Town: town, Category: cat, Land: land, Municipality: muni, Family: family})
+		p.Items = append(p.Items, catalogue.Entry{Slug: *slug, LastModified: at, Name: name, Town: town, Category: cat, Land: land, Municipality: muni, Family: family, OSMDecided: osm})
 		p.Families = append(p.Families, *family)
 		if osm {
-			p.Families = append(p.Families, "osm_underground_stations")
+			p.Families = append(p.Families, transit.OSMStationsFamily)
 		}
 		return nil
 	})

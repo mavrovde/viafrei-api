@@ -2331,6 +2331,13 @@
             ],
             "type": "string"
           },
+          "odblOffer": {
+            "description": "The offer of a machine-readable copy of the ODbL databases the page's entries name, in the answer's language, as the station index states it once under a list naming such a station; null when no entry names one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "total": {
             "description": "How many records of the kind there are, of the families the key may read.",
             "format": "int64",
@@ -2340,7 +2347,8 @@
         "required": [
           "kind",
           "total",
-          "items"
+          "items",
+          "odblOffer"
         ],
         "type": "object"
       },
@@ -2398,6 +2406,13 @@
               "null"
             ]
           },
+          "odblDatabases": {
+            "description": "The ODbL databases the entry is shown by, by the name the share-alike offer gives each: OpenStreetMap for a station whose page exists only because a stop was matched to an underground OpenStreetMap station (osm_underground_stations, credited in meta.attribution); empty otherwise and for every other kind.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "slug": {
             "description": "The record's slug (for a Land's road: \u003cland\u003e/\u003croad\u003e, nw/l249; for a junction: \u003cmotorway\u003e/\u003cjunction\u003e).",
             "type": "string"
@@ -2428,7 +2443,8 @@
           "category",
           "land",
           "municipalityCode",
-          "sourceFamily"
+          "sourceFamily",
+          "odblDatabases"
         ],
         "type": "object"
       },
@@ -20181,6 +20197,20 @@
           "data": {
             "additionalProperties": false,
             "properties": {
+              "odblDatabases": {
+                "description": "The ODbL databases the page shows data of, by the name the share-alike offer gives each: OpenStreetMap for a station whose page exists only because a stop was matched to an underground OpenStreetMap station (its header then credits osm_underground_stations in meta.attribution); empty otherwise.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              "odblOffer": {
+                "description": "The offer of a machine-readable copy of odblDatabases under the ODbL 1.0, in the answer's language, as the station page states it under its credits; null when odblDatabases is empty.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "pageUrl": {
                 "description": "The station's page on viafrei.de, in the language asked. For a stop the register does not hold, its page under the nearest station page that lists it among the stops around it (the bus, tram and U-Bahn stops within 400 m of the station, eight at most, the station's own left out), /\u003clang\u003e/station/\u003cslug\u003e/stop/\u003ckey\u003e with key the stop family's id, colons as hyphens; null when no station page lists it.",
                 "type": [
@@ -20198,7 +20228,9 @@
             },
             "required": [
               "pageUrl",
-              "sections"
+              "sections",
+              "odblDatabases",
+              "odblOffer"
             ],
             "type": [
               "object",

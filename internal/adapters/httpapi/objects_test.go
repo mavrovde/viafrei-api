@@ -325,6 +325,22 @@ func TestCatalogueListsOneKindByCursor(t *testing.T) {
 			t.Errorf("%s: %d", path, w.Code)
 		}
 	}
+	// A station the OpenStreetMap match alone decided names OpenStreetMap
+	// among its ODbL databases, and the page states the offer once, in the
+	// language asked; a page naming none has no offer.
+	if v, ok := data["odblOffer"]; !ok || v != nil || len(items[0].(map[string]any)["odblDatabases"].([]any)) != 0 {
+		t.Errorf("no OSM-decided entry: %v", data)
+	}
+	f.objects.page.Items[1].OSMDecided = true
+	for lang, want := range map[string]string{"de": "Kontakt im Impressum.", "en": "contact in the Impressum."} {
+		data = decode(t, do(t, h, http.MethodGet, "/v1/catalogue/stations?lang="+lang, bearer))["data"].(map[string]any)
+		items = data["items"].([]any)
+		dbs := items[1].(map[string]any)["odblDatabases"].([]any)
+		offer, _ := data["odblOffer"].(string)
+		if len(dbs) != 1 || dbs[0] != "OpenStreetMap" || len(items[0].(map[string]any)["odblDatabases"].([]any)) != 0 || !strings.HasSuffix(offer, want) {
+			t.Errorf("%s: %v %q", lang, dbs, offer)
+		}
+	}
 	f.err = errors.New("boom")
 	if w := do(t, h, http.MethodGet, "/v1/catalogue/roads", bearer); w.Code < 500 {
 		t.Errorf("a read error: %d", w.Code)

@@ -45,6 +45,10 @@ type StationRecord struct {
 	SeenAt         time.Time
 	Family         string
 	Flags          []string
+	// OSMDecided is set for a timetable station whose page exists only
+	// because of the OpenStreetMap match (OSMStationsFamily); the register
+	// answers such a row only to families holding the match's family.
+	OSMDecided bool
 }
 
 // FacilityFlags are DB's facility flags in the page's order, as the

@@ -9,6 +9,18 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.10.0](https://github.com/mavrovde/viafrei-api/compare/v2.9.0...v2.10.0) (2026-12-08)
+
+
+### Added
+
+* the station OSM ODbL notice, the fuel board's national summary and the stop register's credit ([#424](https://github.com/mavrovde/viafrei-api/issues/424)) ([4441132](https://github.com/mavrovde/viafrei-api/commit/4441132bffdeeeb170e5428bf5a0fd89f8b8fcf5))
+
+
+### Fixed
+
+* Germany now, the whole country's road conditions and a motorway page's heavy reads are kept off the request path; a jam with no second line no longer fails the timeline ([#426](https://github.com/mavrovde/viafrei-api/issues/426)) ([3549160](https://github.com/mavrovde/viafrei-api/commit/35491608c5a5a3613433957e3f6e5d6025092630))
+
 ## [2.9.0](https://github.com/mavrovde/viafrei-api/compare/v2.8.0...v2.9.0) (2026-12-07)
 
 

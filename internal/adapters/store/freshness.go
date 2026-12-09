@@ -138,6 +138,8 @@ const statusOf = `(values ('osm', 'osm_pois'))`
 // 2026-11-25).
 // A family the platform keeps no status row of its own for reads the row
 // of the extract it is loaded from (statusOf).
+// It ends in its where clause: provenanceFreshRead appends "and d.key = any(...)"
+// to it, so a change that ends it otherwise breaks that statement.
 const freshnessRows = `select d.key source_ref, d.last_changed_at data_as_of,
        coalesce(extract(epoch from d.last_changed_at)::bigint::text, '0') freshness_version,
        d.held_since confirmed_at, d.cadence_s confirm_interval_s, d.paused updates_paused

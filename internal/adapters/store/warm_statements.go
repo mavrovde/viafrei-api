@@ -11,6 +11,9 @@ import (
 // (listPlaceCards) and the sources' provenance: what a new connection
 // prepares when db.warm_statements names none, so the site's most asked
 // page never pays their parse and analysis on a fresh connection.
+// api_provenance and api_provenance_all stay beside the split pair
+// (api_provenance_static, api_provenance_fresh): they answer when
+// db.provenance_snapshot_ttl is 0s.
 var placePageStatements = []string{
 	"api_area_messages", "api_area_situations", "api_bays_near", "api_charging_bays", "api_charging_feed_register",
 	"api_charging_in_radius", "api_charging_near_pages", "api_feeding_holdings", "api_lamp_warnings_near", "api_location_place",
@@ -18,7 +21,7 @@ var placePageStatements = []string{
 	"api_nearby_need_groceries", "api_nearby_need_health", "api_nearby_need_lodging", "api_nearby_need_money",
 	"api_nearby_need_police", "api_nearby_need_toilets", "api_parking_near", "api_parking_nearby_osm", "api_parking_next_near",
 	"api_parking_osm_near", "api_parking_road_context", "api_place_by_id", "api_place_neighbours", "api_provenance",
-	"api_provenance_all", "api_register_probe", "api_road_coverage", "api_road_forecast_near", "api_road_sources",
+	"api_provenance_all", "api_provenance_fresh", "api_provenance_static", "api_register_probe", "api_road_coverage", "api_road_forecast_near", "api_road_sources",
 	"api_road_stations_loaded", "api_rule_topic", "api_schema_facts", "api_speed_official", "api_speed_official_cells",
 	"api_speed_osm", "api_states_near", "api_stops_near", "api_weather_warnings_here", "api_weather_warnings_page",
 	"api_zone_entries", "api_zones_at",

@@ -1,0 +1,238 @@
+//go:build integration
+
+package store_test
+
+import (
+	"context"
+	"reflect"
+	"testing"
+
+	"github.com/mavrovde/viafrei-api/internal/adapters/store"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
+	"github.com/mavrovde/viafrei-api/internal/runtime/config"
+	"github.com/mavrovde/viafrei-api/internal/testkit/pgtest"
+	"github.com/mavrovde/viafrei-api/internal/testkit/req"
+)
+
+// The provenance read under db.provenance_snapshot_ttl: the register's half
+// kept per language, the data status read on every read.
+
+const (
+	oneStatement = "VFAPI_DB_PROVENANCE_SNAPSHOT_TTL=0s"
+	splitRead    = "VFAPI_DB_PROVENANCE_SNAPSHOT_TTL=10s"
+)
+
+// storeWith opens a store over the database the reader url names, under
+// the settings env adds.
+func storeWith(t *testing.T, url string, env ...string) *store.Store {
+	t.Helper()
+	cfg, err := config.Load(config.Options{Environ: append([]string{"VFAPI_DB_URL=" + url}, env...), RequireSecrets: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, err := store.Open(bounded(t), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(st.Close)
+	return st
+}
+
+// registerFamilies is every family the register of st publishes.
+func registerFamilies(t *testing.T, st *store.Store) []string {
+	t.Helper()
+	reg, err := st.Register(bounded(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var all []string
+	for _, r := range reg {
+		all = append(all, r.Family)
+	}
+	if len(all) < 3 {
+		t.Fatalf("seed holds %d families", len(all))
+	}
+	return all
+}
+
+// The split read answers every family set, in every language, with the
+// rows of the one statement: the same attribution, notes, stale bound,
+// data instant, confirmation and version, for a read of its own and for a
+// request's shared read.
+func TestTheSplitProvenanceReadAnswersAsTheOneStatement(t *testing.T) {
+	req.Covers(t, "ENV-003", "FR-PLACE-009")
+	one, split := storeWith(t, db.ReaderURL, oneStatement), storeWith(t, db.ReaderURL, splitRead)
+	all := registerFamilies(t, one)
+	ctx := bounded(t)
+	compared := 0
+	for _, lang := range []string{"de", "en", "xx"} {
+		for _, fams := range [][]string{all, all[:1], {all[2], all[0]}, {all[0], all[0]}, {"nope"}, nil} {
+			want, err := one.Provenance(ctx, fams, lang)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, c := range []context.Context{ctx, provenance.WithShared(ctx)} {
+				got, err := split.Provenance(c, fams, lang)
+				if err != nil || !reflect.DeepEqual(got, want) {
+					t.Errorf("%s %v: split %+v %v\none %+v", lang, fams, got, err, want)
+				}
+			}
+			// The one statement's shared read, every family unfiltered, is
+			// its own read too.
+			if got, err := one.Provenance(provenance.WithShared(ctx), fams, lang); err != nil || !reflect.DeepEqual(got, want) {
+				t.Errorf("%s %v: one shared %+v %v\none %+v", lang, fams, got, err, want)
+			}
+			compared += len(want)
+		}
+	}
+	if compared < 2*len(all) {
+		t.Fatalf("compared %d rows: the seed answers too few", compared)
+	}
+	ended, cancel := context.WithCancel(ctx)
+	cancel()
+	if _, err := split.Provenance(ended, all, "de"); err == nil {
+		t.Fatal("an ended request read")
+	}
+}
+
+// Within the snapshot's lifetime a provenance read runs the data status
+// statement alone: the register's statement runs once per language, the one
+// statement never. The one statement's store runs it on every read.
+func TestTheSplitProvenanceReadRunsTheRegisterOncePerSnapshot(t *testing.T) {
+	req.Covers(t, "ENV-003")
+	all := registerFamilies(t, seeded(t))
+	fams := all[:3]
+	const reads = 10
+	type count struct{ provenance, static, fresh, statements int }
+	measure := func(env string) count {
+		st, f := faultyOn(t, db.ReaderURL, env)
+		var c count
+		for _, name := range []string{"api_provenance_static", "api_provenance", "api_provenance_fresh", ""} {
+			if name == "" {
+				f.arm(-1)
+			} else {
+				f.armNamedAt(name, 0)
+			}
+			for range reads {
+				if _, err := st.Provenance(bounded(t), fams, "de"); err != nil {
+					t.Fatal(err)
+				}
+			}
+			switch name {
+			case "api_provenance":
+				c.provenance = f.runsOf()
+			case "api_provenance_static":
+				c.static = f.runsOf()
+			case "api_provenance_fresh":
+				c.fresh = f.runsOf()
+			default:
+				c.statements = f.counted()
+			}
+			f.arm(0)
+		}
+		return c
+	}
+	before, after := measure(oneStatement), measure(splitRead)
+	t.Logf("%d provenance reads: one statement %+v; split %+v", reads, before, after)
+	if before.provenance != reads || before.static != 0 || before.fresh != 0 {
+		t.Errorf("the one statement's store ran %+v", before)
+	}
+	// The first of the four rounds read the register; the rest answer from
+	// that read.
+	if after.provenance != 0 || after.static != 1 || after.fresh != reads {
+		t.Errorf("the split store ran %+v", after)
+	}
+	// The parity set reads one setting beside each statement it compares
+	// with a view statement (EnableParity), which only the one statement
+	// has: there the totals differ by that read.
+	if !store.ParityOn() && after.statements != before.statements {
+		t.Errorf("a read sends %d statements split, %d as one", after.statements, before.statements)
+	}
+}
+
+// privateWith is a store on a private copy of the package's database
+// under the settings env adds, its owner connection and the copy.
+func privateWith(t *testing.T, env ...string) (*store.Store, *pgtest.DB) {
+	t.Helper()
+	_, cp := private(t)
+	return storeWith(t, cp.ReaderURL, env...), cp
+}
+
+// The data status is read on every read, so a change of a family's data,
+// confirmation or interval reaches the next answer; a change of its
+// register rows reaches answers once the snapshot is
+// db.provenance_snapshot_ttl old, and a failed read of either half fails
+// the read.
+func TestTheSplitProvenanceReadsTheDataStatusLiveAndTheRegisterPerSnapshot(t *testing.T) {
+	req.Covers(t, "ENV-003")
+	split, cp := privateWith(t, splitRead)
+	one := storeWith(t, cp.ReaderURL, oneStatement)
+	ctx := bounded(t)
+	// A family with notes in English and a data status row of its own.
+	var fam string
+	ownerOf(t, cp, `select s.source_ref from public.contract_sources s
+  join public.source_register_notes n on n.source_id = s.register_id and n.lang = 'en'
+  join control.data_status x on x.key = s.source_ref and x.last_changed_at is not null
+ where exists (select from control.feed_state f where f.key = s.source_ref and f.last_changed_at is not null)
+ order by s.source_ref limit 1`, &fam)
+	read := func(st *store.Store) provenance.Family {
+		t.Helper()
+		got, err := st.Provenance(ctx, []string{fam}, "en")
+		if err != nil || len(got) != 1 {
+			t.Fatalf("%s: %+v %v", fam, got, err)
+		}
+		return got[0]
+	}
+	first := read(split)
+	if !reflect.DeepEqual(first, read(one)) {
+		t.Fatalf("before any change: split %+v, one %+v", first, read(one))
+	}
+
+	// The family's data state (the status view's ledger) changed and
+	// confirmed again.
+	ownerExec(t, cp, `update control.feed_state set last_changed_at = last_changed_at - interval '1 hour',
+  last_success_at = coalesce(last_success_at, now()) - interval '1 minute' where key = '`+fam+`'`)
+	live := read(split)
+	if !reflect.DeepEqual(live, read(one)) || reflect.DeepEqual(live.DataAsOf, first.DataAsOf) || live.Version == first.Version {
+		t.Fatalf("the data status changed: split %+v, one %+v, before %+v", live, read(one), first)
+	}
+
+	ownerExec(t, cp, `update public.source_register_notes n set body = n.body || ' (changed)' from public.contract_sources s
+ where n.source_id = s.register_id and s.source_ref = '`+fam+`' and n.lang = 'en'`)
+	changed := read(one)
+	if reflect.DeepEqual(changed.Notes, live.Notes) {
+		t.Fatal("the note did not change")
+	}
+	if kept := read(split); !reflect.DeepEqual(kept, live) {
+		t.Errorf("within the snapshot's lifetime: %+v, want the kept notes %+v", kept, live)
+	}
+	store.AgeProvenanceSnapshots(split, split.ProvenanceSnapshot())
+	if renewed := read(split); !reflect.DeepEqual(renewed, changed) {
+		t.Errorf("once the snapshot is old: %+v, want %+v", renewed, changed)
+	}
+	// A language is its own snapshot, read on its first ask.
+	de, err := split.Provenance(ctx, []string{fam}, "de")
+	if want, _ := one.Provenance(ctx, []string{fam}, "de"); err != nil || !reflect.DeepEqual(de, want) {
+		t.Errorf("German: %+v %v, want %+v", de, err, want)
+	}
+}
+
+// A failed statement of either half fails the read; a failed register read
+// is not kept, so the next read reads it again.
+func TestAFailedHalfFailsTheSplitProvenanceRead(t *testing.T) {
+	req.Covers(t, "ENV-003")
+	fams := registerFamilies(t, seeded(t))[:2]
+	st, f := faultyOn(t, db.ReaderURL, splitRead)
+	for _, name := range []string{"api_provenance_static", "api_provenance_fresh"} {
+		f.armNamed(name)
+		_, err := st.Provenance(bounded(t), fams, "en")
+		fired := f.hasFired()
+		f.arm(0)
+		if !fired || err == nil {
+			t.Errorf("%s failed (%v) and the read answered %v", name, fired, err)
+		}
+		if got, err := st.Provenance(bounded(t), fams, "en"); err != nil || len(got) != 2 {
+			t.Errorf("after %s failed: %+v %v", name, got, err)
+		}
+	}
+}

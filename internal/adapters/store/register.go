@@ -245,14 +245,16 @@ func (r *snapshot[T]) start(ctx context.Context, now func() time.Time, read func
 // full adds what the register's own read does not need: the changes
 // statement, the freshness target (the register's cadence, else the
 // feed status's) and the stale bound (three of it), the review date, the
-// display class, the origin restriction and the publisher's website.
+// display class, the origin restriction, the publisher's website and the
+// register's own cadence (the stale bound's first choice, before the data
+// status's).
 func sourceCTE(full bool) string {
 	cols, joins := "", ""
 	if full {
 		cols = `,
          g.changes_statement, coalesce(s.cadence_s, f.cadence_s) freshness_target_s, 3 * coalesce(s.cadence_s, f.cadence_s) stale_after_s,
          g.verified_on review_signed_on, coalesce(k.display_class, 'open') display_class, k.origin_restriction,
-         coalesce(g.source_url, s.terms_url) website`
+         coalesce(g.source_url, s.terms_url) website, s.cadence_s register_cadence_s`
 		joins = `
   left join lateral (select max(x.cadence_s) cadence_s from control.data_status x where x.key = s.source_ref) f on true`
 	}

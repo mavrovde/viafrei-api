@@ -108,10 +108,12 @@ jobs:
         # same test measured 0.64 s on one run and 2.17 s on another
         # (2026-11-26, six runs), so the bound judged the neighbours, not
         # the test. Alone, each test competes only with its own package.
+        # -timeout 25m, under the job's 30: go's default 10m is per package,
+        # and the store package alone takes about 8 min unloaded.
         run: |
           set -o pipefail
           mapfile -t pkgs < <(go list -tags integration ./... | grep -v '/internal/perf$')
-          go test -race -p 1 -count=1 -tags integration -covermode=atomic -coverpkg=./... -coverprofile=coverage-integration.out -json "${pkgs[@]}" | tee test-integration.json | go run ./internal/testkit/gotestsum-lite
+          go test -race -p 1 -count=1 -timeout 25m -tags integration -covermode=atomic -coverpkg=./... -coverprofile=coverage-integration.out -json "${pkgs[@]}" | tee test-integration.json | go run ./internal/testkit/gotestsum-lite
       - name: go test -tags integration (the recorded examples, in a zone that is not UTC)
         # The store reads instants in the process's zone; every instant an
         # answer states is in UTC (TestEveryInstantAnAnswerStatesIsInUTC), so

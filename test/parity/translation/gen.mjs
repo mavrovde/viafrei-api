@@ -19,6 +19,10 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+// The default sort's order, made explicit: strings by UTF-16 code unit, as
+// Array.prototype.sort compares them, so every golden keeps its order.
+const byCodeUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
 const corePkg = process.env.PLATFORM_CORE_DIST;
 const digest = process.env.PLATFORM_DIGEST_DIST;
 if (!corePkg || !digest) {
@@ -37,7 +41,7 @@ const { createCardTranslator, itemNames } = await imp(digest, "src/translation/a
 const { presentableSource } = await imp(digest, "src/analysis/digest.js");
 
 const here = dirname(fileURLToPath(import.meta.url));
-const LANGS = Object.keys(rt.ROAD_TEXT_PACKS).sort();
+const LANGS = Object.keys(rt.ROAD_TEXT_PACKS).sort(byCodeUnit);
 
 // The tables the planner reads, for the API's copy.
 const tables = {
@@ -96,7 +100,7 @@ for (const m of MESSAGES) {
   const msg = {
     text: m.text,
     item: { road: item.road, section: item.section, direction: item.direction, junction: item.junction?.name ?? null, nearStreet: item.nearStreet ?? null },
-    place: m.place, names: [...own].sort(), sentences: rt.splitMessageSentences(m.text), plans: {},
+    place: m.place, names: [...own].sort(byCodeUnit), sentences: rt.splitMessageSentences(m.text), plans: {},
   };
   for (const l of LANGS) {
     const pack = rt.ROAD_TEXT_PACKS[l];
@@ -121,7 +125,7 @@ for (const [t, n] of [["[1] gesperrt [2]", 2], ["[ 2 ] and [1]", 2], ["[1] [1]",
 // The place render's translation step as the digest runs it: a road row
 // whose note is one of the messages, the cache read stubbed, the queue's
 // jobs recorded.
-const licence = Object.keys(LICENCE_CATALOGUE).sort().find((id) => mayTranslateMessage(id));
+const licence = Object.keys(LICENCE_CATALOGUE).sort(byCodeUnit).find((id) => mayTranslateMessage(id));
 const STATE_CASES = [
   { name: "done", message: 0, lang: "en", cache: "all", queue: true },
   { name: "done pivot", message: 4, lang: "ru", cache: "all", queue: true },
@@ -172,7 +176,7 @@ for (const c of STATE_CASES) {
 const denied = new Set(readFileSync(join(here, "../../scope/denylist.sha256"), "utf8").split("\n").map((l) => l.trim()).filter((l) => /^[0-9a-f]{64}$/.test(l)));
 const sha = (n) => createHash("sha256").update(n).digest("hex");
 const nameDenied = (n) => denied.has(sha(n.toLowerCase()));
-const families = [...new Set([...core.allFeedKeys(), ...core.CATALOG_PROVIDERS])].sort();
+const families = [...new Set([...core.allFeedKeys(), ...core.CATALOG_PROVIDERS])].sort(byCodeUnit);
 const familyLicence = (f) => presentableSource({ source: f })?.licenceId;
 // A family whose rows the platform cannot credit (presentableSource null) is
 // absent: its own licence is no author of the note.
@@ -282,7 +286,7 @@ for (const c of CARD_CASES) {
     streetAsks: unnamed, streets: Object.fromEntries(roadStreets.value.map((r) => [r.key, r.street])), junctions: Object.fromEntries(roadJunctions.value.map((r) => [r.key, r.name])),
     bothDirections: site.bothDirections,
     item: { road: i.road, section: i.section, direction: i.direction, nearStreet: i.nearStreet ?? null, junction: i.junction?.name ?? null, note: i.note ?? null, noteAuthors: i.noteAuthors ?? [] },
-    names: [...itemNames(i, c.place)].sort(),
+    names: [...itemNames(i, c.place)].sort(byCodeUnit),
   });
 }
 

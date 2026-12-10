@@ -16,6 +16,10 @@ import { writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+// The default sort's order, made explicit: strings by UTF-16 code unit, as
+// Array.prototype.sort compares them, so every golden keeps its order.
+const byCodeUnit = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
 const dist = process.env.PLATFORM_DIST;
 if (!dist) {
   console.error("set PLATFORM_DIST to the platform's dist directory");
@@ -117,7 +121,7 @@ const junctionOut = (j) => (j === null ? null : { code: j.lcd, type: j.type, no:
 const relatedOut = (e) => ({ kind: e.kind, road: e.road, here: junctionOut(e.here), there: junctionOut(e.there), gap: e.gap === null ? null : e.gap.map(junctionOut),
   metres: round(e.metres), beyondCrossing: e.beyondCrossing });
 const cand = relatedCandidates(POINTS);
-const roadsOfFixture = [...new Set(POINTS.map((p) => p.road))].sort();
+const roadsOfFixture = [...new Set(POINTS.map((p) => p.road))].sort(byCodeUnit);
 out.related = {
   points: POINTS.map((p) => ({ road: p.road, code: p.lcd, type: p.tcd, subtype: p.stcd, no: p.junction_no, name: p.name, next: p.pos_off_lcd ?? 0, lat: p.lat, lon: p.lon })),
   interchanges: INTERCHANGES.map((r) => ({ road: r.road, meets: r.meets })),

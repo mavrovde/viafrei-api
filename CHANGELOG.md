@@ -9,6 +9,23 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.11.0](https://github.com/mavrovde/viafrei-api/compare/v2.10.2...v2.11.0) (2026-12-10)
+
+
+### Added
+
+* the site reads only the API, at parity with the digest, on prod-measured plans ([#436](https://github.com/mavrovde/viafrei-api/issues/436)) ([c32f22c](https://github.com/mavrovde/viafrei-api/commit/c32f22ccd591514c34c8a896747d93e43dcc4786))
+
+
+### Fixed
+
+* **release:** a reversible SNYK_DISABLED switch lets release-please's own release run publish while Snyk cannot run ([#435](https://github.com/mavrovde/viafrei-api/issues/435)) ([c52f4f8](https://github.com/mavrovde/viafrei-api/commit/c52f4f8ccb96dcc545cb1c1077a0654c2cd1e378))
+
+
+### Build and CI
+
+* **release:** a skip_snyk dispatch input publishes without the Snyk job when Snyk itself cannot run ([#433](https://github.com/mavrovde/viafrei-api/issues/433)) ([78846a9](https://github.com/mavrovde/viafrei-api/commit/78846a9707bfa5e22b4fcd49682d57031333b269))
+
 ## [2.10.2](https://github.com/mavrovde/viafrei-api/compare/v2.10.1...v2.10.2) (2026-12-10)
 
 

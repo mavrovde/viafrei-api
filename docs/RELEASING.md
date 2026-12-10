@@ -137,6 +137,13 @@ Nothing is built or published: `publish` needs the `snyk` job.
 - **The free plan's monthly test quota is exhausted**: the run fails like an
   advisory. Wait for the quota to reset, or release the next patch once it
   has; the refused version is not forced through.
+- **Snyk itself cannot run for that release** (an expired `SNYK_TOKEN`, an
+  outage that outlasts a re-run), and the owner decides to publish without
+  it: dispatch Release again with the tag and `skip_snyk`
+  (`gh workflow run release.yml -f tag=vX.Y.Z -f skip_snyk=true`). Only the
+  `snyk` job is skipped, and the run says so in a warning; the mutation run
+  and every other gate still hold. A tag push or release-please.yml's
+  dispatch never sets it. Renew the token before the next release.
 
 ### When the release run failed part-way
 

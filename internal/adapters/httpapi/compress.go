@@ -6,6 +6,7 @@ import (
 	"mime"
 	"net/http"
 	"strings"
+	"sync"
 
 	"github.com/andybalholm/brotli"
 
@@ -23,7 +24,14 @@ const (
 // client's Accept-Encoding allows (Performance-and-Caching). A smaller body,
 // a 204 or 304, a body that is already encoded and a type that does not
 // compress are sent as they are. Every answer varies by Accept-Encoding.
+//
+// The encoders are reused across answers (encoders): a new gzip encoder
+// allocates about a megabyte of tables, so one per answer made garbage
+// collection a quarter of the process's CPU under load, which on a one-CPU
+// instance came out of the reads that hold storage permits. A reset encoder
+// writes the bytes a new one writes.
 func compress(minBytes, level int) func(http.Handler) http.Handler {
+	pools := newEncoders(level)
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Add("Vary", "Accept-Encoding")
@@ -32,7 +40,7 @@ func compress(minBytes, level int) func(http.Handler) http.Handler {
 				next.ServeHTTP(w, r)
 				return
 			}
-			cw := &compressWriter{ResponseWriter: w, coding: coding, min: minBytes, level: level}
+			cw := &compressWriter{ResponseWriter: w, coding: coding, min: minBytes, pools: pools}
 			defer cw.finish()
 			next.ServeHTTP(cw, r)
 		})
@@ -83,7 +91,7 @@ type compressWriter struct {
 	http.ResponseWriter
 	coding  string
 	min     int
-	level   int
+	pools   *encoders
 	status  int
 	held    []byte
 	decided bool
@@ -125,13 +133,7 @@ func (c *compressWriter) decide(big bool) error {
 		h.Get("Content-Encoding") == "" && compressible(h.Get("Content-Type")) {
 		h.Set("Content-Encoding", c.coding)
 		h.Del("Content-Length")
-		if c.coding == codingBrotli {
-			c.enc = brotli.NewWriterLevel(c.ResponseWriter, c.level)
-		} else {
-			// The level is bounded 1..9 by the declaration, so the writer
-			// cannot refuse it.
-			c.enc = invariant.Must(gzip.NewWriterLevel(c.ResponseWriter, c.level))
-		}
+		c.enc = c.pools.get(c.coding, c.ResponseWriter)
 	}
 	c.ResponseWriter.WriteHeader(c.status)
 	held := c.held
@@ -159,7 +161,51 @@ func (c *compressWriter) finish() {
 	}
 	if c.enc != nil {
 		_ = c.enc.Close()
+		c.pools.put(c.coding, c.enc)
+		c.enc = nil
 	}
+}
+
+// encoders are the reusable br and gzip encoders of one level.
+type encoders struct {
+	br, gz sync.Pool
+}
+
+// resetter is an encoder that can be pointed at a new destination.
+type resetter interface {
+	io.WriteCloser
+	Reset(io.Writer)
+}
+
+func newEncoders(level int) *encoders {
+	return &encoders{
+		br: sync.Pool{New: func() any { return brotli.NewWriterLevel(io.Discard, level) }},
+		// The level is bounded 1..9 by the declaration, so the writer
+		// cannot refuse it.
+		gz: sync.Pool{New: func() any { return invariant.Must(gzip.NewWriterLevel(io.Discard, level)) }},
+	}
+}
+
+// pool is the pool of coding: br, else gzip.
+func (e *encoders) pool(coding string) *sync.Pool {
+	if coding == codingBrotli {
+		return &e.br
+	}
+	return &e.gz
+}
+
+// get is an encoder of coding writing to w, as a new one would.
+func (e *encoders) get(coding string, w io.Writer) io.WriteCloser {
+	enc := e.pool(coding).Get().(resetter)
+	enc.Reset(w)
+	return enc
+}
+
+// put takes back a closed encoder; it no longer holds its last destination.
+func (e *encoders) put(coding string, enc io.WriteCloser) {
+	r := enc.(resetter)
+	r.Reset(io.Discard)
+	e.pool(coding).Put(r)
 }
 
 // Unwrap lets http.ResponseController reach the connection.

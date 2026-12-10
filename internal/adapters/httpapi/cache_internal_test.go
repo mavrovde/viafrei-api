@@ -156,7 +156,7 @@ func TestCompressLeavesAnswersAlone(t *testing.T) {
 
 func TestCompressWriterUnwrapsAndReportsWriteErrors(t *testing.T) {
 	rec := httptest.NewRecorder()
-	cw := &compressWriter{ResponseWriter: failingWriter{rec}, coding: codingGzip, min: 1, level: 5}
+	cw := &compressWriter{ResponseWriter: failingWriter{rec}, coding: codingGzip, min: 1, pools: newEncoders(5)}
 	if cw.Unwrap() != (failingWriter{rec}) {
 		t.Fatal("Unwrap does not reach the underlying writer")
 	}
@@ -164,7 +164,7 @@ func TestCompressWriterUnwrapsAndReportsWriteErrors(t *testing.T) {
 	if _, err := cw.Write([]byte("x")); err == nil {
 		t.Fatal("a held body's failed write was swallowed")
 	}
-	cw = &compressWriter{ResponseWriter: rec, coding: codingGzip, min: 1, level: 5}
+	cw = &compressWriter{ResponseWriter: rec, coding: codingGzip, min: 1, pools: newEncoders(5)}
 	cw.Header().Set("Content-Type", "image/png")
 	_, _ = cw.Write([]byte("x"))
 	if n, err := cw.Write([]byte("yz")); n != 2 || err != nil {
@@ -568,5 +568,41 @@ func TestTheVersionsAreReadAsTheServicesOwnRead(t *testing.T) {
 	}
 	if d, ok := fake.ctx.Deadline(); !ok || !d.Equal(deadline) {
 		t.Fatalf("the version read's deadline is %v, want the request's", d)
+	}
+}
+
+// A reused encoder writes, answer after answer, the bytes a new encoder of
+// the level writes, in br and in gzip.
+func TestAReusedEncoderWritesWhatANewOneWrites(t *testing.T) {
+	req.Covers(t, "NFR-CAP-003")
+	body := strings.Repeat(`{"family":"x","value":42},`, 200)
+	fresh := map[string]func(io.Writer) io.WriteCloser{
+		codingGzip: func(w io.Writer) io.WriteCloser {
+			enc, err := gzip.NewWriterLevel(w, 5)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return enc
+		},
+		codingBrotli: func(w io.Writer) io.WriteCloser { return brotli.NewWriterLevel(w, 5) },
+	}
+	h := compress(1, 5)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, body+r.URL.Query().Get("n"))
+	}))
+	for coding, newEnc := range fresh {
+		for _, n := range []string{"1", "22", "333"} {
+			var want bytes.Buffer
+			enc := newEnc(&want)
+			_, _ = io.WriteString(enc, body+n)
+			_ = enc.Close()
+			r := httptest.NewRequest(http.MethodGet, "/?n="+n, nil)
+			r.Header.Set("Accept-Encoding", coding)
+			w := httptest.NewRecorder()
+			h.ServeHTTP(w, r)
+			if w.Header().Get("Content-Encoding") != coding || !bytes.Equal(w.Body.Bytes(), want.Bytes()) {
+				t.Errorf("%s answer %s: %d bytes, want the %d a new encoder writes", coding, n, w.Body.Len(), want.Len())
+			}
+		}
 	}
 }

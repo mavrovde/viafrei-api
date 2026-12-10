@@ -50,6 +50,10 @@ type relatedGolden struct {
 	} `json:"related"`
 }
 
+// relatedReach is the default rule of the roads.related_* settings, the
+// platform's.
+var relatedReach = RelatedReach{BranchM: 1500, LeavesM: 3000, LeavesAlongM: 15000, BridgeM: 2000}
+
 func goldenJunction(j *RelatedJunction) *relatedGoldenJunction {
 	if j == nil {
 		return nil
@@ -102,7 +106,7 @@ func TestRelatedMotorwaysMatchThePlatform(t *testing.T) {
 	for _, p := range g.Related.Points {
 		points[p.Road] = append(points[p.Road], LCLPoint{Code: p.Code, Type: p.Type, Subtype: p.Subtype, Next: p.Next, Name: p.Name, Lat: p.Lat, Lon: p.Lon, No: p.No})
 	}
-	cands := RelatedCandidates(points)
+	cands := RelatedCandidates(points, relatedReach)
 	kinds := map[RelatedKind]bool{}
 	for road, want := range g.Related.Candidates {
 		sameRelated(t, road, cands[road], want)
@@ -164,7 +168,7 @@ func TestRelatedCandidatesEdges(t *testing.T) {
 		"A5":  chainOf(500, line(50.01, 7.0, 8.5, 31)...),
 		"A6":  chainOf(600, LatLon{Lat: 50.012, Lon: 8.95}, LatLon{Lat: 50.2, Lon: 8.95}),
 		"A99": chainOf(900, line(53, 7, 8, 3)...),
-	})
+	}, relatedReach)
 	for _, e := range got["A1"] {
 		if e.Kind == RelatedBridge {
 			t.Errorf("a gap with no named junction bridged: %+v", e)
@@ -197,7 +201,7 @@ func TestRelatedCandidatesEdges(t *testing.T) {
 		"B2": chainOf(1200, LatLon{Lat: 50.005, Lon: 8.41}),
 		"B3": chainOf(1300, line(49.99, 7.9, 9.1, 31)...),
 		"B4": chainOf(1400, LatLon{Lat: 50.01, Lon: 8.38}, LatLon{Lat: 50.01, Lon: 8.5}, LatLon{Lat: 50.01, Lon: 8.62}, LatLon{Lat: 50.3, Lon: 8.65}),
-	})
+	}, relatedReach)
 	b4 := slices.IndexFunc(got["B1"], func(e Related) bool { return e.Road == "B4" })
 	if b4 < 0 || got["B1"][b4].Kind != RelatedBridge || slices.ContainsFunc(got["B1"], func(e Related) bool { return e.Road == "B3" }) {
 		t.Errorf("B1 %+v", got["B1"])

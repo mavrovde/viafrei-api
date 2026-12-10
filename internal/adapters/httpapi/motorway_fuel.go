@@ -59,8 +59,8 @@ type MotorwayFuelStation struct {
 	Name         *string                      `json:"name" nullable:"true" doc:"The station's name; null when not published."`
 	Address      PostalAddress                `json:"address"`
 	Location     Position                     `json:"location"`
-	Junction     NullableMotorwayFuelJunction `json:"junction" doc:"The junction it was found at (within 1.5 km); null when it was found at a service area."`
-	ServiceArea  *string                      `json:"serviceArea" nullable:"true" doc:"The name of the Tank- und Rastanlage it was found at (within 400 m), as the location code list names it; null when it was found at a junction, or the service area has no name."`
+	Junction     NullableMotorwayFuelJunction `json:"junction" doc:"The junction it was found at (within roads.motorway_fuel_junction_m, 1.5 km by default); null when it was found at a service area."`
+	ServiceArea  *string                      `json:"serviceArea" nullable:"true" doc:"The name of the Tank- und Rastanlage it was found at (within roads.motorway_fuel_service_area_m, 400 m by default), as the location code list names it; null when it was found at a junction, or the service area has no name."`
 	DistanceM    int                          `json:"distanceM" doc:"Its distance from the junction or service area it was found at, in metres."`
 	OpenState    string                       `json:"openingState" doc:"open, closed or unknown now, read from the published opening hours, as getFuelStation states it: unknown when there are none or they cannot be read. Open enumeration."`
 	Closed       bool                         `json:"reportedClosed" doc:"True when the station reported itself closed with one of its held prices, as the platform's motorway fuel card marks it."`
@@ -73,7 +73,7 @@ type MotorwayFuelStation struct {
 type MotorwayFuelData struct {
 	Road          string                `json:"road" example:"A3"`
 	WindowSeconds int64                 `json:"windowSeconds" doc:"The cache window: a price this young is current (fuel.price_fresh)."`
-	Stations      []MotorwayFuelStation `json:"stations" maxItems:"10" doc:"The stations along the motorway (or the stretch) in road order, at most 10, as the platform's motorway fuel card lists them: around every service area (400 m) and every named junction (1.5 km) the two nearest stations, each station once. The stations with a held price come first: more than 10 of them are spread evenly along the road, else the stations without one fill the list in road order. Empty when none is held."`
+	Stations      []MotorwayFuelStation `json:"stations" maxItems:"10" doc:"The stations along the motorway (or the stretch) in road order, at most fuel.motorway_max (10 by default), as the platform's motorway fuel card lists them: around every service area (400 m by default) and every named junction (1.5 km by default) the fuel.motorway_per_anchor nearest stations (two by default), each station once. The stations with a held price come first: more than 10 of them are spread evenly along the road, else the stations without one fill the list in road order. Empty when none is held."`
 }
 
 // MotorwayFuelEnvelope is the enveloped answer of listMotorwayFuelOptions.
@@ -91,7 +91,7 @@ type MotorwayFuelOutput struct {
 
 func registerMotorwayFuel(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "Filling stations along a motorway"
-	op.Description = "The filling stations along one motorway, or a stretch of it (from_exit, to_exit), as the platform's motorway fuel card lists them: the two nearest stations around every Tank- und Rastanlage (400 m) and every named junction (1.5 km), each station once at the first of them in road order, at most 10 (the priced ones first, spread along the road when more), each with its newest price per grade of the last 72 hours and whether it is current. No price ranks anything here. Only the site's own key may read it: every other key is refused source-not-permitted. Never cached by anyone: private, no-store."
+	op.Description = "The filling stations along one motorway, or a stretch of it (from_exit, to_exit), as the platform's motorway fuel card lists them: the nearest stations around every Tank- und Rastanlage and every named junction (settings of the service: by default the two nearest, within 400 m and 1.5 km), each station once at the first of them in road order, at most fuel.motorway_max, 10 by default (the priced ones first, spread along the road when more), each with its newest price per grade of the last 72 hours and whether it is current. No price ranks anything here. Only the site's own key may read it: every other key is refused source-not-permitted. Never cached by anyone: private, no-store."
 	featureResponses(api, &op, motorwayNotFoundDoc)
 	op.Responses["403"].Description = "The key is not the site's own (source-not-permitted)."
 	huma.Register(api, op, func(ctx context.Context, in *MotorwayFuelInput) (*MotorwayFuelOutput, error) {

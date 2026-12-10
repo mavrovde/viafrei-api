@@ -7,19 +7,6 @@ import (
 	"time"
 )
 
-// RoadSituationsDefault is how many readings one road's situations list
-// holds when none is asked: the platform's road page bound
-// (ROAD_PAGE_ITEMS_MAX), a rule of the page the API reproduces.
-const RoadSituationsDefault = 40
-
-// RoadSituationsMax is the most readings one road's situations list holds
-// when asked: a platform constant of the API, the bound of its schema.
-const RoadSituationsMax = 200
-
-// RoadPlaceMaxM is how far from a situation's point its nearest Gemeinde is
-// looked for, in metres: the platform's ROAD_PAGE_PLACE_MAX_M.
-const RoadPlaceMaxM = 15_000
-
 // ErrRoadLand is a road asked with the wrong Land: a Land's road (L, S)
 // without one, or a federal road (B) with one.
 var ErrRoadLand = errors.New("a Land's road (L, S) is asked with its Land, a federal road (B) without one")
@@ -78,8 +65,8 @@ type RoadSituationRow struct {
 	InForce, Fresh, Closes          bool
 	PlaceText, DetailText           *string
 	DetourVia                       *string
-	// The Gemeinde nearest its point within RoadPlaceMaxM, its stored
-	// page slug; nil without one.
+	// The Gemeinde nearest its point within roads.situations_place_max_m,
+	// its stored page slug; nil without one.
 	GemAGS, GemName, GemSlug *string
 }
 

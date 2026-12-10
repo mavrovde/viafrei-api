@@ -38,9 +38,13 @@ func TestRegisterOfMarksTheServiceAreasOnTheLine(t *testing.T) {
 // The anchors are every junction and service area in road order, each
 // with its radius and its place on the line; a service area is in a
 // stretch by its nearest junction, and one near none is in no stretch.
+// fuelReach is the default reach of the roads.motorway_fuel_* settings,
+// the platform's FUEL_SERVICE_AREA_M and FUEL_JUNCTION_M.
+var fuelReach = FuelReach{ServiceAreaM: 400, JunctionM: 1500}
+
 func TestFuelAnchorsAreTheJunctionsAndServiceAreas(t *testing.T) {
 	r := fuelRegister()
-	a := FuelAnchorsOf(r, nil)
+	a := FuelAnchorsOf(r, nil, fuelReach)
 	if !slices.Equal(a.Codes, []int{1, 2, 3, 5, 6, 7, 8, 9}) || !slices.Equal(a.Ord, []int{1, 2, 3, 5, 6, 7, 8, 9}) ||
 		!slices.Equal(a.Radius, []float64{1500, 1500, 400, 1500, 400, 400, 1500, 1500}) ||
 		!slices.Equal(a.Service, []bool{false, false, true, false, true, true, false, false}) || a.Lons[2] != 9.101 || a.Lats[2] != 50 {
@@ -53,10 +57,10 @@ func TestFuelAnchorsAreTheJunctionsAndServiceAreas(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s := FuelAnchorsOf(r, st); !slices.Equal(s.Codes, []int{2, 3, 5, 6}) || len(s.ServiceNames) != 1 {
+	if s := FuelAnchorsOf(r, st, fuelReach); !slices.Equal(s.Codes, []int{2, 3, 5, 6}) || len(s.ServiceNames) != 1 {
 		t.Errorf("stretch %+v", s)
 	}
-	if s := FuelAnchorsOf(Register{}, nil); len(s.Ord) != 0 || s.ServiceNames == nil {
+	if s := FuelAnchorsOf(Register{}, nil, fuelReach); len(s.Ord) != 0 || s.ServiceNames == nil {
 		t.Errorf("no line %+v", s)
 	}
 }

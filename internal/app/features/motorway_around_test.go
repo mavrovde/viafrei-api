@@ -35,7 +35,7 @@ func aroundService(f *cpFake, m *motorwaysFake) (*features.Service, *mapFake, *r
 		{Road: "A7", Chains: [][]roads.LatLon{{{Lat: 50.1, Lon: 8.9}, {Lat: 50.1, Lon: 9.3}}}},
 	}}
 	r := &roadFake{road: roads.Road{Ref: "A3"}, fake: f.fake}
-	set := features.Settings{Language: "en", MotorwaySummaryFresh: 30 * time.Minute, MotorwayLookAhead: time.Hour, Around: roads.DefaultAroundSettings(),
+	set := features.Settings{Language: "en", MotorwaySummaryFresh: 30 * time.Minute, MotorwayLookAhead: time.Hour, Around: roads.AroundSettings{OnRoadM: 2000, ReachM: 5000, IPAreaM: 5000, ListMax: 30, LineMarginKm: 15, VG250BelowKm: 25, TownsMax: 12000},
 		MotorwayRuns: roads.RoadWeatherRuns{Unavailable: 24 * time.Hour}}
 	return features.New(features.Repositories{Register: f, Roads: r, Charging: f, ChargingPlaces: f, Parking: f, Motorways: m, MapLayers: mf, Places: f.fake},
 		set, func() time.Time { return now }), mf, r

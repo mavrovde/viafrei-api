@@ -28,14 +28,14 @@ where `+motorwayJunctions+` and t.lcd = any((select $1::int[])::int[])
 order by 1`, "int[]")
 
 // relatedIn reads every road's related motorways in tx from the points of
-// every motorway (roadPointsIn), as the platform's motorway page lists them
+// every motorway (roadPointsIn) under the rule's distances reach, as the platform's motorway page lists them
 // after its crossings: the national candidates (roads.RelatedCandidates)
 // without the motorways each meets at an interchange (motorwayMeets, the
 // platform's national interchange read, either way), except an entry
 // beyond the crossing; each with the Land of the other's junction there.
 // By road.
-func relatedIn(ctx context.Context, tx pgx.Tx, points map[string][]roads.LCLPoint) ([]roadRelated, error) {
-	cands := roads.RelatedCandidates(points)
+func relatedIn(ctx context.Context, tx pgx.Tx, points map[string][]roads.LCLPoint, reach roads.RelatedReach) ([]roadRelated, error) {
+	cands := roads.RelatedCandidates(points, reach)
 	refs := slices.Sorted(maps.Keys(points))
 	res, _ := run(ctx, tx, motorwayMeets, refs, float64(roads.InterchangeNameM), float64(roads.InterchangeSameM))
 	crossed := map[string][]string{}
@@ -81,7 +81,7 @@ func (s *Store) readRelated(ctx context.Context) ([]roadRelated, error) {
 		if err != nil {
 			return nil, err
 		}
-		return relatedIn(ctx, tx, points)
+		return relatedIn(ctx, tx, points, s.reach.Related)
 	})
 }
 

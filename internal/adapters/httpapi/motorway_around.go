@@ -19,7 +19,7 @@ import (
 type MotorwayAroundInput struct {
 	Road      string `path:"road" maxLength:"4" pattern:"^A[1-9][0-9]{0,2}$" example:"A3" doc:"The motorway, as listMotorways names it."`
 	At        string `query:"at" required:"true" pattern:"^(ags:[0-9]{8}|-?[0-9]{1,3}(\\.[0-9]+)?,-?[0-9]{1,3}(\\.[0-9]+)?)$" example:"48.985,12.06" doc:"The position: a point on the rounded cell grid (lat,lon; 0.005 degrees of latitude, 0.0075 of longitude), as listMotorways at takes it, or a chosen Gemeinde by its AGS (ags:<8 digits>), answered around its centroid. A finer position is refused. It answers this request only: never stored, never logged."`
-	RadiusM   int    `query:"radius_m" minimum:"1000" maximum:"100000" multipleOf:"1000" default:"25000" doc:"The radius in metres, whole kilometres from 1 to 100: a row belongs to it when it lies within it both along the road from the anchor and as the crow flies from the position."`
+	RadiusM   int    `query:"radius_m" minimum:"1000" maximum:"100000" multipleOf:"1000" doc:"The radius in metres, whole kilometres within roads.around_radius_min_m and roads.around_radius_max_m (1 to 100 km by default; outside them a 400): a row belongs to it when it lies within it both along the road from the anchor and as the crow flies from the position. Default roads.around_radius_default_m, 25 km by default."`
 	FromExit  string `query:"from_exit" pattern:"^58:1:[0-9]{1,6}$" example:"58:1:10519" doc:"An end of the stretch the address chose, by the id listMotorways gives a junction; the trip ends at it. Alone: the stretch to the road's last junction."`
 	ToExit    string `query:"to_exit" pattern:"^58:1:[0-9]{1,6}$" example:"58:1:10522" doc:"The other end of the stretch, as from_exit. Alone: the stretch from the road's first junction."`
 	Direction string `query:"direction" enum:"north,east,south,west,both" doc:"The carriageway the address chose, by its compass word: the carriageway towards the road's last junction is the compass of the line from its first junction to its last, by the larger of the two differences, its opposite the other one. A perpendicular word, both, or none: no carriageway (no trip, the lamp counts both sides)."`
@@ -278,8 +278,12 @@ func registerMotorwayAround(api huma.API, s *server, op huma.Operation) {
 		if err := s.featuresOff(ctx); err != nil {
 			return nil, err
 		}
+		radius, ok := AroundRadius(s.cfg.Roads, in.RadiusM)
+		if lo, hi := s.cfg.Roads.AroundRadiusMinM, s.cfg.Roads.AroundRadiusMaxM; !ok {
+			return nil, outOfBounds(ctx, "query.radius_m", "expected radius_m to be within "+strconv.Itoa(lo)+" and "+strconv.Itoa(hi)+" (roads.around_radius_min_m, roads.around_radius_max_m)")
+		}
 		a, err := s.features.MotorwayAround(ctx, principalFrom(ctx).Key, features.AroundQuery{Road: in.road, At: in.at, AGS: in.ags,
-			RadiusM: in.RadiusM, FromExit: in.FromExit, ToExit: in.ToExit, Direction: in.Direction, IP: in.How == "ip"})
+			RadiusM: radius, FromExit: in.FromExit, ToExit: in.ToExit, Direction: in.Direction, IP: in.How == "ip"})
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}

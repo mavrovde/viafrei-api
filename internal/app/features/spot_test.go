@@ -19,12 +19,23 @@ type spotFake struct {
 	calls   int
 	gotFams []string
 	gotAt   [2]float64
+	gotSet  spot.Rules
 }
 
-func (f *spotFake) SpotCandidates(_ context.Context, lat, lon float64, fams []string) ([]spot.Candidate, error) {
+func (f *spotFake) SpotCandidates(_ context.Context, lat, lon float64, fams []string, r spot.Rules) ([]spot.Candidate, error) {
 	f.calls++
-	f.gotFams, f.gotAt = fams, [2]float64{lat, lon}
+	f.gotFams, f.gotAt, f.gotSet = fams, [2]float64{lat, lon}, r
 	return f.cands, f.err
+}
+
+// spotRules are the default reach of the spot.* settings.
+var spotRules = spot.Rules{
+	Fuel:       spot.Rule{Base: 40, Cap: 75, MaxAcc: 75},
+	Charging:   spot.Rule{Base: 25, Cap: 50, MaxAcc: 50},
+	StationHub: spot.Rule{Base: 250, Cap: 300, MaxAcc: 150}, StationMid: spot.Rule{Base: 150, Cap: 200, MaxAcc: 150},
+	StationHalt: spot.Rule{Base: 80, Cap: 120, MaxAcc: 150},
+	Rest:        spot.Rule{Base: 200, Cap: 300, MaxAcc: 150},
+	PerKind:     3,
 }
 
 func spotService(f *spotFake) *features.Service {
@@ -37,7 +48,7 @@ func spotService(f *spotFake) *features.Service {
 		{Family: "bast_lcl", Domain: "places", UseClasses: all, Version: "v1"},
 		{Family: "town", Domain: "places", UseClasses: all, Version: "v1"},
 	}
-	return features.New(features.Repositories{Register: f, Spots: f}, features.Settings{Language: "en"}, func() time.Time { return now })
+	return features.New(features.Repositories{Register: f, Spots: f}, features.Settings{Language: "en", Spot: spotRules}, func() time.Time { return now })
 }
 
 func spotStr(s string) *string { return &s }
@@ -56,8 +67,8 @@ func TestSpotReadsEachKindUnderItsScopeAndCreditsTheChosenFamily(t *testing.T) {
 	if err != nil || !ok || h.Kind != spot.Station || h.Slug != "halt" || h.Label != "Halt" {
 		t.Fatalf("%+v %v %v", h, ok, err)
 	}
-	if got := slices.Sorted(slices.Values(f.gotFams)); !slices.Equal(got, []string{"bast_lcl", "fuel1", "stada"}) || f.gotAt != [2]float64{52.5, 13.4} {
-		t.Errorf("read %v at %v", f.gotFams, f.gotAt)
+	if got := slices.Sorted(slices.Values(f.gotFams)); !slices.Equal(got, []string{"bast_lcl", "fuel1", "stada"}) || f.gotAt != [2]float64{52.5, 13.4} || f.gotSet != spotRules {
+		t.Errorf("read %v at %v under %+v", f.gotFams, f.gotAt, f.gotSet)
 	}
 	if !slices.Equal(names(a.Families), []string{"stada"}) {
 		t.Errorf("credited %v", names(a.Families))
@@ -116,5 +127,24 @@ func TestSiteLanguages(t *testing.T) {
 	}
 	if _, ok := features.MessageLanguageOf(context.Background()); ok {
 		t.Error("none asked")
+	}
+}
+
+// TestSpotTakesItsReachFromTheSettings: a fix too vague for the default
+// rules is read under rules that take it, and the candidates are chosen by
+// them.
+func TestSpotTakesItsReachFromTheSettings(t *testing.T) {
+	f := &spotFake{fake: &fake{}, cands: []spot.Candidate{{Kind: spot.Fuel, Key: "x", Metres: 100, Slug: spotStr("aral-x"), Family: "fuel1"}}}
+	k := key("consumer", []access.Scope{"site", "energy"}, "fuel1")
+	if _, ok, _, err := spotService(f).Spot(context.Background(), k, spot.Ask{Lat: 52.5, Lon: 13.4, Acc: 160}); ok || err != nil || f.calls != 0 {
+		t.Fatalf("default rules: %v %v %d", ok, err, f.calls)
+	}
+	wide := spotRules
+	wide.Fuel = spot.Rule{Base: 100, Cap: 200, MaxAcc: 180}
+	f.reg = []access.Terms{{Family: "fuel1", Domain: "energy", UseClasses: all, Version: "v1"}}
+	s := features.New(features.Repositories{Register: f, Spots: f}, features.Settings{Language: "en", Spot: wide}, func() time.Time { return now })
+	h, ok, _, err := s.Spot(context.Background(), k, spot.Ask{Lat: 52.5, Lon: 13.4, Acc: 160})
+	if err != nil || !ok || h.Slug != "aral-x" || f.calls != 1 || f.gotSet != wide {
+		t.Errorf("wide rules: %+v %v %v %d", h, ok, err, f.calls)
 	}
 }

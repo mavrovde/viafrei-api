@@ -22,7 +22,7 @@ func TranslationSettings(cfg *config.Config) translate.Settings {
 
 // Translator is the client of the self-hosted translator.
 func Translator(cfg *config.Config) *translator.Client {
-	return translator.New(cfg.Translation.TranslatorURL, cfg.Translation.Timeout, &http.Client{})
+	return translator.New(cfg.Translation.TranslatorURL, cfg.Translation.Timeout, int64(cfg.Translation.MaxBody), &http.Client{})
 }
 
 // TranslationFill is the background fill of the translation cache, working

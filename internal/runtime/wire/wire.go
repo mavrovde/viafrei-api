@@ -14,6 +14,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/refresh"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+	"github.com/mavrovde/viafrei-api/internal/domain/spot"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
 )
 
@@ -62,6 +63,8 @@ func FeatureSettings(cfg *config.Config) features.Settings {
 		},
 		Around: roads.AroundSettings{OnRoadM: float64(cfg.Roads.AroundOnRoadM), ReachM: float64(cfg.Roads.AroundReachM), IPAreaM: float64(cfg.Roads.AroundIPAreaM), ListMax: cfg.Roads.AroundListMax,
 			LineMarginKm: float64(cfg.Roads.AroundLineMarginKm), VG250BelowKm: float64(cfg.Roads.AroundVG250BelowKm), TownsMax: cfg.Roads.AroundTownsMax},
+		Spot:            SpotRules(cfg.Spot),
+		MotorwayFuelMax: cfg.Fuel.MotorwayMax,
 		PlannedWorks: features.PlannedWorks{Motorway: cfg.Roads.PlannedFamilies, Federal: cfg.Roads.PlannedFederalFamilies,
 			State: cfg.Roads.PlannedStateFamilies, Place: cfg.Roads.PlannedPlaceFamilies, Land: cfg.Roads.PlannedLandFamilies},
 		MaxWarnings:       cfg.Weather.MaxWarnings,
@@ -162,3 +165,19 @@ func WarmupSettings(cfg *config.Config) warmup.Settings {
 // siteAffectedLimit is the affected stations' limit the site's state page
 // asks; any limit up to the kept read's is answered from it.
 const siteAffectedLimit = 10
+
+// SpotRules reads the reach of each kind of object locateSpot finds.
+func SpotRules(c config.Spot) spot.Rules {
+	rule := func(base, capM, acc int) spot.Rule {
+		return spot.Rule{Base: float64(base), Cap: float64(capM), MaxAcc: float64(acc)}
+	}
+	return spot.Rules{
+		Fuel:        rule(c.FuelBaseM, c.FuelCapM, c.FuelMaxAccM),
+		Charging:    rule(c.ChargingBaseM, c.ChargingCapM, c.ChargingMaxAccM),
+		StationHub:  rule(c.StationHubBaseM, c.StationHubCapM, c.StationHubMaxAccM),
+		StationMid:  rule(c.StationMidBaseM, c.StationMidCapM, c.StationMidMaxAccM),
+		StationHalt: rule(c.StationHaltBaseM, c.StationHaltCapM, c.StationHaltMaxAccM),
+		Rest:        rule(c.RestBaseM, c.RestCapM, c.RestMaxAccM),
+		PerKind:     c.PerKind,
+	}
+}

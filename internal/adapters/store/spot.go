@@ -11,11 +11,12 @@ import (
 )
 
 // spotNear is one arm's bound around the position ($1 lon, $2 lat): within
-// the kind's read radius, nearest first, at most spot.PerKind, on the GiST
-// index of the arm's table.
-func spotNear(geom string, k spot.Kind) string {
-	return `st_dwithin(` + geom + `, ` + atPosition + `, ` + strconv.FormatFloat(spot.ReadM(k), 'f', -1, 64) + `)
-    order by ` + geom + ` <-> ` + atPosition + ` limit ` + strconv.Itoa(spot.PerKind)
+// the kind's read radius (the parameter reach, spot.Rules.ReadM), nearest
+// first, at most spot.Rules.PerKind ($8), on the GiST index of the arm's
+// table.
+func spotNear(geom, reach string) string {
+	return `st_dwithin(` + geom + `, ` + atPosition + `, ` + reach + `::float8)
+    order by ` + geom + ` <-> ` + atPosition + ` limit $8::int`
 }
 
 func spotSubtypes() string {
@@ -29,7 +30,8 @@ func spotSubtypes() string {
 // spotCandidates is "use my location" at an object: the nearest few
 // objects with a page of each kind around ONE precise position ($1 lon,
 // $2 lat), of the families $3 under their source rules, each within its
-// kind's largest radius, as the platform's spot statement gathers them on
+// kind's largest radius ($4 fuel, $5 station, $6 charging, $7 rest area)
+// and at most $8 of each kind, as the platform's spot statement gathers them on
 // its views: an open fuel station with its stored page slug; an open
 // station of the register with its newest page slug; a charging site of
 // the newest charging page list (the list the site's charging pages and
@@ -48,7 +50,7 @@ head as (select h.generation from energy_page_key_heads h where h.kind = 'chargi
         null::text road, coalesce(s.source_feed, s.source) family
    from fuel_stations s, fam
   where s.deleted_at is null and s.geom is not null and coalesce(s.source_feed, s.source) = any(fam.f)
-    and `+spotNear("s.geom", spot.Fuel)+`)
+    and `+spotNear("s.geom", "$4")+`)
 union all
 (select 'station', s.station_no::text, st_distance(s.geom, `+atPosition+`), s.category::int,
         null, s.name, null, null, null, g.slug, null, s.source_id
@@ -56,7 +58,7 @@ union all
    cross join fam
    join lateral (select g.slug from station_slugs g where g.station_no = s.station_no order by g.assigned_at desc, g.slug limit 1) g on true
   where s.closed_at is null and s.geom is not null and s.source_id = any(fam.f)
-    and `+spotNear("s.geom", spot.Station)+`)
+    and `+spotNear("s.geom", "$5")+`)
 union all
 (select 'charging', s.source_feed || ':' || s.site_id, st_distance(s.geom, `+atPosition+`), null,
         s.operator, s.name, s.street, s.city, s.site_id,
@@ -66,20 +68,22 @@ union all
   where s.deleted_at is null and not s.access_private and s.source_feed = any(fam.f)
     and exists (select 1 from energy_page_keys k, head
                  where k.kind = 'charging' and k.generation = head.generation and k.source_feed = s.source_feed and k.item_id = s.site_id)
-    and `+spotNear("s.geom", spot.Charging)+`)
+    and `+spotNear("s.geom", "$6")+`)
 union all
 (select 'motorway', m.lcd::text, st_distance(m.geom, `+atPosition+`), null,
         null, m.name, null, null, null, null, m.road_number, 'bast_lcl'
    from tmc_locations m, fam
   where m.cid = 58 and m.tabcd = 1 and m.road_number ~ '^A[1-9][0-9]{0,2}$' and m.geom is not null
     and m.tcd = 3 and m.stcd in (`+spotSubtypes()+`) and 'bast_lcl' = any(fam.f)
-    and `+spotNear("m.geom", spot.Rest)+`)`, "float8", "float8", "text[]")
+    and `+spotNear("m.geom", "$7")+`)`, "float8", "float8", "text[]", "float8", "float8", "float8", "float8", "int")
 
 // SpotCandidates reads the objects with a page around one precise position
-// (spot.Choose decides which, if any, it is at), of the families.
-func (s *Store) SpotCandidates(ctx context.Context, lat, lon float64, families []string) ([]spot.Candidate, error) {
+// (spot.Rules.Choose decides which, if any, it is at), of the families,
+// each kind within its reach of r and at most r.PerKind of it.
+func (s *Store) SpotCandidates(ctx context.Context, lat, lon float64, families []string, r spot.Rules) ([]spot.Candidate, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]spot.Candidate, error) {
-		rows, _ := run(ctx, tx, spotCandidates, lon, lat, families)
+		rows, _ := run(ctx, tx, spotCandidates, lon, lat, families,
+			r.ReadM(spot.Fuel), r.ReadM(spot.Station), r.ReadM(spot.Charging), r.ReadM(spot.Rest), r.PerKind)
 		var (
 			out  []spot.Candidate
 			c    spot.Candidate

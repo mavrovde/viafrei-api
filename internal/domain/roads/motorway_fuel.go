@@ -1,13 +1,14 @@
 package roads
 
-// FuelServiceAreaM is how far around a Tank- und Rastanlage the platform's
-// motorway fuel card looks for filling stations, in metres
-// (FUEL_SERVICE_AREA_M): the station of the service area itself.
-const FuelServiceAreaM = 400
-
-// FuelJunctionM is how far around a junction the motorway fuel card looks,
-// in metres (FUEL_JUNCTION_M): a station just off the exit.
-const FuelJunctionM = 1500
+// FuelReach is how far around its anchors the motorway fuel card looks for
+// filling stations, in metres, settings of the service: ServiceAreaM
+// around a Tank- und Rastanlage (roads.motorway_fuel_service_area_m, the
+// platform's FUEL_SERVICE_AREA_M: the station of the service area itself),
+// JunctionM around a junction (roads.motorway_fuel_junction_m, the
+// platform's FUEL_JUNCTION_M: a station just off the exit).
+type FuelReach struct {
+	ServiceAreaM, JunctionM float64
+}
 
 // FuelAnchors are the points the platform's motorway fuel card asks around
 // (fuelAnchorsOf), in road order, each with its radius in metres, whether
@@ -22,11 +23,11 @@ type FuelAnchors struct {
 }
 
 // FuelAnchorsOf are the fuel card's anchors on the register r for the
-// stretch st (nil: the whole motorway): every service area and every named
-// junction of the line, in its order. A service area is inside the stretch
+// stretch st (nil: the whole motorway), each with its radius of reach:
+// every service area and every named junction of the line, in its order. A service area is inside the stretch
 // by its nearest junction (within JunctionReachM), and one near none is in
 // no stretch.
-func FuelAnchorsOf(r Register, st *Stretch) FuelAnchors {
+func FuelAnchorsOf(r Register, st *Stretch, reach FuelReach) FuelAnchors {
 	out := FuelAnchors{ServiceNames: map[int]string{}}
 	names := make(map[int]string, len(r.Services))
 	for _, s := range r.Services {
@@ -47,9 +48,9 @@ func FuelAnchorsOf(r Register, st *Stretch) FuelAnchors {
 			if st != nil && (j < 0 || j+1 < st.Lo || j+1 > st.Hi) {
 				continue
 			}
-			radius := float64(FuelJunctionM)
+			radius := reach.JunctionM
 			if p.Service {
-				radius = FuelServiceAreaM
+				radius = reach.ServiceAreaM
 				if n, ok := names[p.Code]; ok {
 					out.ServiceNames[p.Code] = n
 				}

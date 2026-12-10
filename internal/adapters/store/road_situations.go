@@ -80,7 +80,7 @@ select e.feed_key, e.source_id, e.publication_id, e.event_type, e.road_number,
 // at, limit + 1 at most, newest first (catalogue.RoadSituationRow).
 func (s *Store) RoadSituations(ctx context.Context, p catalogue.RoadPage, families []string, at time.Time, limit int) ([]catalogue.RoadSituationRow, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]catalogue.RoadSituationRow, error) {
-		rs, _ := run(ctx, tx, roadPageReadings, p.Key, families, at, catalogue.RoadRecentDays, limit, roadFreshCadences, float64(catalogue.RoadPlaceMaxM))
+		rs, _ := run(ctx, tx, roadPageReadings, p.Key, families, at, catalogue.RoadRecentDays, limit, roadFreshCadences, s.reach.PlaceMaxM)
 		return pgx.CollectRows(rs, func(r pgx.CollectableRow) (catalogue.RoadSituationRow, error) {
 			var (
 				v                      catalogue.RoadSituationRow

@@ -19,26 +19,10 @@ import (
 // a value in, a value out. The position is a rounded cell or a chosen
 // Gemeinde's centroid, used for this answer only.
 
-// The around block's bounds, the platform's (motorway-around.ts); each is a
-// setting of the API (roads.around_*) with this default.
+// The around block's fixed figures, the platform's (motorway-around.ts).
+// Its bounds are settings of the API (roads.around_*, AroundSettings),
+// whose defaults are the platform's: the configuration is their one source.
 const (
-	// AroundOnRoadM: a position within this distance of the line is on the
-	// motorway (ON_ROAD_M).
-	AroundOnRoadM = 2_000
-	// AroundReachM: a row farther than this from the line is not placed on
-	// it (AROUND_REACH_M).
-	AroundReachM = 5_000
-	// AroundListMax: at most this many rows are listed; the counts count
-	// every one (AROUND_LIST_MAX).
-	AroundListMax = 30
-	// AroundIPAreaM: a position from an IP lookup is an area of this
-	// radius, on the road only when all of it is (IP_AREA_M).
-	AroundIPAreaM = 5_000
-	// AroundRadiusDefaultM, Min and Max are the radius's default and bounds
-	// (RADIUS_DEFAULT_KM, RADIUS_MIN_KM, RADIUS_MAX_KM).
-	AroundRadiusDefaultM = 25_000
-	AroundRadiusMinM     = 1_000
-	AroundRadiusMaxM     = 100_000
 	// AroundReferenceKmh is the stated reference speed of the time to a
 	// jam's end (REFERENCE_KMH).
 	AroundReferenceKmh = 100
@@ -67,38 +51,33 @@ const (
 var AroundKinds = []string{AroundClosure, AroundRoadworks, AroundJam, AroundWarning, AroundParking, AroundCharging,
 	AroundService, AroundCamera, AroundRoadWeather, AroundDWD, AroundMessage, AroundBridge}
 
-// The around map's bounds, the platform's (motorway-around-html.ts,
-// map-context.ts); each a setting with this default.
-const (
-	// AroundLineMarginKm: the road's line is drawn where it lies within
-	// this distance of the map's frame.
-	AroundLineMarginKm = 15
-	// AroundVG250BelowKm: VG250's borders are drawn below this radius
-	// (VG2500_MIN_RADIUS_KM); from it the client draws VG2500.
-	AroundVG250BelowKm = 25
-	// AroundTownsMax: at most this many towns of the frame, largest first
-	// (MAP_TOWNS_MAX).
-	AroundTownsMax = 12_000
-	// AroundMargin is the frame's margin around the radius, a tenth.
-	AroundMargin = 0.1
-)
+// AroundMargin is the around map's frame margin around the radius, a
+// tenth (map-context.ts).
+const AroundMargin = 0.1
 
-// AroundSettings are the around block's bounds (each a setting).
+// AroundSettings are the around block's bounds, each a setting
+// (roads.around_*) whose default is the platform's (motorway-around.ts,
+// motorway-around-html.ts, map-context.ts).
 type AroundSettings struct {
+	// OnRoadM: a position within this distance of the line is on the
+	// motorway (ON_ROAD_M). ReachM: a row farther than this from the line
+	// is not placed on it (AROUND_REACH_M).
 	OnRoadM, ReachM float64
-	// IPAreaM is how far a position from an IP lookup may lie from where
-	// it was asked.
-	IPAreaM      float64
-	ListMax      int
+	// IPAreaM: a position from an IP lookup is an area of this radius, on
+	// the road only when all of it is (IP_AREA_M).
+	IPAreaM float64
+	// ListMax: at most this many rows are listed; the counts count every
+	// one (AROUND_LIST_MAX).
+	ListMax int
+	// LineMarginKm: the road's line is drawn where it lies within this
+	// distance of the map's frame.
 	LineMarginKm float64
+	// VG250BelowKm: VG250's borders are drawn below this radius
+	// (VG2500_MIN_RADIUS_KM); from it the client draws VG2500.
 	VG250BelowKm float64
-	TownsMax     int
-}
-
-// DefaultAroundSettings are the platform's bounds.
-func DefaultAroundSettings() AroundSettings {
-	return AroundSettings{OnRoadM: AroundOnRoadM, ReachM: AroundReachM, IPAreaM: AroundIPAreaM, ListMax: AroundListMax,
-		LineMarginKm: AroundLineMarginKm, VG250BelowKm: AroundVG250BelowKm, TownsMax: AroundTownsMax}
+	// TownsMax: at most this many towns of the frame, largest first
+	// (MAP_TOWNS_MAX).
+	TownsMax int
 }
 
 // AroundJamFacts are what a jam row carries beyond its point: its end and

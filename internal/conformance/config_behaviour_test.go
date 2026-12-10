@@ -360,6 +360,54 @@ func behaviours() map[string]behaviour {
 		"roads.around_vg250_below_km": {"30", func(t *testing.T, c *config.Config) string {
 			return fmt.Sprint(wire.FeatureSettings(c).Around.VG250BelowKm)
 		}},
+		"roads.situations_place_max_m":       {"9000", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
+		"roads.motorway_fuel_service_area_m": {"500", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
+		"roads.motorway_fuel_junction_m":     {"2000", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
+		"roads.related_branch_m":             {"1200", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
+		"roads.related_leaves_m":             {"2500", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
+		"roads.related_leaves_along_m":       {"12000", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
+		"roads.related_bridge_m":             {"1800", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
+		"fuel.motorway_per_anchor":           {"3", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
+		"roads.situations_default": {"30", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(httpapi.RoadSituationsLimit(c.Roads, 0))
+		}},
+		"roads.situations_max": {"100", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(httpapi.RoadSituationsLimit(c.Roads, 150))
+		}},
+		"roads.around_radius_default_m": {"30000", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(httpapi.AroundRadius(c.Roads, 0))
+		}},
+		"roads.around_radius_min_m": {"2000", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(httpapi.AroundRadius(c.Roads, 1000))
+		}},
+		"roads.around_radius_max_m": {"50000", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(httpapi.AroundRadius(c.Roads, 60000))
+		}},
+		"fuel.motorway_max": {"5", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).MotorwayFuelMax)
+		}},
+		"translation.max_body": {"4096", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.Translator(c).MaxBody())
+		}},
+		"spot.fuel_base_m":            {"30", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", wire.FeatureSettings(c).Spot) }},
+		"spot.fuel_cap_m":             {"60", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", wire.FeatureSettings(c).Spot) }},
+		"spot.fuel_max_acc_m":         {"60", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", wire.FeatureSettings(c).Spot) }},
+		"spot.charging_base_m":        {"20", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", wire.FeatureSettings(c).Spot) }},
+		"spot.charging_cap_m":         {"45", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", wire.FeatureSettings(c).Spot) }},
+		"spot.charging_max_acc_m":     {"40", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", wire.FeatureSettings(c).Spot) }},
+		"spot.station_hub_base_m":     {"200", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", wire.FeatureSettings(c).Spot) }},
+		"spot.station_hub_cap_m":      {"280", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", wire.FeatureSettings(c).Spot) }},
+		"spot.station_hub_max_acc_m":  {"120", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", wire.FeatureSettings(c).Spot) }},
+		"spot.station_mid_base_m":     {"100", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", wire.FeatureSettings(c).Spot) }},
+		"spot.station_mid_cap_m":      {"180", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", wire.FeatureSettings(c).Spot) }},
+		"spot.station_mid_max_acc_m":  {"120", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", wire.FeatureSettings(c).Spot) }},
+		"spot.station_halt_base_m":    {"60", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", wire.FeatureSettings(c).Spot) }},
+		"spot.station_halt_cap_m":     {"100", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", wire.FeatureSettings(c).Spot) }},
+		"spot.station_halt_max_acc_m": {"120", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", wire.FeatureSettings(c).Spot) }},
+		"spot.rest_base_m":            {"150", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", wire.FeatureSettings(c).Spot) }},
+		"spot.rest_cap_m":             {"250", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", wire.FeatureSettings(c).Spot) }},
+		"spot.rest_max_acc_m":         {"120", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", wire.FeatureSettings(c).Spot) }},
+		"spot.per_kind":               {"2", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", wire.FeatureSettings(c).Spot) }},
 		"roads.around_towns_max": {"500", func(t *testing.T, c *config.Config) string {
 			return fmt.Sprint(wire.FeatureSettings(c).Around.TownsMax)
 		}},

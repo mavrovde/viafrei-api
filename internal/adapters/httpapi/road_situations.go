@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"reflect"
+	"strconv"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -17,7 +18,7 @@ import (
 type RoadSituationsInput struct {
 	Road  string `path:"road" pattern:"^[BLSbls][1-9][0-9]{0,3}[A-Za-z]?$" example:"L249" doc:"The road: a Bundesstraße (B51, B96n), a Landesstraße (L249) or a Staatsstraße (S84), case-insensitive. A motorway or a Kreisstraße is a 400."`
 	State string `query:"state" pattern:"^(0[1-9]|1[0-6])$" example:"05" doc:"The Land of an L or S road, by its two-digit key (01 to 16): required for an L or S road, refused for a B road (a 400)."`
-	Limit int    `query:"limit" minimum:"1" maximum:"200" doc:"The most readings listed, 1 to 200. Default 40, the platform's road page bound."`
+	Limit int    `query:"limit" minimum:"1" maximum:"200" doc:"The most readings listed, 1 to roads.situations_max (200 by default; a larger limit is refused). Default roads.situations_default, 40 by default, the platform's road page bound."`
 	page  pagecat.RoadPage
 }
 
@@ -28,9 +29,6 @@ func (in *RoadSituationsInput) Resolve(huma.Context) []error {
 		return []error{&huma.ErrorDetail{Location: "query.state", Message: err.Error(), Value: in.State}}
 	}
 	in.page = p
-	if in.Limit == 0 {
-		in.Limit = pagecat.RoadSituationsDefault
-	}
 	return nil
 }
 
@@ -75,7 +73,7 @@ type RoadSituationItem struct {
 	PlaceText     *string                       `json:"place" nullable:"true" doc:"The publisher's own words for its place (event name, location description or road name), German; null when none."`
 	DetailText    *string                       `json:"detail" nullable:"true" doc:"The publisher's own description, German; null when none."`
 	DetourVia     *string                       `json:"detourVia" nullable:"true" doc:"A signed detour's roads as the publisher numbers them, comma-separated; null when none."`
-	Gemeinde      NullableRoadSituationGemeinde `json:"gemeinde" doc:"The Gemeinde nearest its point within 15 km, when the key may read the gazetteer; null without one."`
+	Gemeinde      NullableRoadSituationGemeinde `json:"gemeinde" doc:"The Gemeinde nearest its point within roads.situations_place_max_m (15 km by default), when the key may read the gazetteer; null without one."`
 	SourceFamily  string                        `json:"sourceFamily" doc:"Its credit in meta.attribution."`
 }
 
@@ -108,7 +106,11 @@ func registerRoadSituations(api huma.API, s *server, op huma.Operation) {
 		if err := s.featuresOff(ctx); err != nil {
 			return nil, err
 		}
-		a, err := s.features.RoadSituations(ctx, principalFrom(ctx).Key, in.page, in.Limit)
+		limit, ok := RoadSituationsLimit(s.cfg.Roads, in.Limit)
+		if !ok {
+			return nil, outOfBounds(ctx, "query.limit", "expected limit to be at most "+strconv.Itoa(s.cfg.Roads.SituationsMax)+" (roads.situations_max)")
+		}
+		a, err := s.features.RoadSituations(ctx, principalFrom(ctx).Key, in.page, limit)
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}

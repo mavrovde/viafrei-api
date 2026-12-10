@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -14,7 +13,7 @@ import (
 // motorwayFuel reads the filling stations along a motorway as the
 // platform's motorway fuel card reads them (MOTORWAY_FUEL_SQL): around each
 // anchor (lon $1, lat $2, radius $3 metres, service area $4, place on the
-// line $5, location code $6) the energy.MotorwayFuelPerAnchor nearest
+// line $5, location code $6) the $10 nearest (fuel.motorway_per_anchor)
 // stations of the families $9 within the radius, each station once, at the
 // anchor first in road order (then the nearer); with its page slug and,
 // per grade of the fuel products, its newest price of those families
@@ -44,7 +43,7 @@ near as materialized (
       and coalesce(f.source_feed, f.source) = any(fam.f)
       and st_dwithin(f.geom, st_setsrid(st_makepoint(a.lon, a.lat), 4326)::geography, a.radius)
     order by f.geom <-> st_setsrid(st_makepoint(a.lon, a.lat), 4326)::geography
-    limit `+strconv.Itoa(energy.MotorwayFuelPerAnchor)+`) s
+    limit $10::int) s
   order by s.id, s.ord, s.metres)
 select n.id, n.name, n.brand, n.lat, n.lon, n.family, n.whole_day, n.opening_times, n.detail_refreshed_at,
        n.street, n.house_no, n.postcode, n.city, n.metres, n.ord, n.lcd, n.service,
@@ -62,7 +61,7 @@ left join lateral (
   where l.station_id = n.id and l.deleted_at is null and l.price is not null
     and l.source_feed = any(fam.f)
     and l.observed_at > (select $7::timestamptz) - make_interval(secs => (select $8::int)) and l.observed_at <= (select $7::timestamptz)) p on true
-order by n.service desc, n.ord, n.metres, n.id`, "float8[]", "float8[]", "float8[]", "boolean[]", "int[]", "int[]", "timestamptz", "int", "text[]")
+order by n.service desc, n.ord, n.metres, n.id`, "float8[]", "float8[]", "float8[]", "boolean[]", "int[]", "int[]", "timestamptz", "int", "text[]", "int")
 
 // MotorwayFuel reads the filling stations along the motorway road, or
 // along the stretch q of it (nil: the whole road), as the platform's
@@ -83,13 +82,13 @@ func (s *Store) MotorwayFuel(ctx context.Context, road string, q *roads.StretchQ
 			return roads.FuelAlong{}, nil, err
 		}
 	}
-	a := roads.FuelAnchorsOf(reg, st)
+	a := roads.FuelAnchorsOf(reg, st, s.reach.Fuel)
 	along := roads.FuelAlong{Junctions: reg.Junctions, ServiceNames: a.ServiceNames}
 	if len(a.Ord) == 0 {
 		return along, nil, nil
 	}
 	rows, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]energy.MotorwayFuelRow, error) {
-		rs, _ := run(ctx, tx, motorwayFuel, a.Lons, a.Lats, a.Radius, a.Service, a.Ord, a.Codes, at, int(held.Seconds()), families)
+		rs, _ := run(ctx, tx, motorwayFuel, a.Lons, a.Lats, a.Radius, a.Service, a.Ord, a.Codes, at, int(held.Seconds()), families, s.reach.PerAnchor)
 		return pgx.CollectRows(rs, func(r pgx.CollectableRow) (energy.MotorwayFuelRow, error) {
 			var (
 				v        energy.MotorwayFuelRow

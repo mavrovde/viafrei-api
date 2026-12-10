@@ -183,7 +183,7 @@ func TestMotorwayFuelReadsAsThePlatformReads(t *testing.T) {
 		t.Errorf("read %v", ids)
 	}
 	// The answer is the platform's choice over them.
-	if s := energy.MotorwayFuelStations(rows, at, 30*time.Minute, energy.MotorwayFuelMax); len(s) != 5 || s[0].ID != "mf-1" || !s[0].Current || !s[2].Closed {
+	if s := energy.MotorwayFuelStations(rows, at, 30*time.Minute, 10); len(s) != 5 || s[0].ID != "mf-1" || !s[0].Current || !s[2].Closed {
 		t.Errorf("stations %+v", s)
 	}
 	// A stretch of the first junction alone reads its anchor and the

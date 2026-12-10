@@ -31,9 +31,9 @@ func TestRadiusIsBasePlusAccuracyCappedAndNoneBeyondTheLimit(t *testing.T) {
 		acc  float64
 		want any
 	}{
-		{FuelRule, 0, 40.0}, {FuelRule, 10, 50.0}, {FuelRule, 75, 75.0}, {FuelRule, 76, nil},
-		{ChargingRule, 10, 35.0}, {ChargingRule, 50, 50.0}, {ChargingRule, 51, nil},
-		{RestRule, 150, 300.0}, {RestRule, math.NaN(), nil}, {RestRule, -1, nil},
+		{rules.Fuel, 0, 40.0}, {rules.Fuel, 10, 50.0}, {rules.Fuel, 75, 75.0}, {rules.Fuel, 76, nil},
+		{rules.Charging, 10, 35.0}, {rules.Charging, 50, 50.0}, {rules.Charging, 51, nil},
+		{rules.Rest, 150, 300.0}, {rules.Rest, math.NaN(), nil}, {rules.Rest, -1, nil},
 	} {
 		if got := radius(t, x.r, x.acc); got != x.want {
 			t.Errorf("%+v at %v: %v, want %v", x.r, x.acc, got, x.want)
@@ -43,32 +43,49 @@ func TestRadiusIsBasePlusAccuracyCappedAndNoneBeyondTheLimit(t *testing.T) {
 
 // TestStationRuleFollowsTheCategory: 1 to 2 hubs, 3 to 4 mid, the rest
 // and a station of no category halts.
+// rules are the service's default reach (spot.* settings), as the tests
+// read them.
+var rules = Rules{
+	Fuel:       Rule{Base: 40, Cap: 75, MaxAcc: 75},
+	Charging:   Rule{Base: 25, Cap: 50, MaxAcc: 50},
+	StationHub: Rule{Base: 250, Cap: 300, MaxAcc: 150}, StationMid: Rule{Base: 150, Cap: 200, MaxAcc: 150},
+	StationHalt: Rule{Base: 80, Cap: 120, MaxAcc: 150},
+	Rest:        Rule{Base: 200, Cap: 300, MaxAcc: 150},
+	PerKind:     3,
+}
+
 func TestStationRuleFollowsTheCategory(t *testing.T) {
 	for _, x := range []struct {
 		cat  *int
 		want Rule
-	}{{ip(1), StationHubRule}, {ip(2), StationHubRule}, {ip(3), StationMidRule}, {ip(4), StationMidRule}, {ip(5), StationHaltRule}, {ip(7), StationHaltRule}, {nil, StationHaltRule}} {
-		if got := StationRule(x.cat); got != x.want {
+	}{{ip(1), rules.StationHub}, {ip(2), rules.StationHub}, {ip(3), rules.StationMid}, {ip(4), rules.StationMid}, {ip(5), rules.StationHalt}, {ip(7), rules.StationHalt}, {nil, rules.StationHalt}} {
+		if got := rules.Station(x.cat); got != x.want {
 			t.Errorf("%v: %+v", x.cat, got)
 		}
 	}
-	if MaxAcc != 150 || ReadM(Fuel) != 75 || ReadM(Charging) != 50 || ReadM(Station) != 300 || ReadM(Rest) != 300 {
+	if rules.MaxAcc() != 150 || rules.ReadM(Fuel) != 75 || rules.ReadM(Charging) != 50 || rules.ReadM(Station) != 300 || rules.ReadM(Rest) != 300 {
+		t.Error("the bounds moved")
+	}
+	// The read reaches the largest station cap, whichever category holds it.
+	wide := rules
+	wide.StationHalt.Cap = 400
+	if wide.ReadM(Station) != 400 || (Rules{Fuel: Rule{MaxAcc: 9}, Rest: Rule{MaxAcc: 12}}).MaxAcc() != 12 {
 		t.Error("the bounds moved")
 	}
 }
 
 // TestChooseTakesOnlyACandidateInsideItsRadius.
 func TestChooseTakesOnlyACandidateInsideItsRadius(t *testing.T) {
-	if _, ok := Choose([]Candidate{c(Fuel, "a", 51, nil)}, 10); ok {
+	if _, ok := rules.Choose([]Candidate{c(Fuel, "a", 51, nil)}, 10); ok {
 		t.Error("51 m at acc 10")
 	}
-	if got, ok := Choose([]Candidate{c(Fuel, "a", 50, nil)}, 10); !ok || got.Key != "a" {
+	if got, ok := rules.Choose([]Candidate{c(Fuel, "a", 50, nil)}, 10); !ok || got.Key != "a" {
 		t.Error("50 m at acc 10")
 	}
-	if got, ok := Choose([]Candidate{c(Station, "s", 259, ip(2))}, 10); !ok || got.Key != "s" {
+	if got, ok := rules.Choose([]Candidate{c(Station, "s", 259, ip(2))}, 10); !ok || got.Key != "s" {
 		t.Error("hub at 259 m")
 	}
-	if _, ok := Choose([]Candidate{c(Station, "s", 259, ip(6)), c(Fuel, "n", math.NaN(), nil)}, 10); ok {
+	if _, ok := rules.Choose([]Candidate{c(Station, "s", 259, ip(6)), c(Fuel, "n", math.NaN(), nil)}, 10); ok {
 		t.Error("halt at 259 m or a NaN distance")
 	}
 }
@@ -80,7 +97,7 @@ func TestChooseOrdersKindsThenDistanceThenKey(t *testing.T) {
 	}
 	all := []Candidate{c(Rest, "r", 1, nil), c(Charging, "c", 2, nil), c(Station, "s", 3, ip(2)), c(Fuel, "f", 40, nil)}
 	for n, want := range map[int]Kind{4: Fuel, 3: Station, 2: Charging, 1: Rest} {
-		if got, _ := Choose(all[:n], 0); got.Kind != want {
+		if got, _ := rules.Choose(all[:n], 0); got.Kind != want {
 			t.Errorf("%d: %s, want %s", n, got.Kind, want)
 		}
 	}
@@ -92,7 +109,7 @@ func TestChooseOrdersKindsThenDistanceThenKey(t *testing.T) {
 		{[]Candidate{c(Fuel, "b", 20, nil), c(Fuel, "a", 20, nil)}, "a"},
 		{[]Candidate{c(Fuel, "a", 20, nil), c(Fuel, "b", 20, nil)}, "a"},
 	} {
-		if got, _ := Choose(x.in, 0); got.Key != x.want {
+		if got, _ := rules.Choose(x.in, 0); got.Key != x.want {
 			t.Errorf("%v: %s", x.in, got.Key)
 		}
 	}
@@ -111,8 +128,8 @@ func TestAskIsInGermanyAndValidUpTo150(t *testing.T) {
 		{Ask{50.95, math.Inf(1), 10}, false, false},
 		{Ask{50.95, 6.92, -1}, false, false},
 	} {
-		if x.a.InGermany() != x.inDE || x.a.Valid() != x.matches {
-			t.Errorf("%+v: %v %v", x.a, x.a.InGermany(), x.a.Valid())
+		if x.a.InGermany() != x.inDE || x.a.Valid(rules) != x.matches {
+			t.Errorf("%+v: %v %v", x.a, x.a.InGermany(), x.a.Valid(rules))
 		}
 	}
 }

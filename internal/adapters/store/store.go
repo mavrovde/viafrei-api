@@ -58,6 +58,7 @@ type Store struct {
 	// warmConns and warmStmts are db.warm_connections and how many
 	// statements each new connection prepares (WarmPool).
 	warmConns, warmStmts int
+	reach                Reach
 	admit                *admission.Controller
 	budget               SharedBudget
 	pace                 pace
@@ -243,6 +244,13 @@ func New(pool *pgxpool.Pool, cfg *config.Config) *Store {
 		refs:      references{ttl: cfg.DB.ReferenceVersionsTTL},
 		provSnap:  provenanceSnapshots{ttl: cfg.DB.ProvenanceSnapshotTTL, staleFor: max(cfg.DB.ProvenanceSnapshotTTL, cfg.DB.ProvenanceStaleFor)},
 		warmConns: cfg.DB.WarmConnections,
+		reach: Reach{
+			PlaceMaxM: float64(cfg.Roads.SituationsPlaceMaxM),
+			Fuel:      roads.FuelReach{ServiceAreaM: float64(cfg.Roads.FuelServiceAreaM), JunctionM: float64(cfg.Roads.FuelJunctionM)},
+			PerAnchor: cfg.Fuel.MotorwayPerAnchor,
+			Related: roads.RelatedReach{BranchM: float64(cfg.Roads.RelatedBranchM), LeavesM: float64(cfg.Roads.RelatedLeavesM),
+				LeavesAlongM: float64(cfg.Roads.RelatedLeavesAlongM), BridgeM: float64(cfg.Roads.RelatedBridgeM)},
+		},
 	}
 	if hot, err := warmStatements(cfg.DB.WarmStatements); err == nil {
 		s.warmStmts = len(hot)
@@ -250,6 +258,23 @@ func New(pool *pgxpool.Pool, cfg *config.Config) *Store {
 	s.warm = s.Warm
 	return s
 }
+
+// Reach are the distances and counts of the store's own reads, settings of
+// the service: PlaceMaxM how far from a road reading its Gemeinde is
+// looked for (roads.situations_place_max_m); Fuel how far around its
+// anchors the motorway fuel card looks (roads.motorway_fuel_*) and
+// PerAnchor how many stations it reads around each (fuel.
+// motorway_per_anchor); Related the related motorways' rule
+// (roads.related_*).
+type Reach struct {
+	PlaceMaxM float64
+	Fuel      roads.FuelReach
+	PerAnchor int
+	Related   roads.RelatedReach
+}
+
+// Reach answers the store's read settings.
+func (s *Store) Reach() Reach { return s.reach }
 
 // Close closes the pool.
 func (s *Store) Close() { s.pool.Close() }

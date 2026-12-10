@@ -3,6 +3,7 @@ package httpapi_test
 import (
 	"context"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -100,4 +101,22 @@ func TestRoadSituationsRefusals(t *testing.T) {
 	f.roadSitsErr = access.ErrNonePermitted
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/roads/B27/situations", bearer), 403, "source-not-permitted")
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), nil, nil), http.MethodGet, "/v1/roads/B27/situations", bearer), 404, "feature-disabled")
+
+	// The settings bound it tighter than the schema: a limit above
+	// roads.situations_max is a 400 naming it, the default is theirs.
+	f.roadSitsErr = nil
+	cfg := config.Defaults()
+	cfg.Roads.SituationsDefault, cfg.Roads.SituationsMax = 7, 20
+	h = featureHandler(t, cfg, f, nil)
+	w := do(t, h, http.MethodGet, "/v1/roads/B27/situations?limit=21", bearer)
+	assertProblem(t, w, 400, "invalid-parameter")
+	if !strings.Contains(w.Body.String(), `"parameter":"query.limit"`) || !strings.Contains(w.Body.String(), "at most 20") {
+		t.Errorf("limit 21: %s", w.Body.String())
+	}
+	if w := do(t, h, http.MethodGet, "/v1/roads/B27/situations", bearer); w.Code != http.StatusOK || f.gotLimit != 7 {
+		t.Errorf("default %d %d", w.Code, f.gotLimit)
+	}
+	if w := do(t, h, http.MethodGet, "/v1/roads/B27/situations?limit=20", bearer); w.Code != http.StatusOK || f.gotLimit != 20 {
+		t.Errorf("at the bound %d %d", w.Code, f.gotLimit)
+	}
 }

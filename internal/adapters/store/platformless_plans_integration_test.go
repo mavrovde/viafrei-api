@@ -436,13 +436,15 @@ union all select '{}'::text[], '2026-03-29 12:00Z'::timestamptz, 'A101', '2026-0
        (values (now()), ('2026-03-29 12:00Z'::timestamptz)) v(t),
        (values (40), (1)) l(l)`),
 	// the planted A94 anchors, every family and none, an anchor far off,
-	// now and the seed's day, the held window and a narrower one
-	"api_motorway_fuel": casesOf(`select a.lons, a.lats, a.radius, a.service, a.ord, a.lcds, v.t, h.h, f.f
+	// now and the seed's day, the held window and a narrower one, two
+	// stations an anchor and one
+	"api_motorway_fuel": casesOf(`select a.lons, a.lats, a.radius, a.service, a.ord, a.lcds, v.t, h.h, f.f, p.p
   from (values ('{-31,-31,-31}'::float8[], '{70,70.02,70.04}'::float8[], '{1500,400,1500}'::float8[], '{f,t,f}'::boolean[], '{1,2,3}'::int[], '{940001,940002,940003}'::int[]),
                ('{-19.0}'::float8[], '{75.0}'::float8[], '{1500}'::float8[], '{f}'::boolean[], '{1}'::int[], '{1}'::int[])) a(lons, lats, radius, service, ord, lcds),
        (values (now()), ('2026-03-29 12:00Z'::timestamptz)) v(t),
        (values (259200), (1800)) h(h),
-       (values (` + platformlessFamilies + `), ('{}'::text[])) f(f)`),
+       (values (` + platformlessFamilies + `), ('{}'::text[])) f(f),
+       (values (2), (1)) p(p)`),
 	"api_motorway_car_parks": casesOf(`select j.lons, j.lats, j.lcds, 1000::float8, 3, '` + parking.OSMRestrictedNamePattern + `', f.f
   from (values ('{10.0,10.1}'::float8[], '{48.0,48.0}'::float8[], '{950010,950011}'::int[]), ('{-19.0}'::float8[], '{75.0}'::float8[], '{1}'::int[])) j(lons, lats, lcds),
        (values ('{osm}'::text[]), ('{}'::text[])) f(f)`),

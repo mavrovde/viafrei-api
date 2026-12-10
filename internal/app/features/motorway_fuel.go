@@ -27,7 +27,7 @@ type MotorwayFuelAnswer struct {
 // reach of a service area or a junction of it, with its prices held over
 // the held window (energy.FuelPriceHeldS, or the cache window when wider),
 // a price inside the cache window window being current; at most
-// energy.MotorwayFuelMax (energy.MotorwayFuelStations). It is the site's
+// fuel.motorway_max (energy.MotorwayFuelStations). It is the site's
 // alone, as the card is: a key without the scope site is refused
 // access.ErrNonePermitted. A motorway the road register does not hold is
 // roads.ErrUnknownRoad.
@@ -57,7 +57,7 @@ func (s *Service) MotorwayFuel(ctx context.Context, key access.Record, road stri
 		return MotorwayFuelAnswer{}, err
 	}
 	out := MotorwayFuelAnswer{Road: r.Ref, Along: along, Window: window,
-		Stations: energy.MotorwayFuelStations(rows, now, window, energy.MotorwayFuelMax)}
+		Stations: energy.MotorwayFuelStations(rows, now, window, s.set.MotorwayFuelMax)}
 	// The answer credits the families of the stations it lists, each with
 	// its register line, as every other answer does.
 	var listed []string

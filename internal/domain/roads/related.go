@@ -12,11 +12,11 @@ import (
 // code list's points of every motorway, per pair of motorways.
 //
 //   - spur / joins: an end of one motorway's main chain lies within
-//     RelatedBranchM of the other's line, and the chain leaves that line
+//     BranchM of the other's line, and the chain leaves that line
 //     there (leavesNear). "spur" on the other motorway, "joins" on its own.
 //   - bridge / bridged: a motorway's main chain breaks (two consecutive main
 //     chains, the gap between their nearest ends), another's line passes
-//     within RelatedBridgeM of both ends of the gap and leaves the
+//     within BridgeM of both ends of the gap and leaves the
 //     interrupted one elsewhere. "bridge" on the interrupted motorway,
 //     "bridged" on the bridging one. A gap end a bridge used is not also
 //     read as a spur of the same pair.
@@ -25,23 +25,26 @@ import (
 // one kind the nearest contact. A pair the national interchange read joins
 // at an AK/AD is a crossing and left out (RelatedOf), unless the entry says
 // more than a crossing row can (BeyondCrossing).
-const (
-	// RelatedBranchM is how close an end of one motorway lies to another's
-	// line where it branches off (or joins) it.
-	RelatedBranchM = 1_500.0
-	// RelatedLeavesM is how far from that line a point of the chain must lie
-	// for the chain to leave it, within RelatedLeavesAlongM along the chain.
-	RelatedLeavesM      = 3_000.0
-	RelatedLeavesAlongM = 15_000.0
-	// RelatedBridgeM is how close another's line passes to both ends of an
+// RelatedReach are the distances of the rule, in metres, settings of the
+// service (roads.related_*).
+type RelatedReach struct {
+	// BranchM is how close an end of one motorway lies to another's line
+	// where it branches off (or joins) it.
+	BranchM float64
+	// LeavesM is how far from that line a point of the chain must lie for
+	// the chain to leave it, within LeavesAlongM along the chain.
+	LeavesM, LeavesAlongM float64
+	// BridgeM is how close another's line passes to both ends of an
 	// interruption to bridge it.
-	RelatedBridgeM = 2_000.0
-	// RelatedCrossedGapMinM is the gap a bridge between two crossed
-	// motorways spans at least to be kept: twice the bridge reach.
-	RelatedCrossedGapMinM = 2 * RelatedBridgeM
-	// relatedMPerDeg is the platform's metres per degree of the rule.
-	relatedMPerDeg = 111_195.0
-)
+	BridgeM float64
+}
+
+// CrossedGapMinM is the gap a bridge between two crossed motorways spans
+// at least to be kept: twice the bridge reach.
+func (r RelatedReach) CrossedGapMinM() float64 { return 2 * r.BridgeM }
+
+// relatedMPerDeg is the platform's metres per degree of the rule.
+const relatedMPerDeg = 111_195.0
 
 // RelatedKind is how a related motorway relates to the road.
 type RelatedKind string
@@ -82,7 +85,7 @@ type Related struct {
 	// BeyondCrossing is whether the entry is kept for a pair the
 	// interchange read joins: a spur or join at an outer end of the road
 	// that ends there, or a bridge across a gap longer than
-	// RelatedCrossedGapMinM.
+	// RelatedReach.CrossedGapMinM.
 	BeyondCrossing bool
 	// ThereLand is the Land of There, as a crossing's point has it (the
 	// store's); Lamp and Stale the other motorway's lamp there, judged as a
@@ -188,21 +191,21 @@ func relRoadsOf(points map[string][]LCLPoint) []relRoad {
 }
 
 // leavesNear is whether a chain walked from its end (inward[0]) gets
-// farther than RelatedLeavesM from a's line within RelatedLeavesAlongM (its
+// farther than LeavesM from a's line within LeavesAlongM (its
 // next point always counts), or, the walk reaching the chain's other end
-// first, whether that end lies outside RelatedBranchM of the line.
-func leavesNear(inward []relPt, a relRoad) bool {
+// first, whether that end lies outside BranchM of the line.
+func leavesNear(inward []relPt, a relRoad, reach RelatedReach) bool {
 	along := 0.0
 	for i := 1; i < len(inward); i++ {
 		along += relSegM(inward[i-1], inward[i], inward[i])
-		if relLineM(inward[i], a, RelatedLeavesM) > RelatedLeavesM {
+		if relLineM(inward[i], a, reach.LeavesM) > reach.LeavesM {
 			return true
 		}
-		if along > RelatedLeavesAlongM {
+		if along > reach.LeavesAlongM {
 			return false
 		}
 	}
-	return len(inward) > 1 && relLineM(inward[len(inward)-1], a, RelatedLeavesM) > RelatedBranchM
+	return len(inward) > 1 && relLineM(inward[len(inward)-1], a, reach.LeavesM) > reach.BranchM
 }
 
 // relGapsOf are a road's interruptions: per pair of consecutive main
@@ -238,8 +241,8 @@ func relRank(k RelatedKind) int {
 // RelatedCandidates are every road's related motorways from the location
 // code list's points of every motorway (by road), before the crossed pairs
 // are taken out (RelatedOf); each road's in the platform's order: by kind
-// (spur, joins, bridge, bridged), then road.
-func RelatedCandidates(points map[string][]LCLPoint) map[string][]Related {
+// (spur, joins, bridge, bridged), then road; under the distances reach.
+func RelatedCandidates(points map[string][]LCLPoint, reach RelatedReach) map[string][]Related {
 	rs := relRoadsOf(points)
 	by := map[string]map[string]Related{}
 	put := func(road string, e Related) {
@@ -271,22 +274,22 @@ func RelatedCandidates(points map[string][]LCLPoint) map[string][]Related {
 				if c.road == a.road {
 					continue
 				}
-				m1 := relLineM(g1, c, RelatedBridgeM)
-				if m1 > RelatedBridgeM {
+				m1 := relLineM(g1, c, reach.BridgeM)
+				if m1 > reach.BridgeM {
 					continue
 				}
-				m2 := relLineM(g2, c, RelatedBridgeM)
-				if m2 > RelatedBridgeM {
+				m2 := relLineM(g2, c, reach.BridgeM)
+				if m2 > reach.BridgeM {
 					continue
 				}
 				// The bridging road must leave the interrupted one somewhere.
 				if !slices.ContainsFunc(a.mains, func(ch []relPt) bool {
-					return slices.ContainsFunc(ch, func(p relPt) bool { return relLineM(p, c, RelatedLeavesM) > RelatedLeavesM })
+					return slices.ContainsFunc(ch, func(p relPt) bool { return relLineM(p, c, reach.LeavesM) > reach.LeavesM })
 				}) {
 					continue
 				}
 				gap := &[2]RelatedJunction{*e1, *e2}
-				beyond, m := gapM > RelatedCrossedGapMinM, math.Max(m1, m2)
+				beyond, m := gapM > reach.CrossedGapMinM(), math.Max(m1, m2)
 				put(a.road, Related{Kind: RelatedBridge, Road: c.road, Here: e1, There: relNearest(c, g1), Gap: gap, Metres: m, BeyondCrossing: beyond})
 				put(c.road, Related{Kind: RelatedBridged, Road: a.road, Here: relNearest(c, mid), There: e1, Gap: gap, Metres: m, BeyondCrossing: beyond})
 				used[usedKey{g1, c.road}], used[usedKey{g2, c.road}] = true, true
@@ -313,8 +316,8 @@ func RelatedCandidates(points map[string][]LCLPoint) map[string][]Related {
 					if a.road == b.road || used[usedKey{en.p, a.road}] {
 						continue
 					}
-					m := relLineM(en.p, a, RelatedBranchM)
-					if m > RelatedBranchM || !leavesNear(en.inward, a) {
+					m := relLineM(en.p, a, reach.BranchM)
+					if m > reach.BranchM || !leavesNear(en.inward, a, reach) {
 						continue
 					}
 					put(a.road, Related{Kind: RelatedSpur, Road: b.road, Here: relNearest(a, en.p), There: relNearest(b, en.p), Metres: m, BeyondCrossing: en.outer})

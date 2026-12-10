@@ -117,6 +117,23 @@ func TestMotorwayAroundAnswersTheBlock(t *testing.T) {
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/motorways/A999/around?at=50.1,9", bearer), 404, "not-found")
 	f.err = access.ErrNonePermitted
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/motorways/A3/around?at=50.1,9", bearer), 403, "source-not-permitted")
+
+	// The settings bound the radius tighter than the schema: outside
+	// roads.around_radius_min_m and _max_m a 400 naming it, the default theirs.
+	f.err = nil
+	cfg := config.Defaults()
+	cfg.Roads.AroundRadiusMinM, cfg.Roads.AroundRadiusDefaultM, cfg.Roads.AroundRadiusMaxM = 5000, 10000, 40000
+	h = featureHandler(t, cfg, f, nil)
+	for _, q := range []string{"&radius_m=4000", "&radius_m=41000"} {
+		w := do(t, h, http.MethodGet, "/v1/motorways/A3/around?at=50.1,9"+q, bearer)
+		assertProblem(t, w, 400, "invalid-parameter")
+		if !strings.Contains(w.Body.String(), `"parameter":"query.radius_m"`) || !strings.Contains(w.Body.String(), "within 5000 and 40000") {
+			t.Errorf("%s: %s", q, w.Body.String())
+		}
+	}
+	if w := do(t, h, http.MethodGet, "/v1/motorways/A3/around?at=50.1,9", bearer); w.Code != http.StatusOK || f.gotAround.RadiusM != 10000 {
+		t.Errorf("default %d %d", w.Code, f.gotAround.RadiusM)
+	}
 }
 
 func aroundRef(s string) *string { return &s }

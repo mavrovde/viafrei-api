@@ -17,6 +17,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+	"github.com/mavrovde/viafrei-api/internal/domain/spot"
 )
 
 // Register is the port to the source register.
@@ -218,6 +219,11 @@ type Settings struct {
 	// Around are the bounds of what lies around a position on a motorway
 	// (roads.around_*).
 	Around roads.AroundSettings
+	// Spot is the reach of each kind of object locateSpot finds (spot.*).
+	Spot spot.Rules
+	// MotorwayFuelMax is the most filling stations the motorway fuel card
+	// lists (fuel.motorway_max).
+	MotorwayFuelMax int
 	// PlannedWorks are the roads families of planned works an answer over a
 	// window ahead reads, alone, by what it asks about.
 	PlannedWorks PlannedWorks

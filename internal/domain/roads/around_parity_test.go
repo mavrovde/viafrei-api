@@ -119,7 +119,7 @@ func TestMotorwayAroundOfMatchesThePlatform(t *testing.T) {
 	}
 	for _, c := range g.Cases {
 		t.Run(c.Name, func(t *testing.T) {
-			in := AroundInput{Register: reg, At: c.Pos, RadiusM: c.RadiusKm * 1000, Now: g.Fixture.Now, Set: DefaultAroundSettings()}
+			in := AroundInput{Register: reg, At: c.Pos, RadiusM: c.RadiusKm * 1000, Now: g.Fixture.Now, Set: platformAround}
 			if c.How == "ip" {
 				in.AreaM = in.Set.IPAreaM
 			}

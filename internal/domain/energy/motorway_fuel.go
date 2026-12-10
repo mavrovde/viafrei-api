@@ -5,15 +5,6 @@ import (
 	"time"
 )
 
-// MotorwayFuelMax is the most filling stations the platform's motorway fuel
-// card lists (MOTORWAY_FUEL_MAX, a platform constant): past it the priced
-// stations are spread along the road (SelectMotorwayFuel).
-const MotorwayFuelMax = 10
-
-// MotorwayFuelPerAnchor is how many of the nearest stations the card reads
-// around each of its anchors (the platform's read takes two).
-const MotorwayFuelPerAnchor = 2
-
 // MotorwayFuelRow is one filling station the motorway fuel card read: the
 // station with its address, slug and held prices, its distance in metres
 // from the anchor it was read at, and that anchor's place on the line

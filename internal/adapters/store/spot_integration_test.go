@@ -69,14 +69,14 @@ func TestSpotCandidatesReadEachKindOnItsRules(t *testing.T) {
 		 (58, 1, 990773, '22.0', 'P', 3, 4, 'B96', 'Bundesstraße', vf_test.point(st_setsrid(st_makepoint(`+north(5)+`), 4326)))`,
 	)
 	all := []string{"tankerkoenig", "db_stada", "vfr_charge", "bast_lcl"}
-	got, err := st.SpotCandidates(own(t), spotLat, spotLon, all)
+	got, err := st.SpotCandidates(own(t), spotLat, spotLon, all, spotRules)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var keys []string
 	for _, c := range got {
 		keys = append(keys, string(c.Kind)+":"+c.Key)
-		if math.IsNaN(c.Metres) || c.Metres < 0 || c.Metres > spot.ReadM(c.Kind) {
+		if math.IsNaN(c.Metres) || c.Metres < 0 || c.Metres > spotRules.ReadM(c.Kind) {
 			t.Errorf("%s at %v m", c.Key, c.Metres)
 		}
 		switch c.Key {
@@ -108,16 +108,39 @@ func TestSpotCandidatesReadEachKindOnItsRules(t *testing.T) {
 		t.Errorf("read %v, want %v", keys, want)
 	}
 	// the choice on the read: the fuel station first, at its stored slug
-	if c, ok := spot.Choose(got, 10); !ok || c.Key != "spot-f1" {
+	if c, ok := spotRules.Choose(got, 10); !ok || c.Key != "spot-f1" {
 		t.Errorf("chose %+v", c)
 	}
 
 	// only the families asked
-	got, err = st.SpotCandidates(own(t), spotLat, spotLon, []string{"db_stada"})
+	got, err = st.SpotCandidates(own(t), spotLat, spotLon, []string{"db_stada"}, spotRules)
 	if err != nil || len(got) != 1 || got[0].Key != "999000771" {
 		t.Errorf("stations only: %+v %v", got, err)
 	}
-	if got, err = st.SpotCandidates(own(t), spotLat, spotLon, nil); err != nil || len(got) != 0 {
+	if got, err = st.SpotCandidates(own(t), spotLat, spotLon, nil, spotRules); err != nil || len(got) != 0 {
 		t.Errorf("no family: %+v %v", got, err)
 	}
+
+	// the reach and the count are the settings': a wider fuel cap reads the
+	// station at 90 m, one of a kind reads the nearest alone
+	wide := spotRules
+	wide.Fuel.Cap = 95
+	if got, err = st.SpotCandidates(own(t), spotLat, spotLon, []string{"tankerkoenig"}, wide); err != nil || len(got) != 3 || !slices.ContainsFunc(got, func(c spot.Candidate) bool { return c.Key == "spot-f5" }) {
+		t.Errorf("fuel cap 95: %+v %v", got, err)
+	}
+	wide.PerKind = 1
+	if got, err = st.SpotCandidates(own(t), spotLat, spotLon, []string{"tankerkoenig"}, wide); err != nil || len(got) != 1 || got[0].Key != "spot-f1" {
+		t.Errorf("one of a kind: %+v %v", got, err)
+	}
+}
+
+// spotRules are the default reach of the spot.* settings.
+var spotRules = spot.Rules{
+	Fuel:        spot.Rule{Base: 40, Cap: 75, MaxAcc: 75},
+	Charging:    spot.Rule{Base: 25, Cap: 50, MaxAcc: 50},
+	StationHub:  spot.Rule{Base: 250, Cap: 300, MaxAcc: 150},
+	StationMid:  spot.Rule{Base: 150, Cap: 200, MaxAcc: 150},
+	StationHalt: spot.Rule{Base: 80, Cap: 120, MaxAcc: 150},
+	Rest:        spot.Rule{Base: 200, Cap: 300, MaxAcc: 150},
+	PerKind:     3,
 }

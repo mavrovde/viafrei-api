@@ -45,43 +45,38 @@ type Rule struct {
 	Base, Cap, MaxAcc float64
 }
 
-// The rules, from the shapes of the objects behind the points: a forecourt
-// of about 30 by 40 m; the charge points of a site within about 20 m; a
-// station's platforms by its register category (1 to 2 the hubs, 3 to 4,
-// 5 to 7 and a station of no category); a service area of 300 to 500 m
-// along the carriageway.
-var (
-	FuelRule        = Rule{Base: 40, Cap: 75, MaxAcc: 75}
-	ChargingRule    = Rule{Base: 25, Cap: 50, MaxAcc: 50}
-	StationHubRule  = Rule{Base: 250, Cap: 300, MaxAcc: 150}
-	StationMidRule  = Rule{Base: 150, Cap: 200, MaxAcc: 150}
-	StationHaltRule = Rule{Base: 80, Cap: 120, MaxAcc: 150}
-	RestRule        = Rule{Base: 200, Cap: 300, MaxAcc: 150}
-)
+// Rules are the reach of every kind, settings of the service (spot.*):
+// a forecourt of about 30 by 40 m; the charge points of a site within
+// about 20 m; a station's platforms by its register category (1 to 2 the
+// hubs, 3 to 4, 5 to 7 and a station of no category); a service area of
+// 300 to 500 m along the carriageway. PerKind is how many candidates of
+// each kind the read returns, nearest first.
+type Rules struct {
+	Fuel, Charging, StationHub, StationMid, StationHalt, Rest Rule
+	PerKind                                                   int
+}
 
 // RestSubtypes are the location code list's subtypes of type P3 that are a
 // place to stop on a motorway: 3 Tank- und Rastanlage, 4 Rastplatz.
 var RestSubtypes = []int{3, 4}
 
-// PerKind is how many candidates of each kind the read returns, nearest
-// first.
-const PerKind = 3
-
 // MaxAcc is the vaguest accuracy any kind matches at: a vaguer fix asks
 // nothing.
-const MaxAcc = 150
+func (r Rules) MaxAcc() float64 {
+	return max(r.Fuel.MaxAcc, r.Charging.MaxAcc, r.StationHub.MaxAcc, r.StationMid.MaxAcc, r.StationHalt.MaxAcc, r.Rest.MaxAcc)
+}
 
 // ReadM is how far the read looks for each kind: its largest cap.
-func ReadM(k Kind) float64 {
+func (r Rules) ReadM(k Kind) float64 {
 	switch k {
 	case Fuel:
-		return FuelRule.Cap
+		return r.Fuel.Cap
 	case Charging:
-		return ChargingRule.Cap
+		return r.Charging.Cap
 	case Station:
-		return StationHubRule.Cap
+		return max(r.StationHub.Cap, r.StationMid.Cap, r.StationHalt.Cap)
 	default:
-		return RestRule.Cap
+		return r.Rest.Cap
 	}
 }
 
@@ -105,22 +100,22 @@ func (a Ask) InGermany() bool {
 	return a.Lat >= Box.South && a.Lat <= Box.North && a.Lon >= Box.West && a.Lon <= Box.East && a.Acc >= 0
 }
 
-// Valid tells whether the lookup can match anything: a position in
-// Germany of an accuracy at most MaxAcc.
-func (a Ask) Valid() bool {
-	return a.InGermany() && a.Acc <= MaxAcc
+// Valid tells whether the lookup can match anything under r: a position
+// in Germany of an accuracy at most r.MaxAcc.
+func (a Ask) Valid(r Rules) bool {
+	return a.InGermany() && a.Acc <= r.MaxAcc()
 }
 
-// StationRule is a station's rule by its register category (1 to 7); a
+// Station is a station's rule by its register category (1 to 7); a
 // station of no category is a halt.
-func StationRule(category *int) Rule {
+func (r Rules) Station(category *int) Rule {
 	switch {
 	case category != nil && *category <= 2:
-		return StationHubRule
+		return r.StationHub
 	case category != nil && *category <= 4:
-		return StationMidRule
+		return r.StationMid
 	default:
-		return StationHaltRule
+		return r.StationHalt
 	}
 }
 
@@ -153,24 +148,25 @@ type Candidate struct {
 	Family string
 }
 
-func ruleOf(c Candidate) Rule {
+func (r Rules) of(c Candidate) Rule {
 	switch c.Kind {
 	case Station:
-		return StationRule(c.Category)
+		return r.Station(c.Category)
 	case Fuel:
-		return FuelRule
+		return r.Fuel
 	case Charging:
-		return ChargingRule
+		return r.Charging
 	default:
-		return RestRule
+		return r.Rest
 	}
 }
 
-// Choose is the object a position of accuracy acc (metres) is at, or false.
-func Choose(cands []Candidate, acc float64) (Candidate, bool) {
+// Choose is the object a position of accuracy acc (metres) is at under
+// the rules r, or false.
+func (r Rules) Choose(cands []Candidate, acc float64) (Candidate, bool) {
 	var inside []Candidate
 	for _, c := range cands {
-		if r, ok := Radius(ruleOf(c), acc); ok && !math.IsNaN(c.Metres) && !math.IsInf(c.Metres, 0) && c.Metres <= r {
+		if r, ok := Radius(r.of(c), acc); ok && !math.IsNaN(c.Metres) && !math.IsInf(c.Metres, 0) && c.Metres <= r {
 			inside = append(inside, c)
 		}
 	}

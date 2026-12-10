@@ -12,8 +12,12 @@ import (
 
 var aroundNow = time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
 
+// platformAround are the platform's around bounds, the defaults of the
+// roads.around_* settings, as the tests read them.
+var platformAround = AroundSettings{OnRoadM: 2000, ReachM: 5000, IPAreaM: 5000, ListMax: 30, LineMarginKm: 15, VG250BelowKm: 25, TownsMax: 12000}
+
 func aroundIn(pos LatLon, r float64, rows ...AroundRow) AroundInput {
-	return AroundInput{Register: exitWorld(), At: pos, RadiusM: r, Rows: rows, Now: aroundNow, Set: DefaultAroundSettings()}
+	return AroundInput{Register: exitWorld(), At: pos, RadiusM: r, Rows: rows, Now: aroundNow, Set: platformAround}
 }
 
 func jamRow(id string, tail, head *LatLon, delay int, dirs ...string) AroundRow {

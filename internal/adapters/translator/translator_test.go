@@ -32,7 +32,7 @@ func TestTranslateMapsEveryAnswerToAnOutcome(t *testing.T) {
 		_, _ = w.Write([]byte(body))
 	}))
 	defer srv.Close()
-	c := translator.New(srv.URL+"/", time.Second, nil)
+	c := translator.New(srv.URL+"/", time.Second, 1<<16, nil)
 	for _, k := range []struct {
 		status int
 		body   string
@@ -73,15 +73,15 @@ func TestTranslateTimesOutAndFailsAsOutcomes(t *testing.T) {
 	}))
 	defer slow.Close()
 	defer close(release)
-	if o := translator.New(slow.URL, 20*time.Millisecond, nil).Translate(context.Background(), "m", "x"); o.Reason != translation.Timeout {
+	if o := translator.New(slow.URL, 20*time.Millisecond, 1<<16, nil).Translate(context.Background(), "m", "x"); o.Reason != translation.Timeout {
 		t.Errorf("slow: %+v", o)
 	}
 	gone := httptest.NewServer(http.NotFoundHandler())
 	gone.Close()
-	if o := translator.New(gone.URL, time.Second, nil).Translate(context.Background(), "m", "x"); o.Reason != translation.Unavailable {
+	if o := translator.New(gone.URL, time.Second, 1<<16, nil).Translate(context.Background(), "m", "x"); o.Reason != translation.Unavailable {
 		t.Errorf("gone: %+v", o)
 	}
-	if o := translator.New("http://bad host", time.Second, nil).Translate(context.Background(), "m", "x"); o.Reason != translation.Unavailable {
+	if o := translator.New("http://bad host", time.Second, 1<<16, nil).Translate(context.Background(), "m", "x"); o.Reason != translation.Unavailable {
 		t.Errorf("bad url: %+v", o)
 	}
 }
@@ -111,11 +111,11 @@ func (b bodyTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 // TestTranslateBodyTimeoutAndReadFailure: a body that does not come within
 // the deadline is a timeout; one whose read fails is unavailable.
 func TestTranslateBodyTimeoutAndReadFailure(t *testing.T) {
-	c := translator.New("http://translator", 20*time.Millisecond, &http.Client{Transport: bodyTransport{}})
+	c := translator.New("http://translator", 20*time.Millisecond, 1<<16, &http.Client{Transport: bodyTransport{}})
 	if o := c.Translate(context.Background(), "m", "x"); o.Reason != translation.Timeout {
 		t.Errorf("stuck body: %+v", o)
 	}
-	c = translator.New("http://translator", time.Second, &http.Client{Transport: bodyTransport{fail: true}})
+	c = translator.New("http://translator", time.Second, 1<<16, &http.Client{Transport: bodyTransport{fail: true}})
 	if o := c.Translate(context.Background(), "m", "x"); o.Reason != translation.Unavailable || strings.Contains(string(o.Reason), "reset") {
 		t.Errorf("broken body: %+v", o)
 	}
@@ -123,8 +123,22 @@ func TestTranslateBodyTimeoutAndReadFailure(t *testing.T) {
 
 // The client says where it asks and how long it waits.
 func TestTheClientSaysWhereAndHowLong(t *testing.T) {
-	c := translator.New("http://mt.invalid/", time.Second, nil)
+	c := translator.New("http://mt.invalid/", time.Second, 1<<16, nil)
 	if c.URL() != "http://mt.invalid/translate" || c.Timeout() != time.Second {
 		t.Errorf("%s %s", c.URL(), c.Timeout())
+	}
+}
+
+// TestAnAnswerIsReadUpToMaxBody: an answer longer than the client's
+// maxBody is cut there and refused malformed; within it, it is read.
+func TestAnAnswerIsReadUpToMaxBody(t *testing.T) {
+	body := `{"model":"m@1","text":"` + strings.Repeat("a", 100) + `"}`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(body)) }))
+	defer srv.Close()
+	if o := translator.New(srv.URL, time.Second, int64(len(body)-1), nil).Translate(context.Background(), "m", "x"); o.Reason != translation.Malformed {
+		t.Errorf("cut: %+v", o)
+	}
+	if o := translator.New(srv.URL, time.Second, int64(len(body)), nil).Translate(context.Background(), "m", "x"); o.Reason != "" || len(o.Text) != 100 {
+		t.Errorf("whole: %+v", o)
 	}
 }

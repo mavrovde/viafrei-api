@@ -11854,7 +11854,7 @@
             "type": "string"
           },
           "stations": {
-            "description": "The stations along the motorway (or the stretch) in road order, at most 10, as the platform's motorway fuel card lists them: around every service area (400 m) and every named junction (1.5 km) the two nearest stations, each station once. The stations with a held price come first: more than 10 of them are spread evenly along the road, else the stations without one fill the list in road order. Empty when none is held.",
+            "description": "The stations along the motorway (or the stretch) in road order, at most fuel.motorway_max (10 by default), as the platform's motorway fuel card lists them: around every service area (400 m by default) and every named junction (1.5 km by default) the fuel.motorway_per_anchor nearest stations (two by default), each station once. The stations with a held price come first: more than 10 of them are spread evenly along the road, else the stations without one fill the list in road order. Empty when none is held.",
             "items": {
               "$ref": "#/components/schemas/MotorwayFuelStation"
             },
@@ -11922,7 +11922,7 @@
           },
           "junction": {
             "additionalProperties": false,
-            "description": "The junction it was found at (within 1.5 km); null when it was found at a service area.",
+            "description": "The junction it was found at (within roads.motorway_fuel_junction_m, 1.5 km by default); null when it was found at a service area.",
             "properties": {
               "id": {
                 "description": "The junction's exit id, as listMotorways gives it.",
@@ -11985,7 +11985,7 @@
             "type": "boolean"
           },
           "serviceArea": {
-            "description": "The name of the Tank- und Rastanlage it was found at (within 400 m), as the location code list names it; null when it was found at a junction, or the service area has no name.",
+            "description": "The name of the Tank- und Rastanlage it was found at (within roads.motorway_fuel_service_area_m, 400 m by default), as the location code list names it; null when it was found at a junction, or the service area has no name.",
             "type": [
               "string",
               "null"
@@ -20412,7 +20412,7 @@
           },
           "gemeinde": {
             "additionalProperties": false,
-            "description": "The Gemeinde nearest its point within 15 km, when the key may read the gazetteer; null without one.",
+            "description": "The Gemeinde nearest its point within roads.situations_place_max_m (15 km by default), when the key may read the gazetteer; null without one.",
             "properties": {
               "ags": {
                 "description": "Its official key (AGS).",
@@ -21823,7 +21823,7 @@
         "additionalProperties": false,
         "properties": {
           "acc": {
-            "description": "The position's accuracy in metres, as the device states it, 0 to 200; a fix vaguer than 150 m matches no object (204).",
+            "description": "The position's accuracy in metres, as the device states it, 0 to 200; a fix vaguer than the vaguest spot.*_max_acc_m (150 m by default) matches no object (204).",
             "examples": [
               20
             ],
@@ -36782,13 +36782,12 @@
             }
           },
           {
-            "description": "The radius in metres, whole kilometres from 1 to 100: a row belongs to it when it lies within it both along the road from the anchor and as the crow flies from the position.",
+            "description": "The radius in metres, whole kilometres within roads.around_radius_min_m and roads.around_radius_max_m (1 to 100 km by default; outside them a 400): a row belongs to it when it lies within it both along the road from the anchor and as the crow flies from the position. Default roads.around_radius_default_m, 25 km by default.",
             "explode": false,
             "in": "query",
             "name": "radius_m",
             "schema": {
-              "default": 25000,
-              "description": "The radius in metres, whole kilometres from 1 to 100: a row belongs to it when it lies within it both along the road from the anchor and as the crow flies from the position.",
+              "description": "The radius in metres, whole kilometres within roads.around_radius_min_m and roads.around_radius_max_m (1 to 100 km by default; outside them a 400): a row belongs to it when it lies within it both along the road from the anchor and as the crow flies from the position. Default roads.around_radius_default_m, 25 km by default.",
               "format": "int64",
               "maximum": 100000,
               "minimum": 1000,
@@ -40048,7 +40047,7 @@
     },
     "/v1/motorways/{road}/fuel-options": {
       "get": {
-        "description": "The filling stations along one motorway, or a stretch of it (from_exit, to_exit), as the platform's motorway fuel card lists them: the two nearest stations around every Tank- und Rastanlage (400 m) and every named junction (1.5 km), each station once at the first of them in road order, at most 10 (the priced ones first, spread along the road when more), each with its newest price per grade of the last 72 hours and whether it is current. No price ranks anything here. Only the site's own key may read it: every other key is refused source-not-permitted. Never cached by anyone: private, no-store.",
+        "description": "The filling stations along one motorway, or a stretch of it (from_exit, to_exit), as the platform's motorway fuel card lists them: the nearest stations around every Tank- und Rastanlage and every named junction (settings of the service: by default the two nearest, within 400 m and 1.5 km), each station once at the first of them in road order, at most fuel.motorway_max, 10 by default (the priced ones first, spread along the road when more), each with its newest price per grade of the last 72 hours and whether it is current. No price ranks anything here. Only the site's own key may read it: every other key is refused source-not-permitted. Never cached by anyone: private, no-store.",
         "operationId": "listMotorwayFuelOptions",
         "parameters": [
           {
@@ -51989,12 +51988,12 @@
             }
           },
           {
-            "description": "The most readings listed, 1 to 200. Default 40, the platform's road page bound.",
+            "description": "The most readings listed, 1 to roads.situations_max (200 by default; a larger limit is refused). Default roads.situations_default, 40 by default, the platform's road page bound.",
             "explode": false,
             "in": "query",
             "name": "limit",
             "schema": {
-              "description": "The most readings listed, 1 to 200. Default 40, the platform's road page bound.",
+              "description": "The most readings listed, 1 to roads.situations_max (200 by default; a larger limit is refused). Default roads.situations_default, 40 by default, the platform's road page bound.",
               "format": "int64",
               "maximum": 200,
               "minimum": 1,
@@ -53426,7 +53425,7 @@
     },
     "/v1/spot": {
       "post": {
-        "description": "\"Use my location\" at an object: the page of the railway station, fuel station, charging site or motorway service or rest area a PRECISE position is at. The position is in the body, never in an address, and is never stored, cached or logged: the answer is private, no-store, and the database role reading it writes no bound value of a statement to its log: the operation is switched off (feature-disabled, a 404 as on every switched-off operation) unless that session's log_parameter_max_length and log_parameter_max_length_on_error both read 0, checked at boot and with readiness (its detail bound_values_unlogged). Each kind reaches from its stored point by its own radius, wider for a vaguer fix and never past its cap (a fuel station 40 m to 75 m, a charging site 25 m to 50 m, a station by its category 80 m to 300 m, a service or rest area 200 m to 300 m); a fix vaguer than a kind's limit (50 m for a charging site, 75 m for a fuel station, 150 m for the rest) matches nothing of it. When several kinds qualify, a fuel station comes first, then a station, a charging site and a service area; within a kind the nearest. 204 with no body when the position is at none or the fix is vaguer than 150 m; 400 for a position outside Germany or an accuracy over 200 m, with nothing read; a 400 never echoes the values. Stations are read with the scope transit, fuel stations and charging sites with the scope energy, service areas with the scope roads; a charging site is a candidate only when it is on the site's charging page list. Needs the scope site.",
+        "description": "\"Use my location\" at an object: the page of the railway station, fuel station, charging site or motorway service or rest area a PRECISE position is at. The position is in the body, never in an address, and is never stored, cached or logged: the answer is private, no-store, and the database role reading it writes no bound value of a statement to its log: the operation is switched off (feature-disabled, a 404 as on every switched-off operation) unless that session's log_parameter_max_length and log_parameter_max_length_on_error both read 0, checked at boot and with readiness (its detail bound_values_unlogged). Each kind reaches from its stored point by its own radius, wider for a vaguer fix and never past its cap, settings of the service (spot.*; by default a fuel station 40 m to 75 m, a charging site 25 m to 50 m, a station by its category 80 m to 300 m, a service or rest area 200 m to 300 m); a fix vaguer than a kind's limit (by default 50 m for a charging site, 75 m for a fuel station, 150 m for the rest) matches nothing of it. When several kinds qualify, a fuel station comes first, then a station, a charging site and a service area; within a kind the nearest. 204 with no body when the position is at none or the fix is vaguer than every kind's limit (150 m by default); 400 for a position outside Germany or an accuracy over 200 m, with nothing read; a 400 never echoes the values. Stations are read with the scope transit, fuel stations and charging sites with the scope energy, service areas with the scope roads; a charging site is a candidate only when it is on the site's charging page list. Needs the scope site.",
         "operationId": "locateSpot",
         "requestBody": {
           "content": {

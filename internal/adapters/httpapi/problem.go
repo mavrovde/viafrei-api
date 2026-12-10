@@ -210,3 +210,12 @@ func installHumaErrorHooks() {
 		return huma.NewErrorWithContext(nil, status, msg, errs...)
 	}
 }
+
+// outOfBounds is the 400 invalid-parameter of a parameter the schema takes
+// but a setting of the service bounds tighter: one error, of the parameter
+// at location (query.limit), with detail.
+func outOfBounds(ctx context.Context, location, detail string) *Problem {
+	p := newProblem(ctx, SlugInvalidParameter, "One or more parameters are invalid.", 0)
+	p.Errors = append(p.Errors, ParamError{Parameter: location, Code: "invalid", Detail: detail})
+	return p
+}

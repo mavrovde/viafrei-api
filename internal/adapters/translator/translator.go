@@ -24,23 +24,22 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 )
 
-// maxBody is the most of an answer's body the client reads.
-const maxBody = 1 << 16
-
 // Client asks the translator at a base URL.
 type Client struct {
 	url     string
 	timeout time.Duration
+	maxBody int64
 	http    *http.Client
 }
 
-// New is a client of the translator at base, each call bounded by timeout;
-// hc nil is the default client.
-func New(base string, timeout time.Duration, hc *http.Client) *Client {
+// New is a client of the translator at base, each call bounded by timeout,
+// reading at most maxBody bytes of an answer (translation.max_body); hc
+// nil is the default client.
+func New(base string, timeout time.Duration, maxBody int64, hc *http.Client) *Client {
 	if hc == nil {
 		hc = http.DefaultClient
 	}
-	return &Client{url: strings.TrimRight(base, "/") + "/translate", timeout: timeout, http: hc}
+	return &Client{url: strings.TrimRight(base, "/") + "/translate", timeout: timeout, maxBody: maxBody, http: hc}
 }
 
 // URL is the translator's endpoint.
@@ -48,6 +47,9 @@ func (c *Client) URL() string { return c.url }
 
 // Timeout is the deadline of one call.
 func (c *Client) Timeout() time.Duration { return c.timeout }
+
+// MaxBody is the most bytes of an answer read; a longer one is cut there.
+func (c *Client) MaxBody() int64 { return c.maxBody }
 
 // Translate asks model to translate one sentence.
 func (c *Client) Translate(ctx context.Context, model, text string) translation.Outcome {
@@ -67,7 +69,7 @@ func (c *Client) Translate(ctx context.Context, model, text string) translation.
 		return translation.Outcome{Reason: translation.Unavailable}
 	}
 	defer func() { _ = res.Body.Close() }()
-	raw, err := io.ReadAll(io.LimitReader(res.Body, maxBody))
+	raw, err := io.ReadAll(io.LimitReader(res.Body, c.maxBody))
 	if err != nil {
 		if errors.Is(err, context.DeadlineExceeded) {
 			return translation.Outcome{Reason: translation.Timeout}

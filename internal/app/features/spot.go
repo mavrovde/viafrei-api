@@ -12,8 +12,8 @@ import (
 // Spots is the port of "use my location" at an object.
 type Spots interface {
 	// SpotCandidates reads the objects with a page around one precise
-	// position, of families.
-	SpotCandidates(ctx context.Context, lat, lon float64, families []string) ([]spot.Candidate, error)
+	// position, of families, each kind within its reach of r.
+	SpotCandidates(ctx context.Context, lat, lon float64, families []string, r spot.Rules) ([]spot.Candidate, error)
 }
 
 // spotFamilies are the families the lookup reads: the energy families
@@ -46,16 +46,16 @@ func (s *Service) Spot(ctx context.Context, key access.Record, a spot.Ask) (spot
 		hit spot.Hit
 		ok  bool
 	}
-	if !a.Valid() {
+	if !a.Valid(s.set.Spot) {
 		return spot.Hit{}, false, Answer[struct{}]{At: s.now()}, nil
 	}
 	f, ans, err := listedFrom(ctx, s, key, func(reg []access.Terms) []string { return spotFamilies(reg, key) }, "", true,
 		func(permitted []string) (found, []string, error) {
-			cands, err := s.repos.Spots.SpotCandidates(ctx, a.Lat, a.Lon, permitted)
+			cands, err := s.repos.Spots.SpotCandidates(ctx, a.Lat, a.Lon, permitted, s.set.Spot)
 			if err != nil {
 				return found{}, nil, err
 			}
-			c, ok := spot.Choose(cands, a.Acc)
+			c, ok := s.set.Spot.Choose(cands, a.Acc)
 			if !ok {
 				return found{}, nil, nil
 			}

@@ -38,7 +38,7 @@ func mfService(f *mfFake) (*features.Service, *roadFake) {
 	f.fake = &fake{}
 	f.reg = slices.Clone(fuRegister)
 	r := &roadFake{road: roads.Road{Ref: "A3"}, fake: f.fake}
-	return features.New(features.Repositories{Register: f, Roads: r, FuelBoards: f}, features.Settings{Language: "de"}, func() time.Time { return now }), r
+	return features.New(features.Repositories{Register: f, Roads: r, FuelBoards: f}, features.Settings{Language: "de", MotorwayFuelMax: 10}, func() time.Time { return now }), r
 }
 
 // mfRow is a station of family fam read at the anchor ord, priced when

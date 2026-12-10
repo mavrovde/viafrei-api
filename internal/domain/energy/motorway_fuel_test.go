@@ -44,7 +44,7 @@ func TestMotorwayFuelStationsMarkAndFill(t *testing.T) {
 	if got[1].Current || got[1].Closed || !got[3].Current || !got[3].Closed || got[0].Priced() || !got[1].Priced() {
 		t.Errorf("%+v", got)
 	}
-	if len(MotorwayFuelStations(nil, mfNow, time.Minute, MotorwayFuelMax)) != 0 {
+	if len(MotorwayFuelStations(nil, mfNow, time.Minute, 10)) != 0 {
 		t.Error("none read, none listed")
 	}
 }

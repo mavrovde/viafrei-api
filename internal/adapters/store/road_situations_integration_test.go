@@ -165,7 +165,7 @@ func TestRoadSituationsReadAsThePlatformReads(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = o.Close(context.WithoutCancel(ctx)) }()
-	prs, err := o.Query(ctx, tileRoadPage, page.Key, fams, at, catalogue.RoadRecentDays, 40, 3.0, float64(catalogue.RoadPlaceMaxM))
+	prs, err := o.Query(ctx, tileRoadPage, page.Key, fams, at, catalogue.RoadRecentDays, 40, 3.0, st.Reach().PlaceMaxM)
 	if err != nil {
 		t.Fatal(err)
 	}

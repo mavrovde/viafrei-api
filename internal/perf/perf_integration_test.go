@@ -535,6 +535,7 @@ union all (select '?at=ags:' || g.admin_code || '&radius_m=100000' from public.g
 	r.targets["affected"] = []string{"/v1/affected-stations?limit=5", "/v1/affected-stations?limit=20"}
 	r.targets["fuel-board"] = []string{"/v1/fuel/board"}
 	r.targets["fuel-national"] = []string{"/v1/fuel/national"}
+	r.targets["road-situations"] = []string{"/v1/roads/B1/situations", "/v1/roads/B27/situations?limit=200", "/v1/roads/L249/situations?state=05", "/v1/roads/S84/situations?state=14"}
 	r.targets["now"] = []string{"/v1/germany/now", "/v1/germany/now?needs=station", "/v1/germany/now?needs=reports", "/v1/germany/now?needs=jams"}
 	r.targets["catalogue"] = []string{"/v1/catalogue/stations", "/v1/catalogue/roads", "/v1/catalogue/states?limit=4", "/v1/catalogue/exits", "/v1/catalogue/places", "/v1/catalogue/charging?limit=100"}
 	r.refreshes(ctx, t, conn)
@@ -747,6 +748,8 @@ func (r *rig) targetsOf(op string) []string {
 		return r.targets["car-parks"]
 	case "listMotorwayCharging":
 		return r.targets["motorway-charging"]
+	case "listRoadSituations":
+		return r.targets["road-situations"]
 	case "listMotorwayFuelOptions":
 		return r.targets["motorway-fuel"]
 	case "getMotorwayExit":

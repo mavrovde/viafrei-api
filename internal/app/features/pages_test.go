@@ -15,6 +15,7 @@ import (
 
 type pagesFake struct {
 	*fake
+	roadSituationsRead
 	asked []string
 	items []catalogue.Entry
 }

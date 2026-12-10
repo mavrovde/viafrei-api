@@ -89,6 +89,18 @@ var eventTypeKinds = map[string]string{
 	"environmentalObstruction": "warning", "poorEnvironmentConditions": "warning",
 }
 
+// EventTypeKind is the kind of a message of a publisher's record type: the
+// platform's road-now kind of a road event (roadNowKindOf, origin
+// road_event), other for a type it does not know or none.
+func EventTypeKind(t *string) string {
+	if t != nil {
+		if v, ok := eventTypeKinds[*t]; ok {
+			return v
+		}
+	}
+	return "other"
+}
+
 var bands = map[string]int{"closure": 0, "accident": 1, "roadworks": 3, "jam": 4, "restriction": 5, "warning": 6, "other": 7}
 
 // kindOf is a row's kind: the road operator's list, a warning of a jam
@@ -109,12 +121,7 @@ func kindOf(r ReportRow) string {
 		}
 		return k
 	}
-	k := "other"
-	if r.EventType != nil {
-		if v, ok := eventTypeKinds[*r.EventType]; ok {
-			k = v
-		}
-	}
+	k := EventTypeKind(r.EventType)
 	if k != "jam" || r.JamRecord == nil || *r.JamRecord {
 		return k
 	}

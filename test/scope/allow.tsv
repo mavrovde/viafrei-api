@@ -315,3 +315,5 @@ denylist	internal/adapters/store/poi_pick_integration_test.go	-	owner decision 2
 denylist	internal/adapters/store/fuel_slug_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them plants their rows and runs the platform's own statement on them
 denylist	internal/adapters/store/gemeinde_ags_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them plants their rows and runs the platform's own statement on them
 denylist	internal/adapters/store/gemeinde_ags.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/motorway_fuel.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/motorway_fuel_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables

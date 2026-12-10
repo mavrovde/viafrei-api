@@ -416,6 +416,13 @@ union all select '{}'::text[], '2026-03-29 12:00Z'::timestamptz, 'A101', '2026-0
        (values ('{afir_alpha,afir_beta}'::text[]), ('{}'::text[])) f(f),
        (values (now())) v(t)`),
 	// the planted junctions, of the family and none, and a junction far off
+	// the planted road and one no reading names, every family and none,
+	// now and the seed's day, the page's bound and one
+	"api_road_page": casesOf(`select r.r, f.f, v.t, 7, l.l, 3.0::float8, 15000::float8
+  from (values ('B9901'), ('B1')) r(r),
+       (values ('{roadworks_bayern,traffic_bw}'::text[]), ('{}'::text[])) f(f),
+       (values (now()), ('2026-03-29 12:00Z'::timestamptz)) v(t),
+       (values (40), (1)) l(l)`),
 	// the planted A94 anchors, every family and none, an anchor far off,
 	// now and the seed's day, the held window and a narrower one
 	"api_motorway_fuel": casesOf(`select a.lons, a.lats, a.radius, a.service, a.ord, a.lcds, v.t, h.h, f.f
@@ -586,6 +593,7 @@ values ('A1', now(), now() - interval '1 minute', now() - interval '1 minute', 1
 	// The A95 junctions and car parks TestCarParksAlongReadsTheNearestAtEachJunction plants.
 	// The A94 line and stations TestMotorwayFuelReadsAsThePlatformReads plants.
 	"api_motorway_fuel":      platformlessCopy(motorwayFuelSeed...),
+	"api_road_page":          platformlessCopy(roadPageSeed()...),
 	"api_motorway_car_parks": platformlessCopy(carParksSeed...),
 	// The A98 line and cameras TestSpeedAlongReadsTheCorridorOfTheLine plants.
 	"api_speed_official_along":  platformlessCopy(speedAlongSeed...),

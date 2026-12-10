@@ -1,7 +1,8 @@
-package roads
+package watchdog
 
 import (
 	"flag"
+	"io"
 	"strings"
 	"sync"
 	"testing"
@@ -25,13 +26,16 @@ func (l *lockedBuilder) String() string {
 	return l.b.String()
 }
 
+// pass is a package's bound of one pass in these tests.
+const pass = 10 * time.Second
+
 // The watchdog ends a run that outlives its deadline with exit status 1
 // (Gremlins' killed, not its not viable) and says why, with the stacks; a
 // run stopped in time is left alone.
 func TestWatchEndsARunThatOutlivesItsDeadline(t *testing.T) {
 	var out lockedBuilder
 	codes := make(chan int, 1)
-	watch(10*time.Millisecond, &out, func(code int) { codes <- code })
+	Watch("internal/domain/x", 10*time.Millisecond, &out, func(code int) { codes <- code })
 	select {
 	case code := <-codes:
 		if code != 1 {
@@ -40,20 +44,17 @@ func TestWatchEndsARunThatOutlivesItsDeadline(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("the watchdog did not end the run")
 	}
-	if s := out.String(); !strings.Contains(s, "did not finish within 10ms: a loop that never ends") || !strings.Contains(s, "goroutine ") {
+	if s := out.String(); !strings.Contains(s, "the tests of internal/domain/x did not finish within 10ms: a loop that never ends") || !strings.Contains(s, "goroutine ") {
 		t.Errorf("the watchdog wrote %q", s)
 	}
 
 	stopped := make(chan int, 1)
-	stop := watch(10*time.Millisecond, &out, func(code int) { stopped <- code })
+	stop := Watch("internal/domain/x", 10*time.Millisecond, &out, func(code int) { stopped <- code })
 	stop()
 	select {
 	case code := <-stopped:
 		t.Errorf("a stopped watchdog ended the run with %d", code)
 	case <-time.After(100 * time.Millisecond):
-	}
-	if watchdog < 10*time.Second || watchdog > 30*time.Second {
-		t.Errorf("watchdog %s: between 10 s (many times the -race run) and 30 s (a looping mutant's memory)", watchdog)
 	}
 }
 
@@ -74,17 +75,17 @@ func TestWatchdogIsArmedForTestRunsOnly(t *testing.T) {
 		if err := fs.Parse(args); err != nil {
 			t.Fatal(err)
 		}
-		return watchdogFor(fs.Lookup)
+		return For(pass, fs.Lookup)
 	}
 	for name, c := range map[string]struct {
 		args []string
 		want time.Duration
 		ok   bool
 	}{
-		"a test run":           {nil, watchdog, true},
-		"three passes":         {[]string{"-test.count=3"}, 3 * watchdog, true},
-		"a bad count":          {[]string{"-test.count=x"}, watchdog, true},
-		"a zero count":         {[]string{"-test.count=0"}, watchdog, true},
+		"a test run":           {nil, pass, true},
+		"three passes":         {[]string{"-test.count=3"}, 3 * pass, true},
+		"a bad count":          {[]string{"-test.count=x"}, pass, true},
+		"a zero count":         {[]string{"-test.count=0"}, pass, true},
 		"a fuzz run":           {[]string{"-test.fuzz=^FuzzParseRoad$"}, 0, false},
 		"a fuzz worker":        {[]string{"-test.fuzzworker"}, 0, false},
 		"a worker of a target": {[]string{"-test.fuzz=^FuzzParseRoad$", "-test.fuzzworker"}, 0, false},
@@ -93,7 +94,26 @@ func TestWatchdogIsArmedForTestRunsOnly(t *testing.T) {
 			t.Errorf("%s: %s %v, want %s %v", name, d, ok, c.want, c.ok)
 		}
 	}
-	if d, ok := watchdogFor(func(string) *flag.Flag { return nil }); d != watchdog || !ok {
+	if d, ok := For(pass, func(string) *flag.Flag { return nil }); d != pass || !ok {
 		t.Errorf("no flags: %s %v", d, ok)
+	}
+}
+
+// Arm arms a test run and leaves a fuzz run alone; its stop is safe either
+// way, and an armed one stopped in time never ends the run.
+func TestArmFollowsFor(t *testing.T) {
+	fired := make(chan int, 1)
+	exit := func(code int) { fired <- code }
+	Arm("internal/domain/x", pass, func(string) *flag.Flag { return nil }, io.Discard, exit)()
+	fuzz := flag.NewFlagSet("fuzz", flag.ContinueOnError)
+	fuzz.String("test.fuzz", "", "")
+	if err := fuzz.Parse([]string{"-test.fuzz=^F$"}); err != nil {
+		t.Fatal(err)
+	}
+	Arm("internal/domain/x", pass, fuzz.Lookup, io.Discard, exit)()
+	select {
+	case code := <-fired:
+		t.Errorf("a stopped or unarmed watchdog ended the run with %d", code)
+	case <-time.After(50 * time.Millisecond):
 	}
 }

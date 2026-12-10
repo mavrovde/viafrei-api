@@ -153,3 +153,69 @@ func TestAHeldInstanceIsNotReadyUntilOpened(t *testing.T) {
 		t.Fatalf("opened: %+v, want ready", r)
 	}
 }
+
+// boundLog answers the reader session's two bound-value log limits.
+type boundLog struct {
+	onStatement, onError int
+	err                  error
+}
+
+func (b *boundLog) BoundValueLog(context.Context) (int, int, error) {
+	return b.onStatement, b.onError, b.err
+}
+
+// TestUnloggedHoldsOnlyWhenBothLimitsAreZero: locateSpot's guard holds
+// only while both limits read 0; before its first check, after a failed
+// read, or with either limit above 0 (-1 logs every value) it does not.
+func TestUnloggedHoldsOnlyWhenBothLimitsAreZero(t *testing.T) {
+	req.Covers(t, "NFR-SEC-002")
+	b := &boundLog{}
+	u := health.NewUnlogged(b)
+	if u.BoundValuesUnlogged() {
+		t.Fatal("holds before its first check")
+	}
+	for _, c := range []struct {
+		onStatement, onError int
+		err                  error
+		want                 bool
+	}{
+		{0, 0, nil, true},
+		{-1, 0, nil, false},
+		{0, 64, nil, false},
+		{0, -1, nil, false},
+		{0, 0, errors.New("down"), false},
+		{0, 0, nil, true},
+	} {
+		b.onStatement, b.onError, b.err = c.onStatement, c.onError, c.err
+		if got := u.Check(context.Background()); got != c.want || u.BoundValuesUnlogged() != c.want {
+			t.Errorf("%+v: check %v, holds %v, want %v", c, got, u.BoundValuesUnlogged(), c.want)
+		}
+	}
+}
+
+// TestUnloggedIsAReadinessDetail: the checker reports the guard as a
+// detail once storage answers, and the guard's failing never makes the
+// instance not ready.
+func TestUnloggedIsAReadinessDetail(t *testing.T) {
+	req.Covers(t, "FR-SVC-004")
+	expected, err := health.ExpectedVersion("", "0.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := &boundLog{onStatement: -1}
+	u := health.NewUnlogged(b)
+	c := health.NewChecker(&reader{version: "0.1"}, expected, time.Second).WithUnlogged(u)
+	r := c.Check(context.Background())
+	if !r.Ready || r.Checks[health.CheckBoundValuesUnlogged] != health.Fail || u.BoundValuesUnlogged() {
+		t.Fatalf("logging: %+v", r)
+	}
+	b.onStatement = 0
+	if r := c.Check(context.Background()); !r.Ready || r.Checks[health.CheckBoundValuesUnlogged] != health.Pass || !u.BoundValuesUnlogged() {
+		t.Fatalf("unlogged: %+v", r)
+	}
+	// Storage down: the detail is not read, nor reported.
+	down := health.NewChecker(&reader{err: errors.New("down")}, expected, time.Second).WithUnlogged(u)
+	if r := down.Check(context.Background()); r.Ready || r.Checks[health.CheckBoundValuesUnlogged] != "" {
+		t.Fatalf("down: %+v", r)
+	}
+}

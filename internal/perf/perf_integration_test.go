@@ -671,9 +671,13 @@ func (r *rig) handler(t *testing.T, cached bool) http.Handler {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// locateSpot is served as in production: only while the reader
+	// session logs no bound value.
+	unlogged := health.NewUnlogged(r.st)
+	unlogged.Check(t.Context())
 	deps := httpapi.Deps{
-		Config: &cfg, Build: buildinfo.Info{Version: "bench", Commit: "bench"}, ContractVersion: dbcontract.ContractVersion, Now: now,
-		Readiness: health.NewChecker(r.st, expected, cfg.Health.ReadyTimeout),
+		Config: &cfg, Build: buildinfo.Info{Version: "bench", Commit: "bench"}, ContractVersion: dbcontract.ContractVersion, Now: now, SpotGuard: unlogged,
+		Readiness: health.NewChecker(r.st, expected, cfg.Health.ReadyTimeout).WithUnlogged(unlogged),
 		Auth:      keyAuth{r.key, r.own}, Sources: r.st, Versions: r.st, Statements: r.stats,
 		Features: features.New(features.Repositories{Register: r.st, Charging: r.st, ChargingPlaces: r.st, Parking: r.st, Places: r.st, Resolver: r.st, Roads: r.st, Weather: r.st, Rules: r.st, Transit: r.st, Fuel: r.st, FuelBoards: r.st, Hydrogen: r.st, Speed: r.st, Sharing: r.st, Addresses: r.st, Pois: r.st, Locations: r.st, Disruptions: r.st, Nearby: r.st, Lorry: r.st, Catalogue: r.st, National: r.st, Affected: r.st, Coverage: r.st, States: r.st, TrainBoards: r.st, Bays: r.st, Pages: r.st, Now: r.st, Motorways: r.st, MapLayers: r.st, Spots: r.st, Translations: r.st}, wire.FeatureSettings(&cfg), now).WithRefreshes(r.refresh),
 	}

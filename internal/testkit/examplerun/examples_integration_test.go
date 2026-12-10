@@ -261,11 +261,15 @@ func ask(t *testing.T, cfg *config.Config, st *store.Store, e api.Example) (int,
 		t.Fatal(err)
 	}
 	svc.WithRefreshes(refreshes)
+	// locateSpot is served as in production: only while the reader
+	// session logs no bound value.
+	unlogged := health.NewUnlogged(st)
+	unlogged.Check(t.Context())
 	h, err := httpapi.NewHandler(httpapi.Deps{
 		Config: cfg, Build: build, ContractVersion: dbcontract.ContractVersion, Now: clock,
-		Readiness: health.NewChecker(st, expected, cfg.Health.ReadyTimeout),
+		Readiness: health.NewChecker(st, expected, cfg.Health.ReadyTimeout).WithUnlogged(unlogged),
 		Auth:      keyAuth{principal(e.Key)}, Sources: st,
-		Features: svc, Statements: exampleStatements{},
+		Features: svc, Statements: exampleStatements{}, SpotGuard: unlogged,
 	})
 	if err != nil {
 		t.Fatal(err)

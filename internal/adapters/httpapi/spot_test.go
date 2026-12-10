@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mavrovde/viafrei-api/internal/adapters/httpapi"
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/spot"
@@ -136,4 +137,24 @@ func TestMessageOperationsTakeTheSiteLanguages(t *testing.T) {
 	}
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/road-conditions?at=48.7,9.1&lang=xx", bearer), 400, "invalid-parameter")
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/stations/sp-1/facilities?lang=ru", bearer), 400, "invalid-parameter")
+}
+
+// unloggedGuard is a SpotGuard that holds ok.
+type unloggedGuard bool
+
+func (g unloggedGuard) BoundValuesUnlogged() bool { return bool(g) }
+
+// TestSpotIsOffWhileBoundValuesMayBeLogged: while the reader session may
+// log a statement's bound values, or with no guard at all, locateSpot is
+// switched off (feature-disabled) and reads nothing.
+func TestSpotIsOffWhileBoundValuesMayBeLogged(t *testing.T) {
+	for name, guard := range map[string]httpapi.SpotGuard{"logging": unloggedGuard(false), "no guard": nil} {
+		f := everyAnswer()
+		h := featureHandlerGuarded(t, config.Defaults(), f, nil, featureScopes(), guard)
+		w := post(t, h, "/v1/spot", `{"lat":50.943,"lon":6.959,"acc":10}`, bearer)
+		assertProblem(t, w, http.StatusNotFound, "feature-disabled")
+		if strings.Contains(w.Body.String(), "50.943") || f.spot.called != 0 {
+			t.Errorf("%s: echoed or read (%d): %s", name, f.spot.called, w.Body.String())
+		}
+	}
 }

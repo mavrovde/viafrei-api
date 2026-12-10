@@ -53,13 +53,18 @@ const spotNoStore = "private, no-store"
 
 func registerSpot(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "Find the object a person stands at"
-	op.Description = "\"Use my location\" at an object: the page of the railway station, fuel station, charging site or motorway service or rest area a PRECISE position is at. The position is in the body, never in an address, and is never stored, cached or logged: the answer is private, no-store, and the database role reading it writes no bound value of a statement to its log. Each kind reaches from its stored point by its own radius, wider for a vaguer fix and never past its cap (a fuel station 40 m to 75 m, a charging site 25 m to 50 m, a station by its category 80 m to 300 m, a service or rest area 200 m to 300 m); a fix vaguer than a kind's limit (50 m for a charging site, 75 m for a fuel station, 150 m for the rest) matches nothing of it. When several kinds qualify, a fuel station comes first, then a station, a charging site and a service area; within a kind the nearest. 204 with no body when the position is at none or the fix is vaguer than 150 m; 400 for a position outside Germany or an accuracy over 200 m, with nothing read; a 400 never echoes the values. Stations are read with the scope transit, fuel stations and charging sites with the scope energy, service areas with the scope roads; a charging site is a candidate only when it is on the site's charging page list. Needs the scope site."
-	featureResponses(api, &op, "Not used by this operation.")
+	op.Description = "\"Use my location\" at an object: the page of the railway station, fuel station, charging site or motorway service or rest area a PRECISE position is at. The position is in the body, never in an address, and is never stored, cached or logged: the answer is private, no-store, and the database role reading it writes no bound value of a statement to its log: the operation is switched off (feature-disabled, a 404 as on every switched-off operation) unless that session's log_parameter_max_length and log_parameter_max_length_on_error both read 0, checked at boot and with readiness (its detail bound_values_unlogged). Each kind reaches from its stored point by its own radius, wider for a vaguer fix and never past its cap (a fuel station 40 m to 75 m, a charging site 25 m to 50 m, a station by its category 80 m to 300 m, a service or rest area 200 m to 300 m); a fix vaguer than a kind's limit (50 m for a charging site, 75 m for a fuel station, 150 m for the rest) matches nothing of it. When several kinds qualify, a fuel station comes first, then a station, a charging site and a service area; within a kind the nearest. 204 with no body when the position is at none or the fix is vaguer than 150 m; 400 for a position outside Germany or an accuracy over 200 m, with nothing read; a 400 never echoes the values. Stations are read with the scope transit, fuel stations and charging sites with the scope energy, service areas with the scope roads; a charging site is a candidate only when it is on the site's charging page list. Needs the scope site."
+	featureResponses(api, &op, "The operation is switched off on this instance (feature-disabled): the database session may log a statement's bound values.")
 	op.Responses["204"] = &huma.Response{Description: "The position is at no object with a page.",
 		Headers: map[string]*huma.Param{"Cache-Control": {Schema: &huma.Schema{Type: huma.TypeString}}}}
 	huma.Register(api, op, func(ctx context.Context, in *SpotInput) (*SpotOutput, error) {
 		if err := s.featuresOff(ctx); err != nil {
 			return nil, err
+		}
+		// The position is a bound value of the read: never read while the
+		// reader session could write it to the log.
+		if s.spotGuard == nil || !s.spotGuard.BoundValuesUnlogged() {
+			return nil, newProblem(ctx, SlugFeatureDisabled, "This operation is switched off while the database session may log a statement's bound values.", 0)
 		}
 		a := spot.Ask{Lat: in.Body.Lat, Lon: in.Body.Lon, Acc: in.Body.Acc}
 		if !a.InGermany() {

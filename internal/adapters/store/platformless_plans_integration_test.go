@@ -33,7 +33,8 @@ var platformlessCases = map[string]func(t *testing.T, ctx context.Context, c *pg
 	"api_fuel_summary": func(*testing.T, context.Context, *pgx.Conn) [][]any {
 		return [][]any{{fuelBoardAt, int64(1800)}, {fuelBoardAt, int64(86400 * 30)}, {fuelBoardAt.Add(720 * time.Hour), int64(1800)}}
 	},
-	"api_schema_facts": casesOf(`select`),
+	"api_schema_facts":    casesOf(`select`),
+	"api_bound_value_log": casesOf(`select`),
 	// Keys with a slug, one without and none at all.
 	"api_town_slugs": casesOf(`select array(select ags from place_slugs order by ags limit 3) || '00000000'::text
 	                           union all select '{}'::text[]`),

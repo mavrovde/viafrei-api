@@ -145,7 +145,15 @@ func serve(environ []string, stderr io.Writer) int {
 	defer closeFill()
 
 	// Readiness is held until the start lap ends (#365, warmup.Run).
-	ready := health.Hold(health.Memoise(health.NewChecker(st, expected, cfg.Health.ReadyTimeout), cfg.Health.ReadyCacheTTL, time.Now))
+	// locateSpot is served only while the reader session logs no bound
+	// value: checked once at boot, then with every readiness check.
+	unlogged := health.NewUnlogged(st)
+	bootCtx, bootCancel := context.WithTimeout(ctx, cfg.Health.ReadyTimeout)
+	if !unlogged.Check(bootCtx) {
+		log.Warn("locateSpot is switched off: the reader session may log bound values (log_parameter_max_length, log_parameter_max_length_on_error not both 0)")
+	}
+	bootCancel()
+	ready := health.Hold(health.Memoise(health.NewChecker(st, expected, cfg.Health.ReadyTimeout).WithUnlogged(unlogged), cfg.Health.ReadyCacheTTL, time.Now))
 	deps := httpapi.Deps{
 		Config:          cfg,
 		Readiness:       ready,
@@ -161,6 +169,7 @@ func serve(environ []string, stderr io.Writer) int {
 		Addresses:  addresses,
 		Versions:   versions,
 		Statements: statements,
+		SpotGuard:  unlogged,
 	}
 
 	if cfg.Access.URL.IsSet() {

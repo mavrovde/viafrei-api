@@ -129,6 +129,17 @@ func TestReadyzReportsChecks(t *testing.T) {
 	if w.Header().Get("Cache-Control") != "no-store" {
 		t.Fatal("readiness answer is cacheable")
 	}
+	// A failed detail leaves the instance ready and is shown.
+	detail := &fakeReadiness{result: health.Result{Ready: true, Checks: map[string]string{"storage": "pass", "contract": "pass", health.CheckBoundValuesUnlogged: "fail"}}}
+	w = doHealth(t, newHealthHandler(t, config.Defaults(), detail), "/readyz")
+	if w.Code != http.StatusOK || decode(t, w)["checks"].(map[string]any)[health.CheckBoundValuesUnlogged] != "fail" {
+		t.Fatalf("ready with a failed detail: %d %s", w.Code, w.Body.String())
+	}
+	detail.result.Checks[health.CheckBoundValuesUnlogged] = "pass"
+	w = doHealth(t, newHealthHandler(t, config.Defaults(), detail), "/readyz")
+	if w.Code != http.StatusOK || strings.TrimSpace(w.Body.String()) != `{"status":"ready"}` {
+		t.Fatalf("ready with a passed detail: %d %s", w.Code, w.Body.String())
+	}
 }
 
 func TestMetaEnvelopeAndVersions(t *testing.T) {

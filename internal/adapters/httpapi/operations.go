@@ -40,7 +40,7 @@ func registerHealth(api huma.API, s *server, op huma.Operation) {
 // addresses or error text.
 type ReadinessBody struct {
 	Status string            `json:"status" enum:"ready,not_ready" doc:"ready when every check passes."`
-	Checks map[string]string `json:"checks,omitempty" doc:"Per check: pass or fail. Present when not ready."`
+	Checks map[string]string `json:"checks,omitempty" doc:"Per check: pass or fail. Present when not ready, or when a detail that leaves the instance ready fails (bound_values_unlogged: the database session may log bound values, so locateSpot is switched off)."`
 }
 
 // ReadinessOutput is the readiness response.
@@ -80,6 +80,9 @@ func registerReadiness(api huma.API, s *server, op huma.Operation) {
 		if res.Ready {
 			out.Status = http.StatusOK
 			out.Body = ReadinessBody{Status: "ready"}
+			if res.Checks[health.CheckBoundValuesUnlogged] == health.Fail {
+				out.Body.Checks = res.Checks
+			}
 			return out, nil
 		}
 		if res.Checks == nil {

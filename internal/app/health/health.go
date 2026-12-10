@@ -38,6 +38,7 @@ type Checker struct {
 	reader   ContractReader
 	expected service.ContractVersion
 	timeout  time.Duration
+	unlogged *Unlogged
 }
 
 // NewChecker builds a Checker. timeout is health.ready_timeout.
@@ -55,6 +56,12 @@ func (c *Checker) Check(ctx context.Context) Result {
 		return res
 	}
 	res.Checks[CheckStorage] = Pass
+	if c.unlogged != nil {
+		res.Checks[CheckBoundValuesUnlogged] = Fail
+		if c.unlogged.Check(ctx) {
+			res.Checks[CheckBoundValuesUnlogged] = Pass
+		}
+	}
 	got, err := service.ParseContractVersion(raw)
 	if err != nil || !c.expected.Accepts(got) {
 		return res
@@ -145,4 +152,48 @@ func (g *Gate) Check(ctx context.Context) Result {
 	maps.Copy(checks, r.Checks)
 	checks[CheckWarm] = Fail
 	return Result{Ready: false, Checks: checks}
+}
+
+// CheckBoundValuesUnlogged is the readiness detail of Unlogged: pass while
+// the reader session writes no bound value to the server log. It never
+// makes the instance not ready; locateSpot alone is switched off.
+const CheckBoundValuesUnlogged = "bound_values_unlogged"
+
+// BoundValueLog is the port to storage Unlogged reads: the reader
+// session's log_parameter_max_length and log_parameter_max_length_on_error.
+type BoundValueLog interface {
+	BoundValueLog(ctx context.Context) (onStatement, onError int, err error)
+}
+
+// Unlogged holds whether the reader session logs no bound value, as its
+// last check read it: locateSpot reads a precise position as a bound
+// value, so it is served only while both limits are 0. Until the first
+// check, and after a check that could not read them, it holds false.
+type Unlogged struct {
+	reader BoundValueLog
+	ok     atomic.Bool
+}
+
+// NewUnlogged returns an Unlogged that reads reader.
+func NewUnlogged(reader BoundValueLog) *Unlogged {
+	return &Unlogged{reader: reader}
+}
+
+// Check reads both limits and holds whether both are 0.
+func (u *Unlogged) Check(ctx context.Context) bool {
+	onStatement, onError, err := u.reader.BoundValueLog(ctx)
+	ok := err == nil && onStatement == 0 && onError == 0
+	u.ok.Store(ok)
+	return ok
+}
+
+// BoundValuesUnlogged reports the last check's outcome.
+func (u *Unlogged) BoundValuesUnlogged() bool { return u.ok.Load() }
+
+// WithUnlogged makes every readiness check also check u, reported as the
+// detail CheckBoundValuesUnlogged once storage answers; it never changes
+// Ready.
+func (c *Checker) WithUnlogged(u *Unlogged) *Checker {
+	c.unlogged = u
+	return c
 }

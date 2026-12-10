@@ -76,6 +76,17 @@ type Deps struct {
 	// Statements answers the per-statement plan statistics; nil switches
 	// the operation off.
 	Statements StatementStats
+	// SpotGuard says whether the reader session writes no bound value to
+	// the server log (health.Unlogged); locateSpot is switched off while it
+	// does not, or when SpotGuard is nil.
+	SpotGuard SpotGuard
+}
+
+// SpotGuard is the check locateSpot is served under: a precise position is
+// a bound value of its read, so it is read only by a session that logs
+// none.
+type SpotGuard interface {
+	BoundValuesUnlogged() bool
 }
 
 type server struct {
@@ -98,6 +109,7 @@ type server struct {
 	fuelAreas       *areaCeiling
 	pressure        Pressure
 	statements      StatementStats
+	spotGuard       SpotGuard
 }
 
 // surface names the listeners an operation is served on (#92): the public
@@ -330,6 +342,7 @@ func build(d Deps, extra []operation, surf surface) (http.Handler, func() []byte
 		metering:        d.Meter,
 		pressure:        d.Pressure,
 		statements:      d.Statements,
+		spotGuard:       d.SpotGuard,
 	}
 	if s.now == nil {
 		s.now = time.Now

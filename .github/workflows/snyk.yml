@@ -4,6 +4,8 @@
 # advisory against an unchanged tree is what the weekly run is for, and a
 # release cannot ship past one. A dispatch is allowed on main only and takes
 # no input, so a dispatch cannot name a commit and pass the guard as a call.
+# The repository variable SNYK_DISABLED == 'true' switches the weekly and
+# dispatched scans off (the off job says so in the run); unset, nothing changes.
 name: Snyk
 
 on:
@@ -30,6 +32,7 @@ concurrency:
 jobs:
   snyk:
     name: Snyk (dependencies)
+    if: inputs.ref != '' || vars.SNYK_DISABLED != 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -38,7 +41,8 @@ jobs:
     steps:
       # A called run scans the release's commit; anything else scans main and
       # nothing but main. A job-level if: would SKIP, and a skipped job is a
-      # green run about a scan that never ran.
+      # green run about a scan that never ran (the SNYK_DISABLED switch is the
+      # one job-level skip, and the off job says so in the run).
       - name: The run scans main or a release's commit
         env:
           REF_IN: ${{ inputs.ref }}
@@ -82,3 +86,19 @@ jobs:
         with:
           sarif_file: sarif/snyk.sarif
           category: snyk-open-source
+
+  # The off-switch: while the repository variable SNYK_DISABLED is 'true' (Snyk
+  # itself cannot run, e.g. an expired token), the weekly and dispatched runs
+  # skip the scan and this job says so in the log; it never runs on a call.
+  # A call from release.yml always scans: release.yml decides whether to call.
+  off:
+    name: Snyk switched off (SNYK_DISABLED)
+    if: inputs.ref == '' && vars.SNYK_DISABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Say that Snyk was skipped by the switch
+        run: |
+          echo "::warning::Snyk was skipped by the repository variable SNYK_DISABLED; no dependency scan ran"
+          echo "**Snyk was skipped** by the repository variable SNYK_DISABLED: no dependency scan ran." >> "$GITHUB_STEP_SUMMARY"

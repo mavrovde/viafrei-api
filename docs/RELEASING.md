@@ -144,6 +144,15 @@ Nothing is built or published: `publish` needs the `snyk` job.
   `snyk` job is skipped, and the run says so in a warning; the mutation run
   and every other gate still hold. A tag push or release-please.yml's
   dispatch never sets it. Renew the token before the next release.
+- **Snyk cannot run for longer than one release**: set the repository
+  variable `SNYK_DISABLED` to `true` (Settings > Secrets and variables >
+  Actions > Variables). Every release run then skips the `snyk` job,
+  release-please.yml's dispatch included, and publishes past that skip only
+  (a failed or cancelled Snyk still stops it); the run warns, and the release
+  page gains a Snyk section saying it was published without Snyk. The weekly
+  and dispatched `snyk.yml` runs skip the scan and say so in their
+  `Snyk switched off (SNYK_DISABLED)` job. Delete the variable once the token
+  is renewed; unset, nothing changes.
 
 ### When the release run failed part-way
 

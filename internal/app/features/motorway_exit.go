@@ -155,7 +155,7 @@ func (s *Service) exitChargers(ctx context.Context, key access.Record, road stri
 		if !mapDrawable(r.Source, src[r.Source]) {
 			continue
 		}
-		out = append(out, roads.ExitStop{Kind: roads.StopCharging, ID: r.SiteID, Name: r.Name, Family: r.Source,
+		out = append(out, roads.ExitStop{Kind: roads.StopCharging, ID: r.SiteID, Name: r.Name, Operator: r.Operator, Family: r.Source,
 			At: roads.LatLon{Lat: r.Location.Lat, Lon: r.Location.Lon}, MaxPowerKw: v.MaxPowerKw})
 	}
 	return out, a.Meta.Partial, nil

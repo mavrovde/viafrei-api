@@ -227,6 +227,10 @@ func (laterFeatures) MotorwayExit(context.Context, access.Record, string, string
 	return features.MotorwayExitAnswer{}, nil
 }
 
+func (laterFeatures) MotorwayAround(context.Context, access.Record, features.AroundQuery) (features.MotorwayAroundAnswer, error) {
+	return features.MotorwayAroundAnswer{}, nil
+}
+
 func (laterFeatures) MapMotorways(context.Context, access.Record) (features.MapMotorwaysAnswer, error) {
 	return features.MapMotorwaysAnswer{}, nil
 }

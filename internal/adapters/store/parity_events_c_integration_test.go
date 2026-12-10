@@ -26,6 +26,7 @@ func init() {
 		"api_state_messages":      stateMessageCases,
 		"api_state_placed":        stateMessageCases,
 		"api_situation":           situationCases,
+		"api_situations":          situationsCases,
 		"api_road_covering":       coveringCases,
 		"api_road_lamp_messages":  roadLampMessageCases,
 		"api_road_sources":        sourceCases,
@@ -179,6 +180,15 @@ func situationCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
 		for _, id := range ids {
 			out = append(out, []any{id, f, time.Unix(0, 0)}, []any{id, f, time.Now()})
 		}
+	}
+	return out
+}
+
+func situationsCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
+	ids := append(column(t, ctx, c, `select event_id from contract.traffic_event order by 1 limit 8`), "autobahn:none")
+	var out [][]any
+	for _, f := range eventFamilies(t, ctx, c) {
+		out = append(out, []any{ids, f, time.Unix(0, 0)}, []any{ids, f, time.Now()}, []any{ids[:1], f, time.Now()})
 	}
 	return out
 }

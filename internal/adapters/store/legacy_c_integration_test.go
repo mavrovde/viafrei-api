@@ -344,7 +344,7 @@ func legacyEvents(name string) string {
 
 func init() {
 	for _, name := range []string{"api_area_situations", "api_state_situations", "api_road_messages", "api_area_messages",
-		"api_state_messages", "api_state_placed", "api_situation", "api_road_covering", "api_road_lamp_messages"} {
+		"api_state_messages", "api_state_placed", "api_situation", "api_situations", "api_road_covering", "api_road_lamp_messages"} {
 		legacyReads[name] = legacyEvents(name)
 	}
 	onRoad := legacyEvents("api_road_situations")

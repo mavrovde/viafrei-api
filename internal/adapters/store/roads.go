@@ -1137,6 +1137,17 @@ where e.event_id = $1 and e.withdrawn_at is null and e.source_ref = any($2)
   and `+eventPermitted+`
   and (e.valid_to is null or e.valid_to > $3)`, "text", "text[]", "timestamptz")
 
+// situationsByID are the published situations of the ids $1 of the
+// families $2 that are active or ended after $3: situationByID's rows for
+// many ids in one statement.
+var situationsByID = opaqueNamed("api_situations", `
+select `+situationColumns+`, null::float8, null::int
+from `+trafficEvents("", "$3::timestamptz")+` e
+where e.event_id = any($1) and e.withdrawn_at is null and e.source_ref = any($2)
+  and `+eventPermitted+`
+  and (e.valid_to is null or e.valid_to > $3)
+order by e.event_id`, "text[]", "text[]", "timestamptz")
+
 // SituationsOnRoad reads the active situations on one road in the order of
 // travel (FR-ROAD-003). The chainage runs across every part of the road's
 // line in their stored order: a situation is placed on the nearest part, at
@@ -1332,4 +1343,25 @@ func (s *Store) Situation(ctx context.Context, id string, families []string, end
 		return roads.Situation{}, err
 	}
 	return rows[0], nil
+}
+
+// Situations reads the situations of ids as Situation reads each, in one
+// statement: an id unknown, withdrawn, of another family or ended before
+// endedSince is absent. No ids reads nothing.
+func (s *Store) Situations(ctx context.Context, ids []string, families []string, endedSince time.Time) ([]roads.Situation, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	shapes, err := s.roadShapes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]roads.Situation, error) {
+		res, _ := run(ctx, tx, situationsByID, ids, families, endedSince)
+		rows, err := pgx.CollectRows(res, scanSituation)
+		if err != nil {
+			return nil, err
+		}
+		return rows, s.placeSituations(ctx, tx, shapes, rows)
+	})
 }

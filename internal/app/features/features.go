@@ -215,6 +215,9 @@ type Settings struct {
 	// MapDelayChunk is how many stations one read of the rail delay layer
 	// counts (transit.map_delay_chunk).
 	MapDelayChunk int
+	// Around are the bounds of what lies around a position on a motorway
+	// (roads.around_*).
+	Around roads.AroundSettings
 	// PlannedWorks are the roads families of planned works an answer over a
 	// window ahead reads, alone, by what it asks about.
 	PlannedWorks PlannedWorks

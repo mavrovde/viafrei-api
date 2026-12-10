@@ -60,6 +60,8 @@ func FeatureSettings(cfg *config.Config) features.Settings {
 			NumberMax: cfg.Roads.SearchNumberMax, NameMax: cfg.Roads.SearchNameMax, QueryMax: cfg.Roads.SearchQueryMax,
 			HitsPerRoad: cfg.Roads.SearchHitsPerRoad, Suggestions: cfg.Roads.SearchSuggestions,
 		},
+		Around: roads.AroundSettings{OnRoadM: float64(cfg.Roads.AroundOnRoadM), ReachM: float64(cfg.Roads.AroundReachM), IPAreaM: float64(cfg.Roads.AroundIPAreaM), ListMax: cfg.Roads.AroundListMax,
+			LineMarginKm: float64(cfg.Roads.AroundLineMarginKm), VG250BelowKm: float64(cfg.Roads.AroundVG250BelowKm), TownsMax: cfg.Roads.AroundTownsMax},
 		PlannedWorks: features.PlannedWorks{Motorway: cfg.Roads.PlannedFamilies, Federal: cfg.Roads.PlannedFederalFamilies,
 			State: cfg.Roads.PlannedStateFamilies, Place: cfg.Roads.PlannedPlaceFamilies, Land: cfg.Roads.PlannedLandFamilies},
 		MaxWarnings:       cfg.Weather.MaxWarnings,

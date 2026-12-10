@@ -32,9 +32,12 @@ type motorwaysFake struct {
 	gotLimit    int
 	warningsHit int
 	roadWeather roads.RoadWeatherRead
-	gotRWFrom   time.Time
-	gotOldest   time.Time
-	crossings   roads.CrossingsRead
+	// roadWeatherErr, when set, fails MotorwayRoadWeather alone.
+	roadWeatherErr error
+	gotRWFrom      time.Time
+	gotOldest      time.Time
+	crossings      roads.CrossingsRead
+	crossingsErr   error
 	// webcamsPanic, when set, is what MotorwayWebcams panics with.
 	webcamsPanic any
 	// keptAt, when set, is the kept read the crossings and the towns are
@@ -131,6 +134,9 @@ func (m *motorwaysFake) MotorwayWebcams(ctx context.Context, road string) (roads
 func (m *motorwaysFake) MotorwayRoadWeather(_ context.Context, road string, fams []string, at, from, until, oldest time.Time) (roads.RoadWeatherRead, error) {
 	m.gotOldest = oldest
 	m.gotRoad, m.gotFams, m.gotNow, m.gotRWFrom, m.gotUntil = road, fams, at, from, until
+	if m.roadWeatherErr != nil {
+		return roads.RoadWeatherRead{}, m.roadWeatherErr
+	}
 	return m.roadWeather, m.err
 }
 
@@ -144,6 +150,9 @@ func (m *motorwaysFake) MotorwayCrossings(ctx context.Context, road string, fams
 	m.crossingsHit++
 	provenance.NoteKeptRead(ctx, m.keptAt)
 	m.gotRoad, m.gotFams, m.gotWeather, m.gotNow = road, fams.Roads, fams.Weather, at
+	if m.crossingsErr != nil {
+		return roads.CrossingsRead{}, m.crossingsErr
+	}
 	return m.crossings, m.err
 }
 
@@ -393,9 +402,23 @@ func TestTheCrossingsCardLightsEachMeetingMotorwayAtItsOwnPoint(t *testing.T) {
 		t.Fatalf("answer %+v", a)
 	}
 	five, six := a.Crossings[0].Roads[0], a.Crossings[0].Roads[1]
-	if five.Lamp == nil || *five.Lamp != roads.LampRed || six.Lamp != nil {
+	if five.Lamp == nil || *five.Lamp != roads.LampRed || six.Lamp != nil || !five.Stale {
 		t.Fatalf("lamps %+v %+v", five, six)
 	}
+	// the road operator's reading of the other motorway fresh: not stale
+	ref := roads.JunctionRef{Road: "A5", Code: 7}
+	p := m.crossings.Pages[ref]
+	p.Sources = []provenance.Family{{Source: access.Source{Family: "r1"}}, {Source: access.Source{Family: roads.MotorwayFamily}, NeverStale: true, DataAsOf: &now}}
+	m.crossings.Pages[ref] = p
+	if a, err = s.MotorwayCrossings(ctx, k, "A3"); err != nil || a.Crossings[0].Roads[0].Stale {
+		t.Fatalf("fresh: %+v %v", a.Crossings[0].Roads[0], err)
+	}
+	// a key that may not read the road operator: never stale
+	if a, err = s.MotorwayCrossings(ctx, key("commercial", []access.Scope{"weather", "roads"}, "r1", "w1", features.CorridorFamily), "A3"); err != nil || a.Crossings[0].Roads[0].Stale {
+		t.Fatalf("unread operator: %+v %v", a.Crossings[0].Roads[0], err)
+	}
+	m.crossings = crossingsOf3()
+	a, _ = s.MotorwayCrossings(ctx, k, "A3")
 	if !slices.Equal(famNames(a.Meta.Families), []string{roads.MotorwayFamily, features.CorridorFamily, "r1", "w1"}) {
 		t.Fatalf("families %v", famNames(a.Meta.Families))
 	}
@@ -414,6 +437,14 @@ func TestTheCrossingsCardLightsEachMeetingMotorwayAtItsOwnPoint(t *testing.T) {
 	m.crossings = roads.CrossingsRead{}
 	if a, err = s.MotorwayCrossings(ctx, k, "A3"); err != nil || len(a.Crossings) != 0 || len(a.Meta.Families) != 0 {
 		t.Fatalf("none: %+v %v", a, err)
+	}
+	// related motorways alone: each judged one lit at its junction there,
+	// and the list credited
+	m.crossings = roads.CrossingsRead{Related: []roads.Related{{Road: "A5", There: &roads.RelatedJunction{Code: 7}}, {Road: "A6"}},
+		Pages: crossingsOf3().Pages}
+	if a, err = s.MotorwayCrossings(ctx, k, "A3"); err != nil || len(a.Related) != 2 || a.Related[0].Lamp == nil || *a.Related[0].Lamp != roads.LampRed ||
+		!a.Related[0].Stale || a.Related[1].Lamp != nil || !slices.Contains(famNames(a.Meta.Families), features.CorridorFamily) {
+		t.Fatalf("related: %+v %v %v", a.Related, famNames(a.Meta.Families), err)
 	}
 	// a partial key's lamp says so
 	m.crossings = crossingsOf3()

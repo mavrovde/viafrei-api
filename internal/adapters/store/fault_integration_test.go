@@ -606,6 +606,22 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 			t.Errorf("api_situation failed (%v) and the read answered %v", fired, err)
 		}
 	})
+	// The situations read by their ids fail when their rows' read fails.
+	t.Run("Situations", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(context.Background(), testBound)
+		defer cancel()
+		page, err := st.SituationsOnRoad(ctx, roads.CorridorQuery{Road: "A101", Direction: roads.DirectionBoth, Filter: roads.Filter{MinSeverity: roads.SeverityInfo}, Limit: 1}, roads.Families{Roads: every}, now)
+		if err != nil || len(page.Items) == 0 {
+			t.Fatalf("no situation: %v", err)
+		}
+		f.armNamed("api_situations")
+		_, err = st.Situations(ctx, []string{page.Items[0].ID}, every, time.Time{})
+		fired := f.hasFired()
+		f.arm(0)
+		if !fired || err == nil {
+			t.Errorf("api_situations failed (%v) and the read answered %v", fired, err)
+		}
+	})
 	// A road with no station along it reads whether the forecast is
 	// offered: that check failing fails the read.
 	t.Run("api_road_forecast_checked", func(t *testing.T) {

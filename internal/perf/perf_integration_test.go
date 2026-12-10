@@ -356,6 +356,12 @@ func open(t *testing.T) *rig {
   from public.tmc_locations t
   where t.cid = 58 and t.tabcd = 1 and t.tcd = 1 and t.road_number ~ '^A[1-9][0-9]{0,2}$' and t.geom is not null and t.name is not null
   group by t.road_number order by 1 limit 40`, "/v1/motorways/", "")
+	// Each motorway's middle junction on the cell grid, as its around block
+	// asks it, within 25 km.
+	list("motorway-around", `select m.road_number || '/around?at=' || (round(st_y(m.geom::geometry)::numeric / 0.005) * 0.005)::text || ',' || (round(st_x(m.geom::geometry)::numeric / 0.0075) * 0.0075)::text
+  from (select distinct on (t.road_number) t.road_number, t.geom from public.tmc_locations t
+    where t.cid = 58 and t.tabcd = 1 and t.tcd = 1 and t.road_number ~ '^A[1-9][0-9]{0,2}$' and t.geom is not null and t.name is not null
+    order by t.road_number, t.lcd) m order by 1 limit 40`, "/v1/motorways/", "&radius_m=25000")
 	list("road-conditions", "select round(st_y(location)::numeric, 3)::text || ',' || round(st_x(location)::numeric, 3)::text from contract.junction order by 1 limit 40",
 		"/v1/road-conditions?at=", "&radius_m=50000")
 	// Every third area asks for the lorry facts and the permit families
@@ -781,6 +787,8 @@ func (r *rig) targetsOf(op string) []string {
 		return r.targets["motorway-fuel"]
 	case "getMotorwayExit":
 		return r.targets["motorway-exit"]
+	case "getMotorwayAround":
+		return r.targets["motorway-around"]
 	case "listMotorwayCrossings":
 		return r.targets["crossings"]
 	case "listMotorwayPlans":

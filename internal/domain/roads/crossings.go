@@ -39,6 +39,10 @@ type CrossingRoad struct {
 	Code int
 	At   Junction
 	Lamp *Lamp
+	// Stale is whether the road operator's reading of that motorway, read
+	// for its lamp, is not fresh: the platform's crossing lamp then shows
+	// grey, its reading no longer current (lampShown).
+	Stale bool
 }
 
 // Judged reports whether the motorway's lamp can be judged at its point:
@@ -88,5 +92,8 @@ func CrossingsOf(r Register, rows []CrossingRow) []Crossing {
 // of that road placed there, the sources read, and its Land's coverage.
 type CrossingsRead struct {
 	Crossings []Crossing
-	Pages     map[JunctionRef]Page
+	// Related are the road's related motorways (RelatedOf), each judged
+	// at the other's junction there as a crossing is.
+	Related []Related
+	Pages   map[JunctionRef]Page
 }

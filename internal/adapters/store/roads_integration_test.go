@@ -499,6 +499,56 @@ func TestSituationReadsOneOfTheGivenFamilies(t *testing.T) {
 	}
 }
 
+// TestSituationsReadAsSituationReadsEach: the batched read answers, in one
+// statement, each id Situation answers, as it answers it, and leaves out an
+// id unknown, withdrawn, of another family or ended before endedSince.
+func TestSituationsReadAsSituationReadsEach(t *testing.T) {
+	req.Covers(t, "FR-ROAD-002", "SEC-031")
+	st := seeded(t)
+	fams := families(t, st, "roads")
+	var some []string
+	owner(t, `select coalesce(array_agg(event_id order by event_id), '{}') from (select event_id from contract.traffic_event where withdrawn_at is null and valid_to is null order by event_id limit 6) e`, &some)
+	var withdrawn, ended string
+	var until time.Time
+	owner(t, `select event_id from contract.traffic_event where withdrawn_at is not null order by event_id limit 1`, &withdrawn)
+	owner(t, `select event_id, valid_to from contract.traffic_event where valid_to is not null and withdrawn_at is null order by event_id limit 1`, &ended, &until)
+	if len(some) < 2 {
+		t.Fatalf("the fixture holds %d situations in force", len(some))
+	}
+	ids := append(slices.Clone(some), withdrawn, ended, "autobahn:none")
+	got, err := st.Situations(bounded(t), ids, fams, until)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var gotIDs []string
+	for _, v := range got {
+		gotIDs = append(gotIDs, v.ID)
+		one, err := st.Situation(bounded(t), v.ID, fams, until)
+		if err != nil || !reflect.DeepEqual(one, v) {
+			t.Errorf("%s: batched %+v, alone %+v (%v)", v.ID, v, one, err)
+		}
+	}
+	if !slices.Equal(gotIDs, some) {
+		t.Errorf("ids %v, want %v (withdrawn %s, ended %s left out)", gotIDs, some, withdrawn, ended)
+	}
+	// Ended after endedSince, it is read.
+	if got, err := st.Situations(bounded(t), []string{ended}, fams, until.Add(-time.Second)); err != nil || len(got) != 1 || got[0].ID != ended {
+		t.Errorf("ended within the retention: %+v, %v", got, err)
+	}
+	// Another family's, none; no ids, no read.
+	if got, err := st.Situations(bounded(t), some, []string{"no-such-family"}, time.Time{}); err != nil || len(got) != 0 {
+		t.Errorf("another family: %+v, %v", got, err)
+	}
+	if got, err := st.Situations(bounded(t), nil, fams, time.Time{}); err != nil || got != nil {
+		t.Errorf("no ids: %+v, %v", got, err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := seeded(t).Situations(ctx, some, fams, time.Time{}); err == nil {
+		t.Error("Situations on an ended context succeeded")
+	}
+}
+
 func TestRoadReadsReportStorageFaults(t *testing.T) {
 	st := seeded(t)
 	ctx, cancel := context.WithCancel(context.Background())

@@ -73,6 +73,7 @@ getMapWeatherDistricts	near
 listMotorwayCharging	composed
 listMotorwayFuelOptions	composed
 getMotorwayExit	composed
+getMotorwayAround	composed
 listMotorwayCrossings	composed
 listMotorwayPlans	composed
 listRoadSituations	composed

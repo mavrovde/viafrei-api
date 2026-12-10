@@ -157,6 +157,8 @@ type fakeFeatures struct {
 	mcharging   features.MotorwayChargingAnswer
 	gotHeld     energy.HeldFilter
 	mexit       features.MotorwayExitAnswer
+	maround     features.MotorwayAroundAnswer
+	gotAround   features.AroundQuery
 	gotExitID   string
 	gotCarRoad  string
 	gotAlong    roads.SpeedAlongQuery

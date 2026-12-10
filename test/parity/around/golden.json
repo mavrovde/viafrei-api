@@ -1,0 +1,1599 @@
+{
+  "fixture": {
+    "now": "2026-10-21T08:00:00.000Z",
+    "line": [
+      {
+        "code": 40000,
+        "lat": 51,
+        "lon": 9.5,
+        "junction": 0,
+        "service": false,
+        "name": "Ort 0"
+      },
+      {
+        "code": 40001,
+        "lat": 51.05,
+        "lon": 9.5,
+        "junction": 1,
+        "service": false,
+        "name": "Ort 1"
+      },
+      {
+        "code": 40002,
+        "lat": 51.1,
+        "lon": 9.5,
+        "junction": 2,
+        "service": false,
+        "name": "Ort 2"
+      },
+      {
+        "code": 40003,
+        "lat": 51.15,
+        "lon": 9.5,
+        "junction": 3,
+        "service": false,
+        "name": "Ort 3"
+      },
+      {
+        "code": 40004,
+        "lat": 51.2,
+        "lon": 9.5,
+        "junction": null,
+        "service": true,
+        "name": "Rastanlage R4"
+      },
+      {
+        "code": 40005,
+        "lat": 51.25,
+        "lon": 9.5,
+        "junction": 4,
+        "service": false,
+        "name": "Ort 5"
+      },
+      {
+        "code": 40006,
+        "lat": 51.3,
+        "lon": 9.5,
+        "junction": 5,
+        "service": false,
+        "name": "Ort 6"
+      },
+      {
+        "code": 40007,
+        "lat": 51.35,
+        "lon": 9.5,
+        "junction": 6,
+        "service": false,
+        "name": "Ort 7"
+      },
+      {
+        "code": 40008,
+        "lat": 51.4,
+        "lon": 9.5,
+        "junction": 7,
+        "service": false,
+        "name": "Ort 8"
+      },
+      {
+        "code": 40009,
+        "lat": 51.45,
+        "lon": 9.5,
+        "junction": null,
+        "service": true,
+        "name": "Rastanlage R9"
+      },
+      {
+        "code": 40010,
+        "lat": 51.5,
+        "lon": 9.5,
+        "junction": 8,
+        "service": false,
+        "name": "Ort 10"
+      },
+      {
+        "code": 40011,
+        "lat": 51.55,
+        "lon": 9.5,
+        "junction": 9,
+        "service": false,
+        "name": "Ort 11"
+      },
+      {
+        "code": 40012,
+        "lat": 51.6,
+        "lon": 9.5,
+        "junction": 10,
+        "service": false,
+        "name": "Ort 12"
+      },
+      {
+        "code": 40013,
+        "lat": 51.65,
+        "lon": 9.5,
+        "junction": 11,
+        "service": false,
+        "name": "Ort 13"
+      },
+      {
+        "code": 40014,
+        "lat": 51.7,
+        "lon": 9.5,
+        "junction": null,
+        "service": true,
+        "name": "Rastanlage R14"
+      },
+      {
+        "code": 40015,
+        "lat": 51.75,
+        "lon": 9.5,
+        "junction": 12,
+        "service": false,
+        "name": "Ort 15"
+      },
+      {
+        "code": 40016,
+        "lat": 51.8,
+        "lon": 9.5,
+        "junction": 13,
+        "service": false,
+        "name": "Ort 16"
+      },
+      {
+        "code": 40017,
+        "lat": 51.85,
+        "lon": 9.5,
+        "junction": 14,
+        "service": false,
+        "name": "Ort 17"
+      },
+      {
+        "code": 40018,
+        "lat": 51.9,
+        "lon": 9.5,
+        "junction": 15,
+        "service": false,
+        "name": "Ort 18"
+      },
+      {
+        "code": 40019,
+        "lat": 51.95,
+        "lon": 9.5,
+        "junction": null,
+        "service": true,
+        "name": "Rastanlage R19"
+      },
+      {
+        "code": 40020,
+        "lat": 52,
+        "lon": 9.5,
+        "junction": 16,
+        "service": false,
+        "name": "Ort 20"
+      }
+    ],
+    "junctions": [
+      {
+        "code": 40000,
+        "type": "AS",
+        "no": "0",
+        "name": "Ort 0",
+        "land": "06",
+        "lat": 51,
+        "lon": 9.5
+      },
+      {
+        "code": 40001,
+        "type": "AS",
+        "no": "1",
+        "name": "Ort 1",
+        "land": "06",
+        "lat": 51.05,
+        "lon": 9.5
+      },
+      {
+        "code": 40002,
+        "type": "AS",
+        "no": "2",
+        "name": "Ort 2",
+        "land": "06",
+        "lat": 51.1,
+        "lon": 9.5
+      },
+      {
+        "code": 40003,
+        "type": "AS",
+        "no": "3",
+        "name": "Ort 3",
+        "land": "06",
+        "lat": 51.15,
+        "lon": 9.5
+      },
+      {
+        "code": 40005,
+        "type": "AS",
+        "no": "5",
+        "name": "Ort 5",
+        "land": "06",
+        "lat": 51.25,
+        "lon": 9.5
+      },
+      {
+        "code": 40006,
+        "type": "AS",
+        "no": "6",
+        "name": "Ort 6",
+        "land": "06",
+        "lat": 51.3,
+        "lon": 9.5
+      },
+      {
+        "code": 40007,
+        "type": "AS",
+        "no": "7",
+        "name": "Ort 7",
+        "land": "06",
+        "lat": 51.35,
+        "lon": 9.5
+      },
+      {
+        "code": 40008,
+        "type": "AS",
+        "no": "8",
+        "name": "Ort 8",
+        "land": "06",
+        "lat": 51.4,
+        "lon": 9.5
+      },
+      {
+        "code": 40010,
+        "type": "AK",
+        "no": "10",
+        "name": "Ort 10",
+        "land": "06",
+        "lat": 51.5,
+        "lon": 9.5
+      },
+      {
+        "code": 40011,
+        "type": "AS",
+        "no": "11",
+        "name": "Ort 11",
+        "land": "06",
+        "lat": 51.55,
+        "lon": 9.5
+      },
+      {
+        "code": 40012,
+        "type": "AS",
+        "no": "12",
+        "name": "Ort 12",
+        "land": "06",
+        "lat": 51.6,
+        "lon": 9.5
+      },
+      {
+        "code": 40013,
+        "type": "AS",
+        "no": "13",
+        "name": "Ort 13",
+        "land": "06",
+        "lat": 51.65,
+        "lon": 9.5
+      },
+      {
+        "code": 40015,
+        "type": "AS",
+        "no": "15",
+        "name": "Ort 15",
+        "land": "06",
+        "lat": 51.75,
+        "lon": 9.5
+      },
+      {
+        "code": 40016,
+        "type": "AS",
+        "no": "16",
+        "name": "Ort 16",
+        "land": "06",
+        "lat": 51.8,
+        "lon": 9.5
+      },
+      {
+        "code": 40017,
+        "type": "AS",
+        "no": "17",
+        "name": "Ort 17",
+        "land": "06",
+        "lat": 51.85,
+        "lon": 9.5
+      },
+      {
+        "code": 40018,
+        "type": "AS",
+        "no": "18",
+        "name": "Ort 18",
+        "land": "06",
+        "lat": 51.9,
+        "lon": 9.5
+      },
+      {
+        "code": 40020,
+        "type": "AS",
+        "no": "20",
+        "name": "Ort 20",
+        "land": "06",
+        "lat": 52,
+        "lon": 9.5
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "on road, parking around",
+      "pos": {
+        "lat": 51.4,
+        "lon": 9.5
+      },
+      "radiusKm": 25,
+      "how": "browser",
+      "dir": null,
+      "parking": [
+        {
+          "name": "P4",
+          "lat": 51.2,
+          "lon": 9.502
+        },
+        {
+          "name": "P8",
+          "lat": 51.4,
+          "lon": 9.502
+        },
+        {
+          "name": "P9",
+          "lat": 51.45,
+          "lon": 9.502
+        },
+        {
+          "name": "P14",
+          "lat": 51.7,
+          "lon": 9.502
+        }
+      ],
+      "jams": [],
+      "around": {
+        "onRoad": true,
+        "nearestOffM": 0,
+        "nearestAlong": 44478.032,
+        "entry": null,
+        "anchorAlong": 44478.032,
+        "stretch": {
+          "lo": 4,
+          "hi": 10
+        },
+        "piece": null,
+        "trip": null,
+        "items": [
+          {
+            "kind": "parking",
+            "name": "P8",
+            "along": 0,
+            "metres": 0,
+            "side": null,
+            "j": 7,
+            "jam": null
+          },
+          {
+            "kind": "parking",
+            "name": "P9",
+            "along": 5559.754,
+            "metres": 5559.754,
+            "side": "pos",
+            "j": 8,
+            "jam": null
+          },
+          {
+            "kind": "service",
+            "name": "Rastanlage R9",
+            "along": 5559.754,
+            "metres": 5559.754,
+            "side": "pos",
+            "j": 8,
+            "jam": null
+          },
+          {
+            "kind": "parking",
+            "name": "P4",
+            "along": -22239.016,
+            "metres": 22239.016,
+            "side": "neg",
+            "j": 4,
+            "jam": null
+          },
+          {
+            "kind": "service",
+            "name": "Rastanlage R4",
+            "along": -22239.016,
+            "metres": 22239.016,
+            "side": "neg",
+            "j": 4,
+            "jam": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "off road",
+      "pos": {
+        "lat": 51.45,
+        "lon": 9.8
+      },
+      "radiusKm": 25,
+      "how": "manual",
+      "dir": null,
+      "parking": [
+        {
+          "name": "P8",
+          "lat": 51.4,
+          "lon": 9.502
+        }
+      ],
+      "jams": [],
+      "around": {
+        "onRoad": false,
+        "nearestOffM": 20812.299,
+        "nearestAlong": 50037.786,
+        "entry": {
+          "j": 7,
+          "metres": 21530.528
+        },
+        "anchorAlong": 44478.032,
+        "stretch": {
+          "lo": 6,
+          "hi": 9
+        },
+        "piece": null,
+        "trip": null,
+        "items": [
+          {
+            "kind": "parking",
+            "name": "P8",
+            "along": 0,
+            "metres": 0,
+            "side": null,
+            "j": 7,
+            "jam": null
+          },
+          {
+            "kind": "service",
+            "name": "Rastanlage R9",
+            "along": 5559.754,
+            "metres": 5559.754,
+            "side": "pos",
+            "j": 8,
+            "jam": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "IP area",
+      "pos": {
+        "lat": 51.15,
+        "lon": 9.5
+      },
+      "radiusKm": 5,
+      "how": "ip",
+      "dir": null,
+      "parking": [],
+      "jams": [],
+      "around": {
+        "onRoad": false,
+        "nearestOffM": 0,
+        "nearestAlong": 16679.262,
+        "entry": {
+          "j": 3,
+          "metres": 0
+        },
+        "anchorAlong": 16679.262,
+        "stretch": {
+          "lo": 3,
+          "hi": 3
+        },
+        "piece": null,
+        "trip": null,
+        "items": []
+      }
+    },
+    {
+      "name": "jam ahead",
+      "pos": {
+        "lat": 51.2,
+        "lon": 9.5
+      },
+      "radiusKm": 50,
+      "how": "browser",
+      "dir": null,
+      "parking": [],
+      "jams": [
+        {
+          "tail": {
+            "lat": 51.4,
+            "lon": 9.5
+          },
+          "head": {
+            "lat": 51.35,
+            "lon": 9.5
+          },
+          "lengthM": 5000
+        }
+      ],
+      "around": {
+        "onRoad": true,
+        "nearestOffM": 0,
+        "nearestAlong": 22239.016,
+        "entry": null,
+        "anchorAlong": 22239.016,
+        "stretch": {
+          "lo": 0,
+          "hi": 10
+        },
+        "piece": null,
+        "trip": null,
+        "items": [
+          {
+            "kind": "service",
+            "name": "Rastanlage R4",
+            "along": 0,
+            "metres": 0,
+            "side": null,
+            "j": 4,
+            "jam": null
+          },
+          {
+            "kind": "jam",
+            "name": null,
+            "along": 22239.016,
+            "metres": 22239.016,
+            "side": "pos",
+            "j": 7,
+            "jam": {
+              "where": "behind",
+              "toEndM": null,
+              "toEndMin": null,
+              "lastExit": null,
+              "lastRest": null,
+              "dark": false
+            }
+          },
+          {
+            "kind": "service",
+            "name": "Rastanlage R9",
+            "along": 27798.77,
+            "metres": 27798.77,
+            "side": "pos",
+            "j": 8,
+            "jam": null
+          }
+        ]
+      }
+    },
+    {
+      "name": "context",
+      "pos": {
+        "lat": 51.5,
+        "lon": 9.5
+      },
+      "radiusKm": 25,
+      "how": "browser",
+      "dir": "pos",
+      "parking": [],
+      "jams": [],
+      "around": {
+        "onRoad": true,
+        "nearestOffM": 0,
+        "nearestAlong": 55597.54,
+        "entry": null,
+        "anchorAlong": 55597.54,
+        "stretch": {
+          "lo": 5,
+          "hi": 11
+        },
+        "piece": null,
+        "trip": {
+          "dir": "pos",
+          "end": 16,
+          "jams": 0,
+          "delayS": 0
+        },
+        "items": [
+          {
+            "kind": "service",
+            "name": "Rastanlage R9",
+            "along": -5559.754,
+            "metres": 5559.754,
+            "side": "neg",
+            "j": 8,
+            "jam": null
+          },
+          {
+            "kind": "service",
+            "name": "Rastanlage R14",
+            "along": 22239.016,
+            "metres": 22239.016,
+            "side": "pos",
+            "j": 12,
+            "jam": null
+          }
+        ]
+      }
+    }
+  ],
+  "related": {
+    "points": [
+      {
+        "road": "A7",
+        "code": 50000,
+        "type": 1,
+        "subtype": 3,
+        "no": "1",
+        "name": "A7 P50000",
+        "next": 50001,
+        "lat": 50,
+        "lon": 9.5
+      },
+      {
+        "road": "A7",
+        "code": 50001,
+        "type": 1,
+        "subtype": 3,
+        "no": "2",
+        "name": "A7 P50001",
+        "next": 50002,
+        "lat": 50.05,
+        "lon": 9.5
+      },
+      {
+        "road": "A7",
+        "code": 50002,
+        "type": 1,
+        "subtype": 3,
+        "no": "3",
+        "name": "A7 P50002",
+        "next": 50003,
+        "lat": 50.1,
+        "lon": 9.5
+      },
+      {
+        "road": "A7",
+        "code": 50003,
+        "type": 1,
+        "subtype": 3,
+        "no": "4",
+        "name": "A7 P50003",
+        "next": 50004,
+        "lat": 50.15,
+        "lon": 9.5
+      },
+      {
+        "road": "A7",
+        "code": 50004,
+        "type": 1,
+        "subtype": 3,
+        "no": "5",
+        "name": "A7 P50004",
+        "next": 50005,
+        "lat": 50.2,
+        "lon": 9.5
+      },
+      {
+        "road": "A7",
+        "code": 50005,
+        "type": 1,
+        "subtype": 3,
+        "no": "6",
+        "name": "A7 P50005",
+        "next": 50006,
+        "lat": 50.25,
+        "lon": 9.5
+      },
+      {
+        "road": "A7",
+        "code": 50006,
+        "type": 1,
+        "subtype": 3,
+        "no": "7",
+        "name": "A7 P50006",
+        "next": 50007,
+        "lat": 50.3,
+        "lon": 9.5
+      },
+      {
+        "road": "A7",
+        "code": 50007,
+        "type": 1,
+        "subtype": 3,
+        "no": "8",
+        "name": "A7 P50007",
+        "next": 50008,
+        "lat": 50.35,
+        "lon": 9.5
+      },
+      {
+        "road": "A7",
+        "code": 50008,
+        "type": 1,
+        "subtype": 3,
+        "no": "9",
+        "name": "A7 P50008",
+        "next": 50009,
+        "lat": 50.4,
+        "lon": 9.5
+      },
+      {
+        "road": "A7",
+        "code": 50009,
+        "type": 1,
+        "subtype": 3,
+        "no": "10",
+        "name": "A7 P50009",
+        "next": 50010,
+        "lat": 50.45,
+        "lon": 9.5
+      },
+      {
+        "road": "A7",
+        "code": 50010,
+        "type": 1,
+        "subtype": 1,
+        "no": "11",
+        "name": "A7 P50010",
+        "next": 50011,
+        "lat": 50.5,
+        "lon": 9.5
+      },
+      {
+        "road": "A7",
+        "code": 50011,
+        "type": 1,
+        "subtype": 3,
+        "no": "12",
+        "name": "A7 P50011",
+        "next": 50012,
+        "lat": 50.55,
+        "lon": 9.5
+      },
+      {
+        "road": "A7",
+        "code": 50012,
+        "type": 1,
+        "subtype": 3,
+        "no": "13",
+        "name": "A7 P50012",
+        "next": 50013,
+        "lat": 50.6,
+        "lon": 9.5
+      },
+      {
+        "road": "A7",
+        "code": 50013,
+        "type": 1,
+        "subtype": 3,
+        "no": "14",
+        "name": "A7 P50013",
+        "next": 50014,
+        "lat": 50.65,
+        "lon": 9.5
+      },
+      {
+        "road": "A7",
+        "code": 50014,
+        "type": 1,
+        "subtype": 3,
+        "no": "15",
+        "name": "A7 P50014",
+        "next": 50015,
+        "lat": 50.7,
+        "lon": 9.5
+      },
+      {
+        "road": "A7",
+        "code": 50015,
+        "type": 1,
+        "subtype": 3,
+        "no": "16",
+        "name": "A7 P50015",
+        "next": 50016,
+        "lat": 50.75,
+        "lon": 9.5
+      },
+      {
+        "road": "A7",
+        "code": 50016,
+        "type": 1,
+        "subtype": 3,
+        "no": "17",
+        "name": "A7 P50016",
+        "next": 50017,
+        "lat": 50.8,
+        "lon": 9.5
+      },
+      {
+        "road": "A7",
+        "code": 50017,
+        "type": 1,
+        "subtype": 3,
+        "no": "18",
+        "name": "A7 P50017",
+        "next": 50018,
+        "lat": 50.85,
+        "lon": 9.5
+      },
+      {
+        "road": "A7",
+        "code": 50018,
+        "type": 1,
+        "subtype": 3,
+        "no": "19",
+        "name": "A7 P50018",
+        "next": 50019,
+        "lat": 50.9,
+        "lon": 9.5
+      },
+      {
+        "road": "A7",
+        "code": 50019,
+        "type": 1,
+        "subtype": 3,
+        "no": "20",
+        "name": "A7 P50019",
+        "next": 50020,
+        "lat": 50.95,
+        "lon": 9.5
+      },
+      {
+        "road": "A7",
+        "code": 50020,
+        "type": 1,
+        "subtype": 3,
+        "no": "21",
+        "name": "A7 P50020",
+        "next": 0,
+        "lat": 51,
+        "lon": 9.5
+      },
+      {
+        "road": "A980",
+        "code": 50021,
+        "type": 1,
+        "subtype": 3,
+        "no": "1",
+        "name": "A980 P50021",
+        "next": 50022,
+        "lat": 50.5,
+        "lon": 9.51
+      },
+      {
+        "road": "A980",
+        "code": 50022,
+        "type": 1,
+        "subtype": 3,
+        "no": "2",
+        "name": "A980 P50022",
+        "next": 50023,
+        "lat": 50.5,
+        "lon": 9.61
+      },
+      {
+        "road": "A980",
+        "code": 50023,
+        "type": 1,
+        "subtype": 3,
+        "no": "3",
+        "name": "A980 P50023",
+        "next": 50024,
+        "lat": 50.5,
+        "lon": 9.709999999999999
+      },
+      {
+        "road": "A980",
+        "code": 50024,
+        "type": 1,
+        "subtype": 3,
+        "no": "4",
+        "name": "A980 P50024",
+        "next": 50025,
+        "lat": 50.5,
+        "lon": 9.81
+      },
+      {
+        "road": "A980",
+        "code": 50025,
+        "type": 1,
+        "subtype": 3,
+        "no": "5",
+        "name": "A980 P50025",
+        "next": 50026,
+        "lat": 50.5,
+        "lon": 9.91
+      },
+      {
+        "road": "A980",
+        "code": 50026,
+        "type": 1,
+        "subtype": 3,
+        "no": "6",
+        "name": "A980 P50026",
+        "next": 0,
+        "lat": 50.5,
+        "lon": 10.01
+      },
+      {
+        "road": "A66",
+        "code": 50027,
+        "type": 1,
+        "subtype": 3,
+        "no": "1",
+        "name": "A66 P50027",
+        "next": 50028,
+        "lat": 50.8,
+        "lon": 9
+      },
+      {
+        "road": "A66",
+        "code": 50028,
+        "type": 1,
+        "subtype": 3,
+        "no": "2",
+        "name": "A66 P50028",
+        "next": 50029,
+        "lat": 50.8,
+        "lon": 9.098
+      },
+      {
+        "road": "A66",
+        "code": 50029,
+        "type": 1,
+        "subtype": 3,
+        "no": "3",
+        "name": "A66 P50029",
+        "next": 50030,
+        "lat": 50.8,
+        "lon": 9.196
+      },
+      {
+        "road": "A66",
+        "code": 50030,
+        "type": 1,
+        "subtype": 3,
+        "no": "4",
+        "name": "A66 P50030",
+        "next": 50031,
+        "lat": 50.8,
+        "lon": 9.294
+      },
+      {
+        "road": "A66",
+        "code": 50031,
+        "type": 1,
+        "subtype": 3,
+        "no": "5",
+        "name": "A66 P50031",
+        "next": 50032,
+        "lat": 50.8,
+        "lon": 9.392
+      },
+      {
+        "road": "A66",
+        "code": 50032,
+        "type": 1,
+        "subtype": 3,
+        "no": "6",
+        "name": "A66 P50032",
+        "next": 0,
+        "lat": 50.8,
+        "lon": 9.49
+      },
+      {
+        "road": "A66",
+        "code": 50033,
+        "type": 1,
+        "subtype": 3,
+        "no": "1",
+        "name": "A66 P50033",
+        "next": 50034,
+        "lat": 50.8,
+        "lon": 9.51
+      },
+      {
+        "road": "A66",
+        "code": 50034,
+        "type": 1,
+        "subtype": 3,
+        "no": "2",
+        "name": "A66 P50034",
+        "next": 50035,
+        "lat": 50.8,
+        "lon": 9.608
+      },
+      {
+        "road": "A66",
+        "code": 50035,
+        "type": 1,
+        "subtype": 3,
+        "no": "3",
+        "name": "A66 P50035",
+        "next": 50036,
+        "lat": 50.8,
+        "lon": 9.706
+      },
+      {
+        "road": "A66",
+        "code": 50036,
+        "type": 1,
+        "subtype": 3,
+        "no": "4",
+        "name": "A66 P50036",
+        "next": 50037,
+        "lat": 50.8,
+        "lon": 9.804
+      },
+      {
+        "road": "A66",
+        "code": 50037,
+        "type": 1,
+        "subtype": 3,
+        "no": "5",
+        "name": "A66 P50037",
+        "next": 50038,
+        "lat": 50.8,
+        "lon": 9.902
+      },
+      {
+        "road": "A66",
+        "code": 50038,
+        "type": 1,
+        "subtype": 3,
+        "no": "6",
+        "name": "A66 P50038",
+        "next": 0,
+        "lat": 50.8,
+        "lon": 10
+      },
+      {
+        "road": "A44",
+        "code": 50039,
+        "type": 1,
+        "subtype": 3,
+        "no": "1",
+        "name": "A44 P50039",
+        "next": 50040,
+        "lat": 51.5,
+        "lon": 8
+      },
+      {
+        "road": "A44",
+        "code": 50040,
+        "type": 1,
+        "subtype": 3,
+        "no": "2",
+        "name": "A44 P50040",
+        "next": 50041,
+        "lat": 51.5,
+        "lon": 8.1
+      },
+      {
+        "road": "A44",
+        "code": 50041,
+        "type": 1,
+        "subtype": 3,
+        "no": "3",
+        "name": "A44 P50041",
+        "next": 50042,
+        "lat": 51.5,
+        "lon": 8.2
+      },
+      {
+        "road": "A44",
+        "code": 50042,
+        "type": 1,
+        "subtype": 3,
+        "no": "4",
+        "name": "A44 P50042",
+        "next": 50043,
+        "lat": 51.5,
+        "lon": 8.3
+      },
+      {
+        "road": "A44",
+        "code": 50043,
+        "type": 1,
+        "subtype": 3,
+        "no": "5",
+        "name": "A44 P50043",
+        "next": 0,
+        "lat": 51.5,
+        "lon": 8.4
+      },
+      {
+        "road": "A44",
+        "code": 50044,
+        "type": 1,
+        "subtype": 3,
+        "no": "1",
+        "name": "A44 P50044",
+        "next": 50045,
+        "lat": 51.5,
+        "lon": 8.6
+      },
+      {
+        "road": "A44",
+        "code": 50045,
+        "type": 1,
+        "subtype": 3,
+        "no": "2",
+        "name": "A44 P50045",
+        "next": 50046,
+        "lat": 51.5,
+        "lon": 8.7
+      },
+      {
+        "road": "A44",
+        "code": 50046,
+        "type": 1,
+        "subtype": 3,
+        "no": "3",
+        "name": "A44 P50046",
+        "next": 50047,
+        "lat": 51.5,
+        "lon": 8.799999999999999
+      },
+      {
+        "road": "A44",
+        "code": 50047,
+        "type": 1,
+        "subtype": 3,
+        "no": "4",
+        "name": "A44 P50047",
+        "next": 50048,
+        "lat": 51.5,
+        "lon": 8.9
+      },
+      {
+        "road": "A44",
+        "code": 50048,
+        "type": 1,
+        "subtype": 3,
+        "no": "5",
+        "name": "A44 P50048",
+        "next": 0,
+        "lat": 51.5,
+        "lon": 9
+      },
+      {
+        "road": "A33",
+        "code": 50049,
+        "type": 1,
+        "subtype": 3,
+        "no": "1",
+        "name": "A33 P50049",
+        "next": 50050,
+        "lat": 51.8,
+        "lon": 8.35
+      },
+      {
+        "road": "A33",
+        "code": 50050,
+        "type": 1,
+        "subtype": 3,
+        "no": "2",
+        "name": "A33 P50050",
+        "next": 50051,
+        "lat": 51.65,
+        "lon": 8.36
+      },
+      {
+        "road": "A33",
+        "code": 50051,
+        "type": 1,
+        "subtype": 3,
+        "no": "3",
+        "name": "A33 P50051",
+        "next": 50052,
+        "lat": 51.51,
+        "lon": 8.38
+      },
+      {
+        "road": "A33",
+        "code": 50052,
+        "type": 1,
+        "subtype": 3,
+        "no": "4",
+        "name": "A33 P50052",
+        "next": 50053,
+        "lat": 51.51,
+        "lon": 8.45
+      },
+      {
+        "road": "A33",
+        "code": 50053,
+        "type": 1,
+        "subtype": 3,
+        "no": "5",
+        "name": "A33 P50053",
+        "next": 50054,
+        "lat": 51.51,
+        "lon": 8.55
+      },
+      {
+        "road": "A33",
+        "code": 50054,
+        "type": 1,
+        "subtype": 3,
+        "no": "6",
+        "name": "A33 P50054",
+        "next": 50055,
+        "lat": 51.51,
+        "lon": 8.62
+      },
+      {
+        "road": "A33",
+        "code": 50055,
+        "type": 1,
+        "subtype": 3,
+        "no": "7",
+        "name": "A33 P50055",
+        "next": 50056,
+        "lat": 51.65,
+        "lon": 8.64
+      },
+      {
+        "road": "A33",
+        "code": 50056,
+        "type": 1,
+        "subtype": 3,
+        "no": "8",
+        "name": "A33 P50056",
+        "next": 0,
+        "lat": 51.8,
+        "lon": 8.65
+      }
+    ],
+    "interchanges": [
+      {
+        "road": "A7",
+        "meets": "A66"
+      },
+      {
+        "road": "A66",
+        "meets": "A7"
+      },
+      {
+        "road": "A980",
+        "meets": "A7"
+      }
+    ],
+    "candidates": {
+      "A33": [
+        {
+          "kind": "bridged",
+          "road": "A44",
+          "here": {
+            "code": 50052,
+            "type": "AS",
+            "no": "4",
+            "name": "A33 P50052"
+          },
+          "there": {
+            "code": 50043,
+            "type": "AS",
+            "no": "5",
+            "name": "A44 P50043"
+          },
+          "gap": [
+            {
+              "code": 50043,
+              "type": "AS",
+              "no": "5",
+              "name": "A44 P50043"
+            },
+            {
+              "code": 50044,
+              "type": "AS",
+              "no": "1",
+              "name": "A44 P50044"
+            }
+          ],
+          "metres": 1111.95,
+          "beyondCrossing": true
+        }
+      ],
+      "A44": [
+        {
+          "kind": "bridge",
+          "road": "A33",
+          "here": {
+            "code": 50043,
+            "type": "AS",
+            "no": "5",
+            "name": "A44 P50043"
+          },
+          "there": {
+            "code": 50051,
+            "type": "AS",
+            "no": "3",
+            "name": "A33 P50051"
+          },
+          "gap": [
+            {
+              "code": 50043,
+              "type": "AS",
+              "no": "5",
+              "name": "A44 P50043"
+            },
+            {
+              "code": 50044,
+              "type": "AS",
+              "no": "1",
+              "name": "A44 P50044"
+            }
+          ],
+          "metres": 1111.95,
+          "beyondCrossing": true
+        }
+      ],
+      "A66": [
+        {
+          "kind": "bridge",
+          "road": "A7",
+          "here": {
+            "code": 50032,
+            "type": "AS",
+            "no": "6",
+            "name": "A66 P50032"
+          },
+          "there": {
+            "code": 50016,
+            "type": "AS",
+            "no": "17",
+            "name": "A7 P50016"
+          },
+          "gap": [
+            {
+              "code": 50032,
+              "type": "AS",
+              "no": "6",
+              "name": "A66 P50032"
+            },
+            {
+              "code": 50033,
+              "type": "AS",
+              "no": "1",
+              "name": "A66 P50033"
+            }
+          ],
+          "metres": 702.785,
+          "beyondCrossing": false
+        }
+      ],
+      "A7": [
+        {
+          "kind": "spur",
+          "road": "A980",
+          "here": {
+            "code": 50010,
+            "type": "AK",
+            "no": "11",
+            "name": "A7 P50010"
+          },
+          "there": {
+            "code": 50021,
+            "type": "AS",
+            "no": "1",
+            "name": "A980 P50021"
+          },
+          "gap": null,
+          "metres": 707.287,
+          "beyondCrossing": true
+        },
+        {
+          "kind": "bridged",
+          "road": "A66",
+          "here": {
+            "code": 50016,
+            "type": "AS",
+            "no": "17",
+            "name": "A7 P50016"
+          },
+          "there": {
+            "code": 50032,
+            "type": "AS",
+            "no": "6",
+            "name": "A66 P50032"
+          },
+          "gap": [
+            {
+              "code": 50032,
+              "type": "AS",
+              "no": "6",
+              "name": "A66 P50032"
+            },
+            {
+              "code": 50033,
+              "type": "AS",
+              "no": "1",
+              "name": "A66 P50033"
+            }
+          ],
+          "metres": 702.785,
+          "beyondCrossing": false
+        }
+      ],
+      "A980": [
+        {
+          "kind": "joins",
+          "road": "A7",
+          "here": {
+            "code": 50021,
+            "type": "AS",
+            "no": "1",
+            "name": "A980 P50021"
+          },
+          "there": {
+            "code": 50010,
+            "type": "AK",
+            "no": "11",
+            "name": "A7 P50010"
+          },
+          "gap": null,
+          "metres": 707.287,
+          "beyondCrossing": true
+        }
+      ]
+    },
+    "shown": {
+      "A33": [
+        {
+          "kind": "bridged",
+          "road": "A44",
+          "here": {
+            "code": 50052,
+            "type": "AS",
+            "no": "4",
+            "name": "A33 P50052"
+          },
+          "there": {
+            "code": 50043,
+            "type": "AS",
+            "no": "5",
+            "name": "A44 P50043"
+          },
+          "gap": [
+            {
+              "code": 50043,
+              "type": "AS",
+              "no": "5",
+              "name": "A44 P50043"
+            },
+            {
+              "code": 50044,
+              "type": "AS",
+              "no": "1",
+              "name": "A44 P50044"
+            }
+          ],
+          "metres": 1111.95,
+          "beyondCrossing": true
+        }
+      ],
+      "A44": [
+        {
+          "kind": "bridge",
+          "road": "A33",
+          "here": {
+            "code": 50043,
+            "type": "AS",
+            "no": "5",
+            "name": "A44 P50043"
+          },
+          "there": {
+            "code": 50051,
+            "type": "AS",
+            "no": "3",
+            "name": "A33 P50051"
+          },
+          "gap": [
+            {
+              "code": 50043,
+              "type": "AS",
+              "no": "5",
+              "name": "A44 P50043"
+            },
+            {
+              "code": 50044,
+              "type": "AS",
+              "no": "1",
+              "name": "A44 P50044"
+            }
+          ],
+          "metres": 1111.95,
+          "beyondCrossing": true
+        }
+      ],
+      "A66": [],
+      "A7": [
+        {
+          "kind": "spur",
+          "road": "A980",
+          "here": {
+            "code": 50010,
+            "type": "AK",
+            "no": "11",
+            "name": "A7 P50010"
+          },
+          "there": {
+            "code": 50021,
+            "type": "AS",
+            "no": "1",
+            "name": "A980 P50021"
+          },
+          "gap": null,
+          "metres": 707.287,
+          "beyondCrossing": true
+        }
+      ],
+      "A980": [
+        {
+          "kind": "joins",
+          "road": "A7",
+          "here": {
+            "code": 50021,
+            "type": "AS",
+            "no": "1",
+            "name": "A980 P50021"
+          },
+          "there": {
+            "code": 50010,
+            "type": "AK",
+            "no": "11",
+            "name": "A7 P50010"
+          },
+          "gap": null,
+          "metres": 707.287,
+          "beyondCrossing": true
+        }
+      ]
+    },
+    "around": {
+      "road": "A7",
+      "pos": {
+        "lat": 50.95,
+        "lon": 9.5
+      },
+      "radiusKm": 5,
+      "sent": [
+        {
+          "kind": "spur",
+          "road": "A980",
+          "here": {
+            "code": 50010,
+            "type": "AK",
+            "no": "11",
+            "name": "A7 P50010"
+          },
+          "there": {
+            "code": 50021,
+            "type": "AS",
+            "no": "1",
+            "name": "A980 P50021"
+          },
+          "gap": null,
+          "metres": 707.287,
+          "beyondCrossing": true
+        }
+      ],
+      "hereM": [
+        50037.786
+      ]
+    }
+  }
+}

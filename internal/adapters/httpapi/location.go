@@ -2,11 +2,14 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/rules"
 )
 
@@ -149,14 +152,55 @@ func locationEnvelope(s *server, ctx context.Context, a features.LocationAnswer)
 	return LocationEnvelope{Data: locationData(a), Meta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Links: s.selfLink(ctx)}
 }
 
-// pageLocation is a page's description of its point (features.PageLocation)
-// in describeLocation's data shape; nil with none.
-func pageLocation(a *features.LocationAnswer) *LocationData {
-	if a == nil {
-		return nil
+// pageWhereabouts is a page's whereabouts block and what it does to the
+// page's meta: the page's families with the block's credited (fams),
+// partial when the page or the block is, and unread when the block's read
+// failed.
+type pageWhereabouts struct {
+	data    *LocationData
+	fams    []provenance.Family
+	partial bool
+	unread  bool
+}
+
+// whereaboutsUnreadDetail is the partial warning of a page whose
+// whereabouts did not answer.
+const whereaboutsUnreadDetail = "The description of the page's point did not answer; whereabouts is left out."
+
+// detail is the partial warning's text: the licence terms' when a family
+// was withheld, the unread block's when its read failed, or both.
+func (w pageWhereabouts) detail() string {
+	switch {
+	case w.partial && w.unread:
+		return partialDetail + " " + whereaboutsUnreadDetail
+	case w.unread:
+		return whereaboutsUnreadDetail
 	}
-	d := locationData(*a)
-	return &d
+	return partialDetail
+}
+
+// whereabouts reads the description of a page's point at
+// (features.PageLocation) into w, the page's. A read that fails leaves the
+// block out and the page standing, partial, as a failed /location read
+// takes down its card and not the page: the failure is logged as a part
+// that did not answer is, a licence post-check as featureProblem logs it.
+func (s *server) whereabouts(ctx context.Context, at geo.Point, w pageWhereabouts) pageWhereabouts {
+	where, fams, err := s.features.PageLocation(ctx, principalFrom(ctx).Key, at, w.fams)
+	if err != nil {
+		if errors.Is(err, features.ErrGateViolation) {
+			s.log.ErrorContext(ctx, "licence gate post-check aborted a page's whereabouts; they are left out", "requestId", RequestIDFrom(ctx), "error", err)
+		} else {
+			s.log.WarnContext(ctx, "a page's whereabouts did not answer; they are left out", "requestId", RequestIDFrom(ctx), "error", err)
+		}
+		w.unread = true
+		return w
+	}
+	w.fams = fams
+	if where != nil {
+		d := locationData(*where)
+		w.data, w.partial = &d, w.partial || where.Meta.Partial
+	}
+	return w
 }
 
 // locationData is describeLocation's data of a.

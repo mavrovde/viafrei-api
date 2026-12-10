@@ -104,7 +104,7 @@ type ChargingSitePage struct {
 	ChargingSite
 	Town        *ChargingTown `json:"town" doc:"The Gemeinde (BKG gazetteer) the site's town names: the first of the five nearest within 20 km whose name is the address's town or starts with it, or with which it starts, at a word boundary. Null when none matches (the town stays text, never a neighbour's page), when the address names no town, or when the key may not read the gazetteer."`
 	NearestExit *ChargingExit `json:"nearestExit" doc:"The nearest named motorway junction (BASt location code list) within 3 km. Null when none is that near or the key may not read the list."`
-	Whereabouts *LocationData `json:"whereabouts,omitempty" required:"false" doc:"The description of the site's point as describeLocation answers it for the same key, in its data shape (gemeinde, municipality, district, state, junction, low-emission zone, address), its sources credited in meta.attribution; absent when the key has no scope places, may read no places family, or none is read."`
+	Whereabouts *LocationData `json:"whereabouts,omitempty" required:"false" doc:"The description of the site's point as describeLocation answers it for the same key, in its data shape (gemeinde, municipality, district, state, junction, low-emission zone, address), its sources credited in meta.attribution; absent when the key has no scope places, may read no places family, or none is read, and when its read fails, the page then partial with a warning saying so."`
 }
 
 // ChargingTown is the Gemeinde a charging site's town names.
@@ -167,15 +167,12 @@ func registerChargingSite(api huma.API, s *server, op huma.Operation) {
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}
-		where, fams, err := s.features.PageLocation(ctx, principalFrom(ctx).Key, a.Items[0].Location, fams)
-		if err != nil {
-			return nil, s.featureProblem(ctx, err)
-		}
+		w := s.whereabouts(ctx, a.Items[0].Location, pageWhereabouts{fams: fams, partial: a.Partial})
 		data := chargingSitePage(site, places)
-		data.Whereabouts = pageLocation(where)
+		data.Whereabouts = w.data
 		return &ChargingSiteOutput{CacheControl: noStore, Body: ChargingSiteEnvelope{
 			Data:  data,
-			Meta:  s.dataMeta(ctx, fams, a.At, a.Partial || where != nil && where.Meta.Partial, partialDetail),
+			Meta:  s.dataMeta(ctx, w.fams, a.At, w.partial || w.unread, w.detail()),
 			Links: s.selfLink(ctx),
 		}}, nil
 	})

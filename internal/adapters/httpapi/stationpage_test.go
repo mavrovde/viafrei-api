@@ -1,6 +1,7 @@
 package httpapi_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -172,9 +173,21 @@ func TestAPageNamesWhereItsPointLiesAsDescribeLocationDoes(t *testing.T) {
 			if m := fmt.Sprint(body["meta"]); !strings.Contains(m, "family:bkg_gvisys") || !strings.Contains(m, "code:partial") {
 				t.Errorf("the description's family or partial: %s", m)
 			}
-			f.pageLocationErr = errFake
-			if w := do(t, h, http.MethodGet, path, bearer); w.Code < 500 {
-				t.Errorf("a failed description: %d", w.Code)
+			// A failed description leaves the block out and the page
+			// standing, partial with its own warning, the page's families
+			// credited, and the failure logged.
+			f.pageLocation, f.pageLocationErr = nil, errFake
+			var logs bytes.Buffer
+			w = do(t, featureHandler(t, config.Defaults(), f, &logs), http.MethodGet, path, bearer)
+			body = decode(t, w)
+			data, _ = body["data"].(map[string]any)
+			m := fmt.Sprint(body["meta"])
+			if _, ok := data["whereabouts"]; w.Code != http.StatusOK || ok || !strings.Contains(m, "code:partial") ||
+				!strings.Contains(m, "whereabouts is left out") || !strings.Contains(m, "family:src-alpha-") {
+				t.Fatalf("a failed description: %d %v %s", w.Code, data["whereabouts"], m)
+			}
+			if l := logs.String(); !strings.Contains(l, `"level":"WARN"`) || !strings.Contains(l, "whereabouts did not answer") {
+				t.Errorf("the failure is not logged: %s", l)
 			}
 		})
 	}

@@ -4730,7 +4730,7 @@
           },
           "whereabouts": {
             "$ref": "#/components/schemas/LocationData",
-            "description": "The description of the site's point as describeLocation answers it for the same key, in its data shape (gemeinde, municipality, district, state, junction, low-emission zone, address), its sources credited in meta.attribution; absent when the key has no scope places, may read no places family, or none is read."
+            "description": "The description of the site's point as describeLocation answers it for the same key, in its data shape (gemeinde, municipality, district, state, junction, low-emission zone, address), its sources credited in meta.attribution; absent when the key has no scope places, may read no places family, or none is read, and when its read fails, the page then partial with a warning saying so."
           }
         },
         "required": [
@@ -23100,7 +23100,7 @@
               },
               "whereabouts": {
                 "$ref": "#/components/schemas/LocationData",
-                "description": "The description of the station's point as describeLocation answers it for the same key, in its data shape (gemeinde, municipality, district, state, junction, low-emission zone, address), its sources credited in meta.attribution; absent when the key has no scope places, may read no places family, or the station has no point."
+                "description": "The description of the station's point as describeLocation answers it for the same key, in its data shape (gemeinde, municipality, district, state, junction, low-emission zone, address), its sources credited in meta.attribution; absent when the key has no scope places, may read no places family, or the station has no point, and when its read fails, the page then partial with a warning saying so."
               }
             },
             "required": [

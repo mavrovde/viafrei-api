@@ -338,3 +338,4 @@ vocabulary	internal/domain/translation/roadtext.json	ingest	the Dutch word "inge
 denylist	internal/adapters/store/streets_near_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 vocabulary	internal/adapters/store/situation_note_integration_test.go	datex	a situation id exactly as the read contract gives a Land or city traffic message, asked of the store by that id; the id is the read contract's, opaque to a client
 denylist	internal/adapters/store/situation_note_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+denylist	internal/adapters/store/page_location_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables

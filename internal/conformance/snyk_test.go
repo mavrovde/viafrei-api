@@ -35,9 +35,24 @@ const snykScanStep = "\n      - name: Snyk test\n        env:\n          SNYK_TO
 // snykCheckout: the scan checks out the commit it was handed, or the run's own.
 const snykCheckout = "\n        with:\n          ref: ${{ inputs.ref || github.sha }}\n          persist-credentials: false\n"
 
-// publishHeader: publish waits for the scan and carries no condition that
-// could run it past a failed one.
-const publishHeader = "\n  publish:\n    name: Build, sign, attest, publish\n    needs: [commit, snyk, mutation]\n    runs-on: ubuntu-24.04\n"
+// publishHeader: publish waits for the scan.
+const publishHeader = "\n  publish:\n    name: Build, sign, attest, publish\n    needs: [commit, snyk, mutation]\n"
+
+// publishIf: publish runs past a Snyk job that passed, or one that the
+// skip_snyk dispatch input alone skipped (the owner's one-time decision when
+// Snyk itself cannot run), and never past a failed or cancelled one; the
+// tagged commit and the mutation run must have passed either way. Without
+// !cancelled(), a skipped Snyk job would skip publish whatever the input.
+const publishIf = "${{ !cancelled() && needs.commit.result == 'success' && needs.mutation.result == 'success' && " +
+	"(needs.snyk.result == 'success' || (inputs.skip_snyk == true && needs.snyk.result == 'skipped')) }}"
+
+// snykIf: the Snyk job is skipped by the dispatch input and nothing else; a
+// tag push and release-please.yml's dispatch carry no skip_snyk.
+const snykIf = "inputs.skip_snyk != true"
+
+// afterPublish: the jobs after publish run when it passed, whatever a skipped
+// Snyk job further back did (a skipped ancestor skips a default-if job).
+const afterPublish = "${{ !cancelled() && needs.publish.result == 'success'"
 
 // publishBinding: the commit built is the commit Snyk scanned.
 const publishBinding = `[[ $(git rev-parse "$TAG^{commit}") == "$SCANNED" ]] || {`
@@ -246,10 +261,23 @@ func snykFindings(files map[string][]byte) []string {
 		out = append(out, "release.yml's publish does not need the mutation run")
 	}
 	if !strings.Contains(string(files["release.yml"]), publishHeader) {
-		out = append(out, "release.yml's publish header is not exactly needs: [commit, snyk, mutation] with no condition")
+		out = append(out, "release.yml's publish header is not exactly needs: [commit, snyk, mutation]")
 	}
-	if rel.Jobs["publish"].If != "" {
-		out = append(out, "release.yml's publish carries a condition, which could let it run past a failed scan")
+	if rel.Jobs["publish"].If != publishIf {
+		out = append(out, "release.yml's publish condition is not exactly a passed Snyk job or one skipped by skip_snyk alone, which could let it run past a failed scan")
+	}
+	if rel.Jobs["snyk"].If != snykIf {
+		out = append(out, "release.yml's snyk job is not skipped by the skip_snyk input alone ("+snykIf+")")
+	}
+	dispatch, _ := rel.On["workflow_dispatch"].(map[string]any)
+	inputs, _ := dispatch["inputs"].(map[string]any)
+	if skip, _ := inputs["skip_snyk"].(map[string]any); skip["type"] != "boolean" || skip["default"] != false || skip["required"] == true {
+		out = append(out, "release.yml's skip_snyk dispatch input is not an optional boolean, false by default")
+	}
+	for _, id := range []string{"verify", "docs", "pages"} {
+		if !strings.HasPrefix(rel.Jobs[id].If, afterPublish) {
+			out = append(out, "release.yml's "+id+" job does not run after a passed publish whatever a skipped Snyk job did")
+		}
 	}
 	if tag, ok := stepRun(rel.Jobs["publish"], func(s snykStep) bool { return s.ID == "tag" }); !ok || tag.Env["SCANNED"] != "${{ needs.commit.outputs.sha }}" || !strings.Contains(tag.Run, publishBinding) {
 		out = append(out, "release.yml's publish does not refuse a tag that names another commit than the one Snyk scanned")
@@ -318,7 +346,13 @@ func TestSnykRunsWeeklyAndOncePerRelease(t *testing.T) {
 		"release.yml job snyk does not pass exactly":                 plant("release.yml", "      SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}\n\n", "      SNYK_TOKEN: ${{ secrets.OTHER }}\n\n"),
 		"release.yml's publish does not need snyk":                   plant("release.yml", "    needs: [commit, snyk, mutation]\n", "    needs: [commit, mutation]\n"),
 		"release.yml's publish does not need the mutation run":       plant("release.yml", "    needs: [commit, snyk, mutation]\n", "    needs: [commit, snyk]\n"),
-		"release.yml's publish header is not exactly":                plant("release.yml", "    needs: [commit, snyk, mutation]\n", "    needs: [commit, snyk, mutation]\n    if: always()\n"),
+		"release.yml's publish header is not exactly":                plant("release.yml", "    needs: [commit, snyk, mutation]\n", "    needs: [snyk, commit, mutation]\n"),
+		"release.yml's publish condition is not exactly":             plant("release.yml", "(needs.snyk.result == 'success' || (inputs.skip_snyk == true && needs.snyk.result == 'skipped'))", "(needs.snyk.result == 'success' || needs.snyk.result == 'skipped')"),
+		"run past a failed scan":                                     plant("release.yml", "(needs.snyk.result == 'success' || (inputs.skip_snyk == true && needs.snyk.result == 'skipped'))", "needs.snyk.result != 'cancelled'"),
+		"release.yml's snyk job is not skipped by the skip_snyk":     plant("release.yml", "    if: inputs.skip_snyk != true\n", "    if: inputs.skip_snyk != true && github.event_name != 'push'\n"),
+		"skip_snyk dispatch input is not an optional boolean":        plant("release.yml", "        type: boolean\n        default: false\n", "        type: boolean\n        default: true\n"),
+		"release.yml's verify job does not run after a passed":       plant("release.yml", "    if: ${{ !cancelled() && needs.publish.result == 'success' }}\n", "    if: needs.publish.result == 'success'\n"),
+		"release.yml's pages job does not run after a passed":        plant("release.yml", "    if: ${{ !cancelled() && needs.publish.result == 'success' && needs.docs.result == 'success'", "    if: ${{ needs.docs.result == 'success'"),
 		"another commit than the one Snyk scanned":                   plant("release.yml", publishBinding, "true || {"),
 		"for an annotated tag":                                       plant("release.yml", deref, "          if false; then read -r type sha"),
 		"for a tag of a tree":                                        plant("release.yml", "          [[ $type == commit ]] || {", "          true || {"),

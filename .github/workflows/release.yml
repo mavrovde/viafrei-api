@@ -23,6 +23,10 @@
 # dependencies, where a high or critical advisory stops the release, and the
 # full mutation run (mutation.yml, called) tests it, where a red run does. See
 # docs/RELEASING.md.
+# skip_snyk: only by a maintainer's dispatch, on the owner's word for that one
+# release, when Snyk itself cannot run (an expired token, an outage); off by
+# default, and a tag push or release-please.yml's dispatch never sets it. The
+# run then says so in a warning, and every other gate still holds.
 name: Release
 
 on:
@@ -34,6 +38,10 @@ on:
         description: Existing annotated tag to publish, vX.Y.Z (an rc or a published one is refused)
         required: true
         type: string
+      skip_snyk:
+        description: "Publish without the Snyk job (owner's one-time decision; Snyk itself unavailable)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -77,6 +85,7 @@ jobs:
   snyk:
     name: Snyk (dependencies)
     needs: commit
+    if: inputs.skip_snyk != true
     permissions:
       contents: read
       security-events: write
@@ -101,6 +110,13 @@ jobs:
   publish:
     name: Build, sign, attest, publish
     needs: [commit, snyk, mutation]
+    # !cancelled(): a skipped Snyk job would otherwise skip this one (a skipped
+    # ancestor skips every default-if descendant). Snyk must have passed, or have
+    # been skipped by the skip_snyk dispatch input alone; the tagged commit and
+    # the mutation run must have passed either way.
+    if: >-
+      ${{ !cancelled() && needs.commit.result == 'success' && needs.mutation.result == 'success' &&
+      (needs.snyk.result == 'success' || (inputs.skip_snyk == true && needs.snyk.result == 'skipped')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -115,6 +131,9 @@ jobs:
       version: ${{ steps.tag.outputs.version }}
       highest: ${{ steps.tag.outputs.highest }}
     steps:
+      - name: Say when Snyk was skipped
+        if: inputs.skip_snyk == true
+        run: echo "::warning::$TAG is published without the Snyk job (skip_snyk, the owner's one-time decision); its dependencies were not scanned in this run"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: refs/tags/${{ env.TAG }}
@@ -381,6 +400,8 @@ jobs:
   verify:
     name: Verify the published release
     needs: publish
+    # (as publish: a Snyk job skipped by skip_snyk must not skip what follows it)
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -446,7 +467,7 @@ jobs:
     needs: [publish, verify]
     # The docs of the newest release only: a backported patch of an older
     # line never replaces them.
-    if: needs.publish.outputs.highest == 'true'
+    if: ${{ !cancelled() && needs.publish.result == 'success' && needs.verify.result == 'success' && needs.publish.outputs.highest == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -481,7 +502,7 @@ jobs:
     # The github-pages environment deploys from main only, which is the ref
     # of a release that release-please.yml's tag job dispatches, or that is
     # dispatched from main by hand.
-    if: needs.publish.outputs.highest == 'true'
+    if: ${{ !cancelled() && needs.publish.result == 'success' && needs.docs.result == 'success' && needs.publish.outputs.highest == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:

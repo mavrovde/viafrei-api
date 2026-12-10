@@ -62,6 +62,10 @@ func (laterFeatures) Pois(context.Context, access.Record, places.PoiQuery) (feat
 	return features.PoiAnswer{}, nil
 }
 
+func (laterFeatures) Poi(context.Context, access.Record, int64) (features.PoiPickAnswer, error) {
+	return features.PoiPickAnswer{}, nil
+}
+
 func (laterFeatures) Location(context.Context, access.Record, places.LocationQuery) (features.LocationAnswer, error) {
 	return features.LocationAnswer{}, nil
 }

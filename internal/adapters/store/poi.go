@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -133,5 +134,49 @@ func (s *Store) Pois(ctx context.Context, q places.PoiQuery, families []string) 
 				&v.Postcode, &v.Place, &v.Location.Lat, &v.Location.Lon, &v.DistanceM, &v.DataAsOf, &v.Family, &v.Key)
 			return v, err
 		})
+	})
+}
+
+// poiByKey reads the open place of interest whose key is $1 (poi:<key>) of
+// the families $2, as the platform's pick reads it (POI_BY_ID_SQL): a road
+// or rail feature is never a pick.
+var poiByKey = named("api_poi_by_key", `select `+poiRef("p")+` poi_id, p.name, p.category, p.category_value, p.brand, p.operator,
+       p.street, p.house_number, p.postcode, p.place, st_y(p.geom::geometry), st_x(p.geom::geometry), p.extract_date, p.source_id, p.id
+from osm_pois p
+where p.id = (select $1::int8) and p.closed_at is null and p.geom is not null and p.category not in ('highway', 'railway')
+  and p.source_id = any((`+ruledFamilies("(select $2::text[])")+`)::text[])`, "int8", "text[]")
+
+// Poi reads the place of interest whose key is key of the families, with
+// its town (places.PoiPick): the town it maps, trimmed, or else its
+// nearest Gemeinde (postcodeTown, of the families too); places.ErrNotFound
+// when none of theirs is open with that key.
+func (s *Store) Poi(ctx context.Context, key int64, families []string) (places.PoiPick, error) {
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (places.PoiPick, error) {
+		rows, _ := run(ctx, tx, poiByKey, key, families)
+		v, err := pgx.CollectExactlyOneRow(rows, func(r pgx.CollectableRow) (places.PoiPick, error) {
+			var v places.PoiPick
+			err := r.Scan(&v.ID, &v.Name, &v.Category, &v.CategoryValue, &v.Brand, &v.Operator, &v.Street, &v.HouseNumber,
+				&v.Postcode, &v.Place, &v.Location.Lat, &v.Location.Lon, &v.DataAsOf, &v.Family, &v.Key)
+			return v, err
+		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return v, places.ErrNotFound
+		}
+		if err != nil {
+			return v, err
+		}
+		if v.Place != nil && strings.TrimSpace(*v.Place) != "" {
+			t := strings.TrimSpace(*v.Place)
+			v.Town = &t
+			return v, nil
+		}
+		rows, _ = run(ctx, tx, postcodeTown, v.Location.Lon, v.Location.Lat, families)
+		var name string
+		_, err = pgx.ForEachRow(rows, []any{&name}, func() error {
+			town := name
+			v.Town, v.TownFamily = &town, places.KreisFamily
+			return nil
+		})
+		return v, err
 	})
 }

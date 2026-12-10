@@ -28,6 +28,7 @@ listHydrogenOptions	near
 listSpeedCameras	near
 listSharingOptions	near
 listAddresses	lookup
+getPoi	lookup
 listPois	lookup
 describeLocation	lookup
 listTransitDisruptions	lookup

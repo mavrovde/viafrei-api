@@ -89,6 +89,7 @@ type Features interface {
 	Sharing(ctx context.Context, key access.Record, q transit.SharingQuery) (features.SharingAnswer, error)
 	Addresses(ctx context.Context, key access.Record, q places.AddressQuery) (features.AddressAnswer, error)
 	Pois(ctx context.Context, key access.Record, q places.PoiQuery) (features.PoiAnswer, error)
+	Poi(ctx context.Context, key access.Record, poiKey int64) (features.PoiPickAnswer, error)
 	Location(ctx context.Context, key access.Record, q places.LocationQuery) (features.LocationAnswer, error)
 	National(ctx context.Context, key access.Record, fuelWindow time.Duration) (features.NationalAnswer, error)
 	AffectedStations(ctx context.Context, key access.Record, limit int, state string) ([]transit.Affected, features.Answer[struct{}], error)

@@ -22,8 +22,8 @@ const tileFuelDigest = `
 with fresh as (
   select p.product, p.price, p.observed_at, s.name as station, s.brand as brand, s.street as street, s.house_no as house_no,
          s.postcode as postcode, s.city as city, s.geom as geom
-    from (select * from fuel_price_latest where deleted_at is null) p
-    join (select * from fuel_stations where deleted_at is null) s on s.id = p.station_id
+    from (select * from public.fuel_price_latest where deleted_at is null) p
+    join (select * from public.fuel_stations where deleted_at is null) s on s.id = p.station_id
    where p.price is not null
      and p.price > 0
      and p.is_open is not false
@@ -46,13 +46,13 @@ agg as (
 ),
 ever as (
   select product, max(observed_at) as last_seen_any
-    from (select * from fuel_price_latest where deleted_at is null) l
+    from (select * from public.fuel_price_latest where deleted_at is null) l
    where price is not null
    group by product
 )
 select pr.code, pr.label, pr.unit, c.price::text, c.station, c.brand, c.street, c.house_no, c.postcode, c.city, c.observed_at,
        round(a.median_price::numeric, 3)::text, coalesce(a.station_count, 0), a.window_from, a.window_to, e.last_seen_any
-  from fuel_products pr
+  from public.fuel_products pr
   left join cheapest c on c.product = pr.code
   left join agg      a on a.product = pr.code
   left join ever     e on e.product = pr.code

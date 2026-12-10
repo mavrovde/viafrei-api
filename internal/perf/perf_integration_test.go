@@ -409,6 +409,8 @@ func open(t *testing.T) *rig {
 		"where street is not null and house_number is not null and postcode is not null order by 1 limit 40", "/v1/addresses?q=", "")
 	named("pois", "select distinct category_value, place_name from contract.poi where category_value is not null and place_name is not null order by 1, 2 limit 40",
 		"/v1/pois?name=", "&in=")
+	list("poi", "select id::text from public.osm_pois where closed_at is null and geom is not null and category not in ('highway', 'railway') order by 1 limit 40",
+		"/v1/pois/", "")
 	list("departures", "select stop_place_id from contract.stop_place where withdrawn_at is null order by 1 limit 40",
 		"/v1/stations/", "/departures?from="+r.now.Add(-2*time.Hour).UTC().Format(time.RFC3339)+"&duration_min=240")
 	list("facilities", "select distinct stop_place_id from contract.station_facility order by 1 limit 40", "/v1/stations/", "/facilities")
@@ -814,6 +816,8 @@ func (r *rig) targetsOf(op string) []string {
 		return r.targets["fuel-board"]
 	case "getFuelNational":
 		return r.targets["fuel-national"]
+	case "getPoi":
+		return r.targets["poi"]
 	case "createRefresh":
 		return r.targets["create-refresh"]
 	case "getRefresh":

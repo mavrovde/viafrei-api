@@ -93,6 +93,20 @@ var platformlessCases = map[string]func(t *testing.T, ctx context.Context, c *pg
 		fams := platformlessFamilyList(t, ctx, c)
 		return [][]any{{fams, "99971"}, {fams, "99970"}, {fams, "10115"}}
 	},
+	// Three open places of interest of the fixture and a key of none.
+	"api_poi_by_key": func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
+		fams := platformlessFamilyList(t, ctx, c)
+		rows, _ := c.Query(ctx, `(select p.id from public.osm_pois p where p.closed_at is null order by p.id limit 3) union all select 0::int8`)
+		keys, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := make([][]any, len(keys))
+		for i, k := range keys {
+			out[i] = []any{k, fams}
+		}
+		return out
+	},
 	"api_postcode_town": func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
 		fams := platformlessFamilyList(t, ctx, c)
 		return [][]any{{-26.1, 72.6, fams}, {-28.0, 74.0, fams}}

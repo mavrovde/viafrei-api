@@ -309,3 +309,5 @@ vocabulary	internal/adapters/store/road_lorry_sql.go	feed	owner decision 2026-11
 denylist	internal/adapters/store/legacy_lorry_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 vocabulary	internal/adapters/store/legacy_lorry_integration_test.go	feed	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word
 denylist	internal/adapters/store/parity_lorry_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+column	api/openapi.json	poiId	path parameter of getPoi, the id listPois answers for a place of interest (data[].id); the resource vocabulary, not a storage name
+denylist	internal/adapters/store/fuel_national_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them runs the platform's own statement on those tables

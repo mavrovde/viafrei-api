@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -317,6 +318,24 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 		t.Fatalf("no station page: %+v %v", pages, err)
 	}
 	slug := pages.Items[0].Slug
+	// A place of interest the search finds, one naming no town first, so
+	// the pick runs to its town's read.
+	found, err := seeded(t).Pois(context.Background(), places.PoiQuery{Name: "pharmacy", At: &geo.Point{Lat: 47.61, Lon: 7.9}, RadiusM: 50000, Limit: 50}, every)
+	if err != nil || len(found) == 0 {
+		t.Fatalf("no place of interest: %v", err)
+	}
+	var poiKey int64
+	for _, p := range found {
+		if p.Category == "highway" || p.Category == "railway" {
+			continue
+		}
+		if poiKey == 0 || p.Place == nil || strings.TrimSpace(*p.Place) == "" {
+			poiKey = p.Key
+		}
+		if p.Place == nil || strings.TrimSpace(*p.Place) == "" {
+			break
+		}
+	}
 	// A Land with situations on a road that runs on in another, so its read
 	// runs to the count of its roads elsewhere.
 	busy, _ := busiest(t)
@@ -412,6 +431,10 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 		"Pois": func(ctx context.Context, s *store.Store) error {
 			store.ForgetSchemaFacts(s)
 			_, err := s.Pois(ctx, places.PoiQuery{Name: "ap"}, every)
+			return err
+		},
+		"Poi": func(ctx context.Context, s *store.Store) error {
+			_, err := s.Poi(ctx, poiKey, every)
 			return err
 		},
 		"Station EVA": func(ctx context.Context, s *store.Store) error {

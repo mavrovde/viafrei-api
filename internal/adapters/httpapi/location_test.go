@@ -3,12 +3,14 @@ package httpapi_test
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/rules"
@@ -19,6 +21,16 @@ import (
 func (f *fakeFeatures) Location(_ context.Context, key access.Record, q places.LocationQuery) (features.LocationAnswer, error) {
 	f.record(func() { f.gotKey, f.gotLoc = key, q })
 	return f.location, f.err
+}
+
+// PageLocation answers the fake's pageLocation at any point, recording the
+// point asked, with its families added to the page's.
+func (f *fakeFeatures) PageLocation(_ context.Context, _ access.Record, at geo.Point, fams []provenance.Family) (*features.LocationAnswer, []provenance.Family, error) {
+	f.record(func() { f.gotPageAt = &at })
+	if f.pageLocation == nil {
+		return nil, fams, f.pageLocationErr
+	}
+	return f.pageLocation, append(slices.Clone(fams), f.pageLocationFams...), f.pageLocationErr
 }
 
 func TestLocationAnswer(t *testing.T) {

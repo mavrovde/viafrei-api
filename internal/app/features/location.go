@@ -2,10 +2,13 @@ package features
 
 import (
 	"context"
+	"errors"
 	"slices"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/rules"
 )
 
@@ -38,9 +41,78 @@ func (s *Service) Location(ctx context.Context, key access.Record, q places.Loca
 	if err != nil {
 		return LocationAnswer{}, err
 	}
-	permitted, partial, err := gate.Answer(access.Answering(reg, "places"))
+	l, err := s.locate(ctx, reg, gate, q)
 	if err != nil {
 		return LocationAnswer{}, err
+	}
+	// Without a fact the attribution names the places families consulted
+	// (ENV-003); a zone verdict's families stand beside them.
+	fams := l.facts
+	if len(fams) == 0 {
+		fams = l.permitted
+	}
+	fams = append(fams, l.zone...)
+	a := l.answer
+	slices.Sort(fams)
+	prov, err := s.attributed(ctx, slices.Compact(fams))
+	if err != nil {
+		return LocationAnswer{}, err
+	}
+	a.Meta = Answer[struct{}]{Families: prov, Partial: a.Meta.Partial, At: s.now()}
+	return a, nil
+}
+
+// PageLocation is the description of a page's point at, as Location
+// answers it, for a page that names where it lies (a station's page, a
+// charging site's): nil, and fams as they were, for a key without the
+// scope places, as describeLocation needs it, or one that may read no
+// places family. fams, the page's families, gain those the description
+// names; with no fact it names none, the page's own families standing. The
+// page's answer is partial when the description is.
+func (s *Service) PageLocation(ctx context.Context, key access.Record, at geo.Point, fams []provenance.Family) (*LocationAnswer, []provenance.Family, error) {
+	if !key.Plan.Has(placesScope) {
+		return nil, fams, nil
+	}
+	reg, gate, err := s.gate(ctx, key)
+	if err != nil {
+		return nil, nil, err
+	}
+	l, err := s.locate(ctx, reg, gate, places.LocationQuery{At: at})
+	if errors.Is(err, access.ErrNonePermitted) || errors.Is(err, access.ErrTermsNotAccepted) {
+		return nil, fams, nil
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	named := append(l.facts, l.zone...)
+	slices.Sort(named)
+	if fams, err = s.withCredits(ctx, fams, slices.Compact(named)); err != nil {
+		return nil, nil, err
+	}
+	a := l.answer
+	a.Meta.At = s.now()
+	return &a, fams, nil
+}
+
+// placesScope is the scope describeLocation needs.
+const placesScope access.Scope = "places"
+
+// located is Location's description of a position without its
+// attribution: the answer (Meta.Partial set when a places family was
+// withheld), the families its facts name (facts) and its zone verdict
+// names (zone), and the places families the key may read (permitted, which
+// Location names when no fact is found).
+type located struct {
+	answer                 LocationAnswer
+	facts, zone, permitted []string
+}
+
+// locate is Location's description of q.At under the key's register and
+// gate (located).
+func (s *Service) locate(ctx context.Context, reg []access.Terms, gate access.Gate, q places.LocationQuery) (located, error) {
+	permitted, partial, err := gate.Answer(access.Answering(reg, "places"))
+	if err != nil {
+		return located{}, err
 	}
 	// The nearest junction's road is the LCL's, a roads family.
 	read := permitted
@@ -49,7 +121,7 @@ func (s *Service) Location(ctx context.Context, key access.Record, q places.Loca
 	}
 	v, err := s.repos.Locations.Location(ctx, q, read)
 	if err != nil {
-		return LocationAnswer{}, err
+		return located{}, err
 	}
 	var contributed []string
 	if v.Address != nil {
@@ -79,25 +151,14 @@ func (s *Service) Location(ctx context.Context, key access.Record, q places.Loca
 		}
 	}
 	if err := gate.Check(contributed); err != nil {
-		return LocationAnswer{}, err
+		return located{}, err
 	}
 	zone, zoneAnswer, zoneFams, err := s.zoneAt(ctx, reg, gate, q, v.Municipality)
 	if err != nil {
-		return LocationAnswer{}, err
+		return located{}, err
 	}
-	// Without a fact the attribution names the places families consulted
-	// (ENV-003); a zone verdict's families stand beside them.
-	fams := contributed
-	if len(fams) == 0 {
-		fams = slices.Clone(permitted)
-	}
-	fams = append(fams, zoneFams...)
-	slices.Sort(fams)
-	prov, err := s.attributed(ctx, slices.Compact(fams))
-	if err != nil {
-		return LocationAnswer{}, err
-	}
-	return LocationAnswer{Location: v, Zone: zone, ZoneAnswer: zoneAnswer, Meta: Answer[struct{}]{Families: prov, Partial: partial, At: s.now()}}, nil
+	return located{answer: LocationAnswer{Location: v, Zone: zone, ZoneAnswer: zoneAnswer, Meta: Answer[struct{}]{Partial: partial}},
+		facts: contributed, zone: zoneFams, permitted: slices.Clone(permitted)}, nil
 }
 
 // zoneAt is the zone verdict at q.At from the zone sources (domain roads)

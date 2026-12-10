@@ -97,6 +97,7 @@ type Features interface {
 	Poi(ctx context.Context, key access.Record, poiKey int64) (features.PoiPickAnswer, error)
 	GemeindeByAGS(ctx context.Context, key access.Record, ags string) (places.AgsGemeinde, features.Answer[struct{}], error)
 	Location(ctx context.Context, key access.Record, q places.LocationQuery) (features.LocationAnswer, error)
+	PageLocation(ctx context.Context, key access.Record, at geo.Point, fams []provenance.Family) (*features.LocationAnswer, []provenance.Family, error)
 	National(ctx context.Context, key access.Record, fuelWindow time.Duration) (features.NationalAnswer, error)
 	AffectedStations(ctx context.Context, key access.Record, limit int, state string) ([]transit.Affected, features.Answer[struct{}], error)
 	CataloguePage(ctx context.Context, key access.Record, q refs.Query) (refs.Page, features.Answer[struct{}], error)

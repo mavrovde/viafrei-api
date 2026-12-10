@@ -122,6 +122,7 @@ type StationPageData struct {
 	Sections      []PageSection `json:"sections" doc:"header, rail_ampel, step_free_now, lifts, platforms, departures, service_alerts, parking_charging, in this order, each present."`
 	OdblDatabases []string      `json:"odblDatabases" doc:"The ODbL databases the page shows data of, by the name the share-alike offer gives each: OpenStreetMap for a station whose page exists only because a stop was matched to an underground OpenStreetMap station (its header then credits osm_underground_stations in meta.attribution); empty otherwise."`
 	OdblOffer     *string       `json:"odblOffer" nullable:"true" doc:"The offer of a machine-readable copy of odblDatabases under the ODbL 1.0, in the answer's language, as the station page states it under its credits; null when odblDatabases is empty."`
+	Whereabouts   *LocationData `json:"whereabouts,omitempty" required:"false" doc:"The description of the station's point as describeLocation answers it for the same key, in its data shape (gemeinde, municipality, district, state, junction, low-emission zone, address), its sources credited in meta.attribution; absent when the key has no scope places, may read no places family, or the station has no point."`
 }
 
 // StationPageEnvelope is the enveloped answer of getStationPage.
@@ -160,9 +161,18 @@ func registerStationPage(api huma.API, s *server, op huma.Operation) {
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}
+		var where *features.LocationAnswer
+		if at := p.Record.At; at != nil {
+			if where, p.Meta.Families, err = s.features.PageLocation(ctx, principalFrom(ctx).Key, *at, p.Meta.Families); err != nil {
+				return nil, s.featureProblem(ctx, err)
+			}
+			p.Meta.Partial = p.Meta.Partial || where != nil && where.Meta.Partial
+		}
 		lang, _ := features.LanguageOf(ctx)
 		lang = cmp.Or(lang, "de")
-		return &StationPageOutput{CacheControl: noStore, Body: StationPageEnvelope{Data: stationPageData(p, lang),
+		data := stationPageData(p, lang)
+		data.Whereabouts = pageLocation(where)
+		return &StationPageOutput{CacheControl: noStore, Body: StationPageEnvelope{Data: data,
 			Meta: s.dataMeta(ctx, p.Meta.Families, p.Meta.At, p.Meta.Partial, partialDetail), Links: s.selfLink(ctx)}}, nil
 	})
 }

@@ -177,8 +177,15 @@ type fakeFeatures struct {
 	gotAGS      string
 	gotPoiKey   int64
 	location    features.LocationAnswer
-	gotLoc      places.LocationQuery
-	gotAccept   []string
+	// pageLocation is what PageLocation answers (nil: none), with
+	// pageLocationFams added to the page's families; gotPageAt the point it
+	// was asked.
+	pageLocation     *features.LocationAnswer
+	pageLocationFams []provenance.Family
+	pageLocationErr  error
+	gotPageAt        *geo.Point
+	gotLoc           places.LocationQuery
+	gotAccept        []string
 	// mu guards the fields a call records: a bundled read (listPlaceCards)
 	// asks its cards side by side.
 	mu sync.Mutex

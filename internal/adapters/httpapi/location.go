@@ -146,6 +146,21 @@ type LocationGemeinde struct {
 }
 
 func locationEnvelope(s *server, ctx context.Context, a features.LocationAnswer) LocationEnvelope {
+	return LocationEnvelope{Data: locationData(a), Meta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Links: s.selfLink(ctx)}
+}
+
+// pageLocation is a page's description of its point (features.PageLocation)
+// in describeLocation's data shape; nil with none.
+func pageLocation(a *features.LocationAnswer) *LocationData {
+	if a == nil {
+		return nil
+	}
+	d := locationData(*a)
+	return &d
+}
+
+// locationData is describeLocation's data of a.
+func locationData(a features.LocationAnswer) LocationData {
 	data := LocationData{District: locationPlace(a.District), State: locationPlace(a.State), MayLieOutsideGermany: a.MayLieAbroad, Zone: locationZone(a.Zone, a.ZoneAnswer)}
 	if j := a.Junction; j != nil {
 		data.Junction = &LocationJunction{Name: j.Name, Road: j.Road, Number: j.Number, Location: position(j.Location), DistanceM: j.DistanceM, From: a.JunctionFrom, SourceFamily: j.Family}
@@ -164,5 +179,5 @@ func locationEnvelope(s *server, ctx context.Context, a features.LocationAnswer)
 			data.Address.DistanceM = *v.DistanceM
 		}
 	}
-	return LocationEnvelope{Data: data, Meta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Links: s.selfLink(ctx)}
+	return data
 }

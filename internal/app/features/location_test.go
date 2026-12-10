@@ -11,6 +11,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/rules"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
@@ -154,5 +155,50 @@ func TestLocationZoneAsThePlatformStatesIt(t *testing.T) {
 	f := &locationFake{roads: true, zones: inside}
 	if a, err := locationService(f).Location(context.Background(), key("commercial", []access.Scope{"places"}, "f1"), at); err != nil || a.Zone != nil || len(f.gotZone) != 0 {
 		t.Errorf("no zone source: %+v %v", a, err)
+	}
+}
+
+// TestAPageLocationIsTheLocationOfItsPoint: a page's description of its
+// point is Location's, asked at that point, its fact families credited after
+// the page's own (none when no fact is found); none, the page's families as
+// they were, for a key without the scope places or one that may read no
+// places family; a failed read or a post-check fails the page.
+func TestAPageLocationIsTheLocationOfItsPoint(t *testing.T) {
+	ctx := context.Background()
+	at := geo.Point{Lat: 50.94, Lon: 6.96}
+	page := []provenance.Family{{Source: access.Source{Family: "pg"}}}
+	full := key("commercial", []access.Scope{"places", "transit"}, "f1")
+	v := places.Location{District: &places.Place{Family: "f1"}, Gemeinde: &places.Gemeinde{Name: "Köln", Family: "f1"}}
+	f := &locationFake{v: v}
+	a, fams, err := locationService(f).PageLocation(ctx, full, at, page)
+	want, _ := locationService(&locationFake{v: v}).Location(ctx, full, places.LocationQuery{At: at})
+	if err != nil || a == nil || a.Gemeinde == nil || a.Gemeinde.Name != "Köln" || !slices.Equal(names(fams), []string{"pg", "f1"}) ||
+		!a.Meta.At.Equal(now) || a.Meta.Partial != want.Meta.Partial {
+		t.Fatalf("answer %+v, credited %v, %v", a, names(fams), err)
+	}
+	if a, fams, err := locationService(&locationFake{}).PageLocation(ctx, full, at, page); err != nil || a == nil || !slices.Equal(names(fams), []string{"pg"}) {
+		t.Errorf("nothing found: %+v, credited %v, %v", a, names(fams), err)
+	}
+	for name, k := range map[string]access.Record{
+		"no scope places":  key("commercial", []access.Scope{"transit"}, "f1"),
+		"no places family": key("commercial", []access.Scope{"places"}, "f2"),
+	} {
+		f := &locationFake{v: v}
+		if a, fams, err := locationService(f).PageLocation(ctx, k, at, page); err != nil || a != nil || !slices.Equal(names(fams), []string{"pg"}) {
+			t.Errorf("%s: %+v, credited %v, %v", name, a, names(fams), err)
+		}
+	}
+	for name, c := range map[string]struct {
+		f    *locationFake
+		want error
+	}{
+		"register":   {&locationFake{fake: &fake{regErr: errStore}}, errStore},
+		"read":       {&locationFake{err: errStore}, errStore},
+		"post-check": {&locationFake{v: places.Location{Municipality: &places.Place{Family: "f2"}}}, features.ErrGateViolation},
+		"provenance": {&locationFake{fake: &fake{provErr: errStore}, v: v}, errStore},
+	} {
+		if _, _, err := locationService(c.f).PageLocation(ctx, full, at, page); !errors.Is(err, c.want) {
+			t.Errorf("%s: %v, want %v", name, err, c.want)
+		}
 	}
 }

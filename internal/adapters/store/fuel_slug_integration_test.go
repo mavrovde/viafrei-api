@@ -66,9 +66,9 @@ from fuel_stations where deleted_at is null and geom is not null`, &a, &b, &c, &
 			t.Errorf("%s: %q %v, want %q", slug, got, err, want)
 		}
 		// The platform's read names the same station.
-		var feed, item, via string
+		var origin, item, via string
 		platform := ""
-		switch err := o.QueryRow(ctx, tileFuelSlugOwner, slug).Scan(&feed, &item, &via); {
+		switch err := o.QueryRow(ctx, tileFuelSlugOwner, slug).Scan(&origin, &item, &via); {
 		case err == nil:
 			platform = item
 		case errors.Is(err, pgx.ErrNoRows):

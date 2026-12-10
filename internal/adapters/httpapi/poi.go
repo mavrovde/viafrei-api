@@ -170,7 +170,6 @@ type PoiPickOutput struct {
 func registerPoi(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "One place of interest by its id"
 	op.Description = "One open place of interest by the id listPois states, as the site resolves a picked place of interest: its words, its position and its town (the town it maps, else the nearest Gemeinde within 15 km). A closed one, a road or rail feature, or one of a source family the key may not read is not found. Needs the scope places."
-	op.Extensions[counterpartExtension] = "place of interest search"
 	featureResponses(api, &op, "No open place of interest with this id (not-found), or the operation is switched off on this instance (feature-disabled).")
 	huma.Register(api, op, func(ctx context.Context, in *PoiPickInput) (*PoiPickOutput, error) {
 		if err := s.featuresOff(ctx); err != nil {

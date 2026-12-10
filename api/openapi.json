@@ -46138,7 +46138,6 @@
           }
         ],
         "x-example-request": "/v1/pois/1",
-        "x-mcp-counterpart": "place of interest search",
         "x-required-scope": "places"
       }
     },

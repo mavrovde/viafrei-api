@@ -308,11 +308,13 @@ var legacyOpaque = regexp.MustCompile(`\(\(select (\$[0-9]+)::[a-z0-9_ \[\]]+\):
 // Autobahn rows are kept only at their road's newest sweep, from the sweeps.
 //
 // The columns the view never had, the start a situation is shown with and
-// a closure's scope (added in this API: 2964053f, mcp #289), are taken from
+// a closure's scope (added in this API: 2964053f, mcp #289) and the
+// publisher's words of a traffic message (note_*, referent_*), are taken from
 // today's read of the same situation at the statement's clock at, so the
 // frozen read compares every column the view has.
 func legacyTrafficEvents(at string) string {
-	return `(select e.*, n.shown_from, n.closure_scope from contract.traffic_event e
+	return `(select e.*, n.shown_from, n.closure_scope, n.note_text, n.note_type, n.note_place, n.referent_from, n.referent_to,
+       n.note_lon, n.note_lat, n.note_jam, n.note_works from contract.traffic_event e
   left join ` + trafficEvents("", at) + ` n on n.event_id = e.event_id
   where e.event_id not like 'autobahn:%'
      or (e.recorded_at > now() - interval '30 minutes'

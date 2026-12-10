@@ -438,6 +438,14 @@ func TestTheCrossingsCardLightsEachMeetingMotorwayAtItsOwnPoint(t *testing.T) {
 	if a, err = s.MotorwayCrossings(ctx, k, "A3"); err != nil || len(a.Crossings) != 0 || len(a.Meta.Families) != 0 {
 		t.Fatalf("none: %+v %v", a, err)
 	}
+	// related motorways alone: each judged one lit at its junction there,
+	// and the list credited
+	m.crossings = roads.CrossingsRead{Related: []roads.Related{{Road: "A5", There: &roads.RelatedJunction{Code: 7}}, {Road: "A6"}},
+		Pages: crossingsOf3().Pages}
+	if a, err = s.MotorwayCrossings(ctx, k, "A3"); err != nil || len(a.Related) != 2 || a.Related[0].Lamp == nil || *a.Related[0].Lamp != roads.LampRed ||
+		!a.Related[0].Stale || a.Related[1].Lamp != nil || !slices.Contains(famNames(a.Meta.Families), features.CorridorFamily) {
+		t.Fatalf("related: %+v %v %v", a.Related, famNames(a.Meta.Families), err)
+	}
 	// a partial key's lamp says so
 	m.crossings = crossingsOf3()
 	if a, err = s.MotorwayCrossings(ctx, key("commercial", []access.Scope{"roads"}, features.CorridorFamily), "A3"); err != nil || !a.Meta.Partial || len(m.gotWeather) != 0 {

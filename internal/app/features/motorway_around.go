@@ -69,8 +69,10 @@ type MotorwayAroundAnswer struct {
 	Around   roads.Around
 	Account  roads.Account
 	Other    *roads.NearRoad
-	// Crossings are the road's interchanges inside the radius.
+	// Crossings are the road's interchanges inside the radius; Related its
+	// related motorways whose junction here is inside it.
 	Crossings []roads.Crossing
+	Related   []roads.Related
 	Frame     streets.Frame
 	Line      [][]roads.AroundLinePoint
 	Context   *AroundContext
@@ -200,12 +202,12 @@ func (s *Service) MotorwayAround(ctx context.Context, key access.Record, q Aroun
 			}
 		}
 	}
-	cs, cMeta, err := s.aroundCrossings(ctx, key, r.Ref, read.Register, a, at, float64(q.RadiusM))
+	cs, related, cMeta, err := s.aroundCrossings(ctx, key, r.Ref, read.Register, a, at, float64(q.RadiusM))
 	if err != nil {
 		return MotorwayAroundAnswer{}, err
 	}
-	out.Crossings = cs
-	if len(cs) > 0 {
+	out.Crossings, out.Related = cs, related
+	if len(cs) > 0 || len(related) > 0 {
 		credited = append(credited, familyNames(cMeta.Families)...)
 	}
 	radiusKm := float64(q.RadiusM) / 1000
@@ -399,27 +401,35 @@ func (s *Service) aroundLayers(ctx context.Context, reg []access.Terms, gate acc
 	return m.Sight, partial, nil
 }
 
-// aroundCrossings are the road's interchanges whose junction lies inside
-// the radius (along the road from the anchor and as the crow flies from the
-// position), as MotorwayCrossings answers them.
-func (s *Service) aroundCrossings(ctx context.Context, key access.Record, road string, reg roads.Register, a roads.Around, at roads.LatLon, r float64) ([]roads.Crossing, Answer[struct{}], error) {
+// aroundCrossings are the road's crossings (MotorwayCrossings) whose
+// interchange lies inside the radius r, along the road from the anchor and
+// as the crow flies from at, and its related motorways whose junction here
+// does, with the families the read credits.
+func (s *Service) aroundCrossings(ctx context.Context, key access.Record, road string, reg roads.Register, a roads.Around, at roads.LatLon, r float64) ([]roads.Crossing, []roads.Related, Answer[struct{}], error) {
 	// The corridor is permitted here (MotorwayAround asked it first), so the
 	// read refuses nothing.
 	c, err := s.MotorwayCrossings(ctx, key, road)
 	if err != nil {
-		return nil, Answer[struct{}]{}, err
+		return nil, nil, Answer[struct{}]{}, err
 	}
 	ch := roads.Chainages(reg.Line)
+	inside := func(p roads.LatLon) bool {
+		spot, ok := roads.SpotOn(reg.Line, ch, p)
+		return ok && abs(spot.Along-a.Anchor.Along) <= r && geo.MetresBetween(geo.Point{Lat: at.Lat, Lon: at.Lon}, geo.Point{Lat: p.Lat, Lon: p.Lon}) <= r
+	}
 	out := []roads.Crossing{}
 	for _, x := range c.Crossings {
-		p := roads.LatLon{Lat: x.Junction.Lat, Lon: x.Junction.Lon}
-		spot, ok := roads.SpotOn(reg.Line, ch, p)
-		if !ok || abs(spot.Along-a.Anchor.Along) > r || geo.MetresBetween(geo.Point{Lat: at.Lat, Lon: at.Lon}, geo.Point{Lat: p.Lat, Lon: p.Lon}) > r {
-			continue
+		if inside(roads.LatLon{Lat: x.Junction.Lat, Lon: x.Junction.Lon}) {
+			out = append(out, x)
 		}
-		out = append(out, x)
 	}
-	return out, c.Meta, nil
+	related := []roads.Related{}
+	for _, e := range c.Related {
+		if e.Here != nil && inside(roads.LatLon{Lat: e.Here.Lat, Lon: e.Here.Lon}) {
+			related = append(related, e)
+		}
+	}
+	return out, related, c.Meta, nil
 }
 
 func abs(v float64) float64 {

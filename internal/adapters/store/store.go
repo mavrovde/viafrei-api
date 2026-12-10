@@ -71,6 +71,9 @@ type Store struct {
 	// mapLines is the last read of the live map's motorway lines, renewed
 	// with the road shapes (KeepRoads).
 	mapLines snapshot[roads.MapLine]
+	// related is the last read of every road's related motorways, renewed
+	// with the road shapes (KeepRoads).
+	related snapshot[roadRelated]
 	// frames keeps the live map's settled past frames (MotorwayFrame).
 	frames  frameCache
 	holders feedingSnapshot
@@ -235,6 +238,7 @@ func New(pool *pgxpool.Pool, cfg *config.Config) *Store {
 		// The live map's lines are read and kept with the road shapes
 		// (readRoadsAndLands); only how long they answer is their own.
 		mapLines:  snapshot[roads.MapLine]{staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
+		related:   snapshot[roadRelated]{staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
 		holders:   feedingSnapshot{ttl: cfg.DB.FeedingSnapshotTTL, staleFor: max(cfg.DB.FeedingSnapshotTTL, cfg.DB.FeedingStaleFor)},
 		refs:      references{ttl: cfg.DB.ReferenceVersionsTTL},
 		provSnap:  provenanceSnapshots{ttl: cfg.DB.ProvenanceSnapshotTTL, staleFor: max(cfg.DB.ProvenanceSnapshotTTL, cfg.DB.ProvenanceStaleFor)},

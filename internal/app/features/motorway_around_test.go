@@ -58,6 +58,10 @@ func TestMotorwayAroundAnswersTheBlock(t *testing.T) {
 		{Junction: roads.Junction{ID: "x1", Name: "Charlie", Lat: 50.1, Lon: 9}, Roads: []roads.CrossingRoad{{Road: "A7"}}},
 		{Junction: roads.Junction{ID: "x2", Name: "Far", Lat: 50.2, Lon: 9}},
 		{Junction: roads.Junction{ID: "x3", Name: "Off", Lat: 52, Lon: 12}},
+	}, Related: []roads.Related{
+		{Road: "A980", Here: &roads.RelatedJunction{Code: 1, Lat: 50.1, Lon: 9}},
+		{Road: "A981", Here: &roads.RelatedJunction{Code: 2, Lat: 50.2, Lon: 9}},
+		{Road: "A982"},
 	}}
 	s, mf, rf := aroundService(f, m)
 	rf.sits = []roads.Situation{{Family: roads.MotorwayFamily, Kind: "closure"}}
@@ -80,6 +84,9 @@ func TestMotorwayAroundAnswersTheBlock(t *testing.T) {
 	}
 	if len(a.Crossings) != 1 || a.Crossings[0].Junction.ID != "x1" {
 		t.Errorf("crossings %+v", a.Crossings)
+	}
+	if len(a.Related) != 1 || a.Related[0].Road != "A980" {
+		t.Errorf("related %+v", a.Related)
 	}
 	if a.Context == nil || len(a.Context.Towns) != 1 || a.Context.Towns[0].Rank != 1 || len(a.Context.Network) != 1 || len(a.Context.Streets) != 1 {
 		t.Errorf("context %+v", a.Context)

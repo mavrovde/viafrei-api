@@ -92,5 +92,8 @@ func CrossingsOf(r Register, rows []CrossingRow) []Crossing {
 // of that road placed there, the sources read, and its Land's coverage.
 type CrossingsRead struct {
 	Crossings []Crossing
-	Pages     map[JunctionRef]Page
+	// Related are the road's related motorways (RelatedOf), each judged
+	// at the other's junction there as a crossing is.
+	Related []Related
+	Pages   map[JunctionRef]Page
 }

@@ -124,7 +124,12 @@ func TestMotorwayCrossingsAreTheInterchangesOfTheRoad(t *testing.T) {
 	if len(tri.Roads) != 1 || tri.Roads[0].Road != "A95" || tri.Roads[0].Judged() || tri.Roads[0].At.Kind != "triangle" {
 		t.Fatalf("the A95 at the triangle: %+v", tri.Roads)
 	}
-	if len(read.Pages) != 1 {
+	// The A97 ends at Fernkreuz, 1.47 km from the A94's point: it joins
+	// the A94, lit at that point.
+	if len(read.Related) != 1 || read.Related[0].Kind != roads.RelatedJoins || read.Related[0].Road != "A94" || read.Related[0].There.Code != 940004 {
+		t.Fatalf("related %+v", read.Related)
+	}
+	if _, ok := read.Pages[roads.JunctionRef{Road: "A94", Code: 940004}]; len(read.Pages) != 2 || !ok {
 		t.Fatalf("pages %+v", read.Pages)
 	}
 	p := read.Pages[roads.JunctionRef{Road: "A96", Code: 960001}]
@@ -137,15 +142,18 @@ func TestMotorwayCrossingsAreTheInterchangesOfTheRoad(t *testing.T) {
 	}
 	// No weather family: no warning read.
 	read, err = st.MotorwayCrossings(bounded(t), "A97", roads.Families{Roads: fams.Roads}, now)
-	if err != nil || len(read.Pages) != 1 || read.Pages[roads.JunctionRef{Road: "A96", Code: 960001}].Warnings != nil {
+	if err != nil || len(read.Pages) != 2 || read.Pages[roads.JunctionRef{Road: "A96", Code: 960001}].Warnings != nil {
 		t.Fatalf("no weather: %+v %v", read.Pages, err)
 	}
 	// Seen from the A96: both its points of Kreuz Neun meet the A97 at
 	// 970002, whose page (its closure at its own point) is read once; its
-	// Fuenf meets the A97's unnamed point, which has no page.
+	// Fuenf meets the A97's unnamed point, which has no page. Its points lie
+	// apart, the A93's exit at Kreuz Neun bridging them: a related
+	// motorway (an exit meets no interchange), with its own page.
 	read, err = st.MotorwayCrossings(bounded(t), "A96", fams, now)
-	if err != nil || len(read.Crossings) != 3 || len(read.Pages) != 1 {
-		t.Fatalf("from the A96: %+v %v", read, err)
+	if err != nil || len(read.Crossings) != 3 || len(read.Pages) != 2 || len(read.Related) != 1 || read.Related[0].Kind != roads.RelatedBridge ||
+		read.Related[0].Road != "A93" {
+		t.Fatalf("from the A96: %+v %d %v", read.Related, len(read.Pages), err)
 	}
 	for i, code := range []int{970002, 970002, 970005} {
 		if o := read.Crossings[i].Roads; len(o) != 1 || o[0].Road != "A97" || o[0].Code != code {
@@ -164,9 +172,11 @@ func TestMotorwayCrossingsAreTheInterchangesOfTheRoad(t *testing.T) {
 		len(p.Messages) != 0 {
 		t.Errorf("Fernab's page: %+v", p)
 	}
-	// A road with no crossing reads no page.
-	if read, err = st.MotorwayCrossings(bounded(t), "A94", fams, now); err != nil || len(read.Crossings) != 0 || len(read.Pages) != 0 {
-		t.Fatalf("none: %+v %v", read, err)
+	// A road with no crossing reads only its related motorway's page: the
+	// A97, whose end the A94's one point is near, at Fernkreuz.
+	if read, err = st.MotorwayCrossings(bounded(t), "A94", fams, now); err != nil || len(read.Crossings) != 0 || len(read.Pages) != 1 ||
+		len(read.Related) != 1 || read.Related[0].Kind != roads.RelatedSpur || read.Related[0].There.Code != 970004 {
+		t.Fatalf("none: %+v %d %v", read.Related, len(read.Pages), err)
 	}
 	// Every statement of the read failing fails it: the road's register,
 	// the interchanges, and each of the pages' reads.

@@ -384,6 +384,9 @@ union all select '{}'::text[], ` + platformlessFamilies + ` union all select arr
 	// meeting none, a point the list does not hold, and a reach of none
 	"api_motorway_interchange": casesOf(`select 'A97', 970002, 3000::float8, 200::float8 union all select 'A97', 970003, 3000::float8, 200::float8
 union all select 'A97', 970004, 3000::float8, 200::float8 union all select 'A999', 1, 3000::float8, 200::float8 union all select 'A97', 970002, 0::float8, 0::float8`),
+	// the related spurs' junctions there, one of them only, a code the
+	// list does not hold, and none
+	"api_junction_lands": casesOf(`select '{840001,850001}'::int[] union all select '{850001}' union all select '{1}' union all select '{}'::int[]`),
 	"api_motorway_crossings": casesOf(`select 'A97', 3000::float8, 200::float8 union all select 'A96', 3000::float8, 200::float8
 union all select 'A94', 3000::float8, 200::float8 union all select 'A999', 3000::float8, 200::float8 union all select 'A97', 0::float8, 0::float8`),
 	// every road of the seed, one road, one meeting none, a road the list
@@ -538,7 +541,9 @@ var platformlessDatabase = map[string]func(t *testing.T) string{
 	"api_fuel_slugs": platformlessCopy(`insert into public.energy_page_slugs (kind, source_feed, item_id, slug, assigned_at)
 	 select 'fuel', '', x.id, 'tanke-' || x.n, now() from (select f.id, row_number() over (order by f.id) n from public.fuel_stations f order by f.id limit 3) x
 	 on conflict do nothing`),
-	"api_motorway_crossings":     platformlessCopy(crossingsSeed...),
+	"api_motorway_crossings": platformlessCopy(crossingsSeed...),
+	// The motorways TestARoadsRelatedMotorwaysAreLitAtTheirJunctionThere plants.
+	"api_junction_lands":         platformlessCopy(relatedSeed...),
 	"api_motorway_interchange":   platformlessCopy(crossingsSeed...),
 	"api_motorway_meets":         platformlessCopy(crossingsSeed...),
 	"api_crossing_lamp_messages": platformlessCopy(crossingsSeed...),

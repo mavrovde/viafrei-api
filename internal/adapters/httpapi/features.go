@@ -214,7 +214,7 @@ var nullableObjects = []struct{ schema, member string }{
 	{"ZoneVerdict", "plaque"},
 	{"MotorwayAroundData", "entry"}, {"MotorwayAroundData", "near"}, {"MotorwayAroundData", "next"}, {"MotorwayAroundData", "piece"},
 	{"MotorwayAroundData", "other"}, {"MotorwayAroundData", "stretch"}, {"MotorwayAroundData", "trip"},
-	{"AroundItemOut", "jam"}, {"AroundItemOut", "situation"}, {"AroundJam", "weather"}, {"AroundCrossingOut", "otherExit"},
+	{"AroundItemOut", "jam"}, {"AroundItemOut", "situation"}, {"AroundJam", "weather"}, {"AroundCrossingOut", "otherExit"}, {"AroundRelated", "otherExit"},
 	{"AroundMap", "context"}, {"AroundContextOut", "streets"},
 }
 

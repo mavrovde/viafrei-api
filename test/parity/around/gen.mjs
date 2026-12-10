@@ -22,6 +22,7 @@ if (!dist) {
   process.exit(2);
 }
 const { aroundOf, positionAreaM } = await import(pathToFileURL(join(dist, "src/analysis/motorway-around.js")).href);
+const { relatedCandidates, relatedOf } = await import(pathToFileURL(join(dist, "src/analysis/motorway-related.js")).href);
 
 const NOW = new Date("2026-10-21T08:00:00Z");
 const LINE = [];
@@ -83,6 +84,46 @@ for (const c of cases) {
     },
   });
 }
+
+// The related motorways (motorway-related): five synthetic motorways of the
+// location code list, every point a named junction (AS, an AK where noted),
+// each chain linked by its positive offsets. A980 branches off A7 at its
+// own first point (spur / joins, at an outer end); A66 is broken at A7, its
+// two pieces 1.4 km apart (bridge / bridged across a short gap, which the
+// crossed filter drops); A44 is broken for 14 km, and A33 runs along the gap
+// 1.1 km away, coming from and going back north (bridge / bridged across a
+// real interruption, its gap ends not read again as a spur).
+let code = 50000;
+const POINTS = [];
+function chain(road, pts, ak = []) {
+  const first = code;
+  pts.forEach(([lat, lon], i) => {
+    POINTS.push({ road, lcd: code, tcd: 1, stcd: ak.includes(i) ? 1 : 3, junction_no: String(code - first + 1), name: `${road} P${code}`,
+      neg_off_lcd: i === 0 ? null : code - 1, pos_off_lcd: i === pts.length - 1 ? null : code + 1, lat, lon, gemeinde_ags: null, town_ags: null, town_name: null });
+    code += 1;
+  });
+}
+const steps = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+chain("A7", steps(21, (i) => [50 + i * 0.05, 9.5]), [10]);
+chain("A980", steps(6, (i) => [50.5, 9.51 + i * 0.1]));
+chain("A66", steps(6, (i) => [50.8, 9.0 + i * 0.098]));
+chain("A66", steps(6, (i) => [50.8, 9.51 + i * 0.098]));
+chain("A44", steps(5, (i) => [51.5, 8.0 + i * 0.1]));
+chain("A44", steps(5, (i) => [51.5, 8.6 + i * 0.1]));
+chain("A33", [[51.8, 8.35], [51.65, 8.36], [51.51, 8.38], [51.51, 8.45], [51.51, 8.55], [51.51, 8.62], [51.65, 8.64], [51.8, 8.65]]);
+// The national interchange read joins A7 with A66 and with A980.
+const INTERCHANGES = [{ road: "A7", lcd: 50010, meets: "A66" }, { road: "A66", lcd: 50032, meets: "A7" }, { road: "A980", lcd: 50021, meets: "A7" }];
+const junctionOut = (j) => (j === null ? null : { code: j.lcd, type: j.type, no: j.no, name: j.name });
+const relatedOut = (e) => ({ kind: e.kind, road: e.road, here: junctionOut(e.here), there: junctionOut(e.there), gap: e.gap === null ? null : e.gap.map(junctionOut),
+  metres: round(e.metres), beyondCrossing: e.beyondCrossing });
+const cand = relatedCandidates(POINTS);
+const roadsOfFixture = [...new Set(POINTS.map((p) => p.road))].sort();
+out.related = {
+  points: POINTS.map((p) => ({ road: p.road, code: p.lcd, type: p.tcd, subtype: p.stcd, no: p.junction_no, name: p.name, next: p.pos_off_lcd ?? 0, lat: p.lat, lon: p.lon })),
+  interchanges: INTERCHANGES.map((r) => ({ road: r.road, meets: r.meets })),
+  candidates: Object.fromEntries(roadsOfFixture.map((r) => [r, (cand.get(r) ?? []).map(relatedOut)])),
+  shown: Object.fromEntries(roadsOfFixture.map((r) => [r, relatedOf(r, cand, INTERCHANGES).map(relatedOut)])),
+};
 const file = join(dirname(fileURLToPath(import.meta.url)), "golden.json");
 writeFileSync(file, JSON.stringify(out, null, 2) + "\n");
-console.log(`wrote ${file}: ${out.cases.length} cases`);
+console.log(`wrote ${file}: ${out.cases.length} cases, ${Object.values(out.related.candidates).flat().length} related`);

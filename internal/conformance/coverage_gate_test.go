@@ -88,8 +88,10 @@ func measureFindings(w ciJobs) []string {
 	// judges each test's own wall time, which four packages sharing the
 	// runner's cores made a measure of the neighbours (0.64 s and 2.17 s
 	// for one test on two runs, 2026-11-26).
-	if r := runOf(w.Jobs["integration"]); !strings.Contains(r, `go test -race -p 1 -count=1 -tags integration -covermode=atomic -coverpkg=./... -coverprofile=coverage-integration.out -json "${pkgs[@]}"`) {
-		out = append(out, "job integration does not run its packages one at a time")
+	// Each package has 25 minutes, under the job's 30: the store package
+	// alone takes about 8, close to go's default of 10 on a loaded runner.
+	if r := runOf(w.Jobs["integration"]); !strings.Contains(r, `go test -race -p 1 -count=1 -timeout 25m -tags integration -covermode=atomic -coverpkg=./... -coverprofile=coverage-integration.out -json "${pkgs[@]}"`) {
+		out = append(out, "job integration does not run its packages one at a time, each within 25m")
 	}
 	if r := runOf(w.Jobs["test"]); !strings.Contains(r, "go test -race -p 1 -shuffle=on -count=1 -covermode=atomic -coverpkg=./... -coverprofile=coverage-unit.out -json ./...") {
 		out = append(out, "job test does not run its packages one at a time")
@@ -175,7 +177,8 @@ func TestCoverageGateIsWired(t *testing.T) {
 		"job integration does not measure every":           {"-coverpkg=./... -coverprofile=coverage-integration.out", "-coverprofile=coverage-integration.out"},
 		"does not run internal/perf alone":                 {"-race -p 1 -count=1 -tags integration -covermode=atomic -coverpkg=./... -coverprofile=coverage-perf.out", "-race -count=1 -tags integration -covermode=atomic -coverpkg=./... -coverprofile=coverage-perf.out"},
 		"job test does not run its packages one at a time": {"go test -race -p 1 -shuffle=on", "go test -race -shuffle=on"},
-		"does not run its packages one at a time":          {"-race -p 1 -count=1 -tags integration -covermode=atomic -coverpkg=./... -coverprofile=coverage-integration.out", "-race -count=1 -tags integration -covermode=atomic -coverpkg=./... -coverprofile=coverage-integration.out"},
+		"does not run its packages one at a time":          {"-race -p 1 -count=1 -timeout 25m -tags integration -covermode=atomic -coverpkg=./... -coverprofile=coverage-integration.out", "-race -count=1 -timeout 25m -tags integration -covermode=atomic -coverpkg=./... -coverprofile=coverage-integration.out"},
+		"one at a time, each within 25m":                   {"-p 1 -count=1 -timeout 25m -tags integration -covermode=atomic -coverpkg=./... -coverprofile=coverage-integration.out", "-p 1 -count=1 -tags integration -covermode=atomic -coverpkg=./... -coverprofile=coverage-integration.out"},
 		"job coverage does not run scripts/boot":           {"scripts/boot-coverage.sh coverage-boot.out", "true"},
 		"job sonar does not need coverage":                 {"needs: [test, coverage, docs-portal]", "needs: [test, docs-portal]"},
 		"job sonar does not need docs-portal":              {"needs: [test, coverage, docs-portal]", "needs: [test, coverage]"},

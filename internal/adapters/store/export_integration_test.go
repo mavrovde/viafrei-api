@@ -96,6 +96,18 @@ func PrepareLogged(ctx context.Context, c *pgx.Conn, name, sql string, log *slog
 // for ttl while their probe stays (db.reference_versions_ttl).
 func (s *Store) WithReferenceVersions(ttl time.Duration) *Store { s.refs.ttl = ttl; return s }
 
+// AgeProvenanceSnapshots makes every language's provenance snapshot of s
+// older by d, as the clock moving on would.
+func AgeProvenanceSnapshots(s *Store, d time.Duration) {
+	s.provSnap.mu.Lock()
+	defer s.provSnap.mu.Unlock()
+	for _, sn := range s.provSnap.byLang {
+		sn.mu.Lock()
+		sn.at = sn.at.Add(-d)
+		sn.mu.Unlock()
+	}
+}
+
 // PunctualityOfArea is the punctuality of the Land of the area $1 alone.
 func PunctualityOfArea() string { return punctualityOfArea }
 
@@ -270,6 +282,8 @@ var parity = flag.Bool("parity", false, "compare every named statement with the 
 // noPlatformRead are the named statements the platform has no statement
 // of, so none to compare with, each with its reason.
 var noPlatformRead = map[string]string{
+	"api_provenance_static":           "the register half of api_provenance (db.provenance_snapshot_ttl): every family's attribution and notes without the data status; joined with api_provenance_fresh it answers api_provenance's rows (TestTheSplitProvenanceReadAnswersAsTheOneStatement), and api_provenance is compared with its view statement",
+	"api_provenance_fresh":            "the data status half of api_provenance (db.provenance_snapshot_ttl): the data status of the families asked; joined with api_provenance_static it answers api_provenance's rows (TestTheSplitProvenanceReadAnswersAsTheOneStatement), and api_provenance is compared with its view statement",
 	"api_town_slugs":                  "the stored page slug of the Gemeinden the fuel board and its summary name, by their keys; the platform links a place by the slug it renders with its page, never reading slugs for a list of keys",
 	"api_fuel_summary":                "the national fuel summary the site's fuel board shows, as the platform's fuel tile reads it, but its cheapest station's town is the Gemeinden the station stores (as the board's are) and it adds the station's Land, so its rows differ from the platform's statement by design; its rows are asserted on their own (TestFuelSummaryReadsTheTilesFigures)",
 	"api_schema_facts":                "the API's own read of the database's schema, of which reads it takes (stops.search_fold); it answers no question",

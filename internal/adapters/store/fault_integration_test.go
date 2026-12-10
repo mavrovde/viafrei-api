@@ -177,12 +177,13 @@ func faulty(t *testing.T) (*store.Store, *fault) {
 	return faultyOn(t, db.ReaderURL)
 }
 
-// faultyOn is faulty on the database the reader url names.
-func faultyOn(t *testing.T, url string) (*store.Store, *fault) {
+// faultyOn is faulty on the database the reader url names, under the
+// settings env adds.
+func faultyOn(t *testing.T, url string, env ...string) (*store.Store, *fault) {
 	t.Helper()
 	// The road snapshot off: its reads are statements of every call, so
 	// each statement of a read takes its fault in turn.
-	cfg, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_URL=" + url, "VFAPI_DB_ROAD_SNAPSHOT_TTL=0s"}, RequireSecrets: true})
+	cfg, err := config.Load(config.Options{Environ: append([]string{"VFAPI_DB_URL=" + url, "VFAPI_DB_ROAD_SNAPSHOT_TTL=0s"}, env...), RequireSecrets: true})
 	if err != nil {
 		t.Fatal(err)
 	}

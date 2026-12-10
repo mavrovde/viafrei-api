@@ -90,6 +90,9 @@ type Store struct {
 	alertsKept    *kept[keptValue[[]transit.StateAlertRow]]
 	// provKept keeps the provenance those answers read (#402).
 	provKept *kept[keptValue[[]provenance.Family]]
+	// provSnap keeps the attribution half of the provenance reads, per
+	// language (db.provenance_snapshot_ttl, provenanceSplit).
+	provSnap provenanceSnapshots
 	// nowKept keeps the reads of Germany now's tiles off the request path,
 	// one entry per read, audience and family set (nowKeptRead).
 	nowKept *kept[keptValue[any]]
@@ -234,6 +237,7 @@ func New(pool *pgxpool.Pool, cfg *config.Config) *Store {
 		mapLines:  snapshot[roads.MapLine]{staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
 		holders:   feedingSnapshot{ttl: cfg.DB.FeedingSnapshotTTL, staleFor: max(cfg.DB.FeedingSnapshotTTL, cfg.DB.FeedingStaleFor)},
 		refs:      references{ttl: cfg.DB.ReferenceVersionsTTL},
+		provSnap:  provenanceSnapshots{ttl: cfg.DB.ProvenanceSnapshotTTL},
 		warmConns: cfg.DB.WarmConnections,
 	}
 	if hot, err := warmStatements(cfg.DB.WarmStatements); err == nil {

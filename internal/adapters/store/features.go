@@ -30,14 +30,20 @@ fresh as (` + freshnessRows + `)
 select s.source_ref, s.domain, s.publisher_name, s.attribution_text, s.licence_code, ` + licenceURL("s.licence_code") + `,
        s.share_alike_offer_url is not null, s.share_alike_offer_url, s.terms_page, s.website, s.stale_after_s,
        f.data_as_of, f.confirmed_at, ` + familyVersion + `,
-       array(select n.note_kind from contract_sources c join source_register_notes n on n.source_id = c.register_id
-             where c.source_ref = s.source_ref and n.lang = (select ` + lang + `) order by n.note_kind, n.body),
-       array(select n.body from contract_sources c join source_register_notes n on n.source_id = c.register_id
-             where c.source_ref = s.source_ref and n.lang = (select ` + lang + `) order by n.note_kind, n.body)
+       ` + noteArrays(lang) + `
 from src s
 left join fresh f on f.source_ref = s.source_ref
 where ` + filter + `s.publisher_name is not null and s.licence_code is not null
 order by s.source_ref`
+}
+
+// noteArrays are the kinds and the texts of family s's register notes in
+// lang, as two arrays in the same order.
+func noteArrays(lang string) string {
+	return `array(select n.note_kind from contract_sources c join source_register_notes n on n.source_id = c.register_id
+             where c.source_ref = s.source_ref and n.lang = (select ` + lang + `) order by n.note_kind, n.body),
+       array(select n.body from contract_sources c join source_register_notes n on n.source_id = c.register_id
+             where c.source_ref = s.source_ref and n.lang = (select ` + lang + `) order by n.note_kind, n.body)`
 }
 
 // provenanceRead is the provenance of the families $1, the notes in $2.
@@ -64,13 +70,23 @@ func (s *Store) Provenance(ctx context.Context, families []string, lang string) 
 var provenanceAllRead = named("api_provenance_all", provenanceRows("", "$1::text"), "text")
 
 // provenanceOfAll reads the provenance of every family in lang, for a
-// request that shares one read among its answers (provenance.WithShared).
+// request that shares one read among its answers (provenance.WithShared):
+// with db.provenance_snapshot_ttl, the attribution from its snapshot and
+// the data status now (provenanceSplit).
 func (s *Store) provenanceOfAll(ctx context.Context, lang string) ([]provenance.Family, error) {
+	if s.provSnap.ttl > 0 {
+		return s.provenanceSplit(ctx, lang, nil)
+	}
 	return s.readProvenance(ctx, provenanceAllRead, lang)
 }
 
-// provenanceAt reads the provenance of families in lang now (Provenance).
+// provenanceAt reads the provenance of families in lang now (Provenance):
+// with db.provenance_snapshot_ttl, the attribution from its snapshot and
+// the data status now (provenanceSplit).
 func (s *Store) provenanceAt(ctx context.Context, families []string, lang string) ([]provenance.Family, error) {
+	if s.provSnap.ttl > 0 {
+		return s.provenanceSplit(ctx, lang, wanted(families))
+	}
 	return s.readProvenance(ctx, provenanceRead, families, lang)
 }
 
@@ -91,9 +107,7 @@ func (s *Store) readProvenance(ctx context.Context, st stmt, args ...any) ([]pro
 				&v.ShareAlike, &v.ShareAlikeOffer, &v.TermsURL, &v.SourceURL, &staleAfter, &f.DataAsOf, &f.ReadAt, &f.Version, &kinds, &texts)
 			f.Source = v
 			f.StaleAfter, f.NeverStale = threshold(staleAfter)
-			for i := range min(len(kinds), len(texts)) {
-				f.Notes = append(f.Notes, provenance.Note{Kind: provenance.MapNoteKind(kinds[i]), Text: texts[i]})
-			}
+			f.Notes = notesOf(kinds, texts)
 			return f, err
 		})
 	})

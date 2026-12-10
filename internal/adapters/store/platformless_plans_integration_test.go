@@ -54,7 +54,13 @@ var platformlessCases = map[string]func(t *testing.T, ctx context.Context, c *pg
          order by 2, 1 limit 3) x
   cross join (values (interval '1 minute'), (interval '3 hours')) w(w)
   union all select '0:none', now(), now() + interval '1 hour', ` + platformlessFamilies),
-	"api_register_probe":         casesOf(`select`),
+	"api_register_probe": casesOf(`select`),
+	// Every language the API answers, and one without notes.
+	"api_provenance_static": casesOf(`select l from (values ('de'), ('en'), ('fr')) l(l)`),
+	// Every family, a few, one no status names and none.
+	"api_provenance_fresh": casesOf(`select f from (select array_agg(source_ref) f from public.contract_sources union all select '{}'::text[]
+       union all select array_agg(source_ref) from (select source_ref from public.contract_sources order by source_ref limit 3) x
+       union all select '{nope}'::text[]) v`),
 	"api_charging_feed_register": casesOf(`select ` + platformlessFamilies + ` union all select '{}'::text[]`),
 	"api_stop_stations": func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
 		t.Helper()

@@ -159,6 +159,20 @@ func overviewRuns(chains [][]LatLon) [][]framePt {
 // radiusKm of at, nearest first (ties in the motorways' order), at most
 // NearListMax, each with its distance in metres of the frame.
 func MotorwaysNear(lines []MapLine, at LatLon, radiusKm int) []NearRoad {
+	out := []NearRoad{}
+	for _, n := range roadDistances(lines, at) {
+		if n.Metres <= float64(radiusKm)*1000 {
+			out = append(out, n)
+		}
+	}
+	slices.SortFunc(out, func(a, b NearRoad) int { return cmp.Or(cmp.Compare(a.Metres, b.Metres), CompareRoads(a.Road, b.Road)) })
+	return out[:min(len(out), NearListMax)]
+}
+
+// roadDistances are the motorways of lines with an overview line, each with
+// its overview line's distance from at in metres of the frame, in the
+// lines' order (roadDistancesKm).
+func roadDistances(lines []MapLine, at LatLon) []NearRoad {
 	q := frameOf(at)
 	seg := func(a, b framePt) float64 {
 		dx, dy := b.x-a.x, b.y-a.y
@@ -179,10 +193,9 @@ func MotorwaysNear(lines []MapLine, at LatLon, radiusKm int) []NearRoad {
 				best = math.Min(best, seg(run[i], n))
 			}
 		}
-		if len(runs) > 0 && best <= float64(radiusKm) {
+		if len(runs) > 0 {
 			out = append(out, NearRoad{Road: l.Road, Metres: best * 1000})
 		}
 	}
-	slices.SortFunc(out, func(a, b NearRoad) int { return cmp.Or(cmp.Compare(a.Metres, b.Metres), CompareRoads(a.Road, b.Road)) })
-	return out[:min(len(out), NearListMax)]
+	return out
 }

@@ -9,6 +9,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/ampel"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
@@ -32,7 +33,8 @@ func aroundService(f *cpFake, m *motorwaysFake) (*features.Service, *mapFake, *r
 		{Road: "A7", Chains: [][]roads.LatLon{{{Lat: 50.1, Lon: 8.9}, {Lat: 50.1, Lon: 9.3}}}},
 	}}
 	r := &roadFake{road: roads.Road{Ref: "A3"}, fake: f.fake}
-	set := features.Settings{Language: "en", MotorwaySummaryFresh: 30 * time.Minute, MotorwayLookAhead: time.Hour, Around: roads.DefaultAroundSettings()}
+	set := features.Settings{Language: "en", MotorwaySummaryFresh: 30 * time.Minute, MotorwayLookAhead: time.Hour, Around: roads.DefaultAroundSettings(),
+		MotorwayRuns: roads.RoadWeatherRuns{Unavailable: 24 * time.Hour}}
 	return features.New(features.Repositories{Register: f, Roads: r, Charging: f, ChargingPlaces: f, Parking: f, Motorways: m, MapLayers: mf, Places: f.fake},
 		set, func() time.Time { return now }), mf, r
 }
@@ -57,7 +59,8 @@ func TestMotorwayAroundAnswersTheBlock(t *testing.T) {
 		{Junction: roads.Junction{ID: "x2", Name: "Far", Lat: 50.2, Lon: 9}},
 		{Junction: roads.Junction{ID: "x3", Name: "Off", Lat: 52, Lon: 12}},
 	}}
-	s, mf, _ := aroundService(f, m)
+	s, mf, rf := aroundService(f, m)
+	rf.sits = []roads.Situation{{Family: roads.MotorwayFamily, Kind: "closure"}}
 	f.parks = []parking.Site{{ID: "pk", Family: exitPark, Location: geo.Point{Lat: 50.105, Lon: 9}}}
 	mf.towns = []places.MapTown{{Name: "Big", At: geo.Point{Lat: 50.1, Lon: 9.01}}, {Name: "", At: geo.Point{Lat: 50.1, Lon: 9}}, {Name: "Far", At: geo.Point{Lat: 53, Lon: 9}}}
 	d := "M0 0L1 1"
@@ -210,4 +213,91 @@ func errIf(on bool) error {
 		return errStore
 	}
 	return nil
+}
+
+// The block's other layers: the cameras, the road-weather stations, the
+// police messages and bridges, each of a family key may read, and the
+// situations of the road operator's rows listed.
+func TestMotorwayAroundLayers(t *testing.T) {
+	read := now.Add(-time.Minute)
+	lat, lon := 50.11, 9.0
+	f, m := &cpFake{}, &motorwaysFake{exit: roads.ExitRead{Register: exitRegister(),
+		Live:    roads.ExitLiveInput{Summary: &roads.ExitSummary{ReadAt: &read, Tick: &read, Closures: 1}},
+		Listing: []roads.RoadStatusLiveRow{{Road: "A3", Kind: "closure", ID: "c1", Title: cpStr("A3 | Alpha - Echo"), Lat: &lat, Lon: &lon}},
+	}}
+	s, _, r := aroundService(f, m)
+	f.reg = append(f.reg,
+		access.Terms{Family: roads.WebcamsFamily, Domain: "roads", UseClasses: all, Version: "v1"},
+		access.Terms{Family: "traffic_sh", Domain: "roads", UseClasses: all, Version: "v1"},
+		access.Terms{Family: roads.BridgeFamily, Domain: "roads", UseClasses: all, Version: "v1"},
+		access.Terms{Family: "rw", Domain: "weather", UseClasses: all, Version: "v1"})
+	interval := 300.0
+	m.webcams = roads.WebcamsRead{Rows: []roads.WebcamRow{{ID: "k1", Label: "Cam", Location: geo.Point{Lat: 50.105, Lon: 9}}},
+		Check: &ampel.Confirmation{At: &read, IntervalS: &interval}}
+	slip := 4
+	m.roadWeather = roads.RoadWeatherRead{Checked: true, Stations: []weather.RoadStation{{ID: "s1", Name: "Station", Family: "rw", ForecastFamily: "rw",
+		Location: geo.Point{Lat: 50.102, Lon: 9}, Hours: []weather.RoadHour{{ValidAt: now, RunAt: now.Add(-time.Hour), Class: &slip}}}}}
+	place := "A3 Alpha"
+	m.messages = roads.MessagesRead{Rows: []roads.MessageRow{{ReportRow: nowRow("traffic_sh", "1", "accident", &lat, &lon), PlaceText: &place}},
+		Checks: map[string]ampel.Confirmation{"traffic_sh": {At: &read, IntervalS: &interval}}, Lands: []string{"01"}}
+	r.road.States = []string{"01"}
+	r.sits = []roads.Situation{{Family: roads.MotorwayFamily, Kind: "closure"}}
+	k := aroundKey()
+	k.Plan.Sources = append(k.Plan.Sources, roads.WebcamsFamily, "traffic_sh", roads.BridgeFamily, "rw")
+	ctx := context.Background()
+	at := roads.LatLon{Lat: 50.1, Lon: 9}
+	q := features.AroundQuery{Road: "A3", At: &at, RadiusM: 5000}
+	a, err := s.MotorwayAround(ctx, k, q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	counts := roads.AroundCounts(a.Around.Items)
+	if counts[roads.AroundCamera] != 1 || counts[roads.AroundRoadWeather] != 1 || counts[roads.AroundMessage] != 1 || a.Meta.Partial {
+		t.Errorf("counts %v partial %v", counts, a.Meta.Partial)
+	}
+	if v, ok := a.Situations["c1"]; !ok || v.ID != "c1" {
+		t.Errorf("situations %+v", a.Situations)
+	}
+	if len(a.Account.Sight) != 3 || a.Account.Sight[2].Land != "01" {
+		t.Errorf("sight %+v", a.Account.Sight)
+	}
+	for _, want := range []string{roads.WebcamsFamily, "traffic_sh", "rw"} {
+		if !slices.Contains(famNames(a.Meta.Families), want) {
+			t.Errorf("families %v lack %s", famNames(a.Meta.Families), want)
+		}
+	}
+	// An IP area 5 km wide is off the road.
+	q.IP = true
+	if a, err = s.MotorwayAround(ctx, k, q); err != nil || a.Around.OnRoad {
+		t.Errorf("ip %+v %v", a.Around.Nearest, err)
+	}
+	q.IP = false
+	// A situation no longer held, or withheld, is left out; its read
+	// failing fails the answer.
+	for _, e := range []error{roads.ErrUnknownSituation, access.ErrNonePermitted} {
+		r.readErr = e
+		if a, err = s.MotorwayAround(ctx, k, q); err != nil || len(a.Situations) != 0 {
+			t.Errorf("%v: %+v %v", e, a.Situations, err)
+		}
+	}
+	r.readErr = errStore
+	if _, err = s.MotorwayAround(ctx, k, q); !errors.Is(err, errStore) {
+		t.Errorf("situation read: %v", err)
+	}
+	r.readErr = nil
+	// The layers withheld: partial; each read failing.
+	if a, err = s.MotorwayAround(ctx, aroundKey(), q); err != nil || !a.Meta.Partial {
+		t.Errorf("withheld %v %v", a.Meta.Partial, err)
+	}
+	for name, fail := range map[string]func(bool){
+		"webcams":  func(on bool) { m.webcamsErr = errIf(on) },
+		"weather":  func(on bool) { m.roadWeatherErr = errIf(on) },
+		"messages": func(on bool) { m.messagesErr = errIf(on) },
+	} {
+		fail(true)
+		if _, err = s.MotorwayAround(ctx, k, q); !errors.Is(err, errStore) {
+			t.Errorf("%s: %v", name, err)
+		}
+		fail(false)
+	}
 }

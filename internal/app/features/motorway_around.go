@@ -5,9 +5,9 @@ import (
 	"errors"
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
-	"github.com/mavrovde/viafrei-api/internal/domain/ampel"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/mapframe"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
@@ -28,6 +28,9 @@ type AroundQuery struct {
 	RadiusM          int
 	FromExit, ToExit string
 	Direction        string
+	// IP is set when the position comes from an IP lookup: an area of
+	// roads.around_ip_area_m around it, not a point.
+	IP bool
 }
 
 // AroundPlace is the place the block is answered for: its name (the town of
@@ -73,7 +76,11 @@ type MotorwayAroundAnswer struct {
 	Context   *AroundContext
 	VG250     []vg250.KindRuns
 	ListMax   int
-	Meta      Answer[struct{}]
+	// Situations are the road operator's listed rows as
+	// getMotorwayConditions states them, by id; a row whose situation is
+	// no longer held has none.
+	Situations map[string]roads.Situation
+	Meta       Answer[struct{}]
 	// LiveFailed is the road operator's read error when that read failed.
 	LiveFailed error
 }
@@ -122,6 +129,9 @@ func (s *Service) MotorwayAround(ctx context.Context, key access.Record, q Aroun
 	}
 	out.Register, out.LiveFailed = read.Register, read.LiveFailed
 	in := roads.AroundInput{Register: read.Register, At: at, RadiusM: float64(q.RadiusM), Now: now, Set: s.set.Around}
+	if q.IP {
+		in.AreaM = s.set.Around.IPAreaM
+	}
 	in.Dir = roads.SenseOfCompass(read.Register.Junctions, q.Direction)
 	out.Dir = q.Direction
 	if q.FromExit != "" || q.ToExit != "" {
@@ -149,23 +159,31 @@ func (s *Service) MotorwayAround(ctx context.Context, key access.Record, q Aroun
 	if err != nil {
 		return MotorwayAroundAnswer{}, err
 	}
-	partial = partial || chPartial || pPartial || wPartial
+	police, lPartial, err := s.aroundLayers(ctx, reg, gate, r.Ref, permitted, now, &in)
+	if err != nil {
+		return MotorwayAroundAnswer{}, err
+	}
+	partial = partial || chPartial || pPartial || wPartial || lPartial
 	a, ok := roads.MotorwayAroundOf(in)
 	if !ok {
 		return MotorwayAroundAnswer{}, places.ErrOutsideGermany
 	}
 	out.Around = a
 	for _, i := range a.Items {
-		for _, st := range stops {
-			if i.Row.ID != nil && *i.Row.ID == st.ID && !slices.Contains(credited, st.Family) {
-				credited = append(credited, st.Family)
-			}
-		}
+		credited = append(credited, i.Row.Credits...)
 	}
 	if slices.ContainsFunc(a.Items, func(i roads.AroundItem) bool { return i.Row.Kind == roads.AroundDWD }) {
 		credited = append(credited, warnFams...)
 	}
-	out.Account = roads.AroundAccount(read.Register, a, in.Dir, aroundSight(liveRead, permitted))
+	sits, sitFams, err := s.aroundSituations(ctx, key, a.Items)
+	if err != nil {
+		return MotorwayAroundAnswer{}, err
+	}
+	out.Situations = sits
+	credited = append(credited, sitFams...)
+	op := roads.OperatorSight(live, read.LiveFailed, read.Live, now, fresh)
+	sight := roads.AroundSight(op, len(permitted) > 0, police, roads.AroundLands(read.Register, a, r.States))
+	out.Account = roads.AroundAccount(read.Register, a, in.Dir, sight)
 	out.Place = AroundPlace{Name: placeName, Picked: picked}
 	if !picked {
 		facts, err := s.repos.MapLayers.PositionFacts(ctx, geo.Point{Lat: at.Lat, Lon: at.Lon})
@@ -295,24 +313,84 @@ func (s *Service) aroundWarnings(ctx context.Context, reg []access.Terms, gate a
 		for i, p := range w.Points {
 			pts[i] = roads.LatLon{Lat: p.Lat, Lon: p.Lon}
 		}
-		ws = append(ws, roads.AroundDWDWarning{Event: event, Level: int(w.Level), From: &from, Points: pts})
+		ws = append(ws, roads.AroundDWDWarning{Event: event, Level: int(w.Level), From: &from, To: w.Until, Points: pts})
 	}
 	in.Warnings = roads.AroundDWDRows(ws, in.Now)
 	return fams, permitted, partial, nil
 }
 
-// aroundSight is the sight the block's lamp is judged with: the road
-// operator's group, fresh when its live read answered, and the weather
-// warnings' group, fresh when a weather family was read.
-func aroundSight(liveRead bool, weather []string) []ampel.SightEntry {
-	op, w := ampel.SightMissing, ampel.SightMissing
-	if liveRead {
-		op = ampel.SightFresh
+// aroundSituations are the situations of the road operator's rows the
+// block lists (the first ListMax items), by id, as RoadSituation answers
+// each, and the families they credit; a situation no longer held is left
+// out.
+func (s *Service) aroundSituations(ctx context.Context, key access.Record, items []roads.AroundItem) (map[string]roads.Situation, []string, error) {
+	out := map[string]roads.Situation{}
+	var credited []string
+	for _, i := range items[:min(len(items), s.set.Around.ListMax)] {
+		if i.Row.ID == nil || !roads.AroundOperatorKind(i.Row.Kind) {
+			continue
+		}
+		v, err := s.RoadSituation(ctx, key, *i.Row.ID)
+		if errors.Is(err, roads.ErrUnknownSituation) || errors.Is(err, access.ErrNonePermitted) || errors.Is(err, access.ErrTermsNotAccepted) {
+			continue
+		}
+		if err != nil {
+			return nil, nil, err
+		}
+		out[*i.Row.ID] = v.Items[0]
+		credited = append(credited, familyNames(v.Families)...)
+	}
+	return out, credited, nil
+}
+
+// aroundLayers reads the block's other layers into the input, each of
+// the families key may read: the traffic-view cameras, the road-weather
+// stations (of the weather families permitted) with the points of those
+// forecasting a slippery road, and the police and Land messages and the
+// bridges placed on the road. It answers the police sight per Land of the
+// messages read (none when no message source may be read) and whether a
+// layer of a family the register holds was withheld.
+func (s *Service) aroundLayers(ctx context.Context, reg []access.Terms, gate access.Gate, road string, weather []string, now time.Time, in *roads.AroundInput) ([]roads.PoliceSight, bool, error) {
+	// A family the register holds and key may not read is withheld.
+	withheld := func(f string) bool {
+		return slices.ContainsFunc(reg, func(t access.Terms) bool { return t.Family == f })
+	}
+	partial := false
+	if gate.Permits(roads.WebcamsFamily) {
+		read, err := s.repos.Motorways.MotorwayWebcams(ctx, road)
+		if err != nil {
+			return nil, false, err
+		}
+		in.Rows = append(in.Rows, roads.AroundCameraRows(roads.WebcamsOf(read, now))...)
+	} else {
+		partial = withheld(roads.WebcamsFamily)
 	}
 	if len(weather) > 0 {
-		w = ampel.SightFresh
+		read, err := s.repos.Motorways.MotorwayRoadWeather(ctx, road, weather, now, now.Add(-s.set.Road.Current), now.Add(s.set.Road.LookAhead), now.Add(-s.set.MotorwayRuns.Unavailable))
+		if err != nil {
+			return nil, false, err
+		}
+		rows, slip := roads.AroundStationRows(roads.RoadWeatherOf(read, now, s.set.MotorwayRuns, roads.RoadWeatherShown), now)
+		in.Rows, in.Slippery = append(in.Rows, rows...), slip
 	}
-	return []ampel.SightEntry{{Group: ampel.GroupOperator, State: op}, {Group: ampel.GroupWeather, State: w}}
+	var readable []string
+	for _, f := range roads.MessageFamilies {
+		if gate.Permits(f) {
+			readable = append(readable, f)
+		} else {
+			partial = partial || withheld(f)
+		}
+	}
+	if len(readable) == 0 {
+		return nil, partial, nil
+	}
+	read, err := s.repos.Motorways.MotorwayMessages(ctx, road, readable, now)
+	if err != nil {
+		return nil, false, err
+	}
+	m, b := roads.MessagesAlong(read, road, now)
+	in.Rows = append(in.Rows, roads.AroundMessageRows(m, b)...)
+	return m.Sight, partial, nil
 }
 
 // aroundCrossings are the road's interchanges whose junction lies inside

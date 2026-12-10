@@ -53,7 +53,7 @@ func FeatureSettings(cfg *config.Config) features.Settings {
 		AlongPartDeadline:    cfg.Compose.AlongPartDeadline,
 		EndedRetention:       time.Duration(cfg.Roads.EndedRetentionH) * time.Hour,
 		MotorwaySummaryFresh: cfg.Roads.MotorwaySummaryFresh,
-		Around: roads.AroundSettings{OnRoadM: float64(cfg.Roads.AroundOnRoadM), ReachM: float64(cfg.Roads.AroundReachM), ListMax: cfg.Roads.AroundListMax,
+		Around: roads.AroundSettings{OnRoadM: float64(cfg.Roads.AroundOnRoadM), ReachM: float64(cfg.Roads.AroundReachM), IPAreaM: float64(cfg.Roads.AroundIPAreaM), ListMax: cfg.Roads.AroundListMax,
 			LineMarginKm: float64(cfg.Roads.AroundLineMarginKm), VG250BelowKm: float64(cfg.Roads.AroundVG250BelowKm), TownsMax: cfg.Roads.AroundTownsMax},
 		PlannedWorks: features.PlannedWorks{Motorway: cfg.Roads.PlannedFamilies, Federal: cfg.Roads.PlannedFederalFamilies,
 			State: cfg.Roads.PlannedStateFamilies, Place: cfg.Roads.PlannedPlaceFamilies, Land: cfg.Roads.PlannedLandFamilies},

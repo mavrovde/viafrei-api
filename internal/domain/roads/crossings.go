@@ -39,6 +39,10 @@ type CrossingRoad struct {
 	Code int
 	At   Junction
 	Lamp *Lamp
+	// Stale is whether the road operator's reading of that motorway, read
+	// for its lamp, is not fresh: the platform's crossing lamp then shows
+	// grey, its reading no longer current (lampShown).
+	Stale bool
 }
 
 // Judged reports whether the motorway's lamp can be judged at its point:

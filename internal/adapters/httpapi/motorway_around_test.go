@@ -47,9 +47,11 @@ func aroundAnswer() features.MotorwayAroundAnswer {
 		Account: roads.Account{Lamp: roads.LampAmber, Reasons: []roads.ReasonCount{{Reason: roads.ReasonJam, Lamp: roads.LampAmber, Count: 1}}},
 		Other:   &roads.NearRoad{Road: "A7", Metres: 3000.2},
 		Crossings: []roads.Crossing{{Junction: roads.Junction{ID: "58:1:110", Lat: 50.1, Lon: 9}, Roads: []roads.CrossingRoad{
-			{Road: "A3"}, {Road: "A7", Lamp: &lamp, At: roads.Junction{ID: "58:1:700", Name: "Kreuz"}}, {Road: "A9"}}}},
-		Frame: streets.Frame{X: 1, Y: 2, W: 3, H: 4},
-		Line:  [][]roads.AroundLinePoint{{{Lat: 50.1, Lon: 9, Junction: true}, {Lat: 50.11, Lon: 9}}},
+			{Road: "A3"}, {Road: "A7", Lamp: &lamp, At: roads.Junction{ID: "58:1:700", Name: "Kreuz"}}, {Road: "A9"},
+			{Road: "A8", Lamp: &lamp, Stale: true, At: roads.Junction{ID: "58:1:800", Name: "Dreieck"}}}}},
+		Situations: map[string]roads.Situation{"j1": {ID: "j1", Kind: roads.KindJam, Severity: roads.SeverityMinor, Direction: roads.DirectionBoth, Class: roads.ClassMotorway, Family: roads.MotorwayFamily, Headline: "Stau", TextLanguage: "de"}},
+		Frame:      streets.Frame{X: 1, Y: 2, W: 3, H: 4},
+		Line:       [][]roads.AroundLinePoint{{{Lat: 50.1, Lon: 9, Junction: true}, {Lat: 50.11, Lon: 9}}},
 		Context: &features.AroundContext{Towns: []features.AroundTown{{Name: "Big", At: mapframe.Pt{X: 1.5, Y: 2.5}, Rank: 1}},
 			Network: []roads.NetworkRoad{{Road: "A7", Chains: [][]mapframe.Pt{{{X: 1, Y: 2}, {X: 2, Y: 3}}}}},
 			Streets: []streets.Class{{Class: 1, D: &d}, {Class: 2}}},
@@ -64,9 +66,9 @@ func TestMotorwayAroundAnswersTheBlock(t *testing.T) {
 	f.maround = aroundAnswer()
 	var log bytes.Buffer
 	h := featureHandler(t, config.Defaults(), f, &log)
-	w := do(t, h, http.MethodGet, "/v1/motorways/A3/around?at=50.1,9&radius_m=5000&direction=north&from_exit=58:1:100", bearer)
+	w := do(t, h, http.MethodGet, "/v1/motorways/A3/around?at=50.1,9&radius_m=5000&direction=north&from_exit=58:1:100&how=ip", bearer)
 	body := w.Body.String()
-	if w.Code != http.StatusOK || f.gotAround.Road != "A3" || f.gotAround.At == nil || f.gotAround.RadiusM != 5000 || f.gotAround.Direction != "north" || f.gotAround.FromExit != "58:1:100" {
+	if w.Code != http.StatusOK || f.gotAround.Road != "A3" || f.gotAround.At == nil || f.gotAround.RadiusM != 5000 || f.gotAround.Direction != "north" || f.gotAround.FromExit != "58:1:100" || !f.gotAround.IP {
 		t.Fatalf("status %d asked %+v: %s", w.Code, f.gotAround, body)
 	}
 	if cc := w.Header().Get("Cache-Control"); !strings.Contains(cc, "no-store") {
@@ -75,7 +77,7 @@ func TestMotorwayAroundAnswersTheBlock(t *testing.T) {
 	for _, want := range []string{`"place":{"name":"Foxtown","picked":false,"outside":false}`, `"onRoad":true`, `"offM":12`, `"entry":null`,
 		`"near":{"exitId":"58:1:110"}`, `"next":{"exitId":"58:1:120","metres":1000}`, `"piece":{"fromExit":"58:1:100","toExit":"58:1:110"}`,
 		`"other":{"road":"A7","distanceM":3000}`, `"trip":{"direction":"north","endExit":"58:1:120","jams":1,"delayS":600}`,
-		`"reasons":[{"reason":"jam","lamp":"amber","count":1}]`, `"related":[]`, `"situation":null`,
+		`"reasons":[{"reason":"jam","lamp":"amber","count":1}]`, `"related":[]`, `"situation":null`, `"situation":{"id":"j1"`, `"road":"A8","exitId":"58:1:110","lamp":null`, `"lampStale":true`, `"lamp":"amber","location"`,
 		`"lengthM":1234`, `"toEndM":2501`, `"lastExit":"58:1:110"`, `"lastRest":"Rasthof"`, `"weather":{"hazard":"ice","source":"dwd"}`, `"dark":true`,
 		`"road":"A7","exitId":"58:1:110"`, `"otherExit":{"exitId":"58:1:700"`, `"road":"A9","exitId":"58:1:110"`,
 		`"towns":[{"name":"Big"`, `"classes":[{"cls":1,"d":"M0 0L1 1"}]`, `"kind":"land"`} {
@@ -92,7 +94,7 @@ func TestMotorwayAroundAnswersTheBlock(t *testing.T) {
 	f.maround.Around.Entry, f.maround.Around.OnRoad = &roads.AroundReach{J: 0, Metres: 800}, false
 	w = do(t, h, http.MethodGet, "/v1/motorways/A3/around?at=ags:06412000", bearer)
 	body = w.Body.String()
-	if w.Code != http.StatusOK || f.gotAround.AGS != "06412000" || f.gotAround.At != nil || f.gotAround.RadiusM != 25000 || strings.Count(body, `"kind":"jam"`) != 1 ||
+	if w.Code != http.StatusOK || f.gotAround.AGS != "06412000" || f.gotAround.At != nil || f.gotAround.RadiusM != 25000 || strings.Count(body, `{"kind":"jam","id"`) != 1 ||
 		!strings.Contains(body, `"context":null`) || !strings.Contains(body, `"entry":{"exitId":"58:1:100","metres":800}`) || !strings.Contains(log.String(), "boom") {
 		t.Errorf("cut %d %+v: %s; log %s", w.Code, f.gotAround, body, log.String())
 	}

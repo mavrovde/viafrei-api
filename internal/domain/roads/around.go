@@ -31,6 +31,9 @@ const (
 	// AroundListMax: at most this many rows are listed; the counts count
 	// every one (AROUND_LIST_MAX).
 	AroundListMax = 30
+	// AroundIPAreaM: a position from an IP lookup is an area of this
+	// radius, on the road only when all of it is (IP_AREA_M).
+	AroundIPAreaM = 5_000
 	// AroundRadiusDefaultM, Min and Max are the radius's default and bounds
 	// (RADIUS_DEFAULT_KM, RADIUS_MIN_KM, RADIUS_MAX_KM).
 	AroundRadiusDefaultM = 25_000
@@ -83,15 +86,18 @@ const (
 // AroundSettings are the around block's bounds (each a setting).
 type AroundSettings struct {
 	OnRoadM, ReachM float64
-	ListMax         int
-	LineMarginKm    float64
-	VG250BelowKm    float64
-	TownsMax        int
+	// IPAreaM is how far a position from an IP lookup may lie from where
+	// it was asked.
+	IPAreaM      float64
+	ListMax      int
+	LineMarginKm float64
+	VG250BelowKm float64
+	TownsMax     int
 }
 
 // DefaultAroundSettings are the platform's bounds.
 func DefaultAroundSettings() AroundSettings {
-	return AroundSettings{OnRoadM: AroundOnRoadM, ReachM: AroundReachM, ListMax: AroundListMax,
+	return AroundSettings{OnRoadM: AroundOnRoadM, ReachM: AroundReachM, IPAreaM: AroundIPAreaM, ListMax: AroundListMax,
 		LineMarginKm: AroundLineMarginKm, VG250BelowKm: AroundVG250BelowKm, TownsMax: AroundTownsMax}
 }
 
@@ -122,6 +128,10 @@ type AroundRow struct {
 	// Hazard is a DWD warning's road hazard by its event word (JamHazardOf);
 	// empty when it names none.
 	Hazard string
+	// Credits are the families a listed row credits beside those the
+	// answer credits for its kind; none for the road operator's rows,
+	// the services and the DWD warnings.
+	Credits []string
 }
 
 // Span is a stretch of a register's junctions by their indexes, lo ≤ hi.
@@ -143,8 +153,12 @@ type AroundInput struct {
 	Rows     []AroundRow
 	Warnings []AroundRow
 	Slippery []LatLon
-	Now      time.Time
-	Set      AroundSettings
+	// AreaM is how far the position may lie from where it was asked (an
+	// IP lookup's area; zero for a point): it is on the road only when
+	// all of that area is (onRoadOf).
+	AreaM float64
+	Now   time.Time
+	Set   AroundSettings
 }
 
 // AroundReach is a junction and how far it lies, as the crow flies.
@@ -570,7 +584,7 @@ func MotorwayAroundOf(in AroundInput) (Around, bool) {
 	if !ok {
 		return Around{}, false
 	}
-	a := Around{OnRoad: nearest.OffM <= in.Set.OnRoadM, Nearest: nearest, Anchor: nearest, Near: junctionOf(reg.Junctions, in.At)}
+	a := Around{OnRoad: nearest.OffM+in.AreaM <= in.Set.OnRoadM, Nearest: nearest, Anchor: nearest, Near: junctionOf(reg.Junctions, in.At)}
 	if !a.OnRoad {
 		a.Entry = NearestEntry(reg.Junctions, in.At)
 		if a.Entry == nil {

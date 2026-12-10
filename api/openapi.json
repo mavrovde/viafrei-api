@@ -1943,7 +1943,7 @@
             ]
           },
           "lampStale": {
-            "description": "Always false: the lamp is judged at the request.",
+            "description": "true when the road operator's reading of the other motorway is not fresh: the platform then shows its lamp grey, no longer current, and lamp is null.",
             "type": "boolean"
           },
           "location": {
@@ -2208,7 +2208,419 @@
           },
           "situation": {
             "additionalProperties": false,
-            "description": "Always null in this version: getMotorwayConditions states the row by its id.",
+            "description": "A closure, roadworks, jam or warning of the road operator: its situation as getMotorwayConditions states it; null for any other row, or when the situation is no longer held.",
+            "properties": {
+              "blocked": {
+                "description": "Whether the publisher states the carriageway is blocked; false when it does not say.",
+                "type": "boolean"
+              },
+              "closureScope": {
+                "description": "For a closure, what it closes where the publisher says: ramp, a junction's entry or exit (the Autobahn GmbH's closures of an Anschlussstelle), or carriageway, the road itself. Null for any other kind, and for a closure whose publisher does not say (a traffic message's closure). Open enumeration.",
+                "enum": [
+                  "ramp",
+                  "carriageway",
+                  null
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "delayMin": {
+                "description": "The published delay in minutes; null when not published.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "description": {
+                "description": "Plain text, in textLanguage; null when not published.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "direction": {
+                "description": "The affected carriageway.",
+                "enum": [
+                  "north",
+                  "east",
+                  "south",
+                  "west",
+                  "both",
+                  "unknown"
+                ],
+                "type": "string"
+              },
+              "directionText": {
+                "description": "The signed destination of the carriageway, as published; for the Autobahn GmbH, which publishes none, the destination its subtitle signs (Frankfurt -\u003e Köln is Köln), as the platform's motorway page says Richtung Köln. Null when none is signed.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "distanceM": {
+                "description": "Distance from the asked position in metres. Present on the conditions near a position.",
+                "format": "int64",
+                "type": "integer"
+              },
+              "eventKey": {
+                "description": "The platform's own key of the event, stable across ticks: its source, the source record and the publisher's key (source:sourceId#sourceKey), as the platform keys its road events. A client that keeps a permalink to an event hashes it. Null for a situation of no such record (a city's roadworks).",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "headline": {
+                "description": "Plain text, in textLanguage.",
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "jamEnd": {
+                "additionalProperties": false,
+                "description": "For a jam, where it ends as the publisher's description words it: the first place of its line \"zwischen X und Y\", as the platform's motorway page says it; null for any other kind, or when no line says it.",
+                "properties": {
+                  "km": {
+                    "description": "How far past or before place the jam ends, in kilometres as published; null when not stated.",
+                    "format": "double",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "place": {
+                    "description": "The place named, verbatim; null when the text has another shape.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "side": {
+                    "description": "past (hinter) or before (vor) place by km, or at place; null when the text has another shape, and then only text is said.",
+                    "enum": [
+                      "past",
+                      "before",
+                      "at",
+                      null
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "text": {
+                    "description": "The place as the description words it (German, verbatim, at most 80 characters): what a client quotes when km, side and place are null.",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "text",
+                  "km",
+                  "side",
+                  "place"
+                ],
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "kind": {
+                "description": "What it is. Open enumeration; treat an unknown value as other.",
+                "enum": [
+                  "closure",
+                  "roadworks",
+                  "jam",
+                  "accident",
+                  "hazard",
+                  "restriction",
+                  "weather",
+                  "other"
+                ],
+                "type": "string"
+              },
+              "lanes": {
+                "additionalProperties": false,
+                "description": "Closed and total lanes; null when neither is published.",
+                "properties": {
+                  "closed": {
+                    "description": "Lanes closed; null when not published.",
+                    "format": "int64",
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "total": {
+                    "description": "Lanes in total; null when not published.",
+                    "format": "int64",
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "closed",
+                  "total"
+                ],
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "lengthM": {
+                "description": "The published length in metres; null when not published.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "location": {
+                "additionalProperties": false,
+                "description": "Where it is; null when not published.",
+                "properties": {
+                  "lat": {
+                    "description": "Latitude in decimal degrees.",
+                    "format": "double",
+                    "maximum": 90,
+                    "minimum": -90,
+                    "type": "number"
+                  },
+                  "lon": {
+                    "description": "Longitude in decimal degrees.",
+                    "format": "double",
+                    "maximum": 180,
+                    "minimum": -180,
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "lat",
+                  "lon"
+                ],
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "position": {
+                "additionalProperties": false,
+                "description": "Where it lies along its road: its chainage on the answers about one road, and the junctions of its motorway it lies between on every answer. Null when it has neither.",
+                "properties": {
+                  "fromKm": {
+                    "description": "Kilometre of the situation along the road, one decimal. A projection of its location onto the road's line, measured over the road's parts in their order and scaled to the road's published length; not a signed chainage. Null on answers that are not about one road.",
+                    "format": "double",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "junctionFrom": {
+                    "description": "The junction the situation lies after, by its name in the BASt location code list (Nürnberg-Nord), as the platform's motorway page places an entry: on the motorway's named junctions in the order of the road, the situation's point projected onto the road's line (within 2 km; at a junction within 300 m of it), else, for an Autobahn GmbH message, the two ends of the stretch its title names (A3 | X - Y) matched against the register's names. A stretch between two junctions is read in the direction of travel where an Autobahn GmbH message signs a destination the register locates (junctionFrom the junction a driver reaches first), else in the register's order. Equal to junctionTo when the situation lies at one junction. A traffic message other than the Autobahn GmbH's is placed by its point alone. Null when it is placed on no junction, on a road that is no motorway of the register, or for a key that may not read the location code list.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "junctionFromKind": {
+                    "description": "What junctionFrom is, as MotorwayJunction.kind says it: interchange (Autobahnkreuz, AK), triangle (Autobahndreieck, AD) or junction (Anschlussstelle, AS, and any other point of the list); null when junctionFrom is null.",
+                    "enum": [
+                      "interchange",
+                      "triangle",
+                      "junction",
+                      null
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "junctionFromNumber": {
+                    "description": "The number of junctionFrom in the BASt location code list (85); null when it has none or junctionFrom is null. The platform's entry says bei AS Nürnberg-Nord (85).",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "junctionTo": {
+                    "description": "The junction the situation lies before, as junctionFrom names it; equal to junctionFrom when the situation lies at one junction; null when junctionFrom is.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "junctionToKind": {
+                    "description": "What junctionTo is, as junctionFromKind says it; null when junctionTo is null.",
+                    "enum": [
+                      "interchange",
+                      "triangle",
+                      "junction",
+                      null
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "junctionToNumber": {
+                    "description": "The number of junctionTo in the BASt location code list; null when it has none or junctionTo is null.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "toKm": {
+                    "description": "Kilometre where the situation ends; null while the service holds no extent along the road.",
+                    "format": "double",
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "fromKm",
+                  "toKm",
+                  "junctionFrom",
+                  "junctionFromNumber",
+                  "junctionFromKind",
+                  "junctionTo",
+                  "junctionToNumber",
+                  "junctionToKind"
+                ],
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "road": {
+                "description": "The road reference without spaces (A8); null when the situation is on no numbered road.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "roadType": {
+                "description": "The class of the road. Open enumeration; treat an unknown value as other.",
+                "enum": [
+                  "motorway",
+                  "federal",
+                  "state",
+                  "urban",
+                  "other"
+                ],
+                "type": "string"
+              },
+              "severity": {
+                "description": "Effect on traffic, ordered info \u003c minor \u003c lane_closed \u003c major \u003c road_closed; other when it cannot be graded. Open enumeration.",
+                "enum": [
+                  "info",
+                  "minor",
+                  "lane_closed",
+                  "major",
+                  "road_closed",
+                  "other"
+                ],
+                "type": "string"
+              },
+              "sourceFamily": {
+                "description": "The source family of the item; its attribution is in meta.attribution.",
+                "type": "string"
+              },
+              "state": {
+                "description": "The two-digit key of the Land the situation lies in: the Land the platform placed it in from its point (the nearest municipality centre, as listStateRoadConditions places them), stored with the situation, or looked up on a Land's answer. Null when it is placed in none.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "subtitle": {
+                "description": "The publisher's second line, in textLanguage (on Autobahn GmbH messages the carriageway's direction); null when not published.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "textLanguage": {
+                "description": "The language of headline and description (BCP 47).",
+                "type": "string"
+              },
+              "town": {
+                "additionalProperties": false,
+                "description": "The town of the stretch the situation is placed on, as the platform's motorway page names it in an entry's where line: the town of junctionFrom or junctionTo in the register's order (the earlier one's when it has one), a junction's town being the nearest municipality of 10,000 people or more within 10 km of it (BKG). Null when the situation is placed on no junction, when neither junction has a town, or for a key that may not read the municipalities.",
+                "properties": {
+                  "id": {
+                    "description": "The place's id, as getPlaceOverview takes it.",
+                    "type": "string"
+                  },
+                  "name": {
+                    "description": "The municipality's name.",
+                    "type": "string"
+                  },
+                  "slug": {
+                    "description": "The place's slug (koeln-05315000), as listCatalogue lists it; null when it has no place page.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "slug"
+                ],
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "updatedAt": {
+                "description": "When the situation last changed.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "updatedAtLocal": {
+                "description": "updatedAt in Europe/Berlin time.",
+                "format": "date-time",
+                "type": "string"
+              },
+              "validity": {
+                "$ref": "#/components/schemas/TimeWindow"
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "severity",
+              "road",
+              "roadType",
+              "direction",
+              "directionText",
+              "location",
+              "validity",
+              "lanes",
+              "delayMin",
+              "lengthM",
+              "headline",
+              "description",
+              "textLanguage",
+              "subtitle",
+              "blocked",
+              "closureScope",
+              "updatedAt",
+              "updatedAtLocal",
+              "position",
+              "sourceFamily",
+              "eventKey",
+              "jamEnd",
+              "town",
+              "state"
+            ],
             "type": [
               "object",
               "null"
@@ -35246,6 +35658,23 @@
                 "south",
                 "west",
                 "both"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "How the position was found: browser (the device's location), ip (an IP lookup: an area of roads.around_ip_area_m around the point, 5 km by default, on the road only when all of it lies within roads.around_on_road_m of the line), manual (chosen on the map) or saved. Only ip changes the answer, as the platform's motorway page reads it.",
+            "explode": false,
+            "in": "query",
+            "name": "how",
+            "schema": {
+              "default": "manual",
+              "description": "How the position was found: browser (the device's location), ip (an IP lookup: an area of roads.around_ip_area_m around the point, 5 km by default, on the road only when all of it lies within roads.around_on_road_m of the line), manual (chosen on the map) or saved. Only ip changes the answer, as the platform's motorway page reads it.",
+              "enum": [
+                "browser",
+                "ip",
+                "manual",
+                "saved"
               ],
               "type": "string"
             }

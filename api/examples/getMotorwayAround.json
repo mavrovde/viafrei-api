@@ -68,6 +68,11 @@
             "reason": "road_closed",
             "lamp": "red",
             "count": 1
+          },
+          {
+            "reason": "limited_sight",
+            "lamp": "amber",
+            "count": 1
           }
         ]
       },

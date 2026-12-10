@@ -3,8 +3,10 @@ package features
 import (
 	"context"
 	"slices"
+	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/ampel"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
@@ -65,6 +67,7 @@ func (s *Service) MotorwayCrossings(ctx context.Context, key access.Record, road
 			p := read.Pages[roads.JunctionRef{Road: o.Road, Code: o.Code}]
 			lamp, _ := roads.LampOf(p.Messages, warningLevels(p), sights(p, fams, partial, weatherRead, false, now))
 			o.Lamp, judged = &lamp, true
+			o.Stale = operatorStale(p, fams, now)
 		}
 	}
 	var credited []string
@@ -91,4 +94,18 @@ func (s *Service) MotorwayCrossings(ctx context.Context, key access.Record, road
 		return CrossingsAnswer{}, err
 	}
 	return CrossingsAnswer{Road: r.Ref, Crossings: read.Crossings, Meta: Answer[struct{}]{Families: attributed, Partial: partial, At: oldestRead(now, provenance.KeptReadAt(ctx))}}, nil
+}
+
+// operatorStale is whether the road operator's family, read for a lamp,
+// has no fresh reading on the page.
+func operatorStale(p roads.Page, fams roads.Families, now time.Time) bool {
+	if !slices.Contains(fams.Roads, roads.MotorwayFamily) {
+		return false
+	}
+	for _, f := range p.Sources {
+		if f.Source.Family == roads.MotorwayFamily {
+			return roads.SourceSight(f.Assess(now)) != ampel.SightFresh
+		}
+	}
+	return true
 }

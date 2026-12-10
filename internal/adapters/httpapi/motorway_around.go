@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"cmp"
 	"context"
 	"math"
 	"strconv"
@@ -22,6 +23,7 @@ type MotorwayAroundInput struct {
 	FromExit  string `query:"from_exit" pattern:"^58:1:[0-9]{1,6}$" example:"58:1:10519" doc:"An end of the stretch the address chose, by the id listMotorways gives a junction; the trip ends at it. Alone: the stretch to the road's last junction."`
 	ToExit    string `query:"to_exit" pattern:"^58:1:[0-9]{1,6}$" example:"58:1:10522" doc:"The other end of the stretch, as from_exit. Alone: the stretch from the road's first junction."`
 	Direction string `query:"direction" enum:"north,east,south,west,both" doc:"The carriageway the address chose, by its compass word: the carriageway towards the road's last junction is the compass of the line from its first junction to its last, by the larger of the two differences, its opposite the other one. A perpendicular word, both, or none: no carriageway (no trip, the lamp counts both sides)."`
+	How       string `query:"how" enum:"browser,ip,manual,saved" default:"manual" doc:"How the position was found: browser (the device's location), ip (an IP lookup: an area of roads.around_ip_area_m around the point, 5 km by default, on the road only when all of it lies within roads.around_on_road_m of the line), manual (chosen on the map) or saved. Only ip changes the answer, as the platform's motorway page reads it."`
 	Lang      string `query:"lang" enum:"de,en" doc:"The language of the texts; the answer carries no text of its own beyond the publishers' names, so it changes nothing today."`
 	road      string
 	at        *roads.LatLon
@@ -125,16 +127,16 @@ type AroundJam struct {
 
 // AroundItemOut is one row around the position.
 type AroundItemOut struct {
-	Kind      string     `json:"kind" enum:"closure,roadworks,jam,warning,parking,charging,service,camera,roadWeather,dwd,message,bridge"`
-	ID        *string    `json:"id" nullable:"true" doc:"The row's key as the motorway page's own reads name it: the situation id of getMotorwayConditions, the site id of listMotorwayParking and listMotorwayCharging; null for a service area and a DWD warning."`
-	Name      *string    `json:"name" nullable:"true" doc:"A service area's name, a DWD warning's event; else null."`
-	Along     int        `json:"along" doc:"Signed metres along the road from the anchor: positive towards the road's last junction."`
-	DistanceM int        `json:"distanceM" minimum:"0"`
-	Side      *string    `json:"side" nullable:"true" enum:"pos,neg" doc:"null at the anchor."`
-	ExitID    *string    `json:"exitId" nullable:"true" doc:"Its nearest junction within 15 km."`
-	Location  Position   `json:"location" doc:"The row's own point (of a folded row's copies, the one nearest the anchor); a jam at its end."`
-	Jam       *AroundJam `json:"jam"`
-	Situation *struct{}  `json:"situation" doc:"Always null in this version: getMotorwayConditions states the row by its id."`
+	Kind      string         `json:"kind" enum:"closure,roadworks,jam,warning,parking,charging,service,camera,roadWeather,dwd,message,bridge"`
+	ID        *string        `json:"id" nullable:"true" doc:"The row's key as the motorway page's own reads name it: the situation id of getMotorwayConditions, the site id of listMotorwayParking and listMotorwayCharging; null for a service area and a DWD warning."`
+	Name      *string        `json:"name" nullable:"true" doc:"A service area's name, a DWD warning's event; else null."`
+	Along     int            `json:"along" doc:"Signed metres along the road from the anchor: positive towards the road's last junction."`
+	DistanceM int            `json:"distanceM" minimum:"0"`
+	Side      *string        `json:"side" nullable:"true" enum:"pos,neg" doc:"null at the anchor."`
+	ExitID    *string        `json:"exitId" nullable:"true" doc:"Its nearest junction within 15 km."`
+	Location  Position       `json:"location" doc:"The row's own point (of a folded row's copies, the one nearest the anchor); a jam at its end."`
+	Jam       *AroundJam     `json:"jam"`
+	Situation *RoadSituation `json:"situation" doc:"A closure, roadworks, jam or warning of the road operator: its situation as getMotorwayConditions states it; null for any other row, or when the situation is no longer held."`
 }
 
 // AroundCrossingExit is the other road's junction at an interchange.
@@ -151,7 +153,7 @@ type AroundCrossingOut struct {
 	Lamp      *string             `json:"lamp" nullable:"true" enum:"green,amber,red" doc:"The other motorway's lamp at its point there, as listMotorwayCrossings judges it; null unread."`
 	Location  Position            `json:"location"`
 	OtherExit *AroundCrossingExit `json:"otherExit" doc:"The other road's junction there; null when none is named."`
-	LampStale bool                `json:"lampStale" doc:"Always false: the lamp is judged at the request."`
+	LampStale bool                `json:"lampStale" doc:"true when the road operator's reading of the other motorway is not fresh: the platform then shows its lamp grey, no longer current, and lamp is null."`
 }
 
 // AroundRelated is a motorway near the road that it does not cross.
@@ -272,7 +274,7 @@ func registerMotorwayAround(api huma.API, s *server, op huma.Operation) {
 			return nil, err
 		}
 		a, err := s.features.MotorwayAround(ctx, principalFrom(ctx).Key, features.AroundQuery{Road: in.road, At: in.at, AGS: in.ags,
-			RadiusM: in.RadiusM, FromExit: in.FromExit, ToExit: in.ToExit, Direction: in.Direction})
+			RadiusM: in.RadiusM, FromExit: in.FromExit, ToExit: in.ToExit, Direction: in.Direction, IP: in.How == "ip"})
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}
@@ -351,7 +353,12 @@ func aroundData(a features.MotorwayAroundAnswer) MotorwayAroundData {
 		if n >= a.ListMax {
 			break
 		}
-		d.Items = append(d.Items, aroundItem(reg, i))
+		item := aroundItem(reg, i)
+		if v, ok := a.Situations[*cmp.Or(i.Row.ID, new(string))]; ok {
+			sit := roadSituation(v)
+			item.Situation = &sit
+		}
+		d.Items = append(d.Items, item)
 	}
 	for _, c := range a.Crossings {
 		for _, o := range c.Roads {
@@ -359,10 +366,11 @@ func aroundData(a features.MotorwayAroundAnswer) MotorwayAroundData {
 				continue
 			}
 			out := AroundCrossingOut{Road: o.Road, ExitID: c.Junction.ID, Location: Position{Lat: c.Junction.Lat, Lon: c.Junction.Lon}}
-			if o.Lamp != nil {
+			if o.Lamp != nil && !o.Stale {
 				l := string(*o.Lamp)
 				out.Lamp = &l
 			}
+			out.LampStale = o.Lamp != nil && o.Stale
 			if o.Judged() {
 				out.OtherExit = &AroundCrossingExit{ExitID: o.At.ID, Number: o.At.Number, Name: o.At.Name}
 			}

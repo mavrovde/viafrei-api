@@ -275,11 +275,14 @@ func textOf(p *string) string {
 // und Rastanlage of the location code list (service), a parking row or a
 // charger the map may draw.
 type ExitStop struct {
-	Kind   string
-	ID     string
-	Name   *string
-	Family string
-	At     LatLon
+	Kind string
+	ID   string
+	Name *string
+	// Operator is a charger's operator; nil for any other stop or when
+	// none is published.
+	Operator *string
+	Family   string
+	At       LatLon
 	// MaxPowerKw is a charger's most power; nil for any other stop.
 	MaxPowerKw *float64
 }

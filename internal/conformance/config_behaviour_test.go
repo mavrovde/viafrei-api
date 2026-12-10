@@ -322,6 +322,9 @@ func behaviours() map[string]behaviour {
 		"roads.around_reach_m": {"6000", func(t *testing.T, c *config.Config) string {
 			return fmt.Sprint(wire.FeatureSettings(c).Around.ReachM)
 		}},
+		"roads.around_ip_area_m": {"4000", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).Around.IPAreaM)
+		}},
 		"roads.around_list_max": {"12", func(t *testing.T, c *config.Config) string {
 			return fmt.Sprint(wire.FeatureSettings(c).Around.ListMax)
 		}},

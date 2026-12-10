@@ -2,7 +2,9 @@ package features_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"os"
 	"slices"
 	"testing"
 	"time"
@@ -85,7 +87,10 @@ func TestMotorwayAroundAnswersTheBlock(t *testing.T) {
 	if len(a.Crossings) != 1 || a.Crossings[0].Junction.ID != "x1" {
 		t.Errorf("crossings %+v", a.Crossings)
 	}
-	if len(a.Related) != 1 || a.Related[0].Road != "A980" {
+	// Every related road as the platform sends it, inside the radius or
+	// not (the A981's junction lies 11 km off); one with no junction here
+	// is dropped.
+	if len(a.Related) != 2 || a.Related[0].Road != "A980" || a.Related[1].Road != "A981" {
 		t.Errorf("related %+v", a.Related)
 	}
 	if a.Context == nil || len(a.Context.Towns) != 1 || a.Context.Towns[0].Rank != 1 || len(a.Context.Network) != 1 || len(a.Context.Streets) != 1 {
@@ -315,5 +320,65 @@ func TestMotorwayAroundLayers(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 		fail(false)
+	}
+}
+
+// TestTheAroundBlockSendsEveryRelatedRoad: the parity golden's case of the
+// platform's motorway page (test/parity/around/gen.mjs, related.around):
+// it sends every related road of the A7 although the spur's junction lies
+// 50 km off the 5 km radius; so does the around block, in the platform's
+// order.
+func TestTheAroundBlockSendsEveryRelatedRoad(t *testing.T) {
+	raw, err := os.ReadFile("../../../test/parity/around/golden.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var g struct {
+		Related struct {
+			Around struct {
+				RadiusKm float64 `json:"radiusKm"`
+				Sent     []struct {
+					Kind  string             `json:"kind"`
+					Road  string             `json:"road"`
+					Here  struct{ Code int } `json:"here"`
+					There struct{ Code int } `json:"there"`
+				} `json:"sent"`
+				HereM []float64 `json:"hereM"`
+			} `json:"around"`
+		} `json:"related"`
+	}
+	if err := json.Unmarshal(raw, &g); err != nil {
+		t.Fatal(err)
+	}
+	ga := g.Related.Around
+	if len(ga.Sent) == 0 || len(ga.HereM) != len(ga.Sent) {
+		t.Fatalf("the golden's case: %+v", ga)
+	}
+	for _, m := range ga.HereM {
+		if m <= ga.RadiusKm*1000 {
+			t.Fatalf("the golden's related road is inside the radius: %v m", m)
+		}
+	}
+	var rel []roads.Related
+	for _, e := range ga.Sent {
+		rel = append(rel, roads.Related{Kind: roads.RelatedKind(e.Kind), Road: e.Road, Here: &roads.RelatedJunction{Code: e.Here.Code, Lat: 50.5, Lon: 9.5},
+			There: &roads.RelatedJunction{Code: e.There.Code}})
+	}
+	f, m := &cpFake{}, &motorwaysFake{exit: roads.ExitRead{Register: exitRegister()}, crossings: roads.CrossingsRead{Related: rel}}
+	s, _, _ := aroundService(f, m)
+	at := roads.LatLon{Lat: 50.1, Lon: 9}
+	a, err := s.MotorwayAround(context.Background(), aroundKey(), features.AroundQuery{Road: "A3", At: &at, RadiusM: int(ga.RadiusKm * 1000)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got, want []string
+	for _, e := range a.Related {
+		got = append(got, string(e.Kind)+" "+e.Road)
+	}
+	for _, e := range ga.Sent {
+		want = append(want, e.Kind+" "+e.Road)
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("related %v, the platform sends %v", got, want)
 	}
 }

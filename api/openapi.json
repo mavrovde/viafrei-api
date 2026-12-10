@@ -10207,7 +10207,7 @@
             "type": "integer"
           },
           "related": {
-            "description": "The motorways related to the road that it does not cross (a spur, the road it branches off, a bridge across an interruption), as the platform's motorway page lists them after its crossings: one per other motorway, by kind, then road; those whose junction here is inside the radius.",
+            "description": "The motorways related to the road that it does not cross (a spur, the road it branches off, a bridge across an interruption), as the platform's motorway page lists them after its crossings: one per other motorway, by kind, then road; every one, inside the radius or not, as the platform sends them.",
             "items": {
               "$ref": "#/components/schemas/AroundRelated"
             },

@@ -1562,6 +1562,38 @@
           "beyondCrossing": true
         }
       ]
+    },
+    "around": {
+      "road": "A7",
+      "pos": {
+        "lat": 50.95,
+        "lon": 9.5
+      },
+      "radiusKm": 5,
+      "sent": [
+        {
+          "kind": "spur",
+          "road": "A980",
+          "here": {
+            "code": 50010,
+            "type": "AK",
+            "no": "11",
+            "name": "A7 P50010"
+          },
+          "there": {
+            "code": 50021,
+            "type": "AS",
+            "no": "1",
+            "name": "A980 P50021"
+          },
+          "gap": null,
+          "metres": 707.287,
+          "beyondCrossing": true
+        }
+      ],
+      "hereM": [
+        50037.786
+      ]
     }
   }
 }

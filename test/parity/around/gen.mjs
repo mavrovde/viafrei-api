@@ -124,6 +124,19 @@ out.related = {
   candidates: Object.fromEntries(roadsOfFixture.map((r) => [r, (cand.get(r) ?? []).map(relatedOut)])),
   shown: Object.fromEntries(roadsOfFixture.map((r) => [r, relatedOf(r, cand, INTERCHANGES).map(relatedOut)])),
 };
+// The motorway page sends every related road as relatedOf answers it, not
+// filtered by the around block's radius: a position on the A7 at its north
+// end, 5 km, whose spur's junction lies some 50 km south.
+const hav = (a, b) => {
+  const r = Math.PI / 180, x = Math.sin(((b.lat - a.lat) * r) / 2) ** 2 + Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lon - a.lon) * r) / 2) ** 2;
+  return 2 * 6371008.8 * Math.asin(Math.sqrt(x));
+};
+const aroundPos = { lat: 50.95, lon: 9.5 };
+out.related.around = {
+  road: "A7", pos: aroundPos, radiusKm: 5,
+  sent: out.related.shown.A7,
+  hereM: relatedOf("A7", cand, INTERCHANGES).map((e) => round(hav(aroundPos, POINTS.find((p) => p.lcd === e.here.lcd)))),
+};
 const file = join(dirname(fileURLToPath(import.meta.url)), "golden.json");
 writeFileSync(file, JSON.stringify(out, null, 2) + "\n");
 console.log(`wrote ${file}: ${out.cases.length} cases, ${Object.values(out.related.candidates).flat().length} related`);

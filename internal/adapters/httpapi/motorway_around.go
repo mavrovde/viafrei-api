@@ -157,7 +157,7 @@ type AroundCrossingOut struct {
 }
 
 // AroundRelated is a motorway related to the road that it does not cross,
-// whose junction here is inside the radius, linked as a crossing is.
+// linked as a crossing is.
 type AroundRelated struct {
 	Kind      string              `json:"kind" enum:"spur,joins,bridge,bridged" doc:"spur: the other motorway branches off this road here; joins: this road branches off it; bridge: the other carries the traffic across this road's interruption; bridged: this road carries the other's across its interruption."`
 	Road      string              `json:"road" doc:"The other motorway."`
@@ -254,7 +254,7 @@ type MotorwayAroundData struct {
 	Items     []AroundItemOut     `json:"items" doc:"Every row within the radius in the block's order (the jam the position is in, jams ahead with weather, jams ahead, other jams with weather, then by distance), at most roads.around_list_max."`
 	Counts    map[string]int      `json:"counts" doc:"The items of each kind, every one, also past the list's length."`
 	Crossings []AroundCrossingOut `json:"crossings"`
-	Related   []AroundRelated     `json:"related" doc:"The motorways related to the road that it does not cross (a spur, the road it branches off, a bridge across an interruption), as the platform's motorway page lists them after its crossings: one per other motorway, by kind, then road; those whose junction here is inside the radius."`
+	Related   []AroundRelated     `json:"related" doc:"The motorways related to the road that it does not cross (a spur, the road it branches off, a bridge across an interruption), as the platform's motorway page lists them after its crossings: one per other motorway, by kind, then road; every one, inside the radius or not, as the platform sends them."`
 	Map       AroundMap           `json:"map"`
 }
 

@@ -69,8 +69,8 @@ type MotorwayAroundAnswer struct {
 	Around   roads.Around
 	Account  roads.Account
 	Other    *roads.NearRoad
-	// Crossings are the road's interchanges inside the radius; Related its
-	// related motorways whose junction here is inside it.
+	// Crossings are the road's interchanges inside the radius; Related all
+	// its related motorways, as the platform sends them.
 	Crossings []roads.Crossing
 	Related   []roads.Related
 	Frame     streets.Frame
@@ -403,8 +403,10 @@ func (s *Service) aroundLayers(ctx context.Context, reg []access.Terms, gate acc
 
 // aroundCrossings are the road's crossings (MotorwayCrossings) whose
 // interchange lies inside the radius r, along the road from the anchor and
-// as the crow flies from at, and its related motorways whose junction here
-// does, with the families the read credits.
+// as the crow flies from at, and every one of its related motorways, as the
+// platform sends them (not filtered by the radius), except one with no
+// junction here, which the platform's page drops; with the families the
+// read credits.
 func (s *Service) aroundCrossings(ctx context.Context, key access.Record, road string, reg roads.Register, a roads.Around, at roads.LatLon, r float64) ([]roads.Crossing, []roads.Related, Answer[struct{}], error) {
 	// The corridor is permitted here (MotorwayAround asked it first), so the
 	// read refuses nothing.
@@ -425,7 +427,7 @@ func (s *Service) aroundCrossings(ctx context.Context, key access.Record, road s
 	}
 	related := []roads.Related{}
 	for _, e := range c.Related {
-		if e.Here != nil && inside(roads.LatLon{Lat: e.Here.Lat, Lon: e.Here.Lon}) {
+		if e.Here != nil {
 			related = append(related, e)
 		}
 	}

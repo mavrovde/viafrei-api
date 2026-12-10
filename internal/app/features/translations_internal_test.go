@@ -66,11 +66,13 @@ func translating(c *cacheFake, f TranslationFill) *Service {
 func text(s string) *string { return &s }
 
 // A message is translated only in a language other than German asked, from
-// a family that may be translated: done from the cache, pending with its
-// missing sentences handed to the fill, the rows read touched, in one read.
+// a family that may be translated: done from the cache, its names filled
+// back into the masked translation, pending with its missing masked
+// sentences handed to the fill, the rows read touched, in one read; a
+// message the template table reads whole is done without the cache.
 func TestTheMessagesAreTranslatedFromTheCacheInOneRead(t *testing.T) {
-	hit := translation.Key("Die A1 ist gesperrt.")
-	c := &cacheFake{rows: map[string]string{hit: "La A1 est fermée."}, allowed: []string{"r1", "relay"}}
+	hit := translation.Key("Die [1] ist gesperrt.")
+	c := &cacheFake{rows: map[string]string{hit: "La [1] est fermée."}, allowed: []string{"r1", "relay"}}
 	f := &fillFake{}
 	s := translating(c, f)
 	items := []roads.Situation{
@@ -94,17 +96,21 @@ func TestTheMessagesAreTranslatedFromTheCacheInOneRead(t *testing.T) {
 	if items[2].Translation != nil || items[3].Translation != nil {
 		t.Errorf("a family not permitted or no text is left German: %+v %+v", items[2].Translation, items[3].Translation)
 	}
-	if len(f.jobs) != 1 || f.jobs[0] != (translation.Job{Key: translation.Key("Stau auf 5 km."), Lang: "fr", Text: "Stau auf 5 km."}) ||
+	if len(f.jobs) != 1 || f.jobs[0] != (translation.Job{Key: translation.Key("Stau auf [1]."), Lang: "fr", Text: "Stau auf [1].", Slots: 1}) ||
 		!slices.Equal(f.touched, []string{hit}) {
 		t.Errorf("fill %+v touched %v", f.jobs, f.touched)
 	}
 
-	// Without a fill a miss is none; nothing is touched.
-	none := translating(&cacheFake{allowed: []string{"r1"}}, nil)
-	items = []roads.Situation{{Family: "r1", Description: text("Stau.")}}
-	none.translateSituations(WithMessageLanguage(context.Background(), "fr"), items)
+	// Without a fill a miss is none; nothing is touched; the table's
+	// sentence is done, not machine-translated, without a key.
+	none := &cacheFake{allowed: []string{"r1"}}
+	items = []roads.Situation{{Family: "r1", Description: text("Hier liegt was.")}, {Family: "r1", Description: text("Stau.")}}
+	translating(none, nil).translateSituations(WithMessageLanguage(context.Background(), "fr"), items)
 	if r := items[0].Translation; r == nil || *r != (translation.Result{State: translation.None, Lang: "fr"}) {
 		t.Errorf("no fill %+v", r)
+	}
+	if r := items[1].Translation; r == nil || *r != (translation.Result{State: translation.Done, Lang: "fr", Text: "Bouchon."}) || len(none.got.keys) != 1 {
+		t.Errorf("table %+v keys %v", r, none.got.keys)
 	}
 }
 
@@ -162,5 +168,31 @@ func TestAlongEveryAuthorMustPermitTheTranslation(t *testing.T) {
 	got := []bool{m.Items[0].Translation != nil, m.Items[1].Translation != nil, m.Items[2].Translation != nil, m.Items[3].Translation != nil}
 	if !slices.Equal(got, []bool{true, false, true, false}) {
 		t.Errorf("translated %v", got)
+	}
+}
+
+// The names of a message's row are masked, never translated: a
+// situation's road, destination, the junctions of its stretch and its
+// town; a message along a motorway its place words and its junction.
+func TestTheRowsNamesAreMasked(t *testing.T) {
+	f := &fillFake{}
+	s := translating(&cacheFake{allowed: []string{"r1"}}, f)
+	ctx := WithMessageLanguage(context.Background(), "en")
+	from, to := &roads.RegisterJunction{Name: "Bad Hersfeld"}, &roads.RegisterJunction{Name: "Kirchheim Süd"}
+	items := []roads.Situation{
+		{Family: "r1", Road: text("A4"), Towards: text("Kassel"), Place: roads.Placement{From: from, To: to, Town: &roads.Town{Name: "Niederaula"}},
+			Description: text("Gefahr bei Bad Hersfeld und Kirchheim Süd Richtung Kassel in Niederaula.")},
+		{Family: "r1", Place: roads.Placement{From: from, To: from}, Description: text("Achtung bei Bad Hersfeld und Kirchheim Süd.")},
+	}
+	s.translateSituations(ctx, items)
+	s.translateAlong(ctx, &roads.Messages{Items: []roads.AlongMessage{
+		{Family: "r1", Place: text("Rastplatz Ost"), Junction: &roads.Junction{Name: "Wildeck"}, Detail: text("Achtung bei Wildeck am Rastplatz Ost.")},
+	}})
+	var got []string
+	for _, j := range f.jobs {
+		got = append(got, j.Text)
+	}
+	if !slices.Equal(got, []string{"Gefahr bei [1] und [2] Richtung [3] in [4].", "Achtung bei [1] und Kirchheim Süd.", "Achtung bei [1] am [2]."}) {
+		t.Errorf("masked %q", got)
 	}
 }

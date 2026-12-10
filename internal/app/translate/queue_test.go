@@ -238,6 +238,29 @@ func TestTheFillCoolsWhatTheTranslatorRefuses(t *testing.T) {
 	}
 }
 
+// TestTheFillKeepsEveryNameOnce: a masked sentence's translation is stored
+// only when it carries each of its placeholders exactly once; one that
+// drops or doubles a name is refused and nothing is stored, as the
+// platform's queue refuses it.
+func TestTheFillKeepsEveryNameOnce(t *testing.T) {
+	en := translation.ModelVersion("opus-mt-de-en")
+	j := translation.Job{Key: translation.Key("[1] zwischen [2] gesperrt."), Lang: "en", Text: "[1] zwischen [2] gesperrt.", Slots: 2}
+	for text, stored := range map[string]bool{
+		"[1] closed between [2].":     true,
+		"[1] closed.":                 false,
+		"[1] closed between [1].":     false,
+		"[1] closed between [2] [3].": false,
+	} {
+		c := newCache()
+		q, _, _ := queue(t, c, &stub{script: []translation.Outcome{{Model: en, Text: text}}}, settings)
+		q.Enqueue(j)
+		q.Drain(context.Background())
+		if (len(c.rows) == 1) != stored || (q.Counts().Refused == 1) == stored {
+			t.Errorf("%q: rows %v counts %+v", text, c.rows, q.Counts())
+		}
+	}
+}
+
 // TestTheFillSkipsALockedRowAndKeepsARowAnotherStored: a row whose lock
 // another writer holds is skipped; one another writer stored before the
 // lock is kept and not asked; a failed read or write is counted and logged.

@@ -55,7 +55,7 @@ type AlongMessage struct {
 	Copies            int                 `json:"copies" doc:"How many messages of one site it folds (works, closures and restrictions in the same words within 3 km, 250 m off a road), 1 for one."`
 	Location          *Position           `json:"location" doc:"Its point; null when the publisher sends none."`
 	Junction          *MotorwayJunction   `json:"junction" doc:"The junction nearest it within 15 km, as the platform's motorway page places it; null when none is."`
-	DetailTranslation *MessageTranslation `json:"detailTranslation,omitempty" doc:"The detail in the language asked (lang), present only when a language other than German is asked and every family that wrote the message permits a translation: done with the machine translation, pending while it is made (show the detail, in German, meanwhile), none when no translator serves this instance. Absent: show the detail as published."`
+	DetailTranslation *MessageTranslation `json:"detailTranslation,omitempty" doc:"The detail in the language asked (lang), present only when a language other than German is asked and every family that wrote the message permits a translation: done with the translation, pending while it is made (show the detail, in German, meanwhile), none when no translator serves this instance. Absent: show the detail as published."`
 }
 
 // AlongDetour is a signed detour named along the motorway.

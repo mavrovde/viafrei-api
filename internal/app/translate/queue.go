@@ -13,9 +13,10 @@
 //   - Pivot. A language served through English translates the German into
 //     English first, and that is the English row itself, made once and
 //     reused by every pivot language.
-//   - Never a wrong answer. A translation is stored only when it comes from
-//     the model version the row names and carries no placeholder; anything
-//     else is dropped, counted, and not asked again for Settings.FailureCool.
+//   - Never a wrong name. A translation is stored only when it comes from
+//     the model version the row names and carries every placeholder of its
+//     masked sentence exactly once; anything else is dropped, counted, and
+//     not asked again for Settings.FailureCool.
 //   - Waits for an answer that is coming. Taken (the translator keeps the
 //     answer) and loading (it reads the model in) are asked again after
 //     Settings.WaitPoll, at most Settings.WaitAsks times, and only then
@@ -386,7 +387,7 @@ func (q *Queue) ensure(job translation.Job, lang string) outcome {
 			q.count(func(n *Counts) { n.Failed++ })
 			q.log.Warn("the translator did not translate a message sentence: shown German-only", "kind", "translation_failed", "reason", string(out.Reason), "model", step)
 			got = outcome{retry: out.Reason == translation.Busy || out.Reason == translation.Timeout || out.Reason == translation.Unavailable}
-		case out.Model != translation.ModelVersion(step) || !translation.PlaceholdersIntact(out.Text, 0):
+		case out.Model != translation.ModelVersion(step) || !translation.PlaceholdersIntact(out.Text, job.Slots):
 			q.count(func(n *Counts) { n.Refused++ })
 			why := "placeholders"
 			if out.Model != translation.ModelVersion(step) {

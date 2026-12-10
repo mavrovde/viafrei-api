@@ -55,15 +55,15 @@ func TestSentencesSplitAsThePlatformDoes(t *testing.T) {
 	}
 }
 
-// TestCacheModelIsTheRouteUnderTheNamespace: one step or the pivot through
-// English, every step's version, under the namespace; German and an
+// TestCacheModelIsTheRoute: one step or the pivot through English, every
+// step's version, the platform's own model value; German and an
 // unknown language have none; every route's steps are pinned models, a
 // pivot's first step the English route, its target the language.
-func TestCacheModelIsTheRouteUnderTheNamespace(t *testing.T) {
-	if m, ok := translation.CacheModel("en"); !ok || m != "api+opus-mt-de-en@1a922f3b32a8" {
+func TestCacheModelIsTheRoute(t *testing.T) {
+	if m, ok := translation.CacheModel("en"); !ok || m != "opus-mt-de-en@1a922f3b32a8" {
 		t.Errorf("en %q", m)
 	}
-	if m, ok := translation.CacheModel("ru"); !ok || m != "api+opus-mt-de-en@1a922f3b32a8+opus-mt-en-ru@bb09c99d1800" {
+	if m, ok := translation.CacheModel("ru"); !ok || m != "opus-mt-de-en@1a922f3b32a8+opus-mt-en-ru@bb09c99d1800" {
 		t.Errorf("ru %q", m)
 	}
 	for _, l := range []string{"de", "xx"} {
@@ -89,23 +89,32 @@ func TestCacheModelIsTheRouteUnderTheNamespace(t *testing.T) {
 	}
 }
 
-// TestPlanAssemblesOnlyWhenEverySentenceIsHeld: the keys once each; the
-// translation joined by a space; a miss names each missing sentence once.
+// TestPlanAssemblesOnlyWhenEverySentenceIsHeld: the keys once each, the
+// template table's sentences keyless; the translation joined by a space; a
+// miss names each missing sentence once; an empty text is done, empty.
 func TestPlanAssemblesOnlyWhenEverySentenceIsHeld(t *testing.T) {
-	p := translation.PlanOf("Unfall. Stau. Unfall.")
-	if len(p) != 3 || len(p.Keys()) != 2 || p[0].Text != "Unfall." {
+	p := translation.PlanOf("Hier liegt was. Unfall. Hier liegt was.", "en", nil)
+	if len(p.Sentences) != 3 || len(p.Keys()) != 1 || !p.Sentences[1].Templated || p.Sentences[0].Templated {
 		t.Fatalf("%+v", p)
 	}
-	cached := map[string]string{p[0].Key: "Accident."}
-	if _, missing, ok := p.Assemble(cached); ok || len(missing) != 1 || missing[0].Text != "Stau." {
+	if _, missing, ok := p.Assemble(nil); ok || len(missing) != 1 || missing[0].De != "Hier liegt was." {
 		t.Errorf("missing %+v", missing)
 	}
-	cached[p[1].Key] = "Jam."
-	if s, missing, ok := p.Assemble(cached); !ok || s != "Accident. Jam. Accident." || missing != nil {
+	cached := map[string]string{p.Sentences[0].Key: "Something lies here."}
+	if s, missing, ok := p.Assemble(cached); !ok || s != "Something lies here. Accident. Something lies here." || missing != nil {
 		t.Errorf("%q", s)
 	}
-	if _, _, ok := translation.PlanOf(" ").Assemble(cached); ok {
-		t.Error("an empty text assembled")
+	if s, _, ok := translation.PlanOf(" ", "en", nil).Assemble(cached); !ok || s != "" {
+		t.Error("an empty text")
+	}
+	if _, ok := translation.Unmask("x", nil, "de"); ok {
+		t.Error("German has no pack")
+	}
+	if _, ok := translation.TemplateOf("Unfall.", "de"); ok {
+		t.Error("German has no table")
+	}
+	if _, ok := translation.TemplateOf(".", "en"); ok {
+		t.Error("a stop alone")
 	}
 }
 

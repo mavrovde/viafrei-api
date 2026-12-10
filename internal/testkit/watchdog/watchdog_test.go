@@ -135,11 +135,14 @@ func TestArmFollowsFor(t *testing.T) {
 // The stacks are written whole: a buffer too small at first is doubled
 // until the dump fits, so the last line is never cut.
 func TestStacksGrowsItsBufferUntilTheDumpFits(t *testing.T) {
-	small, large := stacks(16), stacks(1<<20)
-	if !strings.HasPrefix(string(small), "goroutine ") || !strings.Contains(string(small), "TestStacksGrowsItsBufferUntilTheDumpFits") {
-		t.Errorf("stacks(16) is not a whole dump: %q", small)
+	for _, size := range []int{0, 16} {
+		dump := string(stacks(size))
+		if !strings.HasPrefix(dump, "goroutine ") || !strings.Contains(dump, "TestStacksGrowsItsBufferUntilTheDumpFits") {
+			t.Errorf("stacks(%d) is not a whole dump: %q", size, dump)
+		}
 	}
-	if len(small) < 64 || len(large) < 64 {
-		t.Errorf("stacks are %d and %d bytes", len(small), len(large))
+	const roomy = 1 << 20
+	if dump := stacks(roomy); len(dump) >= roomy || strings.ContainsRune(string(dump), 0) {
+		t.Errorf("stacks(%d) returned the buffer, not the dump: %d bytes", roomy, len(dump))
 	}
 }

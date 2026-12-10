@@ -86,9 +86,9 @@ func Arm(pkg string, d time.Duration, lookup func(name string) *flag.Flag, w io.
 }
 
 // stacks is every goroutine's stack, in the first buffer that holds it all,
-// starting at size bytes and doubling.
+// starting at size bytes (at least one) and doubling.
 func stacks(size int) []byte {
-	for ; ; size *= 2 {
+	for size = max(size, 1); ; size *= 2 {
 		buf := make([]byte, size)
 		if n := runtime.Stack(buf, true); n < size {
 			return buf[:n]

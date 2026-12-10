@@ -844,7 +844,7 @@ func call(h http.Handler, target, ifNoneMatch string) (int, string, time.Duratio
 
 // request is the request of target: a GET of the path, or an ask written
 // "POST <path> <body>". A refresh is asked and read, and a fuel station's
-// page and the site's fuel board read, and a motorway's plans (their sources serve no business use,
+// page the site's fuel board and national figure read, and a motorway's plans (their sources serve no business use,
 // so the commercial benchmark key is refused them), with the own key;
 // everything else with the benchmark key.
 func request(ctx context.Context, target string) *http.Request {
@@ -857,7 +857,7 @@ func request(ctx context.Context, target string) *http.Request {
 	}
 	q := httptest.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	q.Header.Set("Authorization", "Bearer benchmark")
-	if strings.HasPrefix(target, "/v1/refreshes/") || strings.HasPrefix(target, "/v1/fuel-options") || target == "/v1/fuel/board" || strings.HasPrefix(target, "/v1/motorways/") && strings.HasSuffix(target, "/plans") {
+	if strings.HasPrefix(target, "/v1/refreshes/") || strings.HasPrefix(target, "/v1/fuel-options") || target == "/v1/fuel/board" || target == "/v1/fuel/national" || strings.HasPrefix(target, "/v1/motorways/") && strings.HasSuffix(target, "/plans") {
 		q.Header.Set("Authorization", "Bearer "+ownBearer)
 	}
 	return q

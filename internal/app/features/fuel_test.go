@@ -36,6 +36,14 @@ type fuFake struct {
 	slugs    map[string]string
 	slugErr  error
 	slugIDs  [][]string
+	owners   map[string]string
+	ownerErr error
+	asked    []string
+}
+
+func (f *fuFake) FuelStationOfSlug(_ context.Context, slug string) (string, error) {
+	f.asked = append(f.asked, slug)
+	return f.owners[slug], f.ownerErr
 }
 
 func (f *fuFake) FuelSlugs(_ context.Context, ids []string) (map[string]string, error) {

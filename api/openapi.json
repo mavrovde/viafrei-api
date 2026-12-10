@@ -6164,6 +6164,13 @@
             },
             "type": "array"
           },
+          "slug": {
+            "description": "The station's page slug, the key the site's page of the station is addressed by; null when none is assigned.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "sourceFamily": {
             "type": "string"
           }
@@ -6177,7 +6184,8 @@
           "openingState",
           "aroundTheClock",
           "prices",
-          "sourceFamily"
+          "sourceFamily",
+          "slug"
         ],
         "type": "object"
       },
@@ -24421,7 +24429,13 @@
                             "city": null
                           },
                           "sourceEnded": null,
-                          "bay": null
+                          "bay": null,
+                          "terms": {
+                            "open247": null,
+                            "card": null,
+                            "free": null,
+                            "public": null
+                          }
                         },
                         {
                           "id": "afir_alpha:cs-01-0002",
@@ -24511,7 +24525,13 @@
                             "city": null
                           },
                           "sourceEnded": null,
-                          "bay": null
+                          "bay": null,
+                          "terms": {
+                            "open247": null,
+                            "card": null,
+                            "free": null,
+                            "public": null
+                          }
                         }
                       ],
                       "meta": {
@@ -24898,6 +24918,12 @@
                         },
                         "sourceEnded": null,
                         "bay": null,
+                        "terms": {
+                          "open247": null,
+                          "card": null,
+                          "free": null,
+                          "public": null
+                        },
                         "town": null,
                         "nearestExit": null
                       },
@@ -26044,16 +26070,16 @@
     },
     "/v1/fuel-options/{fuelId}": {
       "get": {
-        "description": "One filling station by its id: its name, brand, address, opening state now and, per grade, the newest price it reported in the last 72 hours (the site's station page and its price block). A withdrawn station, or one of a source family the key may not read, is not found. Needs the scope energy.",
+        "description": "One filling station by its id or its page slug: its name, brand, address, opening state now and, per grade, the newest price it reported in the last 72 hours (the site's station page and its price block). A withdrawn station, or one of a source family the key may not read, is not found. Needs the scope energy.",
         "operationId": "getFuelStation",
         "parameters": [
           {
-            "description": "A filling station's id, as listFuelOptions answers it.",
+            "description": "A filling station's id, as listFuelOptions answers it, or its page's slug (FuelStation.slug). A slug answers the station it is assigned to, with its current slug; a slug published before slugs were stored is read by the ten-letter key it ends with. A slug no station carries is not found.",
             "in": "path",
             "name": "fuelId",
             "required": true,
             "schema": {
-              "description": "A filling station's id, as listFuelOptions answers it.",
+              "description": "A filling station's id, as listFuelOptions answers it, or its page's slug (FuelStation.slug). A slug answers the station it is assigned to, with its current slug; a slug published before slugs were stored is read by the ten-letter key it ends with. A slug no station carries is not found.",
               "examples": [
                 "tk-000001"
               ],
@@ -26123,7 +26149,8 @@
                             "current": true
                           }
                         ],
-                        "sourceFamily": "tankerkoenig_gamma"
+                        "sourceFamily": "tankerkoenig_gamma",
+                        "slug": null
                       },
                       "meta": {
                         "requestId": "example-request-0001",

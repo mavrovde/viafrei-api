@@ -2,6 +2,7 @@ package features
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -25,6 +26,9 @@ type Fuel interface {
 	// families, with its newest price per grade reported in the held window
 	// up to now, or energy.ErrNotFound.
 	FuelStation(ctx context.Context, id string, families []string, now time.Time, held time.Duration) (energy.FuelStationPage, error)
+	// FuelStationOfSlug is the id of the filling station a page slug
+	// names; "" when it names none.
+	FuelStationOfSlug(ctx context.Context, slug string) (string, error)
 	// FuelCoverage reads what the given families hold around q's position
 	// (energy.FuelCoverage), its fresh window ending at now.
 	FuelCoverage(ctx context.Context, q energy.FuelQuery, families []string, now time.Time) (energy.FuelCoverage, error)
@@ -136,8 +140,10 @@ func (s *Service) FuelStations(ctx context.Context, key access.Record, q energy.
 }
 
 // FuelStation answers one filling station by its id for key (the site's
-// station page and its price block). A family the key may not read makes it
-// not found, never a partial answer.
+// station page and its price block), with its page slug. An id no station
+// carries that is a page slug answers the station the slug names
+// (FuelStationOfSlug), with its current slug. A family the key may not read
+// makes it not found, never a partial answer.
 func (s *Service) FuelStation(ctx context.Context, key access.Record, id string, held time.Duration) (energy.FuelStationPage, Answer[struct{}], error) {
 	reg, gate, err := s.gate(ctx, key)
 	if err != nil {
@@ -153,8 +159,24 @@ func (s *Service) FuelStation(ctx context.Context, key access.Record, id string,
 	}
 	now := s.now()
 	st, err := s.repos.Fuel.FuelStation(ctx, id, permitted, now, held)
+	if errors.Is(err, energy.ErrNotFound) && energy.IsPageSlug(id) {
+		var owner string
+		if owner, err = s.repos.Fuel.FuelStationOfSlug(ctx, id); err == nil {
+			err = energy.ErrNotFound
+			if owner != "" {
+				st, err = s.repos.Fuel.FuelStation(ctx, owner, permitted, now, held)
+			}
+		}
+	}
 	if err != nil {
 		return energy.FuelStationPage{}, Answer[struct{}]{}, err
+	}
+	slugs, err := s.repos.Fuel.FuelSlugs(ctx, []string{st.ID})
+	if err != nil {
+		return energy.FuelStationPage{}, Answer[struct{}]{}, err
+	}
+	if v, ok := slugs[st.ID]; ok {
+		st.Slug = &v
 	}
 	if err := gate.Check([]string{st.Family}); err != nil {
 		return energy.FuelStationPage{}, Answer[struct{}]{}, err

@@ -219,6 +219,9 @@ select i.i, f.f from i, f union all select i.i, '{}'::text[] from i`),
 union all (select 'none', vf_page_key('charging:' || s.source_feed || ':' || s.site_id) from public.charging_sites s
             where s.deleted_at is null and s.closed_at is null order by s.source_feed, s.site_id limit 2)
 union all select 'none', ''`),
+	"api_fuel_slug_owner": casesOf(`(select c.slug, ''::text from public.energy_page_slugs c where c.kind = 'fuel' order by c.slug limit 3)
+union all (select 'none', vf_page_key('fuel:' || s.id) from public.fuel_stations s where s.deleted_at is null order by s.id limit 2)
+union all select 'none', ''`),
 	"api_station_of_slug": casesOf(`(select g.slug from public.station_slugs g order by g.slug limit 3)
 union all select 'none'`),
 	// An exit's summary row: a road with a row, one without.

@@ -433,6 +433,10 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 			_, err := s.Pois(ctx, places.PoiQuery{Name: "ap"}, every)
 			return err
 		},
+		"FuelStationOfSlug": func(ctx context.Context, s *store.Store) error {
+			_, err := s.FuelStationOfSlug(ctx, "no-such-page-abcdefghij")
+			return err
+		},
 		"Poi": func(ctx context.Context, s *store.Store) error {
 			_, err := s.Poi(ctx, poiKey, every)
 			return err

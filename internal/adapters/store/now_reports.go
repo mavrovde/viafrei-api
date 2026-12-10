@@ -38,14 +38,8 @@ var nowReportsRelation = `with road as (
          null::jsonb                 as detail,
          null::text as place_text,
          null::text as detail_text,
-         case when e.event_type = 'abnormalTraffic' then (
-    jsonb_path_exists(dp.p, '$.situationRecord[*] ? (@.abnormalTrafficType[*]."#text" like_regex "^(stationaryTraffic|queuingTraffic|slowTraffic|heavyTraffic)$" && @.validity[*].validityStatus[*]."#text" == "active")')
-    and not (coalesce(jsonb_path_query_first(dp.p, '$.situationRecord.generalPublicComment ? (!exists(@.commentType) || @.commentType."#text" == "description").comment.values.value."#text"') #>> '{}', '') ~* '(besteht nicht mehr|beseitigt|geräumt|wieder (frei|offen|in Betrieb|in Kraft|befahrbar|verfügbar|planmäßig)|normalisiert|aufgehoben|beendet|nicht mehr zu rechnen|kein Zeitverlust mehr|keine Verkehrsbehinderung mehr|störungsfreier Verkehr|gebessert|verbessert|repariert)' and coalesce(jsonb_path_query_first(dp.p, '$.situationRecord.generalPublicComment ? (!exists(@.commentType) || @.commentType."#text" == "description").comment.values.value."#text"') #>> '{}', '') !~* '(stau|stockend|zähfließend|dichter verkehr)')
-    and coalesce(
-      (select case when x.vt is not null and pg_input_is_valid(x.vt, 'timestamptz') then x.vt::timestamptz end
-         from (select jsonb_path_query_first(dp.p, '$.situationVersionTime."#text"') #>> '{}' as vt) x),
-      e.first_seen_at) >= $1::timestamptz - make_interval(secs => 21600)) end as jam_record,
-         case when e.event_type = 'abnormalTraffic' then coalesce(jsonb_path_query_first(dp.p, '$.situationRecord.generalPublicComment ? (!exists(@.commentType) || @.commentType."#text" == "description").comment.values.value."#text"') #>> '{}', '') ~* '(baustelle|bauarbeiten|arbeitsstelle|sanierung|instandsetzung|baumaßnahme|baumassnahme)' end as works_text,
+         case when e.event_type = 'abnormalTraffic' then ` + jamNow("dp.p", "$1::timestamptz") + ` end as jam_record,
+         case when e.event_type = 'abnormalTraffic' then ` + worksText("dp.p") + ` end as works_text,
          null::text as detour_via,
          null::boolean as detour_vehicles,
          (case when e.feed_key in ('sperrinfosys_sn') then dp.p ->> 'twinOf' when e.feed_key in ('viz_berlin', 'roadworks_mv_planned', 'ald_14d', 'roadworks_akd', 'roadworks_he_gesammelt', 'traffic_nrw', 'traffic_nrw_einzel', 'traffic_hamburg') then (select o.publication_id from road_event_twins l join (select * from road_events where deleted_at is null) o on o.id = l.origin_id and o.closed_at is null and coalesce(o.confidentiality, 'noRestriction') = 'noRestriction' where l.twin_id = e.id) end) as twin_of,

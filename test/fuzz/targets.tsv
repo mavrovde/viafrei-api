@@ -31,3 +31,5 @@ opening-hours	internal/domain/energy	ReadSchedule,ParseDays,ParseClock,ResolveOp
 watch	internal/adapters/httpapi	Resolve,parseAt,conditionKeysOf,resolveOtherKind	FuzzWatch	-
 number	internal/domain/number	ParseFinite	FuzzParseFinite	-
 vg250-path	internal/domain/vg250	ParsePath	FuzzParsePath	-
+road-text-tables	internal/domain/translation	loadTables	FuzzLoadTables	-
+message-date-time	internal/domain/translation	parseDateTime	FuzzParseDateTime	-

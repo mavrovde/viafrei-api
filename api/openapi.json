@@ -1152,7 +1152,7 @@
           },
           "detailTranslation": {
             "$ref": "#/components/schemas/MessageTranslation",
-            "description": "The detail in the language asked (lang), present only when a language other than German is asked and every family that wrote the message permits a translation: done with the machine translation, pending while it is made (show the detail, in German, meanwhile), none when no translator serves this instance. Absent: show the detail as published."
+            "description": "The detail in the language asked (lang), present only when a language other than German is asked and every family that wrote the message permits a translation: done with the translation, pending while it is made (show the detail, in German, meanwhile), none when no translator serves this instance. Absent: show the detail as published."
           },
           "junction": {
             "additionalProperties": false,
@@ -2247,7 +2247,7 @@
               },
               "descriptionTranslation": {
                 "$ref": "#/components/schemas/MessageTranslation",
-                "description": "The description in the language asked (lang, on the operations that take the site's languages), present only when a language other than German is asked and the publisher's licence permits a translation: done with the machine translation, pending while it is made (show the description, in German, meanwhile), none when no translator serves this instance (show the German). Absent: show the description as published."
+                "description": "The description in the language asked (lang, on the operations that take the site's languages), present only when a language other than German is asked and the publisher's licence permits a translation: done with the translation, pending while it is made (show the description, in German, meanwhile), none when no translator serves this instance (show the German). Absent: show the description as published."
               },
               "direction": {
                 "description": "The affected carriageway.",
@@ -9751,7 +9751,7 @@
             "type": "string"
           },
           "machine": {
-            "description": "Whether text is a machine translation: always true for done. Show it marked as such, with the German original at hand.",
+            "description": "Whether text holds a machine translation: true for done when a sentence of it came from the machine translator, false when the curated phrase table translated every sentence; false unless done. Names, roads and places stay as published in either; show a machine translation marked as such, with the German original at hand.",
             "type": "boolean"
           },
           "state": {
@@ -9764,7 +9764,7 @@
             "type": "string"
           },
           "text": {
-            "description": "The translation, sentence by sentence; null unless done.",
+            "description": "The translation, sentence by sentence, names and places as published, dates and numbers in the language's style; null unless done.",
             "type": [
               "string",
               "null"
@@ -19966,7 +19966,7 @@
           },
           "descriptionTranslation": {
             "$ref": "#/components/schemas/MessageTranslation",
-            "description": "The description in the language asked (lang, on the operations that take the site's languages), present only when a language other than German is asked and the publisher's licence permits a translation: done with the machine translation, pending while it is made (show the description, in German, meanwhile), none when no translator serves this instance (show the German). Absent: show the description as published."
+            "description": "The description in the language asked (lang, on the operations that take the site's languages), present only when a language other than German is asked and the publisher's licence permits a translation: done with the translation, pending while it is made (show the description, in German, meanwhile), none when no translator serves this instance (show the German). Absent: show the description as published."
           },
           "direction": {
             "description": "The affected carriageway.",
@@ -51201,6 +51201,20 @@
             "schema": {
               "description": "The meta.page.nextCursor of the page before; omit for the first page.",
               "pattern": "^[0-9]{1,4}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The name of the place whose page asks, as the platform's road card on a place page states it: a situation's translation (situations[].translation) names that place as the card's note does on that page. Without it, the card of a position, which names no page's place. It changes no situation, count or lamp.",
+            "explode": false,
+            "in": "query",
+            "name": "place",
+            "schema": {
+              "description": "The name of the place whose page asks, as the platform's road card on a place page states it: a situation's translation (situations[].translation) names that place as the card's note does on that page. Without it, the card of a position, which names no page's place. It changes no situation, count or lamp.",
+              "examples": [
+                "Köln"
+              ],
+              "maxLength": 80,
               "type": "string"
             }
           },

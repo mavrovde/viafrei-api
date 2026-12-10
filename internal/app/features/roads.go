@@ -149,7 +149,7 @@ func sights(p roads.Page, fams roads.Families, partial, weatherRead, ahead bool,
 // of a place) and no weather warning, as the platform's roadworks-ahead
 // answer reads the planned works of the road's class, or of a place, alone;
 // its lamp sees those families alone.
-func (s *Service) conditions(ctx context.Context, key access.Record, ahead bool, planned []string, read func(fams roads.Families, now time.Time) (roads.Page, error)) (Conditions, error) {
+func (s *Service) conditions(ctx context.Context, key access.Record, ahead bool, planned []string, place string, read func(fams roads.Families, now time.Time) (roads.Page, error)) (Conditions, error) {
 	reg, gate, err := s.gate(ctx, key)
 	if err != nil {
 		return Conditions{}, err
@@ -219,7 +219,7 @@ func (s *Service) conditions(ctx context.Context, key access.Record, ahead bool,
 	if !p.ReadAt.IsZero() {
 		at = oldestRead(p.ReadAt, provenance.KeptReadAt(pctx))
 	}
-	s.translateSituations(ctx, p.Items)
+	s.translateSituations(ctx, p.Items, place)
 	return Conditions{
 		Answer: Answer[roads.Situation]{Items: p.Items, HasMore: p.HasMore, Families: attributed, Partial: partial, At: at,
 			ChangesAt: p.ChangesAt(at)},
@@ -289,7 +289,7 @@ func (s *Service) MotorwayConditions(ctx context.Context, key access.Record, q r
 		return Conditions{}, err
 	}
 	q.Road = road.Ref
-	c, err := s.conditions(ctx, key, q.Ahead, s.set.PlannedWorks.OnRoad(road.Class), func(fams roads.Families, now time.Time) (roads.Page, error) {
+	c, err := s.conditions(ctx, key, q.Ahead, s.set.PlannedWorks.OnRoad(road.Class), "", func(fams roads.Families, now time.Time) (roads.Page, error) {
 		return s.repos.Roads.SituationsOnRoad(ctx, q, fams, now)
 	})
 	if err != nil {
@@ -409,7 +409,7 @@ func (s *Service) RoadConditions(ctx context.Context, key access.Record, q roads
 	if q.State != "" {
 		planned = s.set.PlannedWorks.InLand(q.Classes)
 	}
-	return s.conditions(ctx, key, q.Ahead, planned, func(fams roads.Families, now time.Time) (roads.Page, error) {
+	return s.conditions(ctx, key, q.Ahead, planned, q.Place, func(fams roads.Families, now time.Time) (roads.Page, error) {
 		if q.State != "" {
 			fams.MotorwayPlans = s.set.PlannedWorks.Motorway
 		}

@@ -346,7 +346,7 @@ func (s *Service) aroundSituations(ctx context.Context, reg []access.Terms, gate
 	}
 	// Their descriptions in the page's language, as getMotorwayConditions
 	// answers its situations.
-	s.translateSituations(ctx, sits)
+	s.translateSituations(ctx, sits, "")
 	credited := placedFor(gate, sits)
 	for _, v := range sits {
 		out[v.ID] = v

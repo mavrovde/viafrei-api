@@ -2,18 +2,23 @@ package features
 
 import (
 	"context"
+	"maps"
 	"slices"
+	"strconv"
 
 	"github.com/mavrovde/viafrei-api/internal/app/translate"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 )
 
 // TranslationCache reads the translation cache: the cached translations of
-// keys in lang under model, and which of families may be translated (none
-// of untranslated), in one read.
+// keys in lang under model.
 type TranslationCache interface {
-	Translations(ctx context.Context, lang, model string, keys, families, untranslated []string) (map[string]string, []string, error)
+	Translations(ctx context.Context, lang, model string, keys []string) (map[string]string, error)
+	// StreetsNear reads the nearest street within maxM metres of each
+	// point, by its key (the platform's road card's street read).
+	StreetsNear(ctx context.Context, keys []string, at []geo.Point, maxM float64) (map[string]string, error)
 }
 
 // TranslationFill is the background fill: the sentences an answer misses
@@ -24,68 +29,66 @@ type TranslationFill interface {
 }
 
 // translate answers the messages in the message language the request asks
-// (WithMessageLanguage): for each, nil when no language other than German
-// is asked, its text is empty, or a family that wrote it may not be
-// translated (left exactly as it is, German); else done with the
-// translation when the cache holds every sentence, pending with the missing
-// sentences handed to the fill, or none when no fill runs here. The answer
-// never waits for a translation; a cache that cannot be read leaves every
-// message as it is.
+// (WithMessageLanguage) exactly as the platform's place render does
+// (createCardTranslator): nil when no language the road text serves is
+// asked, no cache is configured, the message has no note (its text through
+// the entry rule, roads.NoteOf), or its authors may not be translated
+// (translation.MayTranslate, and none of the families the settings leave
+// untranslated). Each note is planned (the template table, every other
+// sentence masked with its row's names and keyed) and the cache read once
+// for all of them, only when a fill runs here; a note whose every sentence
+// the table or the cache answers is done (machine-translated when it has a
+// sentence of the cache), else none without a fill, else pending with its
+// missing sentences handed to the fill. A cache that cannot be read is read
+// as empty. The answer never waits for a translation.
 func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*translation.Result {
 	out := make([]*translation.Result, len(msgs))
-	lang, ok := MessageLanguageOf(ctx)
-	model, served := translation.CacheModel(lang)
-	if !ok || !served || s.repos.Translations == nil {
+	lang, model, ok := s.asked(ctx)
+	if !ok {
 		return out
 	}
-	plans := make([]translation.Plan, len(msgs))
-	var keys, families []string
+	plans := make([]*translation.Plan, len(msgs))
+	var keys []string
 	for i, m := range msgs {
-		if len(m.Authors) == 0 {
+		note := s.plannable(m)
+		if note == nil {
 			continue
 		}
-		plans[i] = translation.PlanOf(m.Text)
-		for _, k := range plans[i].Keys() {
+		p := translation.PlanOf(*note, lang, translation.NamesOf(m.Row))
+		plans[i] = &p
+		for _, k := range p.Keys() {
 			if !slices.Contains(keys, k) {
 				keys = append(keys, k)
 			}
 		}
-		for _, a := range m.Authors {
-			if !slices.Contains(families, a) {
-				families = append(families, a)
-			}
-		}
-	}
-	if len(keys) == 0 {
-		return out
-	}
-	cached, allowed, err := s.repos.Translations.Translations(ctx, lang, model, keys, families, s.set.UntranslatedFamilies)
-	if err != nil {
-		s.log.WarnContext(ctx, "translation cache unreadable: messages shown German-only", "kind", "translation_read_failed", "err", err.Error())
-		return out
 	}
 	fill := s.repos.TranslationFill
-	if len(cached) > 0 && fill != nil {
-		read := make([]string, 0, len(cached))
-		for k := range cached {
-			read = append(read, k)
+	cached := map[string]string{}
+	if fill != nil && len(keys) > 0 {
+		got, err := s.repos.Translations.Translations(ctx, lang, model, keys)
+		if err != nil {
+			s.log.WarnContext(ctx, "translation cache unreadable: read as empty, its sentences pending", "kind", "translation_read_failed", "err", err.Error())
+		} else {
+			cached = got
 		}
-		slices.Sort(read)
-		fill.Touch(lang, model, read)
+		if len(cached) > 0 {
+			read := slices.Sorted(maps.Keys(cached))
+			fill.Touch(lang, model, read)
+		}
 	}
-	for i, m := range msgs {
-		if len(plans[i]) == 0 || !everyIn(m.Authors, allowed) {
+	for i, p := range plans {
+		if p == nil {
 			continue
 		}
-		text, missing, done := plans[i].Assemble(cached)
+		text, missing, done := p.Assemble(cached)
 		switch {
 		case done:
-			out[i] = &translation.Result{State: translation.Done, Lang: lang, Text: text, Machine: true}
+			out[i] = &translation.Result{State: translation.Done, Lang: lang, Text: text, Machine: len(p.Keys()) > 0}
 		case fill == nil:
 			out[i] = &translation.Result{State: translation.None, Lang: lang}
 		default:
 			for _, m := range missing {
-				fill.Enqueue(translation.Job{Key: m.Key, Lang: lang, Text: m.Text})
+				fill.Enqueue(translation.Job{Key: m.Key, Lang: lang, Text: m.Masked.Text, Slots: len(m.Masked.Slots)})
 			}
 			out[i] = &translation.Result{State: translation.Pending, Lang: lang}
 		}
@@ -93,24 +96,74 @@ func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*
 	return out
 }
 
-func everyIn(xs, set []string) bool {
-	for _, x := range xs {
-		if !slices.Contains(set, x) {
-			return false
+// asked is the message language the request asks and its cache model,
+// when the road text serves it and a cache is configured.
+func (s *Service) asked(ctx context.Context) (lang, model string, ok bool) {
+	lang, ok = MessageLanguageOf(ctx)
+	model, served := translation.CacheModel(lang)
+	return lang, model, ok && served && s.repos.Translations != nil
+}
+
+// plannable is a message's note when it is planned: it has one (its text
+// through the entry rule), its authors may be translated and its family
+// is not one the settings leave untranslated; nil else.
+func (s *Service) plannable(m translation.Message) *string {
+	note := roads.NoteOf(&m.Text)
+	if note == nil || !translation.MayTranslate(m.Family, m.Credits) || slices.Contains(s.set.UntranslatedFamilies, m.Family) {
+		return nil
+	}
+	return note
+}
+
+// streetsAt sets on the rows of the messages planned the street near each
+// whose card row asks one (asks: no road, no publisher place words, a
+// point; nil for none), as the platform's road card names it
+// (unnamedRoadPoints, STREET_NEAR_EACH_SQL): within StreetNearM metres,
+// the first StreetReads such messages in the answer's order, in one read,
+// only when a translation is asked. A street read that fails names none.
+func (s *Service) streetsAt(ctx context.Context, asks []*geo.Point, msgs []translation.Message) {
+	if _, _, ok := s.asked(ctx); !ok {
+		return
+	}
+	var keys []string
+	var at []geo.Point
+	var asked []int
+	for i, p := range asks {
+		if len(keys) == s.set.StreetReads {
+			break
+		}
+		if p != nil && s.plannable(msgs[i]) != nil {
+			keys, at, asked = append(keys, strconv.Itoa(i)), append(at, *p), append(asked, i)
 		}
 	}
-	return true
+	if len(keys) == 0 {
+		return
+	}
+	streets, err := s.repos.Translations.StreetsNear(ctx, keys, at, s.set.StreetNearM)
+	if err != nil {
+		s.log.WarnContext(ctx, "street read failed: no street names a message", "kind", "translation_street_read_failed", "err", err.Error())
+		return
+	}
+	for _, i := range asked {
+		msgs[i].Row = roads.WithStreet(msgs[i].Row, streets[strconv.Itoa(i)])
+	}
 }
 
 // translateSituations sets the translation of every situation's
-// description.
-func (s *Service) translateSituations(ctx context.Context, items []roads.Situation) {
+// description, its names those of its card row on the page of place
+// (roads.SituationNotes; empty for a page of none), with the street read
+// near each that asks one. A description the platform's cards do not
+// translate (roads.NoteTranslated: the road operator's, a city roadwork's)
+// is never translated.
+func (s *Service) translateSituations(ctx context.Context, items []roads.Situation, place string) {
+	rows, asks := roads.SituationNotes(items, place)
 	msgs := make([]translation.Message, len(items))
 	for i, v := range items {
-		if v.Description != nil {
-			msgs[i] = translation.Message{Text: *v.Description, Authors: []string{v.Family}}
+		if v.Description != nil && roads.NoteTranslated(v) {
+			msgs[i] = translation.Message{Text: *v.Description, Family: v.Family, Row: rows[i]}
 		}
 	}
+	s.streetsAt(ctx, asks, msgs)
 	res := s.translate(ctx, msgs)
 	for i := range items {
 		items[i].Translation = res[i]
@@ -118,7 +171,8 @@ func (s *Service) translateSituations(ctx context.Context, items []roads.Situati
 }
 
 // translateAlong sets the translation of every message's detail along a
-// motorway; its authors are its family and the publisher a relay names.
+// motorway; its authors are its family and the publisher a relay names,
+// its names those of its card row (NoteRow).
 func (s *Service) translateAlong(ctx context.Context, m *roads.Messages) {
 	if m == nil {
 		return
@@ -126,13 +180,18 @@ func (s *Service) translateAlong(ctx context.Context, m *roads.Messages) {
 	msgs := make([]translation.Message, len(m.Items))
 	for i, v := range m.Items {
 		if v.Detail != nil {
-			authors := []string{v.Family}
-			if v.Author != "" && v.Author != v.Family {
-				authors = append(authors, v.Author)
+			var credits []string
+			if v.Author != v.Family {
+				credits = []string{v.Author}
 			}
-			msgs[i] = translation.Message{Text: *v.Detail, Authors: authors}
+			msgs[i] = translation.Message{Text: *v.Detail, Family: v.Family, Credits: credits, Row: v.NoteRow}
 		}
 	}
+	asks := make([]*geo.Point, len(m.Items))
+	for i, v := range m.Items {
+		asks[i] = v.StreetAt
+	}
+	s.streetsAt(ctx, asks, msgs)
 	res := s.translate(ctx, msgs)
 	for i := range m.Items {
 		m.Items[i].Translation = res[i]

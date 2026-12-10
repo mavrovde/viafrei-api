@@ -275,6 +275,12 @@ func behaviours() map[string]behaviour {
 		"translation.untranslated_families": {"a,b", func(_ *testing.T, c *config.Config) string {
 			return fmt.Sprint(wire.FeatureSettings(c).UntranslatedFamilies)
 		}},
+		"translation.street_near_m": {"80", func(_ *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).StreetNearM)
+		}},
+		"translation.street_reads": {"5", func(_ *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).StreetReads)
+		}},
 		"auth.environment":            {"test", authSettings},
 		"auth.key_prefix_live":        {"ab_live_", authSettings},
 		"auth.key_prefix_test":        {"ab_test_", authSettings},

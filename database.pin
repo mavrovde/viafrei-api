@@ -15,5 +15,5 @@
 # A <name>:<X.Y.Z>-local line names a locally built, unpublished release:
 # the tests and the local stack run it, and internal/release/pinguard
 # refuses it, so CI and the release workflow stop on it.
-ghcr.io/mavrovde/viafrei-database:0.12.0@sha256:f6557c7d90e02d185420110c531ad83c8b7e25edf6cdfd2739b956322eaa92a6
-schema-head 372
+ghcr.io/mavrovde/viafrei-database:0.14.1@sha256:17581dd700e8b9001badc2823312f49f6867f3a6dce321c1f6fe805e0779d42d
+schema-head 373

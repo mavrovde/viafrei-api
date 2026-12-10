@@ -321,12 +321,6 @@ func (db *DB) finish(ctx context.Context, connString func(context.Context, ...st
 	return nil
 }
 
-// pendingGrants are the grants of viafrei-database 0373, which this build
-// reads before the pin carries it: the translation cache to the reader.
-// Remove it when the pin moves to the release with 0373; the grant is then
-// the image's, and repeating it changes nothing.
-const pendingGrants = `grant select on public.translation_cache to api_reader`
-
 // passwords sets the password of each role, as the image's roles step does
 // in production from its secret files, and installs the test seed's
 // staging tables (baseseed).
@@ -340,11 +334,6 @@ func passwords(ctx context.Context, ownerURL, readerPassword, accessPassword str
 		if _, err := conn.Exec(ctx, fmt.Sprintf("alter role %s password '%s'", role, pw)); err != nil {
 			return fmt.Errorf("set the password of %s: %w", role, err)
 		}
-	}
-	// The grants of the viafrei-database release after the pin, which this
-	// build already reads (pendingGrants).
-	if _, err := conn.Exec(ctx, pendingGrants); err != nil {
-		return fmt.Errorf("grant what the next database release grants: %w", err)
 	}
 	// The seed's staging tables and triggers, so every copy can plant rows.
 	if _, err := conn.Exec(ctx, baseseed.Triggers()); err != nil {

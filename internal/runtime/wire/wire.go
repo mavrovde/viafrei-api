@@ -53,6 +53,11 @@ func FeatureSettings(cfg *config.Config) features.Settings {
 		AlongPartDeadline:    cfg.Compose.AlongPartDeadline,
 		EndedRetention:       time.Duration(cfg.Roads.EndedRetentionH) * time.Hour,
 		MotorwaySummaryFresh: cfg.Roads.MotorwaySummaryFresh,
+		MapDelayChunk:        cfg.Transit.MapDelayChunk,
+		MotorwaySearch: roads.SearchLimits{
+			NumberMax: cfg.Roads.SearchNumberMax, NameMax: cfg.Roads.SearchNameMax, QueryMax: cfg.Roads.SearchQueryMax,
+			HitsPerRoad: cfg.Roads.SearchHitsPerRoad, Suggestions: cfg.Roads.SearchSuggestions,
+		},
 		PlannedWorks: features.PlannedWorks{Motorway: cfg.Roads.PlannedFamilies, Federal: cfg.Roads.PlannedFederalFamilies,
 			State: cfg.Roads.PlannedStateFamilies, Place: cfg.Roads.PlannedPlaceFamilies, Land: cfg.Roads.PlannedLandFamilies},
 		MaxWarnings:       cfg.Weather.MaxWarnings,

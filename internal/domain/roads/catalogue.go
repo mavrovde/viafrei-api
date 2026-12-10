@@ -26,6 +26,9 @@ type CatalogueQuery struct {
 	// Near, when set, lists only the motorways around its position
 	// (MotorwaysNear), nearest first, at most Limit of them.
 	Near *NearQuery
+	// Search, when not empty, lists only the motorways the index search
+	// names (IndexSearchOf): a motorway number, or a junction or a town.
+	Search string
 }
 
 // AroundOf are the motorways of ms that near lists, in its order, each
@@ -85,6 +88,10 @@ type Motorway struct {
 	// DistanceM is, for a catalogue asked around a position (Near), its
 	// distance from it in metres (MotorwaysNear, rounded); nil else.
 	DistanceM *int
+	// Hits are, for a catalogue searched (Search), the junctions a name
+	// search matched in the order of the road; empty (not nil) for a
+	// number search; nil without a search.
+	Hits []Junction
 }
 
 // SituationCounts are a motorway's situations now by kind: closures, jams,
@@ -104,9 +111,13 @@ type Junction struct {
 	// nil for a junction the register does not hold.
 	Km    *float64
 	Order *int
+	// Type is its type as the register names it (AK, AD, AS; empty for
+	// another subtype or a junction the register does not hold): what the
+	// index search reads beside its name.
+	Type string
 }
 
-// PlaceExits sets the kilometre and order of each of exits (ids
+// PlaceExits sets the kilometre, order and type of each of exits (ids
 // "<country>:<table>:<location code>") from the road's register r.
 func PlaceExits(r Register, exits []Junction) {
 	at := make(map[string]int, len(r.Junctions))
@@ -117,7 +128,7 @@ func PlaceExits(r Register, exits []Junction) {
 		code := e.ID[strings.LastIndex(e.ID, ":")+1:]
 		if i, ok := at[code]; ok {
 			order := i + 1
-			exits[k].Km, exits[k].Order = r.Junctions[i].Km, &order
+			exits[k].Km, exits[k].Order, exits[k].Type = r.Junctions[i].Km, &order, r.Junctions[i].Type
 		}
 	}
 }

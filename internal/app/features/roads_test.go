@@ -873,6 +873,16 @@ func TestTheCatalogueAroundAPositionIsItsNearMotorways(t *testing.T) {
 	if m.gotPosition != (geo.Point{Lat: 51, Lon: 9}) {
 		t.Errorf("judged %v", m.gotPosition)
 	}
+	// A search around a position keeps what it names, then the nearest of
+	// them to the limit: A1 named first lies outside the radius, A10 not.
+	f.ms = append(f.ms, roads.Motorway{Road: "A10", Family: "ref"})
+	m.lines = append(m.lines, roads.MapLine{Road: "A10", Chains: east(2)})
+	searching := features.New(features.Repositories{Register: f, Roads: f, Catalogue: f, MapLayers: m},
+		features.Settings{Language: "en", MotorwaySearch: roads.SearchLimits{NumberMax: 12, NameMax: 40, QueryMax: 60, HitsPerRoad: 6, Suggestions: 5}}, func() time.Time { return now })
+	if a, err = searching.Motorways(context.Background(), k, roads.CatalogueQuery{Limit: 1, Near: near, Search: "1"}); err != nil || len(a.Motorways) != 1 || a.Motorways[0].Road != "A10" || a.Motorways[0].Hits == nil {
+		t.Fatalf("searched around: %+v %v", a.Motorways, err)
+	}
+	f.ms = f.ms[:3]
 	m.linesErr = errStore
 	if _, err = s.Motorways(context.Background(), k, roads.CatalogueQuery{Limit: 8, Near: near}); !errors.Is(err, errStore) {
 		t.Fatalf("lines: %v", err)

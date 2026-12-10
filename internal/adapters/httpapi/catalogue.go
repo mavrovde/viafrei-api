@@ -20,6 +20,7 @@ type MotorwaysInput struct {
 	WithExits bool   `query:"with_exits" doc:"true: every motorway listed carries its junctions (exits) in number order, as one asked with road does, so one answer holds every motorway junction; what the platform's site search matches a typed junction name against. Without it, or false, only a road asked alone carries them."`
 	At        string `query:"at" pattern:"^(ags:[0-9]{8}|-?[0-9]{1,3}(\\.[0-9]+)?,-?[0-9]{1,3}(\\.[0-9]+)?)$" example:"52.52,13.4025" doc:"Only the motorways around this place, as the platform's motorway index lists them around a remembered place: a position (lat,lon), or a chosen Gemeinde by its AGS (ags:<8 digits>, listed around its centroid). Each motorway whose overview line (its location-code chains in the maps' frame, simplified to 2 km) lies within radius_m of it, nearest first, eight at most (fewer with limit), each with its distanceM. A position must lie on the rounded cell grid (0.005 degrees of latitude, 0.0075 of longitude); a finer one is refused. It answers this request only: never stored, never logged."`
 	RadiusM   int    `query:"radius_m" minimum:"1000" maximum:"100000" multipleOf:"1000" doc:"With at: the radius in metres, whole kilometres from 1 to 100; default 25000."`
+	Q         string `query:"q" maxLength:"200" example:"Kassel" doc:"Only the motorways this search names, as the platform's motorway index searches. Letters, digits, spaces, hyphens and dots are read (anything else dropped, spaces folded), the first 12 characters when the text holds a digit, else the first 40 (roads.motorway_search_number_max, roads.motorway_search_name_max). A text with a digit is a motorway number, its first one to three digits: that motorway first, then those whose number begins with them (7: A7, A70, A71, ...), each with no hits. Any other text is a junction or a town: each motorway with a junction whose name (with its type, AS, AK or AD) it matches, German spelling folded (ü as ue, ß as ss, accents dropped; Kreuz, Dreieck, Anschlussstelle as AK, AD, AS), the best match first (the whole name, then a name it begins, then one it is inside), then by number, each with the junctions it matched (hits). A search naming nothing lists no motorway and, for a junction or town, suggests the junction names nearest its spelling (suggestions). With the other filters (state, road, at), the search keeps of the motorways they list; around a position, nearest first."`
 	road      string
 	near      *roads.NearQuery
 }
@@ -84,6 +85,7 @@ type MotorwayRow struct {
 	Junctions    int             `json:"junctions"`
 	Situations   int             `json:"situations" doc:"Its situations in force now (closures, roadworks, jams, ...)."`
 	Exits        []MotorwayExit  `json:"exits,omitempty" doc:"With road, or with_exits: its junctions in number order."`
+	Hits         *[]MotorwayExit `json:"hits,omitempty" doc:"With q: the junctions of this motorway the search matched, in the order of the road (at most roads.motorway_search_hits_per_road); empty for a number search; absent without q."`
 	SourceFamily string          `json:"sourceFamily"`
 	Lamp         string          `json:"lamp" enum:"green,amber,red" doc:"Its motorway Ampel now, as getMotorwayConditions states it for the whole road."`
 	Counts       *MotorwayCounts `json:"counts" doc:"Its situations in force now by the four kinds the motorway summary counts (written once per Autobahn GmbH sweep); null when the summary is not current (older than the setting roads.motorway_summary_fresh, 30 minutes by default) or holds no row of it. The home's 'most affected' list ranks by closures + jams, then worstDelayS, then warnings, then roadworks."`
@@ -109,9 +111,12 @@ type MotorwayEnds struct {
 
 // MotorwaysEnvelope is the enveloped answer of listMotorways.
 type MotorwaysEnvelope struct {
-	Data  []MotorwayRow `json:"data"`
-	Meta  DataMeta      `json:"meta"`
-	Links Links         `json:"links"`
+	Data []MotorwayRow `json:"data"`
+	// Suggestions are the junction names nearest a search that named
+	// nothing.
+	Suggestions []string `json:"suggestions,omitempty" doc:"With q naming a junction or town and no motorway listed: the junction names nearest its spelling, nearest first (at most roads.motorway_search_suggestions); absent else."`
+	Meta        DataMeta `json:"meta"`
+	Links       Links    `json:"links"`
 }
 
 // MotorwaysOutput is the response of listMotorways.
@@ -134,12 +139,19 @@ func motorwayRow(m roads.Motorway) MotorwayRow {
 	for _, j := range m.Exits {
 		out.Exits = append(out.Exits, MotorwayExit{MotorwayJunction: motorwayJunction(j), Km: j.Km, Order: j.Order})
 	}
+	if m.Hits != nil {
+		hits := make([]MotorwayExit, len(m.Hits))
+		for i, j := range m.Hits {
+			hits[i] = MotorwayExit{MotorwayJunction: motorwayJunction(j), Km: j.Km, Order: j.Order}
+		}
+		out.Hits = &hits
+	}
 	return out
 }
 
 func registerMotorways(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "The motorways: length, Länder, junctions, situations now"
-	op.Description = "The motorway catalogue (the site's motorway index, list, top list and exits): each motorway with its length, the Länder it runs through, its junction count, the count of its situations in force now, its lamp and the motorways it meets; with road, its junctions in number order. By road number. MCP counterpart: motorway traffic. Needs the scope roads."
+	op.Description = "The motorway catalogue (the site's motorway index, list, top list and exits): each motorway with its length, the Länder it runs through, its junction count, the count of its situations in force now, its lamp and the motorways it meets; with road, its junctions in number order; with q, the motorways a number, junction or town search names. By road number. MCP counterpart: motorway traffic. Needs the scope roads."
 	featureResponses(api, &op, "The operation is switched off on this instance (feature-disabled), or at is no German place (not-found): the platform judges it as its index around a remembered place does, inside the national boundary with a Gemeinde within 50 km (with no boundary loaded, a Gemeinde within 15 km), and shows nothing around a position abroad.")
 	huma.Register(api, op, func(ctx context.Context, in *MotorwaysInput) (*MotorwaysOutput, error) {
 		if err := s.featuresOff(ctx); err != nil {
@@ -152,7 +164,7 @@ func registerMotorways(api huma.API, s *server, op huma.Operation) {
 				limit = roads.NearListMax
 			}
 		}
-		a, err := s.features.Motorways(ctx, principalFrom(ctx).Key, roads.CatalogueQuery{State: in.State, Road: in.road, Limit: limit, WithExits: in.WithExits, Near: in.near})
+		a, err := s.features.Motorways(ctx, principalFrom(ctx).Key, roads.CatalogueQuery{State: in.State, Road: in.road, Limit: limit, WithExits: in.WithExits, Near: in.near, Search: in.Q})
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}
@@ -160,7 +172,7 @@ func registerMotorways(api huma.API, s *server, op huma.Operation) {
 		for i, m := range a.Motorways {
 			out[i] = motorwayRow(m)
 		}
-		return &MotorwaysOutput{CacheControl: noStore, Body: MotorwaysEnvelope{Data: out,
+		return &MotorwaysOutput{CacheControl: noStore, Body: MotorwaysEnvelope{Data: out, Suggestions: a.Suggestions,
 			Meta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Links: s.selfLink(ctx)}}, nil
 	})
 }

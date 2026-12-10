@@ -43,6 +43,8 @@ type mapFake struct {
 	centroid               *geo.Point
 	centroidErr            error
 	gotAGS                 string
+	delays                 []transit.MapDelayStation
+	gotChunk               int
 }
 
 // GemeindeCentroid answers centroid.

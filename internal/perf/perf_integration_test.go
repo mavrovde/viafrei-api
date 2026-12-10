@@ -447,7 +447,13 @@ func open(t *testing.T) *rig {
   where g.closed_at is null and g.source_id = 'bkg_gvisys' and g.kind = 'city' and g.admin_code ~ '^[0-9]{8}$' and g.geom is not null
     and (not exists (select 1 from public.osm_boundary_de) or exists (select 1 from public.osm_boundary_de b where st_covers(b.geom, g.geom::geometry)))
   order by g.admin_code limit 40`, "/v1/neighbours?at=", "")
-	list("motorways", `select v from (values ('?limit=20'), ('?state=01'), ('?road=A100')) t(v)
+	// The index's search: a number, every interchange (the widest name
+	// search), a misspelling that names nothing (the suggestions read every
+	// junction), and the first word of a junction's name.
+	list("motorways", `select v from (values ('?limit=20'), ('?state=01'), ('?road=A100'), ('?q=7'), ('?q=Kreuz'), ('?q=Kasel-Nort')) t(v)
+union all (select '?q=' || substring(l.name from '^[A-Za-z]+')
+  from public.tmc_locations l where l.tcd = 1 and l.road_number ~ '^A[0-9]+$' and l.name ~ '^[A-Za-z]{3}'
+  order by l.lcd limit 1)
 union all (select '?at=' || (round(st_y(g.geom::geometry)::numeric / 0.005) * 0.005)::text || ',' || (round(st_x(g.geom::geometry)::numeric / 0.0075) * 0.0075)::text || '&radius_m=100000'
   from public.gazetteer_places g
   where g.closed_at is null and g.source_id = 'bkg_gvisys' and g.kind = 'city' and g.admin_code ~ '^[0-9]{8}$' and g.geom is not null
@@ -773,6 +779,9 @@ func (r *rig) targetsOf(op string) []string {
 		return r.targets["motorway-states"]
 	case "getMapRailStations":
 		return r.targets["map-stations"]
+	case "getMapRailDelays":
+		// The layer in either language.
+		return []string{"/v1/map/layers/rail-delays", "/v1/map/layers/rail-delays?lang=en"}
 	case "getMapTowns":
 		// The national layer whole (the most rows one answer lists), the
 		// overview's towns, and one frame.

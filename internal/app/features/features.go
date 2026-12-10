@@ -195,6 +195,12 @@ type Settings struct {
 	// MotorwaySummaryFresh is how old the motorway summary may be and still
 	// count the motorways' situations now (roads.motorway_summary_fresh).
 	MotorwaySummaryFresh time.Duration
+	// MotorwaySearch are the limits of the motorway index's search
+	// (roads.motorway_search_*).
+	MotorwaySearch roads.SearchLimits
+	// MapDelayChunk is how many stations one read of the rail delay layer
+	// counts (transit.map_delay_chunk).
+	MapDelayChunk int
 	// PlannedWorks are the roads families of planned works an answer over a
 	// window ahead reads, alone, by what it asks about.
 	PlannedWorks PlannedWorks

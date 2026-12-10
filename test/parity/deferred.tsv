@@ -106,4 +106,3 @@ C	getChargingSite	extra	data.terms	the site's terms, each true when one of its p
 C	getFuelStation	extra	data.slug	the station's page slug, the page the site links it by (the web's fuel station page, release A)
 C	listChargingOptions	extra	data[*].terms	the site's terms, each true when one of its points states it, as the platform's charging page sums them (the web's charging page, release A)
 C	getPlaceOverview	extra	data.charging.sites[*].terms	the site's terms, each true when one of its points states it, as the platform's charging page sums them (the web's charging page, release A)
-B	getMapRailDelays	changed	data.lines	the credits fall back to the publisher, DELFI e.V., where no credited text quotes the estimated timetables dataset; the platform falls back to the dataset's own name, which carries a protocol word the API keeps off its public texts. A credited text quotes the dataset in production, so the line reads the same there (release A)

@@ -4,10 +4,10 @@
 // answered from. internal/domain/roads/around_parity_test.go runs
 // MotorwayAroundOf on the same fixture and compares every figure.
 //
-// Regenerate (needs a build of the platform's digest package; nothing here
-// reads a provider or a database):
+// Regenerate (needs the platform's dist directory, its built analysis
+// modules; nothing here reads a provider or a database):
 //
-//   VIAFREI_DIGEST_DIST=<checkout>/packages/digest/dist node test/parity/around/gen.mjs
+//   PLATFORM_DIST=<the platform's dist directory> node test/parity/around/gen.mjs
 //
 // The fixture is the platform's own test fixture for the block (21 points
 // due north along 9.5° E, 0.05° apart; every fifth a rest area, point 10 an
@@ -16,9 +16,9 @@ import { writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const dist = process.env.VIAFREI_DIGEST_DIST;
+const dist = process.env.PLATFORM_DIST;
 if (!dist) {
-  console.error("set VIAFREI_DIGEST_DIST to the digest package's dist directory");
+  console.error("set PLATFORM_DIST to the platform's dist directory");
   process.exit(2);
 }
 const { aroundOf, positionAreaM } = await import(pathToFileURL(join(dist, "src/analysis/motorway-around.js")).href);

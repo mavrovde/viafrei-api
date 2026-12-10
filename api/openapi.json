@@ -37401,43 +37401,16 @@
             },
             "description": "OK",
             "headers": {
-              "Age": {
-                "$ref": "#/components/headers/Age"
-              },
               "Cache-Control": {
-                "$ref": "#/components/headers/Cache-Control"
-              },
-              "ETag": {
-                "$ref": "#/components/headers/ETag"
-              },
-              "Last-Modified": {
-                "$ref": "#/components/headers/Last-Modified"
+                "schema": {
+                  "type": "string"
+                }
               },
               "RateLimit": {
                 "$ref": "#/components/headers/RateLimit"
               },
               "RateLimit-Policy": {
                 "$ref": "#/components/headers/RateLimit-Policy"
-              },
-              "Vary": {
-                "$ref": "#/components/headers/Vary"
-              }
-            }
-          },
-          "304": {
-            "description": "Not modified: If-None-Match names the answer's current ETag. Counts against the quota like any answer.",
-            "headers": {
-              "Cache-Control": {
-                "$ref": "#/components/headers/Cache-Control"
-              },
-              "ETag": {
-                "$ref": "#/components/headers/ETag"
-              },
-              "Last-Modified": {
-                "$ref": "#/components/headers/Last-Modified"
-              },
-              "Vary": {
-                "$ref": "#/components/headers/Vary"
               }
             }
           },

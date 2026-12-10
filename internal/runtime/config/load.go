@@ -418,7 +418,11 @@ func crossFieldTiers(c *Config) Errors {
 		out = append(out, fmt.Sprintf("db.warm_connections: %d is more than db.pool_max %d", c.DB.WarmConnections, c.DB.PoolMax))
 	}
 	// A rollout runs the new pod beside the old one: both pools fit in the
-	// role's limit.
+	// role's limit, and both writer pools in the API's share of the
+	// translation writer's.
+	if 2*c.Translation.WriterPoolMax > c.Translation.WriterConnectionShare {
+		out = append(out, fmt.Sprintf("translation.writer_pool_max: %d is more than half of translation.writer_connection_share %d (a rollout runs two pods)", c.Translation.WriterPoolMax, c.Translation.WriterConnectionShare))
+	}
 	if 2*c.DB.PoolMax > c.DB.ReaderConnectionLimit {
 		out = append(out, fmt.Sprintf("db.pool_max: %d is more than half of db.reader_connection_limit %d (a rollout runs two pods)", c.DB.PoolMax, c.DB.ReaderConnectionLimit))
 	}

@@ -256,7 +256,13 @@ func behaviours() map[string]behaviour {
 		"translation.translator_url":  {"http://mt.test", func(_ *testing.T, c *config.Config) string { return wire.Translator(c).URL() }},
 		"translation.timeout":         {"900ms", func(_ *testing.T, c *config.Config) string { return wire.Translator(c).Timeout().String() }},
 		"translation.writer_url":      {"postgres://w:pw@db.invalid:6003/x", translationPool},
-		"translation.writer_pool_max": {"3", translationPool},
+		"translation.writer_pool_max": {"2", translationPool},
+		// Only a writer pool of at most half the API's share is accepted.
+		"translation.writer_connection_share": {"4", func(t *testing.T, c *config.Config) string {
+			_, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_URL=" + baseURL, "VFAPI_TRANSLATION_WRITER_POOL_MAX=2",
+				"VFAPI_TRANSLATION_WRITER_CONNECTION_SHARE=" + strconv.Itoa(c.Translation.WriterConnectionShare)}})
+			return fmt.Sprint(err == nil)
+		}},
 		"translation.workers":         {"2", translationFill},
 		"translation.queue_max":       {"50", translationFill},
 		"translation.failure_cool":    {"2h", translationFill},
@@ -540,6 +546,9 @@ func TestEveryKeyChangesBehaviour(t *testing.T) {
 			}
 			if f.Key == "tiers.critical.per_key_inflight" { // a full service key leaves the general share (#168)
 				env = append(env, "VFAPI_TIERS_PER_KEY_INFLIGHT=2")
+			}
+			if f.Key == "translation.writer_pool_max" { // two pods of 2 need a share of 4
+				env = append(env, "VFAPI_TRANSLATION_WRITER_CONNECTION_SHARE=4")
 			}
 			if f.Key == "admin.rp_id" { // the id must cover the origin's host
 				env = append(env, "VFAPI_ADMIN_ORIGIN=https://console.example.test")

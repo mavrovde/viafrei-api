@@ -523,8 +523,10 @@ func (b *bufferedContext) BodyWriter() io.Writer { return &b.body }
 // uncachedOperations are the data operations the cache never stores.
 // locateSpot is never stored: its input is a precise position in the body,
 // which must not be kept anywhere, and which a key of the address alone
-// would not tell apart.
-var uncachedOperations = []string{"listFuelOptions", "getFuelStation", "locateSpot"}
+// would not tell apart. getMotorwayAround is never stored either: its at is
+// a person's position (even on the rounded grid, with how=browser the
+// device's), which the answer reads and never keeps.
+var uncachedOperations = []string{"listFuelOptions", "getFuelStation", "locateSpot", "getMotorwayAround"}
 
 func cacheable(op *huma.Operation) bool {
 	scope, ok := op.Metadata[scopeExtension]

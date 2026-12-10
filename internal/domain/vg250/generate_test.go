@@ -14,10 +14,8 @@ import (
 	"testing"
 )
 
-// TestGenerate rebuilds arcs_gen.go from the platform's generated VG250
-// asset (packages/digest/src/presentation/generated/vg250.ts, itself built
-// from BKG's zip by packages/digest/scripts/vg250-build.ts) when
-// VG250_SOURCE names it:
+// TestGenerate rebuilds arcs_gen.go from the platform's built VG250 asset
+// (the platform's own build of BKG's zip) when VG250_SOURCE names it:
 //
 //	VG250_SOURCE=/path/to/vg250.ts go test ./internal/domain/vg250 -run TestGenerate
 //

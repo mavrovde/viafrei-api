@@ -86,12 +86,15 @@ func TestSpotRefusesAPositionItDoesNotLookUp(t *testing.T) {
 		`{"lat":50.943,"lon":6.959,"acc":-1}`,
 		`{"lat":50.943,"acc":10}`,
 		`{"lat":50.943,"lon":6.959,"acc":10,"lang":"xx"}`,
+		// Out of the schema's range: refused by the schema check, whose
+		// problem must not echo the position either.
+		`{"lat":95.12345,"lon":6.959,"acc":10}`,
 	} {
 		w := post(t, h, "/v1/spot", body, bearer)
 		if w.Code != http.StatusBadRequest {
 			t.Errorf("%s: %d", body, w.Code)
 		}
-		if strings.Contains(w.Body.String(), "48.8566") || strings.Contains(w.Body.String(), "2.3522") {
+		if b := w.Body.String(); strings.Contains(b, "48.8566") || strings.Contains(b, "2.3522") || strings.Contains(b, "95.12345") || strings.Contains(b, "6.959") {
 			t.Errorf("%s echoed: %s", body, w.Body.String())
 		}
 	}

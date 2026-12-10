@@ -73,33 +73,67 @@ const (
 	Disabled         Refusal = "disabled"
 )
 
-// Decide applies the licence gate to one family for a key of plan and
-// audience: it is readable only if it is not disabled, not held, for the
-// key's audience, in the plan, the plan's use class is permitted by its
-// terms, and the request accepted the current terms when they need
-// accepting (SEC-030, SEC-034). Anything else is denied.
-func Decide(t Terms, plan Plan, audience Audience, accepted []string, disabled []string) Refusal {
+// profile is a key's side of the gate, its lists held as sets: what the
+// decision on every family of the register reads.
+type profile struct {
+	useClass                    UseClass
+	audience                    Audience
+	sources, accepted, disabled set
+}
+
+func newProfile(plan Plan, audience Audience, accepted []string, disabled []string) profile {
+	return profile{
+		useClass: plan.UseClass,
+		audience: audience,
+		sources:  setOf(plan.Sources),
+		accepted: setOf(accepted),
+		disabled: setOf(disabled),
+	}
+}
+
+// set is a list of names held for lookup.
+type set map[string]struct{}
+
+func setOf(names []string) set {
+	s := make(set, len(names))
+	for _, n := range names {
+		s[n] = struct{}{}
+	}
+	return s
+}
+
+func (s set) has(name string) bool {
+	_, ok := s[name]
+	return ok
+}
+
+// decide applies the licence gate to one family for the key: it is readable
+// only if it is not disabled, not held, for the key's audience, in the plan,
+// the plan's use class is permitted by its terms, and the request accepted
+// the current terms when they need accepting (SEC-030, SEC-034). Anything
+// else is denied.
+func (p profile) decide(t Terms) Refusal {
 	// An if chain, not a switch: a mutation tool reports a switch's case
 	// expressions as uncovered, and these are the rules it must mutate.
-	if slices.Contains(disabled, t.Family) {
+	if p.disabled.has(t.Family) {
 		return Disabled
 	}
 	if t.HoldReason != "" {
 		return Held
 	}
-	if t.Audience == AudienceOwn && audience != AudienceOwn {
+	if t.Audience == AudienceOwn && p.audience != AudienceOwn {
 		return OwnAudienceOnly
 	}
-	if !slices.Contains(plan.Sources, t.Family) {
+	if !p.sources.has(t.Family) {
 		return NotInPlan
 	}
 	if len(t.UseClasses) == 0 {
 		return Unreviewed
 	}
-	if !slices.Contains(t.UseClasses, plan.UseClass) {
+	if !slices.Contains(t.UseClasses, p.useClass) {
 		return UseClassForbidden
 	}
-	if t.AcceptanceRequired && !slices.Contains(accepted, t.Version) {
+	if t.AcceptanceRequired && !p.accepted.has(t.Version) {
 		return TermsNotAccepted
 	}
 	return Allowed
@@ -116,9 +150,10 @@ type Gate struct {
 // NewGate decides every family of the register for a key of plan and
 // audience.
 func NewGate(register []Terms, plan Plan, audience Audience, accepted []string, disabled []string) Gate {
+	p := newProfile(plan, audience, accepted, disabled)
 	g := Gate{refused: map[string]Refusal{}, own: audience == AudienceOwn}
 	for _, t := range register {
-		if r := Decide(t, plan, audience, accepted, disabled); r != Allowed {
+		if r := p.decide(t); r != Allowed {
 			g.refused[t.Family] = r
 			continue
 		}

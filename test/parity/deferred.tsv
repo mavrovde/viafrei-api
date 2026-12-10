@@ -102,3 +102,7 @@ C	getDrivingRules	extra	data.zoneCity.source	the source the curated list's entry
 C	getDrivingRules	extra	data.zoneCity.sourceUrl	where the curated list's entry source is published (release 1)
 C	getDrivingRules	extra	data.zoneCity.unconfirmed	the curated list's open doubt of the entry, the bare clause (release 1)
 C	getDrivingRules	extra	data.zoneCity.unconfirmedNote	that doubt as the platform's zone card tells it (release 1)
+C	getChargingSite	extra	data.terms	the site's terms, each true when one of its points states it, as the platform's charging page sums them (the web's charging page, release A)
+C	getFuelStation	extra	data.slug	the station's page slug, the page the site links it by (the web's fuel station page, release A)
+C	listChargingOptions	extra	data[*].terms	the site's terms, each true when one of its points states it, as the platform's charging page sums them (the web's charging page, release A)
+C	getPlaceOverview	extra	data.charging.sites[*].terms	the site's terms, each true when one of its points states it, as the platform's charging page sums them (the web's charging page, release A)

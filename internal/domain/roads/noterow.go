@@ -3,6 +3,7 @@ package roads
 import (
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf16"
 
@@ -106,4 +107,49 @@ func signedDirection(subtitle *string) string {
 		return ""
 	}
 	return m[1] + " → " + m[2]
+}
+
+// operatorEvent starts the id of a situation the road operator's read
+// carries (its own messages and those it relays): its type is the
+// operator's kind and its headline the title it publishes.
+const operatorEvent = "autobahn:"
+
+// SituationNotes are the rows of the platform's road card the situations'
+// notes are shown on, in their order, and the point each asks the nearest
+// street of (nil for none), on the page of place (empty for a page of
+// none). A traffic message (one with a Note point) is read as the
+// platform's road read reads its event: its type, title, road and point,
+// the publisher's place words and the ends of its located stretch; the
+// messages are folded into sites as the platform's road listing folds
+// them (foldRoadSites), so a site told in both directions names no
+// direction. The fold only names: every situation keeps its own row. Any
+// other situation is read from its road, headline and subtitle.
+func SituationNotes(items []Situation, place string) ([]translation.Row, []*geo.Point) {
+	rows := make([]translation.Row, len(items))
+	asks := make([]*geo.Point, len(items))
+	var events []MessageEvent
+	at := map[string]int{}
+	for i, v := range items {
+		if v.Note.At == nil {
+			rows[i] = NoteRowOf(now.Event{Road: v.Road, What: v.Headline, Subtitle: v.Subtitle}, nil, place, "", false)
+			continue
+		}
+		r := now.ReportRow{Source: v.Family, SourceID: v.ID, SourceKey: strconv.Itoa(i),
+			EventType: v.Note.EventType, Subtitle: v.Subtitle, Road: v.Note.Road, ReferentFrom: v.Note.ReferentFrom, ReferentTo: v.Note.ReferentTo,
+			Lon: &v.Note.At.Lon, Lat: &v.Note.At.Lat, Since: &v.From, Until: v.Until}
+		if strings.HasPrefix(v.ID, operatorEvent) {
+			r.Origin, r.Title = "autobahn", &v.Headline
+		}
+		e := MessageEvent{Event: now.EventOf(r), PlaceText: cleanWords(v.Note.PlaceWords), DetailText: cleanWords(v.Description)}
+		at[e.Key] = i
+		events = append(events, e)
+	}
+	for _, s := range foldRoadSites(events) {
+		for _, e := range s.members {
+			i := at[e.Key]
+			rows[i] = NoteRowOf(e.Event, e.PlaceText, place, "", s.bothDirections)
+			asks[i] = StreetAsk(e.Event, e.PlaceText)
+		}
+	}
+	return rows, asks
 }

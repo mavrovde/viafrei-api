@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/now"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/translation"
@@ -105,5 +106,71 @@ func TestAnEventWithoutAPointAsksNoStreet(t *testing.T) {
 	lat := 50.1
 	if roads.StreetAsk(now.Event{Lat: &lat}, nil) != nil {
 		t.Error("asked without a longitude")
+	}
+}
+
+// TestASituationListNamesAsThePlatformsCard: a card's events read as the
+// situations of a list (a traffic message with its type, road, point,
+// place words and stretch ends) give the platform's card row of its first
+// event, the fold across both directions included, and ask the street
+// the platform's card asks.
+func TestASituationListNamesAsThePlatformsCard(t *testing.T) {
+	raw, err := os.ReadFile("../../../test/parity/translation/golden.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var g cardsGolden
+	if err := json.Unmarshal(raw, &g); err != nil {
+		t.Fatal(err)
+	}
+	checked, folded := 0, 0
+	for _, c := range g.Cards {
+		items := make([]roads.Situation, len(c.Events))
+		first := -1
+		for i, e := range c.Events {
+			items[i] = roads.Situation{ID: e.Key, Family: e.Source, Headline: e.What, Subtitle: e.Subtitle, Description: e.Detail,
+				Note: roads.SituationNote{EventType: e.EventType, Road: e.Road, PlaceWords: e.PlaceText, ReferentFrom: e.ReferentFrom, ReferentTo: e.ReferentTo}}
+			if e.Lat != nil && e.Lon != nil {
+				items[i].Note.At = &geo.Point{Lat: *e.Lat, Lon: *e.Lon}
+			}
+			// The road operator's read carries the messages without a
+			// stated type, its kind their type.
+			if e.EventType == nil {
+				items[i].ID, items[i].Note.EventType = "autobahn:"+e.Key, &e.Kind
+			}
+			if e.Key == c.First {
+				first = i
+			}
+		}
+		if items[first].Note.At == nil || items[first].Family == roads.MotorwayFamily {
+			continue
+		}
+		rows, asks := roads.SituationNotes(items, str(c.Place))
+		if (asks[first] != nil) != slices.Contains(c.StreetAsks, c.First) {
+			t.Errorf("%s: street asked %v", c.Name, asks[first] != nil)
+		}
+		row := roads.WithStreet(rows[first], c.Streets[c.First])
+		want := translation.Row{Road: str(c.Item.Road), Section: str(c.Item.Section), Direction: str(c.Item.Direction), NearStreet: str(c.Item.NearStreet), Place: str(c.Place)}
+		if row != want {
+			t.Errorf("%s: row %+v, the platform %+v", c.Name, row, want)
+		}
+		checked++
+		if c.BothDirections {
+			folded++
+		}
+	}
+	if checked < 10 || folded == 0 {
+		t.Fatalf("%d rows checked, %d folded across both directions", checked, folded)
+	}
+}
+
+// A situation that is no traffic message (no point of its event) is named
+// from its road, headline and subtitle on the page's place, and asks no
+// street.
+func TestASituationOfNoMessageNamesItsRoad(t *testing.T) {
+	road := "B 9"
+	rows, asks := roads.SituationNotes([]roads.Situation{{Road: &road, Headline: "Baustelle"}}, "Bonn")
+	if rows[0] != (translation.Row{Road: "B 9", Place: "Bonn"}) || asks[0] != nil {
+		t.Errorf("row %+v, ask %v", rows[0], asks[0])
 	}
 }

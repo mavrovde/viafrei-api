@@ -280,6 +280,21 @@ type Situation struct {
 	// none is asked, the language is German, or the message may not be
 	// translated.
 	Translation *translation.Result
+	// Note is what the platform's road card reads of a traffic message
+	// to name the places of its note (SituationNotes); empty for any
+	// other situation.
+	Note SituationNote
+}
+
+// SituationNote is what a traffic message holds beyond its situation for
+// the row its note is shown on: its type, road and point as the
+// platform's road read reads them (the type stated, on the road
+// operator's rows its kind; the road as published; the centre of its
+// location), the publisher's words for where it is, and the ends of its
+// located stretch.
+type SituationNote struct {
+	EventType, Road, PlaceWords, ReferentFrom, ReferentTo *string
+	At                                                    *geo.Point
 }
 
 // Lamp sums up the situations of a road or an area: the platform's motorway
@@ -748,6 +763,10 @@ type CorridorQuery struct {
 type AreaQuery struct {
 	At      geo.Point
 	RadiusM int
+	// Place is the name of the place whose page asks, which the notes'
+	// translations name as the platform's road card on that page does
+	// (SituationNotes); empty for a page of none.
+	Place string
 	// State, when set, asks for the situations of one Land (its two-digit
 	// code) instead of the radius of At: a situation is in the Land of the
 	// nearest Gemeinde to its point, the platform's Land rule; de asks for

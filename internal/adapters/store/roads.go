@@ -77,8 +77,25 @@ const roadDelayMin = `floor(e.delay_s / 60.0 + 0.5)::int`
 
 const situationColumns = `e.event_id, e.source_ref, e.event_kind, e.severity, e.road_ref, e.road_class,
        e.direction, e.direction_label, st_y(e.location), st_x(e.location), e.shown_from, e.valid_to,
-       e.lanes_closed, e.lanes_total, ` + roadDelayMin + `, e.affected_length_m, e.headline, e.description,
-       e.text_lang, e.changed_at, e.subtitle, coalesce(e.is_blocked, false), e.closure_scope, e.origin_key, e.state_code`
+       e.lanes_closed, e.lanes_total, ` + roadDelayMin + `, e.affected_length_m, e.headline, coalesce(e.description, e.note_text),
+       e.text_lang, e.changed_at, e.subtitle, coalesce(e.is_blocked, false), e.closure_scope, e.origin_key, e.state_code,
+       e.note_type, e.note_place, e.referent_from, e.referent_to, e.note_lon, e.note_lat`
+
+// noteText is a traffic message's own words, its publisher's description
+// (the first general public comment of no type or of the type
+// description), as the platform's road read reads a road event's
+// detailText and its road card shows it as the row's note; notePlace is
+// the publisher's words for where it is (its event name, else its
+// location descriptor, else the first road name of its locations), the
+// road read's placeText. Both are over road_events e; the motorway page's
+// read (api_motorway_messages) reads the same.
+const (
+	noteText  = `jsonb_path_query_first(e.payload, '$.situationRecord.generalPublicComment ? (!exists(@.commentType) || @.commentType."#text" == "description").comment.values.value."#text"') #>> '{}'`
+	notePlace = `coalesce(
+           jsonb_path_query_first(e.payload, '$.headerInformation.headerInformationExtension.EventName."#text"') #>> '{}',
+           jsonb_path_query_first(e.payload, '$.situationRecord.generalPublicComment ? (@.commentType."#text" == "locationDescriptor").comment.values.value."#text"') #>> '{}',
+           jsonb_path_query_first(e.payload, '$.situationRecord.groupOfLocations.**.roadName.values.value."#text"') #>> '{}')`
+)
 
 // situationFilter is the condition every list read applies: an active,
 // published situation of the given families whose validity overlaps the
@@ -144,7 +161,7 @@ func eventRowKind(kind string) string {
 	if kind != "e.event_kind" {
 		kind += " event_kind"
 	}
-	return "e.event_id, " + kind + ", e." + strings.Join(strings.Split("severity, road_ref, road_class, direction, direction_label, location, valid_from, valid_to, lanes_closed, lanes_total, delay_min, affected_length_m, headline, description, text_lang, source_ref, origin_key, published_at, recorded_at, changed_at, withdrawn_at, record_class, subtitle, place_text, is_blocked, traffic_type, delay_s, source_refs, display_class, audience, confidentiality, origin_restriction, shown_from, closure_scope, state_code", ", "), ", e.")
+	return "e.event_id, " + kind + ", e." + strings.Join(strings.Split("severity, road_ref, road_class, direction, direction_label, location, valid_from, valid_to, lanes_closed, lanes_total, delay_min, affected_length_m, headline, description, text_lang, source_ref, origin_key, published_at, recorded_at, changed_at, withdrawn_at, record_class, subtitle, place_text, is_blocked, traffic_type, delay_s, source_refs, display_class, audience, confidentiality, origin_restriction, shown_from, closure_scope, state_code, note_text, note_type, note_place, referent_from, referent_to, note_lon, note_lat", ", "), ", e.")
 }
 
 // eventPermitted is rowRule over the traffic events aliased e.
@@ -309,7 +326,9 @@ b as (
          a.abnormal_traffic_type traffic_type, case when a.delay_s >= 0 then a.delay_s end delay_s, null::text confidentiality,
          a.land_code, ` + autobahnInForce + ` in_force, null::tstzmultirange valid_windows,
          ` + autobahnShownFrom + ` shown_from,
-         case a.kind when 'closure_entry_exit' then 'ramp' when 'closure' then 'carriageway' end closure_scope
+         case a.kind when 'closure_entry_exit' then 'ramp' when 'closure' then 'carriageway' end closure_scope,
+         null::text note_text, a.kind note_type, null::text note_place, null::text referent_from, null::text referent_to,
+         st_x(st_pointonsurface(a.geom::geometry)) note_lon, st_y(st_pointonsurface(a.geom::geometry)) note_lat
   from autobahn a
   union all
   select 'datex:' || e.source_id || ':' || e.publication_id,
@@ -335,7 +354,9 @@ b as (
          null::int, null::int, null::int, null::int, coalesce(e.event_type, 'situation'), null::text, 'de',
          e.source_feed, e.publication_id, e.feed_ts, e.first_seen_at, e.updated_at, e.closed_at, 'traffic_message',
          null::text, null::text, null::boolean, null::text, null::int, e.confidentiality, ` + landR + `, true, e.valid_windows,
-         ` + trafficShownFrom + `, null::text
+         ` + trafficShownFrom + `, null::text,
+         ` + noteText + `, e.event_type, ` + notePlace + `, e.referent_from, e.referent_to,
+         st_x(st_centroid(e.geom)), st_y(st_centroid(e.geom))
   from road_events e
   where e.deleted_at is null` + inLandRE + `)
 select b.event_id, b.event_kind, b.severity, b.road_ref, b.road_class, b.direction, b.direction_label, b.location,
@@ -345,7 +366,8 @@ select b.event_id, b.event_kind, b.severity, b.road_ref, b.road_class, b.directi
        array[b.source_ref] source_refs,
        case when coalesce(b.confidentiality, 'noRestriction') <> 'noRestriction' then 'withhold'
             else coalesce(k.display_class, 'open') end display_class,
-       coalesce(k.audience, 'public') audience, b.confidentiality, k.origin_restriction, b.in_force, b.valid_windows, b.shown_from, b.closure_scope, ` + state + `
+       coalesce(k.audience, 'public') audience, b.confidentiality, k.origin_restriction, b.in_force, b.valid_windows, b.shown_from, b.closure_scope,
+       b.note_text, b.note_type, b.note_place, b.referent_from, b.referent_to, b.note_lon, b.note_lat, ` + state + `
 from b
 ` + eventRulePerRow + `
 where not coalesce(k.excluded, false))`
@@ -691,11 +713,16 @@ func scanSituationWith(r pgx.CollectableRow, extra ...any) (roads.Situation, err
 		headline, lang                         string
 		lanesClosed, lanesTotal, delay, length *int
 		scope                                  *string
+		noteLon, noteLat                       *float64
 	)
 	err := r.Scan(append([]any{&v.ID, &v.Family, &kind, &severity, &road, &class,
 		&direction, &v.Towards, &lat, &lon, &from, &until,
 		&lanesClosed, &lanesTotal, &delay, &length, &headline, &v.Description,
-		&lang, &updated, &v.Subtitle, &v.Blocked, &scope, &v.OriginKey, &v.State, &v.AtKm, &v.DistanceM}, extra...)...)
+		&lang, &updated, &v.Subtitle, &v.Blocked, &scope, &v.OriginKey, &v.State,
+		&v.Note.EventType, &v.Note.PlaceWords, &v.Note.ReferentFrom, &v.Note.ReferentTo, &noteLon, &noteLat, &v.AtKm, &v.DistanceM}, extra...)...)
+	if noteLat != nil && noteLon != nil {
+		v.Note.Road, v.Note.At = road, &geo.Point{Lat: *noteLat, Lon: *noteLon}
+	}
 	if scope != nil {
 		v.ClosureScope = roads.ClosureScope(*scope)
 	}

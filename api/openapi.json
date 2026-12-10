@@ -51233,6 +51233,20 @@
             }
           },
           {
+            "description": "The name of the place whose page asks, as the platform's road card on a place page states it: a situation's translation (situations[].translation) names that place as the card's note does on that page. Without it, the card of a position, which names no page's place. It changes no situation, count or lamp.",
+            "explode": false,
+            "in": "query",
+            "name": "place",
+            "schema": {
+              "description": "The name of the place whose page asks, as the platform's road card on a place page states it: a situation's translation (situations[].translation) names that place as the card's note does on that page. Without it, the card of a position, which names no page's place. It changes no situation, count or lamp.",
+              "examples": [
+                "Köln"
+              ],
+              "maxLength": 80,
+              "type": "string"
+            }
+          },
+          {
             "description": "What else to answer in data, comma-separated: lorry (data.lorry: each lorry network's restrictions and priority sections within 5 km and the long-lorry roads within 25 km, as the platform's road card shows them beside the road status; credited in meta like the situations), permits (data.permitFamilies: the families of the answer whose rows are permits a city has granted, not works observed under way, as the platform's road status marks them).",
             "explode": false,
             "in": "query",

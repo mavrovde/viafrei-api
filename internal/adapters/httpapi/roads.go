@@ -489,6 +489,7 @@ type RoadConditionsInput struct {
 	SituationWindow
 	RoadClass []string `query:"road_class" enum:"motorway,federal,state,urban,other" doc:"Only situations on roads of these classes, comma-separated; other keeps the classes that cannot be mapped. Default: every class held."`
 	Cursor    string   `query:"cursor" pattern:"^[0-9]{1,4}$" doc:"The meta.page.nextCursor of the page before; omit for the first page."`
+	Place     string   `query:"place" maxLength:"80" example:"Köln" doc:"The name of the place whose page asks, as the platform's road card on a place page states it: a situation's translation (situations[].translation) names that place as the card's note does on that page. Without it, the card of a position, which names no page's place. It changes no situation, count or lamp."`
 	Include   []string `query:"include" uniqueItems:"true" enum:"lorry,permits" doc:"What else to answer in data, comma-separated: lorry (data.lorry: each lorry network's restrictions and priority sections within 5 km and the long-lorry roads within 25 km, as the platform's road card shows them beside the road status; credited in meta like the situations), permits (data.permitFamilies: the families of the answer whose rows are permits a city has granted, not works observed under way, as the platform's road status marks them)."`
 	offset    int
 }
@@ -560,7 +561,7 @@ func registerRoadConditions(api huma.API, s *server, op huma.Operation) {
 		}
 		f := in.filter()
 		f.Listed = roads.AreaKinds
-		q := roads.AreaQuery{At: in.point, RadiusM: s.radius(in.RadiusM), Filter: s.windowed(ctx, f, in.SituationWindow), Limit: s.limit(in.Limit), Offset: in.offset}
+		q := roads.AreaQuery{At: in.point, RadiusM: s.radius(in.RadiusM), Filter: s.windowed(ctx, f, in.SituationWindow), Limit: s.limit(in.Limit), Offset: in.offset, Place: in.Place}
 		types := []string{}
 		for _, c := range in.RoadClass {
 			q.Classes = append(q.Classes, roads.Class(c))

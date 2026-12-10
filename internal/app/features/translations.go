@@ -8,7 +8,6 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/app/translate"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
-	"github.com/mavrovde/viafrei-api/internal/domain/now"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 )
@@ -116,25 +115,25 @@ func (s *Service) plannable(m translation.Message) *string {
 	return note
 }
 
-// streetsAlong sets on the rows of the messages planned along a motorway
-// the street near each whose card row asks one (StreetAt: no road, no
-// publisher place words, a point), as the platform's road card names it
+// streetsAt sets on the rows of the messages planned the street near each
+// whose card row asks one (asks: no road, no publisher place words, a
+// point; nil for none), as the platform's road card names it
 // (unnamedRoadPoints, STREET_NEAR_EACH_SQL): within StreetNearM metres,
 // the first StreetReads such messages in the answer's order, in one read,
 // only when a translation is asked. A street read that fails names none.
-func (s *Service) streetsAlong(ctx context.Context, items []roads.AlongMessage, msgs []translation.Message) {
+func (s *Service) streetsAt(ctx context.Context, asks []*geo.Point, msgs []translation.Message) {
 	if _, _, ok := s.asked(ctx); !ok {
 		return
 	}
 	var keys []string
 	var at []geo.Point
 	var asked []int
-	for i, v := range items {
+	for i, p := range asks {
 		if len(keys) == s.set.StreetReads {
 			break
 		}
-		if v.StreetAt != nil && s.plannable(msgs[i]) != nil {
-			keys, at, asked = append(keys, strconv.Itoa(i)), append(at, *v.StreetAt), append(asked, i)
+		if p != nil && s.plannable(msgs[i]) != nil {
+			keys, at, asked = append(keys, strconv.Itoa(i)), append(at, *p), append(asked, i)
 		}
 	}
 	if len(keys) == 0 {
@@ -150,27 +149,21 @@ func (s *Service) streetsAlong(ctx context.Context, items []roads.AlongMessage, 
 	}
 }
 
-// situationRow is the row of the platform's road card a situation's note
-// is shown on, from what a situation holds of its event: its road, its
-// title (the headline) and its subtitle (roads.NoteRowOf). A situation
-// holds neither the publisher's place words nor the ends of its located
-// stretch, is listed once per direction, and is asked about by a position,
-// not a page's place: those names are not masked here.
-func situationRow(v roads.Situation) translation.Row {
-	return roads.NoteRowOf(now.Event{Road: v.Road, What: v.Headline, Subtitle: v.Subtitle}, nil, "", "", false)
-}
-
 // translateSituations sets the translation of every situation's
-// description. The road operator's items carry no note on the platform's
-// cards (their description lines are shown as published), so theirs is
-// never translated.
-func (s *Service) translateSituations(ctx context.Context, items []roads.Situation) {
+// description, its names those of its card row on the page of place
+// (roads.SituationNotes; empty for a page of none), with the street read
+// near each that asks one. The road operator's items carry no note on the
+// platform's cards (their description lines are shown as published), so
+// theirs is never translated.
+func (s *Service) translateSituations(ctx context.Context, items []roads.Situation, place string) {
+	rows, asks := roads.SituationNotes(items, place)
 	msgs := make([]translation.Message, len(items))
 	for i, v := range items {
 		if v.Description != nil && v.Family != roads.MotorwayFamily {
-			msgs[i] = translation.Message{Text: *v.Description, Family: v.Family, Row: situationRow(v)}
+			msgs[i] = translation.Message{Text: *v.Description, Family: v.Family, Row: rows[i]}
 		}
 	}
+	s.streetsAt(ctx, asks, msgs)
 	res := s.translate(ctx, msgs)
 	for i := range items {
 		items[i].Translation = res[i]
@@ -194,7 +187,11 @@ func (s *Service) translateAlong(ctx context.Context, m *roads.Messages) {
 			msgs[i] = translation.Message{Text: *v.Detail, Family: v.Family, Credits: credits, Row: v.NoteRow}
 		}
 	}
-	s.streetsAlong(ctx, m.Items, msgs)
+	asks := make([]*geo.Point, len(m.Items))
+	for i, v := range m.Items {
+		asks[i] = v.StreetAt
+	}
+	s.streetsAt(ctx, asks, msgs)
 	res := s.translate(ctx, msgs)
 	for i := range m.Items {
 		m.Items[i].Translation = res[i]

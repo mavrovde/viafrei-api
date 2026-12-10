@@ -3335,6 +3335,10 @@
           },
           "summary": {
             "$ref": "#/components/schemas/ChargingSummary"
+          },
+          "terms": {
+            "$ref": "#/components/schemas/ChargeTerms",
+            "description": "The site's terms of use, as the site's charging card and its conditions filter judge a site by its points (chargePoints[].terms): true when one point states the term true, false when a point states it and none states it true, null when no point states it."
           }
         },
         "required": [
@@ -3351,7 +3355,8 @@
           "slug",
           "address",
           "sourceEnded",
-          "bay"
+          "bay",
+          "terms"
         ],
         "type": "object"
       },
@@ -3569,6 +3574,10 @@
           "summary": {
             "$ref": "#/components/schemas/ChargingSummary"
           },
+          "terms": {
+            "$ref": "#/components/schemas/ChargeTerms",
+            "description": "The site's terms of use, as the site's charging card and its conditions filter judge a site by its points (chargePoints[].terms): true when one point states the term true, false when a point states it and none states it true, null when no point states it."
+          },
           "town": {
             "additionalProperties": false,
             "description": "The Gemeinde (BKG gazetteer) the site's town names: the first of the five nearest within 20 km whose name is the address's town or starts with it, or with which it starts, at a word boundary. Null when none matches (the town stays text, never a neighbour's page), when the address names no town, or when the key may not read the gazetteer.",
@@ -3625,7 +3634,8 @@
           "slug",
           "address",
           "sourceEnded",
-          "bay"
+          "bay",
+          "terms"
         ],
         "type": "object"
       },

@@ -391,6 +391,11 @@ func TestChargingOptionsAnswer(t *testing.T) {
 	if tm := p1["terms"].(map[string]any); tm["card"] != nil || len(tm) != 4 || site["operatorKey"] != nil {
 		t.Errorf("unstated terms %v, key %v", tm, site["operatorKey"])
 	}
+	// The site's terms, judged by its points: card held by one, open247
+	// stated false by one and held by none, free and public stated by none.
+	if tm := site["terms"].(map[string]any); tm["card"] != true || tm["open247"] != false || tm["free"] != nil || tm["public"] != nil || len(tm) != 4 {
+		t.Errorf("site terms %v", tm)
+	}
 	// no EV bay near and a current source: null
 	for _, k := range []string{"bay", "sourceEnded"} {
 		if v, ok := site[k]; !ok || v != nil {

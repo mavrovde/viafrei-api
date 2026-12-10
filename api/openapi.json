@@ -1150,6 +1150,10 @@
               "null"
             ]
           },
+          "detailTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "The detail in the language asked (lang), present only when a language other than German is asked and every family that wrote the message permits a translation: done with the machine translation, pending while it is made (show the detail, in German, meanwhile), none when no translator serves this instance. Absent: show the detail as published."
+          },
           "junction": {
             "additionalProperties": false,
             "description": "The junction nearest it within 15 km, as the platform's motorway page places it; null when none is.",
@@ -2387,7 +2391,7 @@
             ]
           },
           "municipalityCode": {
-            "description": "A station's municipality key (AGS), as the station register states it; null when it states none, and for every other kind.",
+            "description": "A station's municipality key (AGS), as the station register states it (null when it states none); a place's own municipality key (AGS), the Gemeinde its page stands for; null for every other kind.",
             "examples": [
               "05315000"
             ],
@@ -8529,6 +8533,42 @@
           "osmType",
           "location",
           "distanceM"
+        ],
+        "type": "object"
+      },
+      "MessageTranslation": {
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "description": "The language of text (BCP 47), the language asked.",
+            "type": "string"
+          },
+          "machine": {
+            "description": "Whether text is a machine translation: always true for done. Show it marked as such, with the German original at hand.",
+            "type": "boolean"
+          },
+          "state": {
+            "description": "done: text is the translation; pending: it is being made, show the German original meanwhile; none: no translator serves this instance, show the German original.",
+            "enum": [
+              "done",
+              "pending",
+              "none"
+            ],
+            "type": "string"
+          },
+          "text": {
+            "description": "The translation, sentence by sentence; null unless done.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "state",
+          "language",
+          "text",
+          "machine"
         ],
         "type": "object"
       },
@@ -18439,6 +18479,10 @@
               "null"
             ]
           },
+          "descriptionTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "The description in the language asked (lang, on the operations that take the site's languages), present only when a language other than German is asked and the publisher's licence permits a translation: done with the machine translation, pending while it is made (show the description, in German, meanwhile), none when no translator serves this instance (show the German). Absent: show the description as published."
+          },
           "direction": {
             "description": "The affected carriageway.",
             "enum": [
@@ -20037,6 +20081,144 @@
           },
           "meta": {
             "$ref": "#/components/schemas/PagedMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta",
+          "links"
+        ],
+        "type": "object"
+      },
+      "SpotBody": {
+        "additionalProperties": false,
+        "properties": {
+          "acc": {
+            "description": "The position's accuracy in metres, as the device states it, 0 to 200; a fix vaguer than 150 m matches no object (204).",
+            "examples": [
+              20
+            ],
+            "format": "double",
+            "maximum": 200,
+            "minimum": 0,
+            "type": "number"
+          },
+          "lang": {
+            "description": "The site language of the page asking; the answer's own texts are German for de, English for any other. Default: the instance's language.",
+            "enum": [
+              "de",
+              "en",
+              "ru",
+              "bg",
+              "uk",
+              "ro",
+              "tr",
+              "fr",
+              "es",
+              "nl",
+              "pl",
+              "it",
+              "lt",
+              "cs",
+              "hu",
+              "sk",
+              "da",
+              "pt",
+              "hr",
+              "sr",
+              "el",
+              "lv"
+            ],
+            "examples": [
+              "de"
+            ],
+            "type": "string"
+          },
+          "lat": {
+            "description": "Latitude (WGS 84) of the person's position; inside Germany (47.2 to 55.1).",
+            "examples": [
+              50.94301
+            ],
+            "format": "double",
+            "maximum": 90,
+            "minimum": -90,
+            "type": "number"
+          },
+          "lon": {
+            "description": "Longitude (WGS 84) of the person's position; inside Germany (5.8 to 15.1).",
+            "examples": [
+              6.95876
+            ],
+            "format": "double",
+            "maximum": 180,
+            "minimum": -180,
+            "type": "number"
+          }
+        },
+        "required": [
+          "lat",
+          "lon",
+          "acc"
+        ],
+        "type": "object"
+      },
+      "SpotData": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "description": "The kind of object: a railway station, a fuel station, a charging site, or a motorway service or rest area (motorway), whose page is its motorway's.",
+            "enum": [
+              "station",
+              "fuel",
+              "charging",
+              "motorway"
+            ],
+            "type": "string"
+          },
+          "label": {
+            "description": "A label for the place bar: the station's name; the brand (else the name) and street of a fuel station, the operator (else the name) and street of a charging site; the service area's name and motorway.",
+            "examples": [
+              "Köln Hbf"
+            ],
+            "type": "string"
+          },
+          "road": {
+            "description": "The motorway of a service or rest area; null for every other kind.",
+            "examples": [
+              "A7"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "slug": {
+            "description": "The page slug: the station's, the fuel station's or the charging site's own (the slug table's, else its keyed slug, which resolves), or for a service or rest area its motorway's (a7).",
+            "examples": [
+              "koeln-hbf"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "slug",
+          "road",
+          "label"
+        ],
+        "type": "object"
+      },
+      "SpotEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/SpotData"
+          },
+          "links": {
+            "$ref": "#/components/schemas/Links"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/DataMeta"
           }
         },
         "required": [
@@ -24059,7 +24241,7 @@
     },
     "/v1/catalogue/{kind}": {
       "get": {
-        "description": "Every reference record of a kind by its slug, with how many there are and when each one's data last changed: what a client lists, links or counts. stations: the station register's open stations that have a slug; places: the Gemeinden of at least min_population people (default 10,000) that have a slug, the 3,000 largest; charging: the charging sites of the charging site list, a site once; roads: the federal and Land roads with a situation in force, or one ended in the last seven days; states: the sixteen Länder; exits: the named junctions of the location-code list, read live, that have a parking facility (a rest area, lorry park, park and ride or car park of a permitted family whose licence is not share-alike; never a bicycle or sharing site), or a current closure or roadworks site: one placed at the junction in the road operator's closing reading of today or yesterday (Europe/Berlin), begun (never a jam, never a site announced for later); a motorway crossing or fork of several motorways is one junction, at its lowest-numbered motorway; its lastModified is the newest stated start of those sites. Items come in the order data.items states. Needs the scope site, and each kind its own scope: stations transit, places places, charging energy, roads, states and exits roads (an exit's facilities count with the scope parking too).",
+        "description": "Every reference record of a kind by its slug, with how many there are and when each one's data last changed: what a client lists, links or counts. stations: the station register's open stations that have a slug; places: the Gemeinden of at least min_population people (default 10,000) that have a slug, the largest up to the service's cap (3,000 by default), each with its municipality key; min_population=0 lists every Gemeinde that has a page, uncapped; charging: the charging sites of the charging site list, a site once; roads: the federal and Land roads with a situation in force, or one ended in the last seven days; states: the sixteen Länder; exits: the named junctions of the location-code list, read live, that have a parking facility (a rest area, lorry park, park and ride or car park of a permitted family whose licence is not share-alike; never a bicycle or sharing site), or a current closure or roadworks site: one placed at the junction in the road operator's closing reading of today or yesterday (Europe/Berlin), begun (never a jam, never a site announced for later); a motorway crossing or fork of several motorways is one junction, at its lowest-numbered motorway; its lastModified is the newest stated start of those sites. Items come in the order data.items states. Needs the scope site, and each kind its own scope: stations transit, places places, charging energy, roads, states and exits roads (an exit's facilities count with the scope parking too).",
         "operationId": "listCatalogue",
         "parameters": [
           {
@@ -24108,12 +24290,12 @@
             }
           },
           {
-            "description": "Places only: the Gemeinden of at least this many people, the 3,000 largest of them; default 10000 (the site's place index). Another kind refuses it with 400.",
+            "description": "Places only: the Gemeinden of at least this many people (one of unknown population counts as 0), the largest of them up to the service's cap (3,000 by default); default 10000 (the site's place index). 0 lists every Gemeinde that has a page, uncapped: the full catalogue, paged with limit and cursor. Another kind refuses it with 400.",
             "explode": false,
             "in": "query",
             "name": "min_population",
             "schema": {
-              "description": "Places only: the Gemeinden of at least this many people, the 3,000 largest of them; default 10000 (the site's place index). Another kind refuses it with 400.",
+              "description": "Places only: the Gemeinden of at least this many people (one of unknown population counts as 0), the largest of them up to the service's cap (3,000 by default); default 10000 (the site's place index). 0 lists every Gemeinde that has a page, uncapped: the full catalogue, paged with limit and cursor. Another kind refuses it with 400.",
               "format": "int64",
               "maximum": 10000000,
               "minimum": 0,
@@ -24153,7 +24335,7 @@
                             "town": null,
                             "category": null,
                             "land": null,
-                            "municipalityCode": null,
+                            "municipalityCode": "11000000",
                             "sourceFamily": null,
                             "odblDatabases": []
                           },
@@ -24164,7 +24346,7 @@
                             "town": null,
                             "category": null,
                             "land": null,
-                            "municipalityCode": null,
+                            "municipalityCode": "02000000",
                             "sourceFamily": null,
                             "odblDatabases": []
                           },
@@ -24175,7 +24357,7 @@
                             "town": null,
                             "category": null,
                             "land": null,
-                            "municipalityCode": null,
+                            "municipalityCode": "09162000",
                             "sourceFamily": null,
                             "odblDatabases": []
                           }
@@ -33482,14 +33664,34 @@
             }
           },
           {
-            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "description": "The site language of the page asking (de, en, ru, bg, uk, ro, tr, fr, es, nl, pl, it, lt, cs, hu, sk, da, pt, hr, sr, el, lv): the answer's own texts (source notes, rules texts, notices) are German for de and English for every other; the provider message texts are asked in it. Default: the instance's language, German.",
             "example": "en",
             "in": "query",
             "name": "lang",
             "schema": {
               "enum": [
                 "de",
-                "en"
+                "en",
+                "ru",
+                "bg",
+                "uk",
+                "ro",
+                "tr",
+                "fr",
+                "es",
+                "nl",
+                "pl",
+                "it",
+                "lt",
+                "cs",
+                "hu",
+                "sk",
+                "da",
+                "pt",
+                "hr",
+                "sr",
+                "el",
+                "lv"
               ],
               "type": "string"
             }
@@ -35423,14 +35625,34 @@
             }
           },
           {
-            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "description": "The site language of the page asking (de, en, ru, bg, uk, ro, tr, fr, es, nl, pl, it, lt, cs, hu, sk, da, pt, hr, sr, el, lv): the answer's own texts (source notes, rules texts, notices) are German for de and English for every other; the provider message texts are asked in it. Default: the instance's language, German.",
             "example": "en",
             "in": "query",
             "name": "lang",
             "schema": {
               "enum": [
                 "de",
-                "en"
+                "en",
+                "ru",
+                "bg",
+                "uk",
+                "ro",
+                "tr",
+                "fr",
+                "es",
+                "nl",
+                "pl",
+                "it",
+                "lt",
+                "cs",
+                "hu",
+                "sk",
+                "da",
+                "pt",
+                "hr",
+                "sr",
+                "el",
+                "lv"
               ],
               "type": "string"
             }
@@ -42857,14 +43079,34 @@
             }
           },
           {
-            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "description": "The site language of the page asking (de, en, ru, bg, uk, ro, tr, fr, es, nl, pl, it, lt, cs, hu, sk, da, pt, hr, sr, el, lv): the answer's own texts (source notes, rules texts, notices) are German for de and English for every other; the provider message texts are asked in it. Default: the instance's language, German.",
             "example": "en",
             "in": "query",
             "name": "lang",
             "schema": {
               "enum": [
                 "de",
-                "en"
+                "en",
+                "ru",
+                "bg",
+                "uk",
+                "ro",
+                "tr",
+                "fr",
+                "es",
+                "nl",
+                "pl",
+                "it",
+                "lt",
+                "cs",
+                "hu",
+                "sk",
+                "da",
+                "pt",
+                "hr",
+                "sr",
+                "el",
+                "lv"
               ],
               "type": "string"
             }
@@ -48050,14 +48292,34 @@
             }
           },
           {
-            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "description": "The site language of the page asking (de, en, ru, bg, uk, ro, tr, fr, es, nl, pl, it, lt, cs, hu, sk, da, pt, hr, sr, el, lv): the answer's own texts (source notes, rules texts, notices) are German for de and English for every other; the provider message texts are asked in it. Default: the instance's language, German.",
             "example": "en",
             "in": "query",
             "name": "lang",
             "schema": {
               "enum": [
                 "de",
-                "en"
+                "en",
+                "ru",
+                "bg",
+                "uk",
+                "ro",
+                "tr",
+                "fr",
+                "es",
+                "nl",
+                "pl",
+                "it",
+                "lt",
+                "cs",
+                "hu",
+                "sk",
+                "da",
+                "pt",
+                "hr",
+                "sr",
+                "el",
+                "lv"
               ],
               "type": "string"
             }
@@ -49797,6 +50059,275 @@
         "x-required-scope": "roads"
       }
     },
+    "/v1/spot": {
+      "post": {
+        "description": "\"Use my location\" at an object: the page of the railway station, fuel station, charging site or motorway service or rest area a PRECISE position is at. The position is in the body, never in an address, and is never stored, cached or logged: the answer is private, no-store, and the database role reading it writes no bound value of a statement to its log. Each kind reaches from its stored point by its own radius, wider for a vaguer fix and never past its cap (a fuel station 40 m to 75 m, a charging site 25 m to 50 m, a station by its category 80 m to 300 m, a service or rest area 200 m to 300 m); a fix vaguer than a kind's limit (50 m for a charging site, 75 m for a fuel station, 150 m for the rest) matches nothing of it. When several kinds qualify, a fuel station comes first, then a station, a charging site and a service area; within a kind the nearest. 204 with no body when the position is at none or the fix is vaguer than 150 m; 400 for a position outside Germany or an accuracy over 200 m, with nothing read; a 400 never echoes the values. Stations are read with the scope transit, fuel stations and charging sites with the scope energy, service areas with the scope roads; a charging site is a candidate only when it is on the site's charging page list. Needs the scope site.",
+        "operationId": "locateSpot",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "example": {
+                "lat": 49.16945,
+                "lon": 7.80885,
+                "acc": 15,
+                "lang": "de"
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SpotBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "example": {
+                    "summary": "Use my location at a fuel station: the page of the station a precise position stands at",
+                    "value": {
+                      "data": {
+                        "kind": "fuel",
+                        "slug": "belnan-kwbwmntvtr",
+                        "road": null,
+                        "label": "Belnan"
+                      },
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "de",
+                        "asOf": "2026-03-29T23:57:30Z",
+                        "freshness": [
+                          {
+                            "family": "tankerkoenig_gamma",
+                            "dataAsOf": "2026-03-29T23:57:30Z",
+                            "ageS": 150,
+                            "staleAfterS": 900,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "tankerkoenig_gamma",
+                            "domain": "energy",
+                            "publisher": "Zausklaum Datenwerk",
+                            "text": "Synthetic data from family gamma, licence CC BY 4.0.",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://gamma.example/terms/tankerkoenig_gamma",
+                            "sourceUrl": "https://gamma.example/terms/tankerkoenig_gamma"
+                          }
+                        ],
+                        "notes": {
+                          "condition": [],
+                          "purpose": [
+                            "Nur zur Information von Verbraucherinnen und Verbrauchern (synthetisch)."
+                          ]
+                        },
+                        "notesByFamily": {
+                          "tankerkoenig_gamma": {
+                            "condition": [],
+                            "purpose": [
+                              "Nur zur Information von Verbraucherinnen und Verbrauchern (synthetisch)."
+                            ]
+                          }
+                        },
+                        "warnings": [
+                          {
+                            "code": "partial",
+                            "detail": "A source family that could answer was withheld under the key's licence terms."
+                          }
+                        ]
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/spot"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/SpotEnvelope"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "204": {
+            "description": "The position is at no object with a page.",
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No key, or a key that is invalid, expired or revoked.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The key's plan lacks the operation's scope (scope-denied), or no source family that could answer is permitted to it (source-not-permitted, or terms-not-accepted when only the acceptance of terms is missing).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Not used by this operation.",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Refused by the key's rate (rate-limited), its quota (quota-exceeded) or the admission under load (overloaded; 503 when admission.shed_status says so).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "description": "Whole seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Storage did not answer in time (deadline-exhausted) or is unavailable (upstream-unavailable), or the admission refused the request under load (overloaded, when admission.shed_status is 503); retryable, with Retry-After. While storage cannot answer, a stored answer of the same request read no longer than the stale allowance of its domain (cache.stale_if_error) ago is sent instead, as a 200 with the served_stale warning and its Age.",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerKey": []
+          },
+          {
+            "headerKey": []
+          }
+        ],
+        "summary": "Find the object a person stands at",
+        "tags": [
+          "places"
+        ],
+        "x-attribution": "The object's source family is listed in meta.attribution: its publisher, licence and the attribution text a client must show wherever it displays the link to the object's page, with meta.notes carrying any condition the licence attaches, verbatim. Stations come from the transit families, fuel stations and charging sites from the energy families, service areas from the BASt location code list, each with its scope; an object of a family the key may not read is never matched.",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "curl",
+            "source": "curl -sS \"https://api.viafrei.de/v1/spot\" \\\n  -H \"Authorization: Bearer $VIAFREI_API_KEY\" \\\n  -X POST \\\n  -H \"Content-Type: application/json\" \\\n  -d '{\n    \"lat\": 49.16945,\n    \"lon\": 7.80885,\n    \"acc\": 15,\n    \"lang\": \"de\"\n  }'"
+          }
+        ],
+        "x-example-request": "/v1/spot",
+        "x-required-scope": "site"
+      }
+    },
     "/v1/states/{state}/facts": {
       "get": {
         "description": "One Land's reference facts with its largest towns now, as the site's Land page states them: its area (Destatis), its capitals, the Länder it borders, and its ten most populous Gemeinden, the most populous first, each with the Autobahn GmbH situations in force whose nearest Gemeinde centre is it (counts and the lamp they give); those are null when the key may not read the Autobahn GmbH's situations or they are not fresh, and data.citySituations says which; and the box of its Gemeinde centres the page frames its map to. Needs the scope places.",
@@ -50369,14 +50900,34 @@
             }
           },
           {
-            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "description": "The site language of the page asking (de, en, ru, bg, uk, ro, tr, fr, es, nl, pl, it, lt, cs, hu, sk, da, pt, hr, sr, el, lv): the answer's own texts (source notes, rules texts, notices) are German for de and English for every other; the provider message texts are asked in it. Default: the instance's language, German.",
             "example": "en",
             "in": "query",
             "name": "lang",
             "schema": {
               "enum": [
                 "de",
-                "en"
+                "en",
+                "ru",
+                "bg",
+                "uk",
+                "ro",
+                "tr",
+                "fr",
+                "es",
+                "nl",
+                "pl",
+                "it",
+                "lt",
+                "cs",
+                "hu",
+                "sk",
+                "da",
+                "pt",
+                "hr",
+                "sr",
+                "el",
+                "lv"
               ],
               "type": "string"
             }

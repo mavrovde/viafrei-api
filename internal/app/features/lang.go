@@ -48,3 +48,31 @@ func (s *Service) attributed(ctx context.Context, families []string) ([]provenan
 	}
 	return provenance.Filled(fams, s.now(), s.lang(ctx))
 }
+
+// SiteLanguages are the site's page languages, in the site's order: a
+// provider's message text is answered in any of them, translated from the
+// German it is published in (de is the original).
+var SiteLanguages = []string{"de", "en", "ru", "bg", "uk", "ro", "tr", "fr", "es", "nl", "pl", "it", "lt", "cs", "hu", "sk", "da", "pt", "hr", "sr", "el", "lv"}
+
+// AnswerLanguageOf is the language of an answer's own texts for a site
+// language: German for de, English for every other, as the site asks.
+func AnswerLanguageOf(site string) string {
+	if site == "de" {
+		return "de"
+	}
+	return "en"
+}
+
+type messageLangKey struct{}
+
+// WithMessageLanguage asks the provider message texts read under ctx in
+// lang, one of SiteLanguages.
+func WithMessageLanguage(ctx context.Context, lang string) context.Context {
+	return context.WithValue(ctx, messageLangKey{}, lang)
+}
+
+// MessageLanguageOf is the message language asked under ctx, if any.
+func MessageLanguageOf(ctx context.Context) (string, bool) {
+	l, ok := ctx.Value(messageLangKey{}).(string)
+	return l, ok && l != ""
+}

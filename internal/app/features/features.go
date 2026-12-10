@@ -99,7 +99,13 @@ type Places interface {
 // Repositories are the ports a Service reads through.
 type Repositories struct {
 	Register Register
-	Charging Charging
+	// Translations reads the translation cache; nil: no message is
+	// translated.
+	Translations TranslationCache
+	// TranslationFill is the background fill; nil: none runs here, a
+	// message not cached is answered German-only (state none).
+	TranslationFill TranslationFill
+	Charging        Charging
 	// ChargingPlaces is the place-grouped charging read.
 	ChargingPlaces ChargingPlaces
 	Parking        Parking
@@ -135,6 +141,8 @@ type Repositories struct {
 	Motorways Motorways
 	// MapLayers are the live map's reads.
 	MapLayers MapLayers
+	// Spots is "use my location" at an object.
+	Spots Spots
 }
 
 // PlannedWorks are the roads families of planned works an answer over a
@@ -185,6 +193,12 @@ func (p PlannedWorks) InLand(classes []roads.Class) []string {
 type Settings struct {
 	// Language is the language of the texts of every answer.
 	Language string
+	// PlacesLargest caps the place catalogue above a population floor
+	// (pagination.places_largest).
+	PlacesLargest int
+	// UntranslatedFamilies are the families whose messages are never
+	// translated (translation.untranslated_families).
+	UntranslatedFamilies []string
 	// PartDeadline bounds each part of a composed answer.
 	PartDeadline time.Duration
 	// AlongPartDeadline bounds each part of what lies along a motorway;

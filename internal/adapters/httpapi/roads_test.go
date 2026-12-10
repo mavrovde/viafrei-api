@@ -28,8 +28,10 @@ func (f *fakeFeatures) MotorwayConditions(_ context.Context, key access.Record, 
 	return f.conditions, f.err
 }
 
-func (f *fakeFeatures) RoadConditions(_ context.Context, key access.Record, q roads.AreaQuery) (features.Conditions, error) {
-	f.record(func() { f.gotKey, f.gotArea = key, q })
+func (f *fakeFeatures) RoadConditions(ctx context.Context, key access.Record, q roads.AreaQuery) (features.Conditions, error) {
+	l, _ := features.LanguageOf(ctx)
+	ml, _ := features.MessageLanguageOf(ctx)
+	f.record(func() { f.gotKey, f.gotArea, f.gotLang, f.gotMsgLang = key, q, l, ml })
 	return f.conditions, f.err
 }
 

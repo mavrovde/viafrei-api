@@ -300,6 +300,10 @@ func (s *server) readCards(ctx context.Context, in *PlaceCardsInput) []*cardAnsw
 		if l, ok := features.LanguageOf(ctx); ok {
 			q.Set(langParameter, l)
 		}
+		// a card of provider messages is asked in the page's own language
+		if l, ok := features.MessageLanguageOf(ctx); ok && slices.Contains(SiteLanguageOperations, c.op) {
+			q.Set(langParameter, l)
+		}
 		path := strings.Replace(c.path, "{placeId}", in.Place, 1)
 		wg.Go(func() {
 			// A route context of its own: the request's is listPlaceCards'.
@@ -435,10 +439,10 @@ func (s *server) cardsRouter(ops []operation, disabled map[string]bool, hc huma.
 		}
 		op.register(api, s, huma.Operation{
 			OperationID: op.id, Method: op.method, Path: op.path, Tags: []string{op.tag},
-			Responses: keyedResponses(api), Middlewares: huma.Middlewares{askLanguage(api)},
+			Responses: keyedResponses(api), Middlewares: huma.Middlewares{languageMiddleware(api, op.id)},
 			Metadata: map[string]any{scopeExtension: op.scope}, Extensions: map[string]any{scopeExtension: string(op.scope)},
 		})
-		documentLang(api.OpenAPI().Paths[op.path].Get)
+		documentLanguage(api.OpenAPI().Paths[op.path].Get, op.id)
 	}
 	return router
 }

@@ -13,6 +13,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/ampel"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
+	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 )
 
 // Other is the value of every open enumeration for a stored code the service
@@ -275,6 +276,10 @@ type Situation struct {
 	// Place is where it lies on its motorway's junction register
 	// (PlaceSituation); not placed when it lies on none.
 	Place Placement
+	// Translation is Description in the message language asked; nil when
+	// none is asked, the language is German, or the message may not be
+	// translated.
+	Translation *translation.Result
 }
 
 // Lamp sums up the situations of a road or an area: the platform's motorway

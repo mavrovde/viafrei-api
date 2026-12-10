@@ -135,6 +135,15 @@ func serve(environ []string, stderr io.Writer) int {
 	go addresses.Run(ctx)
 	at := wire.AnswerClock(cfg, log)
 
+	// The translation cache's background fill; off without a translator
+	// and the writer role.
+	fill, closeFill, err := wire.TranslationFill(ctx, cfg, log)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return config.ExitCode
+	}
+	defer closeFill()
+
 	// Readiness is held until the start lap ends (#365, warmup.Run).
 	ready := health.Hold(health.Memoise(health.NewChecker(st, expected, cfg.Health.ReadyTimeout), cfg.Health.ReadyCacheTTL, time.Now))
 	deps := httpapi.Deps{
@@ -145,7 +154,8 @@ func serve(environ []string, stderr io.Writer) int {
 		Build:           buildinfo.Get(),
 		ContractVersion: dbcontract.ContractVersion,
 		Sources:         st,
-		Features: features.New(features.Repositories{Register: st, Charging: st, ChargingPlaces: st, Parking: st, Places: st, Resolver: st, Roads: st, Weather: st, Rules: st, Transit: st, Fuel: st, FuelBoards: st, Hydrogen: st, Speed: st, Sharing: st, Addresses: st, Pois: st, Locations: st, Disruptions: st, Nearby: st, Lorry: st, Catalogue: st, National: st, Affected: st, Coverage: st, States: st, TrainBoards: st, Bays: st, Pages: st, Now: st, Motorways: st, MapLayers: st},
+		Features: features.New(features.Repositories{Register: st, Charging: st, ChargingPlaces: st, Parking: st, Places: st, Resolver: st, Roads: st, Weather: st, Rules: st, Transit: st, Fuel: st, FuelBoards: st, Hydrogen: st, Speed: st, Sharing: st, Addresses: st, Pois: st, Locations: st, Disruptions: st, Nearby: st, Lorry: st, Catalogue: st, National: st, Affected: st, Coverage: st, States: st, TrainBoards: st, Bays: st, Pages: st, Now: st, Motorways: st, MapLayers: st, Spots: st,
+			Translations: st, TranslationFill: fill},
 			wire.FeatureSettings(cfg), at).WithLogger(log),
 		At:         at,
 		Addresses:  addresses,

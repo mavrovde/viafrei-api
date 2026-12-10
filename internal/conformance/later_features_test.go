@@ -16,6 +16,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/refresh"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/rules"
+	"github.com/mavrovde/viafrei-api/internal/domain/spot"
 	"github.com/mavrovde/viafrei-api/internal/domain/streets"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 	"github.com/mavrovde/viafrei-api/internal/domain/weather"
@@ -172,6 +173,10 @@ func (laterFeatures) Now(context.Context, access.Record, []now.Topic) (features.
 
 func (laterFeatures) CataloguePage(context.Context, access.Record, catalogue.Query) (catalogue.Page, features.Answer[struct{}], error) {
 	return catalogue.Page{Items: []catalogue.Entry{}}, features.Answer[struct{}]{}, nil
+}
+
+func (laterFeatures) Spot(context.Context, access.Record, spot.Ask) (spot.Hit, bool, features.Answer[struct{}], error) {
+	return spot.Hit{}, false, features.Answer[struct{}]{}, nil
 }
 
 func (laterFeatures) PlacesCoverage(context.Context, access.Record) (places.Coverage, features.Answer[struct{}], error) {

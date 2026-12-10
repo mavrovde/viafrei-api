@@ -196,8 +196,12 @@ select i.i, f.f from i, f union all select i.i, '{}'::text[] from i`),
 		fams := platformlessFamilyList(t, ctx, c)
 		return [][]any{{fams, exitNow}, {fams, time.Now()}, {fams, exitNow.Add(-400 * 24 * time.Hour)}, {[]string{}, exitNow}}
 	},
-	"api_catalogue_places": casesOf(`select f.f, v.l, v.o, v.p from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
-  (values (50, 0, 0), (5, 0, 100000), (5, 100000, 0)) v(l, o, p)`),
+	"api_translation_read": casesOf(`select v.l, v.m, v.k, v.f, v.u, v.a, v.n, v.c from (values
+  ('fr', 'api+opus-mt-de-fr@0123456789ab', (select coalesce(array_agg(key), '{}') from (select key from public.translation_cache limit 20) k), ` + platformlessFamilies + `, '{mobilithek_traffic_bw}'::text[],
+   '{dl-de/by-2-0,dl-de/zero-2-0,CC0 1.0,CC BY 4.0}'::text[], 'GeoNutzV', 'Daten verändert'),
+  ('ru', 'api+opus-mt-de-en@0123456789ab', '{}'::text[], '{}'::text[], '{}'::text[], '{}'::text[], 'GeoNutzV', 'Daten verändert')) v(l, m, k, f, u, a, n, c)`),
+	"api_catalogue_places": casesOf(`select f.f, v.l, v.o, v.p, v.c from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
+  (values (50, 0, 10000, 3000), (5, 0, 100000, 3000), (5, 100000, 0, 2147483647), (50, 0, 0, 2147483647)) v(l, o, p, c)`),
 	"api_catalogue_roads": casesOf(`select f.f, v.t, v.d, v.c from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
   (values (now(), 30, 3.0::float8), (now() - interval '1 day', 1, 1.0::float8)) v(t, d, c)`),
 	"api_catalogue_states_tick": casesOf(`select ` + platformlessFamilies + ` union all select '{}'::text[]`),
@@ -489,6 +493,14 @@ func platformlessFamilyList(t *testing.T, ctx context.Context, c *pgx.Conn) []st
 // lacks, the reader URL of a private copy that plants them, as the
 // statement's own test does.
 var platformlessDatabase = map[string]func(t *testing.T) string{
+	// Cached sentences, as TestTheTranslationReadAnswersTheCacheAndThePermittedFamilies
+	// plants.
+	"api_translation_read": func(t *testing.T) string {
+		_, pdb := private(t)
+		ownerExec(t, pdb, `insert into public.translation_cache (key, lang, model, text)
+		 select lpad(to_hex(g), 64, '0'), 'fr', 'api+opus-mt-de-fr@0123456789ab', 'Phrase ' || g from generate_series(1, 30) g`)
+		return pdb.ReaderURL
+	},
 	// The board TestFuelSummaryReadsTheTilesFigures plants.
 	"api_fuel_summary": func(t *testing.T) string {
 		_, pdb := private(t)

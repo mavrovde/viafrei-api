@@ -16,6 +16,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/adapters/accessstore"
 	"github.com/mavrovde/viafrei-api/internal/adapters/httpapi"
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
+	"github.com/mavrovde/viafrei-api/internal/adapters/translatestore"
 	"github.com/mavrovde/viafrei-api/internal/app/health"
 	"github.com/mavrovde/viafrei-api/internal/dbcontract"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
@@ -252,6 +253,22 @@ func behaviours() map[string]behaviour {
 		}},
 		"access.url":                  {"postgres://access:pw@other.invalid:6002/x", accessPool},
 		"access.pool_max":             {"7", accessPool},
+		"translation.translator_url":  {"http://mt.test", func(_ *testing.T, c *config.Config) string { return wire.Translator(c).URL() }},
+		"translation.timeout":         {"900ms", func(_ *testing.T, c *config.Config) string { return wire.Translator(c).Timeout().String() }},
+		"translation.writer_url":      {"postgres://w:pw@db.invalid:6003/x", translationPool},
+		"translation.writer_pool_max": {"3", translationPool},
+		"translation.workers":         {"2", translationFill},
+		"translation.queue_max":       {"50", translationFill},
+		"translation.failure_cool":    {"2h", translationFill},
+		"translation.retry_cool":      {"30s", translationFill},
+		"translation.cooling_max":     {"100", translationFill},
+		"translation.wait_poll":       {"200ms", translationFill},
+		"translation.wait_asks":       {"5", translationFill},
+		"translation.touch_flush":     {"30s", translationFill},
+		"translation.touched_max":     {"100", translationFill},
+		"translation.untranslated_families": {"a,b", func(_ *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).UntranslatedFamilies)
+		}},
 		"auth.environment":            {"test", authSettings},
 		"auth.key_prefix_live":        {"ab_live_", authSettings},
 		"auth.key_prefix_test":        {"ab_test_", authSettings},
@@ -274,18 +291,21 @@ func behaviours() map[string]behaviour {
 		"admin.rp_id": {"example.test", func(t *testing.T, c *config.Config) string {
 			return wire.ConsoleWeb(c).RPID
 		}},
-		"admin.rp_name":              {"Another console", consoleSettings},
-		"admin.session_ttl":          {"30m", consoleSettings},
-		"admin.challenge_ttl":        {"2m", consoleSettings},
-		"admin.confirm_ttl":          {"5m", consoleSettings},
-		"admin.enrolment_ttl":        {"1h", consoleSettings},
-		"admin.signin_limit":         {"3", consoleSettings},
-		"admin.signin_window":        {"10m", consoleSettings},
-		"admin.max_pending":          {"8", consoleSettings},
-		"admin.max_sessions":         {"2", consoleSettings},
-		"admin.audit_page":           {"20", consoleSettings},
-		"geo.default_radius_m":       {"750", featureAsk("/v1/charging-options?at=1,2")},
-		"pagination.default_limit":   {"7", featureAsk("/v1/parking-options?at=1,2")},
+		"admin.rp_name":            {"Another console", consoleSettings},
+		"admin.session_ttl":        {"30m", consoleSettings},
+		"admin.challenge_ttl":      {"2m", consoleSettings},
+		"admin.confirm_ttl":        {"5m", consoleSettings},
+		"admin.enrolment_ttl":      {"1h", consoleSettings},
+		"admin.signin_limit":       {"3", consoleSettings},
+		"admin.signin_window":      {"10m", consoleSettings},
+		"admin.max_pending":        {"8", consoleSettings},
+		"admin.max_sessions":       {"2", consoleSettings},
+		"admin.audit_page":         {"20", consoleSettings},
+		"geo.default_radius_m":     {"750", featureAsk("/v1/charging-options?at=1,2")},
+		"pagination.default_limit": {"7", featureAsk("/v1/parking-options?at=1,2")},
+		"pagination.places_largest": {"1200", func(_ *testing.T, c *config.Config) string {
+			return strconv.Itoa(wire.FeatureSettings(c).PlacesLargest)
+		}},
 		"compose.per_part_limit":     {"3", featureAsk("/v1/places/pl-1/overview")},
 		"charging.status_max_age":    {"5m", chargingState},
 		"fuel.price_current":         {"1h", fuelWindow},
@@ -513,6 +533,21 @@ func consoleSettings(t *testing.T, c *config.Config) string {
 	t.Helper()
 	addr, on := wire.ConsoleListener(c)
 	return fmt.Sprintf("%s %v %+v %v %+v", addr, on, wire.ConsoleGuard(c), wire.ConsoleOwners(c).EnrolmentTTL, wire.ConsoleWeb(c))
+}
+
+// translationPool is the writer role's pool of the translation fill.
+func translationPool(t *testing.T, c *config.Config) string {
+	t.Helper()
+	pc, err := translatestore.PoolConfig(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return fmt.Sprintf("%s:%d max=%d", pc.ConnConfig.Host, pc.ConnConfig.Port, pc.MaxConns)
+}
+
+// translationFill is the fill's queue settings.
+func translationFill(_ *testing.T, c *config.Config) string {
+	return fmt.Sprintf("%+v", wire.TranslationSettings(c))
 }
 
 func accessPool(t *testing.T, c *config.Config) string {

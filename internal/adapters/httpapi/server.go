@@ -193,6 +193,7 @@ func operations() []operation {
 		{id: "listSharingOptions", method: http.MethodGet, path: "/v1/sharing-options", tag: "transit", keyed: true, scope: "transit", register: registerSharing},
 		{id: "listTransitDisruptions", method: http.MethodGet, path: "/v1/transit-disruptions", tag: "transit", keyed: true, scope: "transit", register: registerDisruptions},
 		{id: "listPlaceCards", method: http.MethodGet, path: "/v1/place-cards", tag: "places", keyed: true, scope: access.ScopeSite, register: registerPlaceCards},
+		{id: "locateSpot", method: http.MethodPost, path: "/v1/spot", tag: "places", keyed: true, scope: access.ScopeSite, register: registerSpot},
 		{id: "listNearby", method: http.MethodGet, path: "/v1/nearby", tag: "places", keyed: true, scope: "places", register: registerNearby},
 		{id: "listAddresses", method: http.MethodGet, path: "/v1/addresses", tag: "places", keyed: true, scope: "places", register: registerAddress},
 		{id: "listPois", method: http.MethodGet, path: "/v1/pois", tag: "places", keyed: true, scope: "places", register: registerPois},
@@ -461,7 +462,7 @@ func build(d Deps, extra []operation, surf surface) (http.Handler, func() []byte
 			hop.Security = []map[string][]string{{schemeBearer: {}}, {schemeHeader: {}}}
 			hop.Responses = keyedResponses(api)
 			if op.method == http.MethodGet {
-				hop.Middlewares = append(hop.Middlewares, askLanguage(api))
+				hop.Middlewares = append(hop.Middlewares, languageMiddleware(api, op.id))
 			}
 		}
 		if op.legacy && surf == onPublic {
@@ -474,7 +475,7 @@ func build(d Deps, extra []operation, surf surface) (http.Handler, func() []byte
 		}
 		op.register(api, s, hop)
 		if op.keyed && op.method == http.MethodGet && !op.bare {
-			documentLang(api.OpenAPI().Paths[op.path].Get)
+			documentLanguage(api.OpenAPI().Paths[op.path].Get, op.id)
 		}
 		if op.legacy && surf == onPublic {
 			documentDeprecation(api.OpenAPI().Paths[op.path].Get)

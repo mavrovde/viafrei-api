@@ -216,6 +216,7 @@ func (s *Service) conditions(ctx context.Context, key access.Record, ahead bool,
 	if !p.ReadAt.IsZero() {
 		at = oldestRead(p.ReadAt, provenance.KeptReadAt(pctx))
 	}
+	s.translateSituations(ctx, p.Items)
 	return Conditions{
 		Answer: Answer[roads.Situation]{Items: p.Items, HasMore: p.HasMore, Families: attributed, Partial: partial, At: at,
 			ChangesAt: p.ChangesAt(at)},

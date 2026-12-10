@@ -41,6 +41,11 @@ func (s *Service) CataloguePage(ctx context.Context, key access.Record, q catalo
 		return catalogue.Page{}, Answer[struct{}]{}, ErrScopeDenied
 	}
 	answering := func(reg []access.Terms) []string { return access.Answering(reg, string(scope)) }
+	q.PlacesLargest = 0
+	if q.Kind == catalogue.Places && q.MinPopulation > 0 {
+		// a floor lists the largest; a floor of 0 is the full catalogue
+		q.PlacesLargest = s.set.PlacesLargest
+	}
 	if q.Kind == catalogue.Exits {
 		answering = func(reg []access.Terms) []string { return exitFamilies(reg, key) }
 	}

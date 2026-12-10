@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -294,10 +296,34 @@ func TestUnknownDisabledOperationRefused(t *testing.T) {
 	}
 }
 
+// served is the /v1/openapi.json answer of a handler built from the
+// defaults, asked once by the first test that reads it: rendered, the
+// document allocates ~85 MB, a second a test under the race detector, and
+// it is the same document for every one of them (TST-012).
+var served struct {
+	once   sync.Once
+	code   int
+	header http.Header
+	body   []byte
+}
+
+// defaultDocument is that answer, a recorder of its own for each caller.
+func defaultDocument(t *testing.T) *httptest.ResponseRecorder {
+	t.Helper()
+	served.once.Do(func() {
+		w := do(t, newHandler(t, config.Defaults(), nil), http.MethodGet, "/v1/openapi.json", nil)
+		served.code, served.header, served.body = w.Code, w.Header().Clone(), bytes.Clone(w.Body.Bytes())
+	})
+	w := httptest.NewRecorder()
+	maps.Copy(w.Header(), served.header)
+	w.Code = served.code
+	w.Body.Write(served.body)
+	return w
+}
+
 func TestOpenAPIServedIsTheCommittedDocument(t *testing.T) {
 	req.Covers(t, "FR-SVC-005")
-	h := newHandler(t, config.Defaults(), nil)
-	w := do(t, h, http.MethodGet, "/v1/openapi.json", nil)
+	w := defaultDocument(t)
 	if w.Code != http.StatusOK || w.Header().Get("Content-Type") != httpapi.OpenAPIMediaType {
 		t.Fatalf("got %d %q", w.Code, w.Header().Get("Content-Type"))
 	}
@@ -329,7 +355,7 @@ func TestOpenAPIServedIsTheCommittedDocument(t *testing.T) {
 			t.Errorf("the public document does not mark %s deprecated", p)
 		}
 	}
-	red := do(t, h, http.MethodGet, "/openapi.json", nil)
+	red := do(t, newHandler(t, config.Defaults(), nil), http.MethodGet, "/openapi.json", nil)
 	if red.Code != http.StatusFound || red.Header().Get("Location") != "/v1/openapi.json" {
 		t.Fatalf("/openapi.json: %d %q", red.Code, red.Header().Get("Location"))
 	}

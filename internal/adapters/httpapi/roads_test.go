@@ -450,7 +450,7 @@ func TestMotorwayReferencesAreNormalised(t *testing.T) {
 // in the domain's order, which is the platform's order of the reasons.
 func TestTheLampEnumerationsAreTheDomains(t *testing.T) {
 	req.Covers(t, "FR-ROAD-004", "FR-SVC-005")
-	w := do(t, newHandler(t, config.Defaults(), nil), http.MethodGet, "/v1/openapi.json", nil)
+	w := defaultDocument(t)
 	var doc struct {
 		Components struct {
 			Schemas map[string]struct {

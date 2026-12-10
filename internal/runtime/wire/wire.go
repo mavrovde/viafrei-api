@@ -49,6 +49,7 @@ func AuthSettings(cfg *config.Config) auth.Settings {
 func FeatureSettings(cfg *config.Config) features.Settings {
 	return features.Settings{
 		Language:             Language,
+		PlacesLargest:        cfg.Pagination.PlacesLargest,
 		PartDeadline:         cfg.Compose.PartDeadline,
 		AlongPartDeadline:    cfg.Compose.AlongPartDeadline,
 		EndedRetention:       time.Duration(cfg.Roads.EndedRetentionH) * time.Hour,

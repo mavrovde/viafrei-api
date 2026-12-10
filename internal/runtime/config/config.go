@@ -210,6 +210,8 @@ type Geo struct {
 // Pagination holds the settings of list answers.
 type Pagination struct {
 	DefaultLimit int `koanf:"default_limit" default:"20" validate:"min=1,max=100" desc:"Items a list answer returns when the request names no limit (ENV-021). At most the limit maximum of the interface, 100."`
+	// PlacesLargest caps the place catalogue above a population floor.
+	PlacesLargest int `koanf:"places_largest" default:"3000" validate:"min=1,max=20000" desc:"How many Gemeinden the place catalogue (/v1/catalogue/places) lists at most when it is asked a population floor above 0: the largest first, as the site's place index lists them (3,000 at its floor of 10,000 people). A floor of 0 lists every Gemeinde that has a page, uncapped: the full catalogue a client maps a municipality key to its page with."`
 }
 
 // Roads holds the settings of the road-conditions answers.

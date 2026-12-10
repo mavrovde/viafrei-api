@@ -182,6 +182,9 @@ func (p PlannedWorks) InLand(classes []roads.Class) []string {
 type Settings struct {
 	// Language is the language of the texts of every answer.
 	Language string
+	// PlacesLargest caps the place catalogue above a population floor
+	// (pagination.places_largest).
+	PlacesLargest int
 	// PartDeadline bounds each part of a composed answer.
 	PartDeadline time.Duration
 	// AlongPartDeadline bounds each part of what lies along a motorway;

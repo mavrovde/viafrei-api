@@ -77,6 +77,9 @@ type Query struct {
 	// only; 0 keeps every size, a caller not asked passes
 	// PlacesMinPopulation).
 	MinPopulation int
+	// PlacesLargest caps the places listed above a floor of MinPopulation
+	// (the largest first); 0 lists every one. A floor of 0 is never capped.
+	PlacesLargest int
 }
 
 // PlacesMinPopulation is the place list's default floor: the site's place

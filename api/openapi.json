@@ -2387,7 +2387,7 @@
             ]
           },
           "municipalityCode": {
-            "description": "A station's municipality key (AGS), as the station register states it; null when it states none, and for every other kind.",
+            "description": "A station's municipality key (AGS), as the station register states it (null when it states none); a place's own municipality key (AGS), the Gemeinde its page stands for; null for every other kind.",
             "examples": [
               "05315000"
             ],
@@ -23375,7 +23375,7 @@
     },
     "/v1/catalogue/{kind}": {
       "get": {
-        "description": "Every reference record of a kind by its slug, with how many there are and when each one's data last changed: what a client lists, links or counts. stations: the station register's open stations that have a slug; places: the Gemeinden of at least min_population people (default 10,000) that have a slug, the 3,000 largest; charging: the charging sites of the charging site list, a site once; roads: the federal and Land roads with a situation in force, or one ended in the last seven days; states: the sixteen Länder; exits: the named junctions of the location-code list, read live, that have a parking facility (a rest area, lorry park, park and ride or car park of a permitted family whose licence is not share-alike; never a bicycle or sharing site), or a current closure or roadworks site: one placed at the junction in the road operator's closing reading of today or yesterday (Europe/Berlin), begun (never a jam, never a site announced for later); a motorway crossing or fork of several motorways is one junction, at its lowest-numbered motorway; its lastModified is the newest stated start of those sites. Items come in the order data.items states. Needs the scope site, and each kind its own scope: stations transit, places places, charging energy, roads, states and exits roads (an exit's facilities count with the scope parking too).",
+        "description": "Every reference record of a kind by its slug, with how many there are and when each one's data last changed: what a client lists, links or counts. stations: the station register's open stations that have a slug; places: the Gemeinden of at least min_population people (default 10,000) that have a slug, the largest up to the service's cap (3,000 by default), each with its municipality key; min_population=0 lists every Gemeinde that has a page, uncapped; charging: the charging sites of the charging site list, a site once; roads: the federal and Land roads with a situation in force, or one ended in the last seven days; states: the sixteen Länder; exits: the named junctions of the location-code list, read live, that have a parking facility (a rest area, lorry park, park and ride or car park of a permitted family whose licence is not share-alike; never a bicycle or sharing site), or a current closure or roadworks site: one placed at the junction in the road operator's closing reading of today or yesterday (Europe/Berlin), begun (never a jam, never a site announced for later); a motorway crossing or fork of several motorways is one junction, at its lowest-numbered motorway; its lastModified is the newest stated start of those sites. Items come in the order data.items states. Needs the scope site, and each kind its own scope: stations transit, places places, charging energy, roads, states and exits roads (an exit's facilities count with the scope parking too).",
         "operationId": "listCatalogue",
         "parameters": [
           {
@@ -23424,12 +23424,12 @@
             }
           },
           {
-            "description": "Places only: the Gemeinden of at least this many people, the 3,000 largest of them; default 10000 (the site's place index). Another kind refuses it with 400.",
+            "description": "Places only: the Gemeinden of at least this many people (one of unknown population counts as 0), the largest of them up to the service's cap (3,000 by default); default 10000 (the site's place index). 0 lists every Gemeinde that has a page, uncapped: the full catalogue, paged with limit and cursor. Another kind refuses it with 400.",
             "explode": false,
             "in": "query",
             "name": "min_population",
             "schema": {
-              "description": "Places only: the Gemeinden of at least this many people, the 3,000 largest of them; default 10000 (the site's place index). Another kind refuses it with 400.",
+              "description": "Places only: the Gemeinden of at least this many people (one of unknown population counts as 0), the largest of them up to the service's cap (3,000 by default); default 10000 (the site's place index). 0 lists every Gemeinde that has a page, uncapped: the full catalogue, paged with limit and cursor. Another kind refuses it with 400.",
               "format": "int64",
               "maximum": 10000000,
               "minimum": 0,
@@ -23469,7 +23469,7 @@
                             "town": null,
                             "category": null,
                             "land": null,
-                            "municipalityCode": null,
+                            "municipalityCode": "11000000",
                             "sourceFamily": null,
                             "odblDatabases": []
                           },
@@ -23480,7 +23480,7 @@
                             "town": null,
                             "category": null,
                             "land": null,
-                            "municipalityCode": null,
+                            "municipalityCode": "02000000",
                             "sourceFamily": null,
                             "odblDatabases": []
                           },
@@ -23491,7 +23491,7 @@
                             "town": null,
                             "category": null,
                             "land": null,
-                            "municipalityCode": null,
+                            "municipalityCode": "09162000",
                             "sourceFamily": null,
                             "odblDatabases": []
                           }

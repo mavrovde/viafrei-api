@@ -159,6 +159,24 @@ func (f *roadFake) Situation(_ context.Context, id string, fams []string, endedS
 	return s, f.readErr
 }
 
+// Situations answers sits[0] for each id but "gone", counting one read.
+func (f *roadFake) Situations(_ context.Context, ids []string, fams []string, endedSince time.Time) ([]roads.Situation, error) {
+	f.readCalls++
+	f.gotFamilies, f.gotSince = fams, endedSince
+	if f.readErr != nil {
+		return nil, f.readErr
+	}
+	var out []roads.Situation
+	for _, id := range ids {
+		if len(f.sits) > 0 && id != "gone" {
+			s := f.sits[0]
+			s.ID = id
+			out = append(out, s)
+		}
+	}
+	return out, nil
+}
+
 func roadService(f *roadFake) *features.Service {
 	if f.fake == nil {
 		f.fake = &fake{}

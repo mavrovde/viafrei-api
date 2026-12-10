@@ -175,7 +175,7 @@ func (s *Service) MotorwayAround(ctx context.Context, key access.Record, q Aroun
 	if slices.ContainsFunc(a.Items, func(i roads.AroundItem) bool { return i.Row.Kind == roads.AroundDWD }) {
 		credited = append(credited, warnFams...)
 	}
-	sits, sitFams, err := s.aroundSituations(ctx, key, a.Items)
+	sits, sitFams, err := s.aroundSituations(ctx, reg, gate, a.Items, now)
 	if err != nil {
 		return MotorwayAroundAnswer{}, err
 	}
@@ -321,24 +321,30 @@ func (s *Service) aroundWarnings(ctx context.Context, reg []access.Terms, gate a
 
 // aroundSituations are the situations of the road operator's rows the
 // block lists (the first ListMax items), by id, as RoadSituation answers
-// each, and the families they credit; a situation no longer held is left
-// out.
-func (s *Service) aroundSituations(ctx context.Context, key access.Record, items []roads.AroundItem) (map[string]roads.Situation, []string, error) {
+// each, read in one statement, and the families they credit; a situation no
+// longer held, or of a family key may not read, is left out.
+func (s *Service) aroundSituations(ctx context.Context, reg []access.Terms, gate access.Gate, items []roads.AroundItem, now time.Time) (map[string]roads.Situation, []string, error) {
 	out := map[string]roads.Situation{}
-	var credited []string
+	var ids []string
 	for _, i := range items[:min(len(items), s.set.Around.ListMax)] {
-		if i.Row.ID == nil || !roads.AroundOperatorKind(i.Row.Kind) {
-			continue
+		if i.Row.ID != nil && roads.AroundOperatorKind(i.Row.Kind) {
+			ids = append(ids, *i.Row.ID)
 		}
-		v, err := s.RoadSituation(ctx, key, *i.Row.ID)
-		if errors.Is(err, roads.ErrUnknownSituation) || errors.Is(err, access.ErrNonePermitted) || errors.Is(err, access.ErrTermsNotAccepted) {
-			continue
-		}
-		if err != nil {
-			return nil, nil, err
-		}
-		out[*i.Row.ID] = v.Items[0]
-		credited = append(credited, familyNames(v.Families)...)
+	}
+	// None permitted, or none to read: none answered (Answer refuses with
+	// nothing else).
+	permitted, _, err := gate.Answer(access.Answering(reg, "roads"))
+	if len(ids) == 0 || err != nil {
+		return out, nil, nil
+	}
+	sits, err := s.repos.Roads.Situations(ctx, ids, permitted, now.Add(-s.set.EndedRetention))
+	if err != nil {
+		return nil, nil, err
+	}
+	credited := placedFor(gate, sits)
+	for _, v := range sits {
+		out[v.ID] = v
+		credited = append(credited, v.Family)
 	}
 	return out, credited, nil
 }

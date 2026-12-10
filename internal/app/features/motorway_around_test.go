@@ -272,13 +272,22 @@ func TestMotorwayAroundLayers(t *testing.T) {
 		t.Errorf("ip %+v %v", a.Around.Nearest, err)
 	}
 	q.IP = false
-	// A situation no longer held, or withheld, is left out; its read
-	// failing fails the answer.
-	for _, e := range []error{roads.ErrUnknownSituation, access.ErrNonePermitted} {
-		r.readErr = e
-		if a, err = s.MotorwayAround(ctx, k, q); err != nil || len(a.Situations) != 0 {
-			t.Errorf("%v: %+v %v", e, a.Situations, err)
-		}
+	// The listed situations are read at once: one read per answer (two
+	// answers so far).
+	if r.readCalls != 2 {
+		t.Errorf("%d situation reads", r.readCalls)
+	}
+	// A situation no longer held is left out; with no operator row listed
+	// (the live read withheld) none is read; the read failing fails the
+	// answer.
+	r.sits = nil
+	if a, err = s.MotorwayAround(ctx, k, q); err != nil || len(a.Situations) != 0 {
+		t.Errorf("none held: %+v %v", a.Situations, err)
+	}
+	r.sits = []roads.Situation{{Family: roads.MotorwayFamily, Kind: "closure"}}
+	r.readCalls = 0
+	if a, err = s.MotorwayAround(ctx, aroundKey(roads.MotorwayFamily), q); err != nil || len(a.Situations) != 0 || r.readCalls != 0 {
+		t.Errorf("no operator row: %+v %v (%d reads)", a.Situations, err, r.readCalls)
 	}
 	r.readErr = errStore
 	if _, err = s.MotorwayAround(ctx, k, q); !errors.Is(err, errStore) {

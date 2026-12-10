@@ -40,6 +40,9 @@ type Roads interface {
 	// Situation returns one situation of the given families that is active
 	// or ended after endedSince, or roads.ErrUnknownSituation.
 	Situation(ctx context.Context, id string, families []string, endedSince time.Time) (roads.Situation, error)
+	// Situations returns, in one read, those of ids that Situation would:
+	// an id unknown, of another family or ended before endedSince is absent.
+	Situations(ctx context.Context, ids []string, families []string, endedSince time.Time) ([]roads.Situation, error)
 }
 
 // Conditions is the answer about the situations of a road or an area: the

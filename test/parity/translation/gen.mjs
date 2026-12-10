@@ -8,21 +8,21 @@
 // compare every byte: the key, the model value, the masked sentence, its
 // placeholders, the text a cached translation fills back, and the state.
 //
-// Regenerate (needs a build of the platform's core and digest packages;
+// Regenerate (needs the platform's core and digest builds;
 // nothing here reads a provider or a database):
 //
-//   VIAFREI_CORE_DIST=<the platform's core package dist directory> \
-//   VIAFREI_DIGEST_DIST=<the platform's digest dist directory> \
+//   PLATFORM_CORE_DIST=<the platform's core build> \
+//   PLATFORM_DIGEST_DIST=<the platform's digest build> \
 //   node --conditions=viafrei-dist test/parity/translation/gen.mjs
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const corePkg = process.env.VIAFREI_CORE_DIST;
-const digest = process.env.VIAFREI_DIGEST_DIST;
+const corePkg = process.env.PLATFORM_CORE_DIST;
+const digest = process.env.PLATFORM_DIGEST_DIST;
 if (!corePkg || !digest) {
-  console.error("set VIAFREI_CORE_DIST and VIAFREI_DIGEST_DIST to the platform's core and digest package dist directories");
+  console.error("set PLATFORM_CORE_DIST and PLATFORM_DIGEST_DIST to the platform's core and digest builds");
   process.exit(2);
 }
 const imp = (dir, path) => import(pathToFileURL(join(dir, path)).href);

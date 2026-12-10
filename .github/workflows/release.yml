@@ -27,6 +27,12 @@
 # release, when Snyk itself cannot run (an expired token, an outage); off by
 # default, and a tag push or release-please.yml's dispatch never sets it. The
 # run then says so in a warning, and every other gate still holds.
+# SNYK_DISABLED: the repository variable, 'true' while Snyk itself cannot run
+# for longer than one release; it skips the Snyk job of every run, release-
+# please.yml's dispatch included, which can pass no input. Publish accepts that
+# skip and no other (a failed or cancelled Snyk still stops the release), the
+# run warns, and the release page says the release went out without Snyk.
+# Unset, nothing changes.
 name: Release
 
 on:
@@ -85,7 +91,7 @@ jobs:
   snyk:
     name: Snyk (dependencies)
     needs: commit
-    if: inputs.skip_snyk != true
+    if: inputs.skip_snyk != true && vars.SNYK_DISABLED != 'true'
     permissions:
       contents: read
       security-events: write
@@ -112,11 +118,11 @@ jobs:
     needs: [commit, snyk, mutation]
     # !cancelled(): a skipped Snyk job would otherwise skip this one (a skipped
     # ancestor skips every default-if descendant). Snyk must have passed, or have
-    # been skipped by the skip_snyk dispatch input alone; the tagged commit and
-    # the mutation run must have passed either way.
+    # been skipped by the skip_snyk dispatch input or the SNYK_DISABLED switch
+    # alone; the tagged commit and the mutation run must have passed either way.
     if: >-
       ${{ !cancelled() && needs.commit.result == 'success' && needs.mutation.result == 'success' &&
-      (needs.snyk.result == 'success' || (inputs.skip_snyk == true && needs.snyk.result == 'skipped')) }}
+      (needs.snyk.result == 'success' || ((inputs.skip_snyk == true || vars.SNYK_DISABLED == 'true') && needs.snyk.result == 'skipped')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -134,6 +140,9 @@ jobs:
       - name: Say when Snyk was skipped
         if: inputs.skip_snyk == true
         run: echo "::warning::$TAG is published without the Snyk job (skip_snyk, the owner's one-time decision); its dependencies were not scanned in this run"
+      - name: Say when the SNYK_DISABLED switch skipped Snyk
+        if: needs.snyk.result == 'skipped' && inputs.skip_snyk != true
+        run: echo "::warning::$TAG is published without the Snyk job (skipped by the repository variable SNYK_DISABLED); its dependencies were not scanned in this run"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: refs/tags/${{ env.TAG }}
@@ -346,6 +355,8 @@ jobs:
           PREV: ${{ steps.tag.outputs.previous }}
           HIGHEST: ${{ steps.tag.outputs.highest }}
           TAGLIST: ${{ steps.tags.outputs.list }}
+          SNYK: ${{ needs.snyk.result }}
+          SKIP_SNYK: ${{ inputs.skip_snyk }}
         run: |
           base=${VERSION%%-*}
           milestone=$(gh api "repos/$GH_REPO/milestones?state=all&per_page=100" --jq "[.[] | select(.title | startswith(\"$base\"))][0].html_url // empty")
@@ -385,6 +396,14 @@ jobs:
             echo "- \`sbom.spdx.json\`, \`sbom.cdx.json\`: software bill of materials of the image"
             echo "- \`SHA256SUMS\`: checksums of the assets above"
             echo
+            # Publish runs past a Snyk job that did not pass only when the input or the switch skipped it.
+            if [[ $SNYK != success ]]; then
+              if [[ $SKIP_SNYK == true ]]; then why="the skip_snyk dispatch input (the owner's one-time decision)"; else why="the repository variable SNYK_DISABLED"; fi
+              echo "## Snyk"
+              echo
+              echo "Snyk was skipped by $why: this release was published without a Snyk dependency scan."
+              echo
+            fi
             [[ -n $milestone ]] && echo "Milestone: $milestone"
           } >> /tmp/notes.md
           gh release upload "$TAG" dist/* --clobber

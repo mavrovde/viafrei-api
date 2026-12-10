@@ -1,7 +1,9 @@
 package store
 
 import (
+	"context"
 	"testing"
+	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
@@ -29,13 +31,32 @@ func TestTheStaleBoundIsThreeOfTheFirstCadence(t *testing.T) {
 }
 
 // A language's snapshot is made on its first ask and answers every later
-// ask, with the store's lifetime as both its renewal and its bound.
+// ask, with the store's renewal and bound; the languages asked are what the
+// keeper renews.
 func TestALanguagesSnapshotIsMadeOnce(t *testing.T) {
 	req.Covers(t, "ENV-003")
-	var p provenanceSnapshots
-	p.ttl = 3
+	p := provenanceSnapshots{ttl: 3, staleFor: 5}
 	de := p.of("de")
-	if p.of("de") != de || p.of("en") == de || de.ttl != 3 || de.staleFor != 3 {
+	if p.of("de") != de || p.of("en") == de || de.ttl != 3 || de.staleFor != 5 {
 		t.Fatalf("snapshots %+v", p.byLang)
+	}
+	if asked := p.asked(); len(asked) != 2 || asked["de"] != de {
+		t.Fatalf("asked %+v", asked)
+	}
+}
+
+// With the one statement there is nothing to keep: KeepProvenance returns
+// at once; with no language asked, a renewal reads nothing.
+func TestKeepProvenanceWithoutTheSplitReturns(t *testing.T) {
+	req.Covers(t, "ENV-003")
+	done := make(chan struct{})
+	go func() { (&Store{nowFn: time.Now}).KeepProvenance(context.Background()); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("KeepProvenance without a snapshot did not return")
+	}
+	if err := (&Store{nowFn: time.Now}).renewProvenance(context.Background()); err != nil {
+		t.Fatal(err)
 	}
 }

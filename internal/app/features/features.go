@@ -227,6 +227,9 @@ type Service struct {
 	set       Settings
 	now       func() time.Time
 	refreshes *Refreshes
+	// gates keeps the licence gate of each key profile for the register
+	// it was decided on.
+	gates *access.Gates
 	// log takes the panics of the reads an answer runs on goroutines of
 	// their own (partPanics); slog's default until WithLogger.
 	log *slog.Logger
@@ -234,7 +237,7 @@ type Service struct {
 
 // New returns the service.
 func New(repos Repositories, set Settings, now func() time.Time) *Service {
-	return &Service{repos: repos, set: set, now: now, log: slog.Default()}
+	return &Service{repos: repos, set: set, now: now, gates: access.NewGates(set.Disabled), log: slog.Default()}
 }
 
 // WithLogger has the service log to log.
@@ -295,7 +298,7 @@ func (s *Service) gate(ctx context.Context, key access.Record) ([]access.Terms, 
 	if err != nil {
 		return nil, access.Gate{}, err
 	}
-	return reg, access.NewGate(reg, key.Plan, key.Audience, access.AcceptedFrom(ctx), s.set.Disabled), nil
+	return reg, s.gates.For(reg, key.Plan, key.Audience, access.AcceptedFrom(ctx)), nil
 }
 
 // checkAll is the post-check over a set: every family must be in allowed.

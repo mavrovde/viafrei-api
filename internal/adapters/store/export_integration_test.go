@@ -108,6 +108,9 @@ func AgeProvenanceSnapshots(s *Store, d time.Duration) {
 	}
 }
 
+// RenewProvenance is one step of KeepProvenance.
+func RenewProvenance(ctx context.Context, s *Store) error { return s.renewProvenance(ctx) }
+
 // PunctualityOfArea is the punctuality of the Land of the area $1 alone.
 func PunctualityOfArea() string { return punctualityOfArea }
 

@@ -1062,7 +1062,15 @@ func TestNoLogLineCarriesTheClientsPathOrMethod(t *testing.T) {
 func TestTheServerErrorLogCarriesNoAddress(t *testing.T) {
 	req.Covers(t, "THR-018", "SEC-012")
 	var buf bytes.Buffer
-	el := consoleweb.ErrorLog(slog.New(slog.NewJSONHandler(&buf, nil)))
+	// The time attribute is dropped: the needles below are digits, and a timestamp
+	// such as 02:01:28.404040 holds "40404" by chance (a red on 2026-12-10).
+	noTime := &slog.HandlerOptions{ReplaceAttr: func(groups []string, a slog.Attr) slog.Attr {
+		if len(groups) == 0 && a.Key == slog.TimeKey {
+			return slog.Attr{}
+		}
+		return a
+	}}
+	el := consoleweb.ErrorLog(slog.New(slog.NewJSONHandler(&buf, noTime)))
 	el.Printf("http: TLS handshake error from 192.0.2.77:51234: EOF")
 	el.Printf("http: panic serving [::1]:40404: boom")
 	el.Printf("bare 2001:db8::7 and fe80::1%%lo0 and 198.51.100.9")

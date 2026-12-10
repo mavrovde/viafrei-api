@@ -237,7 +237,7 @@ func New(pool *pgxpool.Pool, cfg *config.Config) *Store {
 		mapLines:  snapshot[roads.MapLine]{staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
 		holders:   feedingSnapshot{ttl: cfg.DB.FeedingSnapshotTTL, staleFor: max(cfg.DB.FeedingSnapshotTTL, cfg.DB.FeedingStaleFor)},
 		refs:      references{ttl: cfg.DB.ReferenceVersionsTTL},
-		provSnap:  provenanceSnapshots{ttl: cfg.DB.ProvenanceSnapshotTTL},
+		provSnap:  provenanceSnapshots{ttl: cfg.DB.ProvenanceSnapshotTTL, staleFor: max(cfg.DB.ProvenanceSnapshotTTL, cfg.DB.ProvenanceStaleFor)},
 		warmConns: cfg.DB.WarmConnections,
 	}
 	if hot, err := warmStatements(cfg.DB.WarmStatements); err == nil {

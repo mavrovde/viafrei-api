@@ -6,6 +6,7 @@ import (
 	"context"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
@@ -63,10 +64,12 @@ func TestTheSplitProvenanceReadAnswersAsTheOneStatement(t *testing.T) {
 	req.Covers(t, "ENV-003", "FR-PLACE-009")
 	one, split := storeWith(t, db.ReaderURL, oneStatement), storeWith(t, db.ReaderURL, splitRead)
 	all := registerFamilies(t, one)
-	ctx := bounded(t)
 	compared := 0
 	for _, lang := range []string{"de", "en", "xx"} {
 		for _, fams := range [][]string{all, all[:1], {all[2], all[0]}, {all[0], all[0]}, {"nope"}, nil} {
+			// Each case has a request's bound of its own: one bound over
+			// all of them timed the run, not a read.
+			ctx := bounded(t)
 			want, err := one.Provenance(ctx, fams, lang)
 			if err != nil {
 				t.Fatal(err)
@@ -88,7 +91,7 @@ func TestTheSplitProvenanceReadAnswersAsTheOneStatement(t *testing.T) {
 	if compared < 2*len(all) {
 		t.Fatalf("compared %d rows: the seed answers too few", compared)
 	}
-	ended, cancel := context.WithCancel(ctx)
+	ended, cancel := context.WithCancel(bounded(t))
 	cancel()
 	if _, err := split.Provenance(ended, all, "de"); err == nil {
 		t.Fatal("an ended request read")
@@ -206,9 +209,25 @@ func TestTheSplitProvenanceReadsTheDataStatusLiveAndTheRegisterPerSnapshot(t *te
 	if kept := read(split); !reflect.DeepEqual(kept, live) {
 		t.Errorf("within the snapshot's lifetime: %+v, want the kept notes %+v", kept, live)
 	}
-	store.AgeProvenanceSnapshots(split, split.ProvenanceSnapshot())
-	if renewed := read(split); !reflect.DeepEqual(renewed, changed) {
-		t.Errorf("once the snapshot is old: %+v, want %+v", renewed, changed)
+	// The keeper renews it off the request path: its first step is at once.
+	keep, stop := context.WithCancel(ctx)
+	kept := make(chan struct{})
+	go func() { split.KeepProvenance(keep); close(kept) }()
+	for end := time.Now().Add(5 * time.Second); !reflect.DeepEqual(read(split), changed); {
+		if time.Now().After(end) {
+			t.Fatalf("the keeper did not renew: %+v, want %+v", read(split), changed)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	stop()
+	<-kept
+	// Past db.provenance_stale_for without a renewal, a request reads it.
+	ownerExec(t, cp, `update public.source_register_notes n set body = n.body || ' (again)' from public.contract_sources s
+ where n.source_id = s.register_id and s.source_ref = '`+fam+`' and n.lang = 'en'`)
+	_, staleFor := split.ProvenanceSnapshot()
+	store.AgeProvenanceSnapshots(split, staleFor)
+	if renewed, want := read(split), read(one); !reflect.DeepEqual(renewed, want) || reflect.DeepEqual(renewed.Notes, changed.Notes) {
+		t.Errorf("once the snapshot is stale: %+v, want %+v", renewed, want)
 	}
 	// A language is its own snapshot, read on its first ask.
 	de, err := split.Provenance(ctx, []string{fam}, "de")
@@ -234,5 +253,16 @@ func TestAFailedHalfFailsTheSplitProvenanceRead(t *testing.T) {
 		if got, err := st.Provenance(bounded(t), fams, "en"); err != nil || len(got) != 2 {
 			t.Errorf("after %s failed: %+v %v", name, got, err)
 		}
+	}
+	// A failed renewal fails the keeper's step; the kept snapshot answers.
+	f.armNamed("api_provenance_static")
+	err := store.RenewProvenance(bounded(t), st)
+	fired := f.hasFired()
+	f.arm(0)
+	if !fired || err == nil {
+		t.Errorf("the renewal failed (%v) and answered %v", fired, err)
+	}
+	if got, err := st.Provenance(bounded(t), fams, "en"); err != nil || len(got) != 2 {
+		t.Errorf("after a failed renewal: %+v %v", got, err)
 	}
 }

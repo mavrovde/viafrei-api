@@ -452,12 +452,10 @@ func platformlessFamilyList(t *testing.T, ctx context.Context, c *pgx.Conn) []st
 // lacks, the reader URL of a private copy that plants them, as the
 // statement's own test does.
 var platformlessDatabase = map[string]func(t *testing.T) string{
-	// The grant viafrei-database 0373 gives (until the pin carries it) and
-	// cached sentences, as TestTheTranslationReadAnswersTheCacheAndThePermittedFamilies
+	// Cached sentences, as TestTheTranslationReadAnswersTheCacheAndThePermittedFamilies
 	// plants.
 	"api_translation_read": func(t *testing.T) string {
 		_, pdb := private(t)
-		ownerExec(t, pdb, `grant select on public.translation_cache to api_reader`)
 		ownerExec(t, pdb, `insert into public.translation_cache (key, lang, model, text)
 		 select lpad(to_hex(g), 64, '0'), 'fr', 'api+opus-mt-de-fr@0123456789ab', 'Phrase ' || g from generate_series(1, 30) g`)
 		return pdb.ReaderURL

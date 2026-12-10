@@ -27,8 +27,6 @@ func trKey(n int) string { return fmt.Sprintf("%064x", n) }
 func TestTheTranslationReadAnswersTheCacheAndThePermittedFamilies(t *testing.T) {
 	const model = "api+opus-mt-de-fr@0123456789ab"
 	st, _ := private(t,
-		// Until the pin carries viafrei-database 0373, which grants it.
-		`grant select on public.translation_cache to api_reader`,
 		trFeed("tr_by", "dl-de/by-2-0", "Quelle: Land"),
 		trFeed("tr_geo_noted", "GeoNutzV", "Quelle: BKG, Daten verändert"),
 		trFeed("tr_geo", "GeoNutzV", "Quelle: BKG"),

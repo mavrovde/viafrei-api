@@ -525,6 +525,25 @@ union all (select '?at=ags:' || g.admin_code || '&radius_m=100000' from public.g
 		list("state-alerts", "select distinct region_code from contract.admin_region where region_level = 'state' order by 1 limit 40", "/v1/states/", "/service-alerts")
 		list("state-weather", "select distinct region_code from contract.admin_region where region_level = 'state' order by 1 limit 40", "/v1/states/", "/weather")
 	}
+	// A position at an object the spot read answers: a station of the
+	// register with its page, or a motorway service or rest area, one
+	// planted beside the first junction of a motorway where the fixture
+	// has none.
+	if _, err := conn.Exec(ctx, `insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, junction_no, name, geom)
+select 58, 1, 990951, t.lcl_version, 'P', 3, 3, t.road_number, null, 'Rastanlage Messpunkt',
+       st_setsrid(st_makepoint(round((st_x(t.geom::geometry) + 0.003)::numeric, 6)::float8, st_y(t.geom::geometry)), 4326)::geography
+  from public.tmc_locations t where t.cid = 58 and t.tabcd = 1 and t.road_number ~ '^A[1-9][0-9]{0,2}$' and t.geom is not null
+ order by t.road_number, t.lcd limit 1
+on conflict do nothing`); err != nil {
+		t.Fatal(err)
+	}
+	list("spot", `select json_build_object('lat', round(st_y(p::geometry)::numeric, 6), 'lon', round(st_x(p::geometry)::numeric, 6), 'acc', 5)::text
+  from (select s.geom p from public.db_stations s where s.closed_at is null and s.geom is not null
+           and exists (select from public.station_slugs g where g.station_no = s.station_no)
+        union all
+        select m.geom from public.tmc_locations m where m.cid = 58 and m.tabcd = 1 and m.tcd = 3 and m.stcd in (3, 4)
+           and m.road_number ~ '^A[1-9][0-9]{0,2}$' and m.geom is not null) o
+ order by 1 limit 20`, http.MethodPost+" /v1/spot ", "")
 	r.targets["summaries"] = []string{"/v1/germany", "/v1/germany?lang=en"}
 	r.targets["coverage"] = []string{"/v1/places/coverage", "/v1/places/coverage?lang=en"}
 	r.targets["pressure"] = []string{"/v1/pressure"}
@@ -638,7 +657,7 @@ func (r *rig) handler(t *testing.T, cached bool) http.Handler {
 		Config: &cfg, Build: buildinfo.Info{Version: "bench", Commit: "bench"}, ContractVersion: dbcontract.ContractVersion, Now: now,
 		Readiness: health.NewChecker(r.st, expected, cfg.Health.ReadyTimeout),
 		Auth:      keyAuth{r.key, r.own}, Sources: r.st, Versions: r.st, Statements: r.stats,
-		Features: features.New(features.Repositories{Register: r.st, Charging: r.st, ChargingPlaces: r.st, Parking: r.st, Places: r.st, Resolver: r.st, Roads: r.st, Weather: r.st, Rules: r.st, Transit: r.st, Fuel: r.st, FuelBoards: r.st, Hydrogen: r.st, Speed: r.st, Sharing: r.st, Addresses: r.st, Pois: r.st, Locations: r.st, Disruptions: r.st, Nearby: r.st, Lorry: r.st, Catalogue: r.st, National: r.st, Affected: r.st, Coverage: r.st, States: r.st, TrainBoards: r.st, Bays: r.st, Pages: r.st, Now: r.st, Motorways: r.st, MapLayers: r.st}, wire.FeatureSettings(&cfg), now).WithRefreshes(r.refresh),
+		Features: features.New(features.Repositories{Register: r.st, Charging: r.st, ChargingPlaces: r.st, Parking: r.st, Places: r.st, Resolver: r.st, Roads: r.st, Weather: r.st, Rules: r.st, Transit: r.st, Fuel: r.st, FuelBoards: r.st, Hydrogen: r.st, Speed: r.st, Sharing: r.st, Addresses: r.st, Pois: r.st, Locations: r.st, Disruptions: r.st, Nearby: r.st, Lorry: r.st, Catalogue: r.st, National: r.st, Affected: r.st, Coverage: r.st, States: r.st, TrainBoards: r.st, Bays: r.st, Pages: r.st, Now: r.st, Motorways: r.st, MapLayers: r.st, Spots: r.st, Translations: r.st}, wire.FeatureSettings(&cfg), now).WithRefreshes(r.refresh),
 	}
 	h, err := httpapi.NewHandler(deps)
 	if err != nil {
@@ -666,6 +685,8 @@ func (r *rig) targetsOf(op string) []string {
 		return []string{"/readyz"}
 	case "getMeta":
 		return []string{"/v1/meta"}
+	case "locateSpot":
+		return r.targets["spot"]
 	case "getKey":
 		return []string{"/v1/key"}
 	case "listStatementStats":

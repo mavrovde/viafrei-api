@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"sync"
 	"time"
@@ -64,9 +65,12 @@ type freshRow struct {
 // provenanceSnapshots are the register halves of the provenance read, one
 // snapshot per language asked. The languages are the ones the HTTP layer
 // accepts (features.Languages) and the instance's own, so the map stays that
-// small.
+// small. KeepProvenance renews every language asked every ttl, off the
+// request path; a request answers from its language's snapshot while it is
+// younger than staleFor, and reads it itself only on the language's first
+// ask or once the renewals have failed for staleFor.
 type provenanceSnapshots struct {
-	ttl time.Duration
+	ttl, staleFor time.Duration
 
 	mu     sync.Mutex
 	byLang map[string]*snapshot[staticFamily]
@@ -81,21 +85,61 @@ func (p *provenanceSnapshots) of(lang string) *snapshot[staticFamily] {
 	}
 	sn, ok := p.byLang[lang]
 	if !ok {
-		sn = &snapshot[staticFamily]{ttl: p.ttl, staleFor: p.ttl}
+		sn = &snapshot[staticFamily]{ttl: p.ttl, staleFor: p.staleFor}
 		p.byLang[lang] = sn
 	}
 	return sn
 }
 
-// ProvenanceSnapshot reports how long the attribution half of a provenance
-// read answers from its last read (db.provenance_snapshot_ttl); 0 reads the
-// whole provenance in one statement every time.
-func (s *Store) ProvenanceSnapshot() time.Duration { return s.provSnap.ttl }
+// asked is the snapshot of every language asked so far, by language.
+func (p *provenanceSnapshots) asked() map[string]*snapshot[staticFamily] {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return maps.Clone(p.byLang)
+}
+
+// ProvenanceSnapshot reports how often the attribution half of a provenance
+// read is read again off the request path (db.provenance_snapshot_ttl) and
+// how long a read of it answers at most (db.provenance_stale_for); ttl 0
+// reads the whole provenance in one statement every time.
+func (s *Store) ProvenanceSnapshot() (ttl, staleFor time.Duration) {
+	return s.provSnap.ttl, s.provSnap.staleFor
+}
+
+// KeepProvenance reads the attribution half of every language asked so far
+// again every db.provenance_snapshot_ttl until ctx ends, so no request
+// waits for that read: an inline renewal held every request of a language
+// for the length of the read once a ttl, and under load released them
+// together into the admission queue, which refused their next read after
+// they had already been served once. A failed read is logged at warn; the
+// snapshot answers until it is db.provenance_stale_for old. A no-op with
+// the one statement (ttl 0).
+func (s *Store) KeepProvenance(ctx context.Context) {
+	if s.provSnap.ttl <= 0 {
+		return
+	}
+	keepEvery(ctx, s.provSnap.ttl, s.renewProvenance, s.log, "store: the background provenance read failed; the snapshot answers until it is db.provenance_stale_for old")
+}
+
+// renewProvenance reads the attribution half of every language asked again,
+// each unless a read of it is in progress; the first failure is its error.
+func (s *Store) renewProvenance(ctx context.Context) error {
+	var first error
+	for lang, sn := range s.provSnap.asked() {
+		err := sn.refresh(ctx, s.nowFn, func(ctx context.Context) ([]staticFamily, error) {
+			return s.readProvenanceStatic(ctx, lang)
+		})
+		if first == nil {
+			first = err
+		}
+	}
+	return first
+}
 
 // provenanceSplit answers the provenance read in lang of the families want
 // holds (every family when want is nil): the register's half from the
-// language's snapshot, read when it is db.provenance_snapshot_ttl old, the
-// data status half read now. The rows are those the one statement answers,
+// language's snapshot (KeepProvenance renews it), the data status half read
+// now. The rows are those the one statement answers,
 // in its order; a family no family of want names reads no data status.
 func (s *Store) provenanceSplit(ctx context.Context, lang string, want map[string]bool) ([]provenance.Family, error) {
 	statics, err := s.provSnap.of(lang).get(ctx, s.nowFn, func(ctx context.Context) ([]staticFamily, error) {

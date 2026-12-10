@@ -161,7 +161,13 @@ func (s *Store) KeepRegister(ctx context.Context) {
 // keep is the loop of KeepRegister and KeepRoads: step at once and every
 // ttl until ctx ends; a failed step is logged at warn with the message warn.
 func (r *snapshot[T]) keep(ctx context.Context, step func(context.Context) error, log *slog.Logger, warn string) {
-	tick := time.NewTicker(r.ttl)
+	keepEvery(ctx, r.ttl, step, log, warn)
+}
+
+// keepEvery steps at once and every ttl until ctx ends; a failed step is
+// logged at warn with the message warn.
+func keepEvery(ctx context.Context, ttl time.Duration, step func(context.Context) error, log *slog.Logger, warn string) {
+	tick := time.NewTicker(ttl)
 	defer tick.Stop()
 	// The loop's goroutine is no request's: a read's panic, raised there,
 	// would end the process. It fails the step instead, logged at error

@@ -71,6 +71,7 @@ type fakeFeatures struct {
 	gotEVA        string
 	gotTrainBoard features.TrainBoardQuery
 	gotLang       string
+	gotMsgLang    string
 	bays          features.BaysAnswer
 	gotBays       parking.BayQuery
 	objects       objectsFake

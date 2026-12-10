@@ -458,7 +458,7 @@ func build(d Deps, extra []operation, surf surface) (http.Handler, func() []byte
 			hop.Security = []map[string][]string{{schemeBearer: {}}, {schemeHeader: {}}}
 			hop.Responses = keyedResponses(api)
 			if op.method == http.MethodGet {
-				hop.Middlewares = append(hop.Middlewares, askLanguage(api))
+				hop.Middlewares = append(hop.Middlewares, languageMiddleware(api, op.id))
 			}
 		}
 		if op.legacy && surf == onPublic {
@@ -471,7 +471,7 @@ func build(d Deps, extra []operation, surf surface) (http.Handler, func() []byte
 		}
 		op.register(api, s, hop)
 		if op.keyed && op.method == http.MethodGet && !op.bare {
-			documentLang(api.OpenAPI().Paths[op.path].Get)
+			documentLanguage(api.OpenAPI().Paths[op.path].Get, op.id)
 		}
 		if op.legacy && surf == onPublic {
 			documentDeprecation(api.OpenAPI().Paths[op.path].Get)

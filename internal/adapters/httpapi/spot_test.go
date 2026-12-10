@@ -112,3 +112,25 @@ func TestSpotRefusesAPositionItDoesNotLookUp(t *testing.T) {
 func TestSpotRefusedWithTheFeaturesOff(t *testing.T) {
 	assertProblem(t, post(t, featureHandler(t, config.Defaults(), nil, nil), "/v1/spot", `{"lat":50.943,"lon":6.959,"acc":10}`, bearer), 404, "feature-disabled")
 }
+
+// TestMessageOperationsTakeTheSiteLanguages: an operation of provider
+// messages takes any of the 22 site languages, answers its own texts in
+// German for de and English for the others, and asks the messages in the
+// site language; the place cards hand it to their roads card; any other
+// operation keeps de and en; a language of neither list is refused.
+func TestMessageOperationsTakeTheSiteLanguages(t *testing.T) {
+	f := everyAnswer()
+	h := featureHandler(t, config.Defaults(), f, nil)
+	for _, c := range []struct{ lang, answer string }{{"ru", "en"}, {"de", "de"}, {"lv", "en"}} {
+		if w := do(t, h, http.MethodGet, "/v1/road-conditions?at=48.7,9.1&lang="+c.lang, bearer); w.Code != http.StatusOK || f.gotLang != c.answer || f.gotMsgLang != c.lang {
+			t.Errorf("%s: %d answered %q, messages %q", c.lang, w.Code, f.gotLang, f.gotMsgLang)
+		}
+	}
+	f.gotLang, f.gotMsgLang = "", ""
+	do(t, h, http.MethodGet, "/v1/place-cards?at=52.52,13.405&lang=uk", bearer)
+	if f.gotLang != "en" || f.gotMsgLang != "uk" {
+		t.Errorf("roads card answered %q, messages %q", f.gotLang, f.gotMsgLang)
+	}
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/road-conditions?at=48.7,9.1&lang=xx", bearer), 400, "invalid-parameter")
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/stations/sp-1/facilities?lang=ru", bearer), 400, "invalid-parameter")
+}

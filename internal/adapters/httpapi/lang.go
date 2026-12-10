@@ -52,3 +52,59 @@ func askLanguage(api huma.API) func(huma.Context, func(huma.Context)) {
 		next(huma.WithContext(ctx, features.WithLanguage(ctx.Context(), l)))
 	}
 }
+
+// SiteLanguageOperations are the operations whose answers carry provider
+// message texts (police, Land and city traffic messages) the site shows in
+// its page language: their lang takes any of the site's languages
+// (features.SiteLanguages). The answer's own texts follow the answer
+// language (German for de, English for every other); the message language
+// is asked of the answer under its context (features.WithMessageLanguage).
+// An operation joins by its id.
+var SiteLanguageOperations = []string{
+	"listPlaceCards", "listRoadConditions", "getMotorwayConditions", "listMotorwayAlong", "listStateRoadConditions", "listRoadSituations",
+}
+
+func siteLanguageParam() *huma.Param {
+	enum := make([]any, len(features.SiteLanguages))
+	for i, l := range features.SiteLanguages {
+		enum[i] = l
+	}
+	return &huma.Param{
+		Name: langParameter, In: "query", Example: "en",
+		Description: "The site language of the page asking (" + strings.Join(features.SiteLanguages, ", ") + "): the answer's own texts (source notes, rules texts, notices) are German for de and English for every other; the provider message texts are asked in it. Default: the instance's language, German.",
+		Schema:      &huma.Schema{Type: huma.TypeString, Enum: enum},
+	}
+}
+
+// languageMiddleware is the lang parameter's reader of the operation id:
+// a site language for a SiteLanguageOperations member, else an answer
+// language.
+func languageMiddleware(api huma.API, id string) func(huma.Context, func(huma.Context)) {
+	if !slices.Contains(SiteLanguageOperations, id) {
+		return askLanguage(api)
+	}
+	return func(ctx huma.Context, next func(huma.Context)) {
+		l := ctx.Query(langParameter)
+		if l == "" {
+			next(ctx)
+			return
+		}
+		if !slices.Contains(features.SiteLanguages, l) {
+			_ = huma.WriteErr(api, ctx, http.StatusBadRequest, "invalid parameters",
+				&huma.ErrorDetail{Location: "query." + langParameter, Message: "expected one of " + strings.Join(features.SiteLanguages, ", "), Value: l})
+			return
+		}
+		c := features.WithMessageLanguage(features.WithLanguage(ctx.Context(), features.AnswerLanguageOf(l)), l)
+		next(huma.WithContext(ctx, c))
+	}
+}
+
+// documentLanguage declares the lang parameter of the operation id on o,
+// a registered GET.
+func documentLanguage(o *huma.Operation, id string) {
+	if slices.Contains(SiteLanguageOperations, id) {
+		o.Parameters = append(o.Parameters, siteLanguageParam())
+		return
+	}
+	documentLang(o)
+}

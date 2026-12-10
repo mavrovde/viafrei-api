@@ -269,12 +269,14 @@ func TestTheNearestStreetIsMasked(t *testing.T) {
 
 // A situation list names as the platform's road card on the page of the
 // place asked: the page's place is masked, and a traffic message with no
-// road and no place words asks the street near its point.
+// road and no place words asks the street near its point; a city
+// roadwork, which the card lists in its own block, is not translated.
 func TestASituationListNamesThePageAndTheStreet(t *testing.T) {
 	at := &geo.Point{Lat: 51.3, Lon: 9.5}
 	items := []roads.Situation{
 		{Family: "nms_events", Description: text("Gesperrt am Rosenhang."), Note: roads.SituationNote{At: at}},
 		{Family: "nms_events", Description: text("Gesperrt in Hainholz.")},
+		{ID: "roadworks:nms_events:1", Family: "nms_events", Description: text("Kanalbau am Rosenhang.")},
 	}
 	c := &cacheFake{streets: map[string]string{"0": "Rosenhang"}}
 	f := &fillFake{}
@@ -284,7 +286,7 @@ func TestASituationListNamesThePageAndTheStreet(t *testing.T) {
 		got = append(got, j.Text)
 	}
 	if len(c.asked) != 1 || !slices.Equal(c.asked[0], []string{"0"}) || c.at[0] != *at ||
-		!slices.Equal(got, []string{"Gesperrt am [1].", "Gesperrt in [1]."}) {
-		t.Errorf("asked %v, jobs %q", c.asked, got)
+		!slices.Equal(got, []string{"Gesperrt am [1].", "Gesperrt in [1]."}) || items[2].Translation != nil {
+		t.Errorf("asked %v, jobs %q, a city roadwork %+v", c.asked, got, items[2].Translation)
 	}
 }

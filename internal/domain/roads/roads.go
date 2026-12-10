@@ -291,10 +291,14 @@ type Situation struct {
 // platform's road read reads them (the type stated, on the road
 // operator's rows its kind; the road as published; the centre of its
 // location), the publisher's words for where it is, and the ends of its
-// located stretch.
+// located stretch; and, for a message of the type abnormalTraffic, whether
+// it is a queue in force (JamRecord) and whether its words speak of works
+// (WorksText), by which the platform reads it as a jam, works or a
+// restriction (now.EventOf).
 type SituationNote struct {
 	EventType, Road, PlaceWords, ReferentFrom, ReferentTo *string
 	At                                                    *geo.Point
+	JamRecord, WorksText                                  *bool
 }
 
 // Lamp sums up the situations of a road or an area: the platform's motorway

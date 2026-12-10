@@ -79,7 +79,7 @@ const situationColumns = `e.event_id, e.source_ref, e.event_kind, e.severity, e.
        e.direction, e.direction_label, st_y(e.location), st_x(e.location), e.shown_from, e.valid_to,
        e.lanes_closed, e.lanes_total, ` + roadDelayMin + `, e.affected_length_m, e.headline, coalesce(e.description, e.note_text),
        e.text_lang, e.changed_at, e.subtitle, coalesce(e.is_blocked, false), e.closure_scope, e.origin_key, e.state_code,
-       e.note_type, e.note_place, e.referent_from, e.referent_to, e.note_lon, e.note_lat`
+       e.note_type, e.note_place, e.referent_from, e.referent_to, e.note_lon, e.note_lat, e.note_jam, e.note_works`
 
 // noteText is a traffic message's own words, its publisher's description
 // (the first general public comment of no type or of the type
@@ -88,7 +88,8 @@ const situationColumns = `e.event_id, e.source_ref, e.event_kind, e.severity, e.
 // the publisher's words for where it is (its event name, else its
 // location descriptor, else the first road name of its locations), the
 // road read's placeText. Both are over road_events e; the motorway page's
-// read (api_motorway_messages) reads the same.
+// read (api_motorway_messages) reads the same, and its kind rule (jamNow,
+// worksText) is read beside them.
 const (
 	noteText  = `jsonb_path_query_first(e.payload, '$.situationRecord.generalPublicComment ? (!exists(@.commentType) || @.commentType."#text" == "description").comment.values.value."#text"') #>> '{}'`
 	notePlace = `coalesce(
@@ -161,7 +162,7 @@ func eventRowKind(kind string) string {
 	if kind != "e.event_kind" {
 		kind += " event_kind"
 	}
-	return "e.event_id, " + kind + ", e." + strings.Join(strings.Split("severity, road_ref, road_class, direction, direction_label, location, valid_from, valid_to, lanes_closed, lanes_total, delay_min, affected_length_m, headline, description, text_lang, source_ref, origin_key, published_at, recorded_at, changed_at, withdrawn_at, record_class, subtitle, place_text, is_blocked, traffic_type, delay_s, source_refs, display_class, audience, confidentiality, origin_restriction, shown_from, closure_scope, state_code, note_text, note_type, note_place, referent_from, referent_to, note_lon, note_lat", ", "), ", e.")
+	return "e.event_id, " + kind + ", e." + strings.Join(strings.Split("severity, road_ref, road_class, direction, direction_label, location, valid_from, valid_to, lanes_closed, lanes_total, delay_min, affected_length_m, headline, description, text_lang, source_ref, origin_key, published_at, recorded_at, changed_at, withdrawn_at, record_class, subtitle, place_text, is_blocked, traffic_type, delay_s, source_refs, display_class, audience, confidentiality, origin_restriction, shown_from, closure_scope, state_code, note_text, note_type, note_place, referent_from, referent_to, note_lon, note_lat, note_jam, note_works", ", "), ", e.")
 }
 
 // eventPermitted is rowRule over the traffic events aliased e.
@@ -328,7 +329,8 @@ b as (
          ` + autobahnShownFrom + ` shown_from,
          case a.kind when 'closure_entry_exit' then 'ramp' when 'closure' then 'carriageway' end closure_scope,
          null::text note_text, a.kind note_type, null::text note_place, null::text referent_from, null::text referent_to,
-         st_x(st_pointonsurface(a.geom::geometry)) note_lon, st_y(st_pointonsurface(a.geom::geometry)) note_lat
+         st_x(st_pointonsurface(a.geom::geometry)) note_lon, st_y(st_pointonsurface(a.geom::geometry)) note_lat,
+         null::boolean note_jam, null::boolean note_works
   from autobahn a
   union all
   select 'datex:' || e.source_id || ':' || e.publication_id,
@@ -356,7 +358,9 @@ b as (
          null::text, null::text, null::boolean, null::text, null::int, e.confidentiality, ` + landR + `, true, e.valid_windows,
          ` + trafficShownFrom + `, null::text,
          ` + noteText + `, e.event_type, ` + notePlace + `, e.referent_from, e.referent_to,
-         st_x(st_centroid(e.geom)), st_y(st_centroid(e.geom))
+         st_x(st_centroid(e.geom)), st_y(st_centroid(e.geom)),
+         case when e.event_type = 'abnormalTraffic' then ` + jamNow("e.payload", "now()") + ` end,
+         case when e.event_type = 'abnormalTraffic' then ` + worksText("e.payload") + ` end
   from road_events e
   where e.deleted_at is null` + inLandRE + `)
 select b.event_id, b.event_kind, b.severity, b.road_ref, b.road_class, b.direction, b.direction_label, b.location,
@@ -367,7 +371,7 @@ select b.event_id, b.event_kind, b.severity, b.road_ref, b.road_class, b.directi
        case when coalesce(b.confidentiality, 'noRestriction') <> 'noRestriction' then 'withhold'
             else coalesce(k.display_class, 'open') end display_class,
        coalesce(k.audience, 'public') audience, b.confidentiality, k.origin_restriction, b.in_force, b.valid_windows, b.shown_from, b.closure_scope,
-       b.note_text, b.note_type, b.note_place, b.referent_from, b.referent_to, b.note_lon, b.note_lat, ` + state + `
+       b.note_text, b.note_type, b.note_place, b.referent_from, b.referent_to, b.note_lon, b.note_lat, b.note_jam, b.note_works, ` + state + `
 from b
 ` + eventRulePerRow + `
 where not coalesce(k.excluded, false))`
@@ -719,7 +723,7 @@ func scanSituationWith(r pgx.CollectableRow, extra ...any) (roads.Situation, err
 		&direction, &v.Towards, &lat, &lon, &from, &until,
 		&lanesClosed, &lanesTotal, &delay, &length, &headline, &v.Description,
 		&lang, &updated, &v.Subtitle, &v.Blocked, &scope, &v.OriginKey, &v.State,
-		&v.Note.EventType, &v.Note.PlaceWords, &v.Note.ReferentFrom, &v.Note.ReferentTo, &noteLon, &noteLat, &v.AtKm, &v.DistanceM}, extra...)...)
+		&v.Note.EventType, &v.Note.PlaceWords, &v.Note.ReferentFrom, &v.Note.ReferentTo, &noteLon, &noteLat, &v.Note.JamRecord, &v.Note.WorksText, &v.AtKm, &v.DistanceM}, extra...)...)
 	if noteLat != nil && noteLon != nil {
 		v.Note.Road, v.Note.At = road, &geo.Point{Lat: *noteLat, Lon: *noteLon}
 	}

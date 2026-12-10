@@ -57,7 +57,8 @@ var cityWorksNear = `(select b.event_id, b.event_kind, b.severity, b.road_ref, b
        array[b.source_ref] source_refs,
        coalesce(k.display_class, 'open') display_class, coalesce(k.audience, 'public') audience,
        null::text confidentiality, k.origin_restriction, b.valid_from shown_from, null::text closure_scope, null::text state_code,
-       null::text note_text, null::text note_type, null::text note_place, null::text referent_from, null::text referent_to, null::float8 note_lon, null::float8 note_lat
+       null::text note_text, null::text note_type, null::text note_place, null::text referent_from, null::text referent_to, null::float8 note_lon, null::float8 note_lat,
+       null::boolean note_jam, null::boolean note_works
 from (
   select hh.event_id, hh.event_kind, hh.severity, hh.road_ref, hh.road_class, hh.direction, hh.direction_label, hh.location, hh.valid_from, hh.valid_to, hh.lanes_closed, hh.lanes_total, hh.delay_min, hh.affected_length_m, hh.headline, hh.description, hh.text_lang, hh.source_ref, hh.origin_key, hh.published_at, hh.recorded_at, hh.changed_at, hh.withdrawn_at, hh.record_class, hh.subtitle, hh.place_text, hh.is_blocked, hh.traffic_type, hh.delay_s, hh.reach from (
     select distinct on (h.title, st_astext(h.geom), h.starts_on, h.ends_on)

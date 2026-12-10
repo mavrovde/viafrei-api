@@ -152,14 +152,14 @@ func (s *Service) streetsAt(ctx context.Context, asks []*geo.Point, msgs []trans
 // translateSituations sets the translation of every situation's
 // description, its names those of its card row on the page of place
 // (roads.SituationNotes; empty for a page of none), with the street read
-// near each that asks one. The road operator's items carry no note on the
-// platform's cards (their description lines are shown as published), so
-// theirs is never translated.
+// near each that asks one. A description the platform's cards do not
+// translate (roads.NoteTranslated: the road operator's, a city roadwork's)
+// is never translated.
 func (s *Service) translateSituations(ctx context.Context, items []roads.Situation, place string) {
 	rows, asks := roads.SituationNotes(items, place)
 	msgs := make([]translation.Message, len(items))
 	for i, v := range items {
-		if v.Description != nil && v.Family != roads.MotorwayFamily {
+		if v.Description != nil && roads.NoteTranslated(v) {
 			msgs[i] = translation.Message{Text: *v.Description, Family: v.Family, Row: rows[i]}
 		}
 	}

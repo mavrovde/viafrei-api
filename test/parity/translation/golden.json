@@ -32604,6 +32604,124 @@
    "names": [
     "A544"
    ]
+  },
+  {
+   "name": "a cleared queue read as works, folded",
+   "place": "Darmstadt",
+   "events": [
+    {
+     "key": "nms_events:s26#p26",
+     "source": "nms_events",
+     "origin": "road_event",
+     "kind": "roadworks",
+     "eventType": "abnormalTraffic",
+     "what": "abnormalTraffic",
+     "road": "A5",
+     "subtitle": "Frankfurt -> Basel",
+     "placeText": null,
+     "referentFrom": "Darmstadt",
+     "referentTo": "Weiterstadt",
+     "detail": "Baustelle zwischen Darmstadt und Weiterstadt, Fahrstreifen verengt.",
+     "origins": [],
+     "lat": 50.1,
+     "lon": 8.6001,
+     "jamRecord": false,
+     "worksText": true
+    },
+    {
+     "key": "nms_events:s27#p27",
+     "source": "nms_events",
+     "origin": "road_event",
+     "kind": "roadworks",
+     "eventType": "abnormalTraffic",
+     "what": "abnormalTraffic",
+     "road": "A5",
+     "subtitle": "Basel -> Frankfurt",
+     "placeText": null,
+     "referentFrom": "Weiterstadt",
+     "referentTo": "Darmstadt",
+     "detail": "Baustelle zwischen Weiterstadt und Darmstadt, Fahrstreifen verengt.",
+     "origins": [],
+     "lat": 50.1,
+     "lon": 8.6002,
+     "jamRecord": false,
+     "worksText": true
+    }
+   ],
+   "first": "nms_events:s26#p26",
+   "streetAsks": [],
+   "streets": {},
+   "junctions": {},
+   "bothDirections": true,
+   "item": {
+    "road": "A5",
+    "section": "Darmstadt – Weiterstadt",
+    "direction": null,
+    "nearStreet": null,
+    "junction": null,
+    "note": "Baustelle zwischen Darmstadt und Weiterstadt, Fahrstreifen verengt.",
+    "noteAuthors": [
+     "mobilithek_nms_events"
+    ]
+   },
+   "names": [
+    "A5",
+    "Darmstadt",
+    "Weiterstadt"
+   ]
+  },
+  {
+   "name": "a queue in force, not folded",
+   "place": "Darmstadt",
+   "events": [
+    {
+     "key": "nms_events:s28#p28",
+     "source": "nms_events",
+     "origin": "road_event",
+     "kind": "jam",
+     "eventType": "abnormalTraffic",
+     "what": "abnormalTraffic",
+     "road": "A67",
+     "subtitle": "Frankfurt -> Mannheim",
+     "placeText": null,
+     "referentFrom": null,
+     "referentTo": null,
+     "detail": "Stau zwischen Darmstadt und Pfungstadt.",
+     "origins": [],
+     "lat": 50.1,
+     "lon": 8.6001,
+     "jamRecord": true,
+     "worksText": null
+    }
+   ],
+   "first": "nms_events:s28#p28",
+   "streetAsks": [],
+   "streets": {},
+   "junctions": {},
+   "bothDirections": false,
+   "item": {
+    "road": "A67",
+    "section": null,
+    "direction": "Frankfurt → Mannheim",
+    "nearStreet": null,
+    "junction": null,
+    "note": "Stau zwischen Darmstadt und Pfungstadt.",
+    "noteAuthors": [
+     "mobilithek_nms_events"
+    ]
+   },
+   "names": [
+    "A67",
+    "Darmstadt",
+    "Frankfurt",
+    "Mannheim"
+   ]
   }
- ]
+ ],
+ "cityWorks": {
+  "description": "Kanalbau, Vollsperrung der Fahrbahn.",
+  "controlTranslated": true,
+  "cityWorksTranslated": false,
+  "hhRoadworksTranslated": false
+ }
 }

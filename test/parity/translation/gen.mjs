@@ -31,6 +31,7 @@ const grammar = await imp(corePkg, "analysis/road-text/grammar.js");
 const { SITE_INTL } = await imp(corePkg, "platform/site-langs.js");
 const { LICENCE_CATALOGUE, mayTranslateMessage, mayTranslateMessageOf } = await imp(corePkg, "platform/index.js");
 const core = await imp(corePkg, "index.js");
+const { roadNowKindOf, policeMessageKind } = await imp(corePkg, "analysis/road-now.js");
 const { gateSource } = core;
 const { createCardTranslator, itemNames } = await imp(digest, "src/translation/attach.js");
 const { presentableSource } = await imp(digest, "src/analysis/digest.js");
@@ -206,13 +207,19 @@ let seq = 0;
 const ev = (o) => {
   const n = ++seq;
   const source = o.source ?? "nms_events";
+  // A message the core reads as a queue record is classed by its rule
+  // (policeMessageKind): a queue no longer in force is works when its words
+  // say works, a restriction else.
+  const kind = o.jamRecord === undefined ? o.kind ?? "roadworks"
+    : policeMessageKind(roadNowKindOf({ origin: "road_event", eventType: o.eventType, abnormalTrafficType: null }), o.jamRecord, o.worksText ?? null);
   return {
     key: `${source}:s${n}#p${n}`, origin: source === "autobahn" ? "autobahn" : "road_event", source,
-    licenceId: gateSource(source).licenceId ?? source, kind: o.kind ?? "roadworks", eventType: o.eventType ?? null,
+    licenceId: gateSource(source).licenceId ?? source, kind, eventType: o.eventType ?? null,
     what: o.what ?? o.eventType ?? o.kind ?? "roadworks",
     where: { road: null, referentFrom: null, referentTo: null, distanceFromM: null, distanceToM: null, lon: P.lon + (o.dx ?? 0.001 * n), lat: P.lat, extent: null, subtitle: null, ...o.where },
     ...(o.detail === undefined ? {} : { detailText: o.detail }),
     ...(o.origins === undefined ? {} : { origins: o.origins }),
+    ...(o.jamRecord === undefined ? {} : { jamRecord: o.jamRecord, worksText: o.worksText ?? null }),
     since: null, until: null, delaySeconds: null, lastSeenAt: new Date("2026-12-10T08:00:00Z"), band: 3, rank: n,
     ...(source === "autobahn" ? {} : { publicationId: `p${n}` }),
   };
@@ -246,11 +253,21 @@ const CARD_CASES = [
   { name: "note: a placeholder only", place: null, events: [ev({ where: { road: "B9" }, detail: "null - null" })] },
   { name: "note: said twice", place: null, events: [ev({ where: { road: "A52" }, detail: "A52 von Ickten nach Essen-Kettwig Beschilderungsarbeiten - A52 von Ickten nach Essen-Kettwig Beschilderungsarbeiten" })] },
   { name: "note: an internal id and a record", place: null, events: [ev({ where: { road: "A544" }, detail: "STR_Einbahnstraße_Bischofsweg_Richtung_Osten - 5103027A - xx_BP 4.0 beide FR" })] },
+  // a queue record the core re-classes (policeMessageKind)
+  { name: "a cleared queue read as works, folded", place: "Darmstadt", events: [
+    ev({ eventType: "abnormalTraffic", jamRecord: false, worksText: true, where: { road: "A5", referentFrom: "Darmstadt", referentTo: "Weiterstadt", subtitle: "Frankfurt -> Basel" }, detail: "Baustelle zwischen Darmstadt und Weiterstadt, Fahrstreifen verengt.", dx: 0.0001 }),
+    ev({ eventType: "abnormalTraffic", jamRecord: false, worksText: true, where: { road: "A5", referentFrom: "Weiterstadt", referentTo: "Darmstadt", subtitle: "Basel -> Frankfurt" }, detail: "Baustelle zwischen Weiterstadt und Darmstadt, Fahrstreifen verengt.", dx: 0.0002 }),
+  ] },
+  { name: "a queue in force, not folded", place: "Darmstadt", events: [
+    ev({ eventType: "abnormalTraffic", jamRecord: true, where: { road: "A67", subtitle: "Frankfurt -> Mannheim" }, detail: "Stau zwischen Darmstadt und Pfungstadt.", dx: 0.0001 }),
+    ev({ eventType: "abnormalTraffic", jamRecord: true, where: { road: "A67", subtitle: "Mannheim -> Frankfurt" }, detail: "Stau zwischen Pfungstadt und Darmstadt.", dx: 0.0002 }),
+  ] },
 ];
 const { roadListing } = await imp(digest, "src/cards/shared/road-listing.js");
 const { junctionAsks, unnamedRoadPoints } = await imp(digest, "src/cards/roads/sql.js");
 const flat = (e) => ({ key: e.key, source: e.source, origin: e.origin, kind: e.kind, eventType: e.eventType, what: e.what, road: e.where.road, subtitle: e.where.subtitle,
-  placeText: e.where.placeText ?? null, referentFrom: e.where.referentFrom, referentTo: e.where.referentTo, detail: e.detailText ?? null, origins: e.origins ?? [], lat: e.where.lat, lon: e.where.lon });
+  placeText: e.where.placeText ?? null, referentFrom: e.where.referentFrom, referentTo: e.where.referentTo, detail: e.detailText ?? null, origins: e.origins ?? [], lat: e.where.lat, lon: e.where.lon,
+  ...(e.jamRecord === undefined ? {} : { jamRecord: e.jamRecord, worksText: e.worksText }) });
 out.cards = [];
 for (const c of CARD_CASES) {
   const asked = junctionAsks(c.events, P.lat, P.lon).map((e) => e.key);
@@ -269,5 +286,25 @@ for (const c of CARD_CASES) {
   });
 }
 
+// The city and Land open-data roadworks and Hamburg's own roadworks: the
+// road card lists them in their own blocks (cityWorks, hhRoadworks), not as
+// its rows, and the translation step touches only its rows: their words are
+// shown in German on the German page only, never translated, and no street
+// is read for them. A row of the same words beside them, as the control,
+// is translated. The road card reads no street for them
+// (unnamedRoadPoints reads only its rows' events).
+{
+  const words = "Kanalbau, Vollsperrung der Fahrbahn.";
+  const cityWork = { title: "Kanalbau Rosenhang", place: "Rosenhang", until: null, closure: true, permit: false, metres: 300, lat: P.lat, lon: P.lon, source: "roadworks_kassel" };
+  const hhWork = { title: "Kanalbau Rosenhang", until: null, hotspot: false, metres: 300, lat: P.lat, lon: P.lon };
+  const control = roadListing({ roadStreets: { ok: true, value: [] }, roadJunctions: { ok: true, value: [] } }, P, [ev({ source: "traffic_kassel", where: { road: "B3" }, detail: words })], () => true).items[0];
+  const cards = { place: { name: "Kassel" }, cards: [{ id: "roads", items: [control], cityWorks: [cityWork], hhRoadworks: [hhWork] }] };
+  const got = (await createCardTranslator({ read: async () => new Map(), queue: null })(cards, "en")).cards[0];
+  out.cityWorks = {
+    description: words, controlTranslated: got.items[0].noteTranslation !== undefined,
+    cityWorksTranslated: JSON.stringify(got.cityWorks) !== JSON.stringify([cityWork]), hhRoadworksTranslated: JSON.stringify(got.hhRoadworks) !== JSON.stringify([hhWork]),
+  };
+}
+
 writeFileSync(join(here, "golden.json"), JSON.stringify(out, null, 1) + "\n");
-console.log(`wrote golden.json: ${out.messages.length} messages x ${LANGS.length} languages, ${out.states.length} states, ${out.families.length} family rows, ${out.cards.length} card rows`);
+console.log(`wrote golden.json: ${out.messages.length} messages x ${LANGS.length} languages, ${out.states.length} states, ${out.families.length} family rows, ${out.cards.length} card rows, the city works rule`);

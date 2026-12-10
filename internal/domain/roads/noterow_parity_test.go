@@ -18,15 +18,13 @@ import (
 // street and junction reads asked as its read asks them, and the names its
 // translation step masks on the row (itemNames).
 type cardsGolden struct {
+	CityWorks struct {
+		ControlTranslated, CityWorksTranslated, HhRoadworksTranslated bool
+	} `json:"cityWorks"`
 	Cards []struct {
-		Name   string  `json:"name"`
-		Place  *string `json:"place"`
-		Events []struct {
-			Key, Source, Kind, What              string
-			EventType, Road, Subtitle, PlaceText *string
-			ReferentFrom, ReferentTo, Detail     *string
-			Lat, Lon                             *float64
-		} `json:"events"`
+		Name           string            `json:"name"`
+		Place          *string           `json:"place"`
+		Events         []cardEvent       `json:"events"`
 		First          string            `json:"first"`
 		StreetAsks     []string          `json:"streetAsks"`
 		Streets        map[string]string `json:"streets"`
@@ -36,6 +34,16 @@ type cardsGolden struct {
 		} `json:"item"`
 		Names []string `json:"names"`
 	} `json:"cards"`
+}
+
+// cardEvent is one event of a card row as the platform's road read reads
+// it; a queue record carries the core's two tests its kind is read by.
+type cardEvent struct {
+	Key, Source, Kind, What              string
+	EventType, Road, Subtitle, PlaceText *string
+	ReferentFrom, ReferentTo, Detail     *string
+	Lat, Lon                             *float64
+	JamRecord, WorksText                 *bool
 }
 
 func str(p *string) string {
@@ -63,12 +71,7 @@ func TestTheNoteRowsAreThePlatforms(t *testing.T) {
 		t.Fatalf("%d rows", len(g.Cards))
 	}
 	for _, c := range g.Cards {
-		i := slices.IndexFunc(c.Events, func(e struct {
-			Key, Source, Kind, What              string
-			EventType, Road, Subtitle, PlaceText *string
-			ReferentFrom, ReferentTo, Detail     *string
-			Lat, Lon                             *float64
-		}) bool {
+		i := slices.IndexFunc(c.Events, func(e cardEvent) bool {
 			return e.Key == c.First
 		})
 		e := c.Events[i]
@@ -123,13 +126,14 @@ func TestASituationListNamesAsThePlatformsCard(t *testing.T) {
 	if err := json.Unmarshal(raw, &g); err != nil {
 		t.Fatal(err)
 	}
-	checked, folded := 0, 0
+	checked, folded, queues := 0, 0, 0
 	for _, c := range g.Cards {
 		items := make([]roads.Situation, len(c.Events))
 		first := -1
 		for i, e := range c.Events {
 			items[i] = roads.Situation{ID: e.Key, Family: e.Source, Headline: e.What, Subtitle: e.Subtitle, Description: e.Detail,
-				Note: roads.SituationNote{EventType: e.EventType, Road: e.Road, PlaceWords: e.PlaceText, ReferentFrom: e.ReferentFrom, ReferentTo: e.ReferentTo}}
+				Note: roads.SituationNote{EventType: e.EventType, Road: e.Road, PlaceWords: e.PlaceText, ReferentFrom: e.ReferentFrom, ReferentTo: e.ReferentTo,
+					JamRecord: e.JamRecord, WorksText: e.WorksText}}
 			if e.Lat != nil && e.Lon != nil {
 				items[i].Note.At = &geo.Point{Lat: *e.Lat, Lon: *e.Lon}
 			}
@@ -155,12 +159,15 @@ func TestASituationListNamesAsThePlatformsCard(t *testing.T) {
 			t.Errorf("%s: row %+v, the platform %+v", c.Name, row, want)
 		}
 		checked++
+		if c.Events[first].JamRecord != nil {
+			queues++
+		}
 		if c.BothDirections {
 			folded++
 		}
 	}
-	if checked < 10 || folded == 0 {
-		t.Fatalf("%d rows checked, %d folded across both directions", checked, folded)
+	if checked < 10 || folded < 2 || queues < 2 {
+		t.Fatalf("%d rows checked, %d folded across both directions, %d queue records", checked, folded, queues)
 	}
 }
 
@@ -172,5 +179,30 @@ func TestASituationOfNoMessageNamesItsRoad(t *testing.T) {
 	rows, asks := roads.SituationNotes([]roads.Situation{{Road: &road, Headline: "Baustelle"}}, "Bonn")
 	if rows[0] != (translation.Row{Road: "B 9", Place: "Bonn"}) || asks[0] != nil {
 		t.Errorf("row %+v, ask %v", rows[0], asks[0])
+	}
+}
+
+// TestTheCityRoadworksAreNotTranslated: the platform's road card lists the
+// city and Land roadworks and Hamburg's own in their own blocks, which its
+// translation step leaves as they are, while it translates a row of the
+// same words; so are the situations the store reads of them.
+func TestTheCityRoadworksAreNotTranslated(t *testing.T) {
+	raw, err := os.ReadFile("../../../test/parity/translation/golden.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var g cardsGolden
+	if err := json.Unmarshal(raw, &g); err != nil {
+		t.Fatal(err)
+	}
+	w := g.CityWorks
+	city := roads.Situation{ID: "roadworks:roadworks_kassel:1", Family: "roadworks_kassel"}
+	hamburg := roads.Situation{ID: "roadworks:hh_bauweiser:7", Family: "hh_bauweiser"}
+	row := roads.Situation{ID: "message:traffic_kassel:p1", Family: "traffic_kassel"}
+	operator := roads.Situation{ID: "autobahn:x", Family: roads.MotorwayFamily}
+	if !w.ControlTranslated || roads.NoteTranslated(city) != w.CityWorksTranslated || roads.NoteTranslated(hamburg) != w.HhRoadworksTranslated ||
+		!roads.NoteTranslated(row) || roads.NoteTranslated(operator) {
+		t.Errorf("the platform %+v; city %v, Hamburg %v, a row %v, the operator %v", w,
+			roads.NoteTranslated(city), roads.NoteTranslated(hamburg), roads.NoteTranslated(row), roads.NoteTranslated(operator))
 	}
 }

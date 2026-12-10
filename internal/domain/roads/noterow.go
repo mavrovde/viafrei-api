@@ -136,7 +136,8 @@ func SituationNotes(items []Situation, place string) ([]translation.Row, []*geo.
 		}
 		r := now.ReportRow{Source: v.Family, SourceID: v.ID, SourceKey: strconv.Itoa(i),
 			EventType: v.Note.EventType, Subtitle: v.Subtitle, Road: v.Note.Road, ReferentFrom: v.Note.ReferentFrom, ReferentTo: v.Note.ReferentTo,
-			Lon: &v.Note.At.Lon, Lat: &v.Note.At.Lat, Since: &v.From, Until: v.Until}
+			Lon: &v.Note.At.Lon, Lat: &v.Note.At.Lat, Since: &v.From, Until: v.Until,
+			JamRecord: v.Note.JamRecord, WorksText: v.Note.WorksText}
 		if strings.HasPrefix(v.ID, operatorEvent) {
 			r.Origin, r.Title = "autobahn", &v.Headline
 		}
@@ -152,4 +153,18 @@ func SituationNotes(items []Situation, place string) ([]translation.Row, []*geo.
 		}
 	}
 	return rows, asks
+}
+
+// cityWorksEvent starts the id of a city's or a Land's open-data roadworks
+// and of Hamburg's own (the store's cityWorksNear).
+const cityWorksEvent = "roadworks:"
+
+// NoteTranslated says whether the platform's cards translate a situation's
+// description: only the rows of its road and motorway cards are. The road
+// operator's items carry no note (their description lines are shown as
+// published), and the city roadworks are listed in the road card's own
+// blocks, their words in German on the German page only, with no street
+// read for them.
+func NoteTranslated(v Situation) bool {
+	return v.Family != MotorwayFamily && !strings.HasPrefix(v.ID, cityWorksEvent)
 }

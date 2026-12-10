@@ -195,6 +195,9 @@ type Settings struct {
 	// MotorwaySummaryFresh is how old the motorway summary may be and still
 	// count the motorways' situations now (roads.motorway_summary_fresh).
 	MotorwaySummaryFresh time.Duration
+	// Around are the bounds of what lies around a position on a motorway
+	// (roads.around_*).
+	Around roads.AroundSettings
 	// PlannedWorks are the roads families of planned works an answer over a
 	// window ahead reads, alone, by what it asks about.
 	PlannedWorks PlannedWorks

@@ -18,23 +18,24 @@ import (
 
 // motorwaysFake is the motorway page's reads beside its conditions.
 type motorwaysFake struct {
-	rows        []roads.TimelineRow
-	land        roads.LandJamHours
-	gotReach    float64
-	err         error
-	gotRoad     string
-	gotFrom     time.Time
-	gotUntil    time.Time
-	timelineHit int
-	warnings    roads.RoadWarnings
-	gotFams     []string
-	gotNow      time.Time
-	gotLimit    int
-	warningsHit int
-	roadWeather roads.RoadWeatherRead
-	gotRWFrom   time.Time
-	gotOldest   time.Time
-	crossings   roads.CrossingsRead
+	rows         []roads.TimelineRow
+	land         roads.LandJamHours
+	gotReach     float64
+	err          error
+	gotRoad      string
+	gotFrom      time.Time
+	gotUntil     time.Time
+	timelineHit  int
+	warnings     roads.RoadWarnings
+	gotFams      []string
+	gotNow       time.Time
+	gotLimit     int
+	warningsHit  int
+	roadWeather  roads.RoadWeatherRead
+	gotRWFrom    time.Time
+	gotOldest    time.Time
+	crossings    roads.CrossingsRead
+	crossingsErr error
 	// webcamsPanic, when set, is what MotorwayWebcams panics with.
 	webcamsPanic any
 	// keptAt, when set, is the kept read the crossings and the towns are
@@ -144,6 +145,9 @@ func (m *motorwaysFake) MotorwayCrossings(ctx context.Context, road string, fams
 	m.crossingsHit++
 	provenance.NoteKeptRead(ctx, m.keptAt)
 	m.gotRoad, m.gotFams, m.gotWeather, m.gotNow = road, fams.Roads, fams.Weather, at
+	if m.crossingsErr != nil {
+		return roads.CrossingsRead{}, m.crossingsErr
+	}
 	return m.crossings, m.err
 }
 

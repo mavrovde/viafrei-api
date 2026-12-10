@@ -35,6 +35,7 @@ type mapFake struct {
 	districts              []weather.District
 	next                   *time.Time
 	layerErr               error
+	streetsErr             error
 	layerCalls             int
 	gotLayerFams           []string
 	facts                  *places.PositionFacts
@@ -64,6 +65,9 @@ func (m *mapFake) PositionFacts(_ context.Context, at geo.Point) (places.Positio
 func (m *mapFake) MapStreets(_ context.Context, f streets.Frame) ([]streets.Class, error) {
 	m.layerCalls++
 	m.gotFrame = f
+	if m.streetsErr != nil {
+		return nil, m.streetsErr
+	}
 	return m.streetRows, m.layerErr
 }
 

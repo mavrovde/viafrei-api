@@ -316,6 +316,24 @@ func behaviours() map[string]behaviour {
 		"compose.now_transit_stale": {"20m", func(t *testing.T, c *config.Config) string {
 			return wire.FeatureSettings(c).NowStale.String()
 		}},
+		"roads.around_on_road_m": {"3000", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).Around.OnRoadM)
+		}},
+		"roads.around_reach_m": {"6000", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).Around.ReachM)
+		}},
+		"roads.around_list_max": {"12", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).Around.ListMax)
+		}},
+		"roads.around_line_margin_km": {"20", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).Around.LineMarginKm)
+		}},
+		"roads.around_vg250_below_km": {"30", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).Around.VG250BelowKm)
+		}},
+		"roads.around_towns_max": {"500", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).Around.TownsMax)
+		}},
 		"roads.ended_retention_h": {"6", func(t *testing.T, c *config.Config) string {
 			return wire.FeatureSettings(c).EndedRetention.String()
 		}},

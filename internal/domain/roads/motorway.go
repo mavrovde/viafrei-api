@@ -630,7 +630,8 @@ type JamHowLong struct {
 func metresBetween(a, b LatLon) float64 {
 	rad := math.Pi / 180
 	dLat, dLon := (b.Lat-a.Lat)*rad, (b.Lon-a.Lon)*rad
-	h := math.Pow(math.Sin(dLat/2), 2) + math.Cos(a.Lat*rad)*math.Cos(b.Lat*rad)*math.Pow(math.Sin(dLon/2), 2)
+	// float64(...) rounds each product: no fused multiply-add (arm64), as the platform's JS arithmetic.
+	h := math.Pow(math.Sin(dLat/2), 2) + float64(math.Cos(a.Lat*rad)*math.Cos(b.Lat*rad)*math.Pow(math.Sin(dLon/2), 2))
 	return 2 * earthRadiusM * math.Asin(math.Min(1, math.Sqrt(h)))
 }
 

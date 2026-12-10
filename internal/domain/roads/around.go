@@ -291,23 +291,24 @@ func SunAltitudeDeg(lat, lon float64, at time.Time) float64 {
 	ms := float64(at.UnixMilli())
 	jd := ms/86_400_000 + 2_440_587.5
 	t := (jd - 2_451_545) / 36_525
-	l0 := math.Mod(280.46646+t*(36_000.76983+t*0.0003032), 360)
-	m := 357.52911 + t*(35_999.05029-0.0001537*t)
-	c := math.Sin(m*rad)*(1.914602-t*(0.004817+0.000014*t)) + math.Sin(2*m*rad)*(0.019993-0.000101*t) + math.Sin(3*m*rad)*0.000289
-	omega := 125.04 - 1934.136*t
-	lambda := l0 + c - 0.00569 - 0.00478*math.Sin(omega*rad)
-	eps0 := 23 + (26+(21.448-t*(46.815+t*(0.00059-t*0.001813)))/60)/60
-	eps := eps0 + 0.00256*math.Cos(omega*rad)
+	// float64(...) rounds each product: no fused multiply-add (arm64), as the platform's JS arithmetic.
+	l0 := math.Mod(280.46646+float64(t*(36_000.76983+float64(t*0.0003032))), 360)
+	m := 357.52911 + float64(t*(35_999.05029-float64(0.0001537*t)))
+	c := float64(math.Sin(m*rad)*(1.914602-float64(t*(0.004817+float64(0.000014*t))))) + float64(math.Sin(2*m*rad)*(0.019993-float64(0.000101*t))) + float64(math.Sin(3*m*rad)*0.000289)
+	omega := 125.04 - float64(1934.136*t)
+	lambda := l0 + c - 0.00569 - float64(0.00478*math.Sin(omega*rad))
+	eps0 := 23 + (26+(21.448-float64(t*(46.815+float64(t*(0.00059-float64(t*0.001813))))))/60)/60
+	eps := eps0 + float64(0.00256*math.Cos(omega*rad))
 	decl := math.Asin(math.Sin(eps*rad) * math.Sin(lambda*rad))
-	e := 0.016708634 - t*(0.000042037+0.0000001267*t)
+	e := 0.016708634 - float64(t*(0.000042037+float64(0.0000001267*t)))
 	y := math.Pow(math.Tan(eps/2*rad), 2)
-	eqTime := 4 / rad * (y*math.Sin(2*l0*rad) - 2*e*math.Sin(m*rad) + 4*e*y*math.Sin(m*rad)*math.Cos(2*l0*rad) - 0.5*y*y*math.Sin(4*l0*rad) - 1.25*e*e*math.Sin(2*m*rad))
+	eqTime := float64(4 / rad * (float64(y*math.Sin(2*l0*rad)) - float64(2*e*math.Sin(m*rad)) + float64(4*e*y*math.Sin(m*rad)*math.Cos(2*l0*rad)) - float64(0.5*y*y*math.Sin(4*l0*rad)) - float64(1.25*e*e*math.Sin(2*m*rad))))
 	u := at.UTC()
 	minutes := float64(u.Hour()*60+u.Minute()) + (float64(u.Second())+float64(u.Nanosecond()/1e6)/1000)/60
-	trueSolar := math.Mod(math.Mod(minutes+eqTime+4*lon, 1440)+1440, 1440)
+	trueSolar := math.Mod(math.Mod(minutes+eqTime+float64(4*lon), 1440)+1440, 1440)
 	// trueSolar lies in [0, 1440): the hour angle is its quarter less 180°.
-	hourAngle := trueSolar/4 - 180
-	cosZen := math.Sin(lat*rad)*math.Sin(decl) + math.Cos(lat*rad)*math.Cos(decl)*math.Cos(hourAngle*rad)
+	hourAngle := float64(trueSolar/4) - 180
+	cosZen := float64(math.Sin(lat*rad)*math.Sin(decl)) + float64(math.Cos(lat*rad)*math.Cos(decl)*math.Cos(hourAngle*rad))
 	return 90 - math.Acos(math.Max(-1, math.Min(1, cosZen)))/rad
 }
 
@@ -401,7 +402,8 @@ func (c aroundCtx) jamAhead(anchor LineSpot, onRoad bool, row AroundRow, dir str
 	if sense == SenseNeg {
 		sgn = -1
 	}
-	from, to := tailSpot.Along-sgn*AroundJamWeatherBeforeM, tailSpot.Along
+	// float64(...) rounds each product: no fused multiply-add (arm64), as the platform's JS arithmetic.
+	from, to := tailSpot.Along-float64(sgn*AroundJamWeatherBeforeM), tailSpot.Along
 	if headSpot != nil {
 		to = headSpot.Along
 	}

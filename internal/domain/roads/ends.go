@@ -157,7 +157,8 @@ func orderedChains(points []LCLPoint) [][]LCLPoint {
 	})
 	a, b := longest[0][0], longest[0][len(longest[0])-1]
 	dx, dy := b.Lon-a.Lon, b.Lat-a.Lat
-	along := func(p LCLPoint) float64 { return (p.Lon-a.Lon)*dx + (p.Lat-a.Lat)*dy }
+	// float64(...) rounds each product: no fused multiply-add (arm64), as the platform's JS arithmetic.
+	along := func(p LCLPoint) float64 { return float64((p.Lon-a.Lon)*dx) + float64((p.Lat-a.Lat)*dy) }
 	slices.SortStableFunc(chains, func(x, y []LCLPoint) int {
 		if d := along(x[0]) - along(y[0]); d != 0 {
 			if d < 0 {

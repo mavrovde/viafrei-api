@@ -8,6 +8,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/domain/ampel"
 	"github.com/mavrovde/viafrei-api/internal/domain/streets"
+	"github.com/mavrovde/viafrei-api/internal/domain/vg250"
 )
 
 var aroundNow = time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
@@ -416,5 +417,26 @@ func TestAroundMap(t *testing.T) {
 	}
 	if !InFrame(f, FramePt(at(10))) {
 		t.Fatal("the anchor is in its frame")
+	}
+}
+
+// TestTheAroundFrameIsTheSameOnEveryMachine pins the recorded example's
+// frame (getMotorwayAround, A10 west of Spandau) and the VG250 border point
+// its clip cuts, to the last bit: the platform's JS arithmetic rounds every
+// product, and a fused multiply-add (arm64) moved the frame's x and the
+// clip's y in their last digits.
+func TestTheAroundFrameIsTheSameOnEveryMachine(t *testing.T) {
+	a := Around{OnRoad: true}
+	a.Anchor.At = LatLon{Lat: 52.56529242836594, Lon: 13.12521395801488}
+	f := AroundFrame(a, LatLon{Lat: 52.565, Lon: 13.125}, 5)
+	if f.X != 494.05412645033914 || f.Y != 272.58821066933433 || f.W != 11 || f.H != 11 {
+		t.Fatalf("frame %+v, want x 494.05412645033914, y 272.58821066933433, 11 by 11", f)
+	}
+	runs := vg250.Runs(RectOf(f))
+	if len(runs) == 0 || len(runs[0].Runs) < 5 {
+		t.Fatalf("runs %+v", runs)
+	}
+	if p := runs[0].Runs[4][0]; p.X != 505.05412645033914 || p.Y != 274.10736064404676 {
+		t.Errorf("the border's clip point %+v, want x 505.05412645033914, y 274.10736064404676", p)
 	}
 }

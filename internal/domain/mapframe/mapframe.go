@@ -34,7 +34,8 @@ func clipSegment(a, b Pt, r Rect) (Pt, Pt, float64, float64, bool) {
 			return Pt{}, Pt{}, 0, 0, false
 		}
 	}
-	return Pt{a.X + t0*dx, a.Y + t0*dy}, Pt{a.X + t1*dx, a.Y + t1*dy}, t0, t1, true
+	// float64(...) rounds each product: no fused multiply-add (arm64), as the platform's JS arithmetic.
+	return Pt{a.X + float64(t0*dx), a.Y + float64(t0*dy)}, Pt{a.X + float64(t1*dx), a.Y + float64(t1*dy)}, t0, t1, true
 }
 
 // ClipPolyline is a polyline cut to a box (clipPolyline): the runs inside

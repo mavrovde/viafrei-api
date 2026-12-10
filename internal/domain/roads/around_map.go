@@ -24,11 +24,12 @@ func FramePt(p LatLon) mapframe.Pt {
 // tenth of the radius.
 func AroundFrame(a Around, at LatLon, radiusKm float64) streets.Frame {
 	c := FramePt(a.Anchor.At)
-	half := radiusKm * (1 + AroundMargin)
+	// float64(...) rounds each product: no fused multiply-add (arm64), as the platform's JS arithmetic.
+	half := float64(radiusKm * (1 + AroundMargin))
 	x0, y0, x1, y1 := c.X-half, c.Y-half, c.X+half, c.Y+half
 	if !a.OnRoad {
 		y := FramePt(at)
-		pad := radiusKm * AroundMargin
+		pad := float64(radiusKm * AroundMargin)
 		x0, y0 = min(x0, y.X-pad), min(y0, y.Y-pad)
 		x1, y1 = max(x1, y.X+pad), max(y1, y.Y+pad)
 	}
@@ -138,8 +139,9 @@ func TownBox(f streets.Frame, anchor LatLon) (west, south, east, north float64) 
 	c := FramePt(anchor)
 	dx := max(c.X-f.X, f.X+f.W-c.X)
 	dy := max(c.Y-f.Y, f.Y+f.H-c.Y)
-	dLat := dy/111*1.1 + 0.05
-	dLon := dx/(111*math.Cos((math.Abs(anchor.Lat)+dLat)*math.Pi/180))*1.1 + 0.05
+	// float64(...) rounds each product: no fused multiply-add (arm64), as the platform's JS arithmetic.
+	dLat := float64(dy/111*1.1) + 0.05
+	dLon := float64(dx/float64(111*math.Cos(float64((math.Abs(anchor.Lat)+dLat)*math.Pi)/180))*1.1) + 0.05
 	return anchor.Lon - dLon, anchor.Lat - dLat, anchor.Lon + dLon, anchor.Lat + dLat
 }
 

@@ -50,7 +50,8 @@ const TwoPartRef = "A990"
 func (g *gen) twoPartRoad() [][]lonLat {
 	part := func(c bbox) []lonLat {
 		lat := (c.s + c.n) / 2
-		return []lonLat{{c.w + (c.e-c.w)*0.2, lat}, {c.w + (c.e-c.w)*0.8, lat}}
+		// float64(...) rounds each product: no fused multiply-add (arm64), so a set is the same on every machine.
+		return []lonLat{{c.w + float64((c.e-c.w)*0.2), lat}, {c.w + float64((c.e-c.w)*0.8), lat}}
 	}
 	return [][]lonLat{part(g.land("06").cell), part(g.land("07").cell)}
 }

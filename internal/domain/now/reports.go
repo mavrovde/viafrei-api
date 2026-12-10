@@ -228,7 +228,8 @@ func normText(s string) string {
 func metresBetween(alat, alon, blat, blon float64) float64 {
 	rad := math.Pi / 180
 	dLat, dLon := (blat-alat)*rad, (blon-alon)*rad
-	h := math.Pow(math.Sin(dLat/2), 2) + math.Cos(alat*rad)*math.Cos(blat*rad)*math.Pow(math.Sin(dLon/2), 2)
+	// float64(...) rounds each product: no fused multiply-add (arm64), as the platform's JS arithmetic.
+	h := math.Pow(math.Sin(dLat/2), 2) + float64(math.Cos(alat*rad)*math.Cos(blat*rad)*math.Pow(math.Sin(dLon/2), 2))
 	return 2 * 6371000 * math.Asin(math.Min(1, math.Sqrt(h)))
 }
 

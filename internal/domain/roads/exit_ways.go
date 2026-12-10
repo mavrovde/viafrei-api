@@ -696,14 +696,15 @@ func SpotOn(line [][]RegisterPoint, ch [][]float64, at LatLon) (LineSpot, bool) 
 			if !last {
 				q := chain[i+1]
 				dx, dy := (q.Lon-p.Lon)*kx, (q.Lat-p.Lat)*ky
-				if l2 := dx*dx + dy*dy; l2 != 0 {
-					t = math.Max(0, math.Min(1, ((at.Lon-p.Lon)*kx*dx+(at.Lat-p.Lat)*ky*dy)/l2))
+				// float64(...) rounds each product: no fused multiply-add (arm64), as the platform's JS arithmetic.
+				if l2 := float64(dx*dx) + float64(dy*dy); l2 != 0 {
+					t = math.Max(0, math.Min(1, (float64((at.Lon-p.Lon)*kx*dx)+float64((at.Lat-p.Lat)*ky*dy))/l2))
 				}
-				lat, lon, m1 = p.Lat+(q.Lat-p.Lat)*t, p.Lon+(q.Lon-p.Lon)*t, ch[c][i+1]
+				lat, lon, m1 = p.Lat+float64((q.Lat-p.Lat)*t), p.Lon+float64((q.Lon-p.Lon)*t), ch[c][i+1]
 			}
 			off := math.Hypot((at.Lon-lon)*kx, (at.Lat-lat)*ky)
 			if best == nil || off < best.OffM {
-				best = &LineSpot{Chain: c, Along: m0 + (m1-m0)*t, OffM: off, At: LatLon{lat, lon}}
+				best = &LineSpot{Chain: c, Along: m0 + float64((m1-m0)*t), OffM: off, At: LatLon{lat, lon}}
 			}
 		}
 	}

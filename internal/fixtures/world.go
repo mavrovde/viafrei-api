@@ -45,8 +45,9 @@ func lands(names *namer) []land {
 			code: twoDigits(i + 1),
 			name: names.region(),
 			cell: bbox{
-				w: Germany.w + col*cw, e: Germany.w + (col+1)*cw,
-				s: Germany.s + row*ch, n: Germany.s + (row+1)*ch,
+				// float64(...) rounds each product: no fused multiply-add (arm64), so a set is the same on every machine.
+				w: Germany.w + float64(col*cw), e: Germany.w + float64((col+1)*cw),
+				s: Germany.s + float64(row*ch), n: Germany.s + float64((row+1)*ch),
 			},
 		}
 	}
@@ -60,8 +61,9 @@ func twoDigits(n int) string { return fmt.Sprintf("%02d", n) }
 func within(r *rand.Rand, b bbox) lonLat {
 	for {
 		p := lonLat{
-			lon: b.w + 0.02 + r.Float64()*(b.e-b.w-0.04),
-			lat: b.s + 0.02 + r.Float64()*(b.n-b.s-0.04),
+			// float64(...) rounds each product: no fused multiply-add (arm64), so a set is the same on every machine.
+			lon: b.w + 0.02 + float64(r.Float64()*(b.e-b.w-0.04)),
+			lat: b.s + 0.02 + float64(r.Float64()*(b.n-b.s-0.04)),
 		}
 		if !emptyArea.contains(p) {
 			return p
@@ -74,8 +76,9 @@ func within(r *rand.Rand, b bbox) lonLat {
 func near(r *rand.Rand, centre lonLat, b bbox) lonLat {
 	for {
 		p := lonLat{
-			lon: clamp(centre.lon+r.NormFloat64()*0.04, b.w+0.001, b.e-0.001),
-			lat: clamp(centre.lat+r.NormFloat64()*0.025, b.s+0.001, b.n-0.001),
+			// float64(...) rounds each product: no fused multiply-add (arm64), so a set is the same on every machine.
+			lon: clamp(centre.lon+float64(r.NormFloat64()*0.04), b.w+0.001, b.e-0.001),
+			lat: clamp(centre.lat+float64(r.NormFloat64()*0.025), b.s+0.001, b.n-0.001),
 		}
 		if !emptyArea.contains(p) {
 			return p

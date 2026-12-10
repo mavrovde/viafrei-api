@@ -286,7 +286,8 @@ func nearestMuniAGS(munis []RelayMuni, lat, lon float64) string {
 	k := math.Cos(lat * math.Pi / 180)
 	for _, m := range munis {
 		dx, dy := (m.X-lon)*k, m.Y-lat
-		d := dx*dx + dy*dy
+		// float64(...) rounds each product: no fused multiply-add (arm64), as the platform's JS arithmetic.
+		d := float64(dx*dx) + float64(dy*dy)
 		if best == "" || d < bestD || (d == bestD && m.AGS < best) {
 			best, bestD = m.AGS, d
 		}

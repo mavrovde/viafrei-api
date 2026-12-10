@@ -524,7 +524,8 @@ func haversineKm(a, b lonLat) float64 {
 	const r = 6371.0
 	la1, la2 := a.lat*math.Pi/180, b.lat*math.Pi/180
 	dla, dlo := la2-la1, (b.lon-a.lon)*math.Pi/180
-	h := math.Sin(dla/2)*math.Sin(dla/2) + math.Cos(la1)*math.Cos(la2)*math.Sin(dlo/2)*math.Sin(dlo/2)
+	// float64(...) rounds each product: no fused multiply-add (arm64), so a set is the same on every machine.
+	h := float64(math.Sin(dla/2)*math.Sin(dla/2)) + float64(math.Cos(la1)*math.Cos(la2)*math.Sin(dlo/2)*math.Sin(dlo/2))
 	return 2 * r * math.Asin(math.Sqrt(h))
 }
 
@@ -540,7 +541,8 @@ func (rd road) along(f float64) lonLat {
 	}
 	t := math.Min(1, target/math.Max(seg, 1e-9))
 	a, b := rd.points[i-1], rd.points[i]
-	return lonLat{a.lon + t*(b.lon-a.lon), a.lat + t*(b.lat-a.lat)}
+	// float64(...) rounds each product: no fused multiply-add (arm64), so a set is the same on every machine.
+	return lonLat{a.lon + float64(t*(b.lon-a.lon)), a.lat + float64(t*(b.lat-a.lat))}
 }
 
 // eventKinds are the event kinds the platform reads a traffic message's event type as.

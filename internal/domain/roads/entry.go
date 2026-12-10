@@ -208,10 +208,11 @@ func (r Register) project(p ll) (onLine, bool) {
 			if i+1 < len(ch) {
 				b := ch[i+1]
 				dx, dy := (b.Lon-a.Lon)*kx, (b.Lat-a.Lat)*ky
-				if l2 := dx*dx + dy*dy; l2 != 0 {
-					t = math.Max(0, math.Min(1, ((p.lon-a.Lon)*kx*dx+(p.lat-a.Lat)*ky*dy)/l2))
+				// float64(...) rounds each product: no fused multiply-add (arm64), as the platform's JS arithmetic.
+				if l2 := float64(dx*dx) + float64(dy*dy); l2 != 0 {
+					t = math.Max(0, math.Min(1, (float64((p.lon-a.Lon)*kx*dx)+float64((p.lat-a.Lat)*ky*dy))/l2))
 				}
-				q = ll{a.Lat + (b.Lat-a.Lat)*t, a.Lon + (b.Lon-a.Lon)*t}
+				q = ll{a.Lat + float64((b.Lat-a.Lat)*t), a.Lon + float64((b.Lon-a.Lon)*t)}
 			} else if i > 0 {
 				continue
 			}

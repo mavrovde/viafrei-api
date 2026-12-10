@@ -113,15 +113,16 @@ type relRoad struct {
 // at p's latitude).
 func relSegM(p, a, b relPt) float64 {
 	k := math.Cos(p.lat * math.Pi / 180)
-	ax, ay := (a.lon-p.lon)*k*relatedMPerDeg, (a.lat-p.lat)*relatedMPerDeg
-	bx, by := (b.lon-p.lon)*k*relatedMPerDeg, (b.lat-p.lat)*relatedMPerDeg
+	// float64(...) rounds each product: no fused multiply-add (arm64), as the platform's JS arithmetic.
+	ax, ay := float64((a.lon-p.lon)*k*relatedMPerDeg), float64((a.lat-p.lat)*relatedMPerDeg)
+	bx, by := float64((b.lon-p.lon)*k*relatedMPerDeg), float64((b.lat-p.lat)*relatedMPerDeg)
 	dx, dy := bx-ax, by-ay
-	l2 := dx*dx + dy*dy
+	l2 := float64(dx*dx) + float64(dy*dy)
 	t := 0.0
 	if l2 != 0 {
-		t = math.Max(0, math.Min(1, -(ax*dx+ay*dy)/l2))
+		t = math.Max(0, math.Min(1, -(float64(ax*dx)+float64(ay*dy))/l2))
 	}
-	return math.Hypot(ax+t*dx, ay+t*dy)
+	return math.Hypot(ax+float64(t*dx), ay+float64(t*dy))
 }
 
 // relLineM is the distance from p to a road's line (every chain), metres;

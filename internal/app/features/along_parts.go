@@ -271,5 +271,6 @@ func (s *Service) MotorwayAlong(ctx context.Context, key access.Record, road str
 		return AlongAnswer{}, err
 	}
 	out.Meta = Answer[struct{}]{Families: attributed, Partial: partial, At: now}
+	s.translateAlong(ctx, out.Messages)
 	return out, nil
 }

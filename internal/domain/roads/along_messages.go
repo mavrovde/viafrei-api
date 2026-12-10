@@ -15,6 +15,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/ampel"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/now"
+	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 )
 
 // The police and Land messages, the bridge states and the signed detours
@@ -668,6 +669,10 @@ type AlongMessage struct {
 	Copies               int
 	At                   *geo.Point
 	Junction             *Junction
+	// Translation is Detail in the message language asked; nil when none
+	// is asked, the language is German, or the message may not be
+	// translated.
+	Translation *translation.Result
 }
 
 // Bridge is one bridge's state: its name, closed or restricted, the

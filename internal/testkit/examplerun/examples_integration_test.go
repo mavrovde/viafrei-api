@@ -255,7 +255,7 @@ func ask(t *testing.T, cfg *config.Config, st *store.Store, e api.Example) (int,
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc := features.New(features.Repositories{Register: st, Charging: st, ChargingPlaces: st, Parking: st, Places: st, Resolver: st, Roads: st, Weather: st, Rules: st, Transit: st, Fuel: st, FuelBoards: st, Hydrogen: st, Speed: st, Sharing: st, Addresses: st, Pois: st, Locations: st, Disruptions: st, Nearby: st, Lorry: st, Catalogue: st, National: st, Affected: st, Coverage: st, States: st, TrainBoards: st, Bays: st, Pages: st, Now: st, Motorways: st, MapLayers: st, Spots: st}, exampleSettings(cfg), clock)
+	svc := features.New(features.Repositories{Register: st, Charging: st, ChargingPlaces: st, Parking: st, Places: st, Resolver: st, Roads: st, Weather: st, Rules: st, Transit: st, Fuel: st, FuelBoards: st, Hydrogen: st, Speed: st, Sharing: st, Addresses: st, Pois: st, Locations: st, Disruptions: st, Nearby: st, Lorry: st, Catalogue: st, National: st, Affected: st, Coverage: st, States: st, TrainBoards: st, Bays: st, Pages: st, Now: st, Motorways: st, MapLayers: st, Spots: st, Translations: st}, exampleSettings(cfg), clock)
 	refreshes, err := wire.Refreshes(cfg, writer(t, cfg), st.Lookup)
 	if err != nil {
 		t.Fatal(err)

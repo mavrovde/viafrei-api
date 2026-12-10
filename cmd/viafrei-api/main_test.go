@@ -113,6 +113,7 @@ func TestCommands(t *testing.T) {
 		{"serve bad contract", []string{"serve"}, []string{dbURL(t), "VFAPI_CONTRACT_EXPECTED=99999999999999999999.1"}, config.ExitCode, ""},
 		{"serve bad URL", []string{"serve"}, []string{"VFAPI_DB_URL=postgres://u:p@h:notaport/x"}, config.ExitCode, ""},
 		{"serve bad switch", []string{"serve"}, []string{dbURL(t), "VFAPI_ENDPOINTS_DISABLED=noSuchOperation"}, config.ExitCode, ""},
+		{"serve bad translation writer URL", []string{"serve"}, []string{dbURL(t), "VFAPI_TRANSLATION_TRANSLATOR_URL=http://mt.invalid", "VFAPI_TRANSLATION_WRITER_URL=postgres://u:p@h:notaport/x"}, config.ExitCode, ""},
 		{"serve bad access URL", []string{"serve"}, []string{dbURL(t), pepperEnv, "VFAPI_ACCESS_URL=postgres://u:p@h:notaport/x"}, config.ExitCode, ""},
 		{"keys refused", []string{"keys"}, []string{"VFAPI_NOPE=1"}, config.ExitCode, ""},
 		{"keys without an access store", []string{"keys"}, nil, config.ExitCode, ""},

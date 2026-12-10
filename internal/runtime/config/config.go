@@ -24,38 +24,39 @@ const FileEnv = EnvPrefix + "CONFIG_FILE"
 
 // Config is the complete configuration of the service.
 type Config struct {
-	Server     Server     `koanf:"server"`
-	HTTP       HTTP       `koanf:"http"`
-	DB         DB         `koanf:"db"`
-	Deadline   Deadline   `koanf:"deadline"`
-	Contract   Contract   `koanf:"contract"`
-	Health     Health     `koanf:"health"`
-	Log        Log        `koanf:"log"`
-	Docs       Docs       `koanf:"docs"`
-	Endpoints  Endpoints  `koanf:"endpoints"`
-	Access     Access     `koanf:"access"`
-	Auth       Auth       `koanf:"auth"`
-	Audit      Audit      `koanf:"audit"`
-	Sources    Sources    `koanf:"sources"`
-	Geo        Geo        `koanf:"geo"`
-	Pagination Pagination `koanf:"pagination"`
-	Charging   Charging   `koanf:"charging"`
-	Fuel       Fuel       `koanf:"fuel"`
-	Refresh    Refresh    `koanf:"refresh"`
-	Compose    Compose    `koanf:"compose"`
-	Roads      Roads      `koanf:"roads"`
-	Weather    Weather    `koanf:"weather"`
-	RateLimit  RateLimit  `koanf:"ratelimit"`
-	Quota      Quota      `koanf:"quota"`
-	Tiers      Tiers      `koanf:"tiers"`
-	Admission  Admission  `koanf:"admission"`
-	Breaker    Breaker    `koanf:"breaker"`
-	Metering   Metering   `koanf:"metering"`
-	Ops        Ops        `koanf:"ops"`
-	Cache      Cache      `koanf:"cache"`
-	Admin      Admin      `koanf:"admin"`
-	Callers    Callers    `koanf:"callers"`
-	Clock      Clock      `koanf:"clock"`
+	Server      Server      `koanf:"server"`
+	HTTP        HTTP        `koanf:"http"`
+	DB          DB          `koanf:"db"`
+	Deadline    Deadline    `koanf:"deadline"`
+	Contract    Contract    `koanf:"contract"`
+	Health      Health      `koanf:"health"`
+	Log         Log         `koanf:"log"`
+	Docs        Docs        `koanf:"docs"`
+	Endpoints   Endpoints   `koanf:"endpoints"`
+	Access      Access      `koanf:"access"`
+	Auth        Auth        `koanf:"auth"`
+	Audit       Audit       `koanf:"audit"`
+	Sources     Sources     `koanf:"sources"`
+	Geo         Geo         `koanf:"geo"`
+	Pagination  Pagination  `koanf:"pagination"`
+	Charging    Charging    `koanf:"charging"`
+	Fuel        Fuel        `koanf:"fuel"`
+	Refresh     Refresh     `koanf:"refresh"`
+	Compose     Compose     `koanf:"compose"`
+	Roads       Roads       `koanf:"roads"`
+	Weather     Weather     `koanf:"weather"`
+	Translation Translation `koanf:"translation"`
+	RateLimit   RateLimit   `koanf:"ratelimit"`
+	Quota       Quota       `koanf:"quota"`
+	Tiers       Tiers       `koanf:"tiers"`
+	Admission   Admission   `koanf:"admission"`
+	Breaker     Breaker     `koanf:"breaker"`
+	Metering    Metering    `koanf:"metering"`
+	Ops         Ops         `koanf:"ops"`
+	Cache       Cache       `koanf:"cache"`
+	Admin       Admin       `koanf:"admin"`
+	Callers     Callers     `koanf:"callers"`
+	Clock       Clock       `koanf:"clock"`
 }
 
 // Server holds the public HTTP listener settings.
@@ -164,6 +165,27 @@ type Docs struct {
 // Endpoints holds the operational switches for operations.
 type Endpoints struct {
 	Disabled []string `koanf:"disabled" default:"" desc:"Operation ids switched off: they answer 404 feature-disabled and leave the OpenAPI document. Comma-separated in the environment."`
+}
+
+// Translation holds the settings of the provider messages' machine
+// translation: the cache read on the answers that take a site language, and
+// the background fill that asks the self-hosted translator. The defaults
+// are the platform's.
+type Translation struct {
+	TranslatorURL        string        `koanf:"translator_url" default:"" validate:"omitempty,url" desc:"Base URL of the self-hosted machine translator (POST <base>/translate). Empty: no translator, the fill is off and a message not cached is answered German-only (state none). Never a public translator: the messages are sent to it."`
+	WriterURL            Secret        `koanf:"writer_url" secret:"true" desc:"Connection URL of the translation cache's writer role, which the fill stores and touches rows as. Without it the fill is off. Secret: environment or *_FILE only."`
+	WriterPoolMax        int           `koanf:"writer_pool_max" default:"1" validate:"min=1,max=4" desc:"Largest number of pooled writer connections."`
+	Timeout              time.Duration `koanf:"timeout" default:"1800ms" validate:"min=100ms,max=1800ms" desc:"Deadline of one call to the translator; under the two-second ceiling, the fill never waits longer for one sentence."`
+	Workers              int           `koanf:"workers" default:"1" validate:"min=1,max=4" desc:"How many sentences the fill translates at a time: the translator has one CPU and holds two models."`
+	QueueMax             int           `koanf:"queue_max" default:"200" validate:"min=1,max=10000" desc:"How many sentences may wait for the fill; beyond, a sentence waits for the next answer that shows it."`
+	FailureCool          time.Duration `koanf:"failure_cool" default:"1h" validate:"min=1s,max=24h" desc:"How long a sentence the translator failed on, or answered with a translation the fill refused, is not asked again."`
+	RetryCool            time.Duration `koanf:"retry_cool" default:"60s" validate:"min=1s,max=1h" desc:"How long a sentence the translator could not take just now (busy, too slow, unreachable) waits before it is asked again."`
+	CoolingMax           int           `koanf:"cooling_max" default:"20000" validate:"min=1,max=1000000" desc:"The most sentences held cooling; over it the lapsed entries go, then the oldest."`
+	WaitPoll             time.Duration `koanf:"wait_poll" default:"400ms" validate:"min=10ms,max=10s" desc:"The pause before asking again for a sentence the translator has taken or whose model it is loading."`
+	WaitAsks             int           `koanf:"wait_asks" default:"20" validate:"min=1,max=100" desc:"How many times one sentence is asked while the translator has taken it or loads its model, before it counts as failed."`
+	TouchFlush           time.Duration `koanf:"touch_flush" default:"60s" validate:"min=1s,max=1h" desc:"How often the last use of the rows the answers read is written (each row at most once a day)."`
+	TouchedMax           int           `koanf:"touched_max" default:"50000" validate:"min=1,max=1000000" desc:"The most rows whose touch of the day is remembered; over it the memory starts again."`
+	UntranslatedFamilies []string      `koanf:"untranslated_families" default:"mobilithek_traffic_bw" validate:"dive,required" desc:"Source families whose messages are never translated, whatever their licence: a source whose conditions forbid any change to its text (the Verkehrswarndienst's RVWD). Comma-separated in the environment."`
 }
 
 // Access holds the settings of the access store: the API's own small store of

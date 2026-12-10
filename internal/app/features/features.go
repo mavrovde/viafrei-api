@@ -96,7 +96,13 @@ type Places interface {
 // Repositories are the ports a Service reads through.
 type Repositories struct {
 	Register Register
-	Charging Charging
+	// Translations reads the translation cache; nil: no message is
+	// translated.
+	Translations TranslationCache
+	// TranslationFill is the background fill; nil: none runs here, a
+	// message not cached is answered German-only (state none).
+	TranslationFill TranslationFill
+	Charging        Charging
 	// ChargingPlaces is the place-grouped charging read.
 	ChargingPlaces ChargingPlaces
 	Parking        Parking
@@ -187,6 +193,9 @@ type Settings struct {
 	// PlacesLargest caps the place catalogue above a population floor
 	// (pagination.places_largest).
 	PlacesLargest int
+	// UntranslatedFamilies are the families whose messages are never
+	// translated (translation.untranslated_families).
+	UntranslatedFamilies []string
 	// PartDeadline bounds each part of a composed answer.
 	PartDeadline time.Duration
 	// AlongPartDeadline bounds each part of what lies along a motorway;

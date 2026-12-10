@@ -1,0 +1,439 @@
+// Package translate is the background fill of the translation cache: an
+// answer that shows a message sentence the cache does not hold hands it
+// here and is answered at once in German; this queue, never an answer, asks
+// the translator, checks the translation and stores it, so the next answer
+// reads it.
+//
+//   - Bounded. At most Settings.MaxPending sentences wait; a new one beyond
+//     is refused and counted. Settings.Workers sentences are translated at a
+//     time (the translator has one CPU and holds two models).
+//   - Single flight. One job per (language, key) in this process; across
+//     processes a transaction-scoped advisory lock per row, taken with try,
+//     so a second writer skips instead of asking twice.
+//   - Pivot. A language served through English translates the German into
+//     English first, and that is the English row itself, made once and
+//     reused by every pivot language.
+//   - Never a wrong answer. A translation is stored only when it comes from
+//     the model version the row names and carries no placeholder; anything
+//     else is dropped, counted, and not asked again for Settings.FailureCool.
+//   - Waits for an answer that is coming. Taken (the translator keeps the
+//     answer) and loading (it reads the model in) are asked again after
+//     Settings.WaitPoll, at most Settings.WaitAsks times, and only then
+//     counted as failed; a translator that cannot take the sentence just
+//     now (busy, too slow, unreachable) is asked again after
+//     Settings.RetryCool.
+//   - One model at a time where it can. The next job is one whose route
+//     ends in the model just used, when one waits.
+//   - Touches. The rows an answer read have their last use moved at most
+//     once a day each, written every Settings.TouchFlush.
+package translate
+
+import (
+	"context"
+	"log/slog"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/translation"
+)
+
+// Translator translates one sentence with one model (its short name).
+type Translator interface {
+	Translate(ctx context.Context, model, text string) translation.Outcome
+}
+
+// Writer is the cache as its writer role reaches it.
+type Writer interface {
+	// Has is the row's text, false when there is none.
+	Has(ctx context.Context, key, lang, model string) (string, bool, error)
+	// Locked runs fill in one transaction under the row's advisory lock,
+	// taken with try: false, without running fill, when another holds it.
+	// fill is handed the row's text when the row is there by then, and
+	// answers the text to insert (insert once: an existing row is never
+	// rewritten), or false to insert nothing.
+	Locked(ctx context.Context, key, lang, model string, fill func(have string, found bool) (string, bool)) (bool, error)
+	// Touch moves the last use of the rows (lang, model, keys) to now, a
+	// row used within the day left alone.
+	Touch(ctx context.Context, lang, model string, keys []string) error
+}
+
+// Settings bound the queue.
+type Settings struct {
+	MaxPending, CoolingMax, TouchedMax, WaitAsks, Workers int
+	FailureCool, RetryCool, WaitPoll, TouchFlush          time.Duration
+}
+
+// Result is what Enqueue did with a sentence.
+type Result string
+
+// The results.
+const (
+	Queued      Result = "queued"
+	InFlight    Result = "inflight"
+	Full        Result = "full"
+	Unsupported Result = "unsupported"
+	Cooling     Result = "cooling"
+)
+
+// Counts are the queue's counters since it started.
+type Counts struct {
+	Stored, Refused, Failed, Full, Skipped int
+}
+
+// Queue is the background fill.
+type Queue struct {
+	w     Writer
+	tr    Translator
+	set   Settings
+	now   func() time.Time
+	sleep func(context.Context, time.Duration)
+	log   *slog.Logger
+
+	mu        sync.Mutex
+	order     []string
+	jobs      map[string]translation.Job
+	busy      map[string]bool
+	cooling   map[string]time.Time
+	coolOrder []string
+	touches   map[string]map[string]bool
+	touched   map[string]string
+	lastModel string
+	lastFlush time.Time
+	running   int
+	idle      chan struct{}
+	n         Counts
+	ctx       context.Context
+}
+
+// New is a queue writing through w and asking tr; it works on ctx, whose
+// end stops it.
+func New(ctx context.Context, w Writer, tr Translator, set Settings, now func() time.Time, log *slog.Logger) *Queue {
+	return &Queue{w: w, tr: tr, set: set, now: now, log: log, ctx: ctx,
+		sleep: func(ctx context.Context, d time.Duration) {
+			t := time.NewTimer(d)
+			defer t.Stop()
+			select {
+			case <-ctx.Done():
+			case <-t.C:
+			}
+		},
+		jobs: map[string]translation.Job{}, busy: map[string]bool{}, cooling: map[string]time.Time{},
+		touches: map[string]map[string]bool{}, touched: map[string]string{}, lastFlush: now()}
+}
+
+// WithSleep replaces the pause between two asks (the tests' door).
+func (q *Queue) WithSleep(sleep func(context.Context, time.Duration)) *Queue {
+	q.sleep = sleep
+	return q
+}
+
+func idOf(lang, key string) string { return lang + "|" + key }
+
+// Enqueue hands a sentence over; it never waits.
+func (q *Queue) Enqueue(j translation.Job) Result {
+	if _, ok := translation.Routes[j.Lang]; !ok {
+		return Unsupported
+	}
+	id := idOf(j.Lang, j.Key)
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if _, ok := q.jobs[id]; ok {
+		return InFlight
+	}
+	if until, ok := q.cooling[id]; ok {
+		if until.After(q.now()) {
+			return Cooling
+		}
+		delete(q.cooling, id)
+	}
+	if len(q.jobs) >= q.set.MaxPending {
+		q.n.Full++
+		return Full
+	}
+	q.jobs[id] = j
+	q.order = append(q.order, id)
+	q.kick()
+	return Queued
+}
+
+// Touch records that an answer read the rows (lang, model, keys): each is
+// touched at most once a day, on the next flush.
+func (q *Queue) Touch(lang, model string, keys []string) {
+	day := q.now().UTC().Format(time.DateOnly)
+	k := lang + "|" + model
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	for _, key := range keys {
+		id := k + "|" + key
+		if q.touched[id] == day {
+			continue
+		}
+		if len(q.touched) >= q.set.TouchedMax {
+			clear(q.touched)
+		}
+		q.touched[id] = day
+		if q.touches[k] == nil {
+			q.touches[k] = map[string]bool{}
+		}
+		q.touches[k][key] = true
+	}
+}
+
+// Pending is how many sentences wait or are in flight.
+func (q *Queue) Pending() int {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return len(q.jobs)
+}
+
+// Counts are the counters since start.
+func (q *Queue) Counts() Counts {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return q.n
+}
+
+// Held is how many sentences are cooling and how many touches of the day
+// are remembered.
+func (q *Queue) Held() (cooling, touched int) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return len(q.cooling), len(q.touched)
+}
+
+// Drain waits until nothing waits, then writes the touches: the tests' and
+// the shutdown's door.
+func (q *Queue) Drain(ctx context.Context) {
+	q.mu.Lock()
+	q.kick()
+	idle := q.idle
+	q.mu.Unlock()
+	if idle != nil {
+		select {
+		case <-idle:
+		case <-ctx.Done():
+		}
+	}
+	q.flush(ctx)
+}
+
+// kick starts workers up to Settings.Workers while jobs wait. Under q.mu.
+func (q *Queue) kick() {
+	for q.running < min(q.set.Workers, len(q.jobs)) {
+		if q.running == 0 {
+			q.idle = make(chan struct{})
+		}
+		q.running++
+		go q.work()
+	}
+}
+
+// pick is the oldest waiting job not in flight whose route ends in the
+// model just used, else the oldest. Under q.mu.
+func (q *Queue) pick() (string, translation.Job, bool) {
+	if q.ctx.Err() != nil {
+		// Shutting down: no new sentence is begun; those waiting are
+		// asked again by the next process's answers.
+		return "", translation.Job{}, false
+	}
+	first := ""
+	for _, id := range q.order {
+		if q.busy[id] {
+			continue
+		}
+		if first == "" {
+			first = id
+		}
+		if q.lastModel == "" {
+			break
+		}
+		if r := translation.Routes[q.jobs[id].Lang]; r[len(r)-1] == q.lastModel {
+			return id, q.jobs[id], true
+		}
+	}
+	if first == "" {
+		return "", translation.Job{}, false
+	}
+	return first, q.jobs[first], true
+}
+
+func (q *Queue) work() {
+	for {
+		q.mu.Lock()
+		id, job, ok := q.pick()
+		if !ok {
+			q.running--
+			if q.running == 0 {
+				close(q.idle)
+				q.idle = nil
+			}
+			q.mu.Unlock()
+			return
+		}
+		q.busy[id] = true
+		q.mu.Unlock()
+
+		got := q.ensure(job, job.Lang)
+		for asked := 1; got.wait != "" && asked < q.set.WaitAsks; asked++ {
+			q.sleep(q.ctx, q.set.WaitPoll)
+			got = q.ensure(job, job.Lang)
+		}
+		if got.wait != "" {
+			q.count(func(n *Counts) { n.Failed++ })
+			q.log.Warn("the translator did not translate a message sentence: shown German-only", "kind", "translation_failed", "reason", got.wait, "model", got.model, "asks", q.set.WaitAsks)
+			got = outcome{retry: true}
+		}
+
+		q.mu.Lock()
+		delete(q.jobs, id)
+		delete(q.busy, id)
+		for i, o := range q.order {
+			if o == id {
+				q.order = append(q.order[:i], q.order[i+1:]...)
+				break
+			}
+		}
+		switch {
+		case got.retry:
+			q.cool(id, q.now().Add(q.set.RetryCool))
+		case !got.ok:
+			q.cool(id, q.now().Add(q.set.FailureCool))
+		}
+		flush := q.now().Sub(q.lastFlush) >= q.set.TouchFlush
+		q.mu.Unlock()
+		if flush {
+			q.flush(q.ctx)
+		}
+	}
+}
+
+func (q *Queue) count(f func(*Counts)) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	f(&q.n)
+}
+
+// cool keeps a sentence from being asked again until until; over
+// Settings.CoolingMax the lapsed entries go, then the oldest. Under q.mu.
+func (q *Queue) cool(id string, until time.Time) {
+	if _, ok := q.cooling[id]; !ok && len(q.cooling) >= q.set.CoolingMax {
+		now := q.now()
+		kept := q.coolOrder[:0]
+		for _, k := range q.coolOrder {
+			if u, ok := q.cooling[k]; ok && u.After(now) {
+				kept = append(kept, k)
+			} else {
+				delete(q.cooling, k)
+			}
+		}
+		q.coolOrder = kept
+		for len(q.cooling) >= q.set.CoolingMax {
+			delete(q.cooling, q.coolOrder[0])
+			q.coolOrder = q.coolOrder[1:]
+		}
+	}
+	if _, ok := q.cooling[id]; !ok {
+		q.coolOrder = append(q.coolOrder, id)
+	}
+	q.cooling[id] = until
+}
+
+// outcome is ensure's answer: the text (ok), or a retry soon, or a wait
+// for an answer that is coming, or nothing (not ok, no retry, no wait).
+type outcome struct {
+	text        string
+	ok, retry   bool
+	wait, model string
+}
+
+// ensure is the cached translation of the job in lang under its route's
+// model, translated (and its English pivot) when absent.
+func (q *Queue) ensure(job translation.Job, lang string) outcome {
+	steps := translation.Routes[lang]
+	model, _ := translation.CacheModel(lang)
+	have, found, err := q.w.Has(q.ctx, job.Key, lang, model)
+	if err != nil {
+		return q.stored(err)
+	}
+	if found {
+		return outcome{text: have, ok: true}
+	}
+	input := job.Text
+	if len(steps) == 2 {
+		en := q.ensure(job, "en")
+		if !en.ok {
+			return en
+		}
+		input = en.text
+	}
+	step := steps[len(steps)-1]
+	var got outcome
+	inserted := false
+	locked, err := q.w.Locked(q.ctx, job.Key, lang, model, func(have string, found bool) (string, bool) {
+		if found {
+			got = outcome{text: have, ok: true}
+			return "", false
+		}
+		out := q.tr.Translate(q.ctx, step, input)
+		q.mu.Lock()
+		q.lastModel = step
+		q.mu.Unlock()
+		switch {
+		case out.Reason == translation.Taken || out.Reason == translation.Loading:
+			got = outcome{wait: string(out.Reason), model: step}
+		case !out.OK():
+			q.count(func(n *Counts) { n.Failed++ })
+			q.log.Warn("the translator did not translate a message sentence: shown German-only", "kind", "translation_failed", "reason", string(out.Reason), "model", step)
+			got = outcome{retry: out.Reason == translation.Busy || out.Reason == translation.Timeout || out.Reason == translation.Unavailable}
+		case out.Model != translation.ModelVersion(step) || !translation.PlaceholdersIntact(out.Text, 0):
+			q.count(func(n *Counts) { n.Refused++ })
+			why := "placeholders"
+			if out.Model != translation.ModelVersion(step) {
+				why = "model"
+			}
+			q.log.Warn("a translation was refused: shown German-only", "kind", "translation_refused", "model", step, "served", out.Model, "why", why)
+		default:
+			got, inserted = outcome{text: strings.TrimSpace(out.Text), ok: true}, true
+			return got.text, true
+		}
+		return "", false
+	})
+	if err != nil {
+		return q.stored(err)
+	}
+	if !locked {
+		q.count(func(n *Counts) { n.Skipped++ })
+		return outcome{}
+	}
+	if inserted {
+		q.count(func(n *Counts) { n.Stored++ })
+	}
+	return got
+}
+
+// stored counts and logs a cache that could not be read or written.
+func (q *Queue) stored(err error) outcome {
+	q.count(func(n *Counts) { n.Failed++ })
+	q.log.Warn("a translation could not be stored", "kind", "translation_failed", "reason", "db", "err", err.Error())
+	return outcome{}
+}
+
+// flush writes the touches held.
+func (q *Queue) flush(ctx context.Context) {
+	q.mu.Lock()
+	q.lastFlush = q.now()
+	batch := q.touches
+	q.touches = map[string]map[string]bool{}
+	q.mu.Unlock()
+	for k, keys := range batch {
+		lang, model, _ := strings.Cut(k, "|")
+		list := make([]string, 0, len(keys))
+		for key := range keys {
+			list = append(list, key)
+		}
+		if err := q.w.Touch(ctx, lang, model, list); err != nil {
+			q.log.Warn("translation cache: last use not recorded", "kind", "translation_touch_failed", "err", err.Error())
+		}
+	}
+}

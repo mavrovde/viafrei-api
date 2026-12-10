@@ -50,6 +50,7 @@ func FeatureSettings(cfg *config.Config) features.Settings {
 	return features.Settings{
 		Language:             Language,
 		PlacesLargest:        cfg.Pagination.PlacesLargest,
+		UntranslatedFamilies: cfg.Translation.UntranslatedFamilies,
 		PartDeadline:         cfg.Compose.PartDeadline,
 		AlongPartDeadline:    cfg.Compose.AlongPartDeadline,
 		EndedRetention:       time.Duration(cfg.Roads.EndedRetentionH) * time.Hour,

@@ -1,0 +1,321 @@
+// Package translation is the machine translation of a provider message's
+// German text into a page language: its sentences, their cache keys, the
+// models that serve each language, and the rule that decides whether a
+// translation may be shown.
+//
+// A message is split into its sentences; each sentence is keyed by the
+// SHA-256 of its normalised text and read from the translation cache under
+// the language and the model of the language's route. A message whose every
+// sentence is held is answered translated, marked machine-translated; one
+// that misses a sentence is answered in its German original, its missing
+// sentences handed to a background fill that asks the self-hosted
+// translator, never on the answer's path.
+//
+// The cache rows this package keys live under their own model value (the
+// route's models behind the prefix "api+"), so they never meet the rows the
+// platform's own sentence planner stores for the same language.
+package translation
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+
+	"golang.org/x/text/unicode/norm"
+)
+
+// Model is one pinned translation model: its revision, the language it
+// translates from and the one it translates into.
+type Model struct {
+	Revision string
+	Src, Tgt string
+}
+
+// Models are the translator's pinned models by their short name, the
+// models the platform's translator image is built from.
+var Models = map[string]Model{
+	"opus-mt-de-en":        {Revision: "1a922f3b32a8e809e17a47d4b32142d8105924e5", Src: "de", Tgt: "en"},
+	"opus-mt-de-pl":        {Revision: "039c47d0cb7563cd885a1e9d79aa28ada0bae34a", Src: "de", Tgt: "pl"},
+	"opus-mt-de-nl":        {Revision: "cff6d195ed0708e0ca965c4401372af990462e82", Src: "de", Tgt: "nl"},
+	"opus-mt-en-ru":        {Revision: "bb09c99d180016eac6819df3dae68edb1690fdee", Src: "en", Tgt: "ru"},
+	"opus-mt-tc-big-en-tr": {Revision: "e539fc16a8a1a0ea5950eb339b595bfcce990e90", Src: "en", Tgt: "tr"},
+	"opus-mt-de-bg":        {Revision: "44d6eebfb313a15614b4885c11b46b4d4c9f822d", Src: "de", Tgt: "bg"},
+	"opus-mt-de-cs":        {Revision: "017f7b89949eaa566cdc88fe07477d9e50070b1d", Src: "de", Tgt: "cs"},
+	"opus-mt-de-da":        {Revision: "4f9dbae7897032895de6aee3b9dee0da4d15d117", Src: "de", Tgt: "da"},
+	"opus-mt-de-el":        {Revision: "d18aca3b8bd32e5b2986ffa8cb7d984b3e833d7c", Src: "de", Tgt: "el"},
+	"opus-mt-de-es":        {Revision: "0c0187af74abb222c9d53a672e41dec7dc867b3f", Src: "de", Tgt: "es"},
+	"opus-mt-de-fr":        {Revision: "2b4fe242d21e50e89d2917fa4d0b3616d157e339", Src: "de", Tgt: "fr"},
+	"opus-mt-de-hr":        {Revision: "7c7bf5dc3549d2f6eec92a3f3f816226ee6fdfc3", Src: "de", Tgt: "hr"},
+	"opus-mt-de-hu":        {Revision: "069dd9617b1b782b265aaf26c5c368e0eef683a2", Src: "de", Tgt: "hu"},
+	"opus-mt-de-it":        {Revision: "9038fd00f2ee9f1671c14f5be664477f78222c39", Src: "de", Tgt: "it"},
+	"opus-mt-de-lt":        {Revision: "7edb19c0d4631916c6c9844216e8a6a532a0dce2", Src: "de", Tgt: "lt"},
+	"opus-mt-de-uk":        {Revision: "a8ddab4329046d95e695b0f8193964f70bb90c65", Src: "de", Tgt: "uk"},
+	"opus-mt-en-ro":        {Revision: "96e8fea9e44dae942c2e8a9078dc1615dd871ed9", Src: "en", Tgt: "ro"},
+	"opus-mt-en-sk":        {Revision: "04d19ccd4566720bceeff93623d5cf93be659816", Src: "en", Tgt: "sk"},
+	"opus-mt-en-zls":       {Revision: "f127a88f95d3550a38f6fe8075f91d0548220f3a", Src: "en", Tgt: "sr"},
+	"opus-mt-tc-big-en-pt": {Revision: "9f2863d807ecf91a374bdbecb8d01e402e90622e", Src: "en", Tgt: "pt"},
+	"opus-mt-tc-big-en-lv": {Revision: "ab7643b9b00a02b4495ad5925ba5e3d0d0f938e5", Src: "en", Tgt: "lv"},
+}
+
+// Routes are the steps that translate German into each language: German
+// into the language directly where a model of the pair is published, else
+// through English, whose first step is the English route itself, so the
+// English translation is made once and reused by every language that
+// pivots through it.
+var Routes = map[string][]string{
+	"en": {"opus-mt-de-en"},
+	"pl": {"opus-mt-de-pl"},
+	"nl": {"opus-mt-de-nl"},
+	"ru": {"opus-mt-de-en", "opus-mt-en-ru"},
+	"tr": {"opus-mt-de-en", "opus-mt-tc-big-en-tr"},
+	"bg": {"opus-mt-de-bg"},
+	"cs": {"opus-mt-de-cs"},
+	"da": {"opus-mt-de-da"},
+	"el": {"opus-mt-de-el"},
+	"es": {"opus-mt-de-es"},
+	"fr": {"opus-mt-de-fr"},
+	"hr": {"opus-mt-de-hr"},
+	"hu": {"opus-mt-de-hu"},
+	"it": {"opus-mt-de-it"},
+	"lt": {"opus-mt-de-lt"},
+	"uk": {"opus-mt-de-uk"},
+	"lv": {"opus-mt-de-en", "opus-mt-tc-big-en-lv"},
+	"pt": {"opus-mt-de-en", "opus-mt-tc-big-en-pt"},
+	"ro": {"opus-mt-de-en", "opus-mt-en-ro"},
+	"sk": {"opus-mt-de-en", "opus-mt-en-sk"},
+	"sr": {"opus-mt-de-en", "opus-mt-en-zls"},
+}
+
+// ModelVersion is a model's version as the translator answers it and the
+// cache carries it: its short name and the first twelve digits of its
+// revision; empty for a model not pinned.
+func ModelVersion(name string) string {
+	m, ok := Models[name]
+	if !ok {
+		return ""
+	}
+	return name + "@" + m.Revision[:12]
+}
+
+// Namespace is the prefix of the model value of every cache row this
+// package keys.
+const Namespace = "api+"
+
+// CacheModel is the model value a language's rows are stored under: the
+// namespace and every step's version joined by "+"; false for a language
+// no route serves (German among them).
+func CacheModel(lang string) (string, bool) {
+	steps, ok := Routes[lang]
+	if !ok {
+		return "", false
+	}
+	v := make([]string, len(steps))
+	for i, s := range steps {
+		v[i] = ModelVersion(s)
+	}
+	return Namespace + strings.Join(v, "+"), true
+}
+
+var (
+	singleQuotes = regexp.MustCompile("[‘’‚‛′´`]")
+	doubleQuotes = regexp.MustCompile("[“”„‟«»″]")
+	dashes       = regexp.MustCompile("[‐‑‒–—―−]")
+	space        = regexp.MustCompile(`[\s\x{00a0}\x{2007}\x{202f}]+`)
+	// boundary is a full stop, a question or an exclamation mark that a
+	// space and an upper-case letter follow.
+	boundary = regexp.MustCompile(`([.!?])\s+(\p{Lu})`)
+)
+
+// Normalise is the one spelling of a text before it is keyed: Unicode NFC,
+// every run of white space one space, the typographic quotes and dashes
+// folded to their ASCII forms, trimmed.
+func Normalise(text string) string {
+	s := norm.NFC.String(text)
+	s = singleQuotes.ReplaceAllString(s, "'")
+	s = doubleQuotes.ReplaceAllString(s, `"`)
+	s = dashes.ReplaceAllString(s, "-")
+	s = space.ReplaceAllString(s, " ")
+	return strings.TrimSpace(s)
+}
+
+// Sentences are a text's sentences: split after a full stop, a question or
+// an exclamation mark that a space and an upper-case letter follow, so
+// "ca. 05:00" and "12.10." stay inside their sentence (and "z. B." splits,
+// as it does on the platform).
+func Sentences(text string) []string {
+	s := boundary.ReplaceAllString(Normalise(text), "$1\x00$2")
+	var out []string
+	for p := range strings.SplitSeq(s, "\x00") {
+		if p = strings.TrimSpace(p); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// Key is a sentence's cache key: 64 lower-case hex digits of the SHA-256 of
+// its UTF-8 bytes.
+func Key(sentence string) string {
+	h := sha256.Sum256([]byte(sentence))
+	return hex.EncodeToString(h[:])
+}
+
+// Sentence is one sentence of a message and its key.
+type Sentence struct {
+	Key, Text string
+}
+
+// Plan is a message's sentences, in order.
+type Plan []Sentence
+
+// PlanOf plans a message's text.
+func PlanOf(text string) Plan {
+	ss := Sentences(text)
+	out := make(Plan, len(ss))
+	for i, s := range ss {
+		out[i] = Sentence{Key: Key(s), Text: s}
+	}
+	return out
+}
+
+// Keys are the plan's keys, each once.
+func (p Plan) Keys() []string {
+	var out []string
+	for _, s := range p {
+		if !slices.Contains(out, s.Key) {
+			out = append(out, s.Key)
+		}
+	}
+	return out
+}
+
+// Assemble is the message in the cached translations, its sentences joined
+// by one space; false, with the sentences not held, when one is missing.
+func (p Plan) Assemble(cached map[string]string) (string, []Sentence, bool) {
+	parts := make([]string, 0, len(p))
+	var missing []Sentence
+	for _, s := range p {
+		t, ok := cached[s.Key]
+		if !ok {
+			if !slices.Contains(missing, s) {
+				missing = append(missing, s)
+			}
+			continue
+		}
+		parts = append(parts, t)
+	}
+	if len(missing) > 0 || len(parts) == 0 {
+		return "", missing, false
+	}
+	return strings.Join(parts, " "), nil, true
+}
+
+var placeholder = regexp.MustCompile(`\[\s*(\d{1,3})\s*\]`)
+
+// PlaceholdersIntact tells whether a translation of a sentence of n
+// placeholders carries each of [1] to [n] exactly once and no other: the
+// condition for storing it. A sentence of this package carries none, so a
+// translation that invents one is refused.
+func PlaceholdersIntact(text string, n int) bool {
+	got := placeholder.FindAllStringSubmatch(text, -1)
+	if len(got) != n {
+		return false
+	}
+	seen := map[int]bool{}
+	for _, m := range got {
+		i, _ := strconv.Atoi(m[1])
+		if i < 1 || i > n || seen[i] {
+			return false
+		}
+		seen[i] = true
+	}
+	return true
+}
+
+// AdaptationLicences are the licence labels that permit a translation, an
+// adaptation of the publisher's text, without a further condition.
+var AdaptationLicences = []string{
+	"dl-de/by-2-0",
+	"dl-de/zero-2-0",
+	"Datenlizenz Deutschland – Namensnennung – Version 2.0",
+	"CC0 1.0",
+	"CC BY 4.0",
+	"CC BY 3.0 DE",
+	"CC BY",
+}
+
+// NotedLicence permits a translation when the family's attribution already
+// notes the change (ChangeNote).
+const NotedLicence = "GeoNutzV"
+
+// ChangeNote is the words of an attribution that notes a change.
+const ChangeNote = "Daten verändert"
+
+// State is how far a message's translation is.
+type State string
+
+// The states: done, the text is translated; pending, a sentence is being
+// translated and the German original is shown meanwhile; none, no
+// translator serves the language here, the German original is shown.
+const (
+	Done    State = "done"
+	Pending State = "pending"
+	None    State = "none"
+)
+
+// States lists every state.
+var States = []State{Done, Pending, None}
+
+// Result is one message's translation: its state, and for done the text,
+// machine-translated.
+type Result struct {
+	State   State
+	Lang    string
+	Text    string
+	Machine bool
+}
+
+// Message is one message's German text and the families that wrote it
+// (its own and a relay's origin): it is translated only when every one may
+// be adapted.
+type Message struct {
+	Text    string
+	Authors []string
+}
+
+// Job is one sentence for the background fill: its key, its language and
+// its German text.
+type Job struct {
+	Key, Lang, Text string
+}
+
+// Reason is why the translator did not answer a sentence.
+type Reason string
+
+// The reasons: Timeout, the call ran past its deadline; Busy, the
+// translator refused it for now (its queue is full); Taken, it took the
+// sentence and keeps the answer for the next ask; Loading, it is reading
+// the model in; Unsupported, it serves no such model; Unavailable, it did
+// not answer; Malformed, it answered something else than a translation.
+const (
+	Timeout     Reason = "timeout"
+	Busy        Reason = "busy"
+	Taken       Reason = "pending"
+	Loading     Reason = "loading"
+	Unsupported Reason = "unsupported"
+	Unavailable Reason = "unavailable"
+	Malformed   Reason = "malformed"
+)
+
+// Outcome is the translator's answer for one sentence: the model version
+// that translated it and the text, or the reason it did not.
+type Outcome struct {
+	Model, Text string
+	Reason      Reason
+}
+
+// OK tells whether the outcome is a translation.
+func (o Outcome) OK() bool { return o.Reason == "" }

@@ -1150,6 +1150,10 @@
               "null"
             ]
           },
+          "detailTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "The detail in the language asked (lang), present only when a language other than German is asked and every family that wrote the message permits a translation: done with the machine translation, pending while it is made (show the detail, in German, meanwhile), none when no translator serves this instance. Absent: show the detail as published."
+          },
           "junction": {
             "additionalProperties": false,
             "description": "The junction nearest it within 15 km, as the platform's motorway page places it; null when none is.",
@@ -8158,6 +8162,42 @@
           "osmType",
           "location",
           "distanceM"
+        ],
+        "type": "object"
+      },
+      "MessageTranslation": {
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "description": "The language of text (BCP 47), the language asked.",
+            "type": "string"
+          },
+          "machine": {
+            "description": "Whether text is a machine translation: always true for done. Show it marked as such, with the German original at hand.",
+            "type": "boolean"
+          },
+          "state": {
+            "description": "done: text is the translation; pending: it is being made, show the German original meanwhile; none: no translator serves this instance, show the German original.",
+            "enum": [
+              "done",
+              "pending",
+              "none"
+            ],
+            "type": "string"
+          },
+          "text": {
+            "description": "The translation, sentence by sentence; null unless done.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "state",
+          "language",
+          "text",
+          "machine"
         ],
         "type": "object"
       },
@@ -17754,6 +17794,10 @@
               "string",
               "null"
             ]
+          },
+          "descriptionTranslation": {
+            "$ref": "#/components/schemas/MessageTranslation",
+            "description": "The description in the language asked (lang, on the operations that take the site's languages), present only when a language other than German is asked and the publisher's licence permits a translation: done with the machine translation, pending while it is made (show the description, in German, meanwhile), none when no translator serves this instance (show the German). Absent: show the description as published."
           },
           "direction": {
             "description": "The affected carriageway.",

@@ -52,6 +52,9 @@ func fill(template string, values map[string]string) string {
 func translatePhrase(clause, lang string, p Pack) (string, bool) {
 	text := jsTrim(clause)
 	for _, c := range roadText.compiled {
+		if !c.mayMatch(text) {
+			continue
+		}
 		m := c.re.FindStringSubmatchIndex(text)
 		if m == nil {
 			continue

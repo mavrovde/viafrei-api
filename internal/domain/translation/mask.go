@@ -116,10 +116,20 @@ type shape struct {
 	re     *regexp.Regexp
 	before func(rune) bool
 	accept func(string) bool
+	// starts is whether the body may begin with the rune: a position whose
+	// rune it may not is no match, so the expression is not run there (run
+	// at every position, its matcher's state for the rest of the text made
+	// the scan quadratic).
+	starts func(rune) bool
 }
 
 func isLetter(r rune) bool        { return unicode.IsLetter(r) }
 func isLetterOrDigit(r rune) bool { return unicode.IsLetter(r) || (r >= '0' && r <= '9') }
+func isDigit(r rune) bool         { return r >= '0' && r <= '9' }
+func isUpper(r rune) bool         { return unicode.Is(unicode.Lu, r) }
+func isRune(set string) func(rune) bool {
+	return func(r rune) bool { return strings.ContainsRune(set, r) }
+}
 
 // anchored is a shape's body anchored, followed, when notAfter is set, by a
 // character that is not in notAfter or by the end.
@@ -132,21 +142,21 @@ func anchored(body, notAfter string) *regexp.Regexp {
 
 var shapes = []shape{
 	// a span the publisher already bracketed: kept whole
-	{kind: SlotName, re: anchored(`\[[^\]]*\]`, "")},
+	{kind: SlotName, re: anchored(`\[[^\]]*\]`, ""), starts: isRune("[")},
 	// a date with its optional weekday and time; "ca." stays outside
-	{kind: SlotDateTime, re: anchored(`(?:(?:Mo|Di|Mi|Do|Fr|Sa|So)\.?,? )?\d{1,2}\.\d{1,2}\.(?:\d{4})?(?:,? (?:ca\. )?\d{1,2}[:.]\d{2}(?: Uhr)?)?`, "")},
-	{kind: SlotDateTime, re: anchored(`\d{1,2}:\d{2}(?: Uhr)?`, "")},
-	{kind: SlotMeasure, re: anchored(`\d+(?:,\d+)? ?(?:km/h|km|m|t|%)`, `\p{L}\d`)},
+	{kind: SlotDateTime, re: anchored(`(?:(?:Mo|Di|Mi|Do|Fr|Sa|So)\.?,? )?\d{1,2}\.\d{1,2}\.(?:\d{4})?(?:,? (?:ca\. )?\d{1,2}[:.]\d{2}(?: Uhr)?)?`, ""), starts: func(r rune) bool { return isDigit(r) || isRune("MDFS")(r) }},
+	{kind: SlotDateTime, re: anchored(`\d{1,2}:\d{2}(?: Uhr)?`, ""), starts: isDigit},
+	{kind: SlotMeasure, re: anchored(`\d+(?:,\d+)? ?(?:km/h|km|m|t|%)`, `\p{L}\d`), starts: isDigit},
 	// a road number: A 7, A7, B96A, L441, K 69, St2144, S 1
-	{kind: SlotName, re: anchored(`(?:A|B|L|K|St|S|E)\s?\d{1,4}[a-z]?`, `\p{L}\d`), before: isLetterOrDigit},
+	{kind: SlotName, re: anchored(`(?:A|B|L|K|St|S|E)\s?\d{1,4}[a-z]?`, `\p{L}\d`), before: isLetterOrDigit, starts: isRune("ABLKSE")},
 	// a junction number in brackets: "(13)", "(8, 12)"
-	{kind: SlotName, re: anchored(`\(\d{1,3}(?:,\s?\d{1,3})*\)`, "")},
+	{kind: SlotName, re: anchored(`\(\d{1,3}(?:,\s?\d{1,3})*\)`, ""), starts: isRune("(")},
 	// a street: capitalised parts, the last ending like a street
 	{kind: SlotName, re: anchored(`\p{Lu}[\p{L}]*(?:-[\p{L}]+)*(?:straße|strasse|str\.|allee|weg|platz|damm|ring|chaussee|ufer|gasse|steige|stieg|deich|kai)`, `\p{L}`),
-		before: isLetter, accept: func(m string) bool { return !notStreets[m] && !laeufer.MatchString(m) }},
+		before: isLetter, starts: isUpper, accept: func(m string) bool { return !notStreets[m] && !laeufer.MatchString(m) }},
 	// a hyphenated proper name: HH-Horn, Hamburg-Jenfeld, Max-Brauer-Allee
-	{kind: SlotName, re: anchored(`\p{Lu}[\p{L}]*(?:-\p{Lu}[\p{L}]*)+`, `\p{L}`), before: isLetter},
-	{kind: SlotNumber, re: anchored(`\d+(?:,\d+)?`, `\p{L}\d`), before: isLetterOrDigit},
+	{kind: SlotName, re: anchored(`\p{Lu}[\p{L}]*(?:-\p{Lu}[\p{L}]*)+`, `\p{L}`), before: isLetter, starts: isUpper},
+	{kind: SlotNumber, re: anchored(`\d+(?:,\d+)?`, `\p{L}\d`), before: isLetterOrDigit, starts: isDigit},
 }
 
 type span struct {
@@ -168,7 +178,10 @@ func (s shape) matches(text string) []span {
 				continue
 			}
 		}
-		m := s.re.FindStringSubmatchIndex(text[at:])
+		var m []int
+		if r, _ := utf8.DecodeRuneInString(text[at:]); s.starts(r) {
+			m = s.re.FindStringSubmatchIndex(text[at:])
+		}
 		if m == nil {
 			_, n := utf8.DecodeRuneInString(text[at:])
 			at += n

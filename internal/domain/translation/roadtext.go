@@ -59,6 +59,26 @@ type compiled struct {
 	key   string
 	holes [][2]string
 	re    *regexp.Regexp
+	// head is the pattern's literal text before its first hole, its first
+	// letter in either case (as re): a text that does not begin with it is
+	// no match, and re is not run on it.
+	head string
+}
+
+// mayMatch is whether text begins with the pattern's literal head, its
+// first letter in either case: re's anchored literal, read without the
+// expression engine.
+func (c compiled) mayMatch(text string) bool {
+	if c.head == "" {
+		return true
+	}
+	r, n := utf8.DecodeRuneInString(c.head)
+	t, m := utf8.DecodeRuneInString(text)
+	cased := unicode.IsLetter(r) && unicode.ToLower(r) != unicode.ToUpper(r)
+	if t != r && (!cased || (t != unicode.ToLower(r) && t != unicode.ToUpper(r))) {
+		return false
+	}
+	return strings.HasPrefix(text[m:], c.head[n:])
 }
 
 // connector is one spelling of a location connector, as its words.
@@ -161,7 +181,11 @@ func compile(pattern string, values map[string]string) (compiled, error) {
 	var src strings.Builder
 	var c compiled
 	last := 0
+	c.head = pattern
 	for _, m := range hole.FindAllStringSubmatchIndex(pattern, -1) {
+		if last == 0 {
+			c.head = pattern[:m[0]]
+		}
 		name, typ := pattern[m[2]:m[3]], pattern[m[4]:m[5]]
 		v, ok := values[typ]
 		if !ok {

@@ -10,7 +10,6 @@
 package vg250
 
 import (
-	"regexp"
 	"strconv"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/mapframe"
@@ -65,14 +64,73 @@ func Runs(frame mapframe.Rect) []KindRuns {
 	return kept
 }
 
-var pathToken = regexp.MustCompile(`[MmLlZz]|-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?`)
+// pathTokens are the tokens of a path, as the expression
+// [MmLlZz]|-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)? finds them left to right: a
+// command letter or a number, any other byte skipped. Scanned by hand: the
+// expression engine kept state for the whole rest of the path at every
+// token, which made reading a long path quadratic (TST-012).
+func pathTokens(d string) []string {
+	var out []string
+	for at := 0; at < len(d); {
+		if n := tokenAt(d[at:]); n > 0 {
+			out = append(out, d[at:at+n])
+			at += n
+			continue
+		}
+		at++
+	}
+	return out
+}
+
+// tokenAt is the length of the token d begins with, 0 for none.
+func tokenAt(d string) int {
+	switch d[0] {
+	case 'M', 'm', 'L', 'l', 'Z', 'z':
+		return 1
+	}
+	i := 0
+	if d[0] == '-' {
+		i = 1
+	}
+	switch n := digits(d[i:]); {
+	case n > 0:
+		i += n
+		if i < len(d) && d[i] == '.' {
+			i++
+			i += digits(d[i:])
+		}
+	case i < len(d) && d[i] == '.' && digits(d[i+1:]) > 0:
+		i += 1 + digits(d[i+1:])
+	default:
+		return 0
+	}
+	if i < len(d) && d[i] == 'e' {
+		j := i + 1
+		if j < len(d) && d[j] == '-' {
+			j++
+		}
+		if n := digits(d[j:]); n > 0 {
+			i = j + n
+		}
+	}
+	return i
+}
+
+// digits is the length of the run of ASCII digits d begins with.
+func digits(d string) int {
+	n := 0
+	for n < len(d) && d[n] >= '0' && d[n] <= '9' {
+		n++
+	}
+	return n
+}
 
 // ParsePath is a path of the asset's shape as absolute polylines
 // (parsePath): M and m start one, L and l (and the numbers after an M or m)
 // continue it, z closes it.
 func ParsePath(d string) [][]mapframe.Pt {
 	var out [][]mapframe.Pt
-	tok := pathToken.FindAllString(d, -1)
+	tok := pathTokens(d)
 	cmd := "M"
 	x, y := 0.0, 0.0
 	cur := -1

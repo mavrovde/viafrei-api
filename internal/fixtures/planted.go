@@ -156,6 +156,7 @@ func ExamplePlants(out io.Writer, profile string, seed uint64, contractVersion s
 	g.w.write(mapLineRows(at))
 	g.w.write(motorwayPageRows)
 	g.w.write(mapStationRows)
+	g.w.write(mapDelayRows)
 	g.w.write(mapStreetRows)
 	// The generated statements leave their review day to the column's
 	// default, the day the fixture is loaded, so a recorded driving-rules

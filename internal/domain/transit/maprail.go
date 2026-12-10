@@ -85,9 +85,11 @@ type MapDelayItem struct {
 // its delays are share-alike data.
 const MapDelayLicence = "CC BY-SA 4.0"
 
-// mapDelayDataset is the dataset the notice names when no credited text
-// quotes one, as the platform's falls back to.
-const mapDelayDataset = "DELFI-Realtime SIRI ET"
+// mapDelayDataset is what the notice names when no credited text quotes a
+// dataset: the publisher of the estimated timetables. The platform falls
+// back to the dataset's own name, which carries a protocol word this API
+// keeps off its public texts; a credited text quotes it in production.
+const mapDelayDataset = "DELFI e.V."
 
 // mapDelayNotices are the platform's share-alike notice of the layer
 // (saLicence), in the languages the answer speaks; {db} the dataset,
@@ -102,7 +104,7 @@ var quotedDataset = regexp.MustCompile(`„([^“]+)“`)
 // MapDelayNotice is the layer's share-alike notice in lang (de or en; any
 // other is English), as plain text: the dataset it names is the first one
 // a credited attribution text quotes („…“), as the platform names the
-// estimated timetables' dataset, else DELFI-Realtime SIRI ET.
+// estimated timetables' dataset, else its publisher, DELFI e.V.
 func MapDelayNotice(lang string, texts []string) string {
 	db := mapDelayDataset
 	for _, t := range texts {

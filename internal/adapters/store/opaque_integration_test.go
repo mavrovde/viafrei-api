@@ -25,9 +25,9 @@ import (
 // the place search over the two-letter index (mcp #196), an area's
 // previous punctuality window (#227), and the site's reads: a motorway's
 // summary, the catalogue's stations, places, charging sites and Land ticks,
-// Germany now's punctuality, main stations and motorway jams, and the
-// arrivals board.
-const wantOpaque = 102
+// Germany now's punctuality, main stations and motorway jams, the
+// arrivals board, and the live map's rail delays.
+const wantOpaque = 103
 
 func TestEveryOpaqueReadDeclaresTheTypesPostgresInfers(t *testing.T) {
 	// The private copy and its migration are set-up, bounded as set-up is;

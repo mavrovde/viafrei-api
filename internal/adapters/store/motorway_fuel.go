@@ -30,7 +30,8 @@ a as materialized (
   from unnest((select $1::float8[]), (select $2::float8[]), (select $3::float8[]), (select $4::boolean[]), (select $5::int[]), (select $6::int[]))
        as a(lon, lat, radius, service, ord, lcd)),
 near as materialized (
-  select distinct on (s.id) s.*
+  select distinct on (s.id) s.id, s.name, s.brand, s.lat, s.lon, s.family, s.whole_day, s.opening_times, s.detail_refreshed_at,
+         s.street, s.house_no, s.postcode, s.city, s.metres, s.ord, s.lcd, s.service
   from a
   cross join fam
   cross join lateral (

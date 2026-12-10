@@ -324,3 +324,8 @@ denylist	internal/adapters/translatestore/translatestore_integration_test.go	-	o
 denylist	internal/testkit/pgtest/pgtest.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
 denylist	internal/adapters/store/motorway_fuel.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
 denylist	internal/adapters/store/motorway_fuel_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+denylist	internal/adapters/store/maprail.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/maprail_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them runs the platform's own statement on those tables
+denylist	internal/adapters/store/road_situations.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/road_situations_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them plants their rows and runs the platform's own statement on them
+vocabulary	internal/adapters/store/road_situations_integration_test.go	feed	owner decision 2026-11-23: the platform's source-check ledger this test seeds names its rows by this word

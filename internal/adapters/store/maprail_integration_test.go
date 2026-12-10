@@ -26,7 +26,7 @@ const platformMapStations = `
 
 // platformMapDelays is the platform's count of its map stations' next hour
 // (STATION_TOP_DISRUPTION_SQL), verbatim: $1 the instant, $2 the stations'
-// DHIDs, $3 the live estimated-timetable feeds.
+// DHIDs, $3 the live estimated-timetable sources.
 //
 //nolint:misspell // materialized is the SQL keyword
 const platformMapDelays = `
@@ -101,12 +101,18 @@ var mapDelaySeed = append(slices.Clone(liveCalls),
 func TestTheRailDelaysAreThePlatformsCounts(t *testing.T) {
 	st, cp := private(t, mapDelaySeed...)
 	var fams, live []string
-	ownerOf(t, cp, `select array_agg(distinct source_ref order by source_ref) from contract.source`, &fams)
+	terms, rerr := st.Register(bounded(t))
+	if rerr != nil {
+		t.Fatal(rerr)
+	}
+	for _, x := range terms {
+		fams = append(fams, x.Family)
+	}
 	ownerOf(t, cp, `select coalesce(array_agg(k.feed_key order by k.feed_key), '{}') from feed_checks k
 	  where k.feed_key like 'delfi_siri_et%' and k.checked_at is not null
 	    and (k.paused or k.checked_at >= now() - 3 * make_interval(secs => coalesce(nullif(k.cadence_s, 0), 600)))`, &live)
 	if !slices.Contains(fams, "delfi_siri_et_zz") || !slices.Contains(fams, transit.MapDelayFamily) || !slices.Contains(live, "delfi_siri_et_zz") {
-		t.Fatalf("families %v, live feeds %v", fams, live)
+		t.Fatalf("families %v, live sources %v", fams, live)
 	}
 	ctx := access.WithAudience(bounded(t), access.AudienceOwn)
 	o, err := pgx.Connect(ctx, cp.OwnerURL)

@@ -31586,16 +31586,64 @@
                     "value": {
                       "data": {
                         "licence": "CC BY-SA 4.0",
-                        "lines": "",
-                        "items": []
+                        "lines": "The rail layer with delay colours and highlighted lines is based on data from DELFI e.V. licensed CC BY-SA (share-alike): anyone who passes it on, or builds something on it, must release the result under the same licence and with these attributions. We release this layer under CC BY-SA 4.0.\nBahnhofsdaten: Deutsche Bahn AG, DB API Marketplace, CC BY 4.0, bearbeitet\nSynthetic data under the key delfi_et_ex, licence CC BY-SA 4.0.",
+                        "items": [
+                          {
+                            "slug": "seed-eflplnoldhfj",
+                            "state": "bad",
+                            "label": "Berlin Hbf"
+                          }
+                        ]
                       },
                       "meta": {
                         "requestId": "example-request-0001",
                         "generatedAt": "2026-03-30T00:00:00Z",
                         "language": "en",
                         "asOf": null,
-                        "freshness": [],
-                        "attribution": [],
+                        "freshness": [
+                          {
+                            "family": "db_stada",
+                            "dataAsOf": null,
+                            "ageS": null,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": null
+                          },
+                          {
+                            "family": "delfi_et_ex",
+                            "dataAsOf": "2026-03-29T23:59:00Z",
+                            "ageS": 60,
+                            "staleAfterS": 300000000,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "db_stada",
+                            "domain": "transit",
+                            "publisher": "Bahnhofsdaten: Deutsche Bahn AG, DB API Marketplace, CC BY 4.0, bearbeitet",
+                            "text": "Bahnhofsdaten: Deutsche Bahn AG, DB API Marketplace, CC BY 4.0, bearbeitet",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://developers.deutschebahn.com",
+                            "sourceUrl": "https://developers.deutschebahn.com"
+                          },
+                          {
+                            "family": "delfi_et_ex",
+                            "domain": "transit",
+                            "publisher": "delfi_et_ex",
+                            "text": "Synthetic data under the key delfi_et_ex, licence CC BY-SA 4.0.",
+                            "licence": "CC BY-SA 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-sa-4-0",
+                            "shareAlike": true,
+                            "shareAlikeOffer": "https://viafrei.de/impressum",
+                            "termsUrl": "https://delfi-et-ex.example/terms",
+                            "sourceUrl": "https://delfi-et-ex.example/terms"
+                          }
+                        ],
                         "notes": {
                           "condition": [],
                           "purpose": []

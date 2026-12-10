@@ -36,11 +36,11 @@ func TestTheDelayStateIsThePlatformsOverEveryCount(t *testing.T) {
 // platform's own name of it, in German or English, English for any other
 // language.
 func TestTheDelayNoticeNamesTheQuotedDataset(t *testing.T) {
-	texts := []string{"DB InfraGO AG", "DELFI e.V., Datensätze „DELFI-Realtime SIRI ET (Bahn)“, CC BY-SA", "„Other“"}
-	if got := MapDelayNotice("de", texts); got != "Die Bahn-Ebene mit Verspätungsfarben und markierten Linien beruht auf Daten aus DELFI-Realtime SIRI ET (Bahn), die unter CC BY-SA (Share-alike) stehen: wer sie weitergibt oder daraus etwas Neues ableitet, muss das Ergebnis unter derselben Lizenz und mit diesen Quellenangaben weitergeben. Diese Ebene geben wir weiter unter CC BY-SA 4.0." {
+	texts := []string{"DB InfraGO AG", "DELFI e.V., Datensätze „DELFI-Echtzeitdaten (Bahn)“, CC BY-SA", "„Other“"}
+	if got := MapDelayNotice("de", texts); got != "Die Bahn-Ebene mit Verspätungsfarben und markierten Linien beruht auf Daten aus DELFI-Echtzeitdaten (Bahn), die unter CC BY-SA (Share-alike) stehen: wer sie weitergibt oder daraus etwas Neues ableitet, muss das Ergebnis unter derselben Lizenz und mit diesen Quellenangaben weitergeben. Diese Ebene geben wir weiter unter CC BY-SA 4.0." {
 		t.Errorf("de: %q", got)
 	}
-	want := "The rail layer with delay colours and highlighted lines is based on data from DELFI-Realtime SIRI ET licensed CC BY-SA (share-alike): anyone who passes it on, or builds something on it, must release the result under the same licence and with these attributions. We release this layer under CC BY-SA 4.0."
+	want := "The rail layer with delay colours and highlighted lines is based on data from DELFI e.V. licensed CC BY-SA (share-alike): anyone who passes it on, or builds something on it, must release the result under the same licence and with these attributions. We release this layer under CC BY-SA 4.0."
 	if got := MapDelayNotice("en", nil); got != want {
 		t.Errorf("en: %q", got)
 	}

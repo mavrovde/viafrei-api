@@ -26,35 +26,35 @@ func (m *mapFake) MapRailDelays(_ context.Context, fams []string, chunk int) (tr
 // none and states no line.
 func TestMapRailDelaysDrawTheLateAndBadStations(t *testing.T) {
 	m, _ := newMap(t)
-	m.reg = append(slices.Clone(layerRegister), access.Terms{Family: "delfi_siri_et_zz", Domain: "transit", UseClasses: all, Version: "v1"},
-		access.Terms{Family: "delfi_siri_et_yy", Domain: "transit", UseClasses: all, Version: "v1"})
-	siri := "Echtzeitdaten: DELFI e.V. via Mobilithek, Datensätze „DELFI-Realtime SIRI ET“ (Bahndaten), CC BY-SA, bearbeitet"
-	m.texts = map[string]string{"delfi_siri_et_zz": siri, transit.MapStationFamily: "DB InfraGO AG"}
+	m.reg = append(slices.Clone(layerRegister), access.Terms{Family: "delfi_rail_rt_zz", Domain: "transit", UseClasses: all, Version: "v1"},
+		access.Terms{Family: "delfi_rail_rt_yy", Domain: "transit", UseClasses: all, Version: "v1"})
+	railText := "Echtzeitdaten: DELFI e.V. via Mobilithek, Datensätze „DELFI-Echtzeitdaten“ (Bahndaten), CC BY-SA, bearbeitet"
+	m.texts = map[string]string{"delfi_rail_rt_zz": railText, transit.MapStationFamily: "DB InfraGO AG"}
 	m.delays = []transit.MapDelayStation{
-		{Slug: "hamburg-hbf", Name: "Hamburg Hbf", Counts: transit.MapDelayCounts{Departures: 10, Cancelled: 3}, Families: []string{"delfi_siri_et_zz"}},
-		{Slug: "fine-hbf", Name: "Fine Hbf", Counts: transit.MapDelayCounts{Departures: 40, Late: 3}, Families: []string{"delfi_siri_et_yy"}},
+		{Slug: "hamburg-hbf", Name: "Hamburg Hbf", Counts: transit.MapDelayCounts{Departures: 10, Cancelled: 3}, Families: []string{"delfi_rail_rt_zz"}},
+		{Slug: "fine-hbf", Name: "Fine Hbf", Counts: transit.MapDelayCounts{Departures: 40, Late: 3}, Families: []string{"delfi_rail_rt_yy"}},
 		{Slug: "quiet", Name: "Quiet"},
-		{Slug: "koeln-hbf", Name: "Köln Hbf", Counts: transit.MapDelayCounts{Departures: 40, Late: 4}, Families: []string{"delfi_siri_et_zz"}},
+		{Slug: "koeln-hbf", Name: "Köln Hbf", Counts: transit.MapDelayCounts{Departures: 40, Late: 4}, Families: []string{"delfi_rail_rt_zz"}},
 	}
 	s := features.New(features.Repositories{Register: m, MapLayers: m}, features.Settings{Language: "de", MapDelayChunk: 7}, func() time.Time { return now })
 	ctx := context.Background()
-	k := key("commercial", []access.Scope{"transit"}, transit.MapStationFamily, "delfi_siri_et_zz", "delfi_siri_et_yy")
+	k := key("commercial", []access.Scope{"transit"}, transit.MapStationFamily, "delfi_rail_rt_zz", "delfi_rail_rt_yy")
 	a, err := s.MapRailDelays(ctx, k, "en")
 	want := []transit.MapDelayItem{{Slug: "hamburg-hbf", State: transit.MapDelayBad, Label: "Hamburg Hbf"}, {Slug: "koeln-hbf", State: transit.MapDelayLate, Label: "Köln Hbf"}}
 	if err != nil || !slices.Equal(a.Items, want) || m.gotChunk != 7 ||
-		!slices.Equal(m.gotLayerFams, []string{transit.MapStationFamily, "delfi_siri_et_yy", "delfi_siri_et_zz"}) ||
-		!slices.Equal(famNames(a.Meta.Families), []string{transit.MapStationFamily, "delfi_siri_et_zz"}) {
+		!slices.Equal(m.gotLayerFams, []string{transit.MapStationFamily, "delfi_rail_rt_yy", "delfi_rail_rt_zz"}) ||
+		!slices.Equal(famNames(a.Meta.Families), []string{transit.MapStationFamily, "delfi_rail_rt_zz"}) {
 		t.Fatalf("%+v %v %v", a, m.gotLayerFams, err)
 	}
 	if lines := strings.Split(a.Lines, "\n"); len(lines) != 3 || !strings.HasPrefix(lines[0], "The rail layer with delay colours") ||
-		!strings.Contains(lines[0], "data from DELFI-Realtime SIRI ET licensed") || !strings.HasSuffix(lines[0], "under CC BY-SA 4.0.") ||
-		lines[1] != "DB InfraGO AG" || lines[2] != siri {
+		!strings.Contains(lines[0], "data from DELFI-Echtzeitdaten licensed") || !strings.HasSuffix(lines[0], "under CC BY-SA 4.0.") ||
+		lines[1] != "DB InfraGO AG" || lines[2] != railText {
 		t.Errorf("lines %q", a.Lines)
 	}
 	// The instance's language when none is asked; a dataset no text quotes
 	// is the platform's fallback.
 	m.texts = nil
-	if a, err = s.MapRailDelays(ctx, k, ""); err != nil || !strings.HasPrefix(a.Lines, "Die Bahn-Ebene") || !strings.Contains(a.Lines, "Daten aus DELFI-Realtime SIRI ET, die") {
+	if a, err = s.MapRailDelays(ctx, k, ""); err != nil || !strings.HasPrefix(a.Lines, "Die Bahn-Ebene") || !strings.Contains(a.Lines, "Daten aus DELFI e.V., die") {
 		t.Fatalf("de: %q %v", a.Lines, err)
 	}
 	// None drawn: none credited, no line, an empty list.

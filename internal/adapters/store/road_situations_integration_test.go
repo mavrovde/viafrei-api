@@ -75,9 +75,9 @@ select e.feed_key, e.source_id, e.publication_id, e.event_type, e.road_number,
      order by n.geom <-> e.pt
      limit 1) g on true`
 
-// roadPageFeed is a road page family whose feed was checked at checked,
+// roadPageSource is a road page family whose source was checked at checked,
 // once every five minutes.
-func roadPageFeed(key, checked string) []string {
+func roadPageSource(key, checked string) []string {
 	return []string{`insert into public.feed_catalog (feed_key, provider, display_name, licence_id, cadence_s)
 	 select '` + key + `', 'p', '` + key + `', (select licence_id from public.feed_catalog limit 1), 300
 	 on conflict (feed_key) do update set cadence_s = 300, closed_at = null`,
@@ -99,7 +99,7 @@ func roadPageEvent(family, id, road, eventType, payload, start, end, closed, poi
 // Gemeinde with a stored slug beside the first.
 func roadPageSeed() []string {
 	pt := func(lon, lat string) string { return `st_setsrid(st_makepoint(` + lon + `, ` + lat + `), 4326)` }
-	rows := append(roadPageFeed("traffic_bw", "now()"), roadPageFeed("roadworks_bayern", "now() - interval '1 day'")...)
+	rows := append(roadPageSource("traffic_bw", "now()"), roadPageSource("roadworks_bayern", "now() - interval '1 day'")...)
 	comment := `{"situationRecord": [{"generalPublicComment": [{"comment": {"values": {"value": [{"#text": "Die Fahrbahn ist voll gesperrt."}]}}}]}], "headerInformation": {"headerInformationExtension": {"EventName": {"#text": "Ortsdurchfahrt Eisdorf"}}}}`
 	detour := `{"situationRecord": [{"@xsi:type": "ReroutingManagement", "alternativeRoute": [{"roadNumber": {"#text": "L 1"}}, {"roadNumber": {"#text": "K 2"}}, {"roadNumber": {"#text": "L 1"}}]}]}`
 	return append(rows,
@@ -120,7 +120,7 @@ func roadPageSeed() []string {
 }
 
 // rpKey is a reading as both reads state it.
-func rpKey(feed, pub string, et *string, inForce, fresh, closes *bool, ended *time.Time, place, detail, detour, ags *string) string {
+func rpKey(family, pub string, et *string, inForce, fresh, closes *bool, ended *time.Time, place, detail, detour, ags *string) string {
 	s := func(v *string) string {
 		if v == nil {
 			return "-"
@@ -132,7 +132,7 @@ func rpKey(feed, pub string, et *string, inForce, fresh, closes *bool, ended *ti
 	if ended != nil {
 		e = ended.UTC().Format(time.RFC3339)
 	}
-	return fmt.Sprintf("%s %s %s %t %t %t %s %s %s %s %s", feed, pub, s(et), b(inForce), b(fresh), b(closes), e, s(place), s(detail), s(detour), s(ags))
+	return fmt.Sprintf("%s %s %s %t %t %t %s %s %s %s %s", family, pub, s(et), b(inForce), b(fresh), b(closes), e, s(place), s(detail), s(detour), s(ags))
 }
 
 // One road's readings are the platform's road page read: the road's
@@ -172,7 +172,7 @@ func TestRoadSituationsReadAsThePlatformReads(t *testing.T) {
 	var want []string
 	for prs.Next() {
 		var (
-			feed, source, pub, road     string
+			family, source, pub, road   string
 			et, place, detail, det, ags *string
 			gname                       *string
 			start, end, closed, ended   *time.Time
@@ -180,11 +180,11 @@ func TestRoadSituationsReadAsThePlatformReads(t *testing.T) {
 			lat, lon                    *float64
 			inForce, fresh, closes      *bool
 		)
-		if err := prs.Scan(&feed, &source, &pub, &et, &road, &start, &end, &closed, &first, &last, &lat, &lon, &inForce, &fresh, &ended, &closes,
+		if err := prs.Scan(&family, &source, &pub, &et, &road, &start, &end, &closed, &first, &last, &lat, &lon, &inForce, &fresh, &ended, &closes,
 			&place, &detail, &det, &ags, &gname); err != nil {
 			t.Fatal(err)
 		}
-		want = append(want, rpKey(feed, pub, et, inForce, fresh, closes, ended, place, detail, det, ags))
+		want = append(want, rpKey(family, pub, et, inForce, fresh, closes, ended, place, detail, det, ags))
 	}
 	if err := prs.Err(); err != nil {
 		t.Fatal(err)

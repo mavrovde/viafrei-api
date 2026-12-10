@@ -111,7 +111,8 @@ Gremlins' own timeout filled a runner's memory until the 2.7.0 release's
 shard was cancelled, and in 2.11.0 the vg250 path parser's mutants killed
 shard 10's runner twice; `internal/testkit/watchdog`, armed in the TestMain
 of `internal/domain/roads` and `internal/domain/vg250`, ends such a run
-after 10 s (per `-count` pass) with exit status 1, which Gremlins counts as
+after 10 s (per `-count` pass; vg250 30 s under `-race`, which mutation
+never uses) with exit status 1, which Gremlins counts as
 killed, and leaves a fuzz run unbounded. A conformance test
 holds `mutation.yml` to the
 matrix and the fan-in.

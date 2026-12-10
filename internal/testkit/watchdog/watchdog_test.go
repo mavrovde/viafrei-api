@@ -116,4 +116,18 @@ func TestArmFollowsFor(t *testing.T) {
 		t.Errorf("a stopped or unarmed watchdog ended the run with %d", code)
 	case <-time.After(50 * time.Millisecond):
 	}
+
+	var out lockedBuilder
+	Arm("internal/domain/x", 10*time.Millisecond, func(string) *flag.Flag { return nil }, &out, exit)
+	select {
+	case code := <-fired:
+		if code != 1 {
+			t.Errorf("an armed watchdog ended the run with %d, want 1", code)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Arm did not arm a test run")
+	}
+	if !strings.Contains(out.String(), "the tests of internal/domain/x did not finish within 10ms") {
+		t.Errorf("the armed watchdog wrote %q", out.String())
+	}
 }

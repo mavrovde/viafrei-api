@@ -22,9 +22,10 @@
 //		os.Exit(code)
 //	}
 //
-// The deadline is the package's own, set in its test file: many times its
-// clean run (well under a second for roads and vg250, about two with -race)
-// and short enough that a looping mutant's memory stays small; 10 to 30 s.
+// The deadline is the package's own, set in its test files: many times its
+// clean run and short enough that a looping mutant's memory stays small. A
+// package whose -race run is slow sets a longer one under the race build tag
+// (vg250: 10 s, 30 s with -race); Gremlins runs without -race.
 //
 // It is one process timer: a run with -count=N gets N times the deadline, and
 // a fuzz run (the coordinator and its workers) none, since fuzzing runs as

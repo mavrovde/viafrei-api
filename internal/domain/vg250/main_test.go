@@ -4,14 +4,9 @@ import (
 	"flag"
 	"os"
 	"testing"
-	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/testkit/watchdog"
 )
-
-// deadline bounds one pass of the package's tests: their clean run takes well
-// under a second (about two with -race), and this is many times that.
-const deadline = 10 * time.Second
 
 // The path tokenizer advances by the length of the number it reads, and the
 // path parser by the tokens it takes; a mutant that makes either step zero

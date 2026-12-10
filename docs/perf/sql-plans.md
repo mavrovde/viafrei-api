@@ -502,9 +502,9 @@ re-plan.
 | api_fuel_slug_owner | 1/9 | 3/5 | 4 | 1 | `energy_page_slugs_slug`, `fuel_stations_page_key` | the slug's owner by `energy_page_slugs_slug`; the key path (`vf_page_key` expression index) only for a slug the table does not hold (two of the eight) |
 | api_translation_read | 0/2 | 3/5 | 60 | 12 | `translation_cache_pkey` | twelve keys by the cache's primary key |
 | api_street_near_each | 28/74 | 3/5 | 325 | 3 | `osm_addresses_geom_gist` | twelve nearest-first probes, 150 m, on the address GiST; the first call per point set reads the index cold |
-| api_spot_candidates | 1559/2086 | 3/5 | 341 365 | 1 | `charging_sites_pkey`, `db_stations_geom_open`, `energy_page_key_heads_pkey`, `energy_page_keys_item`, `energy_page_slugs_pkey`, `fuel_stations_geom_gist`, `station_slugs_station`, `tmc_locations_motorway_points_gist` | **slow**: the charging arm. Fuel, station and rest arms are GiST nearest-neighbour reads (8 buffers, < 1 ms); the charging arm's `exists (… energy_page_keys … head)` is flattened to a semi-join that drives from every key of the head generation (84 816 rows through `energy_page_keys_item`, hashed), then probes `charging_sites_pkey` 84 816 times and only then applies `st_dwithin`: 341 352 buffers, ~1.75 s, the same at every position (custom plans too). The GiST on `charging_sites.geom` is never used |
+| api_spot_candidates | 1559/2086 | 3/5 | 341 365 | 1 | `charging_sites_pkey`, `db_stations_geom_open`, `energy_page_key_heads_pkey`, `energy_page_keys_item`, `energy_page_slugs_pkey`, `fuel_stations_geom_gist`, `station_slugs_station`, `tmc_locations_motorway_points_gist` | **slow**: the charging arm. Fuel, station and rest arms are GiST nearest-neighbour reads (8 buffers, < 1 ms); the charging arm's `exists (… energy_page_keys … head)` is flattened to a semi-join that drives from every key of the head generation (84 816 rows through `energy_page_keys_item`, hashed), then probes `charging_sites_pkey` 84 816 times and only then applies `st_dwithin`: 341 352 buffers, ~1.75 s, the same at every position (custom plans too). The GiST on the charging sites' positions is never used |
 | api_junction_lands | 6/42 | 3/5 | 848 | 92 | `tmc_locations_pkey` | 92 of the 300 codes are junctions; each one's Land by `contract_junction_land`; a background read |
-| api_map_rail_delay_stations | 10/18 | 3/5 | 2 116 | 382 | `station_slugs_station` | 382 stations of categories 1 to 3 (a sequential scan of `db_stations`, 8 948 rows, 970 buffers, 5 ms: small), the newest slug of each |
+| api_map_rail_delay_stations | 10/18 | 3/5 | 2 116 | 382 | `station_slugs_station` | 382 stations of categories 1 to 3 (a sequential scan of the stations register, 8 948 rows, 970 buffers, 5 ms: small), the newest slug of each |
 | api_map_rail_delays | 210/330 | 3/5 | 14 387 | 219 | `budget_state_pkey`, `delfi_siri_et_calls_latest_contract_ref_aimed`, `delfi_siri_et_stop_pairs_station`, `feed_state_pkey`, `source_schedule_pkey` | the next hour's calls of the 274 IFOPTs in one chunk (6 503 calls through `delfi_siri_et_calls_latest_contract_ref_aimed`), folded per station, minute and line; one read per map refresh |
 | api_road_page | 177/321 | 3/5 | 11 053 | 21 | `budget_state_pkey`, `feed_catalog_pkey`, `feed_state_pkey`, `gazetteer_places_bkg_city_geom_gist`, `place_slugs_pkey`, `road_events_ref_key`, `source_schedule_pkey` | the road's readings by `road_events_ref_key` (995 rows on A1), each one's closing rule (the regular-expression chain), place, detail and detour words and in-force check derived **before** the sort and `limit 21`: ~180 of the 205 ms. Deriving them after the limit would read 21 rows' payloads, not 995 |
 | api_motorway_fuel | 24/42 | 3/5 | 2 267 | 149 | `energy_page_slugs_pkey`, `fuel_price_latest_pkey`, `fuel_stations_geom_gist` | 99 anchors (A1), two stations each by the fuel GiST, the newest price per grade by `fuel_price_latest_pkey` |
@@ -579,7 +579,7 @@ reach (3.4 s against 1.2 s).
 - api_map_rail_delays (210), api_catalogue_places (78) and the lamp
   statements (88–300) are over 50 ms by the size of what they read, on a
   par with main where they existed; no sequential scan of a large table in
-  any plan (the only ones are `autobahn_sweeps`, 17 buffers, `db_stations`,
+  any plan (the only ones are `autobahn_sweeps`, 17 buffers, the stations register,
   970, and tables of a few hundred rows).
 
 ### The three slow statements fixed (2026-12-10)
@@ -610,9 +610,9 @@ the rows each list keeps do not depend on them.
 
 What is left of api_spot_candidates: the closed-sites arm (146 of the
 151 ms of its explain, 154 436 buffers) is a sequential scan, because both
-GiST indexes on `charging_sites` are partial (`closed_at is null`). On prod
+GiST indexes on the charging sites are partial (`closed_at is null`). On prod
 no closed site is on the newest charging page list (0 of 2 357 closed
 sites, 2026-12-10; the platform lists open sites only), so the arm answers
 nothing; it stays for the minutes between a closure and the next list. A
-viafrei-database index `charging_sites using gist (geom) where closed_at is
+viafrei-database GiST index on the charging sites' positions where `closed_at is
 not null` (2 357 rows) would make it a GiST read too.

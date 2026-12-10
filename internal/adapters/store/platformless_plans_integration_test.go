@@ -216,6 +216,28 @@ select i.i, f.f from i, f union all select i.i, '{}'::text[] from i`),
 	"api_charging_site_towns": casesOf(`select v.lon, v.lat, f.f, 20000.0::float8, 5 from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
   (select st_x(g.geom::geometry) + 0.01 lon, st_y(g.geom::geometry) lat from public.gazetteer_places g
     where g.source_id = 'bkg_gvisys' and g.kind = 'city' and g.geom is not null order by g.admin_code limit 2) v`),
+	// locateSpot: positions 10 m off the first stored objects of each kind
+	// (a fuel station, a register station, a charging site of the newest
+	// page list, a motorway rest area) and one in the sea, under the
+	// families and none, at the default reaches (spot.fuel_cap_m 75,
+	// spot.station_hub_cap_m 300, spot.charging_cap_m 50, spot.rest_cap_m
+	// 300) and per_kind 3 and 1.
+	"api_spot_candidates": casesOf(`select v.lon, v.lat, f.f, 75.0::float8, 300.0::float8, 50.0::float8, 300.0::float8, k.k
+  from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f, (values (3), (1)) k(k),
+  ((select st_x(s.geom::geometry) + 0.0001 lon, st_y(s.geom::geometry) lat from public.fuel_stations s
+     where s.deleted_at is null and s.geom is not null order by s.id limit 2)
+   union all
+   (select st_x(s.geom::geometry) + 0.0001, st_y(s.geom::geometry) from public.db_stations s
+     where s.closed_at is null and s.geom is not null order by s.station_no limit 2)
+   union all
+   (select st_x(s.geom::geometry) + 0.0001, st_y(s.geom::geometry) from public.charging_sites s
+     join public.energy_page_keys k on k.kind = 'charging' and k.source_feed = s.source_feed and k.item_id = s.site_id
+     join public.energy_page_key_heads h on h.kind = k.kind and h.generation = k.generation
+     where s.deleted_at is null and s.geom is not null order by s.source_feed, s.site_id limit 2)
+   union all
+   (select st_x(m.geom::geometry) + 0.0001, st_y(m.geom::geometry) from public.tmc_locations m
+     where m.cid = 58 and m.tabcd = 1 and m.geom is not null and m.road_number ~ '^A[1-9][0-9]{0,2}$' order by m.lcd limit 2)
+   union all select 3.0, 46.0) v`),
 	"api_charging_site_exit": casesOf(`select v.lon, v.lat, f.f, 3000.0::float8 from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
   ((select st_x(t.geom::geometry) + 0.005 lon, st_y(t.geom::geometry) lat from public.tmc_locations t
      where t.cid = 58 and t.tabcd = 1 and t.tcd = 1 and t.name is not null and t.geom is not null order by t.lcd limit 2)

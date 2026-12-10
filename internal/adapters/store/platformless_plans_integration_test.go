@@ -182,8 +182,8 @@ select i.i, f.f from i, f union all select i.i, '{}'::text[] from i`),
 		fams := platformlessFamilyList(t, ctx, c)
 		return [][]any{{fams, exitNow}, {fams, time.Now()}, {fams, exitNow.Add(-400 * 24 * time.Hour)}, {[]string{}, exitNow}}
 	},
-	"api_catalogue_places": casesOf(`select f.f, v.l, v.o, v.p from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
-  (values (50, 0, 0), (5, 0, 100000), (5, 100000, 0)) v(l, o, p)`),
+	"api_catalogue_places": casesOf(`select f.f, v.l, v.o, v.p, v.c from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
+  (values (50, 0, 10000, 3000), (5, 0, 100000, 3000), (5, 100000, 0, 2147483647), (50, 0, 0, 2147483647)) v(l, o, p, c)`),
 	"api_catalogue_roads": casesOf(`select f.f, v.t, v.d, v.c from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
   (values (now(), 30, 3.0::float8), (now() - interval '1 day', 1, 1.0::float8)) v(t, d, c)`),
 	"api_catalogue_states_tick": casesOf(`select ` + platformlessFamilies + ` union all select '{}'::text[]`),

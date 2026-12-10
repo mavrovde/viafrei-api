@@ -75,11 +75,61 @@ func (s *Store) Road(ctx context.Context, ref string) (roads.Road, error) {
 // contract's delay_min truncates (100 s is 1 there, 2 on the platform).
 const roadDelayMin = `floor(e.delay_s / 60.0 + 0.5)::int`
 
-const situationColumns = `e.event_id, e.source_ref, e.event_kind, e.severity, e.road_ref, e.road_class,
-       e.direction, e.direction_label, st_y(e.location), st_x(e.location), e.shown_from, e.valid_to,
-       e.lanes_closed, e.lanes_total, ` + roadDelayMin + `, e.affected_length_m, e.headline, coalesce(e.description, e.note_text),
-       e.text_lang, e.changed_at, e.subtitle, coalesce(e.is_blocked, false), e.closure_scope, e.origin_key, e.state_code,
-       e.note_type, e.note_place, e.referent_from, e.referent_to, e.note_lon, e.note_lat, e.note_jam, e.note_works`
+// situationInner are the columns of situationColumns a read selects before
+// its order and limit, named c1 to c31: every column but a traffic
+// message's own words, which noteWords reads after them from the message
+// (c31, note_ref, its road_events id; null for any other row).
+const situationInner = `e.event_id c1, e.source_ref c2, e.event_kind c3, e.severity c4, e.road_ref c5, e.road_class c6,
+       e.direction c7, e.direction_label c8, st_y(e.location) c9, st_x(e.location) c10, e.shown_from c11, e.valid_to c12,
+       e.lanes_closed c13, e.lanes_total c14, ` + roadDelayMin + ` c15, e.affected_length_m c16, e.headline c17, e.description c18,
+       e.text_lang c19, e.changed_at c20, e.subtitle c21, coalesce(e.is_blocked, false) c22, e.closure_scope c23, e.origin_key c24, e.state_code c25,
+       e.note_type c26, e.referent_from c27, e.referent_to c28, e.note_lon c29, e.note_lat c30, e.note_ref c31`
+
+// situationColumns are the columns every situation read selects, over
+// situationInner (s) and noteWords (n), in scanSituation's order.
+const situationColumns = `s.c1, s.c2, s.c3, s.c4, s.c5, s.c6, s.c7, s.c8, s.c9, s.c10, s.c11, s.c12,
+       s.c13, s.c14, s.c15, s.c16, s.c17, coalesce(s.c18, n.note_text),
+       s.c19, s.c20, s.c21, s.c22, s.c23, s.c24, s.c25,
+       s.c26, n.note_place, s.c27, s.c28, s.c29, s.c30, n.note_jam, n.note_works`
+
+// noteWords are a traffic message's own words (its description, its place
+// words, and its kind rule's jam and works reading at at), read from the
+// message of the row s (s.c31) alone: a read derives them for the rows it
+// lists, after its order and limit, not for every row it keeps (on prod
+// a Land's list kept thousands, each one's stored payload decompressed
+// again for words 21 rows show). No row for any other situation: its words
+// are null, as the relation states them.
+func noteWords(at string) string {
+	return `select ` + noteText + ` note_text, ` + notePlace + ` note_place,
+         case when e.event_type = 'abnormalTraffic' then ` + jamNow("e.payload", at) + ` end note_jam,
+         case when e.event_type = 'abnormalTraffic' then ` + worksText("e.payload") + ` end note_works
+  from road_events e
+  where e.id = s.c31`
+}
+
+// situationSelect is a situation read's select: situationColumns and the
+// read's n extra columns (extras, over e, named x1 to xn), over from (the
+// read's from and where, over e), in the order order (none: one row, or
+// any order), then tail (its limit and offset); the note words (noteWords
+// at at) are read after the limit, for the rows it keeps alone, and the
+// rows keep the read's order.
+func situationSelect(at, extras string, n int, from, order, tail string) string {
+	out := make([]string, n)
+	for i := range out {
+		out[i] = fmt.Sprintf("s.x%d", i+1)
+	}
+	rank, by := `0::bigint rn`, ``
+	if order != "" {
+		rank, by = `row_number() over (order by `+order+`) rn`, `
+  order by `+order
+	}
+	return `select ` + situationColumns + `, ` + strings.Join(out, ", ") + `
+from (
+  select ` + situationInner + `, ` + extras + `, ` + rank + `
+  ` + from + by + tail + `) s
+left join lateral (` + noteWords(at) + `) n on true
+order by s.rn`
+}
 
 // noteText is a traffic message's own words, its publisher's description
 // (the first general public comment of no type or of the type
@@ -162,7 +212,7 @@ func eventRowKind(kind string) string {
 	if kind != "e.event_kind" {
 		kind += " event_kind"
 	}
-	return "e.event_id, " + kind + ", e." + strings.Join(strings.Split("severity, road_ref, road_class, direction, direction_label, location, valid_from, valid_to, lanes_closed, lanes_total, delay_min, affected_length_m, headline, description, text_lang, source_ref, origin_key, published_at, recorded_at, changed_at, withdrawn_at, record_class, subtitle, place_text, is_blocked, traffic_type, delay_s, source_refs, display_class, audience, confidentiality, origin_restriction, shown_from, closure_scope, state_code, note_text, note_type, note_place, referent_from, referent_to, note_lon, note_lat, note_jam, note_works", ", "), ", e.")
+	return "e.event_id, " + kind + ", e." + strings.Join(strings.Split("severity, road_ref, road_class, direction, direction_label, location, valid_from, valid_to, lanes_closed, lanes_total, delay_min, affected_length_m, headline, description, text_lang, source_ref, origin_key, published_at, recorded_at, changed_at, withdrawn_at, record_class, subtitle, place_text, is_blocked, traffic_type, delay_s, source_refs, display_class, audience, confidentiality, origin_restriction, shown_from, closure_scope, state_code, note_type, referent_from, referent_to, note_lon, note_lat, note_ref", ", "), ", e.")
 }
 
 // eventPermitted is rowRule over the traffic events aliased e.
@@ -328,9 +378,9 @@ b as (
          a.land_code, ` + autobahnInForce + ` in_force, null::tstzmultirange valid_windows,
          ` + autobahnShownFrom + ` shown_from,
          case a.kind when 'closure_entry_exit' then 'ramp' when 'closure' then 'carriageway' end closure_scope,
-         null::text note_text, a.kind note_type, null::text note_place, null::text referent_from, null::text referent_to,
+         a.kind note_type, null::text referent_from, null::text referent_to,
          st_x(st_pointonsurface(a.geom::geometry)) note_lon, st_y(st_pointonsurface(a.geom::geometry)) note_lat,
-         null::boolean note_jam, null::boolean note_works
+         null::bigint note_ref
   from autobahn a
   union all
   select 'datex:' || e.source_id || ':' || e.publication_id,
@@ -357,10 +407,8 @@ b as (
          e.source_feed, e.publication_id, e.feed_ts, e.first_seen_at, e.updated_at, e.closed_at, 'traffic_message',
          null::text, null::text, null::boolean, null::text, null::int, e.confidentiality, ` + landR + `, true, e.valid_windows,
          ` + trafficShownFrom + `, null::text,
-         ` + noteText + `, e.event_type, ` + notePlace + `, e.referent_from, e.referent_to,
-         st_x(st_centroid(e.geom)), st_y(st_centroid(e.geom)),
-         case when e.event_type = 'abnormalTraffic' then ` + jamNow("e.payload", "now()") + ` end,
-         case when e.event_type = 'abnormalTraffic' then ` + worksText("e.payload") + ` end
+         e.event_type, e.referent_from, e.referent_to,
+         st_x(st_centroid(e.geom)), st_y(st_centroid(e.geom)), e.id
   from road_events e
   where e.deleted_at is null` + inLandRE + `)
 select b.event_id, b.event_kind, b.severity, b.road_ref, b.road_class, b.direction, b.direction_label, b.location,
@@ -371,7 +419,7 @@ select b.event_id, b.event_kind, b.severity, b.road_ref, b.road_class, b.directi
        case when coalesce(b.confidentiality, 'noRestriction') <> 'noRestriction' then 'withhold'
             else coalesce(k.display_class, 'open') end display_class,
        coalesce(k.audience, 'public') audience, b.confidentiality, k.origin_restriction, b.in_force, b.valid_windows, b.shown_from, b.closure_scope,
-       b.note_text, b.note_type, b.note_place, b.referent_from, b.referent_to, b.note_lon, b.note_lat, b.note_jam, b.note_works, ` + state + `
+       b.note_type, b.referent_from, b.referent_to, b.note_lon, b.note_lat, b.note_ref, ` + state + `
 from b
 ` + eventRulePerRow + `
 where not coalesce(k.excluded, false))`
@@ -993,20 +1041,19 @@ with answering as (
   where `+stateFilter+` and `+stateLongEnough+` and `+stateOldEnough+` and `+stateStarting+`
     and ($8 = 'de' or e.state_code = $8)
     and (e.road_class = any($9) or ($10 and not e.road_class = any($11))))
-select `+situationColumns+`, null::float8, null::int,
-       (select jsonb_object_agg(c.source_ref, c.n) from (select source_ref, count(*)::int n from answering group by source_ref) c),
+`+situationSelect("$2::timestamptz", `null::float8 x1, null::int x2,
+       (select jsonb_object_agg(c.source_ref, c.n) from (select source_ref, count(*)::int n from answering group by source_ref) c) x3,
        (select jsonb_object_agg(c.road, c.n) from (select `+fmt.Sprintf(canonicalRef, "road_ref")+` road, count(*)::int n from answering
-          where road_ref is not null group by 1) c),
+          where road_ref is not null group by 1) c) x4,
        (select coalesce(jsonb_object_agg(k.road, k.n), '{}') from (
           select `+fmt.Sprintf(canonicalRef, "e.road_ref")+` road, count(*)::int n
           from `+trafficEventsOnRoads(listedRoads, "$2::timestamptz")+` e
           where $8 <> 'de' and `+stateFilter+` and `+stateLongEnough+` and `+stateOldEnough+` and `+stateStarting+`
             and e.road_ref is not null and `+fmt.Sprintf(canonicalRef, "e.road_ref")+` = any(`+listedRoads+`)
             and (e.road_class = any($9) or ($10 and not e.road_class = any($11)))
-          group by 1) k)
-from answering e
-order by coalesce(array_position($6::text[], e.severity), 0) desc, e.road_ref, e.event_id
-limit $12 offset $15`,
+          group by 1) k) x5`, 5, `from answering e`,
+		`coalesce(array_position($6::text[], e.severity), 0) desc, e.road_ref, e.event_id`, `
+  limit $12 offset $15`),
 		"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "text", "text[]", "bool", "text[]", "int8", "timestamptz", "timestamptz", "int8", "int4", "int4", "bool", "text[]")
 )
 
@@ -1060,18 +1107,16 @@ placed as (
     where a.location is not null
     order by p.g <-> a.location, p.n
     limit 1) at on true)
-select `+situationColumns+`,
-       case when e.share is null or e.road_km is null then null
-            else round((e.share * e.road_km)::numeric, 1)::float8 end km,
-       null::int,
-       (select jsonb_object_agg(c.source_ref, c.n) from (select source_ref, count(*)::int n from answering group by source_ref) c)
-from placed e
-order by case when e.event_kind = 'jam' then 0 when e.event_kind = 'closure' then 1
+`+situationSelect("$2::timestamptz", `case when e.share is null or e.road_km is null then null
+            else round((e.share * e.road_km)::numeric, 1)::float8 end x1,
+       null::int x2,
+       (select jsonb_object_agg(c.source_ref, c.n) from (select source_ref, count(*)::int n from answering group by source_ref) c) x3`, 3,
+		`from placed e`, `case when e.event_kind = 'jam' then 0 when e.event_kind = 'closure' then 1
               when e.event_kind = 'roadworks' then 3 else 2 end,
          case e.traffic_type when 'QUEUING_TRAFFIC' then 0 when 'STATIONARY_TRAFFIC' then 1
               when 'HEAVY_TRAFFIC' then 2 when 'SLOW_TRAFFIC' then 3 else 4 end,
-         e.delay_s desc nulls last, e.headline, e.origin_key, e.event_id
-limit $11 offset $14`,
+         e.delay_s desc nulls last, e.headline, e.origin_key, e.event_id`, `
+  limit $11 offset $14`),
 		append([]string{"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "text", "text", "text[]", "int8", "timestamptz", "timestamptz", "int8", "bool"}, types...)...)
 }
 
@@ -1124,11 +1169,10 @@ answering as (
     and e.location is not null
     and st_dwithin(e.location::geography, here.g, $10)
     and (e.road_class = any($11) or ($12 and not e.road_class = any($13)))`+city+`)
-select `+situationColumns+`, null::float8, e.dist,
-       (select jsonb_object_agg(c.source_ref, c.n) from (select source_ref, count(*)::int n from answering group by source_ref) c)
-from answering e
-order by coalesce(array_position($6::text[], e.severity), 0) desc, e.dist, e.event_id
-limit $14 offset $17`,
+`+situationSelect("$2::timestamptz", `null::float8 x1, e.dist x2,
+       (select jsonb_object_agg(c.source_ref, c.n) from (select source_ref, count(*)::int n from answering group by source_ref) c) x3`, 3,
+		`from answering e`, `coalesce(array_position($6::text[], e.severity), 0) desc, e.dist, e.event_id`, `
+  limit $14 offset $17`),
 		"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "float8", "float8", "float8", "text[]", "bool", "text[]", "int8", "timestamptz", "timestamptz", "int8")
 }
 
@@ -1162,22 +1206,21 @@ where $3 <> 'de' and e.state_code = $3 and e.withdrawn_at is null and e.source_r
 // situationByID is the published situation $1 of the families $2 that is
 // active or ended after $3.
 var situationByID = opaqueNamed("api_situation", `
-select `+situationColumns+`, null::float8, null::int
-from `+trafficEvents("", "$3::timestamptz")+` e
-where e.event_id = $1 and e.withdrawn_at is null and e.source_ref = any($2)
-  and `+eventPermitted+`
-  and (e.valid_to is null or e.valid_to > $3)`, "text", "text[]", "timestamptz")
+`+situationSelect("$3::timestamptz", `null::float8 x1, null::int x2`, 2,
+	`from `+trafficEvents("", "$3::timestamptz")+` e
+  where e.event_id = $1 and e.withdrawn_at is null and e.source_ref = any($2)
+    and `+eventPermitted+`
+    and (e.valid_to is null or e.valid_to > $3)`, "", ""), "text", "text[]", "timestamptz")
 
 // situationsByID are the published situations of the ids $1 of the
 // families $2 that are active or ended after $3: situationByID's rows for
 // many ids in one statement.
 var situationsByID = opaqueNamed("api_situations", `
-select `+situationColumns+`, null::float8, null::int
-from `+trafficEvents("", "$3::timestamptz")+` e
-where e.event_id = any($1) and e.withdrawn_at is null and e.source_ref = any($2)
-  and `+eventPermitted+`
-  and (e.valid_to is null or e.valid_to > $3)
-order by e.event_id`, "text[]", "text[]", "timestamptz")
+`+situationSelect("$3::timestamptz", `null::float8 x1, null::int x2`, 2,
+	`from `+trafficEvents("", "$3::timestamptz")+` e
+  where e.event_id = any($1) and e.withdrawn_at is null and e.source_ref = any($2)
+    and `+eventPermitted+`
+    and (e.valid_to is null or e.valid_to > $3)`, `e.event_id`, ""), "text[]", "text[]", "timestamptz")
 
 // SituationsOnRoad reads the active situations on one road in the order of
 // travel (FR-ROAD-003). The chainage runs across every part of the road's

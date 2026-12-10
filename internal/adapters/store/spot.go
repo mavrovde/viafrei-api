@@ -27,6 +27,29 @@ func spotSubtypes() string {
 	return strings.Join(out, ", ")
 }
 
+// spotCharging is the charging arm of spotCandidates over the sites the
+// condition open keeps: the nearest $8 within $6 of a site of the newest
+// charging page list, nearest first. The sites still open are read
+// nearest-first on the GiST index of the open sites (charging_sites_geom_gist
+// is partial: closed_at is null), the closed ones (a site closed since the
+// newest list was built is still on it) by their own read; the arm keeps the
+// nearest $8 of both, as one read over every site kept them. Each candidate's
+// place on the list is read for it alone, one probe of energy_page_keys_item:
+// an exists here is planned as a semi-join driven from every key of the
+// list (84 816 on prod), each probing its site, before the distance test.
+func spotCharging(open string) string {
+	return `(select 'charging'::text kind, s.source_feed || ':' || s.site_id key, st_distance(s.geom, ` + atPosition + `) metres, null::int category,
+        s.operator who, s.name, s.street, s.city, s.site_id site,
+        (select eps.slug from energy_page_slugs eps where eps.kind = 'charging' and eps.source_feed = s.source_feed and eps.item_id = s.site_id) slug,
+        null::text road, s.source_feed family, s.geom <-> ` + atPosition + ` near
+   from charging_sites s, fam
+  where ` + open + ` and s.deleted_at is null and not s.access_private and s.source_feed = any(fam.f)
+    and coalesce((select true from energy_page_keys k, head
+                   where k.kind = 'charging' and k.generation = head.generation and k.source_feed = s.source_feed and k.item_id = s.site_id
+                   limit 1), false)
+    and ` + spotNear("s.geom", "$6") + `)`
+}
+
 // spotCandidates is "use my location" at an object: the nearest few
 // objects with a page of each kind around ONE precise position ($1 lon,
 // $2 lat), of the families $3 under their source rules, each within its
@@ -60,15 +83,12 @@ union all
   where s.closed_at is null and s.geom is not null and s.source_id = any(fam.f)
     and `+spotNear("s.geom", "$5")+`)
 union all
-(select 'charging', s.source_feed || ':' || s.site_id, st_distance(s.geom, `+atPosition+`), null,
-        s.operator, s.name, s.street, s.city, s.site_id,
-        (select eps.slug from energy_page_slugs eps where eps.kind = 'charging' and eps.source_feed = s.source_feed and eps.item_id = s.site_id),
-        null, s.source_feed
-   from charging_sites s, fam
-  where s.deleted_at is null and not s.access_private and s.source_feed = any(fam.f)
-    and exists (select 1 from energy_page_keys k, head
-                 where k.kind = 'charging' and k.generation = head.generation and k.source_feed = s.source_feed and k.item_id = s.site_id)
-    and `+spotNear("s.geom", "$6")+`)
+(select c.kind, c.key, c.metres, c.category, c.who, c.name, c.street, c.city, c.site, c.slug, c.road, c.family
+   from (`+spotCharging("s.closed_at is null")+`
+         union all
+         `+spotCharging("s.closed_at is not null")+`) c
+  order by c.near
+  limit $8::int)
 union all
 (select 'motorway', m.lcd::text, st_distance(m.geom, `+atPosition+`), null,
         null, m.name, null, null, null, null, m.road_number, 'bast_lcl'

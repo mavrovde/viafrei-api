@@ -18,15 +18,17 @@ import (
 // publisher's place, detail and detour words, and the Gemeinde nearest its
 // point within $7 metres. The live road events view is spelled as its
 // definition over the base table; the Gemeinde's stored page slug, and the
-// outer order (the inner read's), are the API's additions.
+// outer order (the inner read's), are the API's additions. What each
+// reading's point and payload derive (its point, whether it is in force,
+// whether it closes the road, its place, detail and detour words) is read
+// after the order and the limit, for the $5 + 1 readings kept (each read
+// again by its id), not for every reading of the road (995 on A1 on prod,
+// 2026-12-10).
 var roadPageReadings = named("api_road_page", `
 with e as (
   select e.feed_key, e.source_id, e.publication_id, e.event_type, e.road_number,
          e.overall_start, e.overall_end, e.closed_at, e.first_seen_at, e.last_seen_at,
-         st_y(st_centroid(e.geom)) as lat,
-         st_x(st_centroid(e.geom)) as lon,
-         case when e.geom is not null then st_centroid(e.geom)::geography end as pt,
-         (e.closed_at is null and road_event_in_force(e.overall_start, e.overall_end, e.payload, e.valid_windows, $3::timestamptz)) as in_force,
+         e.id,
          (e.feed_key = any(array(
        select f.feed_key from feed_checks f
         where f.feed_key = any((`+ruledFamilies("$2::text[]")+`)::text[])
@@ -34,7 +36,29 @@ with e as (
          case
            when e.closed_at is not null then least(e.closed_at, coalesce(e.overall_end, e.closed_at))
            when e.overall_end is not null and e.overall_end <= $3::timestamptz then e.overall_end
-         end as ended_at,
+         end as ended_at
+    from road_events e
+   where e.deleted_at is null and e.road_number is not null
+     and road_ref_key(e.road_number) = $1::text
+     and e.feed_key = any((`+ruledFamilies("$2::text[]")+`)::text[])
+     and coalesce(e.confidentiality, 'noRestriction') = 'noRestriction'
+     and (e.closed_at is null or e.closed_at >= $3::timestamptz - make_interval(days => $4::int))
+     and (e.overall_end is null or e.overall_end >= $3::timestamptz - make_interval(days => $4::int))
+   order by (e.closed_at is null) desc, e.overall_start desc nulls last, e.publication_id
+   limit $5::int + 1
+)
+select k.feed_key, k.source_id, k.publication_id, k.event_type, k.road_number,
+       k.overall_start, k.overall_end, k.closed_at, k.first_seen_at, k.last_seen_at,
+       d.lat, d.lon, d.in_force, k.fresh, k.ended_at, d.closes, d.place_text, d.detail_text, d.detour_via,
+       g.admin_code as gem_ags, g.name as gem_name,
+       (select s.slug from place_slugs s where s.ags = g.admin_code) as gem_slug
+  from e k
+  cross join lateral (
+    select
+         st_y(st_centroid(e.geom)) as lat,
+         st_x(st_centroid(e.geom)) as lon,
+         case when e.geom is not null then st_centroid(e.geom)::geography end as pt,
+         (e.closed_at is null and road_event_in_force(e.overall_start, e.overall_end, e.payload, e.valid_windows, $3::timestamptz)) as in_force,
          (coalesce(e.event_type, '') ~* 'closure|closed|blocked|sperrung' or (regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(coalesce((select string_agg(v #>> '{}', ' ') from jsonb_path_query(e.payload, '$.situationRecord[*].generalPublicComment[*].comment.values.value."#text"') v), ''), '(?:[A-Za-zÄÖÜäöüß]*(?:streifen|spur)|(?<![A-Za-zÄÖÜäöüß])(?:(?:geh|rad|fuß|fuss|fußgänger|wander|reit|bürger)-\s*(?:/\s*|und\s+|oder\s+)?)?(?:geh|rad|fuß|fuss|fußgänger|wander|reit|bürger)(?:weg|steig))[A-Za-zÄÖÜäöüß]*sperrung', ' ', 'gi'), '(?<![A-Za-zÄÖÜäöüß])(?<!(?:und|oder|sowie)\s+(?:(?:der|die|das|den)\s+)?)(?:[A-Za-zÄÖÜäöüß]*(?:streifen|spur)|(?<![A-Za-zÄÖÜäöüß])(?:(?:geh|rad|fuß|fuss|fußgänger|wander|reit|bürger)-\s*(?:/\s*|und\s+|oder\s+)?)?(?:geh|rad|fuß|fuss|fußgänger|wander|reit|bürger)(?:weg|steig))[A-Za-zÄÖÜäöüß]*(?:\s*(?:und|oder|sowie)\s*(?:(?:der|die|das|den)\s+)?(?:[A-Za-zÄÖÜäöüß]*(?:streifen|spur)|(?<![A-Za-zÄÖÜäöüß])(?:(?:geh|rad|fuß|fuss|fußgänger|wander|reit|bürger)-\s*(?:/\s*|und\s+|oder\s+)?)?(?:geh|rad|fuß|fuss|fußgänger|wander|reit|bürger)(?:weg|steig))[A-Za-zÄÖÜäöüß]*)*(?:\s+(?:ist|sind|wird|werden|teilweise|zeitweise|jeweils|abschnittsweise|einseitig|kurzzeitig))*\s+gesperrt', ' ', 'gi'), '(?:voll)?sperrung(?:\s*/\s*[A-Za-zÄÖÜäöüß]+)?\s+(?:nur\s+)?(?:(?:des|der|von|einer|eines|zweier|für\s+den|für\s+die)\s+)?(?:(?:link|recht|mittler|äußer|inner|erst|zweit|dritt)(?:en|er|es|e)\s+)?(?:[A-Za-zÄÖÜäöüß]*(?:streifen|spur)|(?<![A-Za-zÄÖÜäöüß])(?:(?:geh|rad|fuß|fuss|fußgänger|wander|reit|bürger)-\s*(?:/\s*|und\s+|oder\s+)?)?(?:geh|rad|fuß|fuss|fußgänger|wander|reit|bürger)(?:weg|steig))[A-Za-zÄÖÜäöüß]*', ' ', 'gi'), '(?:^|(?<=[.;:!?\n]))\s*?(?:(?:der|die|das)\s+)?(?:(?:link|recht|mittler|äußer|inner|erst|zweit|dritt)(?:en|er|es|e)\s+)?(?:[A-Za-zÄÖÜäöüß]*(?:streifen|spur)|(?<![A-Za-zÄÖÜäöüß])(?:(?:geh|rad|fuß|fuss|fußgänger|wander|reit|bürger)-\s*(?:/\s*|und\s+|oder\s+)?)?(?:geh|rad|fuß|fuss|fußgänger|wander|reit|bürger)(?:weg|steig))[A-Za-zÄÖÜäöüß]*(?:\s*(?:,|und|oder|sowie)\s*(?:(?:der|die|das)\s+)?(?:[A-Za-zÄÖÜäöüß]*(?:streifen|spur)|(?<![A-Za-zÄÖÜäöüß])(?:(?:geh|rad|fuß|fuss|fußgänger|wander|reit|bürger)-\s*(?:/\s*|und\s+|oder\s+)?)?(?:geh|rad|fuß|fuss|fußgänger|wander|reit|bürger)(?:weg|steig))[A-Za-zÄÖÜäöüß]*)*(?:\s+(?:der|des)(?:\s+[A-Za-zÄÖÜäöüß]+){1,3})?\s+(?:ist|sind|wird|werden|bleibt|bleiben)\s(?:(?!(?<![A-Za-zÄÖÜäöüß])(?:ist|sind|wird|werden|bleibt|bleiben|(?:und|oder|sowie)\s+(?:der|die|das))(?![A-Za-zÄÖÜäöüß]))(?:[^.;,\n]|[0-9]\.|,(?!\s*(?:der|die|das)\s)))*?gesperrt', ' ', 'gi'), '(?:halb|ein)seitig[A-Za-zÄÖÜäöüß]*\s+(?:gesperrt|sperrung)', ' ', 'gi'), 'sperrung\s+(?:ist\s+|wurde\s+|wird\s+)?(?:aufgehoben|beendet)', ' ', 'gi'), '(?:nicht|kein[A-Za-zÄÖÜäöüß]*)\s+(?:mehr\s+)?(?:gesperrt|sperrung)', ' ', 'gi'), 'für\s+(?:(?:kraft)?fahrzeuge|lkw|lastkraftwagen|lastwagen)\s+(?:mit\s+(?:einem\s+)?(?:zul[äa]ssigen\s+)?gesamtgewicht\s+)?(?:über|ab|von)\s+[0-9]+(?:[,.][0-9]+)?\s*t(?![A-Za-zÄÖÜäöüß])\s+gesperrt', ' ', 'gi'), '(?:gesperrt|sperrung)\s+für\s+(?:(?:kraft)?fahrzeuge|lkw|lastkraftwagen|lastwagen)\s+(?:mit\s+(?:einem\s+)?(?:zul[äa]ssigen\s+)?gesamtgewicht\s+)?(?:über|ab|von)\s+[0-9]+(?:[,.][0-9]+)?\s*t(?![A-Za-zÄÖÜäöüß])', ' ', 'gi') ~* 'gesperrt|sperrung'
            or (jsonb_path_exists(e.payload, '$.situationRecord[*].roadOrCarriagewayOrLaneManagementType."#text" ? (@ == "roadClosed" || @ == "carriagewayClosures")')
                and not coalesce((select string_agg(v #>> '{}', ' ') from jsonb_path_query(e.payload, '$.situationRecord[*].generalPublicComment[*].comment.values.value."#text"') v), '') ~* 'gesperrt|sperrung'))) as closes,
@@ -49,32 +73,18 @@ with e as (
                from jsonb_path_query(e.payload, '$.situationRecord[*] ? (@."@xsi:type" == "ReroutingManagement").alternativeRoute.**.roadNumber."#text"') with ordinality as r(j, o)
               group by 1
            ) v) end as detour_via
-    from road_events e
-   where e.deleted_at is null and e.road_number is not null
-     and road_ref_key(e.road_number) = $1::text
-     and e.feed_key = any((`+ruledFamilies("$2::text[]")+`)::text[])
-     and coalesce(e.confidentiality, 'noRestriction') = 'noRestriction'
-     and (e.closed_at is null or e.closed_at >= $3::timestamptz - make_interval(days => $4::int))
-     and (e.overall_end is null or e.overall_end >= $3::timestamptz - make_interval(days => $4::int))
-   order by (e.closed_at is null) desc, e.overall_start desc nulls last, e.publication_id
-   limit $5::int + 1
-)
-select e.feed_key, e.source_id, e.publication_id, e.event_type, e.road_number,
-       e.overall_start, e.overall_end, e.closed_at, e.first_seen_at, e.last_seen_at,
-       e.lat, e.lon, e.in_force, e.fresh, e.ended_at, e.closes, e.place_text, e.detail_text, e.detour_via,
-       g.admin_code as gem_ags, g.name as gem_name,
-       (select s.slug from place_slugs s where s.ags = g.admin_code) as gem_slug
-  from e
+      from road_events e
+     where e.id = k.id) d
   left join lateral (
     select n.admin_code, n.name
       from gazetteer_places n
      where n.closed_at is null and n.source_id = 'bkg_gvisys' and n.kind = 'city'
        and n.geom is not null
-       and e.pt is not null
-       and st_dwithin(n.geom, e.pt, $7::float8)
-     order by n.geom <-> e.pt
+       and d.pt is not null
+       and st_dwithin(n.geom, d.pt, $7::float8)
+     order by n.geom <-> d.pt
      limit 1) g on true
- order by (e.closed_at is null) desc, e.overall_start desc nulls last, e.publication_id, e.feed_key`, "text", "text[]", "timestamptz", "int", "int", "float8", "float8")
+ order by (k.closed_at is null) desc, k.overall_start desc nulls last, k.publication_id, k.feed_key`, "text", "text[]", "timestamptz", "int", "int", "float8", "float8")
 
 // RoadSituations reads the readings on the road page p of the families at
 // at, limit + 1 at most, newest first (catalogue.RoadSituationRow).

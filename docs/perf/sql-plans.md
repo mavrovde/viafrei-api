@@ -581,3 +581,38 @@ reach (3.4 s against 1.2 s).
   par with main where they existed; no sequential scan of a large table in
   any plan (the only ones are `autobahn_sweeps`, 17 buffers, `db_stations`,
   970, and tables of a few hundred rows).
+
+### The three slow statements fixed (2026-12-10)
+
+The same method, values and pacing as the table above (prod, `api_reader`,
+read only, 8 runs each, generic after 5). Rows identical: old and new text
+of every statement whose text changed were run with the same values in one
+repeatable-read snapshot (the same rows and the same `now()`), and
+`md5(array_agg(row))` and the row count compared: 176 runs, every pair
+equal (8 value sets each for the eight below, 2 each for the twelve lamp
+and motorway statements whose relation lost the note columns).
+
+| statement | before p50/max ms | after p50/max ms | before buffers | after buffers | what changed |
+|-|-|-|-|-|-|
+| api_spot_candidates | 1559/2086 | 187/238 | 341 365 | 154 460 | the charging arm is a nearest-first read on `charging_sites_geom_gist` (`order by geom <-> point limit $8` over the open sites; no `offset 0` was needed, the plan takes the GiST order), each candidate's place on the newest page list one probe of `energy_page_keys_item` (a scalar `coalesce((select true … limit 1), false)`, which cannot be flattened into the semi-join); the closed sites, which the partial GiST does not hold, are a second arm merged by distance |
+| api_road_page | 177/321 | 48/54 | 11 053 | 6 841 | the closing rule, the in-force check, the point and the place, detail and detour words are derived after the sort and `limit $5 + 1`, from each kept reading read again by `road_events_pkey` |
+| api_road_situations | 220/344 | 157/311 | 13 114 | 9 771 | the note words (description, place words, jam and works reading) are read after the order and limit, by `road_events_pkey` per listed row (`note_ref`), not in the shared relation |
+| api_road_situations_stretch | 176/320 | 196/291 | 11 883 | 8 499 | as api_road_situations (the stretch list answered 0 rows on A1; p50 within the run-to-run spread, buffers −28 %) |
+| api_area_situations | 304/628 | 217/799 | 39 438 | 9 820 | as api_road_situations; buffers back to main's (9 837) |
+| api_state_situations | 608/4228 | 418/1570 | 49 142 | 28 176 | as api_road_situations; buffers back to main's (28 574); `de` is still the max |
+| api_situation | 28/58 | 13/23 | 1 503 | 1 479 | as api_road_situations (one row) |
+| api_situations | 24/30 | 27/31 | 1 736 | 1 655 | as api_road_situations (by id); within the spread |
+
+The kind fold reads none of the four note columns: `event_kind`, the
+filters and every list order are computed in the relation from other
+columns, and the jam and works readings are folded in Go after the scan, so
+the rows each list keeps do not depend on them.
+
+What is left of api_spot_candidates: the closed-sites arm (146 of the
+151 ms of its explain, 154 436 buffers) is a sequential scan, because both
+GiST indexes on `charging_sites` are partial (`closed_at is null`). On prod
+no closed site is on the newest charging page list (0 of 2 357 closed
+sites, 2026-12-10; the platform lists open sites only), so the arm answers
+nothing; it stays for the minutes between a closure and the next list. A
+viafrei-database index `charging_sites using gist (geom) where closed_at is
+not null` (2 357 rows) would make it a GiST read too.

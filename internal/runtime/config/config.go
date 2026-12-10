@@ -187,6 +187,8 @@ type Translation struct {
 	TouchFlush           time.Duration `koanf:"touch_flush" default:"60s" validate:"min=1s,max=1h" desc:"How often the last use of the rows the answers read is written (each row at most once a day)."`
 	TouchedMax           int           `koanf:"touched_max" default:"50000" validate:"min=1,max=1000000" desc:"The most rows whose touch of the day is remembered; over it the memory starts again."`
 	UntranslatedFamilies []string      `koanf:"untranslated_families" default:"mobilithek_traffic_bw" validate:"dive,required" desc:"Source families whose messages are never translated, whatever their licence: a source whose conditions forbid any change to its text (the Verkehrswarndienst's RVWD). Comma-separated in the environment."`
+	StreetNearM          int           `koanf:"street_near_m" default:"150" validate:"min=1,max=1000" desc:"How many metres a street may lie from a message's point and still name it: a message with no road and no place words of its own is named by its nearest street, which its translation keeps untranslated (the platform's road card)."`
+	StreetReads          int           `koanf:"street_reads" default:"12" validate:"min=1,max=100" desc:"How many messages of one answer get a street read, in the answer's order (the platform's road card reads twelve)."`
 }
 
 // Access holds the settings of the access store: the API's own small store of

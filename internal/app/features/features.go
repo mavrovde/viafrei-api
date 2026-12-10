@@ -199,6 +199,11 @@ type Settings struct {
 	// UntranslatedFamilies are the families whose messages are never
 	// translated (translation.untranslated_families).
 	UntranslatedFamilies []string
+	// StreetNearM is how far a street may lie from a message's point and
+	// still name it (translation.street_near_m); StreetReads how many
+	// messages of one answer get a street read (translation.street_reads).
+	StreetNearM float64
+	StreetReads int
 	// PartDeadline bounds each part of a composed answer.
 	PartDeadline time.Duration
 	// AlongPartDeadline bounds each part of what lies along a motorway;

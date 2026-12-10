@@ -24,8 +24,10 @@ type cardsGolden struct {
 			Key, Source, Kind, What              string
 			EventType, Road, Subtitle, PlaceText *string
 			ReferentFrom, ReferentTo, Detail     *string
+			Lat, Lon                             *float64
 		} `json:"events"`
 		First          string            `json:"first"`
+		StreetAsks     []string          `json:"streetAsks"`
 		Streets        map[string]string `json:"streets"`
 		BothDirections bool              `json:"bothDirections"`
 		Item           struct {
@@ -64,6 +66,7 @@ func TestTheNoteRowsAreThePlatforms(t *testing.T) {
 			Key, Source, Kind, What              string
 			EventType, Road, Subtitle, PlaceText *string
 			ReferentFrom, ReferentTo, Detail     *string
+			Lat, Lon                             *float64
 		}) bool {
 			return e.Key == c.First
 		})
@@ -72,8 +75,14 @@ func TestTheNoteRowsAreThePlatforms(t *testing.T) {
 			t.Errorf("%s: note %q, the platform %q", c.Name, str(got), str(c.Item.Note))
 		}
 		ev := now.Event{Key: e.Key, Source: e.Source, Kind: e.Kind, What: e.What, EventType: e.EventType, Road: e.Road, Subtitle: e.Subtitle,
-			ReferentFrom: e.ReferentFrom, ReferentTo: e.ReferentTo}
+			ReferentFrom: e.ReferentFrom, ReferentTo: e.ReferentTo, Lat: e.Lat, Lon: e.Lon}
+		if asks := roads.StreetAsk(ev, e.PlaceText) != nil; asks != slices.Contains(c.StreetAsks, e.Key) {
+			t.Errorf("%s: street asked %v, the platform %v", c.Name, asks, !asks)
+		}
 		row := roads.NoteRowOf(ev, e.PlaceText, str(c.Place), c.Streets[e.Key], c.BothDirections)
+		if late := roads.WithStreet(roads.NoteRowOf(ev, e.PlaceText, str(c.Place), "", c.BothDirections), c.Streets[e.Key]); e.Road == nil && late != row {
+			t.Errorf("%s: the street set later %+v, at once %+v", c.Name, late, row)
+		}
 		want := translation.Row{Road: str(c.Item.Road), Section: str(c.Item.Section), Direction: str(c.Item.Direction), NearStreet: str(c.Item.NearStreet), Place: str(c.Place)}
 		if row != want {
 			t.Errorf("%s: row %+v, the platform %+v", c.Name, row, want)
@@ -87,5 +96,14 @@ func TestTheNoteRowsAreThePlatforms(t *testing.T) {
 		if names := slices.Sorted(maps.Keys(translation.NamesOf(row))); !slices.Equal(names, c.Names) {
 			t.Errorf("%s: names %q, the platform %q", c.Name, names, c.Names)
 		}
+	}
+}
+
+// A road event without a point asks no street: the platform's card lists
+// no row without one.
+func TestAnEventWithoutAPointAsksNoStreet(t *testing.T) {
+	lat := 50.1
+	if roads.StreetAsk(now.Event{Lat: &lat}, nil) != nil {
+		t.Error("asked without a longitude")
 	}
 }

@@ -164,19 +164,24 @@ for (const c of STATE_CASES) {
 // (internal/domain/translation/licences.json); each family is proven
 // through the place render's step below.
 // A name the public tree may not carry (test/scope/denylist.sha256, the
-// scope lint's list) is left out: the API then translates none of its
-// messages, failing closed.
+// scope lint's list) is written as the SHA-256 of the name, in hex, under
+// familyHashes, and its golden rows carry that hash in place of the name:
+// the API compares by hash, so every family keeps the platform's rule and no
+// such name is carried.
 const denied = new Set(readFileSync(join(here, "../../scope/denylist.sha256"), "utf8").split("\n").map((l) => l.trim()).filter((l) => /^[0-9a-f]{64}$/.test(l)));
-const nameDenied = (n) => denied.has(createHash("sha256").update(n.toLowerCase()).digest("hex"));
-const families = [...new Set([...core.allFeedKeys(), ...core.CATALOG_PROVIDERS])].filter((f) => !nameDenied(f)).sort();
+const sha = (n) => createHash("sha256").update(n).digest("hex");
+const nameDenied = (n) => denied.has(sha(n.toLowerCase()));
+const families = [...new Set([...core.allFeedKeys(), ...core.CATALOG_PROVIDERS])].sort();
 const familyLicence = (f) => presentableSource({ source: f })?.licenceId;
 // A family whose rows the platform cannot credit (presentableSource null) is
 // absent: its own licence is no author of the note.
+const credited = families.flatMap((f) => {
+  const own = familyLicence(f);
+  return own === undefined ? [] : [[f, mayTranslateMessageOf([own])]];
+});
 const licences = {
-  families: Object.fromEntries(families.flatMap((f) => {
-    const own = familyLicence(f);
-    return own === undefined ? [] : [[f, mayTranslateMessageOf([own])]];
-  })),
+  families: Object.fromEntries(credited.filter(([f]) => !nameDenied(f))),
+  familyHashes: Object.fromEntries(credited.filter(([f]) => nameDenied(f)).map(([f, may]) => [sha(f), may]).sort(([a], [b]) => (a < b ? -1 : 1))),
   credits: Object.fromEntries(Object.values(core.RELAY_ORIGIN_CREDITS).map((id) => [id, mayTranslateMessage(id)])),
 };
 writeFileSync(join(here, "../../../internal/domain/translation/licences.json"), JSON.stringify(licences, null, 1) + "\n");
@@ -187,7 +192,7 @@ for (const f of [...families, "no_such_family"]) {
     const noteAuthors = [...(own === undefined ? [] : [own]), ...origins.map((o) => core.RELAY_ORIGIN_CREDITS[o])];
     const item = { kind: "closure", road: null, section: null, direction: null, note: MESSAGES[10].text, noteAuthors };
     const got = await createCardTranslator({ read: async () => new Map(), queue: null })({ place: { name: null }, cards: [{ id: "roads", items: [item] }] }, "en");
-    out.families.push({ family: f, credits: origins.map((o) => core.RELAY_ORIGIN_CREDITS[o]), translated: got.cards[0].items[0].noteTranslation !== undefined });
+    out.families.push({ ...(nameDenied(f) ? { familyHash: sha(f) } : { family: f }), credits: origins.map((o) => core.RELAY_ORIGIN_CREDITS[o]), translated: got.cards[0].items[0].noteTranslation !== undefined });
   }
 }
 
@@ -245,7 +250,7 @@ const CARD_CASES = [
 const { roadListing } = await imp(digest, "src/cards/shared/road-listing.js");
 const { junctionAsks, unnamedRoadPoints } = await imp(digest, "src/cards/roads/sql.js");
 const flat = (e) => ({ key: e.key, source: e.source, origin: e.origin, kind: e.kind, eventType: e.eventType, what: e.what, road: e.where.road, subtitle: e.where.subtitle,
-  placeText: e.where.placeText ?? null, referentFrom: e.where.referentFrom, referentTo: e.where.referentTo, detail: e.detailText ?? null, origins: e.origins ?? [] });
+  placeText: e.where.placeText ?? null, referentFrom: e.where.referentFrom, referentTo: e.where.referentTo, detail: e.detailText ?? null, origins: e.origins ?? [], lat: e.where.lat, lon: e.where.lon });
 out.cards = [];
 for (const c of CARD_CASES) {
   const asked = junctionAsks(c.events, P.lat, P.lon).map((e) => e.key);
@@ -257,7 +262,7 @@ for (const c of CARD_CASES) {
   const site = l.sites[0];
   out.cards.push({
     name: c.name, place: c.place, events: site.members.map((m) => flat(m.e)), first: i.messageKey,
-    streets: Object.fromEntries(roadStreets.value.map((r) => [r.key, r.street])), junctions: Object.fromEntries(roadJunctions.value.map((r) => [r.key, r.name])),
+    streetAsks: unnamed, streets: Object.fromEntries(roadStreets.value.map((r) => [r.key, r.street])), junctions: Object.fromEntries(roadJunctions.value.map((r) => [r.key, r.name])),
     bothDirections: site.bothDirections,
     item: { road: i.road, section: i.section, direction: i.direction, nearStreet: i.nearStreet ?? null, junction: i.junction?.name ?? null, note: i.note ?? null, noteAuthors: i.noteAuthors ?? [] },
     names: [...itemNames(i, c.place)].sort(),

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unicode/utf16"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/now"
 	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 )
@@ -31,7 +32,27 @@ func NoteRowOf(e now.Event, placeText *string, place, street string, bothDirecti
 	if !bothDirections {
 		r.Direction = signedDirection(e.Subtitle)
 	}
-	if r.Section == "" && e.Road == nil && strings.TrimFunc(street, isJSSpace) != "" {
+	if e.Road != nil {
+		return r
+	}
+	return WithStreet(r, street)
+}
+
+// StreetAsk is the point of a road event the platform's road card asks the
+// nearest street of (unnamedRoadPoints): one with no road and no publisher
+// place words, located; nil else.
+func StreetAsk(e now.Event, placeText *string) *geo.Point {
+	if e.Road != nil || placeText != nil || e.Lat == nil || e.Lon == nil {
+		return nil
+	}
+	return &geo.Point{Lat: *e.Lat, Lon: *e.Lon}
+}
+
+// WithStreet is a note row with the street read near its event: set only
+// when the row names neither a stretch nor a road and the street is not
+// blank, as NoteRowOf sets it.
+func WithStreet(r translation.Row, street string) translation.Row {
+	if r.Section == "" && r.Road == "" && strings.TrimFunc(street, isJSSpace) != "" {
 		r.NearStreet = street
 	}
 	return r

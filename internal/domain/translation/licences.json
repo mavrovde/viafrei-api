@@ -275,6 +275,9 @@
   "vrn_rt": true,
   "vrr_park_ride": true
  },
+ "familyHashes": {
+  "ce0c06b8cddcaa9b185cc1069b3962e8eaba879fd192de5dcd9e54f9492d77e2": true
+ },
  "credits": {
   "polizei_hamburg_lms": true
  }

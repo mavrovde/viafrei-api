@@ -4,8 +4,10 @@ import (
 	"context"
 	"maps"
 	"slices"
+	"strconv"
 
 	"github.com/mavrovde/viafrei-api/internal/app/translate"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/now"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/translation"
@@ -15,6 +17,9 @@ import (
 // keys in lang under model.
 type TranslationCache interface {
 	Translations(ctx context.Context, lang, model string, keys []string) (map[string]string, error)
+	// StreetsNear reads the nearest street within maxM metres of each
+	// point, by its key (the platform's road card's street read).
+	StreetsNear(ctx context.Context, keys []string, at []geo.Point, maxM float64) (map[string]string, error)
 }
 
 // TranslationFill is the background fill: the sentences an answer misses
@@ -39,16 +44,15 @@ type TranslationFill interface {
 // as empty. The answer never waits for a translation.
 func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*translation.Result {
 	out := make([]*translation.Result, len(msgs))
-	lang, ok := MessageLanguageOf(ctx)
-	model, served := translation.CacheModel(lang)
-	if !ok || !served || s.repos.Translations == nil {
+	lang, model, ok := s.asked(ctx)
+	if !ok {
 		return out
 	}
 	plans := make([]*translation.Plan, len(msgs))
 	var keys []string
 	for i, m := range msgs {
-		note := roads.NoteOf(&m.Text)
-		if note == nil || !translation.MayTranslate(m.Family, m.Credits) || slices.Contains(s.set.UntranslatedFamilies, m.Family) {
+		note := s.plannable(m)
+		if note == nil {
 			continue
 		}
 		p := translation.PlanOf(*note, lang, translation.NamesOf(m.Row))
@@ -64,7 +68,7 @@ func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*
 	if fill != nil && len(keys) > 0 {
 		got, err := s.repos.Translations.Translations(ctx, lang, model, keys)
 		if err != nil {
-			s.log.WarnContext(ctx, "translation cache unreadable: messages shown German-only", "kind", "translation_read_failed", "err", err.Error())
+			s.log.WarnContext(ctx, "translation cache unreadable: read as empty, its sentences pending", "kind", "translation_read_failed", "err", err.Error())
 		} else {
 			cached = got
 		}
@@ -91,6 +95,59 @@ func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*
 		}
 	}
 	return out
+}
+
+// asked is the message language the request asks and its cache model,
+// when the road text serves it and a cache is configured.
+func (s *Service) asked(ctx context.Context) (lang, model string, ok bool) {
+	lang, ok = MessageLanguageOf(ctx)
+	model, served := translation.CacheModel(lang)
+	return lang, model, ok && served && s.repos.Translations != nil
+}
+
+// plannable is a message's note when it is planned: it has one (its text
+// through the entry rule), its authors may be translated and its family
+// is not one the settings leave untranslated; nil else.
+func (s *Service) plannable(m translation.Message) *string {
+	note := roads.NoteOf(&m.Text)
+	if note == nil || !translation.MayTranslate(m.Family, m.Credits) || slices.Contains(s.set.UntranslatedFamilies, m.Family) {
+		return nil
+	}
+	return note
+}
+
+// streetsAlong sets on the rows of the messages planned along a motorway
+// the street near each whose card row asks one (StreetAt: no road, no
+// publisher place words, a point), as the platform's road card names it
+// (unnamedRoadPoints, STREET_NEAR_EACH_SQL): within StreetNearM metres,
+// the first StreetReads such messages in the answer's order, in one read,
+// only when a translation is asked. A street read that fails names none.
+func (s *Service) streetsAlong(ctx context.Context, items []roads.AlongMessage, msgs []translation.Message) {
+	if _, _, ok := s.asked(ctx); !ok {
+		return
+	}
+	var keys []string
+	var at []geo.Point
+	var asked []int
+	for i, v := range items {
+		if len(keys) == s.set.StreetReads {
+			break
+		}
+		if v.StreetAt != nil && s.plannable(msgs[i]) != nil {
+			keys, at, asked = append(keys, strconv.Itoa(i)), append(at, *v.StreetAt), append(asked, i)
+		}
+	}
+	if len(keys) == 0 {
+		return
+	}
+	streets, err := s.repos.Translations.StreetsNear(ctx, keys, at, s.set.StreetNearM)
+	if err != nil {
+		s.log.WarnContext(ctx, "street read failed: no street names a message", "kind", "translation_street_read_failed", "err", err.Error())
+		return
+	}
+	for _, i := range asked {
+		msgs[i].Row = roads.WithStreet(msgs[i].Row, streets[strconv.Itoa(i)])
+	}
 }
 
 // situationRow is the row of the platform's road card a situation's note
@@ -137,6 +194,7 @@ func (s *Service) translateAlong(ctx context.Context, m *roads.Messages) {
 			msgs[i] = translation.Message{Text: *v.Detail, Family: v.Family, Credits: credits, Row: v.NoteRow}
 		}
 	}
+	s.streetsAlong(ctx, m.Items, msgs)
 	res := s.translate(ctx, msgs)
 	for i := range m.Items {
 		m.Items[i].Translation = res[i]

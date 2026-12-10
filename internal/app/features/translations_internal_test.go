@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/app/translate"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 )
@@ -21,10 +22,29 @@ type cacheAsked struct {
 }
 
 type cacheFake struct {
-	rows  map[string]string
-	err   error
-	reads int
-	got   cacheAsked
+	rows      map[string]string
+	err       error
+	reads     int
+	got       cacheAsked
+	streets   map[string]string
+	streetErr error
+	asked     [][]string
+	at        []geo.Point
+	maxM      float64
+}
+
+func (c *cacheFake) StreetsNear(_ context.Context, keys []string, at []geo.Point, maxM float64) (map[string]string, error) {
+	c.asked, c.at, c.maxM = append(c.asked, keys), at, maxM
+	if c.streetErr != nil {
+		return nil, c.streetErr
+	}
+	out := map[string]string{}
+	for _, k := range keys {
+		if v, ok := c.streets[k]; ok {
+			out[k] = v
+		}
+	}
+	return out, nil
 }
 
 func (c *cacheFake) Translations(_ context.Context, lang, model string, keys []string) (map[string]string, error) {
@@ -59,7 +79,7 @@ func translating(c *cacheFake, f TranslationFill) *Service {
 	if c != nil {
 		repos.Translations = c
 	}
-	return New(repos, Settings{UntranslatedFamilies: []string{"traffic_berlin"}}, time.Now)
+	return New(repos, Settings{UntranslatedFamilies: []string{"traffic_berlin"}, StreetNearM: 150, StreetReads: 2}, time.Now)
 }
 
 func text(s string) *string { return &s }
@@ -199,5 +219,50 @@ func TestTheRowsNamesAreMasked(t *testing.T) {
 	}
 	if !slices.Equal(got, []string{"Gefahr bei [1] und [2] Richtung [3] in Niederaula.", "Achtung bei Wildeck am [1]."}) {
 		t.Errorf("masked %q", got)
+	}
+}
+
+// A message along a motorway with no road and no place words of its own,
+// at a point, is named by its nearest street, as the platform's road card
+// names it: the street is masked in its note. The first StreetReads such
+// messages planned are read, in one read, within StreetNearM; none when no
+// translation is asked, and none when the read fails (said in the log).
+func TestTheNearestStreetIsMasked(t *testing.T) {
+	at := &geo.Point{Lat: 51.3, Lon: 9.5}
+	items := func() *roads.Messages {
+		return &roads.Messages{Items: []roads.AlongMessage{
+			{Family: "traffic_bw", Author: "traffic_bw", StreetAt: at, Detail: text("Gesperrt am Rosenhang.")},
+			{Family: "nms_events", Author: "nms_events", StreetAt: at, Detail: text("Gesperrt am Rosenhang.")},
+			{Family: "nms_events", Author: "nms_events", Detail: text("Achtung am Rosenhang.")},
+			{Family: "nms_events", Author: "nms_events", StreetAt: at, NoteRow: translation.Row{Road: "B7"}, Detail: text("Stau am Rosenhang.")},
+			{Family: "nms_events", Author: "nms_events", StreetAt: at, Detail: text("Glätte am Rosenhang.")},
+		}}
+	}
+	c := &cacheFake{streets: map[string]string{"1": "Rosenhang", "3": "Rosenhang", "4": "Rosenhang"}}
+	f := &fillFake{}
+	translating(c, f).translateAlong(WithMessageLanguage(context.Background(), "en"), items())
+	var got []string
+	for _, j := range f.jobs {
+		got = append(got, j.Text)
+	}
+	if len(c.asked) != 1 || !slices.Equal(c.asked[0], []string{"1", "3"}) || c.maxM != 150 || c.at[0] != *at ||
+		!slices.Equal(got, []string{"Gesperrt am [1].", "Achtung am Rosenhang.", "Stau am Rosenhang.", "Glätte am Rosenhang."}) {
+		t.Errorf("asked %v within %v, jobs %q", c.asked, c.maxM, got)
+	}
+
+	german := &cacheFake{}
+	translating(german, &fillFake{}).translateAlong(WithMessageLanguage(context.Background(), "de"), items())
+	none := &cacheFake{}
+	translating(none, &fillFake{}).translateAlong(WithMessageLanguage(context.Background(), "en"), &roads.Messages{Items: []roads.AlongMessage{{Family: "nms_events", Author: "nms_events", Detail: text("Stau.")}}})
+	if len(german.asked) != 0 || len(none.asked) != 0 {
+		t.Errorf("read without a translation asked %v, without an ask %v", german.asked, none.asked)
+	}
+
+	var logs bytes.Buffer
+	f = &fillFake{}
+	failing := &cacheFake{streetErr: errors.New("down")}
+	translating(failing, f).WithLogger(slog.New(slog.NewJSONHandler(&logs, nil))).translateAlong(WithMessageLanguage(context.Background(), "en"), items())
+	if len(f.jobs) == 0 || f.jobs[0].Text != "Gesperrt am Rosenhang." || !strings.Contains(logs.String(), `"kind":"translation_street_read_failed"`) {
+		t.Errorf("failed read: jobs %+v, log %s", f.jobs, logs.String())
 	}
 }

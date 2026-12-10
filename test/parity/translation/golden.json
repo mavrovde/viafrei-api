@@ -30278,6 +30278,18 @@
    "translated": true
   },
   {
+   "familyHash": "ce0c06b8cddcaa9b185cc1069b3962e8eaba879fd192de5dcd9e54f9492d77e2",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "familyHash": "ce0c06b8cddcaa9b185cc1069b3962e8eaba879fd192de5dcd9e54f9492d77e2",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
    "family": "nms_events",
    "credits": [],
    "translated": true
@@ -31544,10 +31556,13 @@
      "referentFrom": null,
      "referentTo": null,
      "detail": "Fahrbahn zwischen Frankfurt-Westkreuz und Frankfurt-Niederrad gesperrt.",
-     "origins": []
+     "origins": [],
+     "lat": 50.1,
+     "lon": 8.600999999999999
     }
    ],
    "first": "nms_events:s1#p1",
+   "streetAsks": [],
    "streets": {},
    "junctions": {},
    "bothDirections": false,
@@ -31588,10 +31603,13 @@
      "referentFrom": null,
      "referentTo": null,
      "detail": "Bauarbeiten an der Mörfelder Landstraße, Richtung Mörfelden frei.",
-     "origins": []
+     "origins": [],
+     "lat": 50.1,
+     "lon": 8.602
     }
    ],
    "first": "nms_events:s2#p2",
+   "streetAsks": [],
    "streets": {},
    "junctions": {},
    "bothDirections": false,
@@ -31632,10 +31650,13 @@
      "referentFrom": "Offenbach-Taunusring",
      "referentTo": "6407080D",
      "detail": "Unfall bei Offenbach-Taunusring. Rettungsgasse bilden!",
-     "origins": []
+     "origins": [],
+     "lat": 50.1,
+     "lon": 8.603
     }
    ],
    "first": "nms_events:s3#p3",
+   "streetAsks": [],
    "streets": {},
    "junctions": {},
    "bothDirections": false,
@@ -31673,10 +31694,13 @@
      "referentFrom": " Kreuz Offenbach ",
      "referentTo": "Obertshausen",
      "detail": "Zwischen Kreuz Offenbach und Obertshausen Fahrbahnverengung.",
-     "origins": []
+     "origins": [],
+     "lat": 50.1,
+     "lon": 8.604
     }
    ],
    "first": "nms_events:s4#p4",
+   "streetAsks": [],
    "streets": {},
    "junctions": {},
    "bothDirections": false,
@@ -31714,10 +31738,13 @@
      "referentFrom": "Hanau",
      "referentTo": "Hanau",
      "detail": "Bei Hanau gesperrt.",
-     "origins": []
+     "origins": [],
+     "lat": 50.1,
+     "lon": 8.605
     }
    ],
    "first": "nms_events:s5#p5",
+   "streetAsks": [],
    "streets": {},
    "junctions": {},
    "bothDirections": false,
@@ -31754,10 +31781,15 @@
      "referentFrom": null,
      "referentTo": null,
      "detail": "Friedrich-Ebert-Straße voll gesperrt. Umleitung über die Kölnische Straße.",
-     "origins": []
+     "origins": [],
+     "lat": 50.1,
+     "lon": 8.606
     }
    ],
    "first": "traffic_kassel:s6#p6",
+   "streetAsks": [
+    "traffic_kassel:s6#p6"
+   ],
    "streets": {
     "traffic_kassel:s6#p6": "Friedrich-Ebert-Straße"
    },
@@ -31796,10 +31828,15 @@
      "referentFrom": null,
      "referentTo": null,
      "detail": "Gesperrt.",
-     "origins": []
+     "origins": [],
+     "lat": 50.1,
+     "lon": 8.607
     }
    ],
    "first": "traffic_kassel:s7#p7",
+   "streetAsks": [
+    "traffic_kassel:s7#p7"
+   ],
    "streets": {
     "traffic_kassel:s7#p7": "  "
    },
@@ -31837,10 +31874,13 @@
      "referentFrom": null,
      "referentTo": null,
      "detail": "Wilhelmshöher Allee zwischen Kunoldstraße und Bahnhof gesperrt.",
-     "origins": []
+     "origins": [],
+     "lat": 50.1,
+     "lon": 8.607999999999999
     }
    ],
    "first": "traffic_kassel:s8#p8",
+   "streetAsks": [],
    "streets": {},
    "junctions": {},
    "bothDirections": false,
@@ -31877,10 +31917,13 @@
      "referentFrom": null,
      "referentTo": null,
      "detail": "Die L3195 bei Bruchköbel ist gesperrt.",
-     "origins": []
+     "origins": [],
+     "lat": 50.1,
+     "lon": 8.609
     }
    ],
    "first": "nms_events:s9#p9",
+   "streetAsks": [],
    "streets": {},
    "junctions": {},
    "bothDirections": false,
@@ -31917,10 +31960,13 @@
      "referentFrom": null,
      "referentTo": null,
      "detail": "Richtung Wiesbaden Stau.",
-     "origins": []
+     "origins": [],
+     "lat": 50.1,
+     "lon": 8.61
     }
    ],
    "first": "nms_events:s10#p10",
+   "streetAsks": [],
    "streets": {},
    "junctions": {},
    "bothDirections": false,
@@ -31956,10 +32002,13 @@
      "referentFrom": null,
      "referentTo": null,
      "detail": "Stau.",
-     "origins": []
+     "origins": [],
+     "lat": 50.1,
+     "lon": 8.610999999999999
     }
    ],
    "first": "nms_events:s11#p11",
+   "streetAsks": [],
    "streets": {},
    "junctions": {},
    "bothDirections": false,
@@ -31995,10 +32044,13 @@
      "referentFrom": null,
      "referentTo": null,
      "detail": "Wiesbaden und Mainz Richtung Frankfurt gesperrt.",
-     "origins": []
+     "origins": [],
+     "lat": 50.1,
+     "lon": 8.612
     }
    ],
    "first": "nms_events:s12#p12",
+   "streetAsks": [],
    "streets": {},
    "junctions": {},
    "bothDirections": false,
@@ -32038,7 +32090,9 @@
      "referentFrom": null,
      "referentTo": null,
      "detail": "Fahrbahn gesperrt zwischen Eschborn und Frankfurt-Höchst.",
-     "origins": []
+     "origins": [],
+     "lat": 50.1,
+     "lon": 8.6001
     },
     {
      "key": "nms_events:s14#p14",
@@ -32053,10 +32107,13 @@
      "referentFrom": null,
      "referentTo": null,
      "detail": "Fahrbahn gesperrt zwischen Eschborn und Frankfurt-Höchst.",
-     "origins": []
+     "origins": [],
+     "lat": 50.1,
+     "lon": 8.6002
     }
    ],
    "first": "nms_events:s13#p13",
+   "streetAsks": [],
    "streets": {},
    "junctions": {},
    "bothDirections": true,
@@ -32094,10 +32151,13 @@
      "referentFrom": null,
      "referentTo": null,
      "detail": null,
-     "origins": []
+     "origins": [],
+     "lat": 50.1,
+     "lon": 8.615
     }
    ],
    "first": "autobahn:s15#p15",
+   "streetAsks": [],
    "streets": {},
    "junctions": {
     "autobahn:s15#p15": "Kassel-Nord"
@@ -32137,10 +32197,13 @@
      "referentFrom": null,
      "referentTo": null,
      "detail": "Kassel-Mitte Auffahrt gesperrt.",
-     "origins": []
+     "origins": [],
+     "lat": 50.1,
+     "lon": 8.616
     }
    ],
    "first": "nms_events:s16#p16",
+   "streetAsks": [],
    "streets": {},
    "junctions": {},
    "bothDirections": false,
@@ -32180,10 +32243,13 @@
      "detail": "Unfall bei Hamburg-Othmarschen, der linke Fahrstreifen ist gesperrt.",
      "origins": [
       "polizei_hamburg"
-     ]
+     ],
+     "lat": 50.1,
+     "lon": 8.616999999999999
     }
    ],
    "first": "nms_events:s17#p17",
+   "streetAsks": [],
    "streets": {},
    "junctions": {},
    "bothDirections": false,
@@ -32222,10 +32288,13 @@
      "referentFrom": null,
      "referentTo": null,
      "detail": "Stau bei Stuttgart-Degerloch.",
-     "origins": []
+     "origins": [],
+     "lat": 50.1,
+     "lon": 8.618
     }
    ],
    "first": "traffic_bw:s18#p18",
+   "streetAsks": [],
    "streets": {},
    "junctions": {},
    "bothDirections": false,
@@ -32263,10 +32332,13 @@
      "referentFrom": null,
      "referentTo": null,
      "detail": "Sanierung über 9,916 km - AK Aachen - __TB 001 FR D - FR D",
-     "origins": []
+     "origins": [],
+     "lat": 50.1,
+     "lon": 8.619
     }
    ],
    "first": "nms_events:s19#p19",
+   "streetAsks": [],
    "streets": {},
    "junctions": {},
    "bothDirections": false,
@@ -32302,10 +32374,13 @@
      "referentFrom": null,
      "referentTo": null,
      "detail": "Fahrbahnerneuerung in der IngelheimerStraße. Auftraggeber: Stadt Mainz, Tel.: 06131 12345, info@example.org",
-     "origins": []
+     "origins": [],
+     "lat": 50.1,
+     "lon": 8.62
     }
    ],
    "first": "nms_events:s20#p20",
+   "streetAsks": [],
    "streets": {},
    "junctions": {},
    "bothDirections": false,
@@ -32341,10 +32416,13 @@
      "referentFrom": null,
      "referentTo": null,
      "detail": "Lerchenstra?e gesperrt. Gro?e Umleitung.",
-     "origins": []
+     "origins": [],
+     "lat": 50.1,
+     "lon": 8.621
     }
    ],
    "first": "nms_events:s21#p21",
+   "streetAsks": [],
    "streets": {},
    "junctions": {},
    "bothDirections": false,
@@ -32380,10 +32458,13 @@
      "referentFrom": null,
      "referentTo": null,
      "detail": "Bauarbeiten in der Ha?ptgasse.",
-     "origins": []
+     "origins": [],
+     "lat": 50.1,
+     "lon": 8.622
     }
    ],
    "first": "nms_events:s22#p22",
+   "streetAsks": [],
    "streets": {},
    "junctions": {},
    "bothDirections": false,
@@ -32417,10 +32498,13 @@
      "referentFrom": null,
      "referentTo": null,
      "detail": "null - null",
-     "origins": []
+     "origins": [],
+     "lat": 50.1,
+     "lon": 8.623
     }
    ],
    "first": "nms_events:s23#p23",
+   "streetAsks": [],
    "streets": {},
    "junctions": {},
    "bothDirections": false,
@@ -32454,10 +32538,13 @@
      "referentFrom": null,
      "referentTo": null,
      "detail": "A52 von Ickten nach Essen-Kettwig Beschilderungsarbeiten - A52 von Ickten nach Essen-Kettwig Beschilderungsarbeiten",
-     "origins": []
+     "origins": [],
+     "lat": 50.1,
+     "lon": 8.623999999999999
     }
    ],
    "first": "nms_events:s24#p24",
+   "streetAsks": [],
    "streets": {},
    "junctions": {},
    "bothDirections": false,
@@ -32493,10 +32580,13 @@
      "referentFrom": null,
      "referentTo": null,
      "detail": "STR_Einbahnstraße_Bischofsweg_Richtung_Osten - 5103027A - xx_BP 4.0 beide FR",
-     "origins": []
+     "origins": [],
+     "lat": 50.1,
+     "lon": 8.625
     }
    ],
    "first": "nms_events:s25#p25",
+   "streetAsks": [],
    "streets": {},
    "junctions": {},
    "bothDirections": false,

@@ -342,6 +342,24 @@ func behaviours() map[string]behaviour {
 		"roads.motorway_summary_fresh": {"45m", func(t *testing.T, c *config.Config) string {
 			return wire.FeatureSettings(c).MotorwaySummaryFresh.String()
 		}},
+		"roads.motorway_search_number_max": {"9", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).MotorwaySearch.NumberMax)
+		}},
+		"roads.motorway_search_name_max": {"30", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).MotorwaySearch.NameMax)
+		}},
+		"roads.motorway_search_query_max": {"50", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).MotorwaySearch.QueryMax)
+		}},
+		"roads.motorway_search_hits_per_road": {"3", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).MotorwaySearch.HitsPerRoad)
+		}},
+		"roads.motorway_search_suggestions": {"2", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).MotorwaySearch.Suggestions)
+		}},
+		"transit.map_delay_chunk": {"250", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).MapDelayChunk)
+		}},
 		"roads.planned_families": {"alpha", func(t *testing.T, c *config.Config) string {
 			return fmt.Sprint(wire.FeatureSettings(c).PlannedWorks.OnRoad(roads.ClassMotorway))
 		}},

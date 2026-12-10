@@ -3728,6 +3728,12 @@ select b.eva_nos, b.read_at, b.degraded, b.covers_until, b.departures
   from station_index_live s
  where s.category between 1 and 3 and s.geom is not null and s.source_id = any($1::text[])
  order by s.category, s.name, s.slug`
+	// The rail delay layer's stations: the same read with each one's
+	// IFOPT, as the platform's live map reads them (LIVE_MAP_STATIONS_SQL).
+	legacyReads["api_map_rail_delay_stations"] = `select s.slug, s.name, s.ifopt
+  from station_index_live s
+ where s.category between 1 and 3 and s.geom is not null and s.source_id = any($1::text[])
+ order by s.category, s.name, s.slug`
 	legacyReads["api_map_weather_districts"] = `select substring(w.warn_cell_id from 2 for 5) as kreis, max(w.warning_level)::int as level,
        coalesce(array_agg(distinct w.event order by w.event) filter (where w.event is not null), '{}') as events,
        array_agg(distinct w.source_ref order by w.source_ref)

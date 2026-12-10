@@ -30,16 +30,21 @@ type Catalogue interface {
 // MotorwaysAnswer is the motorway catalogue answer.
 type MotorwaysAnswer struct {
 	Motorways []roads.Motorway
-	Meta      Answer[struct{}]
+	// Suggestions are, for a name search that found nothing, the junction
+	// names nearest it (roads.Suggestions); nil else.
+	Suggestions []string
+	Meta        Answer[struct{}]
 }
 
 // Motorways answers the motorway catalogue for key, from the roads families
 // it may read, each motorway with the lamp its own conditions answer states.
 func (s *Service) Motorways(ctx context.Context, key access.Record, q roads.CatalogueQuery) (MotorwaysAnswer, error) {
 	var (
-		counted []string
-		readAt  time.Time
+		counted   []string
+		readAt    time.Time
+		suggested []string
 	)
+	search := roads.IndexSearchOf(q.Search, s.set.MotorwaySearch)
 	// The catalogue's families are the same on every Land page: their
 	// provenance may come from a kept read, as its rows do (#402).
 	pctx := provenance.WithKept(ctx)
@@ -59,8 +64,24 @@ func (s *Service) Motorways(ctx context.Context, key access.Record, q roads.Cata
 			read.Limit = roads.CatalogueDefaultLimit
 			read.Near = nil
 		}
+		// A search reads every motorway the other filters keep, a name
+		// search with their junctions, and keeps those it names.
+		read.Search = ""
+		if search.Kind != roads.SearchNone {
+			read.Limit = roads.CatalogueDefaultLimit
+			read.WithExits = q.WithExits || search.Kind == roads.SearchName
+		}
 		ms, c, at, err := s.repos.Catalogue.Motorways(ctx, read, permitted, s.now())
 		counted, readAt = c, at
+		if err == nil && search.Kind != roads.SearchNone {
+			// Around a position the motorways near it are cut to the
+			// limit, nearest first, after the search keeps its own.
+			sq := q
+			if q.Near != nil {
+				sq.Limit = len(ms)
+			}
+			ms, suggested = searched(ms, search, sq, s.set.MotorwaySearch)
+		}
 		if err == nil && q.Near != nil {
 			// Around a position (the platform's index around a remembered
 			// place): the motorways whose overview line lies within the
@@ -96,7 +117,54 @@ func (s *Service) Motorways(ctx context.Context, key access.Record, q roads.Cata
 	// A list, lamps or provenance read from a kept read (#402) are as of
 	// their read: the answer is as of the oldest.
 	meta.At = oldestRead(meta.At, readAt, lampsAt, provenance.KeptReadAt(pctx))
-	return MotorwaysAnswer{Motorways: v, Meta: meta}, nil
+	return MotorwaysAnswer{Motorways: v, Suggestions: suggested, Meta: meta}, nil
+}
+
+// searched are the motorways of ms the search names, as the platform's
+// motorway index lists them, at most q.Limit of them. A number search keeps
+// the motorways of that number (roads.NumberHits), each with no hit; a name
+// search the motorways with a junction it matches (roads.NameHits: best
+// first, then by number), each with the junctions it matched, and, when it
+// finds none, the junction names nearest it over every motorway read. A
+// motorway keeps its exits only when q asked for them. ms may be a kept
+// read's copy (#402): no exit of it is changed.
+func searched(ms []roads.Motorway, search roads.IndexSearch, q roads.CatalogueQuery, l roads.SearchLimits) ([]roads.Motorway, []string) {
+	at := make(map[string]roads.Motorway, len(ms))
+	refs := make([]string, len(ms))
+	for i, m := range ms {
+		at[m.Road], refs[i] = m, m.Road
+	}
+	out := []roads.Motorway{}
+	if search.Kind == roads.SearchNumber {
+		for _, r := range roads.NumberHits(refs, search.Text, l.NumberMax) {
+			m := at[r]
+			m.Hits = []roads.Junction{}
+			out = append(out, m)
+		}
+		return out[:min(len(out), q.Limit)], nil
+	}
+	rs := make([]roads.SearchRoad, len(ms))
+	var names []string
+	for i, m := range ms {
+		js := slices.DeleteFunc(slices.Clone(m.Exits), func(j roads.Junction) bool { return j.Order == nil })
+		slices.SortStableFunc(js, func(a, b roads.Junction) int { return *a.Order - *b.Order })
+		rs[i] = roads.SearchRoad{Road: m.Road, Junctions: js}
+		for _, j := range js {
+			names = append(names, j.Name)
+		}
+	}
+	for _, h := range roads.NameHits(rs, search.Text, l) {
+		m := at[h.Road]
+		m.Hits = h.Hits
+		if !q.WithExits {
+			m.Exits = nil
+		}
+		out = append(out, m)
+	}
+	if len(out) == 0 {
+		return out, roads.Suggestions(search.Text, names, l.Suggestions)
+	}
+	return out[:min(len(out), q.Limit)], nil
 }
 
 // motorwayFamilies are the families counted and the registers of the listed

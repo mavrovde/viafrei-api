@@ -83,6 +83,7 @@ type Features interface {
 	MapMotorways(ctx context.Context, key access.Record) (features.MapMotorwaysAnswer, error)
 	MapMotorwayStates(ctx context.Context, key access.Record, hour *int) (features.MapMotorwayStatesAnswer, error)
 	MapRailStations(ctx context.Context, key access.Record) (features.MapRailStationsAnswer, error)
+	MapRailDelays(ctx context.Context, key access.Record, lang string) (features.MapRailDelaysAnswer, error)
 	MapTowns(ctx context.Context, key access.Record, q places.MapTownsQuery) (features.MapTownsAnswer, error)
 	MapStreets(ctx context.Context, key access.Record, f streets.Frame) (features.MapStreetsAnswer, error)
 	MapWeatherDistricts(ctx context.Context, key access.Record, hour *int) (features.MapWeatherDistrictsAnswer, error)

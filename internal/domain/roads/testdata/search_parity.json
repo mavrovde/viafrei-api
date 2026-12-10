@@ -1,0 +1,1799 @@
+{
+ "register": [
+  [
+   "A1",
+   [
+    {
+     "type": "AK",
+     "no": "1",
+     "name": "Lübeck"
+    },
+    {
+     "type": "AS",
+     "no": "24",
+     "name": "Hamburg-Harburg"
+    },
+    {
+     "type": "AD",
+     "no": "84",
+     "name": "Leverkusen-West"
+    },
+    {
+     "type": "AS",
+     "no": "100",
+     "name": "Köln-Niehl"
+    }
+   ]
+  ],
+  [
+   "A3",
+   [
+    {
+     "type": "AS",
+     "no": "40",
+     "name": "Frankfurt-Süd"
+    },
+    {
+     "type": "AK",
+     "no": "49",
+     "name": "Frankfurt"
+    },
+    {
+     "type": "AS",
+     "no": "22",
+     "name": "Köln-Mülheim"
+    },
+    {
+     "type": "AK",
+     "no": "24",
+     "name": "Köln-Ost"
+    }
+   ]
+  ],
+  [
+   "A7",
+   [
+    {
+     "type": "AS",
+     "no": "33",
+     "name": "Kassel-Nord"
+    },
+    {
+     "type": "AK",
+     "no": "83",
+     "name": "Kassel-Mitte"
+    },
+    {
+     "type": "AS",
+     "no": "101",
+     "name": "Würzburg-Estenfeld"
+    },
+    {
+     "type": "AD",
+     "no": "9",
+     "name": "Hamburg-Nordwest"
+    },
+    {
+     "type": "AS",
+     "no": "34",
+     "name": "Kassel-Ost"
+    },
+    {
+     "type": "AS",
+     "no": "35",
+     "name": "Kassel-Bettenhausen"
+    },
+    {
+     "type": "AS",
+     "no": "36",
+     "name": "Kassel-Waldau"
+    },
+    {
+     "type": "AS",
+     "no": "37",
+     "name": "Kassel-Wilhelmshöhe"
+    },
+    {
+     "type": "AS",
+     "no": "38",
+     "name": "Kassel-Süd"
+    }
+   ]
+  ],
+  [
+   "A9",
+   [
+    {
+     "type": "AS",
+     "no": "1",
+     "name": "Leipzig-West"
+    },
+    {
+     "type": "AK",
+     "no": "71",
+     "name": "Nürnberg"
+    },
+    {
+     "type": "AS",
+     "no": "68",
+     "name": "München-Fröttmaning"
+    }
+   ]
+  ],
+  [
+   "A10",
+   [
+    {
+     "type": "AD",
+     "no": "1",
+     "name": "Werder"
+    },
+    {
+     "type": "AK",
+     "no": "2",
+     "name": "Schönefelder Kreuz"
+    }
+   ]
+  ],
+  [
+   "A44",
+   [
+    {
+     "type": "AS",
+     "no": "67",
+     "name": "Kassel-West"
+    },
+    {
+     "type": "AD",
+     "no": "68",
+     "name": "Kassel-Süd"
+    }
+   ]
+  ],
+  [
+   "A49",
+   [
+    {
+     "type": "AS",
+     "no": "3",
+     "name": "Kassel-Auestadion"
+    },
+    {
+     "type": null,
+     "no": null,
+     "name": "Lohfelden Kassel"
+    }
+   ]
+  ],
+  [
+   "A70",
+   [
+    {
+     "type": "AS",
+     "no": "1",
+     "name": "Schweinfurt-West"
+    }
+   ]
+  ],
+  [
+   "A71",
+   [
+    {
+     "type": "AS",
+     "no": "1",
+     "name": "Erfurt-Gispersleben"
+    }
+   ]
+  ],
+  [
+   "A72",
+   [
+    {
+     "type": "AS",
+     "no": "1",
+     "name": "Hof-Nord"
+    }
+   ]
+  ],
+  [
+   "A99",
+   [
+    {
+     "type": "AK",
+     "no": "1",
+     "name": "München-Nord"
+    },
+    {
+     "type": "AS",
+     "no": "11",
+     "name": "Aschheim/Ismaning"
+    }
+   ]
+  ],
+  [
+   "A100",
+   [
+    {
+     "type": "AS",
+     "no": "1",
+     "name": "Berlin-Wedding"
+    },
+    {
+     "type": "AD",
+     "no": "2",
+     "name": "Funkturm"
+    }
+   ]
+  ],
+  [
+   "A111",
+   [
+    {
+     "type": "AS",
+     "no": "1",
+     "name": "Berlin-Tegel"
+    }
+   ]
+  ]
+ ],
+ "cases": [
+  {
+   "raw": "",
+   "q": "",
+   "kind": "none",
+   "roads": [],
+   "hits": {},
+   "suggestions": []
+  },
+  {
+   "raw": "   ",
+   "q": "",
+   "kind": "none",
+   "roads": [],
+   "hits": {},
+   "suggestions": []
+  },
+  {
+   "raw": "7",
+   "q": "7",
+   "kind": "number",
+   "roads": [
+    "A7",
+    "A70",
+    "A71",
+    "A72"
+   ],
+   "hits": {},
+   "suggestions": []
+  },
+  {
+   "raw": "A 7",
+   "q": "A 7",
+   "kind": "number",
+   "roads": [
+    "A7",
+    "A70",
+    "A71",
+    "A72"
+   ],
+   "hits": {},
+   "suggestions": []
+  },
+  {
+   "raw": "a7",
+   "q": "a7",
+   "kind": "number",
+   "roads": [
+    "A7",
+    "A70",
+    "A71",
+    "A72"
+   ],
+   "hits": {},
+   "suggestions": []
+  },
+  {
+   "raw": "bab07",
+   "q": "bab07",
+   "kind": "number",
+   "roads": [
+    "A7",
+    "A70",
+    "A71",
+    "A72"
+   ],
+   "hits": {},
+   "suggestions": []
+  },
+  {
+   "raw": "A007",
+   "q": "A007",
+   "kind": "number",
+   "roads": [
+    "A7",
+    "A70",
+    "A71",
+    "A72"
+   ],
+   "hits": {},
+   "suggestions": []
+  },
+  {
+   "raw": "1",
+   "q": "1",
+   "kind": "number",
+   "roads": [
+    "A1",
+    "A10",
+    "A100",
+    "A111"
+   ],
+   "hits": {},
+   "suggestions": []
+  },
+  {
+   "raw": "10",
+   "q": "10",
+   "kind": "number",
+   "roads": [
+    "A10",
+    "A100"
+   ],
+   "hits": {},
+   "suggestions": []
+  },
+  {
+   "raw": "100",
+   "q": "100",
+   "kind": "number",
+   "roads": [
+    "A100"
+   ],
+   "hits": {},
+   "suggestions": []
+  },
+  {
+   "raw": "1000",
+   "q": "1000",
+   "kind": "number",
+   "roads": [
+    "A100"
+   ],
+   "hits": {},
+   "suggestions": []
+  },
+  {
+   "raw": "999",
+   "q": "999",
+   "kind": "number",
+   "roads": [],
+   "hits": {},
+   "suggestions": []
+  },
+  {
+   "raw": "A 7 Kassel",
+   "q": "A 7 Kassel",
+   "kind": "number",
+   "roads": [
+    "A7",
+    "A70",
+    "A71",
+    "A72"
+   ],
+   "hits": {},
+   "suggestions": []
+  },
+  {
+   "raw": "Ausfahrt 33",
+   "q": "Ausfahrt 33",
+   "kind": "number",
+   "roads": [],
+   "hits": {},
+   "suggestions": []
+  },
+  {
+   "raw": "AS 33",
+   "q": "AS 33",
+   "kind": "number",
+   "roads": [],
+   "hits": {},
+   "suggestions": []
+  },
+  {
+   "raw": "abcdefghijkl7",
+   "q": "abcdefghijkl",
+   "kind": "name",
+   "roads": [],
+   "hits": {},
+   "suggestions": []
+  },
+  {
+   "raw": "Kassel",
+   "q": "Kassel",
+   "kind": "name",
+   "roads": [
+    "A7",
+    "A44",
+    "A49"
+   ],
+   "hits": {
+    "A7": [
+     "Kassel-Nord",
+     "Kassel-Mitte",
+     "Kassel-Ost",
+     "Kassel-Bettenhausen",
+     "Kassel-Waldau",
+     "Kassel-Wilhelmshöhe"
+    ],
+    "A44": [
+     "Kassel-West",
+     "Kassel-Süd"
+    ],
+    "A49": [
+     "Kassel-Auestadion",
+     "Lohfelden Kassel"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "kassel",
+   "q": "kassel",
+   "kind": "name",
+   "roads": [
+    "A7",
+    "A44",
+    "A49"
+   ],
+   "hits": {
+    "A7": [
+     "Kassel-Nord",
+     "Kassel-Mitte",
+     "Kassel-Ost",
+     "Kassel-Bettenhausen",
+     "Kassel-Waldau",
+     "Kassel-Wilhelmshöhe"
+    ],
+    "A44": [
+     "Kassel-West",
+     "Kassel-Süd"
+    ],
+    "A49": [
+     "Kassel-Auestadion",
+     "Lohfelden Kassel"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "KASSEL",
+   "q": "KASSEL",
+   "kind": "name",
+   "roads": [
+    "A7",
+    "A44",
+    "A49"
+   ],
+   "hits": {
+    "A7": [
+     "Kassel-Nord",
+     "Kassel-Mitte",
+     "Kassel-Ost",
+     "Kassel-Bettenhausen",
+     "Kassel-Waldau",
+     "Kassel-Wilhelmshöhe"
+    ],
+    "A44": [
+     "Kassel-West",
+     "Kassel-Süd"
+    ],
+    "A49": [
+     "Kassel-Auestadion",
+     "Lohfelden Kassel"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Kassel-Nord",
+   "q": "Kassel-Nord",
+   "kind": "name",
+   "roads": [
+    "A7"
+   ],
+   "hits": {
+    "A7": [
+     "Kassel-Nord"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Kassel Nord",
+   "q": "Kassel Nord",
+   "kind": "name",
+   "roads": [
+    "A7"
+   ],
+   "hits": {
+    "A7": [
+     "Kassel-Nord"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "kassel nord",
+   "q": "kassel nord",
+   "kind": "name",
+   "roads": [
+    "A7"
+   ],
+   "hits": {
+    "A7": [
+     "Kassel-Nord"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Kreuz Kassel",
+   "q": "Kreuz Kassel",
+   "kind": "name",
+   "roads": [
+    "A7",
+    "A49"
+   ],
+   "hits": {
+    "A7": [
+     "Kassel-Mitte"
+    ],
+    "A49": [
+     "Lohfelden Kassel"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Dreieck Kassel",
+   "q": "Dreieck Kassel",
+   "kind": "name",
+   "roads": [
+    "A44",
+    "A49"
+   ],
+   "hits": {
+    "A44": [
+     "Kassel-Süd"
+    ],
+    "A49": [
+     "Lohfelden Kassel"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "AK Kassel",
+   "q": "AK Kassel",
+   "kind": "name",
+   "roads": [
+    "A7",
+    "A49"
+   ],
+   "hits": {
+    "A7": [
+     "Kassel-Mitte"
+    ],
+    "A49": [
+     "Lohfelden Kassel"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "AD Kassel-Süd",
+   "q": "AD Kassel-Süd",
+   "kind": "name",
+   "roads": [
+    "A44"
+   ],
+   "hits": {
+    "A44": [
+     "Kassel-Süd"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Anschlussstelle Kassel",
+   "q": "Anschlussstelle Kassel",
+   "kind": "name",
+   "roads": [
+    "A7",
+    "A44",
+    "A49"
+   ],
+   "hits": {
+    "A7": [
+     "Kassel-Nord",
+     "Kassel-Ost",
+     "Kassel-Bettenhausen",
+     "Kassel-Waldau",
+     "Kassel-Wilhelmshöhe",
+     "Kassel-Süd"
+    ],
+    "A44": [
+     "Kassel-West"
+    ],
+    "A49": [
+     "Kassel-Auestadion",
+     "Lohfelden Kassel"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Ausfahrt Kassel",
+   "q": "Ausfahrt Kassel",
+   "kind": "name",
+   "roads": [
+    "A7",
+    "A44",
+    "A49"
+   ],
+   "hits": {
+    "A7": [
+     "Kassel-Nord",
+     "Kassel-Ost",
+     "Kassel-Bettenhausen",
+     "Kassel-Waldau",
+     "Kassel-Wilhelmshöhe",
+     "Kassel-Süd"
+    ],
+    "A44": [
+     "Kassel-West"
+    ],
+    "A49": [
+     "Kassel-Auestadion",
+     "Lohfelden Kassel"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Kasel-Nord",
+   "q": "Kasel-Nord",
+   "kind": "name",
+   "roads": [],
+   "hits": {},
+   "suggestions": [
+    "Kassel-Nord",
+    "Kassel-Ost",
+    "Kassel-Süd"
+   ]
+  },
+  {
+   "raw": "Kasel",
+   "q": "Kasel",
+   "kind": "name",
+   "roads": [],
+   "hits": {},
+   "suggestions": []
+  },
+  {
+   "raw": "Wuerzburg",
+   "q": "Wuerzburg",
+   "kind": "name",
+   "roads": [
+    "A7"
+   ],
+   "hits": {
+    "A7": [
+     "Würzburg-Estenfeld"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Würzburg",
+   "q": "Würzburg",
+   "kind": "name",
+   "roads": [
+    "A7"
+   ],
+   "hits": {
+    "A7": [
+     "Würzburg-Estenfeld"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "WÜRZBURG",
+   "q": "WÜRZBURG",
+   "kind": "name",
+   "roads": [
+    "A7"
+   ],
+   "hits": {
+    "A7": [
+     "Würzburg-Estenfeld"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "wurzburg",
+   "q": "wurzburg",
+   "kind": "name",
+   "roads": [],
+   "hits": {},
+   "suggestions": [
+    "Würzburg-Estenfeld"
+   ]
+  },
+  {
+   "raw": "Köln",
+   "q": "Köln",
+   "kind": "name",
+   "roads": [
+    "A1",
+    "A3"
+   ],
+   "hits": {
+    "A1": [
+     "Köln-Niehl"
+    ],
+    "A3": [
+     "Köln-Mülheim",
+     "Köln-Ost"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Koeln",
+   "q": "Koeln",
+   "kind": "name",
+   "roads": [
+    "A1",
+    "A3"
+   ],
+   "hits": {
+    "A1": [
+     "Köln-Niehl"
+    ],
+    "A3": [
+     "Köln-Mülheim",
+     "Köln-Ost"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "koln",
+   "q": "koln",
+   "kind": "name",
+   "roads": [],
+   "hits": {},
+   "suggestions": []
+  },
+  {
+   "raw": "Frankfurt",
+   "q": "Frankfurt",
+   "kind": "name",
+   "roads": [
+    "A3"
+   ],
+   "hits": {
+    "A3": [
+     "Frankfurt-Süd",
+     "Frankfurt"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Frankfurt Süd",
+   "q": "Frankfurt Süd",
+   "kind": "name",
+   "roads": [
+    "A3"
+   ],
+   "hits": {
+    "A3": [
+     "Frankfurt-Süd"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Kreuz Frankfurt",
+   "q": "Kreuz Frankfurt",
+   "kind": "name",
+   "roads": [
+    "A3"
+   ],
+   "hits": {
+    "A3": [
+     "Frankfurt"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Hamburg",
+   "q": "Hamburg",
+   "kind": "name",
+   "roads": [
+    "A1",
+    "A7"
+   ],
+   "hits": {
+    "A1": [
+     "Hamburg-Harburg"
+    ],
+    "A7": [
+     "Hamburg-Nordwest"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Hamb",
+   "q": "Hamb",
+   "kind": "name",
+   "roads": [
+    "A1",
+    "A7"
+   ],
+   "hits": {
+    "A1": [
+     "Hamburg-Harburg"
+    ],
+    "A7": [
+     "Hamburg-Nordwest"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "burg",
+   "q": "burg",
+   "kind": "name",
+   "roads": [
+    "A1",
+    "A7"
+   ],
+   "hits": {
+    "A1": [
+     "Hamburg-Harburg"
+    ],
+    "A7": [
+     "Würzburg-Estenfeld",
+     "Hamburg-Nordwest"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "sel",
+   "q": "sel",
+   "kind": "name",
+   "roads": [
+    "A7",
+    "A44",
+    "A49"
+   ],
+   "hits": {
+    "A7": [
+     "Kassel-Nord",
+     "Kassel-Mitte",
+     "Kassel-Ost",
+     "Kassel-Bettenhausen",
+     "Kassel-Waldau",
+     "Kassel-Wilhelmshöhe"
+    ],
+    "A44": [
+     "Kassel-West",
+     "Kassel-Süd"
+    ],
+    "A49": [
+     "Kassel-Auestadion",
+     "Lohfelden Kassel"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "ssel",
+   "q": "ssel",
+   "kind": "name",
+   "roads": [
+    "A7",
+    "A44",
+    "A49"
+   ],
+   "hits": {
+    "A7": [
+     "Kassel-Nord",
+     "Kassel-Mitte",
+     "Kassel-Ost",
+     "Kassel-Bettenhausen",
+     "Kassel-Waldau",
+     "Kassel-Wilhelmshöhe"
+    ],
+    "A44": [
+     "Kassel-West",
+     "Kassel-Süd"
+    ],
+    "A49": [
+     "Kassel-Auestadion",
+     "Lohfelden Kassel"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Nord",
+   "q": "Nord",
+   "kind": "name",
+   "roads": [
+    "A7",
+    "A72",
+    "A99"
+   ],
+   "hits": {
+    "A7": [
+     "Kassel-Nord",
+     "Hamburg-Nordwest"
+    ],
+    "A72": [
+     "Hof-Nord"
+    ],
+    "A99": [
+     "München-Nord"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Süd",
+   "q": "Süd",
+   "kind": "name",
+   "roads": [
+    "A3",
+    "A7",
+    "A44"
+   ],
+   "hits": {
+    "A3": [
+     "Frankfurt-Süd"
+    ],
+    "A7": [
+     "Kassel-Süd"
+    ],
+    "A44": [
+     "Kassel-Süd"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "sued",
+   "q": "sued",
+   "kind": "name",
+   "roads": [
+    "A3",
+    "A7",
+    "A44"
+   ],
+   "hits": {
+    "A3": [
+     "Frankfurt-Süd"
+    ],
+    "A7": [
+     "Kassel-Süd"
+    ],
+    "A44": [
+     "Kassel-Süd"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "München",
+   "q": "München",
+   "kind": "name",
+   "roads": [
+    "A9",
+    "A99"
+   ],
+   "hits": {
+    "A9": [
+     "München-Fröttmaning"
+    ],
+    "A99": [
+     "München-Nord"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Muenchen",
+   "q": "Muenchen",
+   "kind": "name",
+   "roads": [
+    "A9",
+    "A99"
+   ],
+   "hits": {
+    "A9": [
+     "München-Fröttmaning"
+    ],
+    "A99": [
+     "München-Nord"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Munchen",
+   "q": "Munchen",
+   "kind": "name",
+   "roads": [],
+   "hits": {},
+   "suggestions": [
+    "München-Fröttmaning",
+    "München-Nord"
+   ]
+  },
+  {
+   "raw": "Berlin",
+   "q": "Berlin",
+   "kind": "name",
+   "roads": [
+    "A100",
+    "A111"
+   ],
+   "hits": {
+    "A100": [
+     "Berlin-Wedding"
+    ],
+    "A111": [
+     "Berlin-Tegel"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Leipzig",
+   "q": "Leipzig",
+   "kind": "name",
+   "roads": [
+    "A9"
+   ],
+   "hits": {
+    "A9": [
+     "Leipzig-West"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Leipzg",
+   "q": "Leipzg",
+   "kind": "name",
+   "roads": [],
+   "hits": {},
+   "suggestions": [
+    "Leipzig-West"
+   ]
+  },
+  {
+   "raw": "Lübeck",
+   "q": "Lübeck",
+   "kind": "name",
+   "roads": [
+    "A1"
+   ],
+   "hits": {
+    "A1": [
+     "Lübeck"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Lubeck",
+   "q": "Lubeck",
+   "kind": "name",
+   "roads": [],
+   "hits": {},
+   "suggestions": [
+    "Lübeck"
+   ]
+  },
+  {
+   "raw": "Schönefeld",
+   "q": "Schönefeld",
+   "kind": "name",
+   "roads": [
+    "A10"
+   ],
+   "hits": {
+    "A10": [
+     "Schönefelder Kreuz"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Schoenefelder Kreuz",
+   "q": "Schoenefelder Kreuz",
+   "kind": "name",
+   "roads": [
+    "A10"
+   ],
+   "hits": {
+    "A10": [
+     "Schönefelder Kreuz"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Kreuz",
+   "q": "Kreuz",
+   "kind": "name",
+   "roads": [],
+   "hits": {},
+   "suggestions": []
+  },
+  {
+   "raw": "AS",
+   "q": "AS",
+   "kind": "name",
+   "roads": [],
+   "hits": {},
+   "suggestions": []
+  },
+  {
+   "raw": "Dreieck",
+   "q": "Dreieck",
+   "kind": "name",
+   "roads": [],
+   "hits": {},
+   "suggestions": []
+  },
+  {
+   "raw": "Werder",
+   "q": "Werder",
+   "kind": "name",
+   "roads": [
+    "A10"
+   ],
+   "hits": {
+    "A10": [
+     "Werder"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Funkturm",
+   "q": "Funkturm",
+   "kind": "name",
+   "roads": [
+    "A100"
+   ],
+   "hits": {
+    "A100": [
+     "Funkturm"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Fünkturm",
+   "q": "Fünkturm",
+   "kind": "name",
+   "roads": [],
+   "hits": {},
+   "suggestions": [
+    "Funkturm"
+   ]
+  },
+  {
+   "raw": "Ismaning",
+   "q": "Ismaning",
+   "kind": "name",
+   "roads": [
+    "A99"
+   ],
+   "hits": {
+    "A99": [
+     "Aschheim/Ismaning"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Aschheim Ismaning",
+   "q": "Aschheim Ismaning",
+   "kind": "name",
+   "roads": [
+    "A99"
+   ],
+   "hits": {
+    "A99": [
+     "Aschheim/Ismaning"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Aschheim/Ismaning",
+   "q": "AschheimIsmaning",
+   "kind": "name",
+   "roads": [],
+   "hits": {},
+   "suggestions": [
+    "Aschheim/Ismaning"
+   ]
+  },
+  {
+   "raw": "Lohfelden",
+   "q": "Lohfelden",
+   "kind": "name",
+   "roads": [
+    "A49"
+   ],
+   "hits": {
+    "A49": [
+     "Lohfelden Kassel"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Lohfelden Kassel",
+   "q": "Lohfelden Kassel",
+   "kind": "name",
+   "roads": [
+    "A49"
+   ],
+   "hits": {
+    "A49": [
+     "Lohfelden Kassel"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Zzzzzz",
+   "q": "Zzzzzz",
+   "kind": "name",
+   "roads": [],
+   "hits": {},
+   "suggestions": []
+  },
+  {
+   "raw": "x",
+   "q": "x",
+   "kind": "name",
+   "roads": [],
+   "hits": {},
+   "suggestions": []
+  },
+  {
+   "raw": "Ka",
+   "q": "Ka",
+   "kind": "name",
+   "roads": [
+    "A7",
+    "A44",
+    "A49"
+   ],
+   "hits": {
+    "A7": [
+     "Kassel-Nord",
+     "Kassel-Mitte",
+     "Kassel-Ost",
+     "Kassel-Bettenhausen",
+     "Kassel-Waldau",
+     "Kassel-Wilhelmshöhe"
+    ],
+    "A44": [
+     "Kassel-West",
+     "Kassel-Süd"
+    ],
+    "A49": [
+     "Kassel-Auestadion",
+     "Lohfelden Kassel"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Kas",
+   "q": "Kas",
+   "kind": "name",
+   "roads": [
+    "A7",
+    "A44",
+    "A49"
+   ],
+   "hits": {
+    "A7": [
+     "Kassel-Nord",
+     "Kassel-Mitte",
+     "Kassel-Ost",
+     "Kassel-Bettenhausen",
+     "Kassel-Waldau",
+     "Kassel-Wilhelmshöhe"
+    ],
+    "A44": [
+     "Kassel-West",
+     "Kassel-Süd"
+    ],
+    "A49": [
+     "Kassel-Auestadion",
+     "Lohfelden Kassel"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Kassel-Bettenhausen Wilhelmshöhe",
+   "q": "Kassel-Bettenhausen Wilhelmshöhe",
+   "kind": "name",
+   "roads": [],
+   "hits": {},
+   "suggestions": []
+  },
+  {
+   "raw": "Kassel!!!",
+   "q": "Kassel",
+   "kind": "name",
+   "roads": [
+    "A7",
+    "A44",
+    "A49"
+   ],
+   "hits": {
+    "A7": [
+     "Kassel-Nord",
+     "Kassel-Mitte",
+     "Kassel-Ost",
+     "Kassel-Bettenhausen",
+     "Kassel-Waldau",
+     "Kassel-Wilhelmshöhe"
+    ],
+    "A44": [
+     "Kassel-West",
+     "Kassel-Süd"
+    ],
+    "A49": [
+     "Kassel-Auestadion",
+     "Lohfelden Kassel"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Kassel   Nord",
+   "q": "Kassel Nord",
+   "kind": "name",
+   "roads": [
+    "A7"
+   ],
+   "hits": {
+    "A7": [
+     "Kassel-Nord"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Kassel\tNord",
+   "q": "KasselNord",
+   "kind": "name",
+   "roads": [],
+   "hits": {},
+   "suggestions": [
+    "Kassel-Nord",
+    "Kassel-Ost",
+    "Kassel-Süd"
+   ]
+  },
+  {
+   "raw": "Kassel Nord",
+   "q": "KasselNord",
+   "kind": "name",
+   "roads": [],
+   "hits": {},
+   "suggestions": [
+    "Kassel-Nord",
+    "Kassel-Ost",
+    "Kassel-Süd"
+   ]
+  },
+  {
+   "raw": "Café",
+   "q": "Café",
+   "kind": "name",
+   "roads": [],
+   "hits": {},
+   "suggestions": []
+  },
+  {
+   "raw": "Küln",
+   "q": "Küln",
+   "kind": "name",
+   "roads": [],
+   "hits": {},
+   "suggestions": [
+    "Köln-Mülheim",
+    "Köln-Niehl",
+    "Köln-Ost"
+   ]
+  },
+  {
+   "raw": "Köln-Niehl",
+   "q": "Köln-Niehl",
+   "kind": "name",
+   "roads": [
+    "A1"
+   ],
+   "hits": {
+    "A1": [
+     "Köln-Niehl"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "köln niehl",
+   "q": "köln niehl",
+   "kind": "name",
+   "roads": [
+    "A1"
+   ],
+   "hits": {
+    "A1": [
+     "Köln-Niehl"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Leverkusen",
+   "q": "Leverkusen",
+   "kind": "name",
+   "roads": [
+    "A1"
+   ],
+   "hits": {
+    "A1": [
+     "Leverkusen-West"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Leverkusen West",
+   "q": "Leverkusen West",
+   "kind": "name",
+   "roads": [
+    "A1"
+   ],
+   "hits": {
+    "A1": [
+     "Leverkusen-West"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Dreieck Leverkusen",
+   "q": "Dreieck Leverkusen",
+   "kind": "name",
+   "roads": [
+    "A1"
+   ],
+   "hits": {
+    "A1": [
+     "Leverkusen-West"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Kreuz Leverkusen",
+   "q": "Kreuz Leverkusen",
+   "kind": "name",
+   "roads": [],
+   "hits": {},
+   "suggestions": [
+    "Leverkusen-West"
+   ]
+  },
+  {
+   "raw": "Hof",
+   "q": "Hof",
+   "kind": "name",
+   "roads": [
+    "A72"
+   ],
+   "hits": {
+    "A72": [
+     "Hof-Nord"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Erfurt",
+   "q": "Erfurt",
+   "kind": "name",
+   "roads": [
+    "A71"
+   ],
+   "hits": {
+    "A71": [
+     "Erfurt-Gispersleben"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Schweinfurt",
+   "q": "Schweinfurt",
+   "kind": "name",
+   "roads": [
+    "A70"
+   ],
+   "hits": {
+    "A70": [
+     "Schweinfurt-West"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Tegel",
+   "q": "Tegel",
+   "kind": "name",
+   "roads": [
+    "A111"
+   ],
+   "hits": {
+    "A111": [
+     "Berlin-Tegel"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Wedding",
+   "q": "Wedding",
+   "kind": "name",
+   "roads": [
+    "A100"
+   ],
+   "hits": {
+    "A100": [
+     "Berlin-Wedding"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "q": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "kind": "name",
+   "roads": [],
+   "hits": {},
+   "suggestions": []
+  },
+  {
+   "raw": "Kassel x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x",
+   "q": "Kassel x x x x x x x x x x x x x x x x x",
+   "kind": "name",
+   "roads": [],
+   "hits": {},
+   "suggestions": []
+  },
+  {
+   "raw": "Kreuz Köln-Ost",
+   "q": "Kreuz Köln-Ost",
+   "kind": "name",
+   "roads": [
+    "A3"
+   ],
+   "hits": {
+    "A3": [
+     "Köln-Ost"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Köln Ost",
+   "q": "Köln Ost",
+   "kind": "name",
+   "roads": [
+    "A3"
+   ],
+   "hits": {
+    "A3": [
+     "Köln-Ost"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Ost",
+   "q": "Ost",
+   "kind": "name",
+   "roads": [
+    "A3",
+    "A7"
+   ],
+   "hits": {
+    "A3": [
+     "Köln-Ost"
+    ],
+    "A7": [
+     "Kassel-Ost"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "West",
+   "q": "West",
+   "kind": "name",
+   "roads": [
+    "A1",
+    "A7",
+    "A9",
+    "A44",
+    "A70"
+   ],
+   "hits": {
+    "A1": [
+     "Leverkusen-West"
+    ],
+    "A7": [
+     "Hamburg-Nordwest"
+    ],
+    "A9": [
+     "Leipzig-West"
+    ],
+    "A44": [
+     "Kassel-West"
+    ],
+    "A70": [
+     "Schweinfurt-West"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Kassel-Mite",
+   "q": "Kassel-Mite",
+   "kind": "name",
+   "roads": [],
+   "hits": {},
+   "suggestions": [
+    "Kassel-Mitte",
+    "Kassel-Ost",
+    "Kassel-Bettenhausen",
+    "Kassel-Nord",
+    "Kassel-Süd"
+   ]
+  },
+  {
+   "raw": "Hamburg-Nordwst",
+   "q": "Hamburg-Nordwst",
+   "kind": "name",
+   "roads": [],
+   "hits": {},
+   "suggestions": [
+    "Hamburg-Nordwest"
+   ]
+  },
+  {
+   "raw": "Nurnberg",
+   "q": "Nurnberg",
+   "kind": "name",
+   "roads": [],
+   "hits": {},
+   "suggestions": [
+    "Nürnberg"
+   ]
+  },
+  {
+   "raw": "Nürnberg",
+   "q": "Nürnberg",
+   "kind": "name",
+   "roads": [
+    "A9"
+   ],
+   "hits": {
+    "A9": [
+     "Nürnberg"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Nuernberg",
+   "q": "Nuernberg",
+   "kind": "name",
+   "roads": [
+    "A9"
+   ],
+   "hits": {
+    "A9": [
+     "Nürnberg"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Mitte",
+   "q": "Mitte",
+   "kind": "name",
+   "roads": [
+    "A7"
+   ],
+   "hits": {
+    "A7": [
+     "Kassel-Mitte"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Kassel Mitte",
+   "q": "Kassel Mitte",
+   "kind": "name",
+   "roads": [
+    "A7"
+   ],
+   "hits": {
+    "A7": [
+     "Kassel-Mitte"
+    ]
+   },
+   "suggestions": []
+  },
+  {
+   "raw": "Ausfahrt",
+   "q": "Ausfahrt",
+   "kind": "name",
+   "roads": [],
+   "hits": {},
+   "suggestions": []
+  },
+  {
+   "raw": "Rasthof Kassel",
+   "q": "Rasthof Kassel",
+   "kind": "name",
+   "roads": [],
+   "hits": {},
+   "suggestions": []
+  },
+  {
+   "raw": "Str",
+   "q": "Str",
+   "kind": "name",
+   "roads": [],
+   "hits": {},
+   "suggestions": []
+  }
+ ]
+}

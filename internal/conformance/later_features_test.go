@@ -250,3 +250,7 @@ func (laterFeatures) MapWeatherDistricts(context.Context, access.Record, *int) (
 func (laterFeatures) SpeedAlong(context.Context, access.Record, roads.SpeedAlongQuery) (features.SpeedAlongAnswer, error) {
 	return features.SpeedAlongAnswer{}, nil
 }
+
+func (laterFeatures) MapRailDelays(context.Context, access.Record, string) (features.MapRailDelaysAnswer, error) {
+	return features.MapRailDelaysAnswer{}, nil
+}

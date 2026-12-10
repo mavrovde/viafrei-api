@@ -115,7 +115,11 @@ var platformlessCases = map[string]func(t *testing.T, ctx context.Context, c *pg
 		fams := platformlessFamilyList(t, ctx, c)
 		return [][]any{{fams, "2950001"}, {fams, "2950003"}, {fams, "2950010"}, {fams, "999999999"}}
 	},
-	"api_feeding_holdings":          casesOf(`select now() union all select now() - interval '1 day'`),
+	"api_feeding_holdings": casesOf(`select now() union all select now() - interval '1 day'`),
+	// Every map station's IFOPT and none, of every family, of the
+	// register's alone and of none.
+	"api_map_rail_delays": casesOf(`select f.f, i.i from (values (` + platformlessFamilies + `), ('{db_stada}'::text[]), ('{}'::text[])) f(f),
+		(values ((select coalesce(array_agg(ifopt order by ifopt), '{}') from public.db_stations where ifopt is not null)), ('{}'::text[])) i(i)`),
 	"api_area_punctuality_previous": casesOf(`select a.a, ` + platformlessFamilies + ` from (values ('de'), ('08'), ('09'), ('11'), ('none')) a(a)`),
 	"api_location_land_area": casesOf(`select p.lat, p.lon, ` + platformlessFamilies + `
 from (values (52.52::float8, 13.405::float8), (74.5, -19.5), (74.7, -19.7), (47.0, 6.0)) p(lat, lon)`),
@@ -505,6 +509,11 @@ var platformlessDatabase = map[string]func(t *testing.T) string{
 	"api_fuel_summary": func(t *testing.T) string {
 		_, pdb := private(t)
 		plantFuelBoard(t, context.Background(), pdb.OwnerURL)
+		return pdb.ReaderURL
+	},
+	// The live calls TestTheRailDelaysAreThePlatformsCounts plants.
+	"api_map_rail_delays": func(t *testing.T) string {
+		_, pdb := private(t, mapDelaySeed...)
 		return pdb.ReaderURL
 	},
 	// The slug TestTownSlugsReadEachKeysSlug plants.

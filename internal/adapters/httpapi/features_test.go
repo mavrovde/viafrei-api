@@ -142,6 +142,7 @@ type fakeFeatures struct {
 	mapLines    features.MapMotorwaysAnswer
 	mapStates   features.MapMotorwayStatesAnswer
 	mapStations features.MapRailStationsAnswer
+	mapDelays   features.MapRailDelaysAnswer
 	mapTowns    features.MapTownsAnswer
 	mapStreets  features.MapStreetsAnswer
 	gotFrame    streets.Frame

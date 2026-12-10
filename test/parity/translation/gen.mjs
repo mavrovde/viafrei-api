@@ -8,28 +8,32 @@
 // compare every byte: the key, the model value, the masked sentence, its
 // placeholders, the text a cached translation fills back, and the state.
 //
-// Regenerate (needs a build of the platform's ingest and digest packages;
+// Regenerate (needs a build of the platform's core and digest packages;
 // nothing here reads a provider or a database):
 //
-//   VIAFREI_INGEST_DIST=<the platform's ingest dist directory> \
+//   VIAFREI_CORE_DIST=<the platform's core package dist directory> \
 //   VIAFREI_DIGEST_DIST=<the platform's digest dist directory> \
 //   node --conditions=viafrei-dist test/parity/translation/gen.mjs
-import { writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const ingest = process.env.VIAFREI_INGEST_DIST;
+const corePkg = process.env.VIAFREI_CORE_DIST;
 const digest = process.env.VIAFREI_DIGEST_DIST;
-if (!ingest || !digest) {
-  console.error("set VIAFREI_INGEST_DIST and VIAFREI_DIGEST_DIST to the platform's ingest and digest dist directories");
+if (!corePkg || !digest) {
+  console.error("set VIAFREI_CORE_DIST and VIAFREI_DIGEST_DIST to the platform's core and digest package dist directories");
   process.exit(2);
 }
 const imp = (dir, path) => import(pathToFileURL(join(dir, path)).href);
-const rt = await imp(ingest, "analysis/road-text/index.js");
-const grammar = await imp(ingest, "analysis/road-text/grammar.js");
-const { SITE_INTL } = await imp(ingest, "platform/site-langs.js");
-const { LICENCE_CATALOGUE, mayTranslateMessage } = await imp(ingest, "platform/index.js");
+const rt = await imp(corePkg, "analysis/road-text/index.js");
+const grammar = await imp(corePkg, "analysis/road-text/grammar.js");
+const { SITE_INTL } = await imp(corePkg, "platform/site-langs.js");
+const { LICENCE_CATALOGUE, mayTranslateMessage, mayTranslateMessageOf } = await imp(corePkg, "platform/index.js");
+const core = await imp(corePkg, "index.js");
+const { gateSource } = core;
 const { createCardTranslator, itemNames } = await imp(digest, "src/translation/attach.js");
+const { presentableSource } = await imp(digest, "src/analysis/digest.js");
 
 const here = dirname(fileURLToPath(import.meta.url));
 const LANGS = Object.keys(rt.ROAD_TEXT_PACKS).sort();
@@ -48,7 +52,7 @@ const tables = {
 };
 writeFileSync(join(here, "../../../internal/domain/translation/roadtext.json"), JSON.stringify(tables, null, 1) + "\n");
 
-// The messages: police, Land and city words as the feeds publish them, each
+// The messages: police, Land and city words as the sources publish them, each
 // with the fields of the row it is shown on (itemNames reads its road,
 // place, junction, street, stretch and direction as names).
 const MESSAGES = [
@@ -125,6 +129,9 @@ const STATE_CASES = [
   { name: "none", message: 2, lang: "tr", cache: "none", queue: false },
   { name: "refused placeholder", message: 3, lang: "en", cache: "doubled", queue: true },
   { name: "template only", message: 10, lang: "es", cache: "none", queue: true },
+  // no translator: the cache is never read, a warm row neither
+  { name: "none, cache warm", message: 1, lang: "fr", cache: "all", queue: false },
+  { name: "none, template only served", message: 11, lang: "it", cache: "none", queue: false },
 ];
 for (const c of STATE_CASES) {
   const m = MESSAGES[c.message];
@@ -151,5 +158,111 @@ for (const c of STATE_CASES) {
     jobs: jobs.map((j) => ({ key: j.key, lang: j.lang, masked: j.masked, slots: j.slots })) });
 }
 
+// The digest's licence list: which source family's messages it translates
+// (the row's own source and the origin a relay names, mayTranslateMessageOf),
+// for every source the platform knows. Written to the API's copy
+// (internal/domain/translation/licences.json); each family is proven
+// through the place render's step below.
+// A name the public tree may not carry (test/scope/denylist.sha256, the
+// scope lint's list) is left out: the API then translates none of its
+// messages, failing closed.
+const denied = new Set(readFileSync(join(here, "../../scope/denylist.sha256"), "utf8").split("\n").map((l) => l.trim()).filter((l) => /^[0-9a-f]{64}$/.test(l)));
+const nameDenied = (n) => denied.has(createHash("sha256").update(n.toLowerCase()).digest("hex"));
+const families = [...new Set([...core.allFeedKeys(), ...core.CATALOG_PROVIDERS])].filter((f) => !nameDenied(f)).sort();
+const familyLicence = (f) => presentableSource({ source: f })?.licenceId;
+// A family whose rows the platform cannot credit (presentableSource null) is
+// absent: its own licence is no author of the note.
+const licences = {
+  families: Object.fromEntries(families.flatMap((f) => {
+    const own = familyLicence(f);
+    return own === undefined ? [] : [[f, mayTranslateMessageOf([own])]];
+  })),
+  credits: Object.fromEntries(Object.values(core.RELAY_ORIGIN_CREDITS).map((id) => [id, mayTranslateMessage(id)])),
+};
+writeFileSync(join(here, "../../../internal/domain/translation/licences.json"), JSON.stringify(licences, null, 1) + "\n");
+out.families = [];
+for (const f of [...families, "no_such_family"]) {
+  for (const origins of [[], ...Object.keys(core.RELAY_ORIGIN_CREDITS).map((o) => [o])]) {
+    const own = familyLicence(f);
+    const noteAuthors = [...(own === undefined ? [] : [own]), ...origins.map((o) => core.RELAY_ORIGIN_CREDITS[o])];
+    const item = { kind: "closure", road: null, section: null, direction: null, note: MESSAGES[10].text, noteAuthors };
+    const got = await createCardTranslator({ read: async () => new Map(), queue: null })({ place: { name: null }, cards: [{ id: "roads", items: [item] }] }, "en");
+    out.families.push({ family: f, credits: origins.map((o) => core.RELAY_ORIGIN_CREDITS[o]), translated: got.cards[0].items[0].noteTranslation !== undefined });
+  }
+}
+
+// The road card's rows (roadListing over the place read's events, the
+// street and junction reads asked as the card's read asks them) and the
+// names the translation step masks on each (itemNames): road, stretch,
+// direction, street, junction, the page's place. The note is the
+// publisher's description through the entry rule (cleanRoadEntryText).
+const P = { lat: 50.1, lon: 8.6 };
+let seq = 0;
+const ev = (o) => {
+  const n = ++seq;
+  const source = o.source ?? "nms_events";
+  return {
+    key: `${source}:s${n}#p${n}`, origin: source === "autobahn" ? "autobahn" : "road_event", source,
+    licenceId: gateSource(source).licenceId ?? source, kind: o.kind ?? "roadworks", eventType: o.eventType ?? null,
+    what: o.what ?? o.eventType ?? o.kind ?? "roadworks",
+    where: { road: null, referentFrom: null, referentTo: null, distanceFromM: null, distanceToM: null, lon: P.lon + (o.dx ?? 0.001 * n), lat: P.lat, extent: null, subtitle: null, ...o.where },
+    ...(o.detail === undefined ? {} : { detailText: o.detail }),
+    ...(o.origins === undefined ? {} : { origins: o.origins }),
+    since: null, until: null, delaySeconds: null, lastSeenAt: new Date("2026-12-10T08:00:00Z"), band: 3, rank: n,
+    ...(source === "autobahn" ? {} : { publicationId: `p${n}` }),
+  };
+};
+const CARD_CASES = [
+  { name: "stretch from the title", place: "Frankfurt am Main", events: [ev({ what: "A5 | Frankfurt-Westkreuz - Frankfurt-Niederrad", where: { road: "A5", subtitle: "Kassel -> Basel" }, detail: "Fahrbahn zwischen Frankfurt-Westkreuz und Frankfurt-Niederrad gesperrt." })] },
+  { name: "stretch from the place words", place: "Frankfurt am Main", events: [ev({ eventType: "roadworks", where: { road: "B44", placeText: "Mörfelder Landstraße - Isenburger Schneise", subtitle: "Mörfelden --> Frankfurt" }, detail: "Bauarbeiten an der Mörfelder Landstraße, Richtung Mörfelden frei." })] },
+  { name: "stretch from the referents", place: "Offenbach am Main", events: [ev({ eventType: "accident", kind: "accident", where: { road: "A661", referentFrom: "Offenbach-Taunusring", referentTo: "6407080D" }, detail: "Unfall bei Offenbach-Taunusring. Rettungsgasse bilden!" })] },
+  { name: "both referents named", place: null, events: [ev({ where: { road: "A3", referentFrom: " Kreuz Offenbach ", referentTo: "Obertshausen" }, detail: "Zwischen Kreuz Offenbach und Obertshausen Fahrbahnverengung." })] },
+  { name: "same referent twice", place: null, events: [ev({ where: { road: "A3", referentFrom: "Hanau", referentTo: "Hanau" }, detail: "Bei Hanau gesperrt." })] },
+  { name: "no road, a street read", place: "Kassel", streets: ["Friedrich-Ebert-Straße"], events: [ev({ source: "traffic_kassel", where: {}, detail: "Friedrich-Ebert-Straße voll gesperrt. Umleitung über die Kölnische Straße." })] },
+  { name: "no road, a blank street", place: "Kassel", streets: ["  "], events: [ev({ source: "traffic_kassel", where: {}, detail: "Gesperrt." })] },
+  { name: "no road, place words", place: "Kassel", streets: ["Wilhelmshöher Allee"], events: [ev({ source: "traffic_kassel", where: { placeText: "Wilhelmshöher Allee / Kunoldstraße" }, detail: "Wilhelmshöher Allee zwischen Kunoldstraße und Bahnhof gesperrt." })] },
+  { name: "a road, no stretch", place: "Hanau", streets: ["Hauptstraße"], events: [ev({ where: { road: "L3195", subtitle: "Hanau → Bruchköbel" }, detail: "Die L3195 bei Bruchköbel ist gesperrt." })] },
+  { name: "a direction without an arrow", place: null, events: [ev({ where: { road: "A66", subtitle: "Richtung Wiesbaden" }, detail: "Richtung Wiesbaden Stau." })] },
+  { name: "a long direction", place: null, events: [ev({ where: { road: "A66", subtitle: `${"Wiesbaden ".repeat(9)}-> Frankfurt` }, detail: "Stau." })] },
+  { name: "a slash direction", place: null, events: [ev({ where: { road: "A66", subtitle: "  Wiesbaden / Mainz  ->   Frankfurt / Hanau " }, detail: "Wiesbaden und Mainz Richtung Frankfurt gesperrt." })] },
+  { name: "both directions folded", place: "Eschborn", events: [
+    ev({ what: "A66 | Eschborn - Frankfurt-Höchst", where: { road: "A66", subtitle: "Wiesbaden -> Frankfurt" }, detail: "Fahrbahn gesperrt zwischen Eschborn und Frankfurt-Höchst.", dx: 0.0001 }),
+    ev({ what: "A66 | Eschborn - Frankfurt-Höchst", where: { road: "A66", subtitle: "Frankfurt -> Wiesbaden" }, detail: "Fahrbahn gesperrt zwischen Eschborn und Frankfurt-Höchst.", dx: 0.0002 }),
+  ] },
+  { name: "the road operator's row, a junction read", place: "Kassel", junctions: ["Kassel-Nord"], events: [ev({ source: "autobahn", kind: "closure", what: "A7 Kassel-Nord", where: { road: "A7", subtitle: "Hannover -> Würzburg" } })] },
+  { name: "a road event, a junction read", place: "Kassel", junctions: ["Kassel-Mitte"], events: [ev({ where: { road: "A49", subtitle: "Kassel -> Marburg" }, detail: "Kassel-Mitte Auffahrt gesperrt." })] },
+  { name: "a relayed message", place: "Hamburg", events: [ev({ where: { road: "A7", placeText: "Hamburg-Othmarschen" }, origins: ["polizei_hamburg"], detail: "Unfall bei Hamburg-Othmarschen, der linke Fahrstreifen ist gesperrt." })] },
+  { name: "a Verkehrswarndienst source", place: "Stuttgart", events: [ev({ source: "traffic_bw", where: { road: "A8", placeText: "Stuttgart-Degerloch" }, detail: "Stau bei Stuttgart-Degerloch." })] },
+  // the entry rule on the description (#877, #878, #902)
+  { name: "note: markers and lengths", place: null, events: [ev({ where: { road: "A4" }, detail: "Sanierung über 9,916 km - AK Aachen - __TB 001 FR D - FR D" })] },
+  { name: "note: a contact clause", place: null, events: [ev({ where: { road: "B9" }, detail: "Fahrbahnerneuerung in der IngelheimerStraße. Auftraggeber: Stadt Mainz, Tel.: 06131 12345, info@example.org" })] },
+  { name: "note: a lost character", place: null, events: [ev({ where: { road: "B9" }, detail: "Lerchenstra?e gesperrt. Gro?e Umleitung." })] },
+  { name: "note: one that cannot be repaired", place: null, events: [ev({ where: { road: "B9" }, detail: "Bauarbeiten in der Ha?ptgasse." })] },
+  { name: "note: a placeholder only", place: null, events: [ev({ where: { road: "B9" }, detail: "null - null" })] },
+  { name: "note: said twice", place: null, events: [ev({ where: { road: "A52" }, detail: "A52 von Ickten nach Essen-Kettwig Beschilderungsarbeiten - A52 von Ickten nach Essen-Kettwig Beschilderungsarbeiten" })] },
+  { name: "note: an internal id and a record", place: null, events: [ev({ where: { road: "A544" }, detail: "STR_Einbahnstraße_Bischofsweg_Richtung_Osten - 5103027A - xx_BP 4.0 beide FR" })] },
+];
+const { roadListing } = await imp(digest, "src/cards/shared/road-listing.js");
+const { junctionAsks, unnamedRoadPoints } = await imp(digest, "src/cards/roads/sql.js");
+const flat = (e) => ({ key: e.key, source: e.source, origin: e.origin, kind: e.kind, eventType: e.eventType, what: e.what, road: e.where.road, subtitle: e.where.subtitle,
+  placeText: e.where.placeText ?? null, referentFrom: e.where.referentFrom, referentTo: e.where.referentTo, detail: e.detailText ?? null, origins: e.origins ?? [] });
+out.cards = [];
+for (const c of CARD_CASES) {
+  const asked = junctionAsks(c.events, P.lat, P.lon).map((e) => e.key);
+  const unnamed = unnamedRoadPoints(c.events, P.lat, P.lon).map((u) => u.key);
+  const roadJunctions = { ok: true, value: asked.flatMap((key, i) => (c.junctions?.[i] === undefined ? [] : [{ key, name: c.junctions[i], metres: 400 }])) };
+  const roadStreets = { ok: true, value: unnamed.flatMap((key, i) => (c.streets?.[i] === undefined ? [] : [{ key, street: c.streets[i] }])) };
+  const l = roadListing({ roadStreets, roadJunctions }, P, c.events, () => true);
+  const i = l.items[0];
+  const site = l.sites[0];
+  out.cards.push({
+    name: c.name, place: c.place, events: site.members.map((m) => flat(m.e)), first: i.messageKey,
+    streets: Object.fromEntries(roadStreets.value.map((r) => [r.key, r.street])), junctions: Object.fromEntries(roadJunctions.value.map((r) => [r.key, r.name])),
+    bothDirections: site.bothDirections,
+    item: { road: i.road, section: i.section, direction: i.direction, nearStreet: i.nearStreet ?? null, junction: i.junction?.name ?? null, note: i.note ?? null, noteAuthors: i.noteAuthors ?? [] },
+    names: [...itemNames(i, c.place)].sort(),
+  });
+}
+
 writeFileSync(join(here, "golden.json"), JSON.stringify(out, null, 1) + "\n");
-console.log(`wrote golden.json: ${out.messages.length} messages x ${LANGS.length} languages, ${out.states.length} states`);
+console.log(`wrote golden.json: ${out.messages.length} messages x ${LANGS.length} languages, ${out.states.length} states, ${out.families.length} family rows, ${out.cards.length} card rows`);

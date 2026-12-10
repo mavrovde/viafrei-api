@@ -28107,6 +28107,4413 @@
     "machine": false
    },
    "jobs": []
+  },
+  {
+   "name": "none, cache warm",
+   "message": 1,
+   "lang": "fr",
+   "queue": false,
+   "cache": {
+    "2f9177ee8bddc22d7d780893e9e35efbb488336d8d4d4a49732aee7af6bf7c99": "<fr> Die [1] ist zwischen [2] und Bahnhof Altona voll gesperrt.",
+    "07d2f11e0eccfe7074b3bc12a239de995f6b50aece710eba68e757411ffbedb8": "<fr> Eine Umleitung ist ausgeschildert."
+   },
+   "reads": [],
+   "result": {
+    "state": "none",
+    "text": null,
+    "machine": null
+   },
+   "jobs": []
+  },
+  {
+   "name": "none, template only served",
+   "message": 11,
+   "lang": "it",
+   "queue": false,
+   "cache": {},
+   "reads": [],
+   "result": {
+    "state": "done",
+    "text": "Chiuso",
+    "machine": false
+   },
+   "jobs": []
+  }
+ ],
+ "families": [
+  {
+   "family": "aachen_baustellen",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "aachen_baustellen",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "aachen_fussgaengerzonen",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "aachen_fussgaengerzonen",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "aachen_umweltzone",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "aachen_umweltzone",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_audi_dyn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_audi_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_audi_stat",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_audi_stat",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_chargecloud_dyn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_chargecloud_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_chargecloud_stat",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_chargecloud_stat",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_chargepool_dyn",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "afir_chargepool_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "afir_chargepool_stat",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "afir_chargepool_stat",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "afir_eclearing_dyn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_eclearing_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_eclearing_stat",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_eclearing_stat",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_ecomovement",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_ecomovement",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_ecomovement_dyn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_ecomovement_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_edri_dyn",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "afir_edri_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "afir_edri_stat",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_edri_stat",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_eliso_dyn",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "afir_eliso_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "afir_eliso_stat",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "afir_eliso_stat",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "afir_elu_dyn",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "afir_elu_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "afir_elu_stat",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "afir_elu_stat",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "afir_enbw_dyn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_enbw_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_enbw_stat",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_enbw_stat",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_enerando_dyn",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "afir_enerando_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "afir_enio_dyn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_enio_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_enio_stat",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_enio_stat",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_eround_dyn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_eround_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_eround_stat",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_eround_stat",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_evprice_dyn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_evprice_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_evprice_stat",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_evprice_stat",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_ewe_dyn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_ewe_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_ewe_stat",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_ewe_stat",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_gls_dyn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_gls_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_gls_stat",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_gls_stat",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_gpjoule_dyn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_gpjoule_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_gpjoule_stat",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_gpjoule_stat",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_gridco_dyn",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "afir_gridco_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "afir_gridco_stat",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "afir_gridco_stat",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "afir_inergia_dyn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_inergia_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_inergia_stat",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_inergia_stat",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_ladebusiness_dyn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_ladebusiness_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_ladebusiness_stat",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_ladebusiness_stat",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_ladenetz_dyn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_ladenetz_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_ladenetz_stat",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_ladenetz_stat",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_lichtblick_dyn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_lichtblick_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_lichtblick_stat",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_lichtblick_stat",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_monta_dyn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_monta_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_monta_stat",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "afir_monta_stat",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "afir_pump_stat",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_pump_stat",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_qwello_dyn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_qwello_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_qwello_stat",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_qwello_stat",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_road_dyn",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "afir_road_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "afir_road_stat",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "afir_road_stat",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "afir_rudnick_stat",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_rudnick_stat",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_smatrics_dyn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_smatrics_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_smatrics_stat",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_smatrics_stat",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_tcbackend_dyn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_tcbackend_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_tcbackend_stat",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_tcbackend_stat",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_tesla_dyn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_tesla_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_tesla_stat",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_tesla_stat",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_vaylens_dyn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_vaylens_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_vaylens_stat",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_vaylens_stat",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_vw_dyn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_vw_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_vw_stat",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_vw_stat",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_wirelane_dyn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_wirelane_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "afir_wirelane_stat",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "afir_wirelane_stat",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "ald_14d",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "ald_14d",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "autobahn",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "autobahn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "bab_messages",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "bab_messages",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "bb_baustellen",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "bb_baustellen",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "bb_grenzuebergaenge",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "bb_grenzuebergaenge",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "bemas_bw",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "bemas_bw",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "berlin_park_ride",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "berlin_park_ride",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "berlin_park_ride_umland",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "berlin_park_ride_umland",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "berlin_planb",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "berlin_planb",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "berlin_umweltzone",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "berlin_umweltzone",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "berlin_verkehrsdetektion",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "berlin_verkehrsdetektion",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "bfrk_oepnv",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "bfrk_oepnv",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "bfrk_spnv",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "bfrk_spnv",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "bnetza_lsr",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "bnetza_lsr",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "bochum_umweltzone",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "bochum_umweltzone",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "bonn_verkehrslage",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "bonn_verkehrslage",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "bridges_sh",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "bridges_sh",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "bw_bedarfsumleitungen",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "bw_bedarfsumleitungen",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "connect_gtfs",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "connect_gtfs",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "connect_gtfs_rt",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "connect_gtfs_rt",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "db_bahnpark",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "db_bahnpark",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "db_fasta",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "db_fasta",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "db_stada",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "db_stada",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "db_timetables",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "db_timetables",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "delfi_siri_et",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "delfi_siri_et",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "delfi_siri_et_bb",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "delfi_siri_et_bb",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "delfi_siri_et_bw",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "delfi_siri_et_bw",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "delfi_siri_et_by",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "delfi_siri_et_by",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "delfi_siri_et_he",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "delfi_siri_et_he",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "delfi_siri_et_mth",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "delfi_siri_et_mth",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "delfi_siri_et_mv",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "delfi_siri_et_mv",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "delfi_siri_et_nord",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "delfi_siri_et_nord",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "delfi_siri_et_oberelbe",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "delfi_siri_et_oberelbe",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "delfi_siri_et_rnd",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "delfi_siri_et_rnd",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "delfi_siri_et_rr",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "delfi_siri_et_rr",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "delfi_siri_et_rsieg",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "delfi_siri_et_rsieg",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "delfi_siri_et_sh",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "delfi_siri_et_sh",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "delfi_siri_et_sl",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "delfi_siri_et_sl",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "delfi_siri_et_st",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "delfi_siri_et_st",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "detours_nrw",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "detours_nrw",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "dortmund_baustellen",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "dortmund_baustellen",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "dortmund_parksensoren",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "dortmund_parksensoren",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "dortmund_parksensoren_bays",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "dortmund_parksensoren_bays",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "dresden_bf_haltestellen",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "dresden_bf_haltestellen",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "duisburg_baustellen",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "duisburg_baustellen",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "duisburg_umweltzone",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "duisburg_umweltzone",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "dwd_road_catalogue",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "dwd_road_catalogue",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "dwd_road_forecast",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "dwd_road_forecast",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "dwd_warnings",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "dwd_warnings",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "dwd_warnings_en",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "dwd_warnings_en",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "essen_geschwindigkeit",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "essen_geschwindigkeit",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "essen_umweltzone",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "essen_umweltzone",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "frankfurt_behindertenparkplaetze",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "frankfurt_behindertenparkplaetze",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "frankfurt_lsa",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "frankfurt_lsa",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "frankfurt_verkehr",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "frankfurt_verkehr",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "freiburg_baustellen",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "freiburg_baustellen",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "freiburg_pls",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "freiburg_pls",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "freiburg_pr",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "freiburg_pr",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "gbfs_donkey",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "gbfs_donkey",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "gbfs_nextbike",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "gbfs_nextbike",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "h2_mobility",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "h2_mobility",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "herrenberg_parkapi",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "herrenberg_parkapi",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "hh_bauweiser",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "hh_bauweiser",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "hh_bedarfsumleitungen",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "hh_bedarfsumleitungen",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "hh_emobility_dyn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "hh_emobility_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "hh_lichtsignalanlagen",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "hh_lichtsignalanlagen",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "hh_park_ride",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "hh_park_ride",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "hh_parkhaeuser",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "hh_parkhaeuser",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "hh_parkraum",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "hh_parkraum",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "hh_reisebusparkplaetze",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "hh_reisebusparkplaetze",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "hh_verkehrskameras",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "hh_verkehrskameras",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "hh_verkehrslage",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "hh_verkehrslage",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "hh_verkehrszaehlstellen",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "hh_verkehrszaehlstellen",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "hh_verkehrszaehlung",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "hh_verkehrszaehlung",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "ingolstadt_baustellen",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "ingolstadt_baustellen",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "jena_parkdaten",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "jena_parkdaten",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "karlsruhe_baustellen",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "karlsruhe_baustellen",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "karlsruhe_veranstaltungen",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "karlsruhe_veranstaltungen",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "karlsruhe_winterdienst",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "karlsruhe_winterdienst",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "kiel_baustellen",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "kiel_baustellen",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "kiel_park_ride",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "kiel_park_ride",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "kiel_parkplaetze",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "kiel_parkplaetze",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "koeln_baustellen",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "koeln_baustellen",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "kvb_aufzuege",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "kvb_aufzuege",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "kvb_aufzugsstoerung",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "kvb_aufzugsstoerung",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "kvb_fahrtreppen",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "kvb_fahrtreppen",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "kvb_fahrtreppenstoerung",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "kvb_fahrtreppenstoerung",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "kvb_haltestellenbereiche",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "kvb_haltestellenbereiche",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "leipzig_pr",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "leipzig_pr",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "lorry_bast_langlkw",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "lorry_bast_langlkw",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "lorry_dresden_verbotszonen",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "lorry_dresden_verbotszonen",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "lorry_dresden_vorrangrouten",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "lorry_dresden_vorrangrouten",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "lorry_hb_durchfahrtshoehen",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "lorry_hb_durchfahrtshoehen",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "lorry_hb_fuehrungshoehen",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "lorry_hb_fuehrungshoehen",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "lorry_hh_gst_netz",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "lorry_hh_gst_netz",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "lorry_hh_langlkw",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "lorry_hh_langlkw",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "lorry_ivm_beschilderung",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "lorry_ivm_beschilderung",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "lorry_ivm_vorrangnetz",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "lorry_ivm_vorrangnetz",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "lorry_koeln_beschraenkungen",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "lorry_koeln_beschraenkungen",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "lorry_koeln_verbindungen",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "lorry_koeln_verbindungen",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "lorry_sevas_nrw",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "lorry_sevas_nrw",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "los_nrw",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "los_nrw",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "los_nrw_lane_sites",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "los_nrw_lane_sites",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "los_nrw_lanes",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "los_nrw_lanes",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "los_nrw_sites",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "los_nrw_sites",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "muc_park_ride",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "muc_park_ride",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "muc_parkhaeuser",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "muc_parkhaeuser",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "muc_pr_forecast",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "muc_pr_forecast",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "muenchen_baustellen",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "muenchen_baustellen",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "muenchen_lieferzonen",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "muenchen_lieferzonen",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "muenchen_umweltzone",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "muenchen_umweltzone",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "muenster_baustellen",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "muenster_baustellen",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "muenster_bf_haltestellen",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "muenster_bf_haltestellen",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "muenster_pls",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "muenster_pls",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "nms_events",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "nms_events",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "ocpdb_chargecloud_dyn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "ocpdb_chargecloud_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "ocpdb_chargecloud_stat",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "ocpdb_chargecloud_stat",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "ocpdb_sources",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "ocpdb_sources",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "ocpdb_taubert_dyn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "ocpdb_taubert_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "ocpdb_taubert_stat",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "ocpdb_taubert_stat",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "openstation_netex",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "openstation_netex",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "openstation_siri_fm",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "openstation_siri_fm",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "park_bosch_dyn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "park_bosch_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "park_bosch_static",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "park_bosch_static",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "park_by_lkw_dyn",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "park_by_lkw_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "park_christophorus_occ",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "park_christophorus_occ",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "park_christophorus_static",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "park_christophorus_static",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "park_dortmund_dyn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "park_dortmund_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "park_dortmund_portal",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "park_dortmund_portal",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "park_dortmund_static",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "park_dortmund_static",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "park_kassel_dyn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "park_kassel_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "park_kassel_static",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "park_kassel_static",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "park_kiel_dyn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "park_kiel_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "park_koeln_dyn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "park_koeln_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "park_koeln_static",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "park_koeln_static",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "park_konstanz_dyn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "park_konstanz_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "park_konstanz_static",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "park_konstanz_static",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "park_leipzig_pr_dyn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "park_leipzig_pr_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "park_leipzig_pr_static",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "park_leipzig_pr_static",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "park_nrw_parken",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "park_nrw_parken",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "park_nrw_pr",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "park_nrw_pr",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "park_sh_truck",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "park_sh_truck",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "park_sh_truck_dyn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "park_sh_truck_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "park_thiersheim_dyn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "park_thiersheim_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "park_thiersheim_static",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "park_thiersheim_static",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "park_trier_dyn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "park_trier_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "park_trier_static",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "park_trier_static",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "park_trucklounge_dyn",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "park_trucklounge_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "park_trucklounge_static",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "park_trucklounge_static",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "park_wiesbaden_dyn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "park_wiesbaden_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "park_wiesbaden_static",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "park_wiesbaden_static",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "park_wuppertal_dyn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "park_wuppertal_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "park_wuppertal_static",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "park_wuppertal_static",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "parkapi_bw",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "parkapi_bw",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "roadweather_sh_dyn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "roadweather_sh_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "roadweather_sh_static",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "roadweather_sh_static",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "roadworks_akd",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "roadworks_akd",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "roadworks_ald_ni",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "roadworks_ald_ni",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "roadworks_ald_sn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "roadworks_ald_sn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "roadworks_ald_th",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "roadworks_ald_th",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "roadworks_bast",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "roadworks_bast",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "roadworks_bayern",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "roadworks_bayern",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "roadworks_bremen",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "roadworks_bremen",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "roadworks_he",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "roadworks_he",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "roadworks_he_gesammelt",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "roadworks_he_gesammelt",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "roadworks_mv",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "roadworks_mv",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "roadworks_mv_planned",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "roadworks_mv_planned",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "roadworks_nlstbv",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "roadworks_nlstbv",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "roadworks_nrw_lvz",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "roadworks_nrw_lvz",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "routing_bab",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "routing_bab",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "routing_bayern",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "routing_bayern",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "routing_dvl_ni",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "routing_dvl_ni",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "routing_vmz_rheinmain",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "routing_vmz_rheinmain",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "service_alerts_gtfsrt",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "service_alerts_gtfsrt",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "service_alerts_siri_sx",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "service_alerts_siri_sx",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "sh_baustellen",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "sh_baustellen",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "sh_umleitungsstrecken",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "sh_umleitungsstrecken",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "speed_aachen",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "speed_aachen",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "speed_bottrop",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "speed_bottrop",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "speed_duesseldorf",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "speed_duesseldorf",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "speed_karlsruhe",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "speed_karlsruhe",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "speed_koeln_s01",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "speed_koeln_s01",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "speed_koeln_s02",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "speed_koeln_s02",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "speed_koeln_s04",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "speed_koeln_s04",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "speed_koeln_s11",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "speed_koeln_s11",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "speed_konstanz",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "speed_konstanz",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "sperrinfosys_sn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "sperrinfosys_sn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "stuttgart_baustellen",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "stuttgart_baustellen",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "tankerkoenig",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "tankerkoenig",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "traffic_berlin",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "traffic_berlin",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "traffic_bw",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "traffic_bw",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "traffic_hamburg",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "traffic_hamburg",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "traffic_hannover",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "traffic_hannover",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "traffic_kassel",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "traffic_kassel",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "traffic_koeln_dyn",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "traffic_koeln_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "traffic_koeln_events",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "traffic_koeln_events",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "traffic_koeln_static",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "traffic_koeln_static",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "traffic_leipzig",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "traffic_leipzig",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "traffic_lms_berlin",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "traffic_lms_berlin",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "traffic_nrw",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "traffic_nrw",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "traffic_nrw_einzel",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "traffic_nrw_einzel",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "traffic_ruesselsheim",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "traffic_ruesselsheim",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "traffic_sh",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "traffic_sh",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "tripupdates",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "tripupdates",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "trk_lkw_parken",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "trk_lkw_parken",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "truckpark_occ",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "truckpark_occ",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "truckpark_sid_dyn",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "truckpark_sid_dyn",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "truckpark_sid_static",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "truckpark_sid_static",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "truckpark_static",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "truckpark_static",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "tuc_vdv462",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "tuc_vdv462",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": false
+  },
+  {
+   "family": "uba_umweltzonen",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "uba_umweltzonen",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "vbb_haltestellenzugaenge",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "vbb_haltestellenzugaenge",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "vbb_rt",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "vbb_rt",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "vbn_siri_et",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "vbn_siri_et",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "viz_berlin",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "viz_berlin",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "vrn_rt",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "vrn_rt",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "vrr_park_ride",
+   "credits": [],
+   "translated": true
+  },
+  {
+   "family": "vrr_park_ride",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  },
+  {
+   "family": "no_such_family",
+   "credits": [],
+   "translated": false
+  },
+  {
+   "family": "no_such_family",
+   "credits": [
+    "polizei_hamburg_lms"
+   ],
+   "translated": true
+  }
+ ],
+ "cards": [
+  {
+   "name": "stretch from the title",
+   "place": "Frankfurt am Main",
+   "events": [
+    {
+     "key": "nms_events:s1#p1",
+     "source": "nms_events",
+     "origin": "road_event",
+     "kind": "roadworks",
+     "eventType": null,
+     "what": "A5 | Frankfurt-Westkreuz - Frankfurt-Niederrad",
+     "road": "A5",
+     "subtitle": "Kassel -> Basel",
+     "placeText": null,
+     "referentFrom": null,
+     "referentTo": null,
+     "detail": "Fahrbahn zwischen Frankfurt-Westkreuz und Frankfurt-Niederrad gesperrt.",
+     "origins": []
+    }
+   ],
+   "first": "nms_events:s1#p1",
+   "streets": {},
+   "junctions": {},
+   "bothDirections": false,
+   "item": {
+    "road": "A5",
+    "section": "Frankfurt-Westkreuz - Frankfurt-Niederrad",
+    "direction": "Kassel → Basel",
+    "nearStreet": null,
+    "junction": null,
+    "note": "Fahrbahn zwischen Frankfurt-Westkreuz und Frankfurt-Niederrad gesperrt.",
+    "noteAuthors": [
+     "mobilithek_nms_events"
+    ]
+   },
+   "names": [
+    "A5",
+    "Basel",
+    "Frankfurt am Main",
+    "Frankfurt-Niederrad",
+    "Frankfurt-Westkreuz",
+    "Kassel"
+   ]
+  },
+  {
+   "name": "stretch from the place words",
+   "place": "Frankfurt am Main",
+   "events": [
+    {
+     "key": "nms_events:s2#p2",
+     "source": "nms_events",
+     "origin": "road_event",
+     "kind": "roadworks",
+     "eventType": "roadworks",
+     "what": "roadworks",
+     "road": "B44",
+     "subtitle": "Mörfelden --> Frankfurt",
+     "placeText": "Mörfelder Landstraße - Isenburger Schneise",
+     "referentFrom": null,
+     "referentTo": null,
+     "detail": "Bauarbeiten an der Mörfelder Landstraße, Richtung Mörfelden frei.",
+     "origins": []
+    }
+   ],
+   "first": "nms_events:s2#p2",
+   "streets": {},
+   "junctions": {},
+   "bothDirections": false,
+   "item": {
+    "road": "B44",
+    "section": "Mörfelder Landstraße - Isenburger Schneise",
+    "direction": "Mörfelden → Frankfurt",
+    "nearStreet": null,
+    "junction": null,
+    "note": "Bauarbeiten an der Mörfelder Landstraße, Richtung Mörfelden frei.",
+    "noteAuthors": [
+     "mobilithek_nms_events"
+    ]
+   },
+   "names": [
+    "B44",
+    "Frankfurt",
+    "Frankfurt am Main",
+    "Isenburger Schneise",
+    "Mörfelden",
+    "Mörfelder Landstraße"
+   ]
+  },
+  {
+   "name": "stretch from the referents",
+   "place": "Offenbach am Main",
+   "events": [
+    {
+     "key": "nms_events:s3#p3",
+     "source": "nms_events",
+     "origin": "road_event",
+     "kind": "accident",
+     "eventType": "accident",
+     "what": "accident",
+     "road": "A661",
+     "subtitle": null,
+     "placeText": null,
+     "referentFrom": "Offenbach-Taunusring",
+     "referentTo": "6407080D",
+     "detail": "Unfall bei Offenbach-Taunusring. Rettungsgasse bilden!",
+     "origins": []
+    }
+   ],
+   "first": "nms_events:s3#p3",
+   "streets": {},
+   "junctions": {},
+   "bothDirections": false,
+   "item": {
+    "road": "A661",
+    "section": "Offenbach-Taunusring",
+    "direction": null,
+    "nearStreet": null,
+    "junction": null,
+    "note": "Unfall bei Offenbach-Taunusring. Rettungsgasse bilden!",
+    "noteAuthors": [
+     "mobilithek_nms_events"
+    ]
+   },
+   "names": [
+    "A661",
+    "Offenbach am Main",
+    "Offenbach-Taunusring"
+   ]
+  },
+  {
+   "name": "both referents named",
+   "place": null,
+   "events": [
+    {
+     "key": "nms_events:s4#p4",
+     "source": "nms_events",
+     "origin": "road_event",
+     "kind": "roadworks",
+     "eventType": null,
+     "what": "roadworks",
+     "road": "A3",
+     "subtitle": null,
+     "placeText": null,
+     "referentFrom": " Kreuz Offenbach ",
+     "referentTo": "Obertshausen",
+     "detail": "Zwischen Kreuz Offenbach und Obertshausen Fahrbahnverengung.",
+     "origins": []
+    }
+   ],
+   "first": "nms_events:s4#p4",
+   "streets": {},
+   "junctions": {},
+   "bothDirections": false,
+   "item": {
+    "road": "A3",
+    "section": "Kreuz Offenbach – Obertshausen",
+    "direction": null,
+    "nearStreet": null,
+    "junction": null,
+    "note": "Zwischen Kreuz Offenbach und Obertshausen Fahrbahnverengung.",
+    "noteAuthors": [
+     "mobilithek_nms_events"
+    ]
+   },
+   "names": [
+    "A3",
+    "Kreuz Offenbach",
+    "Obertshausen"
+   ]
+  },
+  {
+   "name": "same referent twice",
+   "place": null,
+   "events": [
+    {
+     "key": "nms_events:s5#p5",
+     "source": "nms_events",
+     "origin": "road_event",
+     "kind": "roadworks",
+     "eventType": null,
+     "what": "roadworks",
+     "road": "A3",
+     "subtitle": null,
+     "placeText": null,
+     "referentFrom": "Hanau",
+     "referentTo": "Hanau",
+     "detail": "Bei Hanau gesperrt.",
+     "origins": []
+    }
+   ],
+   "first": "nms_events:s5#p5",
+   "streets": {},
+   "junctions": {},
+   "bothDirections": false,
+   "item": {
+    "road": "A3",
+    "section": "Hanau",
+    "direction": null,
+    "nearStreet": null,
+    "junction": null,
+    "note": "Bei Hanau gesperrt.",
+    "noteAuthors": [
+     "mobilithek_nms_events"
+    ]
+   },
+   "names": [
+    "A3",
+    "Hanau"
+   ]
+  },
+  {
+   "name": "no road, a street read",
+   "place": "Kassel",
+   "events": [
+    {
+     "key": "traffic_kassel:s6#p6",
+     "source": "traffic_kassel",
+     "origin": "road_event",
+     "kind": "roadworks",
+     "eventType": null,
+     "what": "roadworks",
+     "road": null,
+     "subtitle": null,
+     "placeText": null,
+     "referentFrom": null,
+     "referentTo": null,
+     "detail": "Friedrich-Ebert-Straße voll gesperrt. Umleitung über die Kölnische Straße.",
+     "origins": []
+    }
+   ],
+   "first": "traffic_kassel:s6#p6",
+   "streets": {
+    "traffic_kassel:s6#p6": "Friedrich-Ebert-Straße"
+   },
+   "junctions": {},
+   "bothDirections": false,
+   "item": {
+    "road": null,
+    "section": null,
+    "direction": null,
+    "nearStreet": "Friedrich-Ebert-Straße",
+    "junction": null,
+    "note": "Friedrich-Ebert-Straße voll gesperrt. Umleitung über die Kölnische Straße.",
+    "noteAuthors": [
+     "mobilithek_traffic_kassel"
+    ]
+   },
+   "names": [
+    "Friedrich-Ebert-Straße",
+    "Kassel"
+   ]
+  },
+  {
+   "name": "no road, a blank street",
+   "place": "Kassel",
+   "events": [
+    {
+     "key": "traffic_kassel:s7#p7",
+     "source": "traffic_kassel",
+     "origin": "road_event",
+     "kind": "roadworks",
+     "eventType": null,
+     "what": "roadworks",
+     "road": null,
+     "subtitle": null,
+     "placeText": null,
+     "referentFrom": null,
+     "referentTo": null,
+     "detail": "Gesperrt.",
+     "origins": []
+    }
+   ],
+   "first": "traffic_kassel:s7#p7",
+   "streets": {
+    "traffic_kassel:s7#p7": "  "
+   },
+   "junctions": {},
+   "bothDirections": false,
+   "item": {
+    "road": null,
+    "section": null,
+    "direction": null,
+    "nearStreet": null,
+    "junction": null,
+    "note": "Gesperrt.",
+    "noteAuthors": [
+     "mobilithek_traffic_kassel"
+    ]
+   },
+   "names": [
+    "Kassel"
+   ]
+  },
+  {
+   "name": "no road, place words",
+   "place": "Kassel",
+   "events": [
+    {
+     "key": "traffic_kassel:s8#p8",
+     "source": "traffic_kassel",
+     "origin": "road_event",
+     "kind": "roadworks",
+     "eventType": null,
+     "what": "roadworks",
+     "road": null,
+     "subtitle": null,
+     "placeText": "Wilhelmshöher Allee / Kunoldstraße",
+     "referentFrom": null,
+     "referentTo": null,
+     "detail": "Wilhelmshöher Allee zwischen Kunoldstraße und Bahnhof gesperrt.",
+     "origins": []
+    }
+   ],
+   "first": "traffic_kassel:s8#p8",
+   "streets": {},
+   "junctions": {},
+   "bothDirections": false,
+   "item": {
+    "road": null,
+    "section": "Wilhelmshöher Allee / Kunoldstraße",
+    "direction": null,
+    "nearStreet": null,
+    "junction": null,
+    "note": "Wilhelmshöher Allee zwischen Kunoldstraße und Bahnhof gesperrt.",
+    "noteAuthors": [
+     "mobilithek_traffic_kassel"
+    ]
+   },
+   "names": [
+    "Kassel",
+    "Wilhelmshöher Allee / Kunoldstraße"
+   ]
+  },
+  {
+   "name": "a road, no stretch",
+   "place": "Hanau",
+   "events": [
+    {
+     "key": "nms_events:s9#p9",
+     "source": "nms_events",
+     "origin": "road_event",
+     "kind": "roadworks",
+     "eventType": null,
+     "what": "roadworks",
+     "road": "L3195",
+     "subtitle": "Hanau → Bruchköbel",
+     "placeText": null,
+     "referentFrom": null,
+     "referentTo": null,
+     "detail": "Die L3195 bei Bruchköbel ist gesperrt.",
+     "origins": []
+    }
+   ],
+   "first": "nms_events:s9#p9",
+   "streets": {},
+   "junctions": {},
+   "bothDirections": false,
+   "item": {
+    "road": "L3195",
+    "section": null,
+    "direction": null,
+    "nearStreet": null,
+    "junction": null,
+    "note": "Die L3195 bei Bruchköbel ist gesperrt.",
+    "noteAuthors": [
+     "mobilithek_nms_events"
+    ]
+   },
+   "names": [
+    "Hanau",
+    "L3195"
+   ]
+  },
+  {
+   "name": "a direction without an arrow",
+   "place": null,
+   "events": [
+    {
+     "key": "nms_events:s10#p10",
+     "source": "nms_events",
+     "origin": "road_event",
+     "kind": "roadworks",
+     "eventType": null,
+     "what": "roadworks",
+     "road": "A66",
+     "subtitle": "Richtung Wiesbaden",
+     "placeText": null,
+     "referentFrom": null,
+     "referentTo": null,
+     "detail": "Richtung Wiesbaden Stau.",
+     "origins": []
+    }
+   ],
+   "first": "nms_events:s10#p10",
+   "streets": {},
+   "junctions": {},
+   "bothDirections": false,
+   "item": {
+    "road": "A66",
+    "section": null,
+    "direction": null,
+    "nearStreet": null,
+    "junction": null,
+    "note": "Richtung Wiesbaden Stau.",
+    "noteAuthors": [
+     "mobilithek_nms_events"
+    ]
+   },
+   "names": [
+    "A66"
+   ]
+  },
+  {
+   "name": "a long direction",
+   "place": null,
+   "events": [
+    {
+     "key": "nms_events:s11#p11",
+     "source": "nms_events",
+     "origin": "road_event",
+     "kind": "roadworks",
+     "eventType": null,
+     "what": "roadworks",
+     "road": "A66",
+     "subtitle": "Wiesbaden Wiesbaden Wiesbaden Wiesbaden Wiesbaden Wiesbaden Wiesbaden Wiesbaden Wiesbaden -> Frankfurt",
+     "placeText": null,
+     "referentFrom": null,
+     "referentTo": null,
+     "detail": "Stau.",
+     "origins": []
+    }
+   ],
+   "first": "nms_events:s11#p11",
+   "streets": {},
+   "junctions": {},
+   "bothDirections": false,
+   "item": {
+    "road": "A66",
+    "section": null,
+    "direction": null,
+    "nearStreet": null,
+    "junction": null,
+    "note": "Stau.",
+    "noteAuthors": [
+     "mobilithek_nms_events"
+    ]
+   },
+   "names": [
+    "A66"
+   ]
+  },
+  {
+   "name": "a slash direction",
+   "place": null,
+   "events": [
+    {
+     "key": "nms_events:s12#p12",
+     "source": "nms_events",
+     "origin": "road_event",
+     "kind": "roadworks",
+     "eventType": null,
+     "what": "roadworks",
+     "road": "A66",
+     "subtitle": "  Wiesbaden / Mainz  ->   Frankfurt / Hanau ",
+     "placeText": null,
+     "referentFrom": null,
+     "referentTo": null,
+     "detail": "Wiesbaden und Mainz Richtung Frankfurt gesperrt.",
+     "origins": []
+    }
+   ],
+   "first": "nms_events:s12#p12",
+   "streets": {},
+   "junctions": {},
+   "bothDirections": false,
+   "item": {
+    "road": "A66",
+    "section": null,
+    "direction": "Wiesbaden / Mainz → Frankfurt / Hanau",
+    "nearStreet": null,
+    "junction": null,
+    "note": "Wiesbaden und Mainz Richtung Frankfurt gesperrt.",
+    "noteAuthors": [
+     "mobilithek_nms_events"
+    ]
+   },
+   "names": [
+    "A66",
+    "Frankfurt",
+    "Hanau",
+    "Mainz",
+    "Wiesbaden"
+   ]
+  },
+  {
+   "name": "both directions folded",
+   "place": "Eschborn",
+   "events": [
+    {
+     "key": "nms_events:s13#p13",
+     "source": "nms_events",
+     "origin": "road_event",
+     "kind": "roadworks",
+     "eventType": null,
+     "what": "A66 | Eschborn - Frankfurt-Höchst",
+     "road": "A66",
+     "subtitle": "Wiesbaden -> Frankfurt",
+     "placeText": null,
+     "referentFrom": null,
+     "referentTo": null,
+     "detail": "Fahrbahn gesperrt zwischen Eschborn und Frankfurt-Höchst.",
+     "origins": []
+    },
+    {
+     "key": "nms_events:s14#p14",
+     "source": "nms_events",
+     "origin": "road_event",
+     "kind": "roadworks",
+     "eventType": null,
+     "what": "A66 | Eschborn - Frankfurt-Höchst",
+     "road": "A66",
+     "subtitle": "Frankfurt -> Wiesbaden",
+     "placeText": null,
+     "referentFrom": null,
+     "referentTo": null,
+     "detail": "Fahrbahn gesperrt zwischen Eschborn und Frankfurt-Höchst.",
+     "origins": []
+    }
+   ],
+   "first": "nms_events:s13#p13",
+   "streets": {},
+   "junctions": {},
+   "bothDirections": true,
+   "item": {
+    "road": "A66",
+    "section": "Eschborn - Frankfurt-Höchst",
+    "direction": null,
+    "nearStreet": null,
+    "junction": null,
+    "note": "Fahrbahn gesperrt zwischen Eschborn und Frankfurt-Höchst.",
+    "noteAuthors": [
+     "mobilithek_nms_events"
+    ]
+   },
+   "names": [
+    "A66",
+    "Eschborn",
+    "Frankfurt-Höchst"
+   ]
+  },
+  {
+   "name": "the road operator's row, a junction read",
+   "place": "Kassel",
+   "events": [
+    {
+     "key": "autobahn:s15#p15",
+     "source": "autobahn",
+     "origin": "autobahn",
+     "kind": "closure",
+     "eventType": null,
+     "what": "A7 Kassel-Nord",
+     "road": "A7",
+     "subtitle": "Hannover -> Würzburg",
+     "placeText": null,
+     "referentFrom": null,
+     "referentTo": null,
+     "detail": null,
+     "origins": []
+    }
+   ],
+   "first": "autobahn:s15#p15",
+   "streets": {},
+   "junctions": {
+    "autobahn:s15#p15": "Kassel-Nord"
+   },
+   "bothDirections": false,
+   "item": {
+    "road": "A7",
+    "section": null,
+    "direction": "Hannover → Würzburg",
+    "nearStreet": null,
+    "junction": "Kassel-Nord",
+    "note": null,
+    "noteAuthors": []
+   },
+   "names": [
+    "A7",
+    "Hannover",
+    "Kassel",
+    "Kassel-Nord",
+    "Würzburg"
+   ]
+  },
+  {
+   "name": "a road event, a junction read",
+   "place": "Kassel",
+   "events": [
+    {
+     "key": "nms_events:s16#p16",
+     "source": "nms_events",
+     "origin": "road_event",
+     "kind": "roadworks",
+     "eventType": null,
+     "what": "roadworks",
+     "road": "A49",
+     "subtitle": "Kassel -> Marburg",
+     "placeText": null,
+     "referentFrom": null,
+     "referentTo": null,
+     "detail": "Kassel-Mitte Auffahrt gesperrt.",
+     "origins": []
+    }
+   ],
+   "first": "nms_events:s16#p16",
+   "streets": {},
+   "junctions": {},
+   "bothDirections": false,
+   "item": {
+    "road": "A49",
+    "section": null,
+    "direction": "Kassel → Marburg",
+    "nearStreet": null,
+    "junction": null,
+    "note": "Kassel-Mitte Auffahrt gesperrt.",
+    "noteAuthors": [
+     "mobilithek_nms_events"
+    ]
+   },
+   "names": [
+    "A49",
+    "Kassel",
+    "Marburg"
+   ]
+  },
+  {
+   "name": "a relayed message",
+   "place": "Hamburg",
+   "events": [
+    {
+     "key": "nms_events:s17#p17",
+     "source": "nms_events",
+     "origin": "road_event",
+     "kind": "roadworks",
+     "eventType": null,
+     "what": "roadworks",
+     "road": "A7",
+     "subtitle": null,
+     "placeText": "Hamburg-Othmarschen",
+     "referentFrom": null,
+     "referentTo": null,
+     "detail": "Unfall bei Hamburg-Othmarschen, der linke Fahrstreifen ist gesperrt.",
+     "origins": [
+      "polizei_hamburg"
+     ]
+    }
+   ],
+   "first": "nms_events:s17#p17",
+   "streets": {},
+   "junctions": {},
+   "bothDirections": false,
+   "item": {
+    "road": "A7",
+    "section": "Hamburg-Othmarschen",
+    "direction": null,
+    "nearStreet": null,
+    "junction": null,
+    "note": "Unfall bei Hamburg-Othmarschen, der linke Fahrstreifen ist gesperrt.",
+    "noteAuthors": [
+     "mobilithek_nms_events",
+     "polizei_hamburg_lms"
+    ]
+   },
+   "names": [
+    "A7",
+    "Hamburg",
+    "Hamburg-Othmarschen"
+   ]
+  },
+  {
+   "name": "a Verkehrswarndienst source",
+   "place": "Stuttgart",
+   "events": [
+    {
+     "key": "traffic_bw:s18#p18",
+     "source": "traffic_bw",
+     "origin": "road_event",
+     "kind": "roadworks",
+     "eventType": null,
+     "what": "roadworks",
+     "road": "A8",
+     "subtitle": null,
+     "placeText": "Stuttgart-Degerloch",
+     "referentFrom": null,
+     "referentTo": null,
+     "detail": "Stau bei Stuttgart-Degerloch.",
+     "origins": []
+    }
+   ],
+   "first": "traffic_bw:s18#p18",
+   "streets": {},
+   "junctions": {},
+   "bothDirections": false,
+   "item": {
+    "road": "A8",
+    "section": "Stuttgart-Degerloch",
+    "direction": null,
+    "nearStreet": null,
+    "junction": null,
+    "note": "Stau bei Stuttgart-Degerloch.",
+    "noteAuthors": [
+     "mobilithek_traffic_bw"
+    ]
+   },
+   "names": [
+    "A8",
+    "Stuttgart",
+    "Stuttgart-Degerloch"
+   ]
+  },
+  {
+   "name": "note: markers and lengths",
+   "place": null,
+   "events": [
+    {
+     "key": "nms_events:s19#p19",
+     "source": "nms_events",
+     "origin": "road_event",
+     "kind": "roadworks",
+     "eventType": null,
+     "what": "roadworks",
+     "road": "A4",
+     "subtitle": null,
+     "placeText": null,
+     "referentFrom": null,
+     "referentTo": null,
+     "detail": "Sanierung über 9,916 km - AK Aachen - __TB 001 FR D - FR D",
+     "origins": []
+    }
+   ],
+   "first": "nms_events:s19#p19",
+   "streets": {},
+   "junctions": {},
+   "bothDirections": false,
+   "item": {
+    "road": "A4",
+    "section": null,
+    "direction": null,
+    "nearStreet": null,
+    "junction": null,
+    "note": "Sanierung über 9,9 km - AK Aachen",
+    "noteAuthors": [
+     "mobilithek_nms_events"
+    ]
+   },
+   "names": [
+    "A4"
+   ]
+  },
+  {
+   "name": "note: a contact clause",
+   "place": null,
+   "events": [
+    {
+     "key": "nms_events:s20#p20",
+     "source": "nms_events",
+     "origin": "road_event",
+     "kind": "roadworks",
+     "eventType": null,
+     "what": "roadworks",
+     "road": "B9",
+     "subtitle": null,
+     "placeText": null,
+     "referentFrom": null,
+     "referentTo": null,
+     "detail": "Fahrbahnerneuerung in der IngelheimerStraße. Auftraggeber: Stadt Mainz, Tel.: 06131 12345, info@example.org",
+     "origins": []
+    }
+   ],
+   "first": "nms_events:s20#p20",
+   "streets": {},
+   "junctions": {},
+   "bothDirections": false,
+   "item": {
+    "road": "B9",
+    "section": null,
+    "direction": null,
+    "nearStreet": null,
+    "junction": null,
+    "note": "Fahrbahnerneuerung in der Ingelheimer Straße.",
+    "noteAuthors": [
+     "mobilithek_nms_events"
+    ]
+   },
+   "names": [
+    "B9"
+   ]
+  },
+  {
+   "name": "note: a lost character",
+   "place": null,
+   "events": [
+    {
+     "key": "nms_events:s21#p21",
+     "source": "nms_events",
+     "origin": "road_event",
+     "kind": "roadworks",
+     "eventType": null,
+     "what": "roadworks",
+     "road": "B9",
+     "subtitle": null,
+     "placeText": null,
+     "referentFrom": null,
+     "referentTo": null,
+     "detail": "Lerchenstra?e gesperrt. Gro?e Umleitung.",
+     "origins": []
+    }
+   ],
+   "first": "nms_events:s21#p21",
+   "streets": {},
+   "junctions": {},
+   "bothDirections": false,
+   "item": {
+    "road": "B9",
+    "section": null,
+    "direction": null,
+    "nearStreet": null,
+    "junction": null,
+    "note": "Lerchenstraße gesperrt. Große Umleitung.",
+    "noteAuthors": [
+     "mobilithek_nms_events"
+    ]
+   },
+   "names": [
+    "B9"
+   ]
+  },
+  {
+   "name": "note: one that cannot be repaired",
+   "place": null,
+   "events": [
+    {
+     "key": "nms_events:s22#p22",
+     "source": "nms_events",
+     "origin": "road_event",
+     "kind": "roadworks",
+     "eventType": null,
+     "what": "roadworks",
+     "road": "B9",
+     "subtitle": null,
+     "placeText": null,
+     "referentFrom": null,
+     "referentTo": null,
+     "detail": "Bauarbeiten in der Ha?ptgasse.",
+     "origins": []
+    }
+   ],
+   "first": "nms_events:s22#p22",
+   "streets": {},
+   "junctions": {},
+   "bothDirections": false,
+   "item": {
+    "road": "B9",
+    "section": null,
+    "direction": null,
+    "nearStreet": null,
+    "junction": null,
+    "note": null,
+    "noteAuthors": []
+   },
+   "names": [
+    "B9"
+   ]
+  },
+  {
+   "name": "note: a placeholder only",
+   "place": null,
+   "events": [
+    {
+     "key": "nms_events:s23#p23",
+     "source": "nms_events",
+     "origin": "road_event",
+     "kind": "roadworks",
+     "eventType": null,
+     "what": "roadworks",
+     "road": "B9",
+     "subtitle": null,
+     "placeText": null,
+     "referentFrom": null,
+     "referentTo": null,
+     "detail": "null - null",
+     "origins": []
+    }
+   ],
+   "first": "nms_events:s23#p23",
+   "streets": {},
+   "junctions": {},
+   "bothDirections": false,
+   "item": {
+    "road": "B9",
+    "section": null,
+    "direction": null,
+    "nearStreet": null,
+    "junction": null,
+    "note": null,
+    "noteAuthors": []
+   },
+   "names": [
+    "B9"
+   ]
+  },
+  {
+   "name": "note: said twice",
+   "place": null,
+   "events": [
+    {
+     "key": "nms_events:s24#p24",
+     "source": "nms_events",
+     "origin": "road_event",
+     "kind": "roadworks",
+     "eventType": null,
+     "what": "roadworks",
+     "road": "A52",
+     "subtitle": null,
+     "placeText": null,
+     "referentFrom": null,
+     "referentTo": null,
+     "detail": "A52 von Ickten nach Essen-Kettwig Beschilderungsarbeiten - A52 von Ickten nach Essen-Kettwig Beschilderungsarbeiten",
+     "origins": []
+    }
+   ],
+   "first": "nms_events:s24#p24",
+   "streets": {},
+   "junctions": {},
+   "bothDirections": false,
+   "item": {
+    "road": "A52",
+    "section": null,
+    "direction": null,
+    "nearStreet": null,
+    "junction": null,
+    "note": "A52 von Ickten nach Essen-Kettwig Beschilderungsarbeiten",
+    "noteAuthors": [
+     "mobilithek_nms_events"
+    ]
+   },
+   "names": [
+    "A52"
+   ]
+  },
+  {
+   "name": "note: an internal id and a record",
+   "place": null,
+   "events": [
+    {
+     "key": "nms_events:s25#p25",
+     "source": "nms_events",
+     "origin": "road_event",
+     "kind": "roadworks",
+     "eventType": null,
+     "what": "roadworks",
+     "road": "A544",
+     "subtitle": null,
+     "placeText": null,
+     "referentFrom": null,
+     "referentTo": null,
+     "detail": "STR_Einbahnstraße_Bischofsweg_Richtung_Osten - 5103027A - xx_BP 4.0 beide FR",
+     "origins": []
+    }
+   ],
+   "first": "nms_events:s25#p25",
+   "streets": {},
+   "junctions": {},
+   "bothDirections": false,
+   "item": {
+    "road": "A544",
+    "section": null,
+    "direction": null,
+    "nearStreet": null,
+    "junction": null,
+    "note": "Einbahnstraße Bischofsweg Richtung Osten - beide FR",
+    "noteAuthors": [
+     "mobilithek_nms_events"
+    ]
+   },
+   "names": [
+    "A544"
+   ]
   }
  ]
 }

@@ -236,25 +236,6 @@ func (p Plan) Assemble(cached map[string]string) (string, []Sentence, bool) {
 	return strings.Join(parts, " "), nil, true
 }
 
-// AdaptationLicences are the licence labels that permit a translation, an
-// adaptation of the publisher's text, without a further condition.
-var AdaptationLicences = []string{
-	"dl-de/by-2-0",
-	"dl-de/zero-2-0",
-	"Datenlizenz Deutschland – Namensnennung – Version 2.0",
-	"CC0 1.0",
-	"CC BY 4.0",
-	"CC BY 3.0 DE",
-	"CC BY",
-}
-
-// NotedLicence permits a translation when the family's attribution already
-// notes the change (ChangeNote).
-const NotedLicence = "GeoNutzV"
-
-// ChangeNote is the words of an attribution that notes a change.
-const ChangeNote = "Daten verändert"
-
 // State is how far a message's translation is.
 type State string
 
@@ -279,12 +260,14 @@ type Result struct {
 	Machine bool
 }
 
-// Message is one message's German text, the families that wrote it (its
-// own and a relay's origin), and the fields of the row it is shown on that
-// name places: it is translated only when every family may be adapted.
+// Message is one message's German text as published, the family that
+// wrote it and the publishers a relay names (their licence ids), and the
+// fields of the row it is shown on that name places: it is translated only
+// when MayTranslate permits it.
 type Message struct {
 	Text    string
-	Authors []string
+	Family  string
+	Credits []string
 	Row     Row
 }
 

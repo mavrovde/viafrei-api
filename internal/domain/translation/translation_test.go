@@ -3,7 +3,6 @@ package translation_test
 import (
 	"regexp"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/translation"
@@ -132,16 +131,10 @@ func TestPlaceholdersIntact(t *testing.T) {
 	}
 }
 
-// TestTheLicenceListAndStates: the adaptation labels hold no share-alike
-// licence; three states.
-func TestTheLicenceListAndStates(t *testing.T) {
-	for _, l := range translation.AdaptationLicences {
-		if strings.Contains(l, "SA") {
-			t.Error(l)
-		}
-	}
-	if len(translation.States) != 3 || translation.NotedLicence != "GeoNutzV" || translation.ChangeNote != "Daten verändert" {
-		t.Error("constants")
+// TestThreeStates: done, pending, none.
+func TestThreeStates(t *testing.T) {
+	if len(translation.States) != 3 {
+		t.Error(translation.States)
 	}
 }
 

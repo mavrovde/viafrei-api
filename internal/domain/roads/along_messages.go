@@ -673,6 +673,10 @@ type AlongMessage struct {
 	// is asked, the language is German, or the message may not be
 	// translated.
 	Translation *translation.Result
+	// NoteRow is the row of the platform's road card Detail is shown on,
+	// as its translation reads names from it (NoteRowOf): no page's place,
+	// no street read.
+	NoteRow translation.Row
 }
 
 // Bridge is one bridge's state: its name, closed or restricted, the
@@ -847,7 +851,8 @@ func MessagesAlong(r MessagesRead, road string, at time.Time) (Messages, Bridges
 		p, j := place(e)
 		m.Items = append(m.Items, AlongMessage{Kind: e.Kind, Family: e.Source, Author: author, Credits: lines, Title: now.EventTitle(e.Event),
 			Place: CleanRoadEntryText(e.PlaceText, ""), Detail: e.DetailText, DelayS: e.DelayS, Since: e.Since, Until: e.Until,
-			BothDirections: s.bothDirections, Copies: len(s.members), At: p, Junction: j})
+			BothDirections: s.bothDirections, Copies: len(s.members), At: p, Junction: j,
+			NoteRow: NoteRowOf(e.Event, e.PlaceText, "", "", s.bothDirections)})
 	}
 	order := func(j *Junction) int {
 		if j == nil || j.Order == nil {

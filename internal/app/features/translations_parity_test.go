@@ -47,7 +47,8 @@ type statesGolden struct {
 // (done from the template table, done from the cache through the English
 // pivot, pending, pending with one sentence held, none without a fill, and
 // a cached translation that doubles a placeholder, refused and pending
-// again), the API answers the state, the text and the machine mark the
+// again; without a fill a warm cache unread and none, a table sentence
+// done), the API answers the state, the text and the machine mark the
 // platform answers, reads the cache under its model value and keys, and
 // hands the fill the very masked sentences it hands its queue.
 func TestTheTranslationStatesAreThePlatforms(t *testing.T) {
@@ -59,24 +60,27 @@ func TestTheTranslationStatesAreThePlatforms(t *testing.T) {
 	if err := json.Unmarshal(raw, &g); err != nil {
 		t.Fatal(err)
 	}
-	if len(g.States) < 7 {
+	if len(g.States) < 9 {
 		t.Fatalf("%d cases", len(g.States))
 	}
 	for _, c := range g.States {
 		m := g.Messages[c.Message]
-		row := translation.Row{Road: deref(m.Item.Road), Place: deref(m.Place), Junction: deref(m.Item.Junction),
-			NearStreet: deref(m.Item.NearStreet), Section: deref(m.Item.Section), Direction: deref(m.Item.Direction)}
-		cache := &cacheFake{rows: c.Cache, allowed: []string{"r1"}}
+		row := translation.Row{Road: str(m.Item.Road), Place: str(m.Place), Junction: str(m.Item.Junction),
+			NearStreet: str(m.Item.NearStreet), Section: str(m.Item.Section), Direction: str(m.Item.Direction)}
+		cache := &cacheFake{rows: c.Cache}
 		var fill TranslationFill
 		f := &fillFake{}
 		if c.Queue {
 			fill = f
 		}
 		s := translating(cache, fill)
-		got := s.translate(WithMessageLanguage(context.Background(), c.Lang), []translation.Message{{Text: m.Text, Authors: []string{"r1"}, Row: row}})[0]
-		want := translation.Result{State: translation.State(c.Result.State), Lang: c.Lang, Text: deref(c.Result.Text), Machine: c.Result.Machine != nil && *c.Result.Machine}
+		got := s.translate(WithMessageLanguage(context.Background(), c.Lang), []translation.Message{{Text: m.Text, Family: "nms_events", Row: row}})[0]
+		want := translation.Result{State: translation.State(c.Result.State), Lang: c.Lang, Text: str(c.Result.Text), Machine: c.Result.Machine != nil && *c.Result.Machine}
 		if got == nil || *got != want {
 			t.Errorf("%s: %+v, the platform %+v", c.Name, got, want)
+		}
+		if cache.reads != len(c.Reads) {
+			t.Errorf("%s: %d reads, the platform %d", c.Name, cache.reads, len(c.Reads))
 		}
 		for _, r := range c.Reads {
 			if cache.got.model != r.Model || !slices.Equal(cache.got.keys, r.Keys) {
@@ -91,4 +95,11 @@ func TestTheTranslationStatesAreThePlatforms(t *testing.T) {
 			t.Errorf("%s: jobs %+v, the platform %+v", c.Name, f.jobs, jobs)
 		}
 	}
+}
+
+func str(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
 }

@@ -1,0 +1,91 @@
+package roads_test
+
+import (
+	"encoding/json"
+	"maps"
+	"os"
+	"slices"
+	"testing"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/now"
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+	"github.com/mavrovde/viafrei-api/internal/domain/translation"
+)
+
+// cardsGolden is what this test reads of test/parity/translation/golden.json:
+// the platform's road card (roadListing) run on a place read's events, the
+// street and junction reads asked as its read asks them, and the names its
+// translation step masks on the row (itemNames).
+type cardsGolden struct {
+	Cards []struct {
+		Name   string  `json:"name"`
+		Place  *string `json:"place"`
+		Events []struct {
+			Key, Source, Kind, What              string
+			EventType, Road, Subtitle, PlaceText *string
+			ReferentFrom, ReferentTo, Detail     *string
+		} `json:"events"`
+		First          string            `json:"first"`
+		Streets        map[string]string `json:"streets"`
+		BothDirections bool              `json:"bothDirections"`
+		Item           struct {
+			Road, Section, Direction, NearStreet, Junction, Note *string
+		} `json:"item"`
+		Names []string `json:"names"`
+	} `json:"cards"`
+}
+
+func str(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
+}
+
+// TestTheNoteRowsAreThePlatforms: for every row of the golden, the note is
+// the platform's (the entry rule on the description), and the row's road,
+// stretch, direction and street, and so the names masked on it, are the
+// platform's card row's. A junction is read only for the road operator's
+// rows, which carry no note.
+func TestTheNoteRowsAreThePlatforms(t *testing.T) {
+	raw, err := os.ReadFile("../../../test/parity/translation/golden.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var g cardsGolden
+	if err := json.Unmarshal(raw, &g); err != nil {
+		t.Fatal(err)
+	}
+	if len(g.Cards) < 20 {
+		t.Fatalf("%d rows", len(g.Cards))
+	}
+	for _, c := range g.Cards {
+		i := slices.IndexFunc(c.Events, func(e struct {
+			Key, Source, Kind, What              string
+			EventType, Road, Subtitle, PlaceText *string
+			ReferentFrom, ReferentTo, Detail     *string
+		}) bool {
+			return e.Key == c.First
+		})
+		e := c.Events[i]
+		if got := roads.NoteOf(e.Detail); str(got) != str(c.Item.Note) {
+			t.Errorf("%s: note %q, the platform %q", c.Name, str(got), str(c.Item.Note))
+		}
+		ev := now.Event{Key: e.Key, Source: e.Source, Kind: e.Kind, What: e.What, EventType: e.EventType, Road: e.Road, Subtitle: e.Subtitle,
+			ReferentFrom: e.ReferentFrom, ReferentTo: e.ReferentTo}
+		row := roads.NoteRowOf(ev, e.PlaceText, str(c.Place), c.Streets[e.Key], c.BothDirections)
+		want := translation.Row{Road: str(c.Item.Road), Section: str(c.Item.Section), Direction: str(c.Item.Direction), NearStreet: str(c.Item.NearStreet), Place: str(c.Place)}
+		if row != want {
+			t.Errorf("%s: row %+v, the platform %+v", c.Name, row, want)
+		}
+		if c.Item.Junction != nil {
+			if c.Item.Note != nil {
+				t.Errorf("%s: a junction on a row with a note", c.Name)
+			}
+			row.Junction = *c.Item.Junction
+		}
+		if names := slices.Sorted(maps.Keys(translation.NamesOf(row))); !slices.Equal(names, c.Names) {
+			t.Errorf("%s: names %q, the platform %q", c.Name, names, c.Names)
+		}
+	}
+}

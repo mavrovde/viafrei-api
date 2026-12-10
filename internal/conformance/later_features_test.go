@@ -66,6 +66,10 @@ func (laterFeatures) Poi(context.Context, access.Record, int64) (features.PoiPic
 	return features.PoiPickAnswer{}, nil
 }
 
+func (laterFeatures) GemeindeByAGS(context.Context, access.Record, string) (places.AgsGemeinde, features.Answer[struct{}], error) {
+	return places.AgsGemeinde{}, features.Answer[struct{}]{}, nil
+}
+
 func (laterFeatures) Location(context.Context, access.Record, places.LocationQuery) (features.LocationAnswer, error) {
 	return features.LocationAnswer{}, nil
 }

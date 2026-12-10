@@ -195,6 +195,7 @@ func operations() []operation {
 		{id: "listNearby", method: http.MethodGet, path: "/v1/nearby", tag: "places", keyed: true, scope: "places", register: registerNearby},
 		{id: "listAddresses", method: http.MethodGet, path: "/v1/addresses", tag: "places", keyed: true, scope: "places", register: registerAddress},
 		{id: "listPois", method: http.MethodGet, path: "/v1/pois", tag: "places", keyed: true, scope: "places", register: registerPois},
+		{id: "getPlaceByAgs", method: http.MethodGet, path: "/v1/places/by-ags/{ags}", tag: "places", keyed: true, scope: "places", register: registerGemeindeByAGS},
 		{id: "getPoi", method: http.MethodGet, path: "/v1/pois/{poiId}", tag: "places", keyed: true, scope: "places", register: registerPoi},
 		{id: "describeLocation", method: http.MethodGet, path: "/v1/location", tag: "places", keyed: true, scope: "places", register: registerLocation},
 		{id: "listStations", method: http.MethodGet, path: "/v1/stations", tag: "transit", keyed: true, scope: "transit", register: registerStations},

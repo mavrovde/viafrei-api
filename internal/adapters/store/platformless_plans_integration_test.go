@@ -219,6 +219,22 @@ select i.i, f.f from i, f union all select i.i, '{}'::text[] from i`),
 union all (select 'none', vf_page_key('charging:' || s.source_feed || ':' || s.site_id) from public.charging_sites s
             where s.deleted_at is null and s.closed_at is null order by s.source_feed, s.site_id limit 2)
 union all select 'none', ''`),
+	// Three Gemeinden of the fixture, one with a stored slug among them, and a key of none.
+	"api_gemeinde_by_ags": func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
+		fams := platformlessFamilyList(t, ctx, c)
+		rows, _ := c.Query(ctx, `(select s.ags from public.place_slugs s order by s.ags limit 1)
+union all (select g.admin_code from public.gazetteer_places g where g.kind = 'city' and g.admin_code ~ '^[0-9]{8}$' order by g.admin_code limit 2)
+union all select '99999999'`)
+		keys, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := make([][]any, len(keys))
+		for i, k := range keys {
+			out[i] = []any{k, fams}
+		}
+		return out
+	},
 	"api_fuel_slug_owner": casesOf(`(select c.slug, ''::text from public.energy_page_slugs c where c.kind = 'fuel' order by c.slug limit 3)
 union all (select 'none', vf_page_key('fuel:' || s.id) from public.fuel_stations s where s.deleted_at is null order by s.id limit 2)
 union all select 'none', ''`),

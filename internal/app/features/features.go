@@ -91,6 +91,9 @@ type Places interface {
 	// Postcode returns the one postcode of the given families that q names,
 	// nil when no address of theirs carries it.
 	Postcode(ctx context.Context, q places.PostcodeQuery, families []string) (*places.Postcode, error)
+	// GemeindeByAGS returns the Gemeinde of the given families whose
+	// official key is ags, or places.ErrNotFound.
+	GemeindeByAGS(ctx context.Context, ags string, families []string) (places.AgsGemeinde, error)
 }
 
 // Repositories are the ports a Service reads through.

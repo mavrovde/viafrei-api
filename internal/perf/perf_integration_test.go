@@ -530,6 +530,7 @@ union all (select '?at=ags:' || g.admin_code || '&radius_m=100000' from public.g
 	r.targets["pressure"] = []string{"/v1/pressure"}
 	r.targets["affected"] = []string{"/v1/affected-stations?limit=5", "/v1/affected-stations?limit=20"}
 	r.targets["fuel-board"] = []string{"/v1/fuel/board"}
+	r.targets["fuel-national"] = []string{"/v1/fuel/national"}
 	r.targets["now"] = []string{"/v1/germany/now", "/v1/germany/now?needs=station", "/v1/germany/now?needs=reports", "/v1/germany/now?needs=jams"}
 	r.targets["catalogue"] = []string{"/v1/catalogue/stations", "/v1/catalogue/roads", "/v1/catalogue/states?limit=4", "/v1/catalogue/exits", "/v1/catalogue/places", "/v1/catalogue/charging?limit=100"}
 	r.refreshes(ctx, t, conn)
@@ -811,6 +812,8 @@ func (r *rig) targetsOf(op string) []string {
 		return r.targets["place-cards"]
 	case "getFuelBoard":
 		return r.targets["fuel-board"]
+	case "getFuelNational":
+		return r.targets["fuel-national"]
 	case "createRefresh":
 		return r.targets["create-refresh"]
 	case "getRefresh":

@@ -130,6 +130,10 @@ func (laterFeatures) FuelBoard(context.Context, access.Record, time.Duration) (e
 	return energy.FuelBoard{}, nil
 }
 
+func (laterFeatures) FuelNational(context.Context, access.Record, time.Duration, int) (energy.FuelNational, error) {
+	return energy.FuelNational{}, nil
+}
+
 func (laterFeatures) FuelStation(context.Context, access.Record, string, time.Duration) (energy.FuelStationPage, features.Answer[struct{}], error) {
 	return energy.FuelStationPage{}, features.Answer[struct{}]{}, nil
 }

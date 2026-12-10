@@ -185,6 +185,7 @@ func operations() []operation {
 		{id: "getFuelStation", method: http.MethodGet, path: "/v1/fuel-options/{fuelId}", tag: "energy", keyed: true, scope: "energy", register: registerFuelStation},
 		{id: "getChargingSite", method: http.MethodGet, path: "/v1/charging-options/{chargingId}", tag: "energy", keyed: true, scope: "energy", register: registerChargingSite},
 		{id: "getFuelBoard", method: http.MethodGet, path: "/v1/fuel/board", tag: "energy", keyed: true, bare: true, register: registerFuelBoard},
+		{id: "getFuelNational", method: http.MethodGet, path: "/v1/fuel/national", tag: "energy", keyed: true, bare: true, register: registerFuelNational},
 		{id: "listFuelOptions", method: http.MethodGet, path: "/v1/fuel-options", tag: "energy", keyed: true, scope: "energy", register: registerFuel},
 		{id: "listHydrogenOptions", method: http.MethodGet, path: "/v1/hydrogen-options", tag: "energy", keyed: true, scope: "energy", register: registerHydrogen},
 		{id: "listSpeedCameras", method: http.MethodGet, path: "/v1/speed-cameras", tag: "roads", keyed: true, scope: "roads", register: registerSpeed},

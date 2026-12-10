@@ -1,0 +1,66 @@
+{
+  "title": "The national fuel figure of the site",
+  "request": "/v1/fuel/national",
+  "attribution": "The figure is read for the site's own key alone. Its two credits travel in the body, each once: meta.attribution holds the prices' line, then the gazetteer's line for the towns, meta.attributionUrl where the prices' line links, and meta.notes.purpose the MTS-K's note on the purpose the prices may be used for, German and verbatim; a client shows all three beside the figure. The synthetic fixtures price fewer stations than the least sample a grade is stated over (fuel.national_min_stations, 100), so no grade is stated here: a grade read from too few stations is left out, never estimated.",
+  "key": {
+    "useClass": "consumer",
+    "scopes": [
+      "site",
+      "energy"
+    ],
+    "sources": [
+      "tankerkoenig_gamma",
+      "bkg_gvisys"
+    ],
+    "audience": "own"
+  },
+  "status": 200,
+  "response": {
+    "data": {
+      "grades": [],
+      "windowSeconds": 1800
+    },
+    "meta": {
+      "requestId": "example-request-0001",
+      "generatedAt": "2026-03-30T00:00:00Z",
+      "language": "en",
+      "attribution": [
+        "Tankstellenpreise: Tankerkönig.de — MTS-K, CC BY 4.0, bearbeitet",
+        "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)"
+      ],
+      "attributionUrl": "https://creativecommons.tankerkoenig.de",
+      "notes": {
+        "purpose": "Hinweis zu den Kraftstoffpreisdaten (MTS-K): Diese Daten dürfen ausschließlich zum Zweck der Verbraucherinformation verwendet werden; daher ist insbesondere eine Verwendung der Daten zur Information der Mineralölwirtschaft und/oder ihrer IT-Dienstleister nicht erlaubt."
+      },
+      "credits": [
+        {
+          "family": "bkg_gvisys",
+          "domain": "places",
+          "publisher": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+          "text": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+          "licence": "dl-de/by-2-0",
+          "licenceUrl": "https://licences.example/dl-de-by-2-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+          "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+        },
+        {
+          "family": "tankerkoenig_gamma",
+          "domain": "energy",
+          "publisher": "Zausklaum Datenwerk",
+          "text": "Synthetic data from family gamma, licence CC BY 4.0.",
+          "licence": "CC BY 4.0",
+          "licenceUrl": "https://licences.example/cc-by-4-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://gamma.example/terms/tankerkoenig_gamma",
+          "sourceUrl": "https://gamma.example/terms/tankerkoenig_gamma"
+        }
+      ]
+    },
+    "links": {
+      "self": "https://api.viafrei.de/v1/fuel/national"
+    }
+  }
+}

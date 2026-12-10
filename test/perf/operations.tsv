@@ -20,6 +20,7 @@ getLorryBanOutlook	lookup
 listStations	near
 listFuelOptions	near
 getFuelBoard	composed
+getFuelNational	composed
 listPlaces	lookup
 listStationDepartures	lookup
 listStationFacilities	lookup

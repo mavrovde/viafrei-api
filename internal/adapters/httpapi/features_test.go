@@ -61,6 +61,10 @@ type fakeFeatures struct {
 	fuelBoard     energy.FuelBoard
 	fuelBoardErr  error
 	fbWindow      time.Duration
+	fuelNational  energy.FuelNational
+	fuelNatErr    error
+	fnWindow      time.Duration
+	fnMin         int
 	sharingErr    error
 	placeLorryErr error
 	zonesErr      error
@@ -261,7 +265,7 @@ func everyAnswer() *fakeFeatures {
 	return &fakeFeatures{charging: chargingAnswer(), parking: parkingAnswer(), overview: overviewAnswer(), conditions: conditionsAnswer(), situation: situationAnswer(), risk: riskAnswer(), topic: topicAnswer(), stations: stationsAnswer(), page: pageAnswer(),
 		refresh: refresh.Request{ID: "42", Source: "fuel-prices-de", State: refresh.NoneDue}, timeline: timelineAnswer(), mwWeather: motorwayWeatherAnswer(), mexit: exitAnswer(),
 		states: statesFake{facts: features.StateFactsAnswer{State: "09", Situations: features.TownSituationsRead}}, mapStreets: features.MapStreetsAnswer{Band: streets.Bands[0], Classes: []streets.Class{}},
-		fuelBoard: boardAnswer()}
+		fuelBoard: boardAnswer(), fuelNational: nationalAnswer()}
 }
 
 // motorwayWeatherAnswer is a warning over a stretch of two junctions.

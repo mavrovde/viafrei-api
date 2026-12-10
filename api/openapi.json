@@ -34618,7 +34618,7 @@
     },
     "/v1/motorways/{road}/charging": {
       "get": {
-        "description": "The charging sites along one motorway, as the platform's motorway page lists them: listChargingOptions' site read with its circle replaced by the motorway's corridor, the four sites nearest each point of the motorway's location-code line within 1 km of it, of those the 250 nearest the line, a register copy of an operator's site hidden behind it as there, each site its own item with its points' status judged as listChargingOptions judges it, placed at its nearest junction within 15 km. An empty list credits no family. Needs the scope energy.",
+        "description": "The charging sites along one motorway, as the platform's motorway page lists them: listChargingOptions' site read with its circle replaced by the motorway's corridor, the four sites nearest each point of the motorway's location-code line within 1 km of it, of those the 250 nearest the line, a register copy of an operator's site hidden behind it as there, each site its own item with its points' status judged as listChargingOptions judges it, placed at its nearest junction within 15 km. The motorway page's charging filter (operator, power_bands, connector, conditions, only_available) narrows the sites read, with no other read: a value no site along the motorway has is not applied, and a site kept by a point filter answers only its matching points (its points, power and status are theirs). An empty list credits no family. Needs the scope energy.",
         "operationId": "listMotorwayCharging",
         "parameters": [
           {
@@ -34659,6 +34659,85 @@
               "maxLength": 14,
               "pattern": "^[0-9]{1,5}(\\.[0-9a-f]{8})?$",
               "type": "string"
+            }
+          },
+          {
+            "description": "Only sites of this operator brand, as listChargingOptions operator takes it: spellings of one brand match together (its brand key). - asks for the sites whose source names no operator. A brand no site along the motorway has is not applied (the list is not filtered by operator), as the platform's motorway page drops a value its corridor does not offer. Default: every site.",
+            "explode": false,
+            "in": "query",
+            "name": "operator",
+            "schema": {
+              "description": "Only sites of this operator brand, as listChargingOptions operator takes it: spellings of one brand match together (its brand key). - asks for the sites whose source names no operator. A brand no site along the motorway has is not applied (the list is not filtered by operator), as the platform's motorway page drops a value its corridor does not offer. Default: every site.",
+              "maxLength": 80,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only sites with a point in one of these power bands, comma-separated: ac (up to 22.2 kW), mid (above 22.2 and under 50 kW), fast (50 to under 150 kW), hpc (150 kW and more); a point with no stated power is in none. A band no site along the motorway has is not applied. Default: every site.",
+            "explode": false,
+            "in": "query",
+            "name": "power_bands",
+            "schema": {
+              "description": "Only sites with a point in one of these power bands, comma-separated: ac (up to 22.2 kW), mid (above 22.2 and under 50 kW), fast (50 to under 150 kW), hpc (150 kW and more); a point with no stated power is in none. A band no site along the motorway has is not applied. Default: every site.",
+              "items": {
+                "enum": [
+                  "ac",
+                  "mid",
+                  "fast",
+                  "hpc"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "Only sites with a point of one of these plugs, comma-separated, as listChargingOptions connector names them; with power_bands or conditions, on the same point. A plug no site along the motorway has is not applied. Default: every site.",
+            "explode": false,
+            "in": "query",
+            "name": "connector",
+            "schema": {
+              "description": "Only sites with a point of one of these plugs, comma-separated, as listChargingOptions connector names them; with power_bands or conditions, on the same point. A plug no site along the motorway has is not applied. Default: every site.",
+              "items": {
+                "enum": [
+                  "ccs2",
+                  "type2",
+                  "chademo",
+                  "mcs"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "description": "Only sites with one of the points the other filters keep reported available now, as listChargingOptions only_available judges it. When no site along the motorway carries a live status, every site is listed, as the platform's motorway page lists them. Default false.",
+            "explode": false,
+            "in": "query",
+            "name": "only_available",
+            "schema": {
+              "description": "Only sites with one of the points the other filters keep reported available now, as listChargingOptions only_available judges it. When no site along the motorway carries a live status, every site is listed, as the platform's motorway page lists them. Default false.",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Only sites with one point that meets every listed term, as listChargingOptions conditions: open247, card, free, public; with power_bands or connector, on the same point. A term no site along the motorway meets is not applied. Default: every site.",
+            "explode": false,
+            "in": "query",
+            "name": "conditions",
+            "schema": {
+              "description": "Only sites with one point that meets every listed term, as listChargingOptions conditions: open247, card, free, public; with power_bands or connector, on the same point. A term no site along the motorway meets is not applied. Default: every site.",
+              "items": {
+                "enum": [
+                  "open247",
+                  "card",
+                  "free",
+                  "public"
+                ],
+                "type": "string"
+              },
+              "type": "array"
             }
           },
           {

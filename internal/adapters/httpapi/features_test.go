@@ -143,6 +143,7 @@ type fakeFeatures struct {
 	mapWeather  features.MapWeatherDistrictsAnswer
 	gotHour     *int
 	mcharging   features.MotorwayChargingAnswer
+	gotHeld     energy.HeldFilter
 	mexit       features.MotorwayExitAnswer
 	gotExitID   string
 	gotCarRoad  string

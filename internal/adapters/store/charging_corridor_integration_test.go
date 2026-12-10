@@ -11,6 +11,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 )
 
 // corridorSeed is placesSeed with an A93 of three points through it (at the
@@ -88,7 +89,7 @@ func TestChargingCorridorReadsTheNearestSitesOfEachPoint(t *testing.T) {
 	// The answer over the store: each site at its junction.
 	svc := features.New(features.Repositories{Register: st, Roads: st, Charging: st, ChargingPlaces: st}, features.Settings{Language: "de"}, time.Now)
 	k := access.Record{Plan: access.Plan{Name: "t", UseClass: "commercial", Tier: "standard", Sources: []string{"afir_alpha", "afir_beta", "afir_zeta", features.CorridorFamily}}}
-	a, err := svc.MotorwayCharging(ctx, k, "A93")
+	a, err := svc.MotorwayCharging(ctx, k, "A93", energy.HeldFilter{})
 	if err != nil || len(a.Sites) == 0 || a.Sites[0].Junction == nil || a.Sites[0].Junction.Name != "Hafen" {
 		t.Fatalf("answer %+v %v", a, err)
 	}

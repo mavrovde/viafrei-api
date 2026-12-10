@@ -206,7 +206,7 @@ func (laterFeatures) CarParksAlong(context.Context, access.Record, string) (feat
 	return features.CarParksAlongAnswer{}, nil
 }
 
-func (laterFeatures) MotorwayCharging(context.Context, access.Record, string) (features.MotorwayChargingAnswer, error) {
+func (laterFeatures) MotorwayCharging(context.Context, access.Record, string, energy.HeldFilter) (features.MotorwayChargingAnswer, error) {
 	return features.MotorwayChargingAnswer{}, nil
 }
 

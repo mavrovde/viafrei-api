@@ -38,7 +38,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"runtime/pprof"
+	"runtime"
 	"strconv"
 	"time"
 )
@@ -68,7 +68,7 @@ func For(d time.Duration, lookup func(name string) *flag.Flag) (time.Duration, b
 func Watch(pkg string, d time.Duration, w io.Writer, exit func(int)) (stop func()) {
 	t := time.AfterFunc(d, func() {
 		_, _ = fmt.Fprintf(w, "the tests of %s did not finish within %s: a loop that never ends\n", pkg, d)
-		_ = pprof.Lookup("goroutine").WriteTo(w, 2)
+		_, _ = w.Write(stacks(64 << 10))
 		exit(1)
 	})
 	return func() { t.Stop() }
@@ -80,5 +80,18 @@ func Arm(pkg string, d time.Duration, lookup func(name string) *flag.Flag, w io.
 	if run, ok := For(d, lookup); ok {
 		return Watch(pkg, run, w, exit)
 	}
-	return func() {}
+	return func() {
+		// A fuzz run has no watchdog, so there is nothing to stop.
+	}
+}
+
+// stacks is every goroutine's stack, in the first buffer that holds it all,
+// starting at size bytes and doubling.
+func stacks(size int) []byte {
+	for ; ; size *= 2 {
+		buf := make([]byte, size)
+		if n := runtime.Stack(buf, true); n < size {
+			return buf[:n]
+		}
+	}
 }

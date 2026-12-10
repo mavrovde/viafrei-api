@@ -131,3 +131,15 @@ func TestArmFollowsFor(t *testing.T) {
 		t.Errorf("the armed watchdog wrote %q", out.String())
 	}
 }
+
+// The stacks are written whole: a buffer too small at first is doubled
+// until the dump fits, so the last line is never cut.
+func TestStacksGrowsItsBufferUntilTheDumpFits(t *testing.T) {
+	small, large := stacks(16), stacks(1<<20)
+	if !strings.HasPrefix(string(small), "goroutine ") || !strings.Contains(string(small), "TestStacksGrowsItsBufferUntilTheDumpFits") {
+		t.Errorf("stacks(16) is not a whole dump: %q", small)
+	}
+	if len(small) < 64 || len(large) < 64 {
+		t.Errorf("stacks are %d and %d bytes", len(small), len(large))
+	}
+}

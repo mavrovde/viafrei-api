@@ -75,6 +75,7 @@ listMotorwayFuelOptions	composed
 getMotorwayExit	composed
 listMotorwayCrossings	composed
 listMotorwayPlans	composed
+listRoadSituations	composed
 listMotorwayAlong	composed
 listMotorwayPlaces	composed
 getStateFacts	lookup

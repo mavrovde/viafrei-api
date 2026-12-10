@@ -107,4 +107,5 @@ func TestMotorwayFuelTakesAStretch(t *testing.T) {
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/motorways/A999/fuel-options", bearer), 404, "not-found")
 	f.mwFuelErr = access.ErrNonePermitted
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/motorways/A3/fuel-options", bearer), 403, "source-not-permitted")
+	assertProblem(t, do(t, featureHandler(t, config.Defaults(), nil, nil), http.MethodGet, "/v1/motorways/A3/fuel-options", bearer), 404, "feature-disabled")
 }

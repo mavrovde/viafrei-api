@@ -396,6 +396,10 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 			_, err := s.Timeline(ctx, "A1", now.Add(-24*time.Hour), now)
 			return err
 		},
+		"RoadSituations": func(ctx context.Context, s *store.Store) error {
+			_, err := s.RoadSituations(ctx, catalogue.RoadPage{Key: "B1"}, every, time.Now(), 40)
+			return err
+		},
 		"MotorwayFuel": func(ctx context.Context, s *store.Store) error {
 			_, _, err := s.MotorwayFuel(ctx, "A1", nil, every, time.Now(), 72*time.Hour)
 			return err

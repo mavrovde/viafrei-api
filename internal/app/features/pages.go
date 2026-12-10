@@ -14,6 +14,9 @@ import (
 type Pages interface {
 	// Catalogue returns one page of q.Kind's records of families at now.
 	Catalogue(ctx context.Context, q catalogue.Query, families []string, now time.Time) (catalogue.Page, error)
+	// RoadSituations returns the readings on the road page p of families
+	// at at, limit + 1 at most, newest first.
+	RoadSituations(ctx context.Context, p catalogue.RoadPage, families []string, at time.Time, limit int) ([]catalogue.RoadSituationRow, error)
 }
 
 // pageScopes are the scope and register domain each kind is read under:

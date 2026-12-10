@@ -146,6 +146,7 @@ func ExamplePlants(out io.Writer, profile string, seed uint64, contractVersion s
 	}
 	g.plantNow(at)
 	g.plantPlans(at)
+	g.plantRoadPage(at)
 	g.plantWebcams(at)
 	g.plantMessages(at)
 	g.plantContext(at)
@@ -353,6 +354,38 @@ func (g *gen) plantPlans(at time.Time) {
 	}
 	g.w.end()
 	g.w.write(planRows(at))
+}
+
+// RoadPageSource is a road page family of Bavaria's under its real key,
+// the one the road situations example reads; RoadPageRoad is the federal
+// road its readings are on.
+const (
+	RoadPageSource = "roadworks_bayern"
+	RoadPageRoad   = "B101"
+)
+
+// plantRoadPage registers RoadPageSource, checked a minute before at, and
+// writes three readings of RoadPageRoad at the first junction of
+// RoadWeatherRoad: works in force closing the road by their words, works
+// starting tomorrow, and an accident that ended two days ago. Only the road
+// situations answer reads them: no other example's key reads the source.
+func (g *gen) plantRoadPage(at time.Time) {
+	g.w.begin("source", "source_ref", "domain", "licence_code", "attribution_text", "changes_statement", "terms_url",
+		"acceptance_required", "use_classes", "freshness_target_s", "stale_after_s", "review_signed_on", "register_version")
+	g.w.row(str(RoadPageSource), str("roads"), str("CC BY 4.0"), str("Synthetic data under the key "+RoadPageSource+", licence CC BY 4.0."), null,
+		str("https://"+strings.ReplaceAll(RoadPageSource, "_", "-")+".example/terms"), boolean(false), array("consumer", "non_commercial"), num(900), num(2700),
+		date(time.Date(2026, 1, 15, 0, 0, 0, 0, time.UTC)), date(time.Date(2026, 3, 1, 0, 0, 0, 0, time.UTC)))
+	g.w.begin("source_freshness", "source_ref", "data_as_of", "confirmed_at", "confirm_interval_s")
+	g.w.row(str(RoadPageSource), ts(at.Add(-time.Minute)), ts(at.Add(-time.Minute)), num(900))
+	g.w.end()
+	t := func(h int) string { return ts(at.Add(time.Duration(h) * time.Hour)) }
+	g.w.write("-- Readings of " + RoadPageRoad + " (fixtures.plantRoadPage).\n" +
+		"insert into public.road_events (feed_key, source_id, publication_id, version, payload, event_type, road_number, geom, overall_start, overall_end, closed_at, source_feed, feed_ts, first_seen_at, updated_at, last_seen_at)\n" +
+		"select r.feed, 'by', r.pub, 1, r.payload::jsonb, r.et, " + str(RoadPageRoad) + ", t.geom::geometry, r.s, r.e, r.c, r.feed, " + t(-1) + ", r.s, " + t(-1) + ", " + t(-1) + "\n" +
+		"  from (values ('" + RoadPageSource + "', 'ex-r1', '{\"situationRecord\": [{\"generalPublicComment\": [{\"comment\": {\"values\": {\"value\": [{\"#text\": \"Die Fahrbahn ist voll gesperrt.\"}]}}}]}]}', 'constructionWorks', " + t(-3) + "::timestamptz, " + t(48) + "::timestamptz, null::timestamptz),\n" +
+		"               ('" + RoadPageSource + "', 'ex-r2', '{}', 'roadworks', " + t(24) + ", " + t(72) + ", null),\n" +
+		"               ('" + RoadPageSource + "', 'ex-r3', '{}', 'accident', " + t(-50) + ", null, " + t(-48) + ")) r(feed, pub, payload, et, s, e, c),\n" +
+		"       (select geom from public.tmc_locations where cid = 58 and tabcd = 1 and road_number = " + str(RoadWeatherRoad) + " order by lcd limit 1) t;\n")
 }
 
 // WebcamsSource is the camera list of Hamburg's traffic-view cameras,

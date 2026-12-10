@@ -139,6 +139,10 @@ func (laterFeatures) FuelBoard(context.Context, access.Record, time.Duration) (e
 	return energy.FuelBoard{}, nil
 }
 
+func (laterFeatures) RoadSituations(context.Context, access.Record, catalogue.RoadPage, int) (features.RoadSituationsAnswer, error) {
+	return features.RoadSituationsAnswer{}, nil
+}
+
 func (laterFeatures) MotorwayFuel(context.Context, access.Record, string, *roads.StretchQuery, time.Duration) (features.MotorwayFuelAnswer, error) {
 	return features.MotorwayFuelAnswer{}, nil
 }

@@ -18961,6 +18961,250 @@
         ],
         "type": "object"
       },
+      "RoadSituationItem": {
+        "additionalProperties": false,
+        "properties": {
+          "closedAt": {
+            "description": "When its source stopped publishing it; null while published.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "closes": {
+            "description": "The situation closes the road, by its type or by its own words (a lane, path or weight-limit closure alone does not).",
+            "type": "boolean"
+          },
+          "detail": {
+            "description": "The publisher's own description, German; null when none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "detourVia": {
+            "description": "A signed detour's roads as the publisher numbers them, comma-separated; null when none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "end": {
+            "description": "The end of its overall window; null when open-ended.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "endedAt": {
+            "description": "When it ended: when its source stopped publishing it, or the end of its window if earlier; or the end of its window once past. Null while neither.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "eventType": {
+            "description": "The publisher's record type, as published (constructionWorks, accident); null when none is.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "firstSeen": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "fresh": {
+            "description": "Its source was checked within three of its cadences (or is paused after a check).",
+            "type": "boolean"
+          },
+          "gemeinde": {
+            "additionalProperties": false,
+            "description": "The Gemeinde nearest its point within 15 km, when the key may read the gazetteer; null without one.",
+            "properties": {
+              "ags": {
+                "description": "Its official key (AGS).",
+                "examples": [
+                  "05515000"
+                ],
+                "type": "string"
+              },
+              "name": {
+                "examples": [
+                  "Münster"
+                ],
+                "type": "string"
+              },
+              "slug": {
+                "description": "Its place page's slug, as the platform links it: the slug stored for its key, else its name made a slug.",
+                "examples": [
+                  "muenster"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "ags",
+              "name",
+              "slug"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "group": {
+            "description": "Where the platform's road page shows it: now (in force, its source fresh), soon (published by a fresh source, not in force), ended (ended within the last 7 days); null when the page does not show it (an open reading of a stale source, or one that ended earlier).",
+            "enum": [
+              "now",
+              "soon",
+              "ended",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "inForce": {
+            "description": "Published and in force now by its windows.",
+            "type": "boolean"
+          },
+          "kind": {
+            "description": "The platform's road-now kind of the type: accident, jam, roadworks, restriction, warning or other. Open enumeration.",
+            "type": "string"
+          },
+          "lastSeen": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "lat": {
+            "description": "Its point's latitude; null when the publisher gave no point.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "lon": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "place": {
+            "description": "The publisher's own words for its place (event name, location description or road name), German; null when none.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "publicationId": {
+            "description": "The publisher's id of the situation: one publication read by two sources is two readings, which a client folds by it.",
+            "type": "string"
+          },
+          "sourceFamily": {
+            "description": "Its credit in meta.attribution.",
+            "type": "string"
+          },
+          "sourceId": {
+            "type": "string"
+          },
+          "start": {
+            "description": "The start of its overall window; null when none is published.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "sourceId",
+          "publicationId",
+          "eventType",
+          "kind",
+          "closes",
+          "start",
+          "end",
+          "closedAt",
+          "endedAt",
+          "firstSeen",
+          "lastSeen",
+          "inForce",
+          "fresh",
+          "group",
+          "lat",
+          "lon",
+          "place",
+          "detail",
+          "detourVia",
+          "gemeinde",
+          "sourceFamily"
+        ],
+        "type": "object"
+      },
+      "RoadSituationsData": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RoadSituationItem"
+            },
+            "maxItems": 200,
+            "type": "array"
+          },
+          "more": {
+            "description": "The read held more readings than limit.",
+            "type": "boolean"
+          },
+          "road": {
+            "description": "The road's key, upper-cased.",
+            "examples": [
+              "B51"
+            ],
+            "type": "string"
+          },
+          "state": {
+            "description": "The Land of an L or S road; null for a B road.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "road",
+          "state",
+          "more",
+          "items"
+        ],
+        "type": "object"
+      },
+      "RoadSituationsEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/RoadSituationsData"
+          },
+          "links": {
+            "$ref": "#/components/schemas/Links"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/DataMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta",
+          "links"
+        ],
+        "type": "object"
+      },
       "RoadStatusCounts": {
         "additionalProperties": false,
         "properties": {
@@ -49474,6 +49718,439 @@
           }
         ],
         "x-example-request": "/v1/road-situations/datex:syn:ev-00020",
+        "x-required-scope": "roads"
+      }
+    },
+    "/v1/roads/{road}/situations": {
+      "get": {
+        "description": "Which closures and roadworks are on a federal road (or a Land's road in its Land) now, announced, or ended in the last 7 days, as the platform's road page reads them: every published reading of the road by the road-event sources of the road pages the key may read (all of them for a B road, the Land's own for an L or S road), newest first (open ones first, then by start), at most limit, more saying the read held more. One reading per source: a publication read by two sources is two readings, which a client folds by publicationId. Each with the platform's kind of its type, whether it closes the road, its windows, whether it is in force and its source fresh, the road page's group, its point, the publisher's own words, and the Gemeinde nearest it. A road no reading names is an empty list. Credited are the sources of the readings listed and the gazetteer when a Gemeinde is named. Needs the scope roads.",
+        "operationId": "listRoadSituations",
+        "parameters": [
+          {
+            "description": "The road: a Bundesstraße (B51, B96n), a Landesstraße (L249) or a Staatsstraße (S84), case-insensitive. A motorway or a Kreisstraße is a 400.",
+            "in": "path",
+            "name": "road",
+            "required": true,
+            "schema": {
+              "description": "The road: a Bundesstraße (B51, B96n), a Landesstraße (L249) or a Staatsstraße (S84), case-insensitive. A motorway or a Kreisstraße is a 400.",
+              "examples": [
+                "L249"
+              ],
+              "pattern": "^[BLSbls][1-9][0-9]{0,3}[A-Za-z]?$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The Land of an L or S road, by its two-digit key (01 to 16): required for an L or S road, refused for a B road (a 400).",
+            "explode": false,
+            "in": "query",
+            "name": "state",
+            "schema": {
+              "description": "The Land of an L or S road, by its two-digit key (01 to 16): required for an L or S road, refused for a B road (a 400).",
+              "examples": [
+                "05"
+              ],
+              "pattern": "^(0[1-9]|1[0-6])$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The most readings listed, 1 to 200. Default 40, the platform's road page bound.",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "description": "The most readings listed, 1 to 200. Default 40, the platform's road page bound.",
+              "format": "int64",
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "The site language of the page asking (de, en, ru, bg, uk, ro, tr, fr, es, nl, pl, it, lt, cs, hu, sk, da, pt, hr, sr, el, lv): the answer's own texts (source notes, rules texts, notices) are German for de and English for every other; the provider message texts are asked in it. Default: the instance's language, German.",
+            "example": "en",
+            "in": "query",
+            "name": "lang",
+            "schema": {
+              "enum": [
+                "de",
+                "en",
+                "ru",
+                "bg",
+                "uk",
+                "ro",
+                "tr",
+                "fr",
+                "es",
+                "nl",
+                "pl",
+                "it",
+                "lt",
+                "cs",
+                "hu",
+                "sk",
+                "da",
+                "pt",
+                "hr",
+                "sr",
+                "el",
+                "lv"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "example": {
+                    "summary": "The closures and roadworks on a Bundesstraße, as its road page reads them",
+                    "value": {
+                      "data": {
+                        "road": "B101",
+                        "state": null,
+                        "more": false,
+                        "items": [
+                          {
+                            "sourceId": "by",
+                            "publicationId": "ex-r2",
+                            "eventType": "roadworks",
+                            "kind": "roadworks",
+                            "closes": false,
+                            "start": "2026-03-31T00:00:00Z",
+                            "end": "2026-04-02T00:00:00Z",
+                            "closedAt": null,
+                            "endedAt": null,
+                            "firstSeen": "2026-03-31T00:00:00Z",
+                            "lastSeen": "2026-03-29T23:00:00Z",
+                            "inForce": false,
+                            "fresh": true,
+                            "group": "soon",
+                            "lat": 50.840925,
+                            "lon": 12.273215,
+                            "place": null,
+                            "detail": null,
+                            "detourVia": null,
+                            "gemeinde": {
+                              "ags": "07000000",
+                              "name": "Gemeinde 07",
+                              "slug": "gemeinde-07"
+                            },
+                            "sourceFamily": "roadworks_bayern"
+                          },
+                          {
+                            "sourceId": "by",
+                            "publicationId": "ex-r1",
+                            "eventType": "constructionWorks",
+                            "kind": "roadworks",
+                            "closes": true,
+                            "start": "2026-03-29T21:00:00Z",
+                            "end": "2026-04-01T00:00:00Z",
+                            "closedAt": null,
+                            "endedAt": null,
+                            "firstSeen": "2026-03-29T21:00:00Z",
+                            "lastSeen": "2026-03-29T23:00:00Z",
+                            "inForce": true,
+                            "fresh": true,
+                            "group": "now",
+                            "lat": 50.840925,
+                            "lon": 12.273215,
+                            "place": null,
+                            "detail": "Die Fahrbahn ist voll gesperrt.",
+                            "detourVia": null,
+                            "gemeinde": {
+                              "ags": "07000000",
+                              "name": "Gemeinde 07",
+                              "slug": "gemeinde-07"
+                            },
+                            "sourceFamily": "roadworks_bayern"
+                          },
+                          {
+                            "sourceId": "by",
+                            "publicationId": "ex-r3",
+                            "eventType": "accident",
+                            "kind": "accident",
+                            "closes": false,
+                            "start": "2026-03-27T22:00:00Z",
+                            "end": null,
+                            "closedAt": "2026-03-28T00:00:00Z",
+                            "endedAt": "2026-03-28T00:00:00Z",
+                            "firstSeen": "2026-03-27T22:00:00Z",
+                            "lastSeen": "2026-03-29T23:00:00Z",
+                            "inForce": false,
+                            "fresh": true,
+                            "group": "ended",
+                            "lat": 50.840925,
+                            "lon": 12.273215,
+                            "place": null,
+                            "detail": null,
+                            "detourVia": null,
+                            "gemeinde": {
+                              "ags": "07000000",
+                              "name": "Gemeinde 07",
+                              "slug": "gemeinde-07"
+                            },
+                            "sourceFamily": "roadworks_bayern"
+                          }
+                        ]
+                      },
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "en",
+                        "asOf": "2026-03-29T23:59:00Z",
+                        "freshness": [
+                          {
+                            "family": "bkg_gvisys",
+                            "dataAsOf": null,
+                            "ageS": null,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": null
+                          },
+                          {
+                            "family": "roadworks_bayern",
+                            "dataAsOf": "2026-03-29T23:59:00Z",
+                            "ageS": 60,
+                            "staleAfterS": 2700,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "bkg_gvisys",
+                            "domain": "places",
+                            "publisher": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+                            "text": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+                            "licence": "dl-de/by-2-0",
+                            "licenceUrl": "https://licences.example/dl-de-by-2-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                          },
+                          {
+                            "family": "roadworks_bayern",
+                            "domain": "roads",
+                            "publisher": "roadworks_bayern",
+                            "text": "Synthetic data under the key roadworks_bayern, licence CC BY 4.0.",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://roadworks-bayern.example/terms",
+                            "sourceUrl": "https://roadworks-bayern.example/terms"
+                          }
+                        ],
+                        "notes": {
+                          "condition": [],
+                          "purpose": []
+                        },
+                        "notesByFamily": {},
+                        "warnings": [
+                          {
+                            "code": "partial",
+                            "detail": "A source family that could answer was withheld under the key's licence terms."
+                          }
+                        ]
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/roads/B101/situations"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/RoadSituationsEnvelope"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Age": {
+                "$ref": "#/components/headers/Age"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: If-None-Match names the answer's current ETag. Counts against the quota like any answer.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No key, or a key that is invalid, expired or revoked.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The key's plan lacks the operation's scope (scope-denied), or no source family that could answer is permitted to it (source-not-permitted, or terms-not-accepted when only the acceptance of terms is missing).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The operation is switched off on this instance (feature-disabled).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Refused by the key's rate (rate-limited), its quota (quota-exceeded) or the admission under load (overloaded; 503 when admission.shed_status says so).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "description": "Whole seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Storage did not answer in time (deadline-exhausted) or is unavailable (upstream-unavailable), or the admission refused the request under load (overloaded, when admission.shed_status is 503); retryable, with Retry-After. While storage cannot answer, a stored answer of the same request read no longer than the stale allowance of its domain (cache.stale_if_error) ago is sent instead, as a 200 with the served_stale warning and its Age.",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerKey": []
+          },
+          {
+            "headerKey": []
+          }
+        ],
+        "summary": "Closures and roadworks on a Bundesstraße or a Land's road",
+        "tags": [
+          "roads"
+        ],
+        "x-attribution": "Every answer lists each source family whose readings it lists in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the readings, and the gazetteer's line when a Gemeinde is named beside one. The publishers' own words (place, detail) are shown as published, in German.",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "curl",
+            "source": "curl -sS \"https://api.viafrei.de/v1/roads/B101/situations\" \\\n  -H \"Authorization: Bearer $VIAFREI_API_KEY\""
+          }
+        ],
+        "x-example-request": "/v1/roads/B101/situations",
         "x-required-scope": "roads"
       }
     },

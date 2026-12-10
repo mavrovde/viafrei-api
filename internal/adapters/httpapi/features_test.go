@@ -21,6 +21,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/buildinfo"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	pagecat "github.com/mavrovde/viafrei-api/internal/domain/catalogue"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
@@ -65,6 +66,10 @@ type fakeFeatures struct {
 	fuelNatErr    error
 	mwFuel        features.MotorwayFuelAnswer
 	mwFuelErr     error
+	roadSits      features.RoadSituationsAnswer
+	roadSitsErr   error
+	gotRoadPage   pagecat.RoadPage
+	gotLimit      int
 	gotStretch    *roads.StretchQuery
 	gotWindow     time.Duration
 	fnWindow      time.Duration

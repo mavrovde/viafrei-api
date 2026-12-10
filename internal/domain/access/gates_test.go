@@ -3,6 +3,7 @@ package access_test
 import (
 	"fmt"
 	"slices"
+	"sync"
 	"testing"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
@@ -112,5 +113,45 @@ func TestAKeptGateHoldsItsOwnRegister(t *testing.T) {
 	}
 	if again.Permits("beta") {
 		t.Fatal("a disabled family is permitted")
+	}
+}
+
+// Gates asked at once from many goroutines, with mixed profiles and a
+// register that keeps changing back and forth, answer every one of them with
+// the gate a fresh decision gives.
+func TestGatesAskedAtOnceDecideAsAFreshGate(t *testing.T) {
+	req.Covers(t, "SEC-030", "SEC-031")
+	changed := slices.Clone(register)
+	changed[0].HoldReason = "no_api_terms"
+	registers := [][]access.Terms{register, changed}
+	profiles := []struct {
+		p   access.Plan
+		aud access.Audience
+		acc []string
+	}{
+		{plan("consumer", all...), pub, nil},
+		{plan("consumer", all...), pub, []string{"delta-terms-2"}},
+		{plan("commercial", "alpha", "delta"), access.AudienceOwn, []string{"delta-terms-2"}},
+		{plan("non_commercial", "beta", "eta"), access.AudienceOwn, nil},
+	}
+	gates := access.NewGates([]string{"zeta"})
+	var wg sync.WaitGroup
+	errs := make(chan string, 16*64)
+	for w := range 16 {
+		wg.Go(func() {
+			for i := range 64 {
+				reg := registers[(w+i)%2]
+				pr := profiles[(w*7+i)%len(profiles)]
+				want := access.NewGate(reg, pr.p, pr.aud, pr.acc, []string{"zeta"})
+				if d := sameGate(gates.For(reg, pr.p, pr.aud, pr.acc), want); d != "" {
+					errs <- d
+				}
+			}
+		})
+	}
+	wg.Wait()
+	close(errs)
+	for d := range errs {
+		t.Error(d)
 	}
 }

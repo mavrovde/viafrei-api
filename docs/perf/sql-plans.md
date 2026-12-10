@@ -228,14 +228,14 @@ prepared and executed with the same arguments), beside the
 | api_states_state | measured 0.2 ms p50, 2.4 ms max (custom plans only) | 0.2 ms p50, 0.5 ms max | 5 / 5 | the Länder of the region register for de, else the code itself | road pages |
 | api_road_situations | measured 59 ms p50, 129 ms max | 37 ms p50, 78 ms max | 5 / 5 | the road by its reference and its one shape, not every road's; the situations without a Land lookup | road pages |
 | api_area_situations | measured 143 ms p50, 180 ms max (custom plans only) | 76 ms p50, 193 ms max | 5 / 5 | no Land lookup for the situations near the point | road pages |
-| api_state_situations | measured 2221 ms p50, 2883 ms max | 904 ms p50 (10 codes) with the Land looked up only near the Land; the stored Land (database 0338) is not on prod yet, so its time is not measured | 5 / 5 | the Land is the stored land_code (an Autobahn row written before it was stored: the same rule, looked up); a Land's read selects only its own situations, the traffic messages through road_events_open_land; de reads all | road pages |
+| api_state_situations | measured 2221 ms p50, 2883 ms max | 904 ms p50 (10 codes) with the Land looked up only near the Land; with the stored Land (database 0338, on prod since 0.14.1): 443 ms p50 on main's text, 608 ms p50 on release/a's, de 1 171 and 3 365 (2026-12-10, Release A below) | 5 / 5 | the Land is the stored land_code (an Autobahn row written before it was stored: the same rule, looked up); a Land's read selects only its own situations, the traffic messages through road_events_open_land; de reads all | road pages |
 | api_road_messages | measured 42 ms p50, 88 ms max | 46 ms p50, 82 ms max | 5 / 5 | on a par | road pages |
 | api_area_messages | measured 55 ms p50, 98 ms max (custom plans only) | 45 ms p50, 77 ms max | 5 / 5 | no Land lookup | road pages |
-| api_state_messages | measured 1872 ms p50, 2545 ms max | 466 ms p50 (Bayern 950 ms) before the stored Land; with it not measured yet | 5 / 5 | the same | road pages |
-| api_state_placed | measured 1303 ms p50, 1441 ms max (custom plans only) | 270 ms p50, 898 ms max before the stored Land; with it not measured yet | 5 / 5 | the same | road pages |
+| api_state_messages | measured 1872 ms p50, 2545 ms max | 466 ms p50 (Bayern 950 ms) before the stored Land; with it 300 ms p50, de 1 150 ms (2026-12-10, Release A below) | 5 / 5 | the same | road pages |
+| api_state_placed | measured 1303 ms p50, 1441 ms max (custom plans only) | 270 ms p50, 898 ms max before the stored Land; with it 61 ms p50, 116 ms max, through `road_events_open_land` (2026-12-10, Release A below) | 5 / 5 | the same | road pages |
 | api_situation | measured 18 ms p50, 52 ms max | 11 ms p50, 26 ms max | 5 / 5 | `road_events_contract_event_id` for a traffic message; no Land lookup | road pages |
-| api_situations | none: replaces up to ListMax (30) reads of api_situation, one per listed operator row of the around block, with one | not measured on prod yet; locally the generic plan takes `road_events_contract_event_id` for thirty ids among ten thousand messages (TestTheSituationsByIDTakeTheEventIDIndex) | parity: settles | `road_events_contract_event_id` for the traffic messages, as api_situation; no Land lookup | motorway around block |
-| api_junction_lands | none: new; with api_motorway_meets over every motorway, one background read of the related motorways, kept with the road shapes (db.road_snapshot_ttl), never on the request path while the snapshot is on | not measured on prod yet; the points by their location code, each one's Land by `contract_junction_land` | parity: settles | the related motorways' junctions there, a few hundred points nationally | motorway pages, the around block |
+| api_situations | none: replaces up to ListMax (30) reads of api_situation, one per listed operator row of the around block, with one | 24 ms p50, 30 ms max for thirty ids on prod (2026-12-10, Release A below), by `road_events_contract_event_id`, as locally (TestTheSituationsByIDTakeTheEventIDIndex) | 3 / 5 | `road_events_contract_event_id` for the traffic messages, as api_situation; no Land lookup | motorway around block |
+| api_junction_lands | none: new; with api_motorway_meets over every motorway, one background read of the related motorways, kept with the road shapes (db.road_snapshot_ttl), never on the request path while the snapshot is on | 6.3 ms p50, 42 ms max for 300 codes on prod (2026-12-10, Release A below); the points by `tmc_locations_pkey`, each one's Land by `contract_junction_land` | 3 / 5 | the related motorways' junctions there, a few hundred points nationally | motorway pages, the around block |
 | api_road_covering | measured 47 ms p50, 247 ms max (custom plans only) | 56 ms p50, 251 ms max | 5 / 5 | on a par | road pages |
 | api_road_lamp_messages | measured 206 ms p50, 395 ms max (ten roads) | 150 ms p50, 262 ms max | 5 / 5 | no Land lookup | motorway pages |
 | api_road_sources | measured 4.9 ms p50, 11 ms max | 3.4 ms p50, 4.2 ms max | 5 / 5 | the registered families by their key, the data status row of each (read as the owner until the API role's grant, database 0337) | road pages |
@@ -466,11 +466,118 @@ statement settled on its generic plan (4/5 after nine executions).
 | api_now_jams_police | 130 | 4/5 | 28 731 | ten cities | the messages in each city's radius, their payload paths |
 | api_now_jams_autobahn | 108 | 4/5 | 4 769 | ten cities | each city's roads' newest sweep, the site key per warning |
 | api_catalogue_exits | 763-843 (2026-12-04, #357, alternating with the statement before the title and page-head rules: 587-912 in the same minutes; 489-577 before #357) | not counted | 68 010 (96 950 before) | 1 657 | the two-hour window's 45 000 closure and roadworks rows, each site's newest in-force row (byte-order sort, ~25 ms), filed under the motorways its title opens with (~30 ms for ~1 930 titles), placed at its nearest junction (~1 950 lookups), a coincident road point swapped to its spur's; the facilities' nearest junction per motorway; the crossings' pairing, a canonical point that does not head its page walked along the chain (40 pairs, ~210 steps). Measured one warm `EXECUTE`, then `EXPLAIN (ANALYZE, BUFFERS, TIMING OFF)`, three runs |
-| api_translation_read | to be measured on prod | to be measured on prod | to be measured on prod | the cached sentences of one answer | the cache's primary key (lang, model, key), one probe per sentence asked; read only when a translation fill runs |
-| api_street_near_each | to be measured on prod | to be measured on prod | to be measured on prod | at most translation.street_reads (12) points | one nearest-first probe of osm_addresses_geom_gist per point within translation.street_near_m (150 m); read only when a translation is asked and a message along a motorway names no road and no place |
-| api_area_situations | to be measured on prod | to be measured on prod | to be measured on prod | the situations near a point | each traffic message's own words added as trailing columns read only by the situation list (its description comment, its place words, its stretch ends, the centre of its location: three JSON path reads of its stored payload per listed message); the lamp's summary reads none of them |
-| api_road_situations | to be measured on prod | to be measured on prod | to be measured on prod | the situations of one road | each traffic message's own words added as trailing columns read only by the situation list (its description comment, its place words, its stretch ends, the centre of its location: three JSON path reads of its stored payload per listed message); the lamp's summary reads none of them |
-| api_road_situations_stretch | to be measured on prod | to be measured on prod | to be measured on prod | the situations of one stretch | each traffic message's own words added as trailing columns read only by the situation list (its description comment, its place words, its stretch ends, the centre of its location: three JSON path reads of its stored payload per listed message); the lamp's summary reads none of them |
-| api_state_situations | to be measured on prod | to be measured on prod | to be measured on prod | the situations of one Land | each traffic message's own words added as trailing columns read only by the situation list (its description comment, its place words, its stretch ends, the centre of its location: three JSON path reads of its stored payload per listed message); the lamp's summary reads none of them |
-| api_situation | to be measured on prod | to be measured on prod | to be measured on prod | one situation | each traffic message's own words added as trailing columns read only by the situation list (its description comment, its place words, its stretch ends, the centre of its location: three JSON path reads of its stored payload per listed message); the lamp's summary reads none of them |
-| api_situations | to be measured on prod | to be measured on prod | to be measured on prod | up to ListMax (30) situations by id | each traffic message's own words added as trailing columns read only by the situation list (its description comment, its place words, its stretch ends, the centre of its location: three JSON path reads of its stored payload per listed message); the lamp's summary reads none of them |
+| api_translation_read | 0.4/2 (2026-12-10, Release A below) | 3/5 | 60 | the cached sentences of one answer | the cache's primary key (lang, model, key), one probe per sentence asked; read only when a translation fill runs |
+| api_street_near_each | 28/74 (2026-12-10, Release A below) | 3/5 | 325 | at most translation.street_reads (12) points | one nearest-first probe of osm_addresses_geom_gist per point within translation.street_near_m (150 m); read only when a translation is asked and a message along a motorway names no road and no place |
+| api_area_situations | 304/628 (2026-12-10; main 228/527 in the same minutes, Release A below) | 3/5 | 39 438 (main 9 837) | the situations near a point | each traffic message's own words added as trailing columns read only by the situation list (its description comment, its place words, its stretch ends, the centre of its location: three JSON path reads of its stored payload); measured, they are derived for every row the list keeps before its limit, not per listed message (Release A below); the lamp's summary reads none of them (equal buffers) |
+| api_road_situations | 220/344 (2026-12-10; main 149/431 in the same minutes, Release A below) | 3/5 | 13 114 (main 10 329) | the situations of one road | each traffic message's own words added as trailing columns read only by the situation list (its description comment, its place words, its stretch ends, the centre of its location: three JSON path reads of its stored payload); measured, they are derived for every row the list keeps before its limit, not per listed message (Release A below); the lamp's summary reads none of them (equal buffers) |
+| api_road_situations_stretch | 176/320 (2026-12-10, Release A below) | 3/5 | 11 883 | the situations of one stretch | each traffic message's own words added as trailing columns read only by the situation list (its description comment, its place words, its stretch ends, the centre of its location: three JSON path reads of its stored payload); measured, they are derived for every row the list keeps before its limit, not per listed message (Release A below); the lamp's summary reads none of them (equal buffers) |
+| api_state_situations | 608/4 228, de the max (2026-12-10; main 443/1 171 in the same minutes, Release A below) | 3/5 | 49 142 (main 28 574) | the situations of one Land | each traffic message's own words added as trailing columns read only by the situation list (its description comment, its place words, its stretch ends, the centre of its location: three JSON path reads of its stored payload); measured, they are derived for every row the list keeps before its limit, not per listed message (Release A below); the lamp's summary reads none of them (equal buffers) |
+| api_situation | 28/58; 13/34 against main 13/31 in the same minutes (2026-12-10, Release A below) | 3/5 | 1 503 (main 1 515) | one situation | each traffic message's own words added as trailing columns read only by the situation list (its description comment, its place words, its stretch ends, the centre of its location: three JSON path reads of its stored payload); measured, they are derived for every row the list keeps before its limit, not per listed message (Release A below); the lamp's summary reads none of them (equal buffers) |
+| api_situations | 24/30 for thirty ids (2026-12-10, Release A below) | 3/5 | 1 736 | up to ListMax (30) situations by id | each traffic message's own words added as trailing columns read only by the situation list (its description comment, its place words, its stretch ends, the centre of its location: three JSON path reads of its stored payload); measured, they are derived for every row the list keeps before its limit, not per listed message (Release A below); the lamp's summary reads none of them (equal buffers) |
+
+## Statements (Release A: every named statement new or changed against main, 2026-12-10)
+
+The statements are every name whose text or parameter types differ between
+main and release/a, found mechanically (each list of named statements
+dumped at both and compared): 13 new, 18 changed. api_bound_value_log
+(new) reads two settings and has no row; api_now_reports and
+api_motorway_messages did not change. Prod, read only, 2026-12-10,
+14:42–14:53 Berlin, host load 9.5–10.8, the role the API reads as,
+`store.ReadSettings`: per statement one repeatable-read transaction,
+`PREPARE` with the parameter types the Go code binds, eight `EXECUTE`s
+with different real arguments (roads A1 to A9, the Länder 09, 05, 08, 06,
+03, 14, 01 and de, eight city centres at 20 km, real event ids, Gemeinde
+keys, POI keys, fuel slugs, message points, the motorways' junction and
+service-area anchors), `pg_prepared_statements`, then `EXPLAIN (ANALYZE,
+BUFFERS)` of a ninth with the first arguments. The families are every
+family a site key reads (296). Time is the p50/max of the eight calls in ms
+(client side, one second apart); buffers and rows are the explained run's.
+Every statement settled on its generic plan: 3/5 after the eighth call, no
+re-plan.
+
+| Statement | Time p50/max (ms) | Plans g/c | Buffers | Rows | Indexes | Where the time goes |
+|-|-|-|-|-|-|-|
+| api_gemeinde_by_ags | 10/87 | 3/5 | 70 | 1 | `gazetteer_places_admin_code`, `gazetteer_places_bkg_municipality_geom`, `place_slugs_pkey` | the Gemeinde by its key (a bitmap AND of the key index and the Gemeinde partial index), its slug by key; one outlier of 87 ms in eight |
+| api_poi_by_key | 8/17 | 3/5 | 4 | 1 | `osm_pois_pkey` | one row by its key; the ~7 ms is the family rule check (the source rules matched against each of the 296 families asked), not the read |
+| api_fuel_slug_owner | 1/9 | 3/5 | 4 | 1 | `energy_page_slugs_slug`, `fuel_stations_page_key` | the slug's owner by `energy_page_slugs_slug`; the key path (`vf_page_key` expression index) only for a slug the table does not hold (two of the eight) |
+| api_translation_read | 0/2 | 3/5 | 60 | 12 | `translation_cache_pkey` | twelve keys by the cache's primary key |
+| api_street_near_each | 28/74 | 3/5 | 325 | 3 | `osm_addresses_geom_gist` | twelve nearest-first probes, 150 m, on the address GiST; the first call per point set reads the index cold |
+| api_spot_candidates | 1559/2086 | 3/5 | 341 365 | 1 | `charging_sites_pkey`, `db_stations_geom_open`, `energy_page_key_heads_pkey`, `energy_page_keys_item`, `energy_page_slugs_pkey`, `fuel_stations_geom_gist`, `station_slugs_station`, `tmc_locations_motorway_points_gist` | **slow**: the charging arm. Fuel, station and rest arms are GiST nearest-neighbour reads (8 buffers, < 1 ms); the charging arm's `exists (… energy_page_keys … head)` is flattened to a semi-join that drives from every key of the head generation (84 816 rows through `energy_page_keys_item`, hashed), then probes `charging_sites_pkey` 84 816 times and only then applies `st_dwithin`: 341 352 buffers, ~1.75 s, the same at every position (custom plans too). The GiST on `charging_sites.geom` is never used |
+| api_junction_lands | 6/42 | 3/5 | 848 | 92 | `tmc_locations_pkey` | 92 of the 300 codes are junctions; each one's Land by `contract_junction_land`; a background read |
+| api_map_rail_delay_stations | 10/18 | 3/5 | 2 116 | 382 | `station_slugs_station` | 382 stations of categories 1 to 3 (a sequential scan of `db_stations`, 8 948 rows, 970 buffers, 5 ms: small), the newest slug of each |
+| api_map_rail_delays | 210/330 | 3/5 | 14 387 | 219 | `budget_state_pkey`, `delfi_siri_et_calls_latest_contract_ref_aimed`, `delfi_siri_et_stop_pairs_station`, `feed_state_pkey`, `source_schedule_pkey` | the next hour's calls of the 274 IFOPTs in one chunk (6 503 calls through `delfi_siri_et_calls_latest_contract_ref_aimed`), folded per station, minute and line; one read per map refresh |
+| api_road_page | 177/321 | 3/5 | 11 053 | 21 | `budget_state_pkey`, `feed_catalog_pkey`, `feed_state_pkey`, `gazetteer_places_bkg_city_geom_gist`, `place_slugs_pkey`, `road_events_ref_key`, `source_schedule_pkey` | the road's readings by `road_events_ref_key` (995 rows on A1), each one's closing rule (the regular-expression chain), place, detail and detour words and in-force check derived **before** the sort and `limit 21`: ~180 of the 205 ms. Deriving them after the limit would read 21 rows' payloads, not 995 |
+| api_motorway_fuel | 24/42 | 3/5 | 2 267 | 149 | `energy_page_slugs_pkey`, `fuel_price_latest_pkey`, `fuel_stations_geom_gist` | 99 anchors (A1), two stations each by the fuel GiST, the newest price per grade by `fuel_price_latest_pkey` |
+| api_catalogue_places | 78/127 | 3/5 | 33 160 | 50 | `gazetteer_places_bkg_municipality_geom`, `place_slugs_pkey` | every Gemeinde (10 956) and its slug for the page's window count; the page is 50 |
+| api_situation | 28/58 | 3/5 | 1 503 | 1 | `road_events_contract_event_id`, `road_events_open`, the Autobahn day partitions (`ext_id, observed_at`, `observed_at`) | one id, the message by `road_events_contract_event_id`; on a par with main (13 ms each in the A/B below) |
+| api_situations | 24/30 | 3/5 | 1 736 | 22 | `road_events_contract_event_id`, `road_events_open`, the Autobahn day partitions (`ext_id, observed_at`, `observed_at`) | thirty ids in one read, by `road_events_contract_event_id`: about two reads of api_situation for thirty |
+| api_road_situations | 220/344 | 3/5 | 13 114 | 21 | `autobahn_roads_pkey`, `road_events_open`, `road_events_ref_key`, `road_events_source_feed_live`, the Autobahn day partitions (`ext_id, observed_at`, `observed_at`) | the road's situations (341 on A1) and their place on the line; the note columns grew it, see the A/B below |
+| api_road_situations_stretch | 176/320 | 3/5 | 11 883 | 0 | `autobahn_roads_pkey`, `road_events_open`, `road_events_ref_key`, `road_events_source_feed_live`, the Autobahn day partitions (`ext_id, observed_at`, `observed_at`) | as the road, with the stretch test; the stretch bounds here follow location-code order, not the register's chain, so the explained run kept none |
+| api_area_situations | 304/628 | 3/5 | 39 438 | 21 | `hh_roadworks_answerable_geom`, `opendata_roadworks_answerable_geom`, `road_events_contract_location`, the Autobahn day partitions (`ext_id, observed_at`, `observed_at`) | `road_events_contract_location` within 20 km, the city roadworks by their GiST; the note columns grew it fourfold in buffers, see below |
+| api_state_situations | 608/4228 | 3/5 | 49 142 | 21 | `road_events_open`, `road_events_source_feed_live`, the Autobahn day partitions (`ext_id, observed_at`, `observed_at`) | `de` (the eighth call) 4 228 ms, a Land 300–1 585 ms; the note columns grew it, see below |
+| api_state_placed | 61/116 | 3/5 | 5 484 | 1 | `road_events_open_land`, the Autobahn day partitions (`ext_id, observed_at`, `observed_at`) | the stored Land (`road_events_open_land`); `de` reads nothing (0.8 ms) |
+| api_state_messages | 300/1150 | 3/5 | 14 549 | 1 | `road_events_open`, `road_events_source_feed_live`, the Autobahn day partitions (`ext_id, observed_at`, `observed_at`) | the lamp's view of a Land, `de` 1 150 ms; on a par with main |
+| api_area_messages | 88/205 | 3/5 | 5 457 | 1 | `road_events_contract_location`, the Autobahn day partitions (`ext_id, observed_at`, `observed_at`) | the lamp near a point; the note columns are not read by it |
+| api_road_messages | 128/181 | 3/5 | 9 058 | 1 | `road_events_open`, `road_events_ref_key`, `road_events_source_feed_live`, the Autobahn day partitions (`ext_id, observed_at`, `observed_at`) | the lamp of a road; on a par with main |
+| api_road_messages_stretch | 120/283 | 3/5 | 9 058 | 1 | `road_events_open`, `road_events_ref_key`, `road_events_source_feed_live`, the Autobahn day partitions (`ext_id, observed_at`, `observed_at`) | as the road, with the stretch test |
+| api_road_covering | 229/421 | 3/5 | 22 080 | 1 | `road_events_open_land`, the Autobahn day partitions (`ext_id, observed_at`, `observed_at`) | the Länder covering a road's class by the stored Land; on a par with main |
+| api_road_lamp_messages | 241/403 | 3/5 | 16 198 | 8 | `road_events_open`, `road_events_ref_key`, `road_events_source_feed_live`, the Autobahn day partitions (`ext_id, observed_at`, `observed_at`) | 8 to 11 roads per call; on a par with main |
+| api_crossing_lamp_messages | 247/411 | 3/5 | 18 806 | 19 | `road_events_open`, `road_events_ref_key`, `road_events_source_feed_live`, `tmc_locations_motorway_gist`, `tmc_locations_pkey`, the Autobahn day partitions (`ext_id, observed_at`, `observed_at`) | 40 to 5 crossings per call (the eight calls shrink the list: 411 to 88 ms); on a par with main |
+| api_state_motorways | 63/336 | 3/5 | 3 297 | 15 | the Autobahn day partitions (`ext_id, observed_at`, `observed_at`) | Autobahn GmbH rows of a Land; `de` 336 |
+| api_land_town_situations | 80/187 | 3/5 | 4 148 | 1 | `gazetteer_places_bkg_city_geom_gist`, the Autobahn day partitions (`ext_id, observed_at`, `observed_at`) | ten Gemeinden of a Land, each Autobahn row's nearest within 20 km |
+| api_motorways | 271/322 | 3/5 | 32 362 | 121 | `autobahn_roads_pkey`, `road_events_open`, `road_events_source_feed_live`, `tmc_locations_motorway_points_gist`, `tmc_locations_road_number`, the Autobahn day partitions (`ext_id, observed_at`, `observed_at`) | the catalogue's roads with their situations read once; no slower than main |
+| api_motorways_live_land | 347/546 | 3/5 | 31 283 | 121 | `autobahn_roads_pkey`, `road_events_open`, `road_events_source_feed_live`, `tmc_locations_motorway_points_gist`, `tmc_locations_road_number`, the Autobahn day partitions (`ext_id, observed_at`, `observed_at`) | the same with the Länder derived live (the background read cold) |
+
+### The situation reads against main (the note columns)
+
+The traffic-message relation's new trailing columns (the publisher's
+description, place words, stretch ends, the centre of the location, the
+jam and works rule: three JSON path reads of each message's stored
+payload) are computed for every row a list keeps before its limit: the
+lists materialise the answering rows (`answering`, read twice, by the list
+and by its family counts), so each of 341 situations on A1, or of every
+situation in a Land, decompresses its payload once more, where only the
+21 listed rows show a note. The lamp statements read none of them and the
+planner drops them: equal buffers. Main's text and release/a's, alternated
+statement by statement in the same minutes, the same arguments:
+
+| Statement | main p50/max | release/a p50/max | main buffers | release/a buffers |
+|-|-|-|-|-|
+| api_road_situations | 149/431 | 180/389 | 10 329 | 13 105 |
+| api_area_situations | 228/527 | 239/610 | 9 837 | 39 305 |
+| api_state_situations | 443/1 171 (de 1 171) | 522/3 365 (de 3 365) | 28 574 | 49 259 |
+| api_situation | 13/31 | 13/34 | 1 515 | 1 515 |
+| api_road_messages | 121/202 | 96/136 | 9 064 | 9 064 |
+| api_road_lamp_messages | 221/290 | 234/392 | 16 226 | 16 212 |
+| api_crossing_lamp_messages | 231/510 | 222/449 | 19 006 | 18 986 |
+| api_state_messages | 313/2 862 | 290/1 348 | 14 637 | 14 649 |
+| api_road_covering | 276/423 | 299/509 | 21 997 | 22 020 |
+| api_motorways | 279/429 | 198/232 | 32 361 | 32 378 |
+
+The three lists that grew (road, area, Land) would read the note columns
+for the listed rows only if the columns were derived after the order and
+the limit (a lateral over `placed`/`answering e` after `limit`), not in the
+shared relation: the Land list's de call is the one past the budget's
+reach (3.4 s against 1.2 s).
+
+### Slow, and why
+
+- **api_spot_candidates, 1.3–2.1 s every call.** The charging arm's
+  page-list test is flattened into a semi-join that drives from the 84 816
+  page keys of the head generation and probes each site by its primary key
+  before the distance test; the charging GiST is never used. The fuel,
+  station and rest arms take 0.1 ms each. A test that cannot be flattened
+  (the `exists` read per candidate after a nearest-first GiST read, e.g. the
+  arm as a lateral with `offset 0`, or the head generation read through a
+  scalar subquery the key lookup compares to) would make it a GiST read of
+  a few rows and a key probe each.
+- **api_road_page, 87–321 ms.** Every derived column of the road's rows
+  (995 on A1) is computed before the sort and the limit of 21; moving the
+  derivations to the outer select (over the limited `e`) leaves them for 21.
+- **api_road_situations, api_area_situations, api_state_situations**: the
+  note columns, above.
+- api_map_rail_delays (210), api_catalogue_places (78) and the lamp
+  statements (88–300) are over 50 ms by the size of what they read, on a
+  par with main where they existed; no sequential scan of a large table in
+  any plan (the only ones are `autobahn_sweeps`, 17 buffers, `db_stations`,
+  970, and tables of a few hundred rows).

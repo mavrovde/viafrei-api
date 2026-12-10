@@ -142,8 +142,8 @@ type Candidate struct {
 	Category *int
 	// Who is the brand of a fuel station, the operator of a charging site.
 	Who, Name, Street, City *string
-	// Feed and Site are a charging site's feed and id.
-	Feed, Site *string
+	// Site is a charging site's id within its family.
+	Site *string
 	// Slug is the stored page slug: a station's, a fuel station's or a
 	// charging site's; nil when none is stored yet.
 	Slug *string
@@ -220,17 +220,17 @@ func whoOr(who, name *string) *string {
 
 // HitOf is the page and label of a chosen candidate; false for one that
 // cannot name its page (a station of no slug, a rest area of no road, a
-// charging site of no feed or id).
+// charging site of no id).
 func HitOf(c Candidate) (Hit, bool) {
 	switch c.Kind {
 	case Fuel:
 		slug := energy.PageSlugOr(c.Slug, func() string { return energy.FuelKeyedSlug(c.Key, c.Who, c.Name, c.City, c.Street) })
 		return Hit{Kind: Fuel, Slug: slug, Label: join(whoOr(c.Who, c.Name), c.Street)}, true
 	case Charging:
-		if c.Feed == nil || c.Site == nil {
+		if c.Site == nil {
 			return Hit{}, false
 		}
-		slug := energy.PageSlugOr(c.Slug, func() string { return energy.ChargingKeyedSlug(*c.Feed, *c.Site, c.Who, c.Name, c.City, c.Street) })
+		slug := energy.PageSlugOr(c.Slug, func() string { return energy.ChargingKeyedSlug(c.Family, *c.Site, c.Who, c.Name, c.City, c.Street) })
 		return Hit{Kind: Charging, Slug: slug, Label: join(whoOr(c.Who, c.Name), c.Street)}, true
 	case Station:
 		if clean(c.Slug) == "" {

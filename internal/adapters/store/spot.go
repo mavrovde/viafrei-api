@@ -39,16 +39,11 @@ func spotSubtypes() string {
 // a limit on its table's GiST index. The position is a bound parameter: the
 // role this runs as logs no bind parameter (log_parameter_max_length 0), so
 // a slow read never writes it to the server log.
-//
-// Read on the base tables: fuel_stations_live is fuel_stations not deleted,
-// station_index_live the open register stations with a slug,
-// charging_sites_live charging_sites not deleted and not private,
-// motorway_points_live the list's motorway points.
 var spotCandidates = named("api_spot_candidates", `
 with fam as (`+ruledFamilies("(select $3::text[])")+`),
 head as (select h.generation from energy_page_key_heads h where h.kind = 'charging')
 (select 'fuel'::text kind, s.id::text key, st_distance(s.geom, `+atPosition+`) metres, null::int category,
-        s.brand who, s.name, s.street, s.city, null::text feed, null::text site,
+        s.brand who, s.name, s.street, s.city, null::text site,
         (select eps.slug from energy_page_slugs eps where eps.kind = 'fuel' and eps.source_feed = '' and eps.item_id = s.id::text) slug,
         null::text road, coalesce(s.source_feed, s.source) family
    from fuel_stations s, fam
@@ -56,7 +51,7 @@ head as (select h.generation from energy_page_key_heads h where h.kind = 'chargi
     and `+spotNear("s.geom", spot.Fuel)+`)
 union all
 (select 'station', s.station_no::text, st_distance(s.geom, `+atPosition+`), s.category::int,
-        null, s.name, null, null, null, null, g.slug, null, s.source_id
+        null, s.name, null, null, null, g.slug, null, s.source_id
    from db_stations s
    cross join fam
    join lateral (select g.slug from station_slugs g where g.station_no = s.station_no order by g.assigned_at desc, g.slug limit 1) g on true
@@ -64,7 +59,7 @@ union all
     and `+spotNear("s.geom", spot.Station)+`)
 union all
 (select 'charging', s.source_feed || ':' || s.site_id, st_distance(s.geom, `+atPosition+`), null,
-        s.operator, s.name, s.street, s.city, s.source_feed, s.site_id,
+        s.operator, s.name, s.street, s.city, s.site_id,
         (select eps.slug from energy_page_slugs eps where eps.kind = 'charging' and eps.source_feed = s.source_feed and eps.item_id = s.site_id),
         null, s.source_feed
    from charging_sites s, fam
@@ -74,7 +69,7 @@ union all
     and `+spotNear("s.geom", spot.Charging)+`)
 union all
 (select 'motorway', m.lcd::text, st_distance(m.geom, `+atPosition+`), null,
-        null, m.name, null, null, null, null, null, m.road_number, 'bast_lcl'
+        null, m.name, null, null, null, null, m.road_number, 'bast_lcl'
    from tmc_locations m, fam
   where m.cid = 58 and m.tabcd = 1 and m.road_number ~ '^A[1-9][0-9]{0,2}$' and m.geom is not null
     and m.tcd = 3 and m.stcd in (`+spotSubtypes()+`) and 'bast_lcl' = any(fam.f)
@@ -90,7 +85,7 @@ func (s *Store) SpotCandidates(ctx context.Context, lat, lon float64, families [
 			c    spot.Candidate
 			kind string
 		)
-		_, err := pgx.ForEachRow(rows, []any{&kind, &c.Key, &c.Metres, &c.Category, &c.Who, &c.Name, &c.Street, &c.City, &c.Feed, &c.Site, &c.Slug, &c.Road, &c.Family}, func() error {
+		_, err := pgx.ForEachRow(rows, []any{&kind, &c.Key, &c.Metres, &c.Category, &c.Who, &c.Name, &c.Street, &c.City, &c.Site, &c.Slug, &c.Road, &c.Family}, func() error {
 			c.Kind = spot.Kind(kind)
 			out = append(out, c)
 			c = spot.Candidate{}

@@ -93,7 +93,7 @@ func TestSpotCandidatesReadEachKindOnItsRules(t *testing.T) {
 				t.Errorf("station %+v", c)
 			}
 		case "vfr_charge:c1":
-			if *c.Feed != "vfr_charge" || *c.Site != "c1" || *c.Who != "Volt" || c.Family != "vfr_charge" {
+			if *c.Site != "c1" || *c.Who != "Volt" || c.Family != "vfr_charge" {
 				t.Errorf("charging %+v", c)
 			}
 		case "990771":

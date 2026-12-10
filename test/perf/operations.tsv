@@ -43,6 +43,7 @@ listStatementStats	lookup
 getNationalSummary	composed
 listAffectedStations	composed
 listCatalogue	composed
+locateSpot	near
 getGermanyNow	composed
 getPlacesCoverage	composed
 listStateWeatherWarnings	lookup

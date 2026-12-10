@@ -127,8 +127,8 @@ func TestHitOfNamesThePageAndItsLabel(t *testing.T) {
 	}{
 		{Candidate{Kind: Fuel, Key: "a2", Who: sp("ARAL"), Name: sp("Aral Köln"), Street: sp(" Ring 1 "), Slug: sp("aral-koeln-ring")}, Hit{Kind: Fuel, Slug: "aral-koeln-ring", Label: "ARAL, Ring 1"}},
 		{Candidate{Kind: Fuel, Key: "a2", Who: sp(""), Name: sp("Freie Tankstelle"), City: sp("aral")}, Hit{Kind: Fuel, Slug: "freie-tankstelle-aral-fjldnharpw", Label: "Freie Tankstelle"}},
-		{Candidate{Kind: Charging, Key: "ocpi_x:S-1", Feed: sp("ocpi_x"), Site: sp("S-1"), Name: sp("Parkhaus Zentrum"), Street: sp("Ölweg")}, Hit{Kind: Charging, Slug: "parkhaus-zentrum-oelweg-cdejtgrdhj", Label: "Parkhaus Zentrum, Ölweg"}},
-		{Candidate{Kind: Charging, Feed: sp("f"), Site: sp("1"), Who: sp("EnBW"), Slug: sp("enbw-ulm")}, Hit{Kind: Charging, Slug: "enbw-ulm", Label: "EnBW"}},
+		{Candidate{Kind: Charging, Key: "ocpi_x:S-1", Family: "ocpi_x", Site: sp("S-1"), Name: sp("Parkhaus Zentrum"), Street: sp("Ölweg")}, Hit{Kind: Charging, Slug: "parkhaus-zentrum-oelweg-cdejtgrdhj", Label: "Parkhaus Zentrum, Ölweg"}},
+		{Candidate{Kind: Charging, Family: "f", Site: sp("1"), Who: sp("EnBW"), Slug: sp("enbw-ulm")}, Hit{Kind: Charging, Slug: "enbw-ulm", Label: "EnBW"}},
 		{Candidate{Kind: Station, Name: sp(" Köln Hbf "), Slug: sp("koeln-hbf")}, Hit{Kind: Station, Slug: "koeln-hbf", Label: "Köln Hbf"}},
 		{Candidate{Kind: Rest, Name: sp("Allertal"), Road: sp("A7")}, Hit{Kind: Rest, Slug: "a7", Road: sp("A7"), Label: "Allertal, A7"}},
 	} {
@@ -137,7 +137,7 @@ func TestHitOfNamesThePageAndItsLabel(t *testing.T) {
 			t.Errorf("%+v: %+v %v, want %+v", x.c, got, ok, x.want)
 		}
 	}
-	for _, none := range []Candidate{{Kind: Charging, Feed: sp("f")}, {Kind: Station, Slug: sp(" ")}, {Kind: Rest}} {
+	for _, none := range []Candidate{{Kind: Charging, Family: "f"}, {Kind: Station, Slug: sp(" ")}, {Kind: Rest}} {
 		if _, ok := HitOf(none); ok {
 			t.Errorf("%+v named a page", none)
 		}

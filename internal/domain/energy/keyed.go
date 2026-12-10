@@ -74,9 +74,9 @@ func FuelKeyedSlug(id string, brand, name, city, street *string) string {
 }
 
 // ChargingKeyedSlug is a charging site's keyed slug (operator, else name;
-// town; street; and the key of "charging:<feed>:<site>").
-func ChargingKeyedSlug(feed, site string, operator, name, city, street *string) string {
-	return keyedPageSlug([]*string{leader(operator, name), city, street}, "charging:"+feed+":"+site)
+// town; street; and the key of "charging:<family>:<site>").
+func ChargingKeyedSlug(family, site string, operator, name, city, street *string) string {
+	return keyedPageSlug([]*string{leader(operator, name), city, street}, "charging:"+family+":"+site)
 }
 
 // PageSlugOr is the stored slug when it is a usable page slug, else the

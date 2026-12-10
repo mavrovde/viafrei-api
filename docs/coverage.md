@@ -77,7 +77,7 @@ each survivor of the first run was either killed by a new test or removed
 by restructuring (a `switch`'s case expressions are reported as not covered,
 so the rules use `if` chains).
 
-The full run is cut into twenty-four parallel jobs of about the same cost.
+The full run is cut into twenty-five parallel jobs of about the same cost.
 `mutgate` cuts the scope into units, one Gremlins run each: a package under a
 scope root, or, for a package too costly for one run, a group of its files,
 and for a file too costly alone, a group of its mutators. A unit's run
@@ -91,7 +91,7 @@ specific row), plus the start of the run. The rows are the unit times of a
 real release run: a mutant that lives runs all its package's tests, one that
 never ends costs Gremlins' timeout, so the cost differs by file and mutator
 far more than by package. Mutation
-shard k (k = 1 to 24) mutates the units `mutgate -plan -shard k/24` deals
+shard k (k = 1 to 25) mutates the units `mutgate -plan -shard k/25` deals
 it: the costliest first, each to the shard with the least so far. The
 Mutation testing job then gathers the shards' reports into one full-mode
 gate, so the score and the findings are those of one full run. A bad `K/N`
@@ -99,7 +99,7 @@ or a shard that selects no unit is exit 2. The gather is exit 2 when a unit
 has no report or has two, and the gate is exit 2 on a report that holds a
 mutant of another unit; it is red unless every shard ended green.
 `internal/testkit/mutgate/shard_test.go` proves the units of the real scope
-disjoint and complete, the twenty-four shards none empty and each within the
+disjoint and complete, the twenty-five shards none empty and each within the
 budget of 9 minutes of work. One mutator of one file is a unit nothing cuts
 further, so one above the budget is red with "its tests must get cheaper":
 a mutant that never ends costs Gremlins' timeout (30 times the coverage
@@ -116,7 +116,7 @@ matrix and the fan-in.
 
 Run it locally with `scripts/mutation.sh pr origin/main` or
 `scripts/mutation.sh full`; or run the shards side by side with
-`scripts/mutation.sh shard K/24 DIR/shard-K` and gather them with
+`scripts/mutation.sh shard K/25 DIR/shard-K` and gather them with
 `scripts/mutation.sh gather DIR`. The script runs Gremlins as
 `go run github.com/go-gremlins/gremlins/cmd/gremlins@v0.6.0`, as CI runs its
 other tools: the version is verified against the checksum database and never

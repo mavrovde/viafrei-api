@@ -24,7 +24,6 @@ type MotorwayAroundInput struct {
 	ToExit    string `query:"to_exit" pattern:"^58:1:[0-9]{1,6}$" example:"58:1:10522" doc:"The other end of the stretch, as from_exit. Alone: the stretch from the road's first junction."`
 	Direction string `query:"direction" enum:"north,east,south,west,both" doc:"The carriageway the address chose, by its compass word: the carriageway towards the road's last junction is the compass of the line from its first junction to its last, by the larger of the two differences, its opposite the other one. A perpendicular word, both, or none: no carriageway (no trip, the lamp counts both sides)."`
 	How       string `query:"how" enum:"browser,ip,manual,saved" default:"manual" doc:"How the position was found: browser (the device's location), ip (an IP lookup: an area of roads.around_ip_area_m around the point, 5 km by default, on the road only when all of it lies within roads.around_on_road_m of the line), manual (chosen on the map) or saved. Only ip changes the answer, as the platform's motorway page reads it."`
-	Lang      string `query:"lang" enum:"de,en" doc:"The language of the texts; the answer carries no text of its own beyond the publishers' names, so it changes nothing today."`
 	road      string
 	at        *roads.LatLon
 	ags       string

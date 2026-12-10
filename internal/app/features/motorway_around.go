@@ -323,8 +323,9 @@ func (s *Service) aroundWarnings(ctx context.Context, reg []access.Terms, gate a
 
 // aroundSituations are the situations of the road operator's rows the
 // block lists (the first ListMax items), by id, as RoadSituation answers
-// each, read in one statement, and the families they credit; a situation no
-// longer held, or of a family key may not read, is left out.
+// each, read in one statement, with their descriptions' translations, and
+// the families they credit; a situation no longer held, or of a family key
+// may not read, is left out.
 func (s *Service) aroundSituations(ctx context.Context, reg []access.Terms, gate access.Gate, items []roads.AroundItem, now time.Time) (map[string]roads.Situation, []string, error) {
 	out := map[string]roads.Situation{}
 	var ids []string
@@ -343,6 +344,9 @@ func (s *Service) aroundSituations(ctx context.Context, reg []access.Terms, gate
 	if err != nil {
 		return nil, nil, err
 	}
+	// Their descriptions in the page's language, as getMotorwayConditions
+	// answers its situations.
+	s.translateSituations(ctx, sits)
 	credited := placedFor(gate, sits)
 	for _, v := range sits {
 		out[v.ID] = v

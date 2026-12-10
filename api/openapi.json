@@ -2245,6 +2245,10 @@
                   "null"
                 ]
               },
+              "descriptionTranslation": {
+                "$ref": "#/components/schemas/MessageTranslation",
+                "description": "The description in the language asked (lang, on the operations that take the site's languages), present only when a language other than German is asked and the publisher's licence permits a translation: done with the machine translation, pending while it is made (show the description, in German, meanwhile), none when no translator serves this instance (show the German). Absent: show the description as published."
+              },
               "direction": {
                 "description": "The affected carriageway.",
                 "enum": [
@@ -32934,20 +32938,6 @@
         "operationId": "getMapRailDelays",
         "parameters": [
           {
-            "description": "The language of data.lines' notice (de, en). Default: the instance's language.",
-            "explode": false,
-            "in": "query",
-            "name": "lang",
-            "schema": {
-              "description": "The language of data.lines' notice (de, en). Default: the instance's language.",
-              "enum": [
-                "de",
-                "en"
-              ],
-              "type": "string"
-            }
-          },
-          {
             "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
             "example": "en",
             "in": "query",
@@ -36869,28 +36859,34 @@
             }
           },
           {
-            "description": "The language of the texts; the answer carries no text of its own beyond the publishers' names, so it changes nothing today.",
-            "explode": false,
-            "in": "query",
-            "name": "lang",
-            "schema": {
-              "description": "The language of the texts; the answer carries no text of its own beyond the publishers' names, so it changes nothing today.",
-              "enum": [
-                "de",
-                "en"
-              ],
-              "type": "string"
-            }
-          },
-          {
-            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "description": "The site language of the page asking (de, en, ru, bg, uk, ro, tr, fr, es, nl, pl, it, lt, cs, hu, sk, da, pt, hr, sr, el, lv): the answer's own texts (source notes, rules texts, notices) are German for de and English for every other; the provider message texts are asked in it. Default: the instance's language, German.",
             "example": "en",
             "in": "query",
             "name": "lang",
             "schema": {
               "enum": [
                 "de",
-                "en"
+                "en",
+                "ru",
+                "bg",
+                "uk",
+                "ro",
+                "tr",
+                "fr",
+                "es",
+                "nl",
+                "pl",
+                "it",
+                "lt",
+                "cs",
+                "hu",
+                "sk",
+                "da",
+                "pt",
+                "hr",
+                "sr",
+                "el",
+                "lv"
               ],
               "type": "string"
             }

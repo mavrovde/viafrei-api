@@ -5,13 +5,9 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 )
-
-// MapRailDelaysInput asks the rail delay layer in a language.
-type MapRailDelaysInput struct {
-	Lang string `query:"lang" enum:"de,en" doc:"The language of data.lines' notice (de, en). Default: the instance's language."`
-}
 
 // MapRailDelayItem is a station the rail delay layer draws.
 type MapRailDelayItem struct {
@@ -44,11 +40,13 @@ func registerMapRailDelays(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "The live map's rail delays (share-alike)"
 	op.Description = "The live map's rail delay layer, as the platform's map draws it: of the stations of the rail station layer (getMapRailStations), each whose departures of the next hour (the estimated timetables' calls, as the station disruption counts them) make its rail Ampel yellow (late) or red (bad), by its page slug and name. The layer is share-alike data (CC BY-SA 4.0) and is answered apart from every other layer, with its credits in data.lines and meta.attribution, so a client can show it under its own licence. Needs the scope transit."
 	featureResponses(api, &op, featureOffDoc)
-	huma.Register(api, op, func(ctx context.Context, in *MapRailDelaysInput) (*MapRailDelaysOutput, error) {
+	huma.Register(api, op, func(ctx context.Context, _ *struct{}) (*MapRailDelaysOutput, error) {
 		if err := s.featuresOff(ctx); err != nil {
 			return nil, err
 		}
-		a, err := s.features.MapRailDelays(ctx, principalFrom(ctx).Key, in.Lang)
+		// The notice's language is the request's lang (askLanguage), none the instance's.
+		lang, _ := features.LanguageOf(ctx)
+		a, err := s.features.MapRailDelays(ctx, principalFrom(ctx).Key, lang)
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}

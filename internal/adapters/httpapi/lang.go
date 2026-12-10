@@ -62,6 +62,7 @@ func askLanguage(api huma.API) func(huma.Context, func(huma.Context)) {
 // An operation joins by its id.
 var SiteLanguageOperations = []string{
 	"listPlaceCards", "listRoadConditions", "getMotorwayConditions", "listMotorwayAlong", "listStateRoadConditions", "listRoadSituations",
+	"getMotorwayAround",
 }
 
 func siteLanguageParam() *huma.Param {

@@ -9,6 +9,18 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.10.2](https://github.com/mavrovde/viafrei-api/compare/v2.10.1...v2.10.2) (2026-12-10)
+
+
+### Fixed
+
+* the stress scenario red after [#430](https://github.com/mavrovde/viafrei-api/issues/430) - provenance keeper, pooled encoders, kept licence gates ([#431](https://github.com/mavrovde/viafrei-api/issues/431)) ([155a7e5](https://github.com/mavrovde/viafrei-api/commit/155a7e5250034e20d7ae887327e2e997b111bf96))
+
+
+### Changed
+
+* the provenance's register half is read once a second per language, only the data status of the credited families on every answer ([#430](https://github.com/mavrovde/viafrei-api/issues/430)) ([feb3575](https://github.com/mavrovde/viafrei-api/commit/feb3575ee9c6ec6f1ca3f2ae4ff1f137db91b79c))
+
 ## [2.10.1](https://github.com/mavrovde/viafrei-api/compare/v2.10.0...v2.10.1) (2026-12-08)
 
 

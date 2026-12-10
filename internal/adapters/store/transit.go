@@ -121,6 +121,16 @@ var stationsPage, stationsPageFolded = func() (map[stationShape]stmt, map[statio
 			where += "\n  and (s.eva_no = $7::text or s.national_stop_code = $7::text)" + stationsOfCode
 		}
 		if m&shapeRailway != 0 {
+			// The stops an open DB record with an EVA number names are
+			// narrowed to first (railwayStops), before each stop's modes
+			// and DB record are read: a railway search near a position
+			// read them for every stop in its radius (8 993 within 20 km of
+			// Berlin, 152 of them railway stations: 287 ms, 72 949 buffers
+			// on prod, 2026-12-10). A search no index narrows has it from
+			// unnarrowedPage.
+			if m&(shapeText|shapeNear|shapeCode) != 0 {
+				where += railwayStopsFirst
+			}
 			where += "\n  and s.eva_no is not null"
 		}
 		// A search over stationKeys (a text, or one no index narrows,
@@ -251,6 +261,13 @@ order by k.dist, k.name, k.stop_place_id`
 // s.eva_no is not null still decides.
 const railwayStops = `
   and s.origin_key in (select x.ifopt from db_stations x where x.eva_no is not null and x.closed_at is null)`
+
+// railwayStopsFirst is railwayStops as a test of each stop where it is
+// read: the list of the DB records' stops hashed once, each stop looked up
+// in it. Left a semi-join, it was planned after each stop's modes and DB
+// record (the planner counts one stop where a radius holds thousands).
+const railwayStopsFirst = `
+  and (s.origin_key in (select x.ifopt from db_stations x where x.eva_no is not null and x.closed_at is null)) is true`
 
 // spellingsOf are the main-station spellings of a text, none as an empty
 // list (a statement parameter is never null).
@@ -858,6 +875,11 @@ func (s *Store) Departures(ctx context.Context, q transit.DepartureQuery, famili
 // line credits both. Judged on when the state began, every lift in service for more
 // than three of its feed's cadences read as unknown (Hamburg Hbf: 49 of 49,
 // prod 2026-11-24, where the platform states 26 with 1 out of service).
+// Each unit's family is read for that family alone (a lateral read of the
+// source relation, kept a lateral by offset 0, so the family is a filter
+// inside it, not a hash join over every family): joined whole, every family's staleness was worked out
+// for the two or three a station's units name, half the read's time on
+// prod (2026-12-10).
 var stationFacilities = namedOpaque("api_station_facilities", `
 select f.facility_id, f.facility_kind, f.position_text,
        case when f.status_observed_at is null then 'unknown'
@@ -867,7 +889,7 @@ select f.facility_id, f.facility_kind, f.position_text,
        case when f.listed_ref <> f.source_ref and f.listed_ref = any($2) then f.listed_ref else '' end,
        case when lower(btrim(f.state_explanation)) in ('', 'available', 'not available') then null else btrim(f.state_explanation) end
 from (`+stationFacilityOf+`) f
-join (`+relSource+`) s on s.source_ref = f.source_ref
+cross join lateral (select s.stale_after_s from (`+relSource+`) s where s.source_ref = f.source_ref offset 0) s
 where f.source_ref = any($2) and `+permitted("f")+`
 order by f.facility_id`, "text", "text[]", "timestamp with time zone")
 
@@ -879,6 +901,10 @@ order by f.facility_id`, "text", "text[]", "timestamp with time zone")
 // timetable's station whose id is the ref's DHID or starts with it and a
 // colon: so the DHID of that station's id is the ref's DHID, and only refs
 // of that DHID are mapped (on prod mapping every ref took 850 ms a station).
+// The station's units are found first (offset 0 keeps them a subquery):
+// the planner counted half of all units for the DHID test and joined
+// every open unit's state and the other list before it (130 ms on prod,
+// 2026-12-10).
 //
 // A unit both DB's FaSta list and OpenStation list (one DB equipment
 // number) is FaSta's alone when the key may read FaSta's family, as the
@@ -891,15 +917,15 @@ k as (select distinct substring(y.id, '` + dhidOf + `') d from (
         select f.id from fam f
         union all
         select p.parent_id from stops p join fam f on p.gtfs_feed_key = 1 and p.id = f.id where p.parent_id is not null) y),
-n as (select d.station_no from db_stations d where substring(d.ifopt, '` + dhidOf + `') in (select k.d from k))
+n as (select d.station_no from db_stations d where exists (select 1 from k where ` + dhidIs("d.ifopt", "k.d") + `))
 select 'equipment:' || e.equipment_id facility_id, contract_stop_place_of(e.stop_place_id) stop_place_id, e.kind facility_kind,
        e.description position_text, coalesce(st.state, 'unknown') facility_status,
        coalesce(st.last_seen_at, e.last_seen_at) status_observed_at, coalesce(st.source_feed, e.source_feed) source_ref,
        'open' display_class, 'public' audience, e.equipment_no, e.source_feed listed_ref, st.status_description state_explanation
-from station_equipment e
+from (select e.equipment_id, e.stop_place_id, e.kind, e.description, e.last_seen_at, e.source_feed, e.equipment_no from station_equipment e
+      where e.closed_at is null and exists (select 1 from k where ` + dhidIs("e.stop_place_id", "k.d") + `) offset 0) e
 left join station_equipment_state st on st.equipment_id = e.equipment_id
-where e.closed_at is null and substring(e.stop_place_id, '` + dhidOf + `') in (select k.d from k)
-  and not exists (select 1 from db_facilities x where x.equipment_no = e.equipment_no and x.station_no in (select n.station_no from n)
+where not exists (select 1 from db_facilities x where x.equipment_no = e.equipment_no and x.station_no in (select n.station_no from n)
                    and x.source_feed = any($2))
 union all
 select 'fasta:' || f.equipment_no, (select contract_stop_place_of(d.ifopt) from db_stations d where d.station_no = f.station_no),
@@ -909,6 +935,16 @@ where f.station_no in (select n.station_no from n)`
 
 // dhidOf is the DHID a ref names, as contract_stop_place_of reads it.
 const dhidOf = `^(?:dhid:)?([a-z]{2}:[0-9]{5}:[0-9]+)`
+
+// dhidIs is whether the DHID the ref ref names (dhidOf) is d. The ref holds
+// d wherever it names it, so the expression is matched only on the refs
+// the plain search for d (strpos) finds, inside one expression of both
+// sides: an equality of the expression alone is hashed, and the hash
+// matched it on every register station and every equipment unit, 100 to
+// 460 of a station's facilities' 200 to 500 ms on prod (2026-12-10).
+func dhidIs(ref, d string) string {
+	return `substring(case when strpos(` + ref + `, ` + d + `) > 0 then ` + ref + ` end, '` + dhidOf + `') = ` + d
+}
 
 // Facilities reads the facilities of a station (features.Transit), one row
 // per unit (transit.OnePerUnit), each with the operator's explanation of its

@@ -616,3 +616,33 @@ sites, 2026-12-10; the platform lists open sites only), so the arm answers
 nothing; it stays for the minutes between a closure and the next list. A
 viafrei-database GiST index on the charging sites' positions where `closed_at is
 not null` (2 357 rows) would make it a GiST read too.
+
+## Statements (Release B: the station page and the railway search, 2026-12-10)
+
+Measured on prod as in Release A: 8 runs a statement (the generic plan
+settles at 3/5), the explain on the last value set; old and new SQL bound
+with the same values and compared by `md5(array_agg(t))` and the count in
+one repeatable-read snapshot, 8 of 8 value sets equal for each statement
+below. The values are two stations of each category 1 to 4.
+
+| statement | before p50/max ms | after p50/max ms | before explain | after explain | what changed |
+|-|-|-|-|-|-|
+| api_station_facilities | 167/391 | 22/36 | 199 ms, 5 932 buffers | 15 ms, 1 584 buffers | the DHID of a ref is matched only on the refs that hold it (a plain `strpos` inside the one expression of both sides, which the planner cannot hash), the station's units are found before their state and the other list are joined (a subquery kept by `offset 0`), and each unit's family freshness is read for that family alone (a lateral kept by `offset 0`, not a hash join over every family) |
+| api_stations_page_09 (near, railway) | 30/251 | 20/30 | 507 ms, 72 957 buffers (20 km of Berlin) | 106 ms, 13 140 buffers | a railway search narrows to the stops an open register record with an EVA number names before each stop's modes and register record are read, as a hashed test (`(... in (...)) is true`); a semi-join was planned after them |
+| api_stations_page_09_folded | 22/211 | 20/47 | as above | as above | as above |
+
+The same railway narrowing holds for every railway shape that a position,
+a text or a code narrows (shapes 09 to 15 and 25 to 31, plain and folded);
+the parity replay checks each against the view.
+
+Measured, not changed:
+
+- api_board_calls (p50 170 ms, 77 ms at a main station): index reads
+  throughout, its cost the board's size (784 stop times, 145 calls, 106
+  real-time look-ups); the fresh sources are read once a statement (10 ms) on
+  purpose, since a check per call was slower.
+- api_location_place (p50 38 ms, custom plans up to 120): the district
+  branch finds the point on the surface of each of the 800 districts (12 of
+  13 ms). A box test before it was tried and made it a GiST bitmap read of
+  45 ms, so it was left out; a stored point per place in viafrei-database
+  would remove the cost.

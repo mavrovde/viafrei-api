@@ -315,7 +315,7 @@ func defaultDocument(t *testing.T) *httptest.ResponseRecorder {
 		served.code, served.header, served.body = w.Code, w.Header().Clone(), bytes.Clone(w.Body.Bytes())
 	})
 	w := httptest.NewRecorder()
-	maps.Copy(w.Header(), served.header)
+	maps.Copy(w.Header(), served.header.Clone())
 	w.Code = served.code
 	w.Body.Write(served.body)
 	return w

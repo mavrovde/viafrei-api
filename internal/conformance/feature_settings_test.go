@@ -299,3 +299,31 @@ func refreshSources(t *testing.T, c *config.Config) string {
 	}
 	return fmt.Sprint(r.Sources.(*livesources.Registry).Names())
 }
+
+// nationalFeatures records the least sample the national figure is asked
+// for.
+type nationalFeatures struct {
+	askedFeatures
+	least int
+}
+
+func (f *nationalFeatures) FuelNational(_ context.Context, _ access.Record, _ time.Duration, least int) (energy.FuelNational, error) {
+	f.least = least
+	return energy.FuelNational{Grades: []energy.FuelNationalGrade{}}, nil
+}
+
+// fuelNationalLeast is the least sample the national figure is read with.
+func fuelNationalLeast(t *testing.T, c *config.Config) string {
+	t.Helper()
+	f := &nationalFeatures{}
+	h, err := httpapi.NewHandler(httpapi.Deps{Config: c, ContractVersion: "0.1", Auth: siteScope{}, Features: f})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/v1/fuel/national", nil))
+	if w.Code != http.StatusOK {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	return fmt.Sprint(f.least)
+}

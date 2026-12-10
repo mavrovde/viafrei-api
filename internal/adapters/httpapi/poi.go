@@ -142,3 +142,50 @@ func poiEnvelope(s *server, ctx context.Context, a features.PoiAnswer, q places.
 	return PoiEnvelope{Data: data, Meta: PoiMeta{DataMeta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Page: page},
 		Links: s.selfLink(ctx)}
 }
+
+// PoiPickInput is the input of getPoi.
+type PoiPickInput struct {
+	ID int64 `path:"poiId" minimum:"1" maximum:"9999999999999" example:"418230" doc:"The place of interest's id, as listPois states it (the platform's poi:<id>)."`
+}
+
+// PoiPicked is a place of interest picked by its id, with its town.
+type PoiPicked struct {
+	Poi
+	Town *string `json:"town" nullable:"true" doc:"The town the place lies in, as the site labels a picked place: the town it maps (place), else the nearest Gemeinde within 15 km; null when neither names one."`
+}
+
+// PoiPickEnvelope is the enveloped answer of getPoi.
+type PoiPickEnvelope struct {
+	Data  PoiPicked `json:"data"`
+	Meta  DataMeta  `json:"meta"`
+	Links Links     `json:"links"`
+}
+
+// PoiPickOutput is the response of getPoi.
+type PoiPickOutput struct {
+	CacheControl string `header:"Cache-Control"`
+	Body         PoiPickEnvelope
+}
+
+func registerPoi(api huma.API, s *server, op huma.Operation) {
+	op.Summary = "One place of interest by its id"
+	op.Description = "One open place of interest by the id listPois states, as the site resolves a picked place of interest: its words, its position and its town (the town it maps, else the nearest Gemeinde within 15 km). A closed one, a road or rail feature, or one of a source family the key may not read is not found. Needs the scope places."
+	featureResponses(api, &op, "No open place of interest with this id (not-found), or the operation is switched off on this instance (feature-disabled).")
+	huma.Register(api, op, func(ctx context.Context, in *PoiPickInput) (*PoiPickOutput, error) {
+		if err := s.featuresOff(ctx); err != nil {
+			return nil, err
+		}
+		a, err := s.features.Poi(ctx, principalFrom(ctx).Key, in.ID)
+		if err != nil {
+			return nil, s.featureProblem(ctx, err)
+		}
+		p := a.Poi
+		return &PoiPickOutput{CacheControl: noStore, Body: PoiPickEnvelope{
+			Data: PoiPicked{Poi: Poi{ID: p.Key, Name: p.Name, Category: p.Category, Kind: p.CategoryValue, Brand: p.Brand, Operator: p.Operator,
+				Street: p.Street, Number: p.HouseNumber, Postcode: p.Postcode, Place: p.Place, Location: position(p.Location),
+				DataAsOf: day(p.DataAsOf), SourceFamily: p.Family}, Town: p.Town},
+			Meta:  s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail),
+			Links: s.selfLink(ctx),
+		}}, nil
+	})
+}

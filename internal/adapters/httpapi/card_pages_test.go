@@ -57,8 +57,8 @@ func (f *cardFeatures) MotorwayCrossings(ctx context.Context, key access.Record,
 	return a, err
 }
 
-func (f *cardFeatures) MotorwayCharging(ctx context.Context, key access.Record, road string) (features.MotorwayChargingAnswer, error) {
-	a, err := f.fakeFeatures.MotorwayCharging(ctx, key, road)
+func (f *cardFeatures) MotorwayCharging(ctx context.Context, key access.Record, road string, hf energy.HeldFilter) (features.MotorwayChargingAnswer, error) {
+	a, err := f.fakeFeatures.MotorwayCharging(ctx, key, road, hf)
 	a.Meta = f.observed()
 	return a, err
 }

@@ -93,6 +93,20 @@ var platformlessCases = map[string]func(t *testing.T, ctx context.Context, c *pg
 		fams := platformlessFamilyList(t, ctx, c)
 		return [][]any{{fams, "99971"}, {fams, "99970"}, {fams, "10115"}}
 	},
+	// Three open places of interest of the fixture and a key of none.
+	"api_poi_by_key": func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
+		fams := platformlessFamilyList(t, ctx, c)
+		rows, _ := c.Query(ctx, `(select p.id from public.osm_pois p where p.closed_at is null order by p.id limit 3) union all select 0::int8`)
+		keys, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := make([][]any, len(keys))
+		for i, k := range keys {
+			out[i] = []any{k, fams}
+		}
+		return out
+	},
 	"api_postcode_town": func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
 		fams := platformlessFamilyList(t, ctx, c)
 		return [][]any{{-26.1, 72.6, fams}, {-28.0, 74.0, fams}}
@@ -204,6 +218,25 @@ select i.i, f.f from i, f union all select i.i, '{}'::text[] from i`),
 	"api_charging_slug_owner": casesOf(`(select c.slug, ''::text from public.energy_page_slugs c where c.kind = 'charging' order by c.slug limit 3)
 union all (select 'none', vf_page_key('charging:' || s.source_feed || ':' || s.site_id) from public.charging_sites s
             where s.deleted_at is null and s.closed_at is null order by s.source_feed, s.site_id limit 2)
+union all select 'none', ''`),
+	// Three Gemeinden of the fixture, one with a stored slug among them, and a key of none.
+	"api_gemeinde_by_ags": func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
+		fams := platformlessFamilyList(t, ctx, c)
+		rows, _ := c.Query(ctx, `(select s.ags from public.place_slugs s order by s.ags limit 1)
+union all (select g.admin_code from public.gazetteer_places g where g.kind = 'city' and g.admin_code ~ '^[0-9]{8}$' order by g.admin_code limit 2)
+union all select '99999999'`)
+		keys, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := make([][]any, len(keys))
+		for i, k := range keys {
+			out[i] = []any{k, fams}
+		}
+		return out
+	},
+	"api_fuel_slug_owner": casesOf(`(select c.slug, ''::text from public.energy_page_slugs c where c.kind = 'fuel' order by c.slug limit 3)
+union all (select 'none', vf_page_key('fuel:' || s.id) from public.fuel_stations s where s.deleted_at is null order by s.id limit 2)
 union all select 'none', ''`),
 	"api_station_of_slug": casesOf(`(select g.slug from public.station_slugs g order by g.slug limit 3)
 union all select 'none'`),
@@ -383,6 +416,14 @@ union all select '{}'::text[], '2026-03-29 12:00Z'::timestamptz, 'A101', '2026-0
        (values ('{afir_alpha,afir_beta}'::text[]), ('{}'::text[])) f(f),
        (values (now())) v(t)`),
 	// the planted junctions, of the family and none, and a junction far off
+	// the planted A94 anchors, every family and none, an anchor far off,
+	// now and the seed's day, the held window and a narrower one
+	"api_motorway_fuel": casesOf(`select a.lons, a.lats, a.radius, a.service, a.ord, a.lcds, v.t, h.h, f.f
+  from (values ('{-31,-31,-31}'::float8[], '{70,70.02,70.04}'::float8[], '{1500,400,1500}'::float8[], '{f,t,f}'::boolean[], '{1,2,3}'::int[], '{940001,940002,940003}'::int[]),
+               ('{-19.0}'::float8[], '{75.0}'::float8[], '{1500}'::float8[], '{f}'::boolean[], '{1}'::int[], '{1}'::int[])) a(lons, lats, radius, service, ord, lcds),
+       (values (now()), ('2026-03-29 12:00Z'::timestamptz)) v(t),
+       (values (259200), (1800)) h(h),
+       (values (` + platformlessFamilies + `), ('{}'::text[])) f(f)`),
 	"api_motorway_car_parks": casesOf(`select j.lons, j.lats, j.lcds, 1000::float8, 3, '` + parking.OSMRestrictedNamePattern + `', f.f
   from (values ('{10.0,10.1}'::float8[], '{48.0,48.0}'::float8[], '{950010,950011}'::int[]), ('{-19.0}'::float8[], '{75.0}'::float8[], '{1}'::int[])) j(lons, lats, lcds),
        (values ('{osm}'::text[]), ('{}'::text[])) f(f)`),
@@ -543,6 +584,8 @@ values ('A1', now(), now() - interval '1 minute', now() - interval '1 minute', 1
 	// The A93 line and sites TestChargingCorridorReadsTheNearestSitesOfEachPoint plants.
 	"api_charging_corridor": platformlessCopy(corridorSeed...),
 	// The A95 junctions and car parks TestCarParksAlongReadsTheNearestAtEachJunction plants.
+	// The A94 line and stations TestMotorwayFuelReadsAsThePlatformReads plants.
+	"api_motorway_fuel":      platformlessCopy(motorwayFuelSeed...),
 	"api_motorway_car_parks": platformlessCopy(carParksSeed...),
 	// The A98 line and cameras TestSpeedAlongReadsTheCorridorOfTheLine plants.
 	"api_speed_official_along":  platformlessCopy(speedAlongSeed...),

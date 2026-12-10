@@ -409,6 +409,10 @@ func open(t *testing.T) *rig {
 		"where street is not null and house_number is not null and postcode is not null order by 1 limit 40", "/v1/addresses?q=", "")
 	named("pois", "select distinct category_value, place_name from contract.poi where category_value is not null and place_name is not null order by 1, 2 limit 40",
 		"/v1/pois?name=", "&in=")
+	list("place-by-ags", "select admin_code from public.gazetteer_places where kind = 'city' and source_id = 'bkg_gvisys' and closed_at is null and geom is not null and admin_code ~ '^[0-9]{8}$' order by 1 limit 40",
+		"/v1/places/by-ags/", "")
+	list("poi", "select id::text from public.osm_pois where closed_at is null and geom is not null and category not in ('highway', 'railway') order by 1 limit 40",
+		"/v1/pois/", "")
 	list("departures", "select stop_place_id from contract.stop_place where withdrawn_at is null order by 1 limit 40",
 		"/v1/stations/", "/departures?from="+r.now.Add(-2*time.Hour).UTC().Format(time.RFC3339)+"&duration_min=240")
 	list("facilities", "select distinct stop_place_id from contract.station_facility order by 1 limit 40", "/v1/stations/", "/facilities")
@@ -431,7 +435,7 @@ func open(t *testing.T) *rig {
 	list("state-timeline", "select distinct region_code from contract.admin_region where region_level = 'state' order by 1 limit 40",
 		"/v1/states/", "/timeline")
 	// The motorway page's reads beside its conditions, for each motorway.
-	for key, suffix := range map[string]string{"timeline": "/timeline", "motorway-weather": "/weather", "road-weather": "/road-weather", "crossings": "/crossings", "plans": "/plans", "motorway-places": "/places", "motorway-speed": "/speed-cameras", "car-parks": "/car-parks", "motorway-charging": "/charging", "along": "/along"} {
+	for key, suffix := range map[string]string{"timeline": "/timeline", "motorway-weather": "/weather", "road-weather": "/road-weather", "crossings": "/crossings", "plans": "/plans", "motorway-places": "/places", "motorway-speed": "/speed-cameras", "car-parks": "/car-parks", "motorway-charging": "/charging", "motorway-fuel": "/fuel-options", "along": "/along"} {
 		list(key, "select replace(road_ref, ' ', '') from contract.road where road_ref like 'A%' order by 1 limit 40", "/v1/motorways/", suffix)
 	}
 	// Around a German place: a keyed Gemeinde the boundary holds (any, with
@@ -530,6 +534,7 @@ union all (select '?at=ags:' || g.admin_code || '&radius_m=100000' from public.g
 	r.targets["pressure"] = []string{"/v1/pressure"}
 	r.targets["affected"] = []string{"/v1/affected-stations?limit=5", "/v1/affected-stations?limit=20"}
 	r.targets["fuel-board"] = []string{"/v1/fuel/board"}
+	r.targets["fuel-national"] = []string{"/v1/fuel/national"}
 	r.targets["now"] = []string{"/v1/germany/now", "/v1/germany/now?needs=station", "/v1/germany/now?needs=reports", "/v1/germany/now?needs=jams"}
 	r.targets["catalogue"] = []string{"/v1/catalogue/stations", "/v1/catalogue/roads", "/v1/catalogue/states?limit=4", "/v1/catalogue/exits", "/v1/catalogue/places", "/v1/catalogue/charging?limit=100"}
 	r.refreshes(ctx, t, conn)
@@ -742,6 +747,8 @@ func (r *rig) targetsOf(op string) []string {
 		return r.targets["car-parks"]
 	case "listMotorwayCharging":
 		return r.targets["motorway-charging"]
+	case "listMotorwayFuelOptions":
+		return r.targets["motorway-fuel"]
 	case "getMotorwayExit":
 		return r.targets["motorway-exit"]
 	case "listMotorwayCrossings":
@@ -811,6 +818,12 @@ func (r *rig) targetsOf(op string) []string {
 		return r.targets["place-cards"]
 	case "getFuelBoard":
 		return r.targets["fuel-board"]
+	case "getFuelNational":
+		return r.targets["fuel-national"]
+	case "getPlaceByAgs":
+		return r.targets["place-by-ags"]
+	case "getPoi":
+		return r.targets["poi"]
 	case "createRefresh":
 		return r.targets["create-refresh"]
 	case "getRefresh":
@@ -837,7 +850,7 @@ func call(h http.Handler, target, ifNoneMatch string) (int, string, time.Duratio
 
 // request is the request of target: a GET of the path, or an ask written
 // "POST <path> <body>". A refresh is asked and read, and a fuel station's
-// page and the site's fuel board read, and a motorway's plans (their sources serve no business use,
+// page the site's fuel board and national figure read, a motorway's fuel options (the site's alone) and plans (their sources serve no business use,
 // so the commercial benchmark key is refused them), with the own key;
 // everything else with the benchmark key.
 func request(ctx context.Context, target string) *http.Request {
@@ -850,7 +863,7 @@ func request(ctx context.Context, target string) *http.Request {
 	}
 	q := httptest.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	q.Header.Set("Authorization", "Bearer benchmark")
-	if strings.HasPrefix(target, "/v1/refreshes/") || strings.HasPrefix(target, "/v1/fuel-options") || target == "/v1/fuel/board" || strings.HasPrefix(target, "/v1/motorways/") && strings.HasSuffix(target, "/plans") {
+	if strings.HasPrefix(target, "/v1/refreshes/") || strings.HasPrefix(target, "/v1/fuel-options") || target == "/v1/fuel/board" || target == "/v1/fuel/national" || strings.HasPrefix(target, "/v1/motorways/") && (strings.HasSuffix(target, "/plans") || strings.HasSuffix(target, "/fuel-options")) {
 		q.Header.Set("Authorization", "Bearer "+ownBearer)
 	}
 	return q

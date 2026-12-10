@@ -55,3 +55,38 @@ func TestPoiAnswer(t *testing.T) {
 	f.err = access.ErrNonePermitted
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/pois?name=apotheke", bearer), 403, "source-not-permitted")
 }
+
+func (f *fakeFeatures) Poi(_ context.Context, key access.Record, poiKey int64) (features.PoiPickAnswer, error) {
+	f.record(func() { f.gotKey, f.gotPoiKey = key, poiKey })
+	return f.poiPick, f.err
+}
+
+// A place of interest is answered by its id with its words, position and
+// town; an id out of the key's range is refused, one not found 404.
+func TestPoiPickAnswer(t *testing.T) {
+	req.Covers(t, "ENV-040")
+	f := everyAnswer()
+	f.poiPick = features.PoiPickAnswer{Poi: places.PoiPick{Poi: places.Poi{Key: 418230, ID: "osm:node1", Name: sp("Adler Apotheke"), Category: "amenity",
+		Family: "src-alpha-places"}, Town: sp("Musterstadt"), TownFamily: "bkg_gvisys"},
+		Meta: features.Answer[struct{}]{Families: []provenance.Family{transitFamily}, At: fixedNow}}
+	f.poiPick.Poi.Location.Lat, f.poiPick.Poi.Location.Lon = 50.94, 6.96
+	h := featureHandler(t, config.Defaults(), f, nil)
+	w := do(t, h, http.MethodGet, "/v1/pois/418230", bearer)
+	body := w.Body.String()
+	if w.Code != http.StatusOK || f.gotPoiKey != 418230 {
+		t.Fatalf("status %d (asked %d): %s", w.Code, f.gotPoiKey, body)
+	}
+	for _, want := range []string{`"id":418230`, `"name":"Adler Apotheke"`, `"town":"Musterstadt"`, `"place":null`, `"lat":50.94`, `"distanceM":null`, `"sourceFamily":"src-alpha-places"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("answer lacks %s: %s", want, body)
+		}
+	}
+	for _, bad := range []string{"0", "-1", "x", "10000000000000"} {
+		assertProblem(t, do(t, h, http.MethodGet, "/v1/pois/"+bad, bearer), 400, "invalid-parameter")
+	}
+	assertProblem(t, do(t, featureHandler(t, config.Defaults(), nil, nil), http.MethodGet, "/v1/pois/1", bearer), 404, "feature-disabled")
+	f.err = places.ErrNotFound
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/pois/1", bearer), 404, "not-found")
+	f.err = access.ErrNonePermitted
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/pois/1", bearer), 403, "source-not-permitted")
+}

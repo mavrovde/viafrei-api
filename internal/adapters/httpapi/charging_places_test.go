@@ -90,6 +90,7 @@ func TestChargingOptionsByPlace(t *testing.T) {
 				Availability *struct{ State, ObservedAt string }
 				Terms        struct{ Open247, Card, Free, Public *bool }
 			}
+			Terms   struct{ Open247, Card, Free, Public *bool }
 			Summary struct {
 				ChargePoints int
 				AvailableNow *int
@@ -120,6 +121,9 @@ func TestChargingOptionsByPlace(t *testing.T) {
 	if tm := d0.ChargePoints[0].Terms; tm.Public == nil || !*tm.Public || tm.Free == nil || *tm.Free || tm.Card != nil || tm.Open247 != nil ||
 		d0.OperatorKey == nil || *d0.OperatorKey != "park" {
 		t.Errorf("the terms %+v, brand key %v", tm, d0.OperatorKey)
+	}
+	if tm := d0.Terms; tm.Public == nil || !*tm.Public || tm.Free == nil || *tm.Free || tm.Card != nil || tm.Open247 != nil {
+		t.Errorf("the place's terms %+v", tm)
 	}
 	if d0.Summary.ChargePoints != 4 || *d0.Summary.AvailableNow != 1 || *d0.Summary.MaxPowerKw != 300 {
 		t.Errorf("the summary: %+v", d0.Summary)

@@ -92,7 +92,13 @@
           "city": null
         },
         "sourceEnded": null,
-        "bay": null
+        "bay": null,
+        "terms": {
+          "open247": null,
+          "card": null,
+          "free": null,
+          "public": null
+        }
       },
       {
         "id": "afir_alpha:cs-01-0002",
@@ -182,7 +188,13 @@
           "city": null
         },
         "sourceEnded": null,
-        "bay": null
+        "bay": null,
+        "terms": {
+          "open247": null,
+          "card": null,
+          "free": null,
+          "public": null
+        }
       }
     ],
     "meta": {

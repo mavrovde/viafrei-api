@@ -53,12 +53,7 @@ type PlaceQuery struct {
 
 // connectorSpellings are the stored spellings of each asked plug
 // (CONNECTOR_FEED_VALUES).
-var connectorSpellings = map[string][]string{
-	"ccs2":    {"iec62196T2COMBO", "iec62196T2Combo", "iec62196t2combo", "combo", "ccs"},
-	"type2":   {"iec62196T2", "iec62196t2", "type2"},
-	"chademo": {"chademo", "chaDemo", "CHAdeMO"},
-	"mcs":     {"mcs"},
-}
+var connectorSpellings = energy.PlugSpellings
 
 // PlacesAnswer is a place-grouped charging answer.
 type PlacesAnswer struct {

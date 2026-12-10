@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
@@ -137,7 +138,7 @@ func (s *Service) MotorwayExit(ctx context.Context, key access.Record, road, exi
 // could answer was withheld; none, and partial, when the key may read no
 // charging family.
 func (s *Service) exitChargers(ctx context.Context, key access.Record, road string) ([]roads.ExitStop, bool, error) {
-	a, err := s.MotorwayCharging(ctx, key, road)
+	a, err := s.MotorwayCharging(ctx, key, road, energy.HeldFilter{})
 	if errors.Is(err, access.ErrNonePermitted) || errors.Is(err, access.ErrTermsNotAccepted) {
 		return nil, true, nil
 	}

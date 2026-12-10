@@ -20,6 +20,7 @@ getLorryBanOutlook	lookup
 listStations	near
 listFuelOptions	near
 getFuelBoard	composed
+getFuelNational	composed
 listPlaces	lookup
 listStationDepartures	lookup
 listStationFacilities	lookup
@@ -27,6 +28,8 @@ listHydrogenOptions	near
 listSpeedCameras	near
 listSharingOptions	near
 listAddresses	lookup
+getPlaceByAgs	lookup
+getPoi	lookup
 listPois	lookup
 describeLocation	lookup
 listTransitDisruptions	lookup
@@ -66,6 +69,7 @@ getMapStreets	near
 getMapTowns	near
 getMapWeatherDistricts	near
 listMotorwayCharging	composed
+listMotorwayFuelOptions	composed
 getMotorwayExit	composed
 listMotorwayCrossings	composed
 listMotorwayPlans	composed

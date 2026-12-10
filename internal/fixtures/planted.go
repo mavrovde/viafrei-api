@@ -294,7 +294,11 @@ var motorwayPageRows = "-- Along " + RoadWeatherRoad + " (fixtures.motorwayPageR
 	"  from public.tmc_locations t where t.cid = 58 and t.tabcd = 1 and t.road_number = " + str(RoadWeatherRoad) + " order by t.lcd limit 1;\n" +
 	"insert into public.charging_points (source_feed, point_key, site_id, evse_id, current_type, max_power_kw, geom, connector_types)\n" +
 	"select s.source_feed, 'cs-a101-1', s.site_id, 'DE*SYN*EA101', 'DC', 150, s.geom, array['iec62196T2COMBO']\n" +
-	"  from public.charging_sites s where s.source_feed = 'afir_alpha' and s.site_id = 'cs-a101';\n"
+	"  from public.charging_sites s where s.source_feed = 'afir_alpha' and s.site_id = 'cs-a101';\n" +
+	"insert into public.fuel_stations (id, name, brand, street, house_no, postcode, city, geom, source_feed)\n" +
+	"select 'fs-a101', 'Autobahn Tankstelle', 'Rastbrand', 'Rastweg', '2', '99999', 'Autobahngemeinde',\n" +
+	"       st_setsrid(st_makepoint(st_x(t.geom::geometry) - 0.003, st_y(t.geom::geometry)), 4326)::geography, 'tankerkoenig_gamma'\n" +
+	"  from public.tmc_locations t where t.cid = 58 and t.tabcd = 1 and t.road_number = " + str(RoadWeatherRoad) + " order by t.lcd limit 1;\n"
 
 // planRows are, on RoadWeatherRoad, the motorway operator's strategy in
 // force at at (a detour by CrossingRoad) and two works plans of its

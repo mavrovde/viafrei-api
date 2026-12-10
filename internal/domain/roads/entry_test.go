@@ -58,8 +58,8 @@ func reg() Register {
 		{Code: 5, Name: "Süd", Type: "AD", Lat: 50, Lon: 9.4, Town: beta},
 	}
 	return Register{Junctions: js, Line: [][]RegisterPoint{
-		{{1, 50, 9.0, 0}, {2, 50, 9.1, -1}, {3, 50, 9.2, 1}, {4, 50, 9.3, 2}, {5, 50, 9.4, 3}, {6, 50, 9.5, -1}, {6, 50, 9.5, -1}},
-		{{9, 52, 12, -1}},
+		{{1, 50, 9.0, 0, false}, {2, 50, 9.1, -1, false}, {3, 50, 9.2, 1, false}, {4, 50, 9.3, 2, false}, {5, 50, 9.4, 3, false}, {6, 50, 9.5, -1, false}, {6, 50, 9.5, -1, false}},
+		{{9, 52, 12, -1, false}},
 	}}
 }
 
@@ -87,7 +87,7 @@ func TestProjectOnTheRegistersLine(t *testing.T) {
 		}
 	}
 	// Before a chain that starts with no junction: none behind it.
-	w := Register{Junctions: r.Junctions, Line: [][]RegisterPoint{{{2, 50, 9.1, -1}, {3, 50, 9.2, 1}}}}
+	w := Register{Junctions: r.Junctions, Line: [][]RegisterPoint{{{2, 50, 9.1, -1, false}, {3, 50, 9.2, 1, false}}}}
 	if o, _ := w.project(ll{50, 9.0}); o.lo != -1 || o.hi != 1 || o.at != -1 {
 		t.Errorf("before the start: %+v", o)
 	}
@@ -179,7 +179,7 @@ func TestPlaceOn(t *testing.T) {
 		"no junctions":     Register{}.placeOn([]ll{{50, 9}}, []string{"Nord"}),
 		"the lone chain":   r.placeOn([]ll{{52, 12}}, nil),
 		"an empty line":    Register{Junctions: r.Junctions}.placeOn([]ll{{50, 9}}, nil),
-		"no junction near": Register{Junctions: r.Junctions, Line: [][]RegisterPoint{{{2, 50, 9.1, -1}, {6, 50, 9.5, -1}}}}.placeOn([]ll{{50, 9.2}}, nil),
+		"no junction near": Register{Junctions: r.Junctions, Line: [][]RegisterPoint{{{2, 50, 9.1, -1, false}, {6, 50, 9.5, -1, false}}}}.placeOn([]ll{{50, 9.2}}, nil),
 	} {
 		if p.Placed() {
 			t.Errorf("%s: placed %+v", name, p)

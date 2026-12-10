@@ -66,6 +66,9 @@ type Features interface {
 	ResolvePlace(ctx context.Context, key access.Record, text string) (features.ResolveAnswer, error)
 	FuelStations(ctx context.Context, key access.Record, q energy.FuelQuery) (features.FuelStations, error)
 	FuelBoard(ctx context.Context, key access.Record, window time.Duration) (energy.FuelBoard, error)
+	// FuelNational answers the national fuel figure for key over the cache
+	// window window, stating each grade sampled over minStations or more.
+	FuelNational(ctx context.Context, key access.Record, window time.Duration, minStations int) (energy.FuelNational, error)
 	FuelStation(ctx context.Context, key access.Record, id string, held time.Duration) (energy.FuelStationPage, features.Answer[struct{}], error)
 	ChargingSite(ctx context.Context, key access.Record, id string, statusMaxAge time.Duration) (features.Answer[energy.Site], error)
 	ChargingSitePlaces(ctx context.Context, key access.Record, site energy.Site, fams []provenance.Family) (energy.SiteContext, []provenance.Family, error)
@@ -73,7 +76,8 @@ type Features interface {
 	SpeedCameras(ctx context.Context, key access.Record, q roads.SpeedQuery) (features.SpeedAnswer, error)
 	SpeedAlong(ctx context.Context, key access.Record, q roads.SpeedAlongQuery) (features.SpeedAlongAnswer, error)
 	CarParksAlong(ctx context.Context, key access.Record, road string) (features.CarParksAlongAnswer, error)
-	MotorwayCharging(ctx context.Context, key access.Record, road string) (features.MotorwayChargingAnswer, error)
+	MotorwayCharging(ctx context.Context, key access.Record, road string, f energy.HeldFilter) (features.MotorwayChargingAnswer, error)
+	MotorwayFuel(ctx context.Context, key access.Record, road string, q *roads.StretchQuery, window time.Duration) (features.MotorwayFuelAnswer, error)
 	MotorwayExit(ctx context.Context, key access.Record, road, exitID string) (features.MotorwayExitAnswer, error)
 	MapMotorways(ctx context.Context, key access.Record) (features.MapMotorwaysAnswer, error)
 	MapMotorwayStates(ctx context.Context, key access.Record, hour *int) (features.MapMotorwayStatesAnswer, error)
@@ -86,6 +90,8 @@ type Features interface {
 	Sharing(ctx context.Context, key access.Record, q transit.SharingQuery) (features.SharingAnswer, error)
 	Addresses(ctx context.Context, key access.Record, q places.AddressQuery) (features.AddressAnswer, error)
 	Pois(ctx context.Context, key access.Record, q places.PoiQuery) (features.PoiAnswer, error)
+	Poi(ctx context.Context, key access.Record, poiKey int64) (features.PoiPickAnswer, error)
+	GemeindeByAGS(ctx context.Context, key access.Record, ags string) (places.AgsGemeinde, features.Answer[struct{}], error)
 	Location(ctx context.Context, key access.Record, q places.LocationQuery) (features.LocationAnswer, error)
 	National(ctx context.Context, key access.Record, fuelWindow time.Duration) (features.NationalAnswer, error)
 	AffectedStations(ctx context.Context, key access.Record, limit int, state string) ([]transit.Affected, features.Answer[struct{}], error)
@@ -674,6 +680,27 @@ func chargeTermsOf(held, said []string) ChargeTerms {
 	return ChargeTerms{Open247: of("open247"), Card: of("card"), Free: of("free"), Public: of("public")}
 }
 
+// siteTerms are the terms of use of a site with the points pts: a term is
+// held when one point holds it, stated when one point states it (the
+// platform's charging card facets: a site keeps a term when some point
+// holds it, and is counted as stating none when no point states it).
+func siteTerms(pts []ChargePoint) ChargeTerms {
+	var out ChargeTerms
+	join := func(site **bool, point *bool) {
+		if point != nil && (*site == nil || *point) {
+			v := *point
+			*site = &v
+		}
+	}
+	for _, p := range pts {
+		join(&out.Open247, p.Terms.Open247)
+		join(&out.Card, p.Terms.Card)
+		join(&out.Free, p.Terms.Free)
+		join(&out.Public, p.Terms.Public)
+	}
+	return out
+}
+
 // operatorKeyOf is an operator name's brand key (energy.OperatorKey), nil
 // when it names none or there is no name.
 func operatorKeyOf(name *string) *string {
@@ -710,6 +737,7 @@ type ChargingSite struct {
 	Address      ChargingAddress      `json:"address" doc:"The site's postal address as its operator publishes it; each part null when not published."`
 	SourceEnded  *ChargingSourceEnded `json:"sourceEnded" doc:"Set when the publisher has ended the site's source and the site still answers in the source's grace window, as the site's charging card marks it: such a site states no availability (its points carry none, not even from another source), carries no slug and yields 100 m in the order; a client says the source ended in its place. null for a current source, and under group=place, where place.sourceEnded says it."`
 	Bay          *ChargingBay         `json:"bay" doc:"The on-street EV bays beside the site whose sensors report (within 25 m, each bay counted at the site it is nearest to), as the site's charging card tallies them; null when no such bay is near, when the key may read no bay source, and under group=place."`
+	Terms        ChargeTerms          `json:"terms" doc:"The site's terms of use, as the site's charging card and its conditions filter judge a site by its points (chargePoints[].terms): true when one point states the term true, false when a point states it and none states it true, null when no point states it."`
 }
 
 // ChargingSourceEnded is an ended source's mark on a charging site.
@@ -812,6 +840,7 @@ func chargingSites(ctx context.Context, a features.Answer[energy.Site], maxAge t
 			}
 			item.ChargePoints = append(item.ChargePoints, cp)
 		}
+		item.Terms = siteTerms(item.ChargePoints)
 		item.Bay = chargingBay(ctx, v)
 		if v.Ended != nil {
 			item.SourceEnded = &ChargingSourceEnded{LastPublishedAt: utc(v.Ended.LastBodyAt)}

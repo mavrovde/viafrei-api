@@ -16,6 +16,7 @@ import (
 
 type fbFake struct {
 	*fake
+	motorwayFuel
 	rows    []energy.FuelBoardRow
 	readErr error
 	reads   int

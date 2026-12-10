@@ -38,6 +38,10 @@ var register = []access.Terms{
 var errStore = errors.New("store down")
 
 type fake struct {
+	agsGemeinde                          places.AgsGemeinde
+	agsErr                               error
+	gotAGSFams                           []string
+	gotGemAGS                            []string
 	carParks                             roads.CarParksAlong
 	carParksErr                          error
 	gotCarRoad                           string
@@ -234,6 +238,11 @@ func (f *fake) ParkingAround(_ context.Context, q parking.AroundQuery) (parking.
 func (f *fake) Place(_ context.Context, _ string, fams, stops []string) (places.Place, error) {
 	f.gotPlaceFams, f.gotPlaceStops = fams, stops
 	return f.place, f.plErr
+}
+
+func (f *fake) GemeindeByAGS(_ context.Context, ags string, fams []string) (places.AgsGemeinde, error) {
+	f.gotGemAGS, f.gotAGSFams = append(f.gotGemAGS, ags), fams
+	return f.agsGemeinde, f.agsErr
 }
 
 func (f *fake) Postcode(_ context.Context, q places.PostcodeQuery, fams []string) (*places.Postcode, error) {

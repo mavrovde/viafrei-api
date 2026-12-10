@@ -61,6 +61,14 @@ type fakeFeatures struct {
 	fuelBoard     energy.FuelBoard
 	fuelBoardErr  error
 	fbWindow      time.Duration
+	fuelNational  energy.FuelNational
+	fuelNatErr    error
+	mwFuel        features.MotorwayFuelAnswer
+	mwFuelErr     error
+	gotStretch    *roads.StretchQuery
+	gotWindow     time.Duration
+	fnWindow      time.Duration
+	fnMin         int
 	sharingErr    error
 	placeLorryErr error
 	zonesErr      error
@@ -139,6 +147,7 @@ type fakeFeatures struct {
 	mapWeather  features.MapWeatherDistrictsAnswer
 	gotHour     *int
 	mcharging   features.MotorwayChargingAnswer
+	gotHeld     energy.HeldFilter
 	mexit       features.MotorwayExitAnswer
 	gotExitID   string
 	gotCarRoad  string
@@ -153,6 +162,10 @@ type fakeFeatures struct {
 	gotAddress  places.AddressQuery
 	pois        features.PoiAnswer
 	gotPoi      places.PoiQuery
+	poiPick     features.PoiPickAnswer
+	gemeinde    places.AgsGemeinde
+	gotAGS      string
+	gotPoiKey   int64
 	location    features.LocationAnswer
 	gotLoc      places.LocationQuery
 	gotAccept   []string
@@ -261,7 +274,8 @@ func everyAnswer() *fakeFeatures {
 	return &fakeFeatures{charging: chargingAnswer(), parking: parkingAnswer(), overview: overviewAnswer(), conditions: conditionsAnswer(), situation: situationAnswer(), risk: riskAnswer(), topic: topicAnswer(), stations: stationsAnswer(), page: pageAnswer(),
 		refresh: refresh.Request{ID: "42", Source: "fuel-prices-de", State: refresh.NoneDue}, timeline: timelineAnswer(), mwWeather: motorwayWeatherAnswer(), mexit: exitAnswer(),
 		states: statesFake{facts: features.StateFactsAnswer{State: "09", Situations: features.TownSituationsRead}}, mapStreets: features.MapStreetsAnswer{Band: streets.Bands[0], Classes: []streets.Class{}},
-		fuelBoard: boardAnswer()}
+		fuelBoard: boardAnswer(), fuelNational: nationalAnswer(), poiPick: features.PoiPickAnswer{Poi: places.PoiPick{Poi: places.Poi{Key: 418230, Category: "amenity", Family: "src-alpha-places"}}},
+		gemeinde: places.AgsGemeinde{AGS: "05315000", Name: "Köln", Family: "src-alpha-places"}}
 }
 
 // motorwayWeatherAnswer is a warning over a stretch of two junctions.
@@ -390,6 +404,11 @@ func TestChargingOptionsAnswer(t *testing.T) {
 	}
 	if tm := p1["terms"].(map[string]any); tm["card"] != nil || len(tm) != 4 || site["operatorKey"] != nil {
 		t.Errorf("unstated terms %v, key %v", tm, site["operatorKey"])
+	}
+	// The site's terms, judged by its points: card held by one, open247
+	// stated false by one and held by none, free and public stated by none.
+	if tm := site["terms"].(map[string]any); tm["card"] != true || tm["open247"] != false || tm["free"] != nil || tm["public"] != nil || len(tm) != 4 {
+		t.Errorf("site terms %v", tm)
 	}
 	// no EV bay near and a current source: null
 	for _, k := range []string{"bay", "sourceEnded"} {

@@ -1,0 +1,103 @@
+{
+  "title": "The filling stations along a motorway, at its service areas and junctions",
+  "request": "/v1/motorways/A101/fuel-options",
+  "attribution": "The stations are read for the site's own key alone. Every answer lists each source family whose stations it lists in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the prices, with meta.notes carrying the MTS-K's note on the purpose the prices may be used for, German and verbatim. No price ranks anything here: the list is in road order.",
+  "key": {
+    "useClass": "consumer",
+    "scopes": [
+      "site",
+      "energy"
+    ],
+    "sources": [
+      "tankerkoenig_gamma",
+      "bkg_gvisys"
+    ],
+    "audience": "own"
+  },
+  "status": 200,
+  "response": {
+    "data": {
+      "road": "A101",
+      "windowSeconds": 1800,
+      "stations": [
+        {
+          "id": "fs-a101",
+          "slug": null,
+          "brand": "Rastbrand",
+          "name": "Autobahn Tankstelle",
+          "address": {
+            "street": "Rastweg",
+            "number": "2",
+            "postcode": "99999",
+            "place": "Autobahngemeinde"
+          },
+          "location": {
+            "lat": 50.840925,
+            "lon": 12.270215
+          },
+          "junction": {
+            "id": "58:1:1001",
+            "number": "1",
+            "name": "Sausneskamp",
+            "order": 1
+          },
+          "serviceArea": null,
+          "distanceM": 211,
+          "openingState": "unknown",
+          "reportedClosed": false,
+          "current": false,
+          "prices": [],
+          "sourceFamily": "tankerkoenig_gamma"
+        }
+      ]
+    },
+    "meta": {
+      "requestId": "example-request-0001",
+      "generatedAt": "2026-03-30T00:00:00Z",
+      "language": "en",
+      "asOf": "2026-03-29T23:57:30Z",
+      "freshness": [
+        {
+          "family": "tankerkoenig_gamma",
+          "dataAsOf": "2026-03-29T23:57:30Z",
+          "ageS": 150,
+          "staleAfterS": 900,
+          "stale": false,
+          "lastCheckedAt": "2026-03-29T23:57:30Z"
+        }
+      ],
+      "attribution": [
+        {
+          "family": "tankerkoenig_gamma",
+          "domain": "energy",
+          "publisher": "Zausklaum Datenwerk",
+          "text": "Synthetic data from family gamma, licence CC BY 4.0.",
+          "licence": "CC BY 4.0",
+          "licenceUrl": "https://licences.example/cc-by-4-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://gamma.example/terms/tankerkoenig_gamma",
+          "sourceUrl": "https://gamma.example/terms/tankerkoenig_gamma"
+        }
+      ],
+      "notes": {
+        "condition": [],
+        "purpose": [
+          "For consumer information only (synthetic)."
+        ]
+      },
+      "notesByFamily": {
+        "tankerkoenig_gamma": {
+          "condition": [],
+          "purpose": [
+            "For consumer information only (synthetic)."
+          ]
+        }
+      },
+      "warnings": []
+    },
+    "links": {
+      "self": "https://api.viafrei.de/v1/motorways/A101/fuel-options"
+    }
+  }
+}

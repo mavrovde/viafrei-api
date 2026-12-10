@@ -40,11 +40,13 @@ type RegisterJunction struct {
 }
 
 // RegisterPoint is one location-code point of the register's line, with the
-// index of the junction it is (-1 when it is no named junction).
+// index of the junction it is (-1 when it is no named junction) and whether
+// it is a Tank- und Rastanlage (type 3, subtype 3), named or not.
 type RegisterPoint struct {
 	Code     int
 	Lat, Lon float64
 	Junction int
+	Service  bool
 }
 
 // Register is one motorway's junction register, as the platform places an
@@ -91,7 +93,7 @@ func RegisterOf(points []LCLPoint) Register {
 			if !ok {
 				j = -1
 			}
-			line[i] = RegisterPoint{Code: p.Code, Lat: p.Lat, Lon: p.Lon, Junction: j}
+			line[i] = RegisterPoint{Code: p.Code, Lat: p.Lat, Lon: p.Lon, Junction: j, Service: p.Type == 3 && p.Subtype == 3}
 			if p.Type == 3 && p.Subtype == 3 && p.Name != "" {
 				out.Services = append(out.Services, ServicePoint{Code: p.Code, Name: p.Name, Lat: p.Lat, Lon: p.Lon})
 			}

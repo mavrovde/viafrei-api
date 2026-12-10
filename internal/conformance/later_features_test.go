@@ -62,6 +62,14 @@ func (laterFeatures) Pois(context.Context, access.Record, places.PoiQuery) (feat
 	return features.PoiAnswer{}, nil
 }
 
+func (laterFeatures) Poi(context.Context, access.Record, int64) (features.PoiPickAnswer, error) {
+	return features.PoiPickAnswer{}, nil
+}
+
+func (laterFeatures) GemeindeByAGS(context.Context, access.Record, string) (places.AgsGemeinde, features.Answer[struct{}], error) {
+	return places.AgsGemeinde{}, features.Answer[struct{}]{}, nil
+}
+
 func (laterFeatures) Location(context.Context, access.Record, places.LocationQuery) (features.LocationAnswer, error) {
 	return features.LocationAnswer{}, nil
 }
@@ -130,6 +138,14 @@ func (laterFeatures) FuelBoard(context.Context, access.Record, time.Duration) (e
 	return energy.FuelBoard{}, nil
 }
 
+func (laterFeatures) MotorwayFuel(context.Context, access.Record, string, *roads.StretchQuery, time.Duration) (features.MotorwayFuelAnswer, error) {
+	return features.MotorwayFuelAnswer{}, nil
+}
+
+func (laterFeatures) FuelNational(context.Context, access.Record, time.Duration, int) (energy.FuelNational, error) {
+	return energy.FuelNational{}, nil
+}
+
 func (laterFeatures) FuelStation(context.Context, access.Record, string, time.Duration) (energy.FuelStationPage, features.Answer[struct{}], error) {
 	return energy.FuelStationPage{}, features.Answer[struct{}]{}, nil
 }
@@ -194,7 +210,7 @@ func (laterFeatures) CarParksAlong(context.Context, access.Record, string) (feat
 	return features.CarParksAlongAnswer{}, nil
 }
 
-func (laterFeatures) MotorwayCharging(context.Context, access.Record, string) (features.MotorwayChargingAnswer, error) {
+func (laterFeatures) MotorwayCharging(context.Context, access.Record, string, energy.HeldFilter) (features.MotorwayChargingAnswer, error) {
 	return features.MotorwayChargingAnswer{}, nil
 }
 

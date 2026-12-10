@@ -54,6 +54,40 @@ select eps.item_id, eps.slug
 from energy_page_slugs eps
 where eps.kind = 'fuel' and eps.source_feed = '' and eps.item_id = any((select $1::text[])::text[])`, "text[]")
 
+// fuelSlugOwner is the filling station a fuel page slug $1 names: the
+// station the slug table assigns it to, else, for an address published
+// before slugs were stored, the open stations behind the ten-letter key $2
+// it ends with (the page key's expression index), at most two: two are a
+// collision, which names neither. The platform's page read, the slug
+// history left out: the API's role may not read it.
+var fuelSlugOwner = named("api_fuel_slug_owner", `
+with owner as (
+  select c.item_id id from energy_page_slugs c where c.kind = 'fuel' and c.source_feed = '' and c.slug = $1::text),
+keyed as (
+  select s.id from fuel_stations s
+   where not exists (select 1 from owner) and $2::text <> ''
+     and vf_page_key('fuel:' || s.id) = $2::text
+     and s.deleted_at is null
+   limit 2)
+select o.id from owner o union all select k.id from keyed k`, "text", "text")
+
+// FuelStationOfSlug is the id of the filling station a page slug names
+// (fuelSlugOwner); "" when the slug names none or its key names more than
+// one.
+func (s *Store) FuelStationOfSlug(ctx context.Context, slug string) (string, error) {
+	if !energy.IsPageSlug(slug) {
+		return "", nil
+	}
+	ids, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]string, error) {
+		res, _ := run(ctx, tx, fuelSlugOwner, slug, energy.PageKeyOfSlug(slug))
+		return pgx.CollectRows(res, pgx.RowTo[string])
+	})
+	if err != nil || len(ids) != 1 {
+		return "", err
+	}
+	return ids[0], nil
+}
+
 // FuelSlugs reads the page slugs of the filling stations ids; a station
 // with none is not in the map.
 func (s *Store) FuelSlugs(ctx context.Context, ids []string) (map[string]string, error) {

@@ -17365,7 +17365,7 @@
           },
           "roads": {
             "$ref": "#/components/schemas/PlaceCard",
-            "description": "listRoadConditions at the position, radius_m 5000, limit 20."
+            "description": "listRoadConditions at the position, radius_m 5000, limit 20, with place set to city when given."
           },
           "rules": {
             "$ref": "#/components/schemas/PlaceCard",
@@ -45995,12 +45995,12 @@
             }
           },
           {
-            "description": "The town's name, as the driving rules card asks getDrivingRules for the low-emission zone (topic lez) with it. A city outside 2 to 60 characters is refused with 400 invalid-parameter for the whole request, so a client leaves such a name out: the refusal answers no card.",
+            "description": "The town's name: the road card asks listRoadConditions with it as place, and the driving rules card asks getDrivingRules for the low-emission zone (topic lez) with it. A city outside 2 to 60 characters is refused with 400 invalid-parameter for the whole request, so a client leaves such a name out: the refusal answers no card.",
             "explode": false,
             "in": "query",
             "name": "city",
             "schema": {
-              "description": "The town's name, as the driving rules card asks getDrivingRules for the low-emission zone (topic lez) with it. A city outside 2 to 60 characters is refused with 400 invalid-parameter for the whole request, so a client leaves such a name out: the refusal answers no card.",
+              "description": "The town's name: the road card asks listRoadConditions with it as place, and the driving rules card asks getDrivingRules for the low-emission zone (topic lez) with it. A city outside 2 to 60 characters is refused with 400 invalid-parameter for the whole request, so a client leaves such a name out: the refusal answers no card.",
               "examples": [
                 "Köln"
               ],

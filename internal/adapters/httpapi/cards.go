@@ -54,7 +54,16 @@ func atQuery(pairs ...string) func(string, *PlaceCardsInput) url.Values {
 // its release 0.9) is their source: a change there is made here with it, or
 // the bundle stops answering the cards the page shows.
 var placeCards = []placeCard{
-	{name: "roads", op: "listRoadConditions", path: "/v1/road-conditions", query: atQuery("radius_m", "5000", "limit", "20")},
+	{name: "roads", op: "listRoadConditions", path: "/v1/road-conditions", query: func(at string, in *PlaceCardsInput) url.Values {
+		// The town's name is the road card's place, as the place page asks
+		// it: a situation's translation names that place, and its key is the
+		// one the page's own read made.
+		q := atQuery("radius_m", "5000", "limit", "20")(at, in)
+		if in.City != "" {
+			q.Set("place", in.City)
+		}
+		return q
+	}},
 	{name: "weather", op: "getWeatherRisk", path: "/v1/weather-risk", query: atQuery()},
 	{name: "parking", op: "listParkingOptions", path: "/v1/parking-options", query: atQuery("radius_m", "5000", "limit", "20")},
 	{name: "lorryParks", op: "listParkingOptions", path: "/v1/parking-options", query: atQuery("radius_m", "15000", "limit", "3", "kind", "truck")},
@@ -89,7 +98,7 @@ func cardOperations() []string {
 type PlaceCardsInput struct {
 	AtPosition
 	Place string `query:"place" maxLength:"80" pattern:"^[A-Za-z0-9_.-]+$" example:"koeln" doc:"The place whose page it is: its id, as listPlaces answers it, or its place page slug. Adds the neighbouring towns card (listNeighbouringPlaces). Without it, the cards of a position."`
-	City  string `query:"city" minLength:"2" maxLength:"60" example:"Köln" doc:"The town's name, as the driving rules card asks getDrivingRules for the low-emission zone (topic lez) with it. A city outside 2 to 60 characters is refused with 400 invalid-parameter for the whole request, so a client leaves such a name out: the refusal answers no card."`
+	City  string `query:"city" minLength:"2" maxLength:"60" example:"Köln" doc:"The town's name: the road card asks listRoadConditions with it as place, and the driving rules card asks getDrivingRules for the low-emission zone (topic lez) with it. A city outside 2 to 60 characters is refused with 400 invalid-parameter for the whole request, so a client leaves such a name out: the refusal answers no card."`
 }
 
 // PlaceCard is one card's answer: the status and the body its own
@@ -102,7 +111,7 @@ type PlaceCard struct {
 // PlaceCardsData are the cards; a card whose operation failed carries its
 // problem, and the others are answered all the same.
 type PlaceCardsData struct {
-	Roads      PlaceCard  `json:"roads" doc:"listRoadConditions at the position, radius_m 5000, limit 20."`
+	Roads      PlaceCard  `json:"roads" doc:"listRoadConditions at the position, radius_m 5000, limit 20, with place set to city when given."`
 	Weather    PlaceCard  `json:"weather" doc:"getWeatherRisk at the position."`
 	Parking    PlaceCard  `json:"parking" doc:"listParkingOptions at the position, radius_m 5000, limit 20."`
 	LorryParks PlaceCard  `json:"lorryParks" doc:"listParkingOptions at the position, radius_m 15000, limit 3, kind truck."`

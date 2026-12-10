@@ -2,6 +2,7 @@ package httpapi_test
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"maps"
@@ -11,7 +12,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
@@ -19,7 +23,7 @@ import (
 // cardTargets are the cards of a place page and the request each card's
 // own operation answers, as the site asks it.
 var cardTargets = map[string]string{
-	"roads":      "/v1/road-conditions?at=52.52,13.405&limit=20&radius_m=5000",
+	"roads":      "/v1/road-conditions?at=52.52,13.405&limit=20&place=Berlin&radius_m=5000",
 	"weather":    "/v1/weather-risk?at=52.52,13.405",
 	"parking":    "/v1/parking-options?at=52.52,13.405&limit=20&radius_m=5000",
 	"lorryParks": "/v1/parking-options?at=52.52,13.405&kind=truck&limit=3&radius_m=15000",
@@ -247,5 +251,62 @@ func TestACardThatPanicsIsItsOwnFault(t *testing.T) {
 	}
 	if !strings.Contains(logs.String(), `"msg":"panic"`) || !strings.Contains(logs.String(), "index out of range [2] with length 0") {
 		t.Errorf("the card's panic is not logged: %s", logs.String())
+	}
+}
+
+// placeTranslated answers the road conditions with a translation that
+// depends on the place asked, as the translator's mask does: with the
+// town's name the cached sentence is found, without it the key differs and
+// the row is still pending.
+type placeTranslated struct{ *fakeFeatures }
+
+func (f placeTranslated) RoadConditions(ctx context.Context, key access.Record, q roads.AreaQuery) (features.Conditions, error) {
+	c, err := f.fakeFeatures.RoadConditions(ctx, key, q)
+	c.Items = slices.Clone(c.Items)
+	for i := range c.Items {
+		r := &translation.Result{State: translation.Pending, Lang: "en", Machine: true}
+		if q.Place != "" {
+			r = &translation.Result{State: translation.Done, Lang: "en", Machine: true, Text: "Closed near " + q.Place + "."}
+		}
+		c.Items[i].Translation = r
+	}
+	return c, err
+}
+
+// TestThePlaceCardsRoadCardAsksWithTheTownAsItsPlace: the bundle's road
+// card is the road conditions read with place set to the town's name, so
+// its translations carry the state and text of the page's own read.
+func TestThePlaceCardsRoadCardAsksWithTheTownAsItsPlace(t *testing.T) {
+	req.Covers(t, "FR-PLACE-009")
+	f := placeTranslated{everyAnswer()}
+	h := featureHandler(t, config.Defaults(), f, nil)
+	w := do(t, h, http.MethodGet, "/v1/place-cards?at=52.52,13.405&place=koeln&city=K%C3%B6ln&lang=en", bearer)
+	if w.Code != http.StatusOK {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	if f.gotArea.Place != "Köln" {
+		t.Fatalf("the road card asked place %q, want Köln", f.gotArea.Place)
+	}
+	var body struct {
+		Data map[string]struct {
+			Answer json.RawMessage `json:"answer"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	card := body.Data["roads"].Answer
+	own := do(t, h, http.MethodGet, "/v1/road-conditions?at=52.52,13.405&limit=20&place=K%C3%B6ln&radius_m=5000&lang=en", bearer)
+	var compact bytes.Buffer
+	_ = json.Compact(&compact, own.Body.Bytes())
+	if sameAnswer(card) != sameAnswer(compact.Bytes()) {
+		t.Errorf("card %s\nown %s", card, own.Body)
+	}
+	if !bytes.Contains(card, []byte(`"state":"done"`)) || !bytes.Contains(card, []byte(`Closed near Köln.`)) || bytes.Contains(card, []byte(`"state":"pending"`)) {
+		t.Errorf("the road card's translations are not the page's: %s", card)
+	}
+	// Without a town the card is a position's: no place, as before.
+	if w = do(t, h, http.MethodGet, "/v1/place-cards?at=52.52,13.405&lang=en", bearer); w.Code != http.StatusOK || f.gotArea.Place != "" {
+		t.Errorf("no city: %d, place %q", w.Code, f.gotArea.Place)
 	}
 }

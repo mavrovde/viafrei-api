@@ -416,6 +416,14 @@ union all select '{}'::text[], '2026-03-29 12:00Z'::timestamptz, 'A101', '2026-0
        (values ('{afir_alpha,afir_beta}'::text[]), ('{}'::text[])) f(f),
        (values (now())) v(t)`),
 	// the planted junctions, of the family and none, and a junction far off
+	// the planted A94 anchors, every family and none, an anchor far off,
+	// now and the seed's day, the held window and a narrower one
+	"api_motorway_fuel": casesOf(`select a.lons, a.lats, a.radius, a.service, a.ord, a.lcds, v.t, h.h, f.f
+  from (values ('{-31,-31,-31}'::float8[], '{70,70.02,70.04}'::float8[], '{1500,400,1500}'::float8[], '{f,t,f}'::boolean[], '{1,2,3}'::int[], '{940001,940002,940003}'::int[]),
+               ('{-19.0}'::float8[], '{75.0}'::float8[], '{1500}'::float8[], '{f}'::boolean[], '{1}'::int[], '{1}'::int[])) a(lons, lats, radius, service, ord, lcds),
+       (values (now()), ('2026-03-29 12:00Z'::timestamptz)) v(t),
+       (values (259200), (1800)) h(h),
+       (values (` + platformlessFamilies + `), ('{}'::text[])) f(f)`),
 	"api_motorway_car_parks": casesOf(`select j.lons, j.lats, j.lcds, 1000::float8, 3, '` + parking.OSMRestrictedNamePattern + `', f.f
   from (values ('{10.0,10.1}'::float8[], '{48.0,48.0}'::float8[], '{950010,950011}'::int[]), ('{-19.0}'::float8[], '{75.0}'::float8[], '{1}'::int[])) j(lons, lats, lcds),
        (values ('{osm}'::text[]), ('{}'::text[])) f(f)`),
@@ -576,6 +584,8 @@ values ('A1', now(), now() - interval '1 minute', now() - interval '1 minute', 1
 	// The A93 line and sites TestChargingCorridorReadsTheNearestSitesOfEachPoint plants.
 	"api_charging_corridor": platformlessCopy(corridorSeed...),
 	// The A95 junctions and car parks TestCarParksAlongReadsTheNearestAtEachJunction plants.
+	// The A94 line and stations TestMotorwayFuelReadsAsThePlatformReads plants.
+	"api_motorway_fuel":      platformlessCopy(motorwayFuelSeed...),
 	"api_motorway_car_parks": platformlessCopy(carParksSeed...),
 	// The A98 line and cameras TestSpeedAlongReadsTheCorridorOfTheLine plants.
 	"api_speed_official_along":  platformlessCopy(speedAlongSeed...),

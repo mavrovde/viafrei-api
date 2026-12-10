@@ -69,6 +69,7 @@ getMapStreets	near
 getMapTowns	near
 getMapWeatherDistricts	near
 listMotorwayCharging	composed
+listMotorwayFuelOptions	composed
 getMotorwayExit	composed
 listMotorwayCrossings	composed
 listMotorwayPlans	composed

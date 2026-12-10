@@ -77,6 +77,7 @@ type Features interface {
 	SpeedAlong(ctx context.Context, key access.Record, q roads.SpeedAlongQuery) (features.SpeedAlongAnswer, error)
 	CarParksAlong(ctx context.Context, key access.Record, road string) (features.CarParksAlongAnswer, error)
 	MotorwayCharging(ctx context.Context, key access.Record, road string, f energy.HeldFilter) (features.MotorwayChargingAnswer, error)
+	MotorwayFuel(ctx context.Context, key access.Record, road string, q *roads.StretchQuery, window time.Duration) (features.MotorwayFuelAnswer, error)
 	MotorwayExit(ctx context.Context, key access.Record, road, exitID string) (features.MotorwayExitAnswer, error)
 	MapMotorways(ctx context.Context, key access.Record) (features.MapMotorwaysAnswer, error)
 	MapMotorwayStates(ctx context.Context, key access.Record, hour *int) (features.MapMotorwayStatesAnswer, error)

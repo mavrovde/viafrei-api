@@ -435,7 +435,7 @@ func open(t *testing.T) *rig {
 	list("state-timeline", "select distinct region_code from contract.admin_region where region_level = 'state' order by 1 limit 40",
 		"/v1/states/", "/timeline")
 	// The motorway page's reads beside its conditions, for each motorway.
-	for key, suffix := range map[string]string{"timeline": "/timeline", "motorway-weather": "/weather", "road-weather": "/road-weather", "crossings": "/crossings", "plans": "/plans", "motorway-places": "/places", "motorway-speed": "/speed-cameras", "car-parks": "/car-parks", "motorway-charging": "/charging", "along": "/along"} {
+	for key, suffix := range map[string]string{"timeline": "/timeline", "motorway-weather": "/weather", "road-weather": "/road-weather", "crossings": "/crossings", "plans": "/plans", "motorway-places": "/places", "motorway-speed": "/speed-cameras", "car-parks": "/car-parks", "motorway-charging": "/charging", "motorway-fuel": "/fuel-options", "along": "/along"} {
 		list(key, "select replace(road_ref, ' ', '') from contract.road where road_ref like 'A%' order by 1 limit 40", "/v1/motorways/", suffix)
 	}
 	// Around a German place: a keyed Gemeinde the boundary holds (any, with
@@ -747,6 +747,8 @@ func (r *rig) targetsOf(op string) []string {
 		return r.targets["car-parks"]
 	case "listMotorwayCharging":
 		return r.targets["motorway-charging"]
+	case "listMotorwayFuelOptions":
+		return r.targets["motorway-fuel"]
 	case "getMotorwayExit":
 		return r.targets["motorway-exit"]
 	case "listMotorwayCrossings":
@@ -848,7 +850,7 @@ func call(h http.Handler, target, ifNoneMatch string) (int, string, time.Duratio
 
 // request is the request of target: a GET of the path, or an ask written
 // "POST <path> <body>". A refresh is asked and read, and a fuel station's
-// page the site's fuel board and national figure read, and a motorway's plans (their sources serve no business use,
+// page the site's fuel board and national figure read, a motorway's fuel options (the site's alone) and plans (their sources serve no business use,
 // so the commercial benchmark key is refused them), with the own key;
 // everything else with the benchmark key.
 func request(ctx context.Context, target string) *http.Request {
@@ -861,7 +863,7 @@ func request(ctx context.Context, target string) *http.Request {
 	}
 	q := httptest.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	q.Header.Set("Authorization", "Bearer benchmark")
-	if strings.HasPrefix(target, "/v1/refreshes/") || strings.HasPrefix(target, "/v1/fuel-options") || target == "/v1/fuel/board" || target == "/v1/fuel/national" || strings.HasPrefix(target, "/v1/motorways/") && strings.HasSuffix(target, "/plans") {
+	if strings.HasPrefix(target, "/v1/refreshes/") || strings.HasPrefix(target, "/v1/fuel-options") || target == "/v1/fuel/board" || target == "/v1/fuel/national" || strings.HasPrefix(target, "/v1/motorways/") && (strings.HasSuffix(target, "/plans") || strings.HasSuffix(target, "/fuel-options")) {
 		q.Header.Set("Authorization", "Bearer "+ownBearer)
 	}
 	return q

@@ -7,6 +7,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
 // FuelBoards is the national fuel board's read.
@@ -21,6 +22,13 @@ type FuelBoards interface {
 	// TownSlugs reads the stored page slug of each Gemeinde key of ags
 	// that has one; a key with none is absent.
 	TownSlugs(ctx context.Context, ags []string) (map[string]string, error)
+	// MotorwayFuel reads the filling stations along the motorway road, or
+	// along the stretch q of it (nil: the whole road), of the families,
+	// each with its prices held at the instant at over the held window
+	// (energy.MotorwayFuelRow, in the read's order), and what places them
+	// on the road; an exit that is no junction of the road is
+	// roads.ErrUnknownExit.
+	MotorwayFuel(ctx context.Context, road string, q *roads.StretchQuery, families []string, at time.Time, held time.Duration) (roads.FuelAlong, []energy.MotorwayFuelRow, error)
 }
 
 // FuelBoard answers the national fuel board for key, as the platform builds

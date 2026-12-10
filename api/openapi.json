@@ -10333,6 +10333,182 @@
         ],
         "type": "object"
       },
+      "MotorwayFuelData": {
+        "additionalProperties": false,
+        "properties": {
+          "road": {
+            "examples": [
+              "A3"
+            ],
+            "type": "string"
+          },
+          "stations": {
+            "description": "The stations along the motorway (or the stretch) in road order, at most 10, as the platform's motorway fuel card lists them: around every service area (400 m) and every named junction (1.5 km) the two nearest stations, each station once. The stations with a held price come first: more than 10 of them are spread evenly along the road, else the stations without one fill the list in road order. Empty when none is held.",
+            "items": {
+              "$ref": "#/components/schemas/MotorwayFuelStation"
+            },
+            "maxItems": 10,
+            "type": "array"
+          },
+          "windowSeconds": {
+            "description": "The cache window: a price this young is current (fuel.price_fresh).",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "road",
+          "windowSeconds",
+          "stations"
+        ],
+        "type": "object"
+      },
+      "MotorwayFuelEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MotorwayFuelData"
+          },
+          "links": {
+            "$ref": "#/components/schemas/Links"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/DataMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta",
+          "links"
+        ],
+        "type": "object"
+      },
+      "MotorwayFuelStation": {
+        "additionalProperties": false,
+        "properties": {
+          "address": {
+            "$ref": "#/components/schemas/PostalAddress"
+          },
+          "brand": {
+            "description": "The brand; null when not published.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "current": {
+            "description": "True when one of its prices is current (inside fuel.price_fresh).",
+            "type": "boolean"
+          },
+          "distanceM": {
+            "description": "Its distance from the junction or service area it was found at, in metres.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "description": "The station's id, as getFuelStation takes it.",
+            "type": "string"
+          },
+          "junction": {
+            "additionalProperties": false,
+            "description": "The junction it was found at (within 1.5 km); null when it was found at a service area.",
+            "properties": {
+              "id": {
+                "description": "The junction's exit id, as listMotorways gives it.",
+                "examples": [
+                  "58:1:10520"
+                ],
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "number": {
+                "description": "The junction number as signed; null when it has none.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "order": {
+                "description": "Its place among the road's named junctions in the order of the road, from 1.",
+                "format": "int64",
+                "minimum": 1,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "id",
+              "number",
+              "name",
+              "order"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "location": {
+            "$ref": "#/components/schemas/Position"
+          },
+          "name": {
+            "description": "The station's name; null when not published.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "openingState": {
+            "description": "open, closed or unknown now, read from the published opening hours, as getFuelStation states it: unknown when there are none or they cannot be read. Open enumeration.",
+            "type": "string"
+          },
+          "prices": {
+            "description": "Per grade, the newest price it reported in the held window (72 hours, or fuel.price_fresh when longer), by grade; current marks one inside fuel.price_fresh, an older one is the last known price. Empty when none was reported in it.",
+            "items": {
+              "$ref": "#/components/schemas/FuelPrice"
+            },
+            "type": "array"
+          },
+          "reportedClosed": {
+            "description": "True when the station reported itself closed with one of its held prices, as the platform's motorway fuel card marks it.",
+            "type": "boolean"
+          },
+          "serviceArea": {
+            "description": "The name of the Tank- und Rastanlage it was found at (within 400 m), as the location code list names it; null when it was found at a junction, or the service area has no name.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "slug": {
+            "description": "The station's page slug; null when none is assigned.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceFamily": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "slug",
+          "brand",
+          "name",
+          "address",
+          "location",
+          "junction",
+          "serviceArea",
+          "distanceM",
+          "openingState",
+          "reportedClosed",
+          "current",
+          "prices",
+          "sourceFamily"
+        ],
+        "type": "object"
+      },
       "MotorwayJunction": {
         "additionalProperties": false,
         "properties": {
@@ -36714,6 +36890,352 @@
         ],
         "x-example-request": "/v1/motorways/A10/exits/58:1:990002",
         "x-required-scope": "roads"
+      }
+    },
+    "/v1/motorways/{road}/fuel-options": {
+      "get": {
+        "description": "The filling stations along one motorway, or a stretch of it (from_exit, to_exit), as the platform's motorway fuel card lists them: the two nearest stations around every Tank- und Rastanlage (400 m) and every named junction (1.5 km), each station once at the first of them in road order, at most 10 (the priced ones first, spread along the road when more), each with its newest price per grade of the last 72 hours and whether it is current. No price ranks anything here. Only the site's own key may read it: every other key is refused source-not-permitted. Never cached by anyone: private, no-store.",
+        "operationId": "listMotorwayFuelOptions",
+        "parameters": [
+          {
+            "description": "The motorway, case-insensitive, with an optional space (A3, a 3), as getMotorwayConditions takes it.",
+            "in": "path",
+            "name": "road",
+            "required": true,
+            "schema": {
+              "description": "The motorway, case-insensitive, with an optional space (A3, a 3), as getMotorwayConditions takes it.",
+              "examples": [
+                "A3"
+              ],
+              "maxLength": 5,
+              "pattern": "^[Aa] ?[0-9]{1,3}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "An end of a stretch of the motorway: one of its exits, by the id listMotorways gives it, as getMotorwayConditions takes it. With to_exit the stretch runs between the two in the road's order, whichever is named first; alone, to the road's last junction (to_exit alone: from its first). Only the junctions inside it, and the service areas whose nearest junction (within 15 km) lies inside it, are looked around. A stretch of the whole road is the road. An id that is no junction of the road is a 400.",
+            "explode": false,
+            "in": "query",
+            "name": "from_exit",
+            "schema": {
+              "description": "An end of a stretch of the motorway: one of its exits, by the id listMotorways gives it, as getMotorwayConditions takes it. With to_exit the stretch runs between the two in the road's order, whichever is named first; alone, to the road's last junction (to_exit alone: from its first). Only the junctions inside it, and the service areas whose nearest junction (within 15 km) lies inside it, are looked around. A stretch of the whole road is the road. An id that is no junction of the road is a 400.",
+              "examples": [
+                "58:1:10520"
+              ],
+              "pattern": "^58:1:[0-9]{1,6}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The other end of the stretch, as from_exit.",
+            "explode": false,
+            "in": "query",
+            "name": "to_exit",
+            "schema": {
+              "description": "The other end of the stretch, as from_exit.",
+              "examples": [
+                "58:1:10531"
+              ],
+              "pattern": "^58:1:[0-9]{1,6}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "example": "en",
+            "in": "query",
+            "name": "lang",
+            "schema": {
+              "enum": [
+                "de",
+                "en"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "example": {
+                    "summary": "The filling stations along a motorway, at its service areas and junctions",
+                    "value": {
+                      "data": {
+                        "road": "A101",
+                        "windowSeconds": 1800,
+                        "stations": [
+                          {
+                            "id": "fs-a101",
+                            "slug": null,
+                            "brand": "Rastbrand",
+                            "name": "Autobahn Tankstelle",
+                            "address": {
+                              "street": "Rastweg",
+                              "number": "2",
+                              "postcode": "99999",
+                              "place": "Autobahngemeinde"
+                            },
+                            "location": {
+                              "lat": 50.840925,
+                              "lon": 12.270215
+                            },
+                            "junction": {
+                              "id": "58:1:1001",
+                              "number": "1",
+                              "name": "Sausneskamp",
+                              "order": 1
+                            },
+                            "serviceArea": null,
+                            "distanceM": 211,
+                            "openingState": "unknown",
+                            "reportedClosed": false,
+                            "current": false,
+                            "prices": [],
+                            "sourceFamily": "tankerkoenig_gamma"
+                          }
+                        ]
+                      },
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "en",
+                        "asOf": "2026-03-29T23:57:30Z",
+                        "freshness": [
+                          {
+                            "family": "tankerkoenig_gamma",
+                            "dataAsOf": "2026-03-29T23:57:30Z",
+                            "ageS": 150,
+                            "staleAfterS": 900,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "tankerkoenig_gamma",
+                            "domain": "energy",
+                            "publisher": "Zausklaum Datenwerk",
+                            "text": "Synthetic data from family gamma, licence CC BY 4.0.",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://gamma.example/terms/tankerkoenig_gamma",
+                            "sourceUrl": "https://gamma.example/terms/tankerkoenig_gamma"
+                          }
+                        ],
+                        "notes": {
+                          "condition": [],
+                          "purpose": [
+                            "For consumer information only (synthetic)."
+                          ]
+                        },
+                        "notesByFamily": {
+                          "tankerkoenig_gamma": {
+                            "condition": [],
+                            "purpose": [
+                              "For consumer information only (synthetic)."
+                            ]
+                          }
+                        },
+                        "warnings": []
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/motorways/A101/fuel-options"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/MotorwayFuelEnvelope"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Age": {
+                "$ref": "#/components/headers/Age"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: If-None-Match names the answer's current ETag. Counts against the quota like any answer.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No key, or a key that is invalid, expired or revoked.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The key is not the site's own (source-not-permitted).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The operation is switched off on this instance (feature-disabled), or the road register holds no such motorway (not-found).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Refused by the key's rate (rate-limited), its quota (quota-exceeded) or the admission under load (overloaded; 503 when admission.shed_status says so).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "description": "Whole seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Storage did not answer in time (deadline-exhausted) or is unavailable (upstream-unavailable), or the admission refused the request under load (overloaded, when admission.shed_status is 503); retryable, with Retry-After. While storage cannot answer, a stored answer of the same request read no longer than the stale allowance of its domain (cache.stale_if_error) ago is sent instead, as a 200 with the served_stale warning and its Age.",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerKey": []
+          },
+          {
+            "headerKey": []
+          }
+        ],
+        "summary": "Filling stations along a motorway",
+        "tags": [
+          "energy"
+        ],
+        "x-attribution": "The stations are read for the site's own key alone. Every answer lists each source family whose stations it lists in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the prices, with meta.notes carrying the MTS-K's note on the purpose the prices may be used for, German and verbatim. No price ranks anything here: the list is in road order.",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "curl",
+            "source": "curl -sS \"https://api.viafrei.de/v1/motorways/A101/fuel-options\" \\\n  -H \"Authorization: Bearer $VIAFREI_API_KEY\""
+          }
+        ],
+        "x-example-request": "/v1/motorways/A101/fuel-options",
+        "x-required-scope": "energy"
       }
     },
     "/v1/motorways/{road}/parking-options": {

@@ -63,6 +63,10 @@ type fakeFeatures struct {
 	fbWindow      time.Duration
 	fuelNational  energy.FuelNational
 	fuelNatErr    error
+	mwFuel        features.MotorwayFuelAnswer
+	mwFuelErr     error
+	gotStretch    *roads.StretchQuery
+	gotWindow     time.Duration
 	fnWindow      time.Duration
 	fnMin         int
 	sharingErr    error

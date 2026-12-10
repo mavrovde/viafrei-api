@@ -1,0 +1,101 @@
+package store
+
+import (
+	"context"
+	"strconv"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/spot"
+)
+
+// spotNear is one arm's bound around the position ($1 lon, $2 lat): within
+// the kind's read radius, nearest first, at most spot.PerKind, on the GiST
+// index of the arm's table.
+func spotNear(geom string, k spot.Kind) string {
+	return `st_dwithin(` + geom + `, ` + atPosition + `, ` + strconv.FormatFloat(spot.ReadM(k), 'f', -1, 64) + `)
+    order by ` + geom + ` <-> ` + atPosition + ` limit ` + strconv.Itoa(spot.PerKind)
+}
+
+func spotSubtypes() string {
+	out := make([]string, len(spot.RestSubtypes))
+	for i, n := range spot.RestSubtypes {
+		out[i] = strconv.Itoa(n)
+	}
+	return strings.Join(out, ", ")
+}
+
+// spotCandidates is "use my location" at an object: the nearest few
+// objects with a page of each kind around ONE precise position ($1 lon,
+// $2 lat), of the families $3 under their source rules, each within its
+// kind's largest radius, as the platform's spot statement gathers them on
+// its views: an open fuel station with its stored page slug; an open
+// station of the register with its newest page slug; a charging site of
+// the newest charging page list (the list the site's charging pages and
+// their sitemap are) with its stored page slug; a motorway service or rest
+// area of the location code list (type P3, subtypes 3 and 4) with its
+// motorway. Every arm is a nearest-neighbour read bounded by st_dwithin and
+// a limit on its table's GiST index. The position is a bound parameter: the
+// role this runs as logs no bind parameter (log_parameter_max_length 0), so
+// a slow read never writes it to the server log.
+//
+// Read on the base tables: fuel_stations_live is fuel_stations not deleted,
+// station_index_live the open register stations with a slug,
+// charging_sites_live charging_sites not deleted and not private,
+// motorway_points_live the list's motorway points.
+var spotCandidates = named("api_spot_candidates", `
+with fam as (`+ruledFamilies("(select $3::text[])")+`),
+head as (select h.generation from energy_page_key_heads h where h.kind = 'charging')
+(select 'fuel'::text kind, s.id::text key, st_distance(s.geom, `+atPosition+`) metres, null::int category,
+        s.brand who, s.name, s.street, s.city, null::text feed, null::text site,
+        (select eps.slug from energy_page_slugs eps where eps.kind = 'fuel' and eps.source_feed = '' and eps.item_id = s.id::text) slug,
+        null::text road, coalesce(s.source_feed, s.source) family
+   from fuel_stations s, fam
+  where s.deleted_at is null and s.geom is not null and coalesce(s.source_feed, s.source) = any(fam.f)
+    and `+spotNear("s.geom", spot.Fuel)+`)
+union all
+(select 'station', s.station_no::text, st_distance(s.geom, `+atPosition+`), s.category::int,
+        null, s.name, null, null, null, null, g.slug, null, s.source_id
+   from db_stations s
+   cross join fam
+   join lateral (select g.slug from station_slugs g where g.station_no = s.station_no order by g.assigned_at desc, g.slug limit 1) g on true
+  where s.closed_at is null and s.geom is not null and s.source_id = any(fam.f)
+    and `+spotNear("s.geom", spot.Station)+`)
+union all
+(select 'charging', s.source_feed || ':' || s.site_id, st_distance(s.geom, `+atPosition+`), null,
+        s.operator, s.name, s.street, s.city, s.source_feed, s.site_id,
+        (select eps.slug from energy_page_slugs eps where eps.kind = 'charging' and eps.source_feed = s.source_feed and eps.item_id = s.site_id),
+        null, s.source_feed
+   from charging_sites s, fam
+  where s.deleted_at is null and not s.access_private and s.source_feed = any(fam.f)
+    and exists (select 1 from energy_page_keys k, head
+                 where k.kind = 'charging' and k.generation = head.generation and k.source_feed = s.source_feed and k.item_id = s.site_id)
+    and `+spotNear("s.geom", spot.Charging)+`)
+union all
+(select 'motorway', m.lcd::text, st_distance(m.geom, `+atPosition+`), null,
+        null, m.name, null, null, null, null, null, m.road_number, 'bast_lcl'
+   from tmc_locations m, fam
+  where m.cid = 58 and m.tabcd = 1 and m.road_number ~ '^A[1-9][0-9]{0,2}$' and m.geom is not null
+    and m.tcd = 3 and m.stcd in (`+spotSubtypes()+`) and 'bast_lcl' = any(fam.f)
+    and `+spotNear("m.geom", spot.Rest)+`)`, "float8", "float8", "text[]")
+
+// SpotCandidates reads the objects with a page around one precise position
+// (spot.Choose decides which, if any, it is at), of the families.
+func (s *Store) SpotCandidates(ctx context.Context, lat, lon float64, families []string) ([]spot.Candidate, error) {
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]spot.Candidate, error) {
+		rows, _ := run(ctx, tx, spotCandidates, lon, lat, families)
+		var (
+			out  []spot.Candidate
+			c    spot.Candidate
+			kind string
+		)
+		_, err := pgx.ForEachRow(rows, []any{&kind, &c.Key, &c.Metres, &c.Category, &c.Who, &c.Name, &c.Street, &c.City, &c.Feed, &c.Site, &c.Slug, &c.Road, &c.Family}, func() error {
+			c.Kind = spot.Kind(kind)
+			out = append(out, c)
+			c = spot.Candidate{}
+			return nil
+		})
+		return out, err
+	})
+}

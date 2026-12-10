@@ -132,6 +132,8 @@ type Repositories struct {
 	Motorways Motorways
 	// MapLayers are the live map's reads.
 	MapLayers MapLayers
+	// Spots is "use my location" at an object.
+	Spots Spots
 }
 
 // PlannedWorks are the roads families of planned works an answer over a

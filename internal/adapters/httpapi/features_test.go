@@ -74,6 +74,7 @@ type fakeFeatures struct {
 	bays          features.BaysAnswer
 	gotBays       parking.BayQuery
 	objects       objectsFake
+	spot          spotFake
 	states        statesFake
 	neighbours    neighboursFake
 	charging      features.Answer[energy.Site]

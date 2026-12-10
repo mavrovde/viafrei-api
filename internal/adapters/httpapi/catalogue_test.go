@@ -132,3 +132,43 @@ func TestListMotorwaysAroundAPositionAsksTheCellAndRadius(t *testing.T) {
 		assertProblem(t, do(t, h, http.MethodGet, "/v1/motorways?"+q, bearer), 400, "invalid-parameter")
 	}
 }
+
+func TestListMotorwaysSearchesAsTheIndexSearches(t *testing.T) {
+	order := 2
+	f := &fakeFeatures{motorways: features.MotorwaysAnswer{Motorways: []roads.Motorway{
+		{Road: "A7", Name: "A7", States: []string{}, Family: "autobahn", Lamp: roads.Lamp("green"),
+			Hits: []roads.Junction{{ID: "j-33", Name: "Kassel-Nord", Kind: "junction", Lat: 51.3, Lon: 9.5, Order: &order}}},
+		{Road: "A70", Name: "A70", States: []string{}, Family: "autobahn", Lamp: roads.Lamp("green"), Hits: []roads.Junction{}},
+		{Road: "A9", Name: "A9", States: []string{}, Family: "autobahn", Lamp: roads.Lamp("green")},
+	}}}
+	h := featureHandler(t, config.Defaults(), f, nil)
+	body := decode(t, do(t, h, http.MethodGet, "/v1/motorways?q=Kassel%20Nord&state=09", bearer))
+	rows, _ := body["data"].([]any)
+	if len(rows) != 3 || f.gotCat.Search != "Kassel Nord" || f.gotCat.State != "09" || f.gotCat.Limit != roads.CatalogueDefaultLimit {
+		t.Fatalf("rows %v, query %+v", body, f.gotCat)
+	}
+	a7, a70, a9 := rows[0].(map[string]any), rows[1].(map[string]any), rows[2].(map[string]any)
+	if hits, _ := a7["hits"].([]any); len(hits) != 1 || hits[0].(map[string]any)["name"] != "Kassel-Nord" || hits[0].(map[string]any)["order"] != 2.0 {
+		t.Errorf("A7 %v", a7)
+	}
+	if hits, ok := a70["hits"].([]any); !ok || len(hits) != 0 {
+		t.Errorf("a number search's row: %v", a70)
+	}
+	if _, ok := a9["hits"]; ok {
+		t.Errorf("a row without a search: %v", a9)
+	}
+	if _, ok := body["suggestions"]; ok {
+		t.Errorf("suggested with hits: %v", body)
+	}
+	f.motorways = features.MotorwaysAnswer{Motorways: []roads.Motorway{}, Suggestions: []string{"Kassel-Nord"}}
+	body = decode(t, do(t, h, http.MethodGet, "/v1/motorways?q=Kasel-Nord", bearer))
+	if s, _ := body["suggestions"].([]any); len(s) != 1 || s[0] != "Kassel-Nord" {
+		t.Errorf("suggestions %v", body)
+	}
+	// With the other filters, the search keeps of what they list.
+	decode(t, do(t, h, http.MethodGet, "/v1/motorways?q=Kassel&road=A7&at=51.005,9.0075", bearer))
+	if f.gotCat.Search != "Kassel" || f.gotCat.Road != "A7" || f.gotCat.Near == nil {
+		t.Errorf("with the filters: %+v", f.gotCat)
+	}
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/motorways?q="+strings.Repeat("a", 201), bearer), 400, "invalid-parameter")
+}

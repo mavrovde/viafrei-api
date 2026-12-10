@@ -185,12 +185,17 @@ func cloneCrossings(r roads.CrossingsRead) roads.CrossingsRead {
 	for i := range r.Crossings {
 		r.Crossings[i].Roads = slices.Clone(r.Crossings[i].Roads)
 	}
+	r.Related = slices.Clone(r.Related)
 	return r
 }
 
 // motorwayCrossingsAt reads the road's crossings at now (MotorwayCrossings).
 func (s *Store) motorwayCrossingsAt(ctx context.Context, road string, fams roads.Families, now time.Time) (roads.CrossingsRead, error) {
 	shapes, err := s.roadShapes(ctx)
+	if err != nil {
+		return roads.CrossingsRead{}, err
+	}
+	related, err := s.motorwayRelated(ctx, road)
 	if err != nil {
 		return roads.CrossingsRead{}, err
 	}
@@ -206,26 +211,38 @@ func (s *Store) motorwayCrossingsAt(ctx context.Context, road string, fams roads
 		}); err != nil {
 			return roads.CrossingsRead{}, err
 		}
-		out := roads.CrossingsRead{Crossings: roads.CrossingsOf(shapes[road].register, rows), Pages: map[roads.JunctionRef]roads.Page{}}
+		out := roads.CrossingsRead{Crossings: roads.CrossingsOf(shapes[road].register, rows), Related: related, Pages: map[roads.JunctionRef]roads.Page{}}
 		var (
 			refs  []string
 			codes []int
 			lands []string
 		)
+		page := func(k roads.JunctionRef, state *string) {
+			// A point two interchanges of the road meet, or a related
+			// motorway's contact too, is read once.
+			if _, read := out.Pages[k]; read {
+				return
+			}
+			refs, codes = append(refs, k.Road), append(codes, k.Code)
+			p := roads.Page{States: []string{}, Coverage: map[string]ampel.Coverage{}}
+			if state != nil {
+				p.States = []string{*state}
+				lands = append(lands, *state)
+			}
+			out.Pages[k] = p
+		}
 		for _, c := range out.Crossings {
 			for _, o := range c.Roads {
-				k := roads.JunctionRef{Road: o.Road, Code: o.Code}
-				// A point two interchanges of the road meet is read once.
-				if _, read := out.Pages[k]; read || !o.Judged() {
-					continue
+				if o.Judged() {
+					page(roads.JunctionRef{Road: o.Road, Code: o.Code}, o.At.State)
 				}
-				refs, codes = append(refs, o.Road), append(codes, o.Code)
-				p := roads.Page{States: []string{}, Coverage: map[string]ampel.Coverage{}}
-				if o.At.State != nil {
-					p.States = []string{*o.At.State}
-					lands = append(lands, *o.At.State)
-				}
-				out.Pages[k] = p
+			}
+		}
+		// A related motorway's lamp is its page's at its junction there, as
+		// a crossing's is.
+		for _, e := range related {
+			if e.Judged() {
+				page(roads.JunctionRef{Road: e.Road, Code: e.There.Code}, e.ThereLand)
 			}
 		}
 		if len(refs) == 0 {

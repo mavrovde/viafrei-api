@@ -68,6 +68,47 @@ func TestFuelStationByIDIsGatedAndAttributed(t *testing.T) {
 	}
 }
 
+// A station is read by its id, else by the page slug the id is, and is
+// answered with its current slug: the slug's owner, read only when no
+// station carries the id; a slug naming none, a non-slug id and a failed
+// owner or slug read answer as the read does.
+func TestFuelStationBySlugAnswersItsCurrentSlug(t *testing.T) {
+	f := &fuFake{stations: []energy.FuelStation{{ID: "51d4b4-a0", Family: "f1"}, {ID: "tanke-alt", Family: "f1"}},
+		owners: map[string]string{"aral-koeln-ring-1": "51d4b4-a0"}, slugs: map[string]string{"51d4b4-a0": "aral-koeln-ring-1"}}
+	s := fuService(f)
+	k := key("commercial", []access.Scope{"energy"}, "f1", "f2")
+	st, _, err := s.FuelStation(context.Background(), k, "aral-koeln-ring-1", time.Hour)
+	if err != nil || st.ID != "51d4b4-a0" || st.Slug == nil || *st.Slug != "aral-koeln-ring-1" || !slices.Equal(f.asked, []string{"aral-koeln-ring-1"}) {
+		t.Fatalf("by slug: %+v %v, asked %v", st, err, f.asked)
+	}
+	// An id a station carries is never read as a slug, even one shaped like
+	// one; a station with no slug answers none.
+	f.asked = nil
+	st, _, err = s.FuelStation(context.Background(), k, "tanke-alt", time.Hour)
+	if err != nil || st.ID != "tanke-alt" || st.Slug != nil || f.asked != nil || !slices.Equal(f.slugIDs[len(f.slugIDs)-1], []string{"tanke-alt"}) {
+		t.Fatalf("by id: %+v %v, asked %v", st, err, f.asked)
+	}
+	// A slug no station carries, and an id that is no slug, are not found;
+	// the latter is never asked.
+	for _, id := range []string{"no-such-page", "tk:1"} {
+		if _, _, err := s.FuelStation(context.Background(), k, id, time.Hour); !errors.Is(err, energy.ErrNotFound) {
+			t.Errorf("%s: %v", id, err)
+		}
+	}
+	if !slices.Equal(f.asked, []string{"no-such-page"}) {
+		t.Errorf("asked %v", f.asked)
+	}
+	boom := errors.New("boom")
+	f.ownerErr = boom
+	if _, _, err := s.FuelStation(context.Background(), k, "aral-koeln-ring-1", time.Hour); !errors.Is(err, boom) {
+		t.Errorf("owner error: %v", err)
+	}
+	f.ownerErr, f.slugErr = nil, boom
+	if _, _, err := s.FuelStation(context.Background(), k, "tanke-alt", time.Hour); !errors.Is(err, boom) {
+		t.Errorf("slug error: %v", err)
+	}
+}
+
 func TestChargingSiteByIDReadsOneSite(t *testing.T) {
 	f := &fake{sites: []energy.Site{{ID: "e1:s1", Family: "e1"}}}
 	s := service(f, nil)

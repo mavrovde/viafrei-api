@@ -20,6 +20,7 @@ var notKeyedAreaFields = map[string]string{
 	"At":      "a Land's list does not read the position",
 	"RadiusM": "a Land's list does not read the radius",
 	"Offset":  "only the first page is kept (landVariant)",
+	"Place":   "the store reads no place: it names only the notes' translations, set after the read",
 	"From":    "the window is keyed by its horizon; a kept read moves it to its own read",
 	"Until":   "the window is keyed by its horizon; a kept read moves it to its own read",
 }

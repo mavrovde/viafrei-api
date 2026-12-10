@@ -81,7 +81,7 @@ func TestFuelStationByID(t *testing.T) {
 	data, _ := decode(t, w)["data"].(map[string]any)
 	addr, _ := data["address"].(map[string]any)
 	prices, _ := data["prices"].([]any)
-	if data["openingState"] != "open" || data["aroundTheClock"] != true || addr["place"] != "Berlin" || addr["number"] != "1" || len(prices) != 2 {
+	if v, ok := data["slug"]; data["openingState"] != "open" || data["aroundTheClock"] != true || addr["place"] != "Berlin" || addr["number"] != "1" || len(prices) != 2 || !ok || v != nil {
 		t.Fatalf("data %v", data)
 	}
 	if p0, _ := prices[0].(map[string]any); p0["current"] != true {
@@ -101,6 +101,13 @@ func TestFuelStationByID(t *testing.T) {
 	data, _ = decode(t, do(t, featureHandlerAs(t, config.Defaults(), f, nil, noSiteScopes()), http.MethodGet, "/v1/fuel-options/fu:1", bearer))["data"].(map[string]any)
 	if p, _ := data["prices"].([]any); data["openingState"] != "closed" || len(p) != 2 {
 		t.Errorf("closed, a key without site: %v", data)
+	}
+	// Asked by its page slug: the slug is passed on, and the station's own
+	// slug answered.
+	f.objects.fuel.Slug = sp("tanke-berlin-hauptstr-1")
+	data, _ = decode(t, do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/fuel-options/tanke-berlin-hauptstr-1", bearer))["data"].(map[string]any)
+	if f.objects.gotID != "tanke-berlin-hauptstr-1" || data["slug"] != "tanke-berlin-hauptstr-1" {
+		t.Errorf("by slug: asked %q, %v", f.objects.gotID, data)
 	}
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), &fakeFeatures{err: energy.ErrNotFound}, nil), http.MethodGet, "/v1/fuel-options/nope", bearer), 404, "not-found")
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/fuel-options/a%20b", bearer), 400, "invalid-parameter")

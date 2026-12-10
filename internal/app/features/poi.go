@@ -12,6 +12,9 @@ type Pois interface {
 	// Pois returns, best match first, up to places.PoiReach+1 places of
 	// interest of the families that q asks for.
 	Pois(ctx context.Context, q places.PoiQuery, families []string) ([]places.Poi, error)
+	// Poi returns the open place of interest of the families whose key is
+	// key, with its town, or places.ErrNotFound.
+	Poi(ctx context.Context, key int64, families []string) (places.PoiPick, error)
 }
 
 // PoiAnswer is one page of a places-of-interest search.
@@ -41,6 +44,32 @@ func (s *Service) Pois(ctx context.Context, key access.Record, q places.PoiQuery
 			contributed = append(contributed, p.Family)
 		}
 		return a, contributed, nil
+	})
+	v.Meta = meta
+	return v, err
+}
+
+// PoiPickAnswer is one place of interest picked by its key.
+type PoiPickAnswer struct {
+	Poi  places.PoiPick
+	Meta Answer[struct{}]
+}
+
+// Poi answers the place of interest key names for key, as the platform's
+// pick resolves it (places.PoiPick); places.ErrNotFound when none of a
+// permitted family is open with it. It credits the place's family and,
+// when the town is the nearest Gemeinde's, the gazetteer's.
+func (s *Service) Poi(ctx context.Context, key access.Record, poiKey int64) (PoiPickAnswer, error) {
+	v, meta, err := listedOwn(ctx, s, key, "places", func(permitted []string) (PoiPickAnswer, []string, error) {
+		p, err := s.repos.Pois.Poi(ctx, poiKey, permitted)
+		if err != nil {
+			return PoiPickAnswer{}, nil, err
+		}
+		contributed := []string{p.Family}
+		if p.TownFamily != "" {
+			contributed = append(contributed, p.TownFamily)
+		}
+		return PoiPickAnswer{Poi: p}, contributed, nil
 	})
 	v.Meta = meta
 	return v, err

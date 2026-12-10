@@ -16,6 +16,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/adapters/accessstore"
 	"github.com/mavrovde/viafrei-api/internal/adapters/httpapi"
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
+	"github.com/mavrovde/viafrei-api/internal/adapters/translatestore"
 	"github.com/mavrovde/viafrei-api/internal/app/health"
 	"github.com/mavrovde/viafrei-api/internal/dbcontract"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
@@ -252,6 +253,34 @@ func behaviours() map[string]behaviour {
 		}},
 		"access.url":                  {"postgres://access:pw@other.invalid:6002/x", accessPool},
 		"access.pool_max":             {"7", accessPool},
+		"translation.translator_url":  {"http://mt.test", func(_ *testing.T, c *config.Config) string { return wire.Translator(c).URL() }},
+		"translation.timeout":         {"900ms", func(_ *testing.T, c *config.Config) string { return wire.Translator(c).Timeout().String() }},
+		"translation.writer_url":      {"postgres://w:pw@db.invalid:6003/x", translationPool},
+		"translation.writer_pool_max": {"2", translationPool},
+		// Only a writer pool of at most half the API's share is accepted.
+		"translation.writer_connection_share": {"4", func(t *testing.T, c *config.Config) string {
+			_, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_URL=" + baseURL, "VFAPI_TRANSLATION_WRITER_POOL_MAX=2",
+				"VFAPI_TRANSLATION_WRITER_CONNECTION_SHARE=" + strconv.Itoa(c.Translation.WriterConnectionShare)}})
+			return fmt.Sprint(err == nil)
+		}},
+		"translation.workers":      {"2", translationFill},
+		"translation.queue_max":    {"50", translationFill},
+		"translation.failure_cool": {"2h", translationFill},
+		"translation.retry_cool":   {"30s", translationFill},
+		"translation.cooling_max":  {"100", translationFill},
+		"translation.wait_poll":    {"200ms", translationFill},
+		"translation.wait_asks":    {"5", translationFill},
+		"translation.touch_flush":  {"30s", translationFill},
+		"translation.touched_max":  {"100", translationFill},
+		"translation.untranslated_families": {"a,b", func(_ *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).UntranslatedFamilies)
+		}},
+		"translation.street_near_m": {"80", func(_ *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).StreetNearM)
+		}},
+		"translation.street_reads": {"5", func(_ *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).StreetReads)
+		}},
 		"auth.environment":            {"test", authSettings},
 		"auth.key_prefix_live":        {"ab_live_", authSettings},
 		"auth.key_prefix_test":        {"ab_test_", authSettings},
@@ -274,24 +303,28 @@ func behaviours() map[string]behaviour {
 		"admin.rp_id": {"example.test", func(t *testing.T, c *config.Config) string {
 			return wire.ConsoleWeb(c).RPID
 		}},
-		"admin.rp_name":              {"Another console", consoleSettings},
-		"admin.session_ttl":          {"30m", consoleSettings},
-		"admin.challenge_ttl":        {"2m", consoleSettings},
-		"admin.confirm_ttl":          {"5m", consoleSettings},
-		"admin.enrolment_ttl":        {"1h", consoleSettings},
-		"admin.signin_limit":         {"3", consoleSettings},
-		"admin.signin_window":        {"10m", consoleSettings},
-		"admin.max_pending":          {"8", consoleSettings},
-		"admin.max_sessions":         {"2", consoleSettings},
-		"admin.audit_page":           {"20", consoleSettings},
-		"geo.default_radius_m":       {"750", featureAsk("/v1/charging-options?at=1,2")},
-		"pagination.default_limit":   {"7", featureAsk("/v1/parking-options?at=1,2")},
+		"admin.rp_name":            {"Another console", consoleSettings},
+		"admin.session_ttl":        {"30m", consoleSettings},
+		"admin.challenge_ttl":      {"2m", consoleSettings},
+		"admin.confirm_ttl":        {"5m", consoleSettings},
+		"admin.enrolment_ttl":      {"1h", consoleSettings},
+		"admin.signin_limit":       {"3", consoleSettings},
+		"admin.signin_window":      {"10m", consoleSettings},
+		"admin.max_pending":        {"8", consoleSettings},
+		"admin.max_sessions":       {"2", consoleSettings},
+		"admin.audit_page":         {"20", consoleSettings},
+		"geo.default_radius_m":     {"750", featureAsk("/v1/charging-options?at=1,2")},
+		"pagination.default_limit": {"7", featureAsk("/v1/parking-options?at=1,2")},
+		"pagination.places_largest": {"1200", func(_ *testing.T, c *config.Config) string {
+			return strconv.Itoa(wire.FeatureSettings(c).PlacesLargest)
+		}},
 		"compose.per_part_limit":     {"3", featureAsk("/v1/places/pl-1/overview")},
 		"charging.status_max_age":    {"5m", chargingState},
 		"fuel.price_current":         {"1h", fuelWindow},
 		"fuel.price_fresh":           {"1h", fuelFresh},
 		"fuel.price_held":            {"24h", fuelHeld},
 		"fuel.site_areas_per_minute": {"1", fuelSiteAreas},
+		"fuel.national_min_stations": {"7", fuelNationalLeast},
 		"refresh.wait":               {"300ms", refreshWait},
 		"refresh.answer_reserve": {"100ms", func(t *testing.T, c *config.Config) string {
 			s, err := accessstore.Open(context.Background(), c)
@@ -315,11 +348,98 @@ func behaviours() map[string]behaviour {
 		"compose.now_transit_stale": {"20m", func(t *testing.T, c *config.Config) string {
 			return wire.FeatureSettings(c).NowStale.String()
 		}},
+		"roads.around_on_road_m": {"3000", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).Around.OnRoadM)
+		}},
+		"roads.around_reach_m": {"6000", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).Around.ReachM)
+		}},
+		"roads.around_ip_area_m": {"4000", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).Around.IPAreaM)
+		}},
+		"roads.around_list_max": {"12", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).Around.ListMax)
+		}},
+		"roads.around_line_margin_km": {"20", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).Around.LineMarginKm)
+		}},
+		"roads.around_vg250_below_km": {"30", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).Around.VG250BelowKm)
+		}},
+		"roads.situations_place_max_m":       {"9000", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
+		"roads.motorway_fuel_service_area_m": {"500", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
+		"roads.motorway_fuel_junction_m":     {"2000", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
+		"roads.related_branch_m":             {"1200", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
+		"roads.related_leaves_m":             {"2500", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
+		"roads.related_leaves_along_m":       {"12000", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
+		"roads.related_bridge_m":             {"1800", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
+		"fuel.motorway_per_anchor":           {"3", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", store.New(nil, c).Reach()) }},
+		"roads.situations_default": {"30", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(httpapi.RoadSituationsLimit(c.Roads, 0))
+		}},
+		"roads.situations_max": {"100", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(httpapi.RoadSituationsLimit(c.Roads, 150))
+		}},
+		"roads.around_radius_default_m": {"30000", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(httpapi.AroundRadius(c.Roads, 0))
+		}},
+		"roads.around_radius_min_m": {"2000", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(httpapi.AroundRadius(c.Roads, 1000))
+		}},
+		"roads.around_radius_max_m": {"50000", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(httpapi.AroundRadius(c.Roads, 60000))
+		}},
+		"fuel.motorway_max": {"5", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).MotorwayFuelMax)
+		}},
+		"translation.max_body": {"4096", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.Translator(c).MaxBody())
+		}},
+		"spot.fuel_base_m":            {"30", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", wire.FeatureSettings(c).Spot) }},
+		"spot.fuel_cap_m":             {"60", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", wire.FeatureSettings(c).Spot) }},
+		"spot.fuel_max_acc_m":         {"60", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", wire.FeatureSettings(c).Spot) }},
+		"spot.charging_base_m":        {"20", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", wire.FeatureSettings(c).Spot) }},
+		"spot.charging_cap_m":         {"45", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", wire.FeatureSettings(c).Spot) }},
+		"spot.charging_max_acc_m":     {"40", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", wire.FeatureSettings(c).Spot) }},
+		"spot.station_hub_base_m":     {"200", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", wire.FeatureSettings(c).Spot) }},
+		"spot.station_hub_cap_m":      {"280", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", wire.FeatureSettings(c).Spot) }},
+		"spot.station_hub_max_acc_m":  {"120", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", wire.FeatureSettings(c).Spot) }},
+		"spot.station_mid_base_m":     {"100", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", wire.FeatureSettings(c).Spot) }},
+		"spot.station_mid_cap_m":      {"180", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", wire.FeatureSettings(c).Spot) }},
+		"spot.station_mid_max_acc_m":  {"120", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", wire.FeatureSettings(c).Spot) }},
+		"spot.station_halt_base_m":    {"60", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", wire.FeatureSettings(c).Spot) }},
+		"spot.station_halt_cap_m":     {"100", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", wire.FeatureSettings(c).Spot) }},
+		"spot.station_halt_max_acc_m": {"120", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", wire.FeatureSettings(c).Spot) }},
+		"spot.rest_base_m":            {"150", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", wire.FeatureSettings(c).Spot) }},
+		"spot.rest_cap_m":             {"250", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", wire.FeatureSettings(c).Spot) }},
+		"spot.rest_max_acc_m":         {"120", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", wire.FeatureSettings(c).Spot) }},
+		"spot.per_kind":               {"2", func(t *testing.T, c *config.Config) string { return fmt.Sprintf("%+v", wire.FeatureSettings(c).Spot) }},
+		"roads.around_towns_max": {"500", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).Around.TownsMax)
+		}},
 		"roads.ended_retention_h": {"6", func(t *testing.T, c *config.Config) string {
 			return wire.FeatureSettings(c).EndedRetention.String()
 		}},
 		"roads.motorway_summary_fresh": {"45m", func(t *testing.T, c *config.Config) string {
 			return wire.FeatureSettings(c).MotorwaySummaryFresh.String()
+		}},
+		"roads.motorway_search_number_max": {"9", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).MotorwaySearch.NumberMax)
+		}},
+		"roads.motorway_search_name_max": {"30", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).MotorwaySearch.NameMax)
+		}},
+		"roads.motorway_search_query_max": {"50", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).MotorwaySearch.QueryMax)
+		}},
+		"roads.motorway_search_hits_per_road": {"3", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).MotorwaySearch.HitsPerRoad)
+		}},
+		"roads.motorway_search_suggestions": {"2", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).MotorwaySearch.Suggestions)
+		}},
+		"transit.map_delay_chunk": {"250", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).MapDelayChunk)
 		}},
 		"roads.planned_families": {"alpha", func(t *testing.T, c *config.Config) string {
 			return fmt.Sprint(wire.FeatureSettings(c).PlannedWorks.OnRoad(roads.ClassMotorway))
@@ -481,6 +601,9 @@ func TestEveryKeyChangesBehaviour(t *testing.T) {
 			if f.Key == "tiers.critical.per_key_inflight" { // a full service key leaves the general share (#168)
 				env = append(env, "VFAPI_TIERS_PER_KEY_INFLIGHT=2")
 			}
+			if f.Key == "translation.writer_pool_max" { // two pods of 2 need a share of 4
+				env = append(env, "VFAPI_TRANSLATION_WRITER_CONNECTION_SHARE=4")
+			}
 			if f.Key == "admin.rp_id" { // the id must cover the origin's host
 				env = append(env, "VFAPI_ADMIN_ORIGIN=https://console.example.test")
 			}
@@ -512,6 +635,21 @@ func consoleSettings(t *testing.T, c *config.Config) string {
 	t.Helper()
 	addr, on := wire.ConsoleListener(c)
 	return fmt.Sprintf("%s %v %+v %v %+v", addr, on, wire.ConsoleGuard(c), wire.ConsoleOwners(c).EnrolmentTTL, wire.ConsoleWeb(c))
+}
+
+// translationPool is the writer role's pool of the translation fill.
+func translationPool(t *testing.T, c *config.Config) string {
+	t.Helper()
+	pc, err := translatestore.PoolConfig(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return fmt.Sprintf("%s:%d max=%d", pc.ConnConfig.Host, pc.ConnConfig.Port, pc.MaxConns)
+}
+
+// translationFill is the fill's queue settings.
+func translationFill(_ *testing.T, c *config.Config) string {
+	return fmt.Sprintf("%+v", wire.TranslationSettings(c))
 }
 
 func accessPool(t *testing.T, c *config.Config) string {

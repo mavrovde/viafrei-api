@@ -33,7 +33,8 @@ var platformlessCases = map[string]func(t *testing.T, ctx context.Context, c *pg
 	"api_fuel_summary": func(*testing.T, context.Context, *pgx.Conn) [][]any {
 		return [][]any{{fuelBoardAt, int64(1800)}, {fuelBoardAt, int64(86400 * 30)}, {fuelBoardAt.Add(720 * time.Hour), int64(1800)}}
 	},
-	"api_schema_facts": casesOf(`select`),
+	"api_schema_facts":    casesOf(`select`),
+	"api_bound_value_log": casesOf(`select`),
 	// Keys with a slug, one without and none at all.
 	"api_town_slugs": casesOf(`select array(select ags from place_slugs order by ags limit 3) || '00000000'::text
 	                           union all select '{}'::text[]`),
@@ -93,6 +94,20 @@ var platformlessCases = map[string]func(t *testing.T, ctx context.Context, c *pg
 		fams := platformlessFamilyList(t, ctx, c)
 		return [][]any{{fams, "99971"}, {fams, "99970"}, {fams, "10115"}}
 	},
+	// Three open places of interest of the fixture and a key of none.
+	"api_poi_by_key": func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
+		fams := platformlessFamilyList(t, ctx, c)
+		rows, _ := c.Query(ctx, `(select p.id from public.osm_pois p where p.closed_at is null order by p.id limit 3) union all select 0::int8`)
+		keys, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := make([][]any, len(keys))
+		for i, k := range keys {
+			out[i] = []any{k, fams}
+		}
+		return out
+	},
 	"api_postcode_town": func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
 		fams := platformlessFamilyList(t, ctx, c)
 		return [][]any{{-26.1, 72.6, fams}, {-28.0, 74.0, fams}}
@@ -101,7 +116,11 @@ var platformlessCases = map[string]func(t *testing.T, ctx context.Context, c *pg
 		fams := platformlessFamilyList(t, ctx, c)
 		return [][]any{{fams, "2950001"}, {fams, "2950003"}, {fams, "2950010"}, {fams, "999999999"}}
 	},
-	"api_feeding_holdings":          casesOf(`select now() union all select now() - interval '1 day'`),
+	"api_feeding_holdings": casesOf(`select now() union all select now() - interval '1 day'`),
+	// Every map station's IFOPT and none, of every family, of the
+	// register's alone and of none.
+	"api_map_rail_delays": casesOf(`select f.f, i.i from (values (` + platformlessFamilies + `), ('{db_stada}'::text[]), ('{}'::text[])) f(f),
+		(values ((select coalesce(array_agg(ifopt order by ifopt), '{}') from public.db_stations where ifopt is not null)), ('{}'::text[])) i(i)`),
 	"api_area_punctuality_previous": casesOf(`select a.a, ` + platformlessFamilies + ` from (values ('de'), ('08'), ('09'), ('11'), ('none')) a(a)`),
 	"api_location_land_area": casesOf(`select p.lat, p.lon, ` + platformlessFamilies + `
 from (values (52.52::float8, 13.405::float8), (74.5, -19.5), (74.7, -19.7), (47.0, 6.0)) p(lat, lon)`),
@@ -182,14 +201,43 @@ select i.i, f.f from i, f union all select i.i, '{}'::text[] from i`),
 		fams := platformlessFamilyList(t, ctx, c)
 		return [][]any{{fams, exitNow}, {fams, time.Now()}, {fams, exitNow.Add(-400 * 24 * time.Hour)}, {[]string{}, exitNow}}
 	},
-	"api_catalogue_places": casesOf(`select f.f, v.l, v.o, v.p from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
-  (values (50, 0, 0), (5, 0, 100000), (5, 100000, 0)) v(l, o, p)`),
+	"api_translation_read": casesOf(`select v.l, v.m, v.k from (values
+  ('fr', 'opus-mt-de-fr@0123456789ab', (select coalesce(array_agg(key), '{}') from (select key from public.translation_cache limit 20) k)),
+  ('ru', 'opus-mt-de-en@0123456789ab', '{}'::text[])) v(l, m, k)`),
+	"api_street_near_each": casesOf(`select v.k, v.x, v.y, v.m from (values
+  (array['0', '1'], array[(select st_x(a.geom::geometry) from public.osm_addresses a where a.closed_at is null order by a.id limit 1), 9.5]::float8[],
+   array[(select st_y(a.geom::geometry) from public.osm_addresses a where a.closed_at is null order by a.id limit 1), 51.3]::float8[], 150.0::float8),
+  ('{}'::text[], '{}'::float8[], '{}'::float8[], 150.0::float8)) v(k, x, y, m)`),
+	"api_catalogue_places": casesOf(`select f.f, v.l, v.o, v.p, v.c from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
+  (values (50, 0, 10000, 3000), (5, 0, 100000, 3000), (5, 100000, 0, 2147483647), (50, 0, 0, 2147483647)) v(l, o, p, c)`),
 	"api_catalogue_roads": casesOf(`select f.f, v.t, v.d, v.c from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
   (values (now(), 30, 3.0::float8), (now() - interval '1 day', 1, 1.0::float8)) v(t, d, c)`),
 	"api_catalogue_states_tick": casesOf(`select ` + platformlessFamilies + ` union all select '{}'::text[]`),
 	"api_charging_site_towns": casesOf(`select v.lon, v.lat, f.f, 20000.0::float8, 5 from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
   (select st_x(g.geom::geometry) + 0.01 lon, st_y(g.geom::geometry) lat from public.gazetteer_places g
     where g.source_id = 'bkg_gvisys' and g.kind = 'city' and g.geom is not null order by g.admin_code limit 2) v`),
+	// locateSpot: positions 10 m off the first stored objects of each kind
+	// (a fuel station, a register station, a charging site of the newest
+	// page list, a motorway rest area) and one in the sea, under the
+	// families and none, at the default reaches (spot.fuel_cap_m 75,
+	// spot.station_hub_cap_m 300, spot.charging_cap_m 50, spot.rest_cap_m
+	// 300) and per_kind 3 and 1.
+	"api_spot_candidates": casesOf(`select v.lon, v.lat, f.f, 75.0::float8, 300.0::float8, 50.0::float8, 300.0::float8, k.k
+  from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f, (values (3), (1)) k(k),
+  ((select st_x(s.geom::geometry) + 0.0001 lon, st_y(s.geom::geometry) lat from public.fuel_stations s
+     where s.deleted_at is null and s.geom is not null order by s.id limit 2)
+   union all
+   (select st_x(s.geom::geometry) + 0.0001, st_y(s.geom::geometry) from public.db_stations s
+     where s.closed_at is null and s.geom is not null order by s.station_no limit 2)
+   union all
+   (select st_x(s.geom::geometry) + 0.0001, st_y(s.geom::geometry) from public.charging_sites s
+     join public.energy_page_keys k on k.kind = 'charging' and k.source_feed = s.source_feed and k.item_id = s.site_id
+     join public.energy_page_key_heads h on h.kind = k.kind and h.generation = k.generation
+     where s.deleted_at is null and s.geom is not null order by s.source_feed, s.site_id limit 2)
+   union all
+   (select st_x(m.geom::geometry) + 0.0001, st_y(m.geom::geometry) from public.tmc_locations m
+     where m.cid = 58 and m.tabcd = 1 and m.geom is not null and m.road_number ~ '^A[1-9][0-9]{0,2}$' order by m.lcd limit 2)
+   union all select 3.0, 46.0) v`),
 	"api_charging_site_exit": casesOf(`select v.lon, v.lat, f.f, 3000.0::float8 from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
   ((select st_x(t.geom::geometry) + 0.005 lon, st_y(t.geom::geometry) lat from public.tmc_locations t
      where t.cid = 58 and t.tabcd = 1 and t.tcd = 1 and t.name is not null and t.geom is not null order by t.lcd limit 2)
@@ -204,6 +252,25 @@ select i.i, f.f from i, f union all select i.i, '{}'::text[] from i`),
 	"api_charging_slug_owner": casesOf(`(select c.slug, ''::text from public.energy_page_slugs c where c.kind = 'charging' order by c.slug limit 3)
 union all (select 'none', vf_page_key('charging:' || s.source_feed || ':' || s.site_id) from public.charging_sites s
             where s.deleted_at is null and s.closed_at is null order by s.source_feed, s.site_id limit 2)
+union all select 'none', ''`),
+	// Three Gemeinden of the fixture, one with a stored slug among them, and a key of none.
+	"api_gemeinde_by_ags": func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
+		fams := platformlessFamilyList(t, ctx, c)
+		rows, _ := c.Query(ctx, `(select s.ags from public.place_slugs s order by s.ags limit 1)
+union all (select g.admin_code from public.gazetteer_places g where g.kind = 'city' and g.admin_code ~ '^[0-9]{8}$' order by g.admin_code limit 2)
+union all select '99999999'`)
+		keys, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := make([][]any, len(keys))
+		for i, k := range keys {
+			out[i] = []any{k, fams}
+		}
+		return out
+	},
+	"api_fuel_slug_owner": casesOf(`(select c.slug, ''::text from public.energy_page_slugs c where c.kind = 'fuel' order by c.slug limit 3)
+union all (select 'none', vf_page_key('fuel:' || s.id) from public.fuel_stations s where s.deleted_at is null order by s.id limit 2)
 union all select 'none', ''`),
 	"api_station_of_slug": casesOf(`(select g.slug from public.station_slugs g order by g.slug limit 3)
 union all select 'none'`),
@@ -351,6 +418,9 @@ union all select '{}'::text[], ` + platformlessFamilies + ` union all select arr
 	// meeting none, a point the list does not hold, and a reach of none
 	"api_motorway_interchange": casesOf(`select 'A97', 970002, 3000::float8, 200::float8 union all select 'A97', 970003, 3000::float8, 200::float8
 union all select 'A97', 970004, 3000::float8, 200::float8 union all select 'A999', 1, 3000::float8, 200::float8 union all select 'A97', 970002, 0::float8, 0::float8`),
+	// the related spurs' junctions there, one of them only, a code the
+	// list does not hold, and none
+	"api_junction_lands": casesOf(`select '{840001,850001}'::int[] union all select '{850001}' union all select '{1}' union all select '{}'::int[]`),
 	"api_motorway_crossings": casesOf(`select 'A97', 3000::float8, 200::float8 union all select 'A96', 3000::float8, 200::float8
 union all select 'A94', 3000::float8, 200::float8 union all select 'A999', 3000::float8, 200::float8 union all select 'A97', 0::float8, 0::float8`),
 	// every road of the seed, one road, one meeting none, a road the list
@@ -383,6 +453,23 @@ union all select '{}'::text[], '2026-03-29 12:00Z'::timestamptz, 'A101', '2026-0
        (values ('{afir_alpha,afir_beta}'::text[]), ('{}'::text[])) f(f),
        (values (now())) v(t)`),
 	// the planted junctions, of the family and none, and a junction far off
+	// the planted road and one no reading names, every family and none,
+	// now and the seed's day, the page's bound and one
+	"api_road_page": casesOf(`select r.r, f.f, v.t, 7, l.l, 3.0::float8, 15000::float8
+  from (values ('B9901'), ('B1')) r(r),
+       (values ('{roadworks_bayern,traffic_bw}'::text[]), ('{}'::text[])) f(f),
+       (values (now()), ('2026-03-29 12:00Z'::timestamptz)) v(t),
+       (values (40), (1)) l(l)`),
+	// the planted A94 anchors, every family and none, an anchor far off,
+	// now and the seed's day, the held window and a narrower one, two
+	// stations an anchor and one
+	"api_motorway_fuel": casesOf(`select a.lons, a.lats, a.radius, a.service, a.ord, a.lcds, v.t, h.h, f.f, p.p
+  from (values ('{-31,-31,-31}'::float8[], '{70,70.02,70.04}'::float8[], '{1500,400,1500}'::float8[], '{f,t,f}'::boolean[], '{1,2,3}'::int[], '{940001,940002,940003}'::int[]),
+               ('{-19.0}'::float8[], '{75.0}'::float8[], '{1500}'::float8[], '{f}'::boolean[], '{1}'::int[], '{1}'::int[])) a(lons, lats, radius, service, ord, lcds),
+       (values (now()), ('2026-03-29 12:00Z'::timestamptz)) v(t),
+       (values (259200), (1800)) h(h),
+       (values (` + platformlessFamilies + `), ('{}'::text[])) f(f),
+       (values (2), (1)) p(p)`),
 	"api_motorway_car_parks": casesOf(`select j.lons, j.lats, j.lcds, 1000::float8, 3, '` + parking.OSMRestrictedNamePattern + `', f.f
   from (values ('{10.0,10.1}'::float8[], '{48.0,48.0}'::float8[], '{950010,950011}'::int[]), ('{-19.0}'::float8[], '{75.0}'::float8[], '{1}'::int[])) j(lons, lats, lcds),
        (values ('{osm}'::text[]), ('{}'::text[])) f(f)`),
@@ -448,10 +535,22 @@ func platformlessFamilyList(t *testing.T, ctx context.Context, c *pgx.Conn) []st
 // lacks, the reader URL of a private copy that plants them, as the
 // statement's own test does.
 var platformlessDatabase = map[string]func(t *testing.T) string{
+	// Cached sentences, as TestTheTranslationReadAnswersTheCache plants.
+	"api_translation_read": func(t *testing.T) string {
+		_, pdb := private(t)
+		ownerExec(t, pdb, `insert into public.translation_cache (key, lang, model, text)
+		 select lpad(to_hex(g), 64, '0'), 'fr', 'opus-mt-de-fr@0123456789ab', 'Phrase ' || g from generate_series(1, 30) g`)
+		return pdb.ReaderURL
+	},
 	// The board TestFuelSummaryReadsTheTilesFigures plants.
 	"api_fuel_summary": func(t *testing.T) string {
 		_, pdb := private(t)
 		plantFuelBoard(t, context.Background(), pdb.OwnerURL)
+		return pdb.ReaderURL
+	},
+	// The live calls TestTheRailDelaysAreThePlatformsCounts plants.
+	"api_map_rail_delays": func(t *testing.T) string {
+		_, pdb := private(t, mapDelaySeed...)
 		return pdb.ReaderURL
 	},
 	// The slug TestTownSlugsReadEachKeysSlug plants.
@@ -505,7 +604,9 @@ var platformlessDatabase = map[string]func(t *testing.T) string{
 	"api_fuel_slugs": platformlessCopy(`insert into public.energy_page_slugs (kind, source_feed, item_id, slug, assigned_at)
 	 select 'fuel', '', x.id, 'tanke-' || x.n, now() from (select f.id, row_number() over (order by f.id) n from public.fuel_stations f order by f.id limit 3) x
 	 on conflict do nothing`),
-	"api_motorway_crossings":     platformlessCopy(crossingsSeed...),
+	"api_motorway_crossings": platformlessCopy(crossingsSeed...),
+	// The motorways TestARoadsRelatedMotorwaysAreLitAtTheirJunctionThere plants.
+	"api_junction_lands":         platformlessCopy(relatedSeed...),
 	"api_motorway_interchange":   platformlessCopy(crossingsSeed...),
 	"api_motorway_meets":         platformlessCopy(crossingsSeed...),
 	"api_crossing_lamp_messages": platformlessCopy(crossingsSeed...),
@@ -543,6 +644,9 @@ values ('A1', now(), now() - interval '1 minute', now() - interval '1 minute', 1
 	// The A93 line and sites TestChargingCorridorReadsTheNearestSitesOfEachPoint plants.
 	"api_charging_corridor": platformlessCopy(corridorSeed...),
 	// The A95 junctions and car parks TestCarParksAlongReadsTheNearestAtEachJunction plants.
+	// The A94 line and stations TestMotorwayFuelReadsAsThePlatformReads plants.
+	"api_motorway_fuel":      platformlessCopy(motorwayFuelSeed...),
+	"api_road_page":          platformlessCopy(roadPageSeed()...),
 	"api_motorway_car_parks": platformlessCopy(carParksSeed...),
 	// The A98 line and cameras TestSpeedAlongReadsTheCorridorOfTheLine plants.
 	"api_speed_official_along":  platformlessCopy(speedAlongSeed...),

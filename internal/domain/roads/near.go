@@ -68,19 +68,20 @@ const (
 func utm32(lat, lon float64) (e, n float64) {
 	phi, lam := lat*math.Pi/180, lon*math.Pi/180
 	sin, cos, tan := math.Sin(phi), math.Cos(phi), math.Tan(phi)
-	nn := utmA / math.Sqrt(1-utmE2*sin*sin)
-	t := tan * tan
-	c := utmEP2 * cos * cos
-	aa := (lam - 9*math.Pi/180) * cos
-	e4 := utmE2 * utmE2
-	e6 := e4 * utmE2
-	m := utmA * ((1-utmE2/4-3*e4/64-5*e6/256)*phi -
-		(3*utmE2/8+3*e4/32+45*e6/1024)*math.Sin(2*phi) +
-		(15*e4/256+45*e6/1024)*math.Sin(4*phi) -
-		(35*e6/3072)*math.Sin(6*phi))
+	// float64(...) rounds each product: no fused multiply-add (arm64), as the platform's JS arithmetic.
+	nn := utmA / math.Sqrt(1-float64(utmE2*sin*sin))
+	t := float64(tan * tan)
+	c := float64(utmEP2 * cos * cos)
+	aa := float64((lam - 9*math.Pi/180) * cos)
+	e4 := float64(utmE2 * utmE2)
+	e6 := float64(e4 * utmE2)
+	m := float64(utmA * (float64((1-utmE2/4-float64(3*e4)/64-float64(5*e6)/256)*phi) -
+		float64((float64(3*utmE2)/8+float64(3*e4)/32+float64(45*e6)/1024)*math.Sin(2*phi)) +
+		float64((float64(15*e4)/256+float64(45*e6)/1024)*math.Sin(4*phi)) -
+		float64((float64(35*e6)/3072)*math.Sin(6*phi))))
 	//nolint:staticcheck // QF1005: the powers stay math.Pow, the platform's ** (an expanded product rounds differently)
-	e = utmK0*nn*(aa+(1-t+c)*math.Pow(aa, 3)/6+(5-18*t+t*t+72*c-58*utmEP2)*math.Pow(aa, 5)/120) + 500_000
-	n = utmK0 * (m + nn*tan*(aa*aa/2+(5-t+9*c+4*c*c)*math.Pow(aa, 4)/24+(61-58*t+t*t+600*c-330*utmEP2)*math.Pow(aa, 6)/720))
+	e = float64(utmK0*nn*(aa+float64((1-t+c)*math.Pow(aa, 3))/6+float64((5-float64(18*t)+float64(t*t)+float64(72*c)-float64(58*utmEP2))*math.Pow(aa, 5))/120)) + 500_000
+	n = utmK0 * (m + float64(nn*tan*(float64(float64(aa*aa)/2)+float64((5-t+float64(9*c)+float64(4*c*c))*math.Pow(aa, 4))/24+float64((61-float64(58*t)+float64(t*t)+float64(600*c)-float64(330*utmEP2))*math.Pow(aa, 6))/720)))
 	return e, n
 }
 
@@ -111,7 +112,8 @@ func simplify(pts []framePt, tol float64) []framePt {
 			if l == 0 {
 				d = math.Hypot(r.x-p.x, r.y-p.y)
 			} else {
-				d = math.Abs(dy*r.x-dx*r.y+q.x*p.y-q.y*p.x) / l
+				// float64(...) rounds each product: no fused multiply-add (arm64), as the platform's JS arithmetic.
+				d = math.Abs(float64(dy*r.x)-float64(dx*r.y)+float64(q.x*p.y)-float64(q.y*p.x)) / l
 			}
 			if d > best {
 				best, at = d, k
@@ -159,15 +161,30 @@ func overviewRuns(chains [][]LatLon) [][]framePt {
 // radiusKm of at, nearest first (ties in the motorways' order), at most
 // NearListMax, each with its distance in metres of the frame.
 func MotorwaysNear(lines []MapLine, at LatLon, radiusKm int) []NearRoad {
+	out := []NearRoad{}
+	for _, n := range roadDistances(lines, at) {
+		if n.Metres <= float64(radiusKm)*1000 {
+			out = append(out, n)
+		}
+	}
+	slices.SortFunc(out, func(a, b NearRoad) int { return cmp.Or(cmp.Compare(a.Metres, b.Metres), CompareRoads(a.Road, b.Road)) })
+	return out[:min(len(out), NearListMax)]
+}
+
+// roadDistances are the motorways of lines with an overview line, each with
+// its overview line's distance from at in metres of the frame, in the
+// lines' order (roadDistancesKm).
+func roadDistances(lines []MapLine, at LatLon) []NearRoad {
 	q := frameOf(at)
 	seg := func(a, b framePt) float64 {
 		dx, dy := b.x-a.x, b.y-a.y
-		l2 := dx*dx + dy*dy
+		// float64(...) rounds each product: no fused multiply-add (arm64), as the platform's JS arithmetic.
+		l2 := float64(dx*dx) + float64(dy*dy)
 		t := 0.0
 		if l2 != 0 {
-			t = math.Max(0, math.Min(1, ((q.x-a.x)*dx+(q.y-a.y)*dy)/l2))
+			t = math.Max(0, math.Min(1, (float64((q.x-a.x)*dx)+float64((q.y-a.y)*dy))/l2))
 		}
-		return math.Hypot(q.x-(a.x+t*dx), q.y-(a.y+t*dy))
+		return math.Hypot(q.x-(a.x+float64(t*dx)), q.y-(a.y+float64(t*dy)))
 	}
 	out := []NearRoad{}
 	for _, l := range lines {
@@ -179,10 +196,9 @@ func MotorwaysNear(lines []MapLine, at LatLon, radiusKm int) []NearRoad {
 				best = math.Min(best, seg(run[i], n))
 			}
 		}
-		if len(runs) > 0 && best <= float64(radiusKm) {
+		if len(runs) > 0 {
 			out = append(out, NearRoad{Road: l.Road, Metres: best * 1000})
 		}
 	}
-	slices.SortFunc(out, func(a, b NearRoad) int { return cmp.Or(cmp.Compare(a.Metres, b.Metres), CompareRoads(a.Road, b.Road)) })
-	return out[:min(len(out), NearListMax)]
+	return out
 }

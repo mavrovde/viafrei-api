@@ -27,6 +27,12 @@ var nowSources = []struct {
 	// register lacks.
 	{"dwd_road_catalogue", "weather", "CC BY 4.0", []string{"consumer", "non_commercial", "commercial"}, 86400},
 	{"dwd_road_forecast", "weather", "CC BY 4.0", []string{"consumer", "non_commercial", "commercial"}, 900},
+	// The estimated timetables the live map's rail delays count
+	// (mapDelayRows): share-alike. The platform's map takes a call only of a
+	// source checked within three cadences by the database's own clock, so
+	// this one's cadence spans the years between the set's clock and any
+	// run's.
+	{MapDelaySource, "transit", "CC BY-SA 4.0", []string{"consumer", "non_commercial", "commercial"}, mapDelayCadenceS},
 }
 
 // nowLicences are the licences of nowSources the set's families do not

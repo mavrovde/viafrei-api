@@ -20,6 +20,7 @@ getLorryBanOutlook	lookup
 listStations	near
 listFuelOptions	near
 getFuelBoard	composed
+getFuelNational	composed
 listPlaces	lookup
 listStationDepartures	lookup
 listStationFacilities	lookup
@@ -27,6 +28,8 @@ listHydrogenOptions	near
 listSpeedCameras	near
 listSharingOptions	near
 listAddresses	lookup
+getPlaceByAgs	lookup
+getPoi	lookup
 listPois	lookup
 describeLocation	lookup
 listTransitDisruptions	lookup
@@ -43,6 +46,7 @@ listStatementStats	lookup
 getNationalSummary	composed
 listAffectedStations	composed
 listCatalogue	composed
+locateSpot	near
 getGermanyNow	composed
 getPlacesCoverage	composed
 listStateWeatherWarnings	lookup
@@ -62,13 +66,17 @@ listMotorwayCarParks	along
 getMapMotorways	near
 listMotorwayStates	composed
 getMapRailStations	near
+getMapRailDelays	near
 getMapStreets	near
 getMapTowns	near
 getMapWeatherDistricts	near
 listMotorwayCharging	composed
+listMotorwayFuelOptions	composed
 getMotorwayExit	composed
+getMotorwayAround	composed
 listMotorwayCrossings	composed
 listMotorwayPlans	composed
+listRoadSituations	composed
 listMotorwayAlong	composed
 listMotorwayPlaces	composed
 getStateFacts	lookup

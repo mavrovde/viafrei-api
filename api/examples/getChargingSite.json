@@ -102,6 +102,12 @@
       },
       "sourceEnded": null,
       "bay": null,
+      "terms": {
+        "open247": null,
+        "card": null,
+        "free": null,
+        "public": null
+      },
       "town": null,
       "nearestExit": null
     },

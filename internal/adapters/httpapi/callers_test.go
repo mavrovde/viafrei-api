@@ -83,31 +83,37 @@ func TestTheAllowListJudgesTheCaller(t *testing.T) {
 	req.Covers(t, "SEC-001")
 	direct := config.Callers{AllowCIDR: []string{"198.51.100.0/24", "2001:db8::/32"}}
 	edge := config.Callers{AllowCIDR: []string{"198.51.100.7/32"}, TrustedProxyHeader: "X-Real-IP", TrustedProxyCIDR: []string{"10.0.0.0/8"}}
+	// One handler a configuration: building one registers every route, the
+	// cost of the test when each case built its own (TST-012).
+	handlers := map[string]http.Handler{
+		"direct": publicHandler(t, direct, &bytes.Buffer{}),
+		"edge":   publicHandler(t, edge, &bytes.Buffer{}),
+	}
 	realIP := func(v ...string) http.Header { return http.Header{"X-Real-Ip": v} }
 	for _, c := range []struct {
 		name    string
-		callers config.Callers
+		callers string
 		peer    string
 		header  http.Header
 		allowed bool
 	}{
-		{"a direct peer inside the list", direct, "198.51.100.9:5000", nil, true},
-		{"a direct IPv6 peer inside the list", direct, "[2001:db8::1]:5000", nil, true},
-		{"a direct IPv4-mapped peer inside the list", direct, "[::ffff:198.51.100.9]:5000", nil, true},
-		{"a direct peer outside the list", direct, "203.0.113.1:5000", nil, false},
-		{"a peer that is no address", direct, "pipe", nil, false},
-		{"a header with no proxy configured is not read", direct, "203.0.113.1:5000", realIP("198.51.100.9"), false},
-		{"the edge names an allowed caller", edge, "10.1.2.3:5000", realIP("198.51.100.7"), true},
-		{"the edge names a caller outside the list", edge, "10.1.2.3:5000", realIP("203.0.113.1"), false},
-		{"the rightmost address is the one the edge wrote", edge, "10.1.2.3:5000", realIP("203.0.113.1, 198.51.100.7"), true},
-		{"a client-written address left of the edge's is ignored", edge, "10.1.2.3:5000", realIP("198.51.100.7, 203.0.113.1"), false},
-		{"the last header line is the edge's", edge, "10.1.2.3:5000", realIP("198.51.100.7", "203.0.113.1"), false},
-		{"the edge sends a value that is no address", edge, "10.1.2.3:5000", realIP("unknown"), false},
-		{"the edge sends no header: the edge itself is judged", edge, "10.1.2.3:5000", nil, false},
-		{"a forged header from a peer outside the edge's ranges", edge, "203.0.113.1:5000", realIP("198.51.100.7"), false},
-		{"the allowed address itself, direct, without the edge", edge, "198.51.100.7:5000", nil, true},
+		{"a direct peer inside the list", "direct", "198.51.100.9:5000", nil, true},
+		{"a direct IPv6 peer inside the list", "direct", "[2001:db8::1]:5000", nil, true},
+		{"a direct IPv4-mapped peer inside the list", "direct", "[::ffff:198.51.100.9]:5000", nil, true},
+		{"a direct peer outside the list", "direct", "203.0.113.1:5000", nil, false},
+		{"a peer that is no address", "direct", "pipe", nil, false},
+		{"a header with no proxy configured is not read", "direct", "203.0.113.1:5000", realIP("198.51.100.9"), false},
+		{"the edge names an allowed caller", "edge", "10.1.2.3:5000", realIP("198.51.100.7"), true},
+		{"the edge names a caller outside the list", "edge", "10.1.2.3:5000", realIP("203.0.113.1"), false},
+		{"the rightmost address is the one the edge wrote", "edge", "10.1.2.3:5000", realIP("203.0.113.1, 198.51.100.7"), true},
+		{"a client-written address left of the edge's is ignored", "edge", "10.1.2.3:5000", realIP("198.51.100.7, 203.0.113.1"), false},
+		{"the last header line is the edge's", "edge", "10.1.2.3:5000", realIP("198.51.100.7", "203.0.113.1"), false},
+		{"the edge sends a value that is no address", "edge", "10.1.2.3:5000", realIP("unknown"), false},
+		{"the edge sends no header: the edge itself is judged", "edge", "10.1.2.3:5000", nil, false},
+		{"a forged header from a peer outside the edge's ranges", "edge", "203.0.113.1:5000", realIP("198.51.100.7"), false},
+		{"the allowed address itself, direct, without the edge", "edge", "198.51.100.7:5000", nil, true},
 	} {
-		w := ask(publicHandler(t, c.callers, &bytes.Buffer{}), c.peer, "/v1/meta", c.header)
+		w := ask(handlers[c.callers], c.peer, "/v1/meta", c.header)
 		if !c.allowed {
 			refused(t, c.name, w)
 			continue

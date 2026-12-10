@@ -35,7 +35,7 @@ func TestTheSituationsAreJudgedAtTheStatementsClock(t *testing.T) {
 		}
 	}
 	for _, st := range []stmt{situationsNear, situationsInStateList, situationsOnRoad, messagesOnRoad, messagesNear, messagesInState,
-		placedInState, situationByID, coveringSelect, roadLampMessages, motorways, motorwaysLiveLand} {
+		placedInState, situationByID, situationsByID, coveringSelect, roadLampMessages, motorways, motorwaysLiveLand} {
 		if strings.Contains(st.SQL, "now()") {
 			t.Errorf("%s reads the server's clock", st.Name)
 		}

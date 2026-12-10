@@ -21,6 +21,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/buildinfo"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	pagecat "github.com/mavrovde/viafrei-api/internal/domain/catalogue"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
@@ -61,6 +62,18 @@ type fakeFeatures struct {
 	fuelBoard     energy.FuelBoard
 	fuelBoardErr  error
 	fbWindow      time.Duration
+	fuelNational  energy.FuelNational
+	fuelNatErr    error
+	mwFuel        features.MotorwayFuelAnswer
+	mwFuelErr     error
+	roadSits      features.RoadSituationsAnswer
+	roadSitsErr   error
+	gotRoadPage   pagecat.RoadPage
+	gotLimit      int
+	gotStretch    *roads.StretchQuery
+	gotWindow     time.Duration
+	fnWindow      time.Duration
+	fnMin         int
 	sharingErr    error
 	placeLorryErr error
 	zonesErr      error
@@ -71,9 +84,11 @@ type fakeFeatures struct {
 	gotEVA        string
 	gotTrainBoard features.TrainBoardQuery
 	gotLang       string
+	gotMsgLang    string
 	bays          features.BaysAnswer
 	gotBays       parking.BayQuery
 	objects       objectsFake
+	spot          spotFake
 	states        statesFake
 	neighbours    neighboursFake
 	charging      features.Answer[energy.Site]
@@ -132,6 +147,7 @@ type fakeFeatures struct {
 	mapLines    features.MapMotorwaysAnswer
 	mapStates   features.MapMotorwayStatesAnswer
 	mapStations features.MapRailStationsAnswer
+	mapDelays   features.MapRailDelaysAnswer
 	mapTowns    features.MapTownsAnswer
 	mapStreets  features.MapStreetsAnswer
 	gotFrame    streets.Frame
@@ -139,7 +155,10 @@ type fakeFeatures struct {
 	mapWeather  features.MapWeatherDistrictsAnswer
 	gotHour     *int
 	mcharging   features.MotorwayChargingAnswer
+	gotHeld     energy.HeldFilter
 	mexit       features.MotorwayExitAnswer
+	maround     features.MotorwayAroundAnswer
+	gotAround   features.AroundQuery
 	gotExitID   string
 	gotCarRoad  string
 	gotAlong    roads.SpeedAlongQuery
@@ -153,6 +172,10 @@ type fakeFeatures struct {
 	gotAddress  places.AddressQuery
 	pois        features.PoiAnswer
 	gotPoi      places.PoiQuery
+	poiPick     features.PoiPickAnswer
+	gemeinde    places.AgsGemeinde
+	gotAGS      string
+	gotPoiKey   int64
 	location    features.LocationAnswer
 	gotLoc      places.LocationQuery
 	gotAccept   []string
@@ -261,7 +284,8 @@ func everyAnswer() *fakeFeatures {
 	return &fakeFeatures{charging: chargingAnswer(), parking: parkingAnswer(), overview: overviewAnswer(), conditions: conditionsAnswer(), situation: situationAnswer(), risk: riskAnswer(), topic: topicAnswer(), stations: stationsAnswer(), page: pageAnswer(),
 		refresh: refresh.Request{ID: "42", Source: "fuel-prices-de", State: refresh.NoneDue}, timeline: timelineAnswer(), mwWeather: motorwayWeatherAnswer(), mexit: exitAnswer(),
 		states: statesFake{facts: features.StateFactsAnswer{State: "09", Situations: features.TownSituationsRead}}, mapStreets: features.MapStreetsAnswer{Band: streets.Bands[0], Classes: []streets.Class{}},
-		fuelBoard: boardAnswer()}
+		fuelBoard: boardAnswer(), fuelNational: nationalAnswer(), poiPick: features.PoiPickAnswer{Poi: places.PoiPick{Poi: places.Poi{Key: 418230, Category: "amenity", Family: "src-alpha-places"}}},
+		gemeinde: places.AgsGemeinde{AGS: "05315000", Name: "Köln", Family: "src-alpha-places"}}
 }
 
 // motorwayWeatherAnswer is a warning over a stretch of two junctions.
@@ -306,12 +330,19 @@ func noSiteScopes() auth.Principal {
 // featureHandlerAs is featureHandler for the key of p.
 func featureHandlerAs(t *testing.T, cfg *config.Config, f httpapi.Features, log *bytes.Buffer, p auth.Principal) http.Handler {
 	t.Helper()
+	return featureHandlerGuarded(t, cfg, f, log, p, unloggedGuard(true))
+}
+
+// featureHandlerGuarded is featureHandlerAs with locateSpot's guard.
+func featureHandlerGuarded(t *testing.T, cfg *config.Config, f httpapi.Features, log *bytes.Buffer, p auth.Principal, guard httpapi.SpotGuard) http.Handler {
+	t.Helper()
 	d := httpapi.Deps{
 		Config: cfg, Build: buildinfo.Info{Version: "t", Commit: "c"}, ContractVersion: "0.1",
 		// The wall clock is a day off the answers' clock, so every instant an
 		// answer states proves it was computed at At (clock.fixed_now, #165).
 		Now: func() time.Time { return fixedNow.Add(24 * time.Hour) }, At: func() time.Time { return fixedNow },
 		Auth: &fakeAuth{p: p}, Sources: &fakeSources{register: fixtureRegister},
+		SpotGuard: guard,
 	}
 	if f != nil {
 		d.Features = f
@@ -390,6 +421,11 @@ func TestChargingOptionsAnswer(t *testing.T) {
 	}
 	if tm := p1["terms"].(map[string]any); tm["card"] != nil || len(tm) != 4 || site["operatorKey"] != nil {
 		t.Errorf("unstated terms %v, key %v", tm, site["operatorKey"])
+	}
+	// The site's terms, judged by its points: card held by one, open247
+	// stated false by one and held by none, free and public stated by none.
+	if tm := site["terms"].(map[string]any); tm["card"] != true || tm["open247"] != false || tm["free"] != nil || tm["public"] != nil || len(tm) != 4 {
+		t.Errorf("site terms %v", tm)
 	}
 	// no EV bay near and a current source: null
 	for _, k := range []string{"bay", "sourceEnded"} {

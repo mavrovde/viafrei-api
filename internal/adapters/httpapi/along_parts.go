@@ -41,20 +41,21 @@ type AlongWebcams struct {
 // AlongMessage is one police or Land message along the motorway, the
 // messages of one site folded into it.
 type AlongMessage struct {
-	Kind             string            `json:"kind" doc:"The situation kind: closure, accident, jam, roadworks, restriction, warning, other. Open enumeration."`
-	SourceFamily     string            `json:"sourceFamily" doc:"The family of the message shown."`
-	AuthorFamily     string            `json:"authorFamily" doc:"Who wrote it: the police office a relayed message names, else sourceFamily."`
-	CreditedFamilies []string          `json:"creditedFamilies" doc:"The families credited on it: every folded message's family, the families that carry it, the police office a relay names, and the location register for a message placed by its location codes."`
-	Title            *string           `json:"title" nullable:"true" doc:"Its title in the publisher's words; null when it has only its record type."`
-	Place            *string           `json:"place" nullable:"true" doc:"Where, in the publisher's words, its internal references taken out; null when none."`
-	Detail           *string           `json:"detail" nullable:"true" doc:"The publisher's description as published, white space single; null when none."`
-	DelaySeconds     *int              `json:"delaySeconds" nullable:"true" doc:"The delay the publisher states, in seconds; null when none."`
-	Since            *time.Time        `json:"since" nullable:"true"`
-	Until            *time.Time        `json:"until" nullable:"true"`
-	BothDirections   bool              `json:"bothDirections" doc:"Whether the messages folded into it tell both directions: two directions stated, or one text told once a direction with the ends of its stretch swapped."`
-	Copies           int               `json:"copies" doc:"How many messages of one site it folds (works, closures and restrictions in the same words within 3 km, 250 m off a road), 1 for one."`
-	Location         *Position         `json:"location" doc:"Its point; null when the publisher sends none."`
-	Junction         *MotorwayJunction `json:"junction" doc:"The junction nearest it within 15 km, as the platform's motorway page places it; null when none is."`
+	Kind              string              `json:"kind" doc:"The situation kind: closure, accident, jam, roadworks, restriction, warning, other. Open enumeration."`
+	SourceFamily      string              `json:"sourceFamily" doc:"The family of the message shown."`
+	AuthorFamily      string              `json:"authorFamily" doc:"Who wrote it: the police office a relayed message names, else sourceFamily."`
+	CreditedFamilies  []string            `json:"creditedFamilies" doc:"The families credited on it: every folded message's family, the families that carry it, the police office a relay names, and the location register for a message placed by its location codes."`
+	Title             *string             `json:"title" nullable:"true" doc:"Its title in the publisher's words; null when it has only its record type."`
+	Place             *string             `json:"place" nullable:"true" doc:"Where, in the publisher's words, its internal references taken out; null when none."`
+	Detail            *string             `json:"detail" nullable:"true" doc:"The publisher's description as published, white space single; null when none."`
+	DelaySeconds      *int                `json:"delaySeconds" nullable:"true" doc:"The delay the publisher states, in seconds; null when none."`
+	Since             *time.Time          `json:"since" nullable:"true"`
+	Until             *time.Time          `json:"until" nullable:"true"`
+	BothDirections    bool                `json:"bothDirections" doc:"Whether the messages folded into it tell both directions: two directions stated, or one text told once a direction with the ends of its stretch swapped."`
+	Copies            int                 `json:"copies" doc:"How many messages of one site it folds (works, closures and restrictions in the same words within 3 km, 250 m off a road), 1 for one."`
+	Location          *Position           `json:"location" doc:"Its point; null when the publisher sends none."`
+	Junction          *MotorwayJunction   `json:"junction" doc:"The junction nearest it within 15 km, as the platform's motorway page places it; null when none is."`
+	DetailTranslation *MessageTranslation `json:"detailTranslation,omitempty" doc:"The detail in the language asked (lang), present only when a language other than German is asked and every family that wrote the message permits a translation: done with the translation, pending while it is made (show the detail, in German, meanwhile), none when no translator serves this instance. Absent: show the detail as published."`
 }
 
 // AlongDetour is a signed detour named along the motorway.
@@ -288,7 +289,7 @@ func alongMessages(m *roads.Messages) *AlongMessages {
 		loc, j := alongPlace(x.At, x.Junction)
 		out.Items[i] = AlongMessage{Kind: x.Kind, SourceFamily: x.Family, AuthorFamily: x.Author, CreditedFamilies: x.Credits, Title: titleOf(x.Title),
 			Place: x.Place, Detail: x.Detail, DelaySeconds: x.DelayS, Since: utcOf(x.Since), Until: utcOf(x.Until), BothDirections: x.BothDirections,
-			Copies: x.Copies, Location: loc, Junction: j}
+			Copies: x.Copies, Location: loc, Junction: j, DetailTranslation: messageTranslation(x.Translation)}
 	}
 	for i, d := range m.Detours {
 		loc, j := alongPlace(d.At, d.Junction)

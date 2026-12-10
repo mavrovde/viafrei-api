@@ -87,6 +87,7 @@ func MetresBetween(a, b Point) float64 {
 	const r = 6_371_008.8
 	rad := math.Pi / 180
 	dLat, dLon := (b.Lat-a.Lat)*rad, (b.Lon-a.Lon)*rad
-	h := math.Sin(dLat/2)*math.Sin(dLat/2) + math.Cos(a.Lat*rad)*math.Cos(b.Lat*rad)*math.Sin(dLon/2)*math.Sin(dLon/2)
+	// float64(...) rounds each product: no fused multiply-add (arm64), as the platform's JS arithmetic.
+	h := float64(math.Sin(dLat/2)*math.Sin(dLat/2)) + float64(math.Cos(a.Lat*rad)*math.Cos(b.Lat*rad)*math.Sin(dLon/2)*math.Sin(dLon/2))
 	return 2 * r * math.Asin(math.Min(1, math.Sqrt(h)))
 }

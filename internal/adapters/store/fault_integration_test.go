@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -317,6 +318,24 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 		t.Fatalf("no station page: %+v %v", pages, err)
 	}
 	slug := pages.Items[0].Slug
+	// A place of interest the search finds, one naming no town first, so
+	// the pick runs to its town's read.
+	found, err := seeded(t).Pois(context.Background(), places.PoiQuery{Name: "pharmacy", At: &geo.Point{Lat: 47.61, Lon: 7.9}, RadiusM: 50000, Limit: 50}, every)
+	if err != nil || len(found) == 0 {
+		t.Fatalf("no place of interest: %v", err)
+	}
+	var poiKey int64
+	for _, p := range found {
+		if p.Category == "highway" || p.Category == "railway" {
+			continue
+		}
+		if poiKey == 0 || p.Place == nil || strings.TrimSpace(*p.Place) == "" {
+			poiKey = p.Key
+		}
+		if p.Place == nil || strings.TrimSpace(*p.Place) == "" {
+			break
+		}
+	}
 	// A Land with situations on a road that runs on in another, so its read
 	// runs to the count of its roads elsewhere.
 	busy, _ := busiest(t)
@@ -377,6 +396,14 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 			_, err := s.Timeline(ctx, "A1", now.Add(-24*time.Hour), now)
 			return err
 		},
+		"RoadSituations": func(ctx context.Context, s *store.Store) error {
+			_, err := s.RoadSituations(ctx, catalogue.RoadPage{Key: "B1"}, every, time.Now(), 40)
+			return err
+		},
+		"MotorwayFuel": func(ctx context.Context, s *store.Store) error {
+			_, _, err := s.MotorwayFuel(ctx, "A1", nil, every, time.Now(), 72*time.Hour)
+			return err
+		},
 		"FuelBoard": func(ctx context.Context, s *store.Store) error {
 			_, err := s.FuelBoard(ctx, time.Now(), 72*time.Hour, 30*time.Minute)
 			return err
@@ -412,6 +439,21 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 		"Pois": func(ctx context.Context, s *store.Store) error {
 			store.ForgetSchemaFacts(s)
 			_, err := s.Pois(ctx, places.PoiQuery{Name: "ap"}, every)
+			return err
+		},
+		"GemeindeByAGS": func(ctx context.Context, s *store.Store) error {
+			_, err := s.GemeindeByAGS(ctx, "11000000", every)
+			if errors.Is(err, places.ErrNotFound) {
+				return nil
+			}
+			return err
+		},
+		"FuelStationOfSlug": func(ctx context.Context, s *store.Store) error {
+			_, err := s.FuelStationOfSlug(ctx, "no-such-page-abcdefghij")
+			return err
+		},
+		"Poi": func(ctx context.Context, s *store.Store) error {
+			_, err := s.Poi(ctx, poiKey, every)
 			return err
 		},
 		"Station EVA": func(ctx context.Context, s *store.Store) error {
@@ -562,6 +604,22 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 		f.arm(0)
 		if !fired || err == nil {
 			t.Errorf("api_situation failed (%v) and the read answered %v", fired, err)
+		}
+	})
+	// The situations read by their ids fail when their rows' read fails.
+	t.Run("Situations", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(context.Background(), testBound)
+		defer cancel()
+		page, err := st.SituationsOnRoad(ctx, roads.CorridorQuery{Road: "A101", Direction: roads.DirectionBoth, Filter: roads.Filter{MinSeverity: roads.SeverityInfo}, Limit: 1}, roads.Families{Roads: every}, now)
+		if err != nil || len(page.Items) == 0 {
+			t.Fatalf("no situation: %v", err)
+		}
+		f.armNamed("api_situations")
+		_, err = st.Situations(ctx, []string{page.Items[0].ID}, every, time.Time{})
+		fired := f.hasFired()
+		f.arm(0)
+		if !fired || err == nil {
+			t.Errorf("api_situations failed (%v) and the read answered %v", fired, err)
 		}
 	})
 	// A road with no station along it reads whether the forecast is

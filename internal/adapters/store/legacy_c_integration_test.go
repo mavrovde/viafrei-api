@@ -308,12 +308,24 @@ var legacyOpaque = regexp.MustCompile(`\(\(select (\$[0-9]+)::[a-z0-9_ \[\]]+\):
 // Autobahn rows are kept only at their road's newest sweep, from the sweeps.
 //
 // The columns the view never had, the start a situation is shown with and
-// a closure's scope (added in this API: 2964053f, mcp #289), are taken from
+// a closure's scope (added in this API: 2964053f, mcp #289) and the
+// publisher's words of a traffic message (note_*, referent_*), are taken from
 // today's read of the same situation at the statement's clock at, so the
 // frozen read compares every column the view has.
+//
+// A traffic message the view reads as a jam is one since viafrei-api#314
+// only by its publisher's type (jamShaped over its stored message, read by
+// note_ref); without one it is a restriction, in every list, the lamp and
+// the national picture. The view never had that rule: its kind is taken
+// with it, every other column as the view states it.
 func legacyTrafficEvents(at string) string {
-	return `(select e.*, n.shown_from, n.closure_scope from contract.traffic_event e
+	return `(select v.*, n.shown_from, n.closure_scope, n.note_type, n.referent_from, n.referent_to,
+       n.note_lon, n.note_lat, n.note_ref from contract.traffic_event e
   left join ` + trafficEvents("", at) + ` n on n.event_id = e.event_id
+  left join road_events r on r.id = n.note_ref
+  cross join lateral jsonb_populate_record(e, jsonb_build_object('event_kind',
+    case when e.event_kind = 'jam' and r.id is not null and not ` + strings.ReplaceAll(jamShaped, "e.payload", "r.payload") + `
+         then 'restriction' else e.event_kind end)) v
   where e.event_id not like 'autobahn:%'
      or (e.recorded_at > now() - interval '30 minutes'
          and e.recorded_at = (select max(s.observed_at) from autobahn_sweeps s
@@ -344,7 +356,7 @@ func legacyEvents(name string) string {
 
 func init() {
 	for _, name := range []string{"api_area_situations", "api_state_situations", "api_road_messages", "api_area_messages",
-		"api_state_messages", "api_state_placed", "api_situation", "api_road_covering", "api_road_lamp_messages"} {
+		"api_state_messages", "api_state_placed", "api_situation", "api_situations", "api_road_covering", "api_road_lamp_messages"} {
 		legacyReads[name] = legacyEvents(name)
 	}
 	onRoad := legacyEvents("api_road_situations")

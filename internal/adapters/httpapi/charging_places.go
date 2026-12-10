@@ -277,6 +277,7 @@ func chargingPlaces(ctx context.Context, a features.PlacesAnswer) ([]ChargingSit
 		place.FromRegister = hasRegister(recs, a.Register)
 		place.RegisterReleasedOn = energy.RegisterReleaseOf(recs, a.Register)
 		item.Summary = ChargingSummary{ChargePoints: len(item.ChargePoints), MaxPowerKw: maxKw}
+		item.Terms = siteTerms(item.ChargePoints)
 		if fresh {
 			item.Summary.AvailableNow = &available
 		}

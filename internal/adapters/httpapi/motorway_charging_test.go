@@ -3,6 +3,7 @@ package httpapi_test
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -16,8 +17,8 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
 )
 
-func (f *fakeFeatures) MotorwayCharging(_ context.Context, key access.Record, road string) (features.MotorwayChargingAnswer, error) {
-	f.record(func() { f.gotKey, f.gotCarRoad = key, road })
+func (f *fakeFeatures) MotorwayCharging(_ context.Context, key access.Record, road string, hf energy.HeldFilter) (features.MotorwayChargingAnswer, error) {
+	f.record(func() { f.gotKey, f.gotCarRoad, f.gotHeld = key, road, hf })
 	return f.mcharging, f.err
 }
 
@@ -57,4 +58,25 @@ func TestMotorwayChargingListsEachSiteAtItsJunction(t *testing.T) {
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/motorways/A999/charging", bearer), 404, "not-found")
 	f.err = access.ErrNonePermitted
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/motorways/A3/charging", bearer), 403, "source-not-permitted")
+}
+
+func TestMotorwayChargingTakesThePagesChargingFilter(t *testing.T) {
+	f := everyAnswer()
+	f.mcharging = features.MotorwayChargingAnswer{Road: "A3", Sites: []features.MotorwayChargingSite{}}
+	h := featureHandler(t, config.Defaults(), f, nil)
+	if w := do(t, h, http.MethodGet, "/v1/motorways/A3/charging", bearer); w.Code != http.StatusOK || f.gotHeld.Asked() {
+		t.Fatalf("none: %d %+v", w.Code, f.gotHeld)
+	}
+	w := do(t, h, http.MethodGet, "/v1/motorways/A3/charging?operator=IONITY+GmbH&power_bands=hpc,fast&connector=ccs2,mcs&only_available=true&conditions=open247,card", bearer)
+	g := f.gotHeld
+	if w.Code != http.StatusOK || f.gotCarRoad != "A3" || !slices.Equal(g.Operators, []string{"ionity"}) || !slices.Equal(g.Bands, []string{"hpc", "fast"}) ||
+		!slices.Equal(g.Plugs, []string{"ccs2", "mcs"}) || !slices.Equal(g.Terms, []string{"open247", "card"}) || !g.FreeNow {
+		t.Fatalf("%d %+v: %s", w.Code, g, w.Body.String())
+	}
+	if w = do(t, h, http.MethodGet, "/v1/motorways/A3/charging?operator=-", bearer); w.Code != http.StatusOK || !slices.Equal(f.gotHeld.Operators, []string{energy.NoOperatorKey}) {
+		t.Fatalf("no operator: %d %+v", w.Code, f.gotHeld)
+	}
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/motorways/A3/charging?operator=GmbH", bearer), 400, "invalid-parameter")
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/motorways/A3/charging?operator=", bearer), 400, "invalid-parameter")
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/motorways/A3/charging?power_bands=dc", bearer), 400, "invalid-parameter")
 }

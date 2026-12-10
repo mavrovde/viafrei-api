@@ -205,9 +205,11 @@ func TestCrossFieldRules(t *testing.T) {
 		"VFAPI_DEADLINE_RESERVE=300ms",
 		"VFAPI_HEALTH_READY_TIMEOUT=500ms",
 		"VFAPI_DB_MAX_CONN_IDLE=10m",
+		"VFAPI_TRANSLATION_WRITER_POOL_MAX=2",
 	}})
 	assertRefused(t, err,
 		"db.pool_min: 5 is larger than db.pool_max 4",
+		"translation.writer_pool_max: 2 is more than half of translation.writer_connection_share 2 (a rollout runs two pods)",
 		"db.max_conn_idle: 10m0s is shorter than db.max_conn_lifetime 12h0m0s",
 		"deadline.reserve:",
 		"health.ready_timeout:",
@@ -232,6 +234,18 @@ func TestCrossFieldRules(t *testing.T) {
 	if _, err := config.Load(config.Options{Environ: []string{"VFAPI_CACHE_MAX_BYTES=0", "VFAPI_CACHE_MAX_ENTRY_BYTES=2097152"}}); err != nil {
 		t.Errorf("a cache that stores nothing bounds no entry: %v", err)
 	}
+	// A default within its bounds, a radius's base within its cap.
+	_, err = config.Load(config.Options{Environ: []string{"VFAPI_ROADS_SITUATIONS_DEFAULT=50", "VFAPI_ROADS_SITUATIONS_MAX=40",
+		"VFAPI_ROADS_AROUND_RADIUS_MIN_M=30000", "VFAPI_SPOT_FUEL_BASE_M=80", "VFAPI_SPOT_REST_BASE_M=301"}})
+	assertRefused(t, err,
+		"roads.situations_default: 50 is more than roads.situations_max 40",
+		"roads.around_radius_default_m: 25000 is not within roads.around_radius_min_m 30000 and roads.around_radius_max_m 100000",
+		"spot.fuel_base_m: 80 is more than spot.fuel_cap_m 75",
+		"spot.rest_base_m: 301 is more than spot.rest_cap_m 300")
+	_, err = config.Load(config.Options{Environ: []string{"VFAPI_ROADS_AROUND_RADIUS_MAX_M=20000"}})
+	assertRefused(t, err, "roads.around_radius_default_m: 25000 is not within roads.around_radius_min_m 1000 and roads.around_radius_max_m 20000")
+	_, err = config.Load(config.Options{Environ: []string{"VFAPI_ROADS_AROUND_RADIUS_MIN_M=60000", "VFAPI_ROADS_AROUND_RADIUS_MAX_M=50000", "VFAPI_ROADS_AROUND_RADIUS_DEFAULT_M=55000"}})
+	assertRefused(t, err, "roads.around_radius_default_m: 55000 is not within roads.around_radius_min_m 60000 and roads.around_radius_max_m 50000")
 }
 
 func TestMissingRequiredSecret(t *testing.T) {

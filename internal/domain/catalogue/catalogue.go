@@ -77,6 +77,9 @@ type Query struct {
 	// only; 0 keeps every size, a caller not asked passes
 	// PlacesMinPopulation).
 	MinPopulation int
+	// PlacesLargest caps the places listed above a floor of MinPopulation
+	// (the largest first); 0 lists every one. A floor of 0 is never capped.
+	PlacesLargest int
 }
 
 // PlacesMinPopulation is the place list's default floor: the site's place
@@ -290,6 +293,11 @@ var (
 // case, the German letters spelled out, accents dropped, every other run
 // of characters one hyphen, no edge hyphen, cut at a hyphen to at most 80.
 func Slugify(text string) string {
+	return SlugifyMax(text, slugMax)
+}
+
+// SlugifyMax is Slugify cut at a hyphen to at most maxLen characters.
+func SlugifyMax(text string, maxLen int) string {
 	var b strings.Builder
 	for _, r := range strings.ToLower(text) {
 		if w, ok := slugLetters[r]; ok {
@@ -305,14 +313,14 @@ func Slugify(text string) string {
 		}
 	}
 	s := strings.Trim(slugOther.ReplaceAllString(d.String(), "-"), "-")
-	if len(s) <= slugMax {
+	if len(s) <= maxLen {
 		return s
 	}
-	cut := s[:slugMax+1]
+	cut := s[:maxLen+1]
 	if at := strings.LastIndex(cut, "-"); at > 0 {
 		return strings.TrimRight(cut[:at], "-")
 	}
-	return strings.TrimRight(s[:slugMax], "-")
+	return strings.TrimRight(s[:maxLen], "-")
 }
 
 // ExitSlug is a junction's exit page segment: exit-<number>-<name>, the

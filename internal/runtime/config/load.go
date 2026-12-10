@@ -417,8 +417,28 @@ func crossFieldTiers(c *Config) Errors {
 	if c.DB.WarmConnections > c.DB.PoolMax {
 		out = append(out, fmt.Sprintf("db.warm_connections: %d is more than db.pool_max %d", c.DB.WarmConnections, c.DB.PoolMax))
 	}
+	if r := c.Roads; r.SituationsDefault > r.SituationsMax {
+		out = append(out, fmt.Sprintf("roads.situations_default: %d is more than roads.situations_max %d", r.SituationsDefault, r.SituationsMax))
+	}
+	if r := c.Roads; r.AroundRadiusMinM > r.AroundRadiusMaxM || r.AroundRadiusDefaultM < r.AroundRadiusMinM || r.AroundRadiusDefaultM > r.AroundRadiusMaxM {
+		out = append(out, fmt.Sprintf("roads.around_radius_default_m: %d is not within roads.around_radius_min_m %d and roads.around_radius_max_m %d", r.AroundRadiusDefaultM, r.AroundRadiusMinM, r.AroundRadiusMaxM))
+	}
+	for _, k := range []struct {
+		name      string
+		base, cap int
+	}{{"fuel", c.Spot.FuelBaseM, c.Spot.FuelCapM}, {"charging", c.Spot.ChargingBaseM, c.Spot.ChargingCapM},
+		{"station_hub", c.Spot.StationHubBaseM, c.Spot.StationHubCapM}, {"station_mid", c.Spot.StationMidBaseM, c.Spot.StationMidCapM},
+		{"station_halt", c.Spot.StationHaltBaseM, c.Spot.StationHaltCapM}, {"rest", c.Spot.RestBaseM, c.Spot.RestCapM}} {
+		if k.base > k.cap {
+			out = append(out, fmt.Sprintf("spot.%s_base_m: %d is more than spot.%s_cap_m %d", k.name, k.base, k.name, k.cap))
+		}
+	}
 	// A rollout runs the new pod beside the old one: both pools fit in the
-	// role's limit.
+	// role's limit, and both writer pools in the API's share of the
+	// translation writer's.
+	if 2*c.Translation.WriterPoolMax > c.Translation.WriterConnectionShare {
+		out = append(out, fmt.Sprintf("translation.writer_pool_max: %d is more than half of translation.writer_connection_share %d (a rollout runs two pods)", c.Translation.WriterPoolMax, c.Translation.WriterConnectionShare))
+	}
 	if 2*c.DB.PoolMax > c.DB.ReaderConnectionLimit {
 		out = append(out, fmt.Sprintf("db.pool_max: %d is more than half of db.reader_connection_limit %d (a rollout runs two pods)", c.DB.PoolMax, c.DB.ReaderConnectionLimit))
 	}

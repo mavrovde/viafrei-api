@@ -17,6 +17,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+	"github.com/mavrovde/viafrei-api/internal/domain/spot"
 )
 
 // Register is the port to the source register.
@@ -91,12 +92,21 @@ type Places interface {
 	// Postcode returns the one postcode of the given families that q names,
 	// nil when no address of theirs carries it.
 	Postcode(ctx context.Context, q places.PostcodeQuery, families []string) (*places.Postcode, error)
+	// GemeindeByAGS returns the Gemeinde of the given families whose
+	// official key is ags, or places.ErrNotFound.
+	GemeindeByAGS(ctx context.Context, ags string, families []string) (places.AgsGemeinde, error)
 }
 
 // Repositories are the ports a Service reads through.
 type Repositories struct {
 	Register Register
-	Charging Charging
+	// Translations reads the translation cache; nil: no message is
+	// translated.
+	Translations TranslationCache
+	// TranslationFill is the background fill; nil: none runs here, a
+	// message not cached is answered German-only (state none).
+	TranslationFill TranslationFill
+	Charging        Charging
 	// ChargingPlaces is the place-grouped charging read.
 	ChargingPlaces ChargingPlaces
 	Parking        Parking
@@ -132,6 +142,8 @@ type Repositories struct {
 	Motorways Motorways
 	// MapLayers are the live map's reads.
 	MapLayers MapLayers
+	// Spots is "use my location" at an object.
+	Spots Spots
 }
 
 // PlannedWorks are the roads families of planned works an answer over a
@@ -182,6 +194,17 @@ func (p PlannedWorks) InLand(classes []roads.Class) []string {
 type Settings struct {
 	// Language is the language of the texts of every answer.
 	Language string
+	// PlacesLargest caps the place catalogue above a population floor
+	// (pagination.places_largest).
+	PlacesLargest int
+	// UntranslatedFamilies are the families whose messages are never
+	// translated (translation.untranslated_families).
+	UntranslatedFamilies []string
+	// StreetNearM is how far a street may lie from a message's point and
+	// still name it (translation.street_near_m); StreetReads how many
+	// messages of one answer get a street read (translation.street_reads).
+	StreetNearM float64
+	StreetReads int
 	// PartDeadline bounds each part of a composed answer.
 	PartDeadline time.Duration
 	// AlongPartDeadline bounds each part of what lies along a motorway;
@@ -192,6 +215,20 @@ type Settings struct {
 	// MotorwaySummaryFresh is how old the motorway summary may be and still
 	// count the motorways' situations now (roads.motorway_summary_fresh).
 	MotorwaySummaryFresh time.Duration
+	// MotorwaySearch are the limits of the motorway index's search
+	// (roads.motorway_search_*).
+	MotorwaySearch roads.SearchLimits
+	// MapDelayChunk is how many stations one read of the rail delay layer
+	// counts (transit.map_delay_chunk).
+	MapDelayChunk int
+	// Around are the bounds of what lies around a position on a motorway
+	// (roads.around_*).
+	Around roads.AroundSettings
+	// Spot is the reach of each kind of object locateSpot finds (spot.*).
+	Spot spot.Rules
+	// MotorwayFuelMax is the most filling stations the motorway fuel card
+	// lists (fuel.motorway_max).
+	MotorwayFuelMax int
 	// PlannedWorks are the roads families of planned works an answer over a
 	// window ahead reads, alone, by what it asks about.
 	PlannedWorks PlannedWorks

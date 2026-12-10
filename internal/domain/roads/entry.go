@@ -40,11 +40,13 @@ type RegisterJunction struct {
 }
 
 // RegisterPoint is one location-code point of the register's line, with the
-// index of the junction it is (-1 when it is no named junction).
+// index of the junction it is (-1 when it is no named junction) and whether
+// it is a Tank- und Rastanlage (type 3, subtype 3), named or not.
 type RegisterPoint struct {
 	Code     int
 	Lat, Lon float64
 	Junction int
+	Service  bool
 }
 
 // Register is one motorway's junction register, as the platform places an
@@ -91,7 +93,7 @@ func RegisterOf(points []LCLPoint) Register {
 			if !ok {
 				j = -1
 			}
-			line[i] = RegisterPoint{Code: p.Code, Lat: p.Lat, Lon: p.Lon, Junction: j}
+			line[i] = RegisterPoint{Code: p.Code, Lat: p.Lat, Lon: p.Lon, Junction: j, Service: p.Type == 3 && p.Subtype == 3}
 			if p.Type == 3 && p.Subtype == 3 && p.Name != "" {
 				out.Services = append(out.Services, ServicePoint{Code: p.Code, Name: p.Name, Lat: p.Lat, Lon: p.Lon})
 			}
@@ -206,10 +208,11 @@ func (r Register) project(p ll) (onLine, bool) {
 			if i+1 < len(ch) {
 				b := ch[i+1]
 				dx, dy := (b.Lon-a.Lon)*kx, (b.Lat-a.Lat)*ky
-				if l2 := dx*dx + dy*dy; l2 != 0 {
-					t = math.Max(0, math.Min(1, ((p.lon-a.Lon)*kx*dx+(p.lat-a.Lat)*ky*dy)/l2))
+				// float64(...) rounds each product: no fused multiply-add (arm64), as the platform's JS arithmetic.
+				if l2 := float64(dx*dx) + float64(dy*dy); l2 != 0 {
+					t = math.Max(0, math.Min(1, (float64((p.lon-a.Lon)*kx*dx)+float64((p.lat-a.Lat)*ky*dy))/l2))
 				}
-				q = ll{a.Lat + (b.Lat-a.Lat)*t, a.Lon + (b.Lon-a.Lon)*t}
+				q = ll{a.Lat + float64((b.Lat-a.Lat)*t), a.Lon + float64((b.Lon-a.Lon)*t)}
 			} else if i > 0 {
 				continue
 			}

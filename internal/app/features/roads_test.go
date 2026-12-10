@@ -159,6 +159,24 @@ func (f *roadFake) Situation(_ context.Context, id string, fams []string, endedS
 	return s, f.readErr
 }
 
+// Situations answers sits[0] for each id but "gone", counting one read.
+func (f *roadFake) Situations(_ context.Context, ids []string, fams []string, endedSince time.Time) ([]roads.Situation, error) {
+	f.readCalls++
+	f.gotFamilies, f.gotSince = fams, endedSince
+	if f.readErr != nil {
+		return nil, f.readErr
+	}
+	var out []roads.Situation
+	for _, id := range ids {
+		if len(f.sits) > 0 && id != "gone" {
+			s := f.sits[0]
+			s.ID = id
+			out = append(out, s)
+		}
+	}
+	return out, nil
+}
+
 func roadService(f *roadFake) *features.Service {
 	if f.fake == nil {
 		f.fake = &fake{}
@@ -873,6 +891,16 @@ func TestTheCatalogueAroundAPositionIsItsNearMotorways(t *testing.T) {
 	if m.gotPosition != (geo.Point{Lat: 51, Lon: 9}) {
 		t.Errorf("judged %v", m.gotPosition)
 	}
+	// A search around a position keeps what it names, then the nearest of
+	// them to the limit: A1 named first lies outside the radius, A10 not.
+	f.ms = append(f.ms, roads.Motorway{Road: "A10", Family: "ref"})
+	m.lines = append(m.lines, roads.MapLine{Road: "A10", Chains: east(2)})
+	searching := features.New(features.Repositories{Register: f, Roads: f, Catalogue: f, MapLayers: m},
+		features.Settings{Language: "en", MotorwaySearch: roads.SearchLimits{NumberMax: 12, NameMax: 40, QueryMax: 60, HitsPerRoad: 6, Suggestions: 5}}, func() time.Time { return now })
+	if a, err = searching.Motorways(context.Background(), k, roads.CatalogueQuery{Limit: 1, Near: near, Search: "1"}); err != nil || len(a.Motorways) != 1 || a.Motorways[0].Road != "A10" || a.Motorways[0].Hits == nil {
+		t.Fatalf("searched around: %+v %v", a.Motorways, err)
+	}
+	f.ms = f.ms[:3]
 	m.linesErr = errStore
 	if _, err = s.Motorways(context.Background(), k, roads.CatalogueQuery{Limit: 8, Near: near}); !errors.Is(err, errStore) {
 		t.Fatalf("lines: %v", err)

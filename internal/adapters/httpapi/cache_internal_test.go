@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/andybalholm/brotli"
+	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/mavrovde/viafrei-api/internal/app/admission"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
@@ -604,5 +605,23 @@ func TestAReusedEncoderWritesWhatANewOneWrites(t *testing.T) {
 				t.Errorf("%s answer %s: %d bytes, want the %d a new encoder writes", coding, n, w.Body.Len(), want.Len())
 			}
 		}
+	}
+}
+
+// TestThePositionReadsAreNeverStored: the operations answered for a
+// person's position are kept out of the cache, the around block beside
+// the spot; a motorway's own conditions stay cacheable.
+func TestThePositionReadsAreNeverStored(t *testing.T) {
+	req.Covers(t, "NFR-PERF-005")
+	op := func(id string) *huma.Operation {
+		return &huma.Operation{OperationID: id, Metadata: map[string]any{scopeExtension: "roads"}}
+	}
+	for _, id := range []string{"getMotorwayAround", "locateSpot"} {
+		if cacheable(op(id)) {
+			t.Errorf("%s is cacheable", id)
+		}
+	}
+	if !cacheable(op("getMotorwayConditions")) {
+		t.Error("getMotorwayConditions is not cacheable")
 	}
 }

@@ -56,7 +56,14 @@ type MotorwayChargingAnswer struct {
 // roads.JunctionReachM, by junction then name (else operator). The
 // junctions' register is credited only when a site is placed at one. A road
 // the register does not hold is roads.ErrUnknownRoad.
-func (s *Service) MotorwayCharging(ctx context.Context, key access.Record, road string) (MotorwayChargingAnswer, error) {
+//
+// The filter is the motorway page's, over the sites read (no other read):
+// first narrowed to the values the corridor holds (energy.HeldFilter.Within),
+// then each site under it with only its matching points
+// (energy.HeldFilter.Site), and with FreeNow only the sites whose kept points
+// hold a free one (energy.FreeNowOf), unless no site of the corridor carries
+// a live status, when every site is listed as the platform's page lists them.
+func (s *Service) MotorwayCharging(ctx context.Context, key access.Record, road string, f energy.HeldFilter) (MotorwayChargingAnswer, error) {
 	// A kept read of the motorway's page answers as of its read, and the
 	// answer is never newer than its oldest kept read (WithKept).
 	ctx = provenance.WithKept(ctx)
@@ -84,7 +91,7 @@ func (s *Service) MotorwayCharging(ctx context.Context, key access.Record, road 
 	out := MotorwayChargingAnswer{Road: r.Ref, Sites: []MotorwayChargingSite{}}
 	var contributed, live []string
 	if len(recs) > 0 {
-		if contributed, live, err = s.motorwayChargingSites(ctx, &out, recs, exits, fr, gate.Permits(CorridorFamily), now); err != nil {
+		if contributed, live, err = s.motorwayChargingSites(ctx, &out, recs, f, exits, fr, gate.Permits(CorridorFamily), now); err != nil {
 			return MotorwayChargingAnswer{}, err
 		}
 	}
@@ -99,10 +106,10 @@ func (s *Service) MotorwayCharging(ctx context.Context, key access.Record, road 
 	return out, nil
 }
 
-// motorwayChargingSites judges the records read along a motorway into out's
-// sites, and returns the families they credit and the status sources that
-// answered live.
-func (s *Service) motorwayChargingSites(ctx context.Context, out *MotorwayChargingAnswer, recs []energy.PlaceRecord, exits []roads.Junction,
+// motorwayChargingSites judges the records read along a motorway under f
+// into out's sites, and returns the families they credit and the status
+// sources that answered live.
+func (s *Service) motorwayChargingSites(ctx context.Context, out *MotorwayChargingAnswer, recs []energy.PlaceRecord, f energy.HeldFilter, exits []roads.Junction,
 	fr energy.SourceRegister, junctions bool, now time.Time) ([]string, []string, error) {
 	repo := s.repos.ChargingPlaces
 	liveness, err := repo.ChargingLiveness(ctx, fr, now)
@@ -125,7 +132,7 @@ func (s *Service) motorwayChargingSites(ctx context.Context, out *MotorwayChargi
 			contributed = append(contributed, f)
 		}
 	}
-	for _, j := range energy.Judge(recs, fr, liveness, now, s.lang(ctx)) {
+	for _, j := range heldUnder(recs, f, fr, liveness, now, s.lang(ctx)) {
 		site := MotorwayChargingSite{Judged: j}
 		add(j.Record.Source)
 		for _, f := range append(slices.Clone(j.Record.AlsoFeeds), j.StatusSources...) {
@@ -158,3 +165,26 @@ func (s *Service) motorwayChargingSites(ctx context.Context, out *MotorwayChargi
 	})
 	return contributed, live, nil
 }
+
+// heldUnder judges the records under f (MotorwayCharging).
+func heldUnder(recs []energy.PlaceRecord, f energy.HeldFilter, fr energy.SourceRegister, liveness []energy.SourceLiveness, now time.Time, lang string) []energy.Judged {
+	if !f.Asked() {
+		return energy.Judge(recs, fr, liveness, now, lang)
+	}
+	f = f.Within(recs)
+	var kept []energy.PlaceRecord
+	for _, r := range recs {
+		if k, ok := f.Site(r); ok {
+			kept = append(kept, k)
+		}
+	}
+	judged := energy.Judge(kept, fr, liveness, now, lang)
+	if !f.FreeNow || !slices.ContainsFunc(energy.Judge(recs, fr, liveness, now, lang), liveHeld) {
+		return judged
+	}
+	return slices.DeleteFunc(judged, func(j energy.Judged) bool { return j.Ended || energy.FreeNowOf(j.States) != energy.Free })
+}
+
+// liveHeld reports whether a judged site carries a live status, the
+// platform's rule of a corridor where "free now" can be judged.
+func liveHeld(j energy.Judged) bool { return !j.Ended && j.StatusAsOf != nil }

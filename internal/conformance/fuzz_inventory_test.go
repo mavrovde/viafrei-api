@@ -1,6 +1,7 @@
 package conformance_test
 
 import (
+	"bytes"
 	"go/ast"
 	"go/build"
 	"go/parser"
@@ -8,9 +9,11 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
@@ -154,42 +157,99 @@ func servicePackages(t *testing.T) []string {
 	return out
 }
 
-func readFuzzPackage(t *testing.T, dir string) fuzzPackage {
-	t.Helper()
-	p := fuzzPackage{funcs: map[string]bool{}, targets: map[string]bool{}, corpus: map[string]int{}}
-	files, err := filepath.Glob(filepath.Join(root, dir, "*.go"))
+// fileFuncs are the functions a Go file declares: in a test file, its fuzz
+// targets (FuzzX taking one argument) only.
+func fileFuncs(path string) ([]string, error) {
+	src, err := os.ReadFile(path)
 	if err != nil {
-		t.Fatal(err)
+		return nil, err
 	}
-	fset := token.NewFileSet()
-	for _, path := range files {
-		f, err := parser.ParseFile(fset, path, nil, 0)
+	test := strings.HasSuffix(path, "_test.go")
+	// A test file without the word declares no fuzz target (an identifier
+	// is spelt as it is written), and is not parsed.
+	if test && !bytes.Contains(src, []byte("Fuzz")) {
+		return nil, nil
+	}
+	f, err := parser.ParseFile(token.NewFileSet(), path, src, parser.SkipObjectResolution)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, d := range f.Decls {
+		fd, ok := d.(*ast.FuncDecl)
+		if !ok {
+			continue
+		}
+		if !test || (strings.HasPrefix(fd.Name.Name, "Fuzz") && fd.Type.Params.NumFields() == 1) {
+			out = append(out, fd.Name.Name)
+		}
+	}
+	return out, nil
+}
+
+// readFuzzPackages are the functions, fuzz targets and seed corpora of each
+// directory. The files are parsed at once by as many workers as the process
+// has threads: parsed one after another, every file of the service took
+// past the 2 s bound (TST-012), the generated border asset alone a tenth.
+func readFuzzPackages(t *testing.T, dirs []string) map[string]fuzzPackage {
+	t.Helper()
+	dirs = slices.Compact(slices.Sorted(slices.Values(dirs)))
+	type file struct{ dir, path string }
+	var files []file
+	for _, d := range dirs {
+		paths, err := filepath.Glob(filepath.Join(root, d, "*.go"))
 		if err != nil {
 			t.Fatal(err)
 		}
-		test := strings.HasSuffix(path, "_test.go")
-		for _, d := range f.Decls {
-			fd, ok := d.(*ast.FuncDecl)
-			if !ok {
-				continue
+		for _, p := range paths {
+			files = append(files, file{d, p})
+		}
+	}
+	funcs := make([][]string, len(files))
+	errs := make([]error, len(files))
+	next := make(chan int)
+	var wg sync.WaitGroup
+	for range runtime.GOMAXPROCS(0) {
+		wg.Go(func() {
+			for i := range next {
+				funcs[i], errs[i] = fileFuncs(files[i].path)
 			}
-			if !test {
-				p.funcs[fd.Name.Name] = true
-			} else if strings.HasPrefix(fd.Name.Name, "Fuzz") && fd.Type.Params.NumFields() == 1 {
-				p.targets[fd.Name.Name] = true
+		})
+	}
+	for i := range files {
+		next <- i
+	}
+	close(next)
+	wg.Wait()
+	pkgs := make(map[string]fuzzPackage, len(dirs))
+	for _, d := range dirs {
+		pkgs[d] = fuzzPackage{funcs: map[string]bool{}, targets: map[string]bool{}, corpus: map[string]int{}}
+	}
+	for i, f := range files {
+		if errs[i] != nil {
+			t.Fatalf("read %s: %v", f.path, errs[i])
+		}
+		p := pkgs[f.dir]
+		for _, fn := range funcs[i] {
+			if strings.HasSuffix(f.path, "_test.go") {
+				p.targets[fn] = true
+			} else {
+				p.funcs[fn] = true
 			}
 		}
 	}
-	for target := range p.targets {
-		seeds, _ := filepath.Glob(filepath.Join(root, dir, "testdata", "fuzz", target, "*"))
-		for _, s := range seeds {
-			b, err := os.ReadFile(s)
-			if err == nil && strings.HasPrefix(string(b), "go test fuzz v1\n") {
-				p.corpus[target]++
+	for d, p := range pkgs {
+		for target := range p.targets {
+			seeds, _ := filepath.Glob(filepath.Join(root, d, "testdata", "fuzz", target, "*"))
+			for _, s := range seeds {
+				b, err := os.ReadFile(s)
+				if err == nil && strings.HasPrefix(string(b), "go test fuzz v1\n") {
+					p.corpus[target]++
+				}
 			}
 		}
 	}
-	return p
+	return pkgs
 }
 
 func TestFuzzInventory(t *testing.T) {
@@ -203,18 +263,13 @@ func TestFuzzInventory(t *testing.T) {
 		t.Error(b)
 	}
 	service := servicePackages(t)
-	pkgs := map[string]fuzzPackage{}
 	dirs := slices.Clone(service)
 	for _, l := range lines {
 		if l.pkg != "-" {
 			dirs = append(dirs, l.pkg)
 		}
 	}
-	for _, d := range dirs {
-		if _, done := pkgs[d]; !done {
-			pkgs[d] = readFuzzPackage(t, d)
-		}
-	}
+	pkgs := readFuzzPackages(t, dirs)
 	active := 0
 	for _, l := range lines {
 		if l.target != "-" {

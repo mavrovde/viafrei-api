@@ -309,3 +309,32 @@ vocabulary	internal/adapters/store/road_lorry_sql.go	feed	owner decision 2026-11
 denylist	internal/adapters/store/legacy_lorry_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 vocabulary	internal/adapters/store/legacy_lorry_integration_test.go	feed	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word
 denylist	internal/adapters/store/parity_lorry_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+column	api/openapi.json	poiId	path parameter of getPoi, the id listPois answers for a place of interest (data[].id); the resource vocabulary, not a storage name
+denylist	internal/adapters/store/fuel_national_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them runs the platform's own statement on those tables
+denylist	internal/adapters/store/poi_pick_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them plants their rows and runs the platform's own statement on them
+denylist	internal/adapters/store/fuel_slug_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them plants their rows and runs the platform's own statement on them
+denylist	internal/adapters/store/gemeinde_ags_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them plants their rows and runs the platform's own statement on them
+denylist	internal/adapters/store/gemeinde_ags.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/spot.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/spot_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/translations.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/translations_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/translatestore/translatestore.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/translatestore/translatestore_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/motorway_fuel.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/motorway_fuel_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+denylist	internal/adapters/store/maprail.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/maprail_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them runs the platform's own statement on those tables
+denylist	internal/adapters/store/road_situations.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/road_situations_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them plants their rows and runs the platform's own statement on them
+vocabulary	internal/adapters/store/road_situations_integration_test.go	feed	owner decision 2026-11-23: the platform's source-check ledger this test seeds names its rows by this word
+column	api/openapi.json	delayS	member name of getMotorwayAround's jam and trip fixed by the site's around block contract (delayS: the delay in seconds, as the platform's page reads it); the resource vocabulary, not a storage name
+denylist	internal/fixtures/planted_rail.go	-	owner decision 2026-11-23: the estimated-timetable calls the live map's rail delays count are carried by no relation of the read contract, so they are written to the platform's tables directly (mapDelayRows), and this file names those tables
+denylist	internal/adapters/store/related.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/related_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them plants their rows and runs the platform's own statement on them
+denylist	internal/adapters/store/situations_plan_integration_test.go	-	owner decision 2026-11-23: the plan test of the batched situation read plants the platform table it reads and names that table
+vocabulary	internal/adapters/store/situations_plan_integration_test.go	datex	a situation id exactly as the read contract gives a Land or city traffic message, planted so the plan test asks ids of the platform's own form
+vocabulary	internal/domain/translation/roadtext.json	ingest	the Dutch word "ingesteld" (set up) of the road text tables' Dutch pack ("er is een omleiding ingesteld"), not the platform's package name
+denylist	internal/adapters/store/streets_near_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+vocabulary	internal/adapters/store/situation_note_integration_test.go	datex	a situation id exactly as the read contract gives a Land or city traffic message, asked of the store by that id; the id is the read contract's, opaque to a client
+denylist	internal/adapters/store/situation_note_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables

@@ -53,7 +53,8 @@
           "current": true
         }
       ],
-      "sourceFamily": "tankerkoenig_gamma"
+      "sourceFamily": "tankerkoenig_gamma",
+      "slug": null
     },
     "meta": {
       "requestId": "example-request-0001",

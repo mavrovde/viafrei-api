@@ -89,7 +89,8 @@ func containerKey(c located) string {
 func distanceKm(aLat, aLon, bLat, bLon float64) float64 {
 	rad := func(d float64) float64 { return d * math.Pi / 180 }
 	dLat, dLon := rad(bLat-aLat), rad(bLon-aLon)
-	h := math.Pow(math.Sin(dLat/2), 2) + math.Cos(rad(aLat))*math.Cos(rad(bLat))*math.Pow(math.Sin(dLon/2), 2)
+	// float64(...) rounds each product: no fused multiply-add (arm64), as the platform's JS arithmetic.
+	h := math.Pow(math.Sin(dLat/2), 2) + float64(math.Cos(rad(aLat))*math.Cos(rad(bLat))*math.Pow(math.Sin(dLon/2), 2))
 	return 6371 * 2 * math.Asin(math.Min(1, math.Sqrt(h)))
 }
 

@@ -1,0 +1,93 @@
+{
+  "title": "The live map's rail delays (share-alike)",
+  "request": "/v1/map/layers/rail-delays?lang=en",
+  "attribution": "The delays are the DELFI real-time estimated timetables (CC BY-SA 4.0), counted for the stations of DB InfraGO's station register (StaDa, CC BY 4.0); the layer stands under CC BY-SA 4.0 and states its credits in data.lines and meta.attribution. Every answer lists each source family that contributed in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim; drawing no station, it credits none.",
+  "key": {
+    "useClass": "commercial",
+    "scopes": [
+      "transit"
+    ],
+    "sources": [
+      "db_stada",
+      "delfi_et_ex"
+    ]
+  },
+  "status": 200,
+  "response": {
+    "data": {
+      "licence": "CC BY-SA 4.0",
+      "lines": "The rail layer with delay colours and highlighted lines is based on data from DELFI e.V. licensed CC BY-SA (share-alike): anyone who passes it on, or builds something on it, must release the result under the same licence and with these attributions. We release this layer under CC BY-SA 4.0.\nBahnhofsdaten: Deutsche Bahn AG, DB API Marketplace, CC BY 4.0, bearbeitet\nSynthetic data under the key delfi_et_ex, licence CC BY-SA 4.0.",
+      "items": [
+        {
+          "slug": "seed-eflplnoldhfj",
+          "state": "bad",
+          "label": "Berlin Hbf"
+        }
+      ]
+    },
+    "meta": {
+      "requestId": "example-request-0001",
+      "generatedAt": "2026-03-30T00:00:00Z",
+      "language": "en",
+      "asOf": null,
+      "freshness": [
+        {
+          "family": "db_stada",
+          "dataAsOf": null,
+          "ageS": null,
+          "staleAfterS": 9007199254740991,
+          "stale": false,
+          "lastCheckedAt": null
+        },
+        {
+          "family": "delfi_et_ex",
+          "dataAsOf": "2026-03-29T23:59:00Z",
+          "ageS": 60,
+          "staleAfterS": 300000000,
+          "stale": false,
+          "lastCheckedAt": "2026-03-29T23:59:00Z"
+        }
+      ],
+      "attribution": [
+        {
+          "family": "db_stada",
+          "domain": "transit",
+          "publisher": "Bahnhofsdaten: Deutsche Bahn AG, DB API Marketplace, CC BY 4.0, bearbeitet",
+          "text": "Bahnhofsdaten: Deutsche Bahn AG, DB API Marketplace, CC BY 4.0, bearbeitet",
+          "licence": "CC BY 4.0",
+          "licenceUrl": "https://licences.example/cc-by-4-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://developers.deutschebahn.com",
+          "sourceUrl": "https://developers.deutschebahn.com"
+        },
+        {
+          "family": "delfi_et_ex",
+          "domain": "transit",
+          "publisher": "delfi_et_ex",
+          "text": "Synthetic data under the key delfi_et_ex, licence CC BY-SA 4.0.",
+          "licence": "CC BY-SA 4.0",
+          "licenceUrl": "https://licences.example/cc-by-sa-4-0",
+          "shareAlike": true,
+          "shareAlikeOffer": "https://viafrei.de/impressum",
+          "termsUrl": "https://delfi-et-ex.example/terms",
+          "sourceUrl": "https://delfi-et-ex.example/terms"
+        }
+      ],
+      "notes": {
+        "condition": [],
+        "purpose": []
+      },
+      "notesByFamily": {},
+      "warnings": [
+        {
+          "code": "partial",
+          "detail": "A source family that could answer was withheld under the key's licence terms."
+        }
+      ]
+    },
+    "links": {
+      "self": "https://api.viafrei.de/v1/map/layers/rail-delays"
+    }
+  }
+}

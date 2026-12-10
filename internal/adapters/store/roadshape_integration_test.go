@@ -5,6 +5,7 @@ package store_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -370,5 +371,22 @@ func TestMotorwaysListTheRoadsOnlyTheLocationListHolds(t *testing.T) {
 		if _, ok := listed[r]; !ok {
 			t.Errorf("Autobahn GmbH's %s is no longer listed", r)
 		}
+	}
+}
+
+// A junction read that fails after the shapes are read fails the warm read
+// with its error and holds no road Länder: the request's context ends between
+// the shape read and the first road's junction read.
+func TestAJunctionReadThatFailsFailsTheWarmRead(t *testing.T) {
+	st := openStore(t, bounded(t))
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	st.HoldJunctionRead(cancel)
+	err := st.WarmRoads(ctx)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("the warm read after a failed junction read: %v, want context.Canceled", err)
+	}
+	if st.RoadLandsHeld() {
+		t.Fatal("the road Länder are held after a failed junction read")
 	}
 }

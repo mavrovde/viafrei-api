@@ -47,3 +47,14 @@ type PoiQuery struct {
 	Limit    int
 	Offset   int
 }
+
+// PoiPick is a place of interest picked by its key, as the platform's
+// pick resolves it: the place and its town, the one it maps (Place) or,
+// when it maps none, the nearest Gemeinde within PostcodeTownReachM of it,
+// whose family TownFamily is (empty when the place names its own); Town
+// nil when neither names one.
+type PoiPick struct {
+	Poi
+	Town       *string
+	TownFamily string
+}

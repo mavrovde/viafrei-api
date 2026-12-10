@@ -1,0 +1,82 @@
+{
+  "title": "One place of interest by its id",
+  "request": "/v1/pois/1",
+  "attribution": "The place of interest is OpenStreetMap's; meta.attribution names it with its share-alike offer, and the gazetteer's line too when the town is the nearest Gemeinde's.",
+  "key": {
+    "useClass": "commercial",
+    "scopes": [
+      "places"
+    ],
+    "sources": [
+      "osm",
+      "bkg_gvisys"
+    ]
+  },
+  "status": 200,
+  "response": {
+    "data": {
+      "id": 1,
+      "name": "Pharmacy Pößfül",
+      "category": "amenity",
+      "kind": "pharmacy",
+      "brand": null,
+      "operator": null,
+      "street": "Marktweg",
+      "number": "1",
+      "postcode": "10001",
+      "place": "Kansilkamp",
+      "location": {
+        "lat": 47.609833,
+        "lon": 7.897242
+      },
+      "distanceM": null,
+      "dataAsOf": "2026-02-26",
+      "sourceFamily": "osm",
+      "town": "Kansilkamp"
+    },
+    "meta": {
+      "requestId": "example-request-0001",
+      "generatedAt": "2026-03-30T00:00:00Z",
+      "language": "en",
+      "asOf": null,
+      "freshness": [
+        {
+          "family": "osm",
+          "dataAsOf": null,
+          "ageS": null,
+          "staleAfterS": 9007199254740991,
+          "stale": false,
+          "lastCheckedAt": null
+        }
+      ],
+      "attribution": [
+        {
+          "family": "osm",
+          "domain": "places",
+          "publisher": "OSM-Standortdaten: © OpenStreetMap-Mitwirkende, ODbL 1.0",
+          "text": "OSM-Standortdaten: © OpenStreetMap-Mitwirkende, ODbL 1.0",
+          "licence": "ODbL 1.0",
+          "licenceUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+          "shareAlike": true,
+          "shareAlikeOffer": "https://viafrei.de/impressum",
+          "termsUrl": "https://www.openstreetmap.org/copyright",
+          "sourceUrl": "https://www.openstreetmap.org/copyright"
+        }
+      ],
+      "notes": {
+        "condition": [],
+        "purpose": []
+      },
+      "notesByFamily": {},
+      "warnings": [
+        {
+          "code": "partial",
+          "detail": "A source family that could answer was withheld under the key's licence terms."
+        }
+      ]
+    },
+    "links": {
+      "self": "https://api.viafrei.de/v1/pois/1"
+    }
+  }
+}

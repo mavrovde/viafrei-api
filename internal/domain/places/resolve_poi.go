@@ -657,7 +657,8 @@ func compatible(a, b *string) bool {
 func objectMetres(aLat, aLon, bLat, bLon float64) float64 {
 	rad := pi / 180
 	dLat, dLon := (bLat-aLat)*rad, (bLon-aLon)*rad
-	h := math.Pow(math.Sin(dLat/2), 2) + math.Cos(aLat*rad)*math.Cos(bLat*rad)*math.Pow(math.Sin(dLon/2), 2)
+	// float64(...) rounds each product: no fused multiply-add (arm64), as the platform's JS arithmetic.
+	h := math.Pow(math.Sin(dLat/2), 2) + float64(math.Cos(aLat*rad)*math.Cos(bLat*rad)*math.Pow(math.Sin(dLon/2), 2))
 	return 2 * 6_371_000 * math.Asin(math.Min(1, math.Sqrt(h)))
 }
 

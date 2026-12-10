@@ -15,7 +15,7 @@ import (
 
 // FuelStationInput is the input of getFuelStation.
 type FuelStationInput struct {
-	ID string `path:"fuelId" maxLength:"120" pattern:"^[A-Za-z0-9:._-]+$" example:"tk-000001" doc:"A filling station's id, as listFuelOptions answers it."`
+	ID string `path:"fuelId" maxLength:"120" pattern:"^[A-Za-z0-9:._-]+$" example:"tk-000001" doc:"A filling station's id, as listFuelOptions answers it, or its page's slug (FuelStation.slug). A slug answers the station it is assigned to, with its current slug; a slug published before slugs were stored is read by the ten-letter key it ends with. A slug no station carries is not found."`
 }
 
 // PostalAddress is a station's published postal address.
@@ -37,6 +37,7 @@ type FuelStationData struct {
 	AroundClock  bool          `json:"aroundTheClock" doc:"True when the provider flags the station as open around the clock."`
 	Prices       []FuelPrice   `json:"prices" doc:"Per grade, the newest price reported in the last 72 hours (the platform's held window), by grade; a grade with no price in it is left out, and current says whether a price is inside fuel.price_fresh. For a key with the scope site, empty when openingState is closed: the site shows a closed station no price; every other key is shown its prices."`
 	SourceFamily string        `json:"sourceFamily"`
+	Slug         *string       `json:"slug" nullable:"true" doc:"The station's page slug, the key the site's page of the station is addressed by; null when none is assigned."`
 }
 
 // FuelStationEnvelope is the enveloped answer of getFuelStation.
@@ -54,7 +55,7 @@ type FuelStationOutput struct {
 
 func registerFuelStation(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "One filling station and its prices"
-	op.Description = "One filling station by its id: its name, brand, address, opening state now and, per grade, the newest price it reported in the last 72 hours (the site's station page and its price block). A withdrawn station, or one of a source family the key may not read, is not found. Needs the scope energy."
+	op.Description = "One filling station by its id or its page slug: its name, brand, address, opening state now and, per grade, the newest price it reported in the last 72 hours (the site's station page and its price block). A withdrawn station, or one of a source family the key may not read, is not found. Needs the scope energy."
 	op.Extensions[counterpartExtension] = "filling station search"
 	featureResponses(api, &op, "No filling station with this id (not-found), or the operation is switched off on this instance (feature-disabled).")
 	huma.Register(api, op, func(ctx context.Context, in *FuelStationInput) (*FuelStationOutput, error) {
@@ -75,7 +76,7 @@ func registerFuelStation(api huma.API, s *server, op huma.Operation) {
 		return &FuelStationOutput{CacheControl: privateNoStore, Body: FuelStationEnvelope{
 			Data: FuelStationData{ID: st.ID, Name: st.Name, Brand: st.Brand, Location: position(st.Location),
 				Address:   PostalAddress{Street: st.Address.Street, Number: st.Address.HouseNumber, Postcode: st.Address.Postcode, Place: st.Address.City},
-				OpenState: state, AroundClock: st.Hours.WholeDay != nil && *st.Hours.WholeDay, Prices: shownPrices(key.Plan.Has(access.ScopeSite), state, prices), SourceFamily: st.Family},
+				OpenState: state, AroundClock: st.Hours.WholeDay != nil && *st.Hours.WholeDay, Prices: shownPrices(key.Plan.Has(access.ScopeSite), state, prices), SourceFamily: st.Family, Slug: st.Slug},
 			Meta:  s.dataMeta(ctx, a.Families, a.At, a.Partial, partialDetail),
 			Links: s.selfLink(ctx),
 		}}, nil

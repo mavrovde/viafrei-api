@@ -198,6 +198,22 @@
           "value": "150"
         },
         {
+          "name": "data[afir_alpha:cs-01-0001].terms.card",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].terms.free",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].terms.open247",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].terms.public",
+          "value": "null"
+        },
+        {
           "name": "data[afir_alpha:cs-01-0002].address.city",
           "value": "null"
         },
@@ -400,6 +416,22 @@
         {
           "name": "data[afir_alpha:cs-01-0002].summary.maxPowerKw",
           "value": "50"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].terms.card",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].terms.free",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].terms.open247",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].terms.public",
+          "value": "null"
         },
         {
           "name": "meta.attribution[afir_alpha].family",
@@ -656,6 +688,22 @@
           "value": "50"
         },
         {
+          "name": "data.terms.card",
+          "value": "null"
+        },
+        {
+          "name": "data.terms.free",
+          "value": "null"
+        },
+        {
+          "name": "data.terms.open247",
+          "value": "null"
+        },
+        {
+          "name": "data.terms.public",
+          "value": "null"
+        },
+        {
           "name": "data.town",
           "value": "null"
         },
@@ -862,6 +910,22 @@
           "value": "150"
         },
         {
+          "name": "data[afir_alpha:cs-01-0001].terms.card",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].terms.free",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].terms.open247",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].terms.public",
+          "value": "null"
+        },
+        {
           "name": "data[afir_alpha:cs-01-0002].address.city",
           "value": "null"
         },
@@ -960,6 +1024,22 @@
         {
           "name": "data[afir_alpha:cs-01-0002].summary.maxPowerKw",
           "value": "50"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].terms.card",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].terms.free",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].terms.open247",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].terms.public",
+          "value": "null"
         },
         {
           "name": "meta.attribution[afir_alpha].family",
@@ -1172,6 +1252,22 @@
           "value": "150"
         },
         {
+          "name": "data[afir_alpha:cs-01-0001].terms.card",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].terms.free",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].terms.open247",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].terms.public",
+          "value": "null"
+        },
+        {
           "name": "data[afir_alpha:cs-01-0002].address.city",
           "value": "null"
         },
@@ -1374,6 +1470,22 @@
         {
           "name": "data[afir_alpha:cs-01-0002].summary.maxPowerKw",
           "value": "50"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].terms.card",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].terms.free",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].terms.open247",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].terms.public",
+          "value": "null"
         },
         {
           "name": "meta.attribution[afir_alpha].family",
@@ -1590,6 +1702,22 @@
           "value": "150"
         },
         {
+          "name": "data[afir_alpha:cs-01-0001].terms.card",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].terms.free",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].terms.open247",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].terms.public",
+          "value": "null"
+        },
+        {
           "name": "data[afir_alpha:cs-01-0002].address.city",
           "value": "null"
         },
@@ -1792,6 +1920,22 @@
         {
           "name": "data[afir_alpha:cs-01-0002].summary.maxPowerKw",
           "value": "50"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].terms.card",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].terms.free",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].terms.open247",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].terms.public",
+          "value": "null"
         },
         {
           "name": "meta.attribution[afir_alpha].family",
@@ -2943,6 +3087,10 @@
         {
           "name": "data.prices[2].reportedAtLocal",
           "value": "2026-03-29T21:50:02Z"
+        },
+        {
+          "name": "data.slug",
+          "value": "null"
         },
         {
           "name": "data.sourceFamily",
@@ -8206,6 +8354,22 @@
           "value": "150"
         },
         {
+          "name": "data[afir_alpha:cs-01-0001].terms.card",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].terms.free",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].terms.open247",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].terms.public",
+          "value": "null"
+        },
+        {
           "name": "meta.attribution[afir_alpha].family",
           "value": "afir_alpha"
         },
@@ -8384,6 +8548,22 @@
           "value": "50"
         },
         {
+          "name": "data[afir_alpha:cs-01-0001].terms.card",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].terms.free",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].terms.open247",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0001].terms.public",
+          "value": "null"
+        },
+        {
           "name": "data[afir_alpha:cs-01-0002].address.city",
           "value": "null"
         },
@@ -8550,6 +8730,22 @@
         {
           "name": "data[afir_alpha:cs-01-0002].summary.maxPowerKw",
           "value": "50"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].terms.card",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].terms.free",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].terms.open247",
+          "value": "null"
+        },
+        {
+          "name": "data[afir_alpha:cs-01-0002].terms.public",
+          "value": "null"
         },
         {
           "name": "meta.attribution[afir_alpha].family",
@@ -11315,6 +11511,22 @@
           "value": "11"
         },
         {
+          "name": "data.charging.sites[afir_alpha:cs-16-0047].terms.card",
+          "value": "null"
+        },
+        {
+          "name": "data.charging.sites[afir_alpha:cs-16-0047].terms.free",
+          "value": "null"
+        },
+        {
+          "name": "data.charging.sites[afir_alpha:cs-16-0047].terms.open247",
+          "value": "null"
+        },
+        {
+          "name": "data.charging.sites[afir_alpha:cs-16-0047].terms.public",
+          "value": "null"
+        },
+        {
           "name": "data.charging.sites[afir_zeta:cs-16-0046].address.city",
           "value": "null"
         },
@@ -11373,6 +11585,22 @@
         {
           "name": "data.charging.sites[afir_zeta:cs-16-0046].summary.maxPowerKw",
           "value": "22"
+        },
+        {
+          "name": "data.charging.sites[afir_zeta:cs-16-0046].terms.card",
+          "value": "null"
+        },
+        {
+          "name": "data.charging.sites[afir_zeta:cs-16-0046].terms.free",
+          "value": "null"
+        },
+        {
+          "name": "data.charging.sites[afir_zeta:cs-16-0046].terms.open247",
+          "value": "null"
+        },
+        {
+          "name": "data.charging.sites[afir_zeta:cs-16-0046].terms.public",
+          "value": "null"
         },
         {
           "name": "data.parking.sites[p:31].alsoSourceFamilies",

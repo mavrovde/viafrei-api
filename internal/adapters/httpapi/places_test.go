@@ -91,7 +91,7 @@ func TestPlacesAnswer(t *testing.T) {
 // PlaceItem.geonameId as an optional integer of at least 1 (#363).
 func TestPlaceItemDeclaresTheGeonameID(t *testing.T) {
 	req.Covers(t, "FR-PLACE-001")
-	w := do(t, newHandler(t, config.Defaults(), nil), http.MethodGet, "/v1/openapi.json", nil)
+	w := defaultDocument(t)
 	var doc struct {
 		Components struct {
 			Schemas map[string]struct {
@@ -172,7 +172,7 @@ func TestPlacesOfKindPostcode(t *testing.T) {
 // kind of a place (#364).
 func TestPlaceItemDeclaresThePostcode(t *testing.T) {
 	req.Covers(t, "FR-PLACE-001")
-	w := do(t, newHandler(t, config.Defaults(), nil), http.MethodGet, "/v1/openapi.json", nil)
+	w := defaultDocument(t)
 	type prop struct {
 		Type    any    `json:"type"`
 		Pattern string `json:"pattern"`
@@ -247,7 +247,7 @@ func TestPlacesReadACityDistrictByItsGeonameID(t *testing.T) {
 // since geoname_id stands in for it (#385).
 func TestListPlacesDeclaresGeonameIDAndAnOptionalQ(t *testing.T) {
 	req.Covers(t, "FR-PLACE-001")
-	w := do(t, newHandler(t, config.Defaults(), nil), http.MethodGet, "/v1/openapi.json", nil)
+	w := defaultDocument(t)
 	var doc struct {
 		Paths map[string]map[string]struct {
 			Parameters []struct {

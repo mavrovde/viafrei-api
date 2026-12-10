@@ -15,6 +15,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/ampel"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/now"
+	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 )
 
 // The police and Land messages, the bridge states and the signed detours
@@ -285,7 +286,8 @@ func nearestMuniAGS(munis []RelayMuni, lat, lon float64) string {
 	k := math.Cos(lat * math.Pi / 180)
 	for _, m := range munis {
 		dx, dy := (m.X-lon)*k, m.Y-lat
-		d := dx*dx + dy*dy
+		// float64(...) rounds each product: no fused multiply-add (arm64), as the platform's JS arithmetic.
+		d := float64(dx*dx) + float64(dy*dy)
 		if best == "" || d < bestD || (d == bestD && m.AGS < best) {
 			best, bestD = m.AGS, d
 		}
@@ -668,6 +670,17 @@ type AlongMessage struct {
 	Copies               int
 	At                   *geo.Point
 	Junction             *Junction
+	// Translation is Detail in the message language asked; nil when none
+	// is asked, the language is German, or the message may not be
+	// translated.
+	Translation *translation.Result
+	// NoteRow is the row of the platform's road card Detail is shown on,
+	// as its translation reads names from it (NoteRowOf): no page's place;
+	// the street near StreetAt is set by the translation step.
+	NoteRow translation.Row
+	// StreetAt is the point whose nearest street names the message on the
+	// card (StreetAsk); nil when the card asks none.
+	StreetAt *geo.Point
 }
 
 // Bridge is one bridge's state: its name, closed or restricted, the
@@ -842,7 +855,8 @@ func MessagesAlong(r MessagesRead, road string, at time.Time) (Messages, Bridges
 		p, j := place(e)
 		m.Items = append(m.Items, AlongMessage{Kind: e.Kind, Family: e.Source, Author: author, Credits: lines, Title: now.EventTitle(e.Event),
 			Place: CleanRoadEntryText(e.PlaceText, ""), Detail: e.DetailText, DelayS: e.DelayS, Since: e.Since, Until: e.Until,
-			BothDirections: s.bothDirections, Copies: len(s.members), At: p, Junction: j})
+			BothDirections: s.bothDirections, Copies: len(s.members), At: p, Junction: j,
+			NoteRow: NoteRowOf(e.Event, e.PlaceText, "", "", s.bothDirections), StreetAt: StreetAsk(e.Event, e.PlaceText)})
 	}
 	order := func(j *Junction) int {
 		if j == nil || j.Order == nil {

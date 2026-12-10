@@ -43,6 +43,7 @@ func init() {
 	namedCases["api_state_alerts"] = stateAlertCases
 	namedCases["api_state_alerts_every"] = stateAlertEveryCases
 	namedCases["api_map_rail_stations"] = mapStationCases
+	namedCases["api_map_rail_delay_stations"] = mapStationCases
 	namedCases["api_map_weather_districts"] = stateWarningEveryCases
 	namedCases["api_map_weather_next"] = stateWarningEveryCases
 	namedCases["api_road_shapes"] = func(*testing.T, context.Context, *pgx.Conn) [][]any { return [][]any{{}} }

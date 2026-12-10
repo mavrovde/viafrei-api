@@ -9,11 +9,11 @@
 # stale equivalent entry; a manual run does the same on the chosen ref. The
 # report lists the counts and every mutant not detected.
 #
-# The full run is cut into twenty-four parallel shards of about the same
+# The full run is cut into twenty-five parallel shards of about the same
 # estimated cost: mutgate cuts the scope into units, a package under a scope
 # root or, for a costly package, a group of its files or of one file's
 # mutators, and deals them to the shards by their cost (mutgate -plan -shard
-# k/24, internal/testkit/mutgate/units.go and test/mutation/cost.tsv; the
+# k/25, internal/testkit/mutgate/units.go and test/mutation/cost.tsv; the
 # units are disjoint, together every in-scope mutant, the shards none empty
 # and the heaviest within the budget, internal/testkit/mutgate/shard_test.go).
 # The Mutation testing job gathers their reports into one full-mode gate,
@@ -71,7 +71,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -83,7 +83,7 @@ jobs:
       - name: The units of the shard
         env:
           SHARD: ${{ matrix.shard }}
-        run: scripts/mutation.sh shard "$SHARD/24" mutation-shard
+        run: scripts/mutation.sh shard "$SHARD/25" mutation-shard
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mutation-shard-${{ matrix.shard }}

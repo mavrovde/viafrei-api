@@ -28,8 +28,10 @@ func (f *fakeFeatures) MotorwayConditions(_ context.Context, key access.Record, 
 	return f.conditions, f.err
 }
 
-func (f *fakeFeatures) RoadConditions(_ context.Context, key access.Record, q roads.AreaQuery) (features.Conditions, error) {
-	f.record(func() { f.gotKey, f.gotArea = key, q })
+func (f *fakeFeatures) RoadConditions(ctx context.Context, key access.Record, q roads.AreaQuery) (features.Conditions, error) {
+	l, _ := features.LanguageOf(ctx)
+	ml, _ := features.MessageLanguageOf(ctx)
+	f.record(func() { f.gotKey, f.gotArea, f.gotLang, f.gotMsgLang = key, q, l, ml })
 	return f.conditions, f.err
 }
 
@@ -213,11 +215,11 @@ func TestRoadConditionsAnswer(t *testing.T) {
 	f := everyAnswer()
 	f.conditions.Road = nil
 	f.conditions.Items[0].EventKey, f.conditions.Items[0].State = sp("autobahn:autobahn#ev-01"), sp("09")
-	w := do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/road-conditions?at=48.1,11.6&radius_m=5000&road_class=motorway,other&kinds=jam", bearer)
+	w := do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/road-conditions?at=48.1,11.6&radius_m=5000&road_class=motorway,other&kinds=jam&place=K%C3%B6ln", bearer)
 	if w.Code != http.StatusOK {
 		t.Fatalf("status %d: %s", w.Code, w.Body)
 	}
-	if f.gotArea.At != (geo.Point{Lat: 48.1, Lon: 11.6}) || f.gotArea.RadiusM != 5000 || !slices.Equal(f.gotArea.Classes, []roads.Class{roads.ClassMotorway, roads.ClassOther}) || !slices.Equal(f.gotArea.Kinds, []roads.Kind{roads.KindJam}) {
+	if f.gotArea.At != (geo.Point{Lat: 48.1, Lon: 11.6}) || f.gotArea.RadiusM != 5000 || !slices.Equal(f.gotArea.Classes, []roads.Class{roads.ClassMotorway, roads.ClassOther}) || !slices.Equal(f.gotArea.Kinds, []roads.Kind{roads.KindJam}) || f.gotArea.Place != "Köln" {
 		t.Errorf("asked %+v", f.gotArea)
 	}
 	body := decode(t, w)
@@ -448,7 +450,7 @@ func TestMotorwayReferencesAreNormalised(t *testing.T) {
 // in the domain's order, which is the platform's order of the reasons.
 func TestTheLampEnumerationsAreTheDomains(t *testing.T) {
 	req.Covers(t, "FR-ROAD-004", "FR-SVC-005")
-	w := do(t, newHandler(t, config.Defaults(), nil), http.MethodGet, "/v1/openapi.json", nil)
+	w := defaultDocument(t)
 	var doc struct {
 		Components struct {
 			Schemas map[string]struct {

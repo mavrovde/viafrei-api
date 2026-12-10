@@ -15,12 +15,15 @@ import (
 
 type pagesFake struct {
 	*fake
+	roadSituationsRead
 	asked []string
+	q     catalogue.Query
 	items []catalogue.Entry
 }
 
-func (f *pagesFake) Catalogue(_ context.Context, _ catalogue.Query, families []string, _ time.Time) (catalogue.Page, error) {
+func (f *pagesFake) Catalogue(_ context.Context, q catalogue.Query, families []string, _ time.Time) (catalogue.Page, error) {
 	f.asked = slices.Sorted(slices.Values(families))
+	f.q = q
 	return catalogue.Page{Families: families, Items: slices.Clone(f.items)}, nil
 }
 
@@ -84,5 +87,30 @@ func TestTheStationCatalogueCreditsTheZHV(t *testing.T) {
 	if p, a, err = s.CataloguePage(ctx, k, catalogue.Query{Kind: catalogue.States, Limit: 10}); err != nil || *p.Items[0].Family != tt ||
 		!slices.Equal(names(a.Families), []string{"autobahn"}) {
 		t.Errorf("states %+v %v %v", p.Items, names(a.Families), err)
+	}
+}
+
+// TestThePlaceCatalogueIsCappedAboveAFloorOnly: a floor above 0 asks the
+// store for the PlacesLargest largest, a floor of 0 for every place; another
+// kind is never capped, whatever its caller sent.
+func TestThePlaceCatalogueIsCappedAboveAFloorOnly(t *testing.T) {
+	ctx := context.Background()
+	reg := []access.Terms{{Family: "bkg_gvisys", Domain: "places", UseClasses: all, Version: "v1"},
+		{Family: "autobahn", Domain: "roads", UseClasses: all, Version: "v1"}}
+	f := &pagesFake{fake: &fake{reg: reg}}
+	s := features.New(features.Repositories{Register: f, Pages: f}, features.Settings{Language: "en", PlacesLargest: 3000}, func() time.Time { return now })
+	k := key("commercial", []access.Scope{"places", "roads"}, "bkg_gvisys", "autobahn")
+	for _, c := range []struct {
+		q    catalogue.Query
+		want int
+	}{
+		{catalogue.Query{Kind: catalogue.Places, Limit: 10, MinPopulation: catalogue.PlacesMinPopulation}, 3000},
+		{catalogue.Query{Kind: catalogue.Places, Limit: 10, MinPopulation: 1}, 3000},
+		{catalogue.Query{Kind: catalogue.Places, Limit: 10, PlacesLargest: 7}, 0},
+		{catalogue.Query{Kind: catalogue.Roads, Limit: 10, MinPopulation: 5, PlacesLargest: 7}, 0},
+	} {
+		if _, _, err := s.CataloguePage(ctx, k, c.q); err != nil || f.q.PlacesLargest != c.want {
+			t.Errorf("%+v: asked the store %+v, %v", c.q, f.q, err)
+		}
 	}
 }

@@ -76,6 +76,17 @@ type Deps struct {
 	// Statements answers the per-statement plan statistics; nil switches
 	// the operation off.
 	Statements StatementStats
+	// SpotGuard says whether the reader session writes no bound value to
+	// the server log (health.Unlogged); locateSpot is switched off while it
+	// does not, or when SpotGuard is nil.
+	SpotGuard SpotGuard
+}
+
+// SpotGuard is the check locateSpot is served under: a precise position is
+// a bound value of its read, so it is read only by a session that logs
+// none.
+type SpotGuard interface {
+	BoundValuesUnlogged() bool
 }
 
 type server struct {
@@ -98,6 +109,7 @@ type server struct {
 	fuelAreas       *areaCeiling
 	pressure        Pressure
 	statements      StatementStats
+	spotGuard       SpotGuard
 }
 
 // surface names the listeners an operation is served on (#92): the public
@@ -153,6 +165,7 @@ func operations() []operation {
 		{id: "getMotorwayTimeline", method: http.MethodGet, path: "/v1/motorways/{road}/timeline", tag: "roads", keyed: true, scope: "roads", register: registerMotorwayTimeline},
 		{id: "listMotorwayWeatherWarnings", method: http.MethodGet, path: "/v1/motorways/{road}/weather", tag: "weather", keyed: true, scope: "weather", register: registerMotorwayWeather},
 		{id: "listMotorwayCrossings", method: http.MethodGet, path: "/v1/motorways/{road}/crossings", tag: "roads", keyed: true, scope: "roads", register: registerMotorwayCrossings},
+		{id: "listRoadSituations", method: http.MethodGet, path: "/v1/roads/{road}/situations", tag: "roads", keyed: true, scope: "roads", register: registerRoadSituations},
 		{id: "listMotorwayPlans", method: http.MethodGet, path: "/v1/motorways/{road}/plans", tag: "roads", keyed: true, scope: "roads", register: registerMotorwayPlans},
 		{id: "listMotorwayAlong", method: http.MethodGet, path: "/v1/motorways/{road}/along", tag: "roads", keyed: true, scope: "roads", register: registerMotorwayAlong},
 		{id: "listMotorwayPlaces", method: http.MethodGet, path: "/v1/motorways/{road}/places", tag: "roads", keyed: true, scope: "roads", register: registerMotorwayPlaces},
@@ -160,10 +173,13 @@ func operations() []operation {
 		{id: "listMotorwaySpeedCameras", method: http.MethodGet, path: "/v1/motorways/{road}/speed-cameras", tag: "roads", keyed: true, scope: "roads", register: registerMotorwaySpeed},
 		{id: "listMotorwayCarParks", method: http.MethodGet, path: "/v1/motorways/{road}/car-parks", tag: "parking", keyed: true, scope: "parking", register: registerMotorwayCarParks},
 		{id: "getMotorwayExit", method: http.MethodGet, path: "/v1/motorways/{road}/exits/{exitId}", tag: "roads", keyed: true, scope: "roads", register: registerMotorwayExit},
+		{id: "getMotorwayAround", method: http.MethodGet, path: "/v1/motorways/{road}/around", tag: "roads", keyed: true, scope: "roads", register: registerMotorwayAround},
 		{id: "listMotorwayCharging", method: http.MethodGet, path: "/v1/motorways/{road}/charging", tag: "energy", keyed: true, scope: "energy", register: registerMotorwayCharging},
+		{id: "listMotorwayFuelOptions", method: http.MethodGet, path: "/v1/motorways/{road}/fuel-options", tag: "energy", keyed: true, scope: "energy", register: registerMotorwayFuel},
 		{id: "getMapMotorways", method: http.MethodGet, path: "/v1/map/layers/motorways", tag: "roads", keyed: true, scope: "roads", register: registerMapMotorways},
 		{id: "listMotorwayStates", method: http.MethodGet, path: "/v1/map/motorway-states", tag: "roads", keyed: true, scope: "roads", register: registerMotorwayStates},
 		{id: "getMapRailStations", method: http.MethodGet, path: "/v1/map/layers/rail-stations", tag: "transit", keyed: true, scope: "transit", register: registerMapRailStations},
+		{id: "getMapRailDelays", method: http.MethodGet, path: "/v1/map/layers/rail-delays", tag: "transit", keyed: true, scope: "transit", register: registerMapRailDelays},
 		{id: "getMapStreets", method: http.MethodGet, path: "/v1/map/layers/streets", tag: "places", keyed: true, scope: "site", register: registerMapStreets},
 		{id: "getMapTowns", method: http.MethodGet, path: "/v1/map/layers/towns", tag: "places", keyed: true, scope: "places", register: registerMapTowns},
 		{id: "getMapWeatherDistricts", method: http.MethodGet, path: "/v1/map/layers/weather-districts", tag: "weather", keyed: true, scope: "weather", register: registerMapWeatherDistricts},
@@ -185,15 +201,19 @@ func operations() []operation {
 		{id: "getFuelStation", method: http.MethodGet, path: "/v1/fuel-options/{fuelId}", tag: "energy", keyed: true, scope: "energy", register: registerFuelStation},
 		{id: "getChargingSite", method: http.MethodGet, path: "/v1/charging-options/{chargingId}", tag: "energy", keyed: true, scope: "energy", register: registerChargingSite},
 		{id: "getFuelBoard", method: http.MethodGet, path: "/v1/fuel/board", tag: "energy", keyed: true, bare: true, register: registerFuelBoard},
+		{id: "getFuelNational", method: http.MethodGet, path: "/v1/fuel/national", tag: "energy", keyed: true, bare: true, register: registerFuelNational},
 		{id: "listFuelOptions", method: http.MethodGet, path: "/v1/fuel-options", tag: "energy", keyed: true, scope: "energy", register: registerFuel},
 		{id: "listHydrogenOptions", method: http.MethodGet, path: "/v1/hydrogen-options", tag: "energy", keyed: true, scope: "energy", register: registerHydrogen},
 		{id: "listSpeedCameras", method: http.MethodGet, path: "/v1/speed-cameras", tag: "roads", keyed: true, scope: "roads", register: registerSpeed},
 		{id: "listSharingOptions", method: http.MethodGet, path: "/v1/sharing-options", tag: "transit", keyed: true, scope: "transit", register: registerSharing},
 		{id: "listTransitDisruptions", method: http.MethodGet, path: "/v1/transit-disruptions", tag: "transit", keyed: true, scope: "transit", register: registerDisruptions},
 		{id: "listPlaceCards", method: http.MethodGet, path: "/v1/place-cards", tag: "places", keyed: true, scope: access.ScopeSite, register: registerPlaceCards},
+		{id: "locateSpot", method: http.MethodPost, path: "/v1/spot", tag: "places", keyed: true, scope: access.ScopeSite, register: registerSpot},
 		{id: "listNearby", method: http.MethodGet, path: "/v1/nearby", tag: "places", keyed: true, scope: "places", register: registerNearby},
 		{id: "listAddresses", method: http.MethodGet, path: "/v1/addresses", tag: "places", keyed: true, scope: "places", register: registerAddress},
 		{id: "listPois", method: http.MethodGet, path: "/v1/pois", tag: "places", keyed: true, scope: "places", register: registerPois},
+		{id: "getPlaceByAgs", method: http.MethodGet, path: "/v1/places/by-ags/{ags}", tag: "places", keyed: true, scope: "places", register: registerGemeindeByAGS},
+		{id: "getPoi", method: http.MethodGet, path: "/v1/pois/{poiId}", tag: "places", keyed: true, scope: "places", register: registerPoi},
 		{id: "describeLocation", method: http.MethodGet, path: "/v1/location", tag: "places", keyed: true, scope: "places", register: registerLocation},
 		{id: "listStations", method: http.MethodGet, path: "/v1/stations", tag: "transit", keyed: true, scope: "transit", register: registerStations},
 		{id: "listStationDepartures", method: http.MethodGet, path: "/v1/stations/{stationId}/departures", tag: "transit", keyed: true, scope: "transit", register: registerDepartures},
@@ -322,6 +342,7 @@ func build(d Deps, extra []operation, surf surface) (http.Handler, func() []byte
 		metering:        d.Meter,
 		pressure:        d.Pressure,
 		statements:      d.Statements,
+		spotGuard:       d.SpotGuard,
 	}
 	if s.now == nil {
 		s.now = time.Now
@@ -457,7 +478,7 @@ func build(d Deps, extra []operation, surf surface) (http.Handler, func() []byte
 			hop.Security = []map[string][]string{{schemeBearer: {}}, {schemeHeader: {}}}
 			hop.Responses = keyedResponses(api)
 			if op.method == http.MethodGet {
-				hop.Middlewares = append(hop.Middlewares, askLanguage(api))
+				hop.Middlewares = append(hop.Middlewares, languageMiddleware(api, op.id))
 			}
 		}
 		if op.legacy && surf == onPublic {
@@ -470,7 +491,7 @@ func build(d Deps, extra []operation, surf surface) (http.Handler, func() []byte
 		}
 		op.register(api, s, hop)
 		if op.keyed && op.method == http.MethodGet && !op.bare {
-			documentLang(api.OpenAPI().Paths[op.path].Get)
+			documentLanguage(api.OpenAPI().Paths[op.path].Get, op.id)
 		}
 		if op.legacy && surf == onPublic {
 			documentDeprecation(api.OpenAPI().Paths[op.path].Get)

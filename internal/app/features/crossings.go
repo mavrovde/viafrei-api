@@ -3,8 +3,10 @@ package features
 import (
 	"context"
 	"slices"
+	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/ampel"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
@@ -13,7 +15,11 @@ import (
 type CrossingsAnswer struct {
 	Road      string
 	Crossings []roads.Crossing
-	Meta      Answer[struct{}]
+	// Related are the motorways related to the road that it does not
+	// cross (roads.RelatedOf), each with the other's lamp at its junction
+	// there, judged as a crossing's.
+	Related []roads.Related
+	Meta    Answer[struct{}]
 }
 
 // MotorwayCrossings answers "where does this motorway meet other
@@ -56,19 +62,27 @@ func (s *Service) MotorwayCrossings(ctx context.Context, key access.Record, road
 		return CrossingsAnswer{}, err
 	}
 	judged := false
+	lampAt := func(k roads.JunctionRef) (*roads.Lamp, bool) {
+		p := read.Pages[k]
+		lamp, _ := roads.LampOf(p.Messages, warningLevels(p), sights(p, fams, partial, weatherRead, false, now))
+		judged = true
+		return &lamp, operatorStale(p, fams, now)
+	}
 	for i := range read.Crossings {
 		for k := range read.Crossings[i].Roads {
 			o := &read.Crossings[i].Roads[k]
-			if !o.Judged() {
-				continue
+			if o.Judged() {
+				o.Lamp, o.Stale = lampAt(roads.JunctionRef{Road: o.Road, Code: o.Code})
 			}
-			p := read.Pages[roads.JunctionRef{Road: o.Road, Code: o.Code}]
-			lamp, _ := roads.LampOf(p.Messages, warningLevels(p), sights(p, fams, partial, weatherRead, false, now))
-			o.Lamp, judged = &lamp, true
+		}
+	}
+	for i := range read.Related {
+		if e := &read.Related[i]; e.Judged() {
+			e.Lamp, e.Stale = lampAt(roads.JunctionRef{Road: e.Road, Code: e.There.Code})
 		}
 	}
 	var credited []string
-	if len(read.Crossings) > 0 {
+	if len(read.Crossings) > 0 || len(read.Related) > 0 {
 		credited = append(credited, CorridorFamily)
 	}
 	if judged {
@@ -90,5 +104,19 @@ func (s *Service) MotorwayCrossings(ctx context.Context, key access.Record, road
 	if err != nil {
 		return CrossingsAnswer{}, err
 	}
-	return CrossingsAnswer{Road: r.Ref, Crossings: read.Crossings, Meta: Answer[struct{}]{Families: attributed, Partial: partial, At: oldestRead(now, provenance.KeptReadAt(ctx))}}, nil
+	return CrossingsAnswer{Road: r.Ref, Crossings: read.Crossings, Related: read.Related, Meta: Answer[struct{}]{Families: attributed, Partial: partial, At: oldestRead(now, provenance.KeptReadAt(ctx))}}, nil
+}
+
+// operatorStale is whether the road operator's family, read for a lamp,
+// has no fresh reading on the page.
+func operatorStale(p roads.Page, fams roads.Families, now time.Time) bool {
+	if !slices.Contains(fams.Roads, roads.MotorwayFamily) {
+		return false
+	}
+	for _, f := range p.Sources {
+		if f.Source.Family == roads.MotorwayFamily {
+			return roads.SourceSight(f.Assess(now)) != ampel.SightFresh
+		}
+	}
+	return true
 }

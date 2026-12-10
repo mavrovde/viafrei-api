@@ -207,6 +207,10 @@ func TestNearbyRefusals(t *testing.T) {
 	}
 }
 
+func (f *nbFake) FuelStationOfSlug(context.Context, string) (string, error) {
+	panic("not used")
+}
+
 func (f *nbFake) FuelStation(context.Context, string, []string, time.Time, time.Duration) (energy.FuelStationPage, error) {
 	return energy.FuelStationPage{}, energy.ErrNotFound
 }

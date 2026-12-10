@@ -15,8 +15,16 @@ import (
 
 type poiFake struct {
 	*fake
-	v   []places.Poi
-	err error
+	v       []places.Poi
+	err     error
+	pick    places.PoiPick
+	gotKey  int64
+	gotFams []string
+}
+
+func (f *poiFake) Poi(_ context.Context, key int64, families []string) (places.PoiPick, error) {
+	f.gotKey, f.gotFams = key, families
+	return f.pick, f.err
 }
 
 func (f *poiFake) Pois(context.Context, places.PoiQuery, []string) ([]places.Poi, error) {
@@ -54,6 +62,36 @@ func TestPoisPagesWithinTheReach(t *testing.T) {
 		"post-check": {&poiFake{v: []places.Poi{{Family: "f2"}}}, features.ErrGateViolation},
 	} {
 		if _, err := poiService(c.f).Pois(context.Background(), full, places.PoiQuery{Limit: 10}); !errors.Is(err, c.want) {
+			t.Errorf("%s: %v, want %v", name, err, c.want)
+		}
+	}
+}
+
+// A picked place of interest is read by its key under the permitted
+// families and credits its own family and, when its town is the nearest
+// Gemeinde's, the gazetteer's; one not found, or a failed read, fails.
+func TestAPoiIsPickedByItsKey(t *testing.T) {
+	req.Covers(t, "SEC-030")
+	full := key("consumer", []access.Scope{"places"}, "f1", "f2")
+	town := "Musterstadt"
+	f := &poiFake{pick: places.PoiPick{Poi: places.Poi{Key: 7, Family: "f1"}, Town: &town}}
+	a, err := poiService(f).Poi(context.Background(), full, 7)
+	if err != nil || f.gotKey != 7 || len(f.gotFams) == 0 || a.Poi.Key != 7 || *a.Poi.Town != town || len(a.Meta.Families) != 1 || a.Meta.Families[0].Source.Family != "f1" {
+		t.Errorf("own town: %+v %v (%v)", a, f.gotFams, err)
+	}
+	f = &poiFake{pick: places.PoiPick{Poi: places.Poi{Key: 7, Family: "f1"}, Town: &town, TownFamily: "f2"}}
+	if a, err = poiService(f).Poi(context.Background(), full, 7); err != nil || len(a.Meta.Families) != 2 {
+		t.Errorf("the Gemeinde's town: %+v (%v)", a.Meta.Families, err)
+	}
+	for name, c := range map[string]struct {
+		f    *poiFake
+		want error
+	}{
+		"not found":  {&poiFake{err: places.ErrNotFound}, places.ErrNotFound},
+		"read":       {&poiFake{err: errStore}, errStore},
+		"post-check": {&poiFake{pick: places.PoiPick{Poi: places.Poi{Family: "f3"}}}, features.ErrGateViolation},
+	} {
+		if _, err := poiService(c.f).Poi(context.Background(), full, 1); !errors.Is(err, c.want) {
 			t.Errorf("%s: %v, want %v", name, err, c.want)
 		}
 	}

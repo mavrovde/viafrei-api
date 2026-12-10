@@ -38,6 +38,10 @@ type MapLayers interface {
 	// to transit.MapStationCategoryMax with a position and a page, by
 	// category, then name, then slug.
 	MapRailStations(ctx context.Context, families []string) ([]transit.MapStation, error)
+	// MapRailDelays returns the stations of MapRailStations of families,
+	// in its order, each with what its next hour counts of the realtime
+	// families' departures, read chunk stations at a time.
+	MapRailDelays(ctx context.Context, families []string, chunk int) (transit.MapDelayBoard, error)
 	// MapWeatherDistricts returns the Kreise with a warning of families of
 	// level 1 or above in force at now, by key, their levels as read, and
 	// when they next change with the clock alone (nil for never).

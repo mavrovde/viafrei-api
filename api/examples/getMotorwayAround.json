@@ -1,0 +1,515 @@
+{
+  "title": "What lies around a position on a motorway: the jams, closures and stops within 5 km, the lamp ahead, and the zoomed map",
+  "request": "/v1/motorways/A10/around?at=52.565,13.125\u0026radius_m=5000\u0026direction=west",
+  "attribution": "The junctions, the service areas and the map's line come from the location-code list; the situations from the road operator's live lists the key is entitled to (a key without them reads them as unread and a partial answer); the parking and charging sites from the families of the parking and energy domains the key is entitled to and a map may draw; the DWD warnings from the weather families; the towns and streets of the map from the places and streets families; the borders from BKG's VG250 below a radius of 25 km. Every answer lists each source family that contributed in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+  "key": {
+    "useClass": "consumer",
+    "scopes": [
+      "roads",
+      "places"
+    ],
+    "sources": [
+      "bast_lcl",
+      "autobahn",
+      "afir_alpha",
+      "afir_beta",
+      "chargepool_gamma",
+      "bkg_gvisys",
+      "dwd"
+    ]
+  },
+  "status": 200,
+  "response": {
+    "data": {
+      "place": {
+        "name": "Berlin-Spandau",
+        "picked": false,
+        "outside": true
+      },
+      "at": {
+        "lat": 52.565,
+        "lon": 13.125
+      },
+      "radiusM": 5000,
+      "onRoad": true,
+      "nearest": {
+        "lat": 52.56529242836594,
+        "lon": 13.12521395801488,
+        "offM": 35
+      },
+      "anchor": {
+        "lat": 52.56529242836594,
+        "lon": 13.12521395801488
+      },
+      "entry": null,
+      "near": {
+        "exitId": "58:1:990003"
+      },
+      "next": {
+        "exitId": "58:1:990003",
+        "metres": 837
+      },
+      "piece": null,
+      "other": null,
+      "stretch": {
+        "fromExit": "58:1:990002",
+        "toExit": "58:1:990003"
+      },
+      "trip": {
+        "direction": "west",
+        "endExit": "58:1:990001",
+        "jams": 0,
+        "delayS": 0
+      },
+      "lamp": {
+        "lamp": "red",
+        "reasons": [
+          {
+            "reason": "road_closed",
+            "lamp": "red",
+            "count": 1
+          },
+          {
+            "reason": "limited_sight",
+            "lamp": "amber",
+            "count": 1
+          }
+        ]
+      },
+      "items": [
+        {
+          "kind": "jam",
+          "id": "ex-w1",
+          "name": null,
+          "along": 0,
+          "distanceM": 0,
+          "side": null,
+          "exitId": "58:1:990003",
+          "location": {
+            "lat": 52.565,
+            "lon": 13.125
+          },
+          "jam": {
+            "delayS": 900,
+            "lengthM": null,
+            "weather": null,
+            "dark": true,
+            "where": "behind",
+            "lastExit": null,
+            "lastRest": null,
+            "toEndM": null,
+            "toEndMin": null
+          },
+          "situation": null
+        },
+        {
+          "kind": "closure",
+          "id": "ex-c1",
+          "name": null,
+          "along": -753,
+          "distanceM": 753,
+          "side": "neg",
+          "exitId": "58:1:990002",
+          "location": {
+            "lat": 52.568,
+            "lon": 13.115
+          },
+          "jam": null,
+          "situation": null
+        }
+      ],
+      "counts": {
+        "closure": 1,
+        "jam": 1
+      },
+      "crossings": [],
+      "related": [],
+      "map": {
+        "frame": {
+          "x": 494.05412645033914,
+          "y": 272.58821066933433,
+          "w": 11,
+          "h": 11
+        },
+        "line": [
+          [
+            {
+              "lat": 52.5935,
+              "lon": 13.0631,
+              "junction": true
+            },
+            {
+              "lat": 52.5739,
+              "lon": 13.0938,
+              "junction": true
+            },
+            {
+              "lat": 52.5622,
+              "lon": 13.1365,
+              "junction": true
+            }
+          ]
+        ],
+        "context": {
+          "towns": [],
+          "network": [],
+          "streets": null
+        },
+        "vg250": [
+          {
+            "kind": "land",
+            "runs": [
+              [
+                {
+                  "x": 499.68,
+                  "y": 280.48
+                },
+                {
+                  "x": 499.6,
+                  "y": 281.26
+                },
+                {
+                  "x": 499.40000000000003,
+                  "y": 281.92
+                },
+                {
+                  "x": 499.34000000000003,
+                  "y": 283.48
+                },
+                {
+                  "x": 501.06000000000006,
+                  "y": 283.08000000000004
+                },
+                {
+                  "x": 501.2200000000001,
+                  "y": 283.32000000000005
+                },
+                {
+                  "x": 501.75642133866864,
+                  "y": 283.58821066933433
+                }
+              ],
+              [
+                {
+                  "x": 499.66,
+                  "y": 275.62
+                },
+                {
+                  "x": 499.64000000000004,
+                  "y": 276.1
+                },
+                {
+                  "x": 499.80000000000007,
+                  "y": 276.08000000000004
+                },
+                {
+                  "x": 499.9200000000001,
+                  "y": 276.46000000000004
+                },
+                {
+                  "x": 500.44000000000005,
+                  "y": 276.34000000000003
+                },
+                {
+                  "x": 501.1000000000001,
+                  "y": 276.00000000000006
+                },
+                {
+                  "x": 501.36000000000007,
+                  "y": 276.5400000000001
+                },
+                {
+                  "x": 501.38000000000005,
+                  "y": 277.1400000000001
+                },
+                {
+                  "x": 501.1000000000001,
+                  "y": 278.0200000000001
+                },
+                {
+                  "x": 501.00000000000006,
+                  "y": 278.5800000000001
+                },
+                {
+                  "x": 501.1000000000001,
+                  "y": 279.1800000000001
+                },
+                {
+                  "x": 501.0200000000001,
+                  "y": 279.3800000000001
+                },
+                {
+                  "x": 500.9000000000001,
+                  "y": 279.48000000000013
+                },
+                {
+                  "x": 500.3800000000001,
+                  "y": 279.4400000000001
+                },
+                {
+                  "x": 500.2000000000001,
+                  "y": 279.3400000000001
+                },
+                {
+                  "x": 499.9800000000001,
+                  "y": 279.0600000000001
+                },
+                {
+                  "x": 499.68000000000006,
+                  "y": 280.48000000000013
+                }
+              ],
+              [
+                {
+                  "x": 501.98,
+                  "y": 274.2
+                },
+                {
+                  "x": 501.5,
+                  "y": 274.38
+                },
+                {
+                  "x": 501,
+                  "y": 275.1
+                },
+                {
+                  "x": 500.66,
+                  "y": 275.3
+                },
+                {
+                  "x": 500.08000000000004,
+                  "y": 275.62
+                },
+                {
+                  "x": 499.66,
+                  "y": 275.62
+                }
+              ],
+              [
+                {
+                  "x": 501.98,
+                  "y": 274.2
+                },
+                {
+                  "x": 502.66,
+                  "y": 274.56
+                },
+                {
+                  "x": 503.34000000000003,
+                  "y": 274.72
+                },
+                {
+                  "x": 503.92,
+                  "y": 275.08000000000004
+                },
+                {
+                  "x": 504.46000000000004,
+                  "y": 275.18000000000006
+                },
+                {
+                  "x": 504.92,
+                  "y": 275.38000000000005
+                },
+                {
+                  "x": 504.96000000000004,
+                  "y": 275.20000000000005
+                },
+                {
+                  "x": 505.05412645033914,
+                  "y": 275.20830527502994
+                }
+              ],
+              [
+                {
+                  "x": 505.05412645033914,
+                  "y": 274.10736064404676
+                },
+                {
+                  "x": 505.00000000000006,
+                  "y": 274.06000000000006
+                },
+                {
+                  "x": 504.6000000000001,
+                  "y": 273.56000000000006
+                },
+                {
+                  "x": 504.4800000000001,
+                  "y": 273.32000000000005
+                },
+                {
+                  "x": 504.4800000000001,
+                  "y": 273.14000000000004
+                },
+                {
+                  "x": 504.80000000000007,
+                  "y": 272.90000000000003
+                },
+                {
+                  "x": 504.9299122211108,
+                  "y": 272.58821066933433
+                }
+              ]
+            ]
+          },
+          {
+            "kind": "kreis",
+            "runs": [
+              [
+                {
+                  "x": 501.32,
+                  "y": 273.38
+                },
+                {
+                  "x": 501.2,
+                  "y": 273.68
+                },
+                {
+                  "x": 501.24,
+                  "y": 274.04
+                },
+                {
+                  "x": 501.34000000000003,
+                  "y": 273.90000000000003
+                },
+                {
+                  "x": 501.56000000000006,
+                  "y": 273.8
+                },
+                {
+                  "x": 501.6000000000001,
+                  "y": 274
+                },
+                {
+                  "x": 501.9800000000001,
+                  "y": 273.9
+                },
+                {
+                  "x": 501.9800000000001,
+                  "y": 274.2
+                }
+              ],
+              [
+                {
+                  "x": 501.2944245492403,
+                  "y": 272.58821066933433
+                },
+                {
+                  "x": 501.05999999999995,
+                  "y": 272.8399999999999
+                },
+                {
+                  "x": 500.99999999999994,
+                  "y": 272.69999999999993
+                },
+                {
+                  "x": 500.8399999999999,
+                  "y": 272.61999999999995
+                },
+                {
+                  "x": 500.7799999999999,
+                  "y": 272.71999999999997
+                },
+                {
+                  "x": 500.81999999999994,
+                  "y": 273.17999999999995
+                },
+                {
+                  "x": 500.91999999999996,
+                  "y": 273.13999999999993
+                },
+                {
+                  "x": 501.31999999999994,
+                  "y": 273.37999999999994
+                }
+              ]
+            ]
+          }
+        ]
+      }
+    },
+    "meta": {
+      "requestId": "example-request-0001",
+      "generatedAt": "2026-03-30T00:00:00Z",
+      "language": "en",
+      "asOf": "2026-03-29T23:59:00Z",
+      "freshness": [
+        {
+          "family": "autobahn",
+          "dataAsOf": "2026-03-29T23:59:00Z",
+          "ageS": 60,
+          "staleAfterS": 180,
+          "stale": false,
+          "lastCheckedAt": "2026-03-29T23:59:00Z"
+        },
+        {
+          "family": "bast_lcl",
+          "dataAsOf": null,
+          "ageS": null,
+          "staleAfterS": 9007199254740991,
+          "stale": false,
+          "lastCheckedAt": null
+        },
+        {
+          "family": "bkg_vg250",
+          "dataAsOf": null,
+          "ageS": null,
+          "staleAfterS": 9007199254740991,
+          "stale": false,
+          "lastCheckedAt": null
+        }
+      ],
+      "attribution": [
+        {
+          "family": "autobahn",
+          "domain": "roads",
+          "publisher": "Verkehrsdaten: Autobahn GmbH des Bundes",
+          "text": "Verkehrsdaten: Autobahn GmbH des Bundes",
+          "licence": "open data (Autobahn GmbH)",
+          "licenceUrl": "https://verkehr.autobahn.de",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://verkehr.autobahn.de",
+          "sourceUrl": "https://verkehr.autobahn.de"
+        },
+        {
+          "family": "bast_lcl",
+          "domain": "roads",
+          "publisher": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+          "text": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+          "licence": "CC BY 4.0",
+          "licenceUrl": "https://licences.example/cc-by-4-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+          "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+        },
+        {
+          "family": "bkg_vg250",
+          "domain": "places",
+          "publisher": "Bundesamt für Kartographie und Geodäsie (BKG)",
+          "text": "Grenzen: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_vg_nuts.pdf (Daten verändert)",
+          "licence": "dl-de/by-2-0",
+          "licenceUrl": "https://www.govdata.de/dl-de/by-2-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": null,
+          "sourceUrl": "https://daten.gdz.bkg.bund.de/produkte/vg/vg250_ebenen_1231/aktuell/"
+        }
+      ],
+      "notes": {
+        "condition": [],
+        "purpose": []
+      },
+      "notesByFamily": {},
+      "warnings": [
+        {
+          "code": "partial",
+          "detail": "A source family that could answer was withheld under the key's licence terms."
+        }
+      ]
+    },
+    "links": {
+      "self": "https://api.viafrei.de/v1/motorways/A10/around"
+    }
+  }
+}

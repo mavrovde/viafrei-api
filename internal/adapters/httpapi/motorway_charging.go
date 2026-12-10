@@ -11,6 +11,46 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 )
 
+// MotorwayChargingInput is the input of listMotorwayCharging: the motorway,
+// the motorway page's charging filter and the page of the list.
+type MotorwayChargingInput struct {
+	MotorwayCardInput
+	Operator      string   `query:"operator" minLength:"1" maxLength:"80" doc:"Only sites of this operator brand, as listChargingOptions operator takes it: spellings of one brand match together (its brand key). - asks for the sites whose source names no operator. A brand no site along the motorway has is not applied (the list is not filtered by operator), as the platform's motorway page drops a value its corridor does not offer. Default: every site."`
+	PowerBands    []string `query:"power_bands" enum:"ac,mid,fast,hpc" doc:"Only sites with a point in one of these power bands, comma-separated: ac (up to 22.2 kW), mid (above 22.2 and under 50 kW), fast (50 to under 150 kW), hpc (150 kW and more); a point with no stated power is in none. A band no site along the motorway has is not applied. Default: every site."`
+	Connector     []string `query:"connector" enum:"ccs2,type2,chademo,mcs" doc:"Only sites with a point of one of these plugs, comma-separated, as listChargingOptions connector names them; with power_bands or conditions, on the same point. A plug no site along the motorway has is not applied. Default: every site."`
+	OnlyAvailable bool     `query:"only_available" doc:"Only sites with one of the points the other filters keep reported available now, as listChargingOptions only_available judges it. When no site along the motorway carries a live status, every site is listed, as the platform's motorway page lists them. Default false."`
+	Conditions    []string `query:"conditions" enum:"open247,card,free,public" doc:"Only sites with one point that meets every listed term, as listChargingOptions conditions: open247, card, free, public; with power_bands or connector, on the same point. A term no site along the motorway meets is not applied. Default: every site."`
+	operatorKey   string
+}
+
+// Resolve reads the road, refuses an operator that names no brand and
+// keeps its key.
+func (in *MotorwayChargingInput) Resolve(ctx huma.Context) []error {
+	in.MotorwayRoadInput.Resolve(ctx)
+	if u := ctx.URL(); in.Operator == "" && !u.Query().Has("operator") {
+		return nil
+	}
+	if in.Operator == energy.NoOperatorKey {
+		in.operatorKey = energy.NoOperatorKey
+		return nil
+	}
+	k, ok := energy.OperatorKey(in.Operator)
+	if !ok {
+		return []error{&huma.ErrorDetail{Location: "query.operator", Message: "names no operator, only legal-form or generic words: name the brand", Value: in.Operator}}
+	}
+	in.operatorKey = k
+	return nil
+}
+
+// filter is the motorway page's charging filter the input asks.
+func (in *MotorwayChargingInput) filter() energy.HeldFilter {
+	f := energy.HeldFilter{Bands: in.PowerBands, Plugs: in.Connector, Terms: in.Conditions, FreeNow: in.OnlyAvailable}
+	if in.operatorKey != "" {
+		f.Operators = []string{in.operatorKey}
+	}
+	return f
+}
+
 // MotorwayChargingSite is a charging site along a motorway.
 type MotorwayChargingSite struct {
 	SiteID          string               `json:"siteId" doc:"The platform's key of the site within its source family."`
@@ -70,14 +110,14 @@ func motorwayChargingSite(v features.MotorwayChargingSite) MotorwayChargingSite 
 
 func registerMotorwayCharging(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "Charging sites along a motorway"
-	op.Description = "The charging sites along one motorway, as the platform's motorway page lists them: listChargingOptions' site read with its circle replaced by the motorway's corridor, the four sites nearest each point of the motorway's location-code line within 1 km of it, of those the 250 nearest the line, a register copy of an operator's site hidden behind it as there, each site its own item with its points' status judged as listChargingOptions judges it, placed at its nearest junction within 15 km. An empty list credits no family. Needs the scope energy."
+	op.Description = "The charging sites along one motorway, as the platform's motorway page lists them: listChargingOptions' site read with its circle replaced by the motorway's corridor, the four sites nearest each point of the motorway's location-code line within 1 km of it, of those the 250 nearest the line, a register copy of an operator's site hidden behind it as there, each site its own item with its points' status judged as listChargingOptions judges it, placed at its nearest junction within 15 km. The motorway page's charging filter (operator, power_bands, connector, conditions, only_available) narrows the sites read, with no other read: a value no site along the motorway has is not applied, and a site kept by a point filter answers only its matching points (its points, power and status are theirs). An empty list credits no family. Needs the scope energy."
 	featureResponses(api, &op, motorwayNotFoundDoc)
 	cardResponses(api, &op)
-	huma.Register(api, op, func(ctx context.Context, in *MotorwayCardInput) (*MotorwayChargingOutput, error) {
+	huma.Register(api, op, func(ctx context.Context, in *MotorwayChargingInput) (*MotorwayChargingOutput, error) {
 		if err := s.featuresOff(ctx); err != nil {
 			return nil, err
 		}
-		a, err := s.features.MotorwayCharging(ctx, principalFrom(ctx).Key, in.road)
+		a, err := s.features.MotorwayCharging(ctx, principalFrom(ctx).Key, in.road, in.filter())
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}

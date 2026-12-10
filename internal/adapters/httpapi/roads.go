@@ -81,33 +81,34 @@ type JamEnd struct {
 
 // RoadSituation is anything that affects travel on a road.
 type RoadSituation struct {
-	ID             string         `json:"id"`
-	Kind           string         `json:"kind" enum:"closure,roadworks,jam,accident,hazard,restriction,weather,other" doc:"What it is. Open enumeration; treat an unknown value as other."`
-	Severity       string         `json:"severity" enum:"info,minor,lane_closed,major,road_closed,other" doc:"Effect on traffic, ordered info < minor < lane_closed < major < road_closed; other when it cannot be graded. Open enumeration."`
-	Road           *string        `json:"road" nullable:"true" doc:"The road reference without spaces (A8); null when the situation is on no numbered road."`
-	RoadType       string         `json:"roadType" enum:"motorway,federal,state,urban,other" doc:"The class of the road. Open enumeration; treat an unknown value as other."`
-	Direction      string         `json:"direction" enum:"north,east,south,west,both,unknown" doc:"The affected carriageway."`
-	DirectionText  *string        `json:"directionText" nullable:"true" doc:"The signed destination of the carriageway, as published; for the Autobahn GmbH, which publishes none, the destination its subtitle signs (Frankfurt -> Köln is Köln), as the platform's motorway page says Richtung Köln. Null when none is signed."`
-	Location       *Position      `json:"location" doc:"Where it is; null when not published."`
-	Validity       TimeWindow     `json:"validity"`
-	Lanes          *Lanes         `json:"lanes" doc:"Closed and total lanes; null when neither is published."`
-	DelayMin       *int           `json:"delayMin" nullable:"true" doc:"The published delay in minutes; null when not published."`
-	LengthM        *int           `json:"lengthM" nullable:"true" doc:"The published length in metres; null when not published."`
-	Headline       string         `json:"headline" doc:"Plain text, in textLanguage."`
-	Description    *string        `json:"description" nullable:"true" doc:"Plain text, in textLanguage; null when not published."`
-	TextLanguage   string         `json:"textLanguage" doc:"The language of headline and description (BCP 47)."`
-	Subtitle       *string        `json:"subtitle" nullable:"true" doc:"The publisher's second line, in textLanguage (on Autobahn GmbH messages the carriageway's direction); null when not published."`
-	Blocked        bool           `json:"blocked" doc:"Whether the publisher states the carriageway is blocked; false when it does not say."`
-	ClosureScope   *string        `json:"closureScope" nullable:"true" enum:"ramp,carriageway" doc:"For a closure, what it closes where the publisher says: ramp, a junction's entry or exit (the Autobahn GmbH's closures of an Anschlussstelle), or carriageway, the road itself. Null for any other kind, and for a closure whose publisher does not say (a traffic message's closure). Open enumeration."`
-	UpdatedAt      time.Time      `json:"updatedAt" doc:"When the situation last changed."`
-	UpdatedAtLocal string         `json:"updatedAtLocal" format:"date-time" doc:"updatedAt in Europe/Berlin time."`
-	Position       *RoadPosition  `json:"position" doc:"Where it lies along its road: its chainage on the answers about one road, and the junctions of its motorway it lies between on every answer. Null when it has neither."`
-	DistanceM      *int           `json:"distanceM,omitempty" doc:"Distance from the asked position in metres. Present on the conditions near a position."`
-	SourceFamily   string         `json:"sourceFamily" doc:"The source family of the item; its attribution is in meta.attribution."`
-	EventKey       *string        `json:"eventKey" nullable:"true" doc:"The platform's own key of the event, stable across ticks: its source, the source record and the publisher's key (source:sourceId#sourceKey), as the platform keys its road events. A client that keeps a permalink to an event hashes it. Null for a situation of no such record (a city's roadworks)."`
-	JamEnd         *JamEnd        `json:"jamEnd" doc:"For a jam, where it ends as the publisher's description words it: the first place of its line \"zwischen X und Y\", as the platform's motorway page says it; null for any other kind, or when no line says it."`
-	Town           *SituationTown `json:"town" doc:"The town of the stretch the situation is placed on, as the platform's motorway page names it in an entry's where line: the town of junctionFrom or junctionTo in the register's order (the earlier one's when it has one), a junction's town being the nearest municipality of 10,000 people or more within 10 km of it (BKG). Null when the situation is placed on no junction, when neither junction has a town, or for a key that may not read the municipalities."`
-	State          *string        `json:"state" nullable:"true" doc:"The two-digit key of the Land the situation lies in: the Land the platform placed it in from its point (the nearest municipality centre, as listStateRoadConditions places them), stored with the situation, or looked up on a Land's answer. Null when it is placed in none."`
+	ID                     string              `json:"id"`
+	Kind                   string              `json:"kind" enum:"closure,roadworks,jam,accident,hazard,restriction,weather,other" doc:"What it is. Open enumeration; treat an unknown value as other."`
+	Severity               string              `json:"severity" enum:"info,minor,lane_closed,major,road_closed,other" doc:"Effect on traffic, ordered info < minor < lane_closed < major < road_closed; other when it cannot be graded. Open enumeration."`
+	Road                   *string             `json:"road" nullable:"true" doc:"The road reference without spaces (A8); null when the situation is on no numbered road."`
+	RoadType               string              `json:"roadType" enum:"motorway,federal,state,urban,other" doc:"The class of the road. Open enumeration; treat an unknown value as other."`
+	Direction              string              `json:"direction" enum:"north,east,south,west,both,unknown" doc:"The affected carriageway."`
+	DirectionText          *string             `json:"directionText" nullable:"true" doc:"The signed destination of the carriageway, as published; for the Autobahn GmbH, which publishes none, the destination its subtitle signs (Frankfurt -> Köln is Köln), as the platform's motorway page says Richtung Köln. Null when none is signed."`
+	Location               *Position           `json:"location" doc:"Where it is; null when not published."`
+	Validity               TimeWindow          `json:"validity"`
+	Lanes                  *Lanes              `json:"lanes" doc:"Closed and total lanes; null when neither is published."`
+	DelayMin               *int                `json:"delayMin" nullable:"true" doc:"The published delay in minutes; null when not published."`
+	LengthM                *int                `json:"lengthM" nullable:"true" doc:"The published length in metres; null when not published."`
+	Headline               string              `json:"headline" doc:"Plain text, in textLanguage."`
+	Description            *string             `json:"description" nullable:"true" doc:"Plain text, in textLanguage; null when not published."`
+	TextLanguage           string              `json:"textLanguage" doc:"The language of headline and description (BCP 47)."`
+	Subtitle               *string             `json:"subtitle" nullable:"true" doc:"The publisher's second line, in textLanguage (on Autobahn GmbH messages the carriageway's direction); null when not published."`
+	Blocked                bool                `json:"blocked" doc:"Whether the publisher states the carriageway is blocked; false when it does not say."`
+	ClosureScope           *string             `json:"closureScope" nullable:"true" enum:"ramp,carriageway" doc:"For a closure, what it closes where the publisher says: ramp, a junction's entry or exit (the Autobahn GmbH's closures of an Anschlussstelle), or carriageway, the road itself. Null for any other kind, and for a closure whose publisher does not say (a traffic message's closure). Open enumeration."`
+	UpdatedAt              time.Time           `json:"updatedAt" doc:"When the situation last changed."`
+	UpdatedAtLocal         string              `json:"updatedAtLocal" format:"date-time" doc:"updatedAt in Europe/Berlin time."`
+	Position               *RoadPosition       `json:"position" doc:"Where it lies along its road: its chainage on the answers about one road, and the junctions of its motorway it lies between on every answer. Null when it has neither."`
+	DistanceM              *int                `json:"distanceM,omitempty" doc:"Distance from the asked position in metres. Present on the conditions near a position."`
+	SourceFamily           string              `json:"sourceFamily" doc:"The source family of the item; its attribution is in meta.attribution."`
+	EventKey               *string             `json:"eventKey" nullable:"true" doc:"The platform's own key of the event, stable across ticks: its source, the source record and the publisher's key (source:sourceId#sourceKey), as the platform keys its road events. A client that keeps a permalink to an event hashes it. Null for a situation of no such record (a city's roadworks)."`
+	JamEnd                 *JamEnd             `json:"jamEnd" doc:"For a jam, where it ends as the publisher's description words it: the first place of its line \"zwischen X und Y\", as the platform's motorway page says it; null for any other kind, or when no line says it."`
+	Town                   *SituationTown      `json:"town" doc:"The town of the stretch the situation is placed on, as the platform's motorway page names it in an entry's where line: the town of junctionFrom or junctionTo in the register's order (the earlier one's when it has one), a junction's town being the nearest municipality of 10,000 people or more within 10 km of it (BKG). Null when the situation is placed on no junction, when neither junction has a town, or for a key that may not read the municipalities."`
+	DescriptionTranslation *MessageTranslation `json:"descriptionTranslation,omitempty" doc:"The description in the language asked (lang, on the operations that take the site's languages), present only when a language other than German is asked and the publisher's licence permits a translation: done with the translation, pending while it is made (show the description, in German, meanwhile), none when no translator serves this instance (show the German). Absent: show the description as published."`
+	State                  *string             `json:"state" nullable:"true" doc:"The two-digit key of the Land the situation lies in: the Land the platform placed it in from its point (the nearest municipality centre, as listStateRoadConditions places them), stored with the situation, or looked up on a Land's answer. Null when it is placed in none."`
 }
 
 func roadSituation(v roads.Situation) RoadSituation {
@@ -117,7 +118,7 @@ func roadSituation(v roads.Situation) RoadSituation {
 		DelayMin: v.DelayMin, LengthM: v.LengthM, Headline: v.Headline, Description: v.Description,
 		TextLanguage: v.TextLanguage, Subtitle: v.Subtitle, Blocked: v.Blocked, ClosureScope: optional(string(v.ClosureScope)),
 		UpdatedAt: v.UpdatedAt.UTC(), UpdatedAtLocal: local(v.UpdatedAt),
-		DistanceM: v.DistanceM, SourceFamily: v.Family, EventKey: v.EventKey, State: v.State,
+		DistanceM: v.DistanceM, SourceFamily: v.Family, EventKey: v.EventKey, State: v.State, DescriptionTranslation: messageTranslation(v.Translation),
 	}
 	if v.AtKm != nil || v.Place.Placed() {
 		out.Position = &RoadPosition{FromKm: v.AtKm}
@@ -488,6 +489,7 @@ type RoadConditionsInput struct {
 	SituationWindow
 	RoadClass []string `query:"road_class" enum:"motorway,federal,state,urban,other" doc:"Only situations on roads of these classes, comma-separated; other keeps the classes that cannot be mapped. Default: every class held."`
 	Cursor    string   `query:"cursor" pattern:"^[0-9]{1,4}$" doc:"The meta.page.nextCursor of the page before; omit for the first page."`
+	Place     string   `query:"place" maxLength:"80" example:"Köln" doc:"The name of the place whose page asks, as the platform's road card on a place page states it: a situation's translation (situations[].translation) names that place as the card's note does on that page. Without it, the card of a position, which names no page's place. It changes no situation, count or lamp."`
 	Include   []string `query:"include" uniqueItems:"true" enum:"lorry,permits" doc:"What else to answer in data, comma-separated: lorry (data.lorry: each lorry network's restrictions and priority sections within 5 km and the long-lorry roads within 25 km, as the platform's road card shows them beside the road status; credited in meta like the situations), permits (data.permitFamilies: the families of the answer whose rows are permits a city has granted, not works observed under way, as the platform's road status marks them)."`
 	offset    int
 }
@@ -559,7 +561,7 @@ func registerRoadConditions(api huma.API, s *server, op huma.Operation) {
 		}
 		f := in.filter()
 		f.Listed = roads.AreaKinds
-		q := roads.AreaQuery{At: in.point, RadiusM: s.radius(in.RadiusM), Filter: s.windowed(ctx, f, in.SituationWindow), Limit: s.limit(in.Limit), Offset: in.offset}
+		q := roads.AreaQuery{At: in.point, RadiusM: s.radius(in.RadiusM), Filter: s.windowed(ctx, f, in.SituationWindow), Limit: s.limit(in.Limit), Offset: in.offset, Place: in.Place}
 		types := []string{}
 		for _, c := range in.RoadClass {
 			q.Classes = append(q.Classes, roads.Class(c))

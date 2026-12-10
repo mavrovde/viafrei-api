@@ -42,6 +42,7 @@ type roadSnapshot = snapshot[roadShape]
 func (s *Store) WithRoadSnapshot(ttl, staleFor time.Duration) *Store {
 	s.roads.ttl, s.roads.staleFor = ttl, max(ttl, staleFor)
 	s.mapLines.staleFor = s.roads.staleFor
+	s.related.staleFor = s.roads.staleFor
 	return s
 }
 
@@ -243,8 +244,9 @@ func (s *Store) WarmRoads(ctx context.Context) error {
 }
 
 // readRoadsAndLands reads the road shapes, then the junction Länder of every
-// road, one read a road; a failed read of either is the read's failure, and
-// the last read answers until db.road_stale_for.
+// road, one read a road, then every road's related motorways; a failed read
+// of any is the read's failure, and the last read answers until
+// db.road_stale_for.
 //
 // Only the shape read is the snapshot's flight, which a request without a
 // current snapshot waits for: one read, the one it would make itself. The
@@ -270,7 +272,8 @@ func (s *Store) readRoadsAndLands(ctx context.Context) error {
 		out[r.ref] = l
 	}
 	s.lands.set(out, at)
-	return nil
+	_, err = s.related.renew(ctx, s.nowFn, s.readRelated)
+	return err
 }
 
 // readRoadLands reads the Land of every junction of road, whatever a key

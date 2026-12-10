@@ -14,13 +14,13 @@ import (
 )
 
 // streetsSeed plants open addresses around (-25, 72): Lindenufer 40 m and
-// Seeweg 80 m east of the first point, a closed address nearer, an address
-// without a street nearer still, and Fernweg 400 m from the second point.
+// Seeweg 80 m east of the first point, a closed address nearer, and Fernweg
+// 400 m from the second point. Every address names its street (the
+// schema's osm_addresses.street is not null).
 var streetsSeed = `insert into public.osm_addresses (osm_type, osm_id, street, house_number, street_norm, house_number_norm, postcode, place, place_norm, geom, extract_date, closed_at) values
    ('node', 9401, 'Lindenufer', '1', 'lindenufer', '1', null, 'Seeort', 'seeort', st_setsrid(st_makepoint(-24.99883, 72), 4326)::geography, '2026-11-01', null),
    ('node', 9402, 'Seeweg', '2', 'seeweg', '2', null, 'Seeort', 'seeort', st_setsrid(st_makepoint(-24.99767, 72), 4326)::geography, '2026-11-01', null),
    ('node', 9403, 'Altweg', '3', 'altweg', '3', null, 'Seeort', 'seeort', st_setsrid(st_makepoint(-24.99942, 72), 4326)::geography, '2026-11-01', now()),
-   ('node', 9404, null, '4', null, '4', null, 'Seeort', 'seeort', st_setsrid(st_makepoint(-24.99971, 72), 4326)::geography, '2026-11-01', null),
    ('node', 9405, 'Fernweg', '5', 'fernweg', '5', null, 'Seeort', 'seeort', st_setsrid(st_makepoint(-25, 72.0036), 4326)::geography, '2026-11-01', null)`
 
 // TestTheNearestStreetOfEachPointIsRead: each point gets the street of the

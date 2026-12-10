@@ -34,7 +34,9 @@ func (s *Store) Translations(ctx context.Context, lang, model string, keys []str
 // streetNearEach is the nearest street of each of several road-message
 // points, as the platform's road card reads it (STREET_NEAR_EACH_SQL): $1
 // keys, $2 longitudes, $3 latitudes, $4 the most metres a street may lie
-// from its point. The open OpenStreetMap addresses, spelled as the platform's
+// from its point, each read through a sub-select so a custom plan sees no
+// more of them than the generic one and the plan cache settles generic.
+// The open OpenStreetMap addresses, spelled as the platform's
 // live view over the base table (closed_at is null), whose partial index
 // (osm_addresses_geom_gist) serves the nearest-neighbour order. A point with
 // no street in reach has no row. ODbL: the statement reads the addresses
@@ -42,13 +44,13 @@ func (s *Store) Translations(ctx context.Context, lang, model string, keys []str
 // own text are masked, and is never part of an answer.
 var streetNearEach = named("api_street_near_each", `
 select q.key, a.street
-  from unnest($1::text[], $2::float8[], $3::float8[]) as q(key, lon, lat)
+  from unnest((select $1::text[]), (select $2::float8[]), (select $3::float8[])) as q(key, lon, lat)
   cross join lateral (
     select a.street
       from osm_addresses a
      where a.closed_at is null
        and a.street is not null
-       and st_dwithin(a.geom, st_point(q.lon, q.lat)::geography, $4::float8)
+       and st_dwithin(a.geom, st_point(q.lon, q.lat)::geography, (select $4::float8))
      order by a.geom <-> st_point(q.lon, q.lat)::geography
      limit 1
   ) a`,

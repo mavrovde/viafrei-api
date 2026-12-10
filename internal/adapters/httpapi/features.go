@@ -78,6 +78,7 @@ type Features interface {
 	CarParksAlong(ctx context.Context, key access.Record, road string) (features.CarParksAlongAnswer, error)
 	MotorwayCharging(ctx context.Context, key access.Record, road string) (features.MotorwayChargingAnswer, error)
 	MotorwayExit(ctx context.Context, key access.Record, road, exitID string) (features.MotorwayExitAnswer, error)
+	MotorwayAround(ctx context.Context, key access.Record, q features.AroundQuery) (features.MotorwayAroundAnswer, error)
 	MapMotorways(ctx context.Context, key access.Record) (features.MapMotorwaysAnswer, error)
 	MapMotorwayStates(ctx context.Context, key access.Record, hour *int) (features.MapMotorwayStatesAnswer, error)
 	MapRailStations(ctx context.Context, key access.Record) (features.MapRailStationsAnswer, error)
@@ -211,6 +212,10 @@ var nullableObjects = []struct{ schema, member string }{
 	{"WarningArea", "geometry"},
 	{"WeatherWarning", "english"},
 	{"ZoneVerdict", "plaque"},
+	{"MotorwayAroundData", "entry"}, {"MotorwayAroundData", "near"}, {"MotorwayAroundData", "next"}, {"MotorwayAroundData", "piece"},
+	{"MotorwayAroundData", "other"}, {"MotorwayAroundData", "stretch"}, {"MotorwayAroundData", "trip"},
+	{"AroundItemOut", "jam"}, {"AroundItemOut", "situation"}, {"AroundJam", "weather"}, {"AroundCrossingOut", "otherExit"},
+	{"AroundMap", "context"}, {"AroundContextOut", "streets"},
 }
 
 func amendNullableObjects(api huma.API) {

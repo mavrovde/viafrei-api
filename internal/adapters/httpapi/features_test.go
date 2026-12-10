@@ -144,6 +144,8 @@ type fakeFeatures struct {
 	gotHour     *int
 	mcharging   features.MotorwayChargingAnswer
 	mexit       features.MotorwayExitAnswer
+	maround     features.MotorwayAroundAnswer
+	gotAround   features.AroundQuery
 	gotExitID   string
 	gotCarRoad  string
 	gotAlong    roads.SpeedAlongQuery

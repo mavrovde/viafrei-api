@@ -1895,6 +1895,632 @@
         ],
         "type": "object"
       },
+      "AroundBorder": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "enum": [
+              "staat",
+              "land",
+              "kreis"
+            ],
+            "type": "string"
+          },
+          "runs": {
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/FramePoint"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "runs"
+        ],
+        "type": "object"
+      },
+      "AroundCrossingOut": {
+        "additionalProperties": false,
+        "properties": {
+          "exitId": {
+            "description": "This road's junction there.",
+            "type": "string"
+          },
+          "lamp": {
+            "description": "The other motorway's lamp at its point there, as listMotorwayCrossings judges it; null unread.",
+            "enum": [
+              "green",
+              "amber",
+              "red",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lampStale": {
+            "description": "Always false: the lamp is judged at the request.",
+            "type": "boolean"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Position"
+          },
+          "otherExit": {
+            "additionalProperties": false,
+            "description": "The other road's junction there; null when none is named.",
+            "properties": {
+              "exitId": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "number": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "exitId",
+              "number",
+              "name"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "road": {
+            "description": "The other motorway.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "road",
+          "exitId",
+          "lamp",
+          "location",
+          "otherExit",
+          "lampStale"
+        ],
+        "type": "object"
+      },
+      "AroundFrameOut": {
+        "additionalProperties": false,
+        "properties": {
+          "h": {
+            "format": "double",
+            "type": "number"
+          },
+          "w": {
+            "format": "double",
+            "type": "number"
+          },
+          "x": {
+            "format": "double",
+            "type": "number"
+          },
+          "y": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "x",
+          "y",
+          "w",
+          "h"
+        ],
+        "type": "object"
+      },
+      "AroundItemOut": {
+        "additionalProperties": false,
+        "properties": {
+          "along": {
+            "description": "Signed metres along the road from the anchor: positive towards the road's last junction.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "distanceM": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "exitId": {
+            "description": "Its nearest junction within 15 km.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "The row's key as the motorway page's own reads name it: the situation id of getMotorwayConditions, the site id of listMotorwayParking and listMotorwayCharging; null for a service area and a DWD warning.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "jam": {
+            "additionalProperties": false,
+            "properties": {
+              "dark": {
+                "description": "After sunset or before sunrise at its end.",
+                "type": "boolean"
+              },
+              "delayS": {
+                "description": "The delay as published, in seconds.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "lastExit": {
+                "description": "Ahead: the last Anschlussstelle before its end.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lastRest": {
+                "description": "Ahead: the last rest area's name before its end.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lengthM": {
+                "description": "The length from its extent, in metres.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "toEndM": {
+                "description": "Ahead: metres along the road to its end.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "toEndMin": {
+                "description": "Ahead: minutes to its end at 100 km/h, at least 1.",
+                "format": "int64",
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "weather": {
+                "additionalProperties": false,
+                "description": "Weather on its stretch: from 2 km before its end to its head.",
+                "properties": {
+                  "hazard": {
+                    "description": "The road hazard named; null when the warning names none.",
+                    "enum": [
+                      "fog",
+                      "ice",
+                      "gusts",
+                      "rain",
+                      null
+                    ],
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "source": {
+                    "description": "dwd: an official warning whose area holds the stretch; road: a road-weather station forecasting a slippery road on it.",
+                    "enum": [
+                      "dwd",
+                      "road"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "hazard",
+                  "source"
+                ],
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "where": {
+                "description": "in: the position lies in it; ahead; behind; other: the opposite carriageway; null when its carriageway cannot be told.",
+                "enum": [
+                  "in",
+                  "ahead",
+                  "behind",
+                  "other",
+                  null
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "delayS",
+              "lengthM",
+              "weather",
+              "dark",
+              "where",
+              "lastExit",
+              "lastRest",
+              "toEndM",
+              "toEndMin"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "kind": {
+            "enum": [
+              "closure",
+              "roadworks",
+              "jam",
+              "warning",
+              "parking",
+              "charging",
+              "service",
+              "camera",
+              "roadWeather",
+              "dwd",
+              "message",
+              "bridge"
+            ],
+            "type": "string"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Position",
+            "description": "The row's own point (of a folded row's copies, the one nearest the anchor); a jam at its end."
+          },
+          "name": {
+            "description": "A service area's name, a DWD warning's event; else null.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "side": {
+            "description": "null at the anchor.",
+            "enum": [
+              "pos",
+              "neg",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "situation": {
+            "additionalProperties": false,
+            "description": "Always null in this version: getMotorwayConditions states the row by its id.",
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "along",
+          "distanceM",
+          "side",
+          "exitId",
+          "location",
+          "jam",
+          "situation"
+        ],
+        "type": "object"
+      },
+      "AroundLamp": {
+        "additionalProperties": false,
+        "properties": {
+          "lamp": {
+            "enum": [
+              "green",
+              "amber",
+              "red"
+            ],
+            "type": "string"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/AroundReason"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "lamp",
+          "reasons"
+        ],
+        "type": "object"
+      },
+      "AroundLinePt": {
+        "additionalProperties": false,
+        "properties": {
+          "junction": {
+            "description": "true at a junction's point.",
+            "type": "boolean"
+          },
+          "lat": {
+            "format": "double",
+            "type": "number"
+          },
+          "lon": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "lat",
+          "lon",
+          "junction"
+        ],
+        "type": "object"
+      },
+      "AroundMap": {
+        "additionalProperties": false,
+        "properties": {
+          "context": {
+            "additionalProperties": false,
+            "description": "null when the key may read no town.",
+            "properties": {
+              "network": {
+                "description": "Every other motorway's chains cut to the frame.",
+                "items": {
+                  "$ref": "#/components/schemas/AroundNetworkOut"
+                },
+                "type": "array"
+              },
+              "streets": {
+                "additionalProperties": false,
+                "description": "The frame's OpenStreetMap streets; null when the key may not read them.",
+                "properties": {
+                  "classes": {
+                    "items": {
+                      "$ref": "#/components/schemas/AroundStreetClass"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "classes"
+                ],
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "towns": {
+                "description": "The Gemeinden whose point lies in the frame, largest first.",
+                "items": {
+                  "$ref": "#/components/schemas/AroundTownOut"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "towns",
+              "network",
+              "streets"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "frame": {
+            "$ref": "#/components/schemas/AroundFrameOut",
+            "description": "The view box in the maps' frame, km east and south of its origin (EPSG:25832, E 280 km, N 6110 km): the radius around the anchor plus a tenth, grown off the road to hold the position plus a tenth of the radius."
+          },
+          "line": {
+            "description": "The road's location-code chains within 15 km of the frame, a break wherever a chain breaks.",
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/AroundLinePt"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "vg250": {
+            "description": "Below a radius of 25 km: VG250's national, Land and Kreis border lines cut to the frame (credited bkg_vg250); from 25 km empty, where the client draws VG2500.",
+            "items": {
+              "$ref": "#/components/schemas/AroundBorder"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "frame",
+          "line",
+          "context",
+          "vg250"
+        ],
+        "type": "object"
+      },
+      "AroundNetworkOut": {
+        "additionalProperties": false,
+        "properties": {
+          "chains": {
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/FramePoint"
+              },
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "road": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "road",
+          "chains"
+        ],
+        "type": "object"
+      },
+      "AroundPlaceOut": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "description": "The town of the junction nearest the position, else that junction's name; a chosen Gemeinde's name; empty when none is named.",
+            "type": "string"
+          },
+          "outside": {
+            "description": "The position may lie outside Germany (a cell the national boundary does not hold).",
+            "type": "boolean"
+          },
+          "picked": {
+            "description": "true: asked with an ags: key, a place the visitor chose; false: a cell, the person's own position.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "picked",
+          "outside"
+        ],
+        "type": "object"
+      },
+      "AroundReason": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "lamp": {
+            "enum": [
+              "green",
+              "amber",
+              "red"
+            ],
+            "type": "string"
+          },
+          "reason": {
+            "description": "As getMotorwayConditions names a reason.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason",
+          "lamp",
+          "count"
+        ],
+        "type": "object"
+      },
+      "AroundRelated": {
+        "additionalProperties": false,
+        "properties": {
+          "location": {
+            "$ref": "#/components/schemas/Position"
+          },
+          "road": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "road",
+          "location"
+        ],
+        "type": "object"
+      },
+      "AroundSpot": {
+        "additionalProperties": false,
+        "properties": {
+          "lat": {
+            "format": "double",
+            "type": "number"
+          },
+          "lon": {
+            "format": "double",
+            "type": "number"
+          },
+          "offM": {
+            "description": "Its distance from the position, in metres.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "lat",
+          "lon",
+          "offM"
+        ],
+        "type": "object"
+      },
+      "AroundStreetClass": {
+        "additionalProperties": false,
+        "properties": {
+          "cls": {
+            "description": "1 motorway … 6 residential.",
+            "format": "int64",
+            "maximum": 6,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "d": {
+            "description": "Absolute path data in the frame.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cls",
+          "d"
+        ],
+        "type": "object"
+      },
+      "AroundTownOut": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "pop": {
+            "description": "Its rank only, largest first: the count of the towns from it to the last. The population is never answered.",
+            "format": "int64",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "x": {
+            "format": "double",
+            "type": "number"
+          },
+          "y": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name",
+          "x",
+          "y",
+          "pop"
+        ],
+        "type": "object"
+      },
       "Attribution": {
         "additionalProperties": false,
         "properties": {
@@ -5068,6 +5694,24 @@
         "required": [
           "sourceFamily",
           "situations"
+        ],
+        "type": "object"
+      },
+      "FramePoint": {
+        "additionalProperties": false,
+        "properties": {
+          "x": {
+            "format": "double",
+            "type": "number"
+          },
+          "y": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "x",
+          "y"
         ],
         "type": "object"
       },
@@ -8925,6 +9569,270 @@
           "roadworks",
           "reports",
           "from"
+        ],
+        "type": "object"
+      },
+      "MotorwayAroundData": {
+        "additionalProperties": false,
+        "properties": {
+          "anchor": {
+            "$ref": "#/components/schemas/Position"
+          },
+          "at": {
+            "$ref": "#/components/schemas/Position",
+            "description": "The cell's point, or the Gemeinde's."
+          },
+          "counts": {
+            "additionalProperties": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "description": "The items of each kind, every one, also past the list's length.",
+            "type": "object"
+          },
+          "crossings": {
+            "items": {
+              "$ref": "#/components/schemas/AroundCrossingOut"
+            },
+            "type": "array"
+          },
+          "entry": {
+            "additionalProperties": false,
+            "description": "Off the road: the Anschlussstelle to join, crow-flies metres.",
+            "properties": {
+              "exitId": {
+                "description": "The junction, by the id listMotorways gives it.",
+                "type": "string"
+              },
+              "metres": {
+                "format": "int64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "exitId",
+              "metres"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "items": {
+            "description": "Every row within the radius in the block's order (the jam the position is in, jams ahead with weather, jams ahead, other jams with weather, then by distance), at most roads.around_list_max.",
+            "items": {
+              "$ref": "#/components/schemas/AroundItemOut"
+            },
+            "type": "array"
+          },
+          "lamp": {
+            "$ref": "#/components/schemas/AroundLamp"
+          },
+          "map": {
+            "$ref": "#/components/schemas/AroundMap"
+          },
+          "near": {
+            "additionalProperties": false,
+            "description": "The junction nearest the position within 15 km (off the road: the entry).",
+            "properties": {
+              "exitId": {
+                "description": "The junction, by the id listMotorways gives it.",
+                "type": "string"
+              }
+            },
+            "required": [
+              "exitId"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "nearest": {
+            "$ref": "#/components/schemas/AroundSpot"
+          },
+          "next": {
+            "additionalProperties": false,
+            "description": "On the road: the next Anschlussstelle in the asked direction, else the nearest.",
+            "properties": {
+              "exitId": {
+                "description": "The junction, by the id listMotorways gives it.",
+                "type": "string"
+              },
+              "metres": {
+                "format": "int64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "exitId",
+              "metres"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "onRoad": {
+            "description": "The position lies on the road's line (within 2 km): the anchor is the position's spot on it; else the anchor is the junction to join.",
+            "type": "boolean"
+          },
+          "other": {
+            "additionalProperties": false,
+            "description": "A different motorway more than 2 km nearer to the position.",
+            "properties": {
+              "distanceM": {
+                "description": "Its overview line's distance from the position (2 km simplified lines), in metres.",
+                "format": "int64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "road": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "road",
+              "distanceM"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "piece": {
+            "additionalProperties": false,
+            "description": "A motorway held in pieces: the piece the anchor lies on.",
+            "properties": {
+              "fromExit": {
+                "type": "string"
+              },
+              "toExit": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "fromExit",
+              "toExit"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "place": {
+            "$ref": "#/components/schemas/AroundPlaceOut"
+          },
+          "radiusM": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "related": {
+            "description": "Always empty in this version.",
+            "items": {
+              "$ref": "#/components/schemas/AroundRelated"
+            },
+            "type": "array"
+          },
+          "stretch": {
+            "additionalProperties": false,
+            "description": "The radius as a stretch: the first and last junction within it.",
+            "properties": {
+              "fromExit": {
+                "type": "string"
+              },
+              "toExit": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "fromExit",
+              "toExit"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "trip": {
+            "additionalProperties": false,
+            "description": "Null when no carriageway is asked.",
+            "properties": {
+              "delayS": {
+                "description": "Their delays summed, in seconds.",
+                "format": "int64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "direction": {
+                "description": "The direction as asked.",
+                "type": "string"
+              },
+              "endExit": {
+                "description": "The end of the asked stretch, or of the road, in that direction.",
+                "type": "string"
+              },
+              "jams": {
+                "description": "The jams on that carriageway the trip still meets: the one the position is in, and each whose end lies between the anchor and the trip's end.",
+                "format": "int64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "direction",
+              "endExit",
+              "jams",
+              "delayS"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "place",
+          "at",
+          "radiusM",
+          "onRoad",
+          "nearest",
+          "anchor",
+          "entry",
+          "near",
+          "next",
+          "piece",
+          "other",
+          "stretch",
+          "trip",
+          "lamp",
+          "items",
+          "counts",
+          "crossings",
+          "related",
+          "map"
+        ],
+        "type": "object"
+      },
+      "MotorwayAroundEnvelope": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/MotorwayAroundData"
+          },
+          "links": {
+            "$ref": "#/components/schemas/Links"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/DataMeta"
+          }
+        },
+        "required": [
+          "data",
+          "meta",
+          "links"
         ],
         "type": "object"
       },
@@ -34244,6 +35152,816 @@
           }
         ],
         "x-example-request": "/v1/motorways/A101/along?needs=webcams",
+        "x-required-scope": "roads"
+      }
+    },
+    "/v1/motorways/{road}/around": {
+      "get": {
+        "description": "The motorway page's \"around you\" block for one position: where it stands against the road (on it, or the Anschlussstelle to join), and every row within the radius both along the road from that anchor and as the crow flies from the position: the road operator's closures, roadworks, jams and warnings, the parking sites and chargers the map may draw, the location code list's service areas and the DWD warnings on the road, with the lamp over those ahead in the asked direction, the road's interchanges inside the radius, and the zoomed map's frame, line, context and VG250 borders. A position is answered private, no-store, and never logged. A road the register does not hold, or a Gemeinde key no Gemeinde holds, is not-found. Needs the scope roads.",
+        "operationId": "getMotorwayAround",
+        "parameters": [
+          {
+            "description": "The motorway, as listMotorways names it.",
+            "in": "path",
+            "name": "road",
+            "required": true,
+            "schema": {
+              "description": "The motorway, as listMotorways names it.",
+              "examples": [
+                "A3"
+              ],
+              "maxLength": 4,
+              "pattern": "^A[1-9][0-9]{0,2}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The position: a point on the rounded cell grid (lat,lon; 0.005 degrees of latitude, 0.0075 of longitude), as listMotorways at takes it, or a chosen Gemeinde by its AGS (ags:\u003c8 digits\u003e), answered around its centroid. A finer position is refused. It answers this request only: never stored, never logged.",
+            "explode": false,
+            "in": "query",
+            "name": "at",
+            "required": true,
+            "schema": {
+              "description": "The position: a point on the rounded cell grid (lat,lon; 0.005 degrees of latitude, 0.0075 of longitude), as listMotorways at takes it, or a chosen Gemeinde by its AGS (ags:\u003c8 digits\u003e), answered around its centroid. A finer position is refused. It answers this request only: never stored, never logged.",
+              "examples": [
+                "48.985,12.06"
+              ],
+              "pattern": "^(ags:[0-9]{8}|-?[0-9]{1,3}(\\.[0-9]+)?,-?[0-9]{1,3}(\\.[0-9]+)?)$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The radius in metres, whole kilometres from 1 to 100: a row belongs to it when it lies within it both along the road from the anchor and as the crow flies from the position.",
+            "explode": false,
+            "in": "query",
+            "name": "radius_m",
+            "schema": {
+              "default": 25000,
+              "description": "The radius in metres, whole kilometres from 1 to 100: a row belongs to it when it lies within it both along the road from the anchor and as the crow flies from the position.",
+              "format": "int64",
+              "maximum": 100000,
+              "minimum": 1000,
+              "multipleOf": 1000,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "An end of the stretch the address chose, by the id listMotorways gives a junction; the trip ends at it. Alone: the stretch to the road's last junction.",
+            "explode": false,
+            "in": "query",
+            "name": "from_exit",
+            "schema": {
+              "description": "An end of the stretch the address chose, by the id listMotorways gives a junction; the trip ends at it. Alone: the stretch to the road's last junction.",
+              "examples": [
+                "58:1:10519"
+              ],
+              "pattern": "^58:1:[0-9]{1,6}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The other end of the stretch, as from_exit. Alone: the stretch from the road's first junction.",
+            "explode": false,
+            "in": "query",
+            "name": "to_exit",
+            "schema": {
+              "description": "The other end of the stretch, as from_exit. Alone: the stretch from the road's first junction.",
+              "examples": [
+                "58:1:10522"
+              ],
+              "pattern": "^58:1:[0-9]{1,6}$",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The carriageway the address chose, by its compass word: the carriageway towards the road's last junction is the compass of the line from its first junction to its last, by the larger of the two differences, its opposite the other one. A perpendicular word, both, or none: no carriageway (no trip, the lamp counts both sides).",
+            "explode": false,
+            "in": "query",
+            "name": "direction",
+            "schema": {
+              "description": "The carriageway the address chose, by its compass word: the carriageway towards the road's last junction is the compass of the line from its first junction to its last, by the larger of the two differences, its opposite the other one. A perpendicular word, both, or none: no carriageway (no trip, the lamp counts both sides).",
+              "enum": [
+                "north",
+                "east",
+                "south",
+                "west",
+                "both"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "The language of the texts; the answer carries no text of its own beyond the publishers' names, so it changes nothing today.",
+            "explode": false,
+            "in": "query",
+            "name": "lang",
+            "schema": {
+              "description": "The language of the texts; the answer carries no text of its own beyond the publishers' names, so it changes nothing today.",
+              "enum": [
+                "de",
+                "en"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "example": "en",
+            "in": "query",
+            "name": "lang",
+            "schema": {
+              "enum": [
+                "de",
+                "en"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "example": {
+                    "summary": "What lies around a position on a motorway: the jams, closures and stops within 5 km, the lamp ahead, and the zoomed map",
+                    "value": {
+                      "data": {
+                        "place": {
+                          "name": "Berlin-Spandau",
+                          "picked": false,
+                          "outside": true
+                        },
+                        "at": {
+                          "lat": 52.565,
+                          "lon": 13.125
+                        },
+                        "radiusM": 5000,
+                        "onRoad": true,
+                        "nearest": {
+                          "lat": 52.56529242836594,
+                          "lon": 13.12521395801488,
+                          "offM": 35
+                        },
+                        "anchor": {
+                          "lat": 52.56529242836594,
+                          "lon": 13.12521395801488
+                        },
+                        "entry": null,
+                        "near": {
+                          "exitId": "58:1:990003"
+                        },
+                        "next": {
+                          "exitId": "58:1:990003",
+                          "metres": 837
+                        },
+                        "piece": null,
+                        "other": null,
+                        "stretch": {
+                          "fromExit": "58:1:990002",
+                          "toExit": "58:1:990003"
+                        },
+                        "trip": {
+                          "direction": "west",
+                          "endExit": "58:1:990001",
+                          "jams": 0,
+                          "delayS": 0
+                        },
+                        "lamp": {
+                          "lamp": "red",
+                          "reasons": [
+                            {
+                              "reason": "road_closed",
+                              "lamp": "red",
+                              "count": 1
+                            }
+                          ]
+                        },
+                        "items": [
+                          {
+                            "kind": "jam",
+                            "id": "ex-w1",
+                            "name": null,
+                            "along": 0,
+                            "distanceM": 0,
+                            "side": null,
+                            "exitId": "58:1:990003",
+                            "location": {
+                              "lat": 52.565,
+                              "lon": 13.125
+                            },
+                            "jam": {
+                              "delayS": 900,
+                              "lengthM": null,
+                              "weather": null,
+                              "dark": true,
+                              "where": "behind",
+                              "lastExit": null,
+                              "lastRest": null,
+                              "toEndM": null,
+                              "toEndMin": null
+                            },
+                            "situation": null
+                          },
+                          {
+                            "kind": "closure",
+                            "id": "ex-c1",
+                            "name": null,
+                            "along": -753,
+                            "distanceM": 753,
+                            "side": "neg",
+                            "exitId": "58:1:990002",
+                            "location": {
+                              "lat": 52.568,
+                              "lon": 13.115
+                            },
+                            "jam": null,
+                            "situation": null
+                          }
+                        ],
+                        "counts": {
+                          "closure": 1,
+                          "jam": 1
+                        },
+                        "crossings": [],
+                        "related": [],
+                        "map": {
+                          "frame": {
+                            "x": 494.054126450339,
+                            "y": 272.58821066933433,
+                            "w": 11,
+                            "h": 11
+                          },
+                          "line": [
+                            [
+                              {
+                                "lat": 52.5935,
+                                "lon": 13.0631,
+                                "junction": true
+                              },
+                              {
+                                "lat": 52.5739,
+                                "lon": 13.0938,
+                                "junction": true
+                              },
+                              {
+                                "lat": 52.5622,
+                                "lon": 13.1365,
+                                "junction": true
+                              }
+                            ]
+                          ],
+                          "context": {
+                            "towns": [],
+                            "network": [],
+                            "streets": null
+                          },
+                          "vg250": [
+                            {
+                              "kind": "land",
+                              "runs": [
+                                [
+                                  {
+                                    "x": 499.68,
+                                    "y": 280.48
+                                  },
+                                  {
+                                    "x": 499.6,
+                                    "y": 281.26
+                                  },
+                                  {
+                                    "x": 499.40000000000003,
+                                    "y": 281.92
+                                  },
+                                  {
+                                    "x": 499.34000000000003,
+                                    "y": 283.48
+                                  },
+                                  {
+                                    "x": 501.06000000000006,
+                                    "y": 283.08000000000004
+                                  },
+                                  {
+                                    "x": 501.2200000000001,
+                                    "y": 283.32000000000005
+                                  },
+                                  {
+                                    "x": 501.75642133866864,
+                                    "y": 283.58821066933433
+                                  }
+                                ],
+                                [
+                                  {
+                                    "x": 499.66,
+                                    "y": 275.62
+                                  },
+                                  {
+                                    "x": 499.64000000000004,
+                                    "y": 276.1
+                                  },
+                                  {
+                                    "x": 499.80000000000007,
+                                    "y": 276.08000000000004
+                                  },
+                                  {
+                                    "x": 499.9200000000001,
+                                    "y": 276.46000000000004
+                                  },
+                                  {
+                                    "x": 500.44000000000005,
+                                    "y": 276.34000000000003
+                                  },
+                                  {
+                                    "x": 501.1000000000001,
+                                    "y": 276.00000000000006
+                                  },
+                                  {
+                                    "x": 501.36000000000007,
+                                    "y": 276.5400000000001
+                                  },
+                                  {
+                                    "x": 501.38000000000005,
+                                    "y": 277.1400000000001
+                                  },
+                                  {
+                                    "x": 501.1000000000001,
+                                    "y": 278.0200000000001
+                                  },
+                                  {
+                                    "x": 501.00000000000006,
+                                    "y": 278.5800000000001
+                                  },
+                                  {
+                                    "x": 501.1000000000001,
+                                    "y": 279.1800000000001
+                                  },
+                                  {
+                                    "x": 501.0200000000001,
+                                    "y": 279.3800000000001
+                                  },
+                                  {
+                                    "x": 500.9000000000001,
+                                    "y": 279.48000000000013
+                                  },
+                                  {
+                                    "x": 500.3800000000001,
+                                    "y": 279.4400000000001
+                                  },
+                                  {
+                                    "x": 500.2000000000001,
+                                    "y": 279.3400000000001
+                                  },
+                                  {
+                                    "x": 499.9800000000001,
+                                    "y": 279.0600000000001
+                                  },
+                                  {
+                                    "x": 499.68000000000006,
+                                    "y": 280.48000000000013
+                                  }
+                                ],
+                                [
+                                  {
+                                    "x": 501.98,
+                                    "y": 274.2
+                                  },
+                                  {
+                                    "x": 501.5,
+                                    "y": 274.38
+                                  },
+                                  {
+                                    "x": 501,
+                                    "y": 275.1
+                                  },
+                                  {
+                                    "x": 500.66,
+                                    "y": 275.3
+                                  },
+                                  {
+                                    "x": 500.08000000000004,
+                                    "y": 275.62
+                                  },
+                                  {
+                                    "x": 499.66,
+                                    "y": 275.62
+                                  }
+                                ],
+                                [
+                                  {
+                                    "x": 501.98,
+                                    "y": 274.2
+                                  },
+                                  {
+                                    "x": 502.66,
+                                    "y": 274.56
+                                  },
+                                  {
+                                    "x": 503.34000000000003,
+                                    "y": 274.72
+                                  },
+                                  {
+                                    "x": 503.92,
+                                    "y": 275.08000000000004
+                                  },
+                                  {
+                                    "x": 504.46000000000004,
+                                    "y": 275.18000000000006
+                                  },
+                                  {
+                                    "x": 504.92,
+                                    "y": 275.38000000000005
+                                  },
+                                  {
+                                    "x": 504.96000000000004,
+                                    "y": 275.20000000000005
+                                  },
+                                  {
+                                    "x": 505.054126450339,
+                                    "y": 275.20830527502994
+                                  }
+                                ],
+                                [
+                                  {
+                                    "x": 505.054126450339,
+                                    "y": 274.10736064404665
+                                  },
+                                  {
+                                    "x": 505.00000000000006,
+                                    "y": 274.06000000000006
+                                  },
+                                  {
+                                    "x": 504.6000000000001,
+                                    "y": 273.56000000000006
+                                  },
+                                  {
+                                    "x": 504.4800000000001,
+                                    "y": 273.32000000000005
+                                  },
+                                  {
+                                    "x": 504.4800000000001,
+                                    "y": 273.14000000000004
+                                  },
+                                  {
+                                    "x": 504.80000000000007,
+                                    "y": 272.90000000000003
+                                  },
+                                  {
+                                    "x": 504.9299122211108,
+                                    "y": 272.58821066933433
+                                  }
+                                ]
+                              ]
+                            },
+                            {
+                              "kind": "kreis",
+                              "runs": [
+                                [
+                                  {
+                                    "x": 501.32,
+                                    "y": 273.38
+                                  },
+                                  {
+                                    "x": 501.2,
+                                    "y": 273.68
+                                  },
+                                  {
+                                    "x": 501.24,
+                                    "y": 274.04
+                                  },
+                                  {
+                                    "x": 501.34000000000003,
+                                    "y": 273.90000000000003
+                                  },
+                                  {
+                                    "x": 501.56000000000006,
+                                    "y": 273.8
+                                  },
+                                  {
+                                    "x": 501.6000000000001,
+                                    "y": 274
+                                  },
+                                  {
+                                    "x": 501.9800000000001,
+                                    "y": 273.9
+                                  },
+                                  {
+                                    "x": 501.9800000000001,
+                                    "y": 274.2
+                                  }
+                                ],
+                                [
+                                  {
+                                    "x": 501.2944245492403,
+                                    "y": 272.58821066933433
+                                  },
+                                  {
+                                    "x": 501.05999999999995,
+                                    "y": 272.8399999999999
+                                  },
+                                  {
+                                    "x": 500.99999999999994,
+                                    "y": 272.69999999999993
+                                  },
+                                  {
+                                    "x": 500.8399999999999,
+                                    "y": 272.61999999999995
+                                  },
+                                  {
+                                    "x": 500.7799999999999,
+                                    "y": 272.71999999999997
+                                  },
+                                  {
+                                    "x": 500.81999999999994,
+                                    "y": 273.17999999999995
+                                  },
+                                  {
+                                    "x": 500.91999999999996,
+                                    "y": 273.13999999999993
+                                  },
+                                  {
+                                    "x": 501.31999999999994,
+                                    "y": 273.37999999999994
+                                  }
+                                ]
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      "meta": {
+                        "requestId": "example-request-0001",
+                        "generatedAt": "2026-03-30T00:00:00Z",
+                        "language": "en",
+                        "asOf": "2026-03-29T23:59:00Z",
+                        "freshness": [
+                          {
+                            "family": "autobahn",
+                            "dataAsOf": "2026-03-29T23:59:00Z",
+                            "ageS": 60,
+                            "staleAfterS": 180,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                          },
+                          {
+                            "family": "bast_lcl",
+                            "dataAsOf": null,
+                            "ageS": null,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": null
+                          },
+                          {
+                            "family": "bkg_vg250",
+                            "dataAsOf": null,
+                            "ageS": null,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": null
+                          }
+                        ],
+                        "attribution": [
+                          {
+                            "family": "autobahn",
+                            "domain": "roads",
+                            "publisher": "Verkehrsdaten: Autobahn GmbH des Bundes",
+                            "text": "Verkehrsdaten: Autobahn GmbH des Bundes",
+                            "licence": "open data (Autobahn GmbH)",
+                            "licenceUrl": "https://verkehr.autobahn.de",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://verkehr.autobahn.de",
+                            "sourceUrl": "https://verkehr.autobahn.de"
+                          },
+                          {
+                            "family": "bast_lcl",
+                            "domain": "roads",
+                            "publisher": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+                            "text": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+                          },
+                          {
+                            "family": "bkg_vg250",
+                            "domain": "places",
+                            "publisher": "Bundesamt für Kartographie und Geodäsie (BKG)",
+                            "text": "Grenzen: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_vg_nuts.pdf (Daten verändert)",
+                            "licence": "dl-de/by-2-0",
+                            "licenceUrl": "https://www.govdata.de/dl-de/by-2-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": null,
+                            "sourceUrl": "https://daten.gdz.bkg.bund.de/produkte/vg/vg250_ebenen_1231/aktuell/"
+                          }
+                        ],
+                        "notes": {
+                          "condition": [],
+                          "purpose": []
+                        },
+                        "notesByFamily": {},
+                        "warnings": [
+                          {
+                            "code": "partial",
+                            "detail": "A source family that could answer was withheld under the key's licence terms."
+                          }
+                        ]
+                      },
+                      "links": {
+                        "self": "https://api.viafrei.de/v1/motorways/A10/around"
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/MotorwayAroundEnvelope"
+                }
+              }
+            },
+            "description": "OK",
+            "headers": {
+              "Age": {
+                "$ref": "#/components/headers/Age"
+              },
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          },
+          "304": {
+            "description": "Not modified: If-None-Match names the answer's current ETag. Counts against the quota like any answer.",
+            "headers": {
+              "Cache-Control": {
+                "$ref": "#/components/headers/Cache-Control"
+              },
+              "ETag": {
+                "$ref": "#/components/headers/ETag"
+              },
+              "Last-Modified": {
+                "$ref": "#/components/headers/Last-Modified"
+              },
+              "Vary": {
+                "$ref": "#/components/headers/Vary"
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "No key, or a key that is invalid, expired or revoked.",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The key's plan lacks the operation's scope (scope-denied), or no source family that could answer is permitted to it (source-not-permitted, or terms-not-accepted when only the acceptance of terms is missing).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "The operation is switched off on this instance (feature-disabled), the road register holds no such motorway, or no German place holds the key (not-found).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Refused by the key's rate (rate-limited), its quota (quota-exceeded) or the admission under load (overloaded; 503 when admission.shed_status says so).",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "description": "Whole seconds to wait before retrying.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Storage did not answer in time (deadline-exhausted) or is unavailable (upstream-unavailable), or the admission refused the request under load (overloaded, when admission.shed_status is 503); retryable, with Retry-After. While storage cannot answer, a stored answer of the same request read no longer than the stale allowance of its domain (cache.stale_if_error) ago is sent instead, as a 200 with the served_stale warning and its Age.",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerKey": []
+          },
+          {
+            "headerKey": []
+          }
+        ],
+        "summary": "Where is a position against a motorway, and what lies around it?",
+        "tags": [
+          "roads"
+        ],
+        "x-attribution": "The junctions, the service areas and the map's line come from the location-code list; the situations from the road operator's live lists the key is entitled to (a key without them reads them as unread and a partial answer); the parking and charging sites from the families of the parking and energy domains the key is entitled to and a map may draw; the DWD warnings from the weather families; the towns and streets of the map from the places and streets families; the borders from BKG's VG250 below a radius of 25 km. Every answer lists each source family that contributed in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+        "x-codeSamples": [
+          {
+            "lang": "Shell",
+            "label": "curl",
+            "source": "curl -sS \"https://api.viafrei.de/v1/motorways/A10/around?at=52.565,13.125\u0026radius_m=5000\u0026direction=west\" \\\n  -H \"Authorization: Bearer $VIAFREI_API_KEY\""
+          }
+        ],
+        "x-example-request": "/v1/motorways/A10/around?at=52.565,13.125\u0026radius_m=5000\u0026direction=west",
         "x-required-scope": "roads"
       }
     },

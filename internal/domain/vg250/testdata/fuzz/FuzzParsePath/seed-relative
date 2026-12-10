@@ -1,0 +1,2 @@
+go test fuzz v1
+string("M1,2 3,4M5 6L7 8z")

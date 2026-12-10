@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -85,5 +86,53 @@ func TestTheRequestLineKeepsNoPosition(t *testing.T) {
 	if line := buf.String(); !bytes.Contains(buf.Bytes(), []byte(`"path":"/v1/fuel-options"`)) || bytes.Contains(buf.Bytes(), []byte("50.9")) ||
 		bytes.Contains(buf.Bytes(), []byte("6.95")) || bytes.Contains(buf.Bytes(), []byte("radius")) {
 		t.Errorf("the request line: %s", line)
+	}
+}
+
+// TestTheLineOfA5xxNamesItsProblemAndWhetherTheClientWent: the line of a
+// 5xx names the problem's slug, read from the body as written even when
+// compress encodes it, and whether the request's own context had ended; a
+// 2xx line carries neither.
+func TestTheLineOfA5xxNamesItsProblemAndWhetherTheClientWent(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		slug   string
+		status int
+		gone   bool
+	}{
+		{"deadline", SlugDeadlineExhausted, http.StatusServiceUnavailable, false},
+		{"unavailable, the client gone", SlugUpstreamUnavailable, http.StatusServiceUnavailable, true},
+		{"internal", SlugInternal, http.StatusInternalServerError, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			log := slog.New(slog.NewJSONHandler(&buf, nil))
+			h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				writeProblem(w, newProblem(r.Context(), tc.slug, "x", 0))
+			})
+			ctx, cancel := context.WithCancel(context.Background())
+			if tc.gone {
+				cancel()
+			} else {
+				defer cancel()
+			}
+			req := httptest.NewRequest(http.MethodGet, "/v1/stations", nil).WithContext(ctx)
+			req.Header.Set("Accept-Encoding", "gzip")
+			accessLog(log, time.Now)(compress(0, 1)(sniffProblems(h))).ServeHTTP(httptest.NewRecorder(), req)
+			var line map[string]any
+			if err := json.Unmarshal(buf.Bytes(), &line); err != nil {
+				t.Fatalf("%v: %s", err, buf.String())
+			}
+			if line["status"] != float64(tc.status) || line["problem"] != tc.slug || line["clientGone"] != tc.gone {
+				t.Errorf("the line: %s", buf.String())
+			}
+		})
+	}
+	var buf bytes.Buffer
+	log := slog.New(slog.NewJSONHandler(&buf, nil))
+	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(`{"type":"x/problems/internal"}`)) })
+	accessLog(log, time.Now)(sniffProblems(ok)).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/v1/stations", nil))
+	if bytes.Contains(buf.Bytes(), []byte(`"problem"`)) || bytes.Contains(buf.Bytes(), []byte(`"clientGone"`)) {
+		t.Errorf("a 200 line carries a problem: %s", buf.String())
 	}
 }

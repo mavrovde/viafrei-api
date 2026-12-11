@@ -680,3 +680,23 @@ streets need an order, and sorting 3 050 rows is a small part of the
 the box. Its text is the platform's statement, which the legacy replay
 compares row for row, so a cheaper distance test belongs in that
 statement's own release, with its replay.
+
+### A position abroad: the nearest German Gemeinde and the border crossings (2026-12-11)
+
+Measured on prod as the API's reader, read only, Strasbourg centre
+(7.7521, 48.5734), eight executions each; every statement settled on its
+cached generic plan (generic 3, custom 5).
+
+| statement | ms | rows | read |
+|-|-|-|-|
+| api_location_border_gemeinde | 0.134 | 1 | the gazetteer's GiST index, nearest first |
+| api_border_candidates | 0.600 | 28 | the location code list within 60 km |
+| api_near_national_border | 15.1 | | 25 samples a candidate against the boundary parts |
+
+Inside Germany none is read. Abroad, describeLocation reads the first
+(+1 statement); the other two run only with include=border_crossings
+(+2 statements). The boundary statement is the platform's text, which the
+legacy replay compares row for row. It is taken as is: a cheaper test of
+nearness to the line (a distance to the boundary's ring, say) would not
+judge a Land border and a sample on a part's edge as the 25 samples
+covered by the parts do, so its rows would not stay identical.

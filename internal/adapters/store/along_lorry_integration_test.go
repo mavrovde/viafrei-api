@@ -52,6 +52,12 @@ func lorrySeed() []string {
 // each read, carried as its network's error.
 func TestMotorwayLorryReadsEachNetworkAlongTheLine(t *testing.T) {
 	st, pdb := private(t, lorrySeed()...)
+	// The road shapes are read cold first, under the keeper's own timeout,
+	// as the server warms them: under one bound with the reads, the cold
+	// read spent it under load and the networks' reads were refused.
+	if err := st.WarmRoads(lapped(t)); err != nil {
+		t.Fatal(err)
+	}
 	ctx := access.WithAudience(bounded(t), access.AudienceOwn)
 	fams := []string{"lorry_sevas_nrw", "lorry_ivm_vorrangnetz"}
 	r, err := st.MotorwayLorry(ctx, "A101", fams)

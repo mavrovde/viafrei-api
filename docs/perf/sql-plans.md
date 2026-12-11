@@ -647,24 +647,36 @@ Measured, not changed:
   45 ms, so it was left out; a stored point per place in viafrei-database
   would remove the cost.
 
-New, not yet measured on prod:
+Added in Release B, measured on prod 2026-12-11 03:19 Berlin (host load
+8.6, role api_reader): one transaction a statement under the read
+settings, 8 EXECUTEs, then `EXPLAIN (ANALYZE, BUFFERS)`; every statement
+settled generic at 3/5. The values: eight Berlin stop and station DHIDs
+with every survey family; Köln's centre for the lorry statements (the
+place card's radii, every lorry family); 20 positions on a 600 m grid
+around Köln's centre, 500 m, every charging family, for the nearest
+charging site.
 
-- api_stop_surveys (listStopBoards with include=survey, the place cards'
-  stops): the step-free survey rows of the listed stops' DHIDs, read on
-  the survey table by its partial index on the open rows' DHID; at most a
-  few dozen DHIDs a call. Settles generic and answers alike under
-  both plans on the planted rows (the platformless plan test); its prod
-  timing is taken at the release's prod round.
-- api_parking_nearest_charging (listParkingOptions with
-  include=nearest_charging, the place cards' parking): for each listed
-  site, one nearest walk of the charging sites' position index within
-  charging.parking_nearest_m, the first open site of the permitted
-  families with a charge point, its points' highest power read by the
-  points' site key; at most 20 sites a call (the card's limit). Settles
-  generic and answers alike under both plans on the planted rows (the
-  platformless plan test); its prod timing is taken at the release's prod
-  round.
-- The place cards' road card asks include=lorry, which runs the lorry
-  place statements (api_lorry_place_sevas, _ivm, _hb, _city and
-  api_lorry_long_near) beside the road conditions; their prod timing is
-  taken at the release's prod round.
+| statement | asked by | explain | rows | what it reads |
+|-|-|-|-|-|
+| api_stop_surveys | listStopBoards include=survey (the place cards' stops) | 0.12 ms | 7 | the survey table's partial index on the open rows' DHID |
+| api_lorry_place_sevas | listRoadConditions include=lorry (the place cards' roads) | 83.2 ms, 11 526 shared hits | 1 | InitPlan 2 reads and groups the 3 050 priority-route rows within the coverage radius (41 ms), the rest the network's restrictions |
+| api_lorry_place_ivm | as above | 0.50 ms | 1 | |
+| api_lorry_place_hb | as above | 0.56 ms | 1 | |
+| api_lorry_place_city | as above | 23.9 ms | 1 | |
+| api_lorry_long_near | as above | 18.6 ms | up to 6 | |
+| api_parking_nearest_charging | listParkingOptions include=nearest_charging (the place cards' parking) | 12.5 ms, 2 494 hits | 20 | one nearest walk of the charging sites' position index a site, its points' highest power by the points' site key |
+
+The road card's lorry rows cost about 127 ms a Köln place page (the five
+lorry statements in one read); api_lorry_place_sevas is most of it.
+
+Measured, not changed: api_lorry_place_sevas's priority routes
+(InitPlan 2) cannot read fewer than every row in the radius and keep its
+rows. Its row counts every segment (`count(*)`) and every route
+(`count(distinct group_id)`) within the coverage radius, so a nearest
+walk with a limit, or a `distinct on` over an index order, would change
+`segments` and `route_count`. Only `nearest_m` (a `min`) and the first 12
+streets need an order, and sorting 3 050 rows is a small part of the
+41 ms. The cost is the geography `ST_Distance` of each row read through
+the box. Its text is the platform's statement, which the legacy replay
+compares row for row, so a cheaper distance test belongs in that
+statement's own release, with its replay.

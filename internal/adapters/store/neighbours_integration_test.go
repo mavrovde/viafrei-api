@@ -186,3 +186,46 @@ func TestTheTownsAroundAPlaceAreAlongTheirNearestJunctions(t *testing.T) {
 		})
 	}
 }
+
+// TestAJunctionsLampPageIsReadByItsRef: the lamp pages of named junctions
+// (a nearby motorway's nearest) are read as a town's junction is: its
+// messages, the sources of the families read and the coverage of its Land;
+// a junction named twice is read once, one the list lacks has an empty
+// page, and none named reads nothing.
+func TestAJunctionsLampPageIsReadByItsRef(t *testing.T) {
+	req.Covers(t, "FR-PLACE-001")
+	st, cp := private(t, neighboursSeed...)
+	ctx := bounded(t)
+	fams := roads.Families{Roads: []string{"autobahn"}}
+	ost, weiter, none := roads.JunctionRef{Road: "A98", Code: 980001}, roads.JunctionRef{Road: "A98", Code: 980002}, roads.JunctionRef{Road: "A1", Code: 979797}
+	pages, err := st.JunctionPages(ctx, []roads.JunctionRef{ost, weiter, ost, none}, fams, crossingsNow)
+	if err != nil || len(pages) != 3 {
+		t.Fatalf("pages %+v: %v", pages, err)
+	}
+	if p := pages[ost]; len(p.Messages) != 1 || len(p.Sources) == 0 || len(p.Coverage) != 1 || len(p.States) != 1 || p.States[0] != "08" {
+		t.Errorf("Mittel-Ost %+v", p)
+	}
+	if p := pages[weiter]; len(p.Messages) != 0 || len(p.Coverage) != 1 {
+		t.Errorf("Weiter %+v", p)
+	}
+	if p := pages[none]; len(p.Messages) != 0 || len(p.States) != 0 || len(p.Coverage) != 0 {
+		t.Errorf("a junction the list lacks %+v", p)
+	}
+	if pages, err = st.JunctionPages(ctx, nil, fams, crossingsNow); err != nil || len(pages) != 0 {
+		t.Errorf("none: %+v %v", pages, err)
+	}
+	fst, f := faultyOn(t, cp.ReaderURL)
+	for _, name := range []string{"api_junction_lands", "api_crossing_lamp_messages", "api_road_sources", "api_road_coverage"} {
+		t.Run(name, func(t *testing.T) {
+			f.armNamed(name)
+			ctx, cancel := context.WithTimeout(context.Background(), testBound)
+			defer cancel()
+			_, err := fst.JunctionPages(ctx, []roads.JunctionRef{ost}, fams, crossingsNow)
+			fired := f.hasFired()
+			f.arm(0)
+			if !fired || err == nil {
+				t.Errorf("%s failed (%v) and the read answered %v", name, fired, err)
+			}
+		})
+	}
+}

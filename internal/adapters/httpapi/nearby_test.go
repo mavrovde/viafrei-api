@@ -96,7 +96,7 @@ func TestNearbyMotorwaysAreServed(t *testing.T) {
 		Motorways: &features.Answer[features.NearbyMotorway]{Items: []features.NearbyMotorway{
 			{NearestMotorway: roads.NearestMotorway{Road: "A3", Code: 7, Number: &no, Name: &name, At: geo.Point{Lat: 50.08, Lon: 8.6}, DistanceM: 900},
 				Motorway: &roads.Motorway{Road: "A3", Name: "A3", Family: "src-alpha-roads", Lamp: roads.LampAmber, Counts: &roads.SituationCounts{Jams: jams}},
-				Plans:    &features.PlansAnswer{Road: "A3"}},
+				Plans:    &features.PlansAnswer{Road: "A3"}, Lamp: new(roads.LampGreen)},
 			{NearestMotorway: roads.NearestMotorway{Road: "A5", Code: 8, DistanceM: 4000}}}},
 		Parts: []features.PartResult{{Part: "motorways", Status: features.StatusOK}},
 		Meta:  features.Answer[struct{}]{Families: []provenance.Family{transitFamily}, At: fixedNow},
@@ -110,7 +110,8 @@ func TestNearbyMotorwaysAreServed(t *testing.T) {
 	for _, want := range []string{
 		`"motorways":[{"road":"A3","junction":{"code":7,"number":"5","name":"Frankfurt-Süd","location":{"lat":50.08,"lon":8.6},"distanceM":900},"sourceFamily":"bast_lcl","motorway":{"road":"A3"`,
 		`"lamp":"amber","counts":{"closures":0,"jams":2,`, `"plans":{"road":"A3","strategies":[],"plans":[]`,
-		`{"road":"A5","junction":{"code":8,"number":null,"name":null,"location":{"lat":0,"lon":0},"distanceM":4000},"sourceFamily":"bast_lcl"}`,
+		`{"road":"A5","junction":{"code":8,"number":null,"name":null,"location":{"lat":0,"lon":0},"distanceM":4000},"sourceFamily":"bast_lcl","lamp":null}`,
+		`"sourcesNotRead":[]},"lamp":"green"}`,
 		`"part":"motorways","status":"ok"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("answer lacks %s: %s", want, body)

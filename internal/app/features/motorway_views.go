@@ -35,6 +35,10 @@ type Motorways interface {
 	// junction and the lamp page of each such junction of the families fams
 	// at now.
 	PlaceNeighbours(ctx context.Context, at places.Place, q roads.NeighboursQuery, along bool, fams roads.Families, now time.Time) (roads.NeighboursRead, error)
+	// JunctionPages returns the lamp page of each of the junctions of the
+	// families fams at now, as PlaceNeighbours reads a town's junction;
+	// nothing is read for none.
+	JunctionPages(ctx context.Context, junctions []roads.JunctionRef, fams roads.Families, now time.Time) (map[roads.JunctionRef]roads.Page, error)
 	// MotorwayPlaces returns the towns along the road in road order, each
 	// with the motorways it is along and the lamp page of each such
 	// junction of the families fams at now.

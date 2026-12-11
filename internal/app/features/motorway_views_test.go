@@ -18,20 +18,26 @@ import (
 
 // motorwaysFake is the motorway page's reads beside its conditions.
 type motorwaysFake struct {
-	rows        []roads.TimelineRow
-	land        roads.LandJamHours
-	gotReach    float64
-	err         error
-	gotRoad     string
-	gotFrom     time.Time
-	gotUntil    time.Time
-	timelineHit int
-	warnings    roads.RoadWarnings
-	gotFams     []string
-	gotNow      time.Time
-	gotLimit    int
-	warningsHit int
-	roadWeather roads.RoadWeatherRead
+	// pages answers JunctionPages, failing with pagesErr when it is set;
+	// gotJunctions and gotPageFams are what it was asked.
+	pages        map[roads.JunctionRef]roads.Page
+	pagesErr     error
+	gotJunctions []roads.JunctionRef
+	gotPageFams  roads.Families
+	rows         []roads.TimelineRow
+	land         roads.LandJamHours
+	gotReach     float64
+	err          error
+	gotRoad      string
+	gotFrom      time.Time
+	gotUntil     time.Time
+	timelineHit  int
+	warnings     roads.RoadWarnings
+	gotFams      []string
+	gotNow       time.Time
+	gotLimit     int
+	warningsHit  int
+	roadWeather  roads.RoadWeatherRead
 	// roadWeatherErr, when set, fails MotorwayRoadWeather alone.
 	roadWeatherErr error
 	gotRWFrom      time.Time
@@ -172,6 +178,12 @@ func (m *motorwaysFake) MotorwayPlaces(ctx context.Context, road string, fams ro
 // views read no town.
 func (m *motorwaysFake) PlaceNeighbours(context.Context, places.Place, roads.NeighboursQuery, bool, roads.Families, time.Time) (roads.NeighboursRead, error) {
 	return roads.NeighboursRead{}, errors.New("no town read here")
+}
+
+// JunctionPages answers pages (nearby_motorways_test.go).
+func (m *motorwaysFake) JunctionPages(_ context.Context, junctions []roads.JunctionRef, fams roads.Families, _ time.Time) (map[roads.JunctionRef]roads.Page, error) {
+	m.gotJunctions, m.gotPageFams = junctions, fams
+	return m.pages, m.pagesErr
 }
 
 func (m *motorwaysFake) LandJamHours(_ context.Context, until time.Time, reach float64) (roads.LandJamHours, error) {

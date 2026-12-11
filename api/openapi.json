@@ -14414,7 +14414,7 @@
             "type": "string"
           },
           "motorways": {
-            "description": "With motorways: the motorways nearest the position by their nearest junction of the BASt location code list (an Anschlussstelle, Kreuz or Dreieck), one item a motorway, nearest first, three at most, with no radius, so the nearest motorway is named even where none is close; each with its catalogue row and the motorway operator's plans on it, as the platform's place page shows its motorway card.",
+            "description": "With motorways: the motorways nearest the position by their nearest junction of the BASt location code list (an Anschlussstelle, Kreuz or Dreieck), one item a motorway, nearest first, three at most, with no radius, so the nearest motorway is named even where none is close; each with its catalogue row, the motorway operator's plans on it and its lamp at that junction, as the platform's place page shows its motorway card.",
             "items": {
               "$ref": "#/components/schemas/NearbyMotorway"
             },
@@ -14656,6 +14656,19 @@
             "$ref": "#/components/schemas/NearbyMotorwayJunction",
             "description": "Its junction nearest the position."
           },
+          "lamp": {
+            "description": "Its lamp now at that junction (exit-local), as listNeighbouringPlaces judges a town's junction of it: the road's situations and weather warnings there, so it can differ from motorway.lamp, the road's worst; null when it was not judged.",
+            "enum": [
+              "green",
+              "amber",
+              "red",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "motorway": {
             "$ref": "#/components/schemas/MotorwayRow",
             "description": "Its row of listMotorways: its situations now by kind (counts), its lamp, its longest delay; absent when the catalogue holds no row of it."
@@ -14676,7 +14689,8 @@
         "required": [
           "road",
           "junction",
-          "sourceFamily"
+          "sourceFamily",
+          "lamp"
         ],
         "type": "object"
       },
@@ -17656,7 +17670,7 @@
           },
           "nearby": {
             "$ref": "#/components/schemas/PlaceCard",
-            "description": "listNearby at the position, radius_m 15000, the junctions, the motorways (the three nearest with their catalogue lamp) and the everyday needs."
+            "description": "listNearby at the position, radius_m 15000, the junctions, the motorways (the three nearest, each with its catalogue lamp and its lamp at its nearest junction) and the everyday needs."
           },
           "neighbours": {
             "$ref": "#/components/schemas/PlaceCard",
@@ -47079,7 +47093,8 @@
                                     },
                                     "worstDelayS": null,
                                     "meets": []
-                                  }
+                                  },
+                                  "lamp": "amber"
                                 },
                                 {
                                   "road": "A104",
@@ -47117,7 +47132,8 @@
                                     },
                                     "worstDelayS": null,
                                     "meets": []
-                                  }
+                                  },
+                                  "lamp": "amber"
                                 },
                                 {
                                   "road": "A103",
@@ -47155,7 +47171,8 @@
                                     },
                                     "worstDelayS": null,
                                     "meets": []
-                                  }
+                                  },
+                                  "lamp": "amber"
                                 }
                               ],
                               "needs": [
@@ -47240,6 +47257,22 @@
                                   "lastCheckedAt": null
                                 },
                                 {
+                                  "family": "dwd_alpha",
+                                  "dataAsOf": "2026-03-29T23:57:30Z",
+                                  "ageS": 150,
+                                  "staleAfterS": 900,
+                                  "stale": false,
+                                  "lastCheckedAt": "2026-03-29T23:57:30Z"
+                                },
+                                {
+                                  "family": "dwd_eta",
+                                  "dataAsOf": "2026-03-29T23:57:30Z",
+                                  "ageS": 150,
+                                  "staleAfterS": 900,
+                                  "stale": false,
+                                  "lastCheckedAt": "2026-03-29T23:57:30Z"
+                                },
+                                {
                                   "family": "geonames",
                                   "dataAsOf": null,
                                   "ageS": null,
@@ -47288,6 +47321,30 @@
                                   "shareAlikeOffer": null,
                                   "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
                                   "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                                },
+                                {
+                                  "family": "dwd_alpha",
+                                  "domain": "weather",
+                                  "publisher": "Sirfeim Datenwerk",
+                                  "text": "Synthetic data from family alpha, licence CC BY 4.0.",
+                                  "licence": "CC BY 4.0",
+                                  "licenceUrl": "https://licences.example/cc-by-4-0",
+                                  "shareAlike": false,
+                                  "shareAlikeOffer": null,
+                                  "termsUrl": "https://alpha.example/terms/dwd_alpha",
+                                  "sourceUrl": "https://alpha.example/terms/dwd_alpha"
+                                },
+                                {
+                                  "family": "dwd_eta",
+                                  "domain": "weather",
+                                  "publisher": "Golmil Datenwerk",
+                                  "text": "Synthetic data from family eta, licence dl-de/by-2-0.",
+                                  "licence": "dl-de/by-2-0",
+                                  "licenceUrl": "https://licences.example/dl-de-by-2-0",
+                                  "shareAlike": false,
+                                  "shareAlikeOffer": null,
+                                  "termsUrl": "https://eta.example/terms/dwd_eta",
+                                  "sourceUrl": "https://eta.example/terms/dwd_eta"
                                 },
                                 {
                                   "family": "geonames",

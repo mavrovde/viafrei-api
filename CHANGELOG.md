@@ -9,6 +9,13 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.12.2](https://github.com/mavrovde/viafrei-api/compare/v2.12.1...v2.12.2) (2026-12-11)
+
+
+### Documentation
+
+* **release:** the inventory's export source and expansions, and a Rekor 5xx at attest is released as the next patch ([#445](https://github.com/mavrovde/viafrei-api/issues/445)) ([ff61999](https://github.com/mavrovde/viafrei-api/commit/ff619997f2ba71d92aaaa549c09f0500c0aa3c65))
+
 ## [2.12.1](https://github.com/mavrovde/viafrei-api/compare/v2.12.0...v2.12.1) (2026-12-11)
 
 

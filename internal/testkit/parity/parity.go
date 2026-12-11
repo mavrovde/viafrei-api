@@ -390,6 +390,8 @@ var Default = Rules{
 		{"data.situations[*].eventKey", "", "listStateRoadConditions", siteFieldsReason},
 		{"data.situations[*].state", "", "listStateRoadConditions", siteFieldsReason},
 		{"data.situations[*].jamEnd", "", "getMotorwayConditions", siteFieldsReason},
+		{"data.borderGemeinde", "", "describeLocation", siteFieldsReason},
+		{"data.borderCrossings", "", "describeLocation", siteFieldsReason},
 		{"data.situations[*].autobahnList", "", "getMotorwayConditions", siteFieldsReason},
 		{"data.situations[*].autobahnList", "", "listRoadConditions", siteFieldsReason},
 		{"data.situations[*].autobahnList", "", "listStateRoadConditions", siteFieldsReason},

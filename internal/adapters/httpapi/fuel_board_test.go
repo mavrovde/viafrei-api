@@ -59,7 +59,8 @@ func boardAnswer() energy.FuelBoard {
 
 // The board answers its sixteen Länder with the stations' words and prices,
 // the credits and the note each once, the register's strings verbatim, and
-// is kept by no cache: private, no-store, no validator.
+// is kept by no cache but the asking browser's: private, max-age of
+// cache.fuel_board, no validator.
 func TestFuelBoardAnswer(t *testing.T) {
 	req.Covers(t, "FR-ENERGY-008")
 	f := everyAnswer()
@@ -68,7 +69,7 @@ func TestFuelBoardAnswer(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("%d: %s", w.Code, w.Body.String())
 	}
-	if cc := w.Header().Get("Cache-Control"); cc != "private, no-store" {
+	if cc := w.Header().Get("Cache-Control"); cc != "private, max-age=60" {
 		t.Errorf("Cache-Control %q", cc)
 	}
 	for _, h := range []string{"ETag", "Last-Modified"} {
@@ -259,4 +260,30 @@ func TestFuelBoardRefusal(t *testing.T) {
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/fuel/board", bearer), 403, "source-not-permitted")
 	// With the features off the board is not served at all.
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), nil, nil), http.MethodGet, "/v1/fuel/board", bearer), 404, "feature-disabled")
+}
+
+// The board's max-age follows cache.fuel_board, and with the cache off it is
+// sent no-store; it is never stored by the service, so each request reads it.
+func TestTheFuelBoardMaxAgeFollowsItsSetting(t *testing.T) {
+	req.Covers(t, "FR-ENERGY-008")
+	for _, c := range []struct {
+		maxAge time.Duration
+		off    bool
+		want   string
+	}{{30 * time.Second, false, "private, max-age=30"}, {0, false, "private, max-age=0"}, {time.Minute, true, "private, no-store"}} {
+		cfg := config.Defaults()
+		cfg.Cache.FuelBoard, cfg.Cache.Enabled = c.maxAge, !c.off
+		f := everyAnswer()
+		h := featureHandler(t, cfg, f, nil)
+		for range 2 {
+			f.fbWindow = 0
+			w := do(t, h, http.MethodGet, "/v1/fuel/board", bearer)
+			if cc := w.Header().Get("Cache-Control"); w.Code != http.StatusOK || cc != c.want || w.Header().Get("ETag") != "" || w.Header().Get("Last-Modified") != "" {
+				t.Errorf("%v off=%v: %d %v", c.maxAge, c.off, w.Code, w.Header())
+			}
+			if f.fbWindow == 0 {
+				t.Errorf("%v: a request was answered without reading the board", c.maxAge)
+			}
+		}
+	}
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"reflect"
+	"strconv"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -187,7 +188,7 @@ type FuelBoardOutput struct {
 
 func registerFuelBoard(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "The national fuel board of the site"
-	op.Description = "The site's national fuel board: the sixteen Länder in key order, each with how many stations hold a price in the held window and at most three of them, current first and cheapest Super E10, Super E5, then Diesel, then the older ones newest first; each with its published words and newest prices, never an id or a position. Stations no Land is known for are counted, never listed. Takes no parameter and no body. Only the site's own key may read it: every other key is refused source-not-permitted. Never cached by anyone: private, no-store."
+	op.Description = "The site's national fuel board: the sixteen Länder in key order, each with how many stations hold a price in the held window and at most three of them, current first and cheapest Super E10, Super E5, then Diesel, then the older ones newest first; each with its published words and newest prices, never an id or a position. Stations no Land is known for are counted, never listed. Takes no parameter and no body. Only the site's own key may read it: every other key is refused source-not-permitted. Never cached by anyone but the browser that asked: sent private with the max-age of cache.fuel_board (60 seconds by default, at most 60), with no ETag or Last-Modified, never public and never a shared copy."
 	featureResponses(api, &op, featureOffDoc)
 	op.Responses["403"].Description = "The key is not the site's own (source-not-permitted)."
 	huma.Register(api, op, func(ctx context.Context, _ *FuelBoardInput) (*FuelBoardOutput, error) {
@@ -216,11 +217,22 @@ func registerFuelBoard(api huma.API, s *server, op huma.Operation) {
 			meta.Credits[i] = attribution(f.Source)
 		}
 		meta.GeneratedAt = b.At.UTC()
-		return &FuelBoardOutput{CacheControl: privateNoStore, Body: FuelBoardEnvelope{
+		return &FuelBoardOutput{CacheControl: s.fuelBoardCacheControl(), Body: FuelBoardEnvelope{
 			Data: FuelBoardData{Summary: fuelSummaryData(b.Summary, b.WindowS, answerLanguage(ctx)), Lands: lands, UnplacedCount: b.Unplaced, WindowSeconds: b.WindowS,
 				HeldSeconds: b.HeldS},
 			Meta:  meta,
 			Links: s.selfLink(ctx),
 		}}, nil
 	})
+}
+
+// fuelBoardCacheControl is the board's Cache-Control: private, max-age of
+// cache.fuel_board (the data steward's ruling FB8, amended 2026-12-11),
+// no-store when the cache is off. Never public or s-maxage, and never a
+// validator: the board stays out of the result cache.
+func (s *server) fuelBoardCacheControl() string {
+	if !s.cfg.Cache.Enabled {
+		return privateNoStore
+	}
+	return "private, max-age=" + strconv.Itoa(int(s.cfg.Cache.FuelBoard.Seconds()))
 }

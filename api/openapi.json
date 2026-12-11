@@ -28928,7 +28928,7 @@
     },
     "/v1/fuel/board": {
       "get": {
-        "description": "The site's national fuel board: the sixteen Länder in key order, each with how many stations hold a price in the held window and at most three of them, current first and cheapest Super E10, Super E5, then Diesel, then the older ones newest first; each with its published words and newest prices, never an id or a position. Stations no Land is known for are counted, never listed. Takes no parameter and no body. Only the site's own key may read it: every other key is refused source-not-permitted. Never cached by anyone: private, no-store.",
+        "description": "The site's national fuel board: the sixteen Länder in key order, each with how many stations hold a price in the held window and at most three of them, current first and cheapest Super E10, Super E5, then Diesel, then the older ones newest first; each with its published words and newest prices, never an id or a position. Stations no Land is known for are counted, never listed. Takes no parameter and no body. Only the site's own key may read it: every other key is refused source-not-permitted. Never cached by anyone but the browser that asked: sent private with the max-age of cache.fuel_board (60 seconds by default, at most 60), with no ETag or Last-Modified, never public and never a shared copy.",
         "operationId": "getFuelBoard",
         "responses": {
           "200": {

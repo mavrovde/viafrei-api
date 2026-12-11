@@ -238,6 +238,8 @@ func perfBehaviours() map[string]behaviour {
 		"cache.no_stale_families": {"fam-energy", cacheStale("energy")},
 		// A card failed for a passing cause caps the bundle's max-age.
 		"cache.cards_failed_max_age": {"1s", cardsWithAFailedCard},
+		// The national fuel board's private max-age.
+		"cache.fuel_board": {"30s", fuelBoardCacheControl},
 		"admission.cards_inflight": {"1", func(t *testing.T, c *config.Config) string {
 			return fmt.Sprint(c.CardsBound())
 		}},
@@ -302,6 +304,22 @@ func cardsWithAFailedCard(t *testing.T, c *config.Config) string {
 	r := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/v1/place-cards?at=1,2", nil)
 	r.Header.Set("Authorization", "Bearer k")
 	h.ServeHTTP(w, r)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", w.Code, w.Body)
+	}
+	return w.Header().Get("Cache-Control")
+}
+
+// fuelBoardCacheControl is the Cache-Control the national fuel board is
+// answered with.
+func fuelBoardCacheControl(t *testing.T, c *config.Config) string {
+	t.Helper()
+	h, err := httpapi.NewHandler(httpapi.Deps{Config: c, ContractVersion: "0.1", Auth: everyScope{}, Features: &askedFeatures{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/v1/fuel/board", nil))
 	if w.Code != http.StatusOK {
 		t.Fatalf("status %d: %s", w.Code, w.Body)
 	}

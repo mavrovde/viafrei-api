@@ -17369,7 +17369,7 @@
           },
           "roads": {
             "$ref": "#/components/schemas/PlaceCard",
-            "description": "listRoadConditions at the position, radius_m 5000, limit 20, with place set to city when given."
+            "description": "listRoadConditions at the position, radius_m 5000, limit 20, include lorry, with place set to city when given."
           },
           "rules": {
             "$ref": "#/components/schemas/PlaceCard",

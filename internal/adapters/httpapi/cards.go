@@ -57,8 +57,9 @@ var placeCards = []placeCard{
 	{name: "roads", op: "listRoadConditions", path: "/v1/road-conditions", query: func(at string, in *PlaceCardsInput) url.Values {
 		// The town's name is the road card's place, as the place page asks
 		// it: a situation's translation names that place, and its key is the
-		// one the page's own read made.
-		q := atQuery("radius_m", "5000", "limit", "20")(at, in)
+		// one the page's own read made. include lorry: the page shows each
+		// lorry network's facts beside the road status, in the same read.
+		q := atQuery("radius_m", "5000", "limit", "20", "include", "lorry")(at, in)
 		if in.City != "" {
 			q.Set("place", in.City)
 		}
@@ -111,7 +112,7 @@ type PlaceCard struct {
 // PlaceCardsData are the cards; a card whose operation failed carries its
 // problem, and the others are answered all the same.
 type PlaceCardsData struct {
-	Roads      PlaceCard  `json:"roads" doc:"listRoadConditions at the position, radius_m 5000, limit 20, with place set to city when given."`
+	Roads      PlaceCard  `json:"roads" doc:"listRoadConditions at the position, radius_m 5000, limit 20, include lorry, with place set to city when given."`
 	Weather    PlaceCard  `json:"weather" doc:"getWeatherRisk at the position."`
 	Parking    PlaceCard  `json:"parking" doc:"listParkingOptions at the position, radius_m 5000, limit 20."`
 	LorryParks PlaceCard  `json:"lorryParks" doc:"listParkingOptions at the position, radius_m 15000, limit 3, kind truck."`

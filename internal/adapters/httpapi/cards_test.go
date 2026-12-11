@@ -23,14 +23,14 @@ import (
 // cardTargets are the cards of a place page and the request each card's
 // own operation answers, as the site asks it.
 var cardTargets = map[string]string{
-	"roads":      "/v1/road-conditions?at=52.52,13.405&limit=20&place=Berlin&radius_m=5000",
+	"roads":      "/v1/road-conditions?at=52.52,13.405&include=lorry&limit=20&place=Berlin&radius_m=5000",
 	"weather":    "/v1/weather-risk?at=52.52,13.405",
 	"parking":    "/v1/parking-options?at=52.52,13.405&limit=20&radius_m=5000",
 	"lorryParks": "/v1/parking-options?at=52.52,13.405&kind=truck&limit=3&radius_m=15000",
 	"restAreas":  "/v1/parking-options?at=52.52,13.405&kind=rest_area&limit=3&radius_m=15000",
 	"charging":   "/v1/charging-options?at=52.52,13.405&limit=5&radius_m=5000",
 	"nearby":     "/v1/nearby?at=52.52,13.405&categories=junction,groceries,health,money,food,lodging,garage,police,toilets&radius_m=15000",
-	"stops":      "/v1/stop-boards?at=52.52,13.405&radius_m=5000",
+	"stops":      "/v1/stop-boards?at=52.52,13.405&include=survey&radius_m=5000",
 	"speed":      "/v1/speed-cameras?at=52.52,13.405&limit=50&radius_m=5000",
 	"bays":       "/v1/parking-bays?at=52.52,13.405&kind=disabled&limit=3&radius_m=1000",
 	"rules":      "/v1/driving-rules?at=52.52,13.405&city=Berlin&topic=lez",
@@ -48,7 +48,9 @@ func sameAnswer(b []byte) string {
 func TestThePlaceCardsAreEachTheirOwnOperationsAnswer(t *testing.T) {
 	req.Covers(t, "FR-PLACE-009")
 	for _, lang := range []string{"de", "en"} {
-		h := featureHandler(t, config.Defaults(), everyAnswer(), nil)
+		f := everyAnswer()
+		f.placeLorry = placeLorryAnswer()
+		h := featureHandler(t, config.Defaults(), f, nil)
 		w := do(t, h, http.MethodGet, "/v1/place-cards?at=52.52,13.405&place=berlin&city=Berlin&lang="+lang, bearer)
 		if w.Code != http.StatusOK {
 			t.Fatalf("%s: %d %s", lang, w.Code, w.Body)
@@ -95,6 +97,10 @@ func TestThePlaceCardsAreEachTheirOwnOperationsAnswer(t *testing.T) {
 		}
 		if len(want) == 0 || !maps.Equal(got, want) {
 			t.Errorf("%s: meta.attribution %v, want the cards' %v", lang, got, want)
+		}
+		// The road card carries the lorry rows, and their family is credited.
+		if _, ok := got["lorry_sevas_nrw"]; !ok || !bytes.Contains(body.Data["roads"].Answer, []byte(`"lorry":{`)) {
+			t.Errorf("%s: the road card has no lorry rows or credit: %s", lang, body.Data["roads"].Answer)
 		}
 		for name, target := range cardTargets {
 			own := do(t, h, http.MethodGet, target+sep(target)+"lang="+lang, bearer)
@@ -279,6 +285,7 @@ func (f placeTranslated) RoadConditions(ctx context.Context, key access.Record, 
 func TestThePlaceCardsRoadCardAsksWithTheTownAsItsPlace(t *testing.T) {
 	req.Covers(t, "FR-PLACE-009")
 	f := placeTranslated{everyAnswer()}
+	f.placeLorry = placeLorryAnswer()
 	h := featureHandler(t, config.Defaults(), f, nil)
 	w := do(t, h, http.MethodGet, "/v1/place-cards?at=52.52,13.405&place=koeln&city=K%C3%B6ln&lang=en", bearer)
 	if w.Code != http.StatusOK {
@@ -296,7 +303,7 @@ func TestThePlaceCardsRoadCardAsksWithTheTownAsItsPlace(t *testing.T) {
 		t.Fatal(err)
 	}
 	card := body.Data["roads"].Answer
-	own := do(t, h, http.MethodGet, "/v1/road-conditions?at=52.52,13.405&limit=20&place=K%C3%B6ln&radius_m=5000&lang=en", bearer)
+	own := do(t, h, http.MethodGet, "/v1/road-conditions?at=52.52,13.405&include=lorry&limit=20&place=K%C3%B6ln&radius_m=5000&lang=en", bearer)
 	var compact bytes.Buffer
 	_ = json.Compact(&compact, own.Body.Bytes())
 	if sameAnswer(card) != sameAnswer(compact.Bytes()) {

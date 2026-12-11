@@ -280,6 +280,12 @@ type Situation struct {
 	// none is asked, the language is German, or the message may not be
 	// translated.
 	Translation *translation.Result
+	// AutobahnList is, for a situation of the Autobahn GmbH, the list it
+	// published the item in (warning, roadworks, closure,
+	// closure_entry_exit), whatever kind the situation is shown as: a
+	// warning the publisher marks blocked is a road_closed warning, not an
+	// item of the closure list. Nil for any other publisher.
+	AutobahnList *string
 	// Note is what the platform's road card reads of a traffic message
 	// to name the places of its note (SituationNotes); empty for any
 	// other situation.

@@ -2214,6 +2214,20 @@
             "additionalProperties": false,
             "description": "A closure, roadworks, jam or warning of the road operator: its situation as getMotorwayConditions states it; null for any other row, or when the situation is no longer held.",
             "properties": {
+              "autobahnList": {
+                "description": "For a situation of the Autobahn GmbH (sourceFamily autobahn), the list the Autobahn GmbH published the item in: warning, roadworks, closure (the carriageway's closures, those roadWide.closures counts) or closure_entry_exit (a junction's entry or exit closed). It differs from kind where the publisher marks a warning or roadworks blocked: kind and severity say what the situation is, autobahnList where it was listed. Null for any other publisher. Open enumeration.",
+                "enum": [
+                  "warning",
+                  "roadworks",
+                  "closure",
+                  "closure_entry_exit",
+                  null
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "blocked": {
                 "description": "Whether the publisher states the carriageway is blocked; false when it does not say.",
                 "type": "boolean"
@@ -2627,6 +2641,7 @@
               "eventKey",
               "jamEnd",
               "town",
+              "autobahnList",
               "state"
             ],
             "type": [
@@ -20151,6 +20166,20 @@
       "RoadSituation": {
         "additionalProperties": false,
         "properties": {
+          "autobahnList": {
+            "description": "For a situation of the Autobahn GmbH (sourceFamily autobahn), the list the Autobahn GmbH published the item in: warning, roadworks, closure (the carriageway's closures, those roadWide.closures counts) or closure_entry_exit (a junction's entry or exit closed). It differs from kind where the publisher marks a warning or roadworks blocked: kind and severity say what the situation is, autobahnList where it was listed. Null for any other publisher. Open enumeration.",
+            "enum": [
+              "warning",
+              "roadworks",
+              "closure",
+              "closure_entry_exit",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "blocked": {
             "description": "Whether the publisher states the carriageway is blocked; false when it does not say.",
             "type": "boolean"
@@ -20564,6 +20593,7 @@
           "eventKey",
           "jamEnd",
           "town",
+          "autobahnList",
           "state"
         ],
         "type": "object"
@@ -39067,6 +39097,7 @@
                             "eventKey": "roads_alpha:syn#ev-00001",
                             "jamEnd": null,
                             "town": null,
+                            "autobahnList": null,
                             "state": null
                           },
                           {
@@ -39103,6 +39134,7 @@
                             "eventKey": "roads_alpha:syn#ev-00003",
                             "jamEnd": null,
                             "town": null,
+                            "autobahnList": null,
                             "state": null
                           }
                         ],
@@ -39321,6 +39353,7 @@
                             "eventKey": "roads_alpha:syn#ev-00032",
                             "jamEnd": null,
                             "town": null,
+                            "autobahnList": null,
                             "state": "06"
                           }
                         ],
@@ -51774,6 +51807,7 @@
                             "eventKey": "roads_alpha:syn#ev-00011",
                             "jamEnd": null,
                             "town": null,
+                            "autobahnList": null,
                             "state": "10"
                           }
                         ]
@@ -52126,6 +52160,7 @@
                         "eventKey": "roads_alpha:syn#ev-00020",
                         "jamEnd": null,
                         "town": null,
+                        "autobahnList": null,
                         "state": null
                       },
                       "meta": {
@@ -54807,6 +54842,7 @@
                             "eventKey": "roads_alpha:syn#ev-00011",
                             "jamEnd": null,
                             "town": null,
+                            "autobahnList": null,
                             "state": "10"
                           },
                           {
@@ -54843,6 +54879,7 @@
                             "eventKey": "roads_alpha:syn#ev-00033",
                             "jamEnd": null,
                             "town": null,
+                            "autobahnList": null,
                             "state": "10"
                           },
                           {
@@ -54879,6 +54916,7 @@
                             "eventKey": "roads_alpha:syn#ev-00010",
                             "jamEnd": null,
                             "town": null,
+                            "autobahnList": null,
                             "state": "10"
                           }
                         ],
@@ -59393,6 +59431,7 @@
                             "eventKey": "roads_alpha:syn#ev-00011",
                             "jamEnd": null,
                             "town": null,
+                            "autobahnList": null,
                             "state": "10"
                           }
                         ]

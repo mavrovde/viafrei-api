@@ -17660,7 +17660,7 @@
           },
           "stops": {
             "$ref": "#/components/schemas/PlaceCard",
-            "description": "listStopBoards at the position, radius_m 5000, include survey."
+            "description": "listStopBoards at the position, radius_m 5000, include facilities and survey: each stop's lifts and escalators with their state, as the place page's transit card shows them."
           },
           "weather": {
             "$ref": "#/components/schemas/PlaceCard",

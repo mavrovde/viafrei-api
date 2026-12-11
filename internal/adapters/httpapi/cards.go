@@ -73,7 +73,7 @@ var placeCards = []placeCard{
 	{name: "restAreas", op: "listParkingOptions", path: "/v1/parking-options", query: atQuery("radius_m", "15000", "limit", "3", "kind", "rest_area")},
 	{name: "charging", op: "listChargingOptions", path: "/v1/charging-options", query: atQuery("radius_m", "5000", "limit", "5")},
 	{name: "nearby", op: "listNearby", path: "/v1/nearby", query: atQuery("radius_m", "15000", "categories", placeNeeds)},
-	{name: "stops", op: "listStopBoards", path: "/v1/stop-boards", query: atQuery("radius_m", "5000", "include", "survey")},
+	{name: "stops", op: "listStopBoards", path: "/v1/stop-boards", query: atQuery("radius_m", "5000", "include", "facilities,survey")},
 	{name: "speed", op: "listSpeedCameras", path: "/v1/speed-cameras", query: atQuery("radius_m", "5000", "limit", "50")},
 	{name: "bays", op: "listParkingBays", path: "/v1/parking-bays", query: atQuery("kind", "disabled", "radius_m", "1000", "limit", "3")},
 	{name: "rules", op: "getDrivingRules", path: "/v1/driving-rules", query: func(at string, in *PlaceCardsInput) url.Values {
@@ -121,7 +121,7 @@ type PlaceCardsData struct {
 	RestAreas  PlaceCard  `json:"restAreas" doc:"listParkingOptions at the position, radius_m 15000, limit 3, kind rest_area."`
 	Charging   PlaceCard  `json:"charging" doc:"listChargingOptions at the position, radius_m 5000, limit 5."`
 	Nearby     PlaceCard  `json:"nearby" doc:"listNearby at the position, radius_m 15000, the junctions, the motorways (the three nearest with their catalogue lamp) and the everyday needs."`
-	Stops      PlaceCard  `json:"stops" doc:"listStopBoards at the position, radius_m 5000, include survey."`
+	Stops      PlaceCard  `json:"stops" doc:"listStopBoards at the position, radius_m 5000, include facilities and survey: each stop's lifts and escalators with their state, as the place page's transit card shows them."`
 	Speed      PlaceCard  `json:"speed" doc:"listSpeedCameras at the position, radius_m 5000, limit 50."`
 	Bays       PlaceCard  `json:"bays" doc:"listParkingBays at the position, kind disabled, radius_m 1000, limit 3."`
 	Rules      PlaceCard  `json:"rules" doc:"getDrivingRules, topic lez, at the position, with city when given."`

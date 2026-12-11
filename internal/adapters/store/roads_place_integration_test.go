@@ -110,7 +110,7 @@ func TestSituationsArePlacedOnTheJunctionRegister(t *testing.T) {
 	}
 	check("by id", []roads.Situation{s, o, l})
 	// The towns warm with the junction Länder: the same places from them.
-	if err := st.WarmRoads(bounded(t)); err != nil {
+	if err := st.WarmRoads(lapped(t)); err != nil {
 		t.Fatal(err)
 	}
 	warm, err := st.SituationsOnRoad(bounded(t), roads.CorridorQuery{Road: "A101", Direction: roads.DirectionBoth, Filter: roads.Filter{MinSeverity: roads.SeverityInfo}, Limit: 100}, onRoads(fams), now)

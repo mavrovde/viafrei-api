@@ -80,7 +80,7 @@ func TestTheLiveMapDrawsEveryChainedRoad(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(on.Close)
-	if err := on.WarmRoads(bounded(t)); err != nil {
+	if err := on.WarmRoads(lapped(t)); err != nil {
 		t.Fatal(err)
 	}
 	// The points dropped after the background read: the snapshot still

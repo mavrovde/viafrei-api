@@ -28,7 +28,6 @@ import (
 // request, so a closed pool fails them) as with the default.
 func TestRoadSnapshotTTL(t *testing.T) {
 	req.Covers(t, "NFR-PERF-001")
-	ctx := bounded(t)
 	var (
 		ref, state string
 		km         *float64
@@ -37,13 +36,15 @@ func TestRoadSnapshotTTL(t *testing.T) {
 order by states is null, length_km is null, road_ref limit 1`, &ref, &state, &km)
 	listed := families(t, seeded(t), "parking")
 	for _, extra := range [][]string{{"VFAPI_DB_ROAD_SNAPSHOT_TTL=0s"}, nil} {
-		st, err := store.Open(ctx, readerConfig(t, extra...))
+		st, err := store.Open(bounded(t), readerConfig(t, extra...))
 		if err != nil {
 			t.Fatal(err)
 		}
 		if extra == nil {
-			// The background read: the junction Länder answer from it.
-			if err := st.WarmRoads(ctx); err != nil {
+			// The background read: the junction Länder answer from it. It
+			// reads cold, under the keeper's own timeout, as the server
+			// warms it: under the test's bound it spent it under load.
+			if err := st.WarmRoads(lapped(t)); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -74,7 +75,7 @@ where r.display_class <> 'withhold' and r.audience = 'public' and ('`+land+`' = 
 		// Each read below is held to its own bound (TST-012): the per-road
 		// reads under one clock ran out under load. ctx bounds the reads
 		// that must fail.
-		ctx = bounded(t)
+		ctx := bounded(t)
 		ms, _, _, err := st.Motorways(bounded(t), roads.CatalogueQuery{State: state, Limit: 500}, nil, time.Now())
 		i := slices.IndexFunc(ms, func(m roads.Motorway) bool { return m.Road == ref })
 		if err != nil || i < 0 || (km == nil) != (ms[i].LengthKm == nil) || (km != nil && *ms[i].LengthKm != *km) ||

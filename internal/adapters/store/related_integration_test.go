@@ -119,7 +119,7 @@ func TestARoadsRelatedMotorwaysAreLitAtTheirJunctionThere(t *testing.T) {
 	}
 	t.Run("snapshot", func(t *testing.T) { check(t, st) })
 	// The background read renews them with the road shapes.
-	if err := st.WarmRoads(bounded(t)); err != nil {
+	if err := st.WarmRoads(lapped(t)); err != nil {
 		t.Fatal(err)
 	}
 	t.Run("renewed", func(t *testing.T) { check(t, st) })

@@ -76,6 +76,11 @@ func TestLocationAnswer(t *testing.T) {
 			t.Errorf("border lacks %s: %s", want, body)
 		}
 	}
+	// Asked, with none near: an empty list, never absent.
+	f.location.BorderCrossings = []places.BorderCrossing{}
+	if body = do(t, h, http.MethodGet, "/v1/location?at=48.57,7.75&include=border_crossings", bearer).Body.String(); !strings.Contains(body, `"borderCrossings":[]`) {
+		t.Errorf("no crossing near: %s", body)
+	}
 	f.location = features.LocationAnswer{Location: places.Location{Address: &places.Address{ID: "osm:node2"}}, Meta: features.Answer[struct{}]{At: fixedNow}}
 	if w = do(t, h, http.MethodGet, "/v1/location?at=50.94,6.96", bearer); !strings.Contains(w.Body.String(), `"distanceM":0`) {
 		t.Errorf("no distance: %s", w.Body.String())

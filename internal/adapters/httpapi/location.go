@@ -60,7 +60,7 @@ type LocationData struct {
 	GovernmentRegion     *string             `json:"governmentRegion" nullable:"true" doc:"The Regierungsbezirk the Gemeinde lies in; null where its Land has none, or with no Gemeinde."`
 	Zone                 *LocationZone       `json:"lowEmissionZone" doc:"The low-emission zone the position lies in, as the platform's description of a position states it; null when the key may read no zone source."`
 	BorderGemeinde       *BorderGemeinde     `json:"borderGemeinde" doc:"For a position that may lie outside Germany: the nearest German Gemeinde, by its centroid, within the setting geo.border_gemeinde_m (30 km by default), as the platform's place page names the nearest German town beside such a position; null in Germany, or when none is that near."`
-	BorderCrossings      []BorderCrossing    `json:"borderCrossings,omitempty" doc:"With include=border_crossings, for a position that may lie outside Germany: the motorway border crossings near it, as the platform's place page lists them: the location code list's motorway points within geo.border_crossings_near_m that lie within geo.border_line_m of the national boundary line, the nearest of each motorway, at most geo.border_crossings_max, nearest first. Empty when none; absent when not asked or in Germany."`
+	BorderCrossings      *[]BorderCrossing   `json:"borderCrossings,omitempty" doc:"With include=border_crossings, for a position that may lie outside Germany: the motorway border crossings near it, as the platform's place page lists them: the location code list's motorway points within geo.border_crossings_near_m that lie within geo.border_line_m of the national boundary line, the nearest of each motorway, at most geo.border_crossings_max, nearest first. Empty when none; absent when not asked or in Germany."`
 }
 
 // BorderGemeinde is the German Gemeinde nearest a position abroad.
@@ -242,10 +242,13 @@ func locationData(a features.LocationAnswer) LocationData {
 		data.BorderGemeinde = &BorderGemeinde{Name: g.Name, Code: g.Code, Location: position(g.At), DistanceM: int(math.Round(g.Metres)), SourceFamily: g.Family, Slug: g.Slug}
 	}
 	if a.BorderCrossings != nil {
-		data.BorderCrossings = make([]BorderCrossing, len(a.BorderCrossings))
+		cs := make([]BorderCrossing, len(a.BorderCrossings))
 		for i, c := range a.BorderCrossings {
-			data.BorderCrossings[i] = BorderCrossing{Road: c.Road, Name: c.Name, DistanceM: int(math.Round(c.Metres))}
+			cs[i] = BorderCrossing{Road: c.Road, Name: c.Name, DistanceM: int(math.Round(c.Metres))}
 		}
+		// A pointer, so an empty list is answered [] while one not asked
+		// stays absent (omitempty drops an empty slice).
+		data.BorderCrossings = &cs
 	}
 	if p := a.Municipality; p != nil {
 		data.Municipality = &LocationSettlement{ID: p.ID, Name: p.Name, Location: position(p.Location), DistanceM: p.DistanceM, SourceFamily: p.Family}

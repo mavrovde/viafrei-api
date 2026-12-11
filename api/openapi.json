@@ -32068,7 +32068,16 @@
                     "value": {
                       "data": {
                         "address": null,
-                        "municipality": null,
+                        "municipality": {
+                          "id": "61",
+                          "name": "Kehl",
+                          "location": {
+                            "lat": 48.5717,
+                            "lon": 7.8153
+                          },
+                          "distanceM": 4700,
+                          "sourceFamily": "bkg_gvisys"
+                        },
                         "district": null,
                         "state": {
                           "id": "100001",
@@ -32078,7 +32087,7 @@
                             "lat": 48.24375,
                             "lon": 7.01625
                           },
-                          "distanceM": 81800,
+                          "distanceM": 65500,
                           "sourceFamily": "geonames"
                         },
                         "mayLieOutsideGermany": true,
@@ -32086,7 +32095,18 @@
                         "junction": null,
                         "governmentRegion": null,
                         "lowEmissionZone": null,
-                        "borderGemeinde": null
+                        "borderGemeinde": {
+                          "name": "Kehl",
+                          "code": "08317057",
+                          "location": {
+                            "lat": 48.5717,
+                            "lon": 7.8153
+                          },
+                          "distanceM": 4668,
+                          "sourceFamily": "bkg_gvisys",
+                          "slug": null
+                        },
+                        "borderCrossings": []
                       },
                       "meta": {
                         "requestId": "example-request-0001",
@@ -32094,6 +32114,14 @@
                         "language": "en",
                         "asOf": null,
                         "freshness": [
+                          {
+                            "family": "bkg_gvisys",
+                            "dataAsOf": null,
+                            "ageS": null,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": null
+                          },
                           {
                             "family": "geonames",
                             "dataAsOf": null,
@@ -32112,6 +32140,18 @@
                           }
                         ],
                         "attribution": [
+                          {
+                            "family": "bkg_gvisys",
+                            "domain": "places",
+                            "publisher": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+                            "text": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+                            "licence": "dl-de/by-2-0",
+                            "licenceUrl": "https://licences.example/dl-de-by-2-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                          },
                           {
                             "family": "geonames",
                             "domain": "places",
@@ -32338,10 +32378,10 @@
           {
             "lang": "Shell",
             "label": "curl",
-            "source": "curl -sS \"https://api.viafrei.de/v1/location?at=47.5088,6.9623\" \\\n  -H \"Authorization: Bearer $VIAFREI_API_KEY\""
+            "source": "curl -sS \"https://api.viafrei.de/v1/location?at=48.5734,7.7521\u0026include=border_crossings\" \\\n  -H \"Authorization: Bearer $VIAFREI_API_KEY\""
           }
         ],
-        "x-example-request": "/v1/location?at=47.5088,6.9623",
+        "x-example-request": "/v1/location?at=48.5734,7.7521\u0026include=border_crossings",
         "x-mcp-counterpart": "location description",
         "x-required-scope": "places"
       }
@@ -48523,7 +48563,7 @@
                           },
                           {
                             "kind": "municipality",
-                            "count": 85,
+                            "count": 86,
                             "englishNames": 6,
                             "newestLoad": "2026-03-29T22:15:32Z",
                             "sourceFamily": "bkg_gvisys"

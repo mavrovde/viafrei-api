@@ -1926,6 +1926,29 @@
         ],
         "type": "object"
       },
+      "AroundCrossingExit": {
+        "additionalProperties": false,
+        "properties": {
+          "exitId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "exitId",
+          "number",
+          "name"
+        ],
+        "type": "object"
+      },
       "AroundCrossingOut": {
         "additionalProperties": false,
         "properties": {
@@ -2214,6 +2237,20 @@
             "additionalProperties": false,
             "description": "A closure, roadworks, jam or warning of the road operator: its situation as getMotorwayConditions states it; null for any other row, or when the situation is no longer held.",
             "properties": {
+              "autobahnList": {
+                "description": "For a situation of the Autobahn GmbH (sourceFamily autobahn), the list the Autobahn GmbH published the item in: warning, roadworks, closure (the carriageway's closures, those roadWide.closures counts) or closure_entry_exit (a junction's entry or exit closed). It differs from kind where the publisher marks a warning or roadworks blocked: kind and severity say what the situation is, autobahnList where it was listed. Null for any other publisher. Open enumeration.",
+                "enum": [
+                  "warning",
+                  "roadworks",
+                  "closure",
+                  "closure_entry_exit",
+                  null
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "blocked": {
                 "description": "Whether the publisher states the carriageway is blocked; false when it does not say.",
                 "type": "boolean"
@@ -2627,6 +2664,7 @@
               "eventKey",
               "jamEnd",
               "town",
+              "autobahnList",
               "state"
             ],
             "type": [
@@ -2857,6 +2895,18 @@
             "description": "This road's junction nearest the contact.",
             "type": "string"
           },
+          "gap": {
+            "description": "bridge and bridged: the junctions at the interruption's two ends, as the interrupted motorway names them; null for spur and joins.",
+            "items": {
+              "$ref": "#/components/schemas/AroundCrossingExit"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "kind": {
             "description": "spur: the other motorway branches off this road here; joins: this road branches off it; bridge: the other carries the traffic across this road's interruption; bridged: this road carries the other's across its interruption.",
             "enum": [
@@ -2927,7 +2977,8 @@
           "lamp",
           "location",
           "otherExit",
-          "lampStale"
+          "lampStale",
+          "gap"
         ],
         "type": "object"
       },
@@ -3312,6 +3363,30 @@
           "timetableUntil",
           "timetableLoadedAt",
           "choices"
+        ],
+        "type": "object"
+      },
+      "BorderCrossing": {
+        "additionalProperties": false,
+        "properties": {
+          "distanceM": {
+            "description": "From the asked position, in metres.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "description": "The location code list's name of its point there; empty when the list names none.",
+            "type": "string"
+          },
+          "road": {
+            "description": "The motorway.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "road",
+          "name",
+          "distanceM"
         ],
         "type": "object"
       },
@@ -4727,6 +4802,10 @@
               "object",
               "null"
             ]
+          },
+          "whereabouts": {
+            "$ref": "#/components/schemas/LocationData",
+            "description": "The description of the site's point as describeLocation answers it for the same key, in its data shape (gemeinde, municipality, district, state, junction, low-emission zone, address), its sources credited in meta.attribution; absent when the key has no scope places, may read no places family, or none is read, and when its read fails, the page then partial with a warning saying so."
           }
         },
         "required": [
@@ -5018,6 +5097,28 @@
               "null"
             ]
           },
+          "lineColor": {
+            "description": "The line's colour as its timetable states it, #RRGGBB; null when it states none or no colour.",
+            "examples": [
+              "#E3000F"
+            ],
+            "pattern": "^#[0-9A-F]{6}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lineTextColor": {
+            "description": "The colour of text drawn on the line's colour, as its timetable states it, #RRGGBB; null when it states none or no colour.",
+            "examples": [
+              "#FFFFFF"
+            ],
+            "pattern": "^#[0-9A-F]{6}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "mode": {
             "description": "The mode of transport. Open enumeration (rail, sbahn, subway, tram, bus, ferry, other); treat an unknown value as other.",
             "type": "string"
@@ -5093,6 +5194,8 @@
           "id",
           "journeyId",
           "line",
+          "lineColor",
+          "lineTextColor",
           "mode",
           "routeType",
           "trainNumber",
@@ -8484,6 +8587,57 @@
               "null"
             ]
           },
+          "borderCrossings": {
+            "description": "With include=border_crossings, for a position that may lie outside Germany: the motorway border crossings near it, as the platform's place page lists them: the location code list's motorway points within geo.border_crossings_near_m that lie within geo.border_line_m of the national boundary line, the nearest of each motorway, at most geo.border_crossings_max, nearest first. Empty when none; absent when not asked or in Germany.",
+            "items": {
+              "$ref": "#/components/schemas/BorderCrossing"
+            },
+            "type": "array"
+          },
+          "borderGemeinde": {
+            "additionalProperties": false,
+            "description": "For a position that may lie outside Germany: the nearest German Gemeinde, by its centroid, within the setting geo.border_gemeinde_m (30 km by default), as the platform's place page names the nearest German town beside such a position; null in Germany, or when none is that near.",
+            "properties": {
+              "code": {
+                "description": "Its eight-digit official key (AGS).",
+                "type": "string"
+              },
+              "distanceM": {
+                "description": "From the asked position to its centroid, in metres.",
+                "format": "int64",
+                "type": "integer"
+              },
+              "location": {
+                "$ref": "#/components/schemas/Position",
+                "description": "Its centroid."
+              },
+              "name": {
+                "type": "string"
+              },
+              "slug": {
+                "description": "Its place slug, as getPlaceOverview takes it; null when it has no place page.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "sourceFamily": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "code",
+              "location",
+              "distanceM",
+              "sourceFamily",
+              "slug"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "district": {
             "additionalProperties": false,
             "description": "The nearest district within 100 km; null when none.",
@@ -8877,7 +9031,8 @@
           "gemeinde",
           "junction",
           "governmentRegion",
-          "lowEmissionZone"
+          "lowEmissionZone",
+          "borderGemeinde"
         ],
         "type": "object"
       },
@@ -10730,6 +10885,19 @@
               "null"
             ]
           },
+          "plugs": {
+            "description": "The plugs its points publish, as the connector filter names them, in that order; a plug spelled otherwise is not named. Empty when none is.",
+            "items": {
+              "enum": [
+                "ccs2",
+                "type2",
+                "chademo",
+                "mcs"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
           "points": {
             "description": "Its charge points; null when none is published.",
             "format": "int64",
@@ -10807,6 +10975,7 @@
           "distanceM",
           "points",
           "maxPowerKw",
+          "plugs",
           "status",
           "sourceEnded",
           "lastPublishedAt",
@@ -10892,13 +11061,94 @@
             "$ref": "#/components/schemas/Links"
           },
           "meta": {
-            "$ref": "#/components/schemas/CardMeta"
+            "$ref": "#/components/schemas/MotorwayCrossingsMeta"
           }
         },
         "required": [
           "data",
           "meta",
           "links"
+        ],
+        "type": "object"
+      },
+      "MotorwayCrossingsMeta": {
+        "additionalProperties": false,
+        "properties": {
+          "asOf": {
+            "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly), and those whose live figures the answer carries (a departure's realtime source, a recorded train board, a charge point's fresh status); when none is live, of the families whose rows the answer lists, not of one that only names or places them (a district's gazetteer, the station register's name). A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "attribution": {
+            "description": "One entry per contributing source family; clients displaying the data must show its text.",
+            "items": {
+              "$ref": "#/components/schemas/Attribution"
+            },
+            "type": "array"
+          },
+          "freshness": {
+            "description": "One entry per contributing source family.",
+            "items": {
+              "$ref": "#/components/schemas/FreshnessEntry"
+            },
+            "type": "array"
+          },
+          "generatedAt": {
+            "description": "When the service produced this body.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "language": {
+            "description": "The language of the texts in data (BCP 47).",
+            "type": "string"
+          },
+          "notes": {
+            "$ref": "#/components/schemas/Notes"
+          },
+          "notesByFamily": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Notes"
+            },
+            "description": "The licence notes of meta.notes split by the source family each belongs to, so a client prints a note beside that family's attribution; one entry per family that has a note, empty when none has. A note the answer itself adds (a dated caveat of the answer) is in meta.notes only.",
+            "type": "object"
+          },
+          "page": {
+            "$ref": "#/components/schemas/CardPage"
+          },
+          "related": {
+            "description": "The motorways related to the road that it does not cross (a spur, the road it branches off or begins on, a bridge across an interruption), as the platform's motorway page lists them after its crossings, by the rule and in the shape of getMotorwayAround's data.related: one per other motorway, by kind, then road, each with this road's junction there, the other's junction and its lamp. On every page, whatever the cursor; empty when none is.",
+            "items": {
+              "$ref": "#/components/schemas/AroundRelated"
+            },
+            "type": "array"
+          },
+          "requestId": {
+            "description": "The request id, equal to the X-Request-Id header.",
+            "type": "string"
+          },
+          "warnings": {
+            "description": "Warnings about this answer; empty when there is none.",
+            "items": {
+              "$ref": "#/components/schemas/DataWarning"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "related",
+          "page",
+          "asOf",
+          "freshness",
+          "attribution",
+          "notes",
+          "notesByFamily",
+          "warnings",
+          "requestId",
+          "generatedAt",
+          "language"
         ],
         "type": "object"
       },
@@ -14506,6 +14756,55 @@
         ],
         "type": "object"
       },
+      "NearestCharging": {
+        "additionalProperties": false,
+        "properties": {
+          "distanceM": {
+            "description": "Its distance from the parking site, in metres.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Position",
+            "description": "The charging site's point."
+          },
+          "maxPowerKw": {
+            "description": "The highest power of its charge points, in kW; null when none states one.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "The site's name as published; null when none is.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "operator": {
+            "description": "The operator as published; null when none is.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceFamily": {
+            "description": "The source family of the charging site; its attribution is in meta.attribution.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "operator",
+          "location",
+          "maxPowerKw",
+          "distanceM",
+          "sourceFamily"
+        ],
+        "type": "object"
+      },
       "NeedBlock": {
         "additionalProperties": false,
         "properties": {
@@ -16829,6 +17128,10 @@
               "null"
             ]
           },
+          "nearestCharging": {
+            "$ref": "#/components/schemas/NearestCharging",
+            "description": "With include=nearest_charging: the charging site nearest the site; absent when not asked or when none is in reach."
+          },
           "occupancy": {
             "additionalProperties": false,
             "description": "The last report; null when none is published, or while the terms are not accepted.",
@@ -17193,6 +17496,10 @@
               "null"
             ]
           },
+          "nearestCharging": {
+            "$ref": "#/components/schemas/NearestCharging",
+            "description": "With include=nearest_charging: the charging site nearest the site; absent when not asked or when none is in reach."
+          },
           "occupancy": {
             "additionalProperties": false,
             "description": "The last report; null when none is published, or while the terms are not accepted.",
@@ -17349,7 +17656,7 @@
           },
           "nearby": {
             "$ref": "#/components/schemas/PlaceCard",
-            "description": "listNearby at the position, radius_m 15000, the junctions and the everyday needs."
+            "description": "listNearby at the position, radius_m 15000, the junctions, the motorways (the three nearest with their catalogue lamp) and the everyday needs."
           },
           "neighbours": {
             "$ref": "#/components/schemas/PlaceCard",
@@ -17357,7 +17664,7 @@
           },
           "parking": {
             "$ref": "#/components/schemas/PlaceCard",
-            "description": "listParkingOptions at the position, radius_m 5000, limit 20."
+            "description": "listParkingOptions at the position, radius_m 5000, limit 20, include nearest_charging."
           },
           "restAreas": {
             "$ref": "#/components/schemas/PlaceCard",
@@ -17365,7 +17672,7 @@
           },
           "roads": {
             "$ref": "#/components/schemas/PlaceCard",
-            "description": "listRoadConditions at the position, radius_m 5000, limit 20, with place set to city when given."
+            "description": "listRoadConditions at the position, radius_m 5000, limit 20, include lorry, with place set to city when given."
           },
           "rules": {
             "$ref": "#/components/schemas/PlaceCard",
@@ -17377,7 +17684,7 @@
           },
           "stops": {
             "$ref": "#/components/schemas/PlaceCard",
-            "description": "listStopBoards at the position, radius_m 5000."
+            "description": "listStopBoards at the position, radius_m 5000, include facilities and survey: each stop's lifts and escalators with their state, as the place page's transit card shows them."
           },
           "weather": {
             "$ref": "#/components/schemas/PlaceCard",
@@ -19933,6 +20240,20 @@
       "RoadSituation": {
         "additionalProperties": false,
         "properties": {
+          "autobahnList": {
+            "description": "For a situation of the Autobahn GmbH (sourceFamily autobahn), the list the Autobahn GmbH published the item in: warning, roadworks, closure (the carriageway's closures, those roadWide.closures counts) or closure_entry_exit (a junction's entry or exit closed). It differs from kind where the publisher marks a warning or roadworks blocked: kind and severity say what the situation is, autobahnList where it was listed. Null for any other publisher. Open enumeration.",
+            "enum": [
+              "warning",
+              "roadworks",
+              "closure",
+              "closure_entry_exit",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "blocked": {
             "description": "Whether the publisher states the carriageway is blocked; false when it does not say.",
             "type": "boolean"
@@ -20346,6 +20667,7 @@
           "eventKey",
           "jamEnd",
           "town",
+          "autobahnList",
           "state"
         ],
         "type": "object"
@@ -23093,6 +23415,10 @@
                   "$ref": "#/components/schemas/PageSection"
                 },
                 "type": "array"
+              },
+              "whereabouts": {
+                "$ref": "#/components/schemas/LocationData",
+                "description": "The description of the station's point as describeLocation answers it for the same key, in its data shape (gemeinde, municipality, district, state, junction, low-emission zone, address), its sources credited in meta.attribution; absent when the key has no scope places, may read no places family, or the station has no point, and when its read fails, the page then partial with a warning saying so."
               }
             },
             "required": [
@@ -23462,6 +23788,10 @@
           "stopId": {
             "description": "The stop id as the timetable spells it, without the prefix of the timetable it is read from: listStationDepartures takes id, and the timetable stop id is what a passenger information system prints.",
             "type": "string"
+          },
+          "survey": {
+            "$ref": "#/components/schemas/StopSurvey",
+            "description": "With include=survey: what the step-free survey that speaks for the stop counted there; absent otherwise, and where no survey the key may read counts anything at the stop (the survey is then silent, never \"no lift\")."
           }
         },
         "required": [
@@ -23569,6 +23899,97 @@
         "required": [
           "line",
           "mode"
+        ],
+        "type": "object"
+      },
+      "StopSurvey": {
+        "additionalProperties": false,
+        "properties": {
+          "boarding": {
+            "$ref": "#/components/schemas/StopSurveyBoarding",
+            "description": "The platforms by the publisher's boarding class; absent when it classed none."
+          },
+          "guidance": {
+            "description": "The platforms with a tactile guidance strip.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "lifts": {
+            "description": "The lifts the survey counted.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "ramps": {
+            "description": "The ramps the survey counted.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "source": {
+            "description": "The survey's source family (in meta.attribution): bfrk_spnv, bfrk_oepnv, dresden_bf_haltestellen, muenster_bf_haltestellen, vbb_haltestellenzugaenge. Of several surveys listing the stop, a railway station's survey speaks before a stop's, then the city surveys in this order; every survey listing it is credited. Open enumeration.",
+            "examples": [
+              "vbb_haltestellenzugaenge"
+            ],
+            "type": "string"
+          },
+          "stepFree": {
+            "description": "The publisher's statement for the whole stop: yes or partial; null when it states none.",
+            "enum": [
+              "yes",
+              "partial",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "validated": {
+            "description": "Whether the publisher checked the stop's row; null when it states no data status (the city surveys).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "source",
+          "validated",
+          "lifts",
+          "ramps",
+          "guidance",
+          "stepFree"
+        ],
+        "type": "object"
+      },
+      "StopSurveyBoarding": {
+        "additionalProperties": false,
+        "properties": {
+          "level": {
+            "description": "Step-free boarding: level, or with the vehicle's ramp.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "limited": {
+            "description": "Limited step-free boarding.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "none": {
+            "description": "No step-free boarding.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "level",
+          "limited",
+          "none"
         ],
         "type": "object"
       },
@@ -28531,7 +28952,7 @@
     },
     "/v1/fuel/board": {
       "get": {
-        "description": "The site's national fuel board: the sixteen Länder in key order, each with how many stations hold a price in the held window and at most three of them, current first and cheapest Super E10, Super E5, then Diesel, then the older ones newest first; each with its published words and newest prices, never an id or a position. Stations no Land is known for are counted, never listed. Takes no parameter and no body. Only the site's own key may read it: every other key is refused source-not-permitted. Never cached by anyone: private, no-store.",
+        "description": "The site's national fuel board: the sixteen Länder in key order, each with how many stations hold a price in the held window and at most three of them, current first and cheapest Super E10, Super E5, then Diesel, then the older ones newest first; each with its published words and newest prices, never an id or a position. Stations no Land is known for are counted, never listed. Takes no parameter and no body. Only the site's own key may read it: every other key is refused source-not-permitted. Never cached by anyone but the browser that asked: sent private with the max-age of cache.fuel_board (60 seconds by default, at most 60), with no ETag or Last-Modified, never public and never a shared copy.",
         "operationId": "getFuelBoard",
         "responses": {
           "200": {
@@ -31632,6 +32053,22 @@
             }
           },
           {
+            "description": "border_crossings: for a position that may lie outside Germany, also the motorway border crossings near it (data.borderCrossings). Without it, or for a position in Germany, the answer is unchanged.",
+            "explode": false,
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "description": "border_crossings: for a position that may lie outside Germany, also the motorway border crossings near it (data.borderCrossings). Without it, or for a position in Germany, the answer is unchanged.",
+              "items": {
+                "enum": [
+                  "border_crossings"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
             "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
             "example": "en",
             "in": "query",
@@ -31655,7 +32092,16 @@
                     "value": {
                       "data": {
                         "address": null,
-                        "municipality": null,
+                        "municipality": {
+                          "id": "61",
+                          "name": "Kehl",
+                          "location": {
+                            "lat": 48.5717,
+                            "lon": 7.8153
+                          },
+                          "distanceM": 4700,
+                          "sourceFamily": "bkg_gvisys"
+                        },
                         "district": null,
                         "state": {
                           "id": "100001",
@@ -31665,14 +32111,26 @@
                             "lat": 48.24375,
                             "lon": 7.01625
                           },
-                          "distanceM": 81800,
+                          "distanceM": 65500,
                           "sourceFamily": "geonames"
                         },
                         "mayLieOutsideGermany": true,
                         "gemeinde": null,
                         "junction": null,
                         "governmentRegion": null,
-                        "lowEmissionZone": null
+                        "lowEmissionZone": null,
+                        "borderGemeinde": {
+                          "name": "Kehl",
+                          "code": "08317057",
+                          "location": {
+                            "lat": 48.5717,
+                            "lon": 7.8153
+                          },
+                          "distanceM": 4668,
+                          "sourceFamily": "bkg_gvisys",
+                          "slug": null
+                        },
+                        "borderCrossings": []
                       },
                       "meta": {
                         "requestId": "example-request-0001",
@@ -31680,6 +32138,14 @@
                         "language": "en",
                         "asOf": null,
                         "freshness": [
+                          {
+                            "family": "bkg_gvisys",
+                            "dataAsOf": null,
+                            "ageS": null,
+                            "staleAfterS": 9007199254740991,
+                            "stale": false,
+                            "lastCheckedAt": null
+                          },
                           {
                             "family": "geonames",
                             "dataAsOf": null,
@@ -31698,6 +32164,18 @@
                           }
                         ],
                         "attribution": [
+                          {
+                            "family": "bkg_gvisys",
+                            "domain": "places",
+                            "publisher": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+                            "text": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+                            "licence": "dl-de/by-2-0",
+                            "licenceUrl": "https://licences.example/dl-de-by-2-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+                            "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+                          },
                           {
                             "family": "geonames",
                             "domain": "places",
@@ -31924,10 +32402,10 @@
           {
             "lang": "Shell",
             "label": "curl",
-            "source": "curl -sS \"https://api.viafrei.de/v1/location?at=47.5088,6.9623\" \\\n  -H \"Authorization: Bearer $VIAFREI_API_KEY\""
+            "source": "curl -sS \"https://api.viafrei.de/v1/location?at=48.5734,7.7521\u0026include=border_crossings\" \\\n  -H \"Authorization: Bearer $VIAFREI_API_KEY\""
           }
         ],
-        "x-example-request": "/v1/location?at=47.5088,6.9623",
+        "x-example-request": "/v1/location?at=48.5734,7.7521\u0026include=border_crossings",
         "x-mcp-counterpart": "location description",
         "x-required-scope": "places"
       }
@@ -38091,6 +38569,9 @@
                             "distanceM": 300,
                             "points": 1,
                             "maxPowerKw": 150,
+                            "plugs": [
+                              "ccs2"
+                            ],
                             "status": null,
                             "sourceEnded": false,
                             "lastPublishedAt": null,
@@ -38733,6 +39214,7 @@
                             "eventKey": "roads_alpha:syn#ev-00001",
                             "jamEnd": null,
                             "town": null,
+                            "autobahnList": null,
                             "state": null
                           },
                           {
@@ -38769,6 +39251,7 @@
                             "eventKey": "roads_alpha:syn#ev-00003",
                             "jamEnd": null,
                             "town": null,
+                            "autobahnList": null,
                             "state": null
                           }
                         ],
@@ -38987,6 +39470,7 @@
                             "eventKey": "roads_alpha:syn#ev-00032",
                             "jamEnd": null,
                             "town": null,
+                            "autobahnList": null,
                             "state": "06"
                           }
                         ],
@@ -39266,7 +39750,7 @@
     },
     "/v1/motorways/{road}/crossings": {
       "get": {
-        "description": "The interchanges and triangles of one motorway, as the platform's motorway page lists them on its crossings card: in road order with each one's kilometre, each with the motorways that meet it there (an interchange or triangle point of another motorway of the same name within 3 km, or any within 200 m), each at its own point of the interchange with its lamp there now. The card is read from the location code list (BASt): a key that may not read it is refused (source-not-permitted). Credited are the list when an interchange is listed and, when a lamp is judged, the roads and weather families the lamps read. Needs the scope roads.",
+        "description": "The interchanges and triangles of one motorway, as the platform's motorway page lists them on its crossings card: in road order with each one's kilometre, each with the motorways that meet it there (an interchange or triangle point of another motorway of the same name within 3 km, or any within 200 m), each at its own point of the interchange with its lamp there now. The card is read from the location code list (BASt): a key that may not read it is refused (source-not-permitted). Credited are the list when an interchange is listed and, when a lamp is judged, the roads and weather families the lamps read. meta.related lists the motorways related to the road that it does not cross (the road a spur begins on among them), as getMotorwayAround's data.related does, on every page. Needs the scope roads.",
         "operationId": "listMotorwayCrossings",
         "parameters": [
           {
@@ -39445,7 +39929,8 @@
                           "hasMore": false,
                           "nextCursor": null,
                           "total": 1
-                        }
+                        },
+                        "related": []
                       },
                       "links": {
                         "self": "https://api.viafrei.de/v1/motorways/A101/crossings"
@@ -45619,15 +46104,16 @@
             }
           },
           {
-            "description": "What else to answer in meta.around, comma-separated: disabled_bays (the on-street bays reserved for a disabled parking permit within 1000 m, the three nearest, as listParkingBays answers kind=disabled; the platform's parking search shows them beside its list).",
+            "description": "What else to answer, comma-separated: disabled_bays (in meta.around: the on-street bays reserved for a disabled parking permit within 1000 m, the three nearest, as listParkingBays answers kind=disabled; the platform's parking search shows them beside its list), nearest_charging (data[].nearestCharging: the charging site nearest each listed site within charging.parking_nearest_m, 500 m by default, as the platform's place page names it under a car park; its family credited in meta.attribution).",
             "explode": false,
             "in": "query",
             "name": "include",
             "schema": {
-              "description": "What else to answer in meta.around, comma-separated: disabled_bays (the on-street bays reserved for a disabled parking permit within 1000 m, the three nearest, as listParkingBays answers kind=disabled; the platform's parking search shows them beside its list).",
+              "description": "What else to answer, comma-separated: disabled_bays (in meta.around: the on-street bays reserved for a disabled parking permit within 1000 m, the three nearest, as listParkingBays answers kind=disabled; the platform's parking search shows them beside its list), nearest_charging (data[].nearestCharging: the charging site nearest each listed site within charging.parking_nearest_m, 500 m by default, as the platform's place page names it under a car park; its family credited in meta.attribution).",
               "items": {
                 "enum": [
-                  "disabled_bays"
+                  "disabled_bays",
+                  "nearest_charging"
                 ],
                 "type": "string"
               },
@@ -46137,6 +46623,62 @@
                                   "land": "11"
                                 }
                               ],
+                              "lorry": {
+                                "networks": [
+                                  {
+                                    "network": "sevas",
+                                    "covered": false,
+                                    "coveredFamilies": [],
+                                    "creditedFamilies": [],
+                                    "odblDatabases": [],
+                                    "kinds": [],
+                                    "groups": [],
+                                    "restrictions": [],
+                                    "priority": [],
+                                    "readDates": []
+                                  },
+                                  {
+                                    "network": "ivm",
+                                    "covered": false,
+                                    "coveredFamilies": [],
+                                    "creditedFamilies": [],
+                                    "odblDatabases": [],
+                                    "kinds": [],
+                                    "groups": [],
+                                    "restrictions": [],
+                                    "priority": [],
+                                    "readDates": []
+                                  },
+                                  {
+                                    "network": "hb",
+                                    "covered": false,
+                                    "coveredFamilies": [],
+                                    "creditedFamilies": [],
+                                    "odblDatabases": [],
+                                    "kinds": [],
+                                    "groups": [],
+                                    "restrictions": [],
+                                    "priority": [],
+                                    "readDates": []
+                                  },
+                                  {
+                                    "network": "city",
+                                    "covered": false,
+                                    "coveredFamilies": [],
+                                    "creditedFamilies": [],
+                                    "odblDatabases": [],
+                                    "kinds": [],
+                                    "groups": [],
+                                    "restrictions": [],
+                                    "priority": [],
+                                    "readDates": []
+                                  }
+                                ],
+                                "longLorryRoads": [],
+                                "longCreditedFamilies": [],
+                                "odblOffer": null,
+                                "note": "For information only: only the signs on site are binding; the data is not meant for route guidance."
+                              },
                               "situations": []
                             },
                             "meta": {
@@ -46505,6 +47047,117 @@
                             "data": {
                               "junctions": [],
                               "junctionsFrom": "osm",
+                              "motorways": [
+                                {
+                                  "road": "A10",
+                                  "junction": {
+                                    "code": 990003,
+                                    "number": "28",
+                                    "name": "Berlin-Spandau",
+                                    "location": {
+                                      "lat": 52.5622,
+                                      "lon": 13.1365
+                                    },
+                                    "distanceM": 18812
+                                  },
+                                  "sourceFamily": "bast_lcl",
+                                  "motorway": {
+                                    "road": "A10",
+                                    "name": "A10",
+                                    "kilometres": 6.2,
+                                    "states": [
+                                      "11"
+                                    ],
+                                    "junctions": 3,
+                                    "situations": 0,
+                                    "sourceFamily": "autobahn",
+                                    "lamp": "amber",
+                                    "counts": null,
+                                    "ends": {
+                                      "from": "Dreieck Havelland",
+                                      "to": "Berlin-Spandau"
+                                    },
+                                    "worstDelayS": null,
+                                    "meets": []
+                                  }
+                                },
+                                {
+                                  "road": "A104",
+                                  "junction": {
+                                    "code": 4001,
+                                    "number": "1",
+                                    "name": "Zingseimfeld",
+                                    "location": {
+                                      "lat": 53.317599,
+                                      "lon": 13.588085
+                                    },
+                                    "distanceM": 89611
+                                  },
+                                  "sourceFamily": "bast_lcl",
+                                  "motorway": {
+                                    "road": "A104",
+                                    "name": "A104",
+                                    "kilometres": null,
+                                    "states": [
+                                      "16",
+                                      "12",
+                                      "07",
+                                      "03",
+                                      "11",
+                                      "15"
+                                    ],
+                                    "junctions": 8,
+                                    "situations": 2,
+                                    "sourceFamily": "autobahn",
+                                    "lamp": "amber",
+                                    "counts": null,
+                                    "ends": {
+                                      "from": "Zingseimfeld",
+                                      "to": "Stöngreißau"
+                                    },
+                                    "worstDelayS": null,
+                                    "meets": []
+                                  }
+                                },
+                                {
+                                  "road": "A103",
+                                  "junction": {
+                                    "code": 3003,
+                                    "number": "3",
+                                    "name": "Länsautal",
+                                    "location": {
+                                      "lat": 51.681503,
+                                      "lon": 13.37623
+                                    },
+                                    "distanceM": 93320
+                                  },
+                                  "sourceFamily": "bast_lcl",
+                                  "motorway": {
+                                    "road": "A103",
+                                    "name": "A103",
+                                    "kilometres": null,
+                                    "states": [
+                                      "10",
+                                      "15",
+                                      "12",
+                                      "07",
+                                      "14",
+                                      "05"
+                                    ],
+                                    "junctions": 8,
+                                    "situations": 2,
+                                    "sourceFamily": "autobahn",
+                                    "lamp": "red",
+                                    "counts": null,
+                                    "ends": {
+                                      "from": "Zawickfeld",
+                                      "to": "Scheingpilhausen"
+                                    },
+                                    "worstDelayS": null,
+                                    "meets": []
+                                  }
+                                }
+                              ],
                               "needs": [
                                 {
                                   "need": "groceries",
@@ -46568,8 +47221,16 @@
                               "requestId": "example-request-0001",
                               "generatedAt": "2026-03-30T00:00:00Z",
                               "language": "en",
-                              "asOf": null,
+                              "asOf": "2026-03-29T23:57:30Z",
                               "freshness": [
+                                {
+                                  "family": "bast_lcl",
+                                  "dataAsOf": null,
+                                  "ageS": null,
+                                  "staleAfterS": 9007199254740991,
+                                  "stale": false,
+                                  "lastCheckedAt": null
+                                },
                                 {
                                   "family": "bkg_gvisys",
                                   "dataAsOf": null,
@@ -46593,9 +47254,29 @@
                                   "staleAfterS": 9007199254740991,
                                   "stale": false,
                                   "lastCheckedAt": null
+                                },
+                                {
+                                  "family": "roads_alpha",
+                                  "dataAsOf": "2026-03-29T23:57:30Z",
+                                  "ageS": 150,
+                                  "staleAfterS": 900,
+                                  "stale": false,
+                                  "lastCheckedAt": "2026-03-29T23:57:30Z"
                                 }
                               ],
                               "attribution": [
+                                {
+                                  "family": "bast_lcl",
+                                  "domain": "roads",
+                                  "publisher": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+                                  "text": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+                                  "licence": "CC BY 4.0",
+                                  "licenceUrl": "https://licences.example/cc-by-4-0",
+                                  "shareAlike": false,
+                                  "shareAlikeOffer": null,
+                                  "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                                  "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+                                },
                                 {
                                   "family": "bkg_gvisys",
                                   "domain": "places",
@@ -46631,6 +47312,18 @@
                                   "shareAlikeOffer": "https://viafrei.de/impressum",
                                   "termsUrl": "https://www.openstreetmap.org/copyright",
                                   "sourceUrl": "https://www.openstreetmap.org/copyright"
+                                },
+                                {
+                                  "family": "roads_alpha",
+                                  "domain": "roads",
+                                  "publisher": "Nimbruß Datenwerk",
+                                  "text": "Synthetic data from family alpha, licence CC BY 4.0.",
+                                  "licence": "CC BY 4.0",
+                                  "licenceUrl": "https://licences.example/cc-by-4-0",
+                                  "shareAlike": false,
+                                  "shareAlikeOffer": null,
+                                  "termsUrl": "https://alpha.example/terms/roads_alpha",
+                                  "sourceUrl": "https://alpha.example/terms/roads_alpha"
                                 }
                               ],
                               "notes": {
@@ -46647,6 +47340,10 @@
                               "parts": [
                                 {
                                   "part": "junction",
+                                  "status": "ok"
+                                },
+                                {
+                                  "part": "motorways",
                                   "status": "ok"
                                 },
                                 {
@@ -47071,6 +47768,18 @@
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/roads_alpha",
                             "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                          },
+                          {
+                            "family": "bast_lcl",
+                            "domain": "roads",
+                            "publisher": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+                            "text": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
                           },
                           {
                             "family": "bkg_gvisys",
@@ -48045,7 +48754,7 @@
                           },
                           {
                             "kind": "municipality",
-                            "count": 85,
+                            "count": 86,
                             "englishNames": 6,
                             "newestLoad": "2026-03-29T22:15:32Z",
                             "sourceFamily": "bkg_gvisys"
@@ -51382,6 +52091,7 @@
                             "eventKey": "roads_alpha:syn#ev-00011",
                             "jamEnd": null,
                             "town": null,
+                            "autobahnList": null,
                             "state": "10"
                           }
                         ]
@@ -51734,6 +52444,7 @@
                         "eventKey": "roads_alpha:syn#ev-00020",
                         "jamEnd": null,
                         "town": null,
+                        "autobahnList": null,
                         "state": null
                       },
                       "meta": {
@@ -54415,6 +55126,7 @@
                             "eventKey": "roads_alpha:syn#ev-00011",
                             "jamEnd": null,
                             "town": null,
+                            "autobahnList": null,
                             "state": "10"
                           },
                           {
@@ -54451,6 +55163,7 @@
                             "eventKey": "roads_alpha:syn#ev-00033",
                             "jamEnd": null,
                             "town": null,
+                            "autobahnList": null,
                             "state": "10"
                           },
                           {
@@ -54487,6 +55200,7 @@
                             "eventKey": "roads_alpha:syn#ev-00010",
                             "jamEnd": null,
                             "town": null,
+                            "autobahnList": null,
                             "state": "10"
                           }
                         ],
@@ -57761,16 +58475,17 @@
             }
           },
           {
-            "description": "What else to answer, comma-separated, as the platform's station card shows it beside the departures: facilities (each stop's lifts and escalators with their state and its platforms, as listStationFacilities answers them, in stops[].facilities), sharing (the sharing stations and free-floating vehicles within 1000 m of the position, as listSharingOptions answers them by default, in data.sharing). Each credited in meta.",
+            "description": "What else to answer, comma-separated, as the platform's station card shows it beside the departures: facilities (each stop's lifts and escalators with their state and its platforms, as listStationFacilities answers them, in stops[].facilities), sharing (the sharing stations and free-floating vehicles within 1000 m of the position, as listSharingOptions answers them by default, in data.sharing), survey (what a step-free survey counted at each stop, in stops[].survey). Each credited in meta.",
             "explode": false,
             "in": "query",
             "name": "include",
             "schema": {
-              "description": "What else to answer, comma-separated, as the platform's station card shows it beside the departures: facilities (each stop's lifts and escalators with their state and its platforms, as listStationFacilities answers them, in stops[].facilities), sharing (the sharing stations and free-floating vehicles within 1000 m of the position, as listSharingOptions answers them by default, in data.sharing). Each credited in meta.",
+              "description": "What else to answer, comma-separated, as the platform's station card shows it beside the departures: facilities (each stop's lifts and escalators with their state and its platforms, as listStationFacilities answers them, in stops[].facilities), sharing (the sharing stations and free-floating vehicles within 1000 m of the position, as listSharingOptions answers them by default, in data.sharing), survey (what a step-free survey counted at each stop, in stops[].survey). Each credited in meta.",
               "items": {
                 "enum": [
                   "facilities",
-                  "sharing"
+                  "sharing",
+                  "survey"
                 ],
                 "type": "string"
               },
@@ -59000,6 +59715,7 @@
                             "eventKey": "roads_alpha:syn#ev-00011",
                             "jamEnd": null,
                             "town": null,
+                            "autobahnList": null,
                             "state": "10"
                           }
                         ]

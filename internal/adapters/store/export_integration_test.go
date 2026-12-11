@@ -60,6 +60,18 @@ func FeedingTexts() (rows, holdings string) { return feedingRead.SQL, feedingHol
 // WithWarm replaces the warm-up of a trial read.
 func (s *Store) WithWarm(f func(context.Context) (Warmth, error)) *Store { s.warm = f; return s }
 
+// OnSlotWait calls wait each time a read found every slot of the shared
+// budget held, before it pauses to try again: a test that releases a slot
+// only then knows the read has waited for it.
+func (s *Store) OnSlotWait(wait func()) *Store {
+	sleep := s.pace.sleep
+	s.pace.sleep = func(ctx context.Context, d time.Duration) error {
+		wait()
+		return sleep(ctx, d)
+	}
+	return s
+}
+
 // RanReads counts the named statements this process has run.
 func RanReads() int { return len(ranList()) }
 
@@ -285,6 +297,7 @@ var parity = flag.Bool("parity", false, "compare every named statement with the 
 // noPlatformRead are the named statements the platform has no statement
 // of, so none to compare with, each with its reason.
 var noPlatformRead = map[string]string{
+	"api_line_colours":                "the line colours of a board's trips (their routes' colour and text colour), read beside the board for the answered rows; the platform's boards read no colour, so no platform statement states them",
 	"api_provenance_static":           "the register half of api_provenance (db.provenance_snapshot_ttl): every family's attribution and notes without the data status; joined with api_provenance_fresh it answers api_provenance's rows (TestTheSplitProvenanceReadAnswersAsTheOneStatement), and api_provenance is compared with its view statement",
 	"api_provenance_fresh":            "the data status half of api_provenance (db.provenance_snapshot_ttl): the data status of the families asked; joined with api_provenance_static it answers api_provenance's rows (TestTheSplitProvenanceReadAnswersAsTheOneStatement), and api_provenance is compared with its view statement",
 	"api_town_slugs":                  "the stored page slug of the Gemeinden the fuel board and its summary name, by their keys; the platform links a place by the slug it renders with its page, never reading slugs for a list of keys",
@@ -297,6 +310,7 @@ var noPlatformRead = map[string]string{
 	"api_schema_facts":                "the API's own read of the database's schema, of which reads it takes (stops.search_fold); it answers no question",
 	"api_register_probe":              "the API's own probe of the row versions its register cache is read from; it answers no question",
 	"api_charging_feed_register":      "the platform holds the charging feed register as code, not as a table it reads",
+	"api_stop_surveys":                "the platform's stations card reads the step-free surveys by stop DHID on their table, with no view in between (BFRK_AT_STOPS_SQL); its rows are asserted on their own (TestStopSurveysReadTheOpenRowsOfTheStops)",
 	"api_stop_stations":               "the platform's route lists a station page's stops from the page, not the station pages around a stop; its rows are asserted on their own (TestStopStationIsTheStationThatListsIt)",
 	"api_state_events_english":        "the platform names a Land's events in German only; the English names are the API's own (lang=en)",
 	"api_address_objects":             "the platform reads what is mapped at an address in its own two OpenStreetMap statements, not through a view; its rows are asserted on their own (TestAnAddressFoldsOneDoorAndNamesWhatIsMappedAtIt)",
@@ -306,6 +320,7 @@ var noPlatformRead = map[string]string{
 	"api_district_by_geoname":         "the platform resolves a picked district by its GeoNames id in its own place-pick statement, not through a view (#385); its rows are asserted on their own (TestPlacesReadACityDistrictByItsGeonameID)",
 	"api_feeding_holdings":            "the platform reads each dataset's families from its rows, never from the holdings viafrei-database keeps (0363, #169); its rows are asserted equal to api_feeding's (TestTheHoldingsCreditAsTheRowsDo)",
 	"api_area_punctuality_previous":   "the frozen view holds an area's current 30 minutes only, not the window before (#222 item 1); its rows are asserted on their own (TestAnAreasTripDelaysAreReadUnderThePublishedFamily: 3 observed, 1 late) and were read on prod against an independent count",
+	"api_parking_nearest_charging":    "the platform's place page names the charging site nearest a car park in its own statement over the charging sites, with no view in between; its rows are asserted on their own (TestParkingAroundReadsTheNearestCharging)",
 	"api_parking_road_scope":          "the platform counts no road's parking scope; the count is the API's own (#319), its rows asserted equal to the road list's own over every page (TestARoadsParkingScopeCountsWhatTheListKeeps)",
 	"api_ops_statement_counters":      "the API's own read of the statement statistics of its own statements (#340); it answers no question, its rows are asserted equal to the statistics' own (TestTheStatementStatisticsAreTheDatabases)",
 	"api_ops_relation_sizes":          "the API's own read of the size of the relations its plans scan (#340); it answers no question, its rows are asserted on their own (TestTheStatementStatisticsAreTheDatabases)",

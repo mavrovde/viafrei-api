@@ -25,6 +25,9 @@ var trRegister = []access.Terms{
 
 type trFake struct {
 	*fake
+	// colourErr fails LineColours; colourReads counts its reads.
+	colourErr   error
+	colourReads int
 	stations    []transit.Station
 	more        bool
 	readErr     error
@@ -62,6 +65,10 @@ type trFake struct {
 	alertRows   []transit.StationAlertRow
 	alertErr    error
 	gotAlerts   transit.StationAlertsQuery
+	surveyRows  []transit.SurveyRow
+	surveyErr   error
+	gotDHIDs    []string
+	gotSurFams  []string
 }
 
 func (f *trFake) StationRecord(_ context.Context, id string, _ []string) (transit.StationRecord, error) {
@@ -101,6 +108,23 @@ func (f *trFake) StopStation(context.Context, string) (*transit.StopLink, error)
 func (f *trFake) StationAlerts(_ context.Context, q transit.StationAlertsQuery, _ []string) ([]transit.StationAlertRow, error) {
 	f.gotAlerts = q
 	return f.alertRows, f.alertErr
+}
+
+func (f *trFake) StopSurveys(_ context.Context, dhids, fams []string) ([]transit.SurveyRow, error) {
+	f.gotDHIDs, f.gotSurFams = dhids, fams
+	return f.surveyRows, f.surveyErr
+}
+
+// LineColours colours every departure it is given red on white.
+func (f *trFake) LineColours(_ context.Context, boards ...[]transit.Departure) error {
+	f.colourReads++
+	red, white := "#FF0000", "#FFFFFF"
+	for _, b := range boards {
+		for i := range b {
+			b[i].LineColor, b[i].LineTextColor = &red, &white
+		}
+	}
+	return f.colourErr
 }
 
 func (f *trFake) TimetableReach(context.Context) (transit.Reach, error) {
@@ -236,6 +260,10 @@ func TestDeparturesAreTheBoardGatedAndAttributed(t *testing.T) {
 		b.MatchedAll != 3 || b.Dropped[0] != 1 || !b.At.Equal(now) || b.Reach.Until != &at || !slices.Equal(names(b.Families), []string{"t1"}) {
 		t.Errorf("board %+v", b)
 	}
+	// The answered rows carry their lines' colours, read once.
+	if d := b.Items[0]; f.colourReads != 1 || d.LineColor == nil || *d.LineColor != "#FF0000" || d.LineTextColor == nil || *d.LineTextColor != "#FFFFFF" {
+		t.Errorf("colours %d: %+v", f.colourReads, d)
+	}
 }
 
 // A board answers the Trip Updates' family whatever domain the register
@@ -288,6 +316,7 @@ func TestDeparturesRefusals(t *testing.T) {
 		"station":    {&trFake{stErr: transit.ErrNotFound}, full, transit.ErrNotFound},
 		"read":       {&trFake{station: st, depErr: errStore}, full, errStore},
 		"reach":      {&trFake{station: st, reachErr: errStore}, full, errStore},
+		"colours":    {&trFake{station: st, colourErr: errStore}, full, errStore},
 		"post-check": {&trFake{station: st, calls: []transit.Departure{{Families: []string{"t2"}}}}, full, features.ErrGateViolation},
 		"provenance": {&trFake{fake: &fake{provErr: errStore}, station: st}, full, errStore},
 	} {
@@ -309,6 +338,10 @@ func TestStopBoardsAreGatedAndAttributed(t *testing.T) {
 		!a.At.Equal(now) || !slices.Equal(names(a.Families), []string{"t1"}) || !a.Families[0].AnsweredLive {
 		t.Errorf("%+v %v of %v: %v", a, f.gotStops, f.gotStopFams, err)
 	}
+	// Every board's rows carry their lines' colours, in one read.
+	if d := a.Items[0].Board.Rows[1]; f.colourReads != 1 || d.LineColor == nil || *d.LineColor != "#FF0000" {
+		t.Errorf("colours %d: %+v", f.colourReads, d)
+	}
 	full := key("commercial", []access.Scope{"transit"}, "t1")
 	for name, c := range map[string]struct {
 		f    *trFake
@@ -318,6 +351,7 @@ func TestStopBoardsAreGatedAndAttributed(t *testing.T) {
 		"register":   {&trFake{fake: &fake{regErr: errStore}}, full, errStore},
 		"none":       {&trFake{}, key("commercial", []access.Scope{"transit"}, "t2"), access.ErrNonePermitted},
 		"read":       {&trFake{stopErr: errStore}, full, errStore},
+		"colours":    {&trFake{colourErr: errStore}, full, errStore},
 		"post-check": {&trFake{stopBoards: []transit.StopBoard{{Stop: transit.NearStop{StopNear: transit.StopNear{Family: "t2"}}}}}, full, features.ErrGateViolation},
 		"provenance": {&trFake{fake: &fake{provErr: errStore}}, full, errStore},
 		"alerts":     {&trFake{alertErr: errStore, stopBoards: []transit.StopBoard{{Stop: transit.NearStop{StopNear: transit.StopNear{Family: "t1", StopIDs: []string{"s1"}}}}}}, full, errStore},
@@ -554,5 +588,67 @@ func TestDeparturesArePlacedOnTheTrackRegister(t *testing.T) {
 	f.facErr = errStore
 	if _, err = trService(f).Departures(context.Background(), full, transit.DepartureQuery{StationID: "1:s", From: now, Window: time.Hour, Limit: 5, Choices: true}); !errors.Is(err, errStore) {
 		t.Errorf("lift read error %v", err)
+	}
+}
+
+// Asked, each stop carries the step-free survey that speaks for it, read
+// once for every stop's DHIDs of the survey families the gate permits; the
+// surveys shown are credited, a refused survey family makes the answer
+// partial, and a key the gate permits no survey family of gets none.
+func TestStopBoardsCarryTheirSurvey(t *testing.T) {
+	req.Covers(t, "FR-TRANSIT-002", "SEC-030")
+	reg := append(slices.Clone(trRegister),
+		access.Terms{Family: "bfrk_spnv", Domain: "accessibility", UseClasses: all, Version: "v1"},
+		access.Terms{Family: "vbb_haltestellenzugaenge", Domain: "accessibility", UseClasses: all, Version: "v1"})
+	stop := func(root string, ids ...string) transit.StopBoard {
+		return transit.StopBoard{Stop: transit.NearStop{StopNear: transit.StopNear{Root: root, Family: "t1", StopIDs: ids}, Roots: []string{root}}}
+	}
+	boards := func() []transit.StopBoard {
+		return []transit.StopBoard{stop("1:de:11000:900100001", "de:11000:900100001:1"), stop("1:de:11000:900003201")}
+	}
+	f := &trFake{fake: &fake{reg: reg}, stopBoards: boards(), surveyRows: []transit.SurveyRow{{Family: "vbb_haltestellenzugaenge", DHID: "de:11000:900100001", Lifts: 3}}}
+	q := transit.StopBoardsQuery{Limit: 8, Survey: true}
+	a, err := trService(f).StopBoards(context.Background(), key("consumer", []access.Scope{"transit"}, "t1", "t2", "bfrk_spnv", "vbb_haltestellenzugaenge"), q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(f.gotDHIDs, []string{"de:11000:900003201", "de:11000:900100001", "de:11000:900100001:1"}) ||
+		!slices.Equal(f.gotSurFams, []string{"bfrk_spnv", "vbb_haltestellenzugaenge"}) {
+		t.Errorf("asked %v of %v", f.gotDHIDs, f.gotSurFams)
+	}
+	if s := a.Items[0].Survey; s == nil || s.Source != "vbb_haltestellenzugaenge" || s.Lifts != 3 || a.Items[1].Survey != nil {
+		t.Errorf("surveys %+v %+v", a.Items[0].Survey, a.Items[1].Survey)
+	}
+	if !slices.Equal(names(a.Families), []string{"t1", "vbb_haltestellenzugaenge"}) || a.Partial {
+		t.Errorf("credits %v partial %v", names(a.Families), a.Partial)
+	}
+	// A key that may not read vbb: bfrk is read, the answer is partial.
+	f = &trFake{fake: &fake{reg: reg}, stopBoards: boards()}
+	a, err = trService(f).StopBoards(context.Background(), key("consumer", []access.Scope{"transit"}, "t1", "t2", "bfrk_spnv"), q)
+	if err != nil || !slices.Equal(f.gotSurFams, []string{"bfrk_spnv"}) || !a.Partial || a.Items[0].Survey != nil {
+		t.Errorf("refused survey: %v %+v %v", f.gotSurFams, a, err)
+	}
+	// No survey family permitted, or none asked: no read, no survey.
+	for name, c := range map[string]struct {
+		k access.Record
+		q transit.StopBoardsQuery
+	}{
+		"none permitted": {key("consumer", []access.Scope{"transit"}, "t1", "t2"), q},
+		"not asked":      {key("consumer", []access.Scope{"transit"}, "t1", "t2", "bfrk_spnv"), transit.StopBoardsQuery{Limit: 8}},
+	} {
+		f = &trFake{fake: &fake{reg: reg}, stopBoards: boards(), surveyErr: errStore}
+		if a, err := trService(f).StopBoards(context.Background(), c.k, c.q); err != nil || f.gotDHIDs != nil || a.Items[0].Survey != nil || a.Partial {
+			t.Errorf("%s: %+v %v", name, a, err)
+		}
+	}
+	// No stop: nothing asked.
+	f = &trFake{fake: &fake{reg: reg}, surveyErr: errStore}
+	if _, err := trService(f).StopBoards(context.Background(), key("consumer", []access.Scope{"transit"}, "t1", "bfrk_spnv"), q); err != nil || f.gotDHIDs != nil {
+		t.Errorf("no stop: %v %v", f.gotDHIDs, err)
+	}
+	// A failed read fails the answer.
+	f = &trFake{fake: &fake{reg: reg}, stopBoards: boards(), surveyErr: errStore}
+	if _, err := trService(f).StopBoards(context.Background(), key("consumer", []access.Scope{"transit"}, "t1", "bfrk_spnv"), q); !errors.Is(err, errStore) {
+		t.Errorf("failed read: %v", err)
 	}
 }

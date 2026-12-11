@@ -36,6 +36,9 @@
           "distanceM": 300,
           "points": 1,
           "maxPowerKw": 150,
+          "plugs": [
+            "ccs2"
+          ],
           "status": null,
           "sourceEnded": false,
           "lastPublishedAt": null,

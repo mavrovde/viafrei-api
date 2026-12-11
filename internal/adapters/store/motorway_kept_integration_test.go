@@ -25,7 +25,7 @@ func keptMotorwayIsLive[T any](t *testing.T, kept *store.Store, at time.Time, re
 	if err != nil || !reflect.DeepEqual(first, live) {
 		t.Fatalf("first question %+v %v, live %+v", first, err, live)
 	}
-	if cold := kept.WarmKept(bounded(t)); len(cold) != 0 {
+	if cold := kept.WarmKept(lapped(t)); len(cold) != 0 {
 		t.Fatalf("not kept: %v", cold)
 	}
 	ctx := provenance.WithKept(bounded(t))
@@ -56,7 +56,7 @@ func TestAKeptMotorwaysSituationsAreTheLiveReadAtItsRead(t *testing.T) {
 	if first, err := read(bounded(t), kept); err != nil || !first.ReadAt.IsZero() {
 		t.Fatalf("first question as of %v %v", first.ReadAt, err)
 	}
-	if cold := kept.WarmKept(bounded(t)); len(cold) != 0 {
+	if cold := kept.WarmKept(lapped(t)); len(cold) != 0 {
 		t.Fatalf("not kept: %v", cold)
 	}
 	p, err := read(bounded(t), kept)
@@ -86,7 +86,7 @@ func TestAKeptMotorwayRowIsTheLiveRowAtItsRead(t *testing.T) {
 	if _, _, readAt, err := kept.Motorways(bounded(t), q, every, now); err != nil || !readAt.IsZero() {
 		t.Fatalf("first question as of %v %v", readAt, err)
 	}
-	if cold := kept.WarmKept(bounded(t)); len(cold) != 0 {
+	if cold := kept.WarmKept(lapped(t)); len(cold) != 0 {
 		t.Fatalf("not kept: %v", cold)
 	}
 	ms, c, readAt, err := kept.Motorways(bounded(t), q, every, now)

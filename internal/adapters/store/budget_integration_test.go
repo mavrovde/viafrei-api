@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"sync"
 	"testing"
 	"time"
 
@@ -97,18 +98,25 @@ func TestAReadHoldsOneSharedSlotUntilItsTransactionEnds(t *testing.T) {
 func TestAReadIsShedWhileOtherReadersHoldEverySlot(t *testing.T) {
 	req.Covers(t, "NFR-CAP-002", "NFR-CAP-003")
 	ctx := bounded(t)
-	st := budgetStore(t, ctx, 7402, 2, 0, "VFAPI_DB_SHARED_BUDGET_RETRY_AFTER=4s")
+	// The wait is timed from the read's first pause for a slot: opening
+	// its connection before it is no part of max_wait, and under load
+	// took longer than the whole bound.
+	var waiting time.Time
+	st := budgetStore(t, ctx, 7402, 2, 0, "VFAPI_DB_SHARED_BUDGET_RETRY_AFTER=4s").OnSlotWait(func() {
+		if waiting.IsZero() {
+			waiting = time.Now()
+		}
+	})
 	other := newOtherReader(t, ctx, 7402)
 	other.hold(t, ctx, 1, 2)
 	reached := false
-	start := time.Now()
 	err := st.Read(ctx, func(context.Context, pgx.Tx) error { reached = true; return nil })
 	var r *admission.Refusal
-	if !errors.As(err, &r) || r.RetryAfter != 4*time.Second || reached {
-		t.Fatalf("err %v, the read reached its statement: %v", err, reached)
+	if !errors.As(err, &r) || r.RetryAfter != 4*time.Second || reached || waiting.IsZero() {
+		t.Fatalf("err %v, the read reached its statement: %v, waited from %v", err, reached, waiting)
 	}
-	if took := time.Since(start); took > 400*time.Millisecond {
-		t.Errorf("the refusal took %v, past max_wait 100ms", took)
+	if took := time.Since(waiting); took > 400*time.Millisecond {
+		t.Errorf("the refusal took %v after the first pause, past max_wait 100ms", took)
 	}
 	if err := other.release(ctx, 2); err != nil {
 		t.Fatal(err)
@@ -121,12 +129,20 @@ func TestAReadIsShedWhileOtherReadersHoldEverySlot(t *testing.T) {
 func TestAReadWaitsForASlotAndKeepsWhatIsLeftOfItsBudget(t *testing.T) {
 	req.Covers(t, "NFR-CAP-002", "NFR-PERF-001")
 	ctx := bounded(t)
-	st := budgetStore(t, ctx, 7403, 1, 0, "VFAPI_DB_SHARED_BUDGET_MAX_WAIT=1s")
+	// The slot is released once the read has found it held, and not
+	// before: a timed release raced a read slow to open its connection,
+	// which then found the slot free and never waited.
+	waiting := make(chan struct{})
+	var once sync.Once
+	st := budgetStore(t, ctx, 7403, 1, 0, "VFAPI_DB_SHARED_BUDGET_MAX_WAIT=1s").OnSlotWait(func() { once.Do(func() { close(waiting) }) })
 	other := newOtherReader(t, ctx, 7403)
 	other.hold(t, ctx, 1)
 	freed := make(chan error, 1)
 	go func() {
-		time.Sleep(300 * time.Millisecond)
+		<-waiting
+		held := time.NewTimer(300 * time.Millisecond)
+		defer held.Stop()
+		<-held.C
 		freed <- other.release(ctx, 1)
 	}()
 	read, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)

@@ -41,7 +41,7 @@ func TestEveryMotorwayCarriesItsExitsWhenAsked(t *testing.T) {
 		})
 	}
 	armed("api_motorway_exits_every")
-	if err := fst.WarmRoads(bounded(t)); err != nil {
+	if err := fst.WarmRoads(lapped(t)); err != nil {
 		t.Fatal(err)
 	}
 	armed("api_motorway_exits_every_warm")

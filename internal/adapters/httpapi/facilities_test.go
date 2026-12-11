@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
@@ -14,11 +15,18 @@ import (
 )
 
 func (f *fakeFeatures) Facilities(ctx context.Context, key access.Record, q transit.FacilityQuery) (features.StationFacilities, error) {
-	f.record(func() { f.gotKey, f.gotFacil = key, q })
-	f.record(func() { f.facilCalls++ })
-	f.gotLang, _ = features.LanguageOf(ctx)
+	// Under the lock: a stop board reads its stops' facilities at once.
+	f.record(func() {
+		f.gotKey, f.gotFacil = key, q
+		f.facilCalls++
+		f.gotLang, _ = features.LanguageOf(ctx)
+	})
+	time.Sleep(f.facilDelay[q.StationID])
 	if err, ok := f.facilErr[q.StationID]; ok {
 		return features.StationFacilities{}, err
+	}
+	if a, ok := f.facilBy[q.StationID]; ok {
+		return a, nil
 	}
 	return f.facilities, f.err
 }

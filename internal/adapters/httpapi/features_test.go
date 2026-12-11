@@ -41,23 +41,28 @@ import (
 // fakeFeatures answers every feature operation from fixed values and
 // records what it was asked.
 type fakeFeatures struct {
-	sources       []provenance.Family
-	sourcesMeta   features.Answer[struct{}]
-	motorways     features.MotorwaysAnswer
-	timeline      features.TimelineAnswer
-	mwWeather     features.MotorwayWeatherAnswer
-	mwRoad        features.MotorwayRoadWeatherAnswer
-	mwCrossings   features.CrossingsAnswer
-	mwPlans       features.PlansAnswer
-	mwAlong       features.AlongAnswer
-	gotNeeds      features.AlongQuery
-	mwPlaces      features.PlacesAlongAnswer
-	gotMotorway   string
-	gotCat        roads.CatalogueQuery
-	trainBoard    features.TrainBoardAnswer
-	lorry         features.LorryAnswer
-	placeLorry    features.PlaceLorryAnswer
-	facilErr      map[string]error
+	sources     []provenance.Family
+	sourcesMeta features.Answer[struct{}]
+	motorways   features.MotorwaysAnswer
+	timeline    features.TimelineAnswer
+	mwWeather   features.MotorwayWeatherAnswer
+	mwRoad      features.MotorwayRoadWeatherAnswer
+	mwCrossings features.CrossingsAnswer
+	mwPlans     features.PlansAnswer
+	mwAlong     features.AlongAnswer
+	gotNeeds    features.AlongQuery
+	mwPlaces    features.PlacesAlongAnswer
+	gotMotorway string
+	gotCat      roads.CatalogueQuery
+	trainBoard  features.TrainBoardAnswer
+	lorry       features.LorryAnswer
+	placeLorry  features.PlaceLorryAnswer
+	facilErr    map[string]error
+	// facilBy answers a station's facilities in place of facilities, and
+	// facilDelay holds a station's answer back, so the stops' reads end in
+	// another order than the stops'.
+	facilBy       map[string]features.StationFacilities
+	facilDelay    map[string]time.Duration
 	facilCalls    int
 	fuelBoard     energy.FuelBoard
 	fuelBoardErr  error
@@ -177,8 +182,15 @@ type fakeFeatures struct {
 	gotAGS      string
 	gotPoiKey   int64
 	location    features.LocationAnswer
-	gotLoc      places.LocationQuery
-	gotAccept   []string
+	// pageLocation is what PageLocation answers (nil: none), with
+	// pageLocationFams added to the page's families; gotPageAt the point it
+	// was asked.
+	pageLocation     *features.LocationAnswer
+	pageLocationFams []provenance.Family
+	pageLocationErr  error
+	gotPageAt        *geo.Point
+	gotLoc           places.LocationQuery
+	gotAccept        []string
 	// mu guards the fields a call records: a bundled read (listPlaceCards)
 	// asks its cards side by side.
 	mu sync.Mutex
@@ -517,7 +529,8 @@ func TestParkingOptionsAnswer(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("status %d: %s", w.Code, w.Body)
 	}
-	if !reflect.DeepEqual(f.gotPark, parking.Query{At: geo.Point{Lat: 52.52, Lon: 13.405}, RadiusM: 2000, FreeMin: 2, Kind: "truck", Amenities: []string{"shower", "toilet"}, Limit: 5, CarParks: true, Around: true}) {
+	if !reflect.DeepEqual(f.gotPark, parking.Query{At: geo.Point{Lat: 52.52, Lon: 13.405}, RadiusM: 2000, FreeMin: 2, Kind: "truck", Amenities: []string{"shower", "toilet"}, Limit: 5, CarParks: true, Around: true,
+		ChargingRadiusM: config.Defaults().Charging.ParkingNearestM}) {
 		t.Errorf("asked %+v", f.gotPark)
 	}
 	body := decode(t, w)

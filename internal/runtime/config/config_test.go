@@ -348,3 +348,19 @@ func TestCrossFieldAuthRules(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// The national fuel board's max-age is 60 seconds by default and never
+// above: the data steward's ruling FB8 (amended 2026-12-11) caps it, and a
+// larger value refuses to start.
+func TestTheFuelBoardMaxAgeIsCappedAtAMinute(t *testing.T) {
+	req.Covers(t, "CFG-003")
+	if d := config.Defaults().Cache.FuelBoard; d != time.Minute {
+		t.Errorf("default %v, want 60s", d)
+	}
+	c, err := config.Load(config.Options{Environ: []string{"VFAPI_CACHE_FUEL_BOARD=60s"}})
+	if err != nil || c.Cache.FuelBoard != time.Minute {
+		t.Fatalf("60s: %v %v", c, err)
+	}
+	_, err = config.Load(config.Options{Environ: []string{"VFAPI_CACHE_FUEL_BOARD=61s"}})
+	assertRefused(t, err, "cache.fuel_board: above the maximum 60s")
+}

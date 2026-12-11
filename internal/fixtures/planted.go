@@ -159,6 +159,7 @@ func ExamplePlants(out io.Writer, profile string, seed uint64, contractVersion s
 	g.w.write(mapStationRows)
 	g.w.write(mapDelayRows)
 	g.w.write(mapStreetRows)
+	g.w.write(borderTownRows)
 	// The generated statements leave their review day to the column's
 	// default, the day the fixture is loaded, so a recorded driving-rules
 	// example would drift with the calendar. The examples state the topics'
@@ -235,6 +236,14 @@ var mapStreetRows = "-- Two streets in the examples' street frame (fixtures.mapS
 	"  ('way', 990002, 4, " + streetGeom(386000, 5903000, 389000, 5908000) + ", " + streetGeom(386000, 5903000, 389000, 5908000) + ", '2026-03-01', '2026-03-29T00:00:00Z');\n" +
 	refreshView + "public.osm_street_tiles;\n" +
 	refreshView + "public.osm_street_tiles_lo;\n"
+
+// borderTownRows are the Gemeinde across the Rhine from Strasbourg, the
+// position abroad describeLocation's example asks: the nearest German
+// Gemeinde it is told (its population below every national list's floor
+// and no place page, so no other example lists it).
+var borderTownRows = "-- Kehl, across the Rhine from Strasbourg (fixtures.borderTownRows).\n" +
+	"insert into public.gazetteer_places (kind, name, name_norm, admin_code, population, source_id, external_id, geom, first_seen_at, last_seen_at) values\n" +
+	"  ('city', 'Kehl', 'kehl', '08317057', 900, 'bkg_gvisys', 'ex-08317057', st_setsrid(st_makepoint(7.8153, 48.5717), 4326)::geography, '2026-03-01T00:00:00Z', '2026-03-29T00:00:00Z');\n"
 
 // refreshView starts the statement that refreshes a materialised view.
 const refreshView = "refresh materialized view " //nolint:misspell // the SQL keyword

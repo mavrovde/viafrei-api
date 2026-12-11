@@ -28,7 +28,6 @@ import (
 // request, so a closed pool fails them) as with the default.
 func TestRoadSnapshotTTL(t *testing.T) {
 	req.Covers(t, "NFR-PERF-001")
-	ctx := bounded(t)
 	var (
 		ref, state string
 		km         *float64
@@ -37,13 +36,15 @@ func TestRoadSnapshotTTL(t *testing.T) {
 order by states is null, length_km is null, road_ref limit 1`, &ref, &state, &km)
 	listed := families(t, seeded(t), "parking")
 	for _, extra := range [][]string{{"VFAPI_DB_ROAD_SNAPSHOT_TTL=0s"}, nil} {
-		st, err := store.Open(ctx, readerConfig(t, extra...))
+		st, err := store.Open(bounded(t), readerConfig(t, extra...))
 		if err != nil {
 			t.Fatal(err)
 		}
 		if extra == nil {
-			// The background read: the junction Länder answer from it.
-			if err := st.WarmRoads(ctx); err != nil {
+			// The background read: the junction Länder answer from it. It
+			// reads cold, under the keeper's own timeout, as the server
+			// warms it: under the test's bound it spent it under load.
+			if err := st.WarmRoads(lapped(t)); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -71,9 +72,11 @@ where r.display_class <> 'withhold' and r.audience = 'public' and ('`+land+`' = 
 				}
 			})
 		}
-		// The rest of this configuration's reads are bounded from here.
-		ctx = bounded(t)
-		ms, _, _, err := st.Motorways(ctx, roads.CatalogueQuery{State: state, Limit: 500}, nil, time.Now())
+		// Each read below is held to its own bound (TST-012): the per-road
+		// reads under one clock ran out under load. ctx bounds the reads
+		// that must fail.
+		ctx := bounded(t)
+		ms, _, _, err := st.Motorways(bounded(t), roads.CatalogueQuery{State: state, Limit: 500}, nil, time.Now())
 		i := slices.IndexFunc(ms, func(m roads.Motorway) bool { return m.Road == ref })
 		if err != nil || i < 0 || (km == nil) != (ms[i].LengthKm == nil) || (km != nil && *ms[i].LengthKm != *km) ||
 			ms[i].States == nil || (state != "" && !slices.Contains(ms[i].States, state)) {
@@ -82,7 +85,7 @@ where r.display_class <> 'withhold' and r.audience = 'public' and ('`+land+`' = 
 		// Every road's length and Länder, and one road's exits with their
 		// Länder, equal the views' own, as JSON (parity leaves the length
 		// out of its comparison).
-		all, _, _, err := st.Motorways(ctx, roads.CatalogueQuery{Limit: 500}, nil, time.Now())
+		all, _, _, err := st.Motorways(bounded(t), roads.CatalogueQuery{Limit: 500}, nil, time.Now())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -99,7 +102,7 @@ from contract.road`, &wantShapes)
 		if gotShapes != canonical(t, wantShapes) {
 			t.Fatalf("%v: the list's shapes %s, the view's %s", extra, gotShapes, wantShapes)
 		}
-		one, _, _, err := st.Motorways(ctx, roads.CatalogueQuery{Road: ref, Limit: 1}, nil, time.Now())
+		one, _, _, err := st.Motorways(bounded(t), roads.CatalogueQuery{Road: ref, Limit: 1}, nil, time.Now())
 		if err != nil || len(one) != 1 {
 			t.Fatalf("%v: %s: %v %v", extra, ref, one, err)
 		}
@@ -116,13 +119,13 @@ from contract.road`, &wantShapes)
 		}
 		// Every road with its exits (with_exits): each road's as it is
 		// answered alone, with their Länder.
-		every, _, _, err := st.Motorways(ctx, roads.CatalogueQuery{Limit: 500, WithExits: true}, nil, time.Now())
+		every, _, _, err := st.Motorways(bounded(t), roads.CatalogueQuery{Limit: 500, WithExits: true}, nil, time.Now())
 		if err != nil || len(every) != len(all) {
 			t.Fatalf("%v: with exits: %d roads of %d, %v", extra, len(every), len(all), err)
 		}
 		listedExits := 0
 		for _, m := range every {
-			alone, _, _, err := st.Motorways(ctx, roads.CatalogueQuery{Road: m.Road, Limit: 1}, nil, time.Now())
+			alone, _, _, err := st.Motorways(bounded(t), roads.CatalogueQuery{Road: m.Road, Limit: 1}, nil, time.Now())
 			if err != nil || len(alone) != 1 || m.Exits == nil {
 				t.Fatalf("%v: %s alone: %v %v", extra, m.Road, alone, err)
 			}
@@ -136,7 +139,7 @@ from contract.road`, &wantShapes)
 		if listedExits == 0 {
 			t.Fatalf("%v: no exit listed", extra)
 		}
-		if _, _, _, err := st.ParkingNear(ctx, parking.Query{Road: ref, Limit: 5}, listed, listed, time.Now()); err != nil {
+		if _, _, _, err := st.ParkingNear(bounded(t), parking.Query{Road: ref, Limit: 5}, listed, listed, time.Now()); err != nil {
 			t.Fatalf("%v: the parking along %s: %v", extra, ref, err)
 		}
 		st.Close()

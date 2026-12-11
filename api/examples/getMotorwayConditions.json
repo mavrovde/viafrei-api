@@ -151,6 +151,7 @@
           "eventKey": "roads_alpha:syn#ev-00001",
           "jamEnd": null,
           "town": null,
+          "autobahnList": null,
           "state": null
         },
         {
@@ -187,6 +188,7 @@
           "eventKey": "roads_alpha:syn#ev-00003",
           "jamEnd": null,
           "town": null,
+          "autobahnList": null,
           "state": null
         }
       ],

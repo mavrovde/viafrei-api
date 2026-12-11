@@ -31,32 +31,34 @@ var positionSeed = []string{
 func TestAPositionIsJudgedByTheBoundaryAndTheNearestGemeinde(t *testing.T) {
 	req.Covers(t, "FR-ROAD-001")
 	st, cp := private(t, positionSeed...)
-	ctx := bounded(t)
+	// Each read is held to its own bound (TST-012): one clock over every
+	// read ran out under load and refused the later ones before they began.
+	ctx := func() context.Context { return bounded(t) }
 	near := func(f places.PositionFacts, m float64) bool {
 		return f.NearestM != nil && math.Abs(*f.NearestM-m) < 100
 	}
-	f, err := st.PositionFacts(ctx, geo.Point{Lat: 40, Lon: 30})
+	f, err := st.PositionFacts(ctx(), geo.Point{Lat: 40, Lon: 30})
 	if err != nil || !f.Loaded || !f.Inside || !near(f, 11100) || !f.InGermany() {
 		t.Fatalf("inside: %+v %v", f, err)
 	}
 	// Outside the box, the Gemeinde within reach.
-	if f, err = st.PositionFacts(ctx, geo.Point{Lat: 40.3, Lon: 30}); err != nil || !f.Loaded || f.Inside || !near(f, 22200) || f.InGermany() {
+	if f, err = st.PositionFacts(ctx(), geo.Point{Lat: 40.3, Lon: 30}); err != nil || !f.Loaded || f.Inside || !near(f, 22200) || f.InGermany() {
 		t.Fatalf("outside: %+v %v", f, err)
 	}
 	// No Gemeinde within 50 km.
-	if f, err = st.PositionFacts(ctx, geo.Point{Lat: 41, Lon: 30}); err != nil || f.Inside || f.NearestM != nil {
+	if f, err = st.PositionFacts(ctx(), geo.Point{Lat: 41, Lon: 30}); err != nil || f.Inside || f.NearestM != nil {
 		t.Fatalf("far: %+v %v", f, err)
 	}
 	none, _ := private(t, append([]string{`delete from public.osm_boundary_de`}, positionSeed[1])...)
-	if f, err = none.PositionFacts(ctx, geo.Point{Lat: 40.05, Lon: 30}); err != nil || f.Loaded || f.Inside || !near(f, 5550) || !f.InGermany() {
+	if f, err = none.PositionFacts(ctx(), geo.Point{Lat: 40.05, Lon: 30}); err != nil || f.Loaded || f.Inside || !near(f, 5550) || !f.InGermany() {
 		t.Fatalf("no boundary: %+v %v", f, err)
 	}
 	// A chosen Gemeinde: its centroid, never a closed or unkeyed one.
-	if p, err := st.GemeindeCentroid(ctx, "09990001"); err != nil || p == nil || *p != (geo.Point{Lat: 40.1, Lon: 30}) {
+	if p, err := st.GemeindeCentroid(ctx(), "09990001"); err != nil || p == nil || *p != (geo.Point{Lat: 40.1, Lon: 30}) {
 		t.Fatalf("by key: %v %v", p, err)
 	}
 	for _, ags := range []string{"09990002", "0999", "09990003"} {
-		if p, err := st.GemeindeCentroid(ctx, ags); err != nil || p != nil {
+		if p, err := st.GemeindeCentroid(ctx(), ags); err != nil || p != nil {
 			t.Fatalf("%s: %v %v", ags, p, err)
 		}
 	}

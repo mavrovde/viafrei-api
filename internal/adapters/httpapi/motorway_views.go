@@ -300,11 +300,18 @@ type MotorwayCrossing struct {
 	Roads    []MotorwayCrossingRoad `json:"roads" doc:"The motorways that meet it, by road."`
 }
 
+// MotorwayCrossingsMeta is the meta member of listMotorwayCrossings: a
+// card's, and the motorways related to the road.
+type MotorwayCrossingsMeta struct {
+	CardMeta
+	Related []AroundRelated `json:"related" doc:"The motorways related to the road that it does not cross (a spur, the road it branches off or begins on, a bridge across an interruption), as the platform's motorway page lists them after its crossings, by the rule and in the shape of getMotorwayAround's data.related: one per other motorway, by kind, then road, each with this road's junction there, the other's junction and its lamp. On every page, whatever the cursor; empty when none is."`
+}
+
 // MotorwayCrossingsEnvelope is the enveloped answer of listMotorwayCrossings.
 type MotorwayCrossingsEnvelope struct {
-	Data  []MotorwayCrossing `json:"data" doc:"In road order."`
-	Meta  CardMeta           `json:"meta"`
-	Links Links              `json:"links"`
+	Data  []MotorwayCrossing    `json:"data" doc:"In road order."`
+	Meta  MotorwayCrossingsMeta `json:"meta"`
+	Links Links                 `json:"links"`
 }
 
 // MotorwayCrossingsOutput is the response of listMotorwayCrossings.
@@ -315,7 +322,7 @@ type MotorwayCrossingsOutput struct {
 
 func registerMotorwayCrossings(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "Where a motorway meets other motorways"
-	op.Description = "The interchanges and triangles of one motorway, as the platform's motorway page lists them on its crossings card: in road order with each one's kilometre, each with the motorways that meet it there (an interchange or triangle point of another motorway of the same name within 3 km, or any within 200 m), each at its own point of the interchange with its lamp there now. The card is read from the location code list (BASt): a key that may not read it is refused (source-not-permitted). Credited are the list when an interchange is listed and, when a lamp is judged, the roads and weather families the lamps read. Needs the scope roads."
+	op.Description = "The interchanges and triangles of one motorway, as the platform's motorway page lists them on its crossings card: in road order with each one's kilometre, each with the motorways that meet it there (an interchange or triangle point of another motorway of the same name within 3 km, or any within 200 m), each at its own point of the interchange with its lamp there now. The card is read from the location code list (BASt): a key that may not read it is refused (source-not-permitted). Credited are the list when an interchange is listed and, when a lamp is judged, the roads and weather families the lamps read. meta.related lists the motorways related to the road that it does not cross (the road a spur begins on among them), as getMotorwayAround's data.related does, on every page. Needs the scope roads."
 	featureResponses(api, &op, motorwayNotFoundDoc)
 	cardResponses(api, &op)
 	huma.Register(api, op, func(ctx context.Context, in *MotorwayCardInput) (*MotorwayCrossingsOutput, error) {
@@ -342,6 +349,7 @@ func registerMotorwayCrossings(api huma.API, s *server, op huma.Operation) {
 			}
 		}
 		return &MotorwayCrossingsOutput{CacheControl: noStore, Body: MotorwayCrossingsEnvelope{Data: out,
-			Meta: CardMeta{DataMeta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Page: page}, Links: s.selfLink(ctx)}}, nil
+			Meta: MotorwayCrossingsMeta{CardMeta: CardMeta{DataMeta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Page: page},
+				Related: aroundRelated(a.Related)}, Links: s.selfLink(ctx)}}, nil
 	})
 }

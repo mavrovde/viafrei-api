@@ -62,6 +62,8 @@ func (f *nbFake) Station(context.Context, string, []string) (transit.Station, er
 	return transit.Station{}, nil
 }
 
+func (f *nbFake) LineColours(context.Context, ...[]transit.Departure) error { return nil }
+
 func (f *nbFake) TimetableReach(context.Context) (transit.Reach, error) {
 	return transit.Reach{}, nil
 }
@@ -87,6 +89,10 @@ func (f *nbFake) StationSlugs(context.Context, []transit.SlugAsk, []string) ([]t
 }
 
 func (f *nbFake) StopStation(context.Context, string) (*transit.StopLink, error) {
+	return nil, nil
+}
+
+func (f *nbFake) StopSurveys(context.Context, []string, []string) ([]transit.SurveyRow, error) {
 	return nil, nil
 }
 

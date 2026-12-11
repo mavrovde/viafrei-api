@@ -95,7 +95,7 @@ type DB struct {
 	CancelGrace            time.Duration `koanf:"cancel_grace" default:"100ms" validate:"min=10ms,max=1s" desc:"Time a cancel request gets to land before the connection is abandoned."`
 	ApplicationName        string        `koanf:"application_name" default:"viafrei-api" validate:"required,max=63" desc:"application_name reported to the database."`
 	QueryExecMode          string        `koanf:"query_exec_mode" default:"cache_statement" validate:"oneof=cache_statement cache_describe describe_exec exec simple_protocol" desc:"How statements are sent: cache_statement prepares each statement once per connection and reuses it; the others are the driver's fallbacks for a pooler that cannot keep prepared statements."`
-	StatementCacheCapacity int           `koanf:"statement_cache_capacity" default:"384" validate:"min=1,max=4096" desc:"Prepared statements (or descriptions) cached per connection under cache_statement and cache_describe."`
+	StatementCacheCapacity int           `koanf:"statement_cache_capacity" default:"416" validate:"min=1,max=4096" desc:"Prepared statements (or descriptions) cached per connection under cache_statement and cache_describe."`
 	WarmConnections        int           `koanf:"warm_connections" default:"0" validate:"min=0,max=64" desc:"Connections the instance opens before it is ready, each with db.warm_statements prepared, so the first requests find them open: 0 opens every one of db.pool_max. At most db.pool_max."`
 	WarmStatements         []string      `koanf:"warm_statements" default:"" validate:"max=256" desc:"The named statements every new connection prepares as it opens, so no request pays their parse and analysis: empty prepares the place page's (the statements of listPlaceCards' cards and the sources' provenance). A name that is not a statement of the service refuses boot. Comma-separated in the environment."`
 	RegisterSnapshotTTL    time.Duration `koanf:"register_snapshot_ttl" default:"1s" validate:"min=0s,max=10s" desc:"How often the source register (the licence terms and holds of every family) is read again off the request path; requests answer from the last read. A change of terms or a hold reaches answers within this plus one read. 0s reads it on every request."`
@@ -233,6 +233,13 @@ type Sources struct {
 // Geo holds the settings of position searches.
 type Geo struct {
 	DefaultRadiusM int `koanf:"default_radius_m" default:"2000" validate:"min=1,max=50000" desc:"Search radius in metres when a near search names none. At most the radius_m maximum of the interface, 50000."`
+	// The settings of what describeLocation tells a position that may lie
+	// outside Germany, as the platform's place page heads one.
+	BorderGemeindeM     int `koanf:"border_gemeinde_m" default:"30000" validate:"min=1,max=100000" desc:"describeLocation, for a position that may lie outside Germany: how far, in metres, the nearest German Gemeinde (its centroid) may lie to be named as data.borderGemeinde, as the platform's place page names the nearest German town beside such a position. 30000 by default."`
+	BorderCrossingsMax  int `koanf:"border_crossings_max" default:"3" validate:"min=1,max=20" desc:"describeLocation with include=border_crossings: the most motorway border crossings listed, one per motorway. 3 by default."`
+	BorderCrossingsNear int `koanf:"border_crossings_near_m" default:"60000" validate:"min=1,max=200000" desc:"describeLocation with include=border_crossings: how far from the position, in metres, a crossing may lie. 60000 by default."`
+	BorderCandidates    int `koanf:"border_crossing_candidates" default:"600" validate:"min=1,max=5000" desc:"describeLocation with include=border_crossings: how many of the location code list's motorway points nearest the position are judged against the national boundary. 600 by default, far more than lie in such a half-circle near any border."`
+	BorderLineM         int `koanf:"border_line_m" default:"2000" validate:"min=1,max=20000" desc:"describeLocation with include=border_crossings: how near the national boundary line, in metres, a motorway point must lie to be a border crossing. 2000 by default."`
 }
 
 // Pagination holds the settings of list answers.
@@ -297,7 +304,8 @@ type Weather struct {
 
 // Charging holds the settings of charging answers.
 type Charging struct {
-	StatusMaxAge time.Duration `koanf:"status_max_age" default:"30m" validate:"min=1m,max=24h" desc:"How old a charge point's reported state may be and still count; an older one, or one older than its family's freshness threshold, is answered as stale and not counted as available. The default is the MCP capability's own limit, 30 minutes. The parity harness runs on its own defaults, and its question charging-status-age-limit is asked 38 minutes after a report, so it fails only when the default is raised above 38 minutes."`
+	ParkingNearestM int           `koanf:"parking_nearest_m" default:"500" validate:"min=1,max=5000" desc:"listParkingOptions with include=nearest_charging: how far from a listed parking site, in metres, its nearest charging site is looked for; a site with none that near has none. 500 by default."`
+	StatusMaxAge    time.Duration `koanf:"status_max_age" default:"30m" validate:"min=1m,max=24h" desc:"How old a charge point's reported state may be and still count; an older one, or one older than its family's freshness threshold, is answered as stale and not counted as available. The default is the MCP capability's own limit, 30 minutes. The parity harness runs on its own defaults, and its question charging-status-age-limit is asked 38 minutes after a report, so it fails only when the default is raised above 38 minutes."`
 }
 
 // Spot holds the reach of each kind of object locateSpot finds.
@@ -463,6 +471,7 @@ type Cache struct {
 	MaxEntries        int               `koanf:"max_entries" default:"10000" validate:"min=1,max=1000000" desc:"Most entries the result cache holds, with or without a body; the least recently used entry is dropped first. Each entry also counts against cache.max_bytes with its key, validator, versions and headers."`
 	VersionsTTL       time.Duration     `koanf:"versions_ttl" default:"1s" validate:"min=100ms,max=60s" desc:"How long one read of the source families' freshness versions is reused to answer If-None-Match before the handler runs; the service reads them in the background, each read starting the TTL less the last read's duration and a tenth of the TTL after the last one, and a request reads them itself only when the last read is older."`
 	CardsFailedMaxAge time.Duration     `koanf:"cards_failed_max_age" default:"15s" validate:"min=1s,max=5m" desc:"Max-age a place-cards answer (listPlaceCards) keeps at most while one of its cards failed for a passing cause (a 5xx, 429 or 408): the card is asked again this soon. The default is breaker.open_for's, the time an open storage breaker refuses reads anyway. A card refused for good (another 4xx) does not shorten it."`
+	FuelBoard         time.Duration     `koanf:"fuel_board" default:"60s" validate:"min=0s,max=60s" desc:"Max-age the national fuel board (getFuelBoard) is sent with, private only: the browser that asked may reuse it this long; no ETag, no Last-Modified, never a shared copy and never the result cache (the data steward's ruling FB8, amended 2026-12-11). At most 60s; a larger value refuses to start. With cache.enabled false it is sent no-store."`
 	MaxAge            CacheMaxAge       `koanf:"max_age"`
 	StaleIfError      CacheStaleIfError `koanf:"stale_if_error"`
 	NoStale           []string          `koanf:"no_stale_families" default:"" desc:"Source families whose answers are never served stale: an answer read from any of them is 503 while storage is unavailable, whatever cache.stale_if_error allows its domain. Comma-separated in the environment."`

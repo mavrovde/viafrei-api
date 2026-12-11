@@ -1,11 +1,18 @@
 package httpapi_test
 
 import (
+	"bytes"
+	"encoding/json"
+	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
+	"github.com/mavrovde/viafrei-api/internal/adapters/httpapi"
 	"github.com/mavrovde/viafrei-api/internal/app/features"
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
@@ -124,5 +131,82 @@ func TestAnOSMDecidedStationPageStatesTheODbLOffer(t *testing.T) {
 		if len(dbs) != 1 || dbs[0] != "OpenStreetMap" || data["odblOffer"] != want {
 			t.Errorf("%s: %v %v", lang, dbs, data["odblOffer"])
 		}
+	}
+}
+
+// TestAPageNamesWhereItsPointLiesAsDescribeLocationDoes: a station's page
+// and a charging site's carry the description of their point in
+// describeLocation's data shape, asked at the record's point, its families
+// credited beside the page's and its partial the page's; a page with no
+// point, or a key the description is not answered for, carries none, and a
+// failed description fails the page.
+func TestAPageNamesWhereItsPointLiesAsDescribeLocationDoes(t *testing.T) {
+	kreis := "Köln"
+	where := &features.LocationAnswer{Location: places.Location{
+		Gemeinde: &places.Gemeinde{Name: "Köln", Code: "05315000", Inside: true, Kreis: &kreis, Family: "bkg_gvisys"},
+	}, Meta: features.Answer[struct{}]{Partial: true}}
+	gvisys := []provenance.Family{{Source: access.Source{Family: "bkg_gvisys", AttributionText: "BKG", Licence: "dl-de/by-2-0", LicenceURL: "https://www.govdata.de/dl-de/by-2-0"}}}
+	for _, path := range []string{"/v1/stations/8002549/page", "/v1/charging-options/cs-01-0000"} {
+		t.Run(path, func(t *testing.T) {
+			f := everyAnswer()
+			h := featureHandler(t, config.Defaults(), f, nil)
+			body := decode(t, do(t, h, http.MethodGet, path, bearer))
+			data, _ := body["data"].(map[string]any)
+			if _, ok := data["whereabouts"]; ok || f.gotPageAt == nil || strings.Contains(fmt.Sprint(body["meta"]), "code:partial") {
+				t.Fatalf("none answered, asked %v: %v %v", f.gotPageAt, data["whereabouts"], body["meta"])
+			}
+			f.pageLocation, f.pageLocationFams = where, gvisys
+			want := f.charging.Items[0].Location
+			if strings.Contains(path, "stations") {
+				want = *f.page.Record.At
+			}
+			w := do(t, h, http.MethodGet, path, bearer)
+			body = decode(t, w)
+			data, _ = body["data"].(map[string]any)
+			raw, _ := json.Marshal(httpapi.LocationData{Gemeinde: &httpapi.LocationGemeinde{Name: "Köln", Code: "05315000", Inside: true, Kreis: &kreis, SourceFamily: "bkg_gvisys"}})
+			var shape any
+			_ = json.Unmarshal(raw, &shape)
+			got := fmt.Sprint(data["whereabouts"])
+			if w.Code != http.StatusOK || got != fmt.Sprint(shape) || *f.gotPageAt != want {
+				t.Fatalf("%d, asked %v: %s, want %v", w.Code, f.gotPageAt, got, shape)
+			}
+			if m := fmt.Sprint(body["meta"]); !strings.Contains(m, "family:bkg_gvisys") || !strings.Contains(m, "code:partial") {
+				t.Errorf("the description's family or partial: %s", m)
+			}
+			// A failed description leaves the block out and the page
+			// standing, partial with its own warning, the page's families
+			// credited, and the failure logged.
+			f.pageLocation, f.pageLocationErr = nil, errFake
+			var logs bytes.Buffer
+			w = do(t, featureHandler(t, config.Defaults(), f, &logs), http.MethodGet, path, bearer)
+			body = decode(t, w)
+			data, _ = body["data"].(map[string]any)
+			m := fmt.Sprint(body["meta"])
+			if _, ok := data["whereabouts"]; w.Code != http.StatusOK || ok || !strings.Contains(m, "code:partial") ||
+				!strings.Contains(m, "whereabouts is left out") || !strings.Contains(m, "family:src-alpha-") {
+				t.Fatalf("a failed description: %d %v %s", w.Code, data["whereabouts"], m)
+			}
+			if l := logs.String(); !strings.Contains(l, `"level":"WARN"`) || !strings.Contains(l, "whereabouts did not answer") {
+				t.Errorf("the failure is not logged: %s", l)
+			}
+		})
+	}
+	// A partial page whose description the licence post-check aborts: both
+	// warnings in one detail, the abort logged as an error.
+	f := everyAnswer()
+	f.page.Meta.Partial, f.pageLocationErr = true, features.ErrGateViolation
+	var logs bytes.Buffer
+	body := decode(t, do(t, featureHandler(t, config.Defaults(), f, &logs), http.MethodGet, "/v1/stations/8002549/page", bearer))
+	if m := fmt.Sprint(body["meta"]); !strings.Contains(m, "withheld under the key's licence terms. The description of the page's point did not answer") {
+		t.Errorf("a partial page, its description aborted: %s", m)
+	}
+	if l := logs.String(); !strings.Contains(l, `"level":"ERROR"`) || !strings.Contains(l, "post-check aborted a page's whereabouts") {
+		t.Errorf("the abort is not logged: %s", l)
+	}
+	f = everyAnswer()
+	f.pageLocation, f.page.Record.At = where, nil
+	data, _ := decode(t, do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/stations/8002549/page", bearer))["data"].(map[string]any)
+	if _, ok := data["whereabouts"]; ok || f.gotPageAt != nil {
+		t.Errorf("a station with no point: %v, asked %v", data["whereabouts"], f.gotPageAt)
 	}
 }

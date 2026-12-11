@@ -2,6 +2,7 @@ package httpapi_test
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -135,9 +136,15 @@ func TestTheCrossingsCardStatesEachMeetingMotorwayWithItsLamp(t *testing.T) {
 		Roads: []roads.CrossingRoad{
 			{Road: "A5", Code: 7, At: roads.Junction{ID: "58:1:7", Name: "Frankfurter Kreuz", Kind: "interchange"}, Lamp: &red},
 			{Road: "A66", Code: 8, At: roads.Junction{ID: "58:1:8", Kind: "triangle"}},
-		}}}}}
+		}}},
+		Related: []roads.Related{{Kind: roads.RelatedJoins, Road: "A5", Here: &roads.RelatedJunction{Code: 100, Lat: 50.09, Lon: 9},
+			There: &roads.RelatedJunction{Code: 500, No: &no, Name: "Anfang"}, Lamp: &red}}}}
 	h := featureHandler(t, config.Defaults(), f, nil)
 	w := do(t, h, http.MethodGet, "/v1/motorways/a3/crossings", bearer)
+	// The road's related motorways are in meta, in the around answer's shape.
+	if !strings.Contains(w.Body.String(), `"related":[{"kind":"joins","road":"A5","exitId":"58:1:100","lamp":"red","location":{"lat":50.09,"lon":9},"otherExit":{"exitId":"58:1:500","number":"85","name":"Anfang"},"lampStale":false,"gap":null}]`) {
+		t.Errorf("related: %s", w.Body)
+	}
 	if w.Code != http.StatusOK || f.gotMotorway != "A3" {
 		t.Fatalf("status %d, asked %q: %s", w.Code, f.gotMotorway, w.Body)
 	}
@@ -158,8 +165,8 @@ func TestTheCrossingsCardStatesEachMeetingMotorwayWithItsLamp(t *testing.T) {
 		t.Errorf("no km: %v", c)
 	}
 	f.mwCrossings = features.CrossingsAnswer{Road: "A3"}
-	if data := decode(t, do(t, h, http.MethodGet, "/v1/motorways/A3/crossings", bearer))["data"].([]any); len(data) != 0 {
-		t.Errorf("empty: %v", data)
+	if w := do(t, h, http.MethodGet, "/v1/motorways/A3/crossings", bearer); len(decode(t, w)["data"].([]any)) != 0 || !strings.Contains(w.Body.String(), `"related":[]`) {
+		t.Errorf("empty: %s", w.Body)
 	}
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), &fakeFeatures{err: roads.ErrUnknownRoad}, nil), http.MethodGet, "/v1/motorways/A999/crossings", bearer), 404, "not-found")
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), &fakeFeatures{err: access.ErrNonePermitted}, nil), http.MethodGet, "/v1/motorways/A3/crossings", bearer), 403, "source-not-permitted")

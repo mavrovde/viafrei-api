@@ -160,11 +160,10 @@ func TestNamedStatementsAnswerAsTheViews(t *testing.T) {
 					slots <- struct{}{}
 					defer func() { <-slots }()
 				}
-				// Every case runs three times over two keys: each statement
-				// bounded on its own, from when it has its slot.
-				ctx, cancel := context.WithTimeout(context.Background(), statementBound)
-				defer cancel()
-				namedParity(t, ctx, byName, name, cases)
+				// Every case runs three times over two keys, each case bounded
+				// on its own from when the statement has its slot
+				// (namedParity).
+				namedParity(t, byName, name, cases)
 			})
 		}
 	})
@@ -175,14 +174,35 @@ func TestNamedStatementsAnswerAsTheViews(t *testing.T) {
 // 104 s under -race on a host at load 40, four side by side).
 const statementBound = 3 * time.Minute
 
-// namedParity is one statement's parity: its cases, over both keys.
-func namedParity(t *testing.T, ctx context.Context, byName map[string]store.NamedRead, name string,
+// setupBound is the ceiling on a statement's parity setup: the
+// connection, its cases' query, and for each key the transaction's settings,
+// the statement's preparation and its settling runs: the ceiling one
+// statement's whole parity had before each case was bounded on its own.
+const setupBound = 3 * time.Minute
+
+// caseBound is the ceiling on one case of a statement's parity: the view
+// statement and the named one under both plans, for one key. Twice the
+// slowest case measured over every statement (api_poi_match, 8.9 s, six
+// parity shards side by side on a host at load 50, 2026-12-11).
+const caseBound = 18 * time.Second
+
+// namedParity is one statement's parity: its cases, over both keys. Its
+// setup is bounded by setupBound and each case on its own by caseBound, so
+// a statement of many cases is never refused for their sum.
+func namedParity(t *testing.T, byName map[string]store.NamedRead, name string,
 	cases func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any) {
+	ctx, cancel := context.WithTimeout(context.Background(), setupBound)
+	defer cancel()
 	c, err := pgx.Connect(ctx, db.ReaderURL)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = c.Close(context.WithoutCancel(ctx)) }()
+	// The cases' own query runs outside any request's budget as well, so
+	// the session takes the comparison's statement timeout.
+	if _, err := c.Exec(ctx, "select set_config('statement_timeout', $1, false)", strconv.FormatInt(time.Minute.Milliseconds(), 10)); err != nil {
+		t.Fatal(err)
+	}
 	r, ok := byName[name]
 	if !ok {
 		t.Fatalf("no named statement %s", name)
@@ -194,6 +214,8 @@ func namedParity(t *testing.T, ctx context.Context, byName map[string]store.Name
 	argSets := cases(t, ctx, c)
 	matched := 0
 	for _, own := range []string{"off", "on"} {
+		ctx, cancel := context.WithTimeout(context.Background(), setupBound)
+		defer cancel()
 		tx, err := c.BeginTx(ctx, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly})
 		if err != nil {
 			t.Fatal(err)
@@ -224,26 +246,37 @@ func namedParity(t *testing.T, ctx context.Context, byName map[string]store.Name
 			}
 		}
 		for _, args := range argSets {
-			want := collect(t, ctx, tx, legacy, args)
-			for _, plan := range []string{"force_custom_plan", "force_generic_plan"} {
-				if _, err := tx.Exec(ctx, "set local plan_cache_mode = "+plan); err != nil {
-					t.Fatal(err)
-				}
-				if got := collect(t, ctx, tx, r.Name, args); !reflect.DeepEqual(got, want) {
-					t.Errorf("own %s %v, %s:\n got %q\nwant %q", own, args, plan, got, want)
-				}
-			}
-			if _, err := tx.Exec(ctx, "set local plan_cache_mode = auto"); err != nil {
-				t.Fatal(err)
-			}
-			matched += len(want)
-			store.NoteParity(r.Name, len(want))
+			matched += parityCase(t, tx, r.Name, legacy, own, args)
 		}
 		_ = tx.Rollback(ctx)
 	}
 	if matched == 0 {
 		t.Error("no case answered a row: the parity proves nothing")
 	}
+}
+
+// parityCase is one case of a statement's parity for one key, bounded on
+// its own by caseBound: the view statement's rows, then the named
+// statement's under a custom and under a generic plan, which must be the
+// same. It returns the rows compared.
+func parityCase(t *testing.T, tx pgx.Tx, name, legacy, own string, args []any) int {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), caseBound)
+	defer cancel()
+	want := collect(t, ctx, tx, legacy, args)
+	for _, plan := range []string{"force_custom_plan", "force_generic_plan"} {
+		if _, err := tx.Exec(ctx, "set local plan_cache_mode = "+plan); err != nil {
+			t.Fatal(err)
+		}
+		if got := collect(t, ctx, tx, name, args); !reflect.DeepEqual(got, want) {
+			t.Errorf("own %s %v, %s:\n got %q\nwant %q", own, args, plan, got, want)
+		}
+	}
+	if _, err := tx.Exec(ctx, "set local plan_cache_mode = auto"); err != nil {
+		t.Fatal(err)
+	}
+	store.NoteParity(name, len(want))
+	return len(want)
 }
 
 // alone reports whether the statement name's cases run one after the

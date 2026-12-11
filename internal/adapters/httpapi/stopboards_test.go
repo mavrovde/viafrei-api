@@ -134,3 +134,71 @@ func TestStopBoardsInclude(t *testing.T) {
 		t.Errorf("facilities fault: %d", w.Code)
 	}
 }
+
+// The stops' facilities are read at once, but taken in the stops' order:
+// when the first stop's read fails slowly and the second's fails fast, the
+// answer is the first's failure; when both answer, the first's families
+// are credited before the second's, whichever read ends first.
+func TestStopBoardsFacilitiesKeepTheStopsOrder(t *testing.T) {
+	f := everyAnswer()
+	first, second := "1:de:05315:11201", "1:de:05315:1"
+	f.stops = features.StopBoards{Answer: features.Answer[transit.StopBoard]{Items: []transit.StopBoard{
+		{Stop: transit.NearStop{StopNear: transit.StopNear{Root: first, Name: "Köln Hbf", Family: "src-alpha-transit"}}},
+		{Stop: transit.NearStop{StopNear: transit.StopNear{Root: second, Name: "Dom", Family: "src-alpha-transit"}}},
+	}, Families: []provenance.Family{transitFamily}, At: fixedNow}}
+	f.facilDelay = map[string]time.Duration{first: 50 * time.Millisecond}
+	f.facilErr = map[string]error{first: access.ErrTermsNotAccepted, second: errors.New("store down")}
+	h := featureHandler(t, config.Defaults(), f, nil)
+	w := do(t, h, http.MethodGet, "/v1/stop-boards?at=50.94,6.96&include=facilities", bearer)
+	if w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), "terms-not-accepted") {
+		t.Errorf("the first stop's failure is the answer's: %d %s", w.Code, w.Body)
+	}
+	f.facilErr = nil
+	f.facilBy = map[string]features.StationFacilities{
+		first:  {Families: []provenance.Family{fresh}},
+		second: {Families: []provenance.Family{place}},
+	}
+	w = do(t, h, http.MethodGet, "/v1/stop-boards?at=50.94,6.96&include=facilities", bearer)
+	att := fmt.Sprint(meta(t, decode(t, w))["attribution"])
+	if i, j := strings.Index(att, fresh.Source.Family), strings.Index(att, place.Source.Family); w.Code != http.StatusOK || i < 0 || j < i {
+		t.Errorf("credits in the stops' order: %d %s", w.Code, att)
+	}
+}
+
+// With include=survey the read is asked for each stop's step-free survey
+// and a stop carries what it counted, its boarding classes only where the
+// survey classed any; a stop no survey speaks for, and every stop without
+// include=survey, carries none.
+func TestStopBoardsAnswerTheSurvey(t *testing.T) {
+	req.Covers(t, "FR-TRANSIT-002")
+	yes, checked := "yes", true
+	f := everyAnswer()
+	f.stops = features.StopBoards{Answer: features.Answer[transit.StopBoard]{Items: []transit.StopBoard{
+		{Stop: transit.NearStop{StopNear: transit.StopNear{Root: "1:de:11000:900100001", Name: "S+U Friedrichstr.", Family: "src-alpha-transit"}},
+			Survey: &transit.Survey{Source: "bfrk_spnv", Validated: &checked, Lifts: 3, Ramps: 1, Guidance: 2, Boarding: &transit.SurveyBoarding{Level: 4, Limited: 1}, StepFree: &yes}},
+		{Stop: transit.NearStop{StopNear: transit.StopNear{Root: "1:de:11000:900100002", Name: "Unter den Linden", Family: "src-alpha-transit"}},
+			Survey: &transit.Survey{Source: "vbb_haltestellenzugaenge", Lifts: 3}},
+		{Stop: transit.NearStop{StopNear: transit.StopNear{Root: "1:de:11000:900100003", Name: "Dorotheenstr.", Family: "src-alpha-transit"}}},
+	}, Families: []provenance.Family{transitFamily}, At: fixedNow}}
+	h := featureHandler(t, config.Defaults(), f, nil)
+	w := do(t, h, http.MethodGet, "/v1/stop-boards?at=52.52,13.39&include=survey", bearer)
+	if w.Code != http.StatusOK || !f.gotStops.Survey {
+		t.Fatalf("status %d, asked %+v: %s", w.Code, f.gotStops, w.Body)
+	}
+	stops, _ := decode(t, w)["data"].(map[string]any)["stops"].([]any)
+	s0, _ := stops[0].(map[string]any)["survey"].(map[string]any)
+	s1, _ := stops[1].(map[string]any)["survey"].(map[string]any)
+	_, s2 := stops[2].(map[string]any)["survey"]
+	b0, _ := s0["boarding"].(map[string]any)
+	if s0["source"] != "bfrk_spnv" || s0["validated"] != true || s0["lifts"] != 3.0 || s0["ramps"] != 1.0 || s0["guidance"] != 2.0 || s0["stepFree"] != "yes" ||
+		b0["level"] != 4.0 || b0["limited"] != 1.0 || b0["none"] != 0.0 {
+		t.Errorf("survey %v", s0)
+	}
+	if _, boarded := s1["boarding"]; s1["source"] != "vbb_haltestellenzugaenge" || s1["lifts"] != 3.0 || s1["validated"] != nil || s1["stepFree"] != nil || boarded || s2 {
+		t.Errorf("surveys %v / %v", s1, stops[2])
+	}
+	w = do(t, h, http.MethodGet, "/v1/stop-boards?at=52.52,13.39&include=facilities", bearer)
+	if w.Code != http.StatusOK || f.gotStops.Survey {
+		t.Errorf("not asked: %d %+v", w.Code, f.gotStops)
+	}
+}

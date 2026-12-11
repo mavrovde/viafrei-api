@@ -380,6 +380,7 @@ var Default = Rules{
 		{"data.stops[*].slug", "", "listStopBoards", siteFieldsReason},
 		{"data.stops[*].survey", "", "listStopBoards", siteFieldsReason},
 		{"data[*].nearestCharging", "", "listParkingOptions", siteFieldsReason},
+		{"meta.related", "", "listMotorwayCrossings", siteFieldsReason},
 		{"data[*].id", "", "listPois", siteFieldsReason},
 		{"data.roads", "", "listStateRoadConditions", siteFieldsReason},
 		{"data.situations[*].eventKey", "", "getMotorwayConditions", siteFieldsReason},

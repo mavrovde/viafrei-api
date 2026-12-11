@@ -10896,13 +10896,94 @@
             "$ref": "#/components/schemas/Links"
           },
           "meta": {
-            "$ref": "#/components/schemas/CardMeta"
+            "$ref": "#/components/schemas/MotorwayCrossingsMeta"
           }
         },
         "required": [
           "data",
           "meta",
           "links"
+        ],
+        "type": "object"
+      },
+      "MotorwayCrossingsMeta": {
+        "additionalProperties": false,
+        "properties": {
+          "asOf": {
+            "description": "The oldest dataAsOf of the live families of meta.freshness: those with a staleAfterS of at most 10800 (a source read at least hourly), and those whose live figures the answer carries (a departure's realtime source, a recorded train board, a charge point's fresh status); when none is live, of the families whose rows the answer lists, not of one that only names or places them (a district's gazetteer, the station register's name). A register (a daily or rarer load, the timetable, OpenStreetMap) states its instant in its own freshness entry only. Null when one of those is unknown.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "attribution": {
+            "description": "One entry per contributing source family; clients displaying the data must show its text.",
+            "items": {
+              "$ref": "#/components/schemas/Attribution"
+            },
+            "type": "array"
+          },
+          "freshness": {
+            "description": "One entry per contributing source family.",
+            "items": {
+              "$ref": "#/components/schemas/FreshnessEntry"
+            },
+            "type": "array"
+          },
+          "generatedAt": {
+            "description": "When the service produced this body.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "language": {
+            "description": "The language of the texts in data (BCP 47).",
+            "type": "string"
+          },
+          "notes": {
+            "$ref": "#/components/schemas/Notes"
+          },
+          "notesByFamily": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Notes"
+            },
+            "description": "The licence notes of meta.notes split by the source family each belongs to, so a client prints a note beside that family's attribution; one entry per family that has a note, empty when none has. A note the answer itself adds (a dated caveat of the answer) is in meta.notes only.",
+            "type": "object"
+          },
+          "page": {
+            "$ref": "#/components/schemas/CardPage"
+          },
+          "related": {
+            "description": "The motorways related to the road that it does not cross (a spur, the road it branches off or begins on, a bridge across an interruption), as the platform's motorway page lists them after its crossings, by the rule and in the shape of getMotorwayAround's data.related: one per other motorway, by kind, then road, each with this road's junction there, the other's junction and its lamp. On every page, whatever the cursor; empty when none is.",
+            "items": {
+              "$ref": "#/components/schemas/AroundRelated"
+            },
+            "type": "array"
+          },
+          "requestId": {
+            "description": "The request id, equal to the X-Request-Id header.",
+            "type": "string"
+          },
+          "warnings": {
+            "description": "Warnings about this answer; empty when there is none.",
+            "items": {
+              "$ref": "#/components/schemas/DataWarning"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "related",
+          "page",
+          "asOf",
+          "freshness",
+          "attribution",
+          "notes",
+          "notesByFamily",
+          "warnings",
+          "requestId",
+          "generatedAt",
+          "language"
         ],
         "type": "object"
       },
@@ -39426,7 +39507,7 @@
     },
     "/v1/motorways/{road}/crossings": {
       "get": {
-        "description": "The interchanges and triangles of one motorway, as the platform's motorway page lists them on its crossings card: in road order with each one's kilometre, each with the motorways that meet it there (an interchange or triangle point of another motorway of the same name within 3 km, or any within 200 m), each at its own point of the interchange with its lamp there now. The card is read from the location code list (BASt): a key that may not read it is refused (source-not-permitted). Credited are the list when an interchange is listed and, when a lamp is judged, the roads and weather families the lamps read. Needs the scope roads.",
+        "description": "The interchanges and triangles of one motorway, as the platform's motorway page lists them on its crossings card: in road order with each one's kilometre, each with the motorways that meet it there (an interchange or triangle point of another motorway of the same name within 3 km, or any within 200 m), each at its own point of the interchange with its lamp there now. The card is read from the location code list (BASt): a key that may not read it is refused (source-not-permitted). Credited are the list when an interchange is listed and, when a lamp is judged, the roads and weather families the lamps read. meta.related lists the motorways related to the road that it does not cross (the road a spur begins on among them), as getMotorwayAround's data.related does, on every page. Needs the scope roads.",
         "operationId": "listMotorwayCrossings",
         "parameters": [
           {
@@ -39605,7 +39686,8 @@
                           "hasMore": false,
                           "nextCursor": null,
                           "total": 1
-                        }
+                        },
+                        "related": []
                       },
                       "links": {
                         "self": "https://api.viafrei.de/v1/motorways/A101/crossings"

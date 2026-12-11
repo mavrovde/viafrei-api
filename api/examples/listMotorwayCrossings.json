@@ -130,7 +130,8 @@
         "hasMore": false,
         "nextCursor": null,
         "total": 1
-      }
+      },
+      "related": []
     },
     "links": {
       "self": "https://api.viafrei.de/v1/motorways/A101/crossings"

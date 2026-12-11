@@ -60,6 +60,18 @@ func FeedingTexts() (rows, holdings string) { return feedingRead.SQL, feedingHol
 // WithWarm replaces the warm-up of a trial read.
 func (s *Store) WithWarm(f func(context.Context) (Warmth, error)) *Store { s.warm = f; return s }
 
+// OnSlotWait calls wait each time a read found every slot of the shared
+// budget held, before it pauses to try again: a test that releases a slot
+// only then knows the read has waited for it.
+func (s *Store) OnSlotWait(wait func()) *Store {
+	sleep := s.pace.sleep
+	s.pace.sleep = func(ctx context.Context, d time.Duration) error {
+		wait()
+		return sleep(ctx, d)
+	}
+	return s
+}
+
 // RanReads counts the named statements this process has run.
 func RanReads() int { return len(ranList()) }
 

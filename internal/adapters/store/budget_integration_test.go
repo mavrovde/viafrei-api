@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"sync"
 	"testing"
 	"time"
 
@@ -121,12 +122,20 @@ func TestAReadIsShedWhileOtherReadersHoldEverySlot(t *testing.T) {
 func TestAReadWaitsForASlotAndKeepsWhatIsLeftOfItsBudget(t *testing.T) {
 	req.Covers(t, "NFR-CAP-002", "NFR-PERF-001")
 	ctx := bounded(t)
-	st := budgetStore(t, ctx, 7403, 1, 0, "VFAPI_DB_SHARED_BUDGET_MAX_WAIT=1s")
+	// The slot is released once the read has found it held, and not
+	// before: a timed release raced a read slow to open its connection,
+	// which then found the slot free and never waited.
+	waiting := make(chan struct{})
+	var once sync.Once
+	st := budgetStore(t, ctx, 7403, 1, 0, "VFAPI_DB_SHARED_BUDGET_MAX_WAIT=1s").OnSlotWait(func() { once.Do(func() { close(waiting) }) })
 	other := newOtherReader(t, ctx, 7403)
 	other.hold(t, ctx, 1)
 	freed := make(chan error, 1)
 	go func() {
-		time.Sleep(300 * time.Millisecond)
+		<-waiting
+		held := time.NewTimer(300 * time.Millisecond)
+		defer held.Stop()
+		<-held.C
 		freed <- other.release(ctx, 1)
 	}()
 	read, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)

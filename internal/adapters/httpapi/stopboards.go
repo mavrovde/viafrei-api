@@ -7,10 +7,12 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
+	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
@@ -203,22 +205,43 @@ func (s *server) stopBoardsIncluded(ctx context.Context, include []string, at ge
 	}
 	key := principalFrom(ctx).Key
 	if slices.Contains(include, "facilities") {
+		// Each stop's facilities are read at once, not one stop after
+		// another: their storage reads take their permits as any read does,
+		// so admission bounds them (a bundled card's at
+		// admission.cards_inflight, else the key's tiers.per_key_inflight),
+		// and the stops are at most the board's validated limit.
+		found := make([]*features.StationFacilities, len(data.Stops))
+		errs := make([]error, len(data.Stops))
+		var wg sync.WaitGroup
 		for i := range data.Stops {
 			// A stop of a timetable no facility read knows is not read:
 			// its read would answer no facility.
 			if !transit.FacilitiesKnowable(data.Stops[i].ID) {
 				continue
 			}
-			f, err := s.features.Facilities(ctx, key, transit.FacilityQuery{StationID: data.Stops[i].ID, Limit: facilitiesDefaultLimit})
-			if errors.Is(err, access.ErrNonePermitted) || errors.Is(err, transit.ErrNotFound) {
-				continue
+			wg.Go(func() {
+				f, err := s.features.Facilities(ctx, key, transit.FacilityQuery{StationID: data.Stops[i].ID, Limit: facilitiesDefaultLimit})
+				switch {
+				case errors.Is(err, access.ErrNonePermitted) || errors.Is(err, transit.ErrNotFound):
+				case err != nil:
+					errs[i] = err
+				default:
+					found[i] = &f
+				}
+			})
+		}
+		wg.Wait()
+		// In the stops' order, so the credits and the first failure are
+		// the same whatever read ends first.
+		for i, f := range found {
+			if errs[i] != nil {
+				return nil, false, errs[i]
 			}
-			if err != nil {
-				return nil, false, err
+			if f != nil {
+				d := facilitiesData(*f)
+				data.Stops[i].Facilities = &d
+				add(f.Families, f.Partial)
 			}
-			d := facilitiesData(f)
-			data.Stops[i].Facilities = &d
-			add(f.Families, f.Partial)
 		}
 	}
 	if slices.Contains(include, "sharing") {

@@ -14510,6 +14510,50 @@
         ],
         "type": "object"
       },
+      "NearestCharging": {
+        "additionalProperties": false,
+        "properties": {
+          "distanceM": {
+            "description": "Its distance from the parking site, in metres.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "maxPowerKw": {
+            "description": "The highest power of its charge points, in kW; null when none states one.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "The site's name as published; null when none is.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "operator": {
+            "description": "The operator as published; null when none is.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sourceFamily": {
+            "description": "The source family of the charging site; its attribution is in meta.attribution.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "operator",
+          "maxPowerKw",
+          "distanceM",
+          "sourceFamily"
+        ],
+        "type": "object"
+      },
       "NeedBlock": {
         "additionalProperties": false,
         "properties": {
@@ -16833,6 +16877,10 @@
               "null"
             ]
           },
+          "nearestCharging": {
+            "$ref": "#/components/schemas/NearestCharging",
+            "description": "With include=nearest_charging: the charging site nearest the site; absent when not asked or when none is in reach."
+          },
           "occupancy": {
             "additionalProperties": false,
             "description": "The last report; null when none is published, or while the terms are not accepted.",
@@ -17197,6 +17245,10 @@
               "null"
             ]
           },
+          "nearestCharging": {
+            "$ref": "#/components/schemas/NearestCharging",
+            "description": "With include=nearest_charging: the charging site nearest the site; absent when not asked or when none is in reach."
+          },
           "occupancy": {
             "additionalProperties": false,
             "description": "The last report; null when none is published, or while the terms are not accepted.",
@@ -17361,7 +17413,7 @@
           },
           "parking": {
             "$ref": "#/components/schemas/PlaceCard",
-            "description": "listParkingOptions at the position, radius_m 5000, limit 20."
+            "description": "listParkingOptions at the position, radius_m 5000, limit 20, include nearest_charging."
           },
           "restAreas": {
             "$ref": "#/components/schemas/PlaceCard",
@@ -45722,15 +45774,16 @@
             }
           },
           {
-            "description": "What else to answer in meta.around, comma-separated: disabled_bays (the on-street bays reserved for a disabled parking permit within 1000 m, the three nearest, as listParkingBays answers kind=disabled; the platform's parking search shows them beside its list).",
+            "description": "What else to answer, comma-separated: disabled_bays (in meta.around: the on-street bays reserved for a disabled parking permit within 1000 m, the three nearest, as listParkingBays answers kind=disabled; the platform's parking search shows them beside its list), nearest_charging (data[].nearestCharging: the charging site nearest each listed site within charging.parking_nearest_m, 500 m by default, as the platform's place page names it under a car park; its family credited in meta.attribution).",
             "explode": false,
             "in": "query",
             "name": "include",
             "schema": {
-              "description": "What else to answer in meta.around, comma-separated: disabled_bays (the on-street bays reserved for a disabled parking permit within 1000 m, the three nearest, as listParkingBays answers kind=disabled; the platform's parking search shows them beside its list).",
+              "description": "What else to answer, comma-separated: disabled_bays (in meta.around: the on-street bays reserved for a disabled parking permit within 1000 m, the three nearest, as listParkingBays answers kind=disabled; the platform's parking search shows them beside its list), nearest_charging (data[].nearestCharging: the charging site nearest each listed site within charging.parking_nearest_m, 500 m by default, as the platform's place page names it under a car park; its family credited in meta.attribution).",
               "items": {
                 "enum": [
-                  "disabled_bays"
+                  "disabled_bays",
+                  "nearest_charging"
                 ],
                 "type": "string"
               },

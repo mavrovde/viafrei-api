@@ -373,6 +373,9 @@ type Around struct {
 	// ShareAlike are the share-alike databases' sites, read apart from the
 	// list (Query.ShareAlikeApart): nil when not asked.
 	ShareAlike []ShareAlikeBlock
+	// Charging is, per listed site, the charging site nearest it (nil for
+	// a site with none in reach); nil when not asked (Query.NearestCharging).
+	Charging []*NearestCharging
 }
 
 // ShareAlikeBlock is one share-alike family's sites near the position,
@@ -425,6 +428,12 @@ type AroundQuery struct {
 	CarParkFetch    int
 	Context         bool
 	ContextFamilies []string
+	// ChargingSites are the sites whose nearest charging site of the
+	// families ChargingFamilies within ChargingRadiusM is read (none read
+	// when either is empty).
+	ChargingSites    []geo.Point
+	ChargingFamilies []string
+	ChargingRadiusM  float64
 }
 
 // AroundRead is what an AroundQuery read.
@@ -432,4 +441,5 @@ type AroundRead struct {
 	Nearby   []NearbyRow
 	CarParks []OSMCarPark
 	Context  []ContextRow
+	Charging []ChargingRow
 }

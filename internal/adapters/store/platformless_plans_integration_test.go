@@ -65,6 +65,11 @@ var platformlessCases = map[string]func(t *testing.T, ctx context.Context, c *pg
 	"api_charging_feed_register": casesOf(`select ` + platformlessFamilies + ` union all select '{}'::text[]`),
 	// The planted stops' DHIDs with one no survey lists, and none; every
 	// survey family, and one.
+	// The planted sites' point, one 2 km off and one far from all; the
+	// radius of the default and a small one; the family and none.
+	"api_parking_nearest_charging": casesOf(`select lo, la, r, f from (values ('{-19.7,-19.7,-19.7}'::float8[], '{74.7,74.719,74.8}'::float8[]), ('{}'::float8[], '{}'::float8[])) p(lo, la)
+  cross join (values (500::float8), (50::float8)) r(r)
+  cross join (values ('{afir_alpha}'::text[]), ('{afir_alpha,afir_beta}'::text[])) f(f)`),
 	"api_stop_surveys": casesOf(`select d, f from (values ('{de:99998:1,de:99998:2,de:99998:9}'::text[]), ('{}'::text[])) d(d)
   cross join (values ('{bfrk_spnv,bfrk_oepnv,dresden_bf_haltestellen,muenster_bf_haltestellen,vbb_haltestellenzugaenge}'::text[]),
                      ('{vbb_haltestellenzugaenge}'::text[])) f(f)`),
@@ -663,6 +668,8 @@ values ('A1', now(), now() - interval '1 minute', now() - interval '1 minute', 1
 	"api_land_jam_places": platformlessCopy(landJamSeed...),
 	// The survey rows TestStopSurveysReadTheOpenRowsOfTheStops plants.
 	"api_stop_surveys": platformlessCopy(surveySeed...),
+	// The charging sites TestParkingAroundReadsTheNearestCharging plants.
+	"api_parking_nearest_charging": platformlessCopy(parkingChargingSeed...),
 	"api_motorway_timeline": platformlessCopy(`insert into public.autobahn_jam_hours (hour_start, road, jam_titles, jam_subtitles)
 select date_trunc('hour', now()) - make_interval(hours => h), 'A98', array['A98 | Stau'], array['']
 from generate_series(0, 23) h`),

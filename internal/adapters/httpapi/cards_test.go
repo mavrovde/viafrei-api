@@ -25,7 +25,7 @@ import (
 var cardTargets = map[string]string{
 	"roads":      "/v1/road-conditions?at=52.52,13.405&include=lorry&limit=20&place=Berlin&radius_m=5000",
 	"weather":    "/v1/weather-risk?at=52.52,13.405",
-	"parking":    "/v1/parking-options?at=52.52,13.405&limit=20&radius_m=5000",
+	"parking":    "/v1/parking-options?at=52.52,13.405&include=nearest_charging&limit=20&radius_m=5000",
 	"lorryParks": "/v1/parking-options?at=52.52,13.405&kind=truck&limit=3&radius_m=15000",
 	"restAreas":  "/v1/parking-options?at=52.52,13.405&kind=rest_area&limit=3&radius_m=15000",
 	"charging":   "/v1/charging-options?at=52.52,13.405&limit=5&radius_m=5000",

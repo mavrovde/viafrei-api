@@ -791,7 +791,16 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 			return Answer[parking.Site]{}, err
 		}
 	}
-	around, aroundFams, err := s.parkingAround(ctx, gate, permitted, q, sites, shared, now)
+	// The nearest charging site of each listed site is read under the
+	// energy families the gate permits; a key permitted none is answered
+	// without it, as the list is.
+	var charging []string
+	if q.NearestCharging {
+		if fams, chargingPartial, err := gate.Answer(access.Answering(reg, "energy")); err == nil {
+			charging, partial = fams, partial || chargingPartial
+		}
+	}
+	around, aroundFams, err := s.parkingAround(ctx, gate, permitted, charging, q, sites, shared, now)
 	if err != nil {
 		return Answer[parking.Site]{}, err
 	}
@@ -857,16 +866,23 @@ func (s *Service) parkingScope(ctx context.Context, q parking.Query, permitted [
 // the amenities near each (none its publisher states), OpenStreetMap's car
 // parks that are no listed site, and the road context near the place; with
 // the families of the rows it names, each checked against the gate.
-func (s *Service) parkingAround(ctx context.Context, gate access.Gate, permitted []string, q parking.Query, sites, shared []parking.Site, now time.Time) (*parking.Around, []string, error) {
+func (s *Service) parkingAround(ctx context.Context, gate access.Gate, permitted, charging []string, q parking.Query, sites, shared []parking.Site, now time.Time) (*parking.Around, []string, error) {
 	pattern, carParks := parking.OSMQuery(q)
 	carParks = carParks && q.CarParks
 	nearby := q.Around && len(sites) > 0
 	roadContext := q.Around && parking.ContextAsked(q)
-	if !carParks && !nearby && !roadContext {
+	nearestCharging := q.NearestCharging && len(sites) > 0
+	if !carParks && !nearby && !roadContext && !nearestCharging {
 		return nil, nil, nil
 	}
 	aq := parking.AroundQuery{At: q.At, Now: now, CarParks: carParks, CarParkRadiusM: float64(q.RadiusM), Pattern: pattern,
-		CarParkFetch: q.Limit * parking.OSMOverfetch, Context: roadContext, ContextFamilies: permitted}
+		CarParkFetch: q.Limit * parking.OSMOverfetch, Context: roadContext, ContextFamilies: permitted,
+		ChargingFamilies: charging, ChargingRadiusM: float64(q.ChargingRadiusM)}
+	if nearestCharging {
+		for _, site := range sites {
+			aq.ChargingSites = append(aq.ChargingSites, site.Location)
+		}
+	}
 	if gate.Permits(parking.OSMFamily) {
 		aq.OSMFamilies = []string{parking.OSMFamily}
 	}
@@ -901,6 +917,14 @@ func (s *Service) parkingAround(ctx context.Context, gate access.Gate, permitted
 	}
 	for _, r := range read.Context {
 		fams = append(fams, r.Family)
+	}
+	if nearestCharging {
+		out.Charging = parking.ChargingOf(read.Charging, len(sites))
+		for _, c := range out.Charging {
+			if c != nil {
+				fams = append(fams, c.Family)
+			}
+		}
 	}
 	if err := gate.Check(fams); err != nil {
 		return nil, nil, ErrGateViolation

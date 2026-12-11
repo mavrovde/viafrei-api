@@ -320,6 +320,7 @@ func behaviours() map[string]behaviour {
 		}},
 		"compose.per_part_limit":     {"3", featureAsk("/v1/places/pl-1/overview")},
 		"charging.status_max_age":    {"5m", chargingState},
+		"charging.parking_nearest_m": {"120", featureAsk("/v1/parking-options?at=1,2&include=nearest_charging")},
 		"fuel.price_current":         {"1h", fuelWindow},
 		"fuel.price_fresh":           {"1h", fuelFresh},
 		"fuel.price_held":            {"24h", fuelHeld},

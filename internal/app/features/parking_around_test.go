@@ -238,3 +238,39 @@ func TestParkingKeepsARegionalRegisterInItsLand(t *testing.T) {
 		t.Errorf("a failed placement apart: %v", err)
 	}
 }
+
+// Asked, each listed site's nearest charging site is read under the energy
+// families the gate permits, within the radius asked, and its family is
+// credited; a site with none has none. A key permitted no energy family
+// reads none, and its list is answered all the same.
+func TestParkingNearestCharging(t *testing.T) {
+	req.Covers(t, "FR-PARK-002", "SEC-030")
+	at, far := geo.Point{Lat: 50.94, Lon: 6.96}, geo.Point{Lat: 50.9, Lon: 6.9}
+	kw := 150.0
+	f := &fake{
+		parks:  []parking.Site{{ID: "a", Family: "p1", Location: at}, {ID: "b", Family: "p1", Location: far}},
+		around: parking.AroundRead{Charging: []parking.ChargingRow{{Site: 1, Name: str("Ladepark"), Operator: str("RheinEnergie"), Family: "e1", Metres: 110, MaxPowerKw: &kw}}},
+	}
+	q := parking.Query{At: at, RadiusM: 1000, Limit: 3, NearestCharging: true, ChargingRadiusM: 500}
+	a, err := aroundAsk(t, f, q, "p1", "e1", "e2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if g := f.gotAround; !reflect.DeepEqual(g.ChargingSites, []geo.Point{at, far}) || !slices.Equal(g.ChargingFamilies, []string{"e1"}) || g.ChargingRadiusM != 500 || g.Sites != nil {
+		t.Errorf("asked %+v", *g)
+	}
+	want := []*parking.NearestCharging{{Name: str("Ladepark"), Operator: str("RheinEnergie"), Family: "e1", Metres: 110, MaxPowerKw: &kw}, nil}
+	if !reflect.DeepEqual(a.Around.Charging, want) || !slices.Equal(names(a.Families), []string{"e1", "p1"}) || !a.Partial {
+		t.Errorf("charging %+v, credited %v, partial %v", a.Around.Charging, names(a.Families), a.Partial)
+	}
+	// No energy family: nothing read, no site has one, the list stands.
+	f = &fake{parks: []parking.Site{{ID: "a", Family: "p1", Location: at}}}
+	if a, err = aroundAsk(t, f, q, "p1"); err != nil || f.gotAround.ChargingFamilies != nil || len(a.Around.Charging) != 1 || a.Around.Charging[0] != nil || len(a.Items) != 1 {
+		t.Errorf("no energy family: %+v %+v %v", f.gotAround, a.Around, err)
+	}
+	// No site listed: nothing is read.
+	f = &fake{}
+	if a, err = aroundAsk(t, f, q, "p1", "e1"); err != nil || f.gotAround != nil || a.Around != nil {
+		t.Errorf("no site: %+v %+v %v", f.gotAround, a.Around, err)
+	}
+}

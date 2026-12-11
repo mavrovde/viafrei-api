@@ -45,7 +45,7 @@ func (f *askedFeatures) Charging(_ context.Context, _ access.Record, q energy.Qu
 }
 
 func (f *askedFeatures) Parking(_ context.Context, _ access.Record, q parking.Query) (features.Answer[parking.Site], error) {
-	f.asked = fmt.Sprintf("radius=%d limit=%d", q.RadiusM, q.Limit)
+	f.asked = fmt.Sprintf("radius=%d limit=%d nearest_charging=%t charging_radius=%d", q.RadiusM, q.Limit, q.NearestCharging, q.ChargingRadiusM)
 	return features.Answer[parking.Site]{}, nil
 }
 

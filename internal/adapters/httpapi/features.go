@@ -984,7 +984,7 @@ type ParkingInput struct {
 	Near
 	TermsAcceptance
 	ParkingFilters
-	Include    []string `query:"include" uniqueItems:"true" enum:"disabled_bays" doc:"What else to answer in meta.around, comma-separated: disabled_bays (the on-street bays reserved for a disabled parking permit within 1000 m, the three nearest, as listParkingBays answers kind=disabled; the platform's parking search shows them beside its list)."`
+	Include    []string `query:"include" uniqueItems:"true" enum:"disabled_bays,nearest_charging" doc:"What else to answer, comma-separated: disabled_bays (in meta.around: the on-street bays reserved for a disabled parking permit within 1000 m, the three nearest, as listParkingBays answers kind=disabled; the platform's parking search shows them beside its list), nearest_charging (data[].nearestCharging: the charging site nearest each listed site within charging.parking_nearest_m, 500 m by default, as the platform's place page names it under a car park; its family credited in meta.attribution)."`
 	ShareAlike string   `query:"share_alike" enum:"listed,apart" doc:"Where the sites of the share-alike databases (CC BY-SA, ODbL; their meta.attribution entries say shareAlike) go. listed (the default): in the list, by distance, as before. apart: not in the list but in meta.around.shareAlike, one block per family with its own limit, never folded, compared or counted with the list, as the platform's place page keeps them in blocks of their own under their own credit."`
 }
 
@@ -1020,6 +1020,26 @@ type ParkingListing struct {
 	AlsoSourceFamilies []string         `json:"alsoSourceFamilies" doc:"The families of the other sources that publish this same site (its twins, by the platform's twin rule: the registry's edges between an operator's table and a broader one, and the bundles that yield to a publisher's own row near them), folded into this one item and credited in meta.attribution; empty when none. The occupancy is then this item's own while it is current, else a twin's current one (its family in occupancy is credited), and none when every source's report is stale."`
 	Road               *string          `json:"road" nullable:"true" doc:"The road the publisher files the site under (A 7, B 27); null when it names none."`
 	CapacityTruck      *int             `json:"capacityTruck" nullable:"true" doc:"The lorry spaces the publisher states; null when it states none or 0."`
+	NearestCharging    *NearestCharging `json:"nearestCharging,omitempty" doc:"With include=nearest_charging: the charging site nearest the site; absent when not asked or when none is in reach."`
+}
+
+// NearestCharging is the charging site nearest a parking site.
+type NearestCharging struct {
+	Name         *string  `json:"name" nullable:"true" doc:"The site's name as published; null when none is."`
+	Operator     *string  `json:"operator" nullable:"true" doc:"The operator as published; null when none is."`
+	MaxPowerKw   *float64 `json:"maxPowerKw" nullable:"true" doc:"The highest power of its charge points, in kW; null when none states one."`
+	DistanceM    int      `json:"distanceM" doc:"Its distance from the parking site, in metres."`
+	SourceFamily string   `json:"sourceFamily" doc:"The source family of the charging site; its attribution is in meta.attribution."`
+}
+
+// nearestCharging is the charging site nearest listed site i, nil when not
+// read or none is in reach.
+func nearestCharging(a *parking.Around, i int) *NearestCharging {
+	if a == nil || a.Charging == nil || a.Charging[i] == nil {
+		return nil
+	}
+	c := a.Charging[i]
+	return &NearestCharging{Name: c.Name, Operator: c.Operator, MaxPowerKw: c.MaxPowerKw, DistanceM: c.Metres, SourceFamily: c.Family}
 }
 
 // ParkingAmenities are a site's stated amenities, in the platform's order.
@@ -1087,7 +1107,7 @@ func parkingSites(a features.Answer[parking.Site]) ([]ParkingListing, bool) {
 		item := ParkingListing{
 			ID: v.ID, Name: v.Name, Operator: v.Operator, Kind: string(v.Kind), Location: position(v.Location),
 			TermsRequired: v.TermsRequired, SourceFamily: v.Family, Amenities: parkingAmenities(v.Amenities), NearbyAmenities: siteNearby(a.Around, i),
-			AlsoSourceFamilies: nonNil(v.Also), Road: v.Road, CapacityTruck: v.CapacityTruck,
+			AlsoSourceFamilies: nonNil(v.Also), Road: v.Road, CapacityTruck: v.CapacityTruck, NearestCharging: nearestCharging(a.Around, i),
 		}
 		if !v.Unranged {
 			d := v.DistanceM
@@ -1143,7 +1163,7 @@ func registerParking(api huma.API, s *server, op huma.Operation) {
 			return nil, err
 		}
 		q := in.query(parking.Query{At: in.point, RadiusM: s.radius(in.RadiusM), Limit: s.limit(in.Limit), CarParks: true, Around: true,
-			ShareAlikeApart: in.ShareAlike == "apart"})
+			ShareAlikeApart: in.ShareAlike == "apart", NearestCharging: slices.Contains(in.Include, "nearest_charging"), ChargingRadiusM: s.cfg.Charging.ParkingNearestM})
 		var bays *features.BaysAnswer
 		bq := parking.BayQuery{At: q.At, Kind: parking.BayKinds[0], RadiusM: parkingDisabledBaysRadiusM, Limit: parkingDisabledBaysLimit}
 		if slices.Contains(in.Include, "disabled_bays") {
@@ -1334,6 +1354,7 @@ type ParkingSite struct {
 	AlsoSourceFamilies []string         `json:"alsoSourceFamilies" doc:"The families of the other sources that publish this same site (its twins, by the platform's twin rule: the registry's edges between an operator's table and a broader one, and the bundles that yield to a publisher's own row near them), folded into this one item and credited in meta.attribution; empty when none. The occupancy is then this item's own while it is current, else a twin's current one (its family in occupancy is credited), and none when every source's report is stale."`
 	Road               *string          `json:"road" nullable:"true" doc:"The road the publisher files the site under (A 7, B 27); null when it names none."`
 	CapacityTruck      *int             `json:"capacityTruck" nullable:"true" doc:"The lorry spaces the publisher states; null when it states none or 0."`
+	NearestCharging    *NearestCharging `json:"nearestCharging,omitempty" doc:"With include=nearest_charging: the charging site nearest the site; absent when not asked or when none is in reach."`
 }
 
 // rangedParkingSites are the sites of an answer around a position, each
@@ -1345,7 +1366,7 @@ func rangedParkingSites(a features.Answer[parking.Site]) ([]ParkingSite, bool) {
 		out[i] = ParkingSite{ID: v.ID, Name: v.Name, Operator: v.Operator, Kind: v.Kind, Location: v.Location,
 			DistanceM: a.Items[i].DistanceM, Occupancy: v.Occupancy, TermsRequired: v.TermsRequired, SourceFamily: v.SourceFamily, Amenities: v.Amenities,
 			NearbyAmenities: v.NearbyAmenities, AlsoSourceFamilies: v.AlsoSourceFamilies,
-			Road: v.Road, CapacityTruck: v.CapacityTruck}
+			Road: v.Road, CapacityTruck: v.CapacityTruck, NearestCharging: v.NearestCharging}
 	}
 	return out, withheld
 }

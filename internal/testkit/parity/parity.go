@@ -379,6 +379,7 @@ var Default = Rules{
 		{"data.window.choices", "", "listStationDepartures", siteFieldsReason},
 		{"data.stops[*].slug", "", "listStopBoards", siteFieldsReason},
 		{"data.stops[*].survey", "", "listStopBoards", siteFieldsReason},
+		{"data[*].nearestCharging", "", "listParkingOptions", siteFieldsReason},
 		{"data[*].id", "", "listPois", siteFieldsReason},
 		{"data.roads", "", "listStateRoadConditions", siteFieldsReason},
 		{"data.situations[*].eventKey", "", "getMotorwayConditions", siteFieldsReason},

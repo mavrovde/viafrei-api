@@ -655,3 +655,16 @@ New, not yet measured on prod:
   few dozen DHIDs a call. Settles generic and answers alike under
   both plans on the planted rows (the platformless plan test); its prod
   timing is taken at the release's prod round.
+- api_parking_nearest_charging (listParkingOptions with
+  include=nearest_charging, the place cards' parking): for each listed
+  site, one nearest walk of the charging sites' position index within
+  charging.parking_nearest_m, the first open site of the permitted
+  families with a charge point, its points' highest power read by the
+  points' site key; at most 20 sites a call (the card's limit). Settles
+  generic and answers alike under both plans on the planted rows (the
+  platformless plan test); its prod timing is taken at the release's prod
+  round.
+- The place cards' road card asks include=lorry, which runs the lorry
+  place statements (api_lorry_place_sevas, _ivm, _hb, _city and
+  api_lorry_long_near) beside the road conditions; their prod timing is
+  taken at the release's prod round.

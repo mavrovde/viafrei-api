@@ -66,7 +66,7 @@ var placeCards = []placeCard{
 		return q
 	}},
 	{name: "weather", op: "getWeatherRisk", path: "/v1/weather-risk", query: atQuery()},
-	{name: "parking", op: "listParkingOptions", path: "/v1/parking-options", query: atQuery("radius_m", "5000", "limit", "20")},
+	{name: "parking", op: "listParkingOptions", path: "/v1/parking-options", query: atQuery("radius_m", "5000", "limit", "20", "include", "nearest_charging")},
 	{name: "lorryParks", op: "listParkingOptions", path: "/v1/parking-options", query: atQuery("radius_m", "15000", "limit", "3", "kind", "truck")},
 	{name: "restAreas", op: "listParkingOptions", path: "/v1/parking-options", query: atQuery("radius_m", "15000", "limit", "3", "kind", "rest_area")},
 	{name: "charging", op: "listChargingOptions", path: "/v1/charging-options", query: atQuery("radius_m", "5000", "limit", "5")},
@@ -114,7 +114,7 @@ type PlaceCard struct {
 type PlaceCardsData struct {
 	Roads      PlaceCard  `json:"roads" doc:"listRoadConditions at the position, radius_m 5000, limit 20, include lorry, with place set to city when given."`
 	Weather    PlaceCard  `json:"weather" doc:"getWeatherRisk at the position."`
-	Parking    PlaceCard  `json:"parking" doc:"listParkingOptions at the position, radius_m 5000, limit 20."`
+	Parking    PlaceCard  `json:"parking" doc:"listParkingOptions at the position, radius_m 5000, limit 20, include nearest_charging."`
 	LorryParks PlaceCard  `json:"lorryParks" doc:"listParkingOptions at the position, radius_m 15000, limit 3, kind truck."`
 	RestAreas  PlaceCard  `json:"restAreas" doc:"listParkingOptions at the position, radius_m 15000, limit 3, kind rest_area."`
 	Charging   PlaceCard  `json:"charging" doc:"listChargingOptions at the position, radius_m 5000, limit 5."`

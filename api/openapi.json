@@ -1926,6 +1926,29 @@
         ],
         "type": "object"
       },
+      "AroundCrossingExit": {
+        "additionalProperties": false,
+        "properties": {
+          "exitId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "number": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "exitId",
+          "number",
+          "name"
+        ],
+        "type": "object"
+      },
       "AroundCrossingOut": {
         "additionalProperties": false,
         "properties": {
@@ -2872,6 +2895,18 @@
             "description": "This road's junction nearest the contact.",
             "type": "string"
           },
+          "gap": {
+            "description": "bridge and bridged: the junctions at the interruption's two ends, as the interrupted motorway names them; null for spur and joins.",
+            "items": {
+              "$ref": "#/components/schemas/AroundCrossingExit"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "kind": {
             "description": "spur: the other motorway branches off this road here; joins: this road branches off it; bridge: the other carries the traffic across this road's interruption; bridged: this road carries the other's across its interruption.",
             "enum": [
@@ -2942,7 +2977,8 @@
           "lamp",
           "location",
           "otherExit",
-          "lampStale"
+          "lampStale",
+          "gap"
         ],
         "type": "object"
       },
@@ -10825,6 +10861,19 @@
               "null"
             ]
           },
+          "plugs": {
+            "description": "The plugs its points publish, as the connector filter names them, in that order; a plug spelled otherwise is not named. Empty when none is.",
+            "items": {
+              "enum": [
+                "ccs2",
+                "type2",
+                "chademo",
+                "mcs"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
           "points": {
             "description": "Its charge points; null when none is published.",
             "format": "int64",
@@ -10902,6 +10951,7 @@
           "distanceM",
           "points",
           "maxPowerKw",
+          "plugs",
           "status",
           "sourceEnded",
           "lastPublishedAt",
@@ -38455,6 +38505,9 @@
                             "distanceM": 300,
                             "points": 1,
                             "maxPowerKw": 150,
+                            "plugs": [
+                              "ccs2"
+                            ],
                             "status": null,
                             "sourceEnded": false,
                             "lastPublishedAt": null,

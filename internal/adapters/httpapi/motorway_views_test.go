@@ -142,7 +142,7 @@ func TestTheCrossingsCardStatesEachMeetingMotorwayWithItsLamp(t *testing.T) {
 	h := featureHandler(t, config.Defaults(), f, nil)
 	w := do(t, h, http.MethodGet, "/v1/motorways/a3/crossings", bearer)
 	// The road's related motorways are in meta, in the around answer's shape.
-	if !strings.Contains(w.Body.String(), `"related":[{"kind":"joins","road":"A5","exitId":"58:1:100","lamp":"red","location":{"lat":50.09,"lon":9},"otherExit":{"exitId":"58:1:500","number":"85","name":"Anfang"},"lampStale":false}]`) {
+	if !strings.Contains(w.Body.String(), `"related":[{"kind":"joins","road":"A5","exitId":"58:1:100","lamp":"red","location":{"lat":50.09,"lon":9},"otherExit":{"exitId":"58:1:500","number":"85","name":"Anfang"},"lampStale":false,"gap":null}]`) {
 		t.Errorf("related: %s", w.Body)
 	}
 	if w.Code != http.StatusOK || f.gotMotorway != "A3" {

@@ -714,3 +714,29 @@ the cached plan.
 Of 36,566 routes, 995 state a colour and 833 a text colour; a line of no
 stated colour answers null. A departure board reads the colours once for
 all its departures (+1 statement), none when no trip is named.
+
+### A nearby motorway's lamp at its junction: measured, not shipped (2026-12-11)
+
+The lamp of each nearby motorway at its nearest junction (exit-local) was
+read with the crossings' junction page read: the three junctions the
+bundle's nearby card lists, every unheld roads and weather family of the
+register, now. Measured on prod as the API's reader, read only, eight
+executions each, the explain on the last (execution ms, shared buffers):
+
+| statement | Köln | Leverkusen | Berlin Mitte |
+|-|-|-|-|
+| api_junction_lands | 0.9 (40) | 1.2 (38) | 0.6 (27) |
+| api_crossing_lamp_messages | 87.3 (6 563) | 143.1 (7 530) | 53.2 (5 820) |
+| api_crossing_lamp_warnings | 7.2 (969) | 21.0 (2 627) | 2.8 (195) |
+| api_road_sources | 14.9 (2 900) | 31.7 (2 900) | 21.4 (2 900) |
+| api_road_coverage | 0.04 (1) | 0.03 (1) | 0.05 (1) |
+| sum | 110 | 197 | 78 |
+
+78 to 197 ms on every place bundle, idle, against the bundle's p95 budget
+of about 300 ms (#402), so it is not read on the request path. The data
+kept in memory cannot stand in for it: the kept road pages (the
+catalogue's lamps) hold each road's messages and warnings without the
+point they are placed at, so a lamp judged from them is the road's, the
+catalogue's motorway.lamp, which the card already carries. The field
+waits for a kept read of junction pages. api_junction_lands stays a
+background read (above).

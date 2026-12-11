@@ -135,6 +135,36 @@ func TestStopBoardsInclude(t *testing.T) {
 	}
 }
 
+// The stops' facilities are read at once, but taken in the stops' order:
+// when the first stop's read fails slowly and the second's fails fast, the
+// answer is the first's failure; when both answer, the first's families
+// are credited before the second's, whichever read ends first.
+func TestStopBoardsFacilitiesKeepTheStopsOrder(t *testing.T) {
+	f := everyAnswer()
+	first, second := "1:de:05315:11201", "1:de:05315:1"
+	f.stops = features.StopBoards{Answer: features.Answer[transit.StopBoard]{Items: []transit.StopBoard{
+		{Stop: transit.NearStop{StopNear: transit.StopNear{Root: first, Name: "Köln Hbf", Family: "src-alpha-transit"}}},
+		{Stop: transit.NearStop{StopNear: transit.StopNear{Root: second, Name: "Dom", Family: "src-alpha-transit"}}},
+	}, Families: []provenance.Family{transitFamily}, At: fixedNow}}
+	f.facilDelay = map[string]time.Duration{first: 50 * time.Millisecond}
+	f.facilErr = map[string]error{first: access.ErrTermsNotAccepted, second: errors.New("store down")}
+	h := featureHandler(t, config.Defaults(), f, nil)
+	w := do(t, h, http.MethodGet, "/v1/stop-boards?at=50.94,6.96&include=facilities", bearer)
+	if w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), "terms-not-accepted") {
+		t.Errorf("the first stop's failure is the answer's: %d %s", w.Code, w.Body)
+	}
+	f.facilErr = nil
+	f.facilBy = map[string]features.StationFacilities{
+		first:  {Families: []provenance.Family{fresh}},
+		second: {Families: []provenance.Family{place}},
+	}
+	w = do(t, h, http.MethodGet, "/v1/stop-boards?at=50.94,6.96&include=facilities", bearer)
+	att := fmt.Sprint(meta(t, decode(t, w))["attribution"])
+	if i, j := strings.Index(att, fresh.Source.Family), strings.Index(att, place.Source.Family); w.Code != http.StatusOK || i < 0 || j < i {
+		t.Errorf("credits in the stops' order: %d %s", w.Code, att)
+	}
+}
+
 // With include=survey the read is asked for each stop's step-free survey
 // and a stop carries what it counted, its boarding classes only where the
 // survey classed any; a stop no survey speaks for, and every stop without

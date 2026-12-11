@@ -41,23 +41,28 @@ import (
 // fakeFeatures answers every feature operation from fixed values and
 // records what it was asked.
 type fakeFeatures struct {
-	sources       []provenance.Family
-	sourcesMeta   features.Answer[struct{}]
-	motorways     features.MotorwaysAnswer
-	timeline      features.TimelineAnswer
-	mwWeather     features.MotorwayWeatherAnswer
-	mwRoad        features.MotorwayRoadWeatherAnswer
-	mwCrossings   features.CrossingsAnswer
-	mwPlans       features.PlansAnswer
-	mwAlong       features.AlongAnswer
-	gotNeeds      features.AlongQuery
-	mwPlaces      features.PlacesAlongAnswer
-	gotMotorway   string
-	gotCat        roads.CatalogueQuery
-	trainBoard    features.TrainBoardAnswer
-	lorry         features.LorryAnswer
-	placeLorry    features.PlaceLorryAnswer
-	facilErr      map[string]error
+	sources     []provenance.Family
+	sourcesMeta features.Answer[struct{}]
+	motorways   features.MotorwaysAnswer
+	timeline    features.TimelineAnswer
+	mwWeather   features.MotorwayWeatherAnswer
+	mwRoad      features.MotorwayRoadWeatherAnswer
+	mwCrossings features.CrossingsAnswer
+	mwPlans     features.PlansAnswer
+	mwAlong     features.AlongAnswer
+	gotNeeds    features.AlongQuery
+	mwPlaces    features.PlacesAlongAnswer
+	gotMotorway string
+	gotCat      roads.CatalogueQuery
+	trainBoard  features.TrainBoardAnswer
+	lorry       features.LorryAnswer
+	placeLorry  features.PlaceLorryAnswer
+	facilErr    map[string]error
+	// facilBy answers a station's facilities in place of facilities, and
+	// facilDelay holds a station's answer back, so the stops' reads end in
+	// another order than the stops'.
+	facilBy       map[string]features.StationFacilities
+	facilDelay    map[string]time.Duration
 	facilCalls    int
 	fuelBoard     energy.FuelBoard
 	fuelBoardErr  error

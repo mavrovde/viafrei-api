@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
@@ -20,8 +21,12 @@ func (f *fakeFeatures) Facilities(ctx context.Context, key access.Record, q tran
 		f.facilCalls++
 		f.gotLang, _ = features.LanguageOf(ctx)
 	})
+	time.Sleep(f.facilDelay[q.StationID])
 	if err, ok := f.facilErr[q.StationID]; ok {
 		return features.StationFacilities{}, err
+	}
+	if a, ok := f.facilBy[q.StationID]; ok {
+		return a, nil
 	}
 	return f.facilities, f.err
 }

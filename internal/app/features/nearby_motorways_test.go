@@ -11,7 +11,6 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
-	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
@@ -127,77 +126,5 @@ func TestNearbyMotorwaysAnswerTheCard(t *testing.T) {
 	f.nearErr = nil
 	if a, err = s.Nearby(ctx, key("commercial", []access.Scope{"energy"}, roads.MotorwayFamily), q); !errors.Is(err, features.ErrNoPart) || a.Parts[0].Status != features.StatusNotPermitted {
 		t.Errorf("no roads scope: %+v %v", a.Parts, err)
-	}
-}
-
-// TestNearbyMotorwaysCarryTheirLampAtTheirJunction: each motorway's lamp is
-// its road's at its nearest junction (exit-local), not the road-wide one:
-// the junctions are read at once, with the roads and weather families the
-// key may read, as a town's road along a motorway is judged; a failed read
-// of the pages, the register or the credits fails the category.
-func TestNearbyMotorwaysCarryTheirLampAtTheirJunction(t *testing.T) {
-	req.Covers(t, "FR-PLACE-001")
-	f := &nmFake{catFake: &catFake{roadFake: &roadFake{fake: &fake{}, road: roads.Road{Ref: "A3"}},
-		ms: []roads.Motorway{{Road: "A3", Family: roads.MotorwayFamily}}},
-		near: []roads.NearestMotorway{{Road: "A3", Code: 7, DistanceM: 900}, {Road: "A1", Code: 9, DistanceM: 3000}}}
-	m := &motorwaysFake{pages: map[roads.JunctionRef]roads.Page{{Road: "A1", Code: 9}: {Messages: []roads.Message{msg(roads.KindClosure, "Vollsperrung")}}}}
-	s := nmService(f, m)
-	ctx := context.Background()
-	k := key("commercial", []access.Scope{"roads"}, roads.MotorwayFamily, features.CorridorFamily)
-	q := nbQuery("motorways")
-	a, err := s.Nearby(ctx, k, q)
-	if err != nil || a.Motorways == nil || len(a.Motorways.Items) != 2 {
-		t.Fatalf("answer %+v: %v", a, err)
-	}
-	items := a.Motorways.Items
-	// The A3 is quiet at its junction near here; the A1 is closed at its.
-	if l := items[0].Lamp; l == nil || *l == roads.LampRed {
-		t.Errorf("A3 lamp %v", *l)
-	}
-	if l := items[1].Lamp; l == nil || *l != roads.LampRed {
-		t.Errorf("A1 lamp %v", l)
-	}
-	if want := []roads.JunctionRef{{Road: "A3", Code: 7}, {Road: "A1", Code: 9}}; !slices.Equal(m.gotJunctions, want) ||
-		!slices.Contains(m.gotPageFams.Roads, roads.MotorwayFamily) || slices.Contains(m.gotPageFams.Roads, "roadworks_akd") {
-		t.Errorf("read %v %+v", m.gotJunctions, m.gotPageFams)
-	}
-	// A roads family out of the key's reach leaves the category partial.
-	if !a.Motorways.Partial {
-		t.Error("not partial")
-	}
-	// None near: no junction is read.
-	m.gotJunctions = nil
-	near := f.near
-	f.near = nil
-	if _, err = s.Nearby(ctx, k, q); err != nil || m.gotJunctions != nil {
-		t.Errorf("none near: %v %v", m.gotJunctions, err)
-	}
-	f.near = near
-	// A failed read of the pages fails the category.
-	m.pagesErr = errStore
-	if _, err = s.Nearby(ctx, k, q); !errors.Is(err, features.ErrNoPart) {
-		t.Errorf("pages failed: %v", err)
-	}
-	m.pagesErr = nil
-	// So does a failed read of the register, of the families the lamps
-	// consulted, or of their credits: the lamps are judged last, so theirs
-	// are the category's last register read and last credits read (the
-	// answer's own credits are read after).
-	regCalls, provCalls := f.regCalls, f.provCalls
-	if _, err = s.Nearby(ctx, k, q); err != nil {
-		t.Fatal(err)
-	}
-	regCalls, provCalls = f.regCalls-regCalls, f.provCalls-provCalls
-	for name, fail := range map[string]func(){
-		"register":    func() { f.regCalls, f.regFailAt = 0, regCalls },
-		"road events": func() { f.feedErr, f.feedErrOn = errStore, provenance.DatasetRoadEvents },
-		"warnings":    func() { f.feedErr, f.feedErrOn = errStore, provenance.DatasetWarnings },
-		"credits":     func() { f.provCalls, f.provErr, f.provErrOnCall = 0, errStore, provCalls-1 },
-	} {
-		fail()
-		if _, err = s.Nearby(ctx, k, q); !errors.Is(err, features.ErrNoPart) {
-			t.Errorf("%s failed: %v", name, err)
-		}
-		f.regFailAt, f.feedErr, f.feedErrOn, f.provErr, f.provErrOnCall = 0, nil, "", nil, 0
 	}
 }

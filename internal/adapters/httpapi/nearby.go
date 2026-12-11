@@ -91,7 +91,7 @@ type NearbyData struct {
 	Junctions  *[]NearbyJunction `json:"junctions,omitempty" doc:"Motorway junctions, nearest first, three at most; services areas and car parks are none. OpenStreetMap's junction nodes, same-named ones within 1.5 km as one; with none, the gazetteer's junction points."`
 	// JunctionsFrom is the source the junctions came from.
 	JunctionsFrom *string           `json:"junctionsFrom,omitempty" enum:"osm,gazetteer" doc:"Where the junctions came from: osm, or gazetteer, when no OpenStreetMap junction node is within the radius. With junctions only."`
-	Motorways     *[]NearbyMotorway `json:"motorways,omitempty" doc:"With motorways: the motorways nearest the position by their nearest junction of the BASt location code list (an Anschlussstelle, Kreuz or Dreieck), one item a motorway, nearest first, three at most, with no radius, so the nearest motorway is named even where none is close; each with its catalogue row, the motorway operator's plans on it and its lamp at that junction, as the platform's place page shows its motorway card."`
+	Motorways     *[]NearbyMotorway `json:"motorways,omitempty" doc:"With motorways: the motorways nearest the position by their nearest junction of the BASt location code list (an Anschlussstelle, Kreuz or Dreieck), one item a motorway, nearest first, three at most, with no radius, so the nearest motorway is named even where none is close; each with its catalogue row and the motorway operator's plans on it, as the platform's place page shows its motorway card."`
 	Needs         *[]NeedBlock      `json:"needs,omitempty" doc:"The asked everyday needs, in the order asked."`
 }
 
@@ -111,15 +111,13 @@ type NearbyMotorway struct {
 	SourceFamily string                 `json:"sourceFamily" doc:"The location code list's family, credited in meta.attribution."`
 	Motorway     *MotorwayRow           `json:"motorway,omitempty" doc:"Its row of listMotorways: its situations now by kind (counts), its lamp, its longest delay; absent when the catalogue holds no row of it."`
 	Plans        *MotorwayPlansData     `json:"plans,omitempty" doc:"The motorway operator's switched strategies and plans on it, as listMotorwayPlans answers them; absent when the key may read none of their sources."`
-	Lamp         *string                `json:"lamp" nullable:"true" enum:"green,amber,red" doc:"Its lamp now at that junction (exit-local), as listNeighbouringPlaces judges a town's junction of it: the road's situations and weather warnings there, so it can differ from motorway.lamp, the road's worst; null when it was not judged."`
 }
 
 func nearbyMotorways(in []features.NearbyMotorway) []NearbyMotorway {
 	out := make([]NearbyMotorway, len(in))
 	for i, m := range in {
 		out[i] = NearbyMotorway{Road: m.Road, SourceFamily: roads.TMCRegisterFamily,
-			Junction: NearbyMotorwayJunction{Code: m.Code, Number: m.Number, Name: m.Name, Location: position(m.At), DistanceM: m.DistanceM},
-			Lamp:     lampText(m.Lamp)}
+			Junction: NearbyMotorwayJunction{Code: m.Code, Number: m.Number, Name: m.Name, Location: position(m.At), DistanceM: m.DistanceM}}
 		if m.Motorway != nil {
 			row := motorwayRow(*m.Motorway)
 			out[i].Motorway = &row

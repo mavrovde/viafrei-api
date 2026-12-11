@@ -61,6 +61,21 @@ func TestLocationAnswer(t *testing.T) {
 	if body = do(t, h, http.MethodGet, "/v1/location?at=50.94,6.96", bearer).Body.String(); !strings.Contains(body, `"municipality":{"id":"m1","name":"Ort","location":`) || strings.Contains(body, "01002") || !strings.Contains(body, `"mayLieOutsideGermany":true`) {
 		t.Errorf("settlement: %s", body)
 	}
+	if f.gotLoc.Border != (places.BorderQuery{NearM: 30000, CrossingsMax: 3, Candidates: 600, CrossingsNearM: 60000, LineM: 2000}) || !strings.Contains(body, `"borderGemeinde":null`) || strings.Contains(body, "borderCrossings") {
+		t.Errorf("border not asked: %+v %s", f.gotLoc.Border, body)
+	}
+	// Abroad, the nearest German Gemeinde and, when asked, the crossings.
+	slug := "kehl"
+	f.location = features.LocationAnswer{Location: places.Location{MayLieAbroad: true,
+		BorderGemeinde:  &places.BorderGemeinde{Code: "08317057", Name: "Kehl", At: geo.Point{Lat: 48.57, Lon: 7.81}, Metres: 4321.6, Family: "bkg_gvisys", Slug: &slug},
+		BorderCrossings: []places.BorderCrossing{{Road: "A5", Name: "Grenze", Metres: 900.4}}}, Meta: features.Answer[struct{}]{At: fixedNow}}
+	body = do(t, h, http.MethodGet, "/v1/location?at=48.57,7.75&include=border_crossings", bearer).Body.String()
+	for _, want := range []string{`"borderGemeinde":{"name":"Kehl","code":"08317057","location":{"lat":48.57,"lon":7.81},"distanceM":4322,"sourceFamily":"bkg_gvisys","slug":"kehl"}`,
+		`"borderCrossings":[{"road":"A5","name":"Grenze","distanceM":900}]`} {
+		if !strings.Contains(body, want) || !f.gotLoc.Border.Crossings {
+			t.Errorf("border lacks %s: %s", want, body)
+		}
+	}
 	f.location = features.LocationAnswer{Location: places.Location{Address: &places.Address{ID: "osm:node2"}}, Meta: features.Answer[struct{}]{At: fixedNow}}
 	if w = do(t, h, http.MethodGet, "/v1/location?at=50.94,6.96", bearer); !strings.Contains(w.Body.String(), `"distanceM":0`) {
 		t.Errorf("no distance: %s", w.Body.String())

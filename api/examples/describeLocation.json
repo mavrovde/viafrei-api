@@ -34,7 +34,8 @@
       "gemeinde": null,
       "junction": null,
       "governmentRegion": null,
-      "lowEmissionZone": null
+      "lowEmissionZone": null,
+      "borderGemeinde": null
     },
     "meta": {
       "requestId": "example-request-0001",

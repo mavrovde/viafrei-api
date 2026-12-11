@@ -54,6 +54,12 @@ func (f *askedFeatures) Overview(_ context.Context, _ access.Record, q features.
 	return features.Overview{}, features.ErrNoPart
 }
 
+func (f *askedFeatures) Location(_ context.Context, _ access.Record, q places.LocationQuery) (features.LocationAnswer, error) {
+	b := q.Border
+	f.asked = fmt.Sprintf("near=%v crossings=%t max=%d candidates=%d crossings_near=%v line=%v", b.NearM, b.Crossings, b.CrossingsMax, b.Candidates, b.CrossingsNearM, b.LineM)
+	return features.LocationAnswer{}, access.ErrNonePermitted
+}
+
 // featureAsk sends target to a handler with every feature scope and returns
 // what the use case was asked.
 func featureAsk(target string) func(t *testing.T, c *config.Config) string {

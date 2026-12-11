@@ -94,6 +94,13 @@ func TestLocation(t *testing.T) {
 	if err != nil || !slices.Equal(names(a.Meta.Families), []string{"f1", "f2"}) {
 		t.Errorf("by area %+v %v", a.Meta.Families, err)
 	}
+	// Abroad, the nearest German Gemeinde and the crossings credit their
+	// families.
+	border := places.Location{MayLieAbroad: true, AbroadFamily: "f1", BorderGemeinde: &places.BorderGemeinde{Family: "f1"}, CrossingFamilies: []string{"f2", "f1"}}
+	a, err = locationService(&locationFake{v: border}).Location(context.Background(), key("consumer", []access.Scope{"places"}, "f1", "f2"), places.LocationQuery{})
+	if err != nil || !slices.Equal(names(a.Meta.Families), []string{"f1", "f2"}) {
+		t.Errorf("border %+v %v", a.Meta.Families, err)
+	}
 	// The nearest junction is read of the places and the roads families and
 	// credits its node's family and its road's.
 	jf := &locationFake{roads: true, v: places.Location{Junction: &places.Junction{Family: "f1", RoadBy: "z1"}}}
@@ -110,6 +117,8 @@ func TestLocation(t *testing.T) {
 		"read":       {&locationFake{err: errStore}, errStore},
 		"post-check": {&locationFake{v: places.Location{Municipality: &places.Place{Family: "f2"}}}, features.ErrGateViolation},
 		"gemeinde":   {&locationFake{v: places.Location{Gemeinde: &places.Gemeinde{Family: "f2"}}}, features.ErrGateViolation},
+		"border":     {&locationFake{v: places.Location{BorderGemeinde: &places.BorderGemeinde{Family: "f2"}}}, features.ErrGateViolation},
+		"crossings":  {&locationFake{v: places.Location{CrossingFamilies: []string{"f2"}}}, features.ErrGateViolation},
 		"junction":   {&locationFake{v: places.Location{Junction: &places.Junction{Family: "f1", RoadBy: "z2"}}}, features.ErrGateViolation},
 		"zones":      {&locationFake{roads: true, zoneErr: errStore}, errStore},
 		"zone check": {&locationFake{roads: true, zones: []rules.Zone{{Role: "zone", Inside: true, Family: "z2"}}}, features.ErrGateViolation},

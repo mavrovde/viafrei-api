@@ -144,6 +144,13 @@ func (s *Service) locate(ctx context.Context, reg []access.Terms, gate access.Ga
 	if v.Gemeinde != nil {
 		contributed = append(contributed, v.Gemeinde.Family)
 	}
+	// Abroad, the nearest German Gemeinde and the border crossings are
+	// read from their families: the gazetteer's, the location code list's
+	// and the boundary's.
+	if g := v.BorderGemeinde; g != nil {
+		contributed = append(contributed, g.Family)
+	}
+	contributed = append(contributed, v.CrossingFamilies...)
 	if j := v.Junction; j != nil {
 		contributed = append(contributed, j.Family)
 		if j.RoadBy != "" {

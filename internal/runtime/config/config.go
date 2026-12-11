@@ -233,6 +233,13 @@ type Sources struct {
 // Geo holds the settings of position searches.
 type Geo struct {
 	DefaultRadiusM int `koanf:"default_radius_m" default:"2000" validate:"min=1,max=50000" desc:"Search radius in metres when a near search names none. At most the radius_m maximum of the interface, 50000."`
+	// The settings of what describeLocation tells a position that may lie
+	// outside Germany, as the platform's place page heads one.
+	BorderGemeindeM     int `koanf:"border_gemeinde_m" default:"30000" validate:"min=1,max=100000" desc:"describeLocation, for a position that may lie outside Germany: how far, in metres, the nearest German Gemeinde (its centroid) may lie to be named as data.borderGemeinde, as the platform's place page names the nearest German town beside such a position. 30000 by default."`
+	BorderCrossingsMax  int `koanf:"border_crossings_max" default:"3" validate:"min=1,max=20" desc:"describeLocation with include=border_crossings: the most motorway border crossings listed, one per motorway. 3 by default."`
+	BorderCrossingsNear int `koanf:"border_crossings_near_m" default:"60000" validate:"min=1,max=200000" desc:"describeLocation with include=border_crossings: how far from the position, in metres, a crossing may lie. 60000 by default."`
+	BorderCandidates    int `koanf:"border_crossing_candidates" default:"600" validate:"min=1,max=5000" desc:"describeLocation with include=border_crossings: how many of the location code list's motorway points nearest the position are judged against the national boundary. 600 by default, far more than lie in such a half-circle near any border."`
+	BorderLineM         int `koanf:"border_line_m" default:"2000" validate:"min=1,max=20000" desc:"describeLocation with include=border_crossings: how near the national boundary line, in metres, a motorway point must lie to be a border crossing. 2000 by default."`
 }
 
 // Pagination holds the settings of list answers.

@@ -3315,6 +3315,30 @@
         ],
         "type": "object"
       },
+      "BorderCrossing": {
+        "additionalProperties": false,
+        "properties": {
+          "distanceM": {
+            "description": "From the asked position, in metres.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "description": "The location code list's name of its point there; empty when the list names none.",
+            "type": "string"
+          },
+          "road": {
+            "description": "The motorway.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "road",
+          "name",
+          "distanceM"
+        ],
+        "type": "object"
+      },
       "CardMeta": {
         "additionalProperties": false,
         "properties": {
@@ -8488,6 +8512,57 @@
               "null"
             ]
           },
+          "borderCrossings": {
+            "description": "With include=border_crossings, for a position that may lie outside Germany: the motorway border crossings near it, as the platform's place page lists them: the location code list's motorway points within geo.border_crossings_near_m that lie within geo.border_line_m of the national boundary line, the nearest of each motorway, at most geo.border_crossings_max, nearest first. Empty when none; absent when not asked or in Germany.",
+            "items": {
+              "$ref": "#/components/schemas/BorderCrossing"
+            },
+            "type": "array"
+          },
+          "borderGemeinde": {
+            "additionalProperties": false,
+            "description": "For a position that may lie outside Germany: the nearest German Gemeinde, by its centroid, within the setting geo.border_gemeinde_m (30 km by default), as the platform's place page names the nearest German town beside such a position; null in Germany, or when none is that near.",
+            "properties": {
+              "code": {
+                "description": "Its eight-digit official key (AGS).",
+                "type": "string"
+              },
+              "distanceM": {
+                "description": "From the asked position to its centroid, in metres.",
+                "format": "int64",
+                "type": "integer"
+              },
+              "location": {
+                "$ref": "#/components/schemas/Position",
+                "description": "Its centroid."
+              },
+              "name": {
+                "type": "string"
+              },
+              "slug": {
+                "description": "Its place slug, as getPlaceOverview takes it; null when it has no place page.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "sourceFamily": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "name",
+              "code",
+              "location",
+              "distanceM",
+              "sourceFamily",
+              "slug"
+            ],
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "district": {
             "additionalProperties": false,
             "description": "The nearest district within 100 km; null when none.",
@@ -8881,7 +8956,8 @@
           "gemeinde",
           "junction",
           "governmentRegion",
-          "lowEmissionZone"
+          "lowEmissionZone",
+          "borderGemeinde"
         ],
         "type": "object"
       },
@@ -31873,6 +31949,22 @@
             }
           },
           {
+            "description": "border_crossings: for a position that may lie outside Germany, also the motorway border crossings near it (data.borderCrossings). Without it, or for a position in Germany, the answer is unchanged.",
+            "explode": false,
+            "in": "query",
+            "name": "include",
+            "schema": {
+              "description": "border_crossings: for a position that may lie outside Germany, also the motorway border crossings near it (data.borderCrossings). Without it, or for a position in Germany, the answer is unchanged.",
+              "items": {
+                "enum": [
+                  "border_crossings"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
             "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
             "example": "en",
             "in": "query",
@@ -31913,7 +32005,8 @@
                         "gemeinde": null,
                         "junction": null,
                         "governmentRegion": null,
-                        "lowEmissionZone": null
+                        "lowEmissionZone": null,
+                        "borderGemeinde": null
                       },
                       "meta": {
                         "requestId": "example-request-0001",

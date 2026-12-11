@@ -52,6 +52,9 @@ type Transit interface {
 	// filed under the stop DHIDs dhids.
 	StopSurveys(ctx context.Context, dhids, families []string) ([]transit.SurveyRow, error)
 	TimetableReach(ctx context.Context) (transit.Reach, error)
+	// LineColours sets the line colours of each departure of boards, as
+	// its timetable states them (transit.LineColour).
+	LineColours(ctx context.Context, boards ...[]transit.Departure) error
 	// Facilities returns the lifts and escalators of a station, of the
 	// given families, each with its state at now.
 	Facilities(ctx context.Context, station string, families []string, now time.Time) ([]transit.Facility, error)
@@ -193,6 +196,10 @@ func (s *Service) Departures(ctx context.Context, key access.Record, q transit.D
 		}
 	}
 	b := transit.PlacedBoard(calls, q, place)
+	// The lines' colours of the departures the board answers.
+	if err := s.repos.Transit.LineColours(ctx, b.Rows); err != nil {
+		return Board{}, err
+	}
 	contributed := append([]string{st.Family}, placedBy...)
 	listed := slices.Clone(contributed)
 	var labels []string
@@ -279,6 +286,14 @@ func (s *Service) StopBoards(ctx context.Context, key access.Record, q transit.S
 	}
 	bs, err := s.repos.Transit.StopBoards(ctx, q, permitted)
 	if err != nil {
+		return StopBoards{}, err
+	}
+	// The lines' colours of the departures the boards answer, in one read.
+	rows := make([][]transit.Departure, len(bs))
+	for i := range bs {
+		rows[i] = bs[i].Board.Rows
+	}
+	if err := s.repos.Transit.LineColours(ctx, rows...); err != nil {
 		return StopBoards{}, err
 	}
 	asks := make([]transit.SlugAsk, len(bs))

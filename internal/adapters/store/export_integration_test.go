@@ -297,6 +297,7 @@ var parity = flag.Bool("parity", false, "compare every named statement with the 
 // noPlatformRead are the named statements the platform has no statement
 // of, so none to compare with, each with its reason.
 var noPlatformRead = map[string]string{
+	"api_line_colours":                "the line colours of a board's trips (their routes' colour and text colour), read beside the board for the answered rows; the platform's boards read no colour, so no platform statement states them",
 	"api_provenance_static":           "the register half of api_provenance (db.provenance_snapshot_ttl): every family's attribution and notes without the data status; joined with api_provenance_fresh it answers api_provenance's rows (TestTheSplitProvenanceReadAnswersAsTheOneStatement), and api_provenance is compared with its view statement",
 	"api_provenance_fresh":            "the data status half of api_provenance (db.provenance_snapshot_ttl): the data status of the families asked; joined with api_provenance_static it answers api_provenance's rows (TestTheSplitProvenanceReadAnswersAsTheOneStatement), and api_provenance is compared with its view statement",
 	"api_town_slugs":                  "the stored page slug of the Gemeinden the fuel board and its summary name, by their keys; the platform links a place by the slug it renders with its page, never reading slugs for a list of keys",

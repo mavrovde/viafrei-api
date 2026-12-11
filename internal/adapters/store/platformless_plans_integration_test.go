@@ -33,7 +33,11 @@ var platformlessCases = map[string]func(t *testing.T, ctx context.Context, c *pg
 	"api_fuel_summary": func(*testing.T, context.Context, *pgx.Conn) [][]any {
 		return [][]any{{fuelBoardAt, int64(1800)}, {fuelBoardAt, int64(86400 * 30)}, {fuelBoardAt.Add(720 * time.Hour), int64(1800)}}
 	},
-	"api_schema_facts":    casesOf(`select`),
+	"api_schema_facts": casesOf(`select`),
+	// The first twenty trips of the timetable, and trips it holds none of.
+	"api_line_colours": casesOf(`select array_agg(t.gtfs_feed_key::int order by t.gtfs_feed_key, t.id), array_agg(t.id order by t.gtfs_feed_key, t.id)
+	                               from (select gtfs_feed_key, id from public.trips where deleted_at is null order by gtfs_feed_key, id limit 20) t
+	                             union all select array[0, 1], array['no-such-trip', 'x']`),
 	"api_bound_value_log": casesOf(`select`),
 	// Keys with a slug, one without and none at all.
 	"api_town_slugs": casesOf(`select array(select ags from place_slugs order by ags limit 3) || '00000000'::text

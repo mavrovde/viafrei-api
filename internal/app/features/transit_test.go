@@ -25,6 +25,9 @@ var trRegister = []access.Terms{
 
 type trFake struct {
 	*fake
+	// colourErr fails LineColours; colourReads counts its reads.
+	colourErr   error
+	colourReads int
 	stations    []transit.Station
 	more        bool
 	readErr     error
@@ -110,6 +113,18 @@ func (f *trFake) StationAlerts(_ context.Context, q transit.StationAlertsQuery, 
 func (f *trFake) StopSurveys(_ context.Context, dhids, fams []string) ([]transit.SurveyRow, error) {
 	f.gotDHIDs, f.gotSurFams = dhids, fams
 	return f.surveyRows, f.surveyErr
+}
+
+// LineColours colours every departure it is given red on white.
+func (f *trFake) LineColours(_ context.Context, boards ...[]transit.Departure) error {
+	f.colourReads++
+	red, white := "#FF0000", "#FFFFFF"
+	for _, b := range boards {
+		for i := range b {
+			b[i].LineColor, b[i].LineTextColor = &red, &white
+		}
+	}
+	return f.colourErr
 }
 
 func (f *trFake) TimetableReach(context.Context) (transit.Reach, error) {
@@ -245,6 +260,10 @@ func TestDeparturesAreTheBoardGatedAndAttributed(t *testing.T) {
 		b.MatchedAll != 3 || b.Dropped[0] != 1 || !b.At.Equal(now) || b.Reach.Until != &at || !slices.Equal(names(b.Families), []string{"t1"}) {
 		t.Errorf("board %+v", b)
 	}
+	// The answered rows carry their lines' colours, read once.
+	if d := b.Items[0]; f.colourReads != 1 || d.LineColor == nil || *d.LineColor != "#FF0000" || d.LineTextColor == nil || *d.LineTextColor != "#FFFFFF" {
+		t.Errorf("colours %d: %+v", f.colourReads, d)
+	}
 }
 
 // A board answers the Trip Updates' family whatever domain the register
@@ -297,6 +316,7 @@ func TestDeparturesRefusals(t *testing.T) {
 		"station":    {&trFake{stErr: transit.ErrNotFound}, full, transit.ErrNotFound},
 		"read":       {&trFake{station: st, depErr: errStore}, full, errStore},
 		"reach":      {&trFake{station: st, reachErr: errStore}, full, errStore},
+		"colours":    {&trFake{station: st, colourErr: errStore}, full, errStore},
 		"post-check": {&trFake{station: st, calls: []transit.Departure{{Families: []string{"t2"}}}}, full, features.ErrGateViolation},
 		"provenance": {&trFake{fake: &fake{provErr: errStore}, station: st}, full, errStore},
 	} {
@@ -318,6 +338,10 @@ func TestStopBoardsAreGatedAndAttributed(t *testing.T) {
 		!a.At.Equal(now) || !slices.Equal(names(a.Families), []string{"t1"}) || !a.Families[0].AnsweredLive {
 		t.Errorf("%+v %v of %v: %v", a, f.gotStops, f.gotStopFams, err)
 	}
+	// Every board's rows carry their lines' colours, in one read.
+	if d := a.Items[0].Board.Rows[1]; f.colourReads != 1 || d.LineColor == nil || *d.LineColor != "#FF0000" {
+		t.Errorf("colours %d: %+v", f.colourReads, d)
+	}
 	full := key("commercial", []access.Scope{"transit"}, "t1")
 	for name, c := range map[string]struct {
 		f    *trFake
@@ -327,6 +351,7 @@ func TestStopBoardsAreGatedAndAttributed(t *testing.T) {
 		"register":   {&trFake{fake: &fake{regErr: errStore}}, full, errStore},
 		"none":       {&trFake{}, key("commercial", []access.Scope{"transit"}, "t2"), access.ErrNonePermitted},
 		"read":       {&trFake{stopErr: errStore}, full, errStore},
+		"colours":    {&trFake{colourErr: errStore}, full, errStore},
 		"post-check": {&trFake{stopBoards: []transit.StopBoard{{Stop: transit.NearStop{StopNear: transit.StopNear{Family: "t2"}}}}}, full, features.ErrGateViolation},
 		"provenance": {&trFake{fake: &fake{provErr: errStore}}, full, errStore},
 		"alerts":     {&trFake{alertErr: errStore, stopBoards: []transit.StopBoard{{Stop: transit.NearStop{StopNear: transit.StopNear{Family: "t1", StopIDs: []string{"s1"}}}}}}, full, errStore},

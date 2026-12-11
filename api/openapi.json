@@ -5097,6 +5097,28 @@
               "null"
             ]
           },
+          "lineColor": {
+            "description": "The line's colour as its timetable states it, #RRGGBB; null when it states none or no colour.",
+            "examples": [
+              "#E3000F"
+            ],
+            "pattern": "^#[0-9A-F]{6}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lineTextColor": {
+            "description": "The colour of text drawn on the line's colour, as its timetable states it, #RRGGBB; null when it states none or no colour.",
+            "examples": [
+              "#FFFFFF"
+            ],
+            "pattern": "^#[0-9A-F]{6}$",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "mode": {
             "description": "The mode of transport. Open enumeration (rail, sbahn, subway, tram, bus, ferry, other); treat an unknown value as other.",
             "type": "string"
@@ -5172,6 +5194,8 @@
           "id",
           "journeyId",
           "line",
+          "lineColor",
+          "lineTextColor",
           "mode",
           "routeType",
           "trainNumber",

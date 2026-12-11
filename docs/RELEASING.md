@@ -159,6 +159,7 @@ Nothing is built or published: `publish` needs the `snyk` job.
 A re-run of `release.yml` is accepted only while the release page is still a
 draft and `:X.Y.Z` does not exist. Once the image was pushed, the run is
 refused by design; release the next patch instead.
+A transparency-log (Rekor) 5xx at the attest step also leaves `:X.Y.Z` pushed and signed, so it too is released as the next patch (2.12.1, released as 2.12.2).
 
 A failed `pages` job is re-run with "Re-run failed jobs" on the same run; it
 deploys the artifact its `docs` job uploaded. A run whose `release.yml`
@@ -188,7 +189,7 @@ database it pins), and the MCP server checks the API it pins.
 | File | Exported from | Compared with |
 |---|---|---|
 | `routes.tsv` | the platform's fragment service, last exported at platform 2.6.44 | nothing: **frozen**, the site moves to the API. `age` prints it as skipped with that reason; it is never exported again |
-| `web.tsv` | the site's source tree at its release tag: `inventory web` | the latest release of `mavrovde/viafrei-web` (`-web`) |
+| `web.tsv` | the site's `packages/web/src` at its release tag: `inventory web`, with one `-expand TEMPLATE=a,b` per `# expanded` line of the file's header | the latest release of `mavrovde/viafrei-web` (`-web`) |
 
 Run the check as the release run does:
 

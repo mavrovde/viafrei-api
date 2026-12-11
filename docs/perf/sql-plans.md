@@ -700,3 +700,17 @@ legacy replay compares row for row. It is taken as is: a cheaper test of
 nearness to the line (a distance to the boundary's ring, say) would not
 judge a Land border and a sample on a part's edge as the 25 samples
 covered by the parts do, so its rows would not stay identical.
+
+### The place card: nearby motorways and line colours (2026-12-11)
+
+Measured on prod as the API's reader, read only, by explain analyze on
+the cached plan.
+
+| statement | ms | read |
+|-|-|-|
+| api_nearby_motorways | 21.1 exec, 14.8 plan (Berlin Mitte) | the location code list's motorway junctions, nearest first, three roads |
+| api_line_colours | 0.58 | each departure's trip and route by their keys |
+
+Of 36,566 routes, 995 state a colour and 833 a text colour; a line of no
+stated colour answers null. A departure board reads the colours once for
+all its departures (+1 statement), none when no trip is named.

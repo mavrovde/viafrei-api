@@ -29,7 +29,7 @@ var cardTargets = map[string]string{
 	"lorryParks": "/v1/parking-options?at=52.52,13.405&kind=truck&limit=3&radius_m=15000",
 	"restAreas":  "/v1/parking-options?at=52.52,13.405&kind=rest_area&limit=3&radius_m=15000",
 	"charging":   "/v1/charging-options?at=52.52,13.405&limit=5&radius_m=5000",
-	"nearby":     "/v1/nearby?at=52.52,13.405&categories=junction,groceries,health,money,food,lodging,garage,police,toilets&radius_m=15000",
+	"nearby":     "/v1/nearby?at=52.52,13.405&categories=junction,motorways,groceries,health,money,food,lodging,garage,police,toilets&radius_m=15000",
 	"stops":      "/v1/stop-boards?at=52.52,13.405&include=survey&radius_m=5000",
 	"speed":      "/v1/speed-cameras?at=52.52,13.405&limit=50&radius_m=5000",
 	"bays":       "/v1/parking-bays?at=52.52,13.405&kind=disabled&limit=3&radius_m=1000",

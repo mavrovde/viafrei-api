@@ -17632,7 +17632,7 @@
           },
           "nearby": {
             "$ref": "#/components/schemas/PlaceCard",
-            "description": "listNearby at the position, radius_m 15000, the junctions and the everyday needs."
+            "description": "listNearby at the position, radius_m 15000, the junctions, the motorways (the three nearest with their catalogue lamp) and the everyday needs."
           },
           "neighbours": {
             "$ref": "#/components/schemas/PlaceCard",
@@ -47023,6 +47023,117 @@
                             "data": {
                               "junctions": [],
                               "junctionsFrom": "osm",
+                              "motorways": [
+                                {
+                                  "road": "A10",
+                                  "junction": {
+                                    "code": 990003,
+                                    "number": "28",
+                                    "name": "Berlin-Spandau",
+                                    "location": {
+                                      "lat": 52.5622,
+                                      "lon": 13.1365
+                                    },
+                                    "distanceM": 18812
+                                  },
+                                  "sourceFamily": "bast_lcl",
+                                  "motorway": {
+                                    "road": "A10",
+                                    "name": "A10",
+                                    "kilometres": 6.2,
+                                    "states": [
+                                      "11"
+                                    ],
+                                    "junctions": 3,
+                                    "situations": 0,
+                                    "sourceFamily": "autobahn",
+                                    "lamp": "amber",
+                                    "counts": null,
+                                    "ends": {
+                                      "from": "Dreieck Havelland",
+                                      "to": "Berlin-Spandau"
+                                    },
+                                    "worstDelayS": null,
+                                    "meets": []
+                                  }
+                                },
+                                {
+                                  "road": "A104",
+                                  "junction": {
+                                    "code": 4001,
+                                    "number": "1",
+                                    "name": "Zingseimfeld",
+                                    "location": {
+                                      "lat": 53.317599,
+                                      "lon": 13.588085
+                                    },
+                                    "distanceM": 89611
+                                  },
+                                  "sourceFamily": "bast_lcl",
+                                  "motorway": {
+                                    "road": "A104",
+                                    "name": "A104",
+                                    "kilometres": null,
+                                    "states": [
+                                      "16",
+                                      "12",
+                                      "07",
+                                      "03",
+                                      "11",
+                                      "15"
+                                    ],
+                                    "junctions": 8,
+                                    "situations": 2,
+                                    "sourceFamily": "autobahn",
+                                    "lamp": "amber",
+                                    "counts": null,
+                                    "ends": {
+                                      "from": "Zingseimfeld",
+                                      "to": "Stöngreißau"
+                                    },
+                                    "worstDelayS": null,
+                                    "meets": []
+                                  }
+                                },
+                                {
+                                  "road": "A103",
+                                  "junction": {
+                                    "code": 3003,
+                                    "number": "3",
+                                    "name": "Länsautal",
+                                    "location": {
+                                      "lat": 51.681503,
+                                      "lon": 13.37623
+                                    },
+                                    "distanceM": 93320
+                                  },
+                                  "sourceFamily": "bast_lcl",
+                                  "motorway": {
+                                    "road": "A103",
+                                    "name": "A103",
+                                    "kilometres": null,
+                                    "states": [
+                                      "10",
+                                      "15",
+                                      "12",
+                                      "07",
+                                      "14",
+                                      "05"
+                                    ],
+                                    "junctions": 8,
+                                    "situations": 2,
+                                    "sourceFamily": "autobahn",
+                                    "lamp": "red",
+                                    "counts": null,
+                                    "ends": {
+                                      "from": "Zawickfeld",
+                                      "to": "Scheingpilhausen"
+                                    },
+                                    "worstDelayS": null,
+                                    "meets": []
+                                  }
+                                }
+                              ],
                               "needs": [
                                 {
                                   "need": "groceries",
@@ -47086,8 +47197,16 @@
                               "requestId": "example-request-0001",
                               "generatedAt": "2026-03-30T00:00:00Z",
                               "language": "en",
-                              "asOf": null,
+                              "asOf": "2026-03-29T23:57:30Z",
                               "freshness": [
+                                {
+                                  "family": "bast_lcl",
+                                  "dataAsOf": null,
+                                  "ageS": null,
+                                  "staleAfterS": 9007199254740991,
+                                  "stale": false,
+                                  "lastCheckedAt": null
+                                },
                                 {
                                   "family": "bkg_gvisys",
                                   "dataAsOf": null,
@@ -47111,9 +47230,29 @@
                                   "staleAfterS": 9007199254740991,
                                   "stale": false,
                                   "lastCheckedAt": null
+                                },
+                                {
+                                  "family": "roads_alpha",
+                                  "dataAsOf": "2026-03-29T23:57:30Z",
+                                  "ageS": 150,
+                                  "staleAfterS": 900,
+                                  "stale": false,
+                                  "lastCheckedAt": "2026-03-29T23:57:30Z"
                                 }
                               ],
                               "attribution": [
+                                {
+                                  "family": "bast_lcl",
+                                  "domain": "roads",
+                                  "publisher": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+                                  "text": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+                                  "licence": "CC BY 4.0",
+                                  "licenceUrl": "https://licences.example/cc-by-4-0",
+                                  "shareAlike": false,
+                                  "shareAlikeOffer": null,
+                                  "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                                  "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+                                },
                                 {
                                   "family": "bkg_gvisys",
                                   "domain": "places",
@@ -47149,6 +47288,18 @@
                                   "shareAlikeOffer": "https://viafrei.de/impressum",
                                   "termsUrl": "https://www.openstreetmap.org/copyright",
                                   "sourceUrl": "https://www.openstreetmap.org/copyright"
+                                },
+                                {
+                                  "family": "roads_alpha",
+                                  "domain": "roads",
+                                  "publisher": "Nimbruß Datenwerk",
+                                  "text": "Synthetic data from family alpha, licence CC BY 4.0.",
+                                  "licence": "CC BY 4.0",
+                                  "licenceUrl": "https://licences.example/cc-by-4-0",
+                                  "shareAlike": false,
+                                  "shareAlikeOffer": null,
+                                  "termsUrl": "https://alpha.example/terms/roads_alpha",
+                                  "sourceUrl": "https://alpha.example/terms/roads_alpha"
                                 }
                               ],
                               "notes": {
@@ -47165,6 +47316,10 @@
                               "parts": [
                                 {
                                   "part": "junction",
+                                  "status": "ok"
+                                },
+                                {
+                                  "part": "motorways",
                                   "status": "ok"
                                 },
                                 {
@@ -47589,6 +47744,18 @@
                             "shareAlikeOffer": null,
                             "termsUrl": "https://alpha.example/terms/roads_alpha",
                             "sourceUrl": "https://alpha.example/terms/roads_alpha"
+                          },
+                          {
+                            "family": "bast_lcl",
+                            "domain": "roads",
+                            "publisher": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+                            "text": "TMC Location Code List (LCL 22.0): Bundesanstalt für Straßenwesen (BASt), CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), bearbeitet",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
+                            "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
                           },
                           {
                             "family": "bkg_gvisys",

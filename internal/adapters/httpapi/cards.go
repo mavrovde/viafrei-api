@@ -35,8 +35,10 @@ type placeCard struct {
 	place bool
 }
 
-// placeNeeds are the everyday needs of the place page's nearby card.
-const placeNeeds = "junction,groceries,health,money,food,lodging,garage,police,toilets"
+// placeNeeds are the categories of the place page's nearby card: the
+// junctions, the three nearest motorways with their catalogue lamp (the
+// place page's motorways card), and the everyday needs.
+const placeNeeds = "junction,motorways,groceries,health,money,food,lodging,garage,police,toilets"
 
 func atQuery(pairs ...string) func(string, *PlaceCardsInput) url.Values {
 	return func(at string, _ *PlaceCardsInput) url.Values {
@@ -118,7 +120,7 @@ type PlaceCardsData struct {
 	LorryParks PlaceCard  `json:"lorryParks" doc:"listParkingOptions at the position, radius_m 15000, limit 3, kind truck."`
 	RestAreas  PlaceCard  `json:"restAreas" doc:"listParkingOptions at the position, radius_m 15000, limit 3, kind rest_area."`
 	Charging   PlaceCard  `json:"charging" doc:"listChargingOptions at the position, radius_m 5000, limit 5."`
-	Nearby     PlaceCard  `json:"nearby" doc:"listNearby at the position, radius_m 15000, the junctions and the everyday needs."`
+	Nearby     PlaceCard  `json:"nearby" doc:"listNearby at the position, radius_m 15000, the junctions, the motorways (the three nearest with their catalogue lamp) and the everyday needs."`
 	Stops      PlaceCard  `json:"stops" doc:"listStopBoards at the position, radius_m 5000, include survey."`
 	Speed      PlaceCard  `json:"speed" doc:"listSpeedCameras at the position, radius_m 5000, limit 50."`
 	Bays       PlaceCard  `json:"bays" doc:"listParkingBays at the position, kind disabled, radius_m 1000, limit 3."`

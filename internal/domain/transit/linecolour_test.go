@@ -19,11 +19,11 @@ func TestALineColourIsAnsweredAsHashAndSixUpperDigits(t *testing.T) {
 	}
 }
 
-func TestAJourneyIsSplitIntoItsFeedAndTrip(t *testing.T) {
+func TestAJourneyIsSplitIntoItsSetAndTrip(t *testing.T) {
 	for id, want := range map[string][2]string{"1:trip-1:20260330": {"1", "trip-1"}, "12:a:b:c:20260330": {"12", "a:b:c"}} {
-		feed, trip, ok := transit.TripOfJourney(id)
-		if !ok || feed != want[0] || trip != want[1] {
-			t.Errorf("%s: %s %s %v", id, feed, trip, ok)
+		set, trip, ok := transit.TripOfJourney(id)
+		if !ok || set != want[0] || trip != want[1] {
+			t.Errorf("%s: %s %s %v", id, set, trip, ok)
 		}
 	}
 	for _, id := range []string{"", "1", "1:20260330", ":t:20260330", "1::20260330"} {

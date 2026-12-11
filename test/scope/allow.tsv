@@ -148,6 +148,7 @@ vocabulary	internal/adapters/store/transit.go	feeds	owner decision 2026-11-23: t
 vocabulary	internal/adapters/store/transit.go	gtfs	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word
 vocabulary	internal/adapters/store/families_c_integration_test.go	gtfs	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word
 vocabulary	internal/adapters/store/town_integration_test.go	gtfs	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word
+vocabulary	internal/adapters/store/linecolours_integration_test.go	gtfs	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word (the trip and route a line colour is planted on)
 vocabulary	internal/adapters/store/page_full_integration_test.go	gtfs	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word
 vocabulary	internal/adapters/store/facility_parent_integration_test.go	gtfs	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word
 vocabulary	internal/adapters/store/datapaths_integration_test.go	gtfs	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word (the stop times an arrivals rule is planted on)

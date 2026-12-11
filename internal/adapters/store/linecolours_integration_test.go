@@ -17,7 +17,7 @@ import (
 // lineColourSeed colours.
 const colouredTrip = `(select t.gtfs_feed_key, t.id, t.route_id from public.trips t where t.deleted_at is null order by t.gtfs_feed_key, t.id limit 1)`
 
-// lineColourSeed colours the first trip's route as a feed states it: its
+// lineColourSeed colours the first trip's route as a timetable states it: its
 // colour in lower case, its text colour no colour.
 //
 //nolint:misspell // route_color and route_text_color are the timetable's keys
@@ -36,17 +36,17 @@ func TestADepartureCarriesItsLinesColours(t *testing.T) {
 	}
 	defer func() { _ = c.Close(context.WithoutCancel(ctx)) }()
 	var (
-		feed               int16
+		set                int16
 		coloured, plain, r string
 	)
-	if err := c.QueryRow(ctx, `select c.gtfs_feed_key, c.id, c.route_id from `+colouredTrip+` c`).Scan(&feed, &coloured, &r); err != nil {
+	if err := c.QueryRow(ctx, `select c.gtfs_feed_key, c.id, c.route_id from `+colouredTrip+` c`).Scan(&set, &coloured, &r); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.QueryRow(ctx, `select t.id from public.trips t where t.deleted_at is null and t.gtfs_feed_key = $1 and t.route_id <> $2 order by t.id limit 1`,
-		feed, r).Scan(&plain); err != nil {
+		set, r).Scan(&plain); err != nil {
 		t.Fatal(err)
 	}
-	journey := func(trip string) string { return fmt.Sprintf("%d:%s:20260330", feed, trip) }
+	journey := func(trip string) string { return fmt.Sprintf("%d:%s:20260330", set, trip) }
 	one := []transit.Departure{{JourneyID: journey(coloured)}, {JourneyID: journey(plain)}, {JourneyID: journey("no-such-trip")}}
 	two := []transit.Departure{{JourneyID: journey(coloured), CallOrder: 2}, {JourneyID: "no journey"}, {JourneyID: "99999:x:20260330"}}
 	if err := st.LineColours(ctx, one, two); err != nil {

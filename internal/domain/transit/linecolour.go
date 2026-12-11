@@ -24,13 +24,13 @@ func LineColour(raw *string) *string {
 	return &v
 }
 
-// TripOfJourney splits a journey id (feed:trip:YYYYMMDD) into its feed
-// and trip; ok is false for an id of another form.
-func TripOfJourney(id string) (feed, trip string, ok bool) {
-	feed, rest, found := strings.Cut(id, ":")
+// TripOfJourney splits a journey id (set:trip:YYYYMMDD) into its
+// timetable set and trip; ok is false for an id of another form.
+func TripOfJourney(id string) (set, trip string, ok bool) {
+	set, rest, found := strings.Cut(id, ":")
 	k := strings.LastIndexByte(rest, ':')
-	if !found || feed == "" || k <= 0 {
+	if !found || set == "" || k <= 0 {
 		return "", "", false
 	}
-	return feed, rest[:k], true
+	return set, rest[:k], true
 }

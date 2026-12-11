@@ -135,4 +135,16 @@ func TestTheLineOfA5xxNamesItsProblemAndWhetherTheClientWent(t *testing.T) {
 	if bytes.Contains(buf.Bytes(), []byte(`"problem"`)) || bytes.Contains(buf.Bytes(), []byte(`"clientGone"`)) {
 		t.Errorf("a 200 line carries a problem: %s", buf.String())
 	}
+	// Outside the access log no line waits for a slug: the body passes
+	// through as written, the writer the handler's own.
+	rec := httptest.NewRecorder()
+	sniffProblems(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if _, own := w.(*httptest.ResponseRecorder); !own {
+			t.Errorf("wrapped without a line: %T", w)
+		}
+		_, _ = w.Write([]byte(`{"type":"x/problems/internal"}`))
+	})).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/v1/stations", nil))
+	if rec.Body.String() != `{"type":"x/problems/internal"}` {
+		t.Errorf("the body %q", rec.Body.String())
+	}
 }

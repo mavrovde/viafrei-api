@@ -191,7 +191,19 @@ func TestAPageNamesWhereItsPointLiesAsDescribeLocationDoes(t *testing.T) {
 			}
 		})
 	}
+	// A partial page whose description the licence post-check aborts: both
+	// warnings in one detail, the abort logged as an error.
 	f := everyAnswer()
+	f.page.Meta.Partial, f.pageLocationErr = true, features.ErrGateViolation
+	var logs bytes.Buffer
+	body := decode(t, do(t, featureHandler(t, config.Defaults(), f, &logs), http.MethodGet, "/v1/stations/8002549/page", bearer))
+	if m := fmt.Sprint(body["meta"]); !strings.Contains(m, "withheld under the key's licence terms. The description of the page's point did not answer") {
+		t.Errorf("a partial page, its description aborted: %s", m)
+	}
+	if l := logs.String(); !strings.Contains(l, `"level":"ERROR"`) || !strings.Contains(l, "post-check aborted a page's whereabouts") {
+		t.Errorf("the abort is not logged: %s", l)
+	}
+	f = everyAnswer()
 	f.pageLocation, f.page.Record.At = where, nil
 	data, _ := decode(t, do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/stations/8002549/page", bearer))["data"].(map[string]any)
 	if _, ok := data["whereabouts"]; ok || f.gotPageAt != nil {

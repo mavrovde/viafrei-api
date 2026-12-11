@@ -96,6 +96,12 @@ func TestRoadConditionsIncludeLorryAndPermits(t *testing.T) {
 	if _, ok := pd["permitFamilies"]; ok {
 		t.Errorf("permits without include: %v", pd["permitFamilies"])
 	}
+	// A lorry family the conditions do not credit is credited beside them.
+	f.conditions.Families = slices.DeleteFunc(slices.Clone(f.conditions.Families), func(x provenance.Family) bool { return x.Source.Family == "lorry_sevas_nrw" })
+	att, _ = meta(t, decode(t, do(t, h, http.MethodGet, "/v1/road-conditions?at=50.8,12.2&include=lorry", bearer)))["attribution"].([]any)
+	if !strings.Contains(fmt.Sprint(att), "family:lorry_sevas_nrw") {
+		t.Errorf("the lorry family is not credited: %v", att)
+	}
 	f.placeLorryErr = errors.New("store down")
 	if w := do(t, h, http.MethodGet, "/v1/road-conditions?at=50.8,12.2&include=lorry", bearer); w.Code < 500 {
 		t.Errorf("fault: %d %s", w.Code, w.Body)

@@ -168,7 +168,7 @@ func (s *Store) ParkingAround(ctx context.Context, q parking.AroundQuery) (parki
 			var err error
 			out.Charging, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (parking.ChargingRow, error) {
 				var v parking.ChargingRow
-				err := r.Scan(&v.Site, &v.Name, &v.Operator, &v.Family, &v.Metres, &v.MaxPowerKw)
+				err := r.Scan(&v.Site, &v.Name, &v.Operator, &v.Family, &v.At.Lat, &v.At.Lon, &v.Metres, &v.MaxPowerKw)
 				return v, err
 			})
 			errs = append(errs, err)

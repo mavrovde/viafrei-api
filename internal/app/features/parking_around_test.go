@@ -249,7 +249,7 @@ func TestParkingNearestCharging(t *testing.T) {
 	kw := 150.0
 	f := &fake{
 		parks:  []parking.Site{{ID: "a", Family: "p1", Location: at}, {ID: "b", Family: "p1", Location: far}},
-		around: parking.AroundRead{Charging: []parking.ChargingRow{{Site: 1, Name: str("Ladepark"), Operator: str("RheinEnergie"), Family: "e1", Metres: 110, MaxPowerKw: &kw}}},
+		around: parking.AroundRead{Charging: []parking.ChargingRow{{Site: 1, Name: str("Ladepark"), Operator: str("RheinEnergie"), Family: "e1", At: far, Metres: 110, MaxPowerKw: &kw}}},
 	}
 	q := parking.Query{At: at, RadiusM: 1000, Limit: 3, NearestCharging: true, ChargingRadiusM: 500}
 	a, err := aroundAsk(t, f, q, "p1", "e1", "e2")
@@ -259,7 +259,7 @@ func TestParkingNearestCharging(t *testing.T) {
 	if g := f.gotAround; !reflect.DeepEqual(g.ChargingSites, []geo.Point{at, far}) || !slices.Equal(g.ChargingFamilies, []string{"e1"}) || g.ChargingRadiusM != 500 || g.Sites != nil {
 		t.Errorf("asked %+v", *g)
 	}
-	want := []*parking.NearestCharging{{Name: str("Ladepark"), Operator: str("RheinEnergie"), Family: "e1", Metres: 110, MaxPowerKw: &kw}, nil}
+	want := []*parking.NearestCharging{{Name: str("Ladepark"), Operator: str("RheinEnergie"), Family: "e1", At: far, Metres: 110, MaxPowerKw: &kw}, nil}
 	if !reflect.DeepEqual(a.Around.Charging, want) || !slices.Equal(names(a.Families), []string{"e1", "p1"}) || !a.Partial {
 		t.Errorf("charging %+v, credited %v, partial %v", a.Around.Charging, names(a.Families), a.Partial)
 	}

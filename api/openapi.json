@@ -14518,6 +14518,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "location": {
+            "$ref": "#/components/schemas/Position",
+            "description": "The charging site's point."
+          },
           "maxPowerKw": {
             "description": "The highest power of its charge points, in kW; null when none states one.",
             "format": "double",
@@ -14548,6 +14552,7 @@
         "required": [
           "name",
           "operator",
+          "location",
           "maxPowerKw",
           "distanceM",
           "sourceFamily"
@@ -46293,6 +46298,62 @@
                                   "land": "11"
                                 }
                               ],
+                              "lorry": {
+                                "networks": [
+                                  {
+                                    "network": "sevas",
+                                    "covered": false,
+                                    "coveredFamilies": [],
+                                    "creditedFamilies": [],
+                                    "odblDatabases": [],
+                                    "kinds": [],
+                                    "groups": [],
+                                    "restrictions": [],
+                                    "priority": [],
+                                    "readDates": []
+                                  },
+                                  {
+                                    "network": "ivm",
+                                    "covered": false,
+                                    "coveredFamilies": [],
+                                    "creditedFamilies": [],
+                                    "odblDatabases": [],
+                                    "kinds": [],
+                                    "groups": [],
+                                    "restrictions": [],
+                                    "priority": [],
+                                    "readDates": []
+                                  },
+                                  {
+                                    "network": "hb",
+                                    "covered": false,
+                                    "coveredFamilies": [],
+                                    "creditedFamilies": [],
+                                    "odblDatabases": [],
+                                    "kinds": [],
+                                    "groups": [],
+                                    "restrictions": [],
+                                    "priority": [],
+                                    "readDates": []
+                                  },
+                                  {
+                                    "network": "city",
+                                    "covered": false,
+                                    "coveredFamilies": [],
+                                    "creditedFamilies": [],
+                                    "odblDatabases": [],
+                                    "kinds": [],
+                                    "groups": [],
+                                    "restrictions": [],
+                                    "priority": [],
+                                    "readDates": []
+                                  }
+                                ],
+                                "longLorryRoads": [],
+                                "longCreditedFamilies": [],
+                                "odblOffer": null,
+                                "note": "For information only: only the signs on site are binding; the data is not meant for route guidance."
+                              },
                               "situations": []
                             },
                             "meta": {

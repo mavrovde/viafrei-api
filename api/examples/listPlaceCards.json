@@ -124,6 +124,62 @@
                 "land": "11"
               }
             ],
+            "lorry": {
+              "networks": [
+                {
+                  "network": "sevas",
+                  "covered": false,
+                  "coveredFamilies": [],
+                  "creditedFamilies": [],
+                  "odblDatabases": [],
+                  "kinds": [],
+                  "groups": [],
+                  "restrictions": [],
+                  "priority": [],
+                  "readDates": []
+                },
+                {
+                  "network": "ivm",
+                  "covered": false,
+                  "coveredFamilies": [],
+                  "creditedFamilies": [],
+                  "odblDatabases": [],
+                  "kinds": [],
+                  "groups": [],
+                  "restrictions": [],
+                  "priority": [],
+                  "readDates": []
+                },
+                {
+                  "network": "hb",
+                  "covered": false,
+                  "coveredFamilies": [],
+                  "creditedFamilies": [],
+                  "odblDatabases": [],
+                  "kinds": [],
+                  "groups": [],
+                  "restrictions": [],
+                  "priority": [],
+                  "readDates": []
+                },
+                {
+                  "network": "city",
+                  "covered": false,
+                  "coveredFamilies": [],
+                  "creditedFamilies": [],
+                  "odblDatabases": [],
+                  "kinds": [],
+                  "groups": [],
+                  "restrictions": [],
+                  "priority": [],
+                  "readDates": []
+                }
+              ],
+              "longLorryRoads": [],
+              "longCreditedFamilies": [],
+              "odblOffer": null,
+              "note": "For information only: only the signs on site are binding; the data is not meant for route guidance."
+            },
             "situations": []
           },
           "meta": {

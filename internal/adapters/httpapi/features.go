@@ -1027,6 +1027,7 @@ type ParkingListing struct {
 type NearestCharging struct {
 	Name         *string  `json:"name" nullable:"true" doc:"The site's name as published; null when none is."`
 	Operator     *string  `json:"operator" nullable:"true" doc:"The operator as published; null when none is."`
+	Location     Position `json:"location" doc:"The charging site's point."`
 	MaxPowerKw   *float64 `json:"maxPowerKw" nullable:"true" doc:"The highest power of its charge points, in kW; null when none states one."`
 	DistanceM    int      `json:"distanceM" doc:"Its distance from the parking site, in metres."`
 	SourceFamily string   `json:"sourceFamily" doc:"The source family of the charging site; its attribution is in meta.attribution."`
@@ -1039,7 +1040,7 @@ func nearestCharging(a *parking.Around, i int) *NearestCharging {
 		return nil
 	}
 	c := a.Charging[i]
-	return &NearestCharging{Name: c.Name, Operator: c.Operator, MaxPowerKw: c.MaxPowerKw, DistanceM: c.Metres, SourceFamily: c.Family}
+	return &NearestCharging{Name: c.Name, Operator: c.Operator, Location: position(c.At), MaxPowerKw: c.MaxPowerKw, DistanceM: c.Metres, SourceFamily: c.Family}
 }
 
 // ParkingAmenities are a site's stated amenities, in the platform's order.

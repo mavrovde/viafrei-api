@@ -48,7 +48,7 @@ func TestParkingAroundReadsTheNearestCharging(t *testing.T) {
 	}
 	got := r.Charging[0]
 	got.Metres = 0
-	if !reflect.DeepEqual(got, parking.ChargingRow{Site: 1, Name: &name, Operator: &op, Family: "afir_alpha", MaxPowerKw: &kw}) || r.Charging[0].Metres < 100 || r.Charging[0].Metres > 125 {
+	if !reflect.DeepEqual(got, parking.ChargingRow{Site: 1, Name: &name, Operator: &op, Family: "afir_alpha", At: geo.Point{Lat: 74.701, Lon: -19.7}, MaxPowerKw: &kw}) || r.Charging[0].Metres < 100 || r.Charging[0].Metres > 125 {
 		t.Errorf("nearest %+v", r.Charging[0])
 	}
 	if c := r.Charging[1]; c.Site != 2 || c.Name != nil || c.MaxPowerKw != nil || c.Metres > 200 {

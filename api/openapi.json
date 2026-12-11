@@ -17381,7 +17381,7 @@
           },
           "stops": {
             "$ref": "#/components/schemas/PlaceCard",
-            "description": "listStopBoards at the position, radius_m 5000."
+            "description": "listStopBoards at the position, radius_m 5000, include survey."
           },
           "weather": {
             "$ref": "#/components/schemas/PlaceCard",
@@ -23470,6 +23470,10 @@
           "stopId": {
             "description": "The stop id as the timetable spells it, without the prefix of the timetable it is read from: listStationDepartures takes id, and the timetable stop id is what a passenger information system prints.",
             "type": "string"
+          },
+          "survey": {
+            "$ref": "#/components/schemas/StopSurvey",
+            "description": "With include=survey: what the step-free survey that speaks for the stop counted there; absent otherwise, and where no survey the key may read counts anything at the stop (the survey is then silent, never \"no lift\")."
           }
         },
         "required": [
@@ -23577,6 +23581,97 @@
         "required": [
           "line",
           "mode"
+        ],
+        "type": "object"
+      },
+      "StopSurvey": {
+        "additionalProperties": false,
+        "properties": {
+          "boarding": {
+            "$ref": "#/components/schemas/StopSurveyBoarding",
+            "description": "The platforms by the publisher's boarding class; absent when it classed none."
+          },
+          "guidance": {
+            "description": "The platforms with a tactile guidance strip.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "lifts": {
+            "description": "The lifts the survey counted.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "ramps": {
+            "description": "The ramps the survey counted.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "source": {
+            "description": "The survey's source family (in meta.attribution): bfrk_spnv, bfrk_oepnv, dresden_bf_haltestellen, muenster_bf_haltestellen, vbb_haltestellenzugaenge. Of several surveys listing the stop, a railway station's survey speaks before a stop's, then the city surveys in this order; every survey listing it is credited. Open enumeration.",
+            "examples": [
+              "vbb_haltestellenzugaenge"
+            ],
+            "type": "string"
+          },
+          "stepFree": {
+            "description": "The publisher's statement for the whole stop: yes or partial; null when it states none.",
+            "enum": [
+              "yes",
+              "partial",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "validated": {
+            "description": "Whether the publisher checked the stop's row; null when it states no data status (the city surveys).",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "source",
+          "validated",
+          "lifts",
+          "ramps",
+          "guidance",
+          "stepFree"
+        ],
+        "type": "object"
+      },
+      "StopSurveyBoarding": {
+        "additionalProperties": false,
+        "properties": {
+          "level": {
+            "description": "Step-free boarding: level, or with the vehicle's ramp.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "limited": {
+            "description": "Limited step-free boarding.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "none": {
+            "description": "No step-free boarding.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "level",
+          "limited",
+          "none"
         ],
         "type": "object"
       },
@@ -57769,16 +57864,17 @@
             }
           },
           {
-            "description": "What else to answer, comma-separated, as the platform's station card shows it beside the departures: facilities (each stop's lifts and escalators with their state and its platforms, as listStationFacilities answers them, in stops[].facilities), sharing (the sharing stations and free-floating vehicles within 1000 m of the position, as listSharingOptions answers them by default, in data.sharing). Each credited in meta.",
+            "description": "What else to answer, comma-separated, as the platform's station card shows it beside the departures: facilities (each stop's lifts and escalators with their state and its platforms, as listStationFacilities answers them, in stops[].facilities), sharing (the sharing stations and free-floating vehicles within 1000 m of the position, as listSharingOptions answers them by default, in data.sharing), survey (what a step-free survey counted at each stop, in stops[].survey). Each credited in meta.",
             "explode": false,
             "in": "query",
             "name": "include",
             "schema": {
-              "description": "What else to answer, comma-separated, as the platform's station card shows it beside the departures: facilities (each stop's lifts and escalators with their state and its platforms, as listStationFacilities answers them, in stops[].facilities), sharing (the sharing stations and free-floating vehicles within 1000 m of the position, as listSharingOptions answers them by default, in data.sharing). Each credited in meta.",
+              "description": "What else to answer, comma-separated, as the platform's station card shows it beside the departures: facilities (each stop's lifts and escalators with their state and its platforms, as listStationFacilities answers them, in stops[].facilities), sharing (the sharing stations and free-floating vehicles within 1000 m of the position, as listSharingOptions answers them by default, in data.sharing), survey (what a step-free survey counted at each stop, in stops[].survey). Each credited in meta.",
               "items": {
                 "enum": [
                   "facilities",
-                  "sharing"
+                  "sharing",
+                  "survey"
                 ],
                 "type": "string"
               },

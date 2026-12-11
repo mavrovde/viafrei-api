@@ -297,6 +297,7 @@ var noPlatformRead = map[string]string{
 	"api_schema_facts":                "the API's own read of the database's schema, of which reads it takes (stops.search_fold); it answers no question",
 	"api_register_probe":              "the API's own probe of the row versions its register cache is read from; it answers no question",
 	"api_charging_feed_register":      "the platform holds the charging feed register as code, not as a table it reads",
+	"api_stop_surveys":                "the platform's stations card reads the step-free surveys by stop DHID on their table, with no view in between (BFRK_AT_STOPS_SQL); its rows are asserted on their own (TestStopSurveysReadTheOpenRowsOfTheStops)",
 	"api_stop_stations":               "the platform's route lists a station page's stops from the page, not the station pages around a stop; its rows are asserted on their own (TestStopStationIsTheStationThatListsIt)",
 	"api_state_events_english":        "the platform names a Land's events in German only; the English names are the API's own (lang=en)",
 	"api_address_objects":             "the platform reads what is mapped at an address in its own two OpenStreetMap statements, not through a view; its rows are asserted on their own (TestAnAddressFoldsOneDoorAndNamesWhatIsMappedAtIt)",

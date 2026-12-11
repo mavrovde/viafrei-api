@@ -63,6 +63,11 @@ var platformlessCases = map[string]func(t *testing.T, ctx context.Context, c *pg
        union all select array_agg(source_ref) from (select source_ref from public.contract_sources order by source_ref limit 3) x
        union all select '{nope}'::text[]) v`),
 	"api_charging_feed_register": casesOf(`select ` + platformlessFamilies + ` union all select '{}'::text[]`),
+	// The planted stops' DHIDs with one no survey lists, and none; every
+	// survey family, and one.
+	"api_stop_surveys": casesOf(`select d, f from (values ('{de:99998:1,de:99998:2,de:99998:9}'::text[]), ('{}'::text[])) d(d)
+  cross join (values ('{bfrk_spnv,bfrk_oepnv,dresden_bf_haltestellen,muenster_bf_haltestellen,vbb_haltestellenzugaenge}'::text[]),
+                     ('{vbb_haltestellenzugaenge}'::text[])) f(f)`),
 	"api_stop_stations": func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
 		t.Helper()
 		var ids []string
@@ -656,6 +661,8 @@ values ('A1', now(), now() - interval '1 minute', now() - interval '1 minute', 1
 	// the ledger, jams and Gemeinden TestTheLandTimelinePlacesEachJamInItsLand plants
 	"api_land_jam_hours":  platformlessCopy(landJamSeed...),
 	"api_land_jam_places": platformlessCopy(landJamSeed...),
+	// The survey rows TestStopSurveysReadTheOpenRowsOfTheStops plants.
+	"api_stop_surveys": platformlessCopy(surveySeed...),
 	"api_motorway_timeline": platformlessCopy(`insert into public.autobahn_jam_hours (hour_start, road, jam_titles, jam_subtitles)
 select date_trunc('hour', now()) - make_interval(hours => h), 'A98', array['A98 | Stau'], array['']
 from generate_series(0, 23) h`),

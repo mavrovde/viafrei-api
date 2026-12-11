@@ -646,3 +646,12 @@ Measured, not changed:
   13 ms). A box test before it was tried and made it a GiST bitmap read of
   45 ms, so it was left out; a stored point per place in viafrei-database
   would remove the cost.
+
+New, not yet measured on prod:
+
+- api_stop_surveys (listStopBoards with include=survey, the place cards'
+  stops): the step-free survey rows of the listed stops' DHIDs, read on
+  the survey table by its partial index on the open rows' DHID; at most a
+  few dozen DHIDs a call. Settles generic and answers alike under
+  both plans on the planted rows (the platformless plan test); its prod
+  timing is taken at the release's prod round.

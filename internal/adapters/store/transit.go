@@ -1805,6 +1805,31 @@ func (s *Store) StationAlerts(ctx context.Context, q transit.StationAlertsQuery,
 	})
 }
 
+// stopSurveys are the step-free survey rows of the families $2 filed under
+// a stop DHID of $1, as the platform's stations card reads them
+// (BFRK_AT_STOPS_SQL, on its table: the open rows), each with what it
+// counted, by DHID, then family.
+var stopSurveys = named("api_stop_surveys", `
+select b.source_feed, b.dhid, b.validated, b.lifts, b.ramps, b.platforms_guidance,
+       b.platforms_level_boarding, b.platforms_ramp_boarding, b.platforms_limited_boarding, b.platforms_no_step_free, b.step_free
+from bfrk_stops b
+where b.closed_at is null and b.dhid = any((select $1::text[])::text[])
+  and b.source_feed = any((select $2::text[])::text[])
+order by b.dhid, b.source_feed`, "text[]", "text[]")
+
+// StopSurveys reads the step-free survey rows filed under dhids
+// (features.Transit).
+func (s *Store) StopSurveys(ctx context.Context, dhids, families []string) ([]transit.SurveyRow, error) {
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]transit.SurveyRow, error) {
+		rows, _ := run(ctx, tx, stopSurveys, dhids, families)
+		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (transit.SurveyRow, error) {
+			var v transit.SurveyRow
+			err := r.Scan(&v.Family, &v.DHID, &v.Validated, &v.Lifts, &v.Ramps, &v.Guidance, &v.Level, &v.RampBoarding, &v.Limited, &v.NoBoard, &v.StepFree)
+			return v, err
+		})
+	})
+}
+
 // stopPlaceOf is the platform's stop place of the station reference in ref
 // (contract_stop_place_of: the timetable's station, or the stop with no
 // parent, whose id is the reference's DHID or starts with it), as a

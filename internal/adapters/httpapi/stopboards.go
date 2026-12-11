@@ -33,7 +33,7 @@ type StopBoardsInput struct {
 	From        time.Time `query:"from" doc:"Start of the window (RFC 3339 with an offset); default: now."`
 	DurationMin int       `query:"duration_min" minimum:"5" maximum:"1440" doc:"Length of the window in minutes; default 60."`
 	Modes       []string  `query:"modes" maxItems:"7" doc:"Keep only departures of these modes (comma-separated): rail, sbahn, subway, tram, bus, ferry, other. Default: every mode. The stops listed are the same."`
-	Include     []string  `query:"include" uniqueItems:"true" enum:"facilities,sharing" doc:"What else to answer, comma-separated, as the platform's station card shows it beside the departures: facilities (each stop's lifts and escalators with their state and its platforms, as listStationFacilities answers them, in stops[].facilities), sharing (the sharing stations and free-floating vehicles within 1000 m of the position, as listSharingOptions answers them by default, in data.sharing). Each credited in meta."`
+	Include     []string  `query:"include" uniqueItems:"true" enum:"facilities,sharing,survey" doc:"What else to answer, comma-separated, as the platform's station card shows it beside the departures: facilities (each stop's lifts and escalators with their state and its platforms, as listStationFacilities answers them, in stops[].facilities), sharing (the sharing stations and free-floating vehicles within 1000 m of the position, as listSharingOptions answers them by default, in data.sharing), survey (what a step-free survey counted at each stop, in stops[].survey). Each credited in meta."`
 	modes       []transit.Mode
 }
 
@@ -61,6 +61,38 @@ type StopBoard struct {
 	Lines      []StopLine             `json:"lines" doc:"The lines that call at the stop, as the timetable's stop index lists them, in German order with numbers by their value (2 before 10); whatever the window and modes asked."`
 	Alerts     []StopAlert            `json:"alerts" doc:"The service alerts in force that name one of the stop's own stops, one per message (a message several sources carry listed once, every carrying source credited); empty when none. The alerts of the whole answer are at most 12."`
 	Facilities *StationFacilitiesData `json:"facilities,omitempty" doc:"With include=facilities: the stop's lifts and escalators and its platforms, as listStationFacilities answers them by default; absent otherwise, and for a stop the key may read no facility family of."`
+	Survey     *StopSurvey            `json:"survey,omitempty" doc:"With include=survey: what the step-free survey that speaks for the stop counted there; absent otherwise, and where no survey the key may read counts anything at the stop (the survey is then silent, never \"no lift\")."`
+}
+
+// StopSurvey is what a step-free survey counted at a stop: a count, never
+// a statement that a lift works.
+type StopSurvey struct {
+	Source    string              `json:"source" example:"vbb_haltestellenzugaenge" doc:"The survey's source family (in meta.attribution): bfrk_spnv, bfrk_oepnv, dresden_bf_haltestellen, muenster_bf_haltestellen, vbb_haltestellenzugaenge. Of several surveys listing the stop, a railway station's survey speaks before a stop's, then the city surveys in this order; every survey listing it is credited. Open enumeration."`
+	Validated *bool               `json:"validated" nullable:"true" doc:"Whether the publisher checked the stop's row; null when it states no data status (the city surveys)."`
+	Lifts     int                 `json:"lifts" minimum:"0" doc:"The lifts the survey counted."`
+	Ramps     int                 `json:"ramps" minimum:"0" doc:"The ramps the survey counted."`
+	Guidance  int                 `json:"guidance" minimum:"0" doc:"The platforms with a tactile guidance strip."`
+	Boarding  *StopSurveyBoarding `json:"boarding,omitempty" doc:"The platforms by the publisher's boarding class; absent when it classed none."`
+	StepFree  *string             `json:"stepFree" nullable:"true" enum:"yes,partial" doc:"The publisher's statement for the whole stop: yes or partial; null when it states none."`
+}
+
+// StopSurveyBoarding are a stop's platforms by boarding class.
+type StopSurveyBoarding struct {
+	Level   int `json:"level" minimum:"0" doc:"Step-free boarding: level, or with the vehicle's ramp."`
+	Limited int `json:"limited" minimum:"0" doc:"Limited step-free boarding."`
+	None    int `json:"none" minimum:"0" doc:"No step-free boarding."`
+}
+
+// stopSurvey is v as the answer carries it; nil when v is.
+func stopSurvey(v *transit.Survey) *StopSurvey {
+	if v == nil {
+		return nil
+	}
+	out := &StopSurvey{Source: v.Source, Validated: v.Validated, Lifts: v.Lifts, Ramps: v.Ramps, Guidance: v.Guidance, StepFree: v.StepFree}
+	if b := v.Boarding; b != nil {
+		out.Boarding = &StopSurveyBoarding{Level: b.Level, Limited: b.Limited, None: b.None}
+	}
+	return out
 }
 
 // StopLine is one line calling at a stop.
@@ -116,7 +148,7 @@ func registerStopBoards(api huma.API, s *server, op huma.Operation) {
 		}
 		q := transit.StopBoardsQuery{At: in.point, RadiusM: cmp.Or(in.RadiusM, transit.StopsRadiusM), Limit: cmp.Or(in.Limit, stopBoardsDefaultStops),
 			PerStop: cmp.Or(in.PerStop, stopBoardsDefaultPerStop), From: in.From, Window: time.Duration(cmp.Or(in.DurationMin, boardDefaultMinutes)) * time.Minute,
-			Modes: in.modes}
+			Modes: in.modes, Survey: slices.Contains(in.Include, "survey")}
 		if q.From.IsZero() {
 			q.From = s.at()
 		}
@@ -131,6 +163,7 @@ func registerStopBoards(api huma.API, s *server, op huma.Operation) {
 		for i, b := range a.Items {
 			st := StopBoard{ID: b.Stop.Root, Name: b.Stop.Name, StopID: b.Stop.Root[strings.Index(b.Stop.Root, ":")+1:],
 				DistanceM: int(math.Round(b.Stop.Metres)), Location: position(b.Stop.At), Departures: make([]Departure, len(b.Board.Rows)), Slug: b.Slug}
+			st.Survey = stopSurvey(b.Survey)
 			for j, d := range b.Board.Rows {
 				st.Departures[j] = departureRow(d)
 			}

@@ -48,6 +48,9 @@ type Transit interface {
 	StopStation(ctx context.Context, id string) (*transit.StopLink, error)
 	// StationAlerts returns the alerts in force near a station.
 	StationAlerts(ctx context.Context, q transit.StationAlertsQuery, families []string) ([]transit.StationAlertRow, error)
+	// StopSurveys returns the step-free survey rows of the given families
+	// filed under the stop DHIDs dhids.
+	StopSurveys(ctx context.Context, dhids, families []string) ([]transit.SurveyRow, error)
 	TimetableReach(ctx context.Context) (transit.Reach, error)
 	// Facilities returns the lifts and escalators of a station, of the
 	// given families, each with its state at now.
@@ -291,6 +294,13 @@ func (s *Service) StopBoards(ctx context.Context, key access.Record, q transit.S
 		return StopBoards{}, err
 	}
 	contributed := alertFams
+	if q.Survey {
+		surveyFams, surveyPartial, err := s.stopSurveys(ctx, reg, gate, bs)
+		if err != nil {
+			return StopBoards{}, err
+		}
+		contributed, partial = append(contributed, surveyFams...), partial || surveyPartial
+	}
 	var labels, listed []string
 	for i, b := range bs {
 		if sl, ok := slugs[b.Stop.Root]; ok {
@@ -368,6 +378,43 @@ func (s *Service) stopAlerts(ctx context.Context, permitted []string, bs []trans
 		}
 	}
 	return fams, nil
+}
+
+// stopSurveys gives each of bs the step-free survey that speaks for it
+// (transit.StopSurvey), as the platform's stations card shows it: one read
+// for every stop's DHIDs, of the survey families of the register the gate
+// permits. It returns the surveys credited for a stop shown, and whether
+// the gate refused a survey family of the register. A key the gate
+// permits no survey family of gets no survey, and its answer is whole.
+func (s *Service) stopSurveys(ctx context.Context, reg []access.Terms, gate access.Gate, bs []transit.StopBoard) ([]string, bool, error) {
+	var answering, dhids []string
+	for _, t := range reg {
+		if slices.Contains(transit.SurveyOrder, t.Family) {
+			answering = append(answering, t.Family)
+		}
+	}
+	permitted, partial, err := gate.Answer(answering)
+	if err != nil {
+		return nil, false, nil
+	}
+	for _, b := range bs {
+		dhids = appendNew(dhids, transit.StopDHIDs(b.Stop)...)
+	}
+	if len(dhids) == 0 {
+		return nil, partial, nil
+	}
+	slices.Sort(dhids)
+	rows, err := s.repos.Transit.StopSurveys(ctx, dhids, permitted)
+	if err != nil {
+		return nil, false, err
+	}
+	var fams []string
+	for i, b := range bs {
+		v, credited := transit.StopSurvey(transit.StopDHIDs(b.Stop), rows)
+		bs[i].Survey = v
+		fams = appendNew(fams, credited...)
+	}
+	return fams, partial, nil
 }
 
 // Facilities answers "do the lifts work at this station" for key, as

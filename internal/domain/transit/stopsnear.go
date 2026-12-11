@@ -63,6 +63,8 @@ type StopBoardsQuery struct {
 	From    time.Time
 	Window  time.Duration
 	Modes   []Mode
+	// Survey asks each stop's step-free survey (StopBoard.Survey).
+	Survey bool
 }
 
 // union is a with each of b it does not hold appended, a not changed.
@@ -121,6 +123,9 @@ type StopBoard struct {
 	// Slug is the page slug of the DB register station the stop family is
 	// (StationSlug); nil when none.
 	Slug *string
+	// Survey is what the step-free survey that speaks for the stop
+	// counted there (StopSurvey); nil when not asked or none counts.
+	Survey *Survey
 }
 
 // PickStops are the stops listed around a position, as today's pickFamilies:

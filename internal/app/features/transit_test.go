@@ -62,6 +62,10 @@ type trFake struct {
 	alertRows   []transit.StationAlertRow
 	alertErr    error
 	gotAlerts   transit.StationAlertsQuery
+	surveyRows  []transit.SurveyRow
+	surveyErr   error
+	gotDHIDs    []string
+	gotSurFams  []string
 }
 
 func (f *trFake) StationRecord(_ context.Context, id string, _ []string) (transit.StationRecord, error) {
@@ -101,6 +105,11 @@ func (f *trFake) StopStation(context.Context, string) (*transit.StopLink, error)
 func (f *trFake) StationAlerts(_ context.Context, q transit.StationAlertsQuery, _ []string) ([]transit.StationAlertRow, error) {
 	f.gotAlerts = q
 	return f.alertRows, f.alertErr
+}
+
+func (f *trFake) StopSurveys(_ context.Context, dhids, fams []string) ([]transit.SurveyRow, error) {
+	f.gotDHIDs, f.gotSurFams = dhids, fams
+	return f.surveyRows, f.surveyErr
 }
 
 func (f *trFake) TimetableReach(context.Context) (transit.Reach, error) {
@@ -554,5 +563,67 @@ func TestDeparturesArePlacedOnTheTrackRegister(t *testing.T) {
 	f.facErr = errStore
 	if _, err = trService(f).Departures(context.Background(), full, transit.DepartureQuery{StationID: "1:s", From: now, Window: time.Hour, Limit: 5, Choices: true}); !errors.Is(err, errStore) {
 		t.Errorf("lift read error %v", err)
+	}
+}
+
+// Asked, each stop carries the step-free survey that speaks for it, read
+// once for every stop's DHIDs of the survey families the gate permits; the
+// surveys shown are credited, a refused survey family makes the answer
+// partial, and a key the gate permits no survey family of gets none.
+func TestStopBoardsCarryTheirSurvey(t *testing.T) {
+	req.Covers(t, "FR-TRANSIT-002", "SEC-030")
+	reg := append(slices.Clone(trRegister),
+		access.Terms{Family: "bfrk_spnv", Domain: "accessibility", UseClasses: all, Version: "v1"},
+		access.Terms{Family: "vbb_haltestellenzugaenge", Domain: "accessibility", UseClasses: all, Version: "v1"})
+	stop := func(root string, ids ...string) transit.StopBoard {
+		return transit.StopBoard{Stop: transit.NearStop{StopNear: transit.StopNear{Root: root, Family: "t1", StopIDs: ids}, Roots: []string{root}}}
+	}
+	boards := func() []transit.StopBoard {
+		return []transit.StopBoard{stop("1:de:11000:900100001", "de:11000:900100001:1"), stop("1:de:11000:900003201")}
+	}
+	f := &trFake{fake: &fake{reg: reg}, stopBoards: boards(), surveyRows: []transit.SurveyRow{{Family: "vbb_haltestellenzugaenge", DHID: "de:11000:900100001", Lifts: 3}}}
+	q := transit.StopBoardsQuery{Limit: 8, Survey: true}
+	a, err := trService(f).StopBoards(context.Background(), key("consumer", []access.Scope{"transit"}, "t1", "t2", "bfrk_spnv", "vbb_haltestellenzugaenge"), q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(f.gotDHIDs, []string{"de:11000:900003201", "de:11000:900100001", "de:11000:900100001:1"}) ||
+		!slices.Equal(f.gotSurFams, []string{"bfrk_spnv", "vbb_haltestellenzugaenge"}) {
+		t.Errorf("asked %v of %v", f.gotDHIDs, f.gotSurFams)
+	}
+	if s := a.Items[0].Survey; s == nil || s.Source != "vbb_haltestellenzugaenge" || s.Lifts != 3 || a.Items[1].Survey != nil {
+		t.Errorf("surveys %+v %+v", a.Items[0].Survey, a.Items[1].Survey)
+	}
+	if !slices.Equal(names(a.Families), []string{"t1", "vbb_haltestellenzugaenge"}) || a.Partial {
+		t.Errorf("credits %v partial %v", names(a.Families), a.Partial)
+	}
+	// A key that may not read vbb: bfrk is read, the answer is partial.
+	f = &trFake{fake: &fake{reg: reg}, stopBoards: boards()}
+	a, err = trService(f).StopBoards(context.Background(), key("consumer", []access.Scope{"transit"}, "t1", "t2", "bfrk_spnv"), q)
+	if err != nil || !slices.Equal(f.gotSurFams, []string{"bfrk_spnv"}) || !a.Partial || a.Items[0].Survey != nil {
+		t.Errorf("refused survey: %v %+v %v", f.gotSurFams, a, err)
+	}
+	// No survey family permitted, or none asked: no read, no survey.
+	for name, c := range map[string]struct {
+		k access.Record
+		q transit.StopBoardsQuery
+	}{
+		"none permitted": {key("consumer", []access.Scope{"transit"}, "t1", "t2"), q},
+		"not asked":      {key("consumer", []access.Scope{"transit"}, "t1", "t2", "bfrk_spnv"), transit.StopBoardsQuery{Limit: 8}},
+	} {
+		f = &trFake{fake: &fake{reg: reg}, stopBoards: boards(), surveyErr: errStore}
+		if a, err := trService(f).StopBoards(context.Background(), c.k, c.q); err != nil || f.gotDHIDs != nil || a.Items[0].Survey != nil || a.Partial {
+			t.Errorf("%s: %+v %v", name, a, err)
+		}
+	}
+	// No stop: nothing asked.
+	f = &trFake{fake: &fake{reg: reg}, surveyErr: errStore}
+	if _, err := trService(f).StopBoards(context.Background(), key("consumer", []access.Scope{"transit"}, "t1", "bfrk_spnv"), q); err != nil || f.gotDHIDs != nil {
+		t.Errorf("no stop: %v %v", f.gotDHIDs, err)
+	}
+	// A failed read fails the answer.
+	f = &trFake{fake: &fake{reg: reg}, stopBoards: boards(), surveyErr: errStore}
+	if _, err := trService(f).StopBoards(context.Background(), key("consumer", []access.Scope{"transit"}, "t1", "bfrk_spnv"), q); !errors.Is(err, errStore) {
+		t.Errorf("failed read: %v", err)
 	}
 }

@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"regexp"
 	"strconv"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -175,7 +177,12 @@ func (s *statusRecorder) Unwrap() http.ResponseWriter { return s.ResponseWriter 
 // the request's deadline cut it, by the request's context or by the
 // statement timeout the read set from it (cutStatement, empty when no cut
 // read had started a statement), so a request answered at the deadline
-// shows whether it waited, read, or both.
+// shows whether it waited, read, or both. A line of a 5xx also names the
+// problem answered (problem: its catalogue slug, as sniffProblems read it
+// from the body, empty when the body was no problem) and whether the
+// client had gone before the answer (clientGone: the request's own
+// context ended, so the deadline that cut a read was the client's, not
+// ours).
 func accessLog(log *slog.Logger, now func() time.Time) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -183,8 +190,9 @@ func accessLog(log *slog.Logger, now func() time.Time) func(http.Handler) http.H
 			rec := &statusRecorder{ResponseWriter: w}
 			tallied := admission.WithTally(r.Context())
 			tally := admission.TallyOf(tallied)
-			next.ServeHTTP(rec, r.WithContext(tallied))
-			log.Info("request",
+			note := &problemNote{}
+			next.ServeHTTP(rec, r.WithContext(context.WithValue(tallied, problemNoteKey{}, note)))
+			attrs := []any{
 				"requestId", RequestIDFrom(r.Context()),
 				"method", r.Method,
 				"path", r.URL.Path,
@@ -193,7 +201,79 @@ func accessLog(log *slog.Logger, now func() time.Time) func(http.Handler) http.H
 				"admissionWaitMs", tally.Wait().Milliseconds(),
 				"storageMs", tally.Storage().Milliseconds(),
 				"cutStatement", tally.Cut(),
-			)
+			}
+			if rec.status >= http.StatusInternalServerError {
+				attrs = append(attrs, "problem", note.get(), "clientGone", r.Context().Err() != nil)
+			}
+			log.Info("request", attrs...)
 		})
 	}
 }
+
+// problemNote is the slug of the problem a request's 5xx answered, set by
+// sniffProblems and read by accessLog.
+type problemNote struct {
+	mu   sync.Mutex
+	slug string
+}
+
+func (n *problemNote) set(slug string) { n.mu.Lock(); defer n.mu.Unlock(); n.slug = slug }
+
+func (n *problemNote) get() string { n.mu.Lock(); defer n.mu.Unlock(); return n.slug }
+
+type problemNoteKey struct{}
+
+// problemSlugIn is a problem body's type slug (newProblem: base +
+// "/problems/" + slug).
+var problemSlugIn = regexp.MustCompile(`"type"\s*:\s*"[^"]*/problems/([a-z0-9-]+)"`)
+
+// problemHeadBytes is how much of a 5xx problem body is kept to find its
+// type: the type is the body's first field (Problem), so a few hundred
+// bytes always hold it.
+const problemHeadBytes = 2048
+
+// sniffProblems reads the type of a 5xx problem body into the request's
+// problemNote (accessLog). It sits inside compress, so it sees the body as
+// written, and outside every writer of a problem (huma's, writeProblem, the
+// cache's replay). It only reads: the body passes through unchanged.
+func sniffProblems(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		note, _ := r.Context().Value(problemNoteKey{}).(*problemNote)
+		if note == nil {
+			next.ServeHTTP(w, r)
+			return
+		}
+		sw := &problemSniffer{ResponseWriter: w}
+		next.ServeHTTP(sw, r)
+		if m := problemSlugIn.FindSubmatch(sw.head); m != nil {
+			note.set(string(m[1]))
+		}
+	})
+}
+
+// problemSniffer keeps the head of a 5xx problem body.
+type problemSniffer struct {
+	http.ResponseWriter
+	status int
+	head   []byte
+}
+
+func (s *problemSniffer) WriteHeader(code int) {
+	if s.status == 0 {
+		s.status = code
+	}
+	s.ResponseWriter.WriteHeader(code)
+}
+
+func (s *problemSniffer) Write(b []byte) (int, error) {
+	if s.status == 0 {
+		s.status = http.StatusOK
+	}
+	if s.status >= http.StatusInternalServerError && len(s.head) < problemHeadBytes &&
+		strings.HasPrefix(s.Header().Get("Content-Type"), ProblemContentType) {
+		s.head = append(s.head, b[:min(len(b), problemHeadBytes-len(s.head))]...)
+	}
+	return s.ResponseWriter.Write(b)
+}
+
+func (s *problemSniffer) Unwrap() http.ResponseWriter { return s.ResponseWriter }

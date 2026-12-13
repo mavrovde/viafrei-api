@@ -52,8 +52,11 @@ order by l.observed_at desc, 1, 3 limit 1`, &id, &fam, &product, &lat, &lon, &ti
 		`insert into public.energy_page_slugs (kind, source_feed, item_id, slug, assigned_at) values
 		   ('fuel', '', '`+id+`', 'tanke-nordring', now()), ('charging', 'ein_feed', '`+id+`', 'nicht-die-tanke', now())
 		 on conflict do nothing`)
-	ctx := access.WithAudience(bounded(t), access.AudienceOwn)
-	near, err := st.FuelNear(ctx, energy.FuelQuery{At: geo.Point{Lat: lat, Lon: lon}, RadiusM: 50, Limit: 10}, []string{fam})
+	// Each read is held to its own bound (TST-012): one clock over the
+	// reads and the faulted lap between them ran out under load, and
+	// refused the reads after the lap before they began.
+	ctx := func() context.Context { return access.WithAudience(bounded(t), access.AudienceOwn) }
+	near, err := st.FuelNear(ctx(), energy.FuelQuery{At: geo.Point{Lat: lat, Lon: lon}, RadiusM: 50, Limit: 10}, []string{fam})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,10 +79,10 @@ order by l.observed_at desc, 1, 3 limit 1`, &id, &fam, &product, &lat, &lon, &ti
 	for _, o := range near {
 		ids = append(ids, o.ID)
 	}
-	if slugs, err := st.FuelSlugs(ctx, ids); err != nil || len(slugs) != 1 || slugs[id] != "tanke-nordring" {
+	if slugs, err := st.FuelSlugs(ctx(), ids); err != nil || len(slugs) != 1 || slugs[id] != "tanke-nordring" {
 		t.Errorf("slugs %v %v", slugs, err)
 	}
-	if slugs, err := st.FuelSlugs(ctx, nil); err != nil || len(slugs) != 0 {
+	if slugs, err := st.FuelSlugs(ctx(), nil); err != nil || len(slugs) != 0 {
 		t.Errorf("no station: %v %v", slugs, err)
 	}
 	fst, f := faultyOn(t, cp.ReaderURL)
@@ -100,7 +103,7 @@ order by l.observed_at desc, 1, 3 limit 1`, &id, &fam, &product, &lat, &lon, &ti
 			t.Errorf("%v after the confirmation: current %v", c.age, !c.current)
 		}
 	}
-	page, err := st.FuelStation(ctx, id, []string{fam}, restated.Add(29*time.Minute), 30*time.Minute)
+	page, err := st.FuelStation(ctx(), id, []string{fam}, restated.Add(29*time.Minute), 30*time.Minute)
 	if err != nil || len(page.Prices) != 1 || !page.Prices[0].ObservedAt.Equal(restated) {
 		t.Fatalf("by id, 29 min after the confirmation: %+v %v", page.Prices, err)
 	}
@@ -108,7 +111,7 @@ order by l.observed_at desc, 1, 3 limit 1`, &id, &fam, &product, &lat, &lon, &ti
 		t.Errorf("by id, opening: %s, hours %+v", page.Open, page.Hours)
 	}
 	// Past the held window the price is not held; the station is.
-	if late, err := st.FuelStation(ctx, id, []string{fam}, restated.Add(31*time.Minute), 30*time.Minute); err != nil || len(late.Prices) != 0 {
+	if late, err := st.FuelStation(ctx(), id, []string{fam}, restated.Add(31*time.Minute), 30*time.Minute); err != nil || len(late.Prices) != 0 {
 		t.Errorf("by id, 31 min after: %+v %v", late.Prices, err)
 	}
 }

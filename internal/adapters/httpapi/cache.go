@@ -534,7 +534,10 @@ func cacheable(op *huma.Operation) bool {
 	// with every sample, not with the data's versions: never stored, never
 	// validated (no-store). Fuel answers are kept out of the shared cache
 	// by the steward's ruling of 2026-12-01 (api#345): each is read for the
-	// request it answers and sent private, no-store.
+	// request it answers and sent private, no-store. The national fuel board
+	// (getFuelBoard) is kept out as a bare route and is the one exception to
+	// no-store: sent private with the max-age of cache.fuel_board, by the
+	// ruling FB8 as amended 2026-12-11 (fuelBoardCacheControl).
 	// listPlaceCards validates its own answer from its cards' (cardsValidator).
 	return ok && scope != access.ScopeOps && !slices.Contains(uncachedOperations, op.OperationID) && op.OperationID != "listPlaceCards"
 }

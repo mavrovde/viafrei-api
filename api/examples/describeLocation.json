@@ -1,6 +1,6 @@
 {
   "title": "What lies at a position",
-  "request": "/v1/location?at=47.5088,6.9623",
+  "request": "/v1/location?at=48.5734,7.7521\u0026include=border_crossings",
   "attribution": "The address and the places come from the source families of the places domain the key is entitled to. Every answer lists each source family that contributed in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
   "key": {
     "useClass": "commercial",
@@ -17,7 +17,16 @@
   "response": {
     "data": {
       "address": null,
-      "municipality": null,
+      "municipality": {
+        "id": "61",
+        "name": "Kehl",
+        "location": {
+          "lat": 48.5717,
+          "lon": 7.8153
+        },
+        "distanceM": 4700,
+        "sourceFamily": "bkg_gvisys"
+      },
       "district": null,
       "state": {
         "id": "100001",
@@ -27,14 +36,26 @@
           "lat": 48.24375,
           "lon": 7.01625
         },
-        "distanceM": 81800,
+        "distanceM": 65500,
         "sourceFamily": "geonames"
       },
       "mayLieOutsideGermany": true,
       "gemeinde": null,
       "junction": null,
       "governmentRegion": null,
-      "lowEmissionZone": null
+      "lowEmissionZone": null,
+      "borderGemeinde": {
+        "name": "Kehl",
+        "code": "08317057",
+        "location": {
+          "lat": 48.5717,
+          "lon": 7.8153
+        },
+        "distanceM": 4668,
+        "sourceFamily": "bkg_gvisys",
+        "slug": null
+      },
+      "borderCrossings": []
     },
     "meta": {
       "requestId": "example-request-0001",
@@ -42,6 +63,14 @@
       "language": "en",
       "asOf": null,
       "freshness": [
+        {
+          "family": "bkg_gvisys",
+          "dataAsOf": null,
+          "ageS": null,
+          "staleAfterS": 9007199254740991,
+          "stale": false,
+          "lastCheckedAt": null
+        },
         {
           "family": "geonames",
           "dataAsOf": null,
@@ -60,6 +89,18 @@
         }
       ],
       "attribution": [
+        {
+          "family": "bkg_gvisys",
+          "domain": "places",
+          "publisher": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+          "text": "Verwaltungseinheiten: © BKG (2026) dl-de/by-2-0, Datenquellen: https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf (Daten verändert)",
+          "licence": "dl-de/by-2-0",
+          "licenceUrl": "https://licences.example/dl-de-by-2-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
+          "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html"
+        },
         {
           "family": "geonames",
           "domain": "places",

@@ -159,6 +159,20 @@ func (s *Store) ParkingAround(ctx context.Context, q parking.AroundQuery) (parki
 			})
 			errs = append(errs, err)
 		}
+		if len(q.ChargingSites) > 0 && len(q.ChargingFamilies) > 0 {
+			lons, lats := make([]float64, len(q.ChargingSites)), make([]float64, len(q.ChargingSites))
+			for i, p := range q.ChargingSites {
+				lons[i], lats[i] = p.Lon, p.Lat
+			}
+			rows, _ := run(ctx, tx, parkingNearestCharging, lons, lats, q.ChargingRadiusM, q.ChargingFamilies)
+			var err error
+			out.Charging, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (parking.ChargingRow, error) {
+				var v parking.ChargingRow
+				err := r.Scan(&v.Site, &v.Name, &v.Operator, &v.Family, &v.At.Lat, &v.At.Lon, &v.Metres, &v.MaxPowerKw)
+				return v, err
+			})
+			errs = append(errs, err)
+		}
 		return out, errors.Join(errs...)
 	})
 }

@@ -21,6 +21,24 @@ var PlugSpellings = map[string][]string{
 	"mcs":     {"mcs"},
 }
 
+// Plugs are the plugs of PlugSpellings in the order the platform's filter
+// bar offers them.
+var Plugs = []string{"ccs2", "type2", "chademo", "mcs"}
+
+// PlugsOf is the plugs (Plugs, PlugSpellings) a record's points publish,
+// in Plugs' order; empty, never nil, when none does.
+func PlugsOf(r PlaceRecord) []string {
+	out := []string{}
+	for _, c := range Plugs {
+		if slices.ContainsFunc(r.Points, func(p PlacePoint) bool {
+			return slices.ContainsFunc(p.ConnectorTypes, func(v string) bool { return slices.Contains(PlugSpellings[c], v) })
+		}) {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
 // PowerBandOf is the band of a point's power (PowerBands); "" for none or
 // zero, which is in no band.
 func PowerBandOf(kw *float64) string {

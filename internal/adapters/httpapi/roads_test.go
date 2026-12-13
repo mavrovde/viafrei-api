@@ -52,7 +52,7 @@ func closure() roads.Situation {
 		Location: &geo.Point{Lat: 48.1000004, Lon: 11.5999996}, From: fixedNow.Add(-time.Hour), Until: tp(fixedNow.Add(26 * time.Hour)),
 		LanesClosed: ip(2), LanesTotal: ip(2), DelayMin: ip(25), LengthM: ip(1200),
 		Headline: "Vollsperrung", Description: sp("Bergung"), TextLanguage: "de", UpdatedAt: fixedNow.Add(-2 * time.Minute), AtKm: fp(41.3),
-		Subtitle: sp("Richtung Salzburg"), Blocked: true, ClosureScope: roads.ClosureCarriageway,
+		Subtitle: sp("Richtung Salzburg"), Blocked: true, ClosureScope: roads.ClosureCarriageway, AutobahnList: sp("closure"),
 	}
 }
 

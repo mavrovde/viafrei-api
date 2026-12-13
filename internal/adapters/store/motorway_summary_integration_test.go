@@ -3,6 +3,7 @@
 package store_test
 
 import (
+	"context"
 	"slices"
 	"testing"
 	"time"
@@ -15,13 +16,15 @@ import (
 // summary is current and its families may be read.
 func TestMotorwaysCarryTheirEndsAndTheSummarysCounts(t *testing.T) {
 	st := seeded(t)
-	ctx := bounded(t)
+	// Each read is held to its own bound (TST-012): one clock over every
+	// read ran out under load and refused the later ones before they began.
+	ctx := func() context.Context { return bounded(t) }
 	fams := families(t, st, "roads")
 	if !slices.Contains(fams, "autobahn") {
 		t.Fatalf("the roads families hold no autobahn: %v", fams)
 	}
 	now := time.Now()
-	all, _, _, err := st.Motorways(ctx, roads.CatalogueQuery{Limit: 500, SummaryFresh: 30 * time.Minute}, fams, now)
+	all, _, _, err := st.Motorways(ctx(), roads.CatalogueQuery{Limit: 500, SummaryFresh: 30 * time.Minute}, fams, now)
 	if err != nil || len(all) < 2 {
 		t.Fatalf("%d motorways: %v", len(all), err)
 	}
@@ -75,7 +78,7 @@ values ($1, now(), now() - interval '1 minute', now() - interval '1 minute', 12,
 		t.Errorf("%s: %+v %v", b, c, got[b].WorstDelayS)
 	}
 	// One road asked for is counted the same.
-	one, _, _, err := st.Motorways(ctx, roads.CatalogueQuery{Road: a, Limit: 1, SummaryFresh: 30 * time.Minute}, fams, time.Now())
+	one, _, _, err := st.Motorways(ctx(), roads.CatalogueQuery{Road: a, Limit: 1, SummaryFresh: 30 * time.Minute}, fams, time.Now())
 	if err != nil || len(one) != 1 || one[0].Counts == nil || one[0].Counts.Closures != 12 {
 		t.Errorf("one road: %+v %v", one, err)
 	}
@@ -92,7 +95,7 @@ values ($1, now(), now() - interval '1 minute', now() - interval '1 minute', 12,
 		}
 	}
 	// No freshness counts nothing.
-	if ms, _, _, err := st.Motorways(ctx, roads.CatalogueQuery{Road: a, Limit: 1}, fams, time.Now()); err != nil || len(ms) != 1 || ms[0].Counts != nil {
+	if ms, _, _, err := st.Motorways(ctx(), roads.CatalogueQuery{Road: a, Limit: 1}, fams, time.Now()); err != nil || len(ms) != 1 || ms[0].Counts != nil {
 		t.Errorf("no freshness: %+v %v", ms, err)
 	}
 	// A summary crediting a family the key may not read counts nothing.

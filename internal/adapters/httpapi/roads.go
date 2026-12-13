@@ -108,6 +108,7 @@ type RoadSituation struct {
 	JamEnd                 *JamEnd             `json:"jamEnd" doc:"For a jam, where it ends as the publisher's description words it: the first place of its line \"zwischen X und Y\", as the platform's motorway page says it; null for any other kind, or when no line says it."`
 	Town                   *SituationTown      `json:"town" doc:"The town of the stretch the situation is placed on, as the platform's motorway page names it in an entry's where line: the town of junctionFrom or junctionTo in the register's order (the earlier one's when it has one), a junction's town being the nearest municipality of 10,000 people or more within 10 km of it (BKG). Null when the situation is placed on no junction, when neither junction has a town, or for a key that may not read the municipalities."`
 	DescriptionTranslation *MessageTranslation `json:"descriptionTranslation,omitempty" doc:"The description in the language asked (lang, on the operations that take the site's languages), present only when a language other than German is asked and the publisher's licence permits a translation: done with the translation, pending while it is made (show the description, in German, meanwhile), none when no translator serves this instance (show the German). Absent: show the description as published."`
+	AutobahnList           *string             `json:"autobahnList" nullable:"true" enum:"warning,roadworks,closure,closure_entry_exit" doc:"For a situation of the Autobahn GmbH (sourceFamily autobahn), the list the Autobahn GmbH published the item in: warning, roadworks, closure (the carriageway's closures, those roadWide.closures counts) or closure_entry_exit (a junction's entry or exit closed). It differs from kind where the publisher marks a warning or roadworks blocked: kind and severity say what the situation is, autobahnList where it was listed. Null for any other publisher. Open enumeration."`
 	State                  *string             `json:"state" nullable:"true" doc:"The two-digit key of the Land the situation lies in: the Land the platform placed it in from its point (the nearest municipality centre, as listStateRoadConditions places them), stored with the situation, or looked up on a Land's answer. Null when it is placed in none."`
 }
 
@@ -118,7 +119,7 @@ func roadSituation(v roads.Situation) RoadSituation {
 		DelayMin: v.DelayMin, LengthM: v.LengthM, Headline: v.Headline, Description: v.Description,
 		TextLanguage: v.TextLanguage, Subtitle: v.Subtitle, Blocked: v.Blocked, ClosureScope: optional(string(v.ClosureScope)),
 		UpdatedAt: v.UpdatedAt.UTC(), UpdatedAtLocal: local(v.UpdatedAt),
-		DistanceM: v.DistanceM, SourceFamily: v.Family, EventKey: v.EventKey, State: v.State, DescriptionTranslation: messageTranslation(v.Translation),
+		DistanceM: v.DistanceM, SourceFamily: v.Family, EventKey: v.EventKey, State: v.State, AutobahnList: v.AutobahnList, DescriptionTranslation: messageTranslation(v.Translation),
 	}
 	if v.AtKm != nil || v.Place.Placed() {
 		out.Position = &RoadPosition{FromKm: v.AtKm}

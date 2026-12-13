@@ -143,8 +143,12 @@ func TestAnUnkeptLandQuestionIsReadLive(t *testing.T) {
 func TestEveryStatementFaultLeavesTheLandCold(t *testing.T) {
 	fst, f := faulty(t)
 	every := families(t, fst, "roads")
+	// The lap runs with no clock over it, as the keeper runs it: each
+	// Land's read is held to the keeper's timeout (testBound). One clock
+	// over the whole lap of 16 Länder named those it never reached cold
+	// whenever the machine was busy.
 	failEnds(t, fst, f, "WarmLands", func(ctx context.Context, s *store.Store) error {
-		cold := s.WithKeeper(time.Minute, 5*time.Minute, time.Hour, testBound, 2).WarmLands(ctx, []roads.Families{{Roads: every}})
+		cold := s.WithKeeper(time.Minute, 5*time.Minute, time.Hour, testBound, 2).WarmLands(store.WithTest(context.WithoutCancel(ctx), t), []roads.Families{{Roads: every}})
 		if len(cold) > 0 {
 			return fmt.Errorf("%d Länder cold", len(cold))
 		}

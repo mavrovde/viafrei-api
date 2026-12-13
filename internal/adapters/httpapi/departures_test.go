@@ -46,7 +46,7 @@ func TestDeparturesAnswer(t *testing.T) {
 	exp := fixedNow.Add(3 * time.Minute)
 	f.board = features.Board{
 		Answer: features.Answer[transit.Departure]{Items: []transit.Departure{
-			{JourneyID: "t1@2026-03-29", CallOrder: 4, Line: sp("RE 5"), Mode: "rail", RouteType: 2, Destination: sp("Köln"),
+			{JourneyID: "t1@2026-03-29", CallOrder: 4, Line: sp("RE 5"), LineColor: sp("#E3000F"), LineTextColor: sp("#FFFFFF"), Mode: "rail", RouteType: 2, Destination: sp("Köln"),
 				PlannedAt: fixedNow, PlannedPlatform: sp("2"), Platform: sp("3"), PlatformChanged: true, Live: true,
 				Source: sp("src-alpha-transit"), DelayMin: ip(3), ExpectedAt: &exp, Family: "src-alpha-transit"},
 			{JourneyID: "t2@2026-03-29", Mode: "rail", PlannedAt: fixedNow, Family: "src-alpha-transit"},
@@ -104,6 +104,13 @@ func TestDeparturesAnswer(t *testing.T) {
 	}
 	if d1, _ := deps[1].(map[string]any); d1["expectedAt"] != nil {
 		t.Errorf("no figure %v", d1)
+	}
+	// The line's colours as stated, null (never absent) where none is.
+	d1, _ := deps[1].(map[string]any)
+	_, colour := d1["lineColor"]
+	_, text := d1["lineTextColor"]
+	if d0["lineColor"] != "#E3000F" || d0["lineTextColor"] != "#FFFFFF" || d1["lineColor"] != nil || d1["lineTextColor"] != nil || !colour || !text {
+		t.Errorf("colours %v %v", d0, d1)
 	}
 	assertProblem(t, do(t, featureHandler(t, config.Defaults(), nil, nil), http.MethodGet, "/v1/stations/sp-05-0001/departures", bearer), 404, "feature-disabled")
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/stations/sp-05-0001/departures?modes=tube", bearer), 400, "invalid-parameter")

@@ -779,6 +779,11 @@ func scanSituationWith(r pgx.CollectableRow, extra ...any) (roads.Situation, err
 		v.ClosureScope = roads.ClosureScope(*scope)
 	}
 	v.EventKey = eventKey(v.ID, v.Family, v.OriginKey)
+	// The road operator's rows hold the list it published them in as
+	// their note's type.
+	if v.Family == roads.MotorwayFamily {
+		v.AutobahnList = v.Note.EventType
+	}
 	// The road operator publishes no direction label: its subtitle signs
 	// the destination, as the platform's motorway page reads it.
 	if v.Towards == nil && v.Family == roads.MotorwayFamily {

@@ -63,7 +63,8 @@ func TestPanicThroughTheRouterCarriesTheRequest(t *testing.T) {
 		case "panic":
 			sawPanic = entry["requestId"] == id && entry["panic"] == "planted fault"
 		case "request":
-			sawAccess = entry["requestId"] == id && entry["status"] == float64(http.StatusInternalServerError)
+			sawAccess = entry["requestId"] == id && entry["status"] == float64(http.StatusInternalServerError) &&
+				entry["problem"] == "internal" && entry["clientGone"] == false
 		}
 	}
 	if !sawPanic || !sawAccess {

@@ -616,3 +616,127 @@ sites, 2026-12-10; the platform lists open sites only), so the arm answers
 nothing; it stays for the minutes between a closure and the next list. A
 viafrei-database GiST index on the charging sites' positions where `closed_at is
 not null` (2 357 rows) would make it a GiST read too.
+
+## Statements (Release B: the station page and the railway search, 2026-12-10)
+
+Measured on prod as in Release A: 8 runs a statement (the generic plan
+settles at 3/5), the explain on the last value set; old and new SQL bound
+with the same values and compared by `md5(array_agg(t))` and the count in
+one repeatable-read snapshot, 8 of 8 value sets equal for each statement
+below. The values are two stations of each category 1 to 4.
+
+| statement | before p50/max ms | after p50/max ms | before explain | after explain | what changed |
+|-|-|-|-|-|-|
+| api_station_facilities | 167/391 | 22/36 | 199 ms, 5 932 buffers | 15 ms, 1 584 buffers | the DHID of a ref is matched only on the refs that hold it (a plain `strpos` inside the one expression of both sides, which the planner cannot hash), the station's units are found before their state and the other list are joined (a subquery kept by `offset 0`), and each unit's family freshness is read for that family alone (a lateral kept by `offset 0`, not a hash join over every family) |
+| api_stations_page_09 (near, railway) | 30/251 | 20/30 | 507 ms, 72 957 buffers (20 km of Berlin) | 106 ms, 13 140 buffers | a railway search narrows to the stops an open register record with an EVA number names before each stop's modes and register record are read, as a hashed test (`(... in (...)) is true`); a semi-join was planned after them |
+| api_stations_page_09_folded | 22/211 | 20/47 | as above | as above | as above |
+
+The same railway narrowing holds for every railway shape that a position,
+a text or a code narrows (shapes 09 to 15 and 25 to 31, plain and folded);
+the parity replay checks each against the view.
+
+Measured, not changed:
+
+- api_board_calls (p50 170 ms, 77 ms at a main station): index reads
+  throughout, its cost the board's size (784 stop times, 145 calls, 106
+  real-time look-ups); the fresh sources are read once a statement (10 ms) on
+  purpose, since a check per call was slower.
+- api_location_place (p50 38 ms, custom plans up to 120): the district
+  branch finds the point on the surface of each of the 800 districts (12 of
+  13 ms). A box test before it was tried and made it a GiST bitmap read of
+  45 ms, so it was left out; a stored point per place in viafrei-database
+  would remove the cost.
+
+Added in Release B, measured on prod 2026-12-11 03:19 Berlin (host load
+8.6, role api_reader): one transaction a statement under the read
+settings, 8 EXECUTEs, then `EXPLAIN (ANALYZE, BUFFERS)`; every statement
+settled generic at 3/5. The values: eight Berlin stop and station DHIDs
+with every survey family; Köln's centre for the lorry statements (the
+place card's radii, every lorry family); 20 positions on a 600 m grid
+around Köln's centre, 500 m, every charging family, for the nearest
+charging site.
+
+| statement | asked by | explain | rows | what it reads |
+|-|-|-|-|-|
+| api_stop_surveys | listStopBoards include=survey (the place cards' stops) | 0.12 ms | 7 | the survey table's partial index on the open rows' DHID |
+| api_lorry_place_sevas | listRoadConditions include=lorry (the place cards' roads) | 83.2 ms, 11 526 shared hits | 1 | InitPlan 2 reads and groups the 3 050 priority-route rows within the coverage radius (41 ms), the rest the network's restrictions |
+| api_lorry_place_ivm | as above | 0.50 ms | 1 | |
+| api_lorry_place_hb | as above | 0.56 ms | 1 | |
+| api_lorry_place_city | as above | 23.9 ms | 1 | |
+| api_lorry_long_near | as above | 18.6 ms | up to 6 | |
+| api_parking_nearest_charging | listParkingOptions include=nearest_charging (the place cards' parking) | 12.5 ms, 2 494 hits | 20 | one nearest walk of the charging sites' position index a site, its points' highest power by the points' site key |
+
+The road card's lorry rows cost about 127 ms a Köln place page (the five
+lorry statements in one read); api_lorry_place_sevas is most of it.
+
+Measured, not changed: api_lorry_place_sevas's priority routes
+(InitPlan 2) cannot read fewer than every row in the radius and keep its
+rows. Its row counts every segment (`count(*)`) and every route
+(`count(distinct group_id)`) within the coverage radius, so a nearest
+walk with a limit, or a `distinct on` over an index order, would change
+`segments` and `route_count`. Only `nearest_m` (a `min`) and the first 12
+streets need an order, and sorting 3 050 rows is a small part of the
+41 ms. The cost is the geography `ST_Distance` of each row read through
+the box. Its text is the platform's statement, which the legacy replay
+compares row for row, so a cheaper distance test belongs in that
+statement's own release, with its replay.
+
+### A position abroad: the nearest German Gemeinde and the border crossings (2026-12-11)
+
+Measured on prod as the API's reader, read only, Strasbourg centre
+(7.7521, 48.5734), eight executions each; every statement settled on its
+cached generic plan (generic 3, custom 5).
+
+| statement | ms | rows | read |
+|-|-|-|-|
+| api_location_border_gemeinde | 0.134 | 1 | the gazetteer's GiST index, nearest first |
+| api_border_candidates | 0.600 | 28 | the location code list within 60 km |
+| api_near_national_border | 15.1 | | 25 samples a candidate against the boundary parts |
+
+Inside Germany none is read. Abroad, describeLocation reads the first
+(+1 statement); the other two run only with include=border_crossings
+(+2 statements). The boundary statement is the platform's text, which the
+legacy replay compares row for row. It is taken as is: a cheaper test of
+nearness to the line (a distance to the boundary's ring, say) would not
+judge a Land border and a sample on a part's edge as the 25 samples
+covered by the parts do, so its rows would not stay identical.
+
+### The place card: nearby motorways and line colours (2026-12-11)
+
+Measured on prod as the API's reader, read only, by explain analyze on
+the cached plan.
+
+| statement | ms | read |
+|-|-|-|
+| api_nearby_motorways | 21.1 exec, 14.8 plan (Berlin Mitte) | the location code list's motorway junctions, nearest first, three roads |
+| api_line_colours | 0.58 | each departure's trip and route by their keys |
+
+Of 36,566 routes, 995 state a colour and 833 a text colour; a line of no
+stated colour answers null. A departure board reads the colours once for
+all its departures (+1 statement), none when no trip is named.
+
+### A nearby motorway's lamp at its junction: measured, not shipped (2026-12-11)
+
+The lamp of each nearby motorway at its nearest junction (exit-local) was
+read with the crossings' junction page read: the three junctions the
+bundle's nearby card lists, every unheld roads and weather family of the
+register, now. Measured on prod as the API's reader, read only, eight
+executions each, the explain on the last (execution ms, shared buffers):
+
+| statement | Köln | Leverkusen | Berlin Mitte |
+|-|-|-|-|
+| api_junction_lands | 0.9 (40) | 1.2 (38) | 0.6 (27) |
+| api_crossing_lamp_messages | 87.3 (6 563) | 143.1 (7 530) | 53.2 (5 820) |
+| api_crossing_lamp_warnings | 7.2 (969) | 21.0 (2 627) | 2.8 (195) |
+| api_road_sources | 14.9 (2 900) | 31.7 (2 900) | 21.4 (2 900) |
+| api_road_coverage | 0.04 (1) | 0.03 (1) | 0.05 (1) |
+| sum | 110 | 197 | 78 |
+
+78 to 197 ms on every place bundle, idle, against the bundle's p95 budget
+of about 300 ms (#402), so it is not read on the request path. The data
+kept in memory cannot stand in for it: the kept road pages (the
+catalogue's lamps) hold each road's messages and warnings without the
+point they are placed at, so a lamp judged from them is the road's, the
+catalogue's motorway.lamp, which the card already carries. The field
+waits for a kept read of junction pages. api_junction_lands stays a
+background read (above).

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -121,6 +122,16 @@ var stationsPage, stationsPageFolded = func() (map[stationShape]stmt, map[statio
 			where += "\n  and (s.eva_no = $7::text or s.national_stop_code = $7::text)" + stationsOfCode
 		}
 		if m&shapeRailway != 0 {
+			// The stops an open DB record with an EVA number names are
+			// narrowed to first (railwayStops), before each stop's modes
+			// and DB record are read: a railway search near a position
+			// read them for every stop in its radius (8 993 within 20 km of
+			// Berlin, 152 of them railway stations: 287 ms, 72 949 buffers
+			// on prod, 2026-12-10). A search no index narrows has it from
+			// unnarrowedPage.
+			if m&(shapeText|shapeNear|shapeCode) != 0 {
+				where += railwayStopsFirst
+			}
 			where += "\n  and s.eva_no is not null"
 		}
 		// A search over stationKeys (a text, or one no index narrows,
@@ -251,6 +262,13 @@ order by k.dist, k.name, k.stop_place_id`
 // s.eva_no is not null still decides.
 const railwayStops = `
   and s.origin_key in (select x.ifopt from db_stations x where x.eva_no is not null and x.closed_at is null)`
+
+// railwayStopsFirst is railwayStops as a test of each stop where it is
+// read: the list of the DB records' stops hashed once, each stop looked up
+// in it. Left a semi-join, it was planned after each stop's modes and DB
+// record (the planner counts one stop where a radius holds thousands).
+const railwayStopsFirst = `
+  and (s.origin_key in (select x.ifopt from db_stations x where x.eva_no is not null and x.closed_at is null)) is true`
 
 // spellingsOf are the main-station spellings of a text, none as an empty
 // list (a statement parameter is never null).
@@ -858,6 +876,11 @@ func (s *Store) Departures(ctx context.Context, q transit.DepartureQuery, famili
 // line credits both. Judged on when the state began, every lift in service for more
 // than three of its feed's cadences read as unknown (Hamburg Hbf: 49 of 49,
 // prod 2026-11-24, where the platform states 26 with 1 out of service).
+// Each unit's family is read for that family alone (a lateral read of the
+// source relation, kept a lateral by offset 0, so the family is a filter
+// inside it, not a hash join over every family): joined whole, every family's staleness was worked out
+// for the two or three a station's units name, half the read's time on
+// prod (2026-12-10).
 var stationFacilities = namedOpaque("api_station_facilities", `
 select f.facility_id, f.facility_kind, f.position_text,
        case when f.status_observed_at is null then 'unknown'
@@ -867,7 +890,7 @@ select f.facility_id, f.facility_kind, f.position_text,
        case when f.listed_ref <> f.source_ref and f.listed_ref = any($2) then f.listed_ref else '' end,
        case when lower(btrim(f.state_explanation)) in ('', 'available', 'not available') then null else btrim(f.state_explanation) end
 from (`+stationFacilityOf+`) f
-join (`+relSource+`) s on s.source_ref = f.source_ref
+cross join lateral (select s.stale_after_s from (`+relSource+`) s where s.source_ref = f.source_ref offset 0) s
 where f.source_ref = any($2) and `+permitted("f")+`
 order by f.facility_id`, "text", "text[]", "timestamp with time zone")
 
@@ -879,6 +902,10 @@ order by f.facility_id`, "text", "text[]", "timestamp with time zone")
 // timetable's station whose id is the ref's DHID or starts with it and a
 // colon: so the DHID of that station's id is the ref's DHID, and only refs
 // of that DHID are mapped (on prod mapping every ref took 850 ms a station).
+// The station's units are found first (offset 0 keeps them a subquery):
+// the planner counted half of all units for the DHID test and joined
+// every open unit's state and the other list before it (130 ms on prod,
+// 2026-12-10).
 //
 // A unit both DB's FaSta list and OpenStation list (one DB equipment
 // number) is FaSta's alone when the key may read FaSta's family, as the
@@ -891,15 +918,15 @@ k as (select distinct substring(y.id, '` + dhidOf + `') d from (
         select f.id from fam f
         union all
         select p.parent_id from stops p join fam f on p.gtfs_feed_key = 1 and p.id = f.id where p.parent_id is not null) y),
-n as (select d.station_no from db_stations d where substring(d.ifopt, '` + dhidOf + `') in (select k.d from k))
+n as (select d.station_no from db_stations d where exists (select 1 from k where ` + dhidIs("d.ifopt", "k.d") + `))
 select 'equipment:' || e.equipment_id facility_id, contract_stop_place_of(e.stop_place_id) stop_place_id, e.kind facility_kind,
        e.description position_text, coalesce(st.state, 'unknown') facility_status,
        coalesce(st.last_seen_at, e.last_seen_at) status_observed_at, coalesce(st.source_feed, e.source_feed) source_ref,
        'open' display_class, 'public' audience, e.equipment_no, e.source_feed listed_ref, st.status_description state_explanation
-from station_equipment e
+from (select e.equipment_id, e.stop_place_id, e.kind, e.description, e.last_seen_at, e.source_feed, e.equipment_no from station_equipment e
+      where e.closed_at is null and exists (select 1 from k where ` + dhidIs("e.stop_place_id", "k.d") + `) offset 0) e
 left join station_equipment_state st on st.equipment_id = e.equipment_id
-where e.closed_at is null and substring(e.stop_place_id, '` + dhidOf + `') in (select k.d from k)
-  and not exists (select 1 from db_facilities x where x.equipment_no = e.equipment_no and x.station_no in (select n.station_no from n)
+where not exists (select 1 from db_facilities x where x.equipment_no = e.equipment_no and x.station_no in (select n.station_no from n)
                    and x.source_feed = any($2))
 union all
 select 'fasta:' || f.equipment_no, (select contract_stop_place_of(d.ifopt) from db_stations d where d.station_no = f.station_no),
@@ -909,6 +936,16 @@ where f.station_no in (select n.station_no from n)`
 
 // dhidOf is the DHID a ref names, as contract_stop_place_of reads it.
 const dhidOf = `^(?:dhid:)?([a-z]{2}:[0-9]{5}:[0-9]+)`
+
+// dhidIs is whether the DHID the ref ref names (dhidOf) is d. The ref holds
+// d wherever it names it, so the expression is matched only on the refs
+// the plain search for d (strpos) finds, inside one expression of both
+// sides: an equality of the expression alone is hashed, and the hash
+// matched it on every register station and every equipment unit, 100 to
+// 460 of a station's facilities' 200 to 500 ms on prod (2026-12-10).
+func dhidIs(ref, d string) string {
+	return `substring(case when strpos(` + ref + `, ` + d + `) > 0 then ` + ref + ` end, '` + dhidOf + `') = ` + d
+}
 
 // Facilities reads the facilities of a station (features.Transit), one row
 // per unit (transit.OnePerUnit), each with the operator's explanation of its
@@ -1769,6 +1806,31 @@ func (s *Store) StationAlerts(ctx context.Context, q transit.StationAlertsQuery,
 	})
 }
 
+// stopSurveys are the step-free survey rows of the families $2 filed under
+// a stop DHID of $1, as the platform's stations card reads them
+// (BFRK_AT_STOPS_SQL, on its table: the open rows), each with what it
+// counted, by DHID, then family.
+var stopSurveys = named("api_stop_surveys", `
+select b.source_feed, b.dhid, b.validated, b.lifts, b.ramps, b.platforms_guidance,
+       b.platforms_level_boarding, b.platforms_ramp_boarding, b.platforms_limited_boarding, b.platforms_no_step_free, b.step_free
+from bfrk_stops b
+where b.closed_at is null and b.dhid = any((select $1::text[])::text[])
+  and b.source_feed = any((select $2::text[])::text[])
+order by b.dhid, b.source_feed`, "text[]", "text[]")
+
+// StopSurveys reads the step-free survey rows filed under dhids
+// (features.Transit).
+func (s *Store) StopSurveys(ctx context.Context, dhids, families []string) ([]transit.SurveyRow, error) {
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]transit.SurveyRow, error) {
+		rows, _ := run(ctx, tx, stopSurveys, dhids, families)
+		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (transit.SurveyRow, error) {
+			var v transit.SurveyRow
+			err := r.Scan(&v.Family, &v.DHID, &v.Validated, &v.Lifts, &v.Ramps, &v.Guidance, &v.Level, &v.RampBoarding, &v.Limited, &v.NoBoard, &v.StepFree)
+			return v, err
+		})
+	})
+}
+
 // stopPlaceOf is the platform's stop place of the station reference in ref
 // (contract_stop_place_of: the timetable's station, or the stop with no
 // parent, whose id is the reference's DHID or starts with it), as a
@@ -1784,4 +1846,85 @@ func stopPlaceOf(ref string) string {
       and (s.location_type = 1 or (s.location_type = 0 and s.parent_id is null))
     order by (s.id = q.r) desc, s.id
     limit 1`
+}
+
+// lineColours reads the line colours of trips ($1 their feeds, $2 their
+// ids, in step): each trip's route's colour and text colour as the
+// timetable states them (the loader keeps a routes file column the table
+// has none for in extras), on the trips' and routes' keys. A trip
+// the timetable no longer holds answers no row.
+var lineColours = named("api_line_colours", `
+select j.feed, j.trip, nullif(btrim(r.extras->>'route_color'), ''), nullif(btrim(r.extras->>'route_text_color'), '')
+  from unnest($1::smallint[], $2::text[]) j(feed, trip)
+  join trips t on t.gtfs_feed_key = j.feed and t.id = j.trip and t.deleted_at is null
+  join routes r on r.gtfs_feed_key = t.gtfs_feed_key and r.id = t.route_id and r.deleted_at is null`, "smallint[]", "text[]")
+
+// tripKey is a trip of the timetable: its feed and its id.
+type tripKey struct {
+	feed int16
+	trip string
+}
+
+// lineColoursOf are a trip's line colours, as transit.LineColour states
+// them.
+type lineColoursOf struct{ line, text *string }
+
+// LineColours sets the line colours of each departure of boards
+// (lineColours, as transit.LineColour states them), in one read of every
+// trip they name; nothing is read when they name none.
+func (s *Store) LineColours(ctx context.Context, boards ...[]transit.Departure) error {
+	seen := map[tripKey]bool{}
+	var (
+		feeds []int16
+		trips []string
+	)
+	for _, b := range boards {
+		for _, d := range b {
+			if k, ok := tripOf(d.JourneyID); ok && !seen[k] {
+				seen[k] = true
+				feeds, trips = append(feeds, k.feed), append(trips, k.trip)
+			}
+		}
+	}
+	if len(trips) == 0 {
+		return nil
+	}
+	of, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (map[tripKey]lineColoursOf, error) {
+		of := map[tripKey]lineColoursOf{}
+		rows, _ := run(ctx, tx, lineColours, feeds, trips)
+		var (
+			k          tripKey
+			line, text *string
+		)
+		_, err := pgx.ForEachRow(rows, []any{&k.feed, &k.trip, &line, &text}, func() error {
+			of[k] = lineColoursOf{transit.LineColour(line), transit.LineColour(text)}
+			return nil
+		})
+		return of, err
+	})
+	if err != nil {
+		return err
+	}
+	for _, b := range boards {
+		for i := range b {
+			if k, ok := tripOf(b[i].JourneyID); ok {
+				b[i].LineColor, b[i].LineTextColor = of[k].line, of[k].text
+			}
+		}
+	}
+	return nil
+}
+
+// tripOf is the trip a journey id names (transit.TripOfJourney), its set
+// as the timetable keys it.
+func tripOf(journey string) (tripKey, bool) {
+	feed, trip, ok := transit.TripOfJourney(journey)
+	if !ok {
+		return tripKey{}, false
+	}
+	f, err := strconv.ParseInt(feed, 10, 16)
+	if err != nil {
+		return tripKey{}, false
+	}
+	return tripKey{int16(f), trip}, true
 }

@@ -98,3 +98,16 @@ func TestTheHeldFilterDropsAValueNoSiteHolds(t *testing.T) {
 		t.Fatal("Asked")
 	}
 }
+
+func TestAPlaceStatesThePlugsItsPointsPublish(t *testing.T) {
+	r := PlaceRecord{Points: []PlacePoint{{ConnectorTypes: []string{"mcs", "type2"}}, {ConnectorTypes: []string{"iec62196T2COMBO", "domestic"}}, {}}}
+	if got := PlugsOf(r); !slices.Equal(got, []string{"ccs2", "type2", "mcs"}) {
+		t.Fatalf("plugs %v", got)
+	}
+	if got := PlugsOf(PlaceRecord{}); got == nil || len(got) != 0 {
+		t.Fatalf("no plug %#v", got)
+	}
+	if len(Plugs) != len(PlugSpellings) {
+		t.Fatalf("every spelled plug is offered: %v", Plugs)
+	}
+}

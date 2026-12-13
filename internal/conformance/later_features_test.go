@@ -75,6 +75,10 @@ func (laterFeatures) Location(context.Context, access.Record, places.LocationQue
 	return features.LocationAnswer{}, nil
 }
 
+func (laterFeatures) PageLocation(_ context.Context, _ access.Record, _ geo.Point, fams []provenance.Family) (*features.LocationAnswer, []provenance.Family, error) {
+	return nil, fams, nil
+}
+
 func (laterFeatures) Disruptions(context.Context, access.Record, transit.DisruptionQuery) (features.DisruptionAnswer, error) {
 	return features.DisruptionAnswer{}, nil
 }

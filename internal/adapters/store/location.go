@@ -184,12 +184,18 @@ func first[T any](v []T) *T {
 // Location reads what lies at q.At (features.Location): the nearest
 // address, municipality and district within the platform's reaches, the
 // Land of the district (with none, the nearest Land), and whether the
-// position may lie outside Germany.
+// position may lie outside Germany; for one that may, what q.Border asks.
 func (s *Store) Location(ctx context.Context, q places.LocationQuery, families []string) (places.Location, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (places.Location, error) {
 		out, err := locationFacts(ctx, tx, q, families)
-		if err == nil && !out.MayLieAbroad {
+		switch {
+		case err != nil:
+		case !out.MayLieAbroad:
 			out.Gemeinde, err = gemeinde(ctx, tx, q, out.Address, families)
+		default:
+			// A position that may lie abroad is told the nearest German
+			// Gemeinde and, when asked, the border crossings near it.
+			err = border(ctx, tx, q.At, q.Border, families, &out)
 		}
 		if err != nil {
 			return out, err

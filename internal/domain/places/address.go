@@ -208,6 +208,10 @@ func LongestEmptyRun(hits []bool) int {
 // LocationQuery asks what lies at a position.
 type LocationQuery struct {
 	At geo.Point
+	// Border asks, for a position that may lie abroad, the nearest German
+	// Gemeinde and the border crossings near it; the zero value reads
+	// neither.
+	Border BorderQuery
 }
 
 // Location is what lies at a position: each fact independent, nil when
@@ -236,6 +240,17 @@ type Location struct {
 	// JunctionFrom the source it came from; nil when none.
 	Junction     *Junction
 	JunctionFrom string
+	// BorderGemeinde is, for a position that may lie abroad, the nearest
+	// German Gemeinde within Border.NearM; nil inside Germany or when none
+	// is.
+	BorderGemeinde *BorderGemeinde
+	// BorderCrossings are, for a position that may lie abroad with
+	// Border.Crossings asked, the motorway border crossings near it; nil
+	// when not read. CrossingFamilies are the families they were judged
+	// from (the location code list's and the boundary's), when any is
+	// listed.
+	BorderCrossings  []BorderCrossing
+	CrossingFamilies []string
 }
 
 // JunctionReachM is how far the nearest junction a location description

@@ -191,6 +191,10 @@ type Query struct {
 	// the list, each family a block of its own (Around.ShareAlike), never
 	// folded, compared or counted with the list.
 	ShareAlikeApart bool
+	// NearestCharging asks for the charging site nearest each listed site,
+	// within ChargingRadiusM (Around.Charging).
+	NearestCharging bool
+	ChargingRadiusM int
 }
 
 // Tables is a set of the parking tables, by licence.

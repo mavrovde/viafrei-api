@@ -105,9 +105,11 @@ func TestMotorwayFuelReadsAsThePlatformReads(t *testing.T) {
 	req.Covers(t, "FR-ENERGY-008")
 	st, cp := private(t, motorwayFuelSeed...)
 	// The prices are the site's own: read for an own key alone.
-	ctx := access.WithAudience(bounded(t), access.AudienceOwn)
+	// Each read is held to its own bound (TST-012): one clock over every
+	// read ran out under load and refused the later ones before they began.
+	ctx := func() context.Context { return access.WithAudience(bounded(t), access.AudienceOwn) }
 	at, held := time.Now(), 72*time.Hour
-	along, rows, err := st.MotorwayFuel(ctx, "A94", nil, []string{"tankerkoenig"}, at, held)
+	along, rows, err := st.MotorwayFuel(ctx(), "A94", nil, []string{"tankerkoenig"}, at, held)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,12 +124,12 @@ func TestMotorwayFuelReadsAsThePlatformReads(t *testing.T) {
 		}
 		got = append(got, mfKey(r.ID, r.Metres, r.Ord, r.Code, r.Service, r.Slug, ps))
 	}
-	o, err := pgx.Connect(ctx, cp.OwnerURL)
+	o, err := pgx.Connect(ctx(), cp.OwnerURL)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = o.Close(context.WithoutCancel(ctx)) }()
-	prs, err := o.Query(ctx, tileMotorwayFuel, []float64{-31, -31, -31}, []float64{70, 70.02, 70.04}, []float64{1500, 400, 1500},
+	defer func() { _ = o.Close(context.WithoutCancel(ctx())) }()
+	prs, err := o.Query(ctx(), tileMotorwayFuel, []float64{-31, -31, -31}, []float64{70, 70.02, 70.04}, []float64{1500, 400, 1500},
 		[]bool{false, true, false}, []int32{1, 2, 3}, at, int(held.Seconds()), []int32{940001, 940002, 940003})
 	if err != nil {
 		t.Fatal(err)
@@ -188,11 +190,11 @@ func TestMotorwayFuelReadsAsThePlatformReads(t *testing.T) {
 	}
 	// A stretch of the first junction alone reads its anchor and the
 	// service area nearest it, not the second junction's.
-	if _, rows, err = st.MotorwayFuel(ctx, "A94", &roads.StretchQuery{To: "58:1:940001"}, []string{"tankerkoenig"}, at, held); err != nil || len(rows) != 4 ||
+	if _, rows, err = st.MotorwayFuel(ctx(), "A94", &roads.StretchQuery{To: "58:1:940001"}, []string{"tankerkoenig"}, at, held); err != nil || len(rows) != 4 ||
 		slices.ContainsFunc(rows, func(r energy.MotorwayFuelRow) bool { return r.ID == "mf-6" }) {
 		t.Errorf("stretch %+v %v", rows, err)
 	}
-	if _, _, err = st.MotorwayFuel(ctx, "A94", &roads.StretchQuery{From: "58:1:1"}, []string{"tankerkoenig"}, at, held); !errors.Is(err, roads.ErrUnknownExit) {
+	if _, _, err = st.MotorwayFuel(ctx(), "A94", &roads.StretchQuery{From: "58:1:1"}, []string{"tankerkoenig"}, at, held); !errors.Is(err, roads.ErrUnknownExit) {
 		t.Errorf("unknown exit: %v", err)
 	}
 	// Another family, or a key not ViaFrei's own, reads none; a road with
@@ -200,10 +202,10 @@ func TestMotorwayFuelReadsAsThePlatformReads(t *testing.T) {
 	if _, rows, err = st.MotorwayFuel(bounded(t), "A94", nil, []string{"tankerkoenig"}, at, held); err != nil || len(rows) != 0 {
 		t.Errorf("not own %+v %v", rows, err)
 	}
-	if _, rows, err = st.MotorwayFuel(ctx, "A94", nil, []string{"osm"}, at, held); err != nil || len(rows) != 0 {
+	if _, rows, err = st.MotorwayFuel(ctx(), "A94", nil, []string{"osm"}, at, held); err != nil || len(rows) != 0 {
 		t.Errorf("another family %+v %v", rows, err)
 	}
-	if along, rows, err = st.MotorwayFuel(ctx, "A1000", nil, []string{"tankerkoenig"}, at, held); err != nil || rows != nil || len(along.Junctions) != 0 {
+	if along, rows, err = st.MotorwayFuel(ctx(), "A1000", nil, []string{"tankerkoenig"}, at, held); err != nil || rows != nil || len(along.Junctions) != 0 {
 		t.Errorf("no line %+v %v", rows, err)
 	}
 	// Every statement of the read failing fails it: the road's line and

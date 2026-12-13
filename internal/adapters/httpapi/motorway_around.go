@@ -158,13 +158,14 @@ type AroundCrossingOut struct {
 // AroundRelated is a motorway related to the road that it does not cross,
 // linked as a crossing is.
 type AroundRelated struct {
-	Kind      string              `json:"kind" enum:"spur,joins,bridge,bridged" doc:"spur: the other motorway branches off this road here; joins: this road branches off it; bridge: the other carries the traffic across this road's interruption; bridged: this road carries the other's across its interruption."`
-	Road      string              `json:"road" doc:"The other motorway."`
-	ExitID    string              `json:"exitId" doc:"This road's junction nearest the contact."`
-	Lamp      *string             `json:"lamp" nullable:"true" enum:"green,amber,red" doc:"The other motorway's lamp at its junction there, judged as a crossing's; null unread or with no junction there."`
-	Location  Position            `json:"location" doc:"The junction here."`
-	OtherExit *AroundCrossingExit `json:"otherExit" doc:"The other motorway's junction nearest the contact; null when it has none named."`
-	LampStale bool                `json:"lampStale" doc:"true when the road operator's reading of the other motorway is not fresh: the platform then shows its lamp grey, no longer current, and lamp is null."`
+	Kind      string               `json:"kind" enum:"spur,joins,bridge,bridged" doc:"spur: the other motorway branches off this road here; joins: this road branches off it; bridge: the other carries the traffic across this road's interruption; bridged: this road carries the other's across its interruption."`
+	Road      string               `json:"road" doc:"The other motorway."`
+	ExitID    string               `json:"exitId" doc:"This road's junction nearest the contact."`
+	Lamp      *string              `json:"lamp" nullable:"true" enum:"green,amber,red" doc:"The other motorway's lamp at its junction there, judged as a crossing's; null unread or with no junction there."`
+	Location  Position             `json:"location" doc:"The junction here."`
+	OtherExit *AroundCrossingExit  `json:"otherExit" doc:"The other motorway's junction nearest the contact; null when it has none named."`
+	LampStale bool                 `json:"lampStale" doc:"true when the road operator's reading of the other motorway is not fresh: the platform then shows its lamp grey, no longer current, and lamp is null."`
+	Gap       []AroundCrossingExit `json:"gap" nullable:"true" minItems:"2" maxItems:"2" doc:"bridge and bridged: the junctions at the interruption's two ends, as the interrupted motorway names them; null for spur and joins."`
 }
 
 // AroundFrameOut is the map's view box in the maps' km frame.
@@ -386,18 +387,7 @@ func aroundData(a features.MotorwayAroundAnswer) MotorwayAroundData {
 			d.Crossings = append(d.Crossings, out)
 		}
 	}
-	for _, e := range a.Related {
-		out := AroundRelated{Kind: string(e.Kind), Road: e.Road, ExitID: "58:1:" + strconv.Itoa(e.Here.Code), Location: Position{Lat: e.Here.Lat, Lon: e.Here.Lon}}
-		if e.Lamp != nil && !e.Stale {
-			l := string(*e.Lamp)
-			out.Lamp = &l
-		}
-		out.LampStale = e.Lamp != nil && e.Stale
-		if e.Judged() {
-			out.OtherExit = &AroundCrossingExit{ExitID: "58:1:" + strconv.Itoa(e.There.Code), Number: e.There.No, Name: e.There.Name}
-		}
-		d.Related = append(d.Related, out)
-	}
+	d.Related = aroundRelated(a.Related)
 	for _, run := range a.Line {
 		pts := make([]AroundLinePt, len(run))
 		for i, p := range run {
@@ -460,5 +450,29 @@ func aroundItem(reg roads.Register, i roads.AroundItem) AroundItemOut {
 		j.ToEndM = &m
 	}
 	out.Jam = j
+	return out
+}
+
+// aroundRelated states the motorways related to a road, as the around
+// answer and the crossings card list them; empty, never nil, when none is.
+func aroundRelated(rs []roads.Related) []AroundRelated {
+	out := []AroundRelated{}
+	for _, e := range rs {
+		r := AroundRelated{Kind: string(e.Kind), Road: e.Road, ExitID: "58:1:" + strconv.Itoa(e.Here.Code), Location: Position{Lat: e.Here.Lat, Lon: e.Here.Lon}}
+		if e.Lamp != nil && !e.Stale {
+			l := string(*e.Lamp)
+			r.Lamp = &l
+		}
+		r.LampStale = e.Lamp != nil && e.Stale
+		if e.Judged() {
+			r.OtherExit = &AroundCrossingExit{ExitID: "58:1:" + strconv.Itoa(e.There.Code), Number: e.There.No, Name: e.There.Name}
+		}
+		if e.Gap != nil {
+			for _, j := range e.Gap {
+				r.Gap = append(r.Gap, AroundCrossingExit{ExitID: "58:1:" + strconv.Itoa(j.Code), Number: j.No, Name: j.Name})
+			}
+		}
+		out = append(out, r)
+	}
 	return out
 }

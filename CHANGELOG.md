@@ -9,6 +9,43 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.12.2](https://github.com/mavrovde/viafrei-api/compare/v2.12.1...v2.12.2) (2026-12-11)
+
+
+### Documentation
+
+* **release:** the inventory's export source and expansions, and a Rekor 5xx at attest is released as the next patch ([#445](https://github.com/mavrovde/viafrei-api/issues/445)) ([ff61999](https://github.com/mavrovde/viafrei-api/commit/ff619997f2ba71d92aaaa549c09f0500c0aa3c65))
+
+## [2.12.1](https://github.com/mavrovde/viafrei-api/compare/v2.12.0...v2.12.1) (2026-12-11)
+
+
+### Fixed
+
+* **release:** the inventory records the site's newest release, 0.11.11 ([#443](https://github.com/mavrovde/viafrei-api/issues/443)) ([217f0bd](https://github.com/mavrovde/viafrei-api/commit/217f0bd883ee2d8b6580f1f236e29cab367745fb))
+
+## [2.12.0](https://github.com/mavrovde/viafrei-api/compare/v2.11.2...v2.12.0) (2026-12-11)
+
+
+### Added
+
+* Release B, the site's remaining fields ([#441](https://github.com/mavrovde/viafrei-api/issues/441)) ([c2144aa](https://github.com/mavrovde/viafrei-api/commit/c2144aa1d35dfc5a85f4ea9f91257610489abdb8))
+
+## [2.11.2](https://github.com/mavrovde/viafrei-api/compare/v2.11.1...v2.11.2) (2026-12-11)
+
+
+### Fixed
+
+* **release:** 2.11.1 was tagged but never published: its release run refused at the inventory check (REL-015), so no 2.11.1 image exists. This release is the first image with 2.11.1's changes: the mutation watchdog for vg250 and roads (#437), and the Go 1.27.5 build, which fixes GO-2026-7052, GO-2026-7051, GO-2026-7049, GO-2026-7039, GO-2026-7038 and GO-2026-7037 in the standard library.
+* **inventory:** the site inventory is exported again from viafrei-web 0.11.10 ([#439](https://github.com/mavrovde/viafrei-api/issues/439)) ([b05b4bd](https://github.com/mavrovde/viafrei-api/commit/b05b4bd567f637c79f9be59d4b6e7b3ebf81f086))
+
+## [2.11.1](https://github.com/mavrovde/viafrei-api/compare/v2.11.0...v2.11.1) (2026-12-11)
+
+
+### Fixed
+
+* **deps:** build with Go 1.27.5, which fixes GO-2026-7052, GO-2026-7051, GO-2026-7049, GO-2026-7039, GO-2026-7038 and GO-2026-7037 in the standard library (net/http, net/http/internal/http2, mime/multipart, encoding/json) ([#437](https://github.com/mavrovde/viafrei-api/issues/437)) ([fb6b679](https://github.com/mavrovde/viafrei-api/commit/fb6b679a68a9318a2514275cc59b3718c6a019d9))
+* **mutation:** vg250's tests end a looping mutant at 10 s, with roads' watchdog shared ([#437](https://github.com/mavrovde/viafrei-api/issues/437)) ([fb6b679](https://github.com/mavrovde/viafrei-api/commit/fb6b679a68a9318a2514275cc59b3718c6a019d9))
+
 ## [2.11.0](https://github.com/mavrovde/viafrei-api/compare/v2.10.2...v2.11.0) (2026-12-10)
 
 

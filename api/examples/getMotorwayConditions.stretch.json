@@ -146,6 +146,7 @@
           "eventKey": "roads_alpha:syn#ev-00032",
           "jamEnd": null,
           "town": null,
+          "autobahnList": null,
           "state": "06"
         }
       ],

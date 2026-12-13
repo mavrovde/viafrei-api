@@ -61,6 +61,7 @@ type MotorwayChargingSite struct {
 	DistanceM       int                  `json:"distanceM" doc:"Distance from the nearest point of the motorway's line that found it, in metres."`
 	Points          *int                 `json:"points" nullable:"true" doc:"Its charge points; null when none is published."`
 	MaxPowerKw      *float64             `json:"maxPowerKw" nullable:"true" doc:"The highest power of its points in kW; null when none is published."`
+	Plugs           []string             `json:"plugs" enum:"ccs2,type2,chademo,mcs" doc:"The plugs its points publish, as the connector filter names them, in that order; a plug spelled otherwise is not named. Empty when none is."`
 	Status          *ChargingPlaceStatus `json:"status" doc:"null: no point has a status (unknown, never 0)."`
 	SourceEnded     bool                 `json:"sourceEnded" doc:"Its source was ended by its publisher and answers until its window ends; its points carry no status."`
 	LastPublishedAt *time.Time           `json:"lastPublishedAt" nullable:"true" format:"date-time" doc:"With sourceEnded: when its source last published (UTC); null otherwise or when unknown."`
@@ -92,7 +93,7 @@ type MotorwayChargingOutput struct {
 func motorwayChargingSite(v features.MotorwayChargingSite) MotorwayChargingSite {
 	r := v.Record
 	out := MotorwayChargingSite{SiteID: r.SiteID, Name: r.Name, Operator: r.Operator, Address: addressOf(r), Location: position(r.Location),
-		DistanceM: int(math.Round(r.DistanceM)), MaxPowerKw: v.MaxPowerKw, Status: placeStatus(energy.Place{Members: []energy.Judged{v.Judged}}),
+		DistanceM: int(math.Round(r.DistanceM)), MaxPowerKw: v.MaxPowerKw, Plugs: energy.PlugsOf(r), Status: placeStatus(energy.Place{Members: []energy.Judged{v.Judged}}),
 		SourceEnded: v.Ended, SourceFamily: r.Source, AlsoFamilies: append([]string{}, v.AlsoFamilies...)}
 	if n := len(r.Points); n > 0 {
 		out.Points = &n

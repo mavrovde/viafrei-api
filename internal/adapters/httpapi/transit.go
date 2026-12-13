@@ -65,6 +65,8 @@ type Departure struct {
 	ID              string     `json:"id" doc:"The journey and the call: one train calling twice at the station is two rows."`
 	JourneyID       string     `json:"journeyId" doc:"The trip and its service day."`
 	Line            *string    `json:"line" nullable:"true" doc:"The line as signed (RE 5, S 6, 120); null when the timetable names none."`
+	LineColor       *string    `json:"lineColor" nullable:"true" pattern:"^#[0-9A-F]{6}$" example:"#E3000F" doc:"The line's colour as its timetable states it, #RRGGBB; null when it states none or no colour."`
+	LineTextColor   *string    `json:"lineTextColor" nullable:"true" pattern:"^#[0-9A-F]{6}$" example:"#FFFFFF" doc:"The colour of text drawn on the line's colour, as its timetable states it, #RRGGBB; null when it states none or no colour."`
 	Mode            string     `json:"mode" doc:"The mode of transport. Open enumeration (rail, sbahn, subway, tram, bus, ferry, other); treat an unknown value as other."`
 	RouteType       int        `json:"routeType" doc:"The timetable's route type code, basic or extended (3 bus, 2 and 100-199 rail, 109 S-Bahn)."`
 	TrainNumber     *string    `json:"trainNumber" nullable:"true" doc:"The train's number; null off the railway or when not published."`
@@ -446,7 +448,8 @@ func station(v transit.Station) Station {
 // departureRow is the answer of one departure.
 func departureRow(d transit.Departure) Departure {
 	return Departure{
-		ID: d.JourneyID + "/" + strconv.Itoa(d.CallOrder), JourneyID: d.JourneyID, Line: d.Line, Mode: string(d.Mode),
+		ID: d.JourneyID + "/" + strconv.Itoa(d.CallOrder), JourneyID: d.JourneyID, Line: d.Line, LineColor: d.LineColor,
+		LineTextColor: d.LineTextColor, Mode: string(d.Mode),
 		RouteType: d.RouteType, TrainNumber: d.TrainNumber, Category: d.Category, Destination: d.Destination,
 		PlannedAt: d.PlannedAt.UTC(), PlannedAtLocal: local(d.PlannedAt), Platform: d.Platform,
 		PlannedPlatform: d.PlannedPlatform, PlatformChanged: d.PlatformChanged, Realtime: d.Live,

@@ -45,13 +45,19 @@ func (f *askedFeatures) Charging(_ context.Context, _ access.Record, q energy.Qu
 }
 
 func (f *askedFeatures) Parking(_ context.Context, _ access.Record, q parking.Query) (features.Answer[parking.Site], error) {
-	f.asked = fmt.Sprintf("radius=%d limit=%d", q.RadiusM, q.Limit)
+	f.asked = fmt.Sprintf("radius=%d limit=%d nearest_charging=%t charging_radius=%d", q.RadiusM, q.Limit, q.NearestCharging, q.ChargingRadiusM)
 	return features.Answer[parking.Site]{}, nil
 }
 
 func (f *askedFeatures) Overview(_ context.Context, _ access.Record, q features.OverviewQuery) (features.Overview, error) {
 	f.asked = fmt.Sprintf("radius=%d per_part=%d", q.RadiusM, q.PerPartLimit)
 	return features.Overview{}, features.ErrNoPart
+}
+
+func (f *askedFeatures) Location(_ context.Context, _ access.Record, q places.LocationQuery) (features.LocationAnswer, error) {
+	b := q.Border
+	f.asked = fmt.Sprintf("near=%v crossings=%t max=%d candidates=%d crossings_near=%v line=%v", b.NearM, b.Crossings, b.CrossingsMax, b.Candidates, b.CrossingsNearM, b.LineM)
+	return features.LocationAnswer{}, access.ErrNonePermitted
 }
 
 // featureAsk sends target to a handler with every feature scope and returns

@@ -15,7 +15,12 @@ type Departure struct {
 	StopPointID string
 	CallOrder   int
 	Line        *string
-	Mode        Mode
+	// LineColor and LineTextColor are the line's colour and the colour of
+	// text on it, as its timetable states them and LineColour answers
+	// them; nil where it states none.
+	LineColor     *string
+	LineTextColor *string
+	Mode          Mode
 	// RouteType is the timetable's route type code.
 	RouteType   int
 	TrainNumber *string

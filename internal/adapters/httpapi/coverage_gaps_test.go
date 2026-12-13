@@ -78,10 +78,12 @@ func TestALandsRoadConditionsCountItsRoadsElsewhere(t *testing.T) {
 	}
 }
 
-// A closure says what it closes; any other situation says null (mcp #289).
+// A closure says what it closes and an Autobahn GmbH situation the list it
+// was read from; any other situation says null of either.
 func TestASituationSaysWhatItsClosureCloses(t *testing.T) {
 	w := do(t, featureHandler(t, config.Defaults(), everyAnswer(), nil), http.MethodGet, "/v1/states/09/road-conditions", bearer)
-	if b := w.Body.String(); !strings.Contains(b, `"closureScope":"carriageway"`) || !strings.Contains(b, `"closureScope":null`) {
+	if b := w.Body.String(); !strings.Contains(b, `"closureScope":"carriageway"`) || !strings.Contains(b, `"closureScope":null`) ||
+		!strings.Contains(b, `"autobahnList":"closure"`) || !strings.Contains(b, `"autobahnList":null`) {
 		t.Errorf("%d %s", w.Code, b)
 	}
 }

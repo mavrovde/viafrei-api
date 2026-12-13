@@ -395,6 +395,7 @@ func build(d Deps, extra []operation, surf surface) (http.Handler, func() []byte
 		accessLog(s.log, s.now),
 		headAsGet,
 		compress(d.Config.HTTP.CompressMinBytes, d.Config.HTTP.CompressLevel),
+		sniffProblems,
 		recoverPanics(s.log),
 		refuseKeyInQuery(access.Prefixes{Live: d.Config.Auth.KeyPrefixLive, Test: d.Config.Auth.KeyPrefixTest}),
 		limitURI(d.Config.Server.MaxURIBytes),

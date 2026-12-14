@@ -117,7 +117,7 @@ func TestStopBoardsInclude(t *testing.T) {
 	if s3, _ := stops[3].(map[string]any); f.facilCalls != 3 || s3["facilities"] != nil {
 		t.Errorf("%d facility reads; the other timetable's stop %v", f.facilCalls, s3["facilities"])
 	}
-	if _, ok := data["sharing"].(map[string]any); !ok || f.gotSharing.RadiusM != 1000 || !f.gotSharing.OnlyAvailable {
+	if sh, ok := data["sharing"].(map[string]any); !ok || sh["radiusM"] != float64(1000) || f.gotSharing.RadiusM != 1000 || !f.gotSharing.OnlyAvailable {
 		t.Errorf("sharing %v, asked %+v", data["sharing"], f.gotSharing)
 	}
 	att := fmt.Sprint(meta(t, body)["attribution"])

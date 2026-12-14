@@ -248,13 +248,14 @@ func (s *server) stopBoardsIncluded(ctx context.Context, include []string, at ge
 		}
 	}
 	if slices.Contains(include, "sharing") {
-		sh, err := s.features.Sharing(ctx, key, s.sharingQuery(at, 0, 0, true))
+		q := s.sharingQuery(at, 0, 0, true)
+		sh, err := s.features.Sharing(ctx, key, q)
 		switch {
 		case errors.Is(err, access.ErrNonePermitted):
 		case err != nil:
 			return nil, false, err
 		default:
-			d := sharingData(sh)
+			d := sharingData(sh, q.RadiusM)
 			data.Sharing = &d
 			add(sh.Meta.Families, sh.Meta.Partial)
 		}

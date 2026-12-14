@@ -63,13 +63,16 @@ type SharingVehicles struct {
 	Electric int              `json:"electric" doc:"Of them, electric or electrically assisted."`
 	AtLeast  bool             `json:"atLeast" doc:"The read hit its cap of 200: the count is a minimum."`
 	Nearest  []SharingVehicle `json:"nearest" doc:"The three nearest."`
+	Families []string         `json:"sourceFamilies" doc:"The families of every vehicle counted, sorted; each credited in meta."`
 }
 
 // SharingData is the data of listSharingOptions.
 type SharingData struct {
-	Stations []SharingStation `json:"stations"`
-	InRadius int              `json:"stationsInRadius" doc:"Every station in the radius, available or not."`
-	Vehicles SharingVehicles  `json:"vehicles"`
+	Stations        []SharingStation `json:"stations"`
+	InRadius        int              `json:"stationsInRadius" doc:"Every station in the radius, available or not."`
+	StationFamilies []string         `json:"stationsSourceFamilies" doc:"The families of every station counted in stationsInRadius, sorted; each credited in meta."`
+	RadiusM         int              `json:"radiusM" minimum:"100" maximum:"5000" doc:"The radius in metres the stations and vehicles were read in."`
+	Vehicles        SharingVehicles  `json:"vehicles"`
 }
 
 // SharingEnvelope is the enveloped answer of listSharingOptions.
@@ -106,7 +109,7 @@ func registerSharing(api huma.API, s *server, op huma.Operation) {
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}
-		return &SharingOutput{CacheControl: noStore, Body: sharingEnvelope(s, ctx, a, q.Limit)}, nil
+		return &SharingOutput{CacheControl: noStore, Body: sharingEnvelope(s, ctx, a, q)}, nil
 	})
 }
 
@@ -118,17 +121,17 @@ func (s *server) sharingQuery(at geo.Point, radiusM, limit int, onlyAvailable bo
 		OnlyAvailable: onlyAvailable}
 }
 
-func sharingEnvelope(s *server, ctx context.Context, a features.SharingAnswer, limit int) SharingEnvelope {
-	return SharingEnvelope{Data: sharingData(a),
-		Meta:  PagedMeta{DataMeta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Page: Page{Limit: limit, HasMore: a.InRadius > len(a.Stations)}},
+func sharingEnvelope(s *server, ctx context.Context, a features.SharingAnswer, q transit.SharingQuery) SharingEnvelope {
+	return SharingEnvelope{Data: sharingData(a, q.RadiusM),
+		Meta:  PagedMeta{DataMeta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Page: Page{Limit: q.Limit, HasMore: a.InRadius > len(a.Stations)}},
 		Links: s.selfLink(ctx)}
 }
 
-// sharingData is the data of a sharing answer.
-func sharingData(a features.SharingAnswer) SharingData {
+// sharingData is the data of a sharing answer read within radiusM.
+func sharingData(a features.SharingAnswer, radiusM int) SharingData {
 	now := a.Meta.At
-	data := SharingData{Stations: make([]SharingStation, len(a.Stations)), InRadius: a.InRadius,
-		Vehicles: SharingVehicles{Count: len(a.Vehicles), AtLeast: a.VehiclesCapped, Nearest: []SharingVehicle{}}}
+	data := SharingData{Stations: make([]SharingStation, len(a.Stations)), InRadius: a.InRadius, StationFamilies: nonNil(a.StationFamilies), RadiusM: radiusM,
+		Vehicles: SharingVehicles{Count: len(a.Vehicles), AtLeast: a.VehiclesCapped, Nearest: []SharingVehicle{}, Families: nonNil(a.VehicleFamilies)}}
 	for i, st := range a.Stations {
 		data.Stations[i] = sharingStation(st, now)
 	}

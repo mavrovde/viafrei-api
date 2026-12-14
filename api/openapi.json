@@ -21547,6 +21547,13 @@
       "SharingData": {
         "additionalProperties": false,
         "properties": {
+          "radiusM": {
+            "description": "The radius in metres the stations and vehicles were read in.",
+            "format": "int64",
+            "maximum": 5000,
+            "minimum": 100,
+            "type": "integer"
+          },
           "stations": {
             "items": {
               "$ref": "#/components/schemas/SharingStation"
@@ -21558,6 +21565,13 @@
             "format": "int64",
             "type": "integer"
           },
+          "stationsSourceFamilies": {
+            "description": "The families of every station counted in stationsInRadius, sorted; each credited in meta.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "vehicles": {
             "$ref": "#/components/schemas/SharingVehicles"
           }
@@ -21565,6 +21579,8 @@
         "required": [
           "stations",
           "stationsInRadius",
+          "stationsSourceFamilies",
+          "radiusM",
           "vehicles"
         ],
         "type": "object"
@@ -21789,13 +21805,21 @@
               "$ref": "#/components/schemas/SharingVehicle"
             },
             "type": "array"
+          },
+          "sourceFamilies": {
+            "description": "The families of every vehicle counted, sorted; each credited in meta.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "required": [
           "count",
           "electric",
           "atLeast",
-          "nearest"
+          "nearest",
+          "sourceFamilies"
         ],
         "type": "object"
       },
@@ -47407,11 +47431,14 @@
                               "sharing": {
                                 "stations": [],
                                 "stationsInRadius": 0,
+                                "stationsSourceFamilies": [],
+                                "radiusM": 1000,
                                 "vehicles": {
                                   "count": 0,
                                   "electric": 0,
                                   "atLeast": false,
-                                  "nearest": []
+                                  "nearest": [],
+                                  "sourceFamilies": []
                                 }
                               },
                               "alertsTotal": 0,
@@ -53242,11 +53269,14 @@
                       "data": {
                         "stations": [],
                         "stationsInRadius": 0,
+                        "stationsSourceFamilies": [],
+                        "radiusM": 5000,
                         "vehicles": {
                           "count": 0,
                           "electric": 0,
                           "atLeast": false,
-                          "nearest": []
+                          "nearest": [],
+                          "sourceFamilies": []
                         }
                       },
                       "meta": {

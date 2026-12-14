@@ -875,11 +875,14 @@
             "sharing": {
               "stations": [],
               "stationsInRadius": 0,
+              "stationsSourceFamilies": [],
+              "radiusM": 1000,
               "vehicles": {
                 "count": 0,
                 "electric": 0,
                 "atLeast": false,
-                "nearest": []
+                "nearest": [],
+                "sourceFamilies": []
               }
             },
             "alertsTotal": 0,

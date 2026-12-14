@@ -107,3 +107,6 @@ C	getChargingSite	extra	data.terms	the site's terms, each true when one of its p
 C	getFuelStation	extra	data.slug	the station's page slug, the page the site links it by (the web's fuel station page, release A)
 C	listChargingOptions	extra	data[*].terms	the site's terms, each true when one of its points states it, as the platform's charging page sums them (the web's charging page, release A)
 C	getPlaceOverview	extra	data.charging.sites[*].terms	the site's terms, each true when one of its points states it, as the platform's charging page sums them (the web's charging page, release A)
+C	listSharingOptions	extra	data.radiusM	the radius the stations and vehicles were read in
+C	listSharingOptions	extra	data.stationsSourceFamilies	the families of every station counted in the radius, each credited
+C	listSharingOptions	extra	data.vehicles.sourceFamilies	the families of every vehicle counted, each credited

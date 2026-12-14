@@ -55,7 +55,7 @@ Resource limits for one instance are design targets, not yet measured: 256 MiB o
 
 ## Private preview
 
-The first deployment answers its maintainer alone: the public listener admits
+The deployment answers ViaFrei's own clients alone: the public listener admits
 the callers of `callers.allow_cidr` and refuses every other one. Three
 settings govern it ([configuration.md](configuration.md)):
 

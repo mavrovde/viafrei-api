@@ -8,8 +8,7 @@
 
 [Website](https://viafrei.de) · [Documentation](https://mavrovde.github.io/viafrei-api/) · [Wiki](https://github.com/mavrovde/viafrei-api/wiki) · [Roadmap](https://github.com/mavrovde/viafrei-api/wiki/Roadmap) · [MCP server](https://github.com/mavrovde/viafrei-mcp)
 
-![status](https://img.shields.io/badge/status-skeleton-blue)
-![api](https://img.shields.io/badge/API-v1%20planned-lightgrey)
+![status](https://img.shields.io/badge/status-private%20preview-blue)
 ![openapi](https://img.shields.io/badge/OpenAPI-3.1-green)
 
 </div>
@@ -30,7 +29,7 @@ ViaFrei API gives applications keyed, read-only access to live mobility informat
 | Weather risk | Official weather warnings for a place or along a route |
 | Places | Search and resolve places and addresses across Germany |
 
-ViaFrei already serves this data to AI assistants through its [MCP server](https://github.com/mavrovde/viafrei-mcp), which is live ([releases](https://github.com/mavrovde/viafrei-mcp/releases)). The API will make the same facts available to any software, through stable, documented HTTP endpoints; it is not deployed yet.
+The API is the one read path to ViaFrei's data: the website [viafrei.de](https://viafrei.de) and the [MCP server](https://github.com/mavrovde/viafrei-mcp) for AI assistants both read it, and neither reads the database. It runs at `https://api.viafrei.de` as a private preview (see [Status](#status)).
 
 ## Design principles
 
@@ -42,49 +41,39 @@ ViaFrei already serves this data to AI assistants through its [MCP server](https
 - **Configurable, not hard-coded.** Every limit, timeout and cache rule is a documented setting.
 - **Open process.** Design, decisions, code review, CI and releases happen in public, in this repository.
 
-## Planned API
+## A first request
 
 ```http
-GET /v1/route-briefing?from=Hamburg&to=Hannover
+GET /v1/charging-options?at=50.82,6.0&radius_m=20000&limit=2
 Authorization: Bearer <your key>
 ```
 
 ```jsonc
 {
-  "route": { "from": "Hamburg", "to": "Hannover" },
-  "roads": { "closures": [ ... ], "roadworks": [ ... ] },
-  "energy": { "fuel": [ ... ], "charging": [ ... ] },
-  "weather": { "warnings": [ ... ] },
-  "attribution": [ { "publisher": "...", "licence": "..." } ]
+  "data": [ ... ],
+  "meta": { "requestId": "...", "attribution": [ { "publisher": "...", "licence": "...", "text": "..." } ], ... },
+  "links": { "self": "..." }
 }
 ```
 
-*Illustrative only: the v1 endpoint list is being designed in the open. See [API Design](https://github.com/mavrovde/viafrei-api/wiki/API-Design).*
+Every data answer has these three members ([getting started](docs/getting-started.md#4-read-an-answer)). Every operation is listed in [`api/openapi.json`](api/openapi.json), which is generated from the code, and on the [endpoints](https://mavrovde.github.io/viafrei-api/endpoints.html) page with a recorded answer.
 
 Standards we build on: OpenAPI 3.1, RFC 9457 problem details for errors, cursor pagination, GeoJSON for geometry, ETag caching.
 
 ## Status
 
-ViaFrei API has a **service skeleton** in Go with its first data endpoints. The API is not deployed yet; the [MCP server](https://github.com/mavrovde/viafrei-mcp) is live ([releases](https://github.com/mavrovde/viafrei-mcp/releases)).
+ViaFrei API runs in production at `https://api.viafrei.de` as a **private preview**: it answers ViaFrei's own clients, the website and the MCP server, and refuses every other caller. Keys for other applications are not issued yet, and their terms of use are not published yet. Releases are on the [releases page](https://github.com/mavrovde/viafrei-api/releases) and in the [CHANGELOG](CHANGELOG.md).
 
-| Step | State |
-|---|---|
-| Goals, principles and domain model | ✅ Written |
-| Technology evaluation | ✅ Published in the [wiki](https://github.com/mavrovde/viafrei-api/wiki/Technology-Evaluation) |
-| Technical specification | 📝 Draft for review, revision 1 — [published in the wiki](https://github.com/mavrovde/viafrei-api/wiki/Technical-Specification): protocol, requests and responses, errors, keys, limits, non-functional requirements |
-| Logical data model | 📝 Draft — [Data Model](https://github.com/mavrovde/viafrei-api/wiki/Data-Model): entities, fields and diagrams per domain, mapped to API fields (never a copy of storage) |
-| Testing strategy and test plans | 📝 Draft — [Testing Strategy](https://github.com/mavrovde/viafrei-api/wiki/Testing-Strategy); unit, handler and integration tests run, 100 % statement coverage per package is enforced ([coverage](docs/coverage.md)); test infrastructure continues in #14–#20 |
-| Synthetic fixture generator | 🔄 In review — seeded, Germany-wide, fictional ([docs/test-data.md](docs/test-data.md)) |
-| Architecture for Go, Rust and TypeScript | ✅ [Stack Comparison](https://github.com/mavrovde/viafrei-api/wiki/Stack-Comparison) |
-| Stack decision | ✅ **Go** — [ADR-0001](https://github.com/mavrovde/viafrei-api/wiki/Spec-Architecture-Decisions) accepted on 2026-11-01 |
-| Configuration layer | ✅ Every tunable is a documented key with bounds — [docs/configuration.md](docs/configuration.md) |
-| Service skeleton: `/healthz`, `/readyz`, `/v1/meta`, `/v1/openapi.json` | 🔄 In review (milestone 0.2.0) |
-| Container image (distroless, multi-arch) and local Compose stack | 🔄 In review — [docs/container.md](docs/container.md) |
-| CI, security checks and release pipeline | 🔄 In review — CI on every pull request; SAST, secrets, dependency, licence and DAST checks ([docs/security-checks.md](docs/security-checks.md)); release-please, signed images and release pages ([docs/RELEASING.md](docs/RELEASING.md)) |
-| Keys and the licence gate: hashed keys, scopes, rotation, revocation, audit log, `GET /v1/key` | 🔄 In review (milestone 0.4.0) — [docs/access-keys.md](docs/access-keys.md) |
-| Rate limits, quotas, priority tiers, deadlines, load shedding, usage metering | 🔄 In review (milestone 0.5.0) — [docs/rate-limits.md](docs/rate-limits.md) |
-| Developer documentation: guide, endpoints with recorded examples, attribution rules, error codes, versioning policy | 🔄 In review — [documentation portal](https://mavrovde.github.io/viafrei-api/), built from [docs/](docs/getting-started.md) |
-| v1 feature endpoints | 🔄 In progress (milestone 0.6.0) — first slice: `GET /v1/charging-options`, `GET /v1/parking-options`, `GET /v1/places/{placeId}/overview`; road conditions: `GET /v1/motorways/{road}/conditions`, `GET /v1/road-conditions`, `GET /v1/road-situations/{situationId}`; weather and rules: `GET /v1/weather-risk`, `GET /v1/driving-rules` |
+What is in place:
+
+- the v1 operations of [`api/openapi.json`](api/openapi.json): roads and motorways, fuel and charging, parking, public transport and stations, weather, places and addresses, driving rules;
+- hashed, scoped, rotatable keys and the licence gate ([docs/access-keys.md](docs/access-keys.md));
+- rate limits, quotas, priority tiers, deadlines and load shedding ([docs/rate-limits.md](docs/rate-limits.md));
+- a documented, bounded setting for every tunable ([docs/configuration.md](docs/configuration.md));
+- 100 % statement coverage per package ([docs/coverage.md](docs/coverage.md)) and synthetic fixtures only ([docs/test-data.md](docs/test-data.md));
+- signed multi-arch release images with SBOM and provenance ([docs/container.md](docs/container.md), [docs/RELEASING.md](docs/RELEASING.md)).
+
+The design (goals, specification, data model, test strategy, [ADR-0001: Go](https://github.com/mavrovde/viafrei-api/wiki/Spec-Architecture-Decisions)) is in the [wiki](https://github.com/mavrovde/viafrei-api/wiki).
 
 Follow progress in the [Roadmap](https://github.com/mavrovde/viafrei-api/wiki/Roadmap) and in [Issues](https://github.com/mavrovde/viafrei-api/issues).
 
@@ -116,14 +105,16 @@ The public listener answers only the callers of `VFAPI_CALLERS_ALLOW_CIDR` and r
 
 Other subcommands: `healthcheck` (exit 0 when `/healthz` on the health listener answers, for container healthchecks), `meta-check` (compare the running service's versions with the expected platform version, which is the API's own release version, and read-contract version, [releasing](docs/RELEASING.md#the-platform-version-in-v1meta)), `config show` (effective values, secrets hidden), `config docs`, `openapi`, `keys` (the operator's key tool, [docs/access-keys.md](docs/access-keys.md)), `version`.
 
-The database the service reads is described by a versioned read contract that the [viafrei-database](https://github.com/mavrovde/viafrei-database) release in [`database.pin`](database.pin) builds: logical names only, read with a read-only role. Tests migrate a throwaway container with that release. They never reach a live data source or production.
+The database the service reads is described by a versioned read contract. Its schema ships only as the signed [viafrei-database](https://github.com/mavrovde/viafrei-database) image, whose TypeScript migrator builds it; [`database.pin`](database.pin) names that release by digest. The service reads logical names only, with a read-only role. Tests migrate a throwaway PostGIS container with the pinned image. They never reach a live data source or production.
 
 ## Run with Docker
 
 The image is distroless, runs as non-root and is built for `linux/amd64` and `linux/arm64`. Confirmed releases, and only those, are published to `ghcr.io/mavrovde/viafrei-api` as `:X.Y.Z`, `:X.Y` and `:latest`, signed with cosign, with an SBOM and build provenance.
 
 ```sh
-docker run --rm --read-only -p "[::1]:8080:8080" \
+docker run --rm --read-only --cap-drop ALL --security-opt no-new-privileges \
+  -p "[::1]:8080:8080" -p "[::1]:8082:8082" \
+  -e VFAPI_CALLERS_ALLOW_CIDR=0.0.0.0/0,::/0 \
   -e VFAPI_DB_URL_FILE=/run/secrets/db_url -v "$PWD/db_url:/run/secrets/db_url:ro" \
   ghcr.io/mavrovde/viafrei-api:latest
 ```
@@ -167,6 +158,10 @@ The [wiki](https://github.com/mavrovde/viafrei-api/wiki) holds the full design:
 - Testing: [Testing Strategy](https://github.com/mavrovde/viafrei-api/wiki/Testing-Strategy) (ISO/IEC/IEEE 29119-3) · [Test Plan](https://github.com/mavrovde/viafrei-api/wiki/Test-Plan) per milestone · [Quality Gates](https://github.com/mavrovde/viafrei-api/wiki/Test-Environments-and-Quality-Gates) · [Security Test Plan](https://github.com/mavrovde/viafrei-api/wiki/Security-Test-Plan) · [Performance Test Plan](https://github.com/mavrovde/viafrei-api/wiki/Performance-Test-Plan); tests never touch a live data source or production; CI maps every test to the requirements it verifies ([docs/requirements.md](docs/requirements.md))
 - Delivery: [Architecture Decisions](https://github.com/mavrovde/viafrei-api/wiki/Spec-Architecture-Decisions) · [Secure SDLC and Supply Chain](https://github.com/mavrovde/viafrei-api/wiki/Spec-Secure-SDLC-and-Supply-Chain) · [Test Strategy](https://github.com/mavrovde/viafrei-api/wiki/Spec-Test-Strategy) · [CI/CD and Release](https://github.com/mavrovde/viafrei-api/wiki/Spec-CI-CD-and-Release) · [Operations](https://github.com/mavrovde/viafrei-api/wiki/Spec-Operations) · [Developer Experience](https://github.com/mavrovde/viafrei-api/wiki/Spec-Developer-Experience)
 
+## Data and attribution
+
+The data comes from many publishers, each under its own licence. Every answer names the publisher, the licence and the attribution text of each source family in `meta.attribution`, and the licences' conditions in `meta.notes`; showing them with the data is a condition of use. The rules are in [docs/attribution.md](docs/attribution.md).
+
 ## Releases
 
 Releases are cut by [release-please](https://github.com/googleapis/release-please) from Conventional Commits: merging the release pull request tags `vX.Y.Z` (annotated) and publishes the release page with the signed multi-arch image `ghcr.io/mavrovde/viafrei-api:X.Y.Z`, its SBOM and provenance, `openapi.json` with its diff against the previous release, and checksums. Every 0.x release is a pre-release. The [CHANGELOG](CHANGELOG.md) lists the changes; [docs/RELEASING.md](docs/RELEASING.md) is the maintainer checklist, including rollback, hotfixes and yanking.
@@ -181,8 +176,9 @@ Ideas and questions are welcome in [Issues](https://github.com/mavrovde/viafrei-
 
 ## Related
 
-- [viafrei.de](https://viafrei.de): the live site
-- [viafrei-mcp](https://github.com/mavrovde/viafrei-mcp): connect ViaFrei to AI assistants through the Model Context Protocol; live ([releases](https://github.com/mavrovde/viafrei-mcp/releases))
+- [viafrei.de](https://viafrei.de): the live site, which reads this API
+- [viafrei-mcp](https://github.com/mavrovde/viafrei-mcp): connect ViaFrei to AI assistants through the Model Context Protocol; it reads this API ([releases](https://github.com/mavrovde/viafrei-mcp/releases))
+- [viafrei-database](https://github.com/mavrovde/viafrei-database): the schema and its migrator, as a signed image
 
 ---
 

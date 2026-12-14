@@ -25,7 +25,6 @@ const (
 	boardMinMinutes     = 5
 	boardMaxMinutes     = 1440
 	boardDefaultMinutes = 60
-	boardMaxRows        = 15
 	boardDefaultRows    = 10
 )
 
@@ -36,7 +35,7 @@ type DeparturesInput struct {
 	DurationMin int       `query:"duration_min" minimum:"5" maximum:"1440" doc:"Length of the window in minutes; default 60. To look further ahead, move from rather than widen the window."`
 	Modes       []string  `query:"modes" maxItems:"7" doc:"Keep only these modes (comma-separated): rail, sbahn, subway, tram, bus, ferry, other. Default: every mode."`
 	Categories  []string  `query:"categories" maxItems:"20" doc:"Keep only trains of these categories (comma-separated, as the timetable writes them: ICE, IC, RE, RB, S). Default: every departure."`
-	Limit       int       `query:"limit" minimum:"1" maximum:"15" doc:"Most departures to return, earliest first; default 10."`
+	Limit       int       `query:"limit" minimum:"1" maximum:"40" doc:"Most departures to return, earliest first; default 10. At most transit.board_max_rows (40 by default, as the platform's station board shows at most 40 rows): a larger limit answers that many."`
 	Direction   string    `query:"direction" enum:"departures,arrivals" default:"departures" doc:"arrivals: the trips arriving at the station in the window instead of those leaving it; each row's plannedAt, expectedAt, delayMin, platform and cancelled are the arrival's, and origin names where the trip comes from. A trip that starts here is no arrival, one that ends here no departure. Without it, or departures, the answer is unchanged."`
 	Travel      string    `query:"travel" enum:"long,regional,sbahn,subway,tram,bus,sev" doc:"Only the rows of this board travel mode, as a passenger reads the board: long (long-distance trains), regional, sbahn, subway, tram, bus, sev (rail replacement buses, and a train's line served from a bus stand of a station with a track register). Finer than modes, which cannot tell a long-distance train from a regional one or a rail replacement bus from a bus. Without it the answer is unchanged."`
 	Platform    string    `query:"platform" pattern:"^[sb]?[0-9]{1,3}[a-z]?$" doc:"Only the rows leaving from (arriving at) this place of the station, or moved away from it: a track number with an optional letter (5, 5a), a Steig prefixed s (s12) or a Bussteig prefixed b (b85), as window.choices.places names them. A place the chosen travel mode does not use is dropped (named in window.choices.dropped with choices=true); every row of the mode is then kept. Without it the answer is unchanged."`
@@ -212,6 +211,7 @@ func registerDepartures(api huma.API, s *server, op huma.Operation) {
 		if limit == 0 {
 			limit = boardDefaultRows
 		}
+		limit = min(limit, s.cfg.Transit.BoardMaxRows)
 		q := transit.DepartureQuery{StationID: in.StationID, From: from, Window: time.Duration(minutes) * time.Minute,
 			Modes: in.modes, Categories: in.Categories, Limit: limit, Arrivals: in.Direction == "arrivals",
 			Filter: transit.BoardFilter{Travel: in.Travel, Platform: in.Platform, To: transit.CleanTo(in.To), Line: lineOf(in.Line),

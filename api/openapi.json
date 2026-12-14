@@ -57243,14 +57243,14 @@
             }
           },
           {
-            "description": "Most departures to return, earliest first; default 10.",
+            "description": "Most departures to return, earliest first; default 10. At most transit.board_max_rows (40 by default, as the platform's station board shows at most 40 rows): a larger limit answers that many.",
             "explode": false,
             "in": "query",
             "name": "limit",
             "schema": {
-              "description": "Most departures to return, earliest first; default 10.",
+              "description": "Most departures to return, earliest first; default 10. At most transit.board_max_rows (40 by default, as the platform's station board shows at most 40 rows): a larger limit answers that many.",
               "format": "int64",
-              "maximum": 15,
+              "maximum": 40,
               "minimum": 1,
               "type": "integer"
             }

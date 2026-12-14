@@ -93,6 +93,12 @@ func TestDeparturesAnswer(t *testing.T) {
 	if g := f.gotBoard; w.Code != http.StatusOK || !g.From.Equal(fixedNow) || g.Window != time.Hour || g.Limit != 10 || g.Modes != nil {
 		t.Errorf("defaults %d %+v", w.Code, g)
 	}
+	// The contract's maximum, 40, the full window of the platform's board;
+	// above it a problem.
+	if w := do(t, h, http.MethodGet, "/v1/stations/sp-05-0001/departures?limit=40", bearer); w.Code != http.StatusOK || f.gotBoard.Limit != 40 {
+		t.Errorf("limit 40: %d %+v", w.Code, f.gotBoard)
+	}
+	assertProblem(t, do(t, h, http.MethodGet, "/v1/stations/sp-05-0001/departures?limit=41", bearer), 400, "invalid-parameter")
 	body = decode(t, w)
 	if s, _ := body["data"].(map[string]any)["station"].(map[string]any); fmt.Sprint(s["stopIds"]) != "[sp-05-0001]" {
 		t.Errorf("a family not read is the station alone: %v", s["stopIds"])

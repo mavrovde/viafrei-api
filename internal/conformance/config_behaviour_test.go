@@ -449,6 +449,7 @@ func behaviours() map[string]behaviour {
 		"transit.map_delay_chunk": {"250", func(t *testing.T, c *config.Config) string {
 			return fmt.Sprint(wire.FeatureSettings(c).MapDelayChunk)
 		}},
+		"transit.board_max_rows": {"3", featureAsk("/v1/stations/1:x/departures?limit=40")},
 		"transit.alerts_read": {"5", func(t *testing.T, c *config.Config) string {
 			return fmt.Sprint(wire.FeatureSettings(c).AlertsRead)
 		}},

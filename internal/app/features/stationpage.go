@@ -281,6 +281,7 @@ func (s *Service) stationAlerts(ctx context.Context, permitted []string, rec tra
 	if m := rec.Municipality; m != nil && len(*m) >= 5 {
 		q.Kreis = []string{(*m)[:5]}
 	}
+	q.Told = transit.KreisLines(q.Kreis, q.Lines)
 	rows := []transit.StationAlertRow{}
 	if len(q.IDs) > 0 || len(q.Lines) > 0 {
 		if rows, err = s.repos.Transit.StationAlerts(ctx, q, permitted); err != nil {

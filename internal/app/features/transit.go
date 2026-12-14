@@ -1,6 +1,7 @@
 package features
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"time"
@@ -372,16 +373,19 @@ type StationFacilities struct {
 // statement, at most transit.alerts_read rows, those naming a stop
 // first), then each stop's messages (transit.StopAlerts: naming one of its
 // ids, or one of its lines within its Kreis). It returns the families that
-// carry an alert listed and how many messages match before the read's
-// limit: the read's count less the messages it read that no stop is told.
+// carry an alert listed and how many messages some stop is told before the
+// read's limit, counted by the statement over each stop's own lines within
+// its own Kreise.
 func (s *Service) stopAlerts(ctx context.Context, permitted []string, bs []transit.StopBoard) ([]string, int, error) {
-	q := transit.StationAlertsQuery{Now: s.now(), IDs: []string{}, Lines: []string{}, Kreis: []string{}, Limit: s.set.AlertsRead}
+	q := transit.StationAlertsQuery{Now: s.now(), IDs: []string{}, Lines: []string{}, Kreis: []string{}, Limit: s.set.AlertsRead, Told: []transit.KreisLine{}}
 	for _, b := range bs {
+		kreise := transit.StopKreise(b.Stop)
 		q.IDs = appendNew(q.IDs, b.Stop.StopIDs...)
 		q.Lines = appendNew(q.Lines, b.Stop.Lines...)
-		for _, id := range b.Stop.StopIDs {
-			if k := transit.KreisOfStopID(id); k != "" {
-				q.Kreis = appendNew(q.Kreis, k)
+		q.Kreis = appendNew(q.Kreis, kreise...)
+		for _, p := range transit.KreisLines(kreise, b.Stop.Lines) {
+			if !slices.Contains(q.Told, p) {
+				q.Told = append(q.Told, p)
 			}
 		}
 	}
@@ -392,35 +396,24 @@ func (s *Service) stopAlerts(ctx context.Context, permitted []string, bs []trans
 	slices.Sort(q.IDs)
 	slices.Sort(q.Lines)
 	slices.Sort(q.Kreis)
+	slices.SortFunc(q.Told, func(a, b transit.KreisLine) int {
+		return cmp.Or(cmp.Compare(a.Kreis, b.Kreis), cmp.Compare(a.Line, b.Line))
+	})
 	rows, err := s.repos.Transit.StationAlerts(ctx, q, permitted)
 	if err != nil {
 		return nil, 0, err
 	}
-	told := map[string]bool{}
+	total := 0
+	for _, r := range rows {
+		total = r.Messages
+	}
 	for i, b := range bs {
 		bs[i].Alerts = transit.StopAlerts(rows, b.Stop)
 		for _, a := range bs[i].Alerts {
 			fams = appendNew(fams, a.CarriedBy...)
 		}
 	}
-	// A message is told when a row of it names a stop's id, or a stop's
-	// line in the stop's Kreis: the rows the stops' alerts were folded from.
-	for _, r := range rows {
-		for _, b := range bs {
-			if len(transit.StopAlerts([]transit.StationAlertRow{r}, b.Stop)) > 0 {
-				told[r.MessageKey] = true
-			}
-		}
-	}
-	total := 0
-	untold := map[string]bool{}
-	for _, r := range rows {
-		total = r.Messages
-		if !told[r.MessageKey] {
-			untold[r.MessageKey] = true
-		}
-	}
-	return fams, total - len(untold), nil
+	return fams, total, nil
 }
 
 // stopSurveys gives each of bs the step-free survey that speaks for it

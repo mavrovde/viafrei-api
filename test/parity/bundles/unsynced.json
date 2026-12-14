@@ -17348,6 +17348,10 @@
       "now": "2026-03-30T00:00:00Z",
       "facts": [
         {
+          "name": "data.alertsTotal",
+          "value": "0"
+        },
+        {
           "name": "data.location.lat",
           "value": "49.15000"
         },

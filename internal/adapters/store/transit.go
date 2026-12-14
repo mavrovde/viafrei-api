@@ -1770,8 +1770,9 @@ func (s *Store) StopStation(ctx context.Context, id string) (*transit.StopLink, 
 // naming a stop first: today's STATION_ALERTS_NEAR_SQL on its table (the
 // live view's rule: open, unrestricted), the secondary feed's alert only
 // when seen within a day. Each row says the Kreise the alert is placed in
-// and how many messages every matched alert holds before the limit (a
-// message several feeds carry counted once).
+// and how many messages ($7, $8: line and Kreis pairs) are told before the
+// limit: those naming a stop of $3 or naming a pair's line placed in its
+// Kreis (a message several feeds carry counted once).
 //
 //nolint:misspell // materialized is the SQL keyword
 var stationAlerts = named("api_station_alerts", `
@@ -1795,15 +1796,23 @@ matched as materialized (
 select o.source_id || ':' || o.alert_id, o.header, o.active_to, o.line_names, o.stop_ids, o.message_key,
        (select array_agg(distinct g.source_feed order by g.source_feed) from in_force g
          where g.dedupe_key = o.dedupe_key or (o.message_ref is not null and g.message_ref = o.message_ref)),
-       o.source_feed, o.kreise, (select count(distinct m.message_key) from matched m)::int
+       o.source_feed, o.kreise,
+       (select count(distinct m.message_key) from matched m
+         where m.stop_ids && (select $3::text[])::text[]
+            or exists (select 1 from unnest((select $7::text[])::text[], (select $8::text[])::text[]) p(kreis, line)
+                        where p.kreis = any(m.kreise) and p.line = any(m.line_names)))::int
 from matched o
 order by (case when o.stop_ids && (select $3::text[])::text[] then 0 else 1 end), o.active_from desc nulls last, o.source_id, o.alert_id
-limit (select $6::int)`, "timestamptz", "text[]", "text[]", "text[]", "text[]", "int")
+limit (select $6::int)`, "timestamptz", "text[]", "text[]", "text[]", "text[]", "int", "text[]", "text[]")
 
 // StationAlerts reads the alerts in force near a station (features.Transit).
 func (s *Store) StationAlerts(ctx context.Context, q transit.StationAlertsQuery, families []string) ([]transit.StationAlertRow, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]transit.StationAlertRow, error) {
-		rows, _ := run(ctx, tx, stationAlerts, q.Now, families, q.IDs, q.Lines, q.Kreis, q.Limit)
+		kreise, lines := make([]string, len(q.Told)), make([]string, len(q.Told))
+		for i, p := range q.Told {
+			kreise[i], lines[i] = p.Kreis, p.Line
+		}
+		rows, _ := run(ctx, tx, stationAlerts, q.Now, families, q.IDs, q.Lines, q.Kreis, q.Limit, kreise, lines)
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (transit.StationAlertRow, error) {
 			var v transit.StationAlertRow
 			err := r.Scan(&v.ID, &v.Header, &v.Until, &v.Lines, &v.StopIDs, &v.MessageKey, &v.CarriedBy, &v.Family, &v.Kreise, &v.Messages)

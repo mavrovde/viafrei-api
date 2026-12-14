@@ -57,8 +57,8 @@ var FacilityFlags = []string{"parking", "bicycleParking", "localPublicTransport"
 
 // StationAlertRow is one alert in force near a station: its message key,
 // headline, the lines, stops and Kreise it names, its end and the families
-// that carry the message. Messages is how many messages every alert the
-// read matched holds, before its limit (the same on each row).
+// that carry the message. Messages is how many messages the read's Told
+// rule matches, before its limit (the same on each row).
 type StationAlertRow struct {
 	ID         string
 	MessageKey string
@@ -74,13 +74,36 @@ type StationAlertRow struct {
 
 // StationAlertsQuery asks for the alerts in force at Now naming one of the
 // stops IDs, or one of Lines within the Kreis; at most Limit rows, those
-// naming a stop first (transit.alerts_read).
+// naming a stop first (transit.alerts_read). Told are the line and Kreis
+// pairs each stop is told an alert by (its own lines within its own
+// Kreise): the rows' Messages count the messages naming one of IDs or
+// placed in a pair's Kreis naming its line, exactly the messages some stop
+// is told.
 type StationAlertsQuery struct {
 	Now   time.Time
 	IDs   []string
 	Lines []string
 	Kreis []string
 	Limit int
+	Told  []KreisLine
+}
+
+// KreisLine is a line within a Kreis.
+type KreisLine struct{ Kreis, Line string }
+
+// KreisLines are the pairs of each of kreise with each of lines, sorted,
+// each once.
+func KreisLines(kreise, lines []string) []KreisLine {
+	out := []KreisLine{}
+	for _, k := range kreise {
+		for _, l := range lines {
+			if p := (KreisLine{k, l}); !slices.Contains(out, p) {
+				out = append(out, p)
+			}
+		}
+	}
+	slices.SortFunc(out, func(a, b KreisLine) int { return cmp.Or(cmp.Compare(a.Kreis, b.Kreis), cmp.Compare(a.Line, b.Line)) })
+	return out
 }
 
 // StationAlert is one message as the station is told it (today's
@@ -159,6 +182,17 @@ func KreisOfStopID(id string) string {
 	return ""
 }
 
+// StopKreise are the Kreise a stop's ids name, each once, in id order.
+func StopKreise(s NearStop) []string {
+	kreise := []string{}
+	for _, id := range s.StopIDs {
+		if k := KreisOfStopID(id); k != "" && !slices.Contains(kreise, k) {
+			kreise = append(kreise, k)
+		}
+	}
+	return kreise
+}
+
 var dhidKreis = regexp.MustCompile(`^de:(\d{5}):`)
 
 // StopAlerts are the alerts of rows a listed stop is told, as the
@@ -167,12 +201,7 @@ var dhidKreis = regexp.MustCompile(`^de:(\d{5}):`)
 // Kreis (a line name is not unique across the country); one per message
 // (StationAlerts), those naming the stop first.
 func StopAlerts(rows []StationAlertRow, s NearStop) []StationAlert {
-	var kreise []string
-	for _, id := range s.StopIDs {
-		if k := KreisOfStopID(id); k != "" && !slices.Contains(kreise, k) {
-			kreise = append(kreise, k)
-		}
-	}
+	kreise := StopKreise(s)
 	own := make([]StationAlertRow, 0, len(rows))
 	for _, a := range rows {
 		named := slices.ContainsFunc(a.StopIDs, func(id string) bool { return slices.Contains(s.StopIDs, id) })

@@ -57,3 +57,19 @@ func TestStopAlertsMatchALineOnlyInTheStopsKreis(t *testing.T) {
 		t.Errorf("rows changed %+v", rows[2])
 	}
 }
+
+// The pairs a stop is told alerts by are each of its Kreise with each of its
+// lines, each once and sorted; its Kreise are its ids' in id order.
+func TestKreisLinesPairEveryKreisWithEveryLine(t *testing.T) {
+	got := transit.KreisLines([]string{"05334", "05315"}, []string{"S1", "RE9", "S1"})
+	want := []transit.KreisLine{{"05315", "RE9"}, {"05315", "S1"}, {"05334", "RE9"}, {"05334", "S1"}}
+	if !slices.Equal(got, want) {
+		t.Errorf("%v", got)
+	}
+	if got := transit.KreisLines(nil, []string{"S1"}); got == nil || len(got) != 0 {
+		t.Errorf("no Kreis: %v", got)
+	}
+	if got := transit.StopKreise(transit.NearStop{StopNear: transit.StopNear{StopIDs: []string{"de:05334:9", "x", "de:05315:1", "de:05334:2"}}}); !slices.Equal(got, []string{"05334", "05315"}) {
+		t.Errorf("kreise %v", got)
+	}
+}

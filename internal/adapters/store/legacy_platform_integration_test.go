@@ -3142,7 +3142,9 @@ select h.id, h.name, h.category, h.category_value, h.brand, h.operator,
     from in_force o
    where o.stop_ids && $3::text[]
       or (o.line_names && $4::text[] and o.kreise && $5::text[]))
-  select n.*, (select count(distinct x.message_key) from matched x)::int as messages
+  select n.*, (select count(distinct x.message_key) from matched x
+                where x.stop_ids && $3::text[]
+                   or exists (select 1 from unnest($7::text[], $8::text[]) p(kreis, line) where p.kreis = any(x.kreise) and p.line = any(x.line_names)))::int as messages
     from matched n
    order by (case when n.stop_ids && $3::text[] then 0 else 1 end), n.active_from desc nulls last, n.source_id, n.alert_id
    limit $6) m`

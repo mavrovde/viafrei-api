@@ -440,6 +440,12 @@ func TestStopBoardsListTheAlertsEachStopIsTold(t *testing.T) {
 		!slices.Equal(q.Kreis, []string{"05315", "05334"}) || q.Limit != 12 || !q.Now.Equal(now) {
 		t.Errorf("asked %+v", q)
 	}
+	// Each stop is counted by its own lines within its own Kreis: a's 5 and
+	// RE9 in 05315, c's RE9 and S1 in 05334; never the crossings a union of
+	// lines and Kreise holds (S1 in 05315, 5 in 05334).
+	if want := []transit.KreisLine{{Kreis: "05315", Line: "5"}, {Kreis: "05315", Line: "RE9"}, {Kreis: "05334", Line: "RE9"}, {Kreis: "05334", Line: "S1"}}; !slices.Equal(f.gotAlerts.Told, want) {
+		t.Errorf("told %v", f.gotAlerts.Told)
+	}
 	heads := func(as []transit.StationAlert) (out []string) {
 		for _, x := range as {
 			out = append(out, fmt.Sprintf("%s:%s:%v:%s", x.Header, strings.Join(x.Lines, ","), x.AtStation, strings.Join(x.CarriedBy, ",")))
@@ -459,9 +465,8 @@ func TestStopBoardsListTheAlertsEachStopIsTold(t *testing.T) {
 	if !slices.Equal(names(a.Families), []string{"t1", "t2"}) {
 		t.Errorf("credits %v", names(a.Families))
 	}
-	// Five messages matched the read; the one read that no stop is told
-	// (a4) is not counted.
-	if a.AlertsTotal != 4 {
+	// The total is the statement's count over the stops' own rules.
+	if a.AlertsTotal != 5 {
 		t.Errorf("total %d", a.AlertsTotal)
 	}
 	// No stop id: nothing asked.

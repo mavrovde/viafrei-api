@@ -12,26 +12,31 @@ import (
 )
 
 // sharingNearestSeed: around (70 N, 30 W), far from every fixture, an
-// open system with two stations at one spot 223 m north (a tie: b filed
-// before a), a closed station of it 55 m north, a station of a system not
-// admitted 111 m north, and a station 333 m north of a system whose feed a
-// source rule excludes (the feed is set past the publisher check, so the
-// rule's exclusion is reached). The excluded system's station and a have a
-// count of the hour before.
+// open system with eleven stations at one spot 223 m north (a tie: ten
+// filed before a, the first by id), a closed station of it 55 m north, a
+// station of a system not admitted 111 m north, and a station 333 m north
+// of a system whose source family a planted rule excludes. The schema
+// holds a system's family to its publisher, one of the two GBFS
+// publishers, so the planted rule excludes gbfs_donkey, ahead of every
+// shipped rule; the stations keep gbfs_nextbike (nothing ties a station's
+// family to its system's). The excluded system's station and a have a count of the hour
+// before.
 var sharingNearestSeed = []string{
-	`do $$ declare c text; begin
-	   select conname into c from pg_constraint where conrelid = 'public.gbfs_systems'::regclass and pg_get_constraintdef(oid) like '%source_feed = publisher%';
-	   execute format('alter table public.gbfs_systems drop constraint %I', c);
+	`do $$ declare d text; begin
+	   d := rtrim(btrim(pg_get_viewdef('public.contract_source_rules'::regclass)), ';');
+	   execute 'create or replace view public.contract_source_rules as select * from (values (-1000, ''^gbfs_donkey$'', true, null::text, null::text, null::text, null::text, null::text)) t(priority, pattern, excluded, audience, display_class, terms_gate, hold_reason, origin_restriction) union all ' || d;
 	 end $$`,
 	`insert into public.gbfs_systems (system_id, publisher, name, license_id, admitted, refused_reason, licence_basis, licence_read_at, status_seen_at,
 	   first_seen_at, last_seen_at, source_feed, source_publisher) values
 	   ('tz_open', 'gbfs_nextbike', 'Open', 'CC0-1.0', true, null, 'stated', now(), now(), now(), now(), 'gbfs_nextbike', 'gbfs_nextbike'),
 	   ('tz_shut', 'gbfs_nextbike', 'Shut', null, false, 'not admitted (test)', null, now(), now(), now(), now(), 'gbfs_nextbike', 'gbfs_nextbike'),
-	   ('tz_ris', 'gbfs_nextbike', 'Excluded', 'CC0-1.0', true, null, 'stated', now(), now(), now(), now(), 'gbfs_ris_probe', 'gbfs_nextbike')`,
+	   ('tz_ris', 'gbfs_donkey', 'Excluded', 'CC0-1.0', true, null, 'stated', now(), now(), now(), now(), 'gbfs_donkey', 'gbfs_donkey')`,
+	`insert into public.gbfs_stations (system_id, station_id, name, geom, closed_at, first_seen_at, last_seen_at, source_feed, source_publisher)
+	 select 'tz_open', 'b' || lpad(n::text, 2, '0'), 'Tie b' || n, st_setsrid(st_makepoint(-30, 70.002), 4326)::geography, null, now(), now(), 'gbfs_nextbike', 'gbfs_nextbike'
+	   from generate_series(1, 10) n`,
 	`insert into public.gbfs_stations (system_id, station_id, name, geom, closed_at, first_seen_at, last_seen_at, source_feed, source_publisher) values
 	   ('tz_open', 'closed', 'Closed', st_setsrid(st_makepoint(-30, 70.0005), 4326)::geography, now(), now(), now(), 'gbfs_nextbike', 'gbfs_nextbike'),
 	   ('tz_shut', 'near', 'Not admitted', st_setsrid(st_makepoint(-30, 70.001), 4326)::geography, null, now(), now(), 'gbfs_nextbike', 'gbfs_nextbike'),
-	   ('tz_open', 'b', 'Tie b', st_setsrid(st_makepoint(-30, 70.002), 4326)::geography, null, now(), now(), 'gbfs_nextbike', 'gbfs_nextbike'),
 	   ('tz_open', 'a', 'Tie a', st_setsrid(st_makepoint(-30, 70.002), 4326)::geography, null, now(), now(), 'gbfs_nextbike', 'gbfs_nextbike'),
 	   ('tz_ris', 'r', 'Excluded count', st_setsrid(st_makepoint(-30, 70.003), 4326)::geography, null, now(), now(), 'gbfs_nextbike', 'gbfs_nextbike')`,
 	`select vf_test.ensure_day('public.gbfs_station_status', now() - interval '1 hour')`,
@@ -42,7 +47,12 @@ var sharingNearestSeed = []string{
 
 // The nearest station is the GiST walk's first that is open, of an
 // admitted system and of the key's families; of stations tied at that
-// distance, the first by id. No station within 100 km is none.
+// distance, the first by id. No station within 100 km is none. The tie
+// cannot be made to fail a one-row cut for certain: which of the tied
+// stations the index walk yields first is the index's choice. a is filed
+// last of eleven so a cut seldom yields it; the proof of the tie rows is
+// the prod comparison of the old and new statements (identical rows at
+// two spots holding two stations each).
 func TestTheNearestSharingStationIsTheFirstByDistanceThenID(t *testing.T) {
 	req.Covers(t, "FR-PLACE-009")
 	st, _ := private(t, sharingNearestSeed...)
@@ -74,9 +84,9 @@ func TestTheNearestSharingStationIsTheFirstByDistanceThenID(t *testing.T) {
 }
 
 // The stations within the radius are nearest first, a tie by id; a count
-// is read unless the station's system feed is excluded by its source rule,
-// decided once a feed.
-func TestTheSharingStationsSkipTheCountOfAnExcludedSystemFeed(t *testing.T) {
+// is read unless the station's system's family is excluded by its source
+// rule, decided once a family.
+func TestTheSharingStationsSkipTheCountOfAnExcludedSystemFamily(t *testing.T) {
 	req.Covers(t, "FR-PLACE-009")
 	st, _ := private(t, sharingNearestSeed...)
 	got, err := st.SharingStations(bounded(t), transit.SharingQuery{At: geo.Point{Lat: 70, Lon: -30}, RadiusM: 1000, Now: time.Now()}, []string{"gbfs_nextbike"})
@@ -87,13 +97,13 @@ func TestTheSharingStationsSkipTheCountOfAnExcludedSystemFeed(t *testing.T) {
 	for _, s := range got {
 		ids = append(ids, s.ID)
 	}
-	if len(got) != 3 || ids[0] != "tz_open:a" || ids[1] != "tz_open:b" || ids[2] != "tz_ris:r" {
+	if len(got) != 12 || ids[0] != "tz_open:a" || ids[1] != "tz_open:b01" || ids[10] != "tz_open:b10" || ids[11] != "tz_ris:r" {
 		t.Fatalf("stations %v", ids)
 	}
 	if v := got[0].VehiclesAvailable; v == nil || *v != 3 {
 		t.Errorf("a's count %v", v)
 	}
-	if got[1].VehiclesAvailable != nil || got[2].VehiclesAvailable != nil {
-		t.Errorf("b has no count and r's system feed is excluded: %v %v", got[1].VehiclesAvailable, got[2].VehiclesAvailable)
+	if got[1].VehiclesAvailable != nil || got[11].VehiclesAvailable != nil {
+		t.Errorf("b01 has no count and r's system's family is excluded: %v %v", got[1].VehiclesAvailable, got[11].VehiclesAvailable)
 	}
 }

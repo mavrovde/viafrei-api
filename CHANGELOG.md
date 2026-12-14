@@ -9,6 +9,23 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.13.0](https://github.com/mavrovde/viafrei-api/compare/v2.12.2...v2.13.0) (2026-12-14)
+
+
+### Added
+
+* sharing in the place-cards stops card, faster sharing reads, exact stop alerts ([#449](https://github.com/mavrovde/viafrei-api/issues/449)) ([06a60a9](https://github.com/mavrovde/viafrei-api/commit/06a60a98de2a1fb7d12d30c6ce896c47baa2f478))
+
+
+### Build and CI
+
+* bump actions/dependency-review-action from 5.0.0 to 5.0.1 ([#418](https://github.com/mavrovde/viafrei-api/issues/418)) ([a21a573](https://github.com/mavrovde/viafrei-api/commit/a21a573192545df33b352a3a1c20a2a44482aa25))
+* bump actions/setup-go from 7.0.0 to 7.1.0 ([#419](https://github.com/mavrovde/viafrei-api/issues/419)) ([8b1713b](https://github.com/mavrovde/viafrei-api/commit/8b1713b24d419b43c873f0ed2a446c8ee87e7752))
+* bump GitHub Actions (codeql-action 4.39.5, cosign-installer 4.1.4, setup-go 7.1.0, dependency-review-action 5.0.1, sbom-action 0.24.4) ([#447](https://github.com/mavrovde/viafrei-api/issues/447)) ([607d86d](https://github.com/mavrovde/viafrei-api/commit/607d86d28a57a3898f1d7b7206d11a53257cc2e0))
+* bump github/codeql-action/init from 4.39.4 to 4.39.5 ([#422](https://github.com/mavrovde/viafrei-api/issues/422)) ([fb5eda6](https://github.com/mavrovde/viafrei-api/commit/fb5eda6e701d05a583a5ee7cb033a60de0b9d46f))
+* bump github/codeql-action/upload-sarif from 4.39.4 to 4.39.5 ([#420](https://github.com/mavrovde/viafrei-api/issues/420)) ([6155596](https://github.com/mavrovde/viafrei-api/commit/61555968f74c4f262767b8d6464114121d5fdd3b))
+* bump sigstore/cosign-installer from 4.1.3 to 4.1.4 ([#421](https://github.com/mavrovde/viafrei-api/issues/421)) ([ad47bbf](https://github.com/mavrovde/viafrei-api/commit/ad47bbf99d72da9f1c10f83bf5940b29117046db))
+
 ## [2.12.2](https://github.com/mavrovde/viafrei-api/compare/v2.12.1...v2.12.2) (2026-12-11)
 
 

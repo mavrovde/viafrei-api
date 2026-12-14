@@ -24,17 +24,22 @@ func TestTheNationalPictureNeverReadsTheGatedParkingTables(t *testing.T) {
 }
 
 // TestTheNationalMotorwayCountFoldsTheSectionCopies: the national counts
-// take an Autobahn GmbH situation's section copies as one, and the motorway
-// count reads only the families the motorway reports read, on a stated road.
+// take an Autobahn GmbH situation's section copies as one site (its stored
+// site key, else the database's key of its payload), and the motorway count
+// reads only the families the motorway reports read, on a stated road.
 func TestTheNationalMotorwayCountFoldsTheSectionCopies(t *testing.T) {
 	roads := nationalSQL["roads"].SQL
 	for _, want := range []string{
-		"count(distinct e.site)", `regexp_replace(e.origin_key, '[.]de[0-9]+$', '')`,
+		"count(distinct e.site)", "coalesce(e.site_key, e.event_id) site", "e.derived_site_key", "autobahn_site_key(",
+		"a.site_key\n", "NULL::text AS site_key", "b.site_key,\n",
 		"e.road_ref is not null", "'autobahn', 'roadworks_bast', 'ald_14d', 'nms_events', 'bab_messages'",
 	} {
 		if !strings.Contains(roads, want) {
 			t.Errorf("the national roads statement lacks %s", want)
 		}
+	}
+	if strings.Contains(roads, "regexp_replace(e.origin_key") {
+		t.Error("the national roads statement folds by a coarser key than the site")
 	}
 	if strings.Contains(roads, "count(*)") {
 		t.Error("the national roads statement counts rows, not situations")

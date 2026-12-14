@@ -35,3 +35,25 @@ func TestTheLandsMotorwaysReadTheAutobahnRowsAlone(t *testing.T) {
 		}()
 	}
 }
+
+// TestTheLandsMotorwaysCountTheAutobahnSites: the Land's motorway counts
+// count each Autobahn row's site key, the one its writer stored or else the
+// database's key of its payload, never a row or a coarser key; a statement
+// that holds a fragment the key extends other than once panics.
+func TestTheLandsMotorwaysCountTheAutobahnSites(t *testing.T) {
+	s := stateMotorways.SQL
+	for _, want := range []string{"count(distinct e.site_key)", "e.derived_site_key", "autobahn_site_key(", " site_key, ", "a.site_key\n", "b.site_key, "} {
+		if !strings.Contains(s, want) {
+			t.Errorf("the Land's motorway counts lack %q", want)
+		}
+	}
+	if strings.Contains(s, "regexp_replace(e.origin_key") {
+		t.Error("the Land's motorway counts fold by a coarser key than the site")
+	}
+	defer func() {
+		if recover() == nil {
+			t.Error("a statement with no Autobahn rows: no panic")
+		}
+	}()
+	withAutobahnSiteKey("x")
+}

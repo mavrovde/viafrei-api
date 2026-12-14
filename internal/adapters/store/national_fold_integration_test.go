@@ -15,19 +15,19 @@ import (
 // situation published once more for another motorway section (the key
 // ending .de3, the same road, kind, headline and subtitle) counts as the one
 // situation it is, in the situations, on the motorways and in the Länder; a
-// situation with a headline of its own counts once more. A Land feed's
+// situation with a headline of its own counts once more. A Land's own
 // motorway message is counted among the situations, never on the motorways.
 func TestTheNationalCountsFoldTheAutobahnSectionCopies(t *testing.T) {
 	st, cp := private(t, append(slices.Clone(motorwaySeed[:3]),
 		`update public.autobahn_events set land_code = '09' where road = 'A99'`,
 		`insert into public.road_events (feed_key, source_id, publication_id, version, payload, event_type, road_number, overall_start, overall_end, source_feed, first_seen_at, updated_at, last_seen_at)
 		 values ('traffic_bw', 'vfr', 'bw-a99', 1, '{}', 'roadworks', 'A 99', now() - interval '1 hour', now() + interval '1 day', 'traffic_bw', now() - interval '1 hour', now(), now())`)...)
-	ctx := access.WithAudience(bounded(t), access.AudienceOwn)
 	fams := []string{"autobahn", "traffic_bw"}
 	type count struct{ n, m, bavaria int }
 	read := func() map[string]count {
 		t.Helper()
-		r, err := st.National(ctx, "roads", fams, time.Now(), time.Hour)
+		// Each read has its own bound: the test reads five times.
+		r, err := st.National(access.WithAudience(bounded(t), access.AudienceOwn), "roads", fams, time.Now(), time.Hour)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -70,7 +70,7 @@ func TestTheNationalCountsFoldTheAutobahnSectionCopies(t *testing.T) {
 		t.Fatalf("the seed's roadworks: %+v", before)
 	}
 	if bw := before["traffic_bw"]; bw.n != 1 || bw.m != 0 {
-		t.Errorf("the Land feed's motorway roadworks: %+v, want counted among the situations alone", bw)
+		t.Errorf("the Land's own motorway roadworks: %+v, want counted among the situations alone", bw)
 	}
 	plant("r1.de3", "")
 	if got := read()["autobahn"]; got != before["autobahn"] {
@@ -81,5 +81,21 @@ func TestTheNationalCountsFoldTheAutobahnSectionCopies(t *testing.T) {
 	want.n, want.m, want.bavaria = want.n+1, want.m+1, want.bavaria+1
 	if got := read()["autobahn"]; got != want {
 		t.Errorf("a situation of its own: %+v, want %+v", got, want)
+	}
+	// A copy with the same headline that would be printed otherwise (its
+	// delay) is a site of its own, as the motorway tiles count it.
+	plant("r1.de7", "")
+	var n int
+	ownerOf(t, cp, `with u as (update public.autobahn_events set delay_s = 60 where ext_id = 'r1.de7' returning 1) select count(*)::int from u`, &n)
+	want.n, want.m, want.bavaria = want.n+1, want.m+1, want.bavaria+1
+	if got := read()["autobahn"]; got != want || n != 1 {
+		t.Errorf("a copy printed otherwise: %+v, want %+v", got, want)
+	}
+	// The site key its writer stored is the one counted.
+	ownerOf(t, cp, `with u as (update public.autobahn_events set derived_site_key = md5('r1')::uuid where ext_id in ('r1.de5', 'r1.de7') returning 1)
+  select count(*)::int from u`, &n)
+	want.n, want.m, want.bavaria = want.n-1, want.m-1, want.bavaria-1
+	if got := read()["autobahn"]; got != want || n != 2 {
+		t.Errorf("the stored site key: %+v, want %+v", got, want)
 	}
 }

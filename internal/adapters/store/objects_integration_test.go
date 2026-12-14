@@ -141,15 +141,21 @@ where f.withdrawn_at is null and f.display_class <> 'withhold' and f.location is
 	}
 	// The situations on a motorway are those of the motorway class on a
 	// stated road, of the motorway reports' families, an Autobahn GmbH
-	// situation's section copies once.
-	var wantMotorways int
-	owner(t, `select count(distinct case when e.record_class = 'operator_event'
-    then jsonb_build_array(e.road_ref, e.event_kind, regexp_replace(e.origin_key, '[.]de[0-9]+$', ''), e.headline, e.subtitle)
-    else to_jsonb(e.event_id) end)::int
+	// situation's section copies once: by their site key.
+	var ids []string
+	owner(t, `select coalesce(array_agg(e.event_id), '{}')
 from contract.traffic_event e where e.road_class = 'motorway' and e.road_ref is not null and e.withdrawn_at is null
 and e.source_ref = any(array['autobahn', 'roadworks_bast', 'ald_14d', 'nms_events', 'bab_messages'])
 and e.display_class <> 'withhold' and e.valid_from <= '`+at.Format(time.RFC3339Nano)+`'::timestamptz
-and (e.valid_to is null or e.valid_to > '`+at.Format(time.RFC3339Nano)+`'::timestamptz)`, &wantMotorways)
+and (e.valid_to is null or e.valid_to > '`+at.Format(time.RFC3339Nano)+`'::timestamptz)`, &ids)
+	keys, sites := autobahnSiteKeys(t), map[string]bool{}
+	for _, id := range ids {
+		if k, ok := keys[id]; ok {
+			id = k
+		}
+		sites[id] = true
+	}
+	wantMotorways := len(sites)
 	if motorways != wantMotorways || situations == 0 || wantMotorways == 0 {
 		t.Errorf("%d of %d situations on motorways, the events hold %d", motorways, situations, wantMotorways)
 	}

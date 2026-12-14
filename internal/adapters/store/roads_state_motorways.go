@@ -24,12 +24,13 @@ const autobahnFamily = "autobahn"
 // read: the traffic messages' branch is cut out (autobahnEventsOf).
 //
 // A situation the Autobahn GmbH publishes once per motorway section (its
-// key ending .de1, .de2, ...) is counted once (autobahnSite).
+// key ending .de1, .de2, ...) is counted once, by its site key
+// (autobahnSiteKey).
 var stateMotorways = opaqueNamed("api_state_motorways", `select `+canonicalMotorway+` road,
-       count(distinct `+autobahnSite+`) filter (where e.event_kind = 'closure')::int,
-       count(distinct `+autobahnSite+`) filter (where e.event_kind = 'jam')::int,
-       count(distinct `+autobahnSite+`) filter (where e.event_kind = 'hazard')::int,
-       count(distinct `+autobahnSite+`) filter (where e.event_kind = 'roadworks')::int
+       count(distinct e.site_key) filter (where e.event_kind = 'closure')::int,
+       count(distinct e.site_key) filter (where e.event_kind = 'jam')::int,
+       count(distinct e.site_key) filter (where e.event_kind = 'hazard')::int,
+       count(distinct e.site_key) filter (where e.event_kind = 'roadworks')::int
 from `+autobahnEventsOf("$3", "$2::timestamptz")+` e
 where e.withdrawn_at is null and e.source_ref = any($1) and `+eventPermitted+`
   and e.road_class = 'motorway' and e.road_ref is not null
@@ -39,12 +40,18 @@ where e.withdrawn_at is null and e.source_ref = any($1) and `+eventPermitted+`
 group by 1
 order by 1`, "text[]", "timestamptz", "text")
 
-// autobahnSite is an Autobahn GmbH situation's identity in a count: its
-// copies, one per motorway section (the key ending .de1, .de2, ...), are one
-// situation, folded by the partition the reports and the motorway pages use
-// (now_reports.go, motorway_sql.go): road, kind, key without the section,
-// headline and subtitle.
-const autobahnSite = `jsonb_build_array(e.road_ref, e.note_type, regexp_replace(e.origin_key, '[.]de[0-9]+$', ''), e.headline, e.subtitle)`
+// autobahnSiteKey is an Autobahn GmbH row's site (e, the operator's stored
+// row), the key the motorway tiles and tools fold its section copies by:
+// the one its writer stored (derived_site_key: the md5 of the database's
+// autobahn_site_key of the row under its own road), else that key computed
+// from the row's payload. The copies of one situation, one per motorway
+// section (the key ending .de1, .de2, ...), share it when they would be
+// printed alike: road, kind, key without the section, headline, subtitle,
+// traffic type, delay, start and description lead.
+const autobahnSiteKey = `coalesce(e.derived_site_key, (select md5(autobahn_site_key(e.road, e.kind, e.ext_id, e.title, e.subtitle, e.extent,
+              e.abnormal_traffic_type, e.delay_s, r.raw, s.starts_at, s.future)::text)::uuid
+            from (select autobahn_raw_resolve(e.raw, e.raw_hash, e.ext_id, e.observed_at) raw offset 0) r
+            cross join lateral autobahn_starts_at(r.raw) s))::text`
 
 // autobahnEventsOf is trafficEventsOf with the Autobahn GmbH's rows alone:
 // the traffic messages' branch and its union are cut out, not kept with no
@@ -52,9 +59,25 @@ const autobahnSite = `jsonb_build_array(e.road_ref, e.note_type, regexp_replace(
 // statement never reads, so each Autobahn row built every one of them; the
 // Land's motorway counts over Germany read 361 to 385 ms on prod against
 // 428 to 465 ms with the branch kept empty (2026-12-02, same rows and
-// buffers).
+// buffers). Each row carries its site key (site_key, autobahnSiteKey).
 func autobahnEventsOf(in, at string) string {
-	return cutMessagesBranch(trafficEventsOf(in, at))
+	return withAutobahnSiteKey(cutMessagesBranch(trafficEventsOf(in, at)))
+}
+
+// withAutobahnSiteKey adds each Autobahn row's site key to the Autobahn
+// rows s, and panics unless s holds each fragment it extends once.
+func withAutobahnSiteKey(s string) string {
+	for _, r := range [][2]string{
+		{"e.geom, e.source, ", "e.geom, e.source, " + autobahnSiteKey + " site_key, "},
+		{"null::bigint note_ref\n  from autobahn a", "null::bigint note_ref, a.site_key\n  from autobahn a"},
+		{"b.note_ref, ", "b.note_ref, b.site_key, "},
+	} {
+		if strings.Count(s, r[0]) != 1 {
+			panic("the Autobahn rows have no single " + r[0])
+		}
+		s = strings.Replace(s, r[0], r[1], 1)
+	}
+	return s
 }
 
 // cutMessagesBranch cuts the traffic messages' branch and its union out of

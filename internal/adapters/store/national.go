@@ -155,13 +155,9 @@ const nationalParkingTable = "parking_facilities"
 
 // nationalSite is a situation's identity in the national counts: an
 // Autobahn GmbH situation published once per motorway section (its key
-// ending .de1, .de2, ...) is one situation, folded as the reports and the
-// motorway pages fold the copies (now_reports.go, motorway_sql.go): by its
-// road, kind, key without the section, headline and subtitle. Every other
-// situation is its own.
-const nationalSite = `case when e.record_class = 'operator_event'
-    then jsonb_build_array(e.road_ref, e.event_kind, regexp_replace(e.origin_key, '[.]de[0-9]+$', ''), e.headline, e.subtitle)
-    else to_jsonb(e.event_id) end`
+// ending .de1, .de2, ...) is one site, its site key (autobahnSiteKey);
+// every other situation is its own.
+const nationalSite = `coalesce(e.site_key, e.event_id)`
 
 // nationalMotorway is a situation the national motorway count counts: on a
 // motorway with its road stated, of the families the motorway reports are
@@ -193,22 +189,29 @@ const chargingSiteShown = "c.deleted_at is null and c.geom is not null and c.clo
 // not a nearest-municipality search per event, which was most of what the
 // summary cost on prod; an Autobahn row written before 0338 has none
 // stored and is looked up as the relation does.
+//
+// Each Autobahn row also carries its site key (site_key, autobahnSiteKey);
+// a traffic message carries none.
 var trafficEventsOfFamilies = strings.NewReplacer(
 	rulesPerRow("b.source_ref"), rulesOfFamilies("b.source_ref"),
-	autobahnCarriesLand, autobahnCarriesLand+"            e.land_code,\n",
+	autobahnCarriesLand, autobahnCarriesLand+"            e.land_code,\n            "+autobahnSiteKey+" AS site_key,\n",
 	autobahnBranchEnd, "            NULL::text AS confidentiality,\n"+
-		"            COALESCE(a.land_code, contract_junction_land(st_pointonsurface(a.geom::geometry)::geometry(Point,4326)::geography)) AS land_code\n"+
+		"            COALESCE(a.land_code, contract_junction_land(st_pointonsurface(a.geom::geometry)::geometry(Point,4326)::geography)) AS land_code,\n"+
+		"            a.site_key\n"+
 		"           FROM autobahn a\n",
-	datexBranchEnd, "            e.confidentiality,\n            e.land_code\n           FROM road_events e\n",
+	datexBranchEnd, "            e.confidentiality,\n            e.land_code,\n            NULL::text AS site_key\n           FROM road_events e\n",
 	landPerEvent, "LEFT JOIN LATERAL ( SELECT b.land_code AS code) land ON true",
+	eventSourceRefs, "    b.site_key,\n"+eventSourceRefs,
 ).Replace(relTrafficEvent)
 
-// The fragments of relTrafficEvent the stored Land replaces, each once.
+// The fragments of relTrafficEvent the stored Land and the site key
+// replace, each once.
 const (
 	autobahnCarriesLand = "            e.raw_hash,\n"
 	autobahnBranchEnd   = "            NULL::text AS confidentiality\n           FROM autobahn a\n"
 	datexBranchEnd      = "            e.confidentiality\n           FROM road_events e\n"
 	landPerEvent        = "LEFT JOIN LATERAL ( SELECT contract_junction_land(b.location::geography) AS code) land ON true"
+	eventSourceRefs     = "    ARRAY[b.source_ref] AS source_refs,\n"
 )
 
 // rulesPerRow is a relation's match of the source rules for each of its

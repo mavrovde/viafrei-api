@@ -70,7 +70,9 @@ func withoutTrafficEvents(sql string) string {
 		// the exit catalogue's sweep rows, which decide a site in force as the platform does
 		exitSweepOutOfForce,
 		// the live map's frame rows, which derive fields from the payload as the platform does
-		motorwayFrameRows}
+		motorwayFrameRows,
+		// an Autobahn row's site key, computed from the payload where its writer stored none, never answered
+		autobahnSiteKey}
 	for _, part := range append([]string{relTrafficEvent, before, after, landBefore, landAfter}, motorway...) {
 		sql = strings.ReplaceAll(sql, part, "")
 	}
@@ -260,7 +262,7 @@ func TestTrafficEventsOfFamiliesMatchRulesOnce(t *testing.T) {
 // TestTrafficEventsOfFamiliesReadTheStoredLand: each fragment the stored
 // Land replaces is found once in the relation, and none is left.
 func TestTrafficEventsOfFamiliesReadTheStoredLand(t *testing.T) {
-	for _, f := range []string{autobahnBranchEnd, datexBranchEnd, landPerEvent, autobahnCarriesLand} {
+	for _, f := range []string{autobahnBranchEnd, datexBranchEnd, landPerEvent, autobahnCarriesLand, eventSourceRefs} {
 		if strings.Count(relTrafficEvent, f) != 1 {
 			t.Fatalf("the traffic event relation changed: %q", f)
 		}

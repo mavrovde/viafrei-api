@@ -1,6 +1,7 @@
 package features
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"time"
@@ -270,6 +271,10 @@ func (s *Service) placementOf(ctx context.Context, gate access.Gate, reg []acces
 // StopBoards is the stops around a position with their next departures.
 type StopBoards struct {
 	Answer[transit.StopBoard]
+	// AlertsTotal is how many messages match the stops before the read's
+	// limit (transit.alerts_read), each once however many stops it is
+	// told: those the read matched less those no stop is told.
+	AlertsTotal int
 }
 
 // StopBoards answers "what leaves near here" for key: the stops around
@@ -304,7 +309,7 @@ func (s *Service) StopBoards(ctx context.Context, key access.Record, q transit.S
 	if err != nil {
 		return StopBoards{}, err
 	}
-	alertFams, err := s.stopAlerts(ctx, permitted, bs)
+	alertFams, alertsTotal, err := s.stopAlerts(ctx, permitted, bs)
 	if err != nil {
 		return StopBoards{}, err
 	}
@@ -347,7 +352,7 @@ func (s *Service) StopBoards(ctx context.Context, key access.Record, q transit.S
 	// The register that links a stop's page labels the boards (#305).
 	fams = provenance.MarkLabels(fams, labels, listed)
 	fams = provenance.MarkLive(fams, live)
-	return StopBoards{Answer[transit.StopBoard]{Items: bs, Families: fams, Partial: partial, At: s.now()}}, nil
+	return StopBoards{Answer: Answer[transit.StopBoard]{Items: bs, Families: fams, Partial: partial, At: s.now()}, AlertsTotal: alertsTotal}, nil
 }
 
 // StationFacilities is a station's lifts and escalators (FR-TRANSIT-003).
@@ -363,36 +368,52 @@ type StationFacilities struct {
 }
 
 // stopAlerts gives each of bs the service alerts in force of the families
-// permitted that name one of its stops, as the platform's stops around a
-// station list them: one read for every stop's ids (the station page's
-// statement, at most transit.StationAlertsLimit, no line asked), then the
-// messages that name one of a stop's own ids, each with the stop's lines it
-// names (transit.StationAlerts). It returns
-// the families that carry an alert listed.
-func (s *Service) stopAlerts(ctx context.Context, permitted []string, bs []transit.StopBoard) ([]string, error) {
-	q := transit.StationAlertsQuery{Now: s.now(), IDs: []string{}, Lines: []string{}, Kreis: []string{}}
+// permitted it is told, as the platform's stations card matches them: one
+// read for every stop's ids, lines and Kreise (the station page's
+// statement, at most transit.alerts_read rows, those naming a stop
+// first), then each stop's messages (transit.StopAlerts: naming one of its
+// ids, or one of its lines within its Kreis). It returns the families that
+// carry an alert listed and how many messages some stop is told before the
+// read's limit, counted by the statement over each stop's own lines within
+// its own Kreise.
+func (s *Service) stopAlerts(ctx context.Context, permitted []string, bs []transit.StopBoard) ([]string, int, error) {
+	q := transit.StationAlertsQuery{Now: s.now(), IDs: []string{}, Lines: []string{}, Kreis: []string{}, Limit: s.set.AlertsRead, Told: []transit.KreisLine{}}
 	for _, b := range bs {
+		kreise := transit.StopKreise(b.Stop)
 		q.IDs = appendNew(q.IDs, b.Stop.StopIDs...)
-	}
-	fams := []string{}
-	if len(q.IDs) == 0 {
-		return fams, nil
-	}
-	slices.Sort(q.IDs)
-	rows, err := s.repos.Transit.StationAlerts(ctx, q, permitted)
-	if err != nil {
-		return nil, err
-	}
-	for i, b := range bs {
-		bs[i].Alerts = []transit.StationAlert{}
-		for _, a := range transit.StationAlerts(rows, b.Stop.StopIDs, b.Stop.Lines) {
-			if a.AtStation {
-				bs[i].Alerts = append(bs[i].Alerts, a)
-				fams = appendNew(fams, a.CarriedBy...)
+		q.Lines = appendNew(q.Lines, b.Stop.Lines...)
+		q.Kreis = appendNew(q.Kreis, kreise...)
+		for _, p := range transit.KreisLines(kreise, b.Stop.Lines) {
+			if !slices.Contains(q.Told, p) {
+				q.Told = append(q.Told, p)
 			}
 		}
 	}
-	return fams, nil
+	fams := []string{}
+	if len(q.IDs) == 0 {
+		return fams, 0, nil
+	}
+	slices.Sort(q.IDs)
+	slices.Sort(q.Lines)
+	slices.Sort(q.Kreis)
+	slices.SortFunc(q.Told, func(a, b transit.KreisLine) int {
+		return cmp.Or(cmp.Compare(a.Kreis, b.Kreis), cmp.Compare(a.Line, b.Line))
+	})
+	rows, err := s.repos.Transit.StationAlerts(ctx, q, permitted)
+	if err != nil {
+		return nil, 0, err
+	}
+	total := 0
+	for _, r := range rows {
+		total = r.Messages
+	}
+	for i, b := range bs {
+		bs[i].Alerts = transit.StopAlerts(rows, b.Stop)
+		for _, a := range bs[i].Alerts {
+			fams = appendNew(fams, a.CarriedBy...)
+		}
+	}
+	return fams, total, nil
 }
 
 // stopSurveys gives each of bs the step-free survey that speaks for it

@@ -3,6 +3,7 @@ package features_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -69,6 +70,36 @@ func TestSharingListsTheAvailableStationsAndTheFreshVehicles(t *testing.T) {
 		t.Errorf("nearest %+v %v", a, err)
 	}
 	if a, err = sharingService(&sharingFake{}).Sharing(context.Background(), k, transit.SharingQuery{Limit: 8}); err != nil || a.Nearest != nil {
+		t.Errorf("none %+v %v", a, err)
+	}
+}
+
+// Every station counted in the radius and every fresh vehicle counted gives
+// its family, sorted and each once, and each is credited: an unlisted
+// station's too, a stale vehicle's not.
+func TestSharingNamesAndCreditsTheFamiliesCounted(t *testing.T) {
+	req.Covers(t, "SEC-030")
+	seen, old := now.Add(-time.Minute), now.Add(-time.Hour)
+	f := &sharingFake{
+		stations: []transit.SharingStation{
+			{ID: "x", StatusSeenAt: &seen, VehiclesAvailable: ptr(0), Family: "f2"},
+			{ID: "y", StatusSeenAt: &seen, VehiclesAvailable: ptr(2), Family: "f1"},
+			{ID: "z", StatusSeenAt: &seen, VehiclesAvailable: ptr(0), Family: "f2"},
+		},
+		vehicles: []transit.SharingVehicle{{VehiclesSeenAt: &old, Family: "f2"}, {VehiclesSeenAt: &seen, Family: "f1"}, {VehiclesSeenAt: &seen, Family: "f1"}},
+	}
+	a, err := sharingService(f).Sharing(context.Background(), key("consumer", []access.Scope{"transit"}, "f1", "f2"), transit.SharingQuery{Limit: 1, OnlyAvailable: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(a.Stations) != 1 || a.Stations[0].ID != "y" || !slices.Equal(a.StationFamilies, []string{"f1", "f2"}) || !slices.Equal(a.VehicleFamilies, []string{"f1"}) {
+		t.Errorf("families %+v", a)
+	}
+	if !slices.Equal(names(a.Meta.Families), []string{"f1", "f2"}) {
+		t.Errorf("credits %v", names(a.Meta.Families))
+	}
+	if a, err = sharingService(&sharingFake{}).Sharing(context.Background(), key("consumer", []access.Scope{"transit"}, "f1"), transit.SharingQuery{Limit: 1}); err != nil ||
+		a.StationFamilies == nil || len(a.StationFamilies) != 0 || a.VehicleFamilies == nil || len(a.VehicleFamilies) != 0 {
 		t.Errorf("none %+v %v", a, err)
 	}
 }

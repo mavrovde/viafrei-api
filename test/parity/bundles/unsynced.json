@@ -6492,12 +6492,20 @@
       "now": "2026-03-28T18:00:00Z",
       "facts": [
         {
+          "name": "data.radiusM",
+          "value": "5000"
+        },
+        {
           "name": "data.stations",
           "value": "[]"
         },
         {
           "name": "data.stationsInRadius",
           "value": "0"
+        },
+        {
+          "name": "data.stationsSourceFamilies",
+          "value": "[]"
         },
         {
           "name": "data.vehicles.atLeast",
@@ -6513,6 +6521,10 @@
         },
         {
           "name": "data.vehicles.nearest",
+          "value": "[]"
+        },
+        {
+          "name": "data.vehicles.sourceFamilies",
           "value": "[]"
         },
         {
@@ -6555,12 +6567,20 @@
       "now": "2026-03-28T18:00:00Z",
       "facts": [
         {
+          "name": "data.radiusM",
+          "value": "5000"
+        },
+        {
           "name": "data.stations",
           "value": "[]"
         },
         {
           "name": "data.stationsInRadius",
           "value": "0"
+        },
+        {
+          "name": "data.stationsSourceFamilies",
+          "value": "[]"
         },
         {
           "name": "data.vehicles.atLeast",
@@ -6576,6 +6596,10 @@
         },
         {
           "name": "data.vehicles.nearest",
+          "value": "[]"
+        },
+        {
+          "name": "data.vehicles.sourceFamilies",
           "value": "[]"
         },
         {
@@ -6618,12 +6642,20 @@
       "now": "2026-03-28T18:00:00Z",
       "facts": [
         {
+          "name": "data.radiusM",
+          "value": "100"
+        },
+        {
           "name": "data.stations",
           "value": "[]"
         },
         {
           "name": "data.stationsInRadius",
           "value": "0"
+        },
+        {
+          "name": "data.stationsSourceFamilies",
+          "value": "[]"
         },
         {
           "name": "data.vehicles.atLeast",
@@ -6639,6 +6671,10 @@
         },
         {
           "name": "data.vehicles.nearest",
+          "value": "[]"
+        },
+        {
+          "name": "data.vehicles.sourceFamilies",
           "value": "[]"
         },
         {
@@ -17347,6 +17383,10 @@
       },
       "now": "2026-03-30T00:00:00Z",
       "facts": [
+        {
+          "name": "data.alertsTotal",
+          "value": "0"
+        },
         {
           "name": "data.location.lat",
           "value": "49.15000"

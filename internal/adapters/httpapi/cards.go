@@ -73,7 +73,7 @@ var placeCards = []placeCard{
 	{name: "restAreas", op: "listParkingOptions", path: "/v1/parking-options", query: atQuery("radius_m", "15000", "limit", "3", "kind", "rest_area")},
 	{name: "charging", op: "listChargingOptions", path: "/v1/charging-options", query: atQuery("radius_m", "5000", "limit", "5")},
 	{name: "nearby", op: "listNearby", path: "/v1/nearby", query: atQuery("radius_m", "15000", "categories", placeNeeds)},
-	{name: "stops", op: "listStopBoards", path: "/v1/stop-boards", query: atQuery("radius_m", "5000", "include", "facilities,survey")},
+	{name: "stops", op: "listStopBoards", path: "/v1/stop-boards", query: atQuery("radius_m", "5000", "include", "facilities,sharing,survey")},
 	{name: "speed", op: "listSpeedCameras", path: "/v1/speed-cameras", query: atQuery("radius_m", "5000", "limit", "50")},
 	{name: "bays", op: "listParkingBays", path: "/v1/parking-bays", query: atQuery("kind", "disabled", "radius_m", "1000", "limit", "3")},
 	{name: "rules", op: "getDrivingRules", path: "/v1/driving-rules", query: func(at string, in *PlaceCardsInput) url.Values {
@@ -121,7 +121,7 @@ type PlaceCardsData struct {
 	RestAreas  PlaceCard  `json:"restAreas" doc:"listParkingOptions at the position, radius_m 15000, limit 3, kind rest_area."`
 	Charging   PlaceCard  `json:"charging" doc:"listChargingOptions at the position, radius_m 5000, limit 5."`
 	Nearby     PlaceCard  `json:"nearby" doc:"listNearby at the position, radius_m 15000, the junctions, the motorways (the three nearest with their catalogue lamp) and the everyday needs."`
-	Stops      PlaceCard  `json:"stops" doc:"listStopBoards at the position, radius_m 5000, include facilities and survey: each stop's lifts and escalators with their state, as the place page's transit card shows them."`
+	Stops      PlaceCard  `json:"stops" doc:"listStopBoards at the position, radius_m 5000, include facilities, sharing and survey: each stop's lifts and escalators with their state, as the place page's transit card shows them, and the bike-sharing stations and free-floating vehicles around the position (data.sharing, within transit.sharing_radius_m, at most transit.sharing_limit stations), as its stations card lists them."`
 	Speed      PlaceCard  `json:"speed" doc:"listSpeedCameras at the position, radius_m 5000, limit 50."`
 	Bays       PlaceCard  `json:"bays" doc:"listParkingBays at the position, kind disabled, radius_m 1000, limit 3."`
 	Rules      PlaceCard  `json:"rules" doc:"getDrivingRules, topic lez, at the position, with city when given."`
@@ -133,6 +133,8 @@ type PlaceCardsData struct {
 type PlaceCardsMeta struct {
 	ResponseMeta
 	Attribution []Attribution `json:"attribution" doc:"Every source family an answered card credits in its own meta.attribution, once, in the order of the cards: the credits a client shows when it shows the cards together. Each card's own meta keeps its attribution, notes and freshness."`
+	// NotesByFamily is additive: the cards' licence notes beside the credits.
+	NotesByFamily map[string]Notes `json:"notesByFamily" doc:"The licence notes of the families meta.attribution lists, each family's own as an answered card's meta.notesByFamily states it (the first card to state it), so a client prints a note beside that family's credit; one entry per family that has a note, empty when none has. A note a card itself adds (a dated caveat of that answer) stays in that card's meta.notes."`
 }
 
 // PlaceCardsEnvelope is the enveloped answer of listPlaceCards.
@@ -180,7 +182,7 @@ func (w *cardWriter) Write(b []byte) (int, error) {
 
 func registerPlaceCards(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "The cards of a place page, in one read"
-	op.Description = "Every card of the site's place page in one request: each card is the answer its own operation gives the query the page asks it with (named on each card), status and body the same JSON, compacted, with its own attribution and freshness. A card that fails carries its problem and the others are answered: the request answers 200 whenever its input is valid. With place, the neighbouring towns card too. The cards' storage reads take their admission permits one by one, at most admission.cards_inflight at once, and read the sources' attribution once for all of them. Cache-Control max-age is the shortest of the answered cards' remaining ones, and at most cache.cards_failed_max_age while a card failed for a passing cause (5xx, 429, 408); a card refused for good (another 4xx) does not shorten it. The ETag stands for every card's own and each failed card's status. An answered card with no validator (an unversioned answer), or every card failing, makes the answer no-store. meta.attribution lists every family the answered cards credit, once. Needs the scope site."
+	op.Description = "Every card of the site's place page in one request: each card is the answer its own operation gives the query the page asks it with (named on each card), status and body the same JSON, compacted, with its own attribution and freshness. A card that fails carries its problem and the others are answered: the request answers 200 whenever its input is valid. With place, the neighbouring towns card too. The cards' storage reads take their admission permits one by one, at most admission.cards_inflight at once, and read the sources' attribution once for all of them. Cache-Control max-age is the shortest of the answered cards' remaining ones, and at most cache.cards_failed_max_age while a card failed for a passing cause (5xx, 429, 408); a card refused for good (another 4xx) does not shorten it. The ETag stands for every card's own and each failed card's status. An answered card with no validator (an unversioned answer), or every card failing, makes the answer no-store. meta.attribution lists every family the answered cards credit, once, and meta.notesByFamily the licence notes of those families. Needs the scope site."
 	featureResponses(api, &op, featureOffDoc)
 	op.Middlewares = append(op.Middlewares, cardsHeaders)
 	huma.Register(api, op, func(ctx context.Context, in *PlaceCardsInput) (*PlaceCardsOutput, error) {
@@ -228,16 +230,19 @@ func registerPlaceCards(api huma.API, s *server, op huma.Operation) {
 			out.Status = http.StatusNotModified
 			return out, nil
 		}
-		meta := PlaceCardsMeta{ResponseMeta: s.envelopeMeta(ctx), Attribution: cardsAttribution(answers)}
+		credits, notes := cardsCredits(answers)
+		meta := PlaceCardsMeta{ResponseMeta: s.envelopeMeta(ctx), Attribution: credits, NotesByFamily: notes}
 		out.Body = &PlaceCardsEnvelope{Data: data, Meta: meta, Links: s.selfLink(ctx)}
 		return out, nil
 	})
 }
 
-// cardsAttribution is every family the answered cards credit, once, in
-// the order of the cards and of each card's meta.attribution.
-func cardsAttribution(answers []*cardAnswer) []Attribution {
-	out := []Attribution{}
+// cardsCredits are every family the answered cards credit, once, in the
+// order of the cards and of each card's meta.attribution, and the licence
+// notes of those families, each as the first answered card stating it
+// does (never nil).
+func cardsCredits(answers []*cardAnswer) ([]Attribution, map[string]Notes) {
+	out, notes := []Attribution{}, map[string]Notes{}
 	seen := map[string]bool{}
 	for _, a := range answers {
 		if a == nil || a.status != http.StatusOK {
@@ -245,7 +250,8 @@ func cardsAttribution(answers []*cardAnswer) []Attribution {
 		}
 		var body struct {
 			Meta struct {
-				Attribution []Attribution `json:"attribution"`
+				Attribution   []Attribution    `json:"attribution"`
+				NotesByFamily map[string]Notes `json:"notesByFamily"`
 			} `json:"meta"`
 		}
 		// A card's 200 is its operation's envelope; a body that is not one
@@ -257,8 +263,13 @@ func cardsAttribution(answers []*cardAnswer) []Attribution {
 				out = append(out, at)
 			}
 		}
+		for fam, n := range body.Meta.NotesByFamily {
+			if _, ok := notes[fam]; !ok {
+				notes[fam] = n
+			}
+		}
 	}
-	return out
+	return out, notes
 }
 
 // rawJSON is a card's body as JSON, unchanged; a body that is empty (a

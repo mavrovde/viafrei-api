@@ -59,6 +59,7 @@ func FeatureSettings(cfg *config.Config) features.Settings {
 		EndedRetention:       time.Duration(cfg.Roads.EndedRetentionH) * time.Hour,
 		MotorwaySummaryFresh: cfg.Roads.MotorwaySummaryFresh,
 		MapDelayChunk:        cfg.Transit.MapDelayChunk,
+		AlertsRead:           cfg.Transit.AlertsRead,
 		MotorwaySearch: roads.SearchLimits{
 			NumberMax: cfg.Roads.SearchNumberMax, NameMax: cfg.Roads.SearchNameMax, QueryMax: cfg.Roads.SearchQueryMax,
 			HitsPerRoad: cfg.Roads.SearchHitsPerRoad, Suggestions: cfg.Roads.SearchSuggestions,

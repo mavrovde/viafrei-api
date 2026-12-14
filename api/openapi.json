@@ -17684,7 +17684,7 @@
           },
           "stops": {
             "$ref": "#/components/schemas/PlaceCard",
-            "description": "listStopBoards at the position, radius_m 5000, include facilities and survey: each stop's lifts and escalators with their state, as the place page's transit card shows them."
+            "description": "listStopBoards at the position, radius_m 5000, include facilities, sharing and survey: each stop's lifts and escalators with their state, as the place page's transit card shows them, and the bike-sharing stations and free-floating vehicles around the position (data.sharing, within transit.sharing_radius_m, at most transit.sharing_limit stations), as its stations card lists them."
           },
           "weather": {
             "$ref": "#/components/schemas/PlaceCard",
@@ -17745,6 +17745,13 @@
             "description": "The language of the texts in data (BCP 47).",
             "type": "string"
           },
+          "notesByFamily": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Notes"
+            },
+            "description": "The licence notes of the families meta.attribution lists, each family's own as an answered card's meta.notesByFamily states it (the first card to state it), so a client prints a note beside that family's credit; one entry per family that has a note, empty when none has. A note a card itself adds (a dated caveat of that answer) stays in that card's meta.notes.",
+            "type": "object"
+          },
           "requestId": {
             "description": "The request id, equal to the X-Request-Id header.",
             "type": "string"
@@ -17752,6 +17759,7 @@
         },
         "required": [
           "attribution",
+          "notesByFamily",
           "requestId",
           "generatedAt",
           "language"
@@ -21539,6 +21547,13 @@
       "SharingData": {
         "additionalProperties": false,
         "properties": {
+          "radiusM": {
+            "description": "The radius in metres the stations and vehicles were read in.",
+            "format": "int64",
+            "maximum": 5000,
+            "minimum": 100,
+            "type": "integer"
+          },
           "stations": {
             "items": {
               "$ref": "#/components/schemas/SharingStation"
@@ -21550,6 +21565,13 @@
             "format": "int64",
             "type": "integer"
           },
+          "stationsSourceFamilies": {
+            "description": "The families of every station counted in stationsInRadius, sorted; each credited in meta.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "vehicles": {
             "$ref": "#/components/schemas/SharingVehicles"
           }
@@ -21557,6 +21579,8 @@
         "required": [
           "stations",
           "stationsInRadius",
+          "stationsSourceFamilies",
+          "radiusM",
           "vehicles"
         ],
         "type": "object"
@@ -21781,13 +21805,21 @@
               "$ref": "#/components/schemas/SharingVehicle"
             },
             "type": "array"
+          },
+          "sourceFamilies": {
+            "description": "The families of every vehicle counted, sorted; each credited in meta.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "required": [
           "count",
           "electric",
           "atLeast",
-          "nearest"
+          "nearest",
+          "sourceFamilies"
         ],
         "type": "object"
       },
@@ -23717,6 +23749,22 @@
             },
             "type": "array"
           },
+          "namesStop": {
+            "description": "True when the alert names one of the stop's own stops; false when it is told the stop only by one of its lines within its Kreis.",
+            "type": "boolean"
+          },
+          "sourceFamilies": {
+            "description": "The source families that carry the message, sorted, each in meta.attribution with its licence notes in meta.notesByFamily.",
+            "examples": [
+              [
+                "delfi_rt_sa"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "until": {
             "description": "When it ends, as published; null when open-ended.",
             "format": "date-time",
@@ -23729,7 +23777,9 @@
         "required": [
           "header",
           "lines",
-          "until"
+          "until",
+          "namesStop",
+          "sourceFamilies"
         ],
         "type": "object"
       },
@@ -23737,7 +23787,7 @@
         "additionalProperties": false,
         "properties": {
           "alerts": {
-            "description": "The service alerts in force that name one of the stop's own stops, one per message (a message several sources carry listed once, every carrying source credited); empty when none. The alerts of the whole answer are at most 12.",
+            "description": "The service alerts in force the stop is told, as the platform's stations card matches them: those naming one of the stop's own stops, then those naming one of its lines where the alert is placed in the stop's Kreis (a line name is not unique across the country); one per message (a message several sources carry listed once, every carrying source credited, in sourceFamilies); empty when none. The answer reads at most transit.alerts_read alerts (12 by default), those naming a stop first; data.alertsTotal counts every matching message.",
             "items": {
               "$ref": "#/components/schemas/StopAlert"
             },
@@ -23810,13 +23860,19 @@
       "StopBoardsData": {
         "additionalProperties": false,
         "properties": {
+          "alertsTotal": {
+            "description": "How many service-alert messages the stops are told, each once however many stops it is told, before the read's limit (transit.alerts_read): more than the stops list when the limit keeps some.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
           "location": {
             "$ref": "#/components/schemas/Position",
             "description": "The position asked."
           },
           "sharing": {
             "$ref": "#/components/schemas/SharingData",
-            "description": "With include=sharing: the sharing stations and vehicles within 1000 m, as listSharingOptions answers them by default; absent otherwise, and for a key that may read no sharing family."
+            "description": "With include=sharing: the sharing stations and vehicles around the position, as listSharingOptions answers them by default (within transit.sharing_radius_m, at most transit.sharing_limit stations); absent otherwise, and for a key that may read no sharing family."
           },
           "stops": {
             "description": "The stops, as today's departures around a place pick them: the nearest railway or S-Bahn station first wherever it lies in the radius, then the nearest stops by distance; a stop filed twice under one name within 300 m listed once. Empty when no stop lies in the radius.",
@@ -23832,6 +23888,7 @@
         "required": [
           "location",
           "window",
+          "alertsTotal",
           "stops"
         ],
         "type": "object"
@@ -46447,7 +46504,7 @@
     },
     "/v1/place-cards": {
       "get": {
-        "description": "Every card of the site's place page in one request: each card is the answer its own operation gives the query the page asks it with (named on each card), status and body the same JSON, compacted, with its own attribution and freshness. A card that fails carries its problem and the others are answered: the request answers 200 whenever its input is valid. With place, the neighbouring towns card too. The cards' storage reads take their admission permits one by one, at most admission.cards_inflight at once, and read the sources' attribution once for all of them. Cache-Control max-age is the shortest of the answered cards' remaining ones, and at most cache.cards_failed_max_age while a card failed for a passing cause (5xx, 429, 408); a card refused for good (another 4xx) does not shorten it. The ETag stands for every card's own and each failed card's status. An answered card with no validator (an unversioned answer), or every card failing, makes the answer no-store. meta.attribution lists every family the answered cards credit, once. Needs the scope site.",
+        "description": "Every card of the site's place page in one request: each card is the answer its own operation gives the query the page asks it with (named on each card), status and body the same JSON, compacted, with its own attribution and freshness. A card that fails carries its problem and the others are answered: the request answers 200 whenever its input is valid. With place, the neighbouring towns card too. The cards' storage reads take their admission permits one by one, at most admission.cards_inflight at once, and read the sources' attribution once for all of them. Cache-Control max-age is the shortest of the answered cards' remaining ones, and at most cache.cards_failed_max_age while a card failed for a passing cause (5xx, 429, 408); a card refused for good (another 4xx) does not shorten it. The ETag stands for every card's own and each failed card's status. An answered card with no validator (an unversioned answer), or every card failing, makes the answer no-store. meta.attribution lists every family the answered cards credit, once, and meta.notesByFamily the licence notes of those families. Needs the scope site.",
         "operationId": "listPlaceCards",
         "parameters": [
           {
@@ -47371,6 +47428,20 @@
                                 "until": "2026-03-30T01:00:00Z",
                                 "untilLocal": "2026-03-30T03:00:00+02:00"
                               },
+                              "sharing": {
+                                "stations": [],
+                                "stationsInRadius": 0,
+                                "stationsSourceFamilies": [],
+                                "radiusM": 1000,
+                                "vehicles": {
+                                  "count": 0,
+                                  "electric": 0,
+                                  "atLeast": false,
+                                  "nearest": [],
+                                  "sourceFamilies": []
+                                }
+                              },
+                              "alertsTotal": 0,
                               "stops": []
                             },
                             "meta": {
@@ -47841,7 +47912,8 @@
                             "termsUrl": "https://viafrei.de",
                             "sourceUrl": "https://viafrei.de"
                           }
-                        ]
+                        ],
+                        "notesByFamily": {}
                       },
                       "links": {
                         "self": "https://api.viafrei.de/v1/place-cards"
@@ -53133,12 +53205,12 @@
             }
           },
           {
-            "description": "Search radius in metres (100 to 5000); default 1000.",
+            "description": "Search radius in metres (100 to 5000); default transit.sharing_radius_m, 1000 unless configured.",
             "explode": false,
             "in": "query",
             "name": "radius_m",
             "schema": {
-              "description": "Search radius in metres (100 to 5000); default 1000.",
+              "description": "Search radius in metres (100 to 5000); default transit.sharing_radius_m, 1000 unless configured.",
               "format": "int64",
               "maximum": 5000,
               "minimum": 100,
@@ -53146,12 +53218,12 @@
             }
           },
           {
-            "description": "Most stations to list, nearest first; default 8.",
+            "description": "Most stations to list, nearest first; default transit.sharing_limit, 8 unless configured.",
             "explode": false,
             "in": "query",
             "name": "limit",
             "schema": {
-              "description": "Most stations to list, nearest first; default 8.",
+              "description": "Most stations to list, nearest first; default transit.sharing_limit, 8 unless configured.",
               "format": "int64",
               "maximum": 20,
               "minimum": 1,
@@ -53197,11 +53269,14 @@
                       "data": {
                         "stations": [],
                         "stationsInRadius": 0,
+                        "stationsSourceFamilies": [],
+                        "radiusM": 5000,
                         "vehicles": {
                           "count": 0,
                           "electric": 0,
                           "atLeast": false,
-                          "nearest": []
+                          "nearest": [],
+                          "sourceFamilies": []
                         }
                       },
                       "meta": {
@@ -57198,14 +57273,14 @@
             }
           },
           {
-            "description": "Most departures to return, earliest first; default 10.",
+            "description": "Most departures to return, earliest first; default 10. At most transit.board_max_rows (40 by default, as the platform's station board shows at most 40 rows): a larger limit answers that many.",
             "explode": false,
             "in": "query",
             "name": "limit",
             "schema": {
-              "description": "Most departures to return, earliest first; default 10.",
+              "description": "Most departures to return, earliest first; default 10. At most transit.board_max_rows (40 by default, as the platform's station board shows at most 40 rows): a larger limit answers that many.",
               "format": "int64",
-              "maximum": 15,
+              "maximum": 40,
               "minimum": 1,
               "type": "integer"
             }
@@ -58379,7 +58454,7 @@
     },
     "/v1/stop-boards": {
       "get": {
-        "description": "The stops around the position, as the platform's departures around a place list them, each with its lines, its next departures as its departure board shows them and the service alerts naming it, all in one read. Needs the scope transit.",
+        "description": "The stops around the position, as the platform's departures around a place list them, each with its lines, its next departures as its departure board shows them and the service alerts it is told (naming it, or one of its lines in its Kreis), all in one read. Needs the scope transit.",
         "operationId": "listStopBoards",
         "parameters": [
           {
@@ -58475,12 +58550,12 @@
             }
           },
           {
-            "description": "What else to answer, comma-separated, as the platform's station card shows it beside the departures: facilities (each stop's lifts and escalators with their state and its platforms, as listStationFacilities answers them, in stops[].facilities), sharing (the sharing stations and free-floating vehicles within 1000 m of the position, as listSharingOptions answers them by default, in data.sharing), survey (what a step-free survey counted at each stop, in stops[].survey). Each credited in meta.",
+            "description": "What else to answer, comma-separated, as the platform's station card shows it beside the departures: facilities (each stop's lifts and escalators with their state and its platforms, as listStationFacilities answers them, in stops[].facilities), sharing (the sharing stations and free-floating vehicles around the position, as listSharingOptions answers them by default: within transit.sharing_radius_m, at most transit.sharing_limit stations, in data.sharing), survey (what a step-free survey counted at each stop, in stops[].survey). Each credited in meta.",
             "explode": false,
             "in": "query",
             "name": "include",
             "schema": {
-              "description": "What else to answer, comma-separated, as the platform's station card shows it beside the departures: facilities (each stop's lifts and escalators with their state and its platforms, as listStationFacilities answers them, in stops[].facilities), sharing (the sharing stations and free-floating vehicles within 1000 m of the position, as listSharingOptions answers them by default, in data.sharing), survey (what a step-free survey counted at each stop, in stops[].survey). Each credited in meta.",
+              "description": "What else to answer, comma-separated, as the platform's station card shows it beside the departures: facilities (each stop's lifts and escalators with their state and its platforms, as listStationFacilities answers them, in stops[].facilities), sharing (the sharing stations and free-floating vehicles around the position, as listSharingOptions answers them by default: within transit.sharing_radius_m, at most transit.sharing_limit stations, in data.sharing), survey (what a step-free survey counted at each stop, in stops[].survey). Each credited in meta.",
               "items": {
                 "enum": [
                   "facilities",
@@ -58526,6 +58601,7 @@
                           "until": "2026-03-30T01:00:00Z",
                           "untilLocal": "2026-03-30T03:00:00+02:00"
                         },
+                        "alertsTotal": 0,
                         "stops": []
                       },
                       "meta": {

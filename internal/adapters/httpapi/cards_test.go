@@ -11,10 +11,13 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
@@ -30,7 +33,7 @@ var cardTargets = map[string]string{
 	"restAreas":  "/v1/parking-options?at=52.52,13.405&kind=rest_area&limit=3&radius_m=15000",
 	"charging":   "/v1/charging-options?at=52.52,13.405&limit=5&radius_m=5000",
 	"nearby":     "/v1/nearby?at=52.52,13.405&categories=junction,motorways,groceries,health,money,food,lodging,garage,police,toilets&radius_m=15000",
-	"stops":      "/v1/stop-boards?at=52.52,13.405&include=facilities,survey&radius_m=5000",
+	"stops":      "/v1/stop-boards?at=52.52,13.405&include=facilities,sharing,survey&radius_m=5000",
 	"speed":      "/v1/speed-cameras?at=52.52,13.405&limit=50&radius_m=5000",
 	"bays":       "/v1/parking-bays?at=52.52,13.405&kind=disabled&limit=3&radius_m=1000",
 	"rules":      "/v1/driving-rules?at=52.52,13.405&city=Berlin&topic=lez",
@@ -315,5 +318,80 @@ func TestThePlaceCardsRoadCardAsksWithTheTownAsItsPlace(t *testing.T) {
 	// Without a town the card is a position's: no place, as before.
 	if w = do(t, h, http.MethodGet, "/v1/place-cards?at=52.52,13.405&lang=en", bearer); w.Code != http.StatusOK || f.gotArea.Place != "" {
 		t.Errorf("no city: %d, place %q", w.Code, f.gotArea.Place)
+	}
+}
+
+// TestThePlaceCardsStopsCardListsTheSharingAround: the bundle's stops card
+// asks its boards with sharing included, as include=sharing reads it (the
+// configured radius and station limit, only stations with a bike to take),
+// and the sharing family's credit and licence notes join the bundle's.
+func TestThePlaceCardsStopsCardListsTheSharingAround(t *testing.T) {
+	req.Covers(t, "FR-PLACE-009", "CFG-001")
+	f := everyAnswer()
+	seen := fixedNow
+	bikes := provenance.Family{
+		Source:     access.Source{Family: "src-bike-sharing", Domain: "transit", Publisher: "B", AttributionText: "Bikes (synthetic)", Licence: "L", LicenceURL: "https://licences.example/b"},
+		StaleAfter: time.Hour, DataAsOf: tp(fixedNow.Add(-time.Minute)),
+		Notes: []provenance.Note{{Kind: provenance.Condition, Text: "Show the operator's name (synthetic)."}},
+	}
+	f.sharing = features.SharingAnswer{
+		Stations: []transit.SharingStation{{ID: "nb:1", VehiclesAvailable: ip(2), StatusSeenAt: &seen, Family: "src-bike-sharing"}},
+		InRadius: 1,
+		Meta:     features.Answer[struct{}]{Families: []provenance.Family{bikes}, At: fixedNow},
+	}
+	cfg := config.Defaults()
+	cfg.Transit.SharingRadiusM, cfg.Transit.SharingLimit = 700, 3
+	h := featureHandler(t, cfg, f, nil)
+	w := do(t, h, http.MethodGet, "/v1/place-cards?at=52.52,13.405&lang=en", bearer)
+	if w.Code != http.StatusOK {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	if q := f.gotSharing; q.RadiusM != 700 || q.Limit != 3 || !q.OnlyAvailable || q.At.Lat != 52.52 || q.At.Lon != 13.405 {
+		t.Errorf("the stops card asked the sharing %+v", q)
+	}
+	var body struct {
+		Data struct {
+			Stops struct {
+				Answer struct {
+					Data struct {
+						Sharing *struct {
+							Stations []struct {
+								ID           string `json:"id"`
+								SourceFamily string `json:"sourceFamily"`
+							} `json:"stations"`
+						} `json:"sharing"`
+					} `json:"data"`
+				} `json:"answer"`
+			} `json:"stops"`
+		} `json:"data"`
+		Meta struct {
+			Attribution []struct {
+				Family string `json:"family"`
+				Text   string `json:"text"`
+			} `json:"attribution"`
+			NotesByFamily map[string]struct {
+				Condition []string `json:"condition"`
+			} `json:"notesByFamily"`
+		} `json:"meta"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	sh := body.Data.Stops.Answer.Data.Sharing
+	if sh == nil || len(sh.Stations) != 1 || sh.Stations[0].ID != "nb:1" || sh.Stations[0].SourceFamily != "src-bike-sharing" {
+		t.Fatalf("the stops card lists no sharing: %s", w.Body)
+	}
+	credited := slices.ContainsFunc(body.Meta.Attribution, func(a struct {
+		Family string `json:"family"`
+		Text   string `json:"text"`
+	}) bool {
+		return a.Family == "src-bike-sharing" && a.Text == "Bikes (synthetic)"
+	})
+	if n := body.Meta.NotesByFamily["src-bike-sharing"].Condition; !credited || len(n) != 1 || n[0] != "Show the operator's name (synthetic)." {
+		t.Errorf("the bundle does not credit the sharing family: %v %v", body.Meta.Attribution, body.Meta.NotesByFamily)
+	}
+	// Every other family with a note keeps it: the parking terms.
+	if n := body.Meta.NotesByFamily["src-delta-parking"].Condition; len(n) != 1 {
+		t.Errorf("the parking terms are not in the bundle's notes: %v", body.Meta.NotesByFamily)
 	}
 }

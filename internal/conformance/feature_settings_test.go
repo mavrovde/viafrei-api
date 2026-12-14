@@ -30,7 +30,7 @@ import (
 type everyScope struct{}
 
 func (everyScope) Authenticate(context.Context, string, string) (auth.Principal, error) {
-	return auth.Principal{Key: access.Record{Plan: access.Plan{Scopes: []access.Scope{"places", "energy", "parking"}}}}, nil
+	return auth.Principal{Key: access.Record{Plan: access.Plan{Scopes: []access.Scope{"places", "energy", "parking", "transit"}}}}, nil
 }
 
 // askedFeatures records the query each feature operation was asked.
@@ -116,6 +116,11 @@ func (f *askedFeatures) StationPage(context.Context, access.Record, features.Sta
 
 func (f *askedFeatures) StopBoards(context.Context, access.Record, transit.StopBoardsQuery) (features.StopBoards, error) {
 	return features.StopBoards{}, nil
+}
+
+func (f *askedFeatures) Sharing(_ context.Context, _ access.Record, q transit.SharingQuery) (features.SharingAnswer, error) {
+	f.asked = fmt.Sprintf("radius=%d limit=%d", q.RadiusM, q.Limit)
+	return features.SharingAnswer{}, nil
 }
 
 func (f *askedFeatures) Departures(_ context.Context, _ access.Record, q transit.DepartureQuery) (features.Board, error) {

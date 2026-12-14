@@ -3105,7 +3105,7 @@ select h.id, h.name, h.category, h.category_value, h.brand, h.operator,
   WHERE (closed_at IS NULL)) s
    where s.kind in ('fixed', 'section_control') and s.geom is null and s.source_feed = any($1::text[]) and s.ags ~ '^[0-9]{8}$'`
 	//nolint:misspell // materialized is the SQL keyword
-	legacyReads["api_station_alerts"] = `select m.source_id || ':' || m.alert_id, m.header, m.active_to, m.line_names, m.stop_ids, m.message_key, m.carried_by, m.feed from (
+	legacyReads["api_station_alerts"] = `select m.source_id || ':' || m.alert_id, m.header, m.active_to, m.line_names, m.stop_ids, m.message_key, m.carried_by, m.feed, m.kreise, m.messages from (
   with in_force as materialized (
     select a.source_id, a.source_feed, a.alert_id, a.header, a.active_from, a.active_to,
            a.line_names, a.stop_ids, a.kreise, a.dedupe_key, a.message_ref
@@ -3131,7 +3131,7 @@ select h.id, h.name, h.category, h.category_value, h.brand, h.operator,
             or exists (select 1 from jsonb_array_elements(a.active_periods) p
                         where (p->>'start' is null or (p->>'start')::timestamptz <= $1::timestamptz)
                           and (p->>'end' is null or (p->>'end')::timestamptz > $1::timestamptz)))
-  )
+  ), matched as (
   select o.source_id, o.alert_id, o.header, o.active_from, o.active_to, o.line_names, o.stop_ids, o.kreise,
          (select g.source_id || ':' || g.alert_id from in_force g
            where g.dedupe_key = o.dedupe_key or (o.message_ref is not null and g.message_ref = o.message_ref)
@@ -3141,8 +3141,12 @@ select h.id, h.name, h.category, h.category_value, h.brand, h.operator,
            where g.dedupe_key = o.dedupe_key or (o.message_ref is not null and g.message_ref = o.message_ref)) as carried_by, o.source_feed as feed
     from in_force o
    where o.stop_ids && $3::text[]
-      or (o.line_names && $4::text[] and o.kreise && $5::text[])
-   order by (case when o.stop_ids && $3::text[] then 0 else 1 end), o.active_from desc nulls last, o.source_id, o.alert_id
+      or (o.line_names && $4::text[] and o.kreise && $5::text[]))
+  select n.*, (select count(distinct x.message_key) from matched x
+                where x.stop_ids && $3::text[]
+                   or exists (select 1 from unnest($7::text[], $8::text[]) p(kreis, line) where p.kreis = any(x.kreise) and p.line = any(x.line_names)))::int as messages
+    from matched n
+   order by (case when n.stop_ids && $3::text[] then 0 else 1 end), n.active_from desc nulls last, n.source_id, n.alert_id
    limit $6) m`
 	// The OSM-decided mark is the platform's too: its station read marks a
 	// row osm_decided when it is the timetable's, has an IFOPT and the view

@@ -63,3 +63,19 @@ func TestAStartWarmUpWithoutStorageEndsWithItsError(t *testing.T) {
 		t.Fatalf("%+v %v after %s", w, err, time.Since(start))
 	}
 }
+
+// The place page's stops card reads the bike sharing around (listStopBoards
+// with include=sharing), so a new connection prepares the sharing reads
+// with the page's other statements.
+func TestTheWarmStatementsHoldThePlacePagesSharingReads(t *testing.T) {
+	req.Covers(t, "FR-PLACE-009")
+	hot := store.PlacePageStatements()
+	for _, name := range []string{"api_sharing_stations_near", "api_sharing_vehicles_near", "api_sharing_nearest"} {
+		if !slices.Contains(hot, name) {
+			t.Errorf("a new connection does not prepare %s", name)
+		}
+	}
+	if !slices.IsSorted(hot) || len(slices.Compact(slices.Clone(hot))) != len(hot) {
+		t.Errorf("the place page's statements are not sorted once each: %v", hot)
+	}
+}

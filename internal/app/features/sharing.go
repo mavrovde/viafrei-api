@@ -2,6 +2,7 @@ package features
 
 import (
 	"context"
+	"slices"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
@@ -37,7 +38,11 @@ type SharingAnswer struct {
 	// Nearest is the nearest station within 100 km when none is in the
 	// circle.
 	Nearest *transit.SharingStation
-	Meta    Answer[struct{}]
+	// StationFamilies are the families of every station counted in
+	// InRadius, VehicleFamilies those of every vehicle in Vehicles; each
+	// sorted, each once, and each credited.
+	StationFamilies, VehicleFamilies []string
+	Meta                             Answer[struct{}]
 }
 
 // Sharing answers "where can I get a shared bike near here" for key as the
@@ -45,7 +50,7 @@ type SharingAnswer struct {
 func (s *Service) Sharing(ctx context.Context, key access.Record, q transit.SharingQuery) (SharingAnswer, error) {
 	q.Now = s.now()
 	v, meta, err := listed(ctx, s, key, "transit", provenance.DatasetSharing, func(permitted []string) (SharingAnswer, []string, error) {
-		var a SharingAnswer
+		a := SharingAnswer{StationFamilies: []string{}, VehicleFamilies: []string{}}
 		stations, err := s.repos.Sharing.SharingStations(ctx, q, permitted)
 		if err != nil {
 			return a, nil, err
@@ -56,6 +61,7 @@ func (s *Service) Sharing(ctx context.Context, key access.Record, q transit.Shar
 		}
 		a.InRadius, a.VehiclesCapped = len(stations), len(vehicles) >= transit.SharingVehicleRead
 		for _, st := range stations {
+			a.StationFamilies = appendNew(a.StationFamilies, st.Family)
 			if len(a.Stations) < q.Limit && (!q.OnlyAvailable || st.Available(q.Now)) {
 				a.Stations = append(a.Stations, st)
 			}
@@ -63,6 +69,7 @@ func (s *Service) Sharing(ctx context.Context, key access.Record, q transit.Shar
 		for _, v := range vehicles {
 			if transit.SharingFresh(v.VehiclesSeenAt, q.Now) {
 				a.Vehicles = append(a.Vehicles, v)
+				a.VehicleFamilies = appendNew(a.VehicleFamilies, v.Family)
 			}
 		}
 		if len(stations) == 0 {
@@ -74,13 +81,10 @@ func (s *Service) Sharing(ctx context.Context, key access.Record, q transit.Shar
 				a.Nearest = &nearest[0]
 			}
 		}
-		var contributed []string
-		for _, st := range a.Stations {
-			contributed = append(contributed, st.Family)
-		}
-		for _, v := range a.Vehicles {
-			contributed = append(contributed, v.Family)
-		}
+		slices.Sort(a.StationFamilies)
+		slices.Sort(a.VehicleFamilies)
+		// Every family counted is credited, listed or not.
+		contributed := append(slices.Clone(a.StationFamilies), a.VehicleFamilies...)
 		if a.Nearest != nil {
 			contributed = append(contributed, a.Nearest.Family)
 		}

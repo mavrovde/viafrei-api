@@ -89,6 +89,7 @@ C	listMotorways	extra	data[*].exits[*].order	an exit's place in the road's order
 C	getStationPage	extra	data.sections[*].header.ds100	the station's DS100 code, as the platform's station page header names it (release 1)
 C	getStationPage	extra	data.sections[*].header.ifopt	the station's IFOPT id, as the platform's station page header names it (release 1)
 C	listStopBoards	extra	data.stops[*].alerts	the service alerts naming a stop, as the platform's stop list shows them (release 1)
+C	listStopBoards	extra	data.alertsTotal	how many alert messages the stops are told before the alerts' read limit, as the platform's stations card counts them
 C	listStopBoards	extra	data.stops[*].lines[*].line	the name of each line serving a stop, as the platform's stop list shows it (release 1)
 C	listStopBoards	extra	data.stops[*].lines[*].mode	the mode of each line serving a stop, as the platform's stop list shows it (release 1)
 C	getDrivingRules	extra	data.zoneVerdict.zoneName	the name of the zone the position lies in, as the platform's zone card names it (release 1)
@@ -106,3 +107,6 @@ C	getChargingSite	extra	data.terms	the site's terms, each true when one of its p
 C	getFuelStation	extra	data.slug	the station's page slug, the page the site links it by (the web's fuel station page, release A)
 C	listChargingOptions	extra	data[*].terms	the site's terms, each true when one of its points states it, as the platform's charging page sums them (the web's charging page, release A)
 C	getPlaceOverview	extra	data.charging.sites[*].terms	the site's terms, each true when one of its points states it, as the platform's charging page sums them (the web's charging page, release A)
+C	listSharingOptions	extra	data.radiusM	the radius the stations and vehicles were read in
+C	listSharingOptions	extra	data.stationsSourceFamilies	the families of every station counted in the radius, each credited
+C	listSharingOptions	extra	data.vehicles.sourceFamilies	the families of every vehicle counted, each credited

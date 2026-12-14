@@ -1,29 +1,28 @@
 package httpapi
 
 import (
+	"cmp"
 	"context"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 )
 
 // The sharing search, as the platform's: a shared bike is within walking
-// distance, 1 km by default and at most 5 km; 8 stations by default and at
-// most 20; the three nearest free-floating vehicles.
-const (
-	sharingDefaultRadiusM = 1000
-	sharingDefaultLimit   = 8
-	sharingNearestShown   = 3
-)
+// distance, transit.sharing_radius_m by default and at most 5 km;
+// transit.sharing_limit stations by default and at most 20; the three
+// nearest free-floating vehicles.
+const sharingNearestShown = 3
 
 // SharingInput is the input of listSharingOptions.
 type SharingInput struct {
 	AtPosition
-	RadiusM       int    `query:"radius_m" minimum:"100" maximum:"5000" doc:"Search radius in metres (100 to 5000); default 1000."`
-	Limit         int    `query:"limit" minimum:"1" maximum:"20" doc:"Most stations to list, nearest first; default 8."`
+	RadiusM       int    `query:"radius_m" minimum:"100" maximum:"5000" doc:"Search radius in metres (100 to 5000); default transit.sharing_radius_m, 1000 unless configured."`
+	Limit         int    `query:"limit" minimum:"1" maximum:"20" doc:"Most stations to list, nearest first; default transit.sharing_limit, 8 unless configured."`
 	OnlyAvailable string `query:"only_available" enum:"true,false" doc:"List only the stations with a bike to take now; default true."`
 }
 
@@ -64,13 +63,16 @@ type SharingVehicles struct {
 	Electric int              `json:"electric" doc:"Of them, electric or electrically assisted."`
 	AtLeast  bool             `json:"atLeast" doc:"The read hit its cap of 200: the count is a minimum."`
 	Nearest  []SharingVehicle `json:"nearest" doc:"The three nearest."`
+	Families []string         `json:"sourceFamilies" doc:"The families of every vehicle counted, sorted; each credited in meta."`
 }
 
 // SharingData is the data of listSharingOptions.
 type SharingData struct {
-	Stations []SharingStation `json:"stations"`
-	InRadius int              `json:"stationsInRadius" doc:"Every station in the radius, available or not."`
-	Vehicles SharingVehicles  `json:"vehicles"`
+	Stations        []SharingStation `json:"stations"`
+	InRadius        int              `json:"stationsInRadius" doc:"Every station in the radius, available or not."`
+	StationFamilies []string         `json:"stationsSourceFamilies" doc:"The families of every station counted in stationsInRadius, sorted; each credited in meta."`
+	RadiusM         int              `json:"radiusM" minimum:"100" maximum:"5000" doc:"The radius in metres the stations and vehicles were read in."`
+	Vehicles        SharingVehicles  `json:"vehicles"`
 }
 
 // SharingEnvelope is the enveloped answer of listSharingOptions.
@@ -102,32 +104,34 @@ func registerSharing(api huma.API, s *server, op huma.Operation) {
 		if err := s.featuresOff(ctx); err != nil {
 			return nil, err
 		}
-		q := transit.SharingQuery{At: in.point, RadiusM: in.RadiusM, Limit: in.Limit, OnlyAvailable: in.OnlyAvailable != "false"}
-		if q.RadiusM == 0 {
-			q.RadiusM = sharingDefaultRadiusM
-		}
-		if q.Limit == 0 {
-			q.Limit = sharingDefaultLimit
-		}
+		q := s.sharingQuery(in.point, in.RadiusM, in.Limit, in.OnlyAvailable != "false")
 		a, err := s.features.Sharing(ctx, principalFrom(ctx).Key, q)
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}
-		return &SharingOutput{CacheControl: noStore, Body: sharingEnvelope(s, ctx, a, q.Limit)}, nil
+		return &SharingOutput{CacheControl: noStore, Body: sharingEnvelope(s, ctx, a, q)}, nil
 	})
 }
 
-func sharingEnvelope(s *server, ctx context.Context, a features.SharingAnswer, limit int) SharingEnvelope {
-	return SharingEnvelope{Data: sharingData(a),
-		Meta:  PagedMeta{DataMeta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Page: Page{Limit: limit, HasMore: a.InRadius > len(a.Stations)}},
+// sharingQuery is the sharing read around at: radiusM and limit as asked,
+// each transit.sharing_radius_m and transit.sharing_limit when 0 (not
+// asked).
+func (s *server) sharingQuery(at geo.Point, radiusM, limit int, onlyAvailable bool) transit.SharingQuery {
+	return transit.SharingQuery{At: at, RadiusM: cmp.Or(radiusM, s.cfg.Transit.SharingRadiusM), Limit: cmp.Or(limit, s.cfg.Transit.SharingLimit),
+		OnlyAvailable: onlyAvailable}
+}
+
+func sharingEnvelope(s *server, ctx context.Context, a features.SharingAnswer, q transit.SharingQuery) SharingEnvelope {
+	return SharingEnvelope{Data: sharingData(a, q.RadiusM),
+		Meta:  PagedMeta{DataMeta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Page: Page{Limit: q.Limit, HasMore: a.InRadius > len(a.Stations)}},
 		Links: s.selfLink(ctx)}
 }
 
-// sharingData is the data of a sharing answer.
-func sharingData(a features.SharingAnswer) SharingData {
+// sharingData is the data of a sharing answer read within radiusM.
+func sharingData(a features.SharingAnswer, radiusM int) SharingData {
 	now := a.Meta.At
-	data := SharingData{Stations: make([]SharingStation, len(a.Stations)), InRadius: a.InRadius,
-		Vehicles: SharingVehicles{Count: len(a.Vehicles), AtLeast: a.VehiclesCapped, Nearest: []SharingVehicle{}}}
+	data := SharingData{Stations: make([]SharingStation, len(a.Stations)), InRadius: a.InRadius, StationFamilies: nonNil(a.StationFamilies), RadiusM: radiusM,
+		Vehicles: SharingVehicles{Count: len(a.Vehicles), AtLeast: a.VehiclesCapped, Nearest: []SharingVehicle{}, Families: nonNil(a.VehicleFamilies)}}
 	for i, st := range a.Stations {
 		data.Stations[i] = sharingStation(st, now)
 	}

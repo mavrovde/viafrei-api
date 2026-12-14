@@ -3,6 +3,7 @@ package features_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -169,7 +170,7 @@ func trService(f *trFake) *features.Service {
 		f.reg = trRegister
 	}
 	return features.New(features.Repositories{Register: f, Transit: f},
-		features.Settings{Language: "en"}, func() time.Time { return now })
+		features.Settings{Language: "en", AlertsRead: 12}, func() time.Time { return now })
 }
 
 func TestStationsAreGatedAndAttributed(t *testing.T) {
@@ -408,44 +409,75 @@ func TestStopBoardsCreditMergedStopsWithoutDepartures(t *testing.T) {
 	}
 }
 
-// Each stop lists the alerts naming one of its own stops, read once for
-// every stop, with the stop's lines they name; their families are credited.
-func TestStopBoardsListTheAlertsNamingEachStop(t *testing.T) {
+// Each stop is told the alerts naming one of its own stops, then those
+// naming one of its lines where the alert is placed in its Kreis (as the
+// platform's stations card matches them), read once for every stop's ids,
+// lines and Kreise at transit.alerts_read; their families are credited and
+// the messages matching before the limit counted, each once.
+func TestStopBoardsListTheAlertsEachStopIsTold(t *testing.T) {
 	req.Covers(t, "FR-TRANSIT-002")
 	stop := func(root string, ids, lines []string) transit.StopBoard {
 		return transit.StopBoard{Stop: transit.NearStop{StopNear: transit.StopNear{Root: root, Family: "t1", StopIDs: ids, Lines: lines}}}
 	}
-	f := &trFake{stopBoards: []transit.StopBoard{stop("1:a", []string{"s2", "s1"}, []string{"5"}), stop("1:b", []string{"s3", "s1"}, nil), stop("1:c", nil, nil)},
+	f := &trFake{stopBoards: []transit.StopBoard{
+		stop("1:a", []string{"de:05315:2", "de:05315:1"}, []string{"5", "RE9"}),
+		stop("1:b", []string{"x3", "de:05315:1"}, nil),
+		stop("1:c", []string{"de:05334:9"}, []string{"RE9", "S1"}),
+		stop("1:d", nil, nil)},
 		alertRows: []transit.StationAlertRow{
-			{ID: "a1", MessageKey: "a1", Header: "Umleitung", StopIDs: []string{"s2"}, Lines: []string{"5", "7"}, CarriedBy: []string{"t2"}, Family: "t2"},
-			{ID: "a2", MessageKey: "a2", Header: "Aufzug", StopIDs: []string{"s1"}, CarriedBy: []string{"t2"}, Family: "t2"},
+			{ID: "a1", MessageKey: "a1", Header: "Umleitung", StopIDs: []string{"de:05315:2"}, Lines: []string{"5", "7"}, Kreise: []string{"09162"}, CarriedBy: []string{"t2"}, Family: "t2", Messages: 5},
+			{ID: "a2", MessageKey: "a2", Header: "Aufzug", StopIDs: []string{"de:05315:1"}, CarriedBy: []string{"t2"}, Family: "t2", Messages: 5},
+			// Names no stop: the RE9 in Köln's Kreis is a's, not c's.
+			{ID: "a3", MessageKey: "a3", Header: "RE9 fällt aus", Lines: []string{"RE9"}, Kreise: []string{"05315"}, CarriedBy: []string{"t2", "t1"}, Family: "t2", Messages: 5},
+			// S1 in another Kreis than c's: no stop is told it.
+			{ID: "a4", MessageKey: "a4", Header: "S1 anderswo", Lines: []string{"S1"}, Kreise: []string{"14612"}, CarriedBy: []string{"t2"}, Family: "t2", Messages: 5},
 		}}
 	a, err := trService(f).StopBoards(context.Background(), key("consumer", []access.Scope{"transit"}, "t1", "t2"), transit.StopBoardsQuery{Limit: 8})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(f.gotAlerts.IDs, []string{"s1", "s2", "s3"}) || len(f.gotAlerts.Lines) != 0 || len(f.gotAlerts.Kreis) != 0 || !f.gotAlerts.Now.Equal(now) {
-		t.Errorf("asked %+v", f.gotAlerts)
+	if q := f.gotAlerts; !slices.Equal(q.IDs, []string{"de:05315:1", "de:05315:2", "de:05334:9", "x3"}) || !slices.Equal(q.Lines, []string{"5", "RE9", "S1"}) ||
+		!slices.Equal(q.Kreis, []string{"05315", "05334"}) || q.Limit != 12 || !q.Now.Equal(now) {
+		t.Errorf("asked %+v", q)
+	}
+	// Each stop is counted by its own lines within its own Kreis: a's 5 and
+	// RE9 in 05315, c's RE9 and S1 in 05334; never the crossings a union of
+	// lines and Kreise holds (S1 in 05315, 5 in 05334).
+	if want := []transit.KreisLine{{Kreis: "05315", Line: "5"}, {Kreis: "05315", Line: "RE9"}, {Kreis: "05334", Line: "RE9"}, {Kreis: "05334", Line: "S1"}}; !slices.Equal(f.gotAlerts.Told, want) {
+		t.Errorf("told %v", f.gotAlerts.Told)
 	}
 	heads := func(as []transit.StationAlert) (out []string) {
 		for _, x := range as {
-			out = append(out, x.Header+":"+strings.Join(x.Lines, ","))
+			out = append(out, fmt.Sprintf("%s:%s:%v:%s", x.Header, strings.Join(x.Lines, ","), x.AtStation, strings.Join(x.CarriedBy, ",")))
 		}
 		return out
 	}
-	if got := heads(a.Items[0].Alerts); !slices.Equal(got, []string{"Umleitung:5", "Aufzug:"}) {
+	// A stop-named alert keeps the stop's lines it names, whatever its Kreise.
+	if got := heads(a.Items[0].Alerts); !slices.Equal(got, []string{"Umleitung:5:true:t2", "Aufzug::true:t2", "RE9 fällt aus:RE9:false:t1,t2"}) {
 		t.Errorf("a: %v", got)
 	}
-	if got := heads(a.Items[1].Alerts); !slices.Equal(got, []string{"Aufzug:"}) || a.Items[2].Alerts == nil || len(a.Items[2].Alerts) != 0 {
-		t.Errorf("b, c: %v %v", got, a.Items[2].Alerts)
+	if got := heads(a.Items[1].Alerts); !slices.Equal(got, []string{"Aufzug::true:t2"}) {
+		t.Errorf("b: %v", got)
+	}
+	if a.Items[2].Alerts == nil || len(a.Items[2].Alerts) != 0 || a.Items[3].Alerts == nil || len(a.Items[3].Alerts) != 0 {
+		t.Errorf("c, d: %v %v", a.Items[2].Alerts, a.Items[3].Alerts)
 	}
 	if !slices.Equal(names(a.Families), []string{"t1", "t2"}) {
 		t.Errorf("credits %v", names(a.Families))
 	}
+	// The total is the statement's count over the stops' own rules.
+	if a.AlertsTotal != 5 {
+		t.Errorf("total %d", a.AlertsTotal)
+	}
 	// No stop id: nothing asked.
-	g := &trFake{stopBoards: []transit.StopBoard{stop("1:c", nil, nil)}, alertErr: errStore}
-	if a, err := trService(g).StopBoards(context.Background(), key("commercial", []access.Scope{"transit"}, "t1"), transit.StopBoardsQuery{Limit: 8}); err != nil || a.Items[0].Alerts != nil {
+	g := &trFake{stopBoards: []transit.StopBoard{stop("1:d", nil, nil)}, alertErr: errStore}
+	if a, err := trService(g).StopBoards(context.Background(), key("commercial", []access.Scope{"transit"}, "t1"), transit.StopBoardsQuery{Limit: 8}); err != nil || a.Items[0].Alerts != nil || a.AlertsTotal != 0 {
 		t.Errorf("no ids: %+v %v", a, err)
+	}
+	// No row: none told, none counted.
+	h := &trFake{stopBoards: []transit.StopBoard{stop("1:a", []string{"de:05315:1"}, nil)}}
+	if a, err := trService(h).StopBoards(context.Background(), key("commercial", []access.Scope{"transit"}, "t1"), transit.StopBoardsQuery{Limit: 8}); err != nil || a.AlertsTotal != 0 || len(a.Items[0].Alerts) != 0 {
+		t.Errorf("no rows: %+v %v", a, err)
 	}
 }
 

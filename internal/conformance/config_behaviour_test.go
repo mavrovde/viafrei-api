@@ -326,6 +326,8 @@ func behaviours() map[string]behaviour {
 		"compose.per_part_limit":     {"3", featureAsk("/v1/places/pl-1/overview")},
 		"charging.status_max_age":    {"5m", chargingState},
 		"charging.parking_nearest_m": {"120", featureAsk("/v1/parking-options?at=1,2&include=nearest_charging")},
+		"transit.sharing_radius_m":   {"700", featureAsk("/v1/stop-boards?at=1,2&include=sharing")},
+		"transit.sharing_limit":      {"3", featureAsk("/v1/sharing-options?at=1,2")},
 		"fuel.price_current":         {"1h", fuelWindow},
 		"fuel.price_fresh":           {"1h", fuelFresh},
 		"fuel.price_held":            {"24h", fuelHeld},
@@ -446,6 +448,10 @@ func behaviours() map[string]behaviour {
 		}},
 		"transit.map_delay_chunk": {"250", func(t *testing.T, c *config.Config) string {
 			return fmt.Sprint(wire.FeatureSettings(c).MapDelayChunk)
+		}},
+		"transit.board_max_rows": {"3", featureAsk("/v1/stations/1:x/departures?limit=40")},
+		"transit.alerts_read": {"5", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).AlertsRead)
 		}},
 		"roads.planned_families": {"alpha", func(t *testing.T, c *config.Config) string {
 			return fmt.Sprint(wire.FeatureSettings(c).PlannedWorks.OnRoad(roads.ClassMotorway))

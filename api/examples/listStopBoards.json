@@ -24,6 +24,7 @@
         "until": "2026-03-30T01:00:00Z",
         "untilLocal": "2026-03-30T03:00:00+02:00"
       },
+      "alertsTotal": 0,
       "stops": []
     },
     "meta": {

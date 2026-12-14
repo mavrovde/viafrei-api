@@ -29,7 +29,7 @@ func TestSharingAnswer(t *testing.T) {
 	electric := "electric"
 	f.sharing = features.SharingAnswer{
 		Stations: []transit.SharingStation{{ID: "nb:1", VehiclesAvailable: ip(2), StatusSeenAt: &seen, Family: "src-alpha-transit"}},
-		InRadius: 3,
+		InRadius: 3, StationFamilies: []string{"src-alpha-transit", "src-beta"}, VehicleFamilies: []string{"src-gamma"},
 		Vehicles: []transit.SharingVehicle{{Propulsion: &electric}, {}, {}, {}},
 		Meta:     features.Answer[struct{}]{Families: []provenance.Family{transitFamily}, At: fixedNow},
 	}
@@ -42,14 +42,16 @@ func TestSharingAnswer(t *testing.T) {
 	if f.gotSharing.RadiusM != 1000 || f.gotSharing.OnlyAvailable || f.gotSharing.Limit != 1 {
 		t.Errorf("asked %+v", f.gotSharing)
 	}
-	for _, want := range []string{`"available":true`, `"stationsInRadius":3`, `"count":4`, `"electric":1`, `"hasMore":true`} {
+	for _, want := range []string{`"available":true`, `"stationsInRadius":3`, `"count":4`, `"electric":1`, `"hasMore":true`,
+		`"stationsSourceFamilies":["src-alpha-transit","src-beta"]`, `"radiusM":1000`, `"sourceFamilies":["src-gamma"]`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("answer lacks %s: %s", want, body)
 		}
 	}
 	f.sharing = features.SharingAnswer{Nearest: &transit.SharingStation{ID: "nb:9"}, Meta: features.Answer[struct{}]{At: fixedNow}}
-	w = do(t, h, http.MethodGet, "/v1/sharing-options?at=50.94,6.96", bearer)
-	if body = w.Body.String(); w.Code != http.StatusOK || strings.Contains(body, `"nb:9"`) || !f.gotSharing.OnlyAvailable || f.gotSharing.Limit != 8 {
+	w = do(t, h, http.MethodGet, "/v1/sharing-options?at=50.94,6.96&radius_m=250", bearer)
+	if body = w.Body.String(); w.Code != http.StatusOK || strings.Contains(body, `"nb:9"`) || !strings.Contains(body, `"radiusM":250`) ||
+		!strings.Contains(body, `"stationsSourceFamilies":[]`) || !strings.Contains(body, `"sourceFamilies":[]`) || !f.gotSharing.OnlyAvailable || f.gotSharing.Limit != 8 {
 		t.Errorf("a station beyond the radius was listed: %d %s %+v", w.Code, body, f.gotSharing)
 	}
 	assertProblem(t, do(t, h, http.MethodGet, "/v1/sharing-options?at=50.94,6.96&radius_m=6000", bearer), 400, "invalid-parameter")

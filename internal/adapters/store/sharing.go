@@ -12,7 +12,9 @@ import (
 // admitted systems within $3 metres of ($1, $2), each with its latest count
 // of the 24 hours before $5 (by the status key), nearest first, at most $4;
 // $6 the families (those their source rule gives the key; a count is read
-// unless its system's feed is excluded, as the view read it).
+// unless its system's feed is excluded, as the view read it). Whether a
+// system's feed is excluded is decided once a feed of the stations listed
+// (skip), not once a station.
 var sharingStationsNear = named("api_sharing_stations_near", `
 with here as (select st_setsrid(st_makepoint((select $1::float8), (select $2::float8)), 4326)::geography g),
 near as (
@@ -26,6 +28,11 @@ near as (
    where s.closed_at is null and y.admitted and s.geom is not null
      and st_dwithin(s.geom, here.g, (select $3::float8))
      and s.source_feed = any((`+ruledFamilies("(select $6::text[])")+`)::text[])
+),
+skip as (
+  select coalesce(array_agg(d.f), '{}') f
+    from (select distinct n.system_feed f from near n) d
+   where coalesce((select k.excluded from contract_source_rules k where d.f ~ k.pattern order by k.priority limit 1), false)
 )
 select n.station_id, n.system_id, n.system_name, n.name, n.capacity, n.is_virtual, n.lat, n.lon, n.distance_m, n.status_seen_at, n.source_feed,
        c.vehicles_available, c.electric_available, c.docks_available, c.is_renting, c.is_returning, c.observed_at, c.reported_at
@@ -35,7 +42,7 @@ select n.station_id, n.system_id, n.system_name, n.name, n.capacity, n.is_virtua
       from gbfs_station_status t
      where t.system_id = n.system_id and t.station_id = n.raw_id
        and t.observed_at > (select $5::timestamptz) - interval '24 hours' and t.observed_at <= (select $5::timestamptz)
-       and not coalesce((select k.excluded from contract_source_rules k where n.system_feed ~ k.pattern order by k.priority limit 1), false)
+       and not coalesce(n.system_feed = any((select skip.f from skip)::text[]), false)
      order by t.observed_at desc
      limit 1
   ) c on true
@@ -62,19 +69,32 @@ select v.form_factor, v.propulsion, v.range_m, round(st_distance(v.geom, here.g)
  limit (select $4::int)`, "float8", "float8", "float8", "int", "text[]")
 
 // sharingNearest is the nearest station within $3 metres; $4 the families.
+// The stations' GiST index walks them nearest first (geom <-> the point),
+// the admitted systems and the families filtering as it walks, and stops
+// at the nearest distance with every station tied at it (with ties); the
+// systems are joined to those alone, and the exact order (distance, then
+// id) picks one. A join before the ordering would read every station in
+// the radius first.
 var sharingNearest = named("api_sharing_nearest", `
-with here as (select st_setsrid(st_makepoint((select $1::float8), (select $2::float8)), 4326)::geography g)
-select s.system_id || ':' || s.station_id, s.system_id, y.name, s.name, s.capacity, s.is_virtual,
-       st_y(s.geom::geometry), st_x(s.geom::geometry), round(st_distance(s.geom, here.g))::int,
-       y.status_seen_at, s.source_feed,
+with cand as (
+  select s.system_id, s.station_id, s.name, s.capacity, s.is_virtual, s.geom, s.source_feed,
+         s.geom <-> st_setsrid(st_makepoint((select $1::float8), (select $2::float8)), 4326)::geography d
+    from gbfs_stations s
+   where s.closed_at is null and s.geom is not null
+     and s.system_id = any((select array_agg(a.system_id) from gbfs_systems a where a.admitted)::text[])
+     and st_dwithin(s.geom, st_setsrid(st_makepoint((select $1::float8), (select $2::float8)), 4326)::geography, (select $3::float8))
+     and s.source_feed = any((`+ruledFamilies("(select $4::text[])")+`)::text[])
+   order by s.geom <-> st_setsrid(st_makepoint((select $1::float8), (select $2::float8)), 4326)::geography
+   fetch first 1 rows with ties
+)
+select c.system_id || ':' || c.station_id, c.system_id, y.name, c.name, c.capacity, c.is_virtual,
+       st_y(c.geom::geometry), st_x(c.geom::geometry),
+       round(st_distance(c.geom, st_setsrid(st_makepoint((select $1::float8), (select $2::float8)), 4326)::geography))::int,
+       y.status_seen_at, c.source_feed,
        null::int, null::int, null::int, null::bool, null::bool, null::timestamptz, null::timestamptz
-  from gbfs_stations s
+  from cand c
   join gbfs_systems y using (system_id)
-  cross join here
- where s.closed_at is null and y.admitted and s.geom is not null
-   and st_dwithin(s.geom, here.g, (select $3::float8))
-   and s.source_feed = any((`+ruledFamilies("(select $4::text[])")+`)::text[])
- order by s.geom <-> here.g, 1
+ order by c.d, 1
  limit 1`, "float8", "float8", "float8", "text[]")
 
 func scanSharingStation(r pgx.CollectableRow) (transit.SharingStation, error) {

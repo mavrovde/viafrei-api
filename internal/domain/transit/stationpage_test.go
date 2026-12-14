@@ -26,3 +26,34 @@ func TestStationAlertsAsToday(t *testing.T) {
 		t.Errorf("%+v", m)
 	}
 }
+
+// A stop's Kreis is the five digits its DHID names; an id that is no DHID
+// names none.
+func TestKreisOfStopIDIsTheDHIDsFiveDigits(t *testing.T) {
+	for id, want := range map[string]string{"de:05315:11201": "05315", "de:05315:11201:1:2": "05315", "de:0531:1": "", "8000207": "", "": ""} {
+		if got := transit.KreisOfStopID(id); got != want {
+			t.Errorf("%q: %q, want %q", id, got, want)
+		}
+	}
+}
+
+// A stop is told an alert naming one of its ids, with its lines whatever
+// the alert's Kreise; one naming only its line, where the alert is placed
+// in the stop's Kreis; never one naming only its line elsewhere.
+func TestStopAlertsMatchALineOnlyInTheStopsKreis(t *testing.T) {
+	stop := transit.NearStop{StopNear: transit.StopNear{StopIDs: []string{"de:05315:1", "x"}, Lines: []string{"RE9", "S1"}}}
+	rows := []transit.StationAlertRow{
+		{ID: "a", MessageKey: "a", Header: "named", StopIDs: []string{"de:05315:1"}, Lines: []string{"S1"}, Kreise: []string{"09162"}},
+		{ID: "b", MessageKey: "b", Header: "line here", Lines: []string{"RE9"}, Kreise: []string{"05315", "05334"}},
+		{ID: "c", MessageKey: "c", Header: "line elsewhere", Lines: []string{"S1"}, Kreise: []string{"09162"}},
+	}
+	got := transit.StopAlerts(rows, stop)
+	if len(got) != 2 || got[0].Header != "named" || !got[0].AtStation || !slices.Equal(got[0].Lines, []string{"S1"}) ||
+		got[1].Header != "line here" || got[1].AtStation || !slices.Equal(got[1].Lines, []string{"RE9"}) {
+		t.Errorf("told %+v", got)
+	}
+	// The rows are not changed.
+	if !slices.Equal(rows[2].Lines, []string{"S1"}) {
+		t.Errorf("rows changed %+v", rows[2])
+	}
+}

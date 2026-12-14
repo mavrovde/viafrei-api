@@ -23725,6 +23725,22 @@
             },
             "type": "array"
           },
+          "namesStop": {
+            "description": "True when the alert names one of the stop's own stops; false when it is told the stop only by one of its lines within its Kreis.",
+            "type": "boolean"
+          },
+          "sourceFamilies": {
+            "description": "The source families that carry the message, sorted, each in meta.attribution with its licence notes in meta.notesByFamily.",
+            "examples": [
+              [
+                "delfi_rt_sa"
+              ]
+            ],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "until": {
             "description": "When it ends, as published; null when open-ended.",
             "format": "date-time",
@@ -23737,7 +23753,9 @@
         "required": [
           "header",
           "lines",
-          "until"
+          "until",
+          "namesStop",
+          "sourceFamilies"
         ],
         "type": "object"
       },
@@ -23745,7 +23763,7 @@
         "additionalProperties": false,
         "properties": {
           "alerts": {
-            "description": "The service alerts in force that name one of the stop's own stops, one per message (a message several sources carry listed once, every carrying source credited); empty when none. The alerts of the whole answer are at most 12.",
+            "description": "The service alerts in force the stop is told, as the platform's stations card matches them: those naming one of the stop's own stops, then those naming one of its lines where the alert is placed in the stop's Kreis (a line name is not unique across the country); one per message (a message several sources carry listed once, every carrying source credited, in sourceFamilies); empty when none. The answer reads at most transit.alerts_read alerts (12 by default), those naming a stop first; data.alertsTotal counts every matching message.",
             "items": {
               "$ref": "#/components/schemas/StopAlert"
             },
@@ -23818,6 +23836,12 @@
       "StopBoardsData": {
         "additionalProperties": false,
         "properties": {
+          "alertsTotal": {
+            "description": "How many service-alert messages the stops are told, each once however many stops it is told, before the read's limit (transit.alerts_read): more than the stops list when the limit keeps some.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
           "location": {
             "$ref": "#/components/schemas/Position",
             "description": "The position asked."
@@ -23840,6 +23864,7 @@
         "required": [
           "location",
           "window",
+          "alertsTotal",
           "stops"
         ],
         "type": "object"
@@ -47389,6 +47414,7 @@
                                   "nearest": []
                                 }
                               },
+                              "alertsTotal": 0,
                               "stops": []
                             },
                             "meta": {
@@ -58398,7 +58424,7 @@
     },
     "/v1/stop-boards": {
       "get": {
-        "description": "The stops around the position, as the platform's departures around a place list them, each with its lines, its next departures as its departure board shows them and the service alerts naming it, all in one read. Needs the scope transit.",
+        "description": "The stops around the position, as the platform's departures around a place list them, each with its lines, its next departures as its departure board shows them and the service alerts it is told (naming it, or one of its lines in its Kreis), all in one read. Needs the scope transit.",
         "operationId": "listStopBoards",
         "parameters": [
           {
@@ -58545,6 +58571,7 @@
                           "until": "2026-03-30T01:00:00Z",
                           "untilLocal": "2026-03-30T03:00:00+02:00"
                         },
+                        "alertsTotal": 0,
                         "stops": []
                       },
                       "meta": {

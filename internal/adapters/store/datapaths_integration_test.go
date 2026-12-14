@@ -430,10 +430,16 @@ func TestStationRecordAndAlerts(t *testing.T) {
 	if slugs, err = st.StationSlugs(bounded(t), asks[:1], []string{"delfi_rt_sa"}); err != nil || len(slugs) != 0 {
 		t.Errorf("another family's near slugs: %+v %v", slugs, err)
 	}
-	rows, err := st.StationAlerts(bounded(t), transit.StationAlertsQuery{Now: time.Now(), IDs: []string{"de:99999:1"}, Lines: []string{"RE1"}, Kreis: []string{"02000"}}, fams)
+	rows, err := st.StationAlerts(bounded(t), transit.StationAlertsQuery{Now: time.Now(), IDs: []string{"de:99999:1"}, Lines: []string{"RE1"}, Kreis: []string{"02000"}, Limit: 12}, fams)
 	if err != nil || len(rows) != 2 || rows[0].ID != "delfi_rt_sa:a1" || rows[1].MessageKey != "delfi_rt_sa:a1" ||
-		!slices.Equal(rows[0].CarriedBy, []string{"delfi_rt_sa", "delfi_siri_sx"}) {
+		!slices.Equal(rows[0].CarriedBy, []string{"delfi_rt_sa", "delfi_siri_sx"}) || rows[0].Messages != 1 || rows[1].Messages != 1 {
 		t.Errorf("%+v %v", rows, err)
+	}
+	// The limit keeps rows, not the count: two rows of one message read
+	// one, counting the message.
+	rows, err = st.StationAlerts(bounded(t), transit.StationAlertsQuery{Now: time.Now(), IDs: []string{"de:99999:1"}, Lines: []string{"RE1"}, Kreis: []string{"02000"}, Limit: 1}, fams)
+	if err != nil || len(rows) != 1 || rows[0].Messages != 1 || !slices.Equal(rows[0].Kreise, []string{"02000"}) {
+		t.Errorf("limit 1: %+v %v", rows, err)
 	}
 }
 

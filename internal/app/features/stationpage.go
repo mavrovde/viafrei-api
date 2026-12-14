@@ -267,7 +267,7 @@ func (s *Service) StationPage(ctx context.Context, key access.Record, q StationP
 // Kreis.
 func (s *Service) stationAlerts(ctx context.Context, permitted []string, rec transit.StationRecord, board Board, now time.Time) ([]transit.StationAlert, []string, *time.Time, error) {
 	var err error
-	q := transit.StationAlertsQuery{Now: now, IDs: []string{}, Lines: []string{}, Kreis: []string{}}
+	q := transit.StationAlertsQuery{Now: now, IDs: []string{}, Lines: []string{}, Kreis: []string{}, Limit: s.set.AlertsRead}
 	for _, id := range board.Station.StopIDs {
 		q.IDs = appendNew(q.IDs, feedPrefix.ReplaceAllString(id, ""))
 	}

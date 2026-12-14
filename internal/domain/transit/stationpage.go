@@ -2,6 +2,7 @@ package transit
 
 import (
 	"cmp"
+	"regexp"
 	"slices"
 	"time"
 
@@ -18,8 +19,6 @@ import (
 const (
 	PageDepartures    = 10
 	PageDeparturesMax = 50
-	// StationAlertsLimit is how many alerts the page reads (STATION_ALERTS_LIMIT).
-	StationAlertsLimit = 12
 )
 
 // StationRecord is DB's register row of a station:
@@ -57,8 +56,9 @@ var FacilityFlags = []string{"parking", "bicycleParking", "localPublicTransport"
 	"travelNecessities", "wifi", "travelCentre", "railwayMission", "dbLounge", "lostAndFound", "carRental"}
 
 // StationAlertRow is one alert in force near a station: its message key,
-// headline, the lines and stops it names, its end and the families that
-// carry the message.
+// headline, the lines, stops and Kreise it names, its end and the families
+// that carry the message. Messages is how many messages every alert the
+// read matched holds, before its limit (the same on each row).
 type StationAlertRow struct {
 	ID         string
 	MessageKey string
@@ -66,17 +66,21 @@ type StationAlertRow struct {
 	Until      *time.Time
 	Lines      []string
 	StopIDs    []string
+	Kreise     []string
 	CarriedBy  []string
 	Family     string
+	Messages   int
 }
 
 // StationAlertsQuery asks for the alerts in force at Now naming one of the
-// stops IDs, or one of Lines within the Kreis.
+// stops IDs, or one of Lines within the Kreis; at most Limit rows, those
+// naming a stop first (transit.alerts_read).
 type StationAlertsQuery struct {
 	Now   time.Time
 	IDs   []string
 	Lines []string
 	Kreis []string
+	Limit int
 }
 
 // StationAlert is one message as the station is told it (today's
@@ -143,4 +147,39 @@ func StationAlerts(rows []StationAlertRow, ids, lines []string) []StationAlert {
 	}
 	slices.SortStableFunc(out, func(a, b StationAlert) int { return cmp.Compare(boolInt(b.AtStation), boolInt(a.AtStation)) })
 	return out
+}
+
+// KreisOfStopID is the five-digit Kreis key a DHID names (de:05315:11201
+// is 05315), as the platform's stations card reads a stop's Kreis; "" for
+// an id that is no DHID.
+func KreisOfStopID(id string) string {
+	if m := dhidKreis.FindStringSubmatch(id); m != nil {
+		return m[1]
+	}
+	return ""
+}
+
+var dhidKreis = regexp.MustCompile(`^de:(\d{5}):`)
+
+// StopAlerts are the alerts of rows a listed stop is told, as the
+// platform's stations card matches them: a message naming one of the
+// stop's ids, or one of its lines where the alert is placed in the stop's
+// Kreis (a line name is not unique across the country); one per message
+// (StationAlerts), those naming the stop first.
+func StopAlerts(rows []StationAlertRow, s NearStop) []StationAlert {
+	var kreise []string
+	for _, id := range s.StopIDs {
+		if k := KreisOfStopID(id); k != "" && !slices.Contains(kreise, k) {
+			kreise = append(kreise, k)
+		}
+	}
+	own := make([]StationAlertRow, 0, len(rows))
+	for _, a := range rows {
+		named := slices.ContainsFunc(a.StopIDs, func(id string) bool { return slices.Contains(s.StopIDs, id) })
+		if !named && !slices.ContainsFunc(a.Kreise, func(k string) bool { return slices.Contains(kreise, k) }) {
+			a.Lines = nil
+		}
+		own = append(own, a)
+	}
+	return StationAlerts(own, s.StopIDs, s.Lines)
 }

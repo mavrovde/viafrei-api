@@ -221,6 +221,9 @@ type Settings struct {
 	// MapDelayChunk is how many stations one read of the rail delay layer
 	// counts (transit.map_delay_chunk).
 	MapDelayChunk int
+	// AlertsRead is how many alert rows a station page or the stops around
+	// a position read, those naming a stop first (transit.alerts_read).
+	AlertsRead int
 	// Around are the bounds of what lies around a position on a motorway
 	// (roads.around_*).
 	Around roads.AroundSettings

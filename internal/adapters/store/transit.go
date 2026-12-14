@@ -1766,9 +1766,12 @@ func (s *Store) StopStation(ctx context.Context, id string) (*transit.StopLink, 
 }
 
 // stationAlerts are the alerts in force at $1 of the families $2 naming a
-// stop of $3, or a line of $4 within a Kreis of $5, at most $6: today's
-// STATION_ALERTS_NEAR_SQL on its table (the live view's rule: open,
-// unrestricted), the secondary feed's alert only when seen within a day.
+// stop of $3, or a line of $4 within a Kreis of $5, at most $6, those
+// naming a stop first: today's STATION_ALERTS_NEAR_SQL on its table (the
+// live view's rule: open, unrestricted), the secondary feed's alert only
+// when seen within a day. Each row says the Kreise the alert is placed in
+// and how many messages every matched alert holds before the limit (a
+// message several feeds carry counted once).
 //
 //nolint:misspell // materialized is the SQL keyword
 var stationAlerts = named("api_station_alerts", `
@@ -1781,26 +1784,29 @@ with in_force as materialized (
     and (jsonb_array_length(a.active_periods) = 0
          or exists (select 1 from jsonb_array_elements(a.active_periods) p
                     where (p->>'start' is null or (p->>'start')::timestamptz <= (select $1::timestamptz))
-                      and (p->>'end' is null or (p->>'end')::timestamptz > (select $1::timestamptz)))))
-select o.source_id || ':' || o.alert_id, o.header, o.active_to, o.line_names, o.stop_ids,
-       (select g.source_id || ':' || g.alert_id from in_force g
-         where g.dedupe_key = o.dedupe_key or (o.message_ref is not null and g.message_ref = o.message_ref)
-         order by (g.source_id <> 'delfi_rt_sa'), g.source_id, g.alert_id limit 1),
+                      and (p->>'end' is null or (p->>'end')::timestamptz > (select $1::timestamptz))))),
+matched as materialized (
+  select o.source_id, o.source_feed, o.alert_id, o.header, o.active_from, o.active_to, o.line_names, o.stop_ids, o.kreise, o.dedupe_key, o.message_ref,
+         (select g.source_id || ':' || g.alert_id from in_force g
+           where g.dedupe_key = o.dedupe_key or (o.message_ref is not null and g.message_ref = o.message_ref)
+           order by (g.source_id <> 'delfi_rt_sa'), g.source_id, g.alert_id limit 1) message_key
+  from in_force o
+  where o.stop_ids && (select $3::text[])::text[] or (o.line_names && (select $4::text[])::text[] and o.kreise && (select $5::text[])::text[]))
+select o.source_id || ':' || o.alert_id, o.header, o.active_to, o.line_names, o.stop_ids, o.message_key,
        (select array_agg(distinct g.source_feed order by g.source_feed) from in_force g
          where g.dedupe_key = o.dedupe_key or (o.message_ref is not null and g.message_ref = o.message_ref)),
-       o.source_feed
-from in_force o
-where o.stop_ids && (select $3::text[])::text[] or (o.line_names && (select $4::text[])::text[] and o.kreise && (select $5::text[])::text[])
+       o.source_feed, o.kreise, (select count(distinct m.message_key) from matched m)::int
+from matched o
 order by (case when o.stop_ids && (select $3::text[])::text[] then 0 else 1 end), o.active_from desc nulls last, o.source_id, o.alert_id
 limit (select $6::int)`, "timestamptz", "text[]", "text[]", "text[]", "text[]", "int")
 
 // StationAlerts reads the alerts in force near a station (features.Transit).
 func (s *Store) StationAlerts(ctx context.Context, q transit.StationAlertsQuery, families []string) ([]transit.StationAlertRow, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]transit.StationAlertRow, error) {
-		rows, _ := run(ctx, tx, stationAlerts, q.Now, families, q.IDs, q.Lines, q.Kreis, transit.StationAlertsLimit)
+		rows, _ := run(ctx, tx, stationAlerts, q.Now, families, q.IDs, q.Lines, q.Kreis, q.Limit)
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (transit.StationAlertRow, error) {
 			var v transit.StationAlertRow
-			err := r.Scan(&v.ID, &v.Header, &v.Until, &v.Lines, &v.StopIDs, &v.MessageKey, &v.CarriedBy, &v.Family)
+			err := r.Scan(&v.ID, &v.Header, &v.Until, &v.Lines, &v.StopIDs, &v.MessageKey, &v.CarriedBy, &v.Family, &v.Kreise, &v.Messages)
 			return v, err
 		})
 	})

@@ -61,7 +61,7 @@ type StopBoard struct {
 	Departures []Departure            `json:"departures" doc:"Its departures as its board (listStationDepartures) shows them, at most per_stop; empty when none leaves in the window."`
 	Slug       *string                `json:"slug" nullable:"true" example:"koeln-hbf" doc:"The page slug of the DB station the stop is (DB StaDa): its current one, as the station page is reached by it (getStationPage, listStationDepartures and listStationFacilities take it as stationId); null for a stop that is no DB station."`
 	Lines      []StopLine             `json:"lines" doc:"The lines that call at the stop, as the timetable's stop index lists them, in German order with numbers by their value (2 before 10); whatever the window and modes asked."`
-	Alerts     []StopAlert            `json:"alerts" doc:"The service alerts in force that name one of the stop's own stops, one per message (a message several sources carry listed once, every carrying source credited); empty when none. The alerts of the whole answer are at most 12."`
+	Alerts     []StopAlert            `json:"alerts" doc:"The service alerts in force the stop is told, as the platform's stations card matches them: those naming one of the stop's own stops, then those naming one of its lines where the alert is placed in the stop's Kreis (a line name is not unique across the country); one per message (a message several sources carry listed once, every carrying source credited, in sourceFamilies); empty when none. The answer reads at most transit.alerts_read alerts (12 by default), those naming a stop first; data.alertsTotal counts every matching message."`
 	Facilities *StationFacilitiesData `json:"facilities,omitempty" doc:"With include=facilities: the stop's lifts and escalators and its platforms, as listStationFacilities answers them by default; absent otherwise, and for a stop the key may read no facility family of."`
 	Survey     *StopSurvey            `json:"survey,omitempty" doc:"With include=survey: what the step-free survey that speaks for the stop counted there; absent otherwise, and where no survey the key may read counts anything at the stop (the survey is then silent, never \"no lift\")."`
 }
@@ -103,11 +103,13 @@ type StopLine struct {
 	Mode string `json:"mode" doc:"Its mode: that of a departure of it in the window, else the stop's first mode. Open enumeration (rail, sbahn, subway, tram, bus, ferry, other); treat an unknown value as other."`
 }
 
-// StopAlert is one service alert naming a stop.
+// StopAlert is one service alert a stop is told.
 type StopAlert struct {
-	Header string     `json:"header" doc:"The publisher's headline, verbatim (German)."`
-	Lines  []string   `json:"lines" doc:"The stop's lines the alert names; empty when it names none of them."`
-	Until  *time.Time `json:"until" nullable:"true" doc:"When it ends, as published; null when open-ended."`
+	Header         string     `json:"header" doc:"The publisher's headline, verbatim (German)."`
+	Lines          []string   `json:"lines" doc:"The stop's lines the alert names; empty when it names none of them."`
+	Until          *time.Time `json:"until" nullable:"true" doc:"When it ends, as published; null when open-ended."`
+	NamesStop      bool       `json:"namesStop" doc:"True when the alert names one of the stop's own stops; false when it is told the stop only by one of its lines within its Kreis."`
+	SourceFamilies []string   `json:"sourceFamilies" example:"[\"delfi_rt_sa\"]" doc:"The source families that carry the message, sorted, each in meta.attribution with its licence notes in meta.notesByFamily."`
 }
 
 // StopBoardsWindow is the window the boards cover.
@@ -120,10 +122,11 @@ type StopBoardsWindow struct {
 
 // StopBoardsData is the data of listStopBoards.
 type StopBoardsData struct {
-	Location Position         `json:"location" doc:"The position asked."`
-	Window   StopBoardsWindow `json:"window"`
-	Sharing  *SharingData     `json:"sharing,omitempty" doc:"With include=sharing: the sharing stations and vehicles around the position, as listSharingOptions answers them by default (within transit.sharing_radius_m, at most transit.sharing_limit stations); absent otherwise, and for a key that may read no sharing family."`
-	Stops    []StopBoard      `json:"stops" doc:"The stops, as today's departures around a place pick them: the nearest railway or S-Bahn station first wherever it lies in the radius, then the nearest stops by distance; a stop filed twice under one name within 300 m listed once. Empty when no stop lies in the radius."`
+	Location    Position         `json:"location" doc:"The position asked."`
+	Window      StopBoardsWindow `json:"window"`
+	Sharing     *SharingData     `json:"sharing,omitempty" doc:"With include=sharing: the sharing stations and vehicles around the position, as listSharingOptions answers them by default (within transit.sharing_radius_m, at most transit.sharing_limit stations); absent otherwise, and for a key that may read no sharing family."`
+	AlertsTotal int              `json:"alertsTotal" minimum:"0" doc:"How many service-alert messages the stops are told, each once however many stops it is told, before the read's limit (transit.alerts_read): more than the stops list when the limit keeps some."`
+	Stops       []StopBoard      `json:"stops" doc:"The stops, as today's departures around a place pick them: the nearest railway or S-Bahn station first wherever it lies in the radius, then the nearest stops by distance; a stop filed twice under one name within 300 m listed once. Empty when no stop lies in the radius."`
 }
 
 // StopBoardsEnvelope is the enveloped answer of listStopBoards.
@@ -141,7 +144,7 @@ type StopBoardsOutput struct {
 
 func registerStopBoards(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "The stops around a position with their next departures"
-	op.Description = "The stops around the position, as the platform's departures around a place list them, each with its lines, its next departures as its departure board shows them and the service alerts naming it, all in one read. Needs the scope transit."
+	op.Description = "The stops around the position, as the platform's departures around a place list them, each with its lines, its next departures as its departure board shows them and the service alerts it is told (naming it, or one of its lines in its Kreis), all in one read. Needs the scope transit."
 	featureResponses(api, &op, "Not used by this operation.")
 	op.Extensions[counterpartExtension] = "departures around a place"
 	huma.Register(api, op, func(ctx context.Context, in *StopBoardsInput) (*StopBoardsOutput, error) {
@@ -161,7 +164,7 @@ func registerStopBoards(api huma.API, s *server, op huma.Operation) {
 		until := q.From.Add(q.Window)
 		data := StopBoardsData{Location: position(q.At),
 			Window: StopBoardsWindow{From: q.From.UTC(), FromLocal: local(q.From), Until: until.UTC(), UntilLocal: local(until)},
-			Stops:  make([]StopBoard, len(a.Items))}
+			Stops:  make([]StopBoard, len(a.Items)), AlertsTotal: a.AlertsTotal}
 		for i, b := range a.Items {
 			st := StopBoard{ID: b.Stop.Root, Name: b.Stop.Name, StopID: b.Stop.Root[strings.Index(b.Stop.Root, ":")+1:],
 				DistanceM: int(math.Round(b.Stop.Metres)), Location: position(b.Stop.At), Departures: make([]Departure, len(b.Board.Rows)), Slug: b.Slug}
@@ -174,7 +177,7 @@ func registerStopBoards(api huma.API, s *server, op huma.Operation) {
 				st.Lines[j] = StopLine{Line: l.Line, Mode: string(l.Mode)}
 			}
 			for j, a := range b.Alerts {
-				st.Alerts[j] = StopAlert{Header: a.Header, Lines: nonNil(a.Lines), Until: utc(a.Until)}
+				st.Alerts[j] = StopAlert{Header: a.Header, Lines: nonNil(a.Lines), Until: utc(a.Until), NamesStop: a.AtStation, SourceFamilies: nonNil(a.CarriedBy)}
 			}
 			data.Stops[i] = st
 		}

@@ -449,6 +449,9 @@ func behaviours() map[string]behaviour {
 		"transit.map_delay_chunk": {"250", func(t *testing.T, c *config.Config) string {
 			return fmt.Sprint(wire.FeatureSettings(c).MapDelayChunk)
 		}},
+		"transit.alerts_read": {"5", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).AlertsRead)
+		}},
 		"roads.planned_families": {"alpha", func(t *testing.T, c *config.Config) string {
 			return fmt.Sprint(wire.FeatureSettings(c).PlannedWorks.OnRoad(roads.ClassMotorway))
 		}},

@@ -155,3 +155,33 @@ func TestACardsPanicIsItsOwn500WhateverItRaises(t *testing.T) {
 		}
 	}
 }
+
+// The bundle's credits are every answered card's families once, in the
+// cards' order, with each family's licence notes as the first answered
+// card stating them does; a failed card or a body that is no envelope
+// credits nothing.
+func TestTheCardsCreditsAreTheAnsweredCardsOnce(t *testing.T) {
+	req.Covers(t, "FR-PLACE-009")
+	card := func(status int, body string) *cardAnswer { return &cardAnswer{status: status, body: []byte(body)} }
+	answers := []*cardAnswer{
+		nil,
+		card(http.StatusOK, `{"meta":{"attribution":[{"family":"a"},{"family":"b"}],"notesByFamily":{"b":{"condition":["first"],"purpose":[]}}}}`),
+		card(http.StatusServiceUnavailable, `{"meta":{"attribution":[{"family":"x"}],"notesByFamily":{"x":{"condition":["failed"],"purpose":[]}}}}`),
+		card(http.StatusOK, `not json`),
+		card(http.StatusOK, `{"meta":{"attribution":[{"family":"b"},{"family":"c"}],"notesByFamily":{"b":{"condition":["second"],"purpose":[]},"c":{"condition":[],"purpose":["p"]}}}}`),
+	}
+	credits, notes := cardsCredits(answers)
+	var fams []string
+	for _, a := range credits {
+		fams = append(fams, a.Family)
+	}
+	if strings.Join(fams, ",") != "a,b,c" {
+		t.Errorf("credits %v", fams)
+	}
+	if len(notes) != 2 || notes["b"].Condition[0] != "first" || notes["c"].Purpose[0] != "p" {
+		t.Errorf("notes %+v", notes)
+	}
+	if c, n := cardsCredits(nil); c == nil || n == nil || len(c)+len(n) != 0 {
+		t.Errorf("no card: %v %v", c, n)
+	}
+}

@@ -17684,7 +17684,7 @@
           },
           "stops": {
             "$ref": "#/components/schemas/PlaceCard",
-            "description": "listStopBoards at the position, radius_m 5000, include facilities and survey: each stop's lifts and escalators with their state, as the place page's transit card shows them."
+            "description": "listStopBoards at the position, radius_m 5000, include facilities, sharing and survey: each stop's lifts and escalators with their state, as the place page's transit card shows them, and the bike-sharing stations and free-floating vehicles around the position (data.sharing, within transit.sharing_radius_m, at most transit.sharing_limit stations), as its stations card lists them."
           },
           "weather": {
             "$ref": "#/components/schemas/PlaceCard",
@@ -17745,6 +17745,13 @@
             "description": "The language of the texts in data (BCP 47).",
             "type": "string"
           },
+          "notesByFamily": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Notes"
+            },
+            "description": "The licence notes of the families meta.attribution lists, each family's own as an answered card's meta.notesByFamily states it (the first card to state it), so a client prints a note beside that family's credit; one entry per family that has a note, empty when none has. A note a card itself adds (a dated caveat of that answer) stays in that card's meta.notes.",
+            "type": "object"
+          },
           "requestId": {
             "description": "The request id, equal to the X-Request-Id header.",
             "type": "string"
@@ -17752,6 +17759,7 @@
         },
         "required": [
           "attribution",
+          "notesByFamily",
           "requestId",
           "generatedAt",
           "language"
@@ -23816,7 +23824,7 @@
           },
           "sharing": {
             "$ref": "#/components/schemas/SharingData",
-            "description": "With include=sharing: the sharing stations and vehicles within 1000 m, as listSharingOptions answers them by default; absent otherwise, and for a key that may read no sharing family."
+            "description": "With include=sharing: the sharing stations and vehicles around the position, as listSharingOptions answers them by default (within transit.sharing_radius_m, at most transit.sharing_limit stations); absent otherwise, and for a key that may read no sharing family."
           },
           "stops": {
             "description": "The stops, as today's departures around a place pick them: the nearest railway or S-Bahn station first wherever it lies in the radius, then the nearest stops by distance; a stop filed twice under one name within 300 m listed once. Empty when no stop lies in the radius.",
@@ -46447,7 +46455,7 @@
     },
     "/v1/place-cards": {
       "get": {
-        "description": "Every card of the site's place page in one request: each card is the answer its own operation gives the query the page asks it with (named on each card), status and body the same JSON, compacted, with its own attribution and freshness. A card that fails carries its problem and the others are answered: the request answers 200 whenever its input is valid. With place, the neighbouring towns card too. The cards' storage reads take their admission permits one by one, at most admission.cards_inflight at once, and read the sources' attribution once for all of them. Cache-Control max-age is the shortest of the answered cards' remaining ones, and at most cache.cards_failed_max_age while a card failed for a passing cause (5xx, 429, 408); a card refused for good (another 4xx) does not shorten it. The ETag stands for every card's own and each failed card's status. An answered card with no validator (an unversioned answer), or every card failing, makes the answer no-store. meta.attribution lists every family the answered cards credit, once. Needs the scope site.",
+        "description": "Every card of the site's place page in one request: each card is the answer its own operation gives the query the page asks it with (named on each card), status and body the same JSON, compacted, with its own attribution and freshness. A card that fails carries its problem and the others are answered: the request answers 200 whenever its input is valid. With place, the neighbouring towns card too. The cards' storage reads take their admission permits one by one, at most admission.cards_inflight at once, and read the sources' attribution once for all of them. Cache-Control max-age is the shortest of the answered cards' remaining ones, and at most cache.cards_failed_max_age while a card failed for a passing cause (5xx, 429, 408); a card refused for good (another 4xx) does not shorten it. The ETag stands for every card's own and each failed card's status. An answered card with no validator (an unversioned answer), or every card failing, makes the answer no-store. meta.attribution lists every family the answered cards credit, once, and meta.notesByFamily the licence notes of those families. Needs the scope site.",
         "operationId": "listPlaceCards",
         "parameters": [
           {
@@ -47371,6 +47379,16 @@
                                 "until": "2026-03-30T01:00:00Z",
                                 "untilLocal": "2026-03-30T03:00:00+02:00"
                               },
+                              "sharing": {
+                                "stations": [],
+                                "stationsInRadius": 0,
+                                "vehicles": {
+                                  "count": 0,
+                                  "electric": 0,
+                                  "atLeast": false,
+                                  "nearest": []
+                                }
+                              },
                               "stops": []
                             },
                             "meta": {
@@ -47841,7 +47859,8 @@
                             "termsUrl": "https://viafrei.de",
                             "sourceUrl": "https://viafrei.de"
                           }
-                        ]
+                        ],
+                        "notesByFamily": {}
                       },
                       "links": {
                         "self": "https://api.viafrei.de/v1/place-cards"
@@ -53133,12 +53152,12 @@
             }
           },
           {
-            "description": "Search radius in metres (100 to 5000); default 1000.",
+            "description": "Search radius in metres (100 to 5000); default transit.sharing_radius_m, 1000 unless configured.",
             "explode": false,
             "in": "query",
             "name": "radius_m",
             "schema": {
-              "description": "Search radius in metres (100 to 5000); default 1000.",
+              "description": "Search radius in metres (100 to 5000); default transit.sharing_radius_m, 1000 unless configured.",
               "format": "int64",
               "maximum": 5000,
               "minimum": 100,
@@ -53146,12 +53165,12 @@
             }
           },
           {
-            "description": "Most stations to list, nearest first; default 8.",
+            "description": "Most stations to list, nearest first; default transit.sharing_limit, 8 unless configured.",
             "explode": false,
             "in": "query",
             "name": "limit",
             "schema": {
-              "description": "Most stations to list, nearest first; default 8.",
+              "description": "Most stations to list, nearest first; default transit.sharing_limit, 8 unless configured.",
               "format": "int64",
               "maximum": 20,
               "minimum": 1,
@@ -58475,12 +58494,12 @@
             }
           },
           {
-            "description": "What else to answer, comma-separated, as the platform's station card shows it beside the departures: facilities (each stop's lifts and escalators with their state and its platforms, as listStationFacilities answers them, in stops[].facilities), sharing (the sharing stations and free-floating vehicles within 1000 m of the position, as listSharingOptions answers them by default, in data.sharing), survey (what a step-free survey counted at each stop, in stops[].survey). Each credited in meta.",
+            "description": "What else to answer, comma-separated, as the platform's station card shows it beside the departures: facilities (each stop's lifts and escalators with their state and its platforms, as listStationFacilities answers them, in stops[].facilities), sharing (the sharing stations and free-floating vehicles around the position, as listSharingOptions answers them by default: within transit.sharing_radius_m, at most transit.sharing_limit stations, in data.sharing), survey (what a step-free survey counted at each stop, in stops[].survey). Each credited in meta.",
             "explode": false,
             "in": "query",
             "name": "include",
             "schema": {
-              "description": "What else to answer, comma-separated, as the platform's station card shows it beside the departures: facilities (each stop's lifts and escalators with their state and its platforms, as listStationFacilities answers them, in stops[].facilities), sharing (the sharing stations and free-floating vehicles within 1000 m of the position, as listSharingOptions answers them by default, in data.sharing), survey (what a step-free survey counted at each stop, in stops[].survey). Each credited in meta.",
+              "description": "What else to answer, comma-separated, as the platform's station card shows it beside the departures: facilities (each stop's lifts and escalators with their state and its platforms, as listStationFacilities answers them, in stops[].facilities), sharing (the sharing stations and free-floating vehicles around the position, as listSharingOptions answers them by default: within transit.sharing_radius_m, at most transit.sharing_limit stations, in data.sharing), survey (what a step-free survey counted at each stop, in stops[].survey). Each credited in meta.",
               "items": {
                 "enum": [
                   "facilities",

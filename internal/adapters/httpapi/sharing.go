@@ -1,29 +1,28 @@
 package httpapi
 
 import (
+	"cmp"
 	"context"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 )
 
 // The sharing search, as the platform's: a shared bike is within walking
-// distance, 1 km by default and at most 5 km; 8 stations by default and at
-// most 20; the three nearest free-floating vehicles.
-const (
-	sharingDefaultRadiusM = 1000
-	sharingDefaultLimit   = 8
-	sharingNearestShown   = 3
-)
+// distance, transit.sharing_radius_m by default and at most 5 km;
+// transit.sharing_limit stations by default and at most 20; the three
+// nearest free-floating vehicles.
+const sharingNearestShown = 3
 
 // SharingInput is the input of listSharingOptions.
 type SharingInput struct {
 	AtPosition
-	RadiusM       int    `query:"radius_m" minimum:"100" maximum:"5000" doc:"Search radius in metres (100 to 5000); default 1000."`
-	Limit         int    `query:"limit" minimum:"1" maximum:"20" doc:"Most stations to list, nearest first; default 8."`
+	RadiusM       int    `query:"radius_m" minimum:"100" maximum:"5000" doc:"Search radius in metres (100 to 5000); default transit.sharing_radius_m, 1000 unless configured."`
+	Limit         int    `query:"limit" minimum:"1" maximum:"20" doc:"Most stations to list, nearest first; default transit.sharing_limit, 8 unless configured."`
 	OnlyAvailable string `query:"only_available" enum:"true,false" doc:"List only the stations with a bike to take now; default true."`
 }
 
@@ -102,19 +101,21 @@ func registerSharing(api huma.API, s *server, op huma.Operation) {
 		if err := s.featuresOff(ctx); err != nil {
 			return nil, err
 		}
-		q := transit.SharingQuery{At: in.point, RadiusM: in.RadiusM, Limit: in.Limit, OnlyAvailable: in.OnlyAvailable != "false"}
-		if q.RadiusM == 0 {
-			q.RadiusM = sharingDefaultRadiusM
-		}
-		if q.Limit == 0 {
-			q.Limit = sharingDefaultLimit
-		}
+		q := s.sharingQuery(in.point, in.RadiusM, in.Limit, in.OnlyAvailable != "false")
 		a, err := s.features.Sharing(ctx, principalFrom(ctx).Key, q)
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}
 		return &SharingOutput{CacheControl: noStore, Body: sharingEnvelope(s, ctx, a, q.Limit)}, nil
 	})
+}
+
+// sharingQuery is the sharing read around at: radiusM and limit as asked,
+// each transit.sharing_radius_m and transit.sharing_limit when 0 (not
+// asked).
+func (s *server) sharingQuery(at geo.Point, radiusM, limit int, onlyAvailable bool) transit.SharingQuery {
+	return transit.SharingQuery{At: at, RadiusM: cmp.Or(radiusM, s.cfg.Transit.SharingRadiusM), Limit: cmp.Or(limit, s.cfg.Transit.SharingLimit),
+		OnlyAvailable: onlyAvailable}
 }
 
 func sharingEnvelope(s *server, ctx context.Context, a features.SharingAnswer, limit int) SharingEnvelope {

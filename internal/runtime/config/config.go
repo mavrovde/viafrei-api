@@ -286,7 +286,9 @@ type Roads struct {
 
 // Transit holds the settings of the transit answers.
 type Transit struct {
-	MapDelayChunk int `koanf:"map_delay_chunk" default:"500" validate:"min=1,max=5000" desc:"How many stations' IFOPTs one read of the live map's rail delay layer (getMapRailDelays) counts the next hour's departures of, the stations read in sorted chunks of this many, as the platform's live map reads them 500 at a time."`
+	MapDelayChunk  int `koanf:"map_delay_chunk" default:"500" validate:"min=1,max=5000" desc:"How many stations' IFOPTs one read of the live map's rail delay layer (getMapRailDelays) counts the next hour's departures of, the stations read in sorted chunks of this many, as the platform's live map reads them 500 at a time."`
+	SharingRadiusM int `koanf:"sharing_radius_m" default:"1000" validate:"min=100,max=5000" desc:"How far from the position, in metres, the bike-sharing stations and free-floating vehicles are listed when no radius is asked: listSharingOptions without radius_m, listStopBoards with include=sharing, and so the place page's stops card (listPlaceCards). 1000 by default, as the platform's sharing search reads a walk."`
+	SharingLimit   int `koanf:"sharing_limit" default:"8" validate:"min=1,max=20" desc:"Most bike-sharing stations listed, nearest first, when no limit is asked: listSharingOptions without limit, listStopBoards with include=sharing, and so the place page's stops card (listPlaceCards). 8 by default, as the platform's sharing search lists them."`
 }
 
 // Weather holds the settings of the weather answers.

@@ -35,7 +35,7 @@ type StopBoardsInput struct {
 	From        time.Time `query:"from" doc:"Start of the window (RFC 3339 with an offset); default: now."`
 	DurationMin int       `query:"duration_min" minimum:"5" maximum:"1440" doc:"Length of the window in minutes; default 60."`
 	Modes       []string  `query:"modes" maxItems:"7" doc:"Keep only departures of these modes (comma-separated): rail, sbahn, subway, tram, bus, ferry, other. Default: every mode. The stops listed are the same."`
-	Include     []string  `query:"include" uniqueItems:"true" enum:"facilities,sharing,survey" doc:"What else to answer, comma-separated, as the platform's station card shows it beside the departures: facilities (each stop's lifts and escalators with their state and its platforms, as listStationFacilities answers them, in stops[].facilities), sharing (the sharing stations and free-floating vehicles within 1000 m of the position, as listSharingOptions answers them by default, in data.sharing), survey (what a step-free survey counted at each stop, in stops[].survey). Each credited in meta."`
+	Include     []string  `query:"include" uniqueItems:"true" enum:"facilities,sharing,survey" doc:"What else to answer, comma-separated, as the platform's station card shows it beside the departures: facilities (each stop's lifts and escalators with their state and its platforms, as listStationFacilities answers them, in stops[].facilities), sharing (the sharing stations and free-floating vehicles around the position, as listSharingOptions answers them by default: within transit.sharing_radius_m, at most transit.sharing_limit stations, in data.sharing), survey (what a step-free survey counted at each stop, in stops[].survey). Each credited in meta."`
 	modes       []transit.Mode
 }
 
@@ -122,7 +122,7 @@ type StopBoardsWindow struct {
 type StopBoardsData struct {
 	Location Position         `json:"location" doc:"The position asked."`
 	Window   StopBoardsWindow `json:"window"`
-	Sharing  *SharingData     `json:"sharing,omitempty" doc:"With include=sharing: the sharing stations and vehicles within 1000 m, as listSharingOptions answers them by default; absent otherwise, and for a key that may read no sharing family."`
+	Sharing  *SharingData     `json:"sharing,omitempty" doc:"With include=sharing: the sharing stations and vehicles around the position, as listSharingOptions answers them by default (within transit.sharing_radius_m, at most transit.sharing_limit stations); absent otherwise, and for a key that may read no sharing family."`
 	Stops    []StopBoard      `json:"stops" doc:"The stops, as today's departures around a place pick them: the nearest railway or S-Bahn station first wherever it lies in the radius, then the nearest stops by distance; a stop filed twice under one name within 300 m listed once. Empty when no stop lies in the radius."`
 }
 
@@ -245,7 +245,7 @@ func (s *server) stopBoardsIncluded(ctx context.Context, include []string, at ge
 		}
 	}
 	if slices.Contains(include, "sharing") {
-		sh, err := s.features.Sharing(ctx, key, transit.SharingQuery{At: at, RadiusM: sharingDefaultRadiusM, Limit: sharingDefaultLimit, OnlyAvailable: true})
+		sh, err := s.features.Sharing(ctx, key, s.sharingQuery(at, 0, 0, true))
 		switch {
 		case errors.Is(err, access.ErrNonePermitted):
 		case err != nil:

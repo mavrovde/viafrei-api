@@ -872,6 +872,16 @@
               "until": "2026-03-30T01:00:00Z",
               "untilLocal": "2026-03-30T03:00:00+02:00"
             },
+            "sharing": {
+              "stations": [],
+              "stationsInRadius": 0,
+              "vehicles": {
+                "count": 0,
+                "electric": 0,
+                "atLeast": false,
+                "nearest": []
+              }
+            },
             "stops": []
           },
           "meta": {
@@ -1342,7 +1352,8 @@
           "termsUrl": "https://viafrei.de",
           "sourceUrl": "https://viafrei.de"
         }
-      ]
+      ],
+      "notesByFamily": {}
     },
     "links": {
       "self": "https://api.viafrei.de/v1/place-cards"

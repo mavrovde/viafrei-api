@@ -8,7 +8,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/national"
-	"github.com/mavrovde/viafrei-api/internal/domain/now"
 )
 
 // sourceRules are the families whose rows a reader may see, by the
@@ -35,7 +34,9 @@ where not coalesce(k.excluded, false) and coalesce(k.display_class, 'open') <> '
   and (coalesce(k.audience, 'public') = 'public' or ` + ownKeyOn + `)`
 
 // The national picture, one statement per domain: $1 the families, $2 the
-// instant; the energy statement's $3 is the fuel price window in seconds.
+// instant; the energy statement's $3 is the fuel price window in seconds,
+// the roads statement's $3 the families counted on the motorways
+// (roads.national_motorway_families).
 // Each row is section, key, name, family, n, m, low, mid.
 //
 //nolint:misspell // materialized is the SQL keyword
@@ -54,7 +55,7 @@ select 'states', e.state_code, null, e.source_ref, count(distinct e.site)::int, 
 from e
 where e.state_code is not null
 group by 2, 4
-order by 1, 2, 4`, "text[]", "timestamp with time zone"),
+order by 1, 2, 4`, "text[]", "timestamp with time zone", "text[]"),
 	"energy": namedOpaque("api_national_energy", `
 with rules as materialized (`+sourceRules+`),
 latest as (
@@ -161,11 +162,10 @@ const nationalSite = `coalesce(e.site_key, e.event_id)`
 
 // nationalMotorway is a situation the national motorway count counts: on a
 // motorway with its road stated, of the families the motorway reports are
-// read from (now.ReportFamilies). Leaving the Länder's own motorway
+// read from, $3 (roads.national_motorway_families). Leaving the Länder's own motorway
 // messages out is a deliberate change: it is the old digest's national
 // read, which counted the motorway reports' families alone.
-var nationalMotorway = `e.road_class = 'motorway' and e.road_ref is not null and e.source_ref = any(array['` +
-	strings.Join(now.ReportFamilies, "', '") + `'])`
+const nationalMotorway = `e.road_class = 'motorway' and e.road_ref is not null and e.source_ref = any($3)`
 
 // chargingSiteShown is a charging site the national picture counts. A
 // site's points are counted by a semi-join on the sites shown (a site is
@@ -277,8 +277,11 @@ func (s *Store) National(ctx context.Context, domain string, families []string, 
 // nationalAt reads one domain's rows (its statement sql) at now.
 func (s *Store) nationalAt(ctx context.Context, domain string, sql stmt, families []string, now time.Time, fuelWindow time.Duration) ([]national.Row, error) {
 	args := []any{families, now}
-	if domain == "energy" {
+	switch domain {
+	case "energy":
 		args = append(args, int(fuelWindow.Seconds()))
+	case "roads":
+		args = append(args, s.motorwayFamilies)
 	}
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]national.Row, error) {
 		rows, _ := run(ctx, tx, sql, args...)
@@ -294,3 +297,7 @@ func (s *Store) nationalAt(ctx context.Context, domain string, sql stmt, familie
 		})
 	})
 }
+
+// NationalMotorwayFamilies are the families whose situations the national
+// picture counts on the motorways (roads.national_motorway_families).
+func (s *Store) NationalMotorwayFamilies() []string { return s.motorwayFamilies }

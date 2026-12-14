@@ -5,6 +5,7 @@ package store_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -127,21 +128,29 @@ func TestNationalReadsEveryDomainsPart(t *testing.T) {
 		}
 	}
 	// The parking sites are the platform's parking facilities the key may
-	// read, counted on the tables themselves; their spaces are what the
-	// tables hold, lorry spaces for lorry parking.
+	// read from its own parking table, counted on the table itself; their
+	// spaces are what it holds, lorry spaces for lorry parking. The
+	// share-alike databases and the SID-only sites are never counted.
 	var wantParked, wantSpaces int
 	owner(t, `select count(*)::int from contract.parking_facility f
-where f.withdrawn_at is null and f.display_class <> 'withhold' and f.location is not null`, &wantParked)
+where f.withdrawn_at is null and f.display_class <> 'withhold' and f.location is not null
+  and f.source_ref = any(array['`+strings.Join(ownParkingFamilies(t), "', '")+`'])`, &wantParked)
 	wantSpaces = parkingSpaces(t)
 	if parked != wantParked || spaces != wantSpaces || wantSpaces == 0 {
-		t.Errorf("parking: %d sites with %d spaces, the tables hold %d with %d", parked, spaces, wantParked, wantSpaces)
+		t.Errorf("parking: %d sites with %d spaces, the table holds %d with %d", parked, spaces, wantParked, wantSpaces)
 	}
-	// The situations on a motorway are those of the motorway class.
+	// The situations on a motorway are those of the motorway class on a
+	// stated road, of the motorway reports' families, an Autobahn GmbH
+	// situation's section copies once.
 	var wantMotorways int
-	owner(t, `select count(*)::int from contract.traffic_event e where e.road_class = 'motorway' and e.withdrawn_at is null
+	owner(t, `select count(distinct case when e.record_class = 'operator_event'
+    then jsonb_build_array(e.road_ref, e.event_kind, regexp_replace(e.origin_key, '[.]de[0-9]+$', ''), e.headline, e.subtitle)
+    else to_jsonb(e.event_id) end)::int
+from contract.traffic_event e where e.road_class = 'motorway' and e.road_ref is not null and e.withdrawn_at is null
+and e.source_ref = any(array['autobahn', 'roadworks_bast', 'ald_14d', 'nms_events', 'bab_messages'])
 and e.display_class <> 'withhold' and e.valid_from <= '`+at.Format(time.RFC3339Nano)+`'::timestamptz
 and (e.valid_to is null or e.valid_to > '`+at.Format(time.RFC3339Nano)+`'::timestamptz)`, &wantMotorways)
-	if motorways != wantMotorways || situations == 0 {
+	if motorways != wantMotorways || situations == 0 || wantMotorways == 0 {
 		t.Errorf("%d of %d situations on motorways, the events hold %d", motorways, situations, wantMotorways)
 	}
 	for _, s := range []string{national.SectionFuel, national.SectionCharging, national.SectionParking, national.SectionPunctuality} {

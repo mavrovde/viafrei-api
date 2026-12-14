@@ -34,16 +34,23 @@ select coalesce(array_agg(u.id), '{}') from u`, &ids)
 	}
 }
 
+// ownParkingFamilies are the families with a site in the platform's own
+// parking table, the one the national picture counts.
+func ownParkingFamilies(t *testing.T) []string {
+	t.Helper()
+	var out []string
+	owner(t, `select coalesce(array_agg(distinct source_feed), '{}') from parking_facilities where deleted_at is null`, &out)
+	return out
+}
+
 // parkingSpaces sums the spaces of the open, located, unrestricted sites of
-// every parking table: lorry spaces for lorry parking, else spaces in all.
+// the platform's own parking table, the one the national picture counts:
+// lorry spaces for lorry parking, else spaces in all.
 func parkingSpaces(t *testing.T) int {
 	t.Helper()
 	var n int
 	owner(t, `select coalesce(sum(case when p.kind = 'truck' then p.capacity_truck else p.capacity_total end), 0)::int
-from (select kind, capacity_total, capacity_truck, closed_at, confidentiality, geom from parking_facilities where deleted_at is null
-      union all select kind, capacity_total, capacity_truck, closed_at, confidentiality, geom from parking_facilities_bysa
-      union all select kind, capacity_total, capacity_truck, closed_at, confidentiality, geom from parking_facilities_odbl
-      union all select kind, capacity_total, capacity_truck, closed_at, confidentiality, geom from parking_facilities_sid) p
+from (select kind, capacity_total, capacity_truck, closed_at, confidentiality, geom from parking_facilities where deleted_at is null) p
 where p.closed_at is null and p.geom is not null and coalesce(p.confidentiality, 'noRestriction') = 'noRestriction'`, &n)
 	return n
 }

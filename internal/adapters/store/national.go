@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/national"
+	"github.com/mavrovde/viafrei-api/internal/domain/now"
 )
 
 // sourceRules are the families whose rows a reader may see, by the
@@ -41,15 +42,15 @@ where not coalesce(k.excluded, false) and coalesce(k.display_class, 'open') <> '
 var nationalSQL = map[string]stmt{
 	"roads": namedOpaque("api_national_roads", `
 with e as materialized (
-  select e.event_kind, e.state_code, e.source_ref, e.road_class
+  select e.event_kind, e.state_code, e.source_ref, e.road_class, e.road_ref, `+nationalSite+` site
   from (`+trafficEventsOfFamilies+`) e
   where `+nationalInForce+`)
-select 'situations', e.event_kind, null::text, e.source_ref, count(*)::int,
-       (count(*) filter (where e.road_class = 'motorway'))::int, null::float8, null::float8
+select 'situations', e.event_kind, null::text, e.source_ref, count(distinct e.site)::int,
+       (count(distinct e.site) filter (where `+nationalMotorway+`))::int, null::float8, null::float8
 from e
 group by 2, 4
 union all
-select 'states', e.state_code, null, e.source_ref, count(*)::int, null, null, null
+select 'states', e.state_code, null, e.source_ref, count(distinct e.site)::int, null, null, null
 from e
 where e.state_code is not null
 group by 2, 4
@@ -133,24 +134,41 @@ order by 1, 2, 4`, "text[]", "timestamp with time zone"),
 
 // parkingCapacities are the parking sites the national picture counts, of
 // the families the rules permit, with their capacities: the open sites of
-// the four parking tables (the platform's parking facility), less a site
-// whose source restricts it (confidentiality), read on the tables
-// themselves, the rules matched once per source. A site's spaces are its
-// lorry spaces when it is lorry parking, else its spaces in all.
-var parkingCapacities = strings.Join([]string{
-	parkingCapacitiesOf("parking_facilities", "p.deleted_at is null and "),
-	parkingCapacitiesOf("parking_facilities_bysa", ""),
-	parkingCapacitiesOf("parking_facilities_odbl", ""),
-	parkingCapacitiesOf("parking_facilities_sid", ""),
-}, "\n  union all\n")
-
-func parkingCapacitiesOf(table, live string) string {
-	return `select p.kind, p.source_feed, p.capacity_total, p.capacity_truck
-  from ` + table + ` p
-  where ` + live + `p.closed_at is null and p.geom is not null
+// the platform's own parking table, less a site whose source restricts it
+// (confidentiality), read on the table itself, the rules matched once per
+// source. A site's spaces are its lorry spaces when it is lorry parking,
+// else its spaces in all.
+//
+// No other parking table is read here: the licence register keeps the
+// share-alike databases (Trucklounge, ODbL; P+R NRW, CC BY-SA) out of every
+// home tile, status figure and aggregate, and a Toll Collect SID-only site
+// leaves the server only after its terms are accepted, which an aggregate
+// read for every key never is.
+const parkingCapacities = `select p.kind, p.source_feed, p.capacity_total, p.capacity_truck
+  from ` + nationalParkingTable + ` p
+  where p.deleted_at is null and p.closed_at is null and p.geom is not null
     and coalesce(p.confidentiality, 'noRestriction') = 'noRestriction'
     and p.source_feed in (select r.feed from rules r)`
-}
+
+// nationalParkingTable is the one parking table the national picture reads.
+const nationalParkingTable = "parking_facilities"
+
+// nationalSite is a situation's identity in the national counts: an
+// Autobahn GmbH situation published once per motorway section (its key
+// ending .de1, .de2, ...) is one situation, folded as the reports and the
+// motorway pages fold the copies (now_reports.go, motorway_sql.go): by its
+// road, kind, key without the section, headline and subtitle. Every other
+// situation is its own.
+const nationalSite = `case when e.record_class = 'operator_event'
+    then jsonb_build_array(e.road_ref, e.event_kind, regexp_replace(e.origin_key, '[.]de[0-9]+$', ''), e.headline, e.subtitle)
+    else to_jsonb(e.event_id) end`
+
+// nationalMotorway is a situation the national motorway count counts: on a
+// motorway with its road stated, of the families the motorway reports are
+// read from (now.ReportFamilies); the Länder's own motorway messages are
+// not counted, as the national read never counted them.
+var nationalMotorway = `e.road_class = 'motorway' and e.road_ref is not null and e.source_ref = any(array['` +
+	strings.Join(now.ReportFamilies, "', '") + `'])`
 
 // chargingSiteShown is a charging site the national picture counts. A
 // site's points are counted by a semi-join on the sites shown (a site is

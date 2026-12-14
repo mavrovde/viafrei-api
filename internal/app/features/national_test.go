@@ -391,3 +391,28 @@ func TestPlacesCoverageCreditsItsFamilies(t *testing.T) {
 		t.Error("a read error must surface")
 	}
 }
+
+// The parking part reads the permitted families of every domain, as a
+// family of another domain writes parking sites too (the Autobahn GmbH's
+// lorry parks, a roads family): a family the key may not read is not read,
+// and is not counted withheld by the parking part.
+func TestNationalParkingReadsThePermittedWritersOfEveryDomain(t *testing.T) {
+	f := &natFake{}
+	f.fake = &fake{reg: []access.Terms{
+		{Family: "p1", Domain: "parking", UseClasses: all, Version: "v1"},
+		{Family: "autobahn", Domain: "roads", UseClasses: all, Version: "v1"},
+		{Family: "r2", Domain: "roads", UseClasses: all, Version: "v1"},
+	}}
+	f.rows = map[string][]national.Row{"parking": {
+		{Section: national.SectionParking, Key: "truck_parking", Family: "autobahn", N: 2, M: new(45)},
+		{Section: national.SectionParking, Key: "other", Family: "p1", N: 1},
+	}}
+	svc := features.New(features.Repositories{Register: f, National: f}, features.Settings{Language: "en"}, func() time.Time { return now })
+	a, err := svc.National(context.Background(), key("commercial", []access.Scope{"parking"}, "p1", "autobahn"), time.Hour)
+	if err != nil || a.Meta.Partial || len(a.Rows) != 2 {
+		t.Fatalf("%+v %v", a, err)
+	}
+	if got := f.gotFams["parking"]; !slices.Equal(got, []string{"p1", "autobahn"}) {
+		t.Errorf("the parking part read %v, want the parking family and the permitted roads family", got)
+	}
+}

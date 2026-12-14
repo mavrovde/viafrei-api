@@ -22,11 +22,14 @@ const autobahnFamily = "autobahn"
 // is the motorway pages' rule: begun, not ended and not announced for later
 // or outside its validity windows (in_force). Only the Autobahn rows are
 // read: the traffic messages' branch is cut out (autobahnEventsOf).
+//
+// A situation the Autobahn GmbH publishes once per motorway section (its
+// key ending .de1, .de2, ...) is counted once (autobahnSite).
 var stateMotorways = opaqueNamed("api_state_motorways", `select `+canonicalMotorway+` road,
-       count(*) filter (where e.event_kind = 'closure')::int,
-       count(*) filter (where e.event_kind = 'jam')::int,
-       count(*) filter (where e.event_kind = 'hazard')::int,
-       count(*) filter (where e.event_kind = 'roadworks')::int
+       count(distinct `+autobahnSite+`) filter (where e.event_kind = 'closure')::int,
+       count(distinct `+autobahnSite+`) filter (where e.event_kind = 'jam')::int,
+       count(distinct `+autobahnSite+`) filter (where e.event_kind = 'hazard')::int,
+       count(distinct `+autobahnSite+`) filter (where e.event_kind = 'roadworks')::int
 from `+autobahnEventsOf("$3", "$2::timestamptz")+` e
 where e.withdrawn_at is null and e.source_ref = any($1) and `+eventPermitted+`
   and e.road_class = 'motorway' and e.road_ref is not null
@@ -35,6 +38,13 @@ where e.withdrawn_at is null and e.source_ref = any($1) and `+eventPermitted+`
   and e.event_kind = any(array['closure', 'jam', 'hazard', 'roadworks'])
 group by 1
 order by 1`, "text[]", "timestamptz", "text")
+
+// autobahnSite is an Autobahn GmbH situation's identity in a count: its
+// copies, one per motorway section (the key ending .de1, .de2, ...), are one
+// situation, folded by the partition the reports and the motorway pages use
+// (now_reports.go, motorway_sql.go): road, kind, key without the section,
+// headline and subtitle.
+const autobahnSite = `jsonb_build_array(e.road_ref, e.note_type, regexp_replace(e.origin_key, '[.]de[0-9]+$', ''), e.headline, e.subtitle)`
 
 // autobahnEventsOf is trafficEventsOf with the Autobahn GmbH's rows alone:
 // the traffic messages' branch and its union are cut out, not kept with no

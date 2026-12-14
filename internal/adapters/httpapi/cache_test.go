@@ -972,6 +972,33 @@ func TestAFreshAnswerReplacesTheStaleOne(t *testing.T) {
 	}
 }
 
+// A confirmation ends a fresh answer too: the family may have turned stale
+// since the answer was read and been confirmed at a version the answer
+// never saw, so every attributed family's confirmation is in the entry and
+// its ETag, not only a stale one's.
+func TestAConfirmationEndsAFreshAnswer(t *testing.T) {
+	req.Covers(t, "NFR-PERF-005")
+	r := newCacheRig(t, config.Defaults(), "v1")
+	r.versions.change(func(f *fakeVersions) { f.confirmed = map[string]string{"src-alpha-energy": "c1"} })
+	first := r.get(t, nil)
+	if first.Code != http.StatusOK || !strings.Contains(first.Body.String(), `"stale":false`) {
+		t.Fatalf("first answer: %d %s", first.Code, first.Body)
+	}
+	etag := first.Header().Get("ETag")
+	if again := r.get(t, http.Header{"If-None-Match": {etag}}); again.Code != http.StatusNotModified {
+		t.Fatalf("with nothing new the fresh answer is not kept: %d", again.Code)
+	}
+	r.versions.change(func(f *fakeVersions) { f.confirmed["src-alpha-energy"] = "c2" })
+	r.clock.add(2 * time.Second) // past the versions' reuse
+	next := r.get(t, http.Header{"If-None-Match": {etag}})
+	if next.Code != http.StatusOK || next.Header().Get("ETag") == etag {
+		t.Fatalf("the confirmation did not end the fresh answer: %d %q", next.Code, next.Header().Get("ETag"))
+	}
+	if n := r.features.calls.Load(); n != 2 {
+		t.Fatalf("reads: %d, want 2", n)
+	}
+}
+
 func TestAConfirmationEndsAStaleAnswer(t *testing.T) {
 	req.Covers(t, "NFR-PERF-005")
 	r := newCacheRig(t, config.Defaults(), "v1")

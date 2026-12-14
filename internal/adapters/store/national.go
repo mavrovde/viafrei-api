@@ -161,8 +161,9 @@ const nationalSite = `coalesce(e.site_key, e.event_id)`
 
 // nationalMotorway is a situation the national motorway count counts: on a
 // motorway with its road stated, of the families the motorway reports are
-// read from (now.ReportFamilies); the Länder's own motorway messages are
-// not counted, as the national read never counted them.
+// read from (now.ReportFamilies). Leaving the Länder's own motorway
+// messages out is a deliberate change: it is the old digest's national
+// read, which counted the motorway reports' families alone.
 var nationalMotorway = `e.road_class = 'motorway' and e.road_ref is not null and e.source_ref = any(array['` +
 	strings.Join(now.ReportFamilies, "', '") + `'])`
 

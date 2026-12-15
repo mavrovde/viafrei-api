@@ -375,7 +375,13 @@ union all select '{}'::text[], ` + platformlessFamilies + ` union all select arr
   (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f`),
 	"api_state_motorways": casesOf(`select f.f, v.t, l.l from (values ('{autobahn}'::text[]), ('{}'::text[])) f(f),
   (values (now()), (now() - interval '1 day')) v(t), (values ('de'), ('09'), ('11')) l(l)`),
-	"api_road_points": func(*testing.T, context.Context, *pgx.Conn) [][]any { return [][]any{{}} },
+	// every family and none, now and a day ago, the motorway report
+	// families and none
+	"api_national_roads": casesOf(`select f.f, v.t, m.m from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
+  (values (now()), (now() - interval '1 day')) v(t), (values ('{autobahn,roadworks_bast,ald_14d,nms_events,bab_messages}'::text[]), ('{}'::text[])) m(m)`),
+	// every family and none, now
+	"api_national_parking": casesOf(`select f.f, now() from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f`),
+	"api_road_points":      func(*testing.T, context.Context, *pgx.Conn) [][]any { return [][]any{{}} },
 	// a road with junctions at the register's reach and floor, one with a
 	// floor of none, and a road the list does not hold
 	"api_road_junction_towns": casesOf(`select 'A101', 10000::float8, 10000 union all select 'A101', 10000::float8, 0 union all select 'A999', 10000::float8, 10000`),

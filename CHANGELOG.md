@@ -10,6 +10,13 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.13.2](https://github.com/mavrovde/viafrei-api/compare/v2.13.1...v2.13.2) (2026-12-15)
+
+
+### Fixed
+
+* **release:** freeze the site inventory, as routes.tsv is ([#454](https://github.com/mavrovde/viafrei-api/issues/454)) ([b744d73](https://github.com/mavrovde/viafrei-api/commit/b744d731a8dbaebc0c84164eb7efb389c0337416))
+
 ## [2.13.1](https://github.com/mavrovde/viafrei-api/compare/v2.13.0...v2.13.1) (2026-12-15)
 
 

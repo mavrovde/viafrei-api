@@ -182,14 +182,14 @@ it. 1.0.2 is the first published 1.x release.
 `test/inventory` records what the site asks the API for, each file from the
 release its first line names (`# source <consumer> <X.Y.Z> <commit>`). The
 release run refuses a file older than its consumer's newest release
-(`inventory age`); export it again from that release's tag first. The MCP
+(`inventory age`); export it again from that release's tag first. Both files are frozen now, so `age` compares neither; `-web` is still read and must be an X.Y.Z. The MCP
 server is not recorded here: the API checks only what comes before it (the
 database it pins), and the MCP server checks the API it pins.
 
 | File | Exported from | Compared with |
 |---|---|---|
 | `routes.tsv` | the platform's fragment service, last exported at platform 2.6.44 | nothing: **frozen**; the site reads only this API and the fragment service is retired. `age` prints it as skipped, frozen; it is never exported again |
-| `web.tsv` | the site's `packages/web/src` at its release tag: `inventory web`, with one `-expand TEMPLATE=a,b` per `# expanded` line of the file's header | the latest release of `mavrovde/viafrei-web` (`-web`) |
+| `web.tsv` | the site's `packages/web/src` at its release tag: `inventory web`, with one `-expand TEMPLATE=a,b` per `# expanded` line of the file's header, last exported at web 0.11.11 | nothing: **frozen**; from 0.12 the site asks only the API's public routes, and each level checks only the level below it (the API checks the database it pins, the site checks the API it reads). `age` prints it as skipped, frozen; it is never exported again |
 
 Run the check as the release run does:
 

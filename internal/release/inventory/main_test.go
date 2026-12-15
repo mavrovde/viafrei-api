@@ -152,8 +152,20 @@ func inventory(t *testing.T, routes, web string) string {
 	return dir
 }
 
+// comparing restores, for one test, a compared web.tsv: age's comparison
+// with a consumer's newest release stays tested while every file of the
+// repository's inventory is frozen.
+func comparing(t *testing.T) {
+	t.Helper()
+	files, frozen := Files, Frozen
+	t.Cleanup(func() { Files, Frozen = files, frozen })
+	Files = map[string]string{"routes.tsv": "frozen", "web.tsv": "web"}
+	Frozen = map[string]string{"routes.tsv": frozen["routes.tsv"]}
+}
+
 func TestAge(t *testing.T) {
 	req.Covers(t, "REL-015")
+	comparing(t)
 	dir := inventory(t, "2.6.18", "0.1.1")
 	if code, out, errs := call("age", "-dir", dir, "-web", "0.1.1"); code != 0 ||
 		out != "routes.tsv: routes 2.6.18, skipped (frozen: the site moves to the API)\nweb.tsv: web 0.1.1\n" {
@@ -192,30 +204,40 @@ func TestAge(t *testing.T) {
 	}
 }
 
-// TestOnlyRoutesIsFrozen: age skips routes.tsv and nothing else. Every other
-// file is compared with its consumer's newest release, so freezing another
-// one is a change this test must be made to accept.
-func TestOnlyRoutesIsFrozen(t *testing.T) {
+// TestEveryFileIsFrozen: age skips routes.tsv and web.tsv, each with its
+// reason, and compares neither with a release, whatever -web names. Each
+// level checks only the level below it, so a file compared with a consumer's
+// release again is a change this test must be made to accept.
+func TestEveryFileIsFrozen(t *testing.T) {
 	req.Covers(t, "REL-015")
-	if len(Frozen) != 1 || Frozen["routes.tsv"] != "frozen: the site moves to the API" {
-		t.Fatalf("Frozen = %v, want routes.tsv alone", Frozen)
+	want := map[string]string{
+		"routes.tsv": "frozen: the site moves to the API",
+		"web.tsv":    "frozen: the site checks the API it reads",
 	}
-	for n, consumer := range Files {
-		_, frozen := Frozen[n]
-		if frozen != (consumer == "frozen") {
-			t.Errorf("%s: consumer %q, frozen %v", n, consumer, frozen)
-		}
-		if !frozen && consumer != "web" {
-			t.Errorf("%s: consumer %q has no -flag age compares with", n, consumer)
+	if len(Frozen) != len(want) || len(Files) != len(want) {
+		t.Fatalf("Files = %v, Frozen = %v, want %v", Files, Frozen, want)
+	}
+	for n, why := range want {
+		if Frozen[n] != why || Files[n] != "frozen" {
+			t.Errorf("%s: consumer %q, frozen %q, want %q", n, Files[n], Frozen[n], why)
 		}
 	}
-	// Every file but routes.tsv refuses when it is behind.
-	for _, n := range []string{"web.tsv"} {
-		dir := inventory(t, "2.7.2", "0.1.1")
-		write(t, dir, n, "# source x 0.0.1 "+commit+"\n")
-		if code, out, errs := call("age", "-dir", dir, "-web", "0.1.1"); code != 1 || strings.Contains(out, n) || !strings.Contains(errs, n+" records") {
-			t.Errorf("%s behind: exit %d, %q, %q", n, code, out, errs)
-		}
+	dir := inventory(t, "2.6.44", "0.11.11")
+	if code, out, errs := call("age", "-dir", dir, "-web", "0.12.5"); code != 0 ||
+		out != "routes.tsv: routes 2.6.44, skipped (frozen: the site moves to the API)\nweb.tsv: web 0.11.11, skipped (frozen: the site checks the API it reads)\n" {
+		t.Errorf("a newer site: exit %d, %q, %q", code, out, errs)
+	}
+}
+
+// TestABehindFileRefuses: a compared file behind its consumer's newest
+// release refuses, and is named only in the refusal.
+func TestABehindFileRefuses(t *testing.T) {
+	req.Covers(t, "REL-015")
+	comparing(t)
+	dir := inventory(t, "2.7.2", "0.1.1")
+	write(t, dir, "web.tsv", "# source x 0.0.1 "+commit+"\n")
+	if code, out, errs := call("age", "-dir", dir, "-web", "0.1.1"); code != 1 || strings.Contains(out, "web.tsv") || !strings.Contains(errs, "web.tsv records") {
+		t.Errorf("web.tsv behind: exit %d, %q, %q", code, out, errs)
 	}
 }
 

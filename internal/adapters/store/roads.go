@@ -43,7 +43,22 @@ order by r.road
 limit 1`, "text")
 
 // Road reads one road by its canonical reference.
+//
+// With the road snapshot on (db.road_snapshot_ttl), the road is answered
+// from its last read, as every other read of a road's shape is: the walk
+// of the location code list (contract_road_shape, about 9 ms a road on
+// prod, 20 times a second) is not paid per request.
 func (s *Store) Road(ctx context.Context, ref string) (roads.Road, error) {
+	if s.roads.ttl > 0 {
+		shapes, err := s.roads.get(ctx, s.nowFn, s.readRoadShapes)
+		if err != nil {
+			return roads.Road{}, err
+		}
+		if r, ok := roadOfShapes(shapes, ref); ok {
+			return r, nil
+		}
+		return roads.Road{}, roads.ErrUnknownRoad
+	}
 	out, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]roads.Road, error) {
 		rows, _ := run(ctx, tx, roadByRef, ref)
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (roads.Road, error) {

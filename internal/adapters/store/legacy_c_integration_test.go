@@ -239,7 +239,7 @@ select k.alert_id, k.header, k.active_to, k.line_names, k.message_key, k.carried
 from k
 order by k.message_key, k.alert_id`,
 		"api_road_shapes": `
-select r.road_ref, r.length_km::float8, coalesce(r.states, '{}'), r.geometry::text
+select r.road_ref, r.length_km::float8, coalesce(r.states, '{}'), r.geometry::text, r.states is null
 from contract.road r
 order by r.road_ref`,
 		"api_road_junction_lands": `

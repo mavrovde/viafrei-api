@@ -10,6 +10,13 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.13.4](https://github.com/mavrovde/viafrei-api/compare/v2.13.3...v2.13.4) (2026-12-15)
+
+
+### Changed
+
+* **store:** DB CPU cut 2 (provenance register half by probe, station facilities, the source rules joined once) ([#458](https://github.com/mavrovde/viafrei-api/issues/458)) ([cf004ce](https://github.com/mavrovde/viafrei-api/commit/cf004ce6bb84cba8fd29895fa924c6972f95cca3))
+
 ## [2.13.3](https://github.com/mavrovde/viafrei-api/compare/v2.13.2...v2.13.3) (2026-12-15)
 
 

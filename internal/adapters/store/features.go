@@ -769,18 +769,7 @@ select s.site_id, s.source_ref, s.name, s.operator_name, s.access, s.lat, s.lon,
 from sites s
 left join pages g on g.source_ref = s.source_ref and g.lat = s.lat and g.lon = s.lon
 left join ` + chargePointRows + ` p on p.source_feed = s.source_ref and p.raw_site = s.origin_key and ` + pointFilter + `
-left join lateral (
-  select ` + chargeAvailability + ` availability, o.observed_at, o.source_feed source_ref
-  from charging_point_status o
-  where o.evse_id = p.point_id and o.source_feed = any((` + ruledFamilies("$3") + `)::text[]) and o.observed_at <= $8
-    and coalesce(o.confidentiality, 'noRestriction') = 'noRestriction'
-  order by o.observed_at desc
-  limit 1) o on true
-left join lateral (
-  select min(o.observed_at) next_at
-  from charging_point_status o
-  where o.evse_id = p.point_id and o.source_feed = any((` + ruledFamilies("$3") + `)::text[]) and o.observed_at > $8
-    and coalesce(o.confidentiality, 'noRestriction') = 'noRestriction') nx on true
+` + chargeStatus + `
 order by s.rn = $7, s.dist, s.site_id, p.point_id`
 	name := "api_charging_near"
 	if !slugs {
@@ -896,6 +885,46 @@ found as (select o.source_feed, o.item_id from owner o union all select k.source
 select f.source_feed, coalesce((select `+chargingPlaceRecord("s.source_feed", "s.geom", "s.site_id")+`
                                   from charging_sites s where s.source_feed = f.source_feed and s.site_id = f.item_id), f.item_id)
 from found f`, "text", "text")
+
+// chargeStatus is each point's status at $8 and the next report after it,
+// over the status sources of the families $3 that may be shown. The newest
+// report of each point and source (charging_point_status_newest, kept by the
+// ticks' triggers) answers when every allowed one is at or before $8 and
+// open: then it is the report at $8 and there is none after. Its floor,
+// charging_point_status_held_since(), drops a newest row whose tick the
+// retention already dropped (dropping a partition fires no trigger). A point
+// with a newest report after $8 or a confidential one reads its ticks, as
+// before.
+var chargeStatus = `left join lateral (
+  select bool_or(n.observed_at > $8 or coalesce(n.confidentiality, 'noRestriction') <> 'noRestriction') ticks
+  from charging_point_status_newest n
+  where n.evse_id = p.point_id and n.source_feed = any((` + ruledFamilies("$3") + `)::text[])
+    and n.observed_at >= (select charging_point_status_held_since())) nw on true
+left join lateral (
+  select o.availability, o.observed_at, o.source_ref
+  from (
+    select ` + chargeAvailability + ` availability, o.observed_at, o.source_feed source_ref
+    from charging_point_status_newest o
+    where not coalesce(nw.ticks, false)
+      and o.evse_id = p.point_id and o.source_feed = any((` + ruledFamilies("$3") + `)::text[]) and o.observed_at <= $8
+      and o.observed_at >= (select charging_point_status_held_since())
+      and coalesce(o.confidentiality, 'noRestriction') = 'noRestriction'
+    union all
+    (select ` + chargeAvailability + ` availability, o.observed_at, o.source_feed source_ref
+     from charging_point_status o
+     where nw.ticks
+       and o.evse_id = p.point_id and o.source_feed = any((` + ruledFamilies("$3") + `)::text[]) and o.observed_at <= $8
+       and coalesce(o.confidentiality, 'noRestriction') = 'noRestriction'
+     order by o.observed_at desc
+     limit 1)) o
+  order by o.observed_at desc
+  limit 1) o on true
+left join lateral (
+  select min(o.observed_at) next_at
+  from charging_point_status o
+  where nw.ticks
+    and o.evse_id = p.point_id and o.source_feed = any((` + ruledFamilies("$3") + `)::text[]) and o.observed_at > $8
+    and coalesce(o.confidentiality, 'noRestriction') = 'noRestriction') nx on true`
 
 // chargeAvailability is a status report's state over charging_point_status
 // o, the platform's mapping.

@@ -349,3 +349,4 @@ denylist	internal/adapters/store/parking_charging_integration_test.go	-	owner de
 denylist	internal/adapters/store/border_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them plants their rows and names those tables
 denylist	internal/adapters/store/national_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/national_fold_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them plants their rows and names those tables
+denylist	internal/adapters/store/road_snapshot_road_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables

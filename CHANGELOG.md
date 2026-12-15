@@ -10,6 +10,13 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.13.5](https://github.com/mavrovde/viafrei-api/compare/v2.13.4...v2.13.5) (2026-12-15)
+
+
+### Changed
+
+* **store:** DB CPU cut 3, needs viafrei-database &gt;= 0.17.0 applied first (reads keep their connection when the client leaves, stop boards, area situations, facilities on the DHID indexes) ([#460](https://github.com/mavrovde/viafrei-api/issues/460)) ([7b8fd70](https://github.com/mavrovde/viafrei-api/commit/7b8fd700c9e57d669a82d42707b4d4a4a7ec43b1))
+
 ## [2.13.4](https://github.com/mavrovde/viafrei-api/compare/v2.13.3...v2.13.4) (2026-12-15)
 
 

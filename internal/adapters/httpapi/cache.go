@@ -562,6 +562,12 @@ func (s *server) cache(ctx huma.Context, next func(huma.Context)) {
 	key := cacheKey(ctx)
 	inm := ctx.Header("If-None-Match")
 	vs, versioned := s.versions.get(ctx.Context())
+	if versioned {
+		// The operation's reads see the versions its answer is tagged with,
+		// so a read kept in memory answers only when it is no older than
+		// they are (the store's status memo).
+		ctx = huma.WithContext(ctx, provenance.WithVersions(ctx.Context(), vs))
+	}
 	now := s.now()
 	if e := s.results.get(key, now); e != nil && versioned && e.current(vs, s.at()) {
 		if etagMatch(inm, e.etag) {

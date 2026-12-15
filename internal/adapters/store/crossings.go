@@ -126,9 +126,12 @@ func atJunction(ref, g, reach string) string {
 // messages the lamp reads are placed; and only a situation within $5 metres
 // of the junction's own point is placed (one placed at it lies that near
 // it), so the nearest-junction search runs for the few near it, not for
-// every situation of the road.
+// every situation of the road. Each branch keeps only the rows within $5
+// metres of one of the junctions $4 before it builds a situation
+// (trafficEventsNearJunctions), so the validity of a situation far from
+// every junction asked is never worked out.
 var crossingMessages = opaqueNamed("api_crossing_lamp_messages", `select q.ref, q.lcd, `+messagesAgg+`
-from `+trafficEventsOnRoads("$3::text[]", "$2::timestamptz")+` e
+from `+trafficEventsNearJunctions("$3::text[]", "$2::timestamptz", "$4::int4[]", "$5::float8")+` e
 join (select q.ref, q.lcd, j.geom from unnest($3::text[], $4::int4[]) q(ref, lcd)
       join tmc_locations j on j.cid = 58 and j.tabcd = 1 and j.lcd = q.lcd offset 0) q on q.ref = `+fmt.Sprintf(canonicalRef, "e.road_ref")+`
 where e.withdrawn_at is null
@@ -145,15 +148,21 @@ group by 1, 2`, "text[]", "timestamptz", "text[]", "int4[]", "float8")
 // pairs), the weather warnings of the families $1 in force at $2 whose area
 // holds a point of that junction's road placed at it (its nearest junction
 // within $5 metres), as the platform's page judges a one-junction view, each
-// warning once, with its family and level.
+// warning once, with its family and level. The road's points within reach
+// of the junction are found first (a lateral read, kept one by offset 0),
+// so the nearest-junction search runs for those few, not for every point of
+// the road: 981 searches for five points on prod (2026-12-15).
 var crossingWarnings = named("api_crossing_lamp_warnings", `
 with q as (select q.ref, q.lcd from unnest((select $3::text[])::text[], (select $4::int4[])::int4[]) q(ref, lcd)),
 pts as (
   select q.ref, q.lcd, p.geom
   from q
   join tmc_locations j on j.cid = 58 and j.tabcd = 1 and j.lcd = q.lcd and j.geom is not null
-  join tmc_locations p on p.cid = 58 and p.tabcd = 1 and p.road_number = q.ref and p.geom is not null
-    and st_dwithin(p.geom, j.geom, (select $5::float8))
+  cross join lateral (
+    select p.geom from tmc_locations p
+    where p.cid = 58 and p.tabcd = 1 and p.road_number = q.ref and p.geom is not null
+      and st_dwithin(p.geom, j.geom, (select $5::float8))
+    offset 0) p
   where q.lcd = `+atJunction("q.ref", "p.geom", "(select $5::float8)")+`)
 select distinct on (pts.ref, pts.lcd, w.id) pts.ref, pts.lcd, w.source_feed, w.level::int
 from pts
@@ -248,14 +257,14 @@ func (s *Store) motorwayCrossingsAt(ctx context.Context, road string, fams roads
 		if len(refs) == 0 {
 			return out, nil
 		}
-		return out, crossingPages(ctx, tx, out.Pages, refs, codes, lands, fams, now)
+		return out, s.crossingPages(ctx, tx, out.Pages, refs, codes, lands, fams, now)
 	})
 }
 
 // crossingPages fills the lamp page of each junction (refs, codes) in
 // pages: its messages, its warnings when a weather family is read, the
 // sources of every family read and the coverage of its Land.
-func crossingPages(ctx context.Context, tx pgx.Tx, pages map[roads.JunctionRef]roads.Page, refs []string, codes []int, lands []string,
+func (s *Store) crossingPages(ctx context.Context, tx pgx.Tx, pages map[roads.JunctionRef]roads.Page, refs []string, codes []int, lands []string,
 	fams roads.Families, now time.Time) error {
 	reach := float64(roads.JunctionReachM)
 	messages := map[roads.JunctionRef][]storedMessage{}
@@ -294,8 +303,7 @@ func crossingPages(ctx context.Context, tx pgx.Tx, pages map[roads.JunctionRef]r
 			return err
 		},
 		func() (err error) {
-			res, _ := run(ctx, tx, sourcesSelect, append(slices.Clone(fams.Roads), fams.Weather...))
-			sources, err = sourcesOf(res, confirmations)
+			sources, err = s.readSources(ctx, tx, append(slices.Clone(fams.Roads), fams.Weather...), confirmations)
 			return err
 		},
 		func() (err error) {

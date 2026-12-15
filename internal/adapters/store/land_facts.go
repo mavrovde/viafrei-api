@@ -103,8 +103,7 @@ func (s *Store) LandTowns(ctx context.Context, land string, capitals, fams []str
 			return out, nil
 		}
 		confirmations := map[string]ampel.Confirmation{}
-		res, _ = run(ctx, tx, sourcesSelect, []string{autobahnFamily})
-		if _, err := sourcesOf(res, confirmations); err != nil {
+		if _, err := s.readSources(ctx, tx, []string{autobahnFamily}, confirmations); err != nil {
 			return places.LandTownsRead{}, err
 		}
 		if c, ok := confirmations[autobahnFamily]; ok {

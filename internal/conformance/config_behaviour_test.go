@@ -140,6 +140,9 @@ func behaviours() map[string]behaviour {
 			_, staleFor := store.New(nil, c).ProvenanceSnapshot()
 			return staleFor.String()
 		}},
+		"db.provenance_status_ttl": {"7s", func(t *testing.T, c *config.Config) string {
+			return store.New(nil, c).ProvenanceStatus().String()
+		}},
 		"db.road_snapshot_ttl": {"10m", func(t *testing.T, c *config.Config) string {
 			ttl, _ := store.New(nil, c).RoadSnapshot()
 			return ttl.String()

@@ -4,6 +4,7 @@
 package provenance
 
 import (
+	"context"
 	"slices"
 	"time"
 
@@ -243,6 +244,23 @@ func (f Family) Without(kind NoteKind) Family {
 // AnyStale reports whether any entry is stale.
 func AnyStale(fs []Freshness) bool {
 	return slices.ContainsFunc(fs, func(f Freshness) bool { return f.Stale })
+}
+
+// versionsKey is the context key of the versions an answer is tagged with.
+type versionsKey struct{}
+
+// WithVersions is ctx carrying vs, the versions read before the operation
+// it runs, which its answer is tagged with: no read made for it may answer
+// data older than vs (the answer cache's order, read the versions first).
+func WithVersions(ctx context.Context, vs Versions) context.Context {
+	return context.WithValue(ctx, versionsKey{}, vs)
+}
+
+// VersionsIn is the versions ctx carries (WithVersions), and whether it
+// carries any.
+func VersionsIn(ctx context.Context) (Versions, bool) {
+	vs, ok := ctx.Value(versionsKey{}).(Versions)
+	return vs, ok
 }
 
 // Versions is one read of what an answer's validity rests on: the version of

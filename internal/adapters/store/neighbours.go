@@ -128,6 +128,6 @@ func (s *Store) PlaceNeighbours(ctx context.Context, at places.Place, q roads.Ne
 		if len(refs) == 0 {
 			return out, nil
 		}
-		return out, crossingPages(ctx, tx, out.Pages, refs, codes, lands, fams, now)
+		return out, s.crossingPages(ctx, tx, out.Pages, refs, codes, lands, fams, now)
 	})
 }

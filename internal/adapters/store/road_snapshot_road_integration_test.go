@@ -65,6 +65,9 @@ func TestARoadIsAnsweredFromTheRoadSnapshotAsTheLiveReadAnswersIt(t *testing.T) 
 		}
 		return out
 	}
+	// The live answers with the snapshot off (the settings' default has it
+	// on), then the snapshot's.
+	st.WithRoadSnapshot(0, 0)
 	live := read()
 	st.WithRoadSnapshot(time.Minute, time.Hour)
 	// The snapshot's first read fails with the request: the road is not

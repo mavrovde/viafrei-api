@@ -49,7 +49,7 @@ from unnest((select $1::text[])::text[]) k(ref)
 left join fresh f on f.source_ref = k.ref`, "text[]")
 
 // provenanceStaticProbeRead is the probe of every row provenanceStaticRead
-// is read from: the register's (registerProbe: the feed catalogue, the
+// is read from: the register's (registerProbe: the catalogue of families, the
 // registered sources, the register and the views in between) and the row
 // versions of the notes and of the licence texts. A row that changes
 // changes the probe; the rows read are those tables' alone, so while the

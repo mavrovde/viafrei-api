@@ -447,14 +447,14 @@ func TestAStatementTimeoutNotesTheStatementItCut(t *testing.T) {
 	}
 }
 
-// TestACanceledReadIsNoCut: a client that goes away cancels the read inside
-// its statement, and the request's line names no cut.
+// TestACanceledReadIsNoCut: a client that goes away stops waiting for the read
+// in its statement, and the request's line names no cut.
 func TestACanceledReadIsNoCut(t *testing.T) {
 	st := seeded(t)
 	ctx, cancel := context.WithCancel(admission.WithTally(bounded(t)))
 	defer cancel()
 	time.AfterFunc(200*time.Millisecond, cancel)
-	if err := store.CutRegisterProbe(ctx, st); !errors.Is(err, context.Canceled) {
+	if err := store.LeftRegisterProbe(ctx, st, 400*time.Millisecond); !errors.Is(err, context.Canceled) {
 		t.Fatalf("err %v, want canceled", err)
 	}
 	if got := admission.CutStatement(ctx); got != "" {

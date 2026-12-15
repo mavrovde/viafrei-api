@@ -37,7 +37,7 @@ func (s *Store) MotorwayExit(ctx context.Context, road string, now time.Time, fr
 		// The live half under a savepoint of its own: a failed statement
 		// rolls back to it, and the page reads the half as unread (its
 		// liveOf says error) beside the register already read. A read cut
-		// by its deadline or its caller is the read's own failure.
+		// by its deadline is the read's own failure.
 		sp, err := tx.Begin(ctx)
 		if err != nil {
 			return out, err

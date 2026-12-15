@@ -744,6 +744,16 @@ const (
 	stopTimeOfDay = `mod(date_part('epoch', st.departure)::bigint, 86400::bigint)`
 )
 
+// freshFeedsOnce is siriFresh with the fresh feeds read once for the
+// statement (an init plan), not once for each real-time call weighed. The
+// clock test stands before paused: OR answers the same in either order,
+// and paused is the feed status view's subquery, which a feed checked
+// within its cadence (most of them) then never asks (on prod the list took
+// 10 ms with paused first, 4 ms with it second, the same feeds).
+const freshFeedsOnce = `(c.source_feed = ANY (ARRAY( SELECT k_1.feed_key
+                   FROM feed_checks k_1
+                  WHERE k_1.checked_at IS NOT NULL AND (k_1.checked_at >= (now() - 3::double precision * make_interval(secs => COALESCE(NULLIF(k_1.cadence_s, 0), 600)::double precision)) OR k_1.paused))))`
+
 // departuresOfWindow is departuresOfTrips for the calls planned in [from,
 // to), the same rows: a stop's stop times are read in the window's times
 // of day (timesOfDay, on stop_times_stop_tod), which hold every call
@@ -754,9 +764,7 @@ func departuresOfWindow(from, to string) string {
 	return strings.NewReplacer(
 		stopTimesOfStop, `CROSS JOIN (`+timesOfDay(from, to)+`) tod
      `+stopTimesOfStop+` AND `+stopTimeOfDay+` >= tod.lo AND `+stopTimeOfDay+` < tod.hi`,
-		siriFresh, `(c.source_feed = ANY (ARRAY( SELECT k_1.feed_key
-                   FROM feed_checks k_1
-                  WHERE k_1.checked_at IS NOT NULL AND (k_1.paused OR k_1.checked_at >= (now() - 3::double precision * make_interval(secs => COALESCE(NULLIF(k_1.cadence_s, 0), 600)::double precision))))))`,
+		siriFresh, freshFeedsOnce,
 	).Replace(departuresOfTrips)
 }
 
@@ -824,9 +832,7 @@ func arrivalsOfWindow(from, to string) string {
 	return rewriteExactly("\n SELECT st.drop_off_type AS board_drop_off,"+strings.TrimPrefix(departuresOfTrips, "\n SELECT"),
 		rewrite{stopTimesOfStop, 1, `CROSS JOIN (` + timesOfDay(from, to) + `) tod
      ` + stopTimesOfStop + ` AND st.arrival IS NOT NULL AND ` + arrivalOfDay + ` >= tod.lo AND ` + arrivalOfDay + ` < tod.hi`},
-		rewrite{siriFresh, 1, `(c.source_feed = ANY (ARRAY( SELECT k_1.feed_key
-                   FROM feed_checks k_1
-                  WHERE k_1.checked_at IS NOT NULL AND (k_1.paused OR k_1.checked_at >= (now() - 3::double precision * make_interval(secs => COALESCE(NULLIF(k_1.cadence_s, 0), 600)::double precision))))))`},
+		rewrite{siriFresh, 1, freshFeedsOnce},
 		rewrite{siriPick, 1, ``},
 		rewrite{noForecast, 1, `fig.refused AS no_forecast`},
 		rewrite{siriOver, 1, `tu.delay_s`},
@@ -951,26 +957,19 @@ where f.station_no in (select n.station_no from n)`
 // dhidOf is the DHID a ref names, as contract_stop_place_of reads it.
 const dhidOf = `^(?:dhid:)?([a-z]{2}:[0-9]{5}:[0-9]+)`
 
-// dhidIs is whether the DHID the ref ref names (dhidOf) is d. The ref holds
-// d wherever it names it, so the expression is matched only on the refs
-// the plain search for d (strpos) finds, inside one expression of both
-// sides: an equality of the expression alone is hashed, and the hash
-// matched it on every register station and every equipment unit, 100 to
-// 460 of a station's facilities' 200 to 500 ms on prod (2026-12-10).
-func dhidIs(ref, d string) string {
-	return `substring(case when strpos(` + ref + `, ` + d + `) > 0 then ` + ref + ` end, '` + dhidOf + `') = ` + d
-}
-
-// dhidAmong is whether the DHID the ref ref names is one of the station's
-// (k.d, dhidIs). A ref naming one holds it, so the ref is first matched in
-// one pass against every DHID as a pattern (like '%d%': a DHID is letters,
-// digits and colons, no pattern character), and only the refs that hold
-// one are matched against each DHID: matching every register station and
-// every equipment unit against the DHIDs one at a time was 7 to 10 of a
-// small station's 12 to 15 ms on prod (2026-12-15). The pattern test is
-// implied by the DHID test, so the refs kept are the same.
+// dhidAmong is whether the DHID the ref ref names (dhidOf) is one of the
+// station's (k.d): an equality of the expression alone, which the
+// database's expression B-trees of it answer (db_stations_dhid on
+// db_stations.ifopt, station_equipment_dhid_open on the open units'
+// stop_place_id, viafrei-database 0.17.0); an index serves only the
+// identical expression, so the text here must stay that of the indexes. A
+// ref that names no DHID (null) equals none; a longer DHID that holds one
+// of k (de:05111:1200 holds de:05111:120) names itself and equals none of
+// k. Without the indexes this form matches the pattern on every row,
+// slower than the prefiltered form it replaced (like any, then a strpos
+// guard): it ships once the database release that builds them applies.
 func dhidAmong(ref string) string {
-	return ref + ` like any(array(select '%' || k.d || '%' from k)) and exists (select 1 from k where ` + dhidIs(ref, "k.d") + `)`
+	return `substring(` + ref + `, '` + dhidOf + `') = any(array(select k.d from k))`
 }
 
 // Facilities reads the facilities of a station (features.Transit), one row

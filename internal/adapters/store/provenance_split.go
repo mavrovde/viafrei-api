@@ -48,6 +48,24 @@ select k.ref, (select max(x.cadence_s) from control.data_status x where x.key = 
 from unnest((select $1::text[])::text[]) k(ref)
 left join fresh f on f.source_ref = k.ref`, "text[]")
 
+// provenanceStaticProbeRead is the probe of every row provenanceStaticRead
+// is read from: the register's (registerProbe: the feed catalogue, the
+// registered sources, the register and the views in between) and the row
+// versions of the notes and of the licence texts. A row that changes
+// changes the probe; the rows read are those tables' alone, so while the
+// probe stays a read of the register half answers the same rows.
+var provenanceStaticProbeRead = named("api_provenance_static_probe", `select md5(concat_ws('|', `+registerProbe+`,
+  `+rowVersions("source_register_notes")+`,
+  `+rowVersions("licence_texts")+`))`)
+
+// staticKept is the last register half read of a language and the probe it
+// was read under.
+type staticKept struct {
+	probe string
+	at    time.Time
+	items []staticFamily
+}
+
 // staticFamily is a family's row of provenanceStaticRead: its provenance
 // without the data status, and the register's cadence.
 type staticFamily struct {
@@ -74,6 +92,31 @@ type provenanceSnapshots struct {
 
 	mu     sync.Mutex
 	byLang map[string]*snapshot[staticFamily]
+	// kept is the last read of each language and its probe
+	// (readProvenanceStatic).
+	kept map[string]staticKept
+}
+
+// keptOf is the last read of lang when it was read under probe and is
+// younger than ttl at at.
+func (p *provenanceSnapshots) keptOf(lang, probe string, at time.Time, ttl time.Duration) ([]staticFamily, bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	k, ok := p.kept[lang]
+	if !ok || k.probe != probe || at.Sub(k.at) >= ttl {
+		return nil, false
+	}
+	return slices.Clone(k.items), true
+}
+
+// keep records items as the read of lang under probe at at.
+func (p *provenanceSnapshots) keep(lang, probe string, at time.Time, items []staticFamily) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.kept == nil {
+		p.kept = map[string]staticKept{}
+	}
+	p.kept[lang] = staticKept{probe: probe, at: at, items: slices.Clone(items)}
 }
 
 // of is the snapshot of lang, made on its first ask.
@@ -213,23 +256,47 @@ func staleAfter(register, status *int64) *int64 {
 }
 
 // readProvenanceStatic reads the register half of every family's
-// provenance in lang.
+// provenance in lang, about 100 ms on prod (2026-12-15), which each
+// instance's keeper renews once a second (db.provenance_snapshot_ttl): the
+// probe of the rows it is read from (about 1 ms) decides first, and while
+// it stays and the last read of lang is younger than
+// db.reference_versions_ttl the last read is the answer, as a read would
+// return the same rows (readRegister's rule).
 func (s *Store) readProvenanceStatic(ctx context.Context, lang string) ([]staticFamily, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]staticFamily, error) {
-		// A failed query surfaces through CollectRows.
-		rows, _ := run(ctx, tx, provenanceStaticRead, lang)
-		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (staticFamily, error) {
-			var (
-				st           staticFamily
-				v            access.Source
-				kinds, texts []string
-			)
-			err := r.Scan(&v.Family, &v.Domain, &v.Publisher, &v.AttributionText, &v.Licence, &v.LicenceURL,
-				&v.ShareAlike, &v.ShareAlikeOffer, &v.TermsURL, &v.SourceURL, &st.cadence, &kinds, &texts)
-			st.fam.Source = v
-			st.fam.Notes = notesOf(kinds, texts)
-			return st, err
-		})
+		var probe string
+		if err := scanOne(run(ctx, tx, provenanceStaticProbeRead))(&probe); err != nil {
+			return nil, err
+		}
+		at := s.nowFn()
+		if items, ok := s.provSnap.keptOf(lang, probe, at, s.refs.ttl); ok {
+			return items, nil
+		}
+		items, err := readProvenanceStaticRows(ctx, tx, lang)
+		if err != nil {
+			return nil, err
+		}
+		s.provSnap.keep(lang, probe, at, items)
+		return items, nil
+	})
+}
+
+// readProvenanceStaticRows reads the register half of every family's
+// provenance in lang (provenanceStaticRead).
+func readProvenanceStaticRows(ctx context.Context, tx pgx.Tx, lang string) ([]staticFamily, error) {
+	// A failed query surfaces through CollectRows.
+	rows, _ := run(ctx, tx, provenanceStaticRead, lang)
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (staticFamily, error) {
+		var (
+			st           staticFamily
+			v            access.Source
+			kinds, texts []string
+		)
+		err := r.Scan(&v.Family, &v.Domain, &v.Publisher, &v.AttributionText, &v.Licence, &v.LicenceURL,
+			&v.ShareAlike, &v.ShareAlikeOffer, &v.TermsURL, &v.SourceURL, &st.cadence, &kinds, &texts)
+		st.fam.Source = v
+		st.fam.Notes = notesOf(kinds, texts)
+		return st, err
 	})
 }
 

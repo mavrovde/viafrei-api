@@ -255,15 +255,87 @@ func TestAFailedHalfFailsTheSplitProvenanceRead(t *testing.T) {
 		}
 	}
 	// A failed renewal fails the keeper's step; the kept snapshot answers.
-	f.armNamed("api_provenance_static")
-	err := store.RenewProvenance(bounded(t), st)
-	fired := f.hasFired()
-	f.arm(0)
-	if !fired || err == nil {
-		t.Errorf("the renewal failed (%v) and answered %v", fired, err)
+	// The register half is read again only once its probe moves or the
+	// last read is db.reference_versions_ttl old: here it is due at once.
+	st.WithReferenceVersions(time.Nanosecond)
+	for _, name := range []string{"api_provenance_static_probe", "api_provenance_static"} {
+		f.armNamed(name)
+		err := store.RenewProvenance(bounded(t), st)
+		fired := f.hasFired()
+		f.arm(0)
+		if !fired || err == nil {
+			t.Errorf("the renewal's %s failed (%v) and it answered %v", name, fired, err)
+		}
+		if got, err := st.Provenance(bounded(t), fams, "en"); err != nil || len(got) != 2 {
+			t.Errorf("after a failed %s: %+v %v", name, got, err)
+		}
 	}
-	if got, err := st.Provenance(bounded(t), fams, "en"); err != nil || len(got) != 2 {
-		t.Errorf("after a failed renewal: %+v %v", got, err)
+}
+
+// The register half of a language is read again only when the probe of the
+// rows it is read from moves, or once db.reference_versions_ttl is over
+// (readRegister's rule): a note, a licence text and a register row changed
+// are each read at the next renewal, and the split read answers the one
+// statement's rows; with the probe unchanged the last read answers, even
+// while the register's view could not be read; past the TTL that read is
+// due and fails; a probe that cannot be read fails the renewal.
+func TestTheRegisterHalfIsReadAgainOnlyWhenItsRowsMove(t *testing.T) {
+	req.Covers(t, "ENV-003")
+	split, cp := privateWith(t, splitRead)
+	split.WithReferenceVersions(5 * time.Minute)
+	one := storeWith(t, cp.ReaderURL, oneStatement)
+	var fam, reg, licence string
+	ownerOf(t, cp, `select s.source_ref, s.register_id, s.licence_code from public.contract_sources s
+  join public.source_register_notes n on n.source_id = s.register_id and n.lang = 'en'
+  join public.source_register g on g.source_id = s.register_id
+ where s.publisher_name is not null and s.licence_code !~* '^pending'
+   and not coalesce((select k.excluded from public.contract_source_rules k where s.source_ref ~ k.pattern order by k.priority limit 1), false)
+ order by s.source_ref limit 1`, &fam, &reg, &licence)
+	read := func(st *store.Store) provenance.Family {
+		t.Helper()
+		got, err := st.Provenance(bounded(t), []string{fam}, "en")
+		if err != nil || len(got) != 1 {
+			t.Fatalf("%s: %+v %v", fam, got, err)
+		}
+		return got[0]
+	}
+	renew := func() error {
+		t.Helper()
+		return store.RenewProvenance(bounded(t), split)
+	}
+	last := read(split)
+	for _, change := range []string{
+		`update public.source_register_notes set body = body || ' (changed)' where source_id = '` + reg + `' and lang = 'en'`,
+		`insert into public.licence_texts (licence_label, url, url_kind) values ('` + licence + `', 'https://licence.example/changed', 'licence_text')
+		 on conflict (licence_label) do update set url = excluded.url || '/again'`,
+		`update public.source_register set attribution_text = coalesce(attribution_text, '') || ' (changed)' where source_id = '` + reg + `'`,
+	} {
+		ownerExec(t, cp, change)
+		if err := renew(); err != nil {
+			t.Fatalf("%s: renewal %v", change, err)
+		}
+		got, want := read(split), read(one)
+		if !reflect.DeepEqual(got, want) || reflect.DeepEqual(got, last) {
+			t.Fatalf("%s: split %+v, one %+v, before %+v", change, got, want, last)
+		}
+		last = got
+	}
+	revoke(t, cp, "contract_sources")
+	if err := renew(); err != nil {
+		t.Fatalf("with the probe unchanged the renewal read: %v", err)
+	}
+	if kept := read(split); !reflect.DeepEqual(kept, last) {
+		t.Fatalf("with the probe unchanged: %+v, want the kept %+v", kept, last)
+	}
+	split.WithReferenceVersions(time.Nanosecond)
+	if err := renew(); err == nil {
+		t.Fatal("a due renewal that cannot read the register succeeded")
+	}
+	ownerExec(t, cp, `grant select on public.contract_sources to api_reader`)
+	split.WithReferenceVersions(5 * time.Minute)
+	revoke(t, cp, "source_register_notes")
+	if err := renew(); err == nil {
+		t.Fatal("a renewal whose probe cannot be read succeeded")
 	}
 }
 

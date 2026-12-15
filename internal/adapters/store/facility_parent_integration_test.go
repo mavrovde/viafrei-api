@@ -109,6 +109,42 @@ func TestAFacilityStateIsCurrentWhileRestatedAndAUnitIsListedOnce(t *testing.T) 
 	}
 }
 
+// A station's units are those whose ref names one of its DHIDs, wherever
+// the plain search for it finds it: with a "dhid:" prefix, at a platform's
+// ref and as the station's own; a ref holding the DHID inside another DHID
+// (a longer number) or not at its start names another station and is not
+// the station's, in the register of stations as in the equipment list.
+func TestAStationsUnitsAreThoseWhoseRefNamesItsDHID(t *testing.T) {
+	st, _ := private(t,
+		`insert into public.stops (gtfs_feed_key, id, name, geom, location_type)
+		 values (1, 'de:09998:930', 'Lindenhof Nord', vf_test.point(null), 1) on conflict do nothing`,
+		`insert into public.db_stations (station_no, name, content_hash, first_seen_at, last_seen_at, updated_at, ifopt, source_id)
+		 values ('999000930', 'Lindenhof Nord', 'test', now(), now(), now(), 'dhid:de:09998:930', 'db_stada'),
+		        ('999000931', 'Lindenhof Nordwest', 'test', now(), now(), now(), 'de:09998:9301', 'db_stada'),
+		        ('999000932', 'Elsewhere', 'test', now(), now(), now(), 'x:de:09998:930', 'db_stada')`,
+		`insert into public.db_facilities (equipment_no, station_no, kind, state, state_since, first_seen_at, last_seen_at, source_feed, source_publisher, description)
+		 values ('9990030', '999000930', 'elevator', 'active', now(), now(), now(), 'db_fasta', 'DB', 'zu Gleis 1'),
+		        ('9990031', '999000931', 'elevator', 'active', now(), now(), now(), 'db_fasta', 'DB', 'zu Gleis 1'),
+		        ('9990032', '999000932', 'elevator', 'active', now(), now(), now(), 'db_fasta', 'DB', 'zu Gleis 1')`,
+		`insert into public.station_equipment (equipment_id, kind, equipment_no, stop_place_id, description, first_seen_at, last_seen_at, source_feed, source_publisher)
+		 values ('diid:9990033', 'escalator', '9990033', 'dhid:de:09998:930', 'zur Halle', now(), now(), 'openstation_netex', 'DB'),
+		        ('diid:9990034', 'escalator', '9990034', 'de:09998:930:1:2', 'zu Gleis 2', now(), now(), 'openstation_netex', 'DB'),
+		        ('diid:9990035', 'escalator', '9990035', 'de:09998:9301', 'zur Halle', now(), now(), 'openstation_netex', 'DB'),
+		        ('diid:9990036', 'escalator', '9990036', 'x:de:09998:930', 'zur Halle', now(), now(), 'openstation_netex', 'DB')`,
+		`insert into public.station_equipment_state (equipment_id, status, state, status_since, last_seen_at, known_equipment, source_feed, source_publisher)
+		 select e.equipment_id, 'available', 'active', now() - interval '1 day', now() - interval '1 minute', true, 'openstation_siri_fm', 'DB'
+		   from public.station_equipment e where e.equipment_id in ('diid:9990033', 'diid:9990034', 'diid:9990035', 'diid:9990036')`)
+	fs, err := st.Facilities(bounded(t), "1:de:09998:930", []string{"db_fasta", "openstation_siri_fm", "openstation_netex"}, time.Now())
+	var got []string
+	for _, f := range fs {
+		got = append(got, f.ID)
+	}
+	want := []string{"equipment:diid:9990033", "equipment:diid:9990034", "fasta:9990030"}
+	if err != nil || !slices.Equal(got, want) {
+		t.Errorf("the station's units: %v, %v; want %v", got, err, want)
+	}
+}
+
 // A railway search by name keeps the DB stations: two stop places share
 // "Frankfurt (Main) Hauptbahnhof", a bus stop with no EVA number first by
 // id, so the first station of a name search was the bus stop and the train

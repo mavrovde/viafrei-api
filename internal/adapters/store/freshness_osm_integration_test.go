@@ -5,8 +5,6 @@ package store_test
 import (
 	"testing"
 	"time"
-
-	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 )
 
 // The OpenStreetMap family keeps no status row of its own: its freshness is
@@ -26,8 +24,6 @@ func TestTheOSMFamilyIsDatedByThePOIExtract(t *testing.T) {
 on conflict (ledger, key) do update set last_success_at = excluded.last_success_at, last_changed_at = excluded.last_changed_at`, key, at); n != 1 {
 			t.Fatalf("planted %d status rows for %s", n, key)
 		}
-		// the status kept for db.provenance_status_ttl is as old as that
-		store.AgeStatusMemos(st, time.Hour)
 	}
 	var had int
 	owner(t, `select count(*) from control.feed_state where key in ('osm', 'osm_pois')`, &had)

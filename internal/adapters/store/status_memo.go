@@ -1,9 +1,12 @@
 package store
 
 import (
+	"context"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 )
 
 // statusMemo keeps the last data-status read of each family set for ttl
@@ -11,9 +14,12 @@ import (
 // (api_provenance_fresh) and the lamps' and the situations' sources
 // (api_road_sources) are read for the same few family sets by almost every
 // answer, about 60 reads a second on prod (2026-12-15), while a family's
-// status changes once a feed cycle. A set read within ttl answers that
+// status changes once a source's update cycle. A set read within ttl answers that
 // read's rows; ttl 0 reads on every ask. Entries older than ttl are dropped
 // as a new one is kept, so the memo holds at most the sets asked within ttl.
+// A read is kept under the versions the asking request's answer is tagged
+// with (memoKey), so a kept read never answers a request holding newer
+// versions than it was read under.
 type statusMemo[V any] struct {
 	ttl time.Duration
 
@@ -27,8 +33,27 @@ type memoEntry[V any] struct {
 	v  V
 }
 
-// memoKey is the key of a family set, in the order asked.
-func memoKey(families []string) string { return strings.Join(families, "\x00") }
+// memoKey is the key of the family set families (in the order asked) at
+// the versions ctx carries (provenance.WithVersions): the register's
+// fingerprint and each family's data and confirmation versions. The answer
+// cache reads the versions before the operation and tags its answer with
+// them, so every read made for that answer must be no older than they are;
+// a read kept under the same versions was made after a read of those
+// versions, and one under other versions is never answered. Without
+// versions (a read no answer is tagged for, as a keeper's) there is no key
+// and the status is read.
+func memoKey(ctx context.Context, families []string) (string, bool) {
+	vs, ok := provenance.VersionsIn(ctx)
+	if !ok {
+		return "", false
+	}
+	var b strings.Builder
+	b.WriteString(vs.Register)
+	for _, f := range families {
+		b.WriteString("\x00" + f + "\x01" + vs.Families[f] + "\x01" + vs.Confirmations[f])
+	}
+	return b.String(), true
+}
 
 // get is the read of key kept at most ttl before now.
 func (m *statusMemo[V]) get(key string, now time.Time) (V, bool) {

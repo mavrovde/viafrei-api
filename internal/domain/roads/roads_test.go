@@ -106,9 +106,14 @@ func TestAnyRoadReferenceAdmitsTheLandRoads(t *testing.T) {
 			t.Errorf("%q -> %q, %v; want %q", in, got, err, want)
 		}
 	}
-	for _, in := range []string{"", "K7864", "L12345", "S", "L-1"} {
+	// Neither reads a reference of spaces, dots or hyphens alone, which has
+	// no road key (road_ref_key, the store's road reads narrow by it).
+	for _, in := range []string{"", "K7864", "L12345", "S", "L-1", " ", "...", "--", " .-", "A.8", "A-8"} {
 		if _, err := roads.ParseAnyRoad(in); !errors.Is(err, roads.ErrRoadReference) {
 			t.Errorf("%q read without error", in)
+		}
+		if _, err := roads.ParseRoad(in); !errors.Is(err, roads.ErrRoadReference) {
+			t.Errorf("%q read as a national road", in)
 		}
 	}
 	for ref, want := range map[string]roads.Class{"A8": roads.ClassMotorway, "B27": roads.ClassFederal, "L1025": roads.ClassState, "S296": roads.ClassState, "K1": roads.ClassOther} {

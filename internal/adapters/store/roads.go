@@ -671,11 +671,11 @@ type roadSources struct {
 }
 
 // readSources reads sourcesSelect of families in tx, the confirmations into
-// confirmations (sourcesOf), or answers the read of the same families kept
-// within db.provenance_status_ttl (sourcesMemo).
+// confirmations (sourcesOf), or answers the read of the same families at the
+// same versions kept within db.provenance_status_ttl (sourcesMemo, memoKey).
 func (s *Store) readSources(ctx context.Context, tx pgx.Tx, families []string, confirmations map[string]ampel.Confirmation) ([]provenance.Family, error) {
-	key := memoKey(families)
-	if v, ok := s.sourcesMemo.get(key, s.nowFn()); ok {
+	key, keyed := memoKey(ctx, families)
+	if v, ok := s.sourcesMemo.get(key, s.nowFn()); keyed && ok {
 		maps.Copy(confirmations, v.confirmations)
 		return slices.Clone(v.families), nil
 	}
@@ -684,7 +684,7 @@ func (s *Store) readSources(ctx context.Context, tx pgx.Tx, families []string, c
 	res, _ := run(ctx, tx, sourcesSelect, families)
 	fams, err := sourcesOf(res, read)
 	maps.Copy(confirmations, read)
-	if err == nil {
+	if err == nil && keyed {
 		s.sourcesMemo.put(key, at, roadSources{families: slices.Clone(fams), confirmations: read})
 	}
 	return fams, err

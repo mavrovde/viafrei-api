@@ -161,15 +161,14 @@ func privateWith(t *testing.T, env ...string) (*store.Store, *pgtest.DB) {
 	return storeWith(t, cp.ReaderURL, env...), cp
 }
 
-// The data status of a family set is read once within
-// db.provenance_status_ttl, so a change of a family's data, confirmation or
-// interval reaches answers once the kept read is that old; a change of its
+// The data status is read on every read, so a change of a family's data,
+// confirmation or interval reaches the next answer; a change of its
 // register rows reaches answers once the snapshot is
 // db.provenance_snapshot_ttl old, and a failed read of either half fails
 // the read.
 func TestTheSplitProvenanceReadsTheDataStatusLiveAndTheRegisterPerSnapshot(t *testing.T) {
 	req.Covers(t, "ENV-003")
-	split, cp := privateWith(t, splitRead, "VFAPI_DB_PROVENANCE_STATUS_TTL=10s")
+	split, cp := privateWith(t, splitRead)
 	one := storeWith(t, cp.ReaderURL, oneStatement)
 	ctx := bounded(t)
 	// A family with notes in English and a data status row of its own.
@@ -196,10 +195,6 @@ func TestTheSplitProvenanceReadsTheDataStatusLiveAndTheRegisterPerSnapshot(t *te
 	// confirmed again.
 	ownerExec(t, cp, `update control.feed_state set last_changed_at = last_changed_at - interval '1 hour',
   last_success_at = coalesce(last_success_at, now()) - interval '1 minute' where key = '`+fam+`'`)
-	if kept := read(split); !reflect.DeepEqual(kept, first) {
-		t.Fatalf("within db.provenance_status_ttl: %+v, want the kept %+v", kept, first)
-	}
-	store.AgeStatusMemos(split, 10*time.Second)
 	live := read(split)
 	if !reflect.DeepEqual(live, read(one)) || reflect.DeepEqual(live.DataAsOf, first.DataAsOf) || live.Version == first.Version {
 		t.Fatalf("the data status changed: split %+v, one %+v, before %+v", live, read(one), first)
@@ -269,5 +264,60 @@ func TestAFailedHalfFailsTheSplitProvenanceRead(t *testing.T) {
 	}
 	if got, err := st.Provenance(bounded(t), fams, "en"); err != nil || len(got) != 2 {
 		t.Errorf("after a failed renewal: %+v %v", got, err)
+	}
+}
+
+// TestTheDataStatusIsKeptOnlyUnderTheVersionsItWasReadAt: within
+// db.provenance_status_ttl a provenance read for an answer tagged with the
+// same versions answers the kept data status; once the family's status
+// changed, an answer tagged with the versions read since reads it at once,
+// however young the kept read (the answer cache reads the versions first,
+// so no answer is tagged with versions newer than its data), and a read no
+// answer is tagged for reads it every time.
+func TestTheDataStatusIsKeptOnlyUnderTheVersionsItWasReadAt(t *testing.T) {
+	req.Covers(t, "ENV-003")
+	kept, cp := privateWith(t, "VFAPI_DB_PROVENANCE_STATUS_TTL=10s")
+	live := storeWith(t, cp.ReaderURL, "VFAPI_DB_PROVENANCE_STATUS_TTL=0s")
+	var fam string
+	ownerOf(t, cp, `select s.source_ref from public.contract_sources s
+  join control.data_status x on x.key = s.source_ref and x.last_changed_at is not null
+ where exists (select from control.feed_state f where f.key = s.source_ref and f.last_changed_at is not null)
+ order by s.source_ref limit 1`, &fam)
+	tagged := func() context.Context {
+		t.Helper()
+		vs, err := kept.FreshnessVersions(bounded(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return provenance.WithVersions(bounded(t), vs)
+	}
+	read := func(ctx context.Context, st *store.Store) provenance.Family {
+		t.Helper()
+		got, err := st.Provenance(ctx, []string{fam}, "en")
+		if err != nil || len(got) != 1 {
+			t.Fatalf("%s: %+v %v", fam, got, err)
+		}
+		return got[0]
+	}
+	before := tagged()
+	first := read(before, kept)
+	ownerExec(t, cp, `update control.feed_state set last_changed_at = last_changed_at - interval '1 hour',
+  last_success_at = coalesce(last_success_at, now()) - interval '1 minute' where key = '`+fam+`'`)
+	now := read(bounded(t), live)
+	if reflect.DeepEqual(now, first) {
+		t.Fatalf("the data status did not change: %+v", now)
+	}
+	if got := read(before, kept); !reflect.DeepEqual(got, first) {
+		t.Errorf("under the versions it was read at: %+v, want the kept %+v", got, first)
+	}
+	if got := read(tagged(), kept); !reflect.DeepEqual(got, now) {
+		t.Errorf("under the versions read since: %+v, want %+v", got, now)
+	}
+	if got := read(bounded(t), kept); !reflect.DeepEqual(got, now) {
+		t.Errorf("for no answer: %+v, want %+v", got, now)
+	}
+	store.AgeStatusMemos(kept, 10*time.Second)
+	if got := read(before, kept); !reflect.DeepEqual(got, now) {
+		t.Errorf("once the kept read is the ttl old: %+v, want %+v", got, now)
 	}
 }

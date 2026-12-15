@@ -234,11 +234,14 @@ func (s *Store) readProvenanceStatic(ctx context.Context, lang string) ([]static
 }
 
 // readProvenanceFresh reads the data status of the families refs, by family,
-// or answers the read of the same refs kept within
-// db.provenance_status_ttl (freshMemo). The map answered is shared with the
+// or answers the read of the same refs at the same versions kept within
+// db.provenance_status_ttl (freshMemo, memoKey). The map answered is shared with the
 // memo: a caller reads it and never changes it.
 func (s *Store) readProvenanceFresh(ctx context.Context, refs []string) (map[string][]freshRow, error) {
-	key := memoKey(refs)
+	key, keyed := memoKey(ctx, refs)
+	if !keyed {
+		return s.readProvenanceFreshNow(ctx, refs)
+	}
 	if v, ok := s.freshMemo.get(key, s.nowFn()); ok {
 		return v, nil
 	}

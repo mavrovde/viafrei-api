@@ -11,6 +11,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
 
@@ -145,34 +146,47 @@ func TestALandListsItsLargestTownsWithTheOperatorsSituations(t *testing.T) {
 	}
 }
 
-// TestTheRoadSourcesAreKeptForTheStatusTTL: a family set's sources (the
-// operator's confirmation a Land page states, api_road_sources) are read
-// once within db.provenance_status_ttl; a confirmation made meanwhile is
-// stated once the kept read is that old, and at once with 0s.
-func TestTheRoadSourcesAreKeptForTheStatusTTL(t *testing.T) {
+// TestTheRoadSourcesAreKeptOnlyUnderTheVersionsTheyWereReadAt: a family
+// set's sources (the operator's confirmation a Land page states,
+// api_road_sources) are read once within db.provenance_status_ttl for the
+// answers tagged with the same versions; a confirmation made since is
+// stated at once under the versions read since, and every time for a read
+// no answer is tagged for.
+func TestTheRoadSourcesAreKeptOnlyUnderTheVersionsTheyWereReadAt(t *testing.T) {
 	req.Covers(t, "FR-ROAD-004")
 	_, cp := private(t, landSeed...)
 	kept := storeWith(t, cp.ReaderURL, "VFAPI_DB_PROVENANCE_STATUS_TTL=10s")
-	live := storeWith(t, cp.ReaderURL, "VFAPI_DB_PROVENANCE_STATUS_TTL=0s")
-	operator := func(s *store.Store) time.Time {
+	tagged := func() context.Context {
 		t.Helper()
-		read, err := s.LandTowns(bounded(t), "16", nil, []string{"autobahn"}, 20_000, crossingsNow)
+		vs, err := kept.FreshnessVersions(bounded(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return provenance.WithVersions(bounded(t), vs)
+	}
+	operator := func(ctx context.Context) time.Time {
+		t.Helper()
+		read, err := kept.LandTowns(ctx, "16", nil, []string{"autobahn"}, 20_000, crossingsNow)
 		if err != nil || read.Operator == nil || read.Operator.At == nil {
 			t.Fatalf("%+v %v", read.Operator, err)
 		}
 		return *read.Operator.At
 	}
-	first := operator(kept)
+	before := tagged()
+	first := operator(before)
 	ownerExec(t, cp, `update control.feed_state set last_success_at = last_success_at + interval '1 minute' where key = 'autobahn'`)
-	moved := operator(live)
+	moved := operator(bounded(t))
 	if moved.Equal(first) {
 		t.Fatalf("the confirmation did not move: %v", moved)
 	}
-	if got := operator(kept); !got.Equal(first) {
-		t.Errorf("within the ttl: %v, want the kept %v", got, first)
+	if got := operator(before); !got.Equal(first) {
+		t.Errorf("under the versions it was read at: %v, want the kept %v", got, first)
+	}
+	if got := operator(tagged()); !got.Equal(moved) {
+		t.Errorf("under the versions read since: %v, want %v", got, moved)
 	}
 	store.AgeStatusMemos(kept, 10*time.Second)
-	if got := operator(kept); !got.Equal(moved) {
+	if got := operator(before); !got.Equal(moved) {
 		t.Errorf("once the kept read is the ttl old: %v, want %v", got, moved)
 	}
 }

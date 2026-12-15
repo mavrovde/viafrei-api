@@ -1237,6 +1237,23 @@ var stateOldEnough = `($17::int4 = 0 or e.valid_from <= $2::timestamptz - make_i
 // the window, is not kept (viafrei-web#100).
 var stateStarting = `(not $18::bool or (e.shown_from > $2::timestamptz and e.shown_from >= $13::timestamptz and e.shown_from <= $14::timestamptz))`
 
+// motorwayNear is the situations q (trafficEventsOf) with the motorway
+// rows kept, before a situation is built of them, to those whose point
+// may lie within r metres of at (geography): the bounding-box test of
+// st_dwithin's own index condition, which every point within r passes.
+// A motorway row's geom is a point (geography(Point)), and its situation's
+// location is that point (st_pointonsurface), so the radius test after it
+// keeps the same rows; without it each motorway row of the newest sweeps,
+// nationwide, was built and measured for every area read.
+func motorwayNear(q, at, r string) string {
+	return replaceOnce(q, `
+    limit 1) c on true),
+b as (`, `
+    limit 1) c on true
+  where e.geom && _st_expand(`+at+`, `+r+`)),
+b as (`)
+}
+
 // areaSituations is the statement name of the situations near a point
 // (situationsNear's arguments), the traffic situations and then the rows
 // city adds to them (the city roadworks, cityWorksNear), counted and
@@ -1249,7 +1266,7 @@ func areaSituations(name, city string) stmt {
 with here as (select st_setsrid(st_makepoint($9, $8), 4326)::geography g),
 answering as (
   select `+eventRow+`, round(st_distance(e.location::geography, here.g))::int dist
-  from `+trafficEventsOf("", "$2::timestamptz")+` e, here
+  from `+motorwayNear(trafficEventsOf("", "$2::timestamptz"), "st_setsrid(st_makepoint($9, $8), 4326)::geography", "$10")+` e, here
   where `+situationFilter(15)+`
     and e.location is not null
     and st_dwithin(e.location::geography, here.g, $10)

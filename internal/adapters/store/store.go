@@ -328,10 +328,11 @@ func (s *Store) Read(ctx context.Context, fn func(context.Context, pgx.Tx) error
 // server stops on its own even if the client-side cancel were lost.
 //
 // The answer is due at the deadline whatever the connection is doing
-// (NFR-PERF-001). When the context ends, the driver sends a cancel request and
-// abandons the connection only after db.cancel_grace, and both travel the
+// (NFR-PERF-001). When the deadline passes, the driver sends a cancel request
+// and abandons the connection only after db.cancel_grace, and both travel the
 // same path as the read: on a slow path the read itself would return past
-// the deadline. So the read runs on its own goroutine and ReadValue answers
+// the deadline. A client that leaves earlier cancels the caller's wait, not
+// the read, which keeps its connection. So the read runs on its own goroutine and ReadValue answers
 // deadline-exhausted, with the zero T, the moment the context ends. The
 // result is handed over through a channel, and only to a caller still
 // waiting, so nothing the caller holds is written after ReadValue returns.
@@ -394,8 +395,19 @@ func ReadValue[T any](ctx context.Context, s *Store, fn func(context.Context, pg
 	// deadline that cuts the read can say which one was running.
 	cur := new(atomic.Pointer[string])
 	ctx = context.WithValue(ctx, runningKey{}, cur)
+	// The read itself ends at the deadline, not when the client leaves: a
+	// cancel that does not land within db.cancel_grace makes the driver
+	// close the connection, and the pool's next connection prepares and
+	// plans each statement anew (on prod the client-gone cancels were most
+	// of the reader's connections opened and of its plans). A read whose
+	// client left runs to its answer, or to its statement timeout, and
+	// keeps its connection; the caller is still answered the moment its
+	// context ends.
+	dl, _ := ctx.Deadline()
+	rctx, cancelRead := context.WithDeadline(context.WithoutCancel(ctx), dl)
 	go func() {
-		o := guarded(ctx, s, fn)
+		defer cancelRead()
+		o := guarded(rctx, s, fn)
 		release(answered(ctx, o.reached, o.err))
 		after := report(o.reached, o.err)
 		select {

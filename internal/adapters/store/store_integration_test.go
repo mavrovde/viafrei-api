@@ -454,7 +454,7 @@ func TestACanceledReadIsNoCut(t *testing.T) {
 	ctx, cancel := context.WithCancel(admission.WithTally(bounded(t)))
 	defer cancel()
 	time.AfterFunc(200*time.Millisecond, cancel)
-	if err := store.CutRegisterProbe(ctx, st); !errors.Is(err, context.Canceled) {
+	if err := store.LeftRegisterProbe(ctx, st, 400*time.Millisecond); !errors.Is(err, context.Canceled) {
 		t.Fatalf("err %v, want canceled", err)
 	}
 	if got := admission.CutStatement(ctx); got != "" {

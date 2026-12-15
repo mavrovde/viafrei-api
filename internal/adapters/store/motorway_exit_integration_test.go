@@ -94,11 +94,12 @@ func TestMotorwayExitReadsTheRegisterAndTheLiveHalf(t *testing.T) {
 	})
 	// A live read that fails because the read's own deadline passed is the
 	// read's failure, not an unread live part.
-	ctx, cancel := context.WithCancel(bounded(t))
+	ctx, cancel := context.WithTimeout(bounded(t), 300*time.Millisecond)
 	defer cancel()
+	dl, _ := ctx.Deadline()
 	f.armNamed("api_motorway_exit_summary")
 	f.mu.Lock()
-	f.onFire = cancel
+	f.onFire = func() { time.Sleep(time.Until(dl) + 50*time.Millisecond) }
 	f.mu.Unlock()
 	if _, err := fst.MotorwayExit(ctx, "A99", now, fresh, true); err == nil || !f.hasFired() {
 		t.Errorf("an ended read: %v, fired %v", err, f.hasFired())

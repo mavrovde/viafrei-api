@@ -104,6 +104,7 @@ func TestMain(m *testing.M) {
 func load(t *testing.T) (*config.Config, *store.Store) {
 	t.Helper()
 	cfg, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_URL=" + db.ReaderURL, "VFAPI_ACCESS_URL=" + db.AccessURL, "VFAPI_AUTH_PEPPER=" + examplePepper,
+		"VFAPI_ROADS_NATIONAL_MOTORWAY_FAMILIES=roads_alpha",
 		"VFAPI_REFRESH_SOURCES_FILE=" + filepath.Join(root, "test", "live", "registry.json")}, RequireSecrets: true})
 	if err != nil {
 		t.Fatal(err)

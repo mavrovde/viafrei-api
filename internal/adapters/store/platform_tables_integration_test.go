@@ -34,16 +34,37 @@ select coalesce(array_agg(u.id), '{}') from u`, &ids)
 	}
 }
 
+// autobahnSiteKeys are the Autobahn GmbH situations' site keys by event id
+// ("autobahn:" and the item's key), of each item's newest row: the key its
+// writer stored, else the database's key of its payload.
+func autobahnSiteKeys(t *testing.T) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	owner(t, `select coalesce(jsonb_object_agg('autobahn:' || a.ext_id, coalesce(a.derived_site_key,
+    md5(autobahn_site_key(a.road, a.kind, a.ext_id, a.title, a.subtitle, a.extent, a.abnormal_traffic_type, a.delay_s, r.raw, s.starts_at, s.future)::text)::uuid)), '{}')
+from (select distinct on (ext_id) * from autobahn_events order by ext_id, observed_at desc) a
+cross join lateral (select autobahn_raw_resolve(a.raw, a.raw_hash, a.ext_id, a.observed_at) raw) r
+cross join lateral autobahn_starts_at(r.raw) s`, &out)
+	return out
+}
+
+// ownParkingFamilies are the families with a site in the platform's own
+// parking table, the one the national picture counts.
+func ownParkingFamilies(t *testing.T) []string {
+	t.Helper()
+	var out []string
+	owner(t, `select coalesce(array_agg(distinct source_feed), '{}') from parking_facilities where deleted_at is null`, &out)
+	return out
+}
+
 // parkingSpaces sums the spaces of the open, located, unrestricted sites of
-// every parking table: lorry spaces for lorry parking, else spaces in all.
+// the platform's own parking table, the one the national picture counts:
+// lorry spaces for lorry parking, else spaces in all.
 func parkingSpaces(t *testing.T) int {
 	t.Helper()
 	var n int
 	owner(t, `select coalesce(sum(case when p.kind = 'truck' then p.capacity_truck else p.capacity_total end), 0)::int
-from (select kind, capacity_total, capacity_truck, closed_at, confidentiality, geom from parking_facilities where deleted_at is null
-      union all select kind, capacity_total, capacity_truck, closed_at, confidentiality, geom from parking_facilities_bysa
-      union all select kind, capacity_total, capacity_truck, closed_at, confidentiality, geom from parking_facilities_odbl
-      union all select kind, capacity_total, capacity_truck, closed_at, confidentiality, geom from parking_facilities_sid) p
+from (select kind, capacity_total, capacity_truck, closed_at, confidentiality, geom from parking_facilities where deleted_at is null) p
 where p.closed_at is null and p.geom is not null and coalesce(p.confidentiality, 'noRestriction') = 'noRestriction'`, &n)
 	return n
 }

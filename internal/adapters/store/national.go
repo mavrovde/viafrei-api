@@ -34,26 +34,28 @@ where not coalesce(k.excluded, false) and coalesce(k.display_class, 'open') <> '
   and (coalesce(k.audience, 'public') = 'public' or ` + ownKeyOn + `)`
 
 // The national picture, one statement per domain: $1 the families, $2 the
-// instant; the energy statement's $3 is the fuel price window in seconds.
+// instant; the energy statement's $3 is the fuel price window in seconds,
+// the roads statement's $3 the families counted on the motorways
+// (roads.national_motorway_families).
 // Each row is section, key, name, family, n, m, low, mid.
 //
 //nolint:misspell // materialized is the SQL keyword
 var nationalSQL = map[string]stmt{
 	"roads": namedOpaque("api_national_roads", `
 with e as materialized (
-  select e.event_kind, e.state_code, e.source_ref, e.road_class
+  select e.event_kind, e.state_code, e.source_ref, e.road_class, e.road_ref, `+nationalSite+` site
   from (`+trafficEventsOfFamilies+`) e
   where `+nationalInForce+`)
-select 'situations', e.event_kind, null::text, e.source_ref, count(*)::int,
-       (count(*) filter (where e.road_class = 'motorway'))::int, null::float8, null::float8
+select 'situations', e.event_kind, null::text, e.source_ref, count(distinct e.site)::int,
+       (count(distinct e.site) filter (where `+nationalMotorway+`))::int, null::float8, null::float8
 from e
 group by 2, 4
 union all
-select 'states', e.state_code, null, e.source_ref, count(*)::int, null, null, null
+select 'states', e.state_code, null, e.source_ref, count(distinct e.site)::int, null, null, null
 from e
 where e.state_code is not null
 group by 2, 4
-order by 1, 2, 4`, "text[]", "timestamp with time zone"),
+order by 1, 2, 4`, "text[]", "timestamp with time zone", "text[]"),
 	"energy": namedOpaque("api_national_energy", `
 with rules as materialized (`+sourceRules+`),
 latest as (
@@ -133,24 +135,37 @@ order by 1, 2, 4`, "text[]", "timestamp with time zone"),
 
 // parkingCapacities are the parking sites the national picture counts, of
 // the families the rules permit, with their capacities: the open sites of
-// the four parking tables (the platform's parking facility), less a site
-// whose source restricts it (confidentiality), read on the tables
-// themselves, the rules matched once per source. A site's spaces are its
-// lorry spaces when it is lorry parking, else its spaces in all.
-var parkingCapacities = strings.Join([]string{
-	parkingCapacitiesOf("parking_facilities", "p.deleted_at is null and "),
-	parkingCapacitiesOf("parking_facilities_bysa", ""),
-	parkingCapacitiesOf("parking_facilities_odbl", ""),
-	parkingCapacitiesOf("parking_facilities_sid", ""),
-}, "\n  union all\n")
-
-func parkingCapacitiesOf(table, live string) string {
-	return `select p.kind, p.source_feed, p.capacity_total, p.capacity_truck
-  from ` + table + ` p
-  where ` + live + `p.closed_at is null and p.geom is not null
+// the platform's own parking table, less a site whose source restricts it
+// (confidentiality), read on the table itself, the rules matched once per
+// source. A site's spaces are its lorry spaces when it is lorry parking,
+// else its spaces in all.
+//
+// No other parking table is read here: the licence register keeps the
+// share-alike databases (Trucklounge, ODbL; P+R NRW, CC BY-SA) out of every
+// home tile, status figure and aggregate, and a Toll Collect SID-only site
+// leaves the server only after its terms are accepted, which an aggregate
+// read for every key never is.
+const parkingCapacities = `select p.kind, p.source_feed, p.capacity_total, p.capacity_truck
+  from ` + nationalParkingTable + ` p
+  where p.deleted_at is null and p.closed_at is null and p.geom is not null
     and coalesce(p.confidentiality, 'noRestriction') = 'noRestriction'
     and p.source_feed in (select r.feed from rules r)`
-}
+
+// nationalParkingTable is the one parking table the national picture reads.
+const nationalParkingTable = "parking_facilities"
+
+// nationalSite is a situation's identity in the national counts: an
+// Autobahn GmbH situation published once per motorway section (its key
+// ending .de1, .de2, ...) is one site, its site key (autobahnSiteKey);
+// every other situation is its own.
+const nationalSite = `coalesce(e.site_key, e.event_id)`
+
+// nationalMotorway is a situation the national motorway count counts: on a
+// motorway with its road stated, of the families the motorway reports are
+// read from, $3 (roads.national_motorway_families). Leaving the Länder's own motorway
+// messages out is a deliberate change: it is the old digest's national
+// read, which counted the motorway reports' families alone.
+const nationalMotorway = `e.road_class = 'motorway' and e.road_ref is not null and e.source_ref = any($3)`
 
 // chargingSiteShown is a charging site the national picture counts. A
 // site's points are counted by a semi-join on the sites shown (a site is
@@ -175,22 +190,29 @@ const chargingSiteShown = "c.deleted_at is null and c.geom is not null and c.clo
 // not a nearest-municipality search per event, which was most of what the
 // summary cost on prod; an Autobahn row written before 0338 has none
 // stored and is looked up as the relation does.
+//
+// Each Autobahn row also carries its site key (site_key, autobahnSiteKey);
+// a traffic message carries none.
 var trafficEventsOfFamilies = strings.NewReplacer(
 	rulesPerRow("b.source_ref"), rulesOfFamilies("b.source_ref"),
-	autobahnCarriesLand, autobahnCarriesLand+"            e.land_code,\n",
+	autobahnCarriesLand, autobahnCarriesLand+"            e.land_code,\n            "+autobahnSiteKey+" AS site_key,\n",
 	autobahnBranchEnd, "            NULL::text AS confidentiality,\n"+
-		"            COALESCE(a.land_code, contract_junction_land(st_pointonsurface(a.geom::geometry)::geometry(Point,4326)::geography)) AS land_code\n"+
+		"            COALESCE(a.land_code, contract_junction_land(st_pointonsurface(a.geom::geometry)::geometry(Point,4326)::geography)) AS land_code,\n"+
+		"            a.site_key\n"+
 		"           FROM autobahn a\n",
-	datexBranchEnd, "            e.confidentiality,\n            e.land_code\n           FROM road_events e\n",
+	datexBranchEnd, "            e.confidentiality,\n            e.land_code,\n            NULL::text AS site_key\n           FROM road_events e\n",
 	landPerEvent, "LEFT JOIN LATERAL ( SELECT b.land_code AS code) land ON true",
+	eventSourceRefs, "    b.site_key,\n"+eventSourceRefs,
 ).Replace(relTrafficEvent)
 
-// The fragments of relTrafficEvent the stored Land replaces, each once.
+// The fragments of relTrafficEvent the stored Land and the site key
+// replace, each once.
 const (
 	autobahnCarriesLand = "            e.raw_hash,\n"
 	autobahnBranchEnd   = "            NULL::text AS confidentiality\n           FROM autobahn a\n"
 	datexBranchEnd      = "            e.confidentiality\n           FROM road_events e\n"
 	landPerEvent        = "LEFT JOIN LATERAL ( SELECT contract_junction_land(b.location::geography) AS code) land ON true"
+	eventSourceRefs     = "    ARRAY[b.source_ref] AS source_refs,\n"
 )
 
 // rulesPerRow is a relation's match of the source rules for each of its
@@ -255,8 +277,11 @@ func (s *Store) National(ctx context.Context, domain string, families []string, 
 // nationalAt reads one domain's rows (its statement sql) at now.
 func (s *Store) nationalAt(ctx context.Context, domain string, sql stmt, families []string, now time.Time, fuelWindow time.Duration) ([]national.Row, error) {
 	args := []any{families, now}
-	if domain == "energy" {
+	switch domain {
+	case "energy":
 		args = append(args, int(fuelWindow.Seconds()))
+	case "roads":
+		args = append(args, s.motorwayFamilies)
 	}
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]national.Row, error) {
 		rows, _ := run(ctx, tx, sql, args...)
@@ -272,3 +297,7 @@ func (s *Store) nationalAt(ctx context.Context, domain string, sql stmt, familie
 		})
 	})
 }
+
+// NationalMotorwayFamilies are the families whose situations the national
+// picture counts on the motorways (roads.national_motorway_families).
+func (s *Store) NationalMotorwayFamilies() []string { return s.motorwayFamilies }

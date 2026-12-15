@@ -13,8 +13,9 @@ import (
 
 // TestALandCountsItsMotorwaysAndNamesEachSituationsLand: a Land's answer
 // (de, every Land) counts, per motorway, the Autobahn GmbH situations in
-// force by kind (the jam of three sweeps once, the two roadworks sections,
-// not the closure announced for later), whatever kinds the request keeps;
+// force by kind (the jam of three sweeps once, the roadworks published once
+// per section, r1.de1 and r1.de2, once as the motorway page counts it, not
+// the closure announced for later), whatever kinds the request keeps;
 // a Land counts its own motorways alone; and every Autobahn item names its
 // event key and the Land stored with it.
 func TestALandCountsItsMotorwaysAndNamesEachSituationsLand(t *testing.T) {
@@ -31,7 +32,7 @@ func TestALandCountsItsMotorwaysAndNamesEachSituationsLand(t *testing.T) {
 	if i < 0 {
 		t.Fatalf("no A99 in %+v", p.Motorways)
 	}
-	if got, want := p.Motorways[i].Counts, (roads.SituationCounts{Jams: 1, Roadworks: 2}); got != want {
+	if got, want := p.Motorways[i].Counts, (roads.SituationCounts{Jams: 1, Roadworks: 1}); got != want {
 		t.Errorf("A99 counts %+v, want %+v", got, want)
 	}
 	if !slices.IsSortedFunc(p.Motorways, func(a, b roads.MotorwayCount) int { return strings.Compare(a.Road, b.Road) }) {

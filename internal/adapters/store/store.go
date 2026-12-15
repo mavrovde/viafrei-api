@@ -58,11 +58,14 @@ type Store struct {
 	// warmConns and warmStmts are db.warm_connections and how many
 	// statements each new connection prepares (WarmPool).
 	warmConns, warmStmts int
-	reach                Reach
-	admit                *admission.Controller
-	budget               SharedBudget
-	pace                 pace
-	log                  *slog.Logger
+	// motorwayFamilies are roads.national_motorway_families: the families
+	// whose situations the national picture counts on the motorways.
+	motorwayFamilies []string
+	reach            Reach
+	admit            *admission.Controller
+	budget           SharedBudget
+	pace             pace
+	log              *slog.Logger
 	// connLog is the logger of the statements a new connection's server
 	// refuses to prepare (PoolConfig's AfterConnect); WithLogger sets it.
 	connLog *connLog
@@ -238,12 +241,13 @@ func New(pool *pgxpool.Pool, cfg *config.Config) *Store {
 		roads:   roadSnapshot{ttl: cfg.DB.RoadSnapshotTTL, staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
 		// The live map's lines are read and kept with the road shapes
 		// (readRoadsAndLands); only how long they answer is their own.
-		mapLines:  snapshot[roads.MapLine]{staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
-		related:   snapshot[roadRelated]{staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
-		holders:   feedingSnapshot{ttl: cfg.DB.FeedingSnapshotTTL, staleFor: max(cfg.DB.FeedingSnapshotTTL, cfg.DB.FeedingStaleFor)},
-		refs:      references{ttl: cfg.DB.ReferenceVersionsTTL},
-		provSnap:  provenanceSnapshots{ttl: cfg.DB.ProvenanceSnapshotTTL, staleFor: max(cfg.DB.ProvenanceSnapshotTTL, cfg.DB.ProvenanceStaleFor)},
-		warmConns: cfg.DB.WarmConnections,
+		mapLines:         snapshot[roads.MapLine]{staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
+		related:          snapshot[roadRelated]{staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
+		holders:          feedingSnapshot{ttl: cfg.DB.FeedingSnapshotTTL, staleFor: max(cfg.DB.FeedingSnapshotTTL, cfg.DB.FeedingStaleFor)},
+		refs:             references{ttl: cfg.DB.ReferenceVersionsTTL},
+		provSnap:         provenanceSnapshots{ttl: cfg.DB.ProvenanceSnapshotTTL, staleFor: max(cfg.DB.ProvenanceSnapshotTTL, cfg.DB.ProvenanceStaleFor)},
+		warmConns:        cfg.DB.WarmConnections,
+		motorwayFamilies: cfg.Roads.NationalMotorwayFamilies,
 		reach: Reach{
 			PlaceMaxM: float64(cfg.Roads.SituationsPlaceMaxM),
 			Fuel:      roads.FuelReach{ServiceAreaM: float64(cfg.Roads.FuelServiceAreaM), JunctionM: float64(cfg.Roads.FuelJunctionM)},

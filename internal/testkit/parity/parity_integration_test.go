@@ -399,6 +399,7 @@ func ownerCount(t *testing.T, q string, args ...any) int {
 func open(t *testing.T) asker {
 	t.Helper()
 	cfg, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_URL=" + db.ReaderURL, "VFAPI_ACCESS_URL=" + db.AccessURL, "VFAPI_AUTH_PEPPER=" + parityPepper,
+		"VFAPI_ROADS_NATIONAL_MOTORWAY_FAMILIES=roads_alpha",
 		"VFAPI_REFRESH_SOURCES_FILE=" + liveSources}, RequireSecrets: true})
 	if err != nil {
 		t.Fatal(err)

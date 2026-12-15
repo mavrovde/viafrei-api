@@ -57,7 +57,11 @@ func (s *Service) National(ctx context.Context, key access.Record, fuelWindow ti
 		}
 		partial = partial || withheld
 		consulted = append(consulted, permitted...)
-		parts = append(parts, &part{domain: d, permitted: permitted})
+		read := permitted
+		if d == parkingDomain {
+			read = parkingWriters(reg, gate, permitted)
+		}
+		parts = append(parts, &part{domain: d, permitted: read})
 	}
 	if !asked || len(consulted) == 0 {
 		return NationalAnswer{}, access.ErrNonePermitted
@@ -120,6 +124,26 @@ func (s *Service) National(ctx context.Context, key access.Record, fuelWindow ti
 		return slices.Index(sections, a.Section) - slices.Index(sections, b.Section)
 	})
 	return NationalAnswer{Rows: rows, Meta: Answer[struct{}]{Families: fams, Partial: partial, At: at}}, nil
+}
+
+// parkingDomain is the domain of the national parking part.
+const parkingDomain = "parking"
+
+// parkingWriters are the families the national parking part reads: the
+// parking families permitted, and every other family of the register the
+// gate permits, as a family of another domain may write parking sites too
+// (the Autobahn GmbH, a roads family, writes its lorry parks). The parking
+// statement keeps only the families that hold a parking site, so the others
+// read nothing; a family the gate refuses is never read, and is not counted
+// as withheld here: its own domain's part says so.
+func parkingWriters(reg []access.Terms, gate access.Gate, permitted []string) []string {
+	out := slices.Clone(permitted)
+	for _, t := range reg {
+		if t.Domain != parkingDomain && gate.Permits(t.Family) {
+			out = append(out, t.Family)
+		}
+	}
+	return out
 }
 
 // sections is the answer order of the sections.

@@ -198,10 +198,14 @@ type entry struct {
 	read           []familyVersion
 	rules          bool
 	rulesReference string
-	// confirmed are the families the answer states stale, each at the
-	// version of its newest confirmation: a confirmation recovers a family
-	// with no change in its data (provenance.Family.KnownCurrent), and the
-	// stale answer then ends, though its data version stayed the same.
+	// confirmed are the families the answer attributes, each at the version
+	// of its newest confirmation: a confirmation changes what the answer
+	// states of a family with no change in its data (it recovers a stale
+	// family, provenance.Family.KnownCurrent, and moves a fresh one's
+	// confirmation), so the answer ends, though its data version stayed the
+	// same. Every family is kept, not only those stale when the answer was
+	// read: one that turned stale since was confirmed at a version the
+	// answer never saw (correctness over 304s).
 	confirmed []familyVersion
 	// bound is cacheNote.bound: the answer is neither current nor served
 	// stale at or after it.
@@ -656,7 +660,7 @@ func (s *server) newEntry(ctx context.Context, key string, note *cacheNote, vs p
 		key: key, header: b.header.Clone(), body: slices.Clone(b.body.Bytes()), requestID: RequestIDFrom(ctx),
 		register: vs.Register, until: note.until, unversioned: !versioned || note.degraded,
 	}
-	seen, staleNow := map[string]bool{}, map[string]bool{}
+	seen := map[string]bool{}
 	for _, f := range note.fams {
 		if seen[f.Source.Family] {
 			continue
@@ -664,7 +668,6 @@ func (s *server) newEntry(ctx context.Context, key string, note *cacheNote, vs p
 		seen[f.Source.Family] = true
 		version := vs.Families[f.Source.Family]
 		e.families = append(e.families, familyVersion{family: f.Source.Family, version: version})
-		staleNow[f.Source.Family] = f.Assess(s.at()).Stale
 		if version == "" {
 			e.unversioned = true
 		}
@@ -681,13 +684,11 @@ func (s *server) newEntry(ctx context.Context, key string, note *cacheNote, vs p
 		}
 	}
 	slices.SortFunc(e.families, func(a, b familyVersion) int { return strings.Compare(a.family, b.family) })
-	// The confirmations of the families the answer states stale, in the
-	// families' order: a confirmation ends a stale answer (a family can
-	// recover by one, with no data change).
+	// The confirmations of every family the answer attributes, in the
+	// families' order: a confirmation ends the answer (a family can recover,
+	// or turn stale, with no data change).
 	for _, f := range e.families {
-		if staleNow[f.family] {
-			e.confirmed = append(e.confirmed, familyVersion{family: f.family, version: vs.Confirmations[f.family]})
-		}
+		e.confirmed = append(e.confirmed, familyVersion{family: f.family, version: vs.Confirmations[f.family]})
 	}
 	// A family the lamp read changes the answer as much as one it
 	// attributes: its versions are kept, and its domain's max-age and stale

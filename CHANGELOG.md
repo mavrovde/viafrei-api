@@ -2,8 +2,9 @@
 
 All notable changes to this project are documented in this file. The format
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
-project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html); while
-the version is 0.x a `feat` raises the minor and a `fix` the patch.
+project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html): a
+breaking change raises the major, a `feat` the minor and a `fix` the patch
+(before 1.0.0 a breaking change raised the minor).
 
 Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.

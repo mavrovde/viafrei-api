@@ -1,8 +1,9 @@
 # Getting started
 
-From nothing to a first answer. The API is **not deployed yet**: there is no
-public instance and no key is issued today. Everything below runs on your own
-machine against synthetic data, and the steps for a hosted key are the plan,
+From nothing to a first answer. The hosted API (`https://api.viafrei.de`) is
+a **private preview**: it answers ViaFrei's own site and MCP server only, and
+no key is issued to other applications today. Everything below runs on your
+own machine against synthetic data; the steps for a hosted key are the plan,
 not a service you can use now.
 
 ## 1. Run an instance

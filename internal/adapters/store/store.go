@@ -100,6 +100,11 @@ type Store struct {
 	// provSnap keeps the attribution half of the provenance reads, per
 	// language (db.provenance_snapshot_ttl, provenanceSplit).
 	provSnap provenanceSnapshots
+	// freshMemo and sourcesMemo keep the data status of the family sets
+	// read within db.provenance_status_ttl (statusMemo): the provenance's
+	// status half and the roads' sources.
+	freshMemo   statusMemo[map[string][]freshRow]
+	sourcesMemo statusMemo[roadSources]
 	// nowKept keeps the reads of Germany now's tiles off the request path,
 	// one entry per read, audience and family set (nowKeptRead).
 	nowKept *kept[keptValue[any]]
@@ -246,6 +251,8 @@ func New(pool *pgxpool.Pool, cfg *config.Config) *Store {
 		holders:          feedingSnapshot{ttl: cfg.DB.FeedingSnapshotTTL, staleFor: max(cfg.DB.FeedingSnapshotTTL, cfg.DB.FeedingStaleFor)},
 		refs:             references{ttl: cfg.DB.ReferenceVersionsTTL},
 		provSnap:         provenanceSnapshots{ttl: cfg.DB.ProvenanceSnapshotTTL, staleFor: max(cfg.DB.ProvenanceSnapshotTTL, cfg.DB.ProvenanceStaleFor)},
+		freshMemo:        statusMemo[map[string][]freshRow]{ttl: cfg.DB.ProvenanceStatusTTL},
+		sourcesMemo:      statusMemo[roadSources]{ttl: cfg.DB.ProvenanceStatusTTL},
 		warmConns:        cfg.DB.WarmConnections,
 		motorwayFamilies: cfg.Roads.NationalMotorwayFamilies,
 		reach: Reach{

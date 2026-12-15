@@ -258,7 +258,7 @@ var (
 // (canonical references), of the families $1 at $2 (messagesSelect).
 var roadLampMessages = opaqueNamed("api_road_lamp_messages", `select `+fmt.Sprintf(canonicalRef, "e.road_ref")+`, `+messagesAgg+`
 `+messagesFrom("")+`
-  and `+fmt.Sprintf(canonicalRef, "e.road_ref")+` = any($3)
+  and `+fmt.Sprintf(canonicalRef, "e.road_ref")+` = any($3) and `+roadKeyIn("e.road_ref", "$3")+`
 group by 1`, "text[]", "timestamptz", "text[]")
 
 // motorwayRegister is the platform's motorway register, aliased by the
@@ -467,8 +467,7 @@ func (s *Store) roadLampsAt(ctx context.Context, refs []string, fams roads.Famil
 				return err
 			},
 			func() (err error) {
-				res, _ := run(ctx, tx, sourcesSelect, append(slices.Clone(fams.Roads), fams.Weather...))
-				sources, err = sourcesOf(res, confirmations)
+				sources, err = s.readSources(ctx, tx, append(slices.Clone(fams.Roads), fams.Weather...), confirmations)
 				return err
 			},
 			func() error {

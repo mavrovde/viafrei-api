@@ -9,6 +9,8 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
 
@@ -83,4 +85,22 @@ func planOrderedBy(n any, index string) bool {
 		}
 	}
 	return false
+}
+
+// TestTheNearestGemeindeIsFoundThoughTheSphereUnderstatesIt: the search is
+// bounded by the nearest Gemeinde's distance on the sphere (the GiST's
+// order, nearestPointBound), and the reach is tested on the spheroid, on
+// which a distance along a meridian near the pole is longer; the bound's
+// widening keeps that Gemeinde. Punktort lies 0.04 degrees north of the
+// position at 80 degrees north (4 448 m on the sphere, about 4 456 m on the
+// spheroid), Weitort twice as far.
+func TestTheNearestGemeindeIsFoundThoughTheSphereUnderstatesIt(t *testing.T) {
+	req.Covers(t, "NFR-PERF-001")
+	st, _ := private(t, `insert into public.gazetteer_places (kind, name, name_norm, source_id, external_id, admin_code, geom) values
+  ('city', 'Punktort', 'punktort', 'bkg_gvisys', 'vfr-point-near', '99999002', st_setsrid(st_makepoint(-40.3, 80.04), 4326)::geography),
+  ('city', 'Weitort', 'weitort', 'bkg_gvisys', 'vfr-point-far', '99999003', st_setsrid(st_makepoint(-40.3, 80.08), 4326)::geography)`)
+	l, err := st.Location(bounded(t), places.LocationQuery{At: geo.Point{Lat: 80.0, Lon: -40.3}}, every(t))
+	if err != nil || l.Municipality == nil || l.Municipality.Name != "Punktort" {
+		t.Fatalf("%+v %v", l.Municipality, err)
+	}
 }

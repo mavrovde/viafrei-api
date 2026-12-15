@@ -120,6 +120,23 @@ func AgeProvenanceSnapshots(s *Store, d time.Duration) {
 	}
 }
 
+// AgeStatusMemos makes every data-status read the memos of s keep
+// (db.provenance_status_ttl) older by d, as the clock moving on would.
+func AgeStatusMemos(s *Store, d time.Duration) {
+	ageMemo(&s.freshMemo, d)
+	ageMemo(&s.sourcesMemo, d)
+}
+
+// ageMemo makes every read m keeps older by d.
+func ageMemo[V any](m *statusMemo[V], d time.Duration) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for k, e := range m.byKey {
+		e.at = e.at.Add(-d)
+		m.byKey[k] = e
+	}
+}
+
 // RenewProvenance is one step of KeepProvenance.
 func RenewProvenance(ctx context.Context, s *Store) error { return s.renewProvenance(ctx) }
 

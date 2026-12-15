@@ -334,10 +334,16 @@ func parkingOccupancy(cond string, newest bool) string {
 
 // heldFamilies are the families of expr (a text[] expression) their
 // source rule gives the key and holds nothing back from: as ruledFamilies,
-// and with no hold.
+// and with no hold. Each family's rule (the first by priority whose pattern
+// it matches) is found once and both its gate and its hold read off it, not
+// matched again for each: on prod the matching was most of a parking read.
 func heldFamilies(expr string) string {
-	return `select coalesce(array_agg(x.f), '{}') f from unnest(` + expr + `) x(f) where ` + sourceRuled("x.f") + `
-    and (select k.hold_reason from contract_source_rules k where x.f ~ k.pattern order by k.priority limit 1) is null`
+	return `select coalesce(array_agg(x.f), '{}') f from unnest(` + expr + `) x(f)
+  left join lateral (select k.excluded, k.display_class, k.audience, k.hold_reason
+    from contract_source_rules k where x.f ~ k.pattern order by k.priority limit 1) k on true
+ where coalesce(not coalesce(k.excluded, false) and coalesce(k.display_class, 'open') <> 'withhold'
+      and (coalesce(k.audience, 'public') = 'public' or ` + ownKeyOn + `), true)
+   and k.hold_reason is null`
 }
 
 // parkingKept is a facility's or a report's own rule over alias a with the
@@ -460,7 +466,7 @@ select f.facility_id, f.source_feed, f.name, f.operator,
        ` + parkingDistance(q) + `,
        o.free_spaces, o.total_spaces, o.occupancy_status, o.observed_at, o.source_ref,
        f.facilities, f.facilities_absent, f.kind, f.external_id, f.tbl in ('bysa', 'odbl'),
-       o.observed_at < $7 - make_interval(secs => coalesce((select max(s.stale_after_s) from (` + parkingStale + `) s), ` + strconv.Itoa(parking.UnknownStaleS) + `)),
+       case when o.observed_at is not null then o.observed_at < $7 - make_interval(secs => coalesce((select max(s.stale_after_s) from (` + parkingStale + `) s), ` + strconv.Itoa(parking.UnknownStaleS) + `)) end,
        f.road, case when f.capacity_truck > 0 then f.capacity_truck end
 from ` + parkingFacilitiesOf(set) + ` f
 cross join here

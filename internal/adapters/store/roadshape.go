@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -23,8 +24,11 @@ type roadShape struct {
 	ref      string
 	lengthKm *float64
 	states   []string
-	line     *string
-	ends     *roads.Ends
+	// statesNull is set when the platform names no Land of the road (its
+	// states null, read as an empty list into states).
+	statesNull bool
+	line       *string
+	ends       *roads.Ends
 	// register is the road's junction register, its towns not read.
 	register roads.Register
 	// segments are the road's line as the corridor reads take it.
@@ -91,7 +95,8 @@ func (s *Store) roadShapes(ctx context.Context) (map[string]roadShape, error) {
 // the platform draws from the LCL's points of it (contract_road_shape): its
 // line, its length and its Länder.
 var roadShapes = named("api_road_shapes", `
-select r.road, l.length_km::numeric(6,1)::float8, coalesce(l.states, '{}'), l.line::geometry(MultiLineString,4326)::text
+select r.road, l.length_km::numeric(6,1)::float8, coalesce(l.states, '{}'), l.line::geometry(MultiLineString,4326)::text,
+       l.states is null
 from autobahn_roads r
 left join lateral contract_road_shape(r.road) l(line, length_km, states) on true
 order by r.road`)
@@ -148,7 +153,7 @@ func (s *Store) readRoadShapes(ctx context.Context) ([]roadShape, error) {
 		rows, _ := run(ctx, tx, roadShapes)
 		shapes, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (roadShape, error) {
 			var v roadShape
-			err := r.Scan(&v.ref, &v.lengthKm, &v.states, &v.line)
+			err := r.Scan(&v.ref, &v.lengthKm, &v.states, &v.line, &v.statesNull)
 			return v, err
 		})
 		if err != nil {
@@ -177,6 +182,27 @@ func (s *Store) readRoadShapes(ctx context.Context) ([]roadShape, error) {
 	// refresh is a no-op then, and the read from storage cannot fail.
 	_ = s.mapLines.refresh(ctx, s.nowFn, func(context.Context) ([]roads.MapLine, error) { return lines, nil })
 	return shapes, nil
+}
+
+// roadOfShapes is the road of the register whose reference, upper case
+// without spaces, is ref, the first by reference, as roadByRef reads it,
+// from the road shapes read in the register's order (roadShapes).
+func roadOfShapes(shapes []roadShape, ref string) (roads.Road, bool) {
+	for _, r := range shapes {
+		if strings.ToUpper(strings.ReplaceAll(r.ref, " ", "")) != ref {
+			continue
+		}
+		v := roads.Road{Ref: roads.Canonical(r.ref), Class: roads.MapClass("motorway")}
+		if r.lengthKm != nil {
+			km := *r.lengthKm
+			v.LengthKm = &km
+		}
+		if !r.statesNull {
+			v.States = slices.Clone(r.states)
+		}
+		return v, true
+	}
+	return roads.Road{}, false
 }
 
 // roadPointsIn reads every point of the LCL's German motorways in tx, by

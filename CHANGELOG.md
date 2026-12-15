@@ -10,6 +10,18 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.13.3](https://github.com/mavrovde/viafrei-api/compare/v2.13.2...v2.13.3) (2026-12-15)
+
+
+### Changed
+
+* **store:** cut the reader's database time with identical answers ([#456](https://github.com/mavrovde/viafrei-api/issues/456)) ([154b330](https://github.com/mavrovde/viafrei-api/commit/154b330c1bc8ae0f9d5aa1ed30062e14475e1523))
+
+
+### Build and CI
+
+* bump actions/setup-node from 7.1.0 to 7.2.0 ([#450](https://github.com/mavrovde/viafrei-api/issues/450)) ([ff84f65](https://github.com/mavrovde/viafrei-api/commit/ff84f659bfe4950d4b52e73df901fe747f10c3ac))
+
 ## [2.13.2](https://github.com/mavrovde/viafrei-api/compare/v2.13.1...v2.13.2) (2026-12-15)
 
 

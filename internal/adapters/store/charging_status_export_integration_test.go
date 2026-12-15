@@ -33,11 +33,11 @@ func ChargingRows(ctx context.Context, s *Store, byID, slugs, legacy bool, args 
 	st := chargingReads[chargingRead{byID: byID, slugs: slugs}]
 	q := st.SQL
 	if legacy {
-		now := opaqued(chargeStatus, st.Types...)
+		now := opaqued(fromFams(chargeStatus), st.Types...)
 		if strings.Count(q, now) != 1 {
 			return nil, fmt.Errorf("%s: the status laterals are not in the statement", st.Name)
 		}
-		q = strings.Replace(q, now, opaqued(legacyChargeStatus, st.Types...), 1)
+		q = strings.Replace(q, now, opaqued(fromFams(legacyChargeStatus), st.Types...), 1)
 	}
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([][]any, error) {
 		rows, err := tx.Query(ctx, q, args...)

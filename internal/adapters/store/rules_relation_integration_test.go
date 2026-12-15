@@ -13,16 +13,12 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
-// ruleTown is the Gemeinde of the Land 16 the rule situations lie in.
-const ruleTown = `insert into public.gazetteer_places (kind, name, name_norm, source_id, external_id, admin_code, population, geom)
-  values ('city', 'Regelort', 'regelort', 'bkg_gvisys', 'vfr-16999099', '16999099', 100, st_setsrid(st_makepoint(10.0, 50.0), 4326)::geography)`
-
-// ruleEvent is a situation of the family fam at the point (10.0, 50.0) in
-// the Land 16, a Gemeinde of which (ruleTown) lies there.
+// ruleEvent is a situation of the family fam at the point (10.0, 50.840925) in
+// the Land 16, a Gemeinde of which (plantTown) lies there.
 func ruleEvent(id, fam string) string {
 	return `insert into vf_seed.traffic_event (event_id, event_kind, road_ref, road_class, location, valid_from,
     headline, source_ref, origin_key, recorded_at, changed_at, subtitle, delay_s, state_code)
-  values ('autobahn:` + id + `', 'hazard', 'A9', 'motorway', st_setsrid(st_makepoint(10.0, 50.0), 4326), '2000-01-01T00:00:00Z',
+  values ('autobahn:` + id + `', 'hazard', 'A9', 'motorway', st_setsrid(st_makepoint(10.0, 50.840925), 4326), '2000-01-01T00:00:00Z',
           'Meldung', '` + fam + `', '` + id + `', '2102-01-01T00:00:00Z', '2102-01-01T00:00:00Z', 'Nord -> Süd', 0, '16')`
 }
 
@@ -34,7 +30,7 @@ func ruleEvent(id, fam string) string {
 // second matches is withheld from both; a family no rule matches is open to
 // both.
 func TestEachSituationTakesTheFirstRuleItsFamilyMatches(t *testing.T) {
-	_, cp := private(t, ruleTown, ruleEvent("rc-a", "rulecheck_a"), ruleEvent("rc-b", "rulecheck_b"), ruleEvent("rc-c", "regelfrei_c"))
+	_, cp := private(t, plantTown("16999099", "Regelort", "100", "10.0"), ruleEvent("rc-a", "rulecheck_a"), ruleEvent("rc-b", "rulecheck_b"), ruleEvent("rc-c", "regelfrei_c"))
 	plantRule(t, cp, 1, "^rulecheck_a$", "own", "open")
 	plantRule(t, cp, 2, "^rulecheck_", "public", "withhold")
 	plantRule(t, cp, 3, "^rulecheck_a", "public", "open")
@@ -55,7 +51,7 @@ func TestEachSituationTakesTheFirstRuleItsFamilyMatches(t *testing.T) {
 		return got
 	}
 	for _, q := range []roads.AreaQuery{
-		{At: geo.Point{Lat: 50.0, Lon: 10.0}, RadiusM: 2000, Filter: every, Limit: 20},
+		{At: geo.Point{Lat: 50.840925, Lon: 10.0}, RadiusM: 2000, Filter: every, Limit: 20},
 		{State: "16", Filter: every, Limit: 20},
 	} {
 		if got := read(bounded(t), q); !slices.Equal(got, []string{"regelfrei_c"}) {

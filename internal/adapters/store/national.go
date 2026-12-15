@@ -232,21 +232,22 @@ func rulesPerRow(col string) string {
          LIMIT 1) k ON true`
 }
 
-// rulesOfFamilies is the same match read once for the families of $1, the
-// families a rule names in one object; each row looks the source in col up
-// there (a family no rule matches reads as one with no rule).
+// rulesOfFamilies is the same match read once for the families of $1, one
+// row per family a rule matches, joined to each row by the source in col (a
+// family no rule matches finds no row and reads as one with no rule). It is
+// one relation joined once, not a lookup per row: read as one object of the
+// families' rules and looked up per row, each branch of a union under it
+// (each partition of a motorway's sweep, the city works) read the families'
+// rules again for itself, and each row looked its source up in that object,
+// a quarter of a list of the situations near a point (prod, 2026-12-15).
 func rulesOfFamilies(col string) string {
-	return `LEFT JOIN LATERAL ( SELECT (r.j ->> 'excluded')::boolean AS excluded,
-            r.j ->> 'audience' AS audience,
-            r.j ->> 'display_class' AS display_class,
-            r.j ->> 'origin_restriction' AS origin_restriction
-           FROM ( SELECT ( SELECT jsonb_object_agg(u.f, to_jsonb(k_1))
-                   FROM ( SELECT DISTINCT f FROM unnest($1::text[]) f) u
-                   JOIN LATERAL ( SELECT k_2.excluded, k_2.audience, k_2.display_class, k_2.origin_restriction
-                         FROM contract_source_rules k_2
-                        WHERE u.f ~ k_2.pattern
-                        ORDER BY k_2.priority
-                       LIMIT 1) k_1 ON true) -> ` + col + ` AS j) r) k ON true`
+	return `LEFT JOIN ( SELECT u.f, k_1.excluded, k_1.audience, k_1.display_class, k_1.origin_restriction
+           FROM ( SELECT DISTINCT f FROM unnest($1::text[]) f) u
+           JOIN LATERAL ( SELECT k_2.excluded, k_2.audience, k_2.display_class, k_2.origin_restriction
+                 FROM contract_source_rules k_2
+                WHERE u.f ~ k_2.pattern
+                ORDER BY k_2.priority
+               LIMIT 1) k_1 ON true) k ON k.f = ` + col
 }
 
 // nationalInForce are the road situations of the families in force at $2.

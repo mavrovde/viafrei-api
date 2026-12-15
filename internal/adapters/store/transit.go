@@ -889,7 +889,9 @@ func (s *Store) Departures(ctx context.Context, q transit.DepartureQuery, famili
 //nolint:misspell // materialized is the SQL keyword
 var stationFacilities = namedOpaque("api_station_facilities", `
 with fac as materialized (
-  select f.* from (`+stationFacilityOf+`) f
+  select f.facility_id, f.facility_kind, f.position_text, f.facility_status, f.status_observed_at, f.source_ref,
+         f.equipment_no, f.listed_ref, f.state_explanation
+  from (`+stationFacilityOf+`) f
   where f.source_ref = any($2) and `+permitted("f")+`),
 stale as materialized (
   select r.ref, s.stale_after_s

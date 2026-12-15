@@ -10,6 +10,18 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.13.1](https://github.com/mavrovde/viafrei-api/compare/v2.13.0...v2.13.1) (2026-12-15)
+
+
+### Fixed
+
+* national aggregates - gated parking out, lorry parks of every family, motorway copies folded by site key, confirmations in the ETag ([#452](https://github.com/mavrovde/viafrei-api/issues/452)) ([b0e3216](https://github.com/mavrovde/viafrei-api/commit/b0e3216cfe25c26705c9cd2a461fcf1e5b326bde))
+
+
+### Documentation
+
+* state the API's production private preview, the read paths and the database image ([#451](https://github.com/mavrovde/viafrei-api/issues/451)) ([9aafe1f](https://github.com/mavrovde/viafrei-api/commit/9aafe1fb7e59fb06861fe2ebe1dd1e6be4f86ea2))
+
 ## [2.13.0](https://github.com/mavrovde/viafrei-api/compare/v2.12.2...v2.13.0) (2026-12-14)
 
 

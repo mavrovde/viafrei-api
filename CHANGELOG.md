@@ -10,6 +10,13 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.13.6](https://github.com/mavrovde/viafrei-api/compare/v2.13.5...v2.13.6) (2026-12-15)
+
+
+### Changed
+
+* **store:** DB CPU cut 4 (road record from the road snapshot, parking rules matched once, stale bound only for a reading, charging status from the newest reports) ([b25259e](https://github.com/mavrovde/viafrei-api/commit/b25259e42d2c486a20c96e3086f70281d48c624f))
+
 ## [2.13.5](https://github.com/mavrovde/viafrei-api/compare/v2.13.4...v2.13.5) (2026-12-15)
 
 

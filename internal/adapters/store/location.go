@@ -46,7 +46,7 @@ func placeOfKind(kind, gkind string, spatial bool) string {
 	within := ""
 	if spatial {
 		within = `
-  and st_dwithin(g.geom, ` + atPosition + `, (select $4::float8))`
+  and st_dwithin(g.geom, ` + atPosition + `, least((select $4::float8), ` + nearestPointBound(gkind) + `))`
 	}
 	return `(select g.id::text, g.name, (select $3::text), st_y(l.p), st_x(l.p), ` + placeRegion + `, g.source_id,
        ` + statedM("l.p") + `, g.admin_code
@@ -57,6 +57,26 @@ where (select $3::text) = '` + kind + `' and g.kind = '` + gkind + `' and g.clos
   and g.source_id = any((select $5::text[])::text[])
 order by l.p::geography <-> ` + atPosition + `, g.id::text
 limit 1)`
+}
+
+// nearestPointBound is how far the place of the gazetteer kind gkind whose
+// point is nearest the position can lie at most, of the families $5: the
+// distance of the point of the place whose geometry is nearest (the GiST's
+// own order, one place read), widened by one in a hundred. That place's
+// point is no nearer than the nearest point, and a geometry is no farther
+// than its point (the gazetteer holds points, so the two are one), so the
+// place nearest by its point lies within the bound; the widening covers the
+// sphere's distance the order is stated in against the spheroid's the reach
+// is tested in (a few in a thousand). Null without such a place. A read of
+// the whole reach found thousands of candidates in a city and worked out
+// each one's point (Hamburg: 15 190 places tested, 2 207 points, 72 to
+// 179 ms on prod, 2026-12-15).
+func nearestPointBound(gkind string) string {
+	return `(select 1.01 * (st_pointonsurface(b.geom::geometry)::geography <-> ` + atPosition + `)
+   from gazetteer_places b
+   where b.kind = '` + gkind + `' and b.closed_at is null and b.geom is not null and b.source_id = any((select $5::text[])::text[])
+   order by b.geom <-> ` + atPosition + `
+   limit 1)`
 }
 
 // addressSectors reads, for each wedge of $1 (WKT), whether it holds an open

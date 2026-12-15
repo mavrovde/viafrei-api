@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
@@ -141,5 +142,37 @@ func TestALandListsItsLargestTownsWithTheOperatorsSituations(t *testing.T) {
 				t.Errorf("%s failed (%v) and the read answered %v", name, fired, err)
 			}
 		})
+	}
+}
+
+// TestTheRoadSourcesAreKeptForTheStatusTTL: a family set's sources (the
+// operator's confirmation a Land page states, api_road_sources) are read
+// once within db.provenance_status_ttl; a confirmation made meanwhile is
+// stated once the kept read is that old, and at once with 0s.
+func TestTheRoadSourcesAreKeptForTheStatusTTL(t *testing.T) {
+	req.Covers(t, "FR-ROAD-004")
+	_, cp := private(t, landSeed...)
+	kept := storeWith(t, cp.ReaderURL, "VFAPI_DB_PROVENANCE_STATUS_TTL=10s")
+	live := storeWith(t, cp.ReaderURL, "VFAPI_DB_PROVENANCE_STATUS_TTL=0s")
+	operator := func(s *store.Store) time.Time {
+		t.Helper()
+		read, err := s.LandTowns(bounded(t), "16", nil, []string{"autobahn"}, 20_000, crossingsNow)
+		if err != nil || read.Operator == nil || read.Operator.At == nil {
+			t.Fatalf("%+v %v", read.Operator, err)
+		}
+		return *read.Operator.At
+	}
+	first := operator(kept)
+	ownerExec(t, cp, `update control.feed_state set last_success_at = last_success_at + interval '1 minute' where key = 'autobahn'`)
+	moved := operator(live)
+	if moved.Equal(first) {
+		t.Fatalf("the confirmation did not move: %v", moved)
+	}
+	if got := operator(kept); !got.Equal(first) {
+		t.Errorf("within the ttl: %v, want the kept %v", got, first)
+	}
+	store.AgeStatusMemos(kept, 10*time.Second)
+	if got := operator(kept); !got.Equal(moved) {
+		t.Errorf("once the kept read is the ttl old: %v, want %v", got, moved)
 	}
 }

@@ -151,6 +151,6 @@ func (s *Store) motorwayPlacesAt(ctx context.Context, road string, fams roads.Fa
 		if len(refs) == 0 {
 			return out, nil
 		}
-		return out, crossingPages(ctx, tx, out.Pages, refs, codes, lands, fams, now)
+		return out, s.crossingPages(ctx, tx, out.Pages, refs, codes, lands, fams, now)
 	})
 }

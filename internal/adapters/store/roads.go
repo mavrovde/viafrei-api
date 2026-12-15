@@ -222,6 +222,25 @@ const eventPermitted = `e.display_class <> 'withhold' and (e.audience = 'public'
 // as Road compares it.
 const canonicalRef = `upper(replace(%s, ' ', ''))`
 
+// roadKeyIs is whether the stored road reference col has the road key
+// (road_ref_key, the database's) of the canonical reference ref, beside
+// the canonical comparison it narrows: a reference whose canonical form is
+// ref has ref's road key (the key drops the spaces the canonical form drops,
+// then the same characters of both), so the rows it keeps hold every row the
+// canonical comparison keeps, and a traffic message's are read through the
+// key's own index (road_events_ref_key) instead of every open message of the
+// families: the traffic message branch of a road's lamp read 3 100 rows for
+// 120 (A7, 25 of 75 ms on prod, 2026-12-15). A reference of spaces alone
+// has no key and no road reference is one.
+func roadKeyIs(col, ref string) string {
+	return col + ` is not null and road_ref_key(` + col + `) = road_ref_key(` + ref + `)`
+}
+
+// roadKeyIn is roadKeyIs for the canonical references of refs (text[]).
+func roadKeyIn(col, refs string) string {
+	return col + ` is not null and road_ref_key(` + col + `) = any(array(select road_ref_key(k.r) from unnest(` + refs + `) k(r)))`
+}
+
 // opaqueNamed is the named statement name of sql with each parameter read
 // opaque ((select $n::type)::type, of types in order), so a custom plan sees
 // no more than the generic one and auto keeps the generic plan.
@@ -460,6 +479,41 @@ func trafficEventsOnRoads(in, at string) string {
 	return out
 }
 
+// trafficEventsNearJunctions is trafficEventsOnRoads keeping, in each
+// branch, only the rows whose point (the situation's location) lies within
+// reach metres of one of the junctions codes (int4[], location codes of
+// the BASt list) before a situation is built. A junction's lamp places
+// only a situation within reach of that junction's own point (st_dwithin of
+// the same point and the same junction), so the rows kept are a superset of
+// those it places, and every situation it places is built as before. The
+// whole road's situations were built for a handful of junctions: 576 rows
+// built, 11 placed, 135 of 215 ms in the motorway branch's validity checks
+// (prod, 2026-12-15). The junctions are one collection, read once, so a
+// row's point is worked out once, not once per junction; its distance to
+// the collection is found on the sphere and then measured on the spheroid,
+// which may name another junction than the nearest by at most a few in a
+// thousand of the distance, so the reach is widened by one in a hundred.
+func trafficEventsNearJunctions(in, at, codes, reach string) string {
+	near := func(point string) string {
+		return `st_dwithin((select st_collect(nj.geom::geometry)::geography from tmc_locations nj
+                     where nj.cid = 58 and nj.tabcd = 1 and nj.lcd = any(` + codes + `)),
+                    ` + point + `::geography, 1.01 * ` + reach + `)`
+	}
+	out := trafficEventsOnRoads(in, at)
+	for _, r := range [][2]string{
+		{`join newest n on n.road = e.road and n.kind = e.kind and n.at = e.observed_at`,
+			`join newest n on n.road = e.road and n.kind = e.kind and n.at = e.observed_at
+   and ` + near(`st_pointonsurface(e.geom::geometry)::geometry(Point,4326)`)},
+		{`where e.deleted_at is null and ` + fmt.Sprintf(canonicalRef, "e.road_number") + ` = any(` + in + `))`,
+			`where e.deleted_at is null and ` + fmt.Sprintf(canonicalRef, "e.road_number") + ` = any(` + in + `)
+    and ` + near(`st_pointonsurface(e.geom)::geometry(Point,4326)`) + `)`},
+	} {
+		// Each filter is found once (TestEachBranchKeepsOnlyTheRowsNearTheJunctions).
+		out = strings.Replace(out, r[0], r[1], 1)
+	}
+	return out
+}
+
 // filterArgs are the arguments $1 to $7 of situationFilter.
 func filterArgs(f roads.Filter, families []string, now time.Time) []any {
 	kinds, other := f.KnownKinds()
@@ -607,6 +661,33 @@ func sourcesOf(rows pgx.Rows, confirmations map[string]ampel.Confirmation) ([]pr
 		}
 		return f, err
 	})
+}
+
+// roadSources is one read of sourcesSelect: the families' freshness and the
+// newest confirmation of each that has a freshness row.
+type roadSources struct {
+	families      []provenance.Family
+	confirmations map[string]ampel.Confirmation
+}
+
+// readSources reads sourcesSelect of families in tx, the confirmations into
+// confirmations (sourcesOf), or answers the read of the same families kept
+// within db.provenance_status_ttl (sourcesMemo).
+func (s *Store) readSources(ctx context.Context, tx pgx.Tx, families []string, confirmations map[string]ampel.Confirmation) ([]provenance.Family, error) {
+	key := memoKey(families)
+	if v, ok := s.sourcesMemo.get(key, s.nowFn()); ok {
+		maps.Copy(confirmations, v.confirmations)
+		return slices.Clone(v.families), nil
+	}
+	at := s.nowFn()
+	read := map[string]ampel.Confirmation{}
+	res, _ := run(ctx, tx, sourcesSelect, families)
+	fams, err := sourcesOf(res, read)
+	maps.Copy(confirmations, read)
+	if err == nil {
+		s.sourcesMemo.put(key, at, roadSources{families: slices.Clone(fams), confirmations: read})
+	}
+	return fams, err
 }
 
 // coverageRow is one row of coverageSelect.
@@ -940,8 +1021,7 @@ func (s *Store) readScope(ctx context.Context, tx pgx.Tx, fams roads.Families, n
 			return err
 		},
 		func() (err error) {
-			res, _ := run(ctx, tx, sourcesSelect, append(slices.Clone(fams.Roads), fams.Weather...))
-			out.Sources, err = sourcesOf(res, out.Confirmations)
+			out.Sources, err = s.readSources(ctx, tx, append(slices.Clone(fams.Roads), fams.Weather...), out.Confirmations)
 			return err
 		},
 		func() (err error) {
@@ -1100,7 +1180,7 @@ answering as (
   from `+trafficEventsOf("", "$2::timestamptz")+` e left join line on true
   where `+situationFilter(12)+`
     and ($15 or exists (select 1 from road))
-    and `+fmt.Sprintf(canonicalRef, "e.road_ref")+` = $8
+    and `+fmt.Sprintf(canonicalRef, "e.road_ref")+` = $8 and `+roadKeyIs("e.road_ref", "$8")+`
     and ($9::text = 'both' or e.direction = $9::text or not e.direction = any($10))`+stretch+`),
 placed as (
   select `+strings.ReplaceAll(eventRow, "e.", "a.")+`, a.road_km, a.road_total, at.share
@@ -1187,12 +1267,12 @@ answering as (
 // $3 the Land (de: every situation).
 var (
 	messagesOnRoad = opaqueNamed("api_road_messages", messagesSelect("")+`
-  and `+fmt.Sprintf(canonicalRef, "e.road_ref")+` = $3
+  and `+fmt.Sprintf(canonicalRef, "e.road_ref")+` = $3 and `+roadKeyIs("e.road_ref", "$3")+`
   and ($4::text = 'both' or e.direction = $4::text or not e.direction = any($5))`, "text[]", "timestamptz", "text", "text", "text[]")
 	// messagesOnRoadStretch are those of a stretch of the road: $6 to $9
 	// its junctions and bounds (inStretch).
 	messagesOnRoadStretch = opaqueNamed("api_road_messages_stretch", messagesSelect("")+`
-  and `+fmt.Sprintf(canonicalRef, "e.road_ref")+` = $3
+  and `+fmt.Sprintf(canonicalRef, "e.road_ref")+` = $3 and `+roadKeyIs("e.road_ref", "$3")+`
   and ($4::text = 'both' or e.direction = $4::text or not e.direction = any($5))
   and `+inStretch("e.location", 6), "text[]", "timestamptz", "text", "text", "text[]", "float8[]", "float8[]", "int4", "int4")
 	messagesNear = opaqueNamed("api_area_messages", messagesSelect("")+`

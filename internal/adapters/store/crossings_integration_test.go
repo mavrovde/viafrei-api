@@ -301,3 +301,28 @@ func TestMotorwayInterchangeJoinsThePointsOfOneInterchange(t *testing.T) {
 		return err
 	})
 }
+
+// TestAJunctionsLampPlacesASituationFarAlongItsRoad: a junction's lamp
+// places every situation of its road whose nearest junction it is within
+// the reach, however far: the rows kept near the junctions asked
+// (trafficEventsNearJunctions) are those the reach holds. A hazard 3.6 km
+// east of the A97's Kreuz Neun (970002), nearer it than the triangle
+// (970003), lights its page beside the closure at its point.
+func TestAJunctionsLampPlacesASituationFarAlongItsRoad(t *testing.T) {
+	req.Covers(t, "FR-ROAD-004")
+	st, _ := private(t, append(slices.Clone(crossingsSeed),
+		landEvent("x-far", "hazard", "A97", "motorway", "08", "9.149", "48.7", "2102-01-01T00:00:00Z", "null"))...)
+	fams := roads.Families{Roads: append(families(t, st, "roads"), "autobahn")}
+	read, err := st.MotorwayCrossings(bounded(t), "A96", fams, crossingsNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var heads []string
+	for _, m := range read.Pages[roads.JunctionRef{Road: "A97", Code: 970002}].Messages {
+		heads = append(heads, m.Headline)
+	}
+	slices.Sort(heads)
+	if !slices.Equal(heads, []string{"Meldung", "Vollsperrung"}) {
+		t.Fatalf("the A97's page at Kreuz Neun: %v", heads)
+	}
+}

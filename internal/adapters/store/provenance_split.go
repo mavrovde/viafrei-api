@@ -106,6 +106,11 @@ func (s *Store) ProvenanceSnapshot() (ttl, staleFor time.Duration) {
 	return s.provSnap.ttl, s.provSnap.staleFor
 }
 
+// ProvenanceStatus reports how long one read of a family set's data status
+// answers the provenance reads and the roads' sources of the same set
+// (db.provenance_status_ttl); 0 reads it every time.
+func (s *Store) ProvenanceStatus() time.Duration { return s.freshMemo.ttl }
+
 // KeepProvenance reads the attribution half of every language asked so far
 // again every db.provenance_snapshot_ttl until ctx ends, so no request
 // waits for that read: an inline renewal held every request of a language
@@ -228,8 +233,26 @@ func (s *Store) readProvenanceStatic(ctx context.Context, lang string) ([]static
 	})
 }
 
-// readProvenanceFresh reads the data status of the families refs, by family.
+// readProvenanceFresh reads the data status of the families refs, by family,
+// or answers the read of the same refs kept within
+// db.provenance_status_ttl (freshMemo). The map answered is shared with the
+// memo: a caller reads it and never changes it.
 func (s *Store) readProvenanceFresh(ctx context.Context, refs []string) (map[string][]freshRow, error) {
+	key := memoKey(refs)
+	if v, ok := s.freshMemo.get(key, s.nowFn()); ok {
+		return v, nil
+	}
+	at := s.nowFn()
+	out, err := s.readProvenanceFreshNow(ctx, refs)
+	if err == nil {
+		s.freshMemo.put(key, at, out)
+	}
+	return out, err
+}
+
+// readProvenanceFreshNow reads the data status of the families refs, by
+// family, from storage.
+func (s *Store) readProvenanceFreshNow(ctx context.Context, refs []string) (map[string][]freshRow, error) {
 	type keyed struct {
 		ref string
 		row freshRow

@@ -161,14 +161,15 @@ func privateWith(t *testing.T, env ...string) (*store.Store, *pgtest.DB) {
 	return storeWith(t, cp.ReaderURL, env...), cp
 }
 
-// The data status is read on every read, so a change of a family's data,
-// confirmation or interval reaches the next answer; a change of its
+// The data status of a family set is read once within
+// db.provenance_status_ttl, so a change of a family's data, confirmation or
+// interval reaches answers once the kept read is that old; a change of its
 // register rows reaches answers once the snapshot is
 // db.provenance_snapshot_ttl old, and a failed read of either half fails
 // the read.
 func TestTheSplitProvenanceReadsTheDataStatusLiveAndTheRegisterPerSnapshot(t *testing.T) {
 	req.Covers(t, "ENV-003")
-	split, cp := privateWith(t, splitRead)
+	split, cp := privateWith(t, splitRead, "VFAPI_DB_PROVENANCE_STATUS_TTL=10s")
 	one := storeWith(t, cp.ReaderURL, oneStatement)
 	ctx := bounded(t)
 	// A family with notes in English and a data status row of its own.
@@ -195,6 +196,10 @@ func TestTheSplitProvenanceReadsTheDataStatusLiveAndTheRegisterPerSnapshot(t *te
 	// confirmed again.
 	ownerExec(t, cp, `update control.feed_state set last_changed_at = last_changed_at - interval '1 hour',
   last_success_at = coalesce(last_success_at, now()) - interval '1 minute' where key = '`+fam+`'`)
+	if kept := read(split); !reflect.DeepEqual(kept, first) {
+		t.Fatalf("within db.provenance_status_ttl: %+v, want the kept %+v", kept, first)
+	}
+	store.AgeStatusMemos(split, 10*time.Second)
 	live := read(split)
 	if !reflect.DeepEqual(live, read(one)) || reflect.DeepEqual(live.DataAsOf, first.DataAsOf) || live.Version == first.Version {
 		t.Fatalf("the data status changed: split %+v, one %+v, before %+v", live, read(one), first)

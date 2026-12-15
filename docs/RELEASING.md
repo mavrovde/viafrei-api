@@ -5,8 +5,8 @@ behind it is in the wiki: [Release Process](https://github.com/mavrovde/viafrei-
 [Compatibility and Versioning](https://github.com/mavrovde/viafrei-api/wiki/Spec-Compatibility-and-Versioning)
 and [CI/CD and Release](https://github.com/mavrovde/viafrei-api/wiki/Spec-CI-CD-and-Release).
 
-Release maintainers: **@mavrovde** and **@ibragins**. Only they create `v*` tags
-and merge release pull requests.
+Only the release maintainers (see `.github/CODEOWNERS`) create `v*` tags and
+merge release pull requests.
 
 ## How a release happens
 
@@ -188,7 +188,7 @@ database it pins), and the MCP server checks the API it pins.
 
 | File | Exported from | Compared with |
 |---|---|---|
-| `routes.tsv` | the platform's fragment service, last exported at platform 2.6.44 | nothing: **frozen**, the site moves to the API. `age` prints it as skipped with that reason; it is never exported again |
+| `routes.tsv` | the platform's fragment service, last exported at platform 2.6.44 | nothing: **frozen**; the site reads only this API and the fragment service is retired. `age` prints it as skipped, frozen; it is never exported again |
 | `web.tsv` | the site's `packages/web/src` at its release tag: `inventory web`, with one `-expand TEMPLATE=a,b` per `# expanded` line of the file's header | the latest release of `mavrovde/viafrei-web` (`-web`) |
 
 Run the check as the release run does:

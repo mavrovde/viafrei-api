@@ -15,7 +15,7 @@ discussions. Use GitHub's
 
 ## Supported versions
 
-Until 1.0.0 only the newest release receives fixes. A fix ships as a patch
+Only the newest release receives fixes. A fix ships as a patch
 release; see [docs/RELEASING.md](docs/RELEASING.md) for the hotfix path.
 
 ## Verifying what you run

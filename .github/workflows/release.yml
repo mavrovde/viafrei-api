@@ -216,11 +216,11 @@ jobs:
       - name: The database pin is a published release, not a local build or a placeholder (REL-015)
         run: go run ./internal/release/pinguard
       - name: The inventory is as new as the site's newest release (REL-015)
-        # test/inventory records what the site asks for, from the release it
-        # names; an API released past a newer site release could miss what
-        # that release asks for. Export it again first (docs/RELEASING.md).
-        # The MCP server is not read: it checks the API it pins, never the
-        # other way round.
+        # test/inventory records what the site asked for, from the release it
+        # names. Both files are frozen (docs/RELEASING.md): each level checks
+        # only the level below it, so the site checks the API it reads, and
+        # age only reads the headers. The MCP server is not read: it checks
+        # the API it pins, never the other way round.
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

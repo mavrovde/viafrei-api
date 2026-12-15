@@ -15,6 +15,12 @@
 // service to the API, so the file stays the last record and is not exported
 // again.
 //
+// web.tsv is frozen too, at the site's 0.11.11: from 0.12 the site asks only
+// the API's public routes, so the file stays the last record of the
+// fragments it asked for. Each level checks only the level below it: the API
+// checks the database it pins, and the site checks the API it reads, so this
+// repository keeps no growing record of the site.
+//
 // web reads the site's source tree of a release (the files below DIR, test
 // files left out, comment lines skipped) and writes one row per distinct
 // fragment path the site asks for, with the number of places it is asked
@@ -320,14 +326,19 @@ func webCmd(args []string, stdout, stderr io.Writer) error {
 }
 
 // Inventory files and the consumer whose release each records: web is the
-// site's release (-web).
-var Files = map[string]string{"routes.tsv": "frozen", "web.tsv": "web"}
+// site's release (-web), frozen is a file Frozen names.
+var Files = map[string]string{"routes.tsv": "frozen", "web.tsv": "frozen"}
 
 // Frozen names the files of retired consumers, which age reads (the header
 // must hold) and names as skipped with the reason, and never compares with a
 // release. routes.tsv keeps the last export of the platform's fragment
-// service: the site moves from that service to the API.
-var Frozen = map[string]string{"routes.tsv": "frozen: the site moves to the API"}
+// service: the site moves from that service to the API. web.tsv keeps the
+// last export of the site's fragment paths: the site checks the API it
+// reads, and the API checks only the database below it.
+var Frozen = map[string]string{
+	"routes.tsv": "frozen: the site moves to the API",
+	"web.tsv":    "frozen: the site checks the API it reads",
+}
 
 // Header reads the `# source <consumer> <version> <commit>` line of an
 // inventory file.

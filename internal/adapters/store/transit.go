@@ -876,12 +876,27 @@ func (s *Store) Departures(ctx context.Context, q transit.DepartureQuery, famili
 // line credits both. Judged on when the state began, every lift in service for more
 // than three of its feed's cadences read as unknown (Hamburg Hbf: 49 of 49,
 // prod 2026-11-24, where the platform states 26 with 1 out of service).
-// Each unit's family is read for that family alone (a lateral read of the
-// source relation, kept a lateral by offset 0, so the family is a filter
-// inside it, not a hash join over every family): joined whole, every family's staleness was worked out
-// for the two or three a station's units name, half the read's time on
-// prod (2026-12-10).
+// Each family the units name is read for that family alone (a lateral read
+// of the source relation, kept a lateral by offset 0, so the family is a
+// filter inside it, not a hash join over every family): joined whole, every
+// family's staleness was worked out for the two or three a station's units
+// name, half the read's time on prod (2026-12-10). It is read once per
+// family, not once per unit: a lateral per unit read the same family again
+// for each of a station's units, 18 of Berlin Hbf's 55 ms for 66 units on
+// prod (2026-12-15). The units are kept first (materialized), so both the
+// families and the answer read them from one read.
+//
+//nolint:misspell // materialized is the SQL keyword
 var stationFacilities = namedOpaque("api_station_facilities", `
+with fac as materialized (
+  select f.facility_id, f.facility_kind, f.position_text, f.facility_status, f.status_observed_at, f.source_ref,
+         f.equipment_no, f.listed_ref, f.state_explanation
+  from (`+stationFacilityOf+`) f
+  where f.source_ref = any($2) and `+permitted("f")+`),
+stale as materialized (
+  select r.ref, s.stale_after_s
+  from (select distinct f.source_ref ref from fac f) r
+  cross join lateral (select s.stale_after_s from (`+relSource+`) s where s.source_ref = r.ref offset 0) s)
 select f.facility_id, f.facility_kind, f.position_text,
        case when f.status_observed_at is null then 'unknown'
             when s.stale_after_s is not null and f.status_observed_at < $3::timestamptz - make_interval(secs => s.stale_after_s) then 'unknown'
@@ -889,9 +904,8 @@ select f.facility_id, f.facility_kind, f.position_text,
        f.status_observed_at, f.source_ref, f.equipment_no,
        case when f.listed_ref <> f.source_ref and f.listed_ref = any($2) then f.listed_ref else '' end,
        case when lower(btrim(f.state_explanation)) in ('', 'available', 'not available') then null else btrim(f.state_explanation) end
-from (`+stationFacilityOf+`) f
-cross join lateral (select s.stale_after_s from (`+relSource+`) s where s.source_ref = f.source_ref offset 0) s
-where f.source_ref = any($2) and `+permitted("f")+`
+from fac f
+join stale s on s.ref = f.source_ref
 order by f.facility_id`, "text", "text[]", "timestamp with time zone")
 
 // stationFacilityOf is the station facility relation of the station $1
@@ -918,13 +932,13 @@ k as (select distinct substring(y.id, '` + dhidOf + `') d from (
         select f.id from fam f
         union all
         select p.parent_id from stops p join fam f on p.gtfs_feed_key = 1 and p.id = f.id where p.parent_id is not null) y),
-n as (select d.station_no from db_stations d where exists (select 1 from k where ` + dhidIs("d.ifopt", "k.d") + `))
+n as (select d.station_no from db_stations d where ` + dhidAmong("d.ifopt") + `)
 select 'equipment:' || e.equipment_id facility_id, contract_stop_place_of(e.stop_place_id) stop_place_id, e.kind facility_kind,
        e.description position_text, coalesce(st.state, 'unknown') facility_status,
        coalesce(st.last_seen_at, e.last_seen_at) status_observed_at, coalesce(st.source_feed, e.source_feed) source_ref,
        'open' display_class, 'public' audience, e.equipment_no, e.source_feed listed_ref, st.status_description state_explanation
 from (select e.equipment_id, e.stop_place_id, e.kind, e.description, e.last_seen_at, e.source_feed, e.equipment_no from station_equipment e
-      where e.closed_at is null and exists (select 1 from k where ` + dhidIs("e.stop_place_id", "k.d") + `) offset 0) e
+      where e.closed_at is null and ` + dhidAmong("e.stop_place_id") + ` offset 0) e
 left join station_equipment_state st on st.equipment_id = e.equipment_id
 where not exists (select 1 from db_facilities x where x.equipment_no = e.equipment_no and x.station_no in (select n.station_no from n)
                    and x.source_feed = any($2))
@@ -945,6 +959,18 @@ const dhidOf = `^(?:dhid:)?([a-z]{2}:[0-9]{5}:[0-9]+)`
 // 460 of a station's facilities' 200 to 500 ms on prod (2026-12-10).
 func dhidIs(ref, d string) string {
 	return `substring(case when strpos(` + ref + `, ` + d + `) > 0 then ` + ref + ` end, '` + dhidOf + `') = ` + d
+}
+
+// dhidAmong is whether the DHID the ref ref names is one of the station's
+// (k.d, dhidIs). A ref naming one holds it, so the ref is first matched in
+// one pass against every DHID as a pattern (like '%d%': a DHID is letters,
+// digits and colons, no pattern character), and only the refs that hold
+// one are matched against each DHID: matching every register station and
+// every equipment unit against the DHIDs one at a time was 7 to 10 of a
+// small station's 12 to 15 ms on prod (2026-12-15). The pattern test is
+// implied by the DHID test, so the refs kept are the same.
+func dhidAmong(ref string) string {
+	return ref + ` like any(array(select '%' || k.d || '%' from k)) and exists (select 1 from k where ` + dhidIs(ref, "k.d") + `)`
 }
 
 // Facilities reads the facilities of a station (features.Transit), one row

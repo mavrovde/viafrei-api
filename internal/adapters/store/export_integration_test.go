@@ -328,6 +328,7 @@ var noPlatformRead = map[string]string{
 	"api_bound_value_log":             "the API's own read of the reader session's two bound-value log limits, which locateSpot is served under (health.Unlogged); it answers no question (TestTheReaderLogsNoBoundValue)",
 	"api_schema_facts":                "the API's own read of the database's schema, of which reads it takes (stops.search_fold); it answers no question",
 	"api_register_probe":              "the API's own probe of the row versions its register cache is read from; it answers no question",
+	"api_provenance_static_probe":     "the API's own probe of the row versions the register half of its provenance (api_provenance_static) is read from; it answers no question",
 	"api_charging_feed_register":      "the platform holds the charging feed register as code, not as a table it reads",
 	"api_stop_surveys":                "the platform's stations card reads the step-free surveys by stop DHID on their table, with no view in between (BFRK_AT_STOPS_SQL); its rows are asserted on their own (TestStopSurveysReadTheOpenRowsOfTheStops)",
 	"api_stop_stations":               "the platform's route lists a station page's stops from the page, not the station pages around a stop; its rows are asserted on their own (TestStopStationIsTheStationThatListsIt)",

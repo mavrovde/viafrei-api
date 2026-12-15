@@ -59,7 +59,8 @@ var platformlessCases = map[string]func(t *testing.T, ctx context.Context, c *pg
          order by 2, 1 limit 3) x
   cross join (values (interval '1 minute'), (interval '3 hours')) w(w)
   union all select '0:none', now(), now() + interval '1 hour', ` + platformlessFamilies),
-	"api_register_probe": casesOf(`select`),
+	"api_register_probe":          casesOf(`select`),
+	"api_provenance_static_probe": casesOf(`select`),
 	// Every language the API answers, and one without notes.
 	"api_provenance_static": casesOf(`select l from (values ('de'), ('en'), ('fr')) l(l)`),
 	// Every family, a few, one no status names and none.

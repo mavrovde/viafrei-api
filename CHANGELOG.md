@@ -10,6 +10,13 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.13.7](https://github.com/mavrovde/viafrei-api/compare/v2.13.6...v2.13.7) (2026-12-16)
+
+
+### Changed
+
+* **store:** charging reads match the families once; tiers.per_key_inflight up to 64 ([#465](https://github.com/mavrovde/viafrei-api/issues/465)) ([ae744f8](https://github.com/mavrovde/viafrei-api/commit/ae744f8f8269392722af821e93b8b96af29b4a30))
+
 ## [2.13.6](https://github.com/mavrovde/viafrei-api/compare/v2.13.5...v2.13.6) (2026-12-15)
 
 

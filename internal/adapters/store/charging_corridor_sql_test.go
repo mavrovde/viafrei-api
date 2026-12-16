@@ -35,3 +35,17 @@ func TestTheChargingCorridorRefusesATextItNoLongerMatches(t *testing.T) {
 		t.Error("the corridor takes no nearest sites per point")
 	}
 }
+
+// The parking corridor reads its sites' ids and distances once
+// (parkingCorridorNear): its where keeps the near ids, not the line's
+// points matched once more, and its order reads their distance.
+func TestTheParkingCorridorDumpsTheLineOnce(t *testing.T) {
+	if n := strings.Count(parkingCorridor.SQL, "st_dumppoints"); n != 1 {
+		t.Errorf("the corridor dumps the line %d times", n)
+	}
+	for _, s := range []string{"f.raw_id = any(array(select n.id from near n))", "(select n.dist from near n where n.id = f.raw_id) nulls first, f.raw_id"} {
+		if !strings.Contains(parkingCorridor.SQL, s) {
+			t.Errorf("the corridor reads no %q", s)
+		}
+	}
+}

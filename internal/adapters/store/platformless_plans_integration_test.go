@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"maps"
 	"reflect"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -833,25 +832,13 @@ func caseKey(c []any) string {
 	return b.String()
 }
 
-// parkingOrder is a parking list's order and cut.
-var parkingOrder = regexp.MustCompile(`(?s)\norder by .*?\nlimit [^\n]*\$11[^\n]*$`)
-
-// parkingCorridorCases are the corridor read's own cases. Past its order by,
-// its text is the road read's (api_parking_road), which the parity compares
-// under both plans and both audiences on every case of parkingCases; this
-// holds that, so what is left to compare is the order and the cut: every
-// road and the line or none, at the newest reading, uncut and cut to two.
+// parkingCorridorCases are the corridor read's cases: the road read's
+// (parkingCases, every road filed and none, with the line through every
+// facility and without one, each filter alone, every family and none). Its
+// text is no longer the road read's but for its order: it reads the sites
+// near the line once (its near CTE) and lists them by it, so it is compared
+// on every case the road read is.
 func parkingCorridorCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
 	t.Helper()
-	sql := map[string]string{}
-	for _, r := range store.NamedReads() {
-		sql[r.Name] = r.SQL
-	}
-	road, corridor := sql["api_parking_road"], sql["api_parking_corridor"]
-	if len(parkingOrder.FindAllString(road, -1)) != 1 || parkingOrder.ReplaceAllString(road, "") != parkingOrder.ReplaceAllString(corridor, "") {
-		t.Fatal("the corridor read is no longer the road read but for its order: give it the road read's cases")
-	}
-	return casesOf(`select * from (`+parkingCases(true, true)+`) c
-where c.k is null and c.am is null and c.free = 0 and cardinality(c.fs) > 0
-  and c.t = (select max(observed_at) - interval '1 second' from public.parking_occupancy)`)(t, ctx, c)
+	return casesOf(parkingCases(true, true))(t, ctx, c)
 }

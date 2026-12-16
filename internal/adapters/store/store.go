@@ -120,7 +120,7 @@ type Store struct {
 	facts   schemaFacts
 	regKept registerKept
 	cells   officialCells
-	// jamHist keeps the oldest hour of the jam history (jamHistoryTTL).
+	// jamHist keeps the oldest hour of the jam history (db.jam_history_ttl).
 	jamHist jamHistory
 	// jamPlaces keeps the Land of each jam of the day (LandJamHours).
 	jamPlaces jamPlaces
@@ -259,6 +259,7 @@ func New(pool *pgxpool.Pool, cfg *config.Config) *Store {
 		warmConns:        cfg.DB.WarmConnections,
 		frames:           frameCache{freshFor: cfg.DB.MapFrameFreshFor},
 		jamChunk:         cfg.DB.LandJamPlaceChunk,
+		jamHist:          jamHistory{ttl: cfg.DB.JamHistoryTTL},
 		motorwayFamilies: cfg.Roads.NationalMotorwayFamilies,
 		reach: Reach{
 			PlaceMaxM: float64(cfg.Roads.SituationsPlaceMaxM),

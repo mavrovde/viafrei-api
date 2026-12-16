@@ -478,6 +478,9 @@ func behaviours() map[string]behaviour {
 		"db.land_jam_place_chunk": {"30", func(t *testing.T, c *config.Config) string {
 			return fmt.Sprint(store.New(nil, c).LandJamPlaceChunk())
 		}},
+		"db.jam_history_ttl": {"5m", func(t *testing.T, c *config.Config) string {
+			return store.New(nil, c).JamHistoryTTL().String()
+		}},
 		"roads.planned_families": {"alpha", func(t *testing.T, c *config.Config) string {
 			return fmt.Sprint(wire.FeatureSettings(c).PlannedWorks.OnRoad(roads.ClassMotorway))
 		}},

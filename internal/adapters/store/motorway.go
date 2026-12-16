@@ -14,23 +14,21 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
-// jamHistory keeps the oldest hour of the jam history an hour, as the
-// platform's gate does.
+// jamHistory keeps the oldest hour of the jam history for ttl
+// (db.jam_history_ttl; an hour by default, as the platform's gate does).
 type jamHistory struct {
 	mu     sync.Mutex
+	ttl    time.Duration
 	at     time.Time
 	oldest *time.Time
 }
 
-// jamHistoryTTL is how long the oldest hour is kept.
-const jamHistoryTTL = time.Hour
-
 // oldest is the jam history's oldest hour, read again once it is older than
-// jamHistoryTTL (or now is before the read); a failed read is not kept.
+// ttl (or now is before the read); a failed read is not kept.
 func (h *jamHistory) oldestAt(ctx context.Context, tx pgx.Tx, now time.Time) (*time.Time, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if !h.at.IsZero() && now.Sub(h.at) < jamHistoryTTL && !now.Before(h.at) {
+	if !h.at.IsZero() && now.Sub(h.at) < h.ttl && !now.Before(h.at) {
 		return h.oldest, nil
 	}
 	var oldest *time.Time
@@ -41,6 +39,10 @@ func (h *jamHistory) oldestAt(ctx context.Context, tx pgx.Tx, now time.Time) (*t
 	}
 	return oldest, err
 }
+
+// JamHistoryTTL is how long a motorway's jam read keeps the jam history's
+// oldest hour (db.jam_history_ttl).
+func (s *Store) JamHistoryTTL() time.Duration { return s.jamHist.ttl }
 
 // Motorway reads q's road as the platform's motorway tool does; a road with
 // no sweep in the last half hour answers a zero Tick. It is answered from

@@ -50,6 +50,9 @@ type Settings struct {
 	// Land are the site's Land questions, without their Land: each is asked
 	// of one Land, which registers every Land, and of the whole country.
 	Land []roads.AreaQuery
+	// National are the whole country's own kept questions, without the
+	// country (store.SiteNationalQuestions): asked of de alone.
+	National []roads.AreaQuery
 	// FuelWindow is the national picture's fuel window (fuel.price_fresh).
 	FuelWindow time.Duration
 	// AffectedLimit is the affected stations' limit the lap asks.
@@ -99,6 +102,12 @@ func Run(ctx context.Context, set Settings, keys Keys, site Site, kept Kept, now
 			_, err := site.RoadConditions(ctx, key, q)
 			asked("land", err)
 		}
+	}
+	// The whole country's own questions (the News page's), of it alone.
+	for _, q := range set.National {
+		q.State = "de"
+		_, err := site.RoadConditions(ctx, key, q)
+		asked("national_land", err)
 	}
 	_, err = site.National(ctx, key, set.FuelWindow)
 	asked("national", err)

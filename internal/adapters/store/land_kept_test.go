@@ -263,7 +263,7 @@ func TestTheWholeCountryIsKeptAsOneRead(t *testing.T) {
 	key := landKey(access.AudienceOwn, nationalState, fams)
 	asked := s.landKept.askedOf(key)
 	var want []string
-	for _, k := range keptLandQueries {
+	for _, k := range append(slices.Clone(keptLandQueries), keptNationalQueries...) {
 		if k.Ahead == q.Ahead {
 			k.State = nationalState
 			want = append(want, variantKey(k))
@@ -328,5 +328,31 @@ func TestTheKeptLandQuestionsAreTheSitesRequests(t *testing.T) {
 			!slices.Equal(q.Classes, []roads.Class{roads.ClassMotorway}) || q.MinSeverity != roads.SeverityInfo {
 			t.Errorf("question %d: %+v, want the site's %+v", i, q, w)
 		}
+	}
+}
+
+// The whole country's own questions (the News page's long closures) are
+// kept for de alone: a Land asking the same reads live.
+func TestTheNationalQuestionsAreKeptForTheWholeCountryAlone(t *testing.T) {
+	for _, q := range SiteNationalQuestions() {
+		q.State = nationalState
+		if _, ok := landVariant(q); !ok {
+			t.Errorf("the whole country's question is not kept: %s", variantKey(q))
+		}
+		q.State = "09"
+		if _, ok := landVariant(q); ok {
+			t.Errorf("a Land's copy of the whole country's question is kept: %s", variantKey(q))
+		}
+	}
+	qs := SiteNationalQuestions()
+	if len(qs) != 1 || !slices.Equal(qs[0].Kinds, []roads.Kind{roads.KindClosure}) || qs[0].Classes != nil ||
+		qs[0].MinDuration != 24*time.Hour || qs[0].Limit != 100 || qs[0].MinSeverity != roads.SeverityInfo ||
+		qs[0].MinAge != 0 || qs[0].Horizon != 0 || qs[0].Ahead {
+		t.Fatalf("national questions %+v, want the News page's: closures of every class, min_duration_h=24, limit=100", qs)
+	}
+	// The copy is the caller's: changing it leaves the kept list as it is.
+	qs[0].Kinds[0] = roads.KindJam
+	if keptNationalQueries[0].Kinds[0] != roads.KindClosure {
+		t.Fatal("SiteNationalQuestions shares its slices with the kept list")
 	}
 }

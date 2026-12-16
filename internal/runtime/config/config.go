@@ -391,7 +391,7 @@ type Tiers struct {
 	Critical       CriticalTier `koanf:"critical"`
 	Standard       StandardTier `koanf:"standard"`
 	Bulk           BulkTier     `koanf:"bulk"`
-	PerKeyInflight int          `koanf:"per_key_inflight" default:"4" validate:"min=1,max=16" desc:"Permits one key may hold at once (RATE-016). At most db.pool_max."`
+	PerKeyInflight int          `koanf:"per_key_inflight" default:"4" validate:"min=1,max=64" desc:"Permits one key may hold at once (RATE-016). At most db.pool_max (itself at most 64): a key that carries a site's pages (its renderer's in-flight calls) needs as many as the renderer runs at once."`
 }
 
 // CriticalTier is the highest tier.

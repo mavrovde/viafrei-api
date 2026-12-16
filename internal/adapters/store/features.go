@@ -771,6 +771,7 @@ left join pages g on g.source_ref = s.source_ref and g.lat = s.lat and g.lon = s
 left join ` + chargePointRows + ` p on p.source_feed = s.source_ref and p.raw_site = s.origin_key and ` + pointFilter + `
 ` + chargeStatus + `
 order by s.rn = $7, s.dist, s.site_id, p.point_id`
+	q = familiesOnce(q)
 	name := "api_charging_near"
 	if !slugs {
 		q = strings.Replace(q, `,
@@ -886,20 +887,46 @@ select f.source_feed, coalesce((select `+chargingPlaceRecord("s.source_feed", "s
                                   from charging_sites s where s.source_feed = f.source_feed and s.site_id = f.item_id), f.item_id)
 from found f`, "text", "text")
 
+// chargeFamilies is the families $3 that may be shown, as every charging
+// read's filters take them; chargeFamiliesOnce is the same array read from
+// the statement's fams, matched against the source rules once a statement.
+// Each inline match is its own init plan: about 1.5 ms with the 62 families
+// of a key, two to four times a read.
+var (
+	chargeFamilies     = `any((` + ruledFamilies("$3") + `)::text[])`
+	chargeFamiliesOnce = `any((select fm.f from fams fm)::text[])`
+)
+
+// fromFams has every family filter of q read the statement's fams.
+func fromFams(q string) string {
+	return strings.ReplaceAll(q, chargeFamilies, chargeFamiliesOnce)
+}
+
+// familiesOnce matches the families $3 against their source rules once, in
+// a fams of q's own, and has every family filter of q read it.
+//
+//nolint:misspell // materialized is the SQL keyword
+func familiesOnce(q string) string {
+	return strings.Replace(fromFams(q), "with here as (",
+		"with fams as materialized (select ("+ruledFamilies("$3")+")::text[] f),\nhere as (", 1)
+}
+
 // chargeStatus is each point's status at $8 and the next report after it,
 // over the status sources of the families $3 that may be shown. The newest
 // report of each point and source (charging_point_status_newest, kept by the
-// ticks' triggers) answers when every allowed one is at or before $8 and
-// open: then it is the report at $8 and there is none after. Its floor,
-// charging_point_status_held_since(), drops a newest row whose tick the
-// retention already dropped (dropping a partition fires no trigger). A point
-// with a newest report after $8 or a confidential one reads its ticks, as
-// before.
+// ticks' triggers) answers when every allowed one is at or before $8, open
+// and still a tick: then it is the report at $8 and there is none after. A
+// newest row whose tick the retention dropped (dropping a partition fires no
+// trigger) is found by its tick's key, one partition read at run time, not by
+// the partitions' lowest bound, which costs a catalogue read on every
+// statement. A point with a newest report after $8, a confidential one or
+// one without its tick reads its ticks, as before.
 var chargeStatus = `left join lateral (
-  select bool_or(n.observed_at > $8 or coalesce(n.confidentiality, 'noRestriction') <> 'noRestriction') ticks
+  select bool_or(n.observed_at > $8 or coalesce(n.confidentiality, 'noRestriction') <> 'noRestriction'
+           or not exists (select 1 from charging_point_status t
+                          where t.evse_id = n.evse_id and t.observed_at = n.observed_at and t.source_feed = n.source_feed)) ticks
   from charging_point_status_newest n
-  where n.evse_id = p.point_id and n.source_feed = any((` + ruledFamilies("$3") + `)::text[])
-    and n.observed_at >= (select charging_point_status_held_since())) nw on true
+  where n.evse_id = p.point_id and n.source_feed = any((` + ruledFamilies("$3") + `)::text[])) nw on true
 left join lateral (
   select o.availability, o.observed_at, o.source_ref
   from (
@@ -907,7 +934,6 @@ left join lateral (
     from charging_point_status_newest o
     where not coalesce(nw.ticks, false)
       and o.evse_id = p.point_id and o.source_feed = any((` + ruledFamilies("$3") + `)::text[]) and o.observed_at <= $8
-      and o.observed_at >= (select charging_point_status_held_since())
       and coalesce(o.confidentiality, 'noRestriction') = 'noRestriction'
     union all
     (select ` + chargeAvailability + ` availability, o.observed_at, o.source_feed source_ref

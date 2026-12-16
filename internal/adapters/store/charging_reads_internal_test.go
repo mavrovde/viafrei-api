@@ -23,3 +23,18 @@ func TestOnlyTheSitesChargingReadsReadPages(t *testing.T) {
 		}
 	}
 }
+
+// TestTheChargingReadsMatchTheFamiliesOnce: each charging read matches the
+// families $3 against their source rules once, in its fams, and every family
+// filter reads that: an inline match is an init plan of its own, about
+// 1.5 ms with a key's families, each time it is written.
+//
+//nolint:misspell // materialized is the SQL keyword
+func TestTheChargingReadsMatchTheFamiliesOnce(t *testing.T) {
+	for r, st := range chargingReads {
+		if n, m := strings.Count(st.SQL, "x(f)"), strings.Count(st.SQL, "from fams fm"); n != 1 || m != 6 ||
+			!strings.Contains(st.SQL, "with fams as materialized (") {
+			t.Errorf("%+v: %d rule matches, %d filters on fams", r, n, m)
+		}
+	}
+}

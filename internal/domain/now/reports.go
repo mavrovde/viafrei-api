@@ -262,9 +262,32 @@ func TopReports(rows []ReportRow) []Event {
 	}
 	slices.SortStableFunc(events, compareEvents)
 	var kept []Event
+	// sameEvent holds only between two events of one road and one band, so
+	// each event is compared with the kept events of its own road and band
+	// alone, in their kept order: the first that matches is the one a scan
+	// of every kept event finds. A scan of all of them was quadratic over
+	// the rows (4,498 on 2026-12-16: 135 ms of Germany now's answer).
+	type bucket struct {
+		road string
+		band int
+	}
+	byBucket := map[bucket][]int{}
 	for _, e := range events {
-		i := slices.IndexFunc(kept, func(k Event) bool { return sameEvent(k, e) })
+		i := -1
+		var at bucket
+		if e.Road != nil {
+			at = bucket{*e.Road, e.Band}
+			for _, j := range byBucket[at] {
+				if sameEvent(kept[j], e) {
+					i = j
+					break
+				}
+			}
+		}
 		if i < 0 {
+			if e.Road != nil {
+				byBucket[at] = append(byBucket[at], len(kept))
+			}
 			kept = append(kept, e)
 			continue
 		}

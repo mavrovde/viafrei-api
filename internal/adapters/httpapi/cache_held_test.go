@@ -78,3 +78,30 @@ func TestAHeldAnswerEndsWhenItChangesWithTheClock(t *testing.T) {
 		t.Fatalf("replayed at its change: Age %q", w.Header().Get("Age"))
 	}
 }
+
+// A held answer is never served stale past its stale allowance: with a
+// family it attributes, or one its lamp read, in cache.no_stale_families it
+// has no stale-while-revalidate at all and is read again once its max-age
+// passed; a stale allowance shorter than the hold and the
+// stale-while-revalidate cuts the latter.
+func TestAHeldAnswerIsNeverStalePastItsStaleAllowance(t *testing.T) {
+	req.Covers(t, "NFR-PERF-005", "NFR-RES-004")
+	for name, fam := range map[string]string{"attributed": "src-alpha-roads", "read by the lamp": quietWeather} {
+		cfg := config.Defaults()
+		cfg.Cache.NoStale = []string{fam}
+		r := newRoadRigWith(t, cfg)
+		if cc := r.road(t, motorwayURL, "").Header().Get("Cache-Control"); cc != "private, max-age=30" {
+			t.Fatalf("%s no-stale family: Cache-Control %q", name, cc)
+		}
+		r.clock.add(30 * time.Second)
+		if w := r.road(t, motorwayURL, ""); w.Header().Get("Age") != "" {
+			t.Fatalf("%s no-stale family: replayed past its max-age (Age %q)", name, w.Header().Get("Age"))
+		}
+	}
+	cfg := config.Defaults()
+	cfg.Cache.StaleIfError.Roads = 40 * time.Second
+	r := newRoadRigWith(t, cfg)
+	if cc := r.road(t, motorwayURL, "").Header().Get("Cache-Control"); cc != "private, max-age=30, stale-while-revalidate=10" {
+		t.Fatalf("a 40 s stale allowance: Cache-Control %q", cc)
+	}
+}

@@ -1099,15 +1099,20 @@ func (s *server) held(op *huma.Operation) bool {
 
 // hold makes e a held answer: its ETag the hash of its data (dataETag), its
 // max-age cache.pages_max_age, or its families' and its clock's when
-// shorter (newEntry's), then cache.pages_stale_while_revalidate
-// more, and its body kept that long or its stale allowance, whichever is
-// longer. An unversioned answer stays as it is: never stored, no-store.
+// shorter (newEntry's), then cache.pages_stale_while_revalidate more, but
+// never past its stale allowance from its read (newEntry's: the smallest
+// cache.stale_if_error of its families' domains, 0 when a family it
+// attributes or its lamp read is in cache.no_stale_families, so such an
+// answer has no stale-while-revalidate at all). Its body is kept that long
+// or its stale allowance, whichever is longer. An unversioned answer stays
+// as it is: never stored, no-store.
 func (s *server) hold(e *entry) {
 	if e.unversioned {
 		return
 	}
 	e.held, e.etag = true, dataETag(e.key, e.register, e.body)
-	e.maxAge, e.swr = min(e.maxAge, s.cfg.Cache.PagesMaxAge), s.cfg.Cache.PagesStaleWhileRevalidate
+	e.maxAge = min(e.maxAge, s.cfg.Cache.PagesMaxAge)
+	e.swr = min(s.cfg.Cache.PagesStaleWhileRevalidate, max(e.stale-e.maxAge, 0))
 	e.expires = e.built.Add(e.maxAge)
 	e.keep = e.built.Add(max(e.maxAge+e.swr, e.stale))
 }

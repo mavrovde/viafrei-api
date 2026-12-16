@@ -69,6 +69,20 @@ func TestAHeldAnswerIsReplayedStaleOnlyWhileItIsReadAgain(t *testing.T) {
 			t.Errorf("replayed with %s", name)
 		}
 	}
+	// An answer with no stale allowance (a no-stale family) has no
+	// stale-while-revalidate: past its max-age it is not replayed, though
+	// another request reads it again.
+	strict := &entry{key: "k", register: "r", body: e.body, header: http.Header{}, built: at, maxAge: time.Minute}
+	if s.hold(strict); strict.swr != 0 || !strict.keep.Equal(at.Add(30*time.Second)) {
+		t.Fatalf("no stale allowance: swr %s, keep %v", strict.swr, strict.keep)
+	}
+	now = at.Add(31 * time.Second)
+	f, _ = s.results.join("k")
+	if replays(strict, vs, true) {
+		t.Fatal("an answer with no stale allowance was replayed past its max-age")
+	}
+	s.results.land("k", f, nil, nil)
+	now = at
 	// An unversioned answer is not held: never stored, no validator.
 	u := &entry{unversioned: true, body: e.body}
 	if s.hold(u); u.held || u.etag != "" {

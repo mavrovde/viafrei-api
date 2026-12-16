@@ -13,7 +13,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-SCHEMATHESIS_IMAGE="schemathesis/schemathesis:4.31.1@sha256:e6d34d7defc8c8a5c7a684255648a43b169cfe0c1e51b2bae7c68c310f3b0ab7"
+SCHEMATHESIS_IMAGE="ghcr.io/schemathesis/schemathesis:4.31.1@sha256:e6d34d7defc8c8a5c7a684255648a43b169cfe0c1e51b2bae7c68c310f3b0ab7"
 API_URL="${API_URL:-http://localhost:8080}"
 # The health listener (liveness and readiness), which the public one does not serve.
 HEALTH_URL="${HEALTH_URL:-http://localhost:8082}"

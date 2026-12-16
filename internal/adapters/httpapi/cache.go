@@ -238,6 +238,11 @@ type entry struct {
 	// never stored, is never current and is sent with no-store, so no cache
 	// downstream keeps it either.
 	unversioned bool
+	// held is set on a motorway page's answer (heldOperations): it is
+	// replayed as of its read until built plus maxAge, then while swr more
+	// as one request reads it again (replayHeld).
+	held bool
+	swr  time.Duration
 }
 
 // current reports whether e still answers at at, on the answers' clock,
@@ -530,6 +535,16 @@ func (b *bufferedContext) BodyWriter() io.Writer { return &b.body }
 // would not tell apart. getMotorwayAround is never stored either: its at is
 // a person's position (even on the rounded grid, with how=browser the
 // device's), which the answer reads and never keeps.
+// heldOperations are the motorway pages' answers (cache.pages_max_age):
+// each read of them costs most of a second, and the many families their
+// lamps read take a new version every few seconds, so an answer held only
+// while every version stands is never replayed (2026-12-16: 1,882
+// conditions reads, none revalidated). Each is replayed as of its read for
+// cache.pages_max_age, then stale while one request reads it again
+// (cache.pages_stale_while_revalidate), with the hash of its data as its
+// ETag (dataETag).
+var heldOperations = []string{"getMotorwayConditions", "getMotorwayExit", "listMotorwayAlong"}
+
 var uncachedOperations = []string{"listFuelOptions", "getFuelStation", "locateSpot", "getMotorwayAround"}
 
 func cacheable(op *huma.Operation) bool {
@@ -569,7 +584,11 @@ func (s *server) cache(ctx huma.Context, next func(huma.Context)) {
 		ctx = huma.WithContext(ctx, provenance.WithVersions(ctx.Context(), vs))
 	}
 	now := s.now()
-	if e := s.results.get(key, now); e != nil && versioned && e.current(vs, s.at()) {
+	e := s.results.get(key, now)
+	if s.held(ctx.Operation()) && s.replayHeld(ctx, e, key, inm, vs, versioned, now) {
+		return
+	}
+	if e != nil && versioned && e.current(vs, s.at()) {
 		if etagMatch(inm, e.etag) {
 			s.sendNotModified(ctx, e)
 			return
@@ -646,6 +665,9 @@ func (s *server) run(ctx huma.Context, next func(huma.Context), key, inm string,
 		return
 	}
 	e := s.newEntry(ctx.Context(), key, note, vs, versioned, b)
+	if s.held(ctx.Operation()) {
+		s.hold(e)
+	}
 	answer = e
 	if !e.unversioned {
 		stored = e
@@ -821,7 +843,11 @@ func setCacheHeaders(h http.Header, e *entry) {
 		h.Set("Cache-Control", "no-store")
 	} else {
 		h.Set("ETag", e.etag)
-		h.Set("Cache-Control", "private, max-age="+strconv.Itoa(int(e.maxAge.Seconds())))
+		cc := "private, max-age=" + strconv.Itoa(int(e.maxAge.Seconds()))
+		if e.swr > 0 {
+			cc += ", stale-while-revalidate=" + strconv.Itoa(int(e.swr.Seconds()))
+		}
+		h.Set("Cache-Control", cc)
 	}
 	h.Set("Vary", varyOn)
 	if e.modified != nil {
@@ -1063,4 +1089,73 @@ func permissions(k access.Record) string {
 		string(k.Environment), string(k.Plan.UseClass),
 		strings.Join(sources, ","), strings.Join(scopes, ","),
 	}, "|")
+}
+
+// held reports whether op's answers are held (heldOperations,
+// cache.pages_max_age above 0).
+func (s *server) held(op *huma.Operation) bool {
+	return s.cfg.Cache.PagesMaxAge > 0 && slices.Contains(heldOperations, op.OperationID)
+}
+
+// hold makes e a held answer: its ETag the hash of its data (dataETag), its
+// max-age cache.pages_max_age, or its families' and its clock's when
+// shorter (newEntry's), then cache.pages_stale_while_revalidate
+// more, and its body kept that long or its stale allowance, whichever is
+// longer. An unversioned answer stays as it is: never stored, no-store.
+func (s *server) hold(e *entry) {
+	if e.unversioned {
+		return
+	}
+	e.held, e.etag = true, dataETag(e.key, e.register, e.body)
+	e.maxAge, e.swr = min(e.maxAge, s.cfg.Cache.PagesMaxAge), s.cfg.Cache.PagesStaleWhileRevalidate
+	e.expires = e.built.Add(e.maxAge)
+	e.keep = e.built.Add(max(e.maxAge+e.swr, e.stale))
+}
+
+// dataETag is a held answer's validator: the hash of its key, the licence
+// register it was read under and its data member (the whole body when it
+// has none), so it changes only when what the answer lists does, not with
+// its meta (generatedAt, the freshness of its families, the request id).
+func dataETag(key, register string, body []byte) string {
+	var env struct {
+		Data json.RawMessage `json:"data"`
+	}
+	data := body
+	if json.Unmarshal(body, &env) == nil && env.Data != nil {
+		data = env.Data
+	}
+	h := sha256.New()
+	for _, part := range [][]byte{[]byte(key), []byte(register), data} {
+		h.Write([]byte(strconv.Itoa(len(part))))
+		h.Write([]byte{':'})
+		h.Write(part)
+	}
+	return `W/"` + base64.RawURLEncoding.EncodeToString(h.Sum(nil)[:18]) + `"`
+}
+
+// replayHeld answers a held operation's request from its stored answer e
+// when it may: read under the licence register the versions show, not at or
+// past its bound nor the instant it changes with the clock, its body kept, and either younger than its max-age, or
+// within its stale-while-revalidate while another request reads it again
+// (that one runs the read; every other is answered from the copy). It
+// reports whether it answered.
+func (s *server) replayHeld(ctx huma.Context, e *entry, key, inm string, vs provenance.Versions, versioned bool, now time.Time) bool {
+	at := s.at()
+	if e == nil || !e.held || e.body == nil || !versioned || vs.Register != e.register ||
+		(!e.bound.IsZero() && !at.Before(e.bound)) || (!e.until.IsZero() && !at.Before(e.until)) {
+		return false
+	}
+	age := now.Sub(e.built)
+	if age >= e.maxAge && (age >= e.maxAge+e.swr || !s.results.flying(key)) {
+		return false
+	}
+	s.sendEntry(ctx, e, inm)
+	return true
+}
+
+// flying reports whether a read of key is running.
+func (c *resultCache) flying(key string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.flights[key] != nil
 }

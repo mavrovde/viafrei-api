@@ -26,10 +26,15 @@ const (
 
 // newRoadRig is the cache rig answering the road operations: the lamp read
 // the attributed roads family and a weather family with no warning in
-// scope, which it does not attribute.
+// scope, which it does not attribute. The motorway pages' answers are not
+// held (cache.pages_max_age 0): these are the rules of an answer replayed
+// only while everything it rests on stands; a held one is replayed as of
+// its read (cache_held_test.go).
 func newRoadRig(t *testing.T) *cacheRig {
 	t.Helper()
-	return newRoadRigWith(t, config.Defaults())
+	cfg := config.Defaults()
+	cfg.Cache.PagesMaxAge = 0
+	return newRoadRigWith(t, cfg)
 }
 
 func newRoadRigWith(t *testing.T, cfg *config.Config) *cacheRig {
@@ -187,7 +192,7 @@ func TestTheMaxAgeOfAFamilyTheLampReadBoundsTheAnswer(t *testing.T) {
 	r := newRoadRigWith(t, cfg)
 	// The answer attributes a roads family only; the weather family it read
 	// has the shorter max-age.
-	if cc := r.road(t, motorwayURL, "").Header().Get("Cache-Control"); cc != "private, max-age=20" {
+	if cc := r.road(t, motorwayURL, "").Header().Get("Cache-Control"); cc != "private, max-age=20, stale-while-revalidate=60" {
 		t.Fatalf("Cache-Control %q", cc)
 	}
 }

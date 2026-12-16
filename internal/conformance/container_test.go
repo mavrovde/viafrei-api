@@ -81,12 +81,12 @@ func TestDockerfileRulesCanSayNo(t *testing.T) {
 	// Each plant must produce the finding named for it, not just any finding.
 	builder := regexp.MustCompile(`(golang:[0-9.a-z-]+)@sha256:[0-9a-f]{64}`)
 	for want, bad := range map[string]string{
-		"not pinned by digest: golang": builder.ReplaceAllString(string(good), "$1"),
-		"does not run as nonroot":      strings.Replace(string(good), "USER nonroot:nonroot", "USER root", 1),
-		"secret-like build value":      strings.Replace(string(good), "ENV VFAPI_SERVER_LISTEN_ADDR", "ENV VFAPI_DB_PASSWORD=x\nENV VFAPI_SERVER_LISTEN_ADDR", 1),
-		"no /app healthcheck":          regexp.MustCompile(`(?m)^HEALTHCHECK.*$`).ReplaceAllString(string(good), ""),
-		"last stage must be runtime":   string(good) + "\nFROM runtime AS debug\n",
-		"no OCI source label":          strings.Replace(string(good), "image.source=", "image.origin=", 1),
+		"not pinned by digest: mirror.gcr.io/library/golang": builder.ReplaceAllString(string(good), "$1"),
+		"does not run as nonroot":                            strings.Replace(string(good), "USER nonroot:nonroot", "USER root", 1),
+		"secret-like build value":                            strings.Replace(string(good), "ENV VFAPI_SERVER_LISTEN_ADDR", "ENV VFAPI_DB_PASSWORD=x\nENV VFAPI_SERVER_LISTEN_ADDR", 1),
+		"no /app healthcheck":                                regexp.MustCompile(`(?m)^HEALTHCHECK.*$`).ReplaceAllString(string(good), ""),
+		"last stage must be runtime":                         string(good) + "\nFROM runtime AS debug\n",
+		"no OCI source label":                                strings.Replace(string(good), "image.source=", "image.origin=", 1),
 	} {
 		if bad == string(good) {
 			t.Fatalf("plant for %q changed nothing", want)

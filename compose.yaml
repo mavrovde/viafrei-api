@@ -17,7 +17,7 @@ name: viafrei-api
 
 services:
   db:
-    image: postgis/postgis:16-3.4@sha256:44126d872ac91993766c341e369c539e8196614321765d36a6f1bab0419a5fa5
+    image: mirror.gcr.io/postgis/postgis:16-3.4@sha256:44126d872ac91993766c341e369c539e8196614321765d36a6f1bab0419a5fa5
     platform: linux/amd64 # the upstream PostGIS image is single-architecture
     # The partitions of every fixture day are made in one transaction.
     command: ["-c", "max_locks_per_transaction=4096"]

@@ -51,9 +51,10 @@ import (
 // Image is the PostGIS image every test and development database runs on,
 // the platform's own (postgis/postgis:16-3.4), pinned by digest like the
 // compose.yaml's db image (SSC-005; TestTestImagesArePinned holds the two
-// equal). It is published for linux/amd64 only; an arm64 host runs it
+// equal), pulled from mirror.gcr.io, Docker Hub's anonymous cache: the same
+// digest, without Docker Hub's pull limits. It is published for linux/amd64 only; an arm64 host runs it
 // emulated.
-const Image = "postgis/postgis:16-3.4@sha256:44126d872ac91993766c341e369c539e8196614321765d36a6f1bab0419a5fa5"
+const Image = "mirror.gcr.io/postgis/postgis:16-3.4@sha256:44126d872ac91993766c341e369c539e8196614321765d36a6f1bab0419a5fa5"
 
 // PartitionDays is how many days ahead the daily partitions are made. No
 // day before today is made: the pinned image's seed makes a fixture day's

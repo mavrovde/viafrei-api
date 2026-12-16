@@ -220,12 +220,28 @@ func TestPermissionsSeparateEveryLicenceInput(t *testing.T) {
 		"use class":   func(r *access.Record) { r.Plan.UseClass = "personal" },
 		"sources":     func(r *access.Record) { r.Plan.Sources = []string{"a"} },
 		"scopes":      func(r *access.Record) { r.Plan.Scopes = []access.Scope{"energy"} },
+		"audience":    func(r *access.Record) { r.Audience = access.AudienceOwn },
 	} {
 		r := base
 		r.Plan.Sources = slicesClone(base.Plan.Sources)
 		mut(&r)
 		if permissions(r) == permissions(base) {
 			t.Errorf("%s does not change the permissions", name)
+		}
+	}
+}
+
+// Any audience but own is public, as the gate reads it: an empty or unknown
+// audience shares the public key's permissions, never the own key's.
+func TestPermissionsReadEveryAudienceButOwnAsPublic(t *testing.T) {
+	public := access.Record{Plan: access.Plan{UseClass: "commercial"}, Audience: access.AudiencePublic}
+	own := public
+	own.Audience = access.AudienceOwn
+	for _, a := range []access.Audience{"", "OWN", "partner"} {
+		r := public
+		r.Audience = a
+		if permissions(r) != permissions(public) || permissions(r) == permissions(own) {
+			t.Errorf("audience %q is not read as public", a)
 		}
 	}
 }

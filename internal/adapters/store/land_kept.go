@@ -50,14 +50,31 @@ var keptLandQueries = func() []roads.AreaQuery {
 	}
 }()
 
-// keptLandVariants are the keys of keptLandQueries.
-var keptLandVariants = func() map[string]bool {
+// keptNationalQueries are the whole country's questions kept beside
+// keptLandQueries, of the whole country alone (nationalState), never of a
+// Land: the site's News page's long closures (every road class, closures
+// in force whose stated end lies a day or more ahead, 100 a page, the
+// first page). Read live, its read took 1.1 to 2.0 s (2026-12-16: the
+// list 0.35 s, the country's lamp 0.76 s, its motorways 0.33 s, all from
+// memory), and it is asked rarely enough that every ask was such a read.
+const siteNewsMinDurationH = 24
+
+var keptNationalQueries = []roads.AreaQuery{
+	{Filter: roads.Filter{Kinds: []roads.Kind{roads.KindClosure}, MinSeverity: roads.SeverityInfo}, Limit: 100,
+		MinDuration: time.Duration(siteNewsMinDurationH) * time.Hour},
+}
+
+// keptLandVariants are the keys of keptLandQueries; keptNationalVariants
+// those of keptNationalQueries.
+var keptLandVariants, keptNationalVariants = variantsOf(keptLandQueries), variantsOf(keptNationalQueries)
+
+func variantsOf(qs []roads.AreaQuery) map[string]bool {
 	out := map[string]bool{}
-	for _, q := range keptLandQueries {
+	for _, q := range qs {
 		out[variantKey(q)] = true
 	}
 	return out
-}()
+}
 
 // variantKey is the key of a Land question without its Land: every field of
 // the question a Land's list reads but the Land, the offset and the window's
@@ -75,7 +92,8 @@ const nationalState = "de"
 
 // landVariant answers q's variant key when q is kept: a Land 01 to 16 or
 // the whole country (de), the first page, a window that is none or a
-// horizon, and one of keptLandQueries. A window of days is read live.
+// horizon, and one of keptLandQueries, or for the whole country one of
+// keptNationalQueries. A window of days is read live.
 func landVariant(q roads.AreaQuery) (string, bool) {
 	land := len(q.State) == 2 && q.State >= "01" && q.State <= "16"
 	if (!land && q.State != nationalState) || q.Offset != 0 {
@@ -85,7 +103,7 @@ func landVariant(q roads.AreaQuery) (string, bool) {
 		return "", false
 	}
 	k := variantKey(q)
-	return k, keptLandVariants[k]
+	return k, keptLandVariants[k] || (q.State == nationalState && keptNationalVariants[k])
 }
 
 // landKey is a Land's kept key: the audience its rows are read for (the
@@ -218,8 +236,12 @@ func (s *Store) keptLand(ctx context.Context, q roads.AreaQuery, fams roads.Fami
 		area = nationalState
 	}
 	if s.landKept.registerFamilies(aud, fams, q.Ahead, area, s.nowFn()) {
+		kept := keptLandQueries
+		if area == nationalState {
+			kept = append(slices.Clone(keptLandQueries), keptNationalQueries...)
+		}
 		var same []roads.AreaQuery
-		for _, k := range keptLandQueries {
+		for _, k := range kept {
 			if k.Ahead == q.Ahead {
 				same = append(same, k)
 			}
@@ -299,8 +321,19 @@ func (s *Store) readLand(ctx context.Context, state string, fams roads.Families,
 // SiteLandQuestions are the site's Land questions the keeper keeps, each
 // without its Land: what the start lap asks, as the site does (#365).
 func SiteLandQuestions() []roads.AreaQuery {
-	out := make([]roads.AreaQuery, len(keptLandQueries))
-	for i, q := range keptLandQueries {
+	return questionsOf(keptLandQueries)
+}
+
+// SiteNationalQuestions are the site's questions of the whole country alone
+// the keeper keeps (keptNationalQueries), without the country: what the
+// start lap asks of it, as the site does.
+func SiteNationalQuestions() []roads.AreaQuery {
+	return questionsOf(keptNationalQueries)
+}
+
+func questionsOf(qs []roads.AreaQuery) []roads.AreaQuery {
+	out := make([]roads.AreaQuery, len(qs))
+	for i, q := range qs {
 		q.Classes, q.Kinds = slices.Clone(q.Classes), slices.Clone(q.Kinds)
 		out[i] = q
 	}

@@ -15,6 +15,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
+	"github.com/mavrovde/viafrei-api/internal/domain/now"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
@@ -244,6 +245,8 @@ func perfBehaviours() map[string]behaviour {
 		// while one request reads it again: its Cache-Control says both.
 		"cache.pages_max_age":                {"10s", motorwayPageCacheControl},
 		"cache.pages_stale_while_revalidate": {"2m", motorwayPageCacheControl},
+		"cache.now_max_age":                  {"10s", germanyNowCacheControl},
+		"cache.now_stale_while_revalidate":   {"2m", germanyNowCacheControl},
 		"admission.cards_inflight": {"1", func(t *testing.T, c *config.Config) string {
 			return fmt.Sprint(c.CardsBound())
 		}},
@@ -360,6 +363,34 @@ func motorwayPageCacheControl(t *testing.T, c *config.Config) string {
 	}
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/v1/motorways/A8/conditions", nil))
+	if w.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", w.Code, w.Body)
+	}
+	return w.Header().Get("Cache-Control")
+}
+
+// nowFeatures answers Germany now with one station tile from a transit
+// family.
+type nowFeatures struct{ cachedFeatures }
+
+func (f *nowFeatures) Now(context.Context, access.Record, []now.Topic) (features.NowAnswer, error) {
+	fam := provenance.Family{Source: access.Source{Family: "fam-transit", Domain: "transit", Publisher: "P",
+		AttributionText: "T", Licence: "L", LicenceURL: "https://licences.example/l"}, StaleAfter: time.Hour, Version: "1"}
+	return features.NowAnswer{Meta: features.Answer[struct{}]{Families: []provenance.Family{fam}, At: time.Now()}, Tiles: []features.NowTile{
+		{Topic: now.Station, Outcome: now.OutcomeOK, Cadence: time.Hour, Seen: now.Seen{At: time.Now(), StaleAfter: time.Hour},
+			Sources: []string{"fam-transit"}, Missing: []string{}, Stations: &now.StationFigures{}},
+	}}, nil
+}
+
+// germanyNowCacheControl reports Germany now's Cache-Control.
+func germanyNowCacheControl(t *testing.T, c *config.Config) string {
+	t.Helper()
+	h, err := httpapi.NewHandler(httpapi.Deps{Config: c, ContractVersion: "0.1", Auth: siteScope{}, Features: &nowFeatures{}, Versions: &countedVersions{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/v1/germany/now?needs=station", nil))
 	if w.Code != http.StatusOK {
 		t.Fatalf("status %d: %s", w.Code, w.Body)
 	}

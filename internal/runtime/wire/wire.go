@@ -158,6 +158,7 @@ func WarmupSettings(cfg *config.Config) warmup.Settings {
 		KeyID:         cfg.DB.KeptKeyID,
 		Deadline:      cfg.DB.KeptWarmDeadline,
 		Land:          store.SiteLandQuestions(),
+		National:      store.SiteNationalQuestions(),
 		FuelWindow:    cfg.Fuel.PriceFresh,
 		AffectedLimit: siteAffectedLimit,
 		// The site's Land page asks the catalogue without a limit (#402).

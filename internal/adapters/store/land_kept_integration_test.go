@@ -82,7 +82,11 @@ func keptIsLive(t *testing.T, states ...string) {
 	live := seeded(t)
 	listed := 0
 	for _, state := range states {
-		for _, q := range store.KeptLandQueries {
+		questions := store.KeptLandQueries
+		if state == "de" {
+			questions = store.KeptCountryQueries
+		}
+		for _, q := range questions {
 			q.State = state
 			asked := time.Now()
 			if q.Horizon > 0 {

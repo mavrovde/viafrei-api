@@ -543,7 +543,16 @@ func (b *bufferedContext) BodyWriter() io.Writer { return &b.body }
 // cache.pages_max_age, then stale while one request reads it again
 // (cache.pages_stale_while_revalidate), with the hash of its data as its
 // ETag (dataETag).
+//
+// Germany now (getGermanyNow) is held the same way under its own settings
+// (cache.now_max_age, cache.now_stale_while_revalidate): its tiles read the
+// realtime families, whose versions move every few seconds, so its answer
+// was built again for nearly every request (2026-12-16: p50 306 ms, 274 ms
+// for a 304), while each tile changes at most once a cadence (now_cadence).
 var heldOperations = []string{"getMotorwayConditions", "getMotorwayExit", "listMotorwayAlong"}
+
+// germanyNow is Germany now's operation, held under cache.now_max_age.
+const germanyNow = "getGermanyNow"
 
 var uncachedOperations = []string{"listFuelOptions", "getFuelStation", "locateSpot", "getMotorwayAround"}
 
@@ -585,7 +594,7 @@ func (s *server) cache(ctx huma.Context, next func(huma.Context)) {
 	}
 	now := s.now()
 	e := s.results.get(key, now)
-	if s.held(ctx.Operation()) && s.replayHeld(ctx, e, key, inm, vs, versioned, now) {
+	if _, _, held := s.holdOf(ctx.Operation()); held && s.replayHeld(ctx, e, key, inm, vs, versioned, now) {
 		return
 	}
 	if e != nil && versioned && e.current(vs, s.at()) {
@@ -665,8 +674,8 @@ func (s *server) run(ctx huma.Context, next func(huma.Context), key, inm string,
 		return
 	}
 	e := s.newEntry(ctx.Context(), key, note, vs, versioned, b)
-	if s.held(ctx.Operation()) {
-		s.hold(e)
+	if maxAge, swr, held := s.holdOf(ctx.Operation()); held {
+		hold(e, maxAge, swr)
 	}
 	answer = e
 	if !e.unversioned {
@@ -1077,8 +1086,16 @@ func cacheKey(ctx huma.Context) string {
 	return string(h.Sum(nil))
 }
 
-// permissions is everything of a key the licence gate reads.
+// permissions is everything of a key the licence gate reads, its audience
+// too: the row rule (access.RowPermitted) and the own families answer an
+// own key rows a public key is never shown, so the two never share a stored
+// answer, a read in flight or a validator. Any audience but AudienceOwn is
+// public, as the gate reads it.
 func permissions(k access.Record) string {
+	audience := access.AudiencePublic
+	if k.Audience == access.AudienceOwn {
+		audience = access.AudienceOwn
+	}
 	sources := slices.Sorted(slices.Values(k.Plan.Sources))
 	scopes := make([]string, len(k.Plan.Scopes))
 	for i, sc := range k.Plan.Scopes {
@@ -1087,32 +1104,42 @@ func permissions(k access.Record) string {
 	slices.Sort(scopes)
 	return strings.Join([]string{
 		string(k.Environment), string(k.Plan.UseClass),
-		strings.Join(sources, ","), strings.Join(scopes, ","),
+		strings.Join(sources, ","), strings.Join(scopes, ","), string(audience),
 	}, "|")
 }
 
-// held reports whether op's answers are held (heldOperations,
-// cache.pages_max_age above 0).
-func (s *server) held(op *huma.Operation) bool {
-	return s.cfg.Cache.PagesMaxAge > 0 && slices.Contains(heldOperations, op.OperationID)
+// holdOf is how op's answers are held: the motorway pages' (heldOperations)
+// for cache.pages_max_age, then cache.pages_stale_while_revalidate more;
+// Germany now's for cache.now_max_age, then
+// cache.now_stale_while_revalidate more. held is false for every other
+// operation, and for one whose max-age setting is 0.
+func (s *server) holdOf(op *huma.Operation) (maxAge, swr time.Duration, held bool) {
+	c := s.cfg.Cache
+	switch {
+	case op.OperationID == germanyNow:
+		maxAge, swr = c.NowMaxAge, c.NowStaleWhileRevalidate
+	case slices.Contains(heldOperations, op.OperationID):
+		maxAge, swr = c.PagesMaxAge, c.PagesStaleWhileRevalidate
+	}
+	return maxAge, swr, maxAge > 0
 }
 
 // hold makes e a held answer: its ETag the hash of its data (dataETag), its
-// max-age cache.pages_max_age, or its families' and its clock's when
-// shorter (newEntry's), then cache.pages_stale_while_revalidate more, but
-// never past its stale allowance from its read (newEntry's: the smallest
-// cache.stale_if_error of its families' domains, 0 when a family it
-// attributes or its lamp read is in cache.no_stale_families, so such an
-// answer has no stale-while-revalidate at all). Its body is kept that long
-// or its stale allowance, whichever is longer. An unversioned answer stays
-// as it is: never stored, no-store.
-func (s *server) hold(e *entry) {
+// max-age maxAge, or its families' and its clock's when shorter
+// (newEntry's), then swr more, but never past its stale allowance from its
+// read (newEntry's: the smallest cache.stale_if_error of its families'
+// domains, 0 when a family it attributes or its lamp read is in
+// cache.no_stale_families, so such an answer has no
+// stale-while-revalidate at all). Its body is kept that long or its stale
+// allowance, whichever is longer. An unversioned answer stays as it is:
+// never stored, no-store.
+func hold(e *entry, maxAge, swr time.Duration) {
 	if e.unversioned {
 		return
 	}
 	e.held, e.etag = true, dataETag(e.key, e.register, e.body)
-	e.maxAge = min(e.maxAge, s.cfg.Cache.PagesMaxAge)
-	e.swr = min(s.cfg.Cache.PagesStaleWhileRevalidate, max(e.stale-e.maxAge, 0))
+	e.maxAge = min(e.maxAge, maxAge)
+	e.swr = min(swr, max(e.stale-e.maxAge, 0))
 	e.expires = e.built.Add(e.maxAge)
 	e.keep = e.built.Add(max(e.maxAge+e.swr, e.stale))
 }

@@ -58,11 +58,6 @@ cross join lateral (
   order by g.geom <-> e.geom
   limit 1) l`, "text[]", "text[]", "text[]", "timestamptz[]", "float8")
 
-// landJamPlaceChunk is the most jams one placement read asks: the
-// platform's measured bound (240 cold jams in one read took 1.96 s on prod,
-// so it places 60 at a time), each chunk kept as soon as it is read.
-const landJamPlaceChunk = 60
-
 // jamKey names a jam of the ledger: its road, headline and second line.
 type jamKey struct{ road, title, subtitle string }
 
@@ -171,7 +166,7 @@ func (s *Store) placedJams(ctx context.Context, day time.Time, last map[jamKey]t
 		return placed, nil
 	}
 	_, err = ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (struct{}, error) {
-		return struct{}{}, placeJams(ctx, tx, todo, last, reach, func(fresh map[jamKey]string) {
+		return struct{}{}, placeJams(ctx, tx, todo, last, reach, s.jamChunk, func(fresh map[jamKey]string) {
 			s.jamPlaces.keep(day, fresh)
 			maps.Copy(placed, fresh)
 		})
@@ -209,14 +204,18 @@ func readJamHours(ctx context.Context, tx pgx.Tx, day, until time.Time) (roads.L
 	return out, last, err
 }
 
+// LandJamPlaceChunk is how many jams one placement read asks
+// (db.land_jam_place_chunk).
+func (s *Store) LandJamPlaceChunk() int { return s.jamChunk }
+
 // placeJams places the jams ask, each read at the last hour it was listed
-// in, a chunk at a time, handing each chunk's places to kept as it is read;
+// in, chunk jams at a time (db.land_jam_place_chunk), handing each chunk's places to kept as it is read;
 // a jam placed in no Land is "". The read takes the operator's rows of
 // every confidentiality, as the platform's Land page does: what leaves it
 // is a Land's code, and the ledger's headlines already hold those rows.
-func placeJams(ctx context.Context, tx pgx.Tx, ask []jamKey, last map[jamKey]time.Time, reach float64, kept func(map[jamKey]string)) error {
-	for i := 0; i < len(ask); i += landJamPlaceChunk {
-		part := ask[i:min(i+landJamPlaceChunk, len(ask))]
+func placeJams(ctx context.Context, tx pgx.Tx, ask []jamKey, last map[jamKey]time.Time, reach float64, chunk int, kept func(map[jamKey]string)) error {
+	for i := 0; i < len(ask); i += chunk {
+		part := ask[i:min(i+chunk, len(ask))]
 		fresh := make(map[jamKey]string, len(part))
 		rs, ts, ss, hs := make([]string, len(part)), make([]string, len(part)), make([]string, len(part)), make([]time.Time, len(part))
 		for j, k := range part {

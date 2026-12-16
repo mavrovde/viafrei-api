@@ -37,9 +37,6 @@ import (
 // keep it to this host, path "/" and a secure context.
 const CookieName = "__Host-vf_console"
 
-// maxBody bounds every request body.
-const maxBody = 64 << 10
-
 // Settings are the console's own settings.
 type Settings struct {
 	// Origin is scheme://host[:port], as the browser sees the console.
@@ -48,6 +45,8 @@ type Settings struct {
 	ChallengeTTL time.Duration
 	SessionTTL   time.Duration
 	AuditPage    int
+	// MaxBody bounds every request body, in bytes (admin.max_body_bytes).
+	MaxBody int64
 }
 
 // Lifecycle is the key lifecycle the console runs: auth.Keys.
@@ -197,7 +196,7 @@ func (s *server) guard(next http.Handler) http.Handler {
 		case r.Method == http.MethodPost && !s.sameOrigin(r):
 			s.refuse(w, r, http.StatusForbidden, refusedCrossOrigin, "a change must come from the console's own origin")
 		default:
-			r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+			r.Body = http.MaxBytesReader(w, r.Body, s.Settings.MaxBody)
 			next.ServeHTTP(w, r)
 		}
 	})

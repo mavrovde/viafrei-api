@@ -162,7 +162,7 @@ func TestStationPageReadsDBsBoard(t *testing.T) {
 			f.fake = &fake{}
 		}
 		f.reg = append(slices.Clone(trRegister), access.Terms{Family: transit.TrainBoardFamily, Domain: "transit", UseClasses: all, Version: "v1"})
-		return features.New(features.Repositories{Register: f, Transit: f, TrainBoards: b}, features.Settings{Language: "en"}, func() time.Time { return now })
+		return features.New(features.Repositories{Register: f, Transit: f, TrainBoards: b}, features.Settings{Language: "en", PageLiftLimit: 500, PageBoardLimit: 1000}, func() time.Time { return now })
 	}
 	k := key("commercial", []access.Scope{"transit"}, "t1", "a1", "a2", transit.TrainBoardFamily)
 	f := pageFake()
@@ -259,5 +259,26 @@ func TestATimetableStationPageCreditsTheZHV(t *testing.T) {
 	if p, err = trService(f).StationPage(context.Background(), k, features.StationPageQuery{StationID: "1:de:1:1", Departures: 1}); err != nil ||
 		!slices.Equal(p.Sections["header"].Sources, []string{transit.TimetableFamily}) || slices.Contains(names(p.Meta.Families), transit.ZHVFamily) {
 		t.Errorf("a stop: %v %v %v", p.Sections["header"].Sources, names(p.Meta.Families), err)
+	}
+}
+
+// The page's lamp reads as many departures as transit.page_board_limit
+// says, and its lifts list at most transit.page_lift_limit units.
+func TestStationPageReadsItsConfiguredBounds(t *testing.T) {
+	f := pageFake()
+	f.facilities = append(f.facilities, transit.Facility{ID: "e2", Kind: "elevator", State: "active", Family: "a1", Listing: "a1"})
+	f.fake = &fake{}
+	f.reg = trRegister
+	s := features.New(features.Repositories{Register: f, Transit: f},
+		features.Settings{Language: "en", AlertsRead: 12, PageLiftLimit: 1, PageBoardLimit: 7}, func() time.Time { return now })
+	p, err := s.StationPage(context.Background(), pageKey, features.StationPageQuery{StationID: "8000001"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.gotBoard.Limit != 7 {
+		t.Errorf("the lamp's board read %d departures, want 7", f.gotBoard.Limit)
+	}
+	if len(p.Lifts) != 1 {
+		t.Errorf("%d lift units listed, want 1: %+v", len(p.Lifts), p.Lifts)
 	}
 }

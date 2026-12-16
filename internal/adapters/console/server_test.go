@@ -231,7 +231,7 @@ func newRig(t *testing.T, opts ...option) *rig {
 	r.guard = console.NewGuard(gs, r.grand, r.clock.now)
 	r.owners = console.NewOwners(console.OwnerSettings{Pepper: []byte(plantedPepper), EnrolmentTTL: 30 * time.Minute}, r.fail, nil, r.clock.now)
 	h, err := consoleweb.New(consoleweb.Deps{
-		Settings: consoleweb.Settings{Origin: origin, RPID: "localhost", RPName: "test console", ChallengeTTL: time.Minute, SessionTTL: 15 * time.Minute, AuditPage: 50},
+		Settings: consoleweb.Settings{Origin: origin, RPID: "localhost", RPName: "test console", ChallengeTTL: time.Minute, SessionTTL: 15 * time.Minute, MaxBody: 64 << 10, AuditPage: 50},
 		Guard:    r.guard, Owners: r.owners, Keys: r.keys, Random: r.random,
 		Logger: slog.New(slog.NewJSONHandler(r.logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
 	})

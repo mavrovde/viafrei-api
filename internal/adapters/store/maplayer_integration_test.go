@@ -197,7 +197,7 @@ func TestASettledFrameIsKept(t *testing.T) {
 				}
 			}
 			// The current hour's frame answers for a minute after its read
-			// (frameFreshFor; the bound itself is the unit test's).
+			// (db.map_frame_fresh_for; the bound itself is the unit test's).
 			if _, err := st.MotorwayFrameAt(bounded(t), refs, c.now, now); err != nil {
 				t.Errorf("the current hour's frame was read again inside its bound: %v", err)
 			}

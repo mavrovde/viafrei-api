@@ -224,6 +224,13 @@ type Settings struct {
 	// AlertsRead is how many alert rows a station page or the stops around
 	// a position read, those naming a stop first (transit.alerts_read).
 	AlertsRead int
+	// PageLiftLimit and PageBoardLimit bound a station page's reads of its
+	// lift units and of its hour's departures (transit.page_lift_limit,
+	// transit.page_board_limit).
+	PageLiftLimit, PageBoardLimit int
+	// CoverageScan is how many sites a parking coverage read takes
+	// (parking.coverage_scan).
+	CoverageScan int
 	// Around are the bounds of what lies around a position on a motorway
 	// (roads.around_*).
 	Around roads.AroundSettings
@@ -643,7 +650,7 @@ const CorridorFamily = "bast_lcl"
 // else of any kind, before the free-space and amenity filters, gated
 // families left out; empty when the scope holds none.
 func (s *Service) parkingCoverage(ctx context.Context, q parking.Query, listed, permitted []string, gated map[string]bool, now time.Time) ([]string, error) {
-	q.FreeMin, q.Amenities, q.Limit = 0, nil, coverageScan
+	q.FreeMin, q.Amenities, q.Limit = 0, nil, s.set.CoverageScan
 	out, err := s.coverageOfKind(ctx, q, listed, permitted, gated, now)
 	if err != nil || len(out) > 0 || q.Kind == "" {
 		return out, err
@@ -698,9 +705,6 @@ func (s *Service) insideRegisterLand(ctx context.Context, sites []parking.Site) 
 	}
 	return kept, nil
 }
-
-// coverageScan bounds the sites a coverage read takes.
-const coverageScan = 200
 
 // parking answers Parking under a register and gate already read.
 func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.Gate, q parking.Query) (Answer[parking.Site], error) {

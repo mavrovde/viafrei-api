@@ -41,5 +41,6 @@ func ConsoleWeb(cfg *config.Config) consoleweb.Settings {
 	return consoleweb.Settings{
 		Origin: origin, RPID: a.RPID, RPName: a.RPName,
 		ChallengeTTL: a.ChallengeTTL, SessionTTL: a.SessionTTL, AuditPage: a.AuditPage,
+		MaxBody: int64(a.MaxBody),
 	}
 }

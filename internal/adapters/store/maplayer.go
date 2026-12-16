@@ -11,17 +11,16 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
-// frameFreshFor is how long the frame of the hour now is in answers before
-// it is read again: it may still gain a sweep stamped before its instant
-// and written after it (the operator sweeps every few minutes).
-const frameFreshFor = time.Minute
-
 // frameCache keeps the live map's past frames by roads and instant, and
 // reads each one once at a time (a read of a frame in flight is joined).
+// freshFor is how long the frame of the hour now is in answers before it is
+// read again (db.map_frame_fresh_for): it may still gain a sweep stamped
+// before its instant and written after it.
 type frameCache struct {
-	mu      sync.Mutex
-	frames  map[string]keptFrame
-	flights map[string]*frameFlight
+	freshFor time.Duration
+	mu       sync.Mutex
+	frames   map[string]keptFrame
+	flights  map[string]*frameFlight
 }
 
 type keptFrame struct {
@@ -38,12 +37,16 @@ type frameFlight struct {
 
 // get answers the frame of key at now when it is kept and still answers: a
 // frame read once its hour had ended (settled: a past instant's sweeps no
-// longer change) always, any other for frameFreshFor after its read.
+// longer change) always, any other for freshFor after its read.
 func (c *frameCache) get(key string, now time.Time) (map[string]roads.SituationCounts, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.lookup(key, now)
 }
+
+// MapFrameFreshFor is how long the live map's frame of the hour now
+// answers before it is read again (db.map_frame_fresh_for).
+func (s *Store) MapFrameFreshFor() time.Duration { return s.frames.freshFor }
 
 // lookup is get with c.mu held.
 func (c *frameCache) lookup(key string, now time.Time) (map[string]roads.SituationCounts, bool) {
@@ -52,7 +55,7 @@ func (c *frameCache) lookup(key string, now time.Time) (map[string]roads.Situati
 		return nil, false
 	}
 	settled := f.at.Before(f.readAt.Truncate(time.Hour))
-	return f.counts, settled || now.Sub(f.readAt) < frameFreshFor
+	return f.counts, settled || now.Sub(f.readAt) < c.freshFor
 }
 
 // put keeps the frame of key at at, read at now. Every frame of an earlier
@@ -171,7 +174,7 @@ func (s *Store) MotorwayCountsNow(ctx context.Context, families []string, now ti
 // (motorwayCountsEvery); a road without a sweep counts nothing (all zero).
 // With no sweep of any road the frame is unknown: nil. A frame is read once
 // at a time and kept (frameCache): a settled one until the Berlin day ends,
-// the one of the hour now is in for frameFreshFor.
+// the one of the hour now is in for db.map_frame_fresh_for.
 func (s *Store) MotorwayFrame(ctx context.Context, refs []string, at time.Time) (map[string]roads.SituationCounts, error) {
 	return s.motorwayFrame(ctx, refs, at, s.nowFn)
 }

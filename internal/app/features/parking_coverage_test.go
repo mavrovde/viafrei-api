@@ -14,12 +14,13 @@ import (
 )
 
 // parkSeq answers each parking read with the next of its answers and records
-// the kind each read asked for.
+// the kind and the limit each read asked for.
 type parkSeq struct {
 	*fake
-	reads [][]parking.Site
-	errs  []error
-	kinds []string
+	reads  [][]parking.Site
+	errs   []error
+	kinds  []string
+	limits []int
 }
 
 func (p *parkSeq) ParkingRoadScope(context.Context, parking.Query, []string, []string, []string, time.Time) (parking.Scope, error) {
@@ -29,11 +30,12 @@ func (p *parkSeq) ParkingRoadScope(context.Context, parking.Query, []string, []s
 func (p *parkSeq) ParkingNear(_ context.Context, q parking.Query, _, _ []string, _ time.Time) ([]parking.Site, bool, *time.Time, error) {
 	i := len(p.kinds)
 	p.kinds = append(p.kinds, q.Kind)
+	p.limits = append(p.limits, q.Limit)
 	return p.reads[i], false, nil, p.errs[i]
 }
 
 func parkService(p *parkSeq) *features.Service {
-	return features.New(features.Repositories{Register: p, Parking: p}, features.Settings{Language: "en"}, func() time.Time { return now })
+	return features.New(features.Repositories{Register: p, Parking: p}, features.Settings{Language: "en", CoverageScan: 200}, func() time.Time { return now })
 }
 
 // An empty answer credits the coverage of the kind asked, a gated family
@@ -46,6 +48,10 @@ func TestParkingCoverageFallsBackToAnyKind(t *testing.T) {
 	a, err := parkService(p).Parking(ctx, k, parking.Query{Kind: "lot"})
 	if err != nil || len(a.Items) != 0 || !slices.Equal(names(a.Families), []string{"p1"}) || !slices.Equal(p.kinds, []string{"lot", "lot", ""}) {
 		t.Fatalf("%v %v, kinds %q", names(a.Families), err, p.kinds)
+	}
+	// Each coverage read takes parking.coverage_scan sites.
+	if !slices.Equal(p.limits[1:], []int{200, 200}) {
+		t.Fatalf("coverage read limits %v", p.limits)
 	}
 	p = &parkSeq{fake: &fake{}, reads: [][]parking.Site{nil, nil, nil}, errs: []error{nil, nil, errStore}}
 	if _, err := parkService(p).Parking(ctx, k, parking.Query{Kind: "lot"}); !errors.Is(err, errStore) {

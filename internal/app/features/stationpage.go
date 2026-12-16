@@ -51,13 +51,6 @@ var PageSections = []string{"header", "rail_ampel", "step_free_now", "lifts", "p
 
 var feedPrefix = regexp.MustCompile(`^[0-9]+:`)
 
-// pageLiftLimit lists every unit of a station: the largest lists a few
-// dozen.
-const pageLiftLimit = 500
-
-// pageBoardLimit takes every departure of the lamp's hour.
-const pageBoardLimit = 1000
-
 // StationPage answers "tell me about this station" for key: the register's
 // record, then each section from the reads the page takes. A section whose
 // families the key may not read is empty, not dropped.
@@ -71,7 +64,7 @@ func (s *Service) StationPage(ctx context.Context, key access.Record, q StationP
 		return StationPage{}, err
 	}
 	now := s.now()
-	window := transit.DepartureQuery{From: now, Window: time.Duration(transit.RailWindowMin) * time.Minute, Limit: pageBoardLimit}
+	window := transit.DepartureQuery{From: now, Window: time.Duration(transit.RailWindowMin) * time.Minute, Limit: s.set.PageBoardLimit}
 	var (
 		board  Board
 		read   bool
@@ -151,7 +144,7 @@ func (s *Service) StationPage(ctx context.Context, key access.Record, q StationP
 				return StationPage{}, err
 			}
 		}
-		facil, err = s.Facilities(ctx, key, transit.FacilityQuery{StationID: *rec.StopPlaceID, Limit: pageLiftLimit})
+		facil, err = s.Facilities(ctx, key, transit.FacilityQuery{StationID: *rec.StopPlaceID, Limit: s.set.PageLiftLimit})
 		hasFac = err == nil
 		if err != nil && !errors.Is(err, access.ErrNonePermitted) && !errors.Is(err, transit.ErrNotFound) {
 			return StationPage{}, err

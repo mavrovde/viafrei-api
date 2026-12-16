@@ -79,9 +79,12 @@ type Store struct {
 	// with the road shapes (KeepRoads).
 	related snapshot[roadRelated]
 	// frames keeps the live map's settled past frames (MotorwayFrame).
-	frames  frameCache
-	holders feedingSnapshot
-	lands   junctionLands
+	frames frameCache
+	// jamChunk is how many jams one placement read asks
+	// (db.land_jam_place_chunk).
+	jamChunk int
+	holders  feedingSnapshot
+	lands    junctionLands
 	// landKept keeps the site's Land questions off the request path (#365); nil when off.
 	landKept *landKeeper
 	// nationalKept and affectedKept keep the national picture by domain and
@@ -254,6 +257,8 @@ func New(pool *pgxpool.Pool, cfg *config.Config) *Store {
 		freshMemo:        statusMemo[map[string][]freshRow]{ttl: cfg.DB.ProvenanceStatusTTL},
 		sourcesMemo:      statusMemo[roadSources]{ttl: cfg.DB.ProvenanceStatusTTL},
 		warmConns:        cfg.DB.WarmConnections,
+		frames:           frameCache{freshFor: cfg.DB.MapFrameFreshFor},
+		jamChunk:         cfg.DB.LandJamPlaceChunk,
 		motorwayFamilies: cfg.Roads.NationalMotorwayFamilies,
 		reach: Reach{
 			PlaceMaxM: float64(cfg.Roads.SituationsPlaceMaxM),

@@ -832,13 +832,19 @@ func caseKey(c []any) string {
 	return b.String()
 }
 
-// parkingCorridorCases are the corridor read's cases: the road read's
-// (parkingCases, every road filed and none, with the line through every
-// facility and without one, each filter alone, every family and none). Its
-// text is no longer the road read's but for its order: it reads the sites
-// near the line once (its near CTE) and lists them by it, so it is compared
-// on every case the road read is.
+// parkingCorridorCases are the corridor read's cases. Its text is no longer
+// the road read's but for its order: it reads the sites near the line once
+// (its near CTE), keeps those and lists them by it. So it is compared on the
+// road read's cases (parkingCases) that reach that part: every road filed
+// and none, with the line through every facility and without one, the
+// radius and the cut, and a filter (the kind), at the newest reading and
+// under every family. The other instants, the other filters and no family
+// at all change only the occupancy and the conditions it shares with the
+// road read, which the parity compares there; all of them took the plan
+// test over its time bound (TST-012).
 func parkingCorridorCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
 	t.Helper()
-	return casesOf(parkingCases(true, true))(t, ctx, c)
+	return casesOf(`select * from (`+parkingCases(true, true)+`) c
+where cardinality(c.fs) > 0 and c.am is null and c.free = 0
+  and c.t = (select max(observed_at) - interval '1 second' from public.parking_occupancy)`)(t, ctx, c)
 }

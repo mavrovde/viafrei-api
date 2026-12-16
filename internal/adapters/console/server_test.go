@@ -219,6 +219,12 @@ type option func(*console.GuardSettings)
 
 func newRig(t *testing.T, opts ...option) *rig {
 	t.Helper()
+	return newRigWith(t, nil, opts...)
+}
+
+// newRigWith is newRig with web changing the console's own settings.
+func newRigWith(t *testing.T, web func(*consoleweb.Settings), opts ...option) *rig {
+	t.Helper()
 	r := &rig{t: t, clock: &clock{t: time.Now()}, store: consolemem.New(), keys: &lifecycle{}, random: &switchReader{}, grand: &switchReader{}, logs: &bytes.Buffer{}}
 	r.fail = &failingStore{Store: r.store}
 	gs := console.GuardSettings{
@@ -230,8 +236,12 @@ func newRig(t *testing.T, opts ...option) *rig {
 	}
 	r.guard = console.NewGuard(gs, r.grand, r.clock.now)
 	r.owners = console.NewOwners(console.OwnerSettings{Pepper: []byte(plantedPepper), EnrolmentTTL: 30 * time.Minute}, r.fail, nil, r.clock.now)
+	set := consoleweb.Settings{Origin: origin, RPID: "localhost", RPName: "test console", ChallengeTTL: time.Minute, SessionTTL: 15 * time.Minute, MaxBody: 64 << 10, AuditPage: 50}
+	if web != nil {
+		web(&set)
+	}
 	h, err := consoleweb.New(consoleweb.Deps{
-		Settings: consoleweb.Settings{Origin: origin, RPID: "localhost", RPName: "test console", ChallengeTTL: time.Minute, SessionTTL: 15 * time.Minute, MaxBody: 64 << 10, AuditPage: 50},
+		Settings: set,
 		Guard:    r.guard, Owners: r.owners, Keys: r.keys, Random: r.random,
 		Logger: slog.New(slog.NewJSONHandler(r.logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
 	})
@@ -1196,5 +1206,22 @@ func TestListenRefusesAnyAddressButTheLoopback(t *testing.T) {
 	}
 	if _, err := consoleweb.Listen(ctx, "not an address"); err == nil {
 		t.Fatal("a bad address")
+	}
+}
+
+// A request body is read up to admin.max_body_bytes: a form within it is
+// read, one past it is refused unread.
+func TestTheBodyBoundIsTheSetting(t *testing.T) {
+	req.Covers(t, "THR-018")
+	r := newRigWith(t, func(s *consoleweb.Settings) { s.MaxBody = 4096 })
+	cookie, csrf := r.signIn(r.enrol("alice"))
+	post := func(pad int) *httptest.ResponseRecorder {
+		return r.do(request{method: http.MethodPost, path: "/act/prune", body: form(csrf, "pad", strings.Repeat("x", pad)), contentType: formType, cookie: cookie})
+	}
+	if w := post(3500); w.Code != http.StatusOK {
+		t.Fatalf("a form within the bound: %d %s", w.Code, w.Body)
+	}
+	if w := post(5000); w.Code != http.StatusBadRequest {
+		t.Fatalf("a form past the bound: %d %s", w.Code, w.Body)
 	}
 }

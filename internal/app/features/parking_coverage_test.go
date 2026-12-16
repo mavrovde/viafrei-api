@@ -35,7 +35,7 @@ func (p *parkSeq) ParkingNear(_ context.Context, q parking.Query, _, _ []string,
 }
 
 func parkService(p *parkSeq) *features.Service {
-	return features.New(features.Repositories{Register: p, Parking: p}, features.Settings{Language: "en", CoverageScan: 200}, func() time.Time { return now })
+	return features.New(features.Repositories{Register: p, Parking: p}, features.Settings{Language: "en", CoverageScan: 37}, func() time.Time { return now })
 }
 
 // An empty answer credits the coverage of the kind asked, a gated family
@@ -50,7 +50,7 @@ func TestParkingCoverageFallsBackToAnyKind(t *testing.T) {
 		t.Fatalf("%v %v, kinds %q", names(a.Families), err, p.kinds)
 	}
 	// Each coverage read takes parking.coverage_scan sites.
-	if !slices.Equal(p.limits[1:], []int{200, 200}) {
+	if !slices.Equal(p.limits[1:], []int{37, 37}) {
 		t.Fatalf("coverage read limits %v", p.limits)
 	}
 	p = &parkSeq{fake: &fake{}, reads: [][]parking.Site{nil, nil, nil}, errs: []error{nil, nil, errStore}}

@@ -233,3 +233,17 @@ func TestTheMapLinesAnswerAsLongAsTheRoadShapes(t *testing.T) {
 		t.Errorf("lines answer %v, the shapes %v", s.mapLines.staleFor, s.roads.staleFor)
 	}
 }
+
+// The current hour's frame answers for the cache's own bound
+// (db.map_frame_fresh_for), whatever it is set to.
+func TestFrameCacheKeepsTheCurrentFrameForItsBound(t *testing.T) {
+	c := frameCache{freshFor: 10 * time.Second}
+	now := berlinAt(t, 5, 3, 20)
+	c.put("current", berlinAt(t, 5, 3, 0), now, frameCounts)
+	if _, ok := c.get("current", now.Add(10*time.Second-time.Nanosecond)); !ok {
+		t.Error("the frame did not answer inside its bound")
+	}
+	if _, ok := c.get("current", now.Add(10*time.Second)); ok {
+		t.Error("the frame answered past its bound of 10s")
+	}
+}

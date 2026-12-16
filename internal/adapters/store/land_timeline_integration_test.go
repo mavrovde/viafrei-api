@@ -191,3 +191,22 @@ func TestALandJamReadWaitsItsTurnToPlace(t *testing.T) {
 		t.Fatalf("while another places: %v, %d placement reads", err, f.runsOf())
 	}
 }
+
+// TestALandJamPlacementReadsItsConfiguredChunk: the placement reads
+// db.land_jam_place_chunk jams at a time. The backlog takes two reads at the
+// default 60 (TestALandJamPlacementKeepsEachChunkItRead), so it holds more
+// than 60 jams, and at 6 it takes at least eleven.
+func TestALandJamPlacementReadsItsConfiguredChunk(t *testing.T) {
+	_, cp := private(t, landJamBacklog...)
+	st, f := faultyOn(t, cp.ReaderURL, "VFAPI_DB_LAND_JAM_PLACE_CHUNK=6")
+	if st.LandJamPlaceChunk() != 6 {
+		t.Fatalf("the store places %d jams a read", st.LandJamPlaceChunk())
+	}
+	f.armNamedAt("api_land_jam_places", 0)
+	if _, err := st.LandJamHours(bounded(t), time.Date(2026, 3, 29, 2, 30, 0, 0, time.UTC), 20_000); err != nil {
+		t.Fatal(err)
+	}
+	if n := f.runsOf(); n < 11 {
+		t.Fatalf("%d placement reads at a chunk of 6, want at least 11", n)
+	}
+}

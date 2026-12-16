@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -22,24 +21,22 @@ import (
 )
 
 // The committed document is the contract every handler test is held to
-// (TEST-003): do() validates each response it receives against it.
-var (
-	docOnce sync.Once
-	doc     *oascheck.Document
-	docErr  error
-)
+// (TEST-003): do() validates each response it receives against it. TestMain
+// loads it once before any test runs, so no test pays its load (about half
+// a second) inside its own time bound (TST-012), whichever runs first.
+var doc *oascheck.Document
+
+// loadContract reads and parses the committed document.
+func loadContract() (*oascheck.Document, error) {
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "api", "openapi.json"))
+	if err != nil {
+		return nil, err
+	}
+	return oascheck.Load(raw)
+}
 
 func contract(t *testing.T) *oascheck.Document {
 	t.Helper()
-	docOnce.Do(func() {
-		var raw []byte
-		if raw, docErr = os.ReadFile(filepath.Join("..", "..", "..", "api", "openapi.json")); docErr == nil {
-			doc, docErr = oascheck.Load(raw)
-		}
-	})
-	if docErr != nil {
-		t.Fatal(docErr)
-	}
 	return doc
 }
 
@@ -58,14 +55,19 @@ func checkContract(t *testing.T, method, target string, w *httptest.ResponseReco
 	}
 }
 
-// TestMain prints the operation × status coverage of the handler tests.
+// TestMain loads the contract before the tests run, failing the package
+// when it does not load, and prints the operation × status coverage of the
+// handler tests after them.
 func TestMain(m *testing.M) {
-	code := m.Run()
-	if doc != nil {
-		table, _ := doc.Coverage()
-		fmt.Println("OpenAPI conformance coverage (handler tests):")
-		fmt.Print(table)
+	var err error
+	if doc, err = loadContract(); err != nil {
+		fmt.Fprintln(os.Stderr, "the contract (api/openapi.json) does not load:", err)
+		os.Exit(1)
 	}
+	code := m.Run()
+	table, _ := doc.Coverage()
+	fmt.Println("OpenAPI conformance coverage (handler tests):")
+	fmt.Print(table)
 	os.Exit(code)
 }
 

@@ -3,7 +3,10 @@ package store
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -16,7 +19,32 @@ import (
 // half hour, its closures and works; the plan, message and works sources'
 // entries in the window; when each listed source was last checked; and, on
 // a motorway, the switched strategies of the current strategy sources.
+// A question over the tool's own horizon is answered from the road's kept
+// read while the motorway keeper holds one (motorwayKeptRead), as of that
+// read: q's every input but its instant keys it. A window of its own is
+// read on its request.
 func (s *Store) RoadStatus(ctx context.Context, q roads.RoadStatusQuery) (roads.RoadStatusRead, error) {
+	if !q.WindowEnd.Equal(q.Now.Add(roads.RoadStatusHorizonDays * 24 * time.Hour)) {
+		return s.roadStatusAt(ctx, q)
+	}
+	inputs := []string{q.Road, strconv.Itoa(q.Limit), strings.Join(q.Open, ","), strings.Join(q.Strategies, ",")}
+	r, _, err := motorwayKeptRead(ctx, s, "road_status", inputs, q.Now, func(ctx context.Context, at time.Time) (roads.RoadStatusRead, error) {
+		q.Now, q.WindowEnd = at, at.Add(roads.RoadStatusHorizonDays*24*time.Hour)
+		return s.roadStatusAt(ctx, q)
+	}, cloneRoadStatus)
+	return r, err
+}
+
+// cloneRoadStatus copies the lists of a kept road status read, which every
+// request shares.
+func cloneRoadStatus(r roads.RoadStatusRead) roads.RoadStatusRead {
+	r.Live, r.Planned, r.Checked = slices.Clone(r.Live), slices.Clone(r.Planned), maps.Clone(r.Checked)
+	r.Strategies, r.StrategiesStale = slices.Clone(r.Strategies), slices.Clone(r.StrategiesStale)
+	return r
+}
+
+// roadStatusAt reads q's road status at q.Now (RoadStatus).
+func (s *Store) roadStatusAt(ctx context.Context, q roads.RoadStatusQuery) (roads.RoadStatusRead, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (roads.RoadStatusRead, error) {
 		var out roads.RoadStatusRead
 		road := []string{q.Road}

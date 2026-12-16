@@ -240,6 +240,10 @@ func perfBehaviours() map[string]behaviour {
 		"cache.cards_failed_max_age": {"1s", cardsWithAFailedCard},
 		// The national fuel board's private max-age.
 		"cache.fuel_board": {"30s", fuelBoardCacheControl},
+		// A motorway page's answer is held this long, then this long more
+		// while one request reads it again: its Cache-Control says both.
+		"cache.pages_max_age":                {"10s", motorwayPageCacheControl},
+		"cache.pages_stale_while_revalidate": {"2m", motorwayPageCacheControl},
 		"admission.cards_inflight": {"1", func(t *testing.T, c *config.Config) string {
 			return fmt.Sprint(c.CardsBound())
 		}},
@@ -320,6 +324,42 @@ func fuelBoardCacheControl(t *testing.T, c *config.Config) string {
 	}
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/v1/fuel/board", nil))
+	if w.Code != http.StatusOK {
+		t.Fatalf("status %d: %s", w.Code, w.Body)
+	}
+	return w.Header().Get("Cache-Control")
+}
+
+// roadsScope authenticates every request with the roads scope.
+type roadsScope struct{}
+
+func (roadsScope) Authenticate(context.Context, string, string) (auth.Principal, error) {
+	return auth.Principal{Key: access.Record{Plan: access.Plan{Scopes: []access.Scope{"roads"}}}}, nil
+}
+
+// pagedFeatures answers a motorway's conditions from a roads family.
+type pagedFeatures struct{ cachedFeatures }
+
+func (f *pagedFeatures) MotorwayConditions(context.Context, access.Record, roads.CorridorQuery) (features.Conditions, error) {
+	fam := provenance.Family{Source: access.Source{Family: "fam-roads", Domain: "roads", Publisher: "P",
+		AttributionText: "T", Licence: "L", LicenceURL: "https://licences.example/l"}, StaleAfter: time.Hour, Version: "1"}
+	return features.Conditions{
+		Answer: features.Answer[roads.Situation]{Families: []provenance.Family{fam}, At: time.Now()},
+		Road:   &roads.Road{Ref: "A8", Class: roads.ClassMotorway},
+		Lamp:   roads.LampGreen,
+	}, nil
+}
+
+// motorwayPageCacheControl reports a motorway conditions answer's
+// Cache-Control.
+func motorwayPageCacheControl(t *testing.T, c *config.Config) string {
+	t.Helper()
+	h, err := httpapi.NewHandler(httpapi.Deps{Config: c, ContractVersion: "0.1", Auth: roadsScope{}, Features: &pagedFeatures{}, Versions: &countedVersions{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/v1/motorways/A8/conditions", nil))
 	if w.Code != http.StatusOK {
 		t.Fatalf("status %d: %s", w.Code, w.Body)
 	}

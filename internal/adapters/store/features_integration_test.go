@@ -711,6 +711,47 @@ from contract.parking_facility where facility_id = any('{`+strings.Join(statedID
 	}
 }
 
+// The motorway page's corridor read (Nearest) orders its sites by their
+// least distance to a point of the road's line, the road-filed sites no
+// point is near first: on a road of two location-code points 1 km apart, a
+// site filed under the road 20 km off, four sites of a parking family
+// planted 900, 300, 600 and 5 000 m north of its first point, one 100 m
+// north of its second and one 450 m north of the middle answer the
+// road-filed one first, then the near ones by their nearest point, nearest
+// first (100, 300, 600, 673, 900 m; by the farther point the order would
+// differ); the one 5 km off is out of the corridor (the platform's
+// MOTORWAY_PARKING_SQL order).
+func TestParkingCorridorOrdersByTheLeastDistanceToTheLine(t *testing.T) {
+	req.Covers(t, "FR-PARK-002")
+	site := func(id int, road string, dLon, dLat float64) string {
+		return fmt.Sprintf(`select %d, p.source_feed, 'corridor-%d', 'rest_area', 'Corridor %d', %s,
+	        st_setsrid(st_makepoint(10.00 + %g, 49.0 + %g), 4326), p.attribution_id, now(), now()
+	 from public.parking_facilities p where p.id = 2`, id, id, id, road, dLon, dLat)
+	}
+	st, _ := private(t,
+		`insert into public.autobahn_roads (road) values ('A96') on conflict do nothing`,
+		`insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, junction_no, name, pos_off_lcd, geom) values
+	 (58, 1, 960010, '22.0', 'P', 1, 3, 'A96', '10', 'Nord', 960011, vf_test.point(st_setsrid(st_makepoint(10.00, 49.0), 4326))),
+	 (58, 1, 960011, '22.0', 'P', 1, 3, 'A96', '11', 'Süd', null, vf_test.point(st_setsrid(st_makepoint(10.01369, 49.0), 4326)))`,
+		`insert into public.parking_facilities (id, source_feed, external_id, kind, name, road, geom, attribution_id, first_seen_at, updated_at)
+	 overriding system value `+strings.Join([]string{
+			site(960001, "null", 0, 0.0081), site(960002, "null", 0, 0.0027), site(960003, "null", 0, 0.0054),
+			site(960004, "null", 0, 0.045), site(960005, "'A96'", 0, 0.18),
+			site(960006, "null", 0.01369, 0.0009), site(960007, "null", 0.006845, 0.00405)}, "\n union all "))
+	listed := families(t, st, "parking")
+	sites, _, _, err := st.ParkingNear(bounded(t), parking.Query{Road: "A96", Nearest: true, Limit: 100}, listed, listed, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := make([]string, len(sites))
+	for i, s := range sites {
+		got[i] = s.ID
+	}
+	if want := []string{"p:960005", "p:960006", "p:960002", "p:960003", "p:960007", "p:960001"}; !slices.Equal(got, want) {
+		t.Errorf("the corridor lists %v, want %v", got, want)
+	}
+}
+
 // A site's reading is one of the two days up to the request's instant:
 // past that it has none (null, never 0), its newest report is not shown
 // however old (today's parking read's occupancy window).

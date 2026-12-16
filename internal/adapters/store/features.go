@@ -370,9 +370,34 @@ func parkingWhere(q parking.Query) (where, order string) {
 		return `$9 = '' and st_dwithin(` + parkingLocation + `::geography, here.g, $5) and ` + filters, `8, f.facility_id`
 	}
 	return `$5 >= 0 and f.tbl = 'p' and (f.road = $9 or f.raw_id = any(array(
-    select x.id from st_dumppoints($10::text::geometry) d
+    select x.id ` + parkingCorridorPairs("$10") + `))) and ` + filters, `f.name nulls last, f.facility_id`
+}
+
+// parkingCorridorPairs is the from of the corridor's pairs over the road's
+// line (the parameter line): each of its points joined to the platform's
+// facilities within CorridorM of it (x), each point looking its neighbours
+// up on the facilities' location index.
+func parkingCorridorPairs(line string) string {
+	return `from st_dumppoints(` + line + `::text::geometry) d
     join parking_facilities x on x.closed_at is null and x.deleted_at is null
-     and st_dwithin(` + strings.Replace(parkingLocation, "f.", "x.", 1) + `::geography, d.geom::geography, ` + strconv.Itoa(parking.CorridorM) + `)))) and ` + filters, `f.name nulls last, f.facility_id`
+     and st_dwithin(` + strings.Replace(parkingLocation, "f.", "x.", 1) + `::geography, d.geom::geography, ` + strconv.Itoa(parking.CorridorM) + `)`
+}
+
+// parkingCorridorNear is the corridor read's distances (named near): each
+// facility of the corridor's pairs (parkingCorridorPairs, over $12) once,
+// with its least distance to a point of the line. The read's where keeps
+// its ids and its order reads its distance, so the line's points are
+// dumped and matched once, on the location index, not once more for each
+// facility kept (on prod about 260 points for each of 345 sites, 440 ms of
+// the read's 480).
+//
+//nolint:misspell // materialized is the SQL keyword
+func parkingCorridorNear() string {
+	return `,
+near as materialized (
+  select x.id, min(st_distance(` + strings.Replace(parkingLocation, "f.", "x.", 1) + `::geography, d.geom::geography)) dist
+  ` + parkingCorridorPairs("$12") + `
+  group by x.id)`
 }
 
 // shiftParams moves the where's $7..$10 to $8..$10 and $12, the positions
@@ -442,12 +467,15 @@ func parkingStatementsOf(road, nearest bool, set parking.Tables) (next, list stm
 	}
 	name += parkingTableNames[set]
 	where, order := parkingWhere(q)
+	here, listWhere := parkingHere, shiftParams(where)
 	if nearest {
 		// The motorway page's cut (MOTORWAY_PARKING_SQL): the road-filed
-		// sites no point of the line ($12) is near first, then the nearest.
-		name, order = "corridor", `(select min(st_distance(`+parkingLocation+`::geography, d.geom::geography))
-  from st_dumppoints($12::text::geometry) d
-  where st_dwithin(`+parkingLocation+`::geography, d.geom::geography, `+strconv.Itoa(parking.CorridorM)+`)) nulls first, f.raw_id`
+		// sites no point of the line ($12) is near first, then the nearest,
+		// both read from the corridor's distances (parkingCorridorNear).
+		corridor := `f.raw_id = any(array(
+    select x.id ` + parkingCorridorPairs("$12") + `))`
+		here, listWhere = parkingHere+parkingCorridorNear(), swapOnce(listWhere, corridor, `f.raw_id = any(array(select n.id from near n))`)
+		name, order = "corridor", `(select n.dist from near n where n.id = f.raw_id) nulls first, f.raw_id`
 	}
 	nextSQL := parkingHere + `
 select min(nx.next_at)
@@ -459,7 +487,7 @@ cross join lateral (
 where f.closed_at is null and f.geom is not null
   and ` + parkingKept("f", "source_feed", "$3") + `
   and ` + where
-	listSQL := parkingHere + `
+	listSQL := here + `
 select f.facility_id, f.source_feed, f.name, f.operator,
        case f.kind when 'car_park' then 'garage' when 'rest_area' then 'rest_area' when 'park_and_ride' then 'park_and_ride' when 'truck' then 'truck_parking' else 'other' end,
        st_y(` + parkingLocation + `), st_x(` + parkingLocation + `),
@@ -477,7 +505,7 @@ left join lateral (
   limit 1) o on true
 where f.closed_at is null and f.geom is not null
   and ` + parkingKept("f", "source_feed", "$3") + `
-  and ` + shiftParams(where) + `
+  and ` + listWhere + `
   and ($6 <= 0 or (o.free_spaces >= $6 and (
         select s.stale_after_s is null or o.observed_at >= $7 - make_interval(secs => s.stale_after_s)
         from (` + parkingStale + `) s)))

@@ -21,7 +21,7 @@ import (
 // the package does not load.
 func swapOnce(sql, from, to string) string {
 	if n := strings.Count(sql, from); n != 1 {
-		panic("store: the charging corridor's anchor occurs " + strconv.Itoa(n) + " times, not once: " + from[:min(len(from), 80)])
+		panic("store: a corridor's anchor occurs " + strconv.Itoa(n) + " times, not once: " + from[:min(len(from), 80)])
 	}
 	return strings.Replace(sql, from, to, 1)
 }

@@ -29,7 +29,7 @@ func TestAHeldAnswerIsReplayedStaleOnlyWhileItIsReadAgain(t *testing.T) {
 	s := &server{cfg: config.Defaults(), now: func() time.Time { return now }, at: func() time.Time { return now }, results: newResultCache(config.Defaults().Cache)}
 	vs := provenance.Versions{Register: "r"}
 	e := &entry{key: "k", register: "r", body: []byte(`{"data":{"a":1},"meta":{}}`), header: http.Header{}, built: at, stale: 5 * time.Minute, maxAge: time.Minute}
-	s.hold(e)
+	hold(e, s.cfg.Cache.PagesMaxAge, s.cfg.Cache.PagesStaleWhileRevalidate)
 	if !e.held || e.maxAge != 30*time.Second || e.swr != time.Minute || !e.keep.Equal(at.Add(5*time.Minute)) {
 		t.Fatalf("held %v, max-age %s, swr %s, keep %v", e.held, e.maxAge, e.swr, e.keep)
 	}
@@ -73,7 +73,7 @@ func TestAHeldAnswerIsReplayedStaleOnlyWhileItIsReadAgain(t *testing.T) {
 	// stale-while-revalidate: past its max-age it is not replayed, though
 	// another request reads it again.
 	strict := &entry{key: "k", register: "r", body: e.body, header: http.Header{}, built: at, maxAge: time.Minute}
-	if s.hold(strict); strict.swr != 0 || !strict.keep.Equal(at.Add(30*time.Second)) {
+	if hold(strict, s.cfg.Cache.PagesMaxAge, s.cfg.Cache.PagesStaleWhileRevalidate); strict.swr != 0 || !strict.keep.Equal(at.Add(30*time.Second)) {
 		t.Fatalf("no stale allowance: swr %s, keep %v", strict.swr, strict.keep)
 	}
 	now = at.Add(31 * time.Second)
@@ -85,7 +85,7 @@ func TestAHeldAnswerIsReplayedStaleOnlyWhileItIsReadAgain(t *testing.T) {
 	now = at
 	// An unversioned answer is not held: never stored, no validator.
 	u := &entry{unversioned: true, body: e.body}
-	if s.hold(u); u.held || u.etag != "" {
+	if hold(u, time.Minute, 0); u.held || u.etag != "" {
 		t.Fatal("an unversioned answer was held")
 	}
 }

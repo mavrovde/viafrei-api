@@ -1086,8 +1086,16 @@ func cacheKey(ctx huma.Context) string {
 	return string(h.Sum(nil))
 }
 
-// permissions is everything of a key the licence gate reads.
+// permissions is everything of a key the licence gate reads, its audience
+// too: the row rule (access.RowPermitted) and the own families answer an
+// own key rows a public key is never shown, so the two never share a stored
+// answer, a read in flight or a validator. Any audience but AudienceOwn is
+// public, as the gate reads it.
 func permissions(k access.Record) string {
+	audience := access.AudiencePublic
+	if k.Audience == access.AudienceOwn {
+		audience = access.AudienceOwn
+	}
 	sources := slices.Sorted(slices.Values(k.Plan.Sources))
 	scopes := make([]string, len(k.Plan.Scopes))
 	for i, sc := range k.Plan.Scopes {
@@ -1096,7 +1104,7 @@ func permissions(k access.Record) string {
 	slices.Sort(scopes)
 	return strings.Join([]string{
 		string(k.Environment), string(k.Plan.UseClass),
-		strings.Join(sources, ","), strings.Join(scopes, ","),
+		strings.Join(sources, ","), strings.Join(scopes, ","), string(audience),
 	}, "|")
 }
 

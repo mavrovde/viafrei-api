@@ -1,6 +1,7 @@
 package config_test
 
 import (
+	"strconv"
 	"testing"
 
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
@@ -122,4 +123,25 @@ func TestTheWarmConnectionsFitThePool(t *testing.T) {
 	}
 	_, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_WARM_CONNECTIONS=5"}})
 	assertRefused(t, err, "db.warm_connections: 5 is more than db.pool_max 4")
+}
+
+// A key's share may grow with the pool to its validated maximum, 64: a
+// site's renderer that runs 32 calls at once gets 32 permits on a pool of
+// 32 (the morning load of 2026-12-16 held the site's 16 full); one more
+// than 64 is refused, and a share above the pool still is.
+func TestAKeysShareGrowsWithThePoolToSixtyFour(t *testing.T) {
+	req.Covers(t, "CFG-004", "RATE-016")
+	for _, n := range []string{"32", "64"} {
+		c, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_POOL_MAX=" + n, "VFAPI_DB_READER_CONNECTION_LIMIT=130",
+			"VFAPI_TIERS_PER_KEY_INFLIGHT=" + n}})
+		if err != nil || strconv.Itoa(c.Tiers.PerKeyInflight) != n {
+			t.Fatalf("a share of %s on a pool of %s: %v", n, n, err)
+		}
+	}
+	_, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_POOL_MAX=64", "VFAPI_DB_READER_CONNECTION_LIMIT=130",
+		"VFAPI_TIERS_PER_KEY_INFLIGHT=65"}})
+	assertRefused(t, err, "tiers.per_key_inflight:")
+	_, err = config.Load(config.Options{Environ: []string{"VFAPI_DB_POOL_MAX=16", "VFAPI_DB_READER_CONNECTION_LIMIT=34",
+		"VFAPI_TIERS_PER_KEY_INFLIGHT=32"}})
+	assertRefused(t, err, "tiers.per_key_inflight: 32 is more than db.pool_max 16")
 }

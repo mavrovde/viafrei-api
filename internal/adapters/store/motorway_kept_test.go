@@ -210,3 +210,24 @@ func TestAChargingRegisterWithNoKeyFailsTheCorridorRead(t *testing.T) {
 		t.Fatalf("read %v %v with no key: %v, want the register's encoding error", recs, exits, err)
 	}
 }
+
+// A kept motorway answer and road status are handed out as the caller's
+// own lists.
+func TestKeptMotorwayAnswersAreCopied(t *testing.T) {
+	m := roads.MotorwayRead{Counts: []roads.MotorwayCountRow{{Kind: "a"}}, Events: []roads.MotorwayEventRow{{ID: "a"}}, Lamp: []roads.MotorwayEventRow{{ID: "a"}},
+		Plans: []roads.PlanNow{{}}, JamTicks: []roads.JamTickRow{{}}, JamUsual: []roads.JamUsualRow{{}}}
+	c := cloneMotorway(m)
+	c.Counts[0].Kind, c.Events[0].ID, c.Lamp[0].ID = "b", "b", "b"
+	if m.Counts[0].Kind != "a" || m.Events[0].ID != "a" || m.Lamp[0].ID != "a" ||
+		&c.Plans[0] == &m.Plans[0] || &c.JamTicks[0] == &m.JamTicks[0] || &c.JamUsual[0] == &m.JamUsual[0] {
+		t.Errorf("the motorway read was written through its copy: %+v", m)
+	}
+	r := roads.RoadStatusRead{Live: []roads.RoadStatusLiveRow{{ID: "a"}}, Planned: []roads.RoadStatusPlannedRow{{Family: "a"}}, Checked: map[string]time.Time{"a": {}},
+		Strategies: []roads.StrategyRow{{}}, StrategiesStale: []roads.SourceCheck{{}}}
+	d := cloneRoadStatus(r)
+	d.Live[0].ID, d.Planned[0].Family, d.Checked["a"] = "b", "b", time.Unix(1, 0)
+	if r.Live[0].ID != "a" || r.Planned[0].Family != "a" || !r.Checked["a"].IsZero() ||
+		&d.Strategies[0] == &r.Strategies[0] || &d.StrategiesStale[0] == &r.StrategiesStale[0] {
+		t.Errorf("the road status was written through its copy: %+v", r)
+	}
+}

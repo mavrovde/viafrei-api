@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -41,8 +43,29 @@ func (h *jamHistory) oldestAt(ctx context.Context, tx pgx.Tx, now time.Time) (*t
 }
 
 // Motorway reads q's road as the platform's motorway tool does; a road with
-// no sweep in the last half hour answers a zero Tick.
+// no sweep in the last half hour answers a zero Tick. It is answered from
+// the road's kept read while the motorway keeper holds one
+// (motorwayKeptRead), as of that read: q's every input but its instant
+// keys it.
 func (s *Store) Motorway(ctx context.Context, q roads.MotorwayQuery) (roads.MotorwayRead, error) {
+	inputs := []string{q.Road, strconv.Itoa(q.Limit), strings.Join(q.Plans, ","), strconv.FormatBool(q.Measured), strconv.FormatBool(q.Lanes)}
+	r, _, err := motorwayKeptRead(ctx, s, "motorway", inputs, q.Now, func(ctx context.Context, at time.Time) (roads.MotorwayRead, error) {
+		q.Now = at
+		return s.motorwayAt(ctx, q)
+	}, cloneMotorway)
+	return r, err
+}
+
+// cloneMotorway copies the lists of a kept motorway read, which every
+// request shares.
+func cloneMotorway(r roads.MotorwayRead) roads.MotorwayRead {
+	r.Counts, r.Events, r.Lamp, r.Plans = slices.Clone(r.Counts), slices.Clone(r.Events), slices.Clone(r.Lamp), slices.Clone(r.Plans)
+	r.JamTicks, r.JamUsual = slices.Clone(r.JamTicks), slices.Clone(r.JamUsual)
+	return r
+}
+
+// motorwayAt reads q's road at q.Now (Motorway).
+func (s *Store) motorwayAt(ctx context.Context, q roads.MotorwayQuery) (roads.MotorwayRead, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (roads.MotorwayRead, error) {
 		var out roads.MotorwayRead
 		road := []string{q.Road}

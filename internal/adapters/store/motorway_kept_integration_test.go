@@ -153,3 +153,48 @@ func TestTheKeptChargingAlongAMotorwayIsTheLiveReadAtItsRead(t *testing.T) {
 		t.Fatalf("another register answered from the kept read (%v, %v)", provenance.KeptReadAt(ctx), err)
 	}
 }
+
+// The kept motorway answer of a road (the conditions' motorway read) is
+// the live read at its instant.
+func TestAKeptMotorwayAnswerIsTheLiveReadAtItsRead(t *testing.T) {
+	st, _ := private(t, motorwaySeed...)
+	now := time.Now().UTC().Truncate(time.Second)
+	q, ok := roads.MotorwayQueryOf("A99", 10, now, append(every(t), "autobahn", "roadworks_akd", "los_nrw", "los_nrw_sites", "los_nrw_lanes", "los_nrw_lane_sites"))
+	if !ok {
+		t.Fatalf("query %+v", q)
+	}
+	read := func(ctx context.Context, s *store.Store) (roads.MotorwayRead, error) {
+		return s.Motorway(ctx, q)
+	}
+	live, err := read(bounded(t), st)
+	if err != nil || live.Tick.IsZero() || len(live.Lamp) == 0 || len(live.Counts) == 0 {
+		t.Fatalf("live %+v %v", live, err)
+	}
+	keptMotorwayIsLive(t, st, now, read, live)
+}
+
+// The kept road status of a road over the tool's horizon (the conditions'
+// road status read) is the live read at its instant; a window of its own
+// is read on its request, never from the kept read.
+func TestAKeptRoadStatusIsTheLiveReadAtItsRead(t *testing.T) {
+	st, _ := private(t, roadStatusSeed...)
+	now := time.Now().UTC().Truncate(time.Second)
+	fams := append(every(t), "autobahn", "roadworks_bast", "nms_events", "routing_bab", "routing_dvl_ni")
+	q, ok := roads.RoadStatusQueryOf("A99", roads.ClassMotorway, 10, now, time.Time{}, fams)
+	if !ok {
+		t.Fatalf("query %+v", q)
+	}
+	read := func(ctx context.Context, s *store.Store) (roads.RoadStatusRead, error) {
+		return s.RoadStatus(ctx, q)
+	}
+	live, err := read(bounded(t), st)
+	if err != nil || live.Tick.IsZero() || len(live.Live) == 0 {
+		t.Fatalf("live %+v %v", live, err)
+	}
+	keptMotorwayIsLive(t, st, now, read, live)
+	own, _ := roads.RoadStatusQueryOf("A99", roads.ClassMotorway, 10, now, now.Add(24*time.Hour), fams)
+	ctx := provenance.WithKept(bounded(t))
+	if _, err := st.RoadStatus(ctx, own); err != nil || !provenance.KeptReadAt(ctx).IsZero() {
+		t.Fatalf("a window of its own answered as of %v %v", provenance.KeptReadAt(ctx), err)
+	}
+}

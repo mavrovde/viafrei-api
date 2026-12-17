@@ -311,13 +311,20 @@ func parkingFacilitiesOf(set parking.Tables) string {
 var parkingFacilities = parkingFacilitiesOf(parking.TablesAll)
 
 // parkingOccupancy are the occupancy reports of facility f that cond (over
-// the reports t) keeps, from its own table's reports (the CC BY-SA list has
-// none), on each table's key; with newest, only each table's newest, so
-// each is one backward probe of its key rather than every report sorted.
+// the reports t) keeps, from the report tables of its own table (the CC
+// BY-SA list has none), on each table's key; with newest, only each table's
+// newest, so each is one backward probe of its key rather than every report
+// sorted. The SID's reports name the platform's own facility (the national
+// lorry-parking table, parking_facilities) or a site only the SID's static
+// offer carries (parking_facilities_sid): both take their id from the one
+// sequence, so a report's id names one site, and a facility of either table
+// reads them. Which report is the site's is the caller's order over all of
+// them (the newest, whatever its family); the report's own family is its
+// gate (source_feed under cond).
 func parkingOccupancy(cond string, newest bool) string {
-	branch := func(table, tbl string) string {
+	branch := func(table string, tbls ...string) string {
 		b := `select t.observed_at, t.spaces_free, t.spaces_total, t.status, t.source_feed, t.confidentiality
-  from ` + table + ` t where f.tbl = '` + tbl + `' and t.facility_id = f.raw_id and ` + cond
+  from ` + table + ` t where f.tbl in ('` + strings.Join(tbls, `', '`) + `') and t.facility_id = f.raw_id and ` + cond
 		if newest {
 			b = `(` + b + ` order by t.observed_at desc limit 1)`
 		}
@@ -328,7 +335,7 @@ func parkingOccupancy(cond string, newest bool) string {
   union all
   ` + branch("parking_occupancy_odbl", "odbl") + `
   union all
-  ` + branch("parking_occupancy_sid", "sid") + `)`
+  ` + branch("parking_occupancy_sid", "p", "sid") + `)`
 }
 
 // heldFamilies are the families of expr (a text[] expression) their

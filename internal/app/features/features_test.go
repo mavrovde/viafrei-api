@@ -420,7 +420,7 @@ func TestParkingDoesNotListPendingFamilies(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(f.gotListed, []string{"p1", "p2"}) || !slices.Equal(f.gotOccupancy, []string{"p1"}) {
+	if !slices.Equal(f.gotListed, []string{"p1", "p2"}) || !slices.Equal(f.gotOccupancy, []string{"p1", "p2"}) {
 		t.Errorf("listed %v, occupancy from %v", f.gotListed, f.gotOccupancy)
 	}
 	// p2's terms are not accepted: its site is not listed, as the platform
@@ -538,6 +538,58 @@ func TestParkingListsAKeyWhoseFamiliesAreAllPending(t *testing.T) {
 	}
 }
 
+// TestParkingWithholdsAPendingFamilysReport: a site of a family that needs
+// no terms whose newest report is of a family whose terms are not accepted
+// (a Toll Collect SID report of a site of the national lorry-parking table,
+// viafrei-web#54) is listed without that report and marked; its report is
+// read from the pending family too, so no older report of another family
+// stands in for it. Accepted, the report is shown and credited.
+func TestParkingWithholdsAPendingFamilysReport(t *testing.T) {
+	req.Covers(t, "FR-PARK-002", "FR-PARK-003", "SEC-030")
+	cond := provenance.Note{Kind: provenance.Condition, Text: "p2 condition"}
+	notes := map[string][]provenance.Note{"p2": {cond}}
+	parks := func() []parking.Site {
+		return []parking.Site{{ID: "a", Family: "p1", Occupancy: free(3, "p1")}, {ID: "s", Family: "p1", Occupancy: free(7, "p2")}}
+	}
+	k := key("commercial", allScopes, everything...)
+	f := &fake{parks: parks(), notes: notes}
+	a, err := service(f, nil).Parking(context.Background(), k, parking.Query{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(f.gotOccupancy, []string{"p1", "p2"}) {
+		t.Errorf("reports read from %v", f.gotOccupancy)
+	}
+	if len(a.Items) != 2 || a.Items[0].ID != "a" || a.Items[0].Occupancy == nil || a.Items[0].TermsRequired ||
+		a.Items[1].ID != "s" || a.Items[1].Occupancy != nil || !a.Items[1].TermsRequired {
+		t.Fatalf("pending: items %+v", a.Items)
+	}
+	if !a.Partial || !slices.Equal(names(a.Families), []string{"p1"}) || len(provenance.Notes(a.Families, provenance.Condition)) != 0 {
+		t.Errorf("pending: partial %v, credited %v", a.Partial, names(a.Families))
+	}
+	if len(a.Terms) != 1 || a.Terms[0].Gate != "p2-terms-1" {
+		t.Errorf("pending: terms %+v", a.Terms)
+	}
+	// With a free-space filter the site is not listed: the filter was read
+	// on the report that is withheld.
+	f = &fake{parks: parks(), notes: notes}
+	if a, err := service(f, nil).Parking(context.Background(), k, parking.Query{FreeMin: 1}); err != nil || len(a.Items) != 1 || a.Items[0].ID != "a" {
+		t.Errorf("pending, free_min: %+v, %v", a.Items, err)
+	}
+	// Accepted: the report is shown, credited and its condition stated.
+	f = &fake{parks: parks(), notes: notes}
+	a, err = service(f, nil).Parking(access.WithAccepted(context.Background(), []string{"p2-terms-1"}), k, parking.Query{FreeMin: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(a.Items) != 2 || a.Items[1].TermsRequired || a.Items[1].Occupancy == nil || *a.Items[1].Occupancy.Free != 7 || a.Items[1].Occupancy.Family != "p2" {
+		t.Fatalf("accepted: items %+v", a.Items)
+	}
+	if a.Partial || !slices.Equal(names(a.Families), []string{"p1", "p2"}) || !slices.Equal(provenance.Notes(a.Families, provenance.Condition), []string{"p2 condition"}) || a.Terms != nil {
+		t.Errorf("accepted: partial %v, credited %v, terms %+v", a.Partial, names(a.Families), a.Terms)
+	}
+}
+
 func TestParkingRefusals(t *testing.T) {
 	req.Covers(t, "SEC-030", "SEC-033")
 	k := key("commercial", allScopes, everything...)
@@ -551,7 +603,7 @@ func TestParkingRefusals(t *testing.T) {
 		{"nothing permitted", &fake{}, key("commercial", allScopes, "e1"), access.ErrNonePermitted},
 		{"store", &fake{pkErr: errStore}, k, errStore},
 		{"a site of an unlisted family", &fake{parks: []parking.Site{{Family: "e1"}}}, k, features.ErrGateViolation},
-		{"occupancy of a pending family", &fake{parks: []parking.Site{{Family: "p1", Occupancy: free(1, "p2")}}}, k, features.ErrGateViolation},
+		{"occupancy of an unlisted family", &fake{parks: []parking.Site{{Family: "p1", Occupancy: free(1, "x9")}}}, k, features.ErrGateViolation},
 		{"provenance", &fake{provErr: errStore}, k, errStore},
 	}
 	for _, c := range cases {

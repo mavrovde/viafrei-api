@@ -729,7 +729,11 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 	if apart {
 		fq.Tables = parking.TablesOwn
 	}
-	sites, more, next, err := s.repos.Parking.ParkingNear(ctx, fq, listed, permitted, now)
+	// A site's report is read from every listed family, the pending ones
+	// too, so the site's newest report is the one it is listed with: one
+	// of a family whose terms are not accepted is then withheld (below),
+	// never replaced by an older report of another family.
+	sites, more, next, err := s.repos.Parking.ParkingNear(ctx, fq, listed, listed, now)
 	if err == nil {
 		sites, err = s.insideRegisterLand(ctx, sites)
 	}
@@ -742,7 +746,8 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 	// accepted: the answer offers the terms (Terms) instead.
 	sites = slices.DeleteFunc(sites, func(site parking.Site) bool { return slices.Contains(pending, site.Family) })
 	// A query without a limit (0) is cut by its store alone.
-	if sites = parking.FoldSites(sites, now); q.Limit > 0 && len(sites) > q.Limit {
+	sites = withholdPending(parking.FoldSites(sites, now), pending, q.FreeMin > 0)
+	if q.Limit > 0 && len(sites) > q.Limit {
 		sites, more = sites[:q.Limit], true
 	}
 	gated := map[string]bool{}
@@ -840,6 +845,27 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 	unshown := slices.DeleteFunc(slices.Clone(parking.OccupancyCaveatFamilies), func(f string) bool { return slices.Contains(occupancy, f) })
 	fams = withholdConditions(withholdConditions(fams, pending), unshown)
 	return Answer[parking.Site]{Items: sites, HasMore: more, Families: fams, Partial: partial, Withheld: pending, Terms: terms, At: now, NextReport: next, Around: around, Scope: scope}, nil
+}
+
+// withholdPending lists a site whose report (its own or a twin's, as
+// folded) is of a family whose terms are not accepted without that report
+// and marked as needing the terms (parking.Site.Withheld, SEC-030): a
+// Toll Collect SID report of a site of the national lorry-parking table.
+// With a free-space filter such a site is not listed at all, as its
+// report, the one the filter was read on, is not shown: listing it would
+// tell what the withheld report says.
+func withholdPending(sites []parking.Site, pending []string, filtered bool) []parking.Site {
+	out := sites[:0]
+	for _, site := range sites {
+		if site.Occupancy != nil && slices.Contains(pending, site.Occupancy.Family) {
+			if filtered {
+				continue
+			}
+			site = site.Withheld()
+		}
+		out = append(out, site)
+	}
+	return out
 }
 
 // parkingScope counts what a road's list keeps over every page (#319), as

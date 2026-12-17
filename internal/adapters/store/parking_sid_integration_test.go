@@ -1,0 +1,166 @@
+//go:build integration
+
+package store_test
+
+import (
+	"context"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/mavrovde/viafrei-api/internal/adapters/store"
+	"github.com/mavrovde/viafrei-api/internal/app/features"
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/parking"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
+	"github.com/mavrovde/viafrei-api/internal/runtime/wire"
+	"github.com/mavrovde/viafrei-api/internal/testkit/req"
+)
+
+// The SID family of the occupancy reports, and the planted site: a site of
+// the national lorry-parking table (parking_facilities) filed under the A96,
+// whose newest report is the SID's and an older one an open family's.
+const (
+	sidFamily = "truckpark_sid_dyn"
+	sidSite   = "p:970001"
+	sidFree   = 9
+	openFree  = 4
+)
+
+var sidAt = geo.Point{Lat: 49.0, Lon: 10.0}
+
+// sidPlanted is the private database with the site and its two reports,
+// and the A96's location-code points the road read draws its corridor from.
+func sidPlanted(t *testing.T) (st *store.Store, open string) {
+	t.Helper()
+	s, cp := private(t,
+		`insert into public.autobahn_roads (road) values ('A96') on conflict do nothing`,
+		`insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, junction_no, name, pos_off_lcd, geom) values
+	 (58, 1, 960010, '22.0', 'P', 1, 3, 'A96', '10', 'Nord', 960011, vf_test.point(st_setsrid(st_makepoint(10.00, 49.0), 4326))),
+	 (58, 1, 960011, '22.0', 'P', 1, 3, 'A96', '11', 'Süd', null, vf_test.point(st_setsrid(st_makepoint(10.01369, 49.0), 4326)))`,
+		`insert into public.parking_facilities (id, source_feed, external_id, kind, name, road, geom, attribution_id, first_seen_at, updated_at)
+	 overriding system value
+	 select 970001, p.source_feed, 'sid-970001', 'truck', 'Rastplatz SID', 'A96', st_setsrid(st_makepoint(10.0, 49.0), 4326), p.attribution_id, now(), now()
+	   from public.parking_facilities p where p.id = 2`,
+		`select vf_test.ensure_day('public.parking_occupancy'::regclass, now()), vf_test.ensure_day('public.parking_occupancy_sid'::regclass, now())`,
+		`insert into public.parking_occupancy (facility_id, source_feed, observed_at, spaces_free, spaces_total, status, raw)
+	 select 970001, p.source_feed, now() - interval '30 minutes', 4, 40, 'spacesAvailable', '{}' from public.parking_facilities p where p.id = 2`,
+		`insert into public.parking_occupancy_sid (facility_id, source_feed, observed_at, spaces_free, spaces_total, status, raw)
+	 values (970001, '`+sidFamily+`', now() - interval '5 minutes', 9, 40, 'spacesAvailable', '{}')`)
+	ownerOf(t, cp, `select source_feed from public.parking_facilities where id = 2`, &open)
+	return s, open
+}
+
+// credited are the families an answer credits.
+func credited(fams []provenance.Family) []string {
+	out := make([]string, len(fams))
+	for i, f := range fams {
+		out[i] = f.Source.Family
+	}
+	return out
+}
+
+// TestASIDReportOfANationalSiteIsTheSitesReport: the SID's reports name
+// the national table's sites (the loader matches its master there), so a
+// site of parking_facilities reads its SID report, the newest of its
+// reports whatever their family, around a position and along its road;
+// read without the SID's family, the site has its open report.
+func TestASIDReportOfANationalSiteIsTheSitesReport(t *testing.T) {
+	req.Covers(t, "FR-PARK-002", "SEC-030")
+	st, open := sidPlanted(t)
+	listed := families(t, st, "parking")
+	if !slices.Contains(listed, sidFamily) || !slices.Contains(listed, open) {
+		t.Fatalf("parking families %v lack %s or %s", listed, sidFamily, open)
+	}
+	withoutSID := slices.DeleteFunc(slices.Clone(listed), func(f string) bool { return f == sidFamily })
+	now := time.Now()
+	report := func(q parking.Query, occupancy []string) *parking.Occupancy {
+		t.Helper()
+		sites, _, _, err := st.ParkingNear(bounded(t), q, listed, occupancy, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range sites {
+			if s.ID == sidSite {
+				if s.Family != open {
+					t.Errorf("the site's family %s, want %s", s.Family, open)
+				}
+				return s.Occupancy
+			}
+		}
+		t.Fatalf("%+v: site %s not read", q, sidSite)
+		return nil
+	}
+	for _, q := range []parking.Query{
+		{At: sidAt, RadiusM: 50, Limit: 10},
+		{Road: "A96", Limit: 50},
+		{Road: "A96", Nearest: true, Limit: 50},
+	} {
+		if o := report(q, listed); o == nil || o.Family != sidFamily || o.Free == nil || *o.Free != sidFree {
+			t.Errorf("%+v: the SID's report is not the site's: %+v", q, o)
+		}
+		if o := report(q, withoutSID); o == nil || o.Family != open || o.Free == nil || *o.Free != openFree {
+			t.Errorf("%+v: without the SID's family: %+v", q, o)
+		}
+	}
+}
+
+// TestASIDReportIsWithheldUntilItsTermsAreAccepted is viafrei-web#54
+// AC8 over the database: along the motorway, the national site whose
+// newest report is the SID's is listed without it and marked, the SID's
+// terms offered and the SID not credited; once the request accepts them,
+// the site carries the SID's report, credited with its notes.
+func TestASIDReportIsWithheldUntilItsTermsAreAccepted(t *testing.T) {
+	req.Covers(t, "FR-PARK-002", "FR-PARK-003", "SEC-030")
+	st, open := sidPlanted(t)
+	fams := append(families(t, st, "parking"), features.CorridorFamily)
+	k := access.Record{Plan: access.Plan{Name: "t", UseClass: "consumer", Tier: "standard", Sources: fams, Scopes: []access.Scope{"parking"}}}
+	svc := features.New(features.Repositories{Register: st, Parking: st}, wire.FeatureSettings(readerConfig(t)), time.Now)
+	q := parking.Query{Road: "A96", Nearest: true, Limit: 50}
+	site := func(a features.Answer[parking.Site]) parking.Site {
+		t.Helper()
+		for _, s := range a.Items {
+			if s.ID == sidSite {
+				return s
+			}
+		}
+		t.Fatalf("site %s not listed: %+v", sidSite, a.Items)
+		return parking.Site{}
+	}
+
+	a, err := svc.Parking(bounded(t), k, q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := site(a); !s.TermsRequired || s.Occupancy != nil || s.Family != open {
+		t.Errorf("before acceptance: %+v, occupancy %+v", s, s.Occupancy)
+	}
+	if !a.Partial || len(a.Terms) == 0 || slices.Contains(credited(a.Families), sidFamily) || !slices.Contains(a.Withheld, sidFamily) {
+		t.Errorf("before acceptance: partial %v, terms %+v, credited %v, withheld %v", a.Partial, a.Terms, credited(a.Families), a.Withheld)
+	}
+	var gates []string
+	for _, x := range a.Terms {
+		gates = append(gates, x.Gate)
+	}
+
+	accepted := access.WithAccepted(context.Background(), gates)
+	ctx, cancel := context.WithTimeout(accepted, 30*time.Second)
+	defer cancel()
+	a, err = svc.Parking(ctx, k, q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := site(a)
+	if s.TermsRequired || s.Occupancy == nil || s.Occupancy.Family != sidFamily || s.Occupancy.Free == nil || *s.Occupancy.Free != sidFree {
+		t.Fatalf("after acceptance: %+v, occupancy %+v", s, s.Occupancy)
+	}
+	if a.Terms != nil || slices.Contains(a.Withheld, sidFamily) || !slices.Contains(credited(a.Families), sidFamily) {
+		t.Errorf("after acceptance: terms %+v, withheld %v, credited %v", a.Terms, a.Withheld, credited(a.Families))
+	}
+	for _, f := range a.Families {
+		if f.Source.Family == sidFamily && len(provenance.Notes([]provenance.Family{f}, provenance.Condition))+len(provenance.Notes([]provenance.Family{f}, provenance.Purpose)) == 0 {
+			t.Errorf("the SID is credited without its terms' note: %+v", f)
+		}
+	}
+}

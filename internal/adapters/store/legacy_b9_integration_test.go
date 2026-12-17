@@ -79,8 +79,23 @@ var legacyParkingReading = `(exists (select 1 from parking_occupancy t where o.f
             and t.observed_at = o.observed_at and t.source_feed = o.source_ref and ` + parkingReading("t", "$7::timestamptz") + `)
        or exists (select 1 from parking_occupancy_odbl t where o.facility_id = 'odbl:' || t.facility_id
             and t.observed_at = o.observed_at and t.source_feed = o.source_ref and ` + parkingReading("t", "$7::timestamptz") + `)
-       or exists (select 1 from parking_occupancy_sid t where o.facility_id = 'sid:' || t.facility_id
+       or exists (select 1 from parking_occupancy_sid t where o.facility_id in ('sid:' || t.facility_id, 'p:' || t.facility_id)
             and t.observed_at = o.observed_at and t.source_feed = o.source_ref and ` + parkingReading("t", "$7::timestamptz") + `))`
+
+// legacyOccupancy is the view's reports as the parking read reads them
+// since the SID's reports attach to the facility they name
+// (viafrei-web#54): the view keys every SID report 'sid:', and the SID's
+// reports name a site of the national lorry-parking table as often as one
+// of its own static offer (one id sequence, so one site), so each SID
+// report is read under the 'p:' id too; a 'p:' site without such a report
+// reads none of them.
+const legacyOccupancy = `(select o.facility_id, o.observed_at, o.free_spaces, o.total_spaces, o.occupancy_status, o.source_ref,
+         o.display_class, o.audience, o.confidentiality, o.terms_gate, o.hold_reason
+    from contract.occupancy_observation o
+  union all
+  select 'p:' || substr(o.facility_id, 5), o.observed_at, o.free_spaces, o.total_spaces, o.occupancy_status, o.source_ref,
+         o.display_class, o.audience, o.confidentiality, o.terms_gate, o.hold_reason
+    from contract.occupancy_observation o where o.facility_id like 'sid:%')`
 
 func legacyParking(road bool) (next, list string) {
 	q := parking.Query{}
@@ -94,7 +109,7 @@ from contract.parking_facility f
 cross join here
 cross join lateral (
   select min(o.observed_at) next_at
-  from contract.occupancy_observation o
+  from ` + legacyOccupancy + ` o
   where o.facility_id = f.facility_id and o.source_ref = any($4::text[]) and o.observed_at > $6 and ` + held("o") + `) nx
 where f.withdrawn_at is null
   and f.source_ref = any($3::text[])
@@ -110,7 +125,7 @@ from contract.parking_facility f
 cross join here
 left join lateral (
   select free_spaces, total_spaces, occupancy_status, observed_at, source_ref
-  from contract.occupancy_observation o
+  from ` + legacyOccupancy + ` o
   where o.facility_id = f.facility_id and o.source_ref = any($4::text[]) and o.observed_at <= $7 and ` + held("o") + `
     and ` + legacyParkingReading + `
   order by o.observed_at desc

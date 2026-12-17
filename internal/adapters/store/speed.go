@@ -213,7 +213,7 @@ const gazetteerFamily = "gazetteer"
 
 // officialCells keeps the Gemeinden the official lists cover, per set of
 // families, under the versions of those families and of the gazetteer as
-// the last versions read (FreshnessVersions, once a second) stated them, as
+// the last versions read (FreshnessVersions, every cache.versions_ttl) stated them, as
 // today's speed card keeps them under its sources' versions: the cut no
 // longer reads every official camera's Gemeinde on each request. Without a
 // versions read stating the gazetteer, the cells are read for the request.

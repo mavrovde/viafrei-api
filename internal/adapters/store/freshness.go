@@ -102,7 +102,7 @@ const statusShape = `count(*)::text || '@' || coalesce(max(case when f.own then 
 // (kind s, statusShape), and one row (kind p) carrying
 // the probe of the reference rows (referenceProbe). It reads the feed status
 // and the row versions of small tables only: the versions read the cache
-// waits for once a second (cache.versions_ttl).
+// waits for every cache.versions_ttl (2 s).
 var freshnessVersions = named("api_freshness_versions", `
 with fresh as (`+freshnessRows+`)
 select 'f', f.source_ref::text, `+familyVersion+` from fresh f

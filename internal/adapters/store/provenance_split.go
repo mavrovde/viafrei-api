@@ -260,7 +260,7 @@ func staleAfter(register, status *int64) *int64 {
 
 // readProvenanceStatic reads the register half of every family's
 // provenance in lang, about 100 ms on prod (2026-12-15), which each
-// instance's keeper renews once a second (db.provenance_snapshot_ttl): the
+// instance's keeper renews every db.provenance_snapshot_ttl (2 s): the
 // probe of the rows it is read from (about 1 ms) decides first, and while
 // it stays and the last read of lang is younger than
 // db.reference_versions_ttl the last read is the answer, as a read would

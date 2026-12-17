@@ -281,6 +281,26 @@ func TestAFailedHalfFailsTheSplitProvenanceRead(t *testing.T) {
 	}
 }
 
+// With db.provenance_status_ttl on, a request tagged with versions that do
+// not hold its families' status reads the status through the held reads,
+// and fails with that read; nothing failed is held, so the next read answers.
+func TestATaggedStatusReadFailsWithItsHeldRead(t *testing.T) {
+	req.Covers(t, "ENV-003")
+	fams := registerFamilies(t, seeded(t))[:2]
+	st, f := faultyOn(t, db.ReaderURL, splitRead, "VFAPI_DB_PROVENANCE_STATUS_TTL=10s")
+	tagged := func() context.Context { return provenance.WithVersions(bounded(t), provenance.Versions{}) }
+	f.armNamed("api_provenance_fresh")
+	_, err := st.Provenance(tagged(), fams, "en")
+	fired := f.hasFired()
+	f.arm(0)
+	if !fired || err == nil {
+		t.Errorf("a tagged request's held status read failed (%v) and the read answered %v", fired, err)
+	}
+	if got, err := st.Provenance(tagged(), fams, "en"); err != nil || len(got) != 2 {
+		t.Errorf("after the held status read failed: %+v %v", got, err)
+	}
+}
+
 // The register half of a language is read again only when the probe of the
 // rows it is read from moves, or once db.reference_versions_ttl is over
 // (readRegister's rule): a note, a licence text and a register row changed

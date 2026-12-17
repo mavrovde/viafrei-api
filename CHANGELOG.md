@@ -10,6 +10,13 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.14.1](https://github.com/mavrovde/viafrei-api/compare/v2.14.0...v2.14.1) (2026-12-17)
+
+
+### Changed
+
+* **store:** data status once per family; opaque params; renew drifted plans; one charging statement ([#339](https://github.com/mavrovde/viafrei-api/issues/339), [#338](https://github.com/mavrovde/viafrei-api/issues/338), [#337](https://github.com/mavrovde/viafrei-api/issues/337)) ([#473](https://github.com/mavrovde/viafrei-api/issues/473)) ([9e430a0](https://github.com/mavrovde/viafrei-api/commit/9e430a0f580888ea0d5d335fd5ad53ee4b19c914))
+
 ## [2.14.0](https://github.com/mavrovde/viafrei-api/compare/v2.13.7...v2.14.0) (2026-12-17)
 
 

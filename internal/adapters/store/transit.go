@@ -144,8 +144,7 @@ var stationsPage, stationsPageFolded = func() (map[stationShape]stmt, map[statio
 		if m&shapeArea != 0 && overKeys {
 			where += "\n  and s.area_key like $9::text || '%' and s.region_code is not null"
 		}
-		pick := func(match string) string {
-			return `
+		body := `
 select s.stop_place_id, s.name, st_y(s.location) lat, st_x(s.location) lon, s.national_stop_code, s.region_code,
        coalesce(s.modes, '{}') modes, s.source_ref,
        case when here.g is null then null else round(st_distance(s.location::geography, here.g))::int end dist,
@@ -154,10 +153,20 @@ from (` + relStopPlace + `) s, here
 where s.withdrawn_at is null
   and s.location is not null
   and s.source_ref = any($1::text[])
-  and ` + permitted("s") + match + where + `
-order by dist, s.name, s.stop_place_id`
+  and ` + permitted("s") + where + `
+order by dist, s.name, s.stop_place_id
+limit $6::bigint`
+		if m&shapeNear != 0 {
+			// A search near a position reads its page's keys first
+			// (keysPage), each station's modes, DB record and placement
+			// only for the page: the radius probed them for every stop in
+			// it before the sort kept the page (9 643 stops within 20 km
+			// of Berlin: 414 ms, 120 ms keyed; 5 km of München: 63 ms,
+			// 28 ms; prod, 2026-12-17). A code alone narrows to a few
+			// stops, where keying first gains nothing (237-257 ms either
+			// way).
+			body = `,` + keysPage(where, m&(shapeCode|shapeRailway) != 0)
 		}
-		body := pick("") + "\nlimit $6::bigint"
 		if m&(shapeText|shapeNear|shapeCode) == 0 {
 			body = `,` + unnarrowedPage(where, m&shapeRailway != 0)
 		}
@@ -233,6 +242,15 @@ func unnarrowedPage(where string, withDB bool) string {
 	if withDB {
 		where = railwayStops + where
 	}
+	return keysPage(where, withDB)
+}
+
+// keysPage is the page of the stations stationKeys holds under the filters
+// where (the DB record read where withDB), by distance, name and id: the
+// page's keys first, the rest of each station (relStopPlace) only for them.
+// stationKeys holds relStopPlace's rows, keyed by stop_place_id, so the
+// rows are those relStopPlace filtered and ordered whole would answer.
+func keysPage(where string, withDB bool) string {
 	return `
 page as (
 select s.stop_place_id, s.name,

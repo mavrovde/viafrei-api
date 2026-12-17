@@ -270,6 +270,20 @@ func TestKeptSizeCountsWhatAnAnswerReaches(t *testing.T) {
 	if got := keptSize([][]string{shared, shared}); got != 24+2*24+16+2 {
 		t.Errorf("a shared slice: %d", got)
 	}
+	// Slices of values that reach nothing are counted by length alone.
+	type point struct {
+		Lat, Lon float64
+		IDs      [2]int32
+	}
+	if got := keptSize([]point{{Lat: 1, Lon: 2, IDs: [2]int32{3, 4}}, {}}); got != 24+2*24 {
+		t.Errorf("a flat slice: %d", got)
+	}
+	if got := keptSize([]struct{ s [1]string }{{[1]string{"abc"}}}); got != 24+16+3 {
+		t.Errorf("a slice of structs with arrays of strings: %d", got)
+	}
+	if got := keptSize([]struct{ a, b string }{{"x", "yz"}}); got != 24+32+3 {
+		t.Errorf("a slice of structs with strings: %d", got)
+	}
 	var np *sized
 	if got := keptSize(np); got != 8 {
 		t.Errorf("a nil pointer: %d", got)

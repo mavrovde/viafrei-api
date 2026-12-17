@@ -263,6 +263,9 @@ func sizeBelow(v reflect.Value, seen map[uintptr]bool) int64 {
 		}
 		seen[v.Pointer()] = true
 		n := int64(v.Cap()) * typeSize(v.Type().Elem())
+		if flat(v.Type().Elem()) {
+			return n
+		}
 		for i := range v.Len() {
 			n += sizeBelow(v.Index(i), seen)
 		}
@@ -292,6 +295,29 @@ func sizeBelow(v reflect.Value, seen map[uintptr]bool) int64 {
 	default:
 		return 0
 	}
+}
+
+// flat is whether a value of t reaches nothing beyond its own size (no
+// string, pointer, slice, map or interface in it): a slice of them is
+// counted by its length alone, never walked element by element (a kept
+// answer of a million bytes was walked a million times).
+func flat(t reflect.Type) bool {
+	switch t.Kind() {
+	case reflect.Bool, reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr,
+		reflect.Float32, reflect.Float64, reflect.Complex64, reflect.Complex128:
+		return true
+	case reflect.Array:
+		return flat(t.Elem())
+	case reflect.Struct:
+		for i := range t.NumField() {
+			if !flat(t.Field(i).Type) {
+				return false
+			}
+		}
+		return true
+	}
+	return false
 }
 
 // typeSize is t's size in bytes.

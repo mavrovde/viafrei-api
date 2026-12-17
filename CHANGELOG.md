@@ -13,6 +13,12 @@ See [docs/RELEASING.md](docs/RELEASING.md).
 ## [2.14.0](https://github.com/mavrovde/viafrei-api/compare/v2.13.7...v2.14.0) (2026-12-17)
 
 
+For the deployment: 12 new optional settings. The eight tuning values default to today's values. The four cache keys turn a new behaviour on by default: the motorway pages are held for 30 s and Germany now for 60 s, each answered as of its read and sent with `stale-while-revalidate`, never past an answer's stale allowance; set a max-age to 0s to turn holding off (those answers are then cached as every other is). The held pages (#468): `VFAPI_CACHE_PAGES_MAX_AGE` (30s, 0s to 5m) and `VFAPI_CACHE_PAGES_STALE_WHILE_REVALIDATE` (60s, 0s to 1h). Germany now (#469): `VFAPI_CACHE_NOW_MAX_AGE` (60s, 0s to 5m) and `VFAPI_CACHE_NOW_STALE_WHILE_REVALIDATE` (60s, 0s to 1h). The tuning values (#467): `VFAPI_REFRESH_PRUNE_INTERVAL` (1h, 1m to 24h), `VFAPI_ADMIN_MAX_BODY_BYTES` (65536, 4096 to 1048576), `VFAPI_DB_MAP_FRAME_FRESH_FOR` (1m, 5s to 10m), `VFAPI_DB_LAND_JAM_PLACE_CHUNK` (60, 6 to 600), `VFAPI_DB_JAM_HISTORY_TTL` (1h, 5m to 24h), `VFAPI_PARKING_COVERAGE_SCAN` (200, 20 to 2000), `VFAPI_TRANSIT_PAGE_LIFT_LIMIT` (500, 50 to 5000) and `VFAPI_TRANSIT_PAGE_BOARD_LIMIT` (1000, 100 to 10000). See docs/configuration.md.
+
+### Security
+
+* the result cache keys an answer by the key's audience too, so an own key's answer (stored, in flight, replayed stale or validated) is never served to a public key ([#469](https://github.com/mavrovde/viafrei-api/issues/469)) ([5e77b56](https://github.com/mavrovde/viafrei-api/commit/5e77b563c890bd2ad007369c0916497f7ada6a40))
+
 ### Added
 
 * **config:** eight tuning values become settings, each defaulting to today's value ([#467](https://github.com/mavrovde/viafrei-api/issues/467)) ([dd74f6a](https://github.com/mavrovde/viafrei-api/commit/dd74f6add05a17861a39364c84c46ce8d723e730))
@@ -27,6 +33,11 @@ See [docs/RELEASING.md](docs/RELEASING.md).
 ### Build and CI
 
 * pull every image from a registry that needs no Docker Hub login, same digests ([#470](https://github.com/mavrovde/viafrei-api/issues/470)) ([f2921bc](https://github.com/mavrovde/viafrei-api/commit/f2921bc1924bbf37527ac28c70d5158e8ba41eee))
+
+
+### Tests
+
+* three cache tests wait on the request's waiter count, not a fixed sleep ([#472](https://github.com/mavrovde/viafrei-api/issues/472)) ([7042e1c](https://github.com/mavrovde/viafrei-api/commit/7042e1ca1f10934cde02bc6d0709b52a5f5859ca))
 
 ## [2.13.7](https://github.com/mavrovde/viafrei-api/compare/v2.13.6...v2.13.7) (2026-12-16)
 

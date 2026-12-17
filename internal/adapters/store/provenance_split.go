@@ -39,12 +39,13 @@ order by s.source_ref`, "text")
 // family and status row (a family without one has one row of nulls), as
 // provenanceRows reads it: the status interval the stale bound falls back
 // to, the instant the data last changed, the last confirmation and the
-// family's version.
+// family's version and its confirmation's version (freshnessVersions', ” for
+// a family without a status row), the versions freshHeld keeps it under.
 var provenanceFreshRead = named("api_provenance_fresh", `
 with fresh as (`+freshnessRows+`
    and d.key = any((select $1::text[])::text[]))
 select k.ref, (select max(x.cadence_s) from control.data_status x where x.key = k.ref),
-       f.data_as_of, f.confirmed_at, `+familyVersion+`
+       f.data_as_of, f.confirmed_at, `+familyVersion+`, coalesce(`+confirmationVersion+`, '')
 from unnest((select $1::text[])::text[]) k(ref)
 left join fresh f on f.source_ref = k.ref`, "text[]")
 
@@ -78,6 +79,8 @@ type freshRow struct {
 	cadence      *int64
 	asOf, readAt *time.Time
 	version      string
+	// confirmation is the version of the family's newest confirmation.
+	confirmation string
 }
 
 // provenanceSnapshots are the register halves of the provenance read, one
@@ -152,7 +155,7 @@ func (s *Store) ProvenanceSnapshot() (ttl, staleFor time.Duration) {
 // ProvenanceStatus reports how long one read of a family set's data status
 // answers the provenance reads and the roads' sources of the same set
 // (db.provenance_status_ttl); 0 reads it every time.
-func (s *Store) ProvenanceStatus() time.Duration { return s.freshMemo.ttl }
+func (s *Store) ProvenanceStatus() time.Duration { return s.freshHeld.ttl }
 
 // KeepProvenance reads the attribution half of every language asked so far
 // again every db.provenance_snapshot_ttl until ctx ends, so no request
@@ -301,23 +304,16 @@ func readProvenanceStaticRows(ctx context.Context, tx pgx.Tx, lang string) ([]st
 }
 
 // readProvenanceFresh reads the data status of the families refs, by family,
-// or answers the read of the same refs at the same versions kept within
-// db.provenance_status_ttl (freshMemo, memoKey). The map answered is shared with the
-// memo: a caller reads it and never changes it.
+// or answers each family from its read held within db.provenance_status_ttl
+// at the versions the request's answer is tagged with (freshHeld). The map
+// answered shares its rows with the held reads: a caller reads them and
+// never changes them. A read no answer is tagged for reads every family.
 func (s *Store) readProvenanceFresh(ctx context.Context, refs []string) (map[string][]freshRow, error) {
-	key, keyed := memoKey(ctx, refs)
+	vs, keyed := provenance.VersionsIn(ctx)
 	if !keyed {
 		return s.readProvenanceFreshNow(ctx, refs)
 	}
-	if v, ok := s.freshMemo.get(key, s.nowFn()); ok {
-		return v, nil
-	}
-	at := s.nowFn()
-	out, err := s.readProvenanceFreshNow(ctx, refs)
-	if err == nil {
-		s.freshMemo.put(key, at, out)
-	}
-	return out, err
+	return s.freshHeld.get(ctx, refs, vs, s.nowFn, s.readProvenanceFreshNow)
 }
 
 // readProvenanceFreshNow reads the data status of the families refs, by
@@ -333,7 +329,7 @@ func (s *Store) readProvenanceFreshNow(ctx context.Context, refs []string) (map[
 		rows, _ := run(ctx, tx, provenanceFreshRead, refs)
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (keyed, error) {
 			var k keyed
-			err := r.Scan(&k.ref, &k.row.cadence, &k.row.asOf, &k.row.readAt, &k.row.version)
+			err := r.Scan(&k.ref, &k.row.cadence, &k.row.asOf, &k.row.readAt, &k.row.version, &k.row.confirmation)
 			return k, err
 		})
 	})

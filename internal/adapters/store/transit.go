@@ -1800,7 +1800,7 @@ func (s *Store) StopStation(ctx context.Context, id string) (*transit.StopLink, 
 // Kreis (a message several feeds carry counted once).
 //
 //nolint:misspell // materialized is the SQL keyword
-var stationAlerts = named("api_station_alerts", `
+var stationAlerts = namedOpaque("api_station_alerts", `
 with in_force as materialized (
   select a.source_id, a.source_feed, a.alert_id, a.header, a.active_from, a.active_to, a.line_names, a.stop_ids, a.kreise, a.dedupe_key, a.message_ref
   from delfi_service_alerts a

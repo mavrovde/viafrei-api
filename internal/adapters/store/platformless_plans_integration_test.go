@@ -382,6 +382,8 @@ union all select '{}'::text[], ` + platformlessFamilies + ` union all select arr
 	// every family and none, now
 	"api_national_parking": casesOf(`select f.f, now() from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f`),
 	"api_road_points":      func(*testing.T, context.Context, *pgx.Conn) [][]any { return [][]any{{}} },
+	// the connection's own statements, none drifted on a fresh one
+	"api_plan_drifted": func(*testing.T, context.Context, *pgx.Conn) [][]any { return [][]any{{}} },
 	// a road with junctions at the register's reach and floor, one with a
 	// floor of none, and a road the list does not hold
 	"api_road_junction_towns": casesOf(`select 'A101', 10000::float8, 10000 union all select 'A101', 10000::float8, 0 union all select 'A999', 10000::float8, 10000`),
@@ -703,6 +705,7 @@ var platformlessNoRows = map[string]string{
 	"api_area_punctuality_previous": "the shared fixture keeps no previous punctuality window",
 	"api_stop_stations":             "the shared fixture's stops lie near no station page",
 	"api_state_events_english":      "the shared fixture keeps no English event name",
+	"api_plan_drifted":              "a fresh connection holds no statement whose plan history drifted; a drifted one is read in TestADriftedOpaqueStatementIsPreparedAfreshAndSettlesGeneric",
 }
 
 // TestThePlatformlessStatementsSettleAndAnswerAsEitherPlan: every named

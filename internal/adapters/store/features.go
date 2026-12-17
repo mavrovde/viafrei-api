@@ -173,9 +173,8 @@ func (s *Store) ChargingNear(ctx context.Context, q energy.Query, families []str
 		// One statement: the sites (one more than the limit, to tell whether
 		// there are more), then their points. A failed query surfaces through
 		// CollectRows.
-		read := chargingReads[chargingRead{byID: q.SiteID != "", slugs: q.PageSlugs}]
-		res, _ := run(ctx, tx, read, q.At.Lat, q.At.Lon, families, float64(q.RadiusM), accessCodes, q.MinKw, q.Limit+1, now,
-			connector, f.MaxKw, opKey, pointFiltered, terms, q.SiteID)
+		res, _ := run(ctx, tx, chargingNear, q.At.Lat, q.At.Lon, families, float64(q.RadiusM), accessCodes, q.MinKw, q.Limit+1, now,
+			connector, f.MaxKw, opKey, pointFiltered, terms, q.SiteID, q.PageSlugs)
 		return pgx.CollectRows(res, func(r pgx.CollectableRow) (row, error) {
 			var (
 				v                       row
@@ -733,31 +732,71 @@ func threshold(staleAfterS *int64) (time.Duration, bool) {
 	return time.Duration(*staleAfterS) * time.Second, false
 }
 
-// chargingSites is the statement of ChargingNear: the sites within the
-// radius ($4) of the position ($1, $2), or, by id, the one site $14.
+// chargingNear is the statement of ChargingNear, one for every key and
+// shape (#337): the sites within the radius ($4) of the position ($1, $2),
+// or, when $14 names a site, that one site; with $15 each kept site carries
+// its place's page slug.
 //
 // The sites kept are those the site's nearest walk keeps (site 2.6.39):
 // nearest first by the walk's own measure, the geography distance operator
 // (on the sphere), and sites at one distance by family, then origin key. A
 // rounded distance or the joined id would let two sites at one metre, or two
 // copies at one coordinate, fall either side of the limit in another order
-// than the site's. As the site's read (2.6.39), the index walks nearest first
-// and keeps the limit's rows with every tie of the last distance; only those
-// are ranked, never every site of the ring. The family test is written "is
+// than the site's. As the site's read (2.6.39), it keeps the limit's rows
+// with every tie of the last distance; only those are ranked. The family
+// test is written "is
 // true", as the site's (2.6.35): a generic plan of the cached statement may
 // not take it as an index condition and read every site of the families
 // before the ring. Kept, they are listed by the distance the answer reports,
 // then id, as before; the one past the limit ($7, to tell that there are
-// more) stays last. Each site carries its address and, with slugs (the
-// site's read, a statement of its own), its place's page slug
-// (chargingPageSlug), read once a place of the kept sites; each point its
-// plugs as published. Without slugs the slug is null and no page is read.
+// more) stays last. Each site carries its address and its plugs as
+// published.
+//
+// The ring and the one site are two branches of near, each with its own
+// index path (the ring's index, the site's key), each run only when $14
+// asks for it: $14 is read opaque, so its test is a one-time filter of its
+// branch in the one generic plan, and the branch not asked is never run.
+// The ring is read once (ring), with only what its filters and its order
+// need, for both the kept sites and the total in the radius; only the kept
+// sites are then read whole, by their key (#337 AC2: on prod 20 ms for
+// Berlin's 5 km ring with pages, where reading the ring twice and every
+// site of it whole took 32 ms).
+// The page slugs (chargingPageSlug), read once a place of the kept sites,
+// are read only under $15, the same way; without it the slug is null.
 //
 //nolint:misspell // materialized is the SQL keyword
-func chargingSites(byID, slugs bool) stmt {
+func chargingNearRead() stmt {
+	// filters are the answer's own filters on a site c: access, operator and
+	// a point the filters keep.
+	filters := func(c string) string {
+		return `($5::text[] is null or ` + c + `.access = any($5))
+    and ($11::text is null or coalesce(` + energy.OperatorKeySQL(c+".operator_name") + `, '` + energy.NoOperatorKey + `') = $11)
+    and (not $12::boolean or exists (
+          select 1 from ` + chargePointRows + ` p
+          where p.source_feed = ` + c + `.source_feed and p.raw_site = ` + c + `.origin_key and ` + pointFilter + `))`
+	}
 	q := `
 with here as (select st_setsrid(st_makepoint($2, $1), 4326)::geography g),
+ring as materialized (
+  select c.source_feed, c.origin_key, c.access, c.operator_name, c.geom <-> here.g d
+  from ` + chargingSiteRows + ` c, here
+  where (c.source_feed = any((` + ruledFamilies("$3") + `)::text[])) is true
+    and st_dwithin(c.geom, here.g, $4) and $14::text = ''),
 near as (
+(
+  select c.site_id, c.source_feed source_ref, c.name, c.operator_name, c.access, c.origin_key,
+         c.street, c.house_number, c.postcode, c.city, c.geom,
+         st_y(c.geom::geometry) lat, st_x(c.geom::geometry) lon,
+         round(st_distance(c.geom, (select h.g from here h)))::int dist,
+         k.d
+  from (select r.source_feed, r.origin_key, r.d
+        from ring r
+        where ` + filters("r") + `
+        order by r.d
+        fetch first $7 rows with ties) k
+  join ` + chargingSiteRows + ` c on c.source_feed = k.source_feed and c.origin_key = k.origin_key)
+  union all
+(
   select c.site_id, c.source_feed source_ref, c.name, c.operator_name, c.access, c.origin_key,
          c.street, c.house_number, c.postcode, c.city, c.geom,
          st_y(c.geom::geometry) lat, st_x(c.geom::geometry) lon,
@@ -765,14 +804,11 @@ near as (
          c.geom <-> here.g d
   from ` + chargingSiteRows + ` c, here
   where (c.source_feed = any((` + ruledFamilies("$3") + `)::text[])) is true
-    and st_dwithin(c.geom, here.g, $4) and $14::text = ''
-    and ($5::text[] is null or c.access = any($5))
-    and ($11::text is null or coalesce(` + energy.OperatorKeySQL("c.operator_name") + `, '` + energy.NoOperatorKey + `') = $11)
-    and (not $12::boolean or exists (
-          select 1 from ` + chargePointRows + ` p
-          where p.source_feed = c.source_feed and p.raw_site = c.origin_key and ` + pointFilter + `))
+    and $14::text <> '' and c.source_feed = split_part($14::text, ':', 1) and c.origin_key = substr($14, length(split_part($14, ':', 1)) + 2)
+    and c.site_id = $14 and $4 >= 0
+    and ` + filters("c") + `
   order by c.geom <-> here.g
-  fetch first $7 rows with ties),
+  fetch first $7 rows with ties)),
 sites as (
   select n.site_id, n.source_ref, n.name, n.operator_name, n.access, n.lat, n.lon, n.dist, n.origin_key,
          n.street, n.house_number, n.postcode, n.city, n.geom,
@@ -783,12 +819,14 @@ sites as (
 pages as materialized (
   select k.source_ref, k.lat, k.lon, ` + chargingPageSlug("k") + ` slug
   from (select distinct on (n.source_ref, n.lat, n.lon) n.source_ref, n.lat, n.lon, n.geom, n.origin_key
-        from sites n order by n.source_ref, n.lat, n.lon, n.origin_key) k),
+        from sites n order by n.source_ref, n.lat, n.lon, n.origin_key) k
+  where $15::boolean),
 total as (
-  select count(*)::int n
-  from ` + chargingSiteRows + ` c, here
-  where (c.source_feed = any((` + ruledFamilies("$3") + `)::text[])) is true
-    and st_dwithin(c.geom, here.g, $4))
+  select case when $14::text = '' then (select count(*)::int from ring r)
+         else (select count(*)::int
+               from ` + chargingSiteRows + ` c, here
+               where (c.source_feed = any((` + ruledFamilies("$3") + `)::text[])) is true
+                 and st_dwithin(c.geom, here.g, $4)) end n)
 select s.site_id, s.source_ref, s.name, s.operator_name, s.access, s.lat, s.lon, s.dist,
        p.point_id, p.current_kind, p.power_max_kw::float8, o.availability, o.observed_at, o.source_ref,
        nx.next_at, (select t.n from total t),
@@ -799,36 +837,9 @@ left join pages g on g.source_ref = s.source_ref and g.lat = s.lat and g.lon = s
 left join ` + chargePointRows + ` p on p.source_feed = s.source_ref and p.raw_site = s.origin_key and ` + pointFilter + `
 ` + chargeStatus + `
 order by s.rn = $7, s.dist, s.site_id, p.point_id`
-	q = familiesOnce(q)
-	name := "api_charging_near"
-	if !slugs {
-		q = strings.Replace(q, `,
-pages as materialized (
-  select k.source_ref, k.lat, k.lon, `+chargingPageSlug("k")+` slug
-  from (select distinct on (n.source_ref, n.lat, n.lon) n.source_ref, n.lat, n.lon, n.geom, n.origin_key
-        from sites n order by n.source_ref, n.lat, n.lon, n.origin_key) k)`, "", 1)
-		q = strings.Replace(q, "s.street, s.house_number, s.postcode, s.city, g.slug, p.connector_types",
-			"s.street, s.house_number, s.postcode, s.city, null::text, p.connector_types", 1)
-		q = strings.Replace(q, "left join pages g on g.source_ref = s.source_ref and g.lat = s.lat and g.lon = s.lon\n", "", 1)
-		// The geometry is carried only for the page slug; without it the
-		// reads keep the columns they had before page slugs, plus the address.
-		q = strings.Replace(q, "c.street, c.house_number, c.postcode, c.city, c.geom,", "c.street, c.house_number, c.postcode, c.city,", 1)
-		q = strings.Replace(q, "n.street, n.house_number, n.postcode, n.city, n.geom,", "n.street, n.house_number, n.postcode, n.city,", 1)
-	}
-	if byID {
-		// The site asked by its id, on the sites' key: the family before the
-		// first colon, the provider's id after it.
-		q = strings.Replace(q, "st_dwithin(c.geom, here.g, $4) and $14::text = ''",
-			"c.source_feed = split_part($14::text, ':', 1) and c.origin_key = substr($14, length(split_part($14, ':', 1)) + 2)\n    and c.site_id = $14 and $4 >= 0", 1)
-		name = "api_charging_by_id"
-	}
-	if slugs {
-		name += "_pages"
-	}
-	return named(name, opaqued(q, "float8", "float8", "text[]", "float8", "text[]", "float8", "bigint",
-		"timestamptz", "text", "float8", "text", "bool", "text[]", "text"),
-		"float8", "float8", "text[]", "float8", "text[]", "float8", "bigint",
-		"timestamptz", "text", "float8", "text", "bool", "text[]", "text")
+	types := []string{"float8", "float8", "text[]", "float8", "text[]", "float8", "bigint",
+		"timestamptz", "text", "float8", "text", "bool", "text[]", "text", "bool"}
+	return named("api_charging_near", opaqued(familiesOnce(q), types...), types...)
 }
 
 // chargingSiteRows are the charging sites a read may list: not deleted nor
@@ -998,15 +1009,8 @@ func opaqued(sql string, types ...string) string {
 	})
 }
 
-// chargingRead names one of the charging reads: the sites in the ring or
-// the one site asked by its id, with or without their page slugs.
-type chargingRead struct{ byID, slugs bool }
-
-// chargingReads are the four charging reads, built once.
-var chargingReads = map[chargingRead]stmt{
-	{false, false}: chargingSites(false, false), {true, false}: chargingSites(true, false),
-	{false, true}: chargingSites(false, true), {true, true}: chargingSites(true, true),
-}
+// chargingNear is the one charging read (chargingNearRead), built once.
+var chargingNear = chargingNearRead()
 
 // chargingInRadius counts the sites of the families $3 within $4 metres
 // of ($2, $1).

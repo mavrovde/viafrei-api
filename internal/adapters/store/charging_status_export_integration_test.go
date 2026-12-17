@@ -26,11 +26,11 @@ left join lateral (
   where o.evse_id = p.point_id and o.source_feed = any((` + ruledFamilies("$3") + `)::text[]) and o.observed_at > $8
     and coalesce(o.confidentiality, 'noRestriction') = 'noRestriction') nx on true`
 
-// ChargingRows runs the charging read of byID and slugs with args and
+// ChargingRows runs the charging read (chargingNear) with args and
 // returns every row's values; legacy reads the points' status as before
 // chargeStatus, for the integration test that compares the two.
-func ChargingRows(ctx context.Context, s *Store, byID, slugs, legacy bool, args ...any) ([][]any, error) {
-	st := chargingReads[chargingRead{byID: byID, slugs: slugs}]
+func ChargingRows(ctx context.Context, s *Store, legacy bool, args ...any) ([][]any, error) {
+	st := chargingNear
 	q := st.SQL
 	if legacy {
 		now := opaqued(fromFams(chargeStatus), st.Types...)

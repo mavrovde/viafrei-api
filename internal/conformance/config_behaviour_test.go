@@ -174,6 +174,13 @@ func behaviours() map[string]behaviour {
 			_, staleFor := store.New(nil, c).FeedingSnapshot()
 			return staleFor.String()
 		}},
+		// the budget of a 1 s read (950 ms after the reserve) rounded down to the step: 900ms by default, 500ms here
+		"db.statement_timeout_step": {"500ms", func(t *testing.T, c *config.Config) string {
+			ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+			defer cancel()
+			b, _ := store.New(nil, c).Budget(ctx)
+			return b.String()
+		}},
 		"db.statement_timeout_floor": {"980ms", func(t *testing.T, c *config.Config) string {
 			ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 			defer cancel()
@@ -480,6 +487,9 @@ func behaviours() map[string]behaviour {
 		}},
 		"db.jam_history_ttl": {"5m", func(t *testing.T, c *config.Config) string {
 			return store.New(nil, c).JamHistoryTTL().String()
+		}},
+		"db.plan_history_check": {"7m", func(t *testing.T, c *config.Config) string {
+			return store.New(nil, c).PlanHistoryCheck().String()
 		}},
 		"roads.planned_families": {"alpha", func(t *testing.T, c *config.Config) string {
 			return fmt.Sprint(wire.FeatureSettings(c).PlannedWorks.OnRoad(roads.ClassMotorway))

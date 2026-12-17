@@ -22,12 +22,12 @@ const (
 )
 
 var (
-	roadStatusTicks = named("api_road_status_ticks", `
+	roadStatusTicks = namedOpaque("api_road_status_ticks", `
   select road, max(observed_at) as t
   from autobahn_events
   where road = any($1::text[]) and observed_at > $2::timestamptz - interval '30 minutes' and observed_at <= $2::timestamptz
   group by road`, "text[]", "timestamptz")
-	roadStatusAutobahn = named("api_road_status_autobahn", `
+	roadStatusAutobahn = namedOpaque("api_road_status_autobahn", `
   with m as (
     select distinct on (e.ext_id)
            e.source as feed_key, e.road, e.kind, e.ext_id, e.title, e.subtitle, e.extent,
@@ -131,7 +131,7 @@ var (
 	// #> '{}' is the whole value), where each of the eight paths over it
 	// decompressed it again (#290: A3 on prod, six alternating runs, median
 	// 360 -> 210 ms).
-	roadStatusPlanned = named("api_road_status_planned", `
+	roadStatusPlanned = namedOpaque("api_road_status_planned", `
   with m0 as (
     select e.id, e.feed_key, e.road_number, e.event_type, e.publisher,
            e.referent_from, e.referent_to, e.distance_from_m, e.distance_to_m,
@@ -247,7 +247,7 @@ var (
   order by case when $6::float8 is null then array_position($1::text[], p.road_number) end,
            p.distance_m nulls last,
            p.overall_start nulls first, p.referent_from, p.publication_id`, "text[]", "timestamptz", "timestamptz", "text[]", "int", "float8", "float8", "float8", "text[]", "text[]", "text[]", "text[]", "text[]")
-	roadStatusChecked = named("api_road_status_checked", `select k as feed_key,
+	roadStatusChecked = namedOpaque("api_road_status_checked", `select k as feed_key,
          (select r.finished_at
             from feed_runs r
            where r.feed_key = k

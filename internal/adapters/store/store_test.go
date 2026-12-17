@@ -29,10 +29,47 @@ func TestStatementBudget(t *testing.T) {
 		{-time.Second, -1050 * time.Millisecond, false},
 	}
 	for _, c := range cases {
-		got, ok := store.StatementBudget(now, now.Add(c.left), 50*time.Millisecond, 50*time.Millisecond)
+		got, ok := store.StatementBudget(now, now.Add(c.left), 50*time.Millisecond, 50*time.Millisecond, time.Millisecond)
 		if got != c.want || ok != c.allowed {
 			t.Errorf("left %s: got %s %v, want %s %v", c.left, got, ok, c.want, c.allowed)
 		}
+	}
+}
+
+// TestStatementBudgetStep: the timeout is a literal of the opening statement, so its
+// values are few — multiples of db.statement_timeout_step, never below the
+// floor — and the refusal is still judged on the exact budget.
+func TestStatementBudgetStep(t *testing.T) {
+	req.Covers(t, "NFR-PERF-004")
+	now := time.Date(2026, 3, 29, 1, 0, 0, 0, time.UTC)
+	const reserve, floor, step = 50 * time.Millisecond, 50 * time.Millisecond, 100 * time.Millisecond
+	cases := []struct {
+		left    time.Duration
+		want    time.Duration
+		allowed bool
+	}{
+		{2*time.Second + 37*time.Millisecond, 1900 * time.Millisecond, true},
+		{1999 * time.Millisecond, 1900 * time.Millisecond, true},
+		{2050 * time.Millisecond, 2 * time.Second, true},
+		{149 * time.Millisecond, 50 * time.Millisecond, true}, // 99 ms left: rounds to 0, held at the floor
+		{100 * time.Millisecond, 50 * time.Millisecond, true}, // exactly the floor: allowed, as without the step
+		{99 * time.Millisecond, 49 * time.Millisecond, false}, // below the floor: refused on the exact budget
+	}
+	for _, c := range cases {
+		got, ok := store.StatementBudget(now, now.Add(c.left), reserve, floor, step)
+		if got != c.want || ok != c.allowed {
+			t.Errorf("left %s: got %s %v, want %s %v", c.left, got, ok, c.want, c.allowed)
+		}
+	}
+	seen := map[time.Duration]bool{}
+	for ms := 100; ms <= 2050; ms++ {
+		if b, ok := store.StatementBudget(now, now.Add(time.Duration(ms)*time.Millisecond), reserve, floor, step); ok {
+			seen[b] = true
+		}
+	}
+	// 1951 distinct budgets without the step; with it the floor and 1..20 × 100 ms
+	if len(seen) != 21 {
+		t.Errorf("distinct budgets over 100 ms..2050 ms left: %d, want 21", len(seen))
 	}
 }
 

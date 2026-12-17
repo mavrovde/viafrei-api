@@ -27,7 +27,7 @@ import (
 // summary, the catalogue's stations, places, charging sites and Land ticks,
 // Germany now's punctuality, main stations and motorway jams, the
 // arrivals board, and the live map's rail delays.
-const wantOpaque = 103
+const wantOpaque = 118
 
 func TestEveryOpaqueReadDeclaresTheTypesPostgresInfers(t *testing.T) {
 	// The private copy and its migration are set-up, bounded as set-up is;
@@ -58,7 +58,13 @@ func TestEveryOpaqueReadDeclaresTheTypesPostgresInfers(t *testing.T) {
 			if err := conn.QueryRow(ctx, `select coalesce(array_agg(format_type(p.o, null) order by p.n), '{}') from unnest($1::oid[]) with ordinality as p(o, n)`, d.ParamOIDs).Scan(&got); err != nil {
 				t.Fatal(err)
 			}
-			if strings.Join(got, ",") != strings.Join(r.Types, ",") {
+			// a declared type is read by its Postgres name (timestamptz is
+			// timestamp with time zone, int integer, float8 double precision)
+			var declared []string
+			if err := conn.QueryRow(ctx, `select coalesce(array_agg(format_type(p.t::regtype, null) order by p.n), '{}') from unnest($1::text[]) with ordinality as p(t, n)`, r.Types).Scan(&declared); err != nil {
+				t.Fatal(err)
+			}
+			if strings.Join(got, ",") != strings.Join(declared, ",") {
 				t.Errorf("%.80q: Postgres infers %v, declared %v", text, got, r.Types)
 			}
 		}

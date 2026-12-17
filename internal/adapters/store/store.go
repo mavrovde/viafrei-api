@@ -51,6 +51,7 @@ type Store struct {
 	request time.Duration
 	reserve time.Duration
 	floor   time.Duration
+	step    time.Duration
 	nowFn   func() time.Time
 	// warm is Warm, the warm-up of a trial read (warmed); tests replace it.
 	warm    func(context.Context) (Warmth, error)
@@ -103,10 +104,13 @@ type Store struct {
 	// provSnap keeps the attribution half of the provenance reads, per
 	// language (db.provenance_snapshot_ttl, provenanceSplit).
 	provSnap provenanceSnapshots
-	// freshMemo and sourcesMemo keep the data status of the family sets
-	// read within db.provenance_status_ttl (statusMemo): the provenance's
-	// status half and the roads' sources.
-	freshMemo   statusMemo[map[string][]freshRow]
+	// freshHeld keeps each family's data status read within
+	// db.provenance_status_ttl (the provenance's status half); sourcesMemo
+	// keeps the roads' sources of the family sets read within it (statusMemo).
+	freshHeld *freshHeld
+	// plans renews the drifted plans of each connection
+	// (db.plan_history_check, planHistory).
+	plans       *planHistory
 	sourcesMemo statusMemo[roadSources]
 	// nowKept keeps the reads of Germany now's tiles off the request path,
 	// one entry per read, audience and family set (nowKeptRead).
@@ -241,6 +245,7 @@ func New(pool *pgxpool.Pool, cfg *config.Config) *Store {
 		request: cfg.Deadline.Request,
 		reserve: cfg.Deadline.Reserve,
 		floor:   cfg.DB.StatementTimeoutFloor,
+		step:    cfg.DB.StatementTimeoutStep,
 		nowFn:   time.Now,
 		pace:    realPace,
 		log:     slog.Default(),
@@ -254,7 +259,8 @@ func New(pool *pgxpool.Pool, cfg *config.Config) *Store {
 		holders:          feedingSnapshot{ttl: cfg.DB.FeedingSnapshotTTL, staleFor: max(cfg.DB.FeedingSnapshotTTL, cfg.DB.FeedingStaleFor)},
 		refs:             references{ttl: cfg.DB.ReferenceVersionsTTL},
 		provSnap:         provenanceSnapshots{ttl: cfg.DB.ProvenanceSnapshotTTL, staleFor: max(cfg.DB.ProvenanceSnapshotTTL, cfg.DB.ProvenanceStaleFor)},
-		freshMemo:        statusMemo[map[string][]freshRow]{ttl: cfg.DB.ProvenanceStatusTTL},
+		freshHeld:        newFreshHeld(cfg.DB.ProvenanceStatusTTL),
+		plans:            newPlanHistory(cfg.DB.PlanHistoryCheck),
 		sourcesMemo:      statusMemo[roadSources]{ttl: cfg.DB.ProvenanceStatusTTL},
 		warmConns:        cfg.DB.WarmConnections,
 		frames:           frameCache{freshFor: cfg.DB.MapFrameFreshFor},
@@ -299,9 +305,18 @@ func (s *Store) Close() { s.pool.Close() }
 // StatementBudget returns the statement timeout for a read that must finish
 // by deadline: the remaining time minus the reserve. ok is false when the
 // budget is below the floor, so the read is refused without touching storage.
-func StatementBudget(now, deadline time.Time, reserve, floor time.Duration) (budget time.Duration, ok bool) {
+// An allowed budget is rounded down to a multiple of step and never below the
+// floor (db.statement_timeout_step): the timeout is a literal of the opening
+// statement (BeginQuery), and a value per millisecond was one entry per value
+// in pg_stat_statements, evicting the entries the performance reads use.
+// The refusal is judged on the exact budget, so rounding never refuses a
+// read the floor allows.
+func StatementBudget(now, deadline time.Time, reserve, floor, step time.Duration) (budget time.Duration, ok bool) {
 	budget = deadline.Sub(now) - reserve
-	return budget, budget >= floor
+	if budget < floor {
+		return budget, false
+	}
+	return max(floor, budget.Truncate(step)), true
 }
 
 // Budget is the statement timeout a read started now under ctx would get,
@@ -313,7 +328,7 @@ func (s *Store) Budget(ctx context.Context) (time.Duration, bool) {
 	if !has {
 		deadline = now.Add(s.request)
 	}
-	return StatementBudget(now, deadline, s.reserve, s.floor)
+	return StatementBudget(now, deadline, s.reserve, s.floor, s.step)
 }
 
 // Read runs fn in one read-only transaction and answers its error; see
@@ -831,10 +846,8 @@ func transact[T any](ctx context.Context, s *Store, fn func(context.Context, pgx
 		return v, begun, classify(ctx, err)
 	}
 	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
-	if s.budget.Slots > 0 {
-		if err := s.takeSlot(ctx, tx); err != nil {
-			return v, opened, err
-		}
+	if err := s.begin(ctx, tx, txPrepared{tx}, tx.Conn().PgConn().CustomData()); err != nil {
+		return v, opened, err
 	}
 	if v, err = fn(ctx, tx); err != nil {
 		return v, opened, classify(ctx, err)
@@ -848,6 +861,21 @@ func transact[T any](ctx context.Context, s *Store, fn func(context.Context, pgx
 // takeSlot holds a slot of the shared budget for tx (NFR-CAP-002). A read
 // that had to wait for its slot gets the statement timeout set again to
 // what is left of its budget.
+// begin is what a read does before its statements: it takes a slot of the
+// shared budget, when there is one, and a connection due renews its
+// drifted plans (planHistory); data is the connection's custom data.
+func (s *Store) begin(ctx context.Context, tx slotTx, c prepared, data map[string]any) error {
+	if s.budget.Slots > 0 {
+		if err := s.takeSlot(ctx, tx); err != nil {
+			return err
+		}
+	}
+	if _, err := s.plans.renew(ctx, c, data, s.nowFn(), settles); err != nil {
+		return classify(ctx, err)
+	}
+	return nil
+}
+
 func (s *Store) takeSlot(ctx context.Context, tx slotTx) error {
 	waited, err := s.budget.take(ctx, tx, admission.SlotTierOf(ctx), s.nowFn, s.pace)
 	if errors.Is(err, admission.ErrOverloaded) {

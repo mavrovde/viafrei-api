@@ -123,7 +123,13 @@ func AgeProvenanceSnapshots(s *Store, d time.Duration) {
 // AgeStatusMemos makes every data-status read the memos of s keep
 // (db.provenance_status_ttl) older by d, as the clock moving on would.
 func AgeStatusMemos(s *Store, d time.Duration) {
-	ageMemo(&s.freshMemo, d)
+	h := s.freshHeld
+	h.mu.Lock()
+	for f, e := range h.byFamily {
+		e.at = e.at.Add(-d)
+		h.byFamily[f] = e
+	}
+	h.mu.Unlock()
 	ageMemo(&s.sourcesMemo, d)
 }
 
@@ -425,6 +431,7 @@ var noPlatformRead = map[string]string{
 	"api_crossing_lamp_warnings":      "a read the site's pages added in this API (the weather warnings holding a point placed at one junction of a motorway, for the same lamp); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestMotorwayCrossingsAreTheInterchangesOfTheRoad)",
 	"api_road_junction_towns":         "a read the site's pages added in this API (the town of each junction of a road's register, as the platform's motorway page names it); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestSituationsArePlacedOnTheJunctionRegister)",
 	"api_map_rail_delays":             "the rail delay layer's counts of its stations' next hour, of the platform's STATION_TOP_DISRUPTION_SQL, but read with the families of each station's calls under the contract's rules (withhold, audience) and without its per-ref cut of 500 calls, so its rows differ from the platform's statement by design; its counts are asserted equal to that statement's, run verbatim beside it (TestTheRailDelaysAreThePlatformsCounts)",
+	"api_plan_drifted":                "the connection's own prepared statements whose plan history drifted (pg_prepared_statements), read to prepare them afresh (#338); not a read of the platform's data, so there is no view statement to compare with; asserted on its own (TestADriftedOpaqueStatementIsPreparedAfreshAndSettlesGeneric)",
 	"api_road_points":                 "a read the site's pages added in this API (the motorway points a road's ends are read from); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestMotorwaysCarryTheirEndsAndTheSummarysCounts)",
 }
 
@@ -752,4 +759,13 @@ func (s *Store) MotorwayFrameAt(ctx context.Context, refs []string, at time.Time
 // road's junction Länder, younger than the road snapshot's stale bound.
 func (s *Store) RoadLandsHeld() bool {
 	return s.lands.current(s.nowFn(), s.roads.staleFor) != nil
+}
+
+// RenewPlans renews the drifted plans of tx's connection as a connection
+// due at a check of every does (planHistory), and answers how many it
+// deallocated.
+func RenewPlans(ctx context.Context, tx pgx.Tx, every time.Duration) (int, error) {
+	p, data, at := newPlanHistory(every), map[string]any{}, time.Now()
+	p.due(data, at)
+	return p.renew(ctx, txPrepared{tx}, data, at.Add(every), settles)
 }

@@ -10,9 +10,9 @@ import (
 )
 
 // statusMemo keeps the last data-status read of each family set for ttl
-// (db.provenance_status_ttl): the provenance's status half
-// (api_provenance_fresh) and the lamps' and the situations' sources
-// (api_road_sources) are read for the same few family sets by almost every
+// (db.provenance_status_ttl): the lamps' and the situations' sources
+// (api_road_sources; the provenance's status half is held per family,
+// freshHeld) are read for the same few family sets by almost every
 // answer, about 60 reads a second on prod (2026-12-15), while a family's
 // status changes once a source's update cycle. A set read within ttl answers that
 // read's rows; ttl 0 reads on every ask. Entries older than ttl are dropped

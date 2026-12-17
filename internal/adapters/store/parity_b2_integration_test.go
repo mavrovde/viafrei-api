@@ -33,11 +33,8 @@ select pt.lon, pt.lat, 100000::float8, v.fs from (select st_x(geom::geometry) lo
 		"api_register":       `select`,
 		"api_sources": `select f from (select array_agg(source_ref) f from public.contract_sources union all select '{}'::text[]
        union all select array_agg(source_ref) from (select source_ref from public.contract_sources order by source_ref limit 3) x) v`,
-		"api_terms_texts":          `select f from (select array_agg(terms_gate) f from public.source_terms union all select '{}'::text[] union all select '{nope}') v`,
-		"api_charging_near":        chargingCases(false),
-		"api_charging_by_id":       chargingCases(true),
-		"api_charging_near_pages":  chargingCases(false),
-		"api_charging_by_id_pages": chargingCases(true),
+		"api_terms_texts":   `select f from (select array_agg(terms_gate) f from public.source_terms union all select '{}'::text[] union all select '{nope}') v`,
+		"api_charging_near": chargingCases(),
 		"api_charging_in_radius": `with fam as (select array_agg(distinct source_feed) f from public.charging_sites)
 select pt.lat, pt.lon, v.fs, v.r from (select st_y(geom::geometry) lat, st_x(geom::geometry) lon from public.charging_sites where geom is not null
   union all values (52.52::float8, 13.405::float8)) pt, fam, lateral (values (fam.f, 5000::float8), (fam.f, 50000), ('{}'::text[], 5000)) v(fs, r)`,
@@ -106,23 +103,24 @@ const speedOSMCases = `with c as (select '{}'::text[] cells
   union all select array(select admin_code from public.gazetteer_places where kind = 'municipality' and admin_code ~ '^[0-9]{8}$' order by admin_code limit 3))
 select s.*, c.cells from (` + speedCases + `) s, c`
 
-// chargingCases are a point at every site and in Berlin (by id: every
-// site's id and one no site holds), now and before and after every report,
+// chargingCases are a point at every site and in Berlin, and every
+// site by its id and one no site holds, with and without the page slug,
+// now and before and after every report,
 // under the filters each alone (access, power, plug, power ceiling,
 // operator, terms), every family and none.
-func chargingCases(byID bool) string {
+func chargingCases() string {
+	// every site's point and Berlin's (the ring), and every site by its id
+	// and one that is none (the site)
 	pt := `select st_y(geom::geometry) lat, st_x(geom::geometry) lon, '' id from public.charging_sites where geom is not null
-       union all values (52.52::float8, 13.405::float8, '')`
-	if byID {
-		pt = `select 0::float8 lat, 0::float8 lon, source_feed || ':' || site_id id from public.charging_sites union all values (0, 0, 'nope:x')`
-	}
+       union all values (52.52::float8, 13.405::float8, '')
+       union all select 0::float8, 0::float8, source_feed || ':' || site_id from public.charging_sites union all values (0, 0, 'nope:x')`
 	return `with fam as (select array_agg(distinct source_feed) f from public.charging_sites),
 op as (select coalesce((select ` + energy.OperatorKeySQL("operator") + ` from public.charging_sites where operator is not null limit 1), 'x') k),
 pt as (` + pt + `),
 t as (select now() t union select max(observed_at) - interval '1 second' from public.charging_point_status
       union select min(observed_at) from public.charging_point_status)
-select pt.lat, pt.lon, v.fs, v.r, v.acc, v.kw, v.l, t.t, v.plug, v.mx, v.op, v.pf, v.terms, pt.id
-from pt, fam, op, t, lateral (values
+select pt.lat, pt.lon, v.fs, v.r, v.acc, v.kw, v.l, t.t, v.plug, v.mx, v.op, v.pf, v.terms, pt.id, sl.sl
+from pt, fam, op, t, (values (false), (true)) sl(sl), lateral (values
   (fam.f, 5000::float8, null::text[], 0::float8, 11::bigint, null::text, 0::float8, null::text, false, null::text[]),
   (fam.f, 50000, null, 0, 2, null, 0, null, false, null),
   (fam.f, 5000, '{public}', 50, 11, null, 0, null, true, null),

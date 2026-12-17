@@ -20,6 +20,10 @@ func berlinAt(t *testing.T, d, h, m int) time.Time {
 	return time.Date(2026, 12, d, h, m, 0, 0, berlin)
 }
 
+// frameFreshFor is the bound the caches of these tests are built with:
+// db.map_frame_fresh_for's default.
+const frameFreshFor = time.Minute
+
 var frameCounts = map[string]roads.SituationCounts{"A1": {Jams: 1}}
 
 // A frame read once its hour had ended answers from then on; the frame of
@@ -27,7 +31,7 @@ var frameCounts = map[string]roads.SituationCounts{"A1": {Jams: 1}}
 // frame before the Berlin day of now is dropped when a frame is kept, all
 // of them at midnight exactly.
 func TestFrameCacheKeepsSettledFramesOfToday(t *testing.T) {
-	var c frameCache
+	c := frameCache{freshFor: frameFreshFor}
 	if _, ok := c.get("x", berlinAt(t, 5, 3, 20)); ok {
 		t.Fatal("an empty cache answered")
 	}
@@ -100,7 +104,7 @@ func within[T any](t *testing.T, ch <-chan T, what string) T {
 // Concurrent misses of one frame read it once; the current hour's frame is
 // read again only past its bound.
 func TestFrameCacheReadsAFrameOnceAtATime(t *testing.T) {
-	var c frameCache
+	c := frameCache{freshFor: frameFreshFor}
 	var mu sync.Mutex
 	clock := berlinAt(t, 5, 3, 20)
 	now := func() time.Time { mu.Lock(); defer mu.Unlock(); return clock }
@@ -155,7 +159,7 @@ func TestFrameCacheWaitersReadWhenTheReadFails(t *testing.T) {
 	at := berlinAt(t, 5, 2, 0)
 	errRead := errors.New("lost")
 	run := func(t *testing.T, wait func(c *frameCache, read func(context.Context) (map[string]roads.SituationCounts, error)) error, want error, reads int32) {
-		var c frameCache
+		c := frameCache{freshFor: frameFreshFor}
 		release := make(chan struct{})
 		var n atomic.Int32
 		read := func(context.Context) (map[string]roads.SituationCounts, error) {
@@ -227,5 +231,19 @@ func TestTheMapLinesAnswerAsLongAsTheRoadShapes(t *testing.T) {
 	s := (&Store{nowFn: time.Now}).WithRoadSnapshot(time.Minute, time.Hour)
 	if s.mapLines.staleFor != time.Hour || s.mapLines.staleFor != s.roads.staleFor {
 		t.Errorf("lines answer %v, the shapes %v", s.mapLines.staleFor, s.roads.staleFor)
+	}
+}
+
+// The current hour's frame answers for the cache's own bound
+// (db.map_frame_fresh_for), whatever it is set to.
+func TestFrameCacheKeepsTheCurrentFrameForItsBound(t *testing.T) {
+	c := frameCache{freshFor: 10 * time.Second}
+	now := berlinAt(t, 5, 3, 20)
+	c.put("current", berlinAt(t, 5, 3, 0), now, frameCounts)
+	if _, ok := c.get("current", now.Add(10*time.Second-time.Nanosecond)); !ok {
+		t.Error("the frame did not answer inside its bound")
+	}
+	if _, ok := c.get("current", now.Add(10*time.Second)); ok {
+		t.Error("the frame answered past its bound of 10s")
 	}
 }

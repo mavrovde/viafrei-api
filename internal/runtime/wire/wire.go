@@ -60,6 +60,9 @@ func FeatureSettings(cfg *config.Config) features.Settings {
 		MotorwaySummaryFresh: cfg.Roads.MotorwaySummaryFresh,
 		MapDelayChunk:        cfg.Transit.MapDelayChunk,
 		AlertsRead:           cfg.Transit.AlertsRead,
+		PageLiftLimit:        cfg.Transit.PageLiftLimit,
+		PageBoardLimit:       cfg.Transit.PageBoardLimit,
+		CoverageScan:         cfg.Parking.CoverageScan,
 		MotorwaySearch: roads.SearchLimits{
 			NumberMax: cfg.Roads.SearchNumberMax, NameMax: cfg.Roads.SearchNameMax, QueryMax: cfg.Roads.SearchQueryMax,
 			HitsPerRoad: cfg.Roads.SearchHitsPerRoad, Suggestions: cfg.Roads.SearchSuggestions,
@@ -121,6 +124,10 @@ func Refreshes(cfg *config.Config, store features.RefreshStore, lookup refresh.L
 	}
 	return features.Refreshes{Sources: reg, Store: store, Lookup: lookup, Wait: cfg.Refresh.Wait}, nil
 }
+
+// RefreshPruneInterval is how often the refresh requests past their
+// retention are pruned (refresh.prune_interval).
+func RefreshPruneInterval(cfg *config.Config) time.Duration { return cfg.Refresh.PruneInterval }
 
 // Kept are the keepers' settings (#365): how often each kept read is read
 // again, how long it answers through failing reads, when nobody asking ends

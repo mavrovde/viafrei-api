@@ -209,8 +209,9 @@ func serve(environ []string, stderr io.Writer) int {
 			}()
 		}
 		// The refresh requests are kept 30 days after they were asked, in
-		// any state (the data-steward's privacy ruling); pruned hourly.
-		go as.RunRefreshRetention(ctx, time.Hour, reportRetention(log))
+		// any state (the data-steward's privacy ruling); pruned every
+		// refresh.prune_interval.
+		go as.RunRefreshRetention(ctx, wire.RefreshPruneInterval(cfg), reportRetention(log))
 		deps.Keys = ratelimit.NewKeyLimiter(wire.QuotaZone(cfg), as, nil)
 		meter := metering.New(wire.MeteringSettings(cfg), as, nil)
 		deps.Meter = meter

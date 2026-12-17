@@ -170,7 +170,7 @@ func trService(f *trFake) *features.Service {
 		f.reg = trRegister
 	}
 	return features.New(features.Repositories{Register: f, Transit: f},
-		features.Settings{Language: "en", AlertsRead: 12}, func() time.Time { return now })
+		features.Settings{Language: "en", AlertsRead: 12, PageLiftLimit: 500, PageBoardLimit: 1000}, func() time.Time { return now })
 }
 
 func TestStationsAreGatedAndAttributed(t *testing.T) {

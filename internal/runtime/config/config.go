@@ -41,6 +41,7 @@ type Config struct {
 	Pagination  Pagination  `koanf:"pagination"`
 	Charging    Charging    `koanf:"charging"`
 	Fuel        Fuel        `koanf:"fuel"`
+	Parking     Parking     `koanf:"parking"`
 	Refresh     Refresh     `koanf:"refresh"`
 	Compose     Compose     `koanf:"compose"`
 	Roads       Roads       `koanf:"roads"`
@@ -118,6 +119,9 @@ type DB struct {
 	KeptTick               time.Duration `koanf:"kept_tick" default:"10s" validate:"min=1s,max=5m" desc:"How often the keepers look for due reads. A read due longer than this is logged as lagging."`
 	KeptKeyID              string        `koanf:"kept_key_id" default:"" validate:"max=64" desc:"The key id (never its secret) of the site's key. At start the instance asks the site's kept questions once with it, as the site does, and reads every kept read they register before it is ready (the start lap), so a rollout keeps the instance before it serving until then. Empty, or a key that cannot be read, runs no lap: the instance is ready at once and the first questions are read on their requests."`
 	KeptWarmDeadline       time.Duration `koanf:"kept_warm_deadline" default:"90s" validate:"min=1s,max=10m" desc:"The bound of the start lap; past it the instance is ready, and the reads it did not warm are named in a warning and read on their requests."`
+	MapFrameFreshFor       time.Duration `koanf:"map_frame_fresh_for" default:"1m" validate:"min=5s,max=10m" desc:"How long the live map's motorway frame of the hour now (getMapMotorways at an instant of this hour) answers from its last read before it is read again: it may still gain a sweep stamped before its instant and written after it, and the road operator sweeps every few minutes. A frame of an hour that had ended when it was read answers until the Berlin day ends, whatever this is."`
+	LandJamPlaceChunk      int           `koanf:"land_jam_place_chunk" default:"60" validate:"min=6,max=600" desc:"Most jams one placement read of a Land's timeline asks (getStateTimeline: the Land each jam lies in), each chunk kept as soon as it is read. The default is the measured bound on prod: 240 cold jams in one read took 1.96 s. Larger reads fewer times and holds a connection longer each time."`
+	JamHistoryTTL          time.Duration `koanf:"jam_history_ttl" default:"1h" validate:"min=5m,max=24h" desc:"How long a motorway's jam read (getMotorway) keeps the oldest hour of the jam history before it asks it again; the history decides whether a jam is compared with its usual. It moves once an hour at most, so the default is the hour; shorter asks it more often."`
 	SharedBudget           SharedBudget  `koanf:"shared_budget"`
 }
 
@@ -293,6 +297,8 @@ type Transit struct {
 	AlertsRead     int `koanf:"alerts_read" default:"12" validate:"min=1,max=50" desc:"How many service-alert rows one station page (getStationPage) or one listStopBoards answer reads, those naming one of the stops first, then the newest; a message several sources carry is one row each. 12 by default, as the platform's station card reads them (STATION_ALERTS_LIMIT). listStopBoards' alertsTotal counts every matching message, whatever this keeps."`
 	SharingRadiusM int `koanf:"sharing_radius_m" default:"1000" validate:"min=100,max=5000" desc:"How far from the position, in metres, the bike-sharing stations and free-floating vehicles are listed when no radius is asked: listSharingOptions without radius_m, listStopBoards with include=sharing, and so the place page's stops card (listPlaceCards). 1000 by default, as the platform's sharing search reads a walk."`
 	SharingLimit   int `koanf:"sharing_limit" default:"8" validate:"min=1,max=20" desc:"Most bike-sharing stations listed, nearest first, when no limit is asked: listSharingOptions without limit, listStopBoards with include=sharing, and so the place page's stops card (listPlaceCards). 8 by default, as the platform's sharing search lists them."`
+	PageLiftLimit  int `koanf:"page_lift_limit" default:"500" validate:"min=50,max=5000" desc:"Most lift and escalator units one station page (getStationPage) lists: every unit of a station, the largest listing a few dozen, so the default is a bound that never cuts."`
+	PageBoardLimit int `koanf:"page_board_limit" default:"1000" validate:"min=100,max=10000" desc:"Most departures one station page (getStationPage) reads for its lamp: every departure of the hour ahead, so the default is a bound that never cuts at Germany's largest stations."`
 }
 
 // Weather holds the settings of the weather answers.
@@ -351,6 +357,11 @@ type Fuel struct {
 	SiteAreasPerMinute int `koanf:"site_areas_per_minute" default:"60" validate:"min=1,max=6000" desc:"How many fuel areas one key may read a minute with more than 10 stations, the allowance of a key with the scope site (up to 25 stations within 10 km); one more in the same minute is refused 429 rate-limited until the next minute. Reads of 10 stations or fewer are not counted. The count is kept in each replica's memory, so the ceiling is per replica: n replicas allow n times this."`
 }
 
+// Parking holds the settings of the parking answers.
+type Parking struct {
+	CoverageScan int `koanf:"coverage_scan" default:"200" validate:"min=20,max=2000" desc:"Most sites, nearest first, one coverage read of listParkingOptions takes to name the families that hold data in the asked area when the filtered list is empty or partial (its provenance). Larger names a family whose nearest site lies farther out, at the cost of a longer read."`
+}
+
 // Refresh holds the settings of the on-demand refreshes of live sources
 // (createRefresh).
 type Refresh struct {
@@ -358,6 +369,7 @@ type Refresh struct {
 	SourcesJSON   string        `koanf:"sources_json" validate:"omitempty,max=65536" desc:"The registry as JSON text, read when sources_file is empty."`
 	AnswerReserve time.Duration `koanf:"answer_reserve" default:"250ms" validate:"min=0s,max=2s" desc:"The part of a refresh ask's request deadline kept for reading the request once more and answering it: the wait for the settle stops this far short of the deadline, so an ask whose deadline comes first answers 202 pending, never an error."`
 	Wait          time.Duration `koanf:"wait" default:"1200ms" validate:"min=0s,max=10s" desc:"How long a refresh ask waits for its refresh to settle when its source's registry entry sets no deadline_ms: the platform's 1.2 seconds by default. A refresh still open then is answered 202 pending."`
+	PruneInterval time.Duration `koanf:"prune_interval" default:"1h" validate:"min=1m,max=24h" desc:"How often the refresh requests past their retention (30 days after they were asked, in any state: the data steward's ruling, fixed) are pruned from the access store. A request past its retention is gone at most this long after."`
 }
 
 // Compose holds the settings of composed answers.

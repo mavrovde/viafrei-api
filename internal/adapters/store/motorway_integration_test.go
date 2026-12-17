@@ -155,3 +155,26 @@ func TestMotorwayYoungHistory(t *testing.T) {
 		t.Errorf("kept: %+v %v", r, err)
 	}
 }
+
+// TestAMotorwayKeepsTheJamHistoryForItsSetting: the jam history's oldest
+// hour is kept for db.jam_history_ttl. At five minutes a read four minutes
+// on asks it no more, a read six minutes on asks it again (at the default
+// hour it would not).
+func TestAMotorwayKeepsTheJamHistoryForItsSetting(t *testing.T) {
+	_, pdb := private(t, motorwaySeed[:3]...)
+	st, f := faultyOn(t, pdb.ReaderURL, "VFAPI_DB_JAM_HISTORY_TTL=5m")
+	if st.JamHistoryTTL() != 5*time.Minute {
+		t.Fatalf("the store keeps the jam history %v", st.JamHistoryTTL())
+	}
+	now := time.Now()
+	f.armNamedAt("api_motorway_jam_history", 0)
+	for i, on := range []time.Duration{0, 4 * time.Minute, 6 * time.Minute} {
+		q, _ := roads.MotorwayQueryOf("A99", 10, now.Add(on), []string{"autobahn"})
+		if r, err := st.Motorway(bounded(t), q); err != nil || len(r.JamTicks) == 0 {
+			t.Fatalf("read %d: %+v %v", i, r, err)
+		}
+	}
+	if n := f.runsOf(); n != 2 {
+		t.Fatalf("%d jam history reads over six minutes at a five-minute bound, want 2", n)
+	}
+}

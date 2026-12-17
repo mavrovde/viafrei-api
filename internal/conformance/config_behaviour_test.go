@@ -316,6 +316,7 @@ func behaviours() map[string]behaviour {
 		"admin.max_pending":              {"8", consoleSettings},
 		"admin.max_sessions":             {"2", consoleSettings},
 		"admin.audit_page":               {"20", consoleSettings},
+		"admin.max_body_bytes":           {"8192", consoleSettings},
 		"geo.default_radius_m":           {"750", featureAsk("/v1/charging-options?at=1,2")},
 		"geo.border_gemeinde_m":          {"1234", featureAsk("/v1/location?at=1,2&include=border_crossings")},
 		"geo.border_crossings_max":       {"7", featureAsk("/v1/location?at=1,2&include=border_crossings")},
@@ -458,6 +459,27 @@ func behaviours() map[string]behaviour {
 		"transit.board_max_rows": {"3", featureAsk("/v1/stations/1:x/departures?limit=40")},
 		"transit.alerts_read": {"5", func(t *testing.T, c *config.Config) string {
 			return fmt.Sprint(wire.FeatureSettings(c).AlertsRead)
+		}},
+		"transit.page_lift_limit": {"60", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).PageLiftLimit)
+		}},
+		"transit.page_board_limit": {"200", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).PageBoardLimit)
+		}},
+		"parking.coverage_scan": {"50", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(wire.FeatureSettings(c).CoverageScan)
+		}},
+		"refresh.prune_interval": {"10m", func(t *testing.T, c *config.Config) string {
+			return wire.RefreshPruneInterval(c).String()
+		}},
+		"db.map_frame_fresh_for": {"30s", func(t *testing.T, c *config.Config) string {
+			return store.New(nil, c).MapFrameFreshFor().String()
+		}},
+		"db.land_jam_place_chunk": {"30", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(store.New(nil, c).LandJamPlaceChunk())
+		}},
+		"db.jam_history_ttl": {"5m", func(t *testing.T, c *config.Config) string {
+			return store.New(nil, c).JamHistoryTTL().String()
 		}},
 		"roads.planned_families": {"alpha", func(t *testing.T, c *config.Config) string {
 			return fmt.Sprint(wire.FeatureSettings(c).PlannedWorks.OnRoad(roads.ClassMotorway))

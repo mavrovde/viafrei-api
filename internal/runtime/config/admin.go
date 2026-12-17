@@ -26,6 +26,7 @@ type Admin struct {
 	MaxPending   int           `koanf:"max_pending" default:"32" validate:"min=4,max=256" desc:"Challenges and pending confirmations held at once; when full, expired ones are dropped first and a new one is refused."`
 	MaxSessions  int           `koanf:"max_sessions" default:"4" validate:"min=1,max=16" desc:"Console sessions held at once; a new sign-in beyond it ends the oldest session."`
 	AuditPage    int           `koanf:"audit_page" default:"100" validate:"min=10,max=1000" desc:"Audit records the console's audit view shows, newest first."`
+	MaxBody      int           `koanf:"max_body_bytes" default:"65536" validate:"min=4096,max=1048576" desc:"Largest request body the console reads, in bytes; a larger body is refused. The console's forms are a few hundred bytes."`
 }
 
 // crossFieldAdmin holds the console to the loopback and its origin to the

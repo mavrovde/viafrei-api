@@ -128,8 +128,15 @@ var stationsPage, stationsPageFolded = func() (map[stationShape]stmt, map[statio
 			// read them for every stop in its radius (8 993 within 20 km of
 			// Berlin, 152 of them railway stations: 287 ms, 72 949 buffers
 			// on prod, 2026-12-10). A search no index narrows has it from
-			// unnarrowedPage.
-			if m&(shapeText|shapeNear|shapeCode) != 0 {
+			// unnarrowedPage. A code search with no position is narrowed
+			// by its code (stationsOfCode) alone: tested on each stop, the
+			// list made the generic plan read every stop with no position
+			// (code 8000261 as a railway station: 256 ms, 27 045 buffers on
+			// prod, 2026-12-17; 9 ms, 1 982 buffers without it), and a text
+			// and code read it for nothing (28 ms to 9 ms). Near a
+			// position the radius is read first and the list still pays
+			// (13 ms with it, 31 ms without).
+			if m&(shapeText|shapeNear) != 0 && (m&shapeCode == 0 || m&shapeText == 0) {
 				where += railwayStopsFirst
 			}
 			where += "\n  and s.eva_no is not null"
@@ -141,8 +148,14 @@ var stationsPage, stationsPageFolded = func() (map[stationShape]stmt, map[statio
 		if m&shapeArea != 0 && !overKeys {
 			where += "\n  and s.region_code like $9::text || '%'"
 		}
+		// The district key's prefix is sent as the pattern operators' range
+		// as well: a LIKE with a parameter is no index range, and the range
+		// reads the region's stops from stops_contract_area_key
+		// (viafrei-database 0380) where every stop was read (a Kreis with
+		// no position: 426-512 ms, 31 694 buffers on prod, 2026-12-17). The
+		// LIKE still decides.
 		if m&shapeArea != 0 && overKeys {
-			where += "\n  and s.area_key like $9::text || '%' and s.region_code is not null"
+			where += "\n  and s.area_key ~>=~ $9::text and s.area_key ~<~ ($9::text || chr(1114111)) and s.area_key like $9::text || '%' and s.region_code is not null"
 		}
 		body := `
 select s.stop_place_id, s.name, st_y(s.location) lat, st_x(s.location) lon, s.national_stop_code, s.region_code,
@@ -165,7 +178,7 @@ limit $6::bigint`
 			// 28 ms; prod, 2026-12-17). A code alone narrows to a few
 			// stops, where keying first gains nothing (237-257 ms either
 			// way).
-			body = `,` + keysPage(where, m&(shapeCode|shapeRailway) != 0)
+			body = `,` + keysPage(where, m&(shapeCode|shapeRailway) != 0, true)
 		}
 		if m&(shapeText|shapeNear|shapeCode) == 0 {
 			body = `,` + unnarrowedPage(where, m&shapeRailway != 0)
@@ -242,7 +255,7 @@ func unnarrowedPage(where string, withDB bool) string {
 	if withDB {
 		where = railwayStops + where
 	}
-	return keysPage(where, withDB)
+	return keysPage(where, withDB, false)
 }
 
 // keysPage is the page of the stations stationKeys holds under the filters
@@ -250,17 +263,27 @@ func unnarrowedPage(where string, withDB bool) string {
 // page's keys first, the rest of each station (relStopPlace) only for them.
 // stationKeys holds relStopPlace's rows, keyed by stop_place_id, so the
 // rows are those relStopPlace filtered and ordered whole would answer.
-func keysPage(where string, withDB bool) string {
+//
+// With no position (near false) every distance is null, so the page is
+// ordered by name and key alone, the order stops_contract_name_order
+// (viafrei-database 0379) holds: the page is read from the index in order,
+// where every stop was read and sorted (every station: 775-1049 ms, 25 096
+// buffers on prod, 2026-12-17). The rows are the same.
+func keysPage(where string, withDB, near bool) string {
+	dist, order := "null::int", "s.name, s.stop_place_id"
+	if near {
+		dist, order = "case when here.g is null then null else round(st_distance(s.location::geography, here.g))::int end", "dist, "+order
+	}
 	return `
 page as (
 select s.stop_place_id, s.name,
-       case when here.g is null then null else round(st_distance(s.location::geography, here.g))::int end dist
+       ` + dist + ` dist
 from (` + stationKeys(withDB) + `) s, here
 where s.withdrawn_at is null
   and s.location is not null
   and s.source_ref = any($1::text[])
   and ` + permitted("s") + where + `
-order by dist, s.name, s.stop_place_id
+order by ` + order + `
 limit $6::bigint)
 select p.stop_place_id, p.name, st_y(p.location) lat, st_x(p.location) lon, p.national_stop_code, p.region_code,
        coalesce(p.modes, '{}') modes, p.source_ref, k.dist, p.placement_source_ref, p.eva_no, p.eva_numbers,

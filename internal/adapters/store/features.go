@@ -742,9 +742,9 @@ func threshold(staleAfterS *int64) (time.Duration, bool) {
 // (on the sphere), and sites at one distance by family, then origin key. A
 // rounded distance or the joined id would let two sites at one metre, or two
 // copies at one coordinate, fall either side of the limit in another order
-// than the site's. As the site's read (2.6.39), the index walks nearest first
-// and keeps the limit's rows with every tie of the last distance; only those
-// are ranked, never every site of the ring. The family test is written "is
+// than the site's. As the site's read (2.6.39), it keeps the limit's rows
+// with every tie of the last distance; only those are ranked. The family
+// test is written "is
 // true", as the site's (2.6.35): a generic plan of the cached statement may
 // not take it as an index condition and read every site of the families
 // before the ring. Kept, they are listed by the distance the answer reports,
@@ -753,16 +753,50 @@ func threshold(staleAfterS *int64) (time.Duration, bool) {
 // published.
 //
 // The ring and the one site are two branches of near, each with its own
-// index path (the nearest walk, the site's key), each run only when $14
+// index path (the ring's index, the site's key), each run only when $14
 // asks for it: $14 is read opaque, so its test is a one-time filter of its
 // branch in the one generic plan, and the branch not asked is never run.
+// The ring is read once (ring), with only what its filters and its order
+// need, for both the kept sites and the total in the radius; only the kept
+// sites are then read whole, by their key (#337 AC2: on prod 20 ms for
+// Berlin's 5 km ring with pages, where reading the ring twice and every
+// site of it whole took 32 ms).
 // The page slugs (chargingPageSlug), read once a place of the kept sites,
 // are read only under $15, the same way; without it the slug is null.
 //
 //nolint:misspell // materialized is the SQL keyword
 func chargingNearRead() stmt {
-	branch := func(where string) string {
-		return `(
+	// filters are the answer's own filters on a site c: access, operator and
+	// a point the filters keep.
+	filters := func(c string) string {
+		return `($5::text[] is null or ` + c + `.access = any($5))
+    and ($11::text is null or coalesce(` + energy.OperatorKeySQL(c+".operator_name") + `, '` + energy.NoOperatorKey + `') = $11)
+    and (not $12::boolean or exists (
+          select 1 from ` + chargePointRows + ` p
+          where p.source_feed = ` + c + `.source_feed and p.raw_site = ` + c + `.origin_key and ` + pointFilter + `))`
+	}
+	q := `
+with here as (select st_setsrid(st_makepoint($2, $1), 4326)::geography g),
+ring as materialized (
+  select c.source_feed, c.origin_key, c.access, c.operator_name, c.geom <-> here.g d
+  from ` + chargingSiteRows + ` c, here
+  where (c.source_feed = any((` + ruledFamilies("$3") + `)::text[])) is true
+    and st_dwithin(c.geom, here.g, $4) and $14::text = ''),
+near as (
+(
+  select c.site_id, c.source_feed source_ref, c.name, c.operator_name, c.access, c.origin_key,
+         c.street, c.house_number, c.postcode, c.city, c.geom,
+         st_y(c.geom::geometry) lat, st_x(c.geom::geometry) lon,
+         round(st_distance(c.geom, (select h.g from here h)))::int dist,
+         k.d
+  from (select r.source_feed, r.origin_key, r.d
+        from ring r
+        where ` + filters("r") + `
+        order by r.d
+        fetch first $7 rows with ties) k
+  join ` + chargingSiteRows + ` c on c.source_feed = k.source_feed and c.origin_key = k.origin_key)
+  union all
+(
   select c.site_id, c.source_feed source_ref, c.name, c.operator_name, c.access, c.origin_key,
          c.street, c.house_number, c.postcode, c.city, c.geom,
          st_y(c.geom::geometry) lat, st_x(c.geom::geometry) lon,
@@ -770,22 +804,11 @@ func chargingNearRead() stmt {
          c.geom <-> here.g d
   from ` + chargingSiteRows + ` c, here
   where (c.source_feed = any((` + ruledFamilies("$3") + `)::text[])) is true
-    and ` + where + `
-    and ($5::text[] is null or c.access = any($5))
-    and ($11::text is null or coalesce(` + energy.OperatorKeySQL("c.operator_name") + `, '` + energy.NoOperatorKey + `') = $11)
-    and (not $12::boolean or exists (
-          select 1 from ` + chargePointRows + ` p
-          where p.source_feed = c.source_feed and p.raw_site = c.origin_key and ` + pointFilter + `))
+    and $14::text <> '' and c.source_feed = split_part($14::text, ':', 1) and c.origin_key = substr($14, length(split_part($14, ':', 1)) + 2)
+    and c.site_id = $14 and $4 >= 0
+    and ` + filters("c") + `
   order by c.geom <-> here.g
-  fetch first $7 rows with ties)`
-	}
-	q := `
-with here as (select st_setsrid(st_makepoint($2, $1), 4326)::geography g),
-near as (
-` + branch("st_dwithin(c.geom, here.g, $4) and $14::text = ''") + `
-  union all
-` + branch(`$14::text <> '' and c.source_feed = split_part($14::text, ':', 1) and c.origin_key = substr($14, length(split_part($14, ':', 1)) + 2)
-    and c.site_id = $14 and $4 >= 0`) + `),
+  fetch first $7 rows with ties)),
 sites as (
   select n.site_id, n.source_ref, n.name, n.operator_name, n.access, n.lat, n.lon, n.dist, n.origin_key,
          n.street, n.house_number, n.postcode, n.city, n.geom,
@@ -799,10 +822,11 @@ pages as materialized (
         from sites n order by n.source_ref, n.lat, n.lon, n.origin_key) k
   where $15::boolean),
 total as (
-  select count(*)::int n
-  from ` + chargingSiteRows + ` c, here
-  where (c.source_feed = any((` + ruledFamilies("$3") + `)::text[])) is true
-    and st_dwithin(c.geom, here.g, $4))
+  select case when $14::text = '' then (select count(*)::int from ring r)
+         else (select count(*)::int
+               from ` + chargingSiteRows + ` c, here
+               where (c.source_feed = any((` + ruledFamilies("$3") + `)::text[])) is true
+                 and st_dwithin(c.geom, here.g, $4)) end n)
 select s.site_id, s.source_ref, s.name, s.operator_name, s.access, s.lat, s.lon, s.dist,
        p.point_id, p.current_kind, p.power_max_kw::float8, o.availability, o.observed_at, o.source_ref,
        nx.next_at, (select t.n from total t),

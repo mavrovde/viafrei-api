@@ -14,7 +14,7 @@ import (
 // Under plan_cache_mode auto Postgres keeps, per prepared statement, the
 // average cost of every custom plan it made, and compares the generic plan
 // with that average each time the generic plan is made again (after an
-// ANALYZE or other invalidation of a table it reads). A statement whose
+// analyse or other invalidation of a table it reads). A statement whose
 // parameters are all read opaque (opaque) costs the same custom or generic
 // at any one time, so a fresh statement settles on the generic plan after
 // its first five; but the average is of every plan since the statement was

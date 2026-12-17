@@ -7,9 +7,10 @@ import (
 )
 
 // TestOneStatementServesEveryChargingRead (#337 AC1): the ring, the one
-// site and the page slugs are one named statement; the ring's branch runs
-// only without a site ($14 empty), the site's only with one, and the pages
-// are read only under $15.
+// site and the page slugs are one named statement; the ring is read once,
+// only without a site ($14 empty), for its sites and its total, and only
+// the kept sites are read whole; the site's branch runs only with one, and
+// the pages are read only under $15.
 func TestOneStatementServesEveryChargingRead(t *testing.T) {
 	st := chargingNear
 	if st.Name != "api_charging_near" || len(st.Types) != 15 || st.Types[13] != "text" || st.Types[14] != "bool" {
@@ -25,7 +26,9 @@ func TestOneStatementServesEveryChargingRead(t *testing.T) {
 		"the ring without a site": `st_dwithin\(c\.geom, here\.g, \(\(select \$4::float8\)::float8\)\) and ` + p14 + ` = ''`,
 		"the site by its key":     p14 + ` <> '' and c\.source_feed = split_part\(` + p14,
 		"the pages under $15":     `k\s+where \(\(select \$15::bool\)::bool\)::boolean\)`,
-		"one branch after other":  `fetch first \(\(select \$7::bigint\)::bigint\) rows with ties\)\s+union all\s+\(`,
+		"the ring read once":      `ring as materialized \(`, //nolint:misspell // the SQL keyword
+		"the total of the ring":   `then \(select count\(\*\)::int from ring r\)`,
+		"the kept sites only":     `fetch first \(\(select \$7::bigint\)::bigint\) rows with ties\) k\s+join`,
 	} {
 		if !regexp.MustCompile(re).MatchString(st.SQL) {
 			t.Errorf("%s: not in the statement", what)
@@ -38,8 +41,8 @@ func TestOneStatementServesEveryChargingRead(t *testing.T) {
 
 // TestTheChargingReadMatchesTheFamiliesOnce: the charging read matches the
 // families $3 against their source rules once, in its fams, and every family
-// filter reads that (both branches of near, the total, the two status
-// laterals and the next report): an inline match is an init plan of its
+// filter reads that (the ring, the site's branch, the site's total, the
+// two status laterals and the next report): an inline match is an init plan of its
 // own, about 1.5 ms with a key's families, each time it is written.
 //
 //nolint:misspell // materialized is the SQL keyword

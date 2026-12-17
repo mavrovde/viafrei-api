@@ -111,8 +111,8 @@ call). Times are per execution, after the first.
 | api_register | 61 ms mean, up to 1.4 s (7330 calls) | 18-35 ms | no parameters | the view's freshness lateral on control.data_status is not read: no column of the register used it |
 | api_sources | 135 ms mean, up to 402 ms | 20-34 ms | 5 / 5 | one source set serves both the attribution and the licence's shared terms link |
 | api_terms_texts | | 0.1-1.6 ms | 5 / 5 | |
-| api_charging_near | 704 ms mean, up to 1.2 s | 6-58 ms warm, 30-960 ms cold | 5 / 5 | `charging_sites_geom_gist` nearest walk, the points by `charging_points_site`; each point's report probes the 18 status partitions by key, as before |
-| api_charging_near, by id | | 0.8-29 ms; 2026-12-17 one statement with the ring (#337): 2.5-3.1 ms on prod, buffers equal to the statement it replaced | 8 / 5 | the sites' key, in the branch run only when $14 names a site (a one-time filter of the generic plan) |
+| api_charging_near | 704 ms mean, up to 1.2 s | 6-58 ms warm, 30-960 ms cold | 5 / 5 | `charging_sites_geom_gist` nearest walk, the points by `charging_points_site`; each point's report probes the 18 status partitions by key, as before; 2026-12-17 (#337) the ring is read once, for its kept sites and its total, and only the kept sites whole: Berlin 5 km with pages 20 ms median on prod (was 32), Munich 50 km 53 ms (was 80) |
+| api_charging_near, by id | | 0.8-29 ms; 2026-12-17 one statement with the ring (#337): 2.2-2.9 ms on prod, buffers equal to the statement it replaced | 8 / 5 | the sites' key, in the branch run only when $14 names a site (a one-time filter of the generic plan) |
 | api_charging_in_radius | 24 ms mean | 3-13 ms | 5 / 5 | |
 | api_place_by_id | 162 ms mean, up to 256 ms | 0.1-3.5 ms | 5 / 5 | `gazetteer_places_pkey`: the view's text id matched no index |
 | api_parking_near | 2.6 s mean, up to 7.4 s | 2-97 ms | 5 / 5 | the facilities' location indexes; each facility's newest report is one backward probe of its own table's key, where the view's composed id read every report and sorted them |

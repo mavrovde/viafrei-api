@@ -10,6 +10,24 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.14.0](https://github.com/mavrovde/viafrei-api/compare/v2.13.7...v2.14.0) (2026-12-17)
+
+
+### Added
+
+* **config:** eight tuning values become settings, each defaulting to today's value ([#467](https://github.com/mavrovde/viafrei-api/issues/467)) ([dd74f6a](https://github.com/mavrovde/viafrei-api/commit/dd74f6add05a17861a39364c84c46ce8d723e730))
+
+
+### Changed
+
+* Germany now held and its reports joined per road; the News page's closures kept ([#469](https://github.com/mavrovde/viafrei-api/issues/469)) ([5e77b56](https://github.com/mavrovde/viafrei-api/commit/5e77b563c890bd2ad007369c0916497f7ada6a40))
+* the motorway pages - parking corridor once, kept motorway reads, held answers with data ETags ([#468](https://github.com/mavrovde/viafrei-api/issues/468)) ([f3a0ba2](https://github.com/mavrovde/viafrei-api/commit/f3a0ba2bad2bc01075eed7ef33d954d7cb74725d))
+
+
+### Build and CI
+
+* pull every image from a registry that needs no Docker Hub login, same digests ([#470](https://github.com/mavrovde/viafrei-api/issues/470)) ([f2921bc](https://github.com/mavrovde/viafrei-api/commit/f2921bc1924bbf37527ac28c70d5158e8ba41eee))
+
 ## [2.13.7](https://github.com/mavrovde/viafrei-api/compare/v2.13.6...v2.13.7) (2026-12-16)
 
 

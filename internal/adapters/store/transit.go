@@ -1563,7 +1563,11 @@ func affectedPlacesOf(ctx context.Context, tx pgx.Tx, families []string, by map[
 // transit_stop_modes_geom_<mode>): on the one index over every family the
 // nearest-first walk read every bus stop nearer than the mode's n-th
 // station and dropped it (#338; 96 % of the families are bus stops). The
-// bus branch reads that one index as before, nearest first.
+// bus branch reads that one index as before, nearest first. Families at
+// the same distance are taken by their key (gtfs_feed_key, root_id), in
+// each branch's limit and in the rows' order: the same stop in two feeds
+// lies at exactly the same distance, and without the key which of the two
+// filled the last place hung on the index's page order and the plan.
 var stopsNear = named("api_stops_near", stopsNearSQL(stopModeBranches), "float8", "float8", "float8", "text[]", "int", "text[]")
 
 // stopModeBranches are the modes stopsNear reads in a branch of their own:
@@ -1574,16 +1578,36 @@ var stopModeBranches = []string{"rail", "sbahn", "subway", "tram", "bus"}
 // stopsNearSQL is stopsNear's statement with a branch for each mode of
 // modes and one for every other mode.
 func stopsNearSQL(modes []string) string {
+	// Each branch reads its mode's n nearest families nearest first from
+	// the index (k), only for the n-th distance (c.d), then the families
+	// at most that far, a few more than n where families tie at it, and
+	// takes n by the distance and the family's key. A key after the
+	// distance in the nearest-first read itself ends the index's order on
+	// PostgreSQL 16: every family within the radius is sorted instead. The
+	// second read finds its families by the n-th distance from the index;
+	// the radius is checked on them (is true: the same test, which the
+	// planner does not turn into the index's condition in its place).
+	const at = `st_point((select $1::float8), (select $2::float8))::geography`
 	branch := func(where string) string {
+		near := `
+     and st_dwithin(t.geom, ` + at + `, (select $3::float8))
+     and f.source_feed = any((select $6::text[])::text[])`
 		return `
   (select t.gtfs_feed_key, t.root_id, t.name, t.modes, t.lines, t.stop_ids, t.geom, f.source_feed,
-          st_distance(t.geom, st_point((select $1::float8), (select $2::float8))::geography) metres
-   from transit_stop_modes t
+          st_distance(t.geom, ` + at + `) metres
+   from (select max(k.d) d
+         from (select t.geom <-> ` + at + ` d
+               from transit_stop_modes t
+               join feeds f on f.gtfs_feed_key = t.gtfs_feed_key
+               where ` + where + near + `
+               order by t.geom <-> ` + at + `
+               limit (select $5::int)) k) c
+   join transit_stop_modes t on st_dwithin(t.geom, ` + at + `, c.d * 1.01 + 1, false) and t.geom <-> ` + at + ` <= c.d
    join feeds f on f.gtfs_feed_key = t.gtfs_feed_key
    where ` + where + `
-     and st_dwithin(t.geom, st_point((select $1::float8), (select $2::float8))::geography, (select $3::float8))
+     and st_dwithin(t.geom, ` + at + `, (select $3::float8)) is true
      and f.source_feed = any((select $6::text[])::text[])
-   order by t.geom <-> st_point((select $1::float8), (select $2::float8))::geography
+   order by t.geom <-> ` + at + `, t.gtfs_feed_key, t.root_id
    limit (select $5::int))`
 	}
 	branches := make([]string, 0, len(modes)+1)
@@ -1597,7 +1621,7 @@ select (n.gtfs_feed_key || ':') || n.root_id, n.name, coalesce(n.modes, '{}'), n
 from unnest((select $4::text[])) with ordinality m(mode, ord)
 cross join lateral (` + strings.Join(branches, `
   union all`) + `) n
-order by m.ord, n.metres`
+order by m.ord, n.metres, n.gtfs_feed_key, n.root_id`
 }
 
 // stopBoardsCalls reads the departing calls of several stops in one

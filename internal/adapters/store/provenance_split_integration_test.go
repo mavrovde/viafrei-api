@@ -254,6 +254,15 @@ func TestAFailedHalfFailsTheSplitProvenanceRead(t *testing.T) {
 			t.Errorf("after %s failed: %+v %v", name, got, err)
 		}
 	}
+	// A request tagged with versions that do not hold its families' status
+	// reads it, and fails with that read.
+	f.armNamed("api_provenance_fresh")
+	_, err := st.Provenance(provenance.WithVersions(bounded(t), provenance.Versions{}), fams, "en")
+	fired := f.hasFired()
+	f.arm(0)
+	if !fired || err == nil {
+		t.Errorf("a tagged request's status read failed (%v) and the read answered %v", fired, err)
+	}
 	// A failed renewal fails the keeper's step; the kept snapshot answers.
 	// The register half is read again only once its probe moves or the
 	// last read is db.reference_versions_ttl old: here it is due at once.
@@ -339,14 +348,15 @@ func TestTheRegisterHalfIsReadAgainOnlyWhenItsRowsMove(t *testing.T) {
 	}
 }
 
-// TestTheDataStatusIsKeptOnlyUnderTheVersionsItWasReadAt: within
-// db.provenance_status_ttl a provenance read for an answer tagged with the
-// same versions answers the kept data status; once the family's status
-// changed, an answer tagged with the versions read since reads it at once,
-// however young the kept read (the answer cache reads the versions first,
-// so no answer is tagged with versions newer than its data), and a read no
-// answer is tagged for reads it every time.
-func TestTheDataStatusIsKeptOnlyUnderTheVersionsItWasReadAt(t *testing.T) {
+// TestTheDataStatusIsTheOneOfTheVersionsItIsTaggedWith (#339): a provenance
+// read for an answer tagged with a versions read answers the data status of
+// that read, however old, and reads none (the answer cache reads the
+// versions first, so no answer is tagged with versions newer or older than
+// its data); once the family's status changed, an answer tagged with the
+// versions read since answers the new status at once. A read no answer is
+// tagged for answers the newest versions read within
+// db.provenance_status_ttl, and reads the status once it is older.
+func TestTheDataStatusIsTheOneOfTheVersionsItIsTaggedWith(t *testing.T) {
 	req.Covers(t, "ENV-003")
 	kept, cp := privateWith(t, "VFAPI_DB_PROVENANCE_STATUS_TTL=10s")
 	live := storeWith(t, cp.ReaderURL, "VFAPI_DB_PROVENANCE_STATUS_TTL=0s")
@@ -389,7 +399,42 @@ func TestTheDataStatusIsKeptOnlyUnderTheVersionsItWasReadAt(t *testing.T) {
 		t.Errorf("for no answer: %+v, want %+v", got, now)
 	}
 	store.AgeStatusMemos(kept, 10*time.Second)
-	if got := read(before, kept); !reflect.DeepEqual(got, now) {
-		t.Errorf("once the kept read is the ttl old: %+v, want %+v", got, now)
+	if got := read(before, kept); !reflect.DeepEqual(got, first) {
+		t.Errorf("under the versions it was read at, the ttl old: %+v, want %+v", got, first)
+	}
+	ownerExec(t, cp, `update control.feed_state set last_changed_at = last_changed_at - interval '1 hour' where key = '`+fam+`'`)
+	later := read(bounded(t), live)
+	if got := read(bounded(t), kept); !reflect.DeepEqual(got, later) || reflect.DeepEqual(later, now) {
+		t.Errorf("for no answer, the newest versions read the ttl old: %+v, want the status read now %+v (before it %+v)", got, later, now)
+	}
+}
+
+// The data status answered from the versions an answer is tagged with is,
+// for every family of the register, in every family set, the status the
+// one statement reads.
+func TestTheDataStatusFromTheVersionsIsTheStatusRead(t *testing.T) {
+	req.Covers(t, "ENV-003")
+	one, split := storeWith(t, db.ReaderURL, oneStatement), storeWith(t, db.ReaderURL, splitRead)
+	all := registerFamilies(t, one)
+	vs, err := split.FreshnessVersions(bounded(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(vs.Statuses) == 0 {
+		t.Fatal("the versions read carries no status shapes")
+	}
+	for _, fams := range [][]string{all, all[:1], {all[2], all[0]}, {"nope"}} {
+		ctx := bounded(t)
+		want, err := one.Provenance(ctx, fams, "en")
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Tagged with the read, for no answer (the newest read), and tagged
+		// with versions that carry no status shapes (each family read).
+		for _, c := range []context.Context{provenance.WithVersions(ctx, vs), ctx, provenance.WithVersions(ctx, provenance.Versions{})} {
+			if got, err := split.Provenance(c, fams, "en"); err != nil || !reflect.DeepEqual(got, want) {
+				t.Errorf("%v: from the versions %+v %v\nread %+v", fams, got, err, want)
+			}
+		}
 	}
 }

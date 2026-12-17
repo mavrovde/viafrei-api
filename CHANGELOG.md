@@ -17,6 +17,8 @@ See [docs/RELEASING.md](docs/RELEASING.md).
 
 * **store:** data status once per family; opaque params; renew drifted plans; one charging statement ([#339](https://github.com/mavrovde/viafrei-api/issues/339), [#338](https://github.com/mavrovde/viafrei-api/issues/338), [#337](https://github.com/mavrovde/viafrei-api/issues/337)) ([#473](https://github.com/mavrovde/viafrei-api/issues/473)) ([9e430a0](https://github.com/mavrovde/viafrei-api/commit/9e430a0f580888ea0d5d335fd5ad53ee4b19c914))
 
+For the deployment: 2 new optional settings, both on by default. `VFAPI_DB_PLAN_HISTORY_CHECK` (1m, 0s to 1h; 0s turns it off): how often each pooled connection deallocates its prepared statements whose plans drifted to custom on every call, so they settle on the generic plan again (#338). `VFAPI_DB_STATEMENT_TIMEOUT_STEP` (100ms, 1ms to 1s): a read's statement timeout is its remaining budget rounded down to a multiple of this, never below `db.statement_timeout_floor`, so the database's statement statistics keep about 21 timeout texts instead of one per millisecond; a read is still refused on the exact budget. No new environment is required and no database release. See docs/configuration.md.
+
 ## [2.14.0](https://github.com/mavrovde/viafrei-api/compare/v2.13.7...v2.14.0) (2026-12-17)
 
 

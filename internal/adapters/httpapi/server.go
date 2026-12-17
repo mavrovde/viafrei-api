@@ -323,8 +323,15 @@ func logger(d Deps) *slog.Logger {
 // a request path that never asks for it (every test, most processes until
 // the first /v1/openapi.json) should not pay for it.
 func build(d Deps, extra []operation, surf surface) (http.Handler, func() []byte, error) {
+	h, _, doc, err := buildServer(d, extra, surf)
+	return h, doc, err
+}
+
+// buildServer is build that also hands back the server behind the handler
+// (tests watch its caches through it).
+func buildServer(d Deps, extra []operation, surf surface) (http.Handler, *server, func() []byte, error) {
 	if d.Config == nil {
-		return nil, nil, errors.New("httpapi: no configuration")
+		return nil, nil, nil, errors.New("httpapi: no configuration")
 	}
 	hookHumaErrors()
 	s := &server{
@@ -357,7 +364,7 @@ func build(d Deps, extra []operation, surf surface) (http.Handler, func() []byte
 	disabled := map[string]bool{}
 	for _, id := range d.Config.Endpoints.Disabled {
 		if !slices.Contains(OperationIDs(), id) {
-			return nil, nil, fmt.Errorf("endpoints.disabled: %q is not an operation id (known: %s)", id, strings.Join(OperationIDs(), ", "))
+			return nil, nil, nil, fmt.Errorf("endpoints.disabled: %q is not an operation id (known: %s)", id, strings.Join(OperationIDs(), ", "))
 		}
 		disabled[id] = true
 	}
@@ -509,7 +516,7 @@ func build(d Deps, extra []operation, surf surface) (http.Handler, func() []byte
 	if surf == onPublic {
 		amendNullableObjects(api)
 		if err := documentExamples(api.OpenAPI(), base); err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		if d.Config.RateLimit.Headers {
 			documentRateLimit(api)
@@ -518,7 +525,7 @@ func build(d Deps, extra []operation, surf surface) (http.Handler, func() []byte
 			documentCaching(api)
 		}
 		if err := everySchemaReached(api.OpenAPI()); err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 	}
 
@@ -541,7 +548,7 @@ func build(d Deps, extra []operation, surf surface) (http.Handler, func() []byte
 			http.Redirect(w, r, "/v1/openapi.json", http.StatusFound)
 		})
 	}
-	return router, served, nil
+	return router, s, served, nil
 }
 
 // deprecationHeader marks an answer of a deprecated alias (RFC 9745): the

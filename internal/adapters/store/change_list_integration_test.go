@@ -415,7 +415,8 @@ func TestAnAreasPunctualityIsItsLandsAlone(t *testing.T) {
 		`insert into public.transit_delays (observed_at, feed_ts, trip_id, stop_id, stop_sequence, delay_s, schedule_relationship, source)
 		 select now() - interval '2 minutes', now() - interval '2 minutes', v.trip, v.stop, 1, v.delay, v.rel, 'delfi_rt_tu'
 		 from (values ('p-1', 'de:09162:1', 900, 'SCHEDULED'), ('p-2', 'de:09162:2', 60, 'SCHEDULED'), ('p-3', 'de:09184:1', 400, 'SCHEDULED'),
-		              ('p-4', 'de:05315:1', 30, 'SCHEDULED'), ('p-5', 'de:05315:2', null, 'SKIPPED'), ('p-6', 'de:05111:1', 700, 'SCHEDULED')) v(trip, stop, delay, rel)`,
+		              ('p-4', 'de:05315:1', 30, 'SCHEDULED'), ('p-5', 'de:05315:2', null, 'SKIPPED'), ('p-6', 'de:05111:1', 700, 'SCHEDULED'),
+		              ('p-7', 'de:09162:3', 30, 'SCHEDULED'), ('p-7', 'de:09184:2', 600, 'SCHEDULED')) v(trip, stop, delay, rel)`,
 		// A kreisfreie Stadt (its city row) and a Landkreis (its district row):
 		// the view names a Kreis by either.
 		`insert into public.gazetteer_places (kind, name, name_norm, source_id, external_id, admin_code, geom)
@@ -444,6 +445,14 @@ func TestAnAreasPunctualityIsItsLandsAlone(t *testing.T) {
 		}
 		view := q(`select row(v.*)::text from transit_punctuality_area_live v where v.area = $1 order by v.level`, area)
 		bound := q(`select row(v.*)::text from (`+store.PunctualityOfArea()+`) v where v.area = $1 order by v.level`, area)
+		if len(area) == 5 {
+			// The Kreis twin answers the area's rows alike, the trip p-7,
+			// late only in another Kreis of the Land, among them.
+			kreis := q(`select row(v.*)::text from (`+store.PunctualityOfKreis()+`) v where v.area = $1 order by v.level`, area)
+			if strings.Join(kreis, "\n") != strings.Join(view, "\n") {
+				t.Errorf("%s: the Kreis read\n%v\nis not the view's\n%v", area, kreis, view)
+			}
+		}
 		_ = tx.Rollback(context.Background())
 		if strings.Join(view, "\n") != strings.Join(bound, "\n") {
 			t.Errorf("%s: the bound read\n%v\nis not the view's\n%v", area, bound, view)
@@ -456,8 +465,17 @@ func TestAnAreasPunctualityIsItsLandsAlone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d.Punctuality == nil || d.Punctuality.AreaCode != "09" || d.Punctuality.TripsObserved != 3 || d.Punctuality.TripsLate != 2 {
-		t.Errorf("punctuality of Bavaria %+v, want 3 trips observed, 2 late", d.Punctuality)
+	if d.Punctuality == nil || d.Punctuality.AreaCode != "09" || d.Punctuality.TripsObserved != 4 || d.Punctuality.TripsLate != 3 {
+		t.Errorf("punctuality of Bavaria %+v, want 4 trips observed, 3 late", d.Punctuality)
+	}
+	// München, read by its Kreis twin: p-1, p-2 and p-7 observed, p-1 late
+	// (p-7 is late in another Kreis, not in München).
+	d, err = st.Disruptions(bounded(t), transit.DisruptionQuery{Area: "09162", Limit: 5, Now: time.Now()}, []string{"tripupdates"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Punctuality == nil || d.Punctuality.AreaCode != "09162" || d.Punctuality.TripsObserved != 3 || d.Punctuality.TripsLate != 1 || d.Punctuality.StopsSeen != 3 {
+		t.Errorf("punctuality of München %+v, want 3 trips observed, 1 late, 3 stops", d.Punctuality)
 	}
 }
 

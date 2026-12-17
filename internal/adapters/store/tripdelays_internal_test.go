@@ -100,3 +100,53 @@ func TestThePreviousWindowRefusesADefinitionWithoutItsWindow(t *testing.T) {
 		})
 	}
 }
+
+// TestTheKreisNarrowingRefusesADefinitionWithoutItsPlaces: the Kreis twin
+// reads the Land's delays only for the trips with a delay in the Kreis, and
+// the names of its key alone; a definition without its delays, its Land
+// bound or its names once panics instead of reading the whole Land. A
+// five-digit area reads the twins, any other the Land's statements.
+func TestTheKreisNarrowingRefusesADefinitionWithoutItsPlaces(t *testing.T) {
+	got := kreisOfArea(punctualityOfArea)
+	for _, want := range []string{"AND d0.trip_id IN (SELECT d1.trip_id FROM ", ", 5) = $1::text AND d1.observed_at", "g.admin_code = $1::text || '000'", "g.admin_code = $1::text\n"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the twin lacks %q", want)
+		}
+	}
+	const (
+		from = "FROM delays d0\n                          WHERE "
+		end  = "\n                        ), tk AS ("
+		land = "\"left\"(x, 2) = l.land AND d0.observed_at >= now()"
+		city = "g.admin_code ~ '^[0-9]{5}000$'::text\n"
+		kr   = "g.admin_code ~ '^[0-9]{5}$'::text\n"
+	)
+	for name, def := range map[string]string{
+		"no delays":    "select 1",
+		"no FROM":      "delays d0\n                          WHERE " + land + end,
+		"delays twice": from + land + end + from + land + end,
+		"no Land":      from + "true" + end,
+		"no names":     from + land + end,
+		"no districts": from + land + end + city,
+	} {
+		t.Run(name, func(t *testing.T) {
+			defer func() {
+				if r := recover(); r == nil || !strings.Contains(r.(string), "the Kreis has no place") {
+					t.Fatalf("want the panic, got %v", r)
+				}
+			}()
+			kreisOfArea(def)
+		})
+	}
+	if got := kreisOfArea(from + land + end + city + kr); !strings.Contains(got, "d1.observed_at >= now()") {
+		t.Errorf("a definition with every place is not narrowed: %s", got)
+	}
+	for area, want := range map[string][2]stmt{
+		"09162": {areaPunctualityOfKreis, areaPunctualityPreviousOfKreis},
+		"09":    {areaPunctuality, areaPunctualityPrevious},
+		"de":    {areaPunctuality, areaPunctualityPrevious},
+	} {
+		if punctualityOf(area, false).Name != want[0].Name || punctualityOf(area, true).Name != want[1].Name {
+			t.Errorf("%s reads %s and %s", area, punctualityOf(area, false).Name, punctualityOf(area, true).Name)
+		}
+	}
+}

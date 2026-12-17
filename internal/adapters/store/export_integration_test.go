@@ -149,6 +149,9 @@ func RenewProvenance(ctx context.Context, s *Store) error { return s.renewProven
 // PunctualityOfArea is the punctuality of the Land of the area $1 alone.
 func PunctualityOfArea() string { return punctualityOfArea }
 
+// PunctualityOfKreis is PunctualityOfArea narrowed to the Kreis $1.
+func PunctualityOfKreis() string { return kreisOfArea(punctualityOfArea) }
+
 // OpaqueRead is a statement opaque rewrote: as sent, as written, and the
 // types it declares.
 type OpaqueRead struct {

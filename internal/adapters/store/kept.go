@@ -189,7 +189,7 @@ func (k *kept[V]) refresh(ctx context.Context, key string) {
 		return
 	}
 	defer k.set.release()
-	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), k.set.timeout)
+	rctx, cancel := context.WithTimeout(onKeeper(context.WithoutCancel(ctx)), k.set.timeout)
 	defer cancel()
 	start := k.now()
 	_, _, err := k.finish(e, done, start, func() (v V, err error) {

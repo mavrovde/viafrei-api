@@ -26,11 +26,14 @@ func TestTheKeptSettingsAreTheConfigured(t *testing.T) {
 		k.MotorwayRefreshAt != 5*time.Minute || k.MotorwayStaleFor != 10*time.Minute {
 		t.Fatalf("kept settings %+v", k)
 	}
-	// #402: the keepers' slots leave the requests one connection at least.
-	for _, c2 := range []struct{ asked, pool, want int }{{2, 8, 2}, {6, 4, 3}, {2, 2, 1}, {2, 1, 1}} {
-		c.DB.KeptReadsAtOnce, c.DB.PoolMax = c2.asked, c2.pool
+	// #402: without the keepers' own pool the keepers' slots leave the
+	// requests one connection at least; #338: with it, the slots are at
+	// most its connections, whatever the request pool.
+	for _, c2 := range []struct{ asked, pool, keepers, want int }{{2, 8, 0, 2}, {6, 4, 0, 3}, {2, 2, 0, 1}, {2, 1, 0, 1},
+		{2, 16, 2, 2}, {6, 16, 2, 2}, {1, 16, 2, 1}, {2, 1, 2, 2}, {4, 4, 3, 3}} {
+		c.DB.KeptReadsAtOnce, c.DB.PoolMax, c.DB.KeeperPoolMax = c2.asked, c2.pool, c2.keepers
 		if got := wire.KeptSettings(c).ReadsAtOnce; got != c2.want {
-			t.Errorf("%d slots asked with a pool of %d: %d, want %d", c2.asked, c2.pool, got, c2.want)
+			t.Errorf("%d slots asked with a pool of %d and %d keeper connections: %d, want %d", c2.asked, c2.pool, c2.keepers, got, c2.want)
 		}
 	}
 	c = config.Defaults()

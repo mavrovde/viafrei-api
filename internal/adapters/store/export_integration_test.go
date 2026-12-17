@@ -789,3 +789,7 @@ func RenewPlans(ctx context.Context, tx pgx.Tx, every time.Duration) (int, error
 	p.due(data, at)
 	return p.renew(ctx, txPrepared{tx}, data, at.Add(every), settles)
 }
+
+// OnKeeper marks ctx as a kept read's (onKeeper), as the keepers' refresh
+// does.
+func OnKeeper(ctx context.Context) context.Context { return onKeeper(ctx) }

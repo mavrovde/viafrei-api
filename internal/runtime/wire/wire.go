@@ -150,15 +150,19 @@ type Kept struct {
 // KeptSettings are the keepers' settings of cfg.
 func KeptSettings(cfg *config.Config) Kept {
 	return Kept{RefreshAt: cfg.DB.KeptRefreshAt, StaleFor: cfg.DB.KeptStaleFor, Idle: cfg.DB.KeptIdle, Timeout: cfg.DB.KeptTimeout, Tick: cfg.DB.KeptTick,
-		ReadsAtOnce:       keptReadsAtOnce(cfg.DB.KeptReadsAtOnce, cfg.DB.PoolMax),
+		ReadsAtOnce:       keptReadsAtOnce(cfg.DB.KeptReadsAtOnce, cfg.DB.PoolMax, cfg.DB.KeeperPoolMax),
 		MotorwayRefreshAt: cfg.DB.KeptMotorwayRefreshAt, MotorwayStaleFor: cfg.DB.KeptMotorwayStaleFor,
 		MaxEntries: cfg.DB.KeptMaxEntries, MaxBytes: int64(cfg.DB.KeptMaxBytes), ReservedPercent: cfg.DB.KeptReservedPercent}
 }
 
-// keptReadsAtOnce is the keepers' slots (db.kept_reads_at_once), fewer than
-// the pool's connections so a request always finds one the keepers do not
-// hold, and at least one: a pool of one shares its connection.
-func keptReadsAtOnce(asked, poolMax int) int {
+// keptReadsAtOnce is the keepers' slots (db.kept_reads_at_once): at most
+// the keepers' own connections (db.keeper_pool_max, #338); without them,
+// fewer than the pool's connections so a request always finds one the
+// keepers do not hold. At least one: a pool of one shares its connection.
+func keptReadsAtOnce(asked, poolMax, keeperPoolMax int) int {
+	if keeperPoolMax > 0 {
+		return min(asked, keeperPoolMax)
+	}
 	return max(1, min(asked, poolMax-1))
 }
 

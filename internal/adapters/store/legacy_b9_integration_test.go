@@ -103,6 +103,13 @@ func legacyParking(road bool) (next, list string) {
 		q.Road = "road"
 	}
 	where, order := legacyParkingWhere(q)
+	// The withheld families, each read's last parameter (after a road
+	// read's line): the next report reads none of their reports, and a
+	// free-space filter keeps no site whose report is theirs.
+	nw, lw := "$10", "$12"
+	if road {
+		nw, lw = "$11", "$13"
+	}
 	next = legacyParkingHere + `
 select min(nx.next_at)
 from contract.parking_facility f
@@ -110,7 +117,7 @@ cross join here
 cross join lateral (
   select min(o.observed_at) next_at
   from ` + legacyOccupancy + ` o
-  where o.facility_id = f.facility_id and o.source_ref = any($4::text[]) and o.observed_at > $6 and ` + held("o") + `) nx
+  where o.facility_id = f.facility_id and o.source_ref = any($4::text[]) and o.observed_at > $6 and o.source_ref <> all(` + nw + `::text[]) and ` + held("o") + `) nx
 where f.withdrawn_at is null
   and f.source_ref = any($3::text[])
   and ` + held("f") + `
@@ -134,7 +141,7 @@ where f.withdrawn_at is null
   and f.source_ref = any($3::text[])
   and ` + held("f") + `
   and ` + legacyShiftParams(where) + `
-  and ($6::int <= 0 or (o.free_spaces >= $6 and (
+  and ($6::int <= 0 or (o.source_ref <> all(` + lw + `::text[]) and o.free_spaces >= $6 and (
         select s.stale_after_s is null or o.observed_at >= $7::timestamptz - make_interval(secs => s.stale_after_s)
         from contract.source s where s.source_ref = o.source_ref)))
 order by ` + order + `

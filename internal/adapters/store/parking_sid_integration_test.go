@@ -15,6 +15,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/runtime/wire"
+	"github.com/mavrovde/viafrei-api/internal/testkit/pgtest"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
 
@@ -32,9 +33,9 @@ var sidAt = geo.Point{Lat: 49.0, Lon: 10.0}
 
 // sidPlanted is the private database with the site and its two reports,
 // and the A96's location-code points the road read draws its corridor from.
-func sidPlanted(t *testing.T) (st *store.Store, open string) {
+func sidPlanted(t *testing.T) (st *store.Store, cp *pgtest.DB, open string) {
 	t.Helper()
-	s, cp := private(t,
+	st, cp = private(t,
 		`insert into public.autobahn_roads (road) values ('A96') on conflict do nothing`,
 		`insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, junction_no, name, pos_off_lcd, geom) values
 	 (58, 1, 960010, '22.0', 'P', 1, 3, 'A96', '10', 'Nord', 960011, vf_test.point(st_setsrid(st_makepoint(10.00, 49.0), 4326))),
@@ -49,7 +50,7 @@ func sidPlanted(t *testing.T) (st *store.Store, open string) {
 		`insert into public.parking_occupancy_sid (facility_id, source_feed, observed_at, spaces_free, spaces_total, status, raw)
 	 values (970001, '`+sidFamily+`', now() - interval '5 minutes', 9, 40, 'spacesAvailable', '{}')`)
 	ownerOf(t, cp, `select source_feed from public.parking_facilities where id = 2`, &open)
-	return s, open
+	return st, cp, open
 }
 
 // credited are the families an answer credits.
@@ -68,7 +69,7 @@ func credited(fams []provenance.Family) []string {
 // read without the SID's family, the site has its open report.
 func TestASIDReportOfANationalSiteIsTheSitesReport(t *testing.T) {
 	req.Covers(t, "FR-PARK-002", "SEC-030")
-	st, open := sidPlanted(t)
+	st, _, open := sidPlanted(t)
 	listed := families(t, st, "parking")
 	if !slices.Contains(listed, sidFamily) || !slices.Contains(listed, open) {
 		t.Fatalf("parking families %v lack %s or %s", listed, sidFamily, open)
@@ -113,7 +114,7 @@ func TestASIDReportOfANationalSiteIsTheSitesReport(t *testing.T) {
 // the site carries the SID's report, credited with its notes.
 func TestASIDReportIsWithheldUntilItsTermsAreAccepted(t *testing.T) {
 	req.Covers(t, "FR-PARK-002", "FR-PARK-003", "SEC-030")
-	st, open := sidPlanted(t)
+	st, _, open := sidPlanted(t)
 	fams := append(families(t, st, "parking"), features.CorridorFamily)
 	k := access.Record{Plan: access.Plan{Name: "t", UseClass: "consumer", Tier: "standard", Sources: fams, Scopes: []access.Scope{"parking"}}}
 	svc := features.New(features.Repositories{Register: st, Parking: st}, wire.FeatureSettings(readerConfig(t)), time.Now)
@@ -163,4 +164,74 @@ func TestASIDReportIsWithheldUntilItsTermsAreAccepted(t *testing.T) {
 			t.Errorf("the SID is credited without its terms' note: %+v", f)
 		}
 	}
+}
+
+// TestAWithheldSIDReportTellsNothing: read with the SID's family withheld
+// (its terms not accepted), a free-space filter keeps no site whose newest
+// report is the SID's, whatever its count, so the page (its sites, whether
+// there are more, the next report) is the same when only that count
+// changes, above or below the filter; and the next report reads none of the
+// SID's reports, so their schedule is not told either. Accepted, both are
+// the SID's.
+func TestAWithheldSIDReportTellsNothing(t *testing.T) {
+	req.Covers(t, "FR-PARK-002", "SEC-030")
+	st, cp, _ := sidPlanted(t)
+	listed := families(t, st, "parking")
+	type page struct {
+		ids  []string
+		more bool
+		next *time.Time
+	}
+	now := time.Now()
+	read := func(q parking.Query) page {
+		t.Helper()
+		sites, more, next, err := st.ParkingNear(bounded(t), q, listed, listed, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p := page{more: more, next: next}
+		for _, s := range sites {
+			p.ids = append(p.ids, s.ID)
+		}
+		return p
+	}
+	has := func(p page) bool { return slices.Contains(p.ids, sidSite) }
+	withheld := []string{sidFamily}
+	queries := []parking.Query{
+		{At: sidAt, RadiusM: 2000, Limit: 1, FreeMin: 5, Withheld: withheld},
+		{Road: "A96", Limit: 1, FreeMin: 5, Withheld: withheld},
+		{Road: "A96", Nearest: true, Limit: 1, FreeMin: 5, Withheld: withheld},
+	}
+	before := make([]page, len(queries))
+	for i, q := range queries {
+		before[i] = read(q)
+		accepted := q
+		accepted.Withheld = nil
+		if has(before[i]) || !has(read(accepted)) {
+			t.Errorf("%+v: the SID's count %d above the filter: withheld %+v, accepted %+v", q, sidFree, before[i], read(accepted))
+		}
+	}
+	// A newer SID report, below the filter, and one dated after now.
+	ownerExec(t, cp,
+		`insert into public.parking_occupancy_sid (facility_id, source_feed, observed_at, spaces_free, spaces_total, status, raw)
+		 values (970001, '`+sidFamily+`', now() - interval '1 minute', 1, 40, 'spacesAvailable', '{}')`,
+		`select vf_test.ensure_day('public.parking_occupancy_sid'::regclass, now() + interval '20 minutes')`,
+		`insert into public.parking_occupancy_sid (facility_id, source_feed, observed_at, spaces_free, spaces_total, status, raw)
+		 values (970001, '`+sidFamily+`', now() + interval '20 minutes', 30, 40, 'spacesAvailable', '{}')`)
+	for i, q := range queries {
+		if got := read(q); !slices.Equal(got.ids, before[i].ids) || got.more != before[i].more || !equalInstants(got.next, before[i].next) {
+			t.Errorf("%+v: the withheld count changed the page: %+v, before %+v", q, got, before[i])
+		}
+		accepted := q
+		accepted.Withheld = nil
+		a := read(accepted)
+		if has(a) || a.next == nil || before[i].next != nil && !a.next.Before(*before[i].next) {
+			t.Errorf("%+v: accepted, the SID's newer count and next report are not read: %+v", q, a)
+		}
+	}
+}
+
+// equalInstants are both none or the same instant.
+func equalInstants(a, b *time.Time) bool {
+	return a == nil && b == nil || a != nil && b != nil && a.Equal(*b)
 }

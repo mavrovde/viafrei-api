@@ -23,11 +23,11 @@ import (
 // wantOpaque is the count of statements the package rewrites opaquely: the
 // 60 of 2.1.0 with the station pages' twins over the stored fold (mcp #210),
 // the place search over the two-letter index (mcp #196), an area's
-// previous punctuality window (#227), and the site's reads: a motorway's
+// previous punctuality window (#227) and both windows' Kreis twins, and the site's reads: a motorway's
 // summary, the catalogue's stations, places, charging sites and Land ticks,
 // Germany now's punctuality, main stations and motorway jams, the
 // arrivals board, and the live map's rail delays.
-const wantOpaque = 118
+const wantOpaque = 120
 
 func TestEveryOpaqueReadDeclaresTheTypesPostgresInfers(t *testing.T) {
 	// The private copy and its migration are set-up, bounded as set-up is;

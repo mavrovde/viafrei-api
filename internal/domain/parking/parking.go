@@ -183,6 +183,12 @@ type Query struct {
 	// Around asks for the amenities near each listed site and the road
 	// context near the place (ContextAsked says which questions read it).
 	Around bool
+	// Withheld are the families whose reports a read takes but must not
+	// disclose (their terms are not accepted): a site whose newest report is
+	// of one is listed without it (Site.Withheld); a free-space filter keeps
+	// no such site, whatever its report says; the next report and a road's
+	// scope read none of their reports.
+	Withheld []string
 	// Tables, for a read around a position, are the tables read: every
 	// one (the zero value), those of no share-alike licence, or the
 	// share-alike ones. A road read reads the platform's own table alone.

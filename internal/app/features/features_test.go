@@ -65,6 +65,9 @@ type fake struct {
 	scopeErr   error
 	scopeCalls int
 	gotScope   [][]string
+	// gotWithheld and gotScopeWithheld are the withheld families of the
+	// list's and the scope's query.
+	gotWithheld, gotScopeWithheld []string
 	// around is what ParkingAround reads; aroundErr fails it; gotAround is
 	// the query it was asked.
 	around    parking.AroundRead
@@ -206,7 +209,7 @@ func (f *fake) ParkingNear(_ context.Context, q parking.Query, listed, occ []str
 	if q.Tables == parking.TablesShareAlike {
 		return slices.Clone(f.shared), false, nil, f.sharedErr
 	}
-	f.gotListed, f.gotOccupancy, f.gotNow = listed, occ, at
+	f.gotListed, f.gotOccupancy, f.gotNow, f.gotWithheld = listed, occ, at, q.Withheld
 	return slices.Clone(f.parks), false, f.next, f.pkErr
 }
 
@@ -221,7 +224,7 @@ func (f *fake) LandsAt(_ context.Context, at []geo.Point) ([]string, error) {
 
 func (f *fake) ParkingRoadScope(_ context.Context, q parking.Query, listed, occ, gated []string, at time.Time) (parking.Scope, error) {
 	f.scopeCalls++
-	f.gotScope = [][]string{listed, occ, gated}
+	f.gotScope, f.gotScopeWithheld = [][]string{listed, occ, gated}, q.Withheld
 	return f.scope, f.scopeErr
 }
 
@@ -420,7 +423,7 @@ func TestParkingDoesNotListPendingFamilies(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(f.gotListed, []string{"p1", "p2"}) || !slices.Equal(f.gotOccupancy, []string{"p1"}) {
+	if !slices.Equal(f.gotListed, []string{"p1", "p2"}) || !slices.Equal(f.gotOccupancy, []string{"p1", "p2"}) {
 		t.Errorf("listed %v, occupancy from %v", f.gotListed, f.gotOccupancy)
 	}
 	// p2's terms are not accepted: its site is not listed, as the platform
@@ -538,6 +541,99 @@ func TestParkingListsAKeyWhoseFamiliesAreAllPending(t *testing.T) {
 	}
 }
 
+// TestParkingWithholdsAPendingFamilysReport: a site of a family that needs
+// no terms whose newest report is of a family whose terms are not accepted
+// (a Toll Collect SID report of a site of the national lorry-parking table,
+// viafrei-web#54) is listed without that report and marked; its report is
+// read from the pending family too, so no older report of another family
+// stands in for it. Accepted, the report is shown and credited.
+func TestParkingWithholdsAPendingFamilysReport(t *testing.T) {
+	req.Covers(t, "FR-PARK-002", "FR-PARK-003", "SEC-030")
+	cond := provenance.Note{Kind: provenance.Condition, Text: "p2 condition"}
+	notes := map[string][]provenance.Note{"p2": {cond}}
+	parks := func() []parking.Site {
+		return []parking.Site{{ID: "a", Family: "p1", Occupancy: free(3, "p1")}, {ID: "s", Family: "p1", Occupancy: free(7, "p2")}}
+	}
+	k := key("commercial", allScopes, everything...)
+	f := &fake{parks: parks(), notes: notes}
+	a, err := service(f, nil).Parking(context.Background(), k, parking.Query{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(f.gotOccupancy, []string{"p1", "p2"}) || !slices.Equal(f.gotWithheld, []string{"p2"}) {
+		t.Errorf("reports read from %v, withheld %v", f.gotOccupancy, f.gotWithheld)
+	}
+	if len(a.Items) != 2 || a.Items[0].ID != "a" || a.Items[0].Occupancy == nil || a.Items[0].TermsRequired ||
+		a.Items[1].ID != "s" || a.Items[1].Occupancy != nil || !a.Items[1].TermsRequired {
+		t.Fatalf("pending: items %+v", a.Items)
+	}
+	if !a.Partial || !slices.Equal(names(a.Families), []string{"p1"}) || len(provenance.Notes(a.Families, provenance.Condition)) != 0 {
+		t.Errorf("pending: partial %v, credited %v", a.Partial, names(a.Families))
+	}
+	if len(a.Terms) != 1 || a.Terms[0].Gate != "p2-terms-1" {
+		t.Errorf("pending: terms %+v", a.Terms)
+	}
+	// Accepted: nothing is withheld; the report is shown, credited and its
+	// condition stated.
+	f = &fake{parks: parks(), notes: notes}
+	a, err = service(f, nil).Parking(access.WithAccepted(context.Background(), []string{"p2-terms-1"}), k, parking.Query{FreeMin: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(a.Items) != 2 || a.Items[1].TermsRequired || a.Items[1].Occupancy == nil || *a.Items[1].Occupancy.Free != 7 || a.Items[1].Occupancy.Family != "p2" {
+		t.Fatalf("accepted: items %+v", a.Items)
+	}
+	if a.Partial || !slices.Equal(names(a.Families), []string{"p1", "p2"}) || !slices.Equal(provenance.Notes(a.Families, provenance.Condition), []string{"p2 condition"}) || a.Terms != nil || len(f.gotWithheld) != 0 {
+		t.Errorf("accepted: partial %v, credited %v, terms %+v, withheld %v", a.Partial, names(a.Families), a.Terms, f.gotWithheld)
+	}
+}
+
+// TestAWithheldReportDecidesNoFold: twins are folded over what may be shown
+// only, so the answer (its items, their twins and lent reports, whether
+// there are more, the next report) is the same whatever a withheld report
+// says, its count or its age: a pending report (p2) of the NRW bundle's
+// row, the Köln operator's own row its twin with an older report of its
+// own (p1).
+func TestAWithheldReportDecidesNoFold(t *testing.T) {
+	req.Covers(t, "FR-PARK-002", "SEC-030")
+	reg := append(slices.Clone(register),
+		access.Terms{Family: "park_nrw_parken", Domain: "parking", UseClasses: all, Version: "v1"},
+		access.Terms{Family: "park_koeln_static", Domain: "parking", UseClasses: all, Version: "v1"})
+	k := key("commercial", allScopes, "p1", "p2", "park_nrw_parken", "park_koeln_static")
+	at, id := geo.Point{Lat: 50.9, Lon: 6.9}, str("K1")
+	next := now.Add(time.Hour)
+	answer := func(o *parking.Occupancy) features.Answer[parking.Site] {
+		t.Helper()
+		own := free(2, "p1")
+		own.ObservedAt = now.Add(-3 * time.Hour)
+		f := &fake{reg: reg, next: &next, parks: []parking.Site{
+			{ID: "p:1", Family: "park_nrw_parken", StoredKind: "car_park", ExternalID: id, Location: at, Occupancy: o},
+			{ID: "p:2", Family: "park_koeln_static", StoredKind: "car_park", ExternalID: id, Location: at, Occupancy: own},
+			{ID: "p:3", Family: "p1", Location: at},
+		}}
+		a, err := service(f, nil).Parking(context.Background(), k, parking.Query{At: at, RadiusM: 1000, Limit: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a
+	}
+	pending := func(n int, age time.Duration, stale bool) *parking.Occupancy {
+		o := free(n, "p2")
+		o.ObservedAt, o.Stale = now.Add(-age), stale
+		return o
+	}
+	base := answer(pending(1, time.Minute, false))
+	if len(base.Items) != 1 || base.Items[0].ID != "p:2" || !slices.Equal(base.Items[0].Also, []string{"park_nrw_parken"}) ||
+		base.Items[0].Occupancy == nil || base.Items[0].Occupancy.Family != "p1" || base.Items[0].TermsRequired || !base.HasMore || base.NextReport == nil {
+		t.Fatalf("the folded list %+v, more %v", base.Items, base.HasMore)
+	}
+	for _, o := range []*parking.Occupancy{pending(50, time.Minute, false), pending(0, 47*time.Hour, true)} {
+		if got := answer(o); !reflect.DeepEqual(got, base) {
+			t.Errorf("a withheld report %+v changed the answer:\n%+v\nwant\n%+v", o, got, base)
+		}
+	}
+}
+
 func TestParkingRefusals(t *testing.T) {
 	req.Covers(t, "SEC-030", "SEC-033")
 	k := key("commercial", allScopes, everything...)
@@ -551,7 +647,7 @@ func TestParkingRefusals(t *testing.T) {
 		{"nothing permitted", &fake{}, key("commercial", allScopes, "e1"), access.ErrNonePermitted},
 		{"store", &fake{pkErr: errStore}, k, errStore},
 		{"a site of an unlisted family", &fake{parks: []parking.Site{{Family: "e1"}}}, k, features.ErrGateViolation},
-		{"occupancy of a pending family", &fake{parks: []parking.Site{{Family: "p1", Occupancy: free(1, "p2")}}}, k, features.ErrGateViolation},
+		{"occupancy of an unlisted family", &fake{parks: []parking.Site{{Family: "p1", Occupancy: free(1, "x9")}}}, k, features.ErrGateViolation},
 		{"provenance", &fake{provErr: errStore}, k, errStore},
 	}
 	for _, c := range cases {
@@ -797,10 +893,11 @@ func TestARoadParkingAnswerCountsItsScopeAsTheListKeepsIt(t *testing.T) {
 	if err != nil || a.Scope == nil || *a.Scope != f.scope {
 		t.Fatalf("scope %+v, %v", a.Scope, err)
 	}
-	// The pending family p2 is neither counted nor read for its reports;
-	// the gated families are the register's that need terms.
-	if want := [][]string{{"p1"}, {"p1"}, {"p2"}}; !reflect.DeepEqual(f.gotScope, want) {
-		t.Errorf("scope read over %v, want %v", f.gotScope, want)
+	// The pending family p2's sites are not counted; its reports are read
+	// as the list reads them, each counted as none (withheld); the gated
+	// families are the register's that need terms.
+	if want := [][]string{{"p1"}, {"p1", "p2"}, {"p2"}}; !reflect.DeepEqual(f.gotScope, want) || !slices.Equal(f.gotScopeWithheld, []string{"p2"}) {
+		t.Errorf("scope read over %v, withheld %v", f.gotScope, f.gotScopeWithheld)
 	}
 	// With no site of a family that needs no terms, the list names none
 	// and so does its count.

@@ -153,6 +153,7 @@ func parkingCases(road, list bool) string {
 	if road {
 		cols += `, pt.line`
 	}
+	cols += `, v.w`
 	return `with fam as (select array_agg(distinct f) f from (select source_feed f from public.parking_facilities union select source_feed from public.parking_facilities_bysa
        union select source_feed from public.parking_facilities_odbl union select source_feed from public.parking_facilities_sid) x),
 occ as (select array_agg(distinct f) f from (select source_feed f from public.parking_occupancy union select source_feed from public.parking_occupancy_odbl
@@ -161,9 +162,9 @@ am as (select coalesce((select facilities[1:1] from public.parking_facilities wh
 pt as (` + at + `),
 t as (select now() t union select max(observed_at) - interval '1 second' from public.parking_occupancy union select min(observed_at) from public.parking_occupancy)
 select ` + cols + ` from pt, t, lateral (select fam.f fs, occ.f occ, v.* from fam, occ, am, lateral (values
-  (5000::float8, 0, null::text, null::text[], 21::bigint), (50000, 0, null, null, 2), (5000, 0, 'truck', null, 21), (5000, 0, null, am.a, 21),
-  (5000, 1, null, null, 21)) v(r, free, k, am, l)
-  union all select '{}'::text[], '{}'::text[], 5000, 0, null, null, 21) v`
+  (5000::float8, 0, null::text, null::text[], 21::bigint, '{}'::text[]), (50000, 0, null, null, 2, '{}'), (5000, 0, 'truck', null, 21, '{}'),
+  (5000, 0, null, am.a, 21, occ.f), (5000, 1, null, null, 21, '{}'), (5000, 1, null, null, 21, occ.f[1:1])) v(r, free, k, am, l, w)
+  union all select '{}'::text[], '{}'::text[], 5000, 0, null, null, 21, '{}'::text[]) v`
 }
 
 // placeCases are the place read's cases: every gazetteer id, and place page

@@ -56,12 +56,18 @@ from e
 where e.state_code is not null
 group by 2, 4
 order by 1, 2, 4`, "text[]", "timestamp with time zone", "text[]"),
+	// The stations' families are tested as a hashed semi-join (in (select
+	// unnest)), not = any: under the generic plan = any of a parameter
+	// array is a linear search per row, about 70 families over every
+	// station, which took 103 ms of the read on prod (#235: 6.8 ms hashed,
+	// the same 33 rows). The charging counts read charging_sites_open_public
+	// (viafrei-database 0378) with the text unchanged.
 	"energy": namedOpaque("api_national_energy", `
 with rules as materialized (`+sourceRules+`),
 latest as (
   select distinct on (o.station_id, o.product_code) o.product_code, o.price, o.source_ref
   from (`+relFuelPriceObservation+`) o
-  join (`+relFuelStation+`) s on s.station_id = o.station_id and s.withdrawn_at is null and s.source_ref = any($1) and `+permitted("s")+`
+  join (`+relFuelStation+`) s on s.station_id = o.station_id and s.withdrawn_at is null and s.source_ref in (select unnest($1::text[])) and `+permitted("s")+`
   where o.price is not null and o.source_ref = any($1) and `+permitted("o")+`
     and o.observed_at > $2::timestamptz - make_interval(secs => $3::int) and o.observed_at <= $2::timestamptz
   order by o.station_id, o.product_code, o.observed_at desc)

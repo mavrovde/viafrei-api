@@ -139,6 +139,7 @@ func AgeStatusMemos(s *Store, d time.Duration) {
 		e.at = e.at.Add(-d)
 		h.byFamily[f] = e
 	}
+	h.lastAt = h.lastAt.Add(-d)
 	h.mu.Unlock()
 	ageMemo(&s.sourcesMemo, d)
 }

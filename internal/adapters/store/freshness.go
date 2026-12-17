@@ -89,9 +89,17 @@ var referenceProbe = `md5(concat_ws('|', ` + registerProbe + `,
   ` + rowVersions("driving_rule_facts") + `,
   (select string_agg(f.source_ref || '=' || coalesce(f.confirm_interval_s::text, ''), ',' order by f.source_ref) from fresh f)))`
 
+// statusShape is, over the feed status as f (freshnessRows) grouped by
+// family, how many status rows the family has and the interval of its own
+// (count@seconds): the interval api_provenance_fresh reads (the largest of
+// the family's own status rows), empty for a family read from another's row
+// (statusOf).
+const statusShape = `count(*)::text || '@' || coalesce(max(case when f.own then f.confirm_interval_s end)::text, '')`
+
 // freshnessVersions reads, in one statement, a row per source family with its
-// version (kind f, familyVersion) and with the version of its newest
-// confirmation (kind c, confirmationVersion), and one row (kind p) carrying
+// version (kind f, familyVersion), with the version of its newest
+// confirmation (kind c, confirmationVersion) and with the shape of its status
+// (kind s, statusShape), and one row (kind p) carrying
 // the probe of the reference rows (referenceProbe). It reads the feed status
 // and the row versions of small tables only: the versions read the cache
 // waits for once a second (cache.versions_ttl).
@@ -100,6 +108,8 @@ with fresh as (`+freshnessRows+`)
 select 'f', f.source_ref::text, `+familyVersion+` from fresh f
 union all
 select 'c', f.source_ref::text, `+confirmationVersion+` from fresh f
+union all
+select 's', f.source_ref::text, `+statusShape+` from fresh f group by f.source_ref
 union all
 select 'p', '', `+referenceProbe)
 
@@ -142,10 +152,10 @@ const statusOf = `(values ('osm', 'osm_pois'))`
 // to it, so a change that ends it otherwise breaks that statement.
 const freshnessRows = `select d.key source_ref, d.last_changed_at data_as_of,
        coalesce(extract(epoch from d.last_changed_at)::bigint::text, '0') freshness_version,
-       d.held_since confirmed_at, d.cadence_s confirm_interval_s, d.paused updates_paused
-  from (select x.key, x.last_changed_at, x.held_since, x.cadence_s, x.paused from control.data_status x
+       d.held_since confirmed_at, d.cadence_s confirm_interval_s, d.paused updates_paused, d.own
+  from (select x.key, x.last_changed_at, x.held_since, x.cadence_s, x.paused, true own from control.data_status x
         union all
-        select a.family, x.last_changed_at, x.held_since, x.cadence_s, x.paused
+        select a.family, x.last_changed_at, x.held_since, x.cadence_s, x.paused, false
           from ` + statusOf + ` a(family, status)
           join control.data_status x on x.key = a.status
          where not exists (select from control.data_status y where y.key = a.family)) d
@@ -232,7 +242,7 @@ func (s *Store) FreshnessVersions(ctx context.Context) (provenance.Versions, err
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (provenance.Versions, error) {
 		// Built inside the read and handed back only to a caller still
 		// waiting: nothing the caller holds is written past its deadline.
-		out := provenance.Versions{Families: map[string]string{}, Confirmations: map[string]string{}}
+		out := provenance.Versions{Families: map[string]string{}, Confirmations: map[string]string{}, Statuses: map[string]string{}}
 		var kind, family, version, probe string
 		// A failed query surfaces through ForEachRow.
 		rows, _ := run(ctx, tx, freshnessVersions)
@@ -242,6 +252,8 @@ func (s *Store) FreshnessVersions(ctx context.Context) (provenance.Versions, err
 				probe = version
 			case "f":
 				out.Families[family] = version
+			case "s":
+				out.Statuses[family] = version
 			default:
 				out.Confirmations[family] = version
 			}
@@ -252,6 +264,9 @@ func (s *Store) FreshnessVersions(ctx context.Context) (provenance.Versions, err
 		}
 		s.cells.noteVersions(maps.Clone(out.Families))
 		at := s.nowFn()
+		// The data status as of this read answers the reads of no answer
+		// for db.provenance_status_ttl (freshHeld.latest).
+		s.freshHeld.noteVersions(out, at)
 		r := &s.refs
 		r.mu.Lock()
 		kept := r.read && r.probe == probe && at.Sub(r.at) < r.ttl

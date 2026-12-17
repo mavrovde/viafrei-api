@@ -307,6 +307,9 @@ type flight struct {
 	// that waited are then answered stale as the leader was, when they may
 	// be, rather than each asking the storage that just failed.
 	failed bool
+	// waiters is how many identical requests joined the flight to wait
+	// for its answer (under resultCache.mu).
+	waiters int
 }
 
 func newResultCache(c config.Cache) *resultCache {
@@ -395,6 +398,7 @@ func (c *resultCache) join(key string) (f *flight, leader bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if f := c.flights[key]; f != nil {
+		f.waiters++
 		return f, false
 	}
 	f = &flight{done: make(chan struct{})}
@@ -431,6 +435,7 @@ type versionCache struct {
 	read    bool          // vs holds a read
 	failed  bool          // the last read failed
 	reading chan struct{} // closed when the running read ends; nil when none runs
+	waiting int           // requests waiting for the running read now
 }
 
 // get returns versions not older than the TTL, or ok false. Every value it
@@ -455,14 +460,20 @@ func (v *versionCache) get(ctx context.Context) (provenance.Versions, bool) {
 		return vs, true
 	}
 	if wait := v.reading; wait != nil {
+		v.waiting++
 		v.mu.Unlock()
+		var gone bool
 		select {
 		case <-wait:
 		case <-ctx.Done():
-			return provenance.Versions{}, false
+			gone = true
 		}
 		v.mu.Lock()
 		defer v.mu.Unlock()
+		v.waiting--
+		if gone {
+			return provenance.Versions{}, false
+		}
 		return v.vs, v.read && !v.failed
 	}
 	done := make(chan struct{})
@@ -1183,6 +1194,18 @@ func (s *server) replayHeld(ctx huma.Context, e *entry, key, inm string, vs prov
 	}
 	s.sendEntry(ctx, e, inm)
 	return true
+}
+
+// waiting is how many requests wait for the flights running now: each has
+// joined one, so it is answered by that flight's leader.
+func (c *resultCache) waiting() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	n := 0
+	for _, f := range c.flights {
+		n += f.waiters
+	}
+	return n
 }
 
 // flying reports whether a read of key is running.

@@ -121,10 +121,20 @@ func (c *clock) add(d time.Duration) {
 
 type cacheRig struct {
 	h        http.Handler
+	waiting  func() int // requests waiting for an identical request's answer
 	features *countingFeatures
 	versions *fakeVersions
 	clock    *clock
 	auth     *lockedAuth
+}
+
+// waitFollowers returns once n requests have joined the running flight to
+// wait for its answer: each is then answered by its leader, whenever the
+// leader's read ends.
+func (r *cacheRig) waitFollowers(n int) {
+	for r.waiting() < n {
+		time.Sleep(time.Millisecond)
+	}
 }
 
 // lockedAuth answers one principal and may be changed between requests.
@@ -152,7 +162,7 @@ func newCacheRig(t *testing.T, cfg *config.Config, version string) *cacheRig {
 		auth:     &lockedAuth{p: featureScopes()},
 	}
 	r.features.now = r.clock.now
-	h, err := httpapi.NewHandler(httpapi.Deps{
+	h, waiting, err := httpapi.NewHandlerWatched(httpapi.Deps{
 		Config: cfg, Build: buildinfo.Info{Version: "t", Commit: "c"}, ContractVersion: "0.1", Now: r.clock.now,
 		Auth: r.auth, Sources: &fakeSources{register: fixtureRegister},
 		Features: r.features, Versions: r.versions,
@@ -160,7 +170,7 @@ func newCacheRig(t *testing.T, cfg *config.Config, version string) *cacheRig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r.h = h
+	r.h, r.waiting = h, waiting
 	return r
 }
 
@@ -333,7 +343,7 @@ func TestIdenticalConcurrentRequestsReadOnce(t *testing.T) {
 	for r.features.calls.Load() == 0 {
 		time.Sleep(time.Millisecond)
 	}
-	time.Sleep(20 * time.Millisecond) // let the followers join the flight
+	r.waitFollowers(len(codes) - 1)
 	close(r.features.hold)
 	wg.Wait()
 	for _, c := range codes {
@@ -360,7 +370,7 @@ func TestAFollowerWithAMatchingValidatorGetsANotModified(t *testing.T) {
 	for r.features.calls.Load() == 0 {
 		time.Sleep(time.Millisecond)
 	}
-	time.Sleep(20 * time.Millisecond)
+	r.waitFollowers(len(codes) - 1)
 	close(r.features.hold)
 	wg.Wait()
 	for _, c := range codes {

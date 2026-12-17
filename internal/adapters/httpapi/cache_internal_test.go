@@ -511,12 +511,25 @@ func TestVersionCache(t *testing.T) {
 		if _, ok := v.get(gone); ok {
 			t.Fatal("a request that gave up waiting got versions")
 		}
-		time.Sleep(10 * time.Millisecond) // let the second request wait
+		waitWaiting(v, 1) // the second request waits for the read
 		close(fake.wait)
 		a, b := <-results, <-results
 		if a == fail || b == fail || fake.calls != calls+1 {
 			t.Fatalf("fail=%v: results %v %v after %d reads", fail, a, b, fake.calls-calls)
 		}
+	}
+}
+
+// waitWaiting returns once n requests wait for v's running read.
+func waitWaiting(v *versionCache, n int) {
+	for {
+		v.mu.Lock()
+		waiting := v.waiting
+		v.mu.Unlock()
+		if waiting >= n {
+			return
+		}
+		time.Sleep(time.Millisecond)
 	}
 }
 

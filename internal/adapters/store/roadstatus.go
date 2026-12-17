@@ -5,7 +5,6 @@ import (
 	"errors"
 	"maps"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -21,18 +20,90 @@ import (
 // a motorway, the switched strategies of the current strategy sources.
 // A question over the tool's own horizon is answered from the road's kept
 // read while the motorway keeper holds one (motorwayKeptRead), as of that
-// read: q's every input but its instant keys it. A window of its own is
-// read on its request.
+// read: q's every input but its instant and its limit keys it. The read is
+// of the most rows (roads.RoadStatusMaxLimit) and each question takes its
+// own limit of them (cutRoadStatus), so a road is kept once, not once per
+// limit asked. A window of its own is read on its request.
 func (s *Store) RoadStatus(ctx context.Context, q roads.RoadStatusQuery) (roads.RoadStatusRead, error) {
 	if !q.WindowEnd.Equal(q.Now.Add(roads.RoadStatusHorizonDays * 24 * time.Hour)) {
 		return s.roadStatusAt(ctx, q)
 	}
-	inputs := []string{q.Road, strconv.Itoa(q.Limit), strings.Join(q.Open, ","), strings.Join(q.Strategies, ",")}
-	r, _, err := motorwayKeptRead(ctx, s, "road_status", inputs, q.Now, func(ctx context.Context, at time.Time) (roads.RoadStatusRead, error) {
-		q.Now, q.WindowEnd = at, at.Add(roads.RoadStatusHorizonDays*24*time.Hour)
+	limit, asked := q.Limit, q.Now
+	inputs := []string{q.Road, strings.Join(q.Open, ","), strings.Join(q.Strategies, ",")}
+	r, at, err := motorwayKeptRead(ctx, s, "road_status", inputs, q.Now, func(ctx context.Context, at time.Time) (roads.RoadStatusRead, error) {
+		q.Now, q.WindowEnd, q.Limit = at, at.Add(roads.RoadStatusHorizonDays*24*time.Hour), roads.RoadStatusMaxLimit
 		return s.roadStatusAt(ctx, q)
 	}, cloneRoadStatus)
-	return r, err
+	if at.IsZero() {
+		at = asked
+	}
+	return cutRoadStatus(r, limit, at), err
+}
+
+// cutRoadStatus is r, read at the most rows as of now, as a read of limit
+// rows would answer it: the statements number the rows of each class
+// (closed or not) in the answer's order and keep those up to the limit,
+// and the last checks are those of the sources of the rows kept.
+func cutRoadStatus(r roads.RoadStatusRead, limit int, now time.Time) roads.RoadStatusRead {
+	r.Live = cutByClass(r.Live, limit, func(v roads.RoadStatusLiveRow) int {
+		return boolClass(v.Kind == "closure" || (v.Blocked != nil && *v.Blocked == "true"))
+	})
+	r.Planned = cutByClass(r.Planned, limit, func(v roads.RoadStatusPlannedRow) int { return plannedClass(v, now) })
+	if r.Checked != nil {
+		kept := map[string]bool{}
+		for _, v := range r.Planned {
+			kept[v.Family] = true
+		}
+		maps.DeleteFunc(r.Checked, func(f string, _ time.Time) bool { return !kept[f] })
+	}
+	return r
+}
+
+// cutByClass keeps the rows, in their order, up to limit of each class.
+func cutByClass[T any](rows []T, limit int, class func(T) int) []T {
+	if rows == nil {
+		return nil
+	}
+	n := map[int]int{}
+	out := make([]T, 0, len(rows))
+	for _, v := range rows {
+		c := class(v)
+		if n[c]++; n[c] <= limit {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
+// Row classes of the road status statements' numbering: they number the
+// rows by a boolean, which SQL lets be null.
+const (
+	classFalse = iota
+	classTrue
+	classNull
+)
+
+func boolClass(b bool) int {
+	if b {
+		return classTrue
+	}
+	return classFalse
+}
+
+// plannedClass is the class api_road_status_planned numbers v in: in
+// force at now (begun, not a plans-only source, in a window of its own
+// when it has some) and closing the road, by type or by text.
+func plannedClass(v roads.RoadStatusPlannedRow, now time.Time) int {
+	if (v.Start != nil && v.Start.After(now)) || v.Family == "roadworks_akd" || (isSet(v.Windowed) && !isSet(v.WindowNow)) {
+		return classFalse
+	}
+	switch {
+	case isSet(v.TypeCloses) || isSet(v.ClosesText):
+		return classTrue
+	case v.TypeCloses == nil || v.ClosesText == nil:
+		return classNull
+	}
+	return classFalse
 }
 
 // cloneRoadStatus copies the lists of a kept road status read, which every

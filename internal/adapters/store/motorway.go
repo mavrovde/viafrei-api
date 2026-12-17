@@ -48,13 +48,17 @@ func (s *Store) JamHistoryTTL() time.Duration { return s.jamHist.ttl }
 // no sweep in the last half hour answers a zero Tick. It is answered from
 // the road's kept read while the motorway keeper holds one
 // (motorwayKeptRead), as of that read: q's every input but its instant
-// keys it.
+// and its limit keys it. The read takes every entry of the lamp and each
+// question its own limit of them, so a road is kept once, not once per
+// limit asked.
 func (s *Store) Motorway(ctx context.Context, q roads.MotorwayQuery) (roads.MotorwayRead, error) {
-	inputs := []string{q.Road, strconv.Itoa(q.Limit), strings.Join(q.Plans, ","), strconv.FormatBool(q.Measured), strconv.FormatBool(q.Lanes)}
+	limit := q.Limit
+	inputs := []string{q.Road, strings.Join(q.Plans, ","), strconv.FormatBool(q.Measured), strconv.FormatBool(q.Lanes)}
 	r, _, err := motorwayKeptRead(ctx, s, "motorway", inputs, q.Now, func(ctx context.Context, at time.Time) (roads.MotorwayRead, error) {
-		q.Now = at
+		q.Now, q.Limit = at, roads.MotorwayLampRows+1
 		return s.motorwayAt(ctx, q)
 	}, cloneMotorway)
+	r.Events = r.Events[:min(limit, len(r.Events))]
 	return r, err
 }
 

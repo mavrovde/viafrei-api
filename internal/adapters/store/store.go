@@ -51,6 +51,7 @@ type Store struct {
 	request time.Duration
 	reserve time.Duration
 	floor   time.Duration
+	step    time.Duration
 	nowFn   func() time.Time
 	// warm is Warm, the warm-up of a trial read (warmed); tests replace it.
 	warm    func(context.Context) (Warmth, error)
@@ -244,6 +245,7 @@ func New(pool *pgxpool.Pool, cfg *config.Config) *Store {
 		request: cfg.Deadline.Request,
 		reserve: cfg.Deadline.Reserve,
 		floor:   cfg.DB.StatementTimeoutFloor,
+		step:    cfg.DB.StatementTimeoutStep,
 		nowFn:   time.Now,
 		pace:    realPace,
 		log:     slog.Default(),
@@ -303,9 +305,18 @@ func (s *Store) Close() { s.pool.Close() }
 // StatementBudget returns the statement timeout for a read that must finish
 // by deadline: the remaining time minus the reserve. ok is false when the
 // budget is below the floor, so the read is refused without touching storage.
-func StatementBudget(now, deadline time.Time, reserve, floor time.Duration) (budget time.Duration, ok bool) {
+// An allowed budget is rounded down to a multiple of step and never below the
+// floor (db.statement_timeout_step): the timeout is a literal of the opening
+// statement (BeginQuery), and a value per millisecond was one entry per value
+// in pg_stat_statements, evicting the entries the performance reads use.
+// The refusal is judged on the exact budget, so rounding never refuses a
+// read the floor allows.
+func StatementBudget(now, deadline time.Time, reserve, floor, step time.Duration) (budget time.Duration, ok bool) {
 	budget = deadline.Sub(now) - reserve
-	return budget, budget >= floor
+	if budget < floor {
+		return budget, false
+	}
+	return max(floor, budget.Truncate(step)), true
 }
 
 // Budget is the statement timeout a read started now under ctx would get,
@@ -317,7 +328,7 @@ func (s *Store) Budget(ctx context.Context) (time.Duration, bool) {
 	if !has {
 		deadline = now.Add(s.request)
 	}
-	return StatementBudget(now, deadline, s.reserve, s.floor)
+	return StatementBudget(now, deadline, s.reserve, s.floor, s.step)
 }
 
 // Read runs fn in one read-only transaction and answers its error; see

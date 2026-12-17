@@ -152,7 +152,8 @@ func TestTheLampsReferenceMovesWithWhatAJunctionsStateIsDerivedFrom(t *testing.T
 // areaTripDelays are a Trip Updates source's rows for Kreis 09162: two
 // trips observed in the last half hour (one late) and four in the half hour
 // before (one late in the Kreis; the fourth is late only in Kreis 09184, so
-// the Land counts two late), with the source owning its licence's row.
+// the Land counts two late), the Kreis's city, with the source owning its
+// licence's row.
 func areaTripDelays() []string {
 	return append([]string{
 		// A Trip Updates call seeded as the board test's: the seed then
@@ -174,6 +175,9 @@ func areaTripDelays() []string {
 		`insert into public.transit_delays (observed_at, feed_ts, trip_id, stop_id, stop_sequence, delay_s, schedule_relationship, source)
 		 select now() - interval '45 minutes', now() - interval '45 minutes', 'tu-prev-4', v.stop, v.seq, v.delay, 'SCHEDULED', 'delfi_rt_tu'
 		 from (values ('de:09162:1', 1, 30), ('de:09184:2', 2, 600)) v(stop, seq, delay)`,
+		// The Kreis's city: a Kreis's punctuality row is named by it.
+		`insert into public.gazetteer_places (kind, name, name_norm, source_id, external_id, admin_code, geom)
+		 values ('city', 'Testmünchen', 'testmuenchen', 'bkg_gvisys', 'a-09162000', '09162000', vf_test.point(null))`,
 	}, tripUpdatesOwnTheirLicence...)
 }
 

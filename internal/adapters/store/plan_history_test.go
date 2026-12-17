@@ -99,3 +99,21 @@ func TestADueConnectionDeallocatesItsDriftedOpaqueStatements(t *testing.T) {
 		t.Errorf("a failed deallocation: %d %v", n, err)
 	}
 }
+
+// TestAReadFailsWhenItsConnectionsPlansCannotBeRenewed: a read begins by
+// renewing a due connection's plans, and a failure to read them fails the
+// read as the store's unavailable error; a connection not due begins.
+func TestAReadFailsWhenItsConnectionsPlansCannotBeRenewed(t *testing.T) {
+	at := time.Date(2026, 12, 17, 6, 0, 0, 0, time.UTC)
+	var step time.Duration
+	s := &Store{nowFn: func() time.Time { return at.Add(step) }, plans: newPlanHistory(time.Minute)}
+	data := map[string]any{}
+	f := &fakePrepared{listErr: errors.New("unread")}
+	if err := s.begin(context.Background(), nil, f, data); err != nil {
+		t.Fatalf("a first read did not begin: %v", err)
+	}
+	step = time.Minute
+	if err := s.begin(context.Background(), nil, f, data); !errors.Is(err, ErrUnavailable) {
+		t.Errorf("an unread plan list began the read: %v", err)
+	}
+}

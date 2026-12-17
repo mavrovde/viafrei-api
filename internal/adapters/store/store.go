@@ -835,14 +835,8 @@ func transact[T any](ctx context.Context, s *Store, fn func(context.Context, pgx
 		return v, begun, classify(ctx, err)
 	}
 	defer func() { _ = tx.Rollback(context.WithoutCancel(ctx)) }()
-	if s.budget.Slots > 0 {
-		if err := s.takeSlot(ctx, tx); err != nil {
-			return v, opened, err
-		}
-	}
-	// A connection due renews its drifted plans first (planHistory).
-	if _, err := s.plans.renew(ctx, txPrepared{tx}, tx.Conn().PgConn().CustomData(), s.nowFn(), settles); err != nil {
-		return v, opened, classify(ctx, err)
+	if err := s.begin(ctx, tx, txPrepared{tx}, tx.Conn().PgConn().CustomData()); err != nil {
+		return v, opened, err
 	}
 	if v, err = fn(ctx, tx); err != nil {
 		return v, opened, classify(ctx, err)
@@ -856,6 +850,21 @@ func transact[T any](ctx context.Context, s *Store, fn func(context.Context, pgx
 // takeSlot holds a slot of the shared budget for tx (NFR-CAP-002). A read
 // that had to wait for its slot gets the statement timeout set again to
 // what is left of its budget.
+// begin is what a read does before its statements: it takes a slot of the
+// shared budget, when there is one, and a connection due renews its
+// drifted plans (planHistory); data is the connection's custom data.
+func (s *Store) begin(ctx context.Context, tx slotTx, c prepared, data map[string]any) error {
+	if s.budget.Slots > 0 {
+		if err := s.takeSlot(ctx, tx); err != nil {
+			return err
+		}
+	}
+	if _, err := s.plans.renew(ctx, c, data, s.nowFn(), settles); err != nil {
+		return classify(ctx, err)
+	}
+	return nil
+}
+
 func (s *Store) takeSlot(ctx context.Context, tx slotTx) error {
 	waited, err := s.budget.take(ctx, tx, admission.SlotTierOf(ctx), s.nowFn, s.pace)
 	if errors.Is(err, admission.ErrOverloaded) {

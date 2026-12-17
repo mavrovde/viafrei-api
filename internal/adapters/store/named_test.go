@@ -53,6 +53,9 @@ func refusals(sql string) []string {
 // withoutTrafficEvents is sql without the traffic events relation, read
 // whole or around its rule match.
 func withoutTrafficEvents(sql string) string {
+	// A statement read opaque (namedOpaque) holds each part with its
+	// parameters as opaque wrote them; read back as written, the parts match.
+	sql = opaqueParamRead.ReplaceAllString(sql, "${1}")
 	before, after, _ := strings.Cut(relTrafficEvent, rulesPerRow("b.source_ref"))
 	// the form that reads the stored Land, cut around its rules (their $1 is made opaque)
 	landBefore, landAfter, _ := strings.Cut(trafficEventsOfFamilies, rulesOfFamilies("b.source_ref"))
@@ -78,6 +81,10 @@ func withoutTrafficEvents(sql string) string {
 	}
 	return withoutTwinRule(sql)
 }
+
+// opaqueParamRead is a parameter as opaque writes it, ((select $n::type)::type),
+// its first group the parameter ($n, its cast after it as written).
+var opaqueParamRead = regexp.MustCompile(`\(\(select (\$[0-9]+)::[a-z0-9_ ]+(?:\[\])?\)::[a-z0-9_ ]+(?:\[\])?\)`)
 
 // twinWords are the forms in which the place-grouped charging read reads
 // the operator's comparable words: compared between two sites (the

@@ -331,7 +331,7 @@ order by k.distance_m asc, k.site_id asc`,
 // change and complete restatement of the last $5 seconds.
 //
 //nolint:misspell // materialized is the SQL keyword
-var chargingStatusLiveness = named("api_charging_status_liveness", `
+var chargingStatusLiveness = namedOpaque("api_charging_status_liveness", `
 with extent as materialized (
   select f.feed_key,
          greatest(

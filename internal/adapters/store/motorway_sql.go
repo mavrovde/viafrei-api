@@ -53,12 +53,12 @@ func motorwaySweepRows(now, byRoad string) string {
 const planInForce = `road_event_in_force(e.overall_start, e.overall_end, e.payload, e.valid_windows, $3::timestamptz)`
 
 var (
-	motorwayLatest = named("api_motorway_latest_ticks", `
+	motorwayLatest = namedOpaque("api_motorway_latest_ticks", `
   select road, max(observed_at) as t
   from autobahn_events
   where road = any($1::text[]) and observed_at > $2::timestamptz - interval '30 minutes' and observed_at <= $2::timestamptz
   group by road`, "text[]", "timestamptz")
-	motorwayCounts = named("api_motorway_counts", `
+	motorwayCounts = namedOpaque("api_motorway_counts", `
   select e.road, e.kind,
          (count(distinct k.site) filter (where not nf.off))::int as n,
          (count(distinct k.site) filter (where e.abnormal_traffic_type is not null and not nf.off))::int as jams,
@@ -108,7 +108,7 @@ var (
   cross join lateral (select ((s.future or coalesce(s.starts_at > $3::timestamptz, false)) or coalesce(not autobahn_validity_overlaps(rr.raw->'description', $3::timestamptz, $3::timestamptz), false)) as off offset 0) nf
   where e.road = any($1::text[])
   group by e.road, e.kind`, "text[]", "timestamptz[]", "timestamptz")
-	motorwayEvents = named("api_motorway_events", `
+	motorwayEvents = namedOpaque("api_motorway_events", `
   with f as (
     select e.road, e.filed_road, e.kind, e.ext_id, e.title, e.subtitle, e.abnormal_traffic_type, e.delay_s, e.extent,
            ST_Y(e.geom::geometry) as lat, ST_X(e.geom::geometry) as lon,
@@ -189,7 +189,7 @@ var (
   from l
   order by lead, tier, turn, array_position($1::text[], road)
   limit $4::int offset $5::int`, "text[]", "timestamptz[]", "text[]", "int", "int", "timestamptz")
-	motorwayLos = named("api_motorway_measured", `
+	motorwayLos = namedOpaque("api_motorway_measured", `
   with cross_section as (
     select site_id, road, status, geom, measured_at
       from (select s.site_id, s.road, s.geom, t.status, t.measured_at, t.last_seen_at

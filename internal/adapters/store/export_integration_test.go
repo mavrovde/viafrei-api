@@ -123,7 +123,13 @@ func AgeProvenanceSnapshots(s *Store, d time.Duration) {
 // AgeStatusMemos makes every data-status read the memos of s keep
 // (db.provenance_status_ttl) older by d, as the clock moving on would.
 func AgeStatusMemos(s *Store, d time.Duration) {
-	ageMemo(&s.freshMemo, d)
+	h := s.freshHeld
+	h.mu.Lock()
+	for f, e := range h.byFamily {
+		e.at = e.at.Add(-d)
+		h.byFamily[f] = e
+	}
+	h.mu.Unlock()
 	ageMemo(&s.sourcesMemo, d)
 }
 

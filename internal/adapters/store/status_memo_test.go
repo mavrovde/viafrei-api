@@ -103,8 +103,8 @@ func TestTheStoreKeepsTheStatusForTheSetting(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := New(nil, cfg)
-	if s.freshMemo.ttl != 4*time.Second || s.sourcesMemo.ttl != 4*time.Second || s.ProvenanceStatus() != 4*time.Second {
-		t.Errorf("ttl %v and %v, want 4s", s.freshMemo.ttl, s.sourcesMemo.ttl)
+	if s.freshHeld.ttl != 4*time.Second || s.sourcesMemo.ttl != 4*time.Second || s.ProvenanceStatus() != 4*time.Second {
+		t.Errorf("ttl %v and %v, want 4s", s.freshHeld.ttl, s.sourcesMemo.ttl)
 	}
 }
 

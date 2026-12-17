@@ -208,7 +208,7 @@ where f.feed_key = (select $1::text)`, "text")
 // state of each stop of the trips $1 (and of each trip, stop sequence
 // null) in the DELFI Trip Updates of the last six hours, at most
 // transit.TripUpdatesRead rows.
-var tripUpdatesOf = named("api_trip_updates_of", `
+var tripUpdatesOf = namedOpaque("api_trip_updates_of", `
 select u.trip_id, u.stop_id, u.stop_sequence, u.delay_s, u.schedule_relationship, u.event_at, u.start_date, u.observed_at
 from (
   select distinct on (d.trip_id, d.stop_sequence) d.trip_id, d.stop_id, d.stop_sequence, d.delay_s, d.schedule_relationship,

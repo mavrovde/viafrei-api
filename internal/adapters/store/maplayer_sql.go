@@ -12,7 +12,7 @@ package store
 // the key the page folds by: the stored one of a row filed on its own road,
 // else the same key computed; in force is the stored validity where it is
 // current, else the description's.
-var motorwayCountsEvery = named("api_motorway_counts_every", `
+var motorwayCountsEvery = namedOpaque("api_motorway_counts_every", `
   select e.road, e.kind,
          (count(distinct k.site) filter (where not nf.off))::int as n,
          (count(distinct k.site) filter (where e.abnormal_traffic_type is not null and not nf.off))::int as jams,

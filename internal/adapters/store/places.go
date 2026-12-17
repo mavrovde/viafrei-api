@@ -251,7 +251,7 @@ var districtByGeoname = named("api_district_by_geoname", districtByGeonameText, 
 // kreisNames are the names of the districts of the five-digit keys $1 that
 // a family of $2 holds, as the platform names a place's Kreis: the open
 // district rows of places.KreisFamily.
-var kreisNames = named("api_kreis_names", `
+var kreisNames = namedOpaque("api_kreis_names", `
 select g.admin_code, min(g.name)
 from gazetteer_places g
 where g.kind = 'district' and g.admin_code = any($1::text[]) and g.closed_at is null and g.geom is not null

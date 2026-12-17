@@ -759,3 +759,12 @@ func (s *Store) MotorwayFrameAt(ctx context.Context, refs []string, at time.Time
 func (s *Store) RoadLandsHeld() bool {
 	return s.lands.current(s.nowFn(), s.roads.staleFor) != nil
 }
+
+// RenewPlans renews the drifted plans of tx's connection as a connection
+// due at a check of every does (planHistory), and answers how many it
+// deallocated.
+func RenewPlans(ctx context.Context, tx pgx.Tx, every time.Duration) (int, error) {
+	p, data, at := newPlanHistory(every), map[string]any{}, time.Now()
+	p.due(data, at)
+	return p.renew(ctx, txPrepared{tx}, data, at.Add(every), settles)
+}

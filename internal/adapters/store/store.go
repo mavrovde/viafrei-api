@@ -106,7 +106,10 @@ type Store struct {
 	// freshHeld keeps each family's data status read within
 	// db.provenance_status_ttl (the provenance's status half); sourcesMemo
 	// keeps the roads' sources of the family sets read within it (statusMemo).
-	freshHeld   *freshHeld
+	freshHeld *freshHeld
+	// plans renews the drifted plans of each connection
+	// (db.plan_history_check, planHistory).
+	plans       *planHistory
 	sourcesMemo statusMemo[roadSources]
 	// nowKept keeps the reads of Germany now's tiles off the request path,
 	// one entry per read, audience and family set (nowKeptRead).
@@ -255,6 +258,7 @@ func New(pool *pgxpool.Pool, cfg *config.Config) *Store {
 		refs:             references{ttl: cfg.DB.ReferenceVersionsTTL},
 		provSnap:         provenanceSnapshots{ttl: cfg.DB.ProvenanceSnapshotTTL, staleFor: max(cfg.DB.ProvenanceSnapshotTTL, cfg.DB.ProvenanceStaleFor)},
 		freshHeld:        newFreshHeld(cfg.DB.ProvenanceStatusTTL),
+		plans:            newPlanHistory(cfg.DB.PlanHistoryCheck),
 		sourcesMemo:      statusMemo[roadSources]{ttl: cfg.DB.ProvenanceStatusTTL},
 		warmConns:        cfg.DB.WarmConnections,
 		frames:           frameCache{freshFor: cfg.DB.MapFrameFreshFor},
@@ -835,6 +839,10 @@ func transact[T any](ctx context.Context, s *Store, fn func(context.Context, pgx
 		if err := s.takeSlot(ctx, tx); err != nil {
 			return v, opened, err
 		}
+	}
+	// A connection due renews its drifted plans first (planHistory).
+	if _, err := s.plans.renew(ctx, txPrepared{tx}, tx.Conn().PgConn().CustomData(), s.nowFn(), settles); err != nil {
+		return v, opened, classify(ctx, err)
 	}
 	if v, err = fn(ctx, tx); err != nil {
 		return v, opened, classify(ctx, err)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
@@ -164,6 +165,41 @@ func TestWithKeptRoomBoundsEveryKeeper(t *testing.T) {
 			t.Errorf("%s does not hold its own share of the room: %+v", name, r)
 		}
 		seen[r] = true
+	}
+}
+
+// TestTheKeepersListEveryKeptFieldOfTheStore: every field of Store that
+// holds a keeper (a *kept[...], or a *landKeeper's) is in keepers() once,
+// and keepers() holds nothing else, so a keeper added to Store without the
+// list fails here rather than holding answers outside the room.
+func TestTheKeepersListEveryKeptFieldOfTheStore(t *testing.T) {
+	s := (&Store{nowFn: time.Now}).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2).
+		WithMotorwayKeeper(5*time.Minute, 10*time.Minute)
+	listed := map[uintptr]int{}
+	for _, k := range s.keepers() {
+		listed[reflect.ValueOf(k).Pointer()]++
+	}
+	v := reflect.ValueOf(s).Elem()
+	fields := 0
+	for i := range v.NumField() {
+		f, name := v.Field(i), v.Type().Field(i).Name
+		if f.Kind() != reflect.Pointer {
+			continue
+		}
+		switch elem := f.Type().Elem(); {
+		case strings.HasPrefix(elem.Name(), "kept["):
+		case elem == reflect.TypeFor[landKeeper]():
+			f = f.Elem().FieldByName("kept")
+		default:
+			continue
+		}
+		fields++
+		if f.IsNil() || listed[f.Pointer()] != 1 {
+			t.Errorf("the keeper %s is not listed once in keepers()", name)
+		}
+	}
+	if fields != len(s.keepers()) || fields < 10 {
+		t.Errorf("Store has %d kept fields, keepers() lists %d", fields, len(s.keepers()))
 	}
 }
 

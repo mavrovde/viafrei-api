@@ -142,24 +142,28 @@ func (s *Store) WithKeptRoom(maxEntries int, maxBytes int64, reservedPercent int
 	if s.landKept == nil {
 		return s
 	}
-	shares := 9
-	if s.motorwayKept != nil {
-		shares++
-	}
-	room := newKeptRoom(maxEntries, maxBytes, reservedPercent, shares)
-	s.landKept.kept.setRoom(room.share())
-	s.nationalKept.setRoom(room.share())
-	s.affectedKept.setRoom(room.share())
-	s.exitsKept.setRoom(room.share())
-	s.motorwaysKept.setRoom(room.share())
-	s.lampsKept.setRoom(room.share())
-	s.alertsKept.setRoom(room.share())
-	s.provKept.setRoom(room.share())
-	s.nowKept.setRoom(room.share())
-	if s.motorwayKept != nil {
-		s.motorwayKept.setRoom(room.share())
+	keepers := s.keepers()
+	room := newKeptRoom(maxEntries, maxBytes, reservedPercent, len(keepers))
+	for _, k := range keepers {
+		k.setRoom(room.share())
 	}
 	return s
+}
+
+// roomed is a keeper that holds its entries within a share of a room.
+type roomed interface{ setRoom(share *keptShare) }
+
+// keepers are the store's keepers that are on (WithKeeper, and
+// WithMotorwayKeeper when it is), each once: the one list the room is
+// shared over, so the shares' count is never stated twice. A test reads
+// every kept field of Store against it. WithKeeper is on.
+func (s *Store) keepers() []roomed {
+	all := []roomed{s.landKept.kept, s.nationalKept, s.affectedKept, s.exitsKept, s.motorwaysKept,
+		s.lampsKept, s.alertsKept, s.provKept, s.nowKept}
+	if s.motorwayKept != nil {
+		all = append(all, s.motorwayKept)
+	}
+	return all
 }
 
 // admitLocked counts a new entry of key in the keeper's share, dropping

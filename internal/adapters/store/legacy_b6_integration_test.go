@@ -12,10 +12,12 @@ import (
 // site key's statements, slugs) and a point's plugs (added in this API:
 // the site's charging pages), are read from the platform's own rows of the
 // same site and point, as the named statements read them, so the frozen
-// read still compares every column the view has.
+// read still compares every column the view has. The four frozen reads
+// (the ring or the site $14, with or without the slug) are one, as the
+// named statement is: the site when $14 names one, the slug under $15.
 //
 //nolint:misspell // materialized is the SQL keyword
-func legacyChargingSites(byID, slugs bool) string {
+func legacyChargingSites() string {
 	q := `
 with here as (select st_setsrid(st_makepoint($2, $1), 4326)::geography g),
 near as (
@@ -79,21 +81,15 @@ left join lateral (
   from contract.charge_point_state_observation o
   where o.point_id = p.point_id and o.source_ref = any($3) and o.observed_at > $8 and ` + permitted("o") + `) nx on true
 order by s.rn = $7, s.dist, s.site_id, p.point_id`
-	if byID {
-		q = replaceOnce(q, "st_dwithin(c.location::geography, here.g, $4) and $14::text = ''", "c.site_id = $14::text and $4::float8 >= 0")
-	}
-	if !slugs {
-		// Every key but the site's reads no page: the slug is null.
-		q = replaceOnce(q, "w.city, g.slug, pc.connector_types", "w.city, null::text, pc.connector_types")
-	}
+	q = replaceOnce(q, "st_dwithin(c.location::geography, here.g, $4) and $14::text = ''",
+		"((st_dwithin(c.location::geography, here.g, $4) and $14::text = '') or ($14::text <> '' and c.site_id = $14::text and $4::float8 >= 0))")
+	// The slug is read under $15 alone; without it, null.
+	q = replaceOnce(q, "w.city, g.slug, pc.connector_types", "w.city, case when $15::boolean then g.slug end, pc.connector_types")
 	return q
 }
 
 func init() {
-	legacyReads["api_charging_near"] = legacyChargingSites(false, false)
-	legacyReads["api_charging_by_id"] = legacyChargingSites(true, false)
-	legacyReads["api_charging_near_pages"] = legacyChargingSites(false, true)
-	legacyReads["api_charging_by_id_pages"] = legacyChargingSites(true, true)
+	legacyReads["api_charging_near"] = legacyChargingSites()
 	legacyReads["api_charging_in_radius"] = `select count(*)::int
 from contract.charging_site c
 where c.withdrawn_at is null

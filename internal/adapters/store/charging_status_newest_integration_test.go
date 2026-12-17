@@ -64,8 +64,8 @@ func TestTheChargingStatusFromTheNewestReportsIsTheTicksStatus(t *testing.T) {
 	ctx := bounded(t)
 	fams := []string{"afir_alpha", "afir_zeta", "afir_beta"}
 	now := time.Now()
-	ring := func(at time.Time, id string) []any {
-		return []any{70.0, -30.0, fams, 10000.0, nil, 0.0, int64(50), at, nil, 0.0, nil, false, nil, id}
+	ring := func(at time.Time, id string, slugs bool) []any {
+		return []any{70.0, -30.0, fams, 10000.0, nil, 0.0, int64(50), at, nil, 0.0, nil, false, nil, id, slugs}
 	}
 	var statuses, nexts int
 	for _, at := range []time.Time{now.Add(-5 * time.Minute), now.Add(-15 * time.Minute), now, now.Add(-30 * time.Minute)} {
@@ -73,11 +73,11 @@ func TestTheChargingStatusFromTheNewestReportsIsTheTicksStatus(t *testing.T) {
 			byID, slugs bool
 			id          string
 		}{{false, false, ""}, {false, true, ""}, {true, false, "afir_alpha:n4"}, {true, true, "afir_alpha:n2"}} {
-			got, err := store.ChargingRows(ctx, st, r.byID, r.slugs, false, ring(at, r.id)...)
+			got, err := store.ChargingRows(ctx, st, false, ring(at, r.id, r.slugs)...)
 			if err != nil {
 				t.Fatal(err)
 			}
-			want, err := store.ChargingRows(ctx, st, r.byID, r.slugs, true, ring(at, r.id)...)
+			want, err := store.ChargingRows(ctx, st, true, ring(at, r.id, r.slugs)...)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -97,7 +97,7 @@ func TestTheChargingStatusFromTheNewestReportsIsTheTicksStatus(t *testing.T) {
 	// The ring five minutes ago: E1 to E5 carry a status, E2 and E4 a later
 	// report; E6's newest row has no tick left, E7's only report is
 	// confidential, E8 has none.
-	got, err := store.ChargingRows(ctx, st, false, false, false, ring(now.Add(-5*time.Minute), "")...)
+	got, err := store.ChargingRows(ctx, st, false, ring(now.Add(-5*time.Minute), "", false)...)
 	if err != nil || len(got) != 8 {
 		t.Fatalf("ring: %v %v", got, err)
 	}

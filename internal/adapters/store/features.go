@@ -311,13 +311,20 @@ func parkingFacilitiesOf(set parking.Tables) string {
 var parkingFacilities = parkingFacilitiesOf(parking.TablesAll)
 
 // parkingOccupancy are the occupancy reports of facility f that cond (over
-// the reports t) keeps, from its own table's reports (the CC BY-SA list has
-// none), on each table's key; with newest, only each table's newest, so
-// each is one backward probe of its key rather than every report sorted.
+// the reports t) keeps, from the report tables of its own table (the CC
+// BY-SA list has none), on each table's key; with newest, only each table's
+// newest, so each is one backward probe of its key rather than every report
+// sorted. The SID's reports name the platform's own facility (the national
+// lorry-parking table, parking_facilities) or a site only the SID's static
+// offer carries (parking_facilities_sid): both take their id from the one
+// sequence, so a report's id names one site, and a facility of either table
+// reads them. Which report is the site's is the caller's order over all of
+// them (the newest, whatever its family); the report's own family is its
+// gate (source_feed under cond).
 func parkingOccupancy(cond string, newest bool) string {
-	branch := func(table, tbl string) string {
+	branch := func(table string, tbls ...string) string {
 		b := `select t.observed_at, t.spaces_free, t.spaces_total, t.status, t.source_feed, t.confidentiality
-  from ` + table + ` t where f.tbl = '` + tbl + `' and t.facility_id = f.raw_id and ` + cond
+  from ` + table + ` t where f.tbl in ('` + strings.Join(tbls, `', '`) + `') and t.facility_id = f.raw_id and ` + cond
 		if newest {
 			b = `(` + b + ` order by t.observed_at desc limit 1)`
 		}
@@ -328,7 +335,7 @@ func parkingOccupancy(cond string, newest bool) string {
   union all
   ` + branch("parking_occupancy_odbl", "odbl") + `
   union all
-  ` + branch("parking_occupancy_sid", "sid") + `)`
+  ` + branch("parking_occupancy_sid", "p", "sid") + `)`
 }
 
 // heldFamilies are the families of expr (a text[] expression) their
@@ -405,13 +412,31 @@ func shiftParams(where string) string {
 	return strings.NewReplacer("$10", "$12", "$7", "$8", "$8", "$9", "$9", "$10").Replace(where)
 }
 
-// parkingArgs appends a road read's line ($10 of parkingWhere) to args; a
-// position read's where names no $10.
+// parkingArgs appends a road read's line ($10 of parkingWhere) to args (a
+// position read's where names no $10), then the withheld families, every
+// read's last parameter.
 func parkingArgs(q parking.Query, line *string, args ...any) []any {
-	if q.Road == "" {
-		return args
+	if q.Road != "" {
+		args = append(args, line)
 	}
-	return append(args, line)
+	return append(args, parkingWithheld(q))
+}
+
+// parkingWithheld is q's withheld families, never null: a null array would
+// make every report's family test unknown.
+func parkingWithheld(q parking.Query) []string {
+	if q.Withheld == nil {
+		return []string{}
+	}
+	return q.Withheld
+}
+
+// parkingDisclosed is true when the report o (the site's newest) is of no
+// withheld family (the text[] parameter w): a free-space filter and a
+// road's scope read only such a report, so neither tells what a withheld
+// one says; a site with none is not disclosed either way (null).
+func parkingDisclosed(w string) string {
+	return `o.source_ref <> all(` + w + `)`
 }
 
 // parkingStatus is a report's state over the reports o, the platform's
@@ -467,6 +492,15 @@ func parkingStatementsOf(road, nearest bool, set parking.Tables) (next, list stm
 	name += parkingTableNames[set]
 	where, order := parkingWhere(q)
 	here, listWhere := parkingHere, shiftParams(where)
+	nt := []string{"float8", "float8", "text[]", "text[]", "float8", "timestamptz", "text", "text[]", "text"}
+	lt := []string{"float8", "float8", "text[]", "text[]", "float8", "int", "timestamptz", "text", "text[]", "text", "bigint"}
+	if road {
+		nt, lt = append(nt, "text"), append(lt, "text")
+	}
+	// The withheld families (parking.Query.Withheld) are each read's last
+	// parameter, after a road read's line.
+	nt, lt = append(nt, "text[]"), append(lt, "text[]")
+	nw, lw := "$"+strconv.Itoa(len(nt)), "$"+strconv.Itoa(len(lt))
 	if nearest {
 		// The motorway page's cut (MOTORWAY_PARKING_SQL): the road-filed
 		// sites no point of the line ($12) is near first, then the nearest,
@@ -482,7 +516,7 @@ from ` + parkingFacilitiesOf(set) + ` f
 cross join here
 cross join lateral (
   select min(o.observed_at) next_at
-  from ` + parkingOccupancy(parkingKept("t", "source_feed", "$4")+` and t.observed_at > $6`, false) + ` o) nx
+  from ` + parkingOccupancy(parkingKept("t", "source_feed", "$4")+` and t.observed_at > $6 and t.source_feed <> all(`+nw+`)`, false) + ` o) nx
 where f.closed_at is null and f.geom is not null
   and ` + parkingKept("f", "source_feed", "$3") + `
   and ` + where
@@ -505,16 +539,11 @@ left join lateral (
 where f.closed_at is null and f.geom is not null
   and ` + parkingKept("f", "source_feed", "$3") + `
   and ` + listWhere + `
-  and ($6 <= 0 or (o.free_spaces >= $6 and (
+  and ($6 <= 0 or (` + parkingDisclosed(lw) + ` and o.free_spaces >= $6 and (
         select s.stale_after_s is null or o.observed_at >= $7 - make_interval(secs => s.stale_after_s)
         from (` + parkingStale + `) s)))
 order by ` + order + `
 limit $11`
-	nt := []string{"float8", "float8", "text[]", "text[]", "float8", "timestamptz", "text", "text[]", "text"}
-	lt := []string{"float8", "float8", "text[]", "text[]", "float8", "int", "timestamptz", "text", "text[]", "text", "bigint"}
-	if road {
-		nt, lt = append(nt, "text"), append(lt, "text")
-	}
 	list = named("api_parking_"+name, opaqued(listSQL, lt...), lt...)
 	if nearest {
 		// The road's next report is the road read's (parkingNextRoad).
@@ -546,7 +575,7 @@ var (
 func parkingScopeStatement() stmt {
 	where, _ := parkingWhere(parking.Query{Road: "road"})
 	sql := parkingHere + `
-select count(*)::int, (count(*) filter (where o.free_spaces is null))::int, (count(*) filter (where f.source_feed <> all($11)))::int
+select count(*)::int, (count(*) filter (where o.free_spaces is null or not ` + parkingDisclosed("$13") + `))::int, (count(*) filter (where f.source_feed <> all($11)))::int
 from ` + parkingFacilities + ` f
 cross join here
 left join lateral (
@@ -557,10 +586,10 @@ left join lateral (
 where f.closed_at is null and f.geom is not null
   and ` + parkingKept("f", "source_feed", "$3") + `
   and ` + shiftParams(where) + `
-  and ($6 <= 0 or (o.free_spaces >= $6 and (
+  and ($6 <= 0 or (` + parkingDisclosed("$13") + ` and o.free_spaces >= $6 and (
         select s.stale_after_s is null or o.observed_at >= $7 - make_interval(secs => s.stale_after_s)
         from (` + parkingStale + `) s)))`
-	t := []string{"float8", "float8", "text[]", "text[]", "float8", "int", "timestamptz", "text", "text[]", "text", "text[]", "text"}
+	t := []string{"float8", "float8", "text[]", "text[]", "float8", "int", "timestamptz", "text", "text[]", "text", "text[]", "text", "text[]"}
 	return named("api_parking_road_scope", opaqued(sql, t...), t...)
 }
 
@@ -579,7 +608,7 @@ func (s *Store) ParkingRoadScope(ctx context.Context, q parking.Query, listed, o
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (parking.Scope, error) {
 		var v parking.Scope
 		err := runRow(ctx, tx, parkingRoadScope, q.At.Lat, q.At.Lon, listed, occupancy, float64(q.RadiusM), q.FreeMin, now,
-			parkingKind(q), parkingAmenities(q), q.Road, gated, line).Scan(&v.Sites, &v.WithoutOccupancy, &v.Ungated)
+			parkingKind(q), parkingAmenities(q), q.Road, gated, line, parkingWithheld(q)).Scan(&v.Sites, &v.WithoutOccupancy, &v.Ungated)
 		return v, err
 	})
 }

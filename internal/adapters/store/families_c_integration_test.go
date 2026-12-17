@@ -150,8 +150,9 @@ func TestTheLampsReferenceMovesWithWhatAJunctionsStateIsDerivedFrom(t *testing.T
 }
 
 // areaTripDelays are a Trip Updates source's rows for Kreis 09162: two
-// trips observed in the last half hour (one late) and three in the half hour
-// before (one late), with the source owning its licence's row.
+// trips observed in the last half hour (one late) and four in the half hour
+// before (one late in the Kreis; the fourth is late only in Kreis 09184, so
+// the Land counts two late), with the source owning its licence's row.
 func areaTripDelays() []string {
 	return append([]string{
 		// A Trip Updates call seeded as the board test's: the seed then
@@ -167,6 +168,12 @@ func areaTripDelays() []string {
 		`insert into public.transit_delays (observed_at, feed_ts, trip_id, stop_id, stop_sequence, delay_s, schedule_relationship, source)
 		 select now() - interval '45 minutes', now() - interval '45 minutes', v.trip, 'de:09162:1', 1, v.delay, 'SCHEDULED', 'delfi_rt_tu'
 		 from (values ('tu-prev-1', 400), ('tu-prev-2', 0), ('tu-prev-3', 120)) v(trip, delay)`,
+		// A trip of the half hour before that is late only in another Kreis
+		// of the Land (09184): the Kreis counts it observed, not late; the
+		// Land counts it late.
+		`insert into public.transit_delays (observed_at, feed_ts, trip_id, stop_id, stop_sequence, delay_s, schedule_relationship, source)
+		 select now() - interval '45 minutes', now() - interval '45 minutes', 'tu-prev-4', v.stop, v.seq, v.delay, 'SCHEDULED', 'delfi_rt_tu'
+		 from (values ('de:09162:1', 1, 30), ('de:09184:2', 2, 600)) v(stop, seq, delay)`,
 	}, tripUpdatesOwnTheirLicence...)
 }
 
@@ -189,12 +196,26 @@ func TestAnAreasPunctualityWindowFaultFailsTheRead(t *testing.T) {
 	if d, err := st.Disruptions(bounded(t), q, fams); err != nil || d.Punctuality == nil || d.Punctuality.Previous == nil {
 		t.Fatalf("the Land's punctuality and its window before are read: %+v, %v", d.Punctuality, err)
 	}
+	// A Kreis reads its window before through its own twin (the Kreis
+	// narrowing of the previous window): the trip late only in 09184 is
+	// observed in 09162, not late.
+	qk := transit.DisruptionQuery{Area: "09162", Limit: 5, Now: time.Now()}
+	if d, err := st.Disruptions(bounded(t), qk, fams); err != nil || d.Punctuality == nil || d.Punctuality.Previous == nil ||
+		d.Punctuality.Previous.TripsObserved != 4 || d.Punctuality.Previous.TripsLate != 1 {
+		t.Fatalf("the Kreis's window before: %+v, %v; want 4 observed, 1 late", d.Punctuality, err)
+	}
 	fst, f := faultyOn(t, cp.ReaderURL)
 	// The faults are a subtest of their own, held to TST-012's bound apart
-	// from the copy's setup.
+	// from the copy's setup; the Kreis's read reaches both Kreis twins.
 	t.Run("each statement", func(t *testing.T) {
 		failEach(t, fst, f, "Disruptions", func(ctx context.Context, s *store.Store) error {
 			_, err := s.Disruptions(ctx, q, fams)
+			return err
+		})
+	})
+	t.Run("each statement of a Kreis", func(t *testing.T) {
+		failEach(t, fst, f, "Disruptions", func(ctx context.Context, s *store.Store) error {
+			_, err := s.Disruptions(ctx, qk, fams)
 			return err
 		})
 	})
@@ -237,8 +258,8 @@ func TestAnAreasTripDelaysAreReadUnderThePublishedFamily(t *testing.T) {
 		t.Errorf("punctuality %+v, read %v; want the Land's row, of tripupdates", p, d.PunctualityRead)
 	}
 	// The window before is counted alike, and only its own trips (#222).
-	if p := d.Punctuality; p == nil || p.Previous == nil || p.Previous.TripsObserved != 3 || p.Previous.TripsLate != 1 {
-		t.Errorf("previous window %+v; want 3 observed, 1 late", p)
+	if p := d.Punctuality; p == nil || p.Previous == nil || p.Previous.TripsObserved != 4 || p.Previous.TripsLate != 2 {
+		t.Errorf("previous window %+v; want 4 observed, 2 late", p)
 	}
 }
 

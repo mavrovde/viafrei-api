@@ -342,6 +342,9 @@ vocabulary	internal/adapters/store/situations_plan_integration_test.go	datex	a s
 vocabulary	internal/domain/translation/roadtext.json	ingest	the Dutch word "ingesteld" (set up) of the road text tables' Dutch pack ("er is een omleiding ingesteld"), not the platform's package name
 denylist	internal/adapters/store/streets_near_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 vocabulary	internal/adapters/store/situation_note_integration_test.go	datex	a situation id exactly as the read contract gives a Land or city traffic message, asked of the store by that id; the id is the read contract's, opaque to a client
+vocabulary	internal/adapters/store/stops_near_tie_integration_test.go	feed	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word
+vocabulary	internal/adapters/store/stops_near_tie_integration_test.go	feeds	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word
+vocabulary	internal/adapters/store/stops_near_tie_integration_test.go	gtfs	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word
 denylist	internal/adapters/store/situation_note_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/page_location_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/survey_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them plants their rows and names those tables
@@ -353,3 +356,4 @@ denylist	internal/adapters/store/road_snapshot_road_integration_test.go	-	owner 
 denylist	internal/adapters/store/charging_status_newest_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them plants their rows and names those tables
 denylist	internal/adapters/store/charging_status_export_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this helper of their tests keeps the former statement over those tables and names them
 denylist	internal/adapters/store/features_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+denylist	internal/adapters/store/stops_near_tie_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables

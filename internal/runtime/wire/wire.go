@@ -140,13 +140,17 @@ type Kept struct {
 	// bound of the kept reads of one motorway's page, in place of RefreshAt
 	// and StaleFor.
 	MotorwayRefreshAt, MotorwayStaleFor time.Duration
+	// MaxEntries and MaxBytes are what the keepers hold together at most.
+	MaxEntries int
+	MaxBytes   int64
 }
 
 // KeptSettings are the keepers' settings of cfg.
 func KeptSettings(cfg *config.Config) Kept {
 	return Kept{RefreshAt: cfg.DB.KeptRefreshAt, StaleFor: cfg.DB.KeptStaleFor, Idle: cfg.DB.KeptIdle, Timeout: cfg.DB.KeptTimeout, Tick: cfg.DB.KeptTick,
 		ReadsAtOnce:       keptReadsAtOnce(cfg.DB.KeptReadsAtOnce, cfg.DB.PoolMax),
-		MotorwayRefreshAt: cfg.DB.KeptMotorwayRefreshAt, MotorwayStaleFor: cfg.DB.KeptMotorwayStaleFor}
+		MotorwayRefreshAt: cfg.DB.KeptMotorwayRefreshAt, MotorwayStaleFor: cfg.DB.KeptMotorwayStaleFor,
+		MaxEntries: cfg.DB.KeptMaxEntries, MaxBytes: int64(cfg.DB.KeptMaxBytes)}
 }
 
 // keptReadsAtOnce is the keepers' slots (db.kept_reads_at_once), fewer than

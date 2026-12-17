@@ -303,17 +303,41 @@ func readProvenanceStaticRows(ctx context.Context, tx pgx.Tx, lang string) ([]st
 	})
 }
 
-// readProvenanceFresh reads the data status of the families refs, by family,
-// or answers each family from its read held within db.provenance_status_ttl
-// at the versions the request's answer is tagged with (freshHeld). The map
-// answered shares its rows with the held reads: a caller reads them and
-// never changes them. A read no answer is tagged for reads every family.
+// readProvenanceFresh answers the data status of the families refs, by
+// family, from the versions the request's answer is tagged with: they are
+// one read of every family's status (api_freshness_versions, once per
+// cache.versions_ttl), so the status is the one the tag was read with,
+// never older or newer, and the database reads none for it. A read no answer
+// is tagged for takes the service's newest versions read while it is younger
+// than db.provenance_status_ttl (freshHeld.latest). A family the versions do
+// not hold whole (fromVersions), and every family when there is no such
+// read, is read or answered from its read held within that interval at the
+// same versions (freshHeld). The map answered shares its rows with the held
+// reads: a caller reads them and never changes them. With
+// db.provenance_status_ttl 0 every family is read.
 func (s *Store) readProvenanceFresh(ctx context.Context, refs []string) (map[string][]freshRow, error) {
-	vs, keyed := provenance.VersionsIn(ctx)
-	if !keyed {
+	if s.freshHeld.ttl <= 0 {
 		return s.readProvenanceFreshNow(ctx, refs)
 	}
-	return s.freshHeld.get(ctx, refs, vs, s.nowFn, s.readProvenanceFreshNow)
+	vs, keyed := provenance.VersionsIn(ctx)
+	if !keyed {
+		if vs, keyed = s.freshHeld.latest(s.nowFn()); !keyed {
+			return s.readProvenanceFreshNow(ctx, refs)
+		}
+	}
+	out := map[string][]freshRow{}
+	miss := fromVersions(refs, vs, out)
+	if len(miss) == 0 {
+		return out, nil
+	}
+	read, err := s.freshHeld.get(ctx, miss, vs, s.nowFn, s.readProvenanceFreshNow)
+	if err != nil {
+		return nil, err
+	}
+	for f, rows := range read {
+		out[f] = rows
+	}
+	return out, nil
 }
 
 // readProvenanceFreshNow reads the data status of the families refs, by

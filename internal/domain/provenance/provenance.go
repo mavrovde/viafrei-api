@@ -276,6 +276,14 @@ type Versions struct {
 	// are paused). Only an answer that judges a family by its confirmation
 	// (the road lamp's sight) rests on it.
 	Confirmations map[string]string
+	// Statuses is, by family with a freshness row, how many status rows it
+	// has and the interval of its own (count@seconds; the seconds are empty
+	// for a family read from another's row). With Families and
+	// Confirmations it is the family's whole data status as of this read,
+	// so a read made for an answer tagged with these versions takes its
+	// data status from them and is never older or newer than its tag. It is
+	// no part of an answer's validity and is never compared.
+	Statuses map[string]string
 	// LampReference is a fingerprint of the reference rows the road lamp
 	// judges its sight by: which families cover each state's traffic
 	// messages, and the state of each junction.

@@ -29,11 +29,15 @@ union all
 select 'u', '', md5(concat_ws('|',
   (select string_agg(t::text, ',' order by t::text) from contract.rule_topic t),
   (select string_agg(t::text, ',' order by t::text) from contract.rule_statement t)))`
+	// the status shape (kind s) over the frozen view: each family's rows and
+	// their largest interval (the frozen view carries no own column).
 	legacyReads["api_freshness_versions"] = `
 with fresh as (select * from contract.source_freshness)
 select 'f', f.source_ref::text, ` + familyVersion + ` from fresh f
 union all
 select 'c', f.source_ref::text, ` + confirmationVersion + ` from fresh f
+union all
+select 's', f.source_ref::text, count(*)::text || '@' || coalesce(max(f.confirm_interval_s)::text, '') from fresh f group by f.source_ref
 union all
 select 'p', '', ` + referenceProbe
 	// carried on purpose, as api_sources: share-alike is the register's one

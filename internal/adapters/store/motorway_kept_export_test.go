@@ -11,3 +11,14 @@ func (s *Store) KeepMotorwaysAt(at time.Time) *Store {
 	s.motorwayKept.now = func() time.Time { return at }
 	return s
 }
+
+// KeptMotorwayKeys are the motorway keeper's keys.
+func (s *Store) KeptMotorwayKeys() []string {
+	s.motorwayKept.mu.Lock()
+	defer s.motorwayKept.mu.Unlock()
+	var out []string
+	for k := range s.motorwayKept.entries {
+		out = append(out, k)
+	}
+	return out
+}

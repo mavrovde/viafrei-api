@@ -21,9 +21,14 @@ import (
 //   - slots: the reads every keeper may run at once, shared by the keepers
 //     of a store (WithKeeper's readsAtOnce, db.kept_reads_at_once); nil
 //     runs any number.
+//   - room: the keeper's share of the entries and the bytes every keeper
+//     of a store may hold together (WithKeptRoom, db.kept_max_entries,
+//     db.kept_max_bytes and db.kept_reserved_percent); nil holds any
+//     number.
 type keptSettings struct {
 	refreshAt, staleFor, idle, timeout time.Duration
 	slots                              chan struct{}
+	room                               *keptShare
 }
 
 // acquire waits for one of the keepers' read slots, until ctx ends.
@@ -63,6 +68,14 @@ type kept[V any] struct {
 	entries map[string]*keptEntry[V]
 }
 
+// setRoom makes k hold its entries within its share of a room, from its
+// next entry on.
+func (k *kept[V]) setRoom(room *keptShare) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.set.room = room
+}
+
 // keptEntry is one key's last good answer, when it was read and asked for,
 // and the read in flight.
 type keptEntry[V any] struct {
@@ -74,6 +87,14 @@ type keptEntry[V any] struct {
 	flight chan struct{}
 	// due marks the entry for the next step, whatever its age.
 	due bool
+	// key is the entry's key; room is the share that counts it (nil when
+	// none did) and size the bytes it counts for its answer (keptSize);
+	// gone marks an entry the keeper no longer holds, so a read in flight
+	// when it was dropped keeps nothing.
+	key  string
+	room *keptShare
+	size int64
+	gone bool
 }
 
 func newKept[V any](name string, set keptSettings, now func() time.Time, log *slog.Logger) *kept[V] {
@@ -96,7 +117,10 @@ func (k *kept[V]) lookup(key string, read func(context.Context) (V, error), due 
 	defer k.mu.Unlock()
 	e := k.entries[key]
 	if e == nil {
-		k.entries[key] = &keptEntry[V]{read: read, asked: now}
+		if !k.admitLocked(key, now) {
+			return zero, time.Time{}, false
+		}
+		k.entries[key] = &keptEntry[V]{read: read, asked: now, key: key, room: k.set.room}
 		return zero, time.Time{}, false
 	}
 	e.asked = now
@@ -125,9 +149,14 @@ func (k *kept[V]) finish(e *keptEntry[V], done chan struct{}, at time.Time, read
 	if r, ok := any(v).(readInstant); ok && err == nil && !r.readAt().IsZero() {
 		at = r.readAt()
 	}
+	var size int64
+	if err == nil && k.set.room != nil {
+		size = keptSize(v)
+	}
 	k.mu.Lock()
-	if err == nil {
+	if err == nil && !e.gone {
 		e.value, e.has, e.at, e.due = v, true, at, false
+		k.resizeLocked(e, size)
 	}
 	e.flight = nil
 	k.mu.Unlock()
@@ -254,10 +283,12 @@ func (k *kept[V]) step(ctx context.Context, tick time.Duration) {
 	for key, e := range k.entries {
 		switch {
 		case now.Sub(e.asked) >= k.set.idle:
-			delete(k.entries, key)
+			k.dropLocked(key, e)
 			k.log.Info("kept: dropped idle", "read", k.name, "key", key, "idle_s", now.Sub(e.asked).Seconds())
 		case e.has && now.Sub(e.at) >= k.set.staleFor && e.flight == nil:
-			e.has = false
+			var zero V
+			e.has, e.value = false, zero
+			k.resizeLocked(e, 0)
 			k.log.Warn("kept: dropped stale", "read", k.name, "key", key, "age_s", now.Sub(e.at).Seconds())
 			due = append(due, key)
 		case !e.has || e.due || now.Sub(e.at) >= k.set.refreshAt:

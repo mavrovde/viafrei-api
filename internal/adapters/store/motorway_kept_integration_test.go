@@ -5,6 +5,7 @@ package store_test
 import (
 	"context"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -196,5 +197,73 @@ func TestAKeptRoadStatusIsTheLiveReadAtItsRead(t *testing.T) {
 	ctx := provenance.WithKept(bounded(t))
 	if _, err := st.RoadStatus(ctx, own); err != nil || !provenance.KeptReadAt(ctx).IsZero() {
 		t.Fatalf("a window of its own answered as of %v %v", provenance.KeptReadAt(ctx), err)
+	}
+}
+
+// A road's kept motorway answer and road status are read once, at the most
+// rows, and each question takes its own limit of them: one entry per road
+// and read whatever the limits asked, each answer what a read at its own
+// limit answers, kept or not.
+func TestARoadIsKeptOnceForEveryLimitAndCutToEach(t *testing.T) {
+	st, _ := private(t, append(slices.Clone(roadStatusSeed), roadStatusSecondsSeed...)...)
+	now := time.Now().UTC().Truncate(time.Second)
+	fams := append(every(t), "autobahn", "roadworks_akd", "roadworks_bast", "nms_events", "routing_bab", "routing_dvl_ni",
+		"los_nrw", "los_nrw_sites", "los_nrw_lanes", "los_nrw_lane_sites")
+	limits := []int{1, 2, 3, roads.RoadStatusMaxLimit}
+	queries := func(limit int) (roads.RoadStatusQuery, roads.MotorwayQuery) {
+		rq, _ := roads.RoadStatusQueryOf("A99", roads.ClassMotorway, limit, now, time.Time{}, fams)
+		mq, _ := roads.MotorwayQueryOf("A99", limit, now, fams)
+		return rq, mq
+	}
+	ask := func(ctx context.Context, limit int) (roads.RoadStatusRead, roads.MotorwayRead) {
+		t.Helper()
+		rq, mq := queries(limit)
+		rs, err := st.RoadStatus(ctx, rq)
+		mw, merr := st.Motorway(ctx, mq)
+		if err != nil || merr != nil {
+			t.Fatalf("limit %d: %v %v", limit, err, merr)
+		}
+		return rs, mw
+	}
+	wantRS, wantMW := map[int]roads.RoadStatusRead{}, map[int]roads.MotorwayRead{}
+	for _, limit := range limits {
+		rq, mq := queries(limit)
+		rs, err := st.RoadStatusAt(bounded(t), rq)
+		mw, merr := st.MotorwayAt(bounded(t), mq)
+		if err != nil || merr != nil {
+			t.Fatalf("limit %d at its own: %v %v", limit, err, merr)
+		}
+		wantRS[limit], wantMW[limit] = rs, mw
+	}
+	if w1, most := wantRS[1], wantRS[roads.RoadStatusMaxLimit]; len(w1.Live) >= len(most.Live) || len(most.Planned) == 0 ||
+		len(wantMW[1].Events) >= len(wantMW[roads.RoadStatusMaxLimit].Events) {
+		t.Fatalf("the seed does not tell the limits apart: live %d and %d, planned %d, events %d and %d", len(w1.Live), len(most.Live),
+			len(most.Planned), len(wantMW[1].Events), len(wantMW[roads.RoadStatusMaxLimit].Events))
+	}
+	for _, limit := range limits { // no keeper
+		rs, mw := ask(bounded(t), limit)
+		if !reflect.DeepEqual(rs, wantRS[limit]) || !reflect.DeepEqual(mw, wantMW[limit]) {
+			t.Fatalf("limit %d unkept differs from a read at its own limit", limit)
+		}
+	}
+	st.KeepMotorwaysAt(now)
+	for _, limit := range limits {
+		ask(bounded(t), limit)
+	}
+	if cold := st.WarmKept(lapped(t)); len(cold) != 0 {
+		t.Fatalf("not kept: %v", cold)
+	}
+	if keys := st.KeptMotorwayKeys(); len(keys) != 2 {
+		t.Fatalf("the road is kept as %d entries, want one per read: %v", len(keys), keys)
+	}
+	for _, limit := range limits {
+		ctx := provenance.WithKept(bounded(t))
+		rs, mw := ask(ctx, limit)
+		if !provenance.KeptReadAt(ctx).Equal(now) {
+			t.Fatalf("limit %d not answered from the kept read", limit)
+		}
+		if !reflect.DeepEqual(rs, wantRS[limit]) || !reflect.DeepEqual(mw, wantMW[limit]) {
+			t.Fatalf("limit %d kept differs from a read at its own limit:\n%+v\n%+v", limit, rs, wantRS[limit])
+		}
 	}
 }

@@ -162,7 +162,14 @@ func behaviours() map[string]behaviour {
 		"db.kept_timeout":             {"9s", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).Timeout.String() }},
 		"db.kept_tick":                {"20s", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).Tick.String() }},
 		"db.kept_reads_at_once":       {"3", func(t *testing.T, c *config.Config) string { return strconv.Itoa(wire.KeptSettings(c).ReadsAtOnce) }},
-		"db.kept_key_id":              {"another-key", func(t *testing.T, c *config.Config) string { return wire.WarmupSettings(c).KeyID }},
+		"db.kept_max_entries":         {"500", func(t *testing.T, c *config.Config) string { return strconv.Itoa(wire.KeptSettings(c).MaxEntries) }},
+		"db.kept_max_bytes": {"2097152", func(t *testing.T, c *config.Config) string {
+			return strconv.FormatInt(wire.KeptSettings(c).MaxBytes, 10)
+		}},
+		"db.kept_reserved_percent": {"80", func(t *testing.T, c *config.Config) string {
+			return strconv.Itoa(wire.KeptSettings(c).ReservedPercent)
+		}},
+		"db.kept_key_id": {"another-key", func(t *testing.T, c *config.Config) string { return wire.WarmupSettings(c).KeyID }},
 		"db.kept_warm_deadline": {"30s", func(t *testing.T, c *config.Config) string {
 			return wire.WarmupSettings(c).Deadline.String()
 		}},

@@ -104,6 +104,16 @@ func PrepareLogged(ctx context.Context, c *pgx.Conn, name, sql string, log *slog
 	return prepareAll(ctx, c, []stmt{{Name: name, SQL: sql}}, log)
 }
 
+// RoadStatusAt and MotorwayAt read q at its own limit, as no keeper does:
+// what a kept read cut to that limit must answer.
+func (s *Store) RoadStatusAt(ctx context.Context, q roads.RoadStatusQuery) (roads.RoadStatusRead, error) {
+	return s.roadStatusAt(ctx, q)
+}
+
+func (s *Store) MotorwayAt(ctx context.Context, q roads.MotorwayQuery) (roads.MotorwayRead, error) {
+	return s.motorwayAt(ctx, q)
+}
+
 // WithReferenceVersions keeps the reference fingerprints of the versions read
 // for ttl while their probe stays (db.reference_versions_ttl).
 func (s *Store) WithReferenceVersions(ttl time.Duration) *Store { s.refs.ttl = ttl; return s }

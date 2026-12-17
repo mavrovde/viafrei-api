@@ -17,7 +17,7 @@ func newRoomKept(t *testing.T, room *keptRoom) (*kept[[]byte], *clock, *syncBuf)
 	c := &clock{t: time.Date(2026, 12, 17, 9, 0, 0, 0, time.UTC)}
 	buf := &syncBuf{}
 	k := newKept[[]byte]("test", keptTestSet, c.now, slog.New(slog.NewTextHandler(buf, nil)))
-	k.setRoom(room)
+	k.setRoom(room.share())
 	return k, c, buf
 }
 
@@ -37,7 +37,7 @@ func ask(k *kept[[]byte], c *clock, key string, n int) {
 // room's entries drops the keeper's entry asked longest ago, and each
 // drop is logged; the room's count follows every entry kept and dropped.
 func TestTheKeepersHoldNoMoreEntriesThanTheRoom(t *testing.T) {
-	room := &keptRoom{maxEntries: 3, maxBytes: 1 << 30}
+	room := newKeptRoom(3, 1<<30, 0, 1)
 	k, c, buf := newRoomKept(t, room)
 	for i := range 5 {
 		ask(k, c, fmt.Sprint("k", i), 100)
@@ -69,7 +69,7 @@ func TestTheKeepersHoldNoMoreEntriesThanTheRoom(t *testing.T) {
 // keeper asked holds no entry it may drop (none, or every one in flight),
 // the question is not kept, and that is logged.
 func TestAQuestionWithNoEntryToDropIsNotKept(t *testing.T) {
-	room := &keptRoom{maxEntries: 1, maxBytes: 1 << 30}
+	room := newKeptRoom(1, 1<<30, 0, 1)
 	other, oc, _ := newRoomKept(t, room)
 	ask(other, oc, "theirs", 10)
 	k, _, buf := newRoomKept(t, room)
@@ -91,7 +91,7 @@ func TestAQuestionWithNoEntryToDropIsNotKept(t *testing.T) {
 // longest ago until it fits; one larger than the room is not kept, and
 // that is logged. A stale answer gives its bytes back.
 func TestAnAnswerPastTheRoomsBytesDropsTheOldestOrIsNotKept(t *testing.T) {
-	room := &keptRoom{maxEntries: 100, maxBytes: 3000}
+	room := newKeptRoom(100, 3000, 0, 1)
 	k, c, buf := newRoomKept(t, room)
 	ask(k, c, "a", 1000)
 	ask(k, c, "b", 1000)
@@ -122,7 +122,7 @@ func TestAnAnswerPastTheRoomsBytesDropsTheOldestOrIsNotKept(t *testing.T) {
 // TestAReadEndedWhileItsEntryWasDroppedKeepsNothing: a read that finishes
 // after its entry was dropped neither answers nor takes room.
 func TestAReadEndedWhileItsEntryWasDroppedKeepsNothing(t *testing.T) {
-	room := &keptRoom{maxEntries: 10, maxBytes: 1 << 20}
+	room := newKeptRoom(10, 1<<20, 0, 1)
 	k, _, _ := newRoomKept(t, room)
 	k.lookup("x", answer(10), false)
 	e := k.entries["x"]
@@ -138,28 +138,85 @@ func TestAReadEndedWhileItsEntryWasDroppedKeepsNothing(t *testing.T) {
 	}
 }
 
-// TestWithKeptRoomBoundsEveryKeeper: every keeper of a store shares one
-// room; a no-op without WithKeeper.
+// TestWithKeptRoomBoundsEveryKeeper: every keeper of a store holds its own
+// share of one room, with an even part of the reserve; a no-op without
+// WithKeeper.
 func TestWithKeptRoomBoundsEveryKeeper(t *testing.T) {
-	if s := (&Store{}).WithKeptRoom(1, 1); s.landKept != nil {
+	if s := (&Store{}).WithKeptRoom(1, 1, 50); s.landKept != nil {
 		t.Fatal("a room made keepers")
 	}
 	s := (&Store{nowFn: time.Now}).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2)
-	s.WithKeptRoom(7, 9) // without the motorway keeper
-	room := s.nowKept.set.room
-	if room == nil || room.maxEntries != 7 || room.maxBytes != 9 {
-		t.Fatalf("room %+v", room)
+	s.WithKeptRoom(900, 9000, 50) // without the motorway keeper: nine shares
+	share := s.nowKept.set.room
+	if share == nil || share.room.maxEntries != 900 || share.reservedEntries != 50 || share.reservedBytes != 500 ||
+		share.room.sharedEntries != 450 || share.room.sharedBytes != 4500 {
+		t.Fatalf("share %+v of room %+v", share, share.room)
 	}
-	s.WithMotorwayKeeper(5*time.Minute, 10*time.Minute).WithKeptRoom(8, 10)
-	room = s.motorwayKept.set.room
-	for name, r := range map[string]*keptRoom{
+	s.WithMotorwayKeeper(5*time.Minute, 10*time.Minute).WithKeptRoom(1000, 10000, 50)
+	room := s.motorwayKept.set.room.room
+	seen := map[*keptShare]bool{s.motorwayKept.set.room: true}
+	for name, r := range map[string]*keptShare{
 		"land": s.landKept.kept.set.room, "national": s.nationalKept.set.room, "affected": s.affectedKept.set.room,
 		"exits": s.exitsKept.set.room, "motorways": s.motorwaysKept.set.room, "lamps": s.lampsKept.set.room,
 		"alerts": s.alertsKept.set.room, "provenance": s.provKept.set.room, "now": s.nowKept.set.room,
 	} {
-		if r != room || r.maxEntries != 8 {
-			t.Errorf("%s does not share the room", name)
+		if r.room != room || seen[r] || r.reservedEntries != 50 || r.reservedBytes != 500 {
+			t.Errorf("%s does not hold its own share of the room: %+v", name, r)
 		}
+		seen[r] = true
+	}
+}
+
+// TestAKeeperAskedManyQuestionsLeavesTheOthersTheirReserve: a keeper asked
+// far more questions than the room holds (as the motorway page's keeper
+// is, one per road and family set) fills its reserve and the shared rest
+// of the room, then drops its own entries; another keeper still keeps its
+// reserve's entries and bytes, and none of the first keeper's are dropped
+// for them.
+func TestAKeeperAskedManyQuestionsLeavesTheOthersTheirReserve(t *testing.T) {
+	room := newKeptRoom(10, 10000, 50, 2) // each 2 entries, 2500 bytes; 6 and 5000 shared
+	busy, bc, bbuf := newRoomKept(t, room)
+	busyShare := busy.set.room
+	other, oc, obuf := newRoomKept(t, room)
+	otherShare := other.set.room
+	for i := range 40 {
+		ask(busy, bc, fmt.Sprint("road", i), 100)
+	}
+	if n, _ := busyShare.held(); n != 8 || len(busy.entries) != 8 {
+		t.Fatalf("the busy keeper holds %d entries (%d), want its reserve and the shared rest, 8", n, len(busy.entries))
+	}
+	ask(other, oc, "land-a", 1000)
+	ask(other, oc, "land-b", 1400)
+	want := keptSize(make([]byte, 1000)) + keptSize(make([]byte, 1400))
+	if n, b := otherShare.held(); n != 2 || b != want || len(other.entries) != 2 {
+		t.Fatalf("the other keeper holds %d entries and %d bytes, want its reserve's 2 and %d", n, b, want)
+	}
+	before := strings.Count(bbuf.String(), "kept: dropped for room")
+	if n, _ := busyShare.held(); n != 8 || busy.entries["road32"] == nil || before != 32 {
+		t.Errorf("the other keeper's questions dropped the busy keeper's entries: %d left", n)
+	}
+	// Past its reserve, with the shared rest full, a keeper drops its own.
+	ask(other, oc, "land-c", 10)
+	if other.entries["land-a"] != nil || other.entries["land-c"] == nil || !strings.Contains(obuf.String(), "kept: dropped for room") {
+		t.Errorf("the other keeper did not make room among its own: %v", keys(other))
+	}
+	if n, _ := busyShare.held(); n != 8 || strings.Count(bbuf.String(), "kept: dropped for room") != before {
+		t.Errorf("the busy keeper lost entries to the other: %d", n)
+	}
+	// Bytes the same way: the busy keeper's large answers fill its reserve
+	// and the shared rest, never the other's reserve.
+	for i := range 20 {
+		ask(busy, bc, fmt.Sprint("big", i), 1500)
+	}
+	if _, b := busyShare.held(); b > 7500 {
+		t.Errorf("the busy keeper holds %d bytes, past its reserve and the shared rest (7500)", b)
+	}
+	ask(other, oc, "land-d", 1000)
+	if n, b := otherShare.held(); other.entries["land-d"] == nil || other.entries["land-d"].size == 0 {
+		t.Errorf("the other keeper's reserve was taken: %d entries, %d bytes, %v", n, b, keys(other))
+	}
+	if n, b := room.held(); n > 10 || b > 10000 {
+		t.Errorf("the room holds %d entries and %d bytes, past 10 and 10000", n, b)
 	}
 }
 
@@ -228,7 +285,7 @@ func TestKeptSizeCountsWhatAnAnswerReaches(t *testing.T) {
 // room's bytes (8 MiB), not near every answer read (64 MiB).
 func TestTheKeepersMemoryStaysWithinTheRoom(t *testing.T) {
 	const mib = 1 << 20
-	room := &keptRoom{maxEntries: 1000, maxBytes: 8 * mib}
+	room := newKeptRoom(1000, 8*mib, 0, 1)
 	k, c, _ := newRoomKept(t, room)
 	runtime.GC()
 	var before runtime.MemStats

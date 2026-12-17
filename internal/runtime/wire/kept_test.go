@@ -19,8 +19,8 @@ func TestTheKeptSettingsAreTheConfigured(t *testing.T) {
 	k := wire.KeptSettings(c)
 	if k != (wire.Kept{RefreshAt: c.DB.KeptRefreshAt, StaleFor: c.DB.KeptStaleFor, Idle: c.DB.KeptIdle, Timeout: c.DB.KeptTimeout, Tick: c.DB.KeptTick, ReadsAtOnce: c.DB.KeptReadsAtOnce,
 		MotorwayRefreshAt: c.DB.KeptMotorwayRefreshAt, MotorwayStaleFor: c.DB.KeptMotorwayStaleFor,
-		MaxEntries: c.DB.KeptMaxEntries, MaxBytes: int64(c.DB.KeptMaxBytes)}) || k.ReadsAtOnce != 2 ||
-		k.MaxEntries != 4000 || k.MaxBytes != 128<<20 ||
+		MaxEntries: c.DB.KeptMaxEntries, MaxBytes: int64(c.DB.KeptMaxBytes), ReservedPercent: c.DB.KeptReservedPercent}) || k.ReadsAtOnce != 2 ||
+		k.MaxEntries != 4000 || k.MaxBytes != 128<<20 || k.ReservedPercent != 50 ||
 		// A motorway's page is kept at the platform's own cadence: the
 		// road operator's sweep, answered through two of them.
 		k.MotorwayRefreshAt != 5*time.Minute || k.MotorwayStaleFor != 10*time.Minute {

@@ -21,13 +21,14 @@ import (
 //   - slots: the reads every keeper may run at once, shared by the keepers
 //     of a store (WithKeeper's readsAtOnce, db.kept_reads_at_once); nil
 //     runs any number.
-//   - room: the entries and the bytes every keeper may hold together,
-//     shared by the keepers of a store (WithKeptRoom, db.kept_max_entries
-//     and db.kept_max_bytes); nil holds any number.
+//   - room: the keeper's share of the entries and the bytes every keeper
+//     of a store may hold together (WithKeptRoom, db.kept_max_entries,
+//     db.kept_max_bytes and db.kept_reserved_percent); nil holds any
+//     number.
 type keptSettings struct {
 	refreshAt, staleFor, idle, timeout time.Duration
 	slots                              chan struct{}
-	room                               *keptRoom
+	room                               *keptShare
 }
 
 // acquire waits for one of the keepers' read slots, until ctx ends.
@@ -67,8 +68,9 @@ type kept[V any] struct {
 	entries map[string]*keptEntry[V]
 }
 
-// setRoom makes k hold its entries within room, from its next entry on.
-func (k *kept[V]) setRoom(room *keptRoom) {
+// setRoom makes k hold its entries within its share of a room, from its
+// next entry on.
+func (k *kept[V]) setRoom(room *keptShare) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	k.set.room = room
@@ -85,12 +87,12 @@ type keptEntry[V any] struct {
 	flight chan struct{}
 	// due marks the entry for the next step, whatever its age.
 	due bool
-	// key is the entry's key; room is the room that counts it (nil when
+	// key is the entry's key; room is the share that counts it (nil when
 	// none did) and size the bytes it counts for its answer (keptSize);
 	// gone marks an entry the keeper no longer holds, so a read in flight
 	// when it was dropped keeps nothing.
 	key  string
-	room *keptRoom
+	room *keptShare
 	size int64
 	gone bool
 }

@@ -34,6 +34,18 @@ var roadStatusSeed = append(slices.Clone(motorwaySeed[:3]),
 	 on conflict (ledger, key) do update set last_success_at = excluded.last_success_at`,
 )
 
+// roadStatusSecondsSeed adds, beside roadStatusSeed, a second works of the
+// operator's newest sweep and a second plan works in force: two rows in a
+// class, which a limit of 1 cuts.
+var roadStatusSecondsSeed = []string{
+	`insert into public.autobahn_events (observed_at, road, kind, ext_id, title, subtitle, abnormal_traffic_type, delay_s, geom, extent, raw, raw_hash, source)
+	 select max(observed_at), 'A99', 'roadworks', 'r2.de1', 'A99 | Baustelle Nord', 'München -> Salzburg', null, null, 'SRID=4326;POINT(11.9 48.4)'::geography, '48.4,11.9,48.41,11.9',
+	        jsonb_build_object('description', jsonb_build_array('Baustelle'), 'isBlocked', 'false'), decode(md5('r2'), 'hex'), 'autobahn'
+	   from public.autobahn_events where road = 'A99'`,
+	`insert into public.road_events (feed_key, source_id, publication_id, version, payload, event_type, road_number, overall_start, overall_end, source_feed, first_seen_at, updated_at, last_seen_at)
+	 values ('roadworks_bast', 's', 'b2', 1, '{"situationRecord": [{}]}', 'MaintenanceWorks', 'A99', now() - interval '2 days', now() + interval '1 day', 'roadworks_bast', now(), now(), now() - interval '1 hour')`,
+}
+
 func TestRoadStatusReadsTheToolsStatements(t *testing.T) {
 	st, pdb := private(t, roadStatusSeed...)
 	now := time.Now()

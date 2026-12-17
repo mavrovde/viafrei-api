@@ -10,6 +10,20 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.14.2](https://github.com/mavrovde/viafrei-api/compare/v2.14.1...v2.14.2) (2026-12-17)
+
+
+### Fixed
+
+* **store:** the kept reads hold at most db.kept_max_entries and db.kept_max_bytes ([#475](https://github.com/mavrovde/viafrei-api/issues/475)) ([c5dd6db](https://github.com/mavrovde/viafrei-api/commit/c5dd6dba80a47e255e6d712590ed99a1f32501e3))
+
+
+### Changed
+
+* **store:** keyed near station pages; Kreis-narrowed area punctuality ([#476](https://github.com/mavrovde/viafrei-api/issues/476)) ([16f43dc](https://github.com/mavrovde/viafrei-api/commit/16f43dce1354d2b2f568906f8d74fdd8b5144a07))
+* **store:** national energy as a hashed semi-join; the data status from the versions read ([#339](https://github.com/mavrovde/viafrei-api/issues/339)) ([#477](https://github.com/mavrovde/viafrei-api/issues/477)) ([65b65ba](https://github.com/mavrovde/viafrei-api/commit/65b65babf0e6daf1c201e73d76c02979326b732c))
+* **store:** the station list with no position reads its page by name order, and a region by its key's range ([#478](https://github.com/mavrovde/viafrei-api/issues/478)) ([a0739ca](https://github.com/mavrovde/viafrei-api/commit/a0739caa48f9380570fb39548f8b25293fb34a61))
+
 ## [2.14.1](https://github.com/mavrovde/viafrei-api/compare/v2.14.0...v2.14.1) (2026-12-17)
 
 

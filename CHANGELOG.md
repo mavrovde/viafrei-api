@@ -10,6 +10,20 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.14.3](https://github.com/mavrovde/viafrei-api/compare/v2.14.2...v2.14.3) (2026-12-18)
+
+
+### Fixed
+
+* **parking:** attach SID reports to the national sites they name, behind the SID terms ([#480](https://github.com/mavrovde/viafrei-api/issues/480)) ([9224821](https://github.com/mavrovde/viafrei-api/commit/9224821e80c0c3babb4cc6f06c131555fc900346))
+
+
+### Changed
+
+* **cache:** the freshness versions read and the static provenance probe every 2 s ([#339](https://github.com/mavrovde/viafrei-api/issues/339)) ([#481](https://github.com/mavrovde/viafrei-api/issues/481)) ([e098bbd](https://github.com/mavrovde/viafrei-api/commit/e098bbd52e247f157a280208db45e9406320e319))
+* **store:** stop boards join the family as rows, not arrays; a call's source is checked fresh alone ([#338](https://github.com/mavrovde/viafrei-api/issues/338)) ([f1f94d7](https://github.com/mavrovde/viafrei-api/commit/f1f94d725bb14afc14b539622b50f9a4db8a85a7))
+* **store:** stops near reads each mode from its own index; the kept reads get their own connections ([#338](https://github.com/mavrovde/viafrei-api/issues/338)) ([#482](https://github.com/mavrovde/viafrei-api/issues/482)) ([0a7217a](https://github.com/mavrovde/viafrei-api/commit/0a7217aca9de2e7a39c0f472aaf769ee56898080))
+
 ## [2.14.2](https://github.com/mavrovde/viafrei-api/compare/v2.14.1...v2.14.2) (2026-12-17)
 
 

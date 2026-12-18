@@ -53,7 +53,8 @@ type Store struct {
 	// pool under a request permit.
 	keeperPool *pgxpool.Pool
 	// statusPool is the status reads' own pool (db.status_pool_max, #339):
-	// the freshness versions read and the families' data status run on it,
+	// the freshness versions read, the families' data status, the register
+	// and the attribution half of the provenance run on it,
 	// with no request permit (onStatus). Nil runs them on pool.
 	statusPool *pgxpool.Pool
 	request    time.Duration
@@ -261,8 +262,9 @@ func Open(ctx context.Context, cfg *config.Config) (*Store, error) {
 // statusKey marks a status read's context (onStatus).
 type statusKey struct{}
 
-// onStatus marks ctx as a status read's: the freshness versions read and
-// the families' data status (#339). With the status reads' own pool
+// onStatus marks ctx as a status read's: the freshness versions read, the
+// families' data status, the register's read and the attribution half of
+// the provenance (#339). With the status reads' own pool
 // (db.status_pool_max) the read runs on it and takes no request permit.
 //
 // Their statements read the data status, whose tables are analysed every

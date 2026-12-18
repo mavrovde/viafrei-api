@@ -60,3 +60,22 @@ func TestKeepProvenanceWithoutTheSplitReturns(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A renewal's probe is read once and taken by its later languages; no
+// shared probe (a request's read) holds none and keeps none.
+func TestARenewalsProbeIsSharedByItsLanguages(t *testing.T) {
+	req.Covers(t, "ENV-003")
+	var none *staticProbe
+	none.set("p")
+	if v, ok := none.get(); ok || v != "" {
+		t.Fatalf("no shared probe holds %q", v)
+	}
+	p := &staticProbe{}
+	if _, ok := p.get(); ok {
+		t.Fatal("a renewal's probe before its read")
+	}
+	p.set("p1")
+	if v, ok := p.get(); !ok || v != "p1" {
+		t.Fatalf("the renewal's probe %q %v", v, ok)
+	}
+}

@@ -242,7 +242,7 @@ func TestARepeatedRequestIsANotModified(t *testing.T) {
 		t.Fatalf("the 304 ran the operation: %d reads", n)
 	}
 	// A changed family version is a new ETag and a fresh read.
-	r.clock.add(2 * time.Second)
+	r.clock.add(versionsReuse)
 	r.setVersion("v2")
 	changed := r.get(t, http.Header{"If-None-Match": {etag}})
 	if changed.Code != http.StatusOK || changed.Header().Get("ETag") == etag || r.features.calls.Load() != 2 {
@@ -515,7 +515,7 @@ func TestUnreadableVersionsReadTheAnswer(t *testing.T) {
 	r.versions.mu.Lock()
 	r.versions.err = errFake
 	r.versions.mu.Unlock()
-	r.clock.add(2 * time.Second)
+	r.clock.add(versionsReuse)
 	again := r.get(t, http.Header{"If-None-Match": {first.Header().Get("ETag")}})
 	// The answer is read again; with no versions read before it, nothing
 	// tells when it changes, so it is neither validated nor stored.
@@ -701,7 +701,7 @@ func TestARegisterChangeEndsEveryCachedAnswer(t *testing.T) {
 	r.versions.mu.Lock()
 	r.versions.register = "reg-2"
 	r.versions.mu.Unlock()
-	r.clock.add(2 * time.Second)
+	r.clock.add(versionsReuse)
 	if w := r.get(t, nil); w.Code != http.StatusOK || r.features.calls.Load() != 2 {
 		t.Fatalf("a stored answer was replayed under another register: %d reads", r.features.calls.Load())
 	}
@@ -906,7 +906,7 @@ func TestNoStaleAnswerUnderAnOlderRegisterWhileTheVersionsCannotBeRead(t *testin
 	if w := do(t, r.h, http.MethodGet, "/v1/charging-options?at=48.1,11.5", http.Header{"Authorization": {"Bearer x"}}); w.Code != http.StatusOK {
 		t.Fatalf("another request: %d", w.Code)
 	}
-	r.clock.add(2 * time.Second)
+	r.clock.add(versionsReuse)
 	r.versions.mu.Lock()
 	r.versions.err = errFake
 	r.versions.mu.Unlock()
@@ -999,7 +999,7 @@ func TestAConfirmationEndsAFreshAnswer(t *testing.T) {
 		t.Fatalf("with nothing new the fresh answer is not kept: %d", again.Code)
 	}
 	r.versions.change(func(f *fakeVersions) { f.confirmed["src-alpha-energy"] = "c2" })
-	r.clock.add(2 * time.Second) // past the versions' reuse
+	r.clock.add(versionsReuse) // past the versions' reuse
 	next := r.get(t, http.Header{"If-None-Match": {etag}})
 	if next.Code != http.StatusOK || next.Header().Get("ETag") == etag {
 		t.Fatalf("the confirmation did not end the fresh answer: %d %q", next.Code, next.Header().Get("ETag"))
@@ -1030,7 +1030,7 @@ func TestAConfirmationEndsAStaleAnswer(t *testing.T) {
 	r.features.mu.Lock()
 	r.features.charging.Families[0].ReadAt = tp(r.clock.now())
 	r.features.mu.Unlock()
-	r.clock.add(2 * time.Second) // past the versions' reuse
+	r.clock.add(versionsReuse) // past the versions' reuse
 	next := r.get(t, http.Header{"If-None-Match": {etag}})
 	if next.Code != http.StatusOK || next.Header().Get("ETag") == etag || !strings.Contains(next.Body.String(), `"stale":false`) {
 		t.Fatalf("the confirmation did not end the stale answer: %d %q %s", next.Code, next.Header().Get("ETag"), next.Body)
@@ -1039,3 +1039,7 @@ func TestAConfirmationEndsAStaleAnswer(t *testing.T) {
 		t.Fatalf("reads: %d, want 2", n)
 	}
 }
+
+// versionsReuse is the default cache.versions_ttl: a clock moved by it is
+// past the reuse of the last versions read.
+var versionsReuse = config.Defaults().Cache.VersionsTTL

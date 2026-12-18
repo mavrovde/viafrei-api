@@ -354,9 +354,13 @@ type registerKept struct {
 // once a second (db.register_snapshot_ttl) in the background: the probe of
 // the rows it is read from (about 1 ms) decides first, and while it stays
 // and the last read is younger than db.reference_versions_ttl the last read
-// is the answer, as a read would return the same rows.
+// is the answer, as a read would return the same rows. It runs on the
+// status reads' own connection (onStatus, db.status_pool_max, #339): the
+// probe every second and the register's own read every five minutes keep
+// their plans there, where each request connection planned the
+// five-minute read at its every run.
 func (s *Store) readRegister(ctx context.Context) ([]access.Terms, error) {
-	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]access.Terms, error) {
+	return ReadValue(onStatus(ctx), s, func(ctx context.Context, tx pgx.Tx) ([]access.Terms, error) {
 		var probe string
 		if err := scanOne(run(ctx, tx, registerProbeRead))(&probe); err != nil {
 			return nil, err

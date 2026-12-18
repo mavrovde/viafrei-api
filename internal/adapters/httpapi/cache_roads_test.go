@@ -92,7 +92,7 @@ func TestAWarningInAWeatherFamilyTheLampReadEndsItsAnswer(t *testing.T) {
 	etag := revalidates(t, r, motorwayURL)
 	// The weather family contributed nothing and is not attributed; a
 	// warning coming into force there gives it a new version.
-	r.clock.add(2 * time.Second)
+	r.clock.add(versionsReuse)
 	r.versions.change(func(v *fakeVersions) { v.vs[quietWeather] = "w2" })
 	answersAnew(t, r, motorwayURL, etag, "a new weather version")
 }
@@ -105,7 +105,7 @@ func TestAFirstPublicationOfAFamilyTheLampReadEndsItsAnswer(t *testing.T) {
 		delete(v.confirmed, quietWeather)
 	})
 	etag := revalidates(t, r, motorwayURL)
-	r.clock.add(2 * time.Second)
+	r.clock.add(versionsReuse)
 	r.versions.change(func(v *fakeVersions) { v.vs[quietWeather] = "w1" })
 	answersAnew(t, r, motorwayURL, etag, "the family's first data")
 }
@@ -116,7 +116,7 @@ func TestAConfirmationOfAFamilyTheLampReadEndsItsAnswer(t *testing.T) {
 	etag := revalidates(t, r, motorwayURL)
 	// The family is confirmed again (a stale sight recovers): no data
 	// version moved.
-	r.clock.add(2 * time.Second)
+	r.clock.add(versionsReuse)
 	r.versions.change(func(v *fakeVersions) { v.confirmed["src-alpha-roads"] = "c2" })
 	answersAnew(t, r, motorwayURL, etag, "a new confirmation")
 }
@@ -125,7 +125,7 @@ func TestAChangedCoverageEndsALampAnswer(t *testing.T) {
 	req.Covers(t, "NFR-PERF-005", "FR-ROAD-004")
 	r := newRoadRig(t)
 	etag := revalidates(t, r, motorwayURL)
-	r.clock.add(2 * time.Second)
+	r.clock.add(versionsReuse)
 	r.versions.change(func(v *fakeVersions) { v.lampRef = "l2" })
 	answersAnew(t, r, motorwayURL, etag, "a changed message coverage")
 }

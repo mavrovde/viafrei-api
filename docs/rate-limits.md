@@ -97,6 +97,14 @@ the queue of its plan's tier, `critical`, `standard` or `bulk`:
   (RATE-009);
 - a waiter older than `admission.aging_after` counts one tier higher, so no
   tier starves (RATE-010);
+- a later read of a request its key was already granted a permit for (a
+  continuing read) waits before the new requests' reads of its tier, first
+  in, first out among such reads: refusing it would throw away the reads the
+  request already made, and above the knee that waste is what lowers the
+  throughput (NFR-CAP-003). Up to `tiers.*.continuing_queue_len` continuing
+  reads wait so, beside the `queue_len` new ones; one more waits as a new
+  request's read. A read under no key (the key lookup) never makes a request
+  continuing, and a waiter promoted by its age is never passed by one;
 - a request is refused at once when the estimated wait, from a moving
   average of storage time (`admission.ewma_alpha`), does not fit its tier's
   `queue_max_wait` or what is left of its deadline; a full queue

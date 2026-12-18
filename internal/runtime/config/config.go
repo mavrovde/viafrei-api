@@ -414,25 +414,28 @@ type Tiers struct {
 
 // CriticalTier is the highest tier.
 type CriticalTier struct {
-	Reserved       int           `koanf:"reserved" default:"1" validate:"min=0,max=16" desc:"Permits kept for the critical tier that lower tiers cannot use (RATE-009)."`
-	QueueLen       int           `koanf:"queue_len" default:"32" validate:"min=0,max=1024" desc:"Critical requests that may wait for a permit; one more is shed."`
-	QueueMaxWait   time.Duration `koanf:"queue_max_wait" default:"800ms" validate:"min=0s,max=2s" desc:"Longest time a critical request waits for a permit before it is shed. Less than deadline.request."`
-	PerKeyInflight int           `koanf:"per_key_inflight" default:"0" validate:"min=0,max=16" desc:"Permits one key of a critical-tier plan may hold at once, in place of tiers.per_key_inflight; 0 keeps tiers.per_key_inflight: a service key that carries many users' calls (the MCP server's) needs as many as its callers run at once. A full such key must leave one tiers.per_key_inflight share to the other keys: at most db.pool_max minus tiers.per_key_inflight."`
+	Reserved           int           `koanf:"reserved" default:"1" validate:"min=0,max=16" desc:"Permits kept for the critical tier that lower tiers cannot use (RATE-009)."`
+	QueueLen           int           `koanf:"queue_len" default:"32" validate:"min=0,max=1024" desc:"Critical requests that may wait for a permit; one more is shed."`
+	ContinuingQueueLen int           `koanf:"continuing_queue_len" default:"8" validate:"min=0,max=1024" desc:"Later reads of critical requests already granted a permit that may wait before the new requests' reads; one more waits as a new request's read, under queue_len. 0 gives them no precedence (NFR-CAP-003)."`
+	QueueMaxWait       time.Duration `koanf:"queue_max_wait" default:"800ms" validate:"min=0s,max=2s" desc:"Longest time a critical request waits for a permit before it is shed. Less than deadline.request."`
+	PerKeyInflight     int           `koanf:"per_key_inflight" default:"0" validate:"min=0,max=16" desc:"Permits one key of a critical-tier plan may hold at once, in place of tiers.per_key_inflight; 0 keeps tiers.per_key_inflight: a service key that carries many users' calls (the MCP server's) needs as many as its callers run at once. A full such key must leave one tiers.per_key_inflight share to the other keys: at most db.pool_max minus tiers.per_key_inflight."`
 }
 
 // StandardTier is the middle tier.
 type StandardTier struct {
-	Reserved     int           `koanf:"reserved" default:"0" validate:"min=0,max=16" desc:"Permits kept for the standard tier (and above) that the bulk tier cannot use."`
-	QueueLen     int           `koanf:"queue_len" default:"32" validate:"min=0,max=1024" desc:"Standard requests that may wait for a permit; one more is shed."`
-	QueueMaxWait time.Duration `koanf:"queue_max_wait" default:"400ms" validate:"min=0s,max=2s" desc:"Longest time a standard request waits for a permit before it is shed. Less than deadline.request."`
+	Reserved           int           `koanf:"reserved" default:"0" validate:"min=0,max=16" desc:"Permits kept for the standard tier (and above) that the bulk tier cannot use."`
+	QueueLen           int           `koanf:"queue_len" default:"32" validate:"min=0,max=1024" desc:"Standard requests that may wait for a permit; one more is shed."`
+	ContinuingQueueLen int           `koanf:"continuing_queue_len" default:"8" validate:"min=0,max=1024" desc:"Later reads of standard requests already granted a permit that may wait before the new requests' reads; one more waits as a new request's read, under queue_len. 0 gives them no precedence (NFR-CAP-003)."`
+	QueueMaxWait       time.Duration `koanf:"queue_max_wait" default:"400ms" validate:"min=0s,max=2s" desc:"Longest time a standard request waits for a permit before it is shed. Less than deadline.request."`
 }
 
 // BulkTier is the lowest tier.
 type BulkTier struct {
-	Reserved     int           `koanf:"reserved" default:"0" validate:"min=0,max=16" desc:"Permits reserved for the bulk tier. No tier is below it, so they keep nothing from anyone; they count against db.pool_max only."`
-	QueueLen     int           `koanf:"queue_len" default:"4" validate:"min=0,max=1024" desc:"Bulk requests that may wait for a permit; one more is shed."`
-	QueueMaxWait time.Duration `koanf:"queue_max_wait" default:"200ms" validate:"min=0s,max=2s" desc:"Longest time a bulk request waits for a permit before it is shed. Less than deadline.request."`
-	MaxInflight  int           `koanf:"max_inflight" default:"1" validate:"min=0,max=16" desc:"Permits the bulk tier may hold at once, however many are free (RATE-009). 0 keeps bulk out of storage. At most db.pool_max."`
+	Reserved           int           `koanf:"reserved" default:"0" validate:"min=0,max=16" desc:"Permits reserved for the bulk tier. No tier is below it, so they keep nothing from anyone; they count against db.pool_max only."`
+	QueueLen           int           `koanf:"queue_len" default:"4" validate:"min=0,max=1024" desc:"Bulk requests that may wait for a permit; one more is shed."`
+	ContinuingQueueLen int           `koanf:"continuing_queue_len" default:"2" validate:"min=0,max=1024" desc:"Later reads of bulk requests already granted a permit that may wait before the new requests' reads; one more waits as a new request's read, under queue_len. 0 gives them no precedence (NFR-CAP-003)."`
+	QueueMaxWait       time.Duration `koanf:"queue_max_wait" default:"200ms" validate:"min=0s,max=2s" desc:"Longest time a bulk request waits for a permit before it is shed. Less than deadline.request."`
+	MaxInflight        int           `koanf:"max_inflight" default:"1" validate:"min=0,max=16" desc:"Permits the bulk tier may hold at once, however many are free (RATE-009). 0 keeps bulk out of storage. At most db.pool_max."`
 }
 
 // CardsBound is the permits one bundled card read may hold at once:

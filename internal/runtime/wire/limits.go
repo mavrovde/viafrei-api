@@ -48,9 +48,9 @@ func AdmissionSettings(cfg *config.Config) admission.Settings {
 	return admission.Settings{
 		Permits: permits,
 		Tiers: [3]admission.TierSettings{
-			admission.Critical: {Reserved: t.Critical.Reserved, QueueLen: t.Critical.QueueLen, MaxWait: t.Critical.QueueMaxWait, MaxInflight: permits, PerKey: t.Critical.PerKeyInflight},
-			admission.Standard: {Reserved: t.Standard.Reserved, QueueLen: t.Standard.QueueLen, MaxWait: t.Standard.QueueMaxWait, MaxInflight: permits},
-			admission.Bulk:     {Reserved: t.Bulk.Reserved, QueueLen: t.Bulk.QueueLen, MaxWait: t.Bulk.QueueMaxWait, MaxInflight: t.Bulk.MaxInflight},
+			admission.Critical: {Reserved: t.Critical.Reserved, QueueLen: t.Critical.QueueLen, ContinuingQueueLen: t.Critical.ContinuingQueueLen, MaxWait: t.Critical.QueueMaxWait, MaxInflight: permits, PerKey: t.Critical.PerKeyInflight},
+			admission.Standard: {Reserved: t.Standard.Reserved, QueueLen: t.Standard.QueueLen, ContinuingQueueLen: t.Standard.ContinuingQueueLen, MaxWait: t.Standard.QueueMaxWait, MaxInflight: permits},
+			admission.Bulk:     {Reserved: t.Bulk.Reserved, QueueLen: t.Bulk.QueueLen, ContinuingQueueLen: t.Bulk.ContinuingQueueLen, MaxWait: t.Bulk.QueueMaxWait, MaxInflight: t.Bulk.MaxInflight},
 		},
 		PerKey:      t.PerKeyInflight,
 		AgingAfter:  cfg.Admission.AgingAfter,

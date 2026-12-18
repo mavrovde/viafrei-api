@@ -68,8 +68,9 @@ func (s *Service) FuelBoard(ctx context.Context, key access.Record, window time.
 }
 
 // FuelNational answers the national fuel figure for key: the summary
-// today's fuel tile shows, read at the service's now over the cache window
-// window, of which each grade sampled over at least minStations stations
+// today's fuel tile shows, read at the service's now over window (the
+// national figure's own, fuel.national_window, not the cache window), of
+// which each grade sampled over at least minStations stations
 // is stated (energy.BuildFuelNational), with the credits of the families
 // it reads. It is the site's alone, refused as the board is.
 func (s *Service) FuelNational(ctx context.Context, key access.Record, window time.Duration, minStations int) (energy.FuelNational, error) {

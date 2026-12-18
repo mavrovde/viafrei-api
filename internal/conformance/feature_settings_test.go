@@ -311,20 +311,34 @@ func refreshSources(t *testing.T, c *config.Config) string {
 	return fmt.Sprint(r.Sources.(*livesources.Registry).Names())
 }
 
-// nationalFeatures records the least sample the national figure is asked
-// for.
+// nationalFeatures records the window and the least sample the national
+// figure is asked for.
 type nationalFeatures struct {
 	askedFeatures
-	least int
+	window time.Duration
+	least  int
 }
 
-func (f *nationalFeatures) FuelNational(_ context.Context, _ access.Record, _ time.Duration, least int) (energy.FuelNational, error) {
-	f.least = least
+func (f *nationalFeatures) FuelNational(_ context.Context, _ access.Record, window time.Duration, least int) (energy.FuelNational, error) {
+	f.window, f.least = window, least
 	return energy.FuelNational{Grades: []energy.FuelNationalGrade{}}, nil
 }
 
 // fuelNationalLeast is the least sample the national figure is read with.
 func fuelNationalLeast(t *testing.T, c *config.Config) string {
+	t.Helper()
+	return fmt.Sprint(askNational(t, c).least)
+}
+
+// fuelNationalWindow is the window the national figure is read over.
+func fuelNationalWindow(t *testing.T, c *config.Config) string {
+	t.Helper()
+	return askNational(t, c).window.String()
+}
+
+// askNational asks the national figure under c and returns what the read
+// was asked with.
+func askNational(t *testing.T, c *config.Config) *nationalFeatures {
 	t.Helper()
 	f := &nationalFeatures{}
 	h, err := httpapi.NewHandler(httpapi.Deps{Config: c, ContractVersion: "0.1", Auth: siteScope{}, Features: f})
@@ -336,5 +350,5 @@ func fuelNationalLeast(t *testing.T, c *config.Config) string {
 	if w.Code != http.StatusOK {
 		t.Fatalf("%d %s", w.Code, w.Body)
 	}
-	return fmt.Sprint(f.least)
+	return f
 }

@@ -6962,7 +6962,7 @@
         "additionalProperties": false,
         "properties": {
           "grades": {
-            "description": "The grades diesel, e10 and e5, in that order, each only when its current prices were read from at least the configured least sample of stations (fuel.national_min_stations); a grade below it is left out, never estimated. Empty when none qualifies.",
+            "description": "The grades diesel, e10 and e5, in that order, each only when its prices inside the national window were read from at least the configured least sample of stations (fuel.national_min_stations); a grade below it is left out, never estimated. Empty when none qualifies.",
             "items": {
               "$ref": "#/components/schemas/FuelNationalGrade"
             },
@@ -6970,7 +6970,7 @@
             "type": "array"
           },
           "windowSeconds": {
-            "description": "The cache window the figures are taken over: only a price this young enters them.",
+            "description": "The window the figures are taken over, in seconds (fuel.national_window, 6 hours by default): only a price this young enters them. It is the national figure's own and may be longer than the cache window in which every other answer states a price current.",
             "format": "int64",
             "type": "integer"
           }
@@ -7009,7 +7009,7 @@
             "description": "The station of the cheapest price."
           },
           "cheapestEur": {
-            "description": "The cheapest current price, in euros per litre, as published (the newer observation, then the station's name, breaking a tie).",
+            "description": "The cheapest price inside the national window, in euros per litre, as published (the newer observation, then the station's name, breaking a tie).",
             "examples": [
               "1.659"
             ],
@@ -7028,7 +7028,7 @@
             "type": "string"
           },
           "medianEur": {
-            "description": "The median of the grade's current prices, in euros per litre, rounded half-up to the tenth of a cent.",
+            "description": "The median of the grade's prices inside the national window, in euros per litre, rounded half-up to the tenth of a cent.",
             "examples": [
               "1.739"
             ],
@@ -7045,7 +7045,7 @@
             "type": "string"
           },
           "stations": {
-            "description": "How many stations the figures were taken over: each station's latest positive price, the station not reported closed, inside the cache window.",
+            "description": "How many stations the figures were taken over: each station's latest positive price, the station not reported closed, inside the national window (fuel.national_window): one price per station.",
             "examples": [
               120
             ],
@@ -30066,7 +30066,7 @@
     },
     "/v1/fuel/national": {
       "get": {
-        "description": "The site's national fuel figure, as its home page's fuel tile shows it: per grade (diesel, e10, e5) the median of the current prices rounded half-up to the tenth of a cent, the cheapest current price as published with its station's published words, how many stations the figures were taken over and their observation window. A grade read from fewer stations than the configured least sample is left out. Never an id, a position, a series or a figure per Land. Takes no parameter and no body. Only the site's own key may read it: every other key is refused source-not-permitted. Never cached by anyone: private, no-store.",
+        "description": "The site's national fuel figure, as its home page's fuel tile shows it: per grade (diesel, e10, e5) the median of the prices observed inside the national window (each station's newest price; windowSeconds names the window) rounded half-up to the tenth of a cent, the cheapest of them as published with its station's published words, how many stations the figures were taken over and their observation window. A grade read from fewer stations than the configured least sample is left out. Never an id, a position, a series or a figure per Land. Takes no parameter and no body. Only the site's own key may read it: every other key is refused source-not-permitted. Never cached by anyone: private, no-store.",
         "operationId": "getFuelNational",
         "responses": {
           "200": {
@@ -30078,7 +30078,7 @@
                     "value": {
                       "data": {
                         "grades": [],
-                        "windowSeconds": 1800
+                        "windowSeconds": 21600
                       },
                       "meta": {
                         "requestId": "example-request-0001",

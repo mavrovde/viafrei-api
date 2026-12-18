@@ -174,11 +174,22 @@ func (s *Store) KeepProvenance(ctx context.Context) {
 
 // renewProvenance reads the attribution half of every language asked again,
 // each unless a read of it is in progress; the first failure is its error.
+// One probe of the rows it is read from answers every language of the
+// renewal (staticProbe): the languages' checks ran a probe each, two a
+// renewal on prod (#339), where the second answered what the first had
+// read a moment before. The renewal runs on the status reads' own
+// connection (onStatus, db.status_pool_max, #339): its probe every
+// db.provenance_snapshot_ttl and the attribution's own read every few
+// minutes keep their plans there, where each request connection planned
+// the few-minute read at its every run. Only the keeper's reads go there:
+// a language's first ask, or a read past db.provenance_stale_for, stays on
+// the request pool under the request's permit (RATE-011).
 func (s *Store) renewProvenance(ctx context.Context) error {
 	var first error
+	probe := &staticProbe{}
 	for lang, sn := range s.provSnap.asked() {
 		err := sn.refresh(ctx, s.nowFn, func(ctx context.Context) ([]staticFamily, error) {
-			return s.readProvenanceStatic(ctx, lang)
+			return s.readProvenanceStatic(onStatus(ctx), lang, probe)
 		})
 		if first == nil {
 			first = err
@@ -194,7 +205,7 @@ func (s *Store) renewProvenance(ctx context.Context) error {
 // in its order; a family no family of want names reads no data status.
 func (s *Store) provenanceSplit(ctx context.Context, lang string, want map[string]bool) ([]provenance.Family, error) {
 	statics, err := s.provSnap.of(lang).get(ctx, s.nowFn, func(ctx context.Context) ([]staticFamily, error) {
-		return s.readProvenanceStatic(ctx, lang)
+		return s.readProvenanceStatic(ctx, lang, nil)
 	})
 	if err != nil {
 		return nil, err
@@ -258,18 +269,56 @@ func staleAfter(register, status *int64) *int64 {
 	return &v
 }
 
+// staticProbe is the probe of the register half (provenanceStaticProbeRead)
+// one renewal read, shared by its languages: the first language that reads
+// it keeps it, and the later ones take it, so every language's check of
+// the renewal compares the same probe, read before any of their rows. A
+// nil staticProbe shares nothing: the read probes for itself.
+type staticProbe struct {
+	mu    sync.Mutex
+	read  bool
+	probe string
+}
+
+// get is the probe the renewal read, and whether it read one.
+func (p *staticProbe) get() (string, bool) {
+	if p == nil {
+		return "", false
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.probe, p.read
+}
+
+// set keeps probe as the renewal's.
+func (p *staticProbe) set(probe string) {
+	if p == nil {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.read, p.probe = true, probe
+}
+
 // readProvenanceStatic reads the register half of every family's
 // provenance in lang, about 100 ms on prod (2026-12-15), which each
 // instance's keeper renews every db.provenance_snapshot_ttl (2 s): the
-// probe of the rows it is read from (about 1 ms) decides first, and while
-// it stays and the last read of lang is younger than
-// db.reference_versions_ttl the last read is the answer, as a read would
-// return the same rows (readRegister's rule).
-func (s *Store) readProvenanceStatic(ctx context.Context, lang string) ([]staticFamily, error) {
+// probe of the rows it is read from (about 1 ms; the renewal's, when
+// shared holds one) decides first, and while it stays and the last read
+// of lang is younger than db.reference_versions_ttl the last read is the
+// answer, as a read would return the same rows (readRegister's rule). A
+// probe read before the rows is never newer than them: a row that changes
+// in between moves the next probe, which reads the rows again.
+// It runs on the pool ctx names: the renewal's on the status connection
+// (renewProvenance).
+func (s *Store) readProvenanceStatic(ctx context.Context, lang string, shared *staticProbe) ([]staticFamily, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]staticFamily, error) {
-		var probe string
-		if err := scanOne(run(ctx, tx, provenanceStaticProbeRead))(&probe); err != nil {
-			return nil, err
+		probe, ok := shared.get()
+		if !ok {
+			if err := scanOne(run(ctx, tx, provenanceStaticProbeRead))(&probe); err != nil {
+				return nil, err
+			}
+			shared.set(probe)
 		}
 		at := s.nowFn()
 		if items, ok := s.provSnap.keptOf(lang, probe, at, s.refs.ttl); ok {

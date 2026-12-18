@@ -46,7 +46,7 @@ func TestAWarningInAWeatherFamilyTheLampReadEndsAWeatherAnswer(t *testing.T) {
 	etag := revalidates(t, r, weatherURL)
 	// The quiet family contributed nothing and is not attributed; a warning
 	// coming into force there gives it a new version.
-	r.clock.add(2 * time.Second)
+	r.clock.add(versionsReuse)
 	r.versions.change(func(v *fakeVersions) { v.vs[quietWeather] = "w2" })
 	answersAnew(t, r, weatherURL, etag, "a new version of a family the lamp read")
 }
@@ -56,7 +56,7 @@ func TestAFirstPublicationOfAWeatherFamilyTheLampReadEndsItsAnswer(t *testing.T)
 	r := newWeatherRig(t, config.Defaults())
 	r.versions.change(func(v *fakeVersions) { delete(v.vs, quietWeather) })
 	etag := revalidates(t, r, weatherURL)
-	r.clock.add(2 * time.Second)
+	r.clock.add(versionsReuse)
 	r.versions.change(func(v *fakeVersions) { v.vs[quietWeather] = "w1" })
 	answersAnew(t, r, weatherURL, etag, "the family's first data")
 }
@@ -171,7 +171,7 @@ func TestAnEditedRuleEndsADrivingRulesAnswer(t *testing.T) {
 	r := newWeatherRig(t, config.Defaults())
 	etag := revalidates(t, r, rulesURL)
 	// The rules family's data version did not move: the rule rows did.
-	r.clock.add(2 * time.Second)
+	r.clock.add(versionsReuse)
 	r.versions.change(func(v *fakeVersions) { v.rulesRef = "u2" })
 	answersAnew(t, r, rulesURL, etag, "an edited rule")
 }

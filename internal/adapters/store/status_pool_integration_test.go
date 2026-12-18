@@ -5,6 +5,8 @@ package store_test
 import (
 	"context"
 	"errors"
+	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -21,9 +23,9 @@ import (
 
 // statusStore opens a store on a private copy, of four request connections
 // and one permit, with status connections of the status reads' own
-// (db.status_pool_max), under admission: the copy's statistics are its own
-// statements' alone.
-func statusStore(t *testing.T, status string) (*store.Store, *admission.Controller, *pgtest.DB) {
+// (db.status_pool_max), under admission and the settings env adds: the
+// copy's statistics are its own statements' alone.
+func statusStore(t *testing.T, status string, env ...string) (*store.Store, *admission.Controller, *pgtest.DB) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), pgtest.SetupBound)
 	defer cancel()
@@ -36,8 +38,8 @@ func statusStore(t *testing.T, status string) (*store.Store, *admission.Controll
 		t.Fatal(err)
 	}
 	t.Cleanup(cp.Stop)
-	cfg, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_URL=" + cp.ReaderURL, "VFAPI_DB_POOL_MAX=4",
-		"VFAPI_DB_STATUS_POOL_MAX=" + status, "VFAPI_TIERS_CRITICAL_RESERVED=0", "VFAPI_TIERS_PER_KEY_INFLIGHT=1"}, RequireSecrets: true})
+	cfg, err := config.Load(config.Options{Environ: append([]string{"VFAPI_DB_URL=" + cp.ReaderURL, "VFAPI_DB_POOL_MAX=4",
+		"VFAPI_DB_STATUS_POOL_MAX=" + status, "VFAPI_TIERS_CRITICAL_RESERVED=0", "VFAPI_TIERS_PER_KEY_INFLIGHT=1"}, env...), RequireSecrets: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,24 +53,52 @@ func statusStore(t *testing.T, status string) (*store.Store, *admission.Controll
 }
 
 // freshnessPlans reads the plans and calls the copy's reader made of the
-// freshness versions statement, known by its text's head (the statistics
-// hold its constants as parameters).
+// freshness versions statement.
 func freshnessPlans(t *testing.T, ctx context.Context, cp *pgtest.DB) (plans, calls int64) {
+	t.Helper()
+	return statementPlans(t, ctx, cp, "api_freshness_versions")
+}
+
+// statementPlans reads the plans and calls the copy's reader made of the
+// named statement, known by its query identifier, which the server states
+// for its text (EXPLAIN VERBOSE of its generic plan): several statements
+// share a head (the register's family CTE, the probes' digest).
+func statementPlans(t *testing.T, ctx context.Context, cp *pgtest.DB, name string) (plans, calls int64) {
 	t.Helper()
 	var sql string
 	for _, r := range store.NamedReads() {
-		if r.Name == "api_freshness_versions" {
+		if r.Name == name {
 			sql = r.SQL
 		}
+	}
+	if sql == "" {
+		t.Fatalf("no statement %s", name)
 	}
 	conn, err := cp.Owner(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = conn.Close(ctx) }()
+	// The simple protocol: the text's parameters stay unbound, as a
+	// generic plan asks.
+	res, err := conn.PgConn().Exec(ctx, "explain (verbose, generic_plan, costs off) "+sql).ReadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var id int64
+	for _, l := range res[0].Rows {
+		if v, ok := strings.CutPrefix(strings.TrimSpace(string(l[0])), "Query Identifier: "); ok {
+			if id, err = strconv.ParseInt(v, 10, 64); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if id == 0 {
+		t.Fatalf("%s: no query identifier in its plan", name)
+	}
 	if err := conn.QueryRow(ctx, `select coalesce(sum(s.plans), 0)::int8, coalesce(sum(s.calls), 0)::int8 from public.pg_stat_statements(true) s
- where s.userid = 'api_reader'::regrole and s.toplevel and left(btrim(s.query, E' \n\t'), 64) = left(btrim($1, E' \n\t'), 64)
-   and s.dbid = (select d.oid from pg_catalog.pg_database d where d.datname = current_database())`, sql).Scan(&plans, &calls); err != nil {
+ where s.userid = 'api_reader'::regrole and s.toplevel and s.queryid = $1
+   and s.dbid = (select d.oid from pg_catalog.pg_database d where d.datname = current_database())`, id).Scan(&plans, &calls); err != nil {
 		t.Fatal(err)
 	}
 	return plans, calls
@@ -161,18 +191,111 @@ func TestWithoutStatusConnectionsAStatusReadTakesARequestPermit(t *testing.T) {
 	if got := st.StatusConnections(); got != 0 {
 		t.Fatalf("status connections %d, want 0", got)
 	}
-	free := holdPermits(t, ctx, st, c)
-	read := make(chan error, 1)
-	go func() {
+	waitsForAPermit(t, ctx, c, holdPermits(t, ctx, st, c), "the status read", func() error {
 		_, err := st.FreshnessVersions(ctx)
-		read <- err
-	}()
+		return err
+	})
+}
+
+// #339 AC3: the keepers' reads of the register and of the attribution half
+// of the provenance run on the status reads' one connection too, with no
+// request permit (requests hold every one, and the reads are answered). A
+// statement read every few minutes (the register's and the attribution's
+// own reads, once their rows moved or db.reference_versions_ttl is over)
+// was planned at its every run on the request pool, its connections'
+// plans never settling; here each statement is planned on the one
+// connection and settles: the register's probe and its read, which take
+// no parameter, once for every run, and the attribution's read, which
+// takes the language, at its first five runs and never after (PostgreSQL's
+// custom plans, then the generic). A renewal of the attribution probes once
+// for every language asked: two languages, one probe a renewal.
+func TestTheRegisterAndTheAttributionKeepTheirPlansOnTheStatusConnection(t *testing.T) {
+	req.Covers(t, "NFR-PERF-001", "CFG-004", "ENV-003")
+	st, c, cp := statusStore(t, "1", splitRead)
+	// Fourteen rounds of both keepers and their counts on the database
+	// take longer than one request's bound.
+	ctx, cancel := context.WithTimeout(store.WithTest(context.Background(), t), 5*testBound)
+	t.Cleanup(cancel)
+	// A request's first reads, on the request pool under its permit.
+	reg, err := st.Register(ctx)
+	if err != nil || len(reg) < 3 {
+		t.Fatalf("register %d rows, %v", len(reg), err)
+	}
+	fams := []string{reg[0].Family, reg[1].Family, reg[2].Family}
+	for _, lang := range []string{"de", "en"} {
+		if _, err := st.Provenance(ctx, fams, lang); err != nil {
+			t.Fatalf("a provenance read in %s: %v", lang, err)
+		}
+	}
+	type stat struct{ plans, calls int64 }
+	stats := func() map[string]stat {
+		t.Helper()
+		out := map[string]stat{}
+		for _, name := range []string{"api_register_probe", "api_register", "api_provenance_static_probe", "api_provenance_static"} {
+			p, c := statementPlans(t, ctx, cp, name)
+			out[name] = stat{p, c}
+		}
+		return out
+	}
+	free := holdPermits(t, ctx, st, c)
+	keep := func(rounds int) {
+		t.Helper()
+		for range rounds {
+			if err := store.RefreshRegister(ctx, st); err != nil {
+				t.Fatalf("a register refresh while requests hold every permit: %v", err)
+			}
+			if err := store.RenewProvenance(ctx, st); err != nil {
+				t.Fatalf("a renewal while requests hold every permit: %v", err)
+			}
+		}
+	}
+	const n = 8
+	before := stats()
+	keep(n)
+	after := stats()
+	delta := func(name string) stat {
+		return stat{after[name].plans - before[name].plans, after[name].calls - before[name].calls}
+	}
+	if d := delta("api_register_probe"); d != (stat{1, n}) {
+		t.Errorf("%d register refreshes: the probe %+v, want %d calls and 1 plan, on the one connection", n, d, n)
+	}
+	if d := delta("api_provenance_static_probe"); d != (stat{1, n}) {
+		t.Errorf("%d renewals of two languages: the probe %+v, want %d calls and 1 plan", n, d, n)
+	}
+	if d, e := delta("api_register"), delta("api_provenance_static"); d.calls != 0 || e.calls != 0 {
+		t.Errorf("with the probes unchanged the reads ran: register %+v, attribution %+v", d, e)
+	}
+	// Every refresh reads the register again, every renewal the attribution
+	// of both languages.
+	st.WithReferenceVersions(time.Nanosecond)
+	keep(3)
+	warm := stats()
+	keep(3)
+	settled := stats()
+	for name, runs := range map[string]int64{"api_register": 3, "api_provenance_static": 6} {
+		w, s := warm[name], settled[name]
+		if s.calls-w.calls != runs || s.plans != w.plans || w.plans-after[name].plans > 6 {
+			t.Errorf("%s: %d plans in its first runs on the status connection, then %d plans in %d runs, want at most 6 and none after",
+				name, w.plans-after[name].plans, s.plans-w.plans, s.calls-w.calls)
+		}
+	}
+	free()
+}
+
+// waitsForAPermit runs read while requests hold every permit of c, and
+// fails unless read waits for a request permit (or is refused by
+// admission): a read that does not take one, on the status connection, is
+// answered instead. Once the permits are free, a waiting read is answered.
+func waitsForAPermit(t *testing.T, ctx context.Context, c *admission.Controller, free func(), what string, read func() error) {
+	t.Helper()
+	done := make(chan error, 1)
+	go func() { done <- read() }()
 	refused := false
 	for waiting := 0; waiting == 0 && !refused; {
 		select {
-		case err := <-read:
+		case err := <-done:
 			if !errors.Is(err, admission.ErrOverloaded) && !errors.Is(err, store.ErrDeadlineExhausted) {
-				t.Fatalf("the status read while requests hold every permit: %v, want it to wait for one", err)
+				t.Fatalf("%s while requests hold every permit: %v, want it to wait for one", what, err)
 			}
 			refused = true
 		case <-ctx.Done():
@@ -185,8 +308,33 @@ func TestWithoutStatusConnectionsAStatusReadTakesARequestPermit(t *testing.T) {
 	}
 	free()
 	if !refused {
-		if err := <-read; err != nil {
-			t.Fatal(err)
+		if err := <-done; err != nil {
+			t.Fatalf("%s once the permits are free: %v", what, err)
 		}
 	}
+}
+
+// #339 review: a request's own read of the register (no snapshot:
+// db.register_snapshot_ttl 0s) and a language's first provenance read stay
+// on the request pool under a request permit, as before: with a status
+// connection of their own and every permit held, each waits for a permit
+// and never takes the status connection, where it would queue outside
+// admission.
+func TestARequestsRegisterAndAttributionReadsNeverTakeTheStatusConnection(t *testing.T) {
+	req.Covers(t, "NFR-PERF-001", "CFG-004", "ENV-003")
+	st, c, _ := statusStore(t, "1", "VFAPI_DB_REGISTER_SNAPSHOT_TTL=0s", splitRead)
+	ctx := bounded(t)
+	reg, err := st.Register(ctx)
+	if err != nil || len(reg) < 3 {
+		t.Fatalf("register %d rows, %v", len(reg), err)
+	}
+	fams := []string{reg[0].Family}
+	waitsForAPermit(t, ctx, c, holdPermits(t, ctx, st, c), "a request's register read", func() error {
+		_, err := st.Register(ctx)
+		return err
+	})
+	waitsForAPermit(t, ctx, c, holdPermits(t, ctx, st, c), "a language's first provenance read", func() error {
+		_, err := st.Provenance(ctx, fams, "de")
+		return err
+	})
 }

@@ -55,9 +55,11 @@ func (k *KeptVersions) kept() (provenance.Versions, time.Time, bool) {
 // TTL less the last read's duration and a margin of a tenth of the TTL
 // after the last start (next), so with a 1 s TTL and reads of 70 to
 // 120 ms about 75 reads a minute, where a read every half TTL made 120;
-// the default 2 s (#339: the read is about 12 ms on prod, 2026-12-17, and
-// at 1 s with the static probe 0.018 of a core against the 0.01 asked)
-// makes about 34. A failed read is logged at warn and tried again at the next start;
+// 2 s (#339: the read is about 12 ms on prod, 2026-12-17, and at 1 s with
+// the static probe 0.018 of a core against the 0.01 asked) made about 34
+// (33.9 on prod, 2026-12-18, 13.6 ms a read, 0.0077 of a core: 0.0105
+// with the probes and the five-minute reads), and the default 2.5 s about
+// 27 (0.0061 of a core at 13.6 ms). A failed read is logged at warn and tried again at the next start;
 // requests read the versions themselves once the kept read is as old as
 // the TTL.
 func (k *KeptVersions) Keep(ctx context.Context) {

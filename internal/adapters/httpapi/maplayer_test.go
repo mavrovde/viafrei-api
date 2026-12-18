@@ -94,7 +94,7 @@ func TestMapMotorwaysRevalidatesByTheListsVersion(t *testing.T) {
 	r.features.mapLines = mapLinesAnswer()
 	url := "/v1/map/layers/motorways"
 	etag := revalidates(t, r, url)
-	r.clock.add(2 * time.Second)
+	r.clock.add(versionsReuse)
 	r.versions.change(func(v *fakeVersions) { v.vs["src-lcl"] = "l2" })
 	r.features.mu.Lock()
 	r.features.mapLines.Meta.Families[0].Version = "l2"
@@ -174,7 +174,7 @@ func TestMapRailStationsRevalidatesByTheRegistersVersion(t *testing.T) {
 		Meta: features.Answer[struct{}]{Families: []provenance.Family{lclFamily}, At: fixedNow}}
 	url := "/v1/map/layers/rail-stations"
 	etag := revalidates(t, r, url)
-	r.clock.add(2 * time.Second)
+	r.clock.add(versionsReuse)
 	r.versions.change(func(v *fakeVersions) { v.vs["src-lcl"] = "l2" })
 	r.features.mu.Lock()
 	r.features.mapStations.Meta.Families[0].Version = "l2"

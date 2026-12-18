@@ -155,7 +155,20 @@ func (s *Store) KeepRegister(ctx context.Context) {
 	if s.reg.ttl <= 0 {
 		return
 	}
-	s.reg.keep(ctx, func(ctx context.Context) error { return s.reg.refresh(ctx, s.nowFn, s.readRegister) }, s.log, "store: the background register read failed; the snapshot answers until it is db.register_stale_for old")
+	s.reg.keep(ctx, s.refreshRegister, s.log, "store: the background register read failed; the snapshot answers until it is db.register_stale_for old")
+}
+
+// refreshRegister is one background read of the register (KeepRegister),
+// on the status reads' own connection (onStatus, db.status_pool_max,
+// #339): the probe every db.register_snapshot_ttl and the register's own
+// read every few minutes keep their plans there, where each request
+// connection planned the few-minute read at its every run. Only the
+// keeper's reads go there: a request's own read (Register with no
+// snapshot, or past db.register_stale_for) stays on the request pool,
+// under the request's permit (RATE-011), and never queues outside
+// admission for the status connection.
+func (s *Store) refreshRegister(ctx context.Context) error {
+	return s.reg.refresh(onStatus(ctx), s.nowFn, s.readRegister)
 }
 
 // keep is the loop of KeepRegister and KeepRoads: step at once and every
@@ -354,7 +367,8 @@ type registerKept struct {
 // once a second (db.register_snapshot_ttl) in the background: the probe of
 // the rows it is read from (about 1 ms) decides first, and while it stays
 // and the last read is younger than db.reference_versions_ttl the last read
-// is the answer, as a read would return the same rows.
+// is the answer, as a read would return the same rows. It runs on the pool
+// ctx names: the keeper's on the status connection (refreshRegister).
 func (s *Store) readRegister(ctx context.Context) ([]access.Terms, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]access.Terms, error) {
 		var probe string

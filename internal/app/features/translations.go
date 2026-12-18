@@ -40,7 +40,11 @@ type TranslationFill interface {
 // the table or the cache answers is done (machine-translated when it has a
 // sentence of the cache), else none without a fill, else pending with its
 // missing sentences handed to the fill. A cache that cannot be read is read
-// as empty. The answer never waits for a translation.
+// as empty. The answer never waits for a translation. The safety
+// glossary's words go to no machine: planned as term slots and filled
+// term by term, and every answer names the message's terms in the
+// language, with, unless done, whether words outside the glossary are
+// left out (#105 B2).
 func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*translation.Result {
 	out := make([]*translation.Result, len(msgs))
 	lang, model, ok := s.asked(ctx)
@@ -48,13 +52,15 @@ func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*
 		return out
 	}
 	plans := make([]*translation.Plan, len(msgs))
+	notes := make([]string, len(msgs))
 	var keys []string
 	for i, m := range msgs {
 		note := s.plannable(m)
 		if note == nil {
 			continue
 		}
-		p := translation.PlanOf(*note, lang, translation.NamesOf(m.Row))
+		notes[i] = *note
+		p := planMessage(*note, lang, translation.NamesOf(m.Row))
 		plans[i] = &p
 		for _, k := range p.Keys() {
 			if !slices.Contains(keys, k) {
@@ -81,20 +87,25 @@ func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*
 			continue
 		}
 		text, missing, done := p.Assemble(cached)
+		terms, outside := translation.TermsOf(notes[i], lang)
 		switch {
 		case done:
-			out[i] = &translation.Result{State: translation.Done, Lang: lang, Text: text, Machine: len(p.Keys()) > 0}
+			out[i] = &translation.Result{State: translation.Done, Lang: lang, Text: text, Machine: len(p.Keys()) > 0, Terms: terms}
 		case fill == nil:
-			out[i] = &translation.Result{State: translation.None, Lang: lang}
+			out[i] = &translation.Result{State: translation.None, Lang: lang, Terms: terms, LeftOut: outside}
 		default:
 			for _, m := range missing {
 				fill.Enqueue(translation.Job{Key: m.Key, Lang: lang, Text: m.Masked.Text, Slots: len(m.Masked.Slots)})
 			}
-			out[i] = &translation.Result{State: translation.Pending, Lang: lang}
+			out[i] = &translation.Result{State: translation.Pending, Lang: lang, Terms: terms, LeftOut: outside}
 		}
 	}
 	return out
 }
+
+// planMessage plans a message: with the safety glossary's term slots
+// (#105 B2).
+var planMessage = translation.GlossaryPlanOf
 
 // asked is the message language the request asks and its cache model,
 // when the road text serves it and a cache is configured.

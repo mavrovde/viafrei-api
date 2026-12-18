@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/translation"
@@ -15,8 +16,13 @@ func TestAMessageTranslationCarriesItsTextOnlyWhenDone(t *testing.T) {
 	if done.State != "done" || done.Language != "fr" || done.Text == nil || *done.Text != "Bouchon." || !done.Machine {
 		t.Errorf("done %+v", done)
 	}
-	pending := messageTranslation(&translation.Result{State: translation.Pending, Lang: "fr"})
-	if pending.State != "pending" || pending.Text != nil || pending.Machine {
+	if done.Terms == nil || len(done.Terms) != 0 || done.LeftOut {
+		t.Errorf("done without terms %+v", done)
+	}
+	// Pending, the glossary's terms in the language at once and the
+	// publisher's other words left out (#105 B2).
+	pending := messageTranslation(&translation.Result{State: translation.Pending, Lang: "fr", Terms: []string{"bouchon"}, LeftOut: true})
+	if pending.State != "pending" || pending.Text != nil || pending.Machine || !slices.Equal(pending.Terms, []string{"bouchon"}) || !pending.LeftOut {
 		t.Errorf("pending %+v", pending)
 	}
 }

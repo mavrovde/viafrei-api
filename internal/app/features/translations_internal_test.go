@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -110,10 +111,10 @@ func TestTheMessagesAreTranslatedFromTheCacheInOneRead(t *testing.T) {
 	if c.reads != 1 || c.got.lang != "fr" || c.got.model != model || len(c.got.keys) != 2 {
 		t.Fatalf("read %d %+v", c.reads, c.got)
 	}
-	if r := items[0].Translation; r == nil || *r != (translation.Result{State: translation.Done, Lang: "fr", Text: "La A1 est fermée.", Machine: true}) {
+	if r := items[0].Translation; r == nil || !reflect.DeepEqual(*r, translation.Result{State: translation.Done, Lang: "fr", Text: "La A1 est fermée.", Machine: true, Terms: []string{}}) {
 		t.Errorf("hit %+v", r)
 	}
-	if r := items[1].Translation; r == nil || r.State != translation.Pending || r.Text != "" {
+	if r := items[1].Translation; r == nil || r.State != translation.Pending || r.Text != "" || !slices.Equal(r.Terms, []string{"bouchon"}) || !r.LeftOut {
 		t.Errorf("miss %+v", r)
 	}
 	for i := 2; i < len(items); i++ {
@@ -121,7 +122,7 @@ func TestTheMessagesAreTranslatedFromTheCacheInOneRead(t *testing.T) {
 			t.Errorf("%d is left German: %+v", i, items[i].Translation)
 		}
 	}
-	if len(f.jobs) != 1 || f.jobs[0] != (translation.Job{Key: translation.Key("Stau auf [1]."), Lang: "fr", Text: "Stau auf [1].", Slots: 1}) ||
+	if len(f.jobs) != 1 || f.jobs[0] != (translation.Job{Key: translation.Key("[1] auf [2]."), Lang: "fr", Text: "[1] auf [2].", Slots: 2}) ||
 		!slices.Equal(f.touched, []string{hit}) {
 		t.Errorf("fill %+v touched %v", f.jobs, f.touched)
 	}
@@ -131,10 +132,10 @@ func TestTheMessagesAreTranslatedFromTheCacheInOneRead(t *testing.T) {
 	none := &cacheFake{rows: map[string]string{hit: "La [1] est fermée."}}
 	items = []roads.Situation{{Family: "nms_events", Description: text("Die A1 ist gesperrt.")}, {Family: "nms_events", Description: text("Stau.")}}
 	translating(none, nil).translateSituations(WithMessageLanguage(context.Background(), "fr"), items, "")
-	if r := items[0].Translation; r == nil || *r != (translation.Result{State: translation.None, Lang: "fr"}) {
+	if r := items[0].Translation; r == nil || !reflect.DeepEqual(*r, translation.Result{State: translation.None, Lang: "fr", Terms: []string{}, LeftOut: true}) {
 		t.Errorf("no fill %+v", r)
 	}
-	if r := items[1].Translation; r == nil || *r != (translation.Result{State: translation.Done, Lang: "fr", Text: "Bouchon."}) || none.reads != 0 {
+	if r := items[1].Translation; r == nil || !reflect.DeepEqual(*r, translation.Result{State: translation.Done, Lang: "fr", Text: "Bouchon.", Terms: []string{"bouchon"}}) || none.reads != 0 {
 		t.Errorf("table %+v reads %d", r, none.reads)
 	}
 }
@@ -200,7 +201,8 @@ func TestAlongEveryAuthorMustPermitTheTranslation(t *testing.T) {
 
 // The names of a message's card row are masked, never translated: a
 // situation's road, the stretch its title names and the direction its
-// subtitle signs; a message along a motorway those of its NoteRow.
+// subtitle signs; a message along a motorway those of its NoteRow. A
+// safety glossary word (Gefahr) is masked too, filled back term by term.
 func TestTheRowsNamesAreMasked(t *testing.T) {
 	f := &fillFake{}
 	s := translating(&cacheFake{}, f)
@@ -217,7 +219,7 @@ func TestTheRowsNamesAreMasked(t *testing.T) {
 	for _, j := range f.jobs {
 		got = append(got, j.Text)
 	}
-	if !slices.Equal(got, []string{"Gefahr bei [1] und [2] Richtung [3] in Niederaula.", "Achtung bei Wildeck am [1]."}) {
+	if !slices.Equal(got, []string{"[1] bei [2] und [3] Richtung [4] in Niederaula.", "Achtung bei Wildeck am [1]."}) {
 		t.Errorf("masked %q", got)
 	}
 }
@@ -246,7 +248,7 @@ func TestTheNearestStreetIsMasked(t *testing.T) {
 		got = append(got, j.Text)
 	}
 	if len(c.asked) != 1 || !slices.Equal(c.asked[0], []string{"1", "3"}) || c.maxM != 150 || c.at[0] != *at ||
-		!slices.Equal(got, []string{"Gesperrt am [1].", "Achtung am Rosenhang.", "Stau am Rosenhang.", "Glätte am Rosenhang."}) {
+		!slices.Equal(got, []string{"Gesperrt am [1].", "Achtung am Rosenhang.", "[1] am Rosenhang.", "[1] am Rosenhang."}) {
 		t.Errorf("asked %v within %v, jobs %q", c.asked, c.maxM, got)
 	}
 

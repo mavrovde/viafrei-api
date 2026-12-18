@@ -9905,6 +9905,10 @@
             "description": "The language of text (BCP 47), the language asked.",
             "type": "string"
           },
+          "leftOut": {
+            "description": "Whether the message holds words outside the safety glossary that the language's page leaves out until the translation is done: they stay the publisher's German, which the page names once. false when done.",
+            "type": "boolean"
+          },
           "machine": {
             "description": "Whether text holds a machine translation: true for done when a sentence of it came from the machine translator, false when the curated phrase table translated every sentence; false unless done. Names, roads and places stay as published in either; show a machine translation marked as such, with the German original at hand.",
             "type": "boolean"
@@ -9918,6 +9922,13 @@
             ],
             "type": "string"
           },
+          "terms": {
+            "description": "The safety glossary's words of the message (a closure, a jam, an accident, a danger, ice, fog, a wrong-way driver) in the language asked, each once, in the order they occur: pinned terms, never machine-translated, so a page shows them at once in every state.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "text": {
             "description": "The translation, sentence by sentence, names and places as published, dates and numbers in the language's style; null unless done.",
             "type": [
@@ -9930,6 +9941,8 @@
           "state",
           "language",
           "text",
+          "terms",
+          "leftOut",
           "machine"
         ],
         "type": "object"

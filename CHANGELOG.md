@@ -10,6 +10,15 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.14.4](https://github.com/mavrovde/viafrei-api/compare/v2.14.3...v2.14.4) (2026-12-18)
+
+For the deployment: 3 new optional settings, on by default; nothing has to be set. `VFAPI_TIERS_CRITICAL_CONTINUING_QUEUE_LEN` (8, 0 to 1024), `VFAPI_TIERS_STANDARD_CONTINUING_QUEUE_LEN` (8, 0 to 1024) and `VFAPI_TIERS_BULK_CONTINUING_QUEUE_LEN` (2, 0 to 1024): this many later reads of a request already granted a permit wait before the new requests' reads of their tier, so the work admission let in is finished rather than refused above the knee (NFR-CAP-003); one more waits as a new request's read, under the tier's queue_len. A tier's queue can now hold queue_len plus this many waiters. 0 turns the precedence off and keeps today's order. No database release. See docs/configuration.md and docs/rate-limits.md.
+
+
+### Fixed
+
+* **admission:** a later read of an admitted request waits before new requests, bounded per tier (NFR-CAP-003) ([#486](https://github.com/mavrovde/viafrei-api/issues/486)) ([ffcab3f](https://github.com/mavrovde/viafrei-api/commit/ffcab3fbaf456b7f9ee4145a9a4077adeb0ea1a7))
+
 ## [2.14.3](https://github.com/mavrovde/viafrei-api/compare/v2.14.2...v2.14.3) (2026-12-18)
 
 

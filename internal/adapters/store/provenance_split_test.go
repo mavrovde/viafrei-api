@@ -66,7 +66,7 @@ func TestKeepProvenanceWithoutTheSplitReturns(t *testing.T) {
 
 // A renewal's probe is read once and taken by its later languages; no
 // shared probe (a request's read) holds none and keeps none. The read that
-// takes it is TestTheRegisterAndTheAttributionKeepTheirPlansOnTheStatusConnection
+// takes it is TestTheAttributionKeepsItsPlansOnTheStatusConnection
 // (one probe a renewal of two languages, counted on the database); here
 // the languages of one renewal, read side by side, take the one probe the
 // first read kept, and a read with no shared probe always reads its own.

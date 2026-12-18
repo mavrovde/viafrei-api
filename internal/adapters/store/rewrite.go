@@ -39,3 +39,15 @@ func rewriteExactly(q string, rs ...rewrite) string {
 func replaceOnce(q, old, repl string) string {
 	return rewriteExactly(q, rewrite{old: old, times: 1, new: repl})
 }
+
+// sliceBetween is the text of q after the first open, from its last
+// character (the parenthesis it opens with is kept off), up to close; it
+// panics when either is missing, so an edited relation fails every test.
+func sliceBetween(q, open, closing string) string {
+	i := strings.Index(q, open)
+	j := strings.Index(q, closing)
+	if i < 0 || j < i {
+		panic(fmt.Sprintf("store: %q ... %q is not in the relation", open, closing))
+	}
+	return q[i+1 : j]
+}

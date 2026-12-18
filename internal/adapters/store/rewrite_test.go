@@ -57,3 +57,34 @@ func TestTheArrivalsRewriteLeavesNoDepartureRule(t *testing.T) {
 		t.Error("the arrivals' relation lost its own columns")
 	}
 }
+
+// TestSliceBetweenPanicsOnAMissingBound: the text between two bounds,
+// the opening parenthesis left off; a bound the text lacks panics.
+func TestSliceBetweenPanicsOnAMissingBound(t *testing.T) {
+	if got := sliceBetween("x (a b) c", "(a", ") c"); got != "a b" {
+		t.Fatalf("sliceBetween = %q, want %q", got, "a b")
+	}
+	for _, c := range [][2]string{{"(z", ")"}, {"(a", ") z"}, {"c", "(a"}} {
+		func() {
+			defer func() {
+				if msg, _ := recover().(string); !strings.Contains(msg, "is not in the relation") {
+					t.Errorf("sliceBetween(%q, %q) panic %q", c[0], c[1], msg)
+				}
+			}()
+			sliceBetween("x (a b) c", c[0], c[1])
+		}()
+	}
+}
+
+// TestStopBoardsReadTheSiriRefsOncePerStop: the stop boards' relation reads
+// a stop point's stop refs beside the stop (sref), and the call's lateral
+// only unnests them (#338).
+func TestStopBoardsReadTheSiriRefsOncePerStop(t *testing.T) {
+	out := stopBoardsDepartures("$3", "$4")
+	if strings.Count(out, siriRefs) != 1 || strings.Count(out, "FROM unnest(sref.refs, sref.bridged) refs(ref, bridged)") != 1 {
+		t.Fatal("the stop refs are not read once per stop point")
+	}
+	if !strings.Contains(out, stopsOfDeparture+"     CROSS JOIN LATERAL ( SELECT array_agg(u.ref) AS refs") {
+		t.Fatal("the stop refs are not read beside the stop")
+	}
+}

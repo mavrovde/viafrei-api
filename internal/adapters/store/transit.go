@@ -1692,9 +1692,28 @@ order by d.planned_departure_at, d.journey_id, d.call_order`, "text[]", "int[]",
 // weighs each of the catalogue's feeds (264 on prod, about 7 ms) for each
 // statement, where a board's real-time calls come from a few feeds. The
 // same calls pass either test.
+//
+// The stop refs a stop point's estimated timetable is read under (its id,
+// its parent, its station's EVA numbers and its bridged pairs: siriRefs) are
+// read once per stop point (sref, beside the stop), not once per call (#338):
+// the call's lateral unnests them. At Alexanderplatz a 240-minute board has
+// 294 stop points and about 1 500 calls, and the refs' four lookups were
+// made for each call. A stop of another feed reads none, as the call's
+// lateral weighs none of them (s.gtfs_feed_key = 1).
 func stopBoardsDepartures(from, to string) string {
-	return replaceOnce(departuresOfWindow(from, to), freshFeedsOnce, freshFeedOfCall)
+	q := replaceOnce(departuresOfWindow(from, to), freshFeedsOnce, freshFeedOfCall)
+	q = replaceOnce(q, "FROM ("+siriRefs+") refs\n", "FROM unnest(sref.refs, sref.bridged) refs(ref, bridged)\n")
+	return replaceOnce(q, stopsOfDeparture, stopsOfDeparture+
+		"     CROSS JOIN LATERAL ( SELECT array_agg(u.ref) AS refs, array_agg(u.bridged) AS bridged FROM ("+
+		siriRefs+") u WHERE s.gtfs_feed_key = 1) sref\n")
 }
+
+// stopsOfDeparture is the departure relation's first table, the stop.
+const stopsOfDeparture = "   FROM stops s\n"
+
+// siriRefs is the departure relation's union of a stop point's stop refs
+// (ref, bridged), as its estimated-timetable lateral reads them.
+var siriRefs = sliceBetween(relDeparture, "( SELECT s.id AS ref,", ") refs\n")
 
 // freshFeedOfCall is freshFeedsOnce for the call c's feed alone.
 const freshFeedOfCall = `(EXISTS ( SELECT 1

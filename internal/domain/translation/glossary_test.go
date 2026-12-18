@@ -156,6 +156,10 @@ func TestTermsOfAMessage(t *testing.T) {
 		{"Unfall Am Stau.", "en", translation.NameSet{"Am Stau": true}, []string{"accident"}, true},
 		// Any case: a publisher's capitals are the same terms.
 		{"VOLLSPERRUNG. stau", "en", nil, []string{"fully closed", "traffic jam"}, false},
+		// Every spelling the matching folds to a word is that word's
+		// term: a long s (ſ folds to s, though not by ToLower) and the
+		// capital ẞ.
+		{"Bau\u017ftelle. STRA\u1e9eENGL\u00c4TTE", "en", nil, []string{"roadworks", "icy roads"}, false},
 	} {
 		terms, outside := translation.TermsOf(c.text, c.lang, c.names)
 		if !slices.Equal(terms, c.terms) || outside != c.outside {

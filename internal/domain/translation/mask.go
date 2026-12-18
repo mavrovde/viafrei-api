@@ -307,7 +307,9 @@ func renderSlot(s Slot, lang string, p Pack) string {
 	case SlotMeasure, SlotNumber:
 		return formatMeasure(lang, s.De)
 	case SlotTerm:
-		return termIn(s.De, lang)
+		if t, ok := termIn(s.De, lang); ok {
+			return t
+		}
 	}
 	return s.De
 }

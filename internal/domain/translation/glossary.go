@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -117,13 +118,31 @@ func (g *glossary) termSpans(text string) []span {
 }
 
 // termIn is a term slot's word in lang: the term its German word names,
-// in any case.
-func termIn(de, lang string) string { return theGlossary.byDe[fold(de)].Terms[lang] }
+// in any case, and whether the glossary names it. A word the expression
+// matched always has its term (both read one folding, fold); a word it
+// has none for is no term, never a fault.
+func termIn(de, lang string) (string, bool) {
+	t := theGlossary.byDe[fold(de)]
+	if t == nil {
+		return "", false
+	}
+	return t.Terms[lang], true
+}
 
-// fold is a German word's case-free form. The glossary matches a word in
-// any case, so a publisher's capitals ("VOLLSPERRUNG", "STAU") are the
-// same term; an upper-case ß written as SS is not matched (#105).
-func fold(de string) string { return strings.ToLower(de) }
+// fold is a German word's case-free form, by the folding the expression's
+// (?i) matches with (Unicode simple folding): each rune is the least rune
+// of its fold orbit, so every spelling the expression matches ("STAU",
+// "Bauſtelle" with a long s) is the same key. A publisher's capitals are
+// the same term; an upper-case ß written as SS is not matched (#105).
+func fold(de string) string {
+	return strings.Map(func(r rune) rune {
+		least := r
+		for f := unicode.SimpleFold(r); f != r; f = unicode.SimpleFold(f) {
+			least = min(least, f)
+		}
+		return least
+	}, de)
+}
 
 // TermsOf are the glossary's terms of a text in lang, in the order they
 // occur, each once, and whether the text holds a word outside the
@@ -141,7 +160,9 @@ func TermsOf(text, lang string, names NameSet) ([]string, bool) {
 			outside = true
 			continue
 		}
-		if t := termIn(s.De, lang); !slices.Contains(out, t) {
+		if t, ok := termIn(s.De, lang); !ok {
+			outside = true
+		} else if !slices.Contains(out, t) {
 			out = append(out, t)
 		}
 	}

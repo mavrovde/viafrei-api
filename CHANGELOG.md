@@ -17,7 +17,7 @@ For the deployment: 1 new optional setting, on by default; nothing has to be set
 
 ### Added
 
-* translated answers take safety terms from a reviewed glossary ([#105](https://github.com/mavrovde/viafrei-api/issues/105)) ([08c6db4](https://github.com/mavrovde/viafrei-api/commit/08c6db47d27ad315fed42beeb5451c857460aa22))
+* translated answers take safety terms from a reviewed glossary, and every message translation names them: new fields `terms` (the glossary's words of the message in the language asked) and `leftOut` (whether words outside the glossary stay German until the translation is done) ([#105](https://github.com/mavrovde/viafrei-api/issues/105)) ([08c6db4](https://github.com/mavrovde/viafrei-api/commit/08c6db47d27ad315fed42beeb5451c857460aa22))
 
 
 ### Fixed

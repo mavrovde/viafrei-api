@@ -13,6 +13,9 @@ See [docs/RELEASING.md](docs/RELEASING.md).
 ## [2.14.3](https://github.com/mavrovde/viafrei-api/compare/v2.14.2...v2.14.3) (2026-12-18)
 
 
+For the deployment: 1 new optional setting, 2 changed defaults and a database release for a speed gain. `VFAPI_DB_KEEPER_POOL_MAX` (2, 0 to 16): the kept reads run on their own pool of this many connections, off the request permits (#338). At boot the check now needs 2 × (`VFAPI_DB_POOL_MAX` + `VFAPI_DB_KEEPER_POOL_MAX`) to fit within `VFAPI_DB_READER_CONNECTION_LIMIT`: with a pool of 16 and a limit of 34 the pod needs 36 and refuses to boot (exit 78). Set the limit to at least 2 × (pool + 2), within the reader role's own connection limit, or set `VFAPI_DB_KEEPER_POOL_MAX=0` to keep today's behaviour. `VFAPI_CACHE_VERSIONS_TTL` and `VFAPI_DB_PROVENANCE_SNAPSHOT_TTL` now default to 2s instead of 1s (#339). The stops-near gain needs viafrei-database >= 0.19.0 (migration 0384) applied first; without it the rows are the same, only slower. See docs/configuration.md.
+
+
 ### Fixed
 
 * **parking:** attach SID reports to the national sites they name, behind the SID terms ([#480](https://github.com/mavrovde/viafrei-api/issues/480)) ([9224821](https://github.com/mavrovde/viafrei-api/commit/9224821e80c0c3babb4cc6f06c131555fc900346))

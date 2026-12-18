@@ -9,7 +9,11 @@
 // (RATE-010). A request whose estimated wait does not fit what is left of
 // its deadline is refused at once (RATE-011). Within a tier waiters are
 // served first in, first out, and no key holds more than its share of
-// permits (RATE-016).
+// permits (RATE-016). A later read of a request its keyed caller was
+// granted a permit for waits before the new requests' reads of its tier, up
+// to the tier's ContinuingQueueLen, so the work admission let in is
+// finished rather than thrown away above the knee (NFR-CAP-003); a waiter a
+// long wait promoted is never passed by it.
 package admission
 
 import (
@@ -55,6 +59,12 @@ type TierSettings struct {
 	Reserved int
 	// QueueLen waiters of the tier may wait at once.
 	QueueLen int
+	// ContinuingQueueLen continuing reads of the tier (later reads of a
+	// request the tier's caller was granted a permit for) may wait at once
+	// before the new requests' reads; one more waits as a new request's
+	// read, under QueueLen. 0 gives continuing reads no precedence
+	// (NFR-CAP-003).
+	ContinuingQueueLen int
 	// MaxWait is the longest a waiter of the tier waits.
 	MaxWait time.Duration
 	// MaxInflight is the most permits the tier may hold at once.
@@ -155,6 +165,9 @@ type Tally struct {
 	// metering, written when the answer is, count it up to their own read.
 	held map[uint64]heldPermit
 	next uint64
+	// granted is every keyed caller a read of the request was granted a
+	// permit under (admitted).
+	granted map[Caller]bool
 }
 
 // heldPermit is a permit a read still holds: since when, on whose clock.
@@ -197,7 +210,7 @@ func (t *Tally) Storage() time.Duration {
 
 // hold notes a permit granted at since on the clock now, and answers its
 // number for release; a nil tally notes nothing.
-func (t *Tally) hold(since time.Time, now func() time.Time) uint64 {
+func (t *Tally) hold(since time.Time, now func() time.Time, c Caller) uint64 {
 	if t == nil {
 		return 0
 	}
@@ -206,9 +219,28 @@ func (t *Tally) hold(since time.Time, now func() time.Time) uint64 {
 	if t.held == nil {
 		t.held = map[uint64]heldPermit{}
 	}
+	if c.Key != "" {
+		if t.granted == nil {
+			t.granted = map[Caller]bool{}
+		}
+		t.granted[c] = true
+	}
 	t.next++
 	t.held[t.next] = heldPermit{since: since, now: now}
 	return t.next
+}
+
+// admitted reports whether a read of the request was granted a permit
+// before under the keyed caller c: its later reads continue a request
+// admission already let in. A read under no key (the key lookup itself,
+// before the request's caller is known) never marks a request admitted.
+func (t *Tally) admitted(c Caller) bool {
+	if t == nil || c.Key == "" {
+		return false
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.granted[c]
 }
 
 // release moves permit n, held for took, from the held permits to the sum.
@@ -276,8 +308,11 @@ func addWait(ctx context.Context, d time.Duration) {
 }
 
 type waiter struct {
-	caller  Caller
-	at      time.Time
+	caller Caller
+	at     time.Time
+	// cont is a read of a request a permit was granted to before (its
+	// tally's): it continues work admission already let in (NFR-CAP-003).
+	cont    bool
 	ready   chan struct{}
 	granted bool
 	elem    *list.Element
@@ -403,8 +438,9 @@ func (c *Controller) acquire(ctx context.Context, waited time.Duration) (release
 	c.mu.Lock()
 	now := c.now()
 	w.at = now
-	ahead := c.ahead(caller.Tier, now)
-	w.elem = c.queues[caller.Tier].PushBack(w)
+	w.cont = TallyOf(ctx).admitted(caller) && c.continuing(caller.Tier) < ts.ContinuingQueueLen
+	ahead := c.ahead(w, now)
+	c.enqueue(w)
 	c.dispatch(now)
 	if w.granted {
 		c.mu.Unlock()
@@ -415,7 +451,10 @@ func (c *Controller) acquire(ctx context.Context, waited time.Duration) (release
 		budget = min(budget, d.Sub(now)-c.s.Reserve)
 	}
 	estimate := c.estimate(ahead + 1)
-	if c.queues[caller.Tier].Len() > ts.QueueLen || budget <= 0 || estimate > budget {
+	// A continuing read is one of a request already in, which a refusal now
+	// would waste: its own bound, ContinuingQueueLen, was judged above, and
+	// QueueLen bounds the new requests' reads (NFR-CAP-003).
+	if (!w.cont && c.queues[caller.Tier].Len()-c.continuing(caller.Tier) > ts.QueueLen) || budget <= 0 || estimate > budget {
 		c.queues[caller.Tier].Remove(w.elem)
 		r := c.refusal(now)
 		c.mu.Unlock()
@@ -445,18 +484,49 @@ func (c *Controller) acquire(ctx context.Context, waited time.Duration) (release
 	return nil, c.refusal(c.now())
 }
 
-// ahead counts the waiters served before a new waiter of tier t: those
-// whose effective tier is t or higher.
-func (c *Controller) ahead(t Tier, now time.Time) int {
+// ahead counts the waiters the new waiter w is not served before (before):
+// every waiter already there, but for a continuing w the new requests' reads
+// of its own tier that no wait has promoted (NFR-CAP-003).
+func (c *Controller) ahead(w *waiter, now time.Time) int {
 	n := 0
 	for i := range c.queues {
 		for e := c.queues[i].Front(); e != nil; e = e.Next() {
-			if c.effective(e.Value.(*waiter), now) <= t {
+			if o := e.Value.(*waiter); !c.before(w, o, now) {
 				n++
 			}
 		}
 	}
 	return n
+}
+
+// continuing counts the continuing reads of tier t waiting.
+func (c *Controller) continuing(t Tier) int {
+	n := 0
+	for e := c.queues[t].Front(); e != nil; e = e.Next() {
+		if e.Value.(*waiter).cont {
+			n++
+		}
+	}
+	return n
+}
+
+// enqueue puts w last in its tier's queue; before decides the order.
+func (c *Controller) enqueue(w *waiter) { w.elem = c.queues[w.caller.Tier].PushBack(w) }
+
+// before reports whether w is served before o when both may take a permit:
+// the higher effective tier first, then, between two waiters of the same
+// tier that no wait has promoted, a continuing read before a new request's
+// (NFR-CAP-003), then the older. A promoted waiter is never passed by a
+// continuing read (RATE-010), so a lower tier cannot starve.
+func (c *Controller) before(w, o *waiter, now time.Time) bool {
+	tw, to := c.effective(w, now), c.effective(o, now)
+	if tw != to {
+		return tw < to
+	}
+	if w.cont != o.cont && tw == w.caller.Tier && to == o.caller.Tier {
+		return w.cont
+	}
+	return w.at.Before(o.at)
 }
 
 // estimate is the time n waiters take to be served by every permit at the
@@ -533,11 +603,9 @@ func (c *Controller) dispatch(now time.Time) {
 				if !c.eligible(w, now) {
 					continue
 				}
-				if best == nil || c.effective(w, now) < c.effective(best, now) ||
-					(c.effective(w, now) == c.effective(best, now) && w.at.Before(best.at)) {
+				if best == nil || c.before(w, best, now) {
 					best = w
 				}
-				break // the first eligible waiter of a queue is its oldest
 			}
 		}
 		if best == nil {
@@ -558,7 +626,7 @@ func (c *Controller) dispatch(now time.Time) {
 func (c *Controller) releaser(ctx context.Context, w *waiter) func(answered bool) {
 	start := c.now()
 	tally := TallyOf(ctx)
-	held := tally.hold(start, c.now)
+	held := tally.hold(start, c.now, w.caller)
 	var once sync.Once
 	return func(answered bool) {
 		once.Do(func() {

@@ -10,6 +10,24 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.16.0](https://github.com/mavrovde/viafrei-api/compare/v2.15.0...v2.16.0) (2026-12-18)
+
+
+### Added
+
+* **fuel:** national figure over its own window (fuel.national_window, default 6 h) ([#493](https://github.com/mavrovde/viafrei-api/issues/493)) ([4db454a](https://github.com/mavrovde/viafrei-api/commit/4db454aede16faab831ad49bdf1d46f6f384ec0e)), closes [#129](https://github.com/mavrovde/viafrei-api/issues/129)
+
+
+### Fixed
+
+* **store:** split the status connection plan test in two, each under the 2 s test bound ([#339](https://github.com/mavrovde/viafrei-api/issues/339)) ([#494](https://github.com/mavrovde/viafrei-api/issues/494)) ([3b395c0](https://github.com/mavrovde/viafrei-api/commit/3b395c0eb1780a3de2c44ba764ce93bfd6309242))
+
+
+### Changed
+
+* **store:** register and attribution reads keep their plans on the status connection; one attribution probe a renewal ([#339](https://github.com/mavrovde/viafrei-api/issues/339)) ([#492](https://github.com/mavrovde/viafrei-api/issues/492)) ([a2787f7](https://github.com/mavrovde/viafrei-api/commit/a2787f79b6f33138ed38bbbec1086881a2223a66))
+* **store:** stop boards read a stop point's real-time stop refs once, not once per call ([#338](https://github.com/mavrovde/viafrei-api/issues/338)) ([61780e4](https://github.com/mavrovde/viafrei-api/commit/61780e470e334a764817f8bd8195ddbd35876e0f))
+
 ## [2.15.0](https://github.com/mavrovde/viafrei-api/compare/v2.14.4...v2.15.0) (2026-12-18)
 
 For the deployment: 1 new optional setting, on by default; nothing has to be set. `VFAPI_DB_STATUS_POOL_MAX` (1, 0 to 4): the freshness reads run on their own connections, off the request permits, so an autoanalyse no longer makes every request connection re-plan them (#339). Each pod opens one more storage connection: at boot the check is 2 × (pool + keeper + status) ≤ the reader role's connection limit, so a deployment sized exactly at 2 × (pool + keeper) must raise that limit by 2 or set the new pool to 0, or the pod is refused at boot. Translated answers name the safety terms from the glossary: a cached sentence holding a glossary word gets a new key and stays pending until the translation fill writes it, so allow the fill to run.

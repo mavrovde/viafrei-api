@@ -53,6 +53,7 @@ func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*
 	}
 	plans := make([]*translation.Plan, len(msgs))
 	notes := make([]string, len(msgs))
+	names := make([]translation.NameSet, len(msgs))
 	var keys []string
 	for i, m := range msgs {
 		note := s.plannable(m)
@@ -60,7 +61,8 @@ func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*
 			continue
 		}
 		notes[i] = *note
-		p := planMessage(*note, lang, translation.NamesOf(m.Row))
+		names[i] = translation.NamesOf(m.Row)
+		p := planMessage(*note, lang, names[i])
 		plans[i] = &p
 		for _, k := range p.Keys() {
 			if !slices.Contains(keys, k) {
@@ -87,7 +89,7 @@ func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*
 			continue
 		}
 		text, missing, done := p.Assemble(cached)
-		terms, outside := translation.TermsOf(notes[i], lang)
+		terms, outside := translation.TermsOf(notes[i], lang, names[i])
 		switch {
 		case done:
 			out[i] = &translation.Result{State: translation.Done, Lang: lang, Text: text, Machine: len(p.Keys()) > 0, Terms: terms}

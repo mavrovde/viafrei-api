@@ -103,20 +103,21 @@ const callAt = `(case when ((((((sd.service_date)::date::timestamp + date_part('
 
 // timesOfDay is the ranges [lo, hi) of a stop time's time of day (its
 // departure's seconds mod 86400, the key of stop_times_stop_tod) in which
-// a call planned in the window [from, to) lies: a call's planned instant is
-// its service day's noon in Berlin less 12 hours (22:00 or 23:00 UTC the
-// day before) plus the stop time, so its time of day is the instant's UTC
-// time of day plus Berlin's offset from UTC at that noon: one hour in
-// winter, two in summer. The offset is read at both ends of the span the
-// service days of the window's calls have their noon in (from 8 days
-// before the window, a stop time of up to a week, to a day after it): the
-// same at both, it is every such day's offset, and the ranges are the
-// window's own times of day; a clock change in that span widens them by
-// the hour between the two offsets. Reading one hour more for every
-// window, as when the offset was not read (#338), read every stop's stop
-// times of two hours for a board of one: Alexanderplatz's 1 263 stops
-// read 2 957 stop times for 827 calls, 1 466 so. One range, or two where
-// the window passes midnight; the whole day for a window of a day or more.
+// a call planned in the window [from, to) lies. callAt reads a stop time
+// as Berlin wall-clock time on its service day (on the day the clocks go
+// back, the earlier of the two readings), so a call's time of day is its
+// instant's UTC time of day plus Berlin's offset from UTC at that instant:
+// one hour in winter, two in summer. The instant lies in the window, so
+// its offset is one of the offsets in [from - 8 days, to + 1 day], a span
+// that holds at most one clock change; the offset is read at both ends of
+// it. The same at both, the ranges are the window's own times of day; a
+// clock change in that span widens them by the hour between the two
+// offsets. Reading one hour more for every window, as when the offset was
+// not read (#338), read every stop's stop times of two hours for a board
+// of one: Alexanderplatz's 1 263 stops read 2 957 stop times for 827
+// calls, 1 466 so. One range, or two where the window passes midnight;
+// the whole day for a window of a day or more. The clock changes are
+// tested in TestTheTimeOfDayFilterHoldsEveryCallAcrossTheClockChanges.
 func timesOfDay(from, to string) string {
 	return `select r.lo, r.hi
     from (select mod(ceil(extract(epoch from ((` + from + ` at time zone 'UTC') + o.lo)::time))::bigint, 86400::bigint) c,

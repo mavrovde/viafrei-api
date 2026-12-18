@@ -48,7 +48,7 @@ type glossary struct {
 
 // loadGlossary reads the glossary: every term's German words unique and
 // non-empty, and its word in exactly the languages the packs serve, none
-// empty and none a code's shape (a raw DATEX II code is never a word).
+// empty and none a code's shape (a raw publisher code is never a word).
 func loadGlossary(raw []byte, packs map[string]Pack) (*glossary, error) {
 	var f glossaryFile
 	if err := json.Unmarshal(raw, &f); err != nil {
@@ -70,21 +70,21 @@ func loadGlossary(raw []byte, packs map[string]Pack) (*glossary, error) {
 			}
 		}
 		for _, de := range t.De {
-			if de == "" || g.byDe[de] != nil {
+			if de == "" || g.byDe[fold(de)] != nil {
 				return nil, fmt.Errorf("glossary: %s: German word %q empty or twice", t.Key, de)
 			}
-			g.byDe[de] = t
+			g.byDe[fold(de)] = t
 			words = append(words, regexp.QuoteMeta(de))
 		}
 	}
 	// The longest first: Staugefahr is one term, not Stau and a remainder.
 	slices.SortStableFunc(words, func(a, b string) int { return len(b) - len(a) })
 	g.terms = f.Terms
-	g.re = regexp.MustCompile(strings.Join(words, "|"))
+	g.re = regexp.MustCompile("(?i)" + strings.Join(words, "|"))
 	return g, nil
 }
 
-// codeShape is a DATEX II code's shape: a lower-case word with an
+// codeShape is a raw publisher code's shape: a lower-case word with an
 // upper-case letter inside (roadworks codes such as maintenanceWorks).
 var codeShape = regexp.MustCompile(`^\p{Ll}+\p{Lu}`)
 
@@ -101,8 +101,8 @@ var theGlossary = mustGlossary(glossaryJSON, roadText.packs)
 // Glossary is every term of the glossary, in its order.
 func Glossary() []Term { return slices.Clone(theGlossary.terms) }
 
-// termSpans are the glossary's German words in a sentence, whole words
-// only: neither a letter nor a digit right before or after one.
+// termSpans are the glossary's German words in a sentence, in any case,
+// whole words only: neither a letter nor a digit right before or after one.
 func (g *glossary) termSpans(text string) []span {
 	var out []span
 	for _, m := range g.re.FindAllStringIndex(text, -1) {
@@ -116,26 +116,35 @@ func (g *glossary) termSpans(text string) []span {
 	return out
 }
 
-// termIn is a term slot's word in lang: the term its German word names.
-func termIn(de, lang string) string { return theGlossary.byDe[de].Terms[lang] }
+// termIn is a term slot's word in lang: the term its German word names,
+// in any case.
+func termIn(de, lang string) string { return theGlossary.byDe[fold(de)].Terms[lang] }
+
+// fold is a German word's case-free form. The glossary matches a word in
+// any case, so a publisher's capitals ("VOLLSPERRUNG", "STAU") are the
+// same term; an upper-case ß written as SS is not matched (#105).
+func fold(de string) string { return strings.ToLower(de) }
 
 // TermsOf are the glossary's terms of a text in lang, in the order they
 // occur, each once, and whether the text holds a word outside the
 // glossary (a name, a value or the publisher's other words): those stay
 // the publisher's German and are left out of a translated page, which
-// names that once.
-func TermsOf(text, lang string) ([]string, bool) {
+// names that once. The text is read as MaskTerms masks it, so a row's
+// name wins over a glossary word inside it ("Am Stau" is a street, not a
+// jam).
+func TermsOf(text, lang string, names NameSet) ([]string, bool) {
+	m := MaskTerms(text, names)
 	out := []string{}
-	var rest strings.Builder
-	last := 0
-	for _, s := range theGlossary.termSpans(text) {
-		if t := termIn(text[s.start:s.end], lang); !slices.Contains(out, t) {
+	outside := false
+	for _, s := range m.Slots {
+		if s.Kind != SlotTerm {
+			outside = true
+			continue
+		}
+		if t := termIn(s.De, lang); !slices.Contains(out, t) {
 			out = append(out, t)
 		}
-		rest.WriteString(text[last:s.start])
-		last = s.end
 	}
-	rest.WriteString(text[last:])
-	outside := strings.ContainsFunc(rest.String(), isLetterOrDigit)
-	return out, outside
+	rest := placeholder.ReplaceAllString(m.Text, "")
+	return out, outside || strings.ContainsFunc(rest, isLetterOrDigit)
 }

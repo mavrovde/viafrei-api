@@ -115,6 +115,12 @@ func TestGlossaryWordsAreMaskedAndFilledTermByTerm(t *testing.T) {
 	if !ok || got != "risk of congestion and traffic jam, end of jam near Unfall-Ort on 12/10 due to fog." {
 		t.Errorf("filled %q %v", got, ok)
 	}
+	// Capitals are the same term, filled in the language's own case.
+	if c := translation.MaskTerms("NEBEL bei Fulda.", nil); c.Text != "[1] bei Fulda." {
+		t.Errorf("capitals masked %q", c.Text)
+	} else if got, ok := translation.Unmask("[1] near Fulda.", c.Slots, "en"); !ok || got != "fog near Fulda." {
+		t.Errorf("capitals filled %q %v", got, ok)
+	}
 	if pl, ok := translation.Unmask("[5] [1] [2] [3] [4]", m.Slots, "pl"); !ok || !strings.HasPrefix(pl, "mgła ryzyko korka korek") {
 		t.Errorf("pl %q %v", pl, ok)
 	}
@@ -136,16 +142,22 @@ func TestGlossaryWordsAreMaskedAndFilledTermByTerm(t *testing.T) {
 func TestTermsOfAMessage(t *testing.T) {
 	for _, c := range []struct {
 		text, lang string
+		names      translation.NameSet
 		terms      []string
 		outside    bool
 	}{
-		{"Stau. Unfall! Stau", "en", []string{"traffic jam", "accident"}, false},
-		{"Vollsperrung wegen Unfallaufnahme", "fr", []string{"fermeture totale", "constat d’accident en cours"}, true},
-		{"StauUnfall", "en", []string{}, true},
-		{"Falschfahrer auf der A7", "nl", []string{"spookrijder"}, true},
-		{"", "en", []string{}, false},
+		{"Stau. Unfall! Stau", "en", nil, []string{"traffic jam", "accident"}, false},
+		{"Vollsperrung wegen Unfallaufnahme", "fr", nil, []string{"fermeture totale", "constat d’accident en cours"}, true},
+		{"StauUnfall", "en", nil, []string{}, true},
+		{"Falschfahrer auf der A7", "nl", nil, []string{"spookrijder"}, true},
+		{"", "en", nil, []string{}, false},
+		// A row's name wins over a glossary word inside it: "Am Stau" is
+		// a street, not a jam, and a word outside the glossary.
+		{"Unfall Am Stau.", "en", translation.NameSet{"Am Stau": true}, []string{"accident"}, true},
+		// Any case: a publisher's capitals are the same terms.
+		{"VOLLSPERRUNG. stau", "en", nil, []string{"fully closed", "traffic jam"}, false},
 	} {
-		terms, outside := translation.TermsOf(c.text, c.lang)
+		terms, outside := translation.TermsOf(c.text, c.lang, c.names)
 		if !slices.Equal(terms, c.terms) || outside != c.outside {
 			t.Errorf("%q %s: %q %v, want %q %v", c.text, c.lang, terms, outside, c.terms, c.outside)
 		}

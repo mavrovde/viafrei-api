@@ -105,7 +105,7 @@ func behaviours() map[string]behaviour {
 			return get(t, c, "/v1/meta").Header().Get("Strict-Transport-Security")
 		}},
 		"db.url":               {"postgres://reader:pw@other.invalid:6001/x", poolConfig},
-		"db.pool_max":          {"7", poolConfig},
+		"db.pool_max":          {"6", poolConfig},
 		"db.pool_min":          {"0", poolConfig},
 		"db.connect_timeout":   {"500ms", poolConfig},
 		"db.max_conn_lifetime": {"10m", poolConfig},
@@ -118,6 +118,8 @@ func behaviours() map[string]behaviour {
 				"VFAPI_DB_READER_CONNECTION_LIMIT=" + strconv.Itoa(c.DB.ReaderConnectionLimit)}})
 			return fmt.Sprint(err == nil)
 		}},
+		// The keepers' own connections bound the keepers' slots (#338).
+		"db.keeper_pool_max": {"1", func(t *testing.T, c *config.Config) string { return strconv.Itoa(wire.KeptSettings(c).ReadsAtOnce) }},
 		"db.warm_connections": {"3", func(t *testing.T, c *config.Config) string {
 			return fmt.Sprintf("%+v", store.New(nil, c).WarmSettings())
 		}},
@@ -161,7 +163,7 @@ func behaviours() map[string]behaviour {
 		"db.kept_idle":                {"2h", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).Idle.String() }},
 		"db.kept_timeout":             {"9s", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).Timeout.String() }},
 		"db.kept_tick":                {"20s", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).Tick.String() }},
-		"db.kept_reads_at_once":       {"3", func(t *testing.T, c *config.Config) string { return strconv.Itoa(wire.KeptSettings(c).ReadsAtOnce) }},
+		"db.kept_reads_at_once":       {"1", func(t *testing.T, c *config.Config) string { return strconv.Itoa(wire.KeptSettings(c).ReadsAtOnce) }},
 		"db.kept_max_entries":         {"500", func(t *testing.T, c *config.Config) string { return strconv.Itoa(wire.KeptSettings(c).MaxEntries) }},
 		"db.kept_max_bytes": {"2097152", func(t *testing.T, c *config.Config) string {
 			return strconv.FormatInt(wire.KeptSettings(c).MaxBytes, 10)

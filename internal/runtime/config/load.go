@@ -445,8 +445,8 @@ func crossFieldTiers(c *Config) Errors {
 	if 2*c.Translation.WriterPoolMax > c.Translation.WriterConnectionShare {
 		out = append(out, fmt.Sprintf("translation.writer_pool_max: %d is more than half of translation.writer_connection_share %d (a rollout runs two pods)", c.Translation.WriterPoolMax, c.Translation.WriterConnectionShare))
 	}
-	if 2*c.DB.PoolMax > c.DB.ReaderConnectionLimit {
-		out = append(out, fmt.Sprintf("db.pool_max: %d is more than half of db.reader_connection_limit %d (a rollout runs two pods)", c.DB.PoolMax, c.DB.ReaderConnectionLimit))
+	if 2*(c.DB.PoolMax+c.DB.KeeperPoolMax) > c.DB.ReaderConnectionLimit {
+		out = append(out, fmt.Sprintf("db.pool_max: %d with db.keeper_pool_max %d is more than half of db.reader_connection_limit %d (a rollout runs two pods)", c.DB.PoolMax, c.DB.KeeperPoolMax, c.DB.ReaderConnectionLimit))
 	}
 	// A full service key (the MCP server's, on a critical-tier plan) leaves
 	// the other keys one general share, so it never takes the permits the

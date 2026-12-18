@@ -3189,7 +3189,7 @@ select h.id, h.name, h.category, h.category_value, h.brand, h.operator,
            where t.modes @> array[m.mode]
              and st_dwithin(t.geom, st_point($1, $2)::geography, $3::double precision)
              and f.source_feed = any($6::text[])
-           order by t.geom <-> st_point($1, $2)::geography
+           order by t.geom <-> st_point($1, $2)::geography, t.gtfs_feed_key, t.root_id
            limit $5
         ) n
         left join lateral (
@@ -3207,7 +3207,7 @@ select h.id, h.name, h.category, h.category_value, h.brand, h.operator,
              and st_dwithin(g.geom, n.geom, (300)::double precision)
         ) e on true
     ) s on true
-   order by s.ord, s.metres) m where m.root_id is not null`
+   order by s.ord, s.metres, s.gtfs_feed_key, s.root_id) m where m.root_id is not null`
 	legacyReads["api_timetable_reach"] = `select m.to_utc, m.loaded_at from (
   with run as (
     select started_at,

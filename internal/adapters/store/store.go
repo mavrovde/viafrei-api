@@ -47,12 +47,16 @@ var (
 
 // Store reads the read contract.
 type Store struct {
-	pool    *pgxpool.Pool
-	request time.Duration
-	reserve time.Duration
-	floor   time.Duration
-	step    time.Duration
-	nowFn   func() time.Time
+	pool *pgxpool.Pool
+	// keeperPool is the keepers' own pool (db.keeper_pool_max, #338): the kept
+	// reads run on it, with no request permit (onKeeper). Nil runs them on
+	// pool under a request permit.
+	keeperPool *pgxpool.Pool
+	request    time.Duration
+	reserve    time.Duration
+	floor      time.Duration
+	step       time.Duration
+	nowFn      func() time.Time
 	// warm is Warm, the warm-up of a trial read (warmed); tests replace it.
 	warm    func(context.Context) (Warmth, error)
 	warming warming
@@ -235,7 +239,30 @@ func Open(ctx context.Context, cfg *config.Config) (*Store, error) {
 	// builds (pool bounds are validated); it does not connect.
 	s := New(invariant.Must(pgxpool.NewWithConfig(ctx, pc)), cfg)
 	s.connLog = log
+	if cfg.DB.KeeperPoolMax > 0 {
+		kc := pc.Copy()
+		kc.MaxConns = int32(cfg.DB.KeeperPoolMax) // #nosec G115 -- bounded 0..16 by the declaration
+		kc.MinConns = 0
+		s.keeperPool = invariant.Must(pgxpool.NewWithConfig(ctx, kc))
+	}
 	return s, nil
+}
+
+// keeperKey marks a kept read's context (onKeeper).
+type keeperKey struct{}
+
+// onKeeper marks ctx as a kept read's, off the request path: with the
+// keepers' own pool (db.keeper_pool_max) the read takes no request permit
+// and runs on that pool.
+func onKeeper(ctx context.Context) context.Context { return context.WithValue(ctx, keeperKey{}, true) }
+
+// poolOf is the pool a read of ctx runs on: the keepers' own for a kept
+// read when there is one, the requests' otherwise.
+func (s *Store) poolOf(ctx context.Context) *pgxpool.Pool {
+	if s.keeperPool != nil && ctx.Value(keeperKey{}) != nil {
+		return s.keeperPool
+	}
+	return s.pool
 }
 
 // New wraps an existing pool.
@@ -299,8 +326,13 @@ type Reach struct {
 // Reach answers the store's read settings.
 func (s *Store) Reach() Reach { return s.reach }
 
-// Close closes the pool.
-func (s *Store) Close() { s.pool.Close() }
+// Close closes the pools.
+func (s *Store) Close() {
+	s.pool.Close()
+	if s.keeperPool != nil {
+		s.keeperPool.Close()
+	}
+}
 
 // StatementBudget returns the statement timeout for a read that must finish
 // by deadline: the remaining time minus the reserve. ok is false when the
@@ -396,7 +428,9 @@ func ReadValue[T any](ctx context.Context, s *Store, fn func(context.Context, pg
 		return zero, ErrDeadlineExhausted
 	}
 	release := func(bool) {}
-	if s.admit != nil {
+	// A kept read on the keepers' own pool waits for no request permit: the
+	// keepers' slots (db.kept_reads_at_once) bound it to that pool's size.
+	if s.admit != nil && s.poolOf(ctx) == s.pool {
 		r, err := s.admit.AcquireRead(ctx)
 		if err != nil {
 			report(refused, err)
@@ -838,7 +872,7 @@ func transact[T any](ctx context.Context, s *Store, fn func(context.Context, pgx
 	// over a few rows does) spent over two seconds compiling for a millisecond
 	// of execution, so the read ran out of its deadline before it started.
 	// Parallel query is off (ReadSettings).
-	tx, err := s.pool.BeginTx(ctx, pgx.TxOptions{
+	tx, err := s.poolOf(ctx).BeginTx(ctx, pgx.TxOptions{
 		BeginQuery: "begin transaction isolation level repeatable read read only; " + ReadSettings + "; set local statement_timeout = " + strconv.FormatInt(budget.Milliseconds(), 10) +
 			"; set local " + ownKeySetting + " = " + ownKey(ctx),
 	})

@@ -67,8 +67,8 @@ type Features interface {
 	ResolvePlace(ctx context.Context, key access.Record, text string) (features.ResolveAnswer, error)
 	FuelStations(ctx context.Context, key access.Record, q energy.FuelQuery) (features.FuelStations, error)
 	FuelBoard(ctx context.Context, key access.Record, window time.Duration) (energy.FuelBoard, error)
-	// FuelNational answers the national fuel figure for key over the cache
-	// window window, stating each grade sampled over minStations or more.
+	// FuelNational answers the national fuel figure for key over window
+	// (fuel.national_window), stating each grade sampled over minStations or more.
 	FuelNational(ctx context.Context, key access.Record, window time.Duration, minStations int) (energy.FuelNational, error)
 	FuelStation(ctx context.Context, key access.Record, id string, held time.Duration) (energy.FuelStationPage, features.Answer[struct{}], error)
 	ChargingSite(ctx context.Context, key access.Record, id string, statusMaxAge time.Duration) (features.Answer[energy.Site], error)

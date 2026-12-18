@@ -362,6 +362,7 @@ func behaviours() map[string]behaviour {
 		"fuel.price_held":            {"24h", fuelHeld},
 		"fuel.site_areas_per_minute": {"1", fuelSiteAreas},
 		"fuel.national_min_stations": {"7", fuelNationalLeast},
+		"fuel.national_window":       {"2h", fuelNationalWindow},
 		"refresh.wait":               {"300ms", refreshWait},
 		"refresh.answer_reserve": {"100ms", func(t *testing.T, c *config.Config) string {
 			s, err := accessstore.Open(context.Background(), c)

@@ -74,12 +74,13 @@ func TestFuelNationalIsTheTilesFigures(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = o.Close(context.WithoutCancel(ctx)) }()
-	for _, at := range []time.Time{fuelBoardAt, fuelBoardAt.Add(-10 * time.Minute), fuelBoardAt.Add(720 * time.Hour)} {
-		rows, err := st.FuelSummary(ctx, at, 30*time.Minute)
+	for _, c := range fuelNationalCases {
+		at, window := c.at, c.window
+		rows, err := st.FuelSummary(ctx, at, window)
 		if err != nil {
 			t.Fatal(err)
 		}
-		tile, _ := o.Query(ctx, tileFuelDigest, at, 1800)
+		tile, _ := o.Query(ctx, tileFuelDigest, at, int64(window/time.Second))
 		want, err := pgx.CollectRows(tile, func(r pgx.CollectableRow) (energy.FuelSummaryRow, error) {
 			var v energy.FuelSummaryRow
 			err := r.Scan(&v.Product, &v.Label, &v.Unit, &v.Price, &v.Name, &v.Brand, &v.Street, &v.HouseNo, &v.Postcode, &v.City, &v.ObservedAt,
@@ -90,7 +91,7 @@ func TestFuelNationalIsTheTilesFigures(t *testing.T) {
 			t.Fatal(err)
 		}
 		if len(rows) != len(want) || len(want) != 3 {
-			t.Fatalf("at %v: %d grades, the tile %d", at, len(rows), len(want))
+			t.Fatalf("at %v over %v: %d grades, the tile %d", at, window, len(rows), len(want))
 		}
 		for i, w := range want {
 			r := rows[i]
@@ -98,13 +99,13 @@ func TestFuelNationalIsTheTilesFigures(t *testing.T) {
 				!eqp(r.Street, w.Street) || !eqp(r.HouseNo, w.HouseNo) || !eqp(r.Postcode, w.Postcode) || !eqp(r.City, w.City) ||
 				!eqt(r.ObservedAt, w.ObservedAt) || !eqp(r.Median, w.Median) || r.StationCount != w.StationCount ||
 				!eqt(r.WindowFrom, w.WindowFrom) || !eqt(r.WindowTo, w.WindowTo) || !eqt(r.LastSeen, w.LastSeen) {
-				t.Errorf("at %v, %s:\n api  %+v\n tile %+v", at, w.Product, r, w)
+				t.Errorf("at %v over %v, %s:\n api  %+v\n tile %+v", at, window, w.Product, r, w)
 			}
 		}
 		// The figure over the least sample of one states every grade the
 		// tile prices, its figures the tile's; over a least of four, none
 		// (the planted samples are three at most).
-		n := energy.BuildFuelNational(rows, 30*time.Minute, 1)
+		n := energy.BuildFuelNational(rows, window, 1)
 		priced := 0
 		for _, w := range want {
 			if w.Median == nil {
@@ -114,13 +115,41 @@ func TestFuelNationalIsTheTilesFigures(t *testing.T) {
 			priced++
 			if g.Product != w.Product || g.Median != *w.Median || g.Price != *w.Price || g.Stations != w.StationCount || !g.From.Equal(*w.WindowFrom) ||
 				!g.To.Equal(*w.WindowTo) || !g.ObservedAt.Equal(*w.ObservedAt) || !eqp(g.Name, w.Name) {
-				t.Errorf("at %v, the figure's %s %+v", at, w.Product, g)
+				t.Errorf("at %v over %v, the figure's %s %+v", at, window, w.Product, g)
 			}
 		}
-		if len(n.Grades) != priced || len(energy.BuildFuelNational(rows, 30*time.Minute, 4).Grades) != 0 {
-			t.Errorf("at %v: %d grades stated, %d priced", at, len(n.Grades), priced)
+		if len(n.Grades) != priced || n.WindowS != int64(window/time.Second) || len(energy.BuildFuelNational(rows, window, 4).Grades) != 0 {
+			t.Errorf("at %v over %v: %d grades stated, %d priced, window %d s", at, window, len(n.Grades), priced, n.WindowS)
+		}
+		// Each grade's sample is its stations, each counted once with its
+		// newest price, the planted ones the window holds.
+		for i, w := range want {
+			if got := rows[i].StationCount; got != c.stations[w.Product] {
+				t.Errorf("at %v over %v, %s: %d stations, want %d", at, window, w.Product, got, c.stations[w.Product])
+			}
 		}
 	}
+}
+
+// fuelNationalCases are the national figure's cases: the planted instant
+// under the cache window of 30 minutes and under the national window of 6
+// hours (fuel.national_window), which takes in station 05's diesel of two
+// hours ago; ten minutes earlier, when station 04's e5 is observed at the
+// instant itself; a month on, when no price is in either.
+// stations is each grade's sample: one per station (fuel_price_latest
+// holds each station's newest price of a grade), positive, open or not
+// reported closed, not retracted, the station not deleted.
+var fuelNationalCases = []struct {
+	at       time.Time
+	window   time.Duration
+	stations map[string]int
+}{
+	{fuelBoardAt, 30 * time.Minute, map[string]int{"diesel": 1, "e10": 3, "e5": 3}},
+	{fuelBoardAt, 6 * time.Hour, map[string]int{"diesel": 2, "e10": 3, "e5": 3}},
+	{fuelBoardAt.Add(-10 * time.Minute), 30 * time.Minute, map[string]int{"e5": 1}},
+	{fuelBoardAt.Add(-10 * time.Minute), 6 * time.Hour, map[string]int{"diesel": 1, "e5": 1}},
+	{fuelBoardAt.Add(720 * time.Hour), 30 * time.Minute, map[string]int{}},
+	{fuelBoardAt.Add(720 * time.Hour), 6 * time.Hour, map[string]int{}},
 }
 
 // eqp is whether two optional words are the same.

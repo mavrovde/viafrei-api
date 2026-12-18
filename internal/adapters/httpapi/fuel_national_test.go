@@ -36,7 +36,7 @@ func nationalAnswer() energy.FuelNational {
 			ObservedAt: &seen, WindowFrom: &from, WindowTo: &to},
 		{Product: "e5", Price: s("1.749"), Median: s("1.799"), StationCount: 100, Name: s("Zweite"), City: s("Anderswo"), ObservedAt: &seen, WindowFrom: &from, WindowTo: &to},
 	}
-	n := energy.BuildFuelNational(rows, 30*time.Minute, 100)
+	n := energy.BuildFuelNational(rows, 6*time.Hour, 100)
 	n.At = fixedNow
 	slug := "musterstadt"
 	n.Towns()[0].Slug = &slug
@@ -80,8 +80,8 @@ func TestFuelNationalAnswer(t *testing.T) {
 	if v := w.Header().Values("Vary"); !slices.Equal(v, []string{"Accept-Encoding"}) {
 		t.Errorf("Vary %q", v)
 	}
-	if f.fnWindow != 30*time.Minute || f.fnMin != 100 {
-		t.Errorf("window %v, least sample %d: want fuel.price_fresh and fuel.national_min_stations", f.fnWindow, f.fnMin)
+	if f.fnWindow != 6*time.Hour || f.fnMin != 100 {
+		t.Errorf("window %v, least sample %d: want fuel.national_window and fuel.national_min_stations", f.fnWindow, f.fnMin)
 	}
 	body := decode(t, w)
 	meta, _ := body["meta"].(map[string]any)
@@ -103,7 +103,7 @@ func TestFuelNationalAnswer(t *testing.T) {
 	}
 	data, _ := body["data"].(map[string]any)
 	grades, _ := data["grades"].([]any)
-	if len(grades) != 2 || data["windowSeconds"] != 1800.0 {
+	if len(grades) != 2 || data["windowSeconds"] != 21600.0 {
 		t.Fatalf("data %v", data)
 	}
 	e10, _ := grades[0].(map[string]any)
@@ -176,10 +176,11 @@ func TestFuelNationalStatesNoThinGrade(t *testing.T) {
 	f.fuelNational = energy.FuelNational{At: fixedNow, WindowS: 1800, Grades: []energy.FuelNationalGrade{}}
 	cfg := config.Defaults()
 	cfg.Fuel.NationalMinStations = 250
+	cfg.Fuel.NationalWindow = 90 * time.Minute
 	w := do(t, featureHandler(t, cfg, f, nil), http.MethodGet, "/v1/fuel/national", bearer)
 	data, _ := decode(t, w)["data"].(map[string]any)
-	if g, ok := data["grades"].([]any); w.Code != 200 || !ok || len(g) != 0 || f.fnMin != 250 {
-		t.Errorf("%d %v min %d", w.Code, data, f.fnMin)
+	if g, ok := data["grades"].([]any); w.Code != 200 || !ok || len(g) != 0 || f.fnMin != 250 || f.fnWindow != 90*time.Minute {
+		t.Errorf("%d %v min %d window %v", w.Code, data, f.fnMin, f.fnWindow)
 	}
 }
 

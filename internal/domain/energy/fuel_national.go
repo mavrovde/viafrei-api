@@ -33,8 +33,8 @@ type FuelNationalGrade struct {
 	From, To                                     time.Time
 }
 
-// FuelNational is the figure at the instant At over the cache window
-// WindowS (seconds): the grades stated, in code order, and the credits of
+// FuelNational is the figure at the instant At over the window WindowS
+// (seconds) it was read over: the grades stated, in code order, and the credits of
 // the families it reads.
 type FuelNational struct {
 	At      time.Time

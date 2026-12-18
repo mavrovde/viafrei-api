@@ -10,6 +10,13 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.14.4](https://github.com/mavrovde/viafrei-api/compare/v2.14.3...v2.14.4) (2026-12-18)
+
+
+### Fixed
+
+* **admission:** a later read of an admitted request waits before new requests, bounded per tier (NFR-CAP-003) ([#486](https://github.com/mavrovde/viafrei-api/issues/486)) ([ffcab3f](https://github.com/mavrovde/viafrei-api/commit/ffcab3fbaf456b7f9ee4145a9a4077adeb0ea1a7))
+
 ## [2.14.3](https://github.com/mavrovde/viafrei-api/compare/v2.14.2...v2.14.3) (2026-12-18)
 
 

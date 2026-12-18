@@ -16,9 +16,10 @@ import (
 )
 
 // stopsNearPlant plants two feeds' timetables and refreshes the stop
-// families from them: 20 000 stops on a grid 100 m apart, every 40th
+// families from them: 5 000 stops on a grid 100 m apart, every 40th
 // route rail, S-Bahn, underground or tram in turn and the rest bus (about
-// 4 % of the families serve a mode other than the bus, as on production),
+// 3 % of the families serve a mode other than the bus, near production's
+// 4 %; a grid of 5 000 keeps each test inside the per-test bound, TST-012),
 // and two stops at exactly the same point, one in each feed, served by a
 // tram and a bus: the same stop in two feeds. The later feed's stop is
 // written first. Then viafrei-database 0384's partial indexes, built here
@@ -27,7 +28,7 @@ var stopsNearPlant = []string{
 	`insert into feeds (provider, feed_version, gtfs_feed_key, source_feed) values ('ta', 'v', 81, 'tie_a'), ('tb', 'v', 82, 'tie_b')`,
 	`insert into stops (gtfs_feed_key, id, name, geom, location_type)
 	   select 81 + g % 2, 's' || g, 'Halt ' || g, st_setsrid(st_makepoint(9 + (g % 200) * 0.0014, 49 + (g / 200) * 0.0009), 4326)::geography, 0
-	     from generate_series(0, 19999) g`,
+	     from generate_series(0, 4999) g`,
 	`insert into stops (gtfs_feed_key, id, name, geom, location_type)
 	   values (82, 'tie', 'Gleich', st_setsrid(st_makepoint(9.07007, 49.04504), 4326)::geography, 0),
 	          (81, 'tie', 'Gleich', st_setsrid(st_makepoint(9.07007, 49.04504), 4326)::geography, 0)`,

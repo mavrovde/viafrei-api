@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -115,6 +116,8 @@ func TestRunRefusesBadUsageAndForeignTargets(t *testing.T) {
 		"extra argument":       {args: append(c.args(), "x"), want: "unexpected arguments"},
 		"no place":             {args: c.args("-place", ""), want: "-place is required"},
 		"no pool":              {args: c.args("-pool-max", "0"), want: "-pool-max"},
+		"negative keeper pool": {args: c.args("-keeper-pool-max", "-1"), want: "-keeper-pool-max"},
+		"negative status pool": {args: c.args("-status-pool-max", "-1"), want: "-status-pool-max"},
 		"no tolerance":         {args: c.args("-regression-tolerance", "0"), want: "-regression-tolerance"},
 		"huge tolerance":       {args: c.args("-regression-tolerance", "11"), want: "-regression-tolerance"},
 		"negative floor":       {args: c.args("-regression-floor", "-1ms"), want: "-regression-floor"},
@@ -173,5 +176,37 @@ func TestShippedAllowListIsTheLoopbackOnly(t *testing.T) {
 	}
 	if _, err := readBudgets("../../../test/load/budgets.tsv"); err != nil {
 		t.Errorf("the shipped budgets: %v", err)
+	}
+}
+
+// TestRunBoundsStorageConnectionsByEveryPool drives run itself with the
+// default flags: the peak the docker stub reports is judged against
+// db.pool_max + db.keeper_pool_max + db.status_pool_max as declared, the same
+// sum the API's boot check holds. A run that handed the runner db.pool_max
+// alone (the regression CI caught on the status pool's first push) fails the
+// bound's own peak.
+func TestRunBoundsStorageConnectionsByEveryPool(t *testing.T) {
+	req.Covers(t, "TST-007", "NFR-CAP-002")
+	bound := storageConnections(declared("db.pool_max"), declared("db.keeper_pool_max"), declared("db.status_pool_max"))
+	if bound <= declared("db.pool_max") {
+		t.Fatalf("the declared keeper and status pools add nothing (bound %d): the test proves nothing", bound)
+	}
+	for _, tc := range []struct {
+		peak int
+		ok   bool
+	}{{bound, true}, {bound + 1, false}} {
+		c := newCLI(t, healthyAPI)
+		script := strings.Replace(dockerScript, `echo "2|0"`, fmt.Sprintf(`echo "%d|0"`, tc.peak), 1)
+		if err := os.WriteFile(c.docker, []byte(script), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		code, out, errs := c.run(c.args()...)
+		failed := strings.Contains(out, "NFR-CAP-002") && strings.Contains(out, ": FAIL: ")
+		if tc.ok && (code != 0 || failed) {
+			t.Errorf("peak %d (the bound): exit %d\n%s\n%s", tc.peak, code, out, errs)
+		}
+		if !tc.ok && (code != 1 || !failed) {
+			t.Errorf("peak %d (one past the bound): exit %d, want the NFR-CAP-002 failure\n%s\n%s", tc.peak, code, out, errs)
+		}
 	}
 }

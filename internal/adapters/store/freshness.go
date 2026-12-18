@@ -237,9 +237,10 @@ func (s *Store) ReferenceVersions() time.Duration { return s.refs.ttl }
 // aggregate over every register row, are read again in the same snapshot
 // only when the probe of the rows they are read from moved or the last read
 // is db.reference_versions_ttl old, and are the last read's otherwise
-// (Performance-and-Caching).
+// (Performance-and-Caching). It runs on the status reads' own connections
+// (onStatus, db.status_pool_max).
 func (s *Store) FreshnessVersions(ctx context.Context) (provenance.Versions, error) {
-	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (provenance.Versions, error) {
+	return ReadValue(onStatus(ctx), s, func(ctx context.Context, tx pgx.Tx) (provenance.Versions, error) {
 		// Built inside the read and handed back only to a caller still
 		// waiting: nothing the caller holds is written past its deadline.
 		out := provenance.Versions{Families: map[string]string{}, Confirmations: map[string]string{}, Statuses: map[string]string{}}

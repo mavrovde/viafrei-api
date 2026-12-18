@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -63,6 +64,10 @@ func TestTheTranslationStatesAreThePlatforms(t *testing.T) {
 	if len(g.States) < 9 {
 		t.Fatalf("%d cases", len(g.States))
 	}
+	// Planned as the platform plans: the safety glossary's term slots are
+	// the API's own (#105 B2), held by the glossary's tests.
+	defer func(p func(string, string, translation.NameSet) translation.Plan) { planMessage = p }(planMessage)
+	planMessage = translation.PlanOf
 	for _, c := range g.States {
 		m := g.Messages[c.Message]
 		row := translation.Row{Road: str(m.Item.Road), Place: str(m.Place), Junction: str(m.Item.Junction),
@@ -76,7 +81,11 @@ func TestTheTranslationStatesAreThePlatforms(t *testing.T) {
 		s := translating(cache, fill)
 		got := s.translate(WithMessageLanguage(context.Background(), c.Lang), []translation.Message{{Text: m.Text, Family: "nms_events", Row: row}})[0]
 		want := translation.Result{State: translation.State(c.Result.State), Lang: c.Lang, Text: str(c.Result.Text), Machine: c.Result.Machine != nil && *c.Result.Machine}
-		if got == nil || *got != want {
+		if got != nil {
+			// The glossary's terms are the API's own (#105 B2), no platform's.
+			got.Terms, got.LeftOut = nil, false
+		}
+		if got == nil || !reflect.DeepEqual(*got, want) {
 			t.Errorf("%s: %+v, the platform %+v", c.Name, got, want)
 		}
 		if cache.reads != len(c.Reads) {

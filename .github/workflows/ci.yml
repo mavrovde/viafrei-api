@@ -46,6 +46,8 @@ jobs:
         run: bash scripts/fuzz.test.sh
       - name: Self-test of the release notes' API section
         run: bash scripts/release-api-notes.test.sh
+      - name: Self-test of the release page's CHANGELOG block
+        run: bash scripts/release-changelog-notes.test.sh
 
   test:
     name: Unit and handler tests

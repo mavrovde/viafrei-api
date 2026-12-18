@@ -86,14 +86,14 @@ func TestASmallPoolBootsWithTheDefaultKeyShares(t *testing.T) {
 // load, and 0 (the default) keeps the general share alone.
 func TestAServiceKeyLeavesTheOtherKeysAShare(t *testing.T) {
 	req.Covers(t, "CFG-004", "RATE-016")
-	env := []string{"VFAPI_DB_POOL_MAX=8", "VFAPI_DB_READER_CONNECTION_LIMIT=20", "VFAPI_TIERS_PER_KEY_INFLIGHT=4", "VFAPI_TIERS_CRITICAL_PER_KEY_INFLIGHT=4"}
+	env := []string{"VFAPI_DB_POOL_MAX=8", "VFAPI_DB_READER_CONNECTION_LIMIT=22", "VFAPI_TIERS_PER_KEY_INFLIGHT=4", "VFAPI_TIERS_CRITICAL_PER_KEY_INFLIGHT=4"}
 	c, err := config.Load(config.Options{Environ: env})
 	if err != nil || c.Tiers.Critical.PerKeyInflight != 4 {
 		t.Fatalf("the sizing at pool 8: %v", err)
 	}
 	_, err = config.Load(config.Options{Environ: append(env, "VFAPI_TIERS_CRITICAL_PER_KEY_INFLIGHT=5")})
 	assertRefused(t, err, "tiers.critical.per_key_inflight: 5 leaves less than one tiers.per_key_inflight share (4) of db.pool_max 8 to the other keys")
-	if _, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_POOL_MAX=8", "VFAPI_DB_READER_CONNECTION_LIMIT=20", "VFAPI_TIERS_PER_KEY_INFLIGHT=8"}}); err != nil {
+	if _, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_POOL_MAX=8", "VFAPI_DB_READER_CONNECTION_LIMIT=22", "VFAPI_TIERS_PER_KEY_INFLIGHT=8"}}); err != nil {
 		t.Fatalf("no critical share set: %v", err)
 	}
 }
@@ -105,7 +105,7 @@ func TestTheCardsBoundIsHalfTheKeysShareOrItsOwn(t *testing.T) {
 	for env, want := range map[string]int{"": 2, "VFAPI_TIERS_PER_KEY_INFLIGHT=8": 4, "VFAPI_TIERS_PER_KEY_INFLIGHT=1": 1, "VFAPI_ADMISSION_CARDS_INFLIGHT=3": 3} {
 		var environ []string
 		if env != "" {
-			environ = []string{env, "VFAPI_DB_POOL_MAX=8", "VFAPI_DB_READER_CONNECTION_LIMIT=20"}
+			environ = []string{env, "VFAPI_DB_POOL_MAX=8", "VFAPI_DB_READER_CONNECTION_LIMIT=22"}
 		}
 		c, err := config.Load(config.Options{Environ: environ})
 		if err != nil || c.CardsBound() != want {
@@ -132,16 +132,16 @@ func TestTheWarmConnectionsFitThePool(t *testing.T) {
 func TestAKeysShareGrowsWithThePoolToSixtyFour(t *testing.T) {
 	req.Covers(t, "CFG-004", "RATE-016")
 	for _, n := range []string{"32", "64"} {
-		c, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_POOL_MAX=" + n, "VFAPI_DB_READER_CONNECTION_LIMIT=132",
+		c, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_POOL_MAX=" + n, "VFAPI_DB_READER_CONNECTION_LIMIT=134",
 			"VFAPI_TIERS_PER_KEY_INFLIGHT=" + n}})
 		if err != nil || strconv.Itoa(c.Tiers.PerKeyInflight) != n {
 			t.Fatalf("a share of %s on a pool of %s: %v", n, n, err)
 		}
 	}
-	_, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_POOL_MAX=64", "VFAPI_DB_READER_CONNECTION_LIMIT=132",
+	_, err := config.Load(config.Options{Environ: []string{"VFAPI_DB_POOL_MAX=64", "VFAPI_DB_READER_CONNECTION_LIMIT=134",
 		"VFAPI_TIERS_PER_KEY_INFLIGHT=65"}})
 	assertRefused(t, err, "tiers.per_key_inflight:")
-	_, err = config.Load(config.Options{Environ: []string{"VFAPI_DB_POOL_MAX=16", "VFAPI_DB_READER_CONNECTION_LIMIT=36",
+	_, err = config.Load(config.Options{Environ: []string{"VFAPI_DB_POOL_MAX=16", "VFAPI_DB_READER_CONNECTION_LIMIT=38",
 		"VFAPI_TIERS_PER_KEY_INFLIGHT=32"}})
 	assertRefused(t, err, "tiers.per_key_inflight: 32 is more than db.pool_max 16")
 }

@@ -793,3 +793,10 @@ func RenewPlans(ctx context.Context, tx pgx.Tx, every time.Duration) (int, error
 // OnKeeper marks ctx as a kept read's (onKeeper), as the keepers' refresh
 // does.
 func OnKeeper(ctx context.Context) context.Context { return onKeeper(ctx) }
+
+// TimesOfDay is timesOfDay, and CallAt callAt: the stop-time pre-filter of
+// the boards and a call's planned instant, for the clock-change test.
+func TimesOfDay(from, to string) string { return timesOfDay(from, to) }
+
+// CallAt is callAt.
+const CallAt = callAt

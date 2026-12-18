@@ -142,7 +142,7 @@ func (r *runner) shared(o *outcome) {
 		conns, overdue = max(conns, s.conns), max(overdue, s.overdue)
 	}
 	o.add("storage backends read throughout", o.sampleErr == nil && len(o.samples) > 0, "%d reads%s", len(o.samples), errSuffix(o.sampleErr))
-	o.add(fmt.Sprintf("storage connections at most db.pool_max = %d (NFR-CAP-002)", r.poolMax), conns <= r.poolMax, "peak %d", conns)
+	o.add(fmt.Sprintf("storage connections at most db.pool_max + db.keeper_pool_max + db.status_pool_max = %d (NFR-CAP-002)", r.connMax), conns <= r.connMax, "peak %d", conns)
 	o.add(fmt.Sprintf("no storage statement older than %s: idle within the cancel grace plus 100 ms of a deadline (NFR-PERF-002)", r.overdue), overdue == 0, "peak %d", overdue)
 }
 

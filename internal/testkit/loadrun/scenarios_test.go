@@ -63,6 +63,35 @@ func TestSharedAssertionsFailClosed(t *testing.T) {
 	mustFail(t, o, "no storage statement older")
 }
 
+// The storage connections' bound is every pool an instance opens, the sum
+// the boot check holds (NFR-CAP-002): the request pool, the keepers' and
+// the status reads'. A peak at the bound passes, one more fails.
+func TestTheStorageBoundIsEveryPoolOfTheInstance(t *testing.T) {
+	req.Covers(t, "NFR-CAP-002")
+	if got := storageConnections(4, 2, 1); got != 7 {
+		t.Fatalf("bound %d, want 7", got)
+	}
+	if got := storageConnections(4, 0, 0); got != 4 {
+		t.Fatalf("bound without the own pools %d, want 4", got)
+	}
+	// The runner's defaults are the instance's declared ones.
+	if p, k, s, none := declared("db.pool_max"), declared("db.keeper_pool_max"), declared("db.status_pool_max"), declared("db.nonesuch"); p != 4 || k != 2 || s != 1 || none != 0 {
+		t.Fatalf("declared %d %d %d %d, want 4 2 1 0", p, k, s, none)
+	}
+	w := newWorld(t, healthyAPI, healthyDocker)
+	w.r.connMax = storageConnections(4, 2, 1)
+	for peak, pass := range map[int]bool{7: true, 8: false} {
+		o := &outcome{results: []result{{took: time.Millisecond}}, samples: []sample{{conns: peak}}}
+		w.r.shared(o)
+		const name = "storage connections at most db.pool_max + db.keeper_pool_max + db.status_pool_max = 7"
+		if pass {
+			mustPass(t, o)
+		} else {
+			mustFail(t, o, name)
+		}
+	}
+}
+
 func TestSoakAndSpikeOnAHealthyStack(t *testing.T) {
 	req.Covers(t, "TST-007")
 	w := newWorld(t, healthyAPI, healthyDocker)

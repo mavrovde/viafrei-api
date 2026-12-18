@@ -32,3 +32,21 @@ func FuzzParseDateTime(f *testing.F) {
 		}
 	})
 }
+
+// FuzzLoadGlossary (TEST-006, TST-016): the safety glossary is read by
+// loadGlossary: any bytes read without a crash, to a glossary or an
+// error, never both, never neither.
+func FuzzLoadGlossary(f *testing.F) {
+	for _, s := range []string{string(glossaryJSON), `{}`, `{`, `{"terms":[]}`,
+		`{"terms":[{"key":"jam","de":["Stau"],"terms":{"en":"jam"}}]}`,
+		`{"terms":[{"key":"jam","de":["St(au"],"terms":{"en":"jam"}}]}`} {
+		f.Add([]byte(s))
+	}
+	packs := map[string]Pack{"en": {}}
+	f.Fuzz(func(t *testing.T, raw []byte) {
+		g, err := loadGlossary(raw, packs)
+		if (g == nil) == (err == nil) {
+			t.Fatalf("%q: glossary %v, error %v", raw, g != nil, err)
+		}
+	})
+}

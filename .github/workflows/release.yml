@@ -213,6 +213,17 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: "1.27.5" # must equal the toolchain line of go.mod (TestWorkflowsUseTheGoModToolchain)
+      - name: CHANGELOG.md holds the version's block, before anything is built or published
+        env:
+          VERSION: ${{ steps.tag.outputs.version }}
+          PRERELEASE: ${{ steps.tag.outputs.prerelease }}
+        run: |
+          # The release page starts with this block; a tag cannot gain one
+          # afterwards, so a release without it stops here, before the image
+          # is pushed, signed or attested. A 0.x release may go without.
+          if ! bash scripts/release-changelog-notes.sh "$VERSION" CHANGELOG.md >/dev/null && [ "$PRERELEASE" != "true" ]; then
+            echo "::error::CHANGELOG.md at $TAG has no block for $VERSION; add it and tag a new commit"; exit 1
+          fi
       - name: The database pin is a published release, not a local build or a placeholder (REL-015)
         run: go run ./internal/release/pinguard
       - name: The inventory is as new as the site's newest release (REL-015)
@@ -373,6 +384,15 @@ jobs:
           gh release view "$TAG" --json body --jq .body > /tmp/notes.md
           if grep -q '^## Container image$' /tmp/notes.md; then
             echo "::error::the notes of $TAG already carry the image section; they are never appended twice"; exit 1
+          fi
+          # The page starts with the version's CHANGELOG.md block, as the
+          # tag holds it; a 0.x release without a block keeps the generated
+          # notes. Any other release without one is an error: every release
+          # carries its block.
+          if block=$(bash scripts/release-changelog-notes.sh "$VERSION" CHANGELOG.md); then
+            printf '%s\n' "$block" > /tmp/notes.md
+          elif [ "$PRERELEASE" != "true" ]; then
+            echo "::error::CHANGELOG.md at $TAG has no block for $VERSION"; exit 1
           fi
           {
             echo

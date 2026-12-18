@@ -182,11 +182,23 @@ type Plan struct {
 
 // PlanOf plans a message's text for lang, the names of its row masked as
 // names: the template table first, every other sentence masked and keyed.
-func PlanOf(text, lang string, names NameSet) Plan {
+func PlanOf(text, lang string, names NameSet) Plan { return planOf(text, lang, names, Mask) }
+
+// GlossaryPlanOf is PlanOf with the safety glossary's words masked as
+// term slots (MaskTerms): a sentence the template table does not read
+// whole goes to the machine with its glossary words as placeholders and
+// is filled back term by term, so no safety word is machine-translated
+// (#105 B2). Its keys differ from PlanOf's only for a sentence that holds
+// a glossary word.
+func GlossaryPlanOf(text, lang string, names NameSet) Plan {
+	return planOf(text, lang, names, MaskTerms)
+}
+
+func planOf(text, lang string, names NameSet, mask func(string, NameSet) Masked) Plan {
 	p := Plan{Lang: lang}
 	for _, de := range Sentences(text) {
 		t, ok := TemplateOf(de, lang)
-		m := Mask(de, names)
+		m := mask(de, names)
 		p.Sentences = append(p.Sentences, Sentence{De: de, Template: t, Templated: ok, Masked: m, Key: Key(Normalise(m.Text))})
 	}
 	return p
@@ -252,12 +264,16 @@ const (
 var States = []State{Done, Pending, None}
 
 // Result is one message's translation: its state, and for done the text,
-// machine-translated.
+// machine-translated; the safety glossary's terms of the message in the
+// language, each once (#105 B2); and, unless done, whether the message
+// holds words outside the glossary, left out of a translated page.
 type Result struct {
 	State   State
 	Lang    string
 	Text    string
 	Machine bool
+	Terms   []string
+	LeftOut bool
 }
 
 // Message is one message's German text as published, the family that

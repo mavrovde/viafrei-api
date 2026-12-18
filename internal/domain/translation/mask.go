@@ -28,6 +28,9 @@ const (
 	SlotDateTime SlotKind = "datetime"
 	SlotMeasure  SlotKind = "measure"
 	SlotNumber   SlotKind = "number"
+	// SlotTerm is a word of the safety glossary (#105 B), filled back
+	// with its pinned term in the language.
+	SlotTerm SlotKind = "term"
 )
 
 // Slot is one masked span: its kind and its German.
@@ -227,7 +230,16 @@ func registerSpans(text string, names NameSet) []span {
 // in the order they occur: the row's names first (they win over a shape
 // that would split them, "Bad Hersfeld"), then the shapes. A sentence with
 // nothing to mask comes back unchanged with no slots.
-func Mask(text string, names NameSet) Masked {
+func Mask(text string, names NameSet) Masked { return mask(text, names, nil) }
+
+// MaskTerms is Mask with the safety glossary's words masked too, after the
+// names and values (a name that holds one stays a name): each a term slot
+// filled back with its pinned term (#105 B2).
+func MaskTerms(text string, names NameSet) Masked {
+	return mask(text, names, theGlossary.termSpans(text))
+}
+
+func mask(text string, names NameSet, terms []span) Masked {
 	var spans []span
 	add := func(s span) {
 		for _, b := range spans {
@@ -244,6 +256,9 @@ func Mask(text string, names NameSet) Masked {
 		for _, s := range sh.matches(text) {
 			add(s)
 		}
+	}
+	for _, s := range terms {
+		add(s)
 	}
 	slices.SortStableFunc(spans, func(a, b span) int { return a.start - b.start })
 	var out strings.Builder
@@ -291,6 +306,10 @@ func renderSlot(s Slot, lang string, p Pack) string {
 		return s.De
 	case SlotMeasure, SlotNumber:
 		return formatMeasure(lang, s.De)
+	case SlotTerm:
+		if t, ok := termIn(s.De, lang); ok {
+			return t
+		}
 	}
 	return s.De
 }

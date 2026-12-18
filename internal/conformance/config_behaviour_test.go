@@ -105,7 +105,7 @@ func behaviours() map[string]behaviour {
 			return get(t, c, "/v1/meta").Header().Get("Strict-Transport-Security")
 		}},
 		"db.url":               {"postgres://reader:pw@other.invalid:6001/x", poolConfig},
-		"db.pool_max":          {"6", poolConfig},
+		"db.pool_max":          {"5", poolConfig},
 		"db.pool_min":          {"0", poolConfig},
 		"db.connect_timeout":   {"500ms", poolConfig},
 		"db.max_conn_lifetime": {"10m", poolConfig},
@@ -120,6 +120,15 @@ func behaviours() map[string]behaviour {
 		}},
 		// The keepers' own connections bound the keepers' slots (#338).
 		"db.keeper_pool_max": {"1", func(t *testing.T, c *config.Config) string { return strconv.Itoa(wire.KeptSettings(c).ReadsAtOnce) }},
+		// The status reads' own connections (#339): the pool the store opens.
+		"db.status_pool_max": {"2", func(t *testing.T, c *config.Config) string {
+			st, err := store.Open(context.Background(), c)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer st.Close()
+			return strconv.Itoa(st.StatusConnections())
+		}},
 		"db.warm_connections": {"3", func(t *testing.T, c *config.Config) string {
 			return fmt.Sprintf("%+v", store.New(nil, c).WarmSettings())
 		}},

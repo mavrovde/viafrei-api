@@ -91,7 +91,7 @@ func TestPoolConfigCarriesEveryDBKey(t *testing.T) {
 	cfg, err := config.Load(config.Options{Environ: []string{
 		"VFAPI_DB_URL=postgres://reader:pw@db.invalid:6000/x",
 		"VFAPI_DB_POOL_MAX=7",
-		"VFAPI_DB_READER_CONNECTION_LIMIT=18",
+		"VFAPI_DB_READER_CONNECTION_LIMIT=20",
 		"VFAPI_DB_POOL_MIN=3",
 		"VFAPI_DB_CONNECT_TIMEOUT=1500ms",
 		"VFAPI_DB_MAX_CONN_LIFETIME=7m",

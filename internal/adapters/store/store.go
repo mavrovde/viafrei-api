@@ -52,6 +52,10 @@ type Store struct {
 	// reads run on it, with no request permit (onKeeper). Nil runs them on
 	// pool under a request permit.
 	keeperPool *pgxpool.Pool
+	// statusPool is the status reads' own pool (db.status_pool_max, #339):
+	// the freshness versions read and the families' data status run on it,
+	// with no request permit (onStatus). Nil runs them on pool.
+	statusPool *pgxpool.Pool
 	request    time.Duration
 	reserve    time.Duration
 	floor      time.Duration
@@ -245,7 +249,39 @@ func Open(ctx context.Context, cfg *config.Config) (*Store, error) {
 		kc.MinConns = 0
 		s.keeperPool = invariant.Must(pgxpool.NewWithConfig(ctx, kc))
 	}
+	if cfg.DB.StatusPoolMax > 0 {
+		sc := pc.Copy()
+		sc.MaxConns = int32(cfg.DB.StatusPoolMax) // #nosec G115 -- bounded 0..4 by the declaration
+		sc.MinConns = 0
+		s.statusPool = invariant.Must(pgxpool.NewWithConfig(ctx, sc))
+	}
 	return s, nil
+}
+
+// statusKey marks a status read's context (onStatus).
+type statusKey struct{}
+
+// onStatus marks ctx as a status read's: the freshness versions read and
+// the families' data status (#339). With the status reads' own pool
+// (db.status_pool_max) the read runs on it and takes no request permit.
+//
+// Their statements read the data status, whose tables are analysed every
+// few minutes, and each analyse ends every connection's cached plan of
+// them: spread over the request pool, the read every cache.versions_ttl
+// landed on each connection in turn, and each connection planned the
+// statement again (about 20 ms on prod) at its next run of it, so one
+// analyse cost a plan per connection. On the status pool's few
+// connections it costs one per connection there, and between analyses
+// every run uses the plan its connection holds.
+func onStatus(ctx context.Context) context.Context { return context.WithValue(ctx, statusKey{}, true) }
+
+// StatusConnections is the most connections the status reads' own pool
+// holds (db.status_pool_max); 0 when they run on the request pool.
+func (s *Store) StatusConnections() int {
+	if s.statusPool == nil {
+		return 0
+	}
+	return int(s.statusPool.Config().MaxConns)
 }
 
 // keeperKey marks a kept read's context (onKeeper).
@@ -256,9 +292,13 @@ type keeperKey struct{}
 // and runs on that pool.
 func onKeeper(ctx context.Context) context.Context { return context.WithValue(ctx, keeperKey{}, true) }
 
-// poolOf is the pool a read of ctx runs on: the keepers' own for a kept
-// read when there is one, the requests' otherwise.
+// poolOf is the pool a read of ctx runs on: the status reads' own for a
+// status read and the keepers' own for a kept read when there is one, the
+// requests' otherwise.
 func (s *Store) poolOf(ctx context.Context) *pgxpool.Pool {
+	if s.statusPool != nil && ctx.Value(statusKey{}) != nil {
+		return s.statusPool
+	}
 	if s.keeperPool != nil && ctx.Value(keeperKey{}) != nil {
 		return s.keeperPool
 	}
@@ -331,6 +371,9 @@ func (s *Store) Close() {
 	s.pool.Close()
 	if s.keeperPool != nil {
 		s.keeperPool.Close()
+	}
+	if s.statusPool != nil {
+		s.statusPool.Close()
 	}
 }
 
@@ -430,6 +473,8 @@ func ReadValue[T any](ctx context.Context, s *Store, fn func(context.Context, pg
 	release := func(bool) {}
 	// A kept read on the keepers' own pool waits for no request permit: the
 	// keepers' slots (db.kept_reads_at_once) bound it to that pool's size.
+	// A status read on the status reads' own pool waits for none either:
+	// that pool's size bounds it.
 	if s.admit != nil && s.poolOf(ctx) == s.pool {
 		r, err := s.admit.AcquireRead(ctx)
 		if err != nil {

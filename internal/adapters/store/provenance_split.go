@@ -341,13 +341,14 @@ func (s *Store) readProvenanceFresh(ctx context.Context, refs []string) (map[str
 }
 
 // readProvenanceFreshNow reads the data status of the families refs, by
-// family, from storage.
+// family, from storage, on the status reads' own connections (onStatus,
+// db.status_pool_max).
 func (s *Store) readProvenanceFreshNow(ctx context.Context, refs []string) (map[string][]freshRow, error) {
 	type keyed struct {
 		ref string
 		row freshRow
 	}
-	read, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]keyed, error) {
+	read, err := ReadValue(onStatus(ctx), s, func(ctx context.Context, tx pgx.Tx) ([]keyed, error) {
 		// A failed query surfaces through CollectRows. Each row scans into
 		// its own values: a pointer scanned into again would be reused.
 		rows, _ := run(ctx, tx, provenanceFreshRead, refs)

@@ -157,6 +157,10 @@ func ageMemo[V any](m *statusMemo[V], d time.Duration) {
 // RenewProvenance is one step of KeepProvenance.
 func RenewProvenance(ctx context.Context, s *Store) error { return s.renewProvenance(ctx) }
 
+// RefreshRegister is one background read of the register, as KeepRegister
+// runs it.
+func RefreshRegister(ctx context.Context, s *Store) error { return s.refreshRegister(ctx) }
+
 // PunctualityOfArea is the punctuality of the Land of the area $1 alone.
 func PunctualityOfArea() string { return punctualityOfArea }
 

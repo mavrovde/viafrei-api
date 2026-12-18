@@ -177,13 +177,19 @@ func (s *Store) KeepProvenance(ctx context.Context) {
 // One probe of the rows it is read from answers every language of the
 // renewal (staticProbe): the languages' checks ran a probe each, two a
 // renewal on prod (#339), where the second answered what the first had
-// read a moment before.
+// read a moment before. The renewal runs on the status reads' own
+// connection (onStatus, db.status_pool_max, #339): its probe every
+// db.provenance_snapshot_ttl and the attribution's own read every few
+// minutes keep their plans there, where each request connection planned
+// the few-minute read at its every run. Only the keeper's reads go there:
+// a language's first ask, or a read past db.provenance_stale_for, stays on
+// the request pool under the request's permit (RATE-011).
 func (s *Store) renewProvenance(ctx context.Context) error {
 	var first error
 	probe := &staticProbe{}
 	for lang, sn := range s.provSnap.asked() {
 		err := sn.refresh(ctx, s.nowFn, func(ctx context.Context) ([]staticFamily, error) {
-			return s.readProvenanceStatic(ctx, lang, probe)
+			return s.readProvenanceStatic(onStatus(ctx), lang, probe)
 		})
 		if first == nil {
 			first = err
@@ -303,14 +309,10 @@ func (p *staticProbe) set(probe string) {
 // answer, as a read would return the same rows (readRegister's rule). A
 // probe read before the rows is never newer than them: a row that changes
 // in between moves the next probe, which reads the rows again.
-//
-// It runs on the status reads' own connection (onStatus,
-// db.status_pool_max, #339), as the register's read does: run every two
-// seconds and every five minutes, its statements keep their plans there,
-// where each request connection planned the five-minute read at its every
-// run.
+// It runs on the pool ctx names: the renewal's on the status connection
+// (renewProvenance).
 func (s *Store) readProvenanceStatic(ctx context.Context, lang string, shared *staticProbe) ([]staticFamily, error) {
-	return ReadValue(onStatus(ctx), s, func(ctx context.Context, tx pgx.Tx) ([]staticFamily, error) {
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]staticFamily, error) {
 		probe, ok := shared.get()
 		if !ok {
 			if err := scanOne(run(ctx, tx, provenanceStaticProbeRead))(&probe); err != nil {

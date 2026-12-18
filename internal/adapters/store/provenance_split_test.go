@@ -2,6 +2,9 @@ package store
 
 import (
 	"context"
+	"fmt"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -62,20 +65,36 @@ func TestKeepProvenanceWithoutTheSplitReturns(t *testing.T) {
 }
 
 // A renewal's probe is read once and taken by its later languages; no
-// shared probe (a request's read) holds none and keeps none.
+// shared probe (a request's read) holds none and keeps none. The read that
+// takes it is TestTheRegisterAndTheAttributionKeepTheirPlansOnTheStatusConnection
+// (one probe a renewal of two languages, counted on the database); here
+// the languages of one renewal, read side by side, take the one probe the
+// first read kept, and a read with no shared probe always reads its own.
 func TestARenewalsProbeIsSharedByItsLanguages(t *testing.T) {
 	req.Covers(t, "ENV-003")
-	var none *staticProbe
-	none.set("p")
-	if v, ok := none.get(); ok || v != "" {
-		t.Fatalf("no shared probe holds %q", v)
+	var reads atomic.Int32
+	probeOf := func(shared *staticProbe) string {
+		v, ok := shared.get()
+		if !ok {
+			v = fmt.Sprintf("probe-%d", reads.Add(1))
+			shared.set(v)
+		}
+		return v
 	}
-	p := &staticProbe{}
-	if _, ok := p.get(); ok {
-		t.Fatal("a renewal's probe before its read")
+	renewal := &staticProbe{}
+	got := make([]string, 6)
+	var wg sync.WaitGroup
+	first := probeOf(renewal)
+	for i := range got {
+		wg.Go(func() { got[i] = probeOf(renewal) })
 	}
-	p.set("p1")
-	if v, ok := p.get(); !ok || v != "p1" {
-		t.Fatalf("the renewal's probe %q %v", v, ok)
+	wg.Wait()
+	for _, v := range got {
+		if v != first {
+			t.Fatalf("a language of the renewal probed %q, want the renewal's %q", v, first)
+		}
+	}
+	if a, b := probeOf(nil), probeOf(nil); a == b || reads.Load() != 3 {
+		t.Fatalf("reads with no shared probe share one: %d probes read", reads.Load())
 	}
 }

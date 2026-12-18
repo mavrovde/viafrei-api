@@ -61,7 +61,17 @@ var stopsNearPlant = []string{
 // either plan; and each of rail, S-Bahn, underground and tram still reads
 // its own partial index (viafrei-database 0384) nearest first, the bus the
 // index over every family, under the custom and the generic plan.
-func TestStopsNearTakeATieByTheFamilysKeyFromTheModesOwnIndex(t *testing.T) {
+// One test per plan mode, so that each stays inside the per-test bound (TST-012).
+func TestStopsNearTakeATieByTheFamilysKeyFromTheModesOwnIndexCustomPlan(t *testing.T) {
+	stopsNearTie(t, "force_custom_plan")
+}
+
+func TestStopsNearTakeATieByTheFamilysKeyFromTheModesOwnIndexGenericPlan(t *testing.T) {
+	stopsNearTie(t, "force_generic_plan")
+}
+
+func stopsNearTie(t *testing.T, mode string) {
+	t.Helper()
 	req.Covers(t, "NFR-PERF-001")
 	var sql string
 	for _, s := range store.NamedReads() {
@@ -103,7 +113,7 @@ func TestStopsNearTakeATieByTheFamilysKeyFromTheModesOwnIndex(t *testing.T) {
 	}
 	tie := "(9.07007, 49.04504, 5000, '{tram,bus}', 1, '{tie_a,tie_b}')"
 	wide := "(9.02, 49.05, 5000, '{rail,sbahn,subway,tram,bus,ferry}', 8, '{tie_a,tie_b}')"
-	for _, mode := range []string{"force_custom_plan", "force_generic_plan"} {
+	{
 		if _, err := conn.Exec(ctx, "set plan_cache_mode = "+mode); err != nil {
 			t.Fatal(err)
 		}

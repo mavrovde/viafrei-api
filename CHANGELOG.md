@@ -12,6 +12,8 @@ See [docs/RELEASING.md](docs/RELEASING.md).
 
 ## [2.15.0](https://github.com/mavrovde/viafrei-api/compare/v2.14.4...v2.15.0) (2026-12-18)
 
+For the deployment: 1 new optional setting, on by default; nothing has to be set. `VFAPI_DB_STATUS_POOL_MAX` (1, 0 to 4): the freshness reads run on their own connections, off the request permits, so an autoanalyse no longer makes every request connection re-plan them (#339). Each pod opens one more storage connection: at boot the check is 2 × (pool + keeper + status) ≤ the reader role's connection limit, so a deployment sized exactly at 2 × (pool + keeper) must raise that limit by 2 or set the new pool to 0, or the pod is refused at boot. Translated answers name the safety terms from the glossary: a cached sentence holding a glossary word gets a new key and stays pending until the translation fill writes it, so allow the fill to run.
+
 
 ### Added
 

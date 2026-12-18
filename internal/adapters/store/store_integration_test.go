@@ -239,8 +239,9 @@ func TestReadsDoNotCompile(t *testing.T) {
 }
 
 // TestReadsStartNoParallelWorkers: a read never plans parallel workers,
-// the API holds are its pools' connections and no more than db.pool_max + db.keeper_pool_max + db.status_pool_max
-// the API holds are the pool's connections and no more than db.pool_max
+// whatever the role's and the server's defaults, so the storage backends
+// the API holds are its pools' connections and no more than db.pool_max +
+// db.keeper_pool_max + db.status_pool_max
 // (NFR-CAP-002): the load runner counts every backend of the API's
 // application name, a parallel worker included.
 func TestReadsStartNoParallelWorkers(t *testing.T) {

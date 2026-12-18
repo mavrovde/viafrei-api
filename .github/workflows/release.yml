@@ -374,6 +374,15 @@ jobs:
           if grep -q '^## Container image$' /tmp/notes.md; then
             echo "::error::the notes of $TAG already carry the image section; they are never appended twice"; exit 1
           fi
+          # The page starts with the version's CHANGELOG.md block, as the
+          # tag holds it; a 0.x release without a block keeps the generated
+          # notes. Any other release without one is an error: every release
+          # carries its block.
+          if block=$(bash scripts/release-changelog-notes.sh "$VERSION" CHANGELOG.md); then
+            printf '%s\n' "$block" > /tmp/notes.md
+          elif [ "$PRERELEASE" != "true" ]; then
+            echo "::error::CHANGELOG.md at $TAG has no block for $VERSION"; exit 1
+          fi
           {
             echo
             bash scripts/release-api-notes.sh /tmp/openapi-breaking.json dist/openapi-changelog.txt "${PREV:-the first release}"

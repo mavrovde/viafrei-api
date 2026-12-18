@@ -60,6 +60,12 @@ cross join lateral (
 order by m.id`
 }
 
+// stationFamilyUnordered is stationFamily with its ids in no order, for a
+// read that only joins them.
+func stationFamilyUnordered(id string) string {
+	return replaceOnce(stationFamily(id), "\norder by m.id", "")
+}
+
 // dhidStation is the station part of a DHID: country, district, station;
 // it stops at an underscore, so de:09162:2_G is de:09162:2.
 const dhidStation = `^([a-z]{2}:[0-9]{5,8}:[^:_]+)`
@@ -1629,21 +1635,32 @@ order by m.ord, n.metres, n.gtfs_feed_key, n.root_id`
 // the listed stop each root belongs to (its index), $3 and $4 the window,
 // $5 the families. Each call is its stop's (the first listed whose
 // station family holds its stop point); a trip must call somewhere outside
-// that stop after it. The family's stop points (fam.ids) and each one's
-// first listed stop (fam.ords) are read once, and a later call's stop is
-// looked up among the listed stops' stop points in one hashed set of
-// (stop, stop point), not by a scan of the family for each call.
+// that stop after it.
+//
+// The family's stop points are rows (fam: feed, stop, first listed stop),
+// not arrays (#338): a call's stop is matched to its row by a hash join on
+// (feed, stop), which also gives the call its listed stop. With arrays,
+// every call's stop point was looked up in the family's array twice (an
+// = ANY filter and array_position, each a scan of the array: 1 263 stop
+// points at Alexanderplatz), and the arrays were copied into each joined
+// row. The stops are still read by the index from the family's feeds and
+// stop ids (keys), one probe each. A root's family is read unordered
+// (stationFamilyUnordered): the order of its ids was sorted for nothing.
+// A real-time call's feed is checked fresh for that call
+// (stopBoardsDepartures), not by listing every fresh feed for each statement.
 //
 //nolint:misspell // materialized is the SQL keyword
 var stopBoardsCalls = named("api_stop_boards_calls", `
 with grp as materialized (
   select g.ord, m.id member
   from unnest((select $1::text[]), (select $2::int[])) g(root, ord)
-  cross join lateral (`+stationFamily("g.root")+`) m(id)),
+  cross join lateral (`+stationFamilyUnordered("g.root")+`) m(id)),
 fam as materialized (
-  select array_agg(x.member order by x.member) ids, array_agg(x.ord order by x.member) ords
-  from (select g.member, min(g.ord) ord from grp g group by g.member) x)
-select k.ord, d.journey_id, d.stop_point_id, d.call_order, d.line_name, d.transport_mode, d.route_type,
+  select split_part(g.member, ':', 1)::smallint feed, substr(g.member, strpos(g.member, ':') + 1) id, min(g.ord) ord
+  from grp g group by g.member),
+keys as materialized (
+  select array(select distinct f.feed from fam f) feeds, array(select f.id from fam f) ids)
+select p.ord, d.journey_id, d.stop_point_id, d.call_order, d.line_name, d.transport_mode, d.route_type,
        d.train_number, d.train_category, nullif(btrim(d.board_headsign), ''),
        coalesce(nullif(btrim(d.board_headsign), ''),
                 (select nullif(btrim(ls.name), '') from stop_times lc
@@ -1653,11 +1670,10 @@ select k.ord, d.journey_id, d.stop_point_id, d.call_order, d.line_name, d.transp
                   order by lc.stop_sequence desc limit 1)),
        d.planned_departure_at, d.platform, d.planned_platform, d.platform_changed, d.realtime, d.realtime_source,
        d.cancelled, d.delay_s, d.expected_departure_at, d.no_forecast, d.source_ref, d.source_refs
-from (`+departuresOfWindow("(select $3::timestamptz)", "(select $4::timestamptz)")+`) d
-cross join lateral (select f.ords[array_position(f.ids, d.stop_point_id)] ord from fam f) k
-where d.board_stop_feed = any(array(select split_part(x, ':', 1)::smallint from unnest((select f.ids from fam f)) x))
-  and d.board_stop = any(array(select substr(x, strpos(x, ':') + 1) from unnest((select f.ids from fam f)) x))
-  and d.stop_point_id = any((select f.ids from fam f)::text[])
+from (`+stopBoardsDepartures("(select $3::timestamptz)", "(select $4::timestamptz)")+`) d
+join fam p on p.feed = d.board_stop_feed and p.id = d.board_stop
+where d.board_stop_feed = any((select y.feeds from keys y)::smallint[])
+  and d.board_stop = any((select y.ids from keys y)::text[])
   and d.planned_departure_at >= (select $3::timestamptz) and d.planned_departure_at < (select $4::timestamptz)
   and d.boarding
   and d.source_ref = any((select $5::text[])::text[])
@@ -1667,8 +1683,23 @@ where d.board_stop_feed = any(array(select split_part(x, ':', 1)::smallint from 
                 join stops np on np.gtfs_feed_key = nx.gtfs_feed_key and np.id = nx.stop_id
                where nx.gtfs_feed_key = d.board_feed and nx.trip_id = d.board_trip and nx.stop_sequence > d.call_order
                  and nx.deleted_at is null and np.deleted_at is null and coalesce(np.location_type::integer, 0) = 0
-                 and (k.ord, (np.gtfs_feed_key || ':') || np.id) not in (select g.ord, g.member from grp g))
+                 and (p.ord, (np.gtfs_feed_key || ':') || np.id) not in (select g.ord, g.member from grp g))
 order by d.planned_departure_at, d.journey_id, d.call_order`, "text[]", "int[]", "timestamptz", "timestamptz", "text[]")
+
+// stopBoardsDepartures is departuresOfWindow with each real-time call's
+// feed checked fresh for that call (freshFeedOfCall), the clock test
+// first, as siriFresh read it: listing every fresh feed once (freshFeedsOnce)
+// weighs each of the catalogue's feeds (264 on prod, about 7 ms) for each
+// statement, where a board's real-time calls come from a few feeds. The
+// same calls pass either test.
+func stopBoardsDepartures(from, to string) string {
+	return replaceOnce(departuresOfWindow(from, to), freshFeedsOnce, freshFeedOfCall)
+}
+
+// freshFeedOfCall is freshFeedsOnce for the call c's feed alone.
+const freshFeedOfCall = `(EXISTS ( SELECT 1
+                   FROM feed_checks k_1
+                  WHERE k_1.feed_key = c.source_feed AND k_1.checked_at IS NOT NULL AND (k_1.checked_at >= (now() - 3::double precision * make_interval(secs => COALESCE(NULLIF(k_1.cadence_s, 0), 600)::double precision)) OR k_1.paused)))`
 
 // StopBoards reads the stops around q.At with their departures
 // (features.Transit): today's stop pick (transit.PickStops over stopsNear),

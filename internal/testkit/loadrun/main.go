@@ -121,7 +121,9 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 		docker   = fs.String("docker", "docker", "the docker CLI")
 		project  = fs.String("project", "viafrei-api", "the compose project of the test stack")
 		files    = fs.String("compose-files", "compose.yaml,test/load/compose.yaml", "the compose files of the test stack, comma-separated")
-		poolMax  = fs.Int("pool-max", 4, "db.pool_max of the instance under test (NFR-CAP-002)")
+		poolMax  = fs.Int("pool-max", declared("db.pool_max"), "db.pool_max of the instance under test (NFR-CAP-002)")
+		keeper   = fs.Int("keeper-pool-max", declared("db.keeper_pool_max"), "db.keeper_pool_max of the instance under test: the keepers' own connections, counted with the pool's (NFR-CAP-002)")
+		status   = fs.Int("status-pool-max", declared("db.status_pool_max"), "db.status_pool_max of the instance under test: the status reads' own connections, counted with the pool's (NFR-CAP-002)")
 		deadline = fs.Duration("deadline", 2*time.Second, "deadline.request of the instance under test (NFR-PERF-001)")
 		grace    = fs.Duration("cancel-grace", 100*time.Millisecond, "db.cancel_grace of the instance under test (NFR-PERF-002)")
 		queued   = fs.Duration("queue-max-wait", 400*time.Millisecond, "tiers.standard.queue_max_wait of the instance under test (RATE-011)")
@@ -153,6 +155,8 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 		return fail("-place is required")
 	case *poolMax < 1:
 		return fail("-pool-max must be at least 1")
+	case *keeper < 0 || *status < 0:
+		return fail("-keeper-pool-max and -status-pool-max must not be negative")
 	case !(*tol > 0 && *tol <= 10):
 		return fail("-regression-tolerance must be above 0 and at most 10")
 	case *floor < 0:
@@ -196,7 +200,7 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 	if err != nil {
 		return fail("%v", err)
 	}
-	r := newRunner(p, b, strings.TrimRight(*api, "/"), strings.TrimRight(*proxy, "/"), key, cold, *place, *poolMax, *deadline, *grace)
+	r := newRunner(p, b, strings.TrimRight(*api, "/"), strings.TrimRight(*proxy, "/"), key, cold, *place, storageConnections(*poolMax, *keeper, *status), *deadline, *grace)
 	r.readyURL = strings.TrimRight(*healthAt, "/") + "/readyz"
 	r.docker = execDocker(*docker, *project, strings.Split(*files, ","))
 	r.host = execHost(*docker)

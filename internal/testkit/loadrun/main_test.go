@@ -115,6 +115,8 @@ func TestRunRefusesBadUsageAndForeignTargets(t *testing.T) {
 		"extra argument":       {args: append(c.args(), "x"), want: "unexpected arguments"},
 		"no place":             {args: c.args("-place", ""), want: "-place is required"},
 		"no pool":              {args: c.args("-pool-max", "0"), want: "-pool-max"},
+		"negative keeper pool": {args: c.args("-keeper-pool-max", "-1"), want: "-keeper-pool-max"},
+		"negative status pool": {args: c.args("-status-pool-max", "-1"), want: "-status-pool-max"},
 		"no tolerance":         {args: c.args("-regression-tolerance", "0"), want: "-regression-tolerance"},
 		"huge tolerance":       {args: c.args("-regression-tolerance", "11"), want: "-regression-tolerance"},
 		"negative floor":       {args: c.args("-regression-floor", "-1ms"), want: "-regression-floor"},

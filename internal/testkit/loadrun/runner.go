@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
+	"github.com/mavrovde/viafrei-api/internal/runtime/config"
 )
 
 // The endpoint classes of NFR-PERF-003 the request mix uses.
@@ -60,7 +61,7 @@ type runner struct {
 	key      string
 	cold     string
 	place    string
-	poolMax  int
+	connMax  int
 	limit    time.Duration // the deadline plus 50 ms (NFR-PERF-001)
 	overdue  time.Duration // the deadline plus the cancel grace plus 100 ms (NFR-PERF-002)
 	fast     time.Duration // a refusal is fast within this (NFR-CAP-003)
@@ -80,10 +81,28 @@ type runner struct {
 	readyURL string
 }
 
-func newRunner(p profile, b map[string]budget, api, proxy, key, cold, place string, poolMax int, deadline, grace time.Duration) *runner {
+// storageConnections is the most storage connections an instance opens
+// (NFR-CAP-002): its request pool, the keepers' pool and the status reads'
+// pool, the sum the boot check holds at half of db.reader_connection_limit.
+func storageConnections(pool, keeper, status int) int { return pool + keeper + status }
+
+// declared is an int setting's declared default (config.Fields), the value
+// the instance under test runs with where the test stack does not set it;
+// 0 for a key the declaration does not hold.
+func declared(key string) int {
+	for _, f := range config.Fields() {
+		if f.Key == key {
+			n, _ := strconv.Atoi(f.Default)
+			return n
+		}
+	}
+	return 0
+}
+
+func newRunner(p profile, b map[string]budget, api, proxy, key, cold, place string, connMax int, deadline, grace time.Duration) *runner {
 	limit := deadline + 50*time.Millisecond
 	return &runner{
-		p: p, budgets: b, api: api, proxy: proxy, key: key, cold: cold, place: place, poolMax: poolMax,
+		p: p, budgets: b, api: api, proxy: proxy, key: key, cold: cold, place: place, connMax: connMax,
 		limit: limit, overdue: deadline + grace + 100*time.Millisecond, fast: 50 * time.Millisecond,
 		http: newHTTPClient(limit), pollRSS: true, readyURL: api + "/readyz", app: "viafrei-api",
 	}

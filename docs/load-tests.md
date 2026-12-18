@@ -70,7 +70,10 @@ over the network. The keys come from the environment and are never printed.
 - It sent at least one request; a scenario that sent none fails.
 - No answer later than `deadline.request` plus 50 ms (NFR-PERF-001).
 - The database was sampled throughout the scenario:
-  - never more storage connections than `db.pool_max` (NFR-CAP-002);
+  - never more storage connections than `db.pool_max + db.keeper_pool_max +
+    db.status_pool_max`, every pool the instance opens and the sum the boot
+    check holds (NFR-CAP-002); the runner's `-pool-max`, `-keeper-pool-max`
+    and `-status-pool-max` default to the declared settings;
   - no storage statement still running later than the deadline plus
     `db.cancel_grace` plus 100 ms (NFR-PERF-002).
 - The fault proxy was put back afterwards.

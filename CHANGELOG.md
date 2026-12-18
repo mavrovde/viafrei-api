@@ -10,6 +10,26 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.15.0](https://github.com/mavrovde/viafrei-api/compare/v2.14.4...v2.15.0) (2026-12-18)
+
+For the deployment: 1 new optional setting, on by default; nothing has to be set. `VFAPI_DB_STATUS_POOL_MAX` (1, 0 to 4): the freshness reads run on their own connections, off the request permits, so an autoanalyse no longer makes every request connection re-plan them (#339). Each pod opens one more storage connection: at boot the check is 2 × (pool + keeper + status) ≤ the reader role's connection limit, so a deployment sized exactly at 2 × (pool + keeper) must raise that limit by 2 or set the new pool to 0, or the pod is refused at boot. Translated answers name the safety terms from the glossary: a cached sentence holding a glossary word gets a new key and stays pending until the translation fill writes it, so allow the fill to run.
+
+
+### Added
+
+* translated answers take safety terms from a reviewed glossary, and every message translation names them: new fields `terms` (the glossary's words of the message in the language asked) and `leftOut` (whether words outside the glossary stay German until the translation is done) ([#105](https://github.com/mavrovde/viafrei-api/issues/105)) ([08c6db4](https://github.com/mavrovde/viafrei-api/commit/08c6db47d27ad315fed42beeb5451c857460aa22))
+
+
+### Fixed
+
+* freshness reads keep their plans on their own status connection ([#339](https://github.com/mavrovde/viafrei-api/issues/339)) ([08c6db4](https://github.com/mavrovde/viafrei-api/commit/08c6db47d27ad315fed42beeb5451c857460aa22))
+* the release page starts with the version's CHANGELOG block ([08c6db4](https://github.com/mavrovde/viafrei-api/commit/08c6db47d27ad315fed42beeb5451c857460aa22))
+
+
+### Changed
+
+* stop boards read only the window's real Berlin times of day ([#338](https://github.com/mavrovde/viafrei-api/issues/338)) ([08c6db4](https://github.com/mavrovde/viafrei-api/commit/08c6db47d27ad315fed42beeb5451c857460aa22))
+
 ## [2.14.4](https://github.com/mavrovde/viafrei-api/compare/v2.14.3...v2.14.4) (2026-12-18)
 
 For the deployment: 3 new optional settings, on by default; nothing has to be set. `VFAPI_TIERS_CRITICAL_CONTINUING_QUEUE_LEN` (8, 0 to 1024), `VFAPI_TIERS_STANDARD_CONTINUING_QUEUE_LEN` (8, 0 to 1024) and `VFAPI_TIERS_BULK_CONTINUING_QUEUE_LEN` (2, 0 to 1024): this many later reads of a request already granted a permit wait before the new requests' reads of their tier, so the work admission let in is finished rather than refused above the knee (NFR-CAP-003); one more waits as a new request's read, under the tier's queue_len. A tier's queue can now hold queue_len plus this many waiters. 0 turns the precedence off and keeps today's order. No database release. See docs/configuration.md and docs/rate-limits.md.

@@ -59207,7 +59207,7 @@
     },
     "/v1/transit-disruptions": {
       "get": {
-        "description": "The service alerts in force in the area (a Land or a Kreis) or for the line, and the area's punctuality: the trips late at least once. Needs the scope transit.",
+        "description": "The service alerts in force in the area (a Land or a Kreis) or for the line, and the area's punctuality: the trips late at least once. The punctuality is read in a snapshot of its own, just after the alerts' (the two are not one read), and waits at a small gate of its own: when that gate is full the request is refused 429 overloaded. Needs the scope transit.",
         "operationId": "listTransitDisruptions",
         "parameters": [
           {

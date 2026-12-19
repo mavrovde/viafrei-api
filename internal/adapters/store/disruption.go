@@ -234,8 +234,10 @@ const punctualityFamily = "tripupdates"
 
 // Disruptions reads the alerts and the punctuality q asks for
 // (features.Disruptions).
-// An area's punctuality is read after, on the rare reads' own pool
-// (areaPunctualityOf).
+// An area's punctuality is read after, in a transaction of its own on the
+// rare reads' own pool (areaPunctualityOf): it reads its own snapshot, not
+// the alerts' and line's, and the request's permit of their read is given
+// back before it waits at the rare reads' gate.
 func (s *Store) Disruptions(ctx context.Context, q transit.DisruptionQuery, families []string) (transit.Disruptions, error) {
 	out, err := s.disruptions(ctx, q, families)
 	if err != nil || q.Area == "" {

@@ -569,11 +569,15 @@ func (c *Controller) effective(w *waiter, now time.Time) Tier {
 }
 
 // keyShare is the most permits one key of tier t may hold.
-func (c *Controller) keyShare(t Tier) int {
-	if n := c.s.Tiers[t].PerKey; n > 0 {
+func (c *Controller) keyShare(t Tier) int { return c.s.keyShare(t) }
+
+// keyShare is the most permits, or places of a gate, one key of tier t may
+// hold.
+func (s Settings) keyShare(t Tier) int {
+	if n := s.Tiers[t].PerKey; n > 0 {
 		return n
 	}
-	return c.s.PerKey
+	return s.PerKey
 }
 
 // eligible reports whether w may take a free permit now.

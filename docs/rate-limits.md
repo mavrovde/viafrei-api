@@ -87,8 +87,9 @@ RateLimit: "burst";r=19;t=1, "day";r=49012;t=37200
 
 ## Gate 4: priority admission
 
-Storage reads take a permit; there are `db.pool_max` of them, so no request
-ever waits inside the connection pool (RATE-008). A request waits instead in
+Storage reads take a permit; there are `db.pool_max` less `db.rare_pool_max`
+of them, the requests' pool, so no request ever waits inside the connection
+pool (RATE-008). A request waits instead in
 the queue of its plan's tier, `critical`, `standard` or `bulk`:
 
 - a free permit goes to the highest tier with a waiter, the oldest waiter
@@ -118,9 +119,19 @@ the queue of its plan's tier, `critical`, `standard` or `bulk`:
   instead, when it is set: a service key that carries many users' calls, such
   as the MCP server's, needs as many permits as its callers run at once. A
   full such key must leave one general share to the other keys, so the
-  configuration is refused unless the two shares fit in `db.pool_max` (#168):
-  at `db.pool_max` 8, for example, `tiers.critical.per_key_inflight` 4 beside
-  `tiers.per_key_inflight` 4.
+  configuration is refused unless the two shares fit in the permits (#168):
+  at `db.pool_max` 9 and `db.rare_pool_max` 1, for example,
+  `tiers.critical.per_key_inflight` 4 beside `tiers.per_key_inflight` 4.
+  `tiers.per_key_inflight` itself is at most the permits.
+
+An area's punctuality (the disruption and region-watch answers) runs on the
+rare reads' own pool, `db.rare_pool_max` connections out of `db.pool_max`
+(#338), and takes no permit: the request's permit of the alerts' read is
+given back before it. It waits instead at the rare reads' gate: at most
+`db.rare_queue_len` such reads wait at once, each no longer than its tier's
+`queue_max_wait`, and no key holds or waits for more than its
+`tiers.per_key_inflight` share; one more is refused `429 overloaded` before
+storage is asked, so a burst of them never opens the breaker.
 
 `Retry-After` on an `overloaded` refusal is the estimated time for the
 queues to drain, at least one second. The refusal is told apart from the

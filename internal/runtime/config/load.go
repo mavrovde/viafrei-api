@@ -417,8 +417,8 @@ func crossFieldTiers(c *Config) Errors {
 	if t.Bulk.MaxInflight > c.DB.RequestConns() {
 		out = append(out, fmt.Sprintf("tiers.bulk.max_inflight: %d is more than the %d permits of db.pool_max %d less db.rare_pool_max %d", t.Bulk.MaxInflight, c.DB.RequestConns(), c.DB.PoolMax, c.DB.RarePoolMax))
 	}
-	if t.PerKeyInflight > c.DB.PoolMax {
-		out = append(out, fmt.Sprintf("tiers.per_key_inflight: %d is more than db.pool_max %d", t.PerKeyInflight, c.DB.PoolMax))
+	if t.PerKeyInflight > c.DB.RequestConns() {
+		out = append(out, fmt.Sprintf("tiers.per_key_inflight: %d is more than the %d permits of db.pool_max %d less db.rare_pool_max %d", t.PerKeyInflight, c.DB.RequestConns(), c.DB.PoolMax, c.DB.RarePoolMax))
 	}
 	if c.Admission.CardsInflight > t.PerKeyInflight {
 		out = append(out, fmt.Sprintf("admission.cards_inflight: %d is more than tiers.per_key_inflight %d", c.Admission.CardsInflight, t.PerKeyInflight))
@@ -454,9 +454,9 @@ func crossFieldTiers(c *Config) Errors {
 	// A full service key (the MCP server's, on a critical-tier plan) leaves
 	// the other keys one general share, so it never takes the permits the
 	// site's keys read with (#168).
-	if t.Critical.PerKeyInflight > 0 && t.Critical.PerKeyInflight+t.PerKeyInflight > c.DB.PoolMax {
-		out = append(out, fmt.Sprintf("tiers.critical.per_key_inflight: %d leaves less than one tiers.per_key_inflight share (%d) of db.pool_max %d to the other keys",
-			t.Critical.PerKeyInflight, t.PerKeyInflight, c.DB.PoolMax))
+	if t.Critical.PerKeyInflight > 0 && t.Critical.PerKeyInflight+t.PerKeyInflight > c.DB.RequestConns() {
+		out = append(out, fmt.Sprintf("tiers.critical.per_key_inflight: %d leaves less than one tiers.per_key_inflight share (%d) of the %d permits of db.pool_max %d less db.rare_pool_max %d to the other keys",
+			t.Critical.PerKeyInflight, t.PerKeyInflight, c.DB.RequestConns(), c.DB.PoolMax, c.DB.RarePoolMax))
 	}
 	for _, w := range []struct {
 		key  string

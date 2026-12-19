@@ -10,6 +10,13 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.16.1](https://github.com/mavrovde/viafrei-api/compare/v2.16.0...v2.16.1) (2026-12-19)
+
+
+### Changed
+
+* **store:** settle the site reads' plans - opaque strategies, a gated rare pool, seq scans removed ([#338](https://github.com/mavrovde/viafrei-api/issues/338)) ([#495](https://github.com/mavrovde/viafrei-api/issues/495)) ([cbb315c](https://github.com/mavrovde/viafrei-api/commit/cbb315c3cb70c5beee965f6712b67589712a75a5))
+
 ## [2.16.0](https://github.com/mavrovde/viafrei-api/compare/v2.15.0...v2.16.0) (2026-12-18)
 
 

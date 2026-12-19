@@ -169,7 +169,7 @@ func contended(t *testing.T, agingAfter string) (limitedStack, *stages) {
 		}
 		return oneRead{s, register, st}
 	}, 0,
-		"VFAPI_DB_POOL_MAX=2", "VFAPI_TIERS_CRITICAL_RESERVED=0", "VFAPI_TIERS_BULK_MAX_INFLIGHT=2",
+		"VFAPI_DB_POOL_MAX=3", "VFAPI_DB_RARE_POOL_MAX=1", "VFAPI_TIERS_CRITICAL_RESERVED=0", "VFAPI_TIERS_BULK_MAX_INFLIGHT=2",
 		"VFAPI_TIERS_PER_KEY_INFLIGHT=1", "VFAPI_ADMISSION_AGING_AFTER="+agingAfter,
 		"VFAPI_TIERS_CRITICAL_QUEUE_MAX_WAIT=1500ms", "VFAPI_TIERS_STANDARD_QUEUE_MAX_WAIT=1500ms", "VFAPI_TIERS_BULK_QUEUE_MAX_WAIT=1500ms"), st
 }
@@ -374,7 +374,7 @@ func TestAHigherTierKeepsItsLatencyUnderOverload(t *testing.T) {
 		flooders = 16
 		asks     = 8
 	)
-	s := newLimitedStack(t, hold, "VFAPI_DB_POOL_MAX=2", "VFAPI_TIERS_CRITICAL_RESERVED=1",
+	s := newLimitedStack(t, hold, "VFAPI_DB_POOL_MAX=3", "VFAPI_DB_RARE_POOL_MAX=1", "VFAPI_TIERS_CRITICAL_RESERVED=1",
 		"VFAPI_TIERS_BULK_MAX_INFLIGHT=1", "VFAPI_TIERS_BULK_QUEUE_LEN=2", "VFAPI_TIERS_BULK_QUEUE_MAX_WAIT=100ms",
 		"VFAPI_TIERS_PER_KEY_INFLIGHT=2")
 	critical := s.keyOn(t, "critical", 1000, 1000, 0)

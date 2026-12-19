@@ -26,8 +26,9 @@ import (
 // previous punctuality window (#227) and both windows' Kreis twins, and the site's reads: a motorway's
 // summary, the catalogue's stations, places, charging sites and Land ticks,
 // Germany now's punctuality, main stations and motorway jams, the
-// arrivals board, and the live map's rail delays.
-const wantOpaque = 120
+// arrivals board, the live map's rail delays, and a road's switched
+// strategies and plans (#338).
+const wantOpaque = 121
 
 func TestEveryOpaqueReadDeclaresTheTypesPostgresInfers(t *testing.T) {
 	// The private copy and its migration are set-up, bounded as set-up is;

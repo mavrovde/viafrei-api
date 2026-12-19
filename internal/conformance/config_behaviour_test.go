@@ -129,7 +129,20 @@ func behaviours() map[string]behaviour {
 			defer st.Close()
 			return strconv.Itoa(st.StatusConnections())
 		}},
-		"db.warm_connections": {"3", func(t *testing.T, c *config.Config) string {
+		// The rare reads' waiters (#338): the gate's queue.
+		"db.rare_queue_len": {"2", func(t *testing.T, c *config.Config) string {
+			return strconv.Itoa(store.New(nil, c).RareQueueLen())
+		}},
+		// The rare reads' own connections (#338): the pool the store opens.
+		"db.rare_pool_max": {"2", func(t *testing.T, c *config.Config) string {
+			st, err := store.Open(context.Background(), c)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer st.Close()
+			return strconv.Itoa(st.RareConnections())
+		}},
+		"db.warm_connections": {"2", func(t *testing.T, c *config.Config) string {
 			return fmt.Sprintf("%+v", store.New(nil, c).WarmSettings())
 		}},
 		"db.warm_statements": {"api_provenance_all", func(t *testing.T, c *config.Config) string {
@@ -668,6 +681,9 @@ func TestEveryKeyChangesBehaviour(t *testing.T) {
 				env = append(env, "VFAPI_AUTH_ENVIRONMENT=test")
 			}
 			if f.Key == "tiers.critical.per_key_inflight" { // a full service key leaves the general share (#168)
+				env = append(env, "VFAPI_TIERS_PER_KEY_INFLIGHT=1")
+			}
+			if f.Key == "db.rare_pool_max" { // a key's share fits the permits left
 				env = append(env, "VFAPI_TIERS_PER_KEY_INFLIGHT=2")
 			}
 			if f.Key == "translation.writer_pool_max" { // two pods of 2 need a share of 4

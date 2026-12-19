@@ -17,10 +17,11 @@ import (
 
 // held returns a store with a nil pool behind a one-permit controller whose
 // permit is already taken, and the release of that permit. A read that
-// reached the pool would panic.
+// reached the pool would panic. The one permit is the requests' pool of one
+// connection: db.pool_max 2 less the rare reads' 1.
 func held(t *testing.T, env ...string) (*store.Store, func(), *config.Config) {
 	t.Helper()
-	cfg, err := config.Load(config.Options{Environ: append([]string{"VFAPI_DB_POOL_MAX=1", "VFAPI_TIERS_CRITICAL_RESERVED=0", "VFAPI_TIERS_PER_KEY_INFLIGHT=1"}, env...)})
+	cfg, err := config.Load(config.Options{Environ: append([]string{"VFAPI_DB_POOL_MAX=2", "VFAPI_DB_RARE_POOL_MAX=1", "VFAPI_TIERS_CRITICAL_RESERVED=0", "VFAPI_TIERS_PER_KEY_INFLIGHT=1"}, env...)})
 	if err != nil {
 		t.Fatal(err)
 	}

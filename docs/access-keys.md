@@ -204,7 +204,7 @@ At exactly the quota the next request is refused `429 quota-exceeded` with
 Under load the site's key and the MCP server's share the storage permits
 (see [rate limits](rate-limits.md), gate 4): on the critical tier each may
 hold `tiers.critical.per_key_inflight` permits, so size it to let both hold
-their share of `db.pool_max` at once.
+their share of the permits (`db.pool_max` less `db.rare_pool_max`) at once.
 
 ## The owner console
 

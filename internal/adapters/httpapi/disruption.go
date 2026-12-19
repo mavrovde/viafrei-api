@@ -128,7 +128,7 @@ type DisruptionOutput struct {
 
 func registerDisruptions(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "Public-transport disruption of an area or a line"
-	op.Description = "The service alerts in force in the area (a Land or a Kreis) or for the line, and the area's punctuality: the trips late at least once. Needs the scope transit."
+	op.Description = "The service alerts in force in the area (a Land or a Kreis) or for the line, and the area's punctuality: the trips late at least once. The punctuality is read in a snapshot of its own, just after the alerts' (the two are not one read), and waits at a small gate of its own: when that gate is full the request is refused 429 overloaded. Needs the scope transit."
 	featureResponses(api, &op, "Not used by this operation.")
 	op.Extensions[counterpartExtension] = "transit disruption check"
 	huma.Register(api, op, func(ctx context.Context, in *DisruptionInput) (*DisruptionOutput, error) {

@@ -327,8 +327,11 @@ func (r resolveReads) PlaceWords(ctx context.Context, words []string) ([]string,
 	return got.words, got.loaded, err
 }
 
-// placeGazetteerLoaded is the platform's PLACE_GAZETTEER_LOADED_SQL.
-var placeGazetteerLoaded = named("api_place_gazetteer_loaded", `select exists (select 1 from gazetteer_places) as loaded`)
+// placeGazetteerLoaded is the platform's PLACE_GAZETTEER_LOADED_SQL: whether
+// the gazetteer holds a row. The first key of its primary key is read (one
+// index entry), not the table: exists over the bare table was a sequential
+// scan of it, one a probe, the scans counted against it (#338).
+var placeGazetteerLoaded = named("api_place_gazetteer_loaded", `select (select g.id from gazetteer_places g order by g.id limit 1) is not null as loaded`)
 
 var addressStatements = map[string]stmt{
 	places.AddrByPostcode:       addrByPostcode,

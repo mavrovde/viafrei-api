@@ -256,8 +256,12 @@ var (
            order by r.started_at desc
            limit 1) as checked_at
     from unnest($1::text[]) as k`, "text[]")
-	roadStatusChecks   = named("api_road_status_plan_checks", `select feed_key, cadence_s, checked_at, paused from feed_checks where feed_key = any($1::text[])`, "text[]")
-	roadStatusStrategy = named("api_road_status_strategies", `
+	roadStatusChecks = named("api_road_status_plan_checks", `select feed_key, cadence_s, checked_at, paused from feed_checks where feed_key = any($1::text[])`, "text[]")
+	// roadStatusStrategy reads its parameters opaquely (namedOpaque, #338):
+	// with them bound, each custom plan saw the road, the families and the
+	// window, and the plan cache kept planning it afresh (72 plans of 3 796
+	// calls on prod, 2026-12-19).
+	roadStatusStrategy = namedOpaque("api_road_status_strategies", `
   select r.feed_key, r.source_id, r.publication_id, r.road_number, r.event_type,
          r.referent_from, r.referent_to,
          jsonb_path_query_first(o.n, '$.generalPublicComment[*] ? (@.commentExtension[0].commentExtended[0].commentType2[0]."#text" == "roadworksName").comment[0].values[0].value[0]."#text"') #>> '{}' as name,

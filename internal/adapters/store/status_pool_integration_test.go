@@ -21,8 +21,8 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
 
-// statusStore opens a store on a private copy, of four request connections
-// and one permit, with status connections of the status reads' own
+// statusStore opens a store on a private copy, of three request connections
+// (db.pool_max 4 less the rare reads' 1) and one permit per key, with status connections of the status reads' own
 // (db.status_pool_max), under admission and the settings env adds: the
 // copy's statistics are its own statements' alone.
 func statusStore(t *testing.T, status string, env ...string) (*store.Store, *admission.Controller, *pgtest.DB) {

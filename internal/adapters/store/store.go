@@ -57,11 +57,21 @@ type Store struct {
 	// and the attribution half of the provenance run on it,
 	// with no request permit (onStatus). Nil runs them on pool.
 	statusPool *pgxpool.Pool
-	request    time.Duration
-	reserve    time.Duration
-	floor      time.Duration
-	step       time.Duration
-	nowFn      func() time.Time
+	// rarePool is the rare reads' own pool (db.rare_pool_max, #338), taken
+	// out of db.pool_max: an area's punctuality runs on it, with no request
+	// permit (onRare), under rareGate. Nil runs them on pool.
+	rarePool *pgxpool.Pool
+	// rareGate bounds the reads on rarePool under admission
+	// (WithAdmission): its size, db.rare_queue_len waiters, each tier's
+	// wait and each key's share; nil without admission.
+	rareGate *admission.Gate
+	// rareQueue is db.rare_queue_len.
+	rareQueue int
+	request   time.Duration
+	reserve   time.Duration
+	floor     time.Duration
+	step      time.Duration
+	nowFn     func() time.Time
 	// warm is Warm, the warm-up of a trial read (warmed); tests replace it.
 	warm    func(context.Context) (Warmth, error)
 	warming warming
@@ -177,8 +187,15 @@ func (c *connLog) get() *slog.Logger {
 // the pool itself (RATE-008).
 func (s *Store) WithAdmission(c *admission.Controller) *Store {
 	s.admit = c
+	if s.rarePool != nil {
+		s.rareGate = c.Gate(s.RareConnections(), s.rareQueue)
+	}
 	return s
 }
+
+// RareQueueLen is the most rare reads that wait for a connection of their
+// own pool at once (db.rare_queue_len).
+func (s *Store) RareQueueLen() int { return s.rareQueue }
 
 // execModes maps db.query_exec_mode to the driver's modes.
 var execModes = map[string]pgx.QueryExecMode{
@@ -203,8 +220,10 @@ func poolConfig(cfg *config.Config, log *connLog) (*pgxpool.Config, error) {
 		// Never wrap the parse error: it may quote the URL, password included.
 		return nil, errors.New("store: db.url is not a valid connection URL")
 	}
-	pc.MaxConns = int32(cfg.DB.PoolMax) // #nosec G115 -- bounded 1..16 by the declaration
-	pc.MinConns = int32(cfg.DB.PoolMin) // #nosec G115 -- bounded 0..16 by the declaration
+	// The requests' pool: db.pool_max less the rare reads' own pool
+	// (db.rare_pool_max), which Open takes out of it.
+	pc.MaxConns = int32(cfg.DB.RequestConns()) // #nosec G115 -- bounded 1..63 by the declaration and the boot check
+	pc.MinConns = int32(cfg.DB.PoolMin)        // #nosec G115 -- bounded 0..16 by the declaration
 	pc.MaxConnLifetime = cfg.DB.MaxConnLifetime
 	pc.MaxConnIdleTime = cfg.DB.MaxConnIdle
 	pc.ConnConfig.ConnectTimeout = cfg.DB.ConnectTimeout
@@ -256,6 +275,10 @@ func Open(ctx context.Context, cfg *config.Config) (*Store, error) {
 		sc.MinConns = 0
 		s.statusPool = invariant.Must(pgxpool.NewWithConfig(ctx, sc))
 	}
+	rc := pc.Copy()
+	rc.MaxConns = int32(cfg.DB.RarePoolMax) // #nosec G115 -- bounded 1..4 by the declaration
+	rc.MinConns = 0
+	s.rarePool = invariant.Must(pgxpool.NewWithConfig(ctx, rc))
 	return s, nil
 }
 
@@ -286,6 +309,31 @@ func (s *Store) StatusConnections() int {
 	return int(s.statusPool.Config().MaxConns)
 }
 
+// rareKey marks a rare read's context (onRare).
+type rareKey struct{}
+
+// onRare marks ctx as a rare read's: a request's read of a statement asked
+// a few times a minute (an area's punctuality, #338). With the rare reads'
+// own pool (db.rare_pool_max) it runs there and takes no request permit:
+// that pool's size bounds it, as the status pool's does the status reads.
+//
+// Spread over the requests' pool, each run of such a statement landed on
+// a connection that had run it fewer than five times, which plan_cache_mode
+// auto plans with the values bound, so every run was planned (41 plans of
+// 37 calls of api_area_punctuality on prod, 2026-12-19); on the rare pool's
+// few connections each passes its five runs and keeps the plan it settles
+// on.
+func onRare(ctx context.Context) context.Context { return context.WithValue(ctx, rareKey{}, true) }
+
+// RareConnections is the most connections the rare reads' own pool holds
+// (db.rare_pool_max); 0 when they run on the requests' pool.
+func (s *Store) RareConnections() int {
+	if s.rarePool == nil {
+		return 0
+	}
+	return int(s.rarePool.Config().MaxConns)
+}
+
 // keeperKey marks a kept read's context (onKeeper).
 type keeperKey struct{}
 
@@ -295,11 +343,14 @@ type keeperKey struct{}
 func onKeeper(ctx context.Context) context.Context { return context.WithValue(ctx, keeperKey{}, true) }
 
 // poolOf is the pool a read of ctx runs on: the status reads' own for a
-// status read and the keepers' own for a kept read when there is one, the
-// requests' otherwise.
+// status read, the keepers' own for a kept read and the rare reads' own for
+// a rare read when there is one, the requests' otherwise.
 func (s *Store) poolOf(ctx context.Context) *pgxpool.Pool {
 	if s.statusPool != nil && ctx.Value(statusKey{}) != nil {
 		return s.statusPool
+	}
+	if s.rarePool != nil && ctx.Value(rareKey{}) != nil {
+		return s.rarePool
 	}
 	if s.keeperPool != nil && ctx.Value(keeperKey{}) != nil {
 		return s.keeperPool
@@ -310,17 +361,18 @@ func (s *Store) poolOf(ctx context.Context) *pgxpool.Pool {
 // New wraps an existing pool.
 func New(pool *pgxpool.Pool, cfg *config.Config) *Store {
 	s := &Store{
-		pool:    pool,
-		request: cfg.Deadline.Request,
-		reserve: cfg.Deadline.Reserve,
-		floor:   cfg.DB.StatementTimeoutFloor,
-		step:    cfg.DB.StatementTimeoutStep,
-		nowFn:   time.Now,
-		pace:    realPace,
-		log:     slog.Default(),
-		connLog: &connLog{},
-		reg:     registerSnapshot{ttl: cfg.DB.RegisterSnapshotTTL, staleFor: max(cfg.DB.RegisterSnapshotTTL, cfg.DB.RegisterStaleFor)},
-		roads:   roadSnapshot{ttl: cfg.DB.RoadSnapshotTTL, staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
+		pool:      pool,
+		request:   cfg.Deadline.Request,
+		rareQueue: cfg.DB.RareQueueLen,
+		reserve:   cfg.Deadline.Reserve,
+		floor:     cfg.DB.StatementTimeoutFloor,
+		step:      cfg.DB.StatementTimeoutStep,
+		nowFn:     time.Now,
+		pace:      realPace,
+		log:       slog.Default(),
+		connLog:   &connLog{},
+		reg:       registerSnapshot{ttl: cfg.DB.RegisterSnapshotTTL, staleFor: max(cfg.DB.RegisterSnapshotTTL, cfg.DB.RegisterStaleFor)},
+		roads:     roadSnapshot{ttl: cfg.DB.RoadSnapshotTTL, staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
 		// The live map's lines are read and kept with the road shapes
 		// (readRoadsAndLands); only how long they answer is their own.
 		mapLines:         snapshot[roads.MapLine]{staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
@@ -376,6 +428,9 @@ func (s *Store) Close() {
 	}
 	if s.statusPool != nil {
 		s.statusPool.Close()
+	}
+	if s.rarePool != nil {
+		s.rarePool.Close()
 	}
 }
 
@@ -477,16 +532,26 @@ func ReadValue[T any](ctx context.Context, s *Store, fn func(context.Context, pg
 	// keepers' slots (db.kept_reads_at_once) bound it to that pool's size.
 	// A status read on the status reads' own pool waits for none either:
 	// that pool's size bounds it.
-	if s.admit != nil && s.poolOf(ctx) == s.pool {
+	// A rare read takes a place of the rare reads' gate instead, after the
+	// request's permit of any read before it was given back: a rare read
+	// past the gate's queue, its key's share or its tier's wait is shed
+	// before storage is asked, as a request is, so a burst of them never
+	// counts against the breaker.
+	switch pool := s.poolOf(ctx); {
+	case s.admit != nil && pool == s.pool:
 		r, err := s.admit.AcquireRead(ctx)
 		if err != nil {
 			report(refused, err)
-			if errors.Is(err, admission.ErrOverloaded) {
-				return zero, err
-			}
-			return zero, fmt.Errorf("%w: %w", ErrDeadlineExhausted, err)
+			return zero, shed(err)
 		}
 		release = r
+	case s.rareGate != nil && pool == s.rarePool:
+		r, err := s.rareGate.Acquire(ctx)
+		if err != nil {
+			report(refused, err)
+			return zero, shed(err)
+		}
+		release = func(bool) { r() }
 	}
 	// done is unbuffered and gone is closed by a caller that stops waiting,
 	// so exactly one of the two takes the outcome, even when the read ends
@@ -776,6 +841,15 @@ func prepareAll(ctx context.Context, c *pgx.Conn, stmts []stmt, log *slog.Logger
 		}
 	}
 	return nil
+}
+
+// shed is the error of a read admission refused: its refusal when it was
+// shed, ErrDeadlineExhausted when its context ended while it waited.
+func shed(err error) error {
+	if errors.Is(err, admission.ErrOverloaded) {
+		return err
+	}
+	return fmt.Errorf("%w: %w", ErrDeadlineExhausted, err)
 }
 
 // verdict is what a read tells the breaker. A read refused before storage

@@ -86,11 +86,13 @@ type HTTP struct {
 // DB holds the storage settings of the read-only role.
 type DB struct {
 	URL                    Secret        `koanf:"url" secret:"true" desc:"Connection URL of the service's read-only role. Required to serve. Secret: environment or *_FILE only."`
-	PoolMax                int           `koanf:"pool_max" default:"4" validate:"min=1,max=64" desc:"Largest number of pooled connections of the requests. Together with db.keeper_pool_max and db.status_pool_max, at most half of db.reader_connection_limit, so a rollout's two pods fit in it."`
+	PoolMax                int           `koanf:"pool_max" default:"4" validate:"min=1,max=64" desc:"Largest number of pooled connections of the requests, db.rare_pool_max of them in the rare reads' own pool and the rest in the requests' pool, whose size is the admission permits (RATE-008). More than db.rare_pool_max. Together with db.keeper_pool_max and db.status_pool_max, at most half of db.reader_connection_limit, so a rollout's two pods fit in it."`
+	RarePoolMax            int           `koanf:"rare_pool_max" default:"1" validate:"min=1,max=4" desc:"Connections of the rare reads' own pool (#338), taken out of db.pool_max (the requests' pool keeps the rest, at least one): an area's punctuality, current and previous window, read a few times a minute, runs on one of them with no request permit, so each such statement reaches the plan its connection settles on after five runs, where spread over every connection of the requests' pool each run was one of a connection's first five, every one planned (41 plans of 37 calls on prod, 2026-12-19). It counts in db.pool_max, so the connections the boot check holds to half of db.reader_connection_limit are the same."`
+	RareQueueLen           int           `koanf:"rare_queue_len" default:"4" validate:"min=0,max=64" desc:"Rare reads (db.rare_pool_max) that may wait at once for a connection of their own pool, each no longer than its tier's tiers.*.queue_max_wait; one more, one past its key's share (tiers.per_key_inflight) or one past its wait is shed with 429 before storage is asked, so a burst never counts against the breaker. 0 sheds every rare read that finds the pool busy."`
 	KeeperPoolMax          int           `koanf:"keeper_pool_max" default:"2" validate:"min=0,max=16" desc:"Connections of the keepers' own pool (#338): every kept read the keepers run off the request path (db.kept_refresh_at, db.kept_motorway_refresh_at) runs on one of them, never on a request's connection and with no request permit, so each such statement keeps its plans on these few connections, which run it once a minute, and settles on its generic plan, where spread over db.pool_max connections it ran each one's first five runs, every one planned. Together with db.pool_max, at most half of db.reader_connection_limit, so a rollout's two pods fit in it. 0 runs the kept reads on the request pool under a request permit, as before."`
 	StatusPoolMax          int           `koanf:"status_pool_max" default:"1" validate:"min=0,max=4" desc:"Connections of the status reads' own pool (#339): the freshness versions read (every cache.versions_ttl), the read of the families' data status, the background reads of the source register (its probe every register_snapshot_ttl) and of the attribution half of the provenance (its probe every provenance_snapshot_ttl) run on one of them, never on a request's connection and with no request permit, so a read run only every few minutes (a register or attribution read once its rows moved or reference_versions_ttl is over) keeps its plan on these few long-lived connections, where on the request pool it was planned at its every run; a request's own read of the register or the attribution (no snapshot, a first ask, a snapshot past its stale bound) stays on the request pool under its permit. Bound: such a few-minute read holds a status connection for about 40 to 175 ms (prod, 2026-12), and the versions read, started a tenth of cache.versions_ttl (250 ms at 2.5 s) less its own time before the last one is as old as the TTL, lands in time while that hold stays under the margin; a longer hold makes requests read the versions themselves once the kept read is TTL old (the TTL plus one read still bounds a change). Each autoanalyse of a status table ends every connection's cached plan of those statements, and on the request pool each connection then planned them again at its next run of them (about 20 ms each): here only these few do. Together with db.pool_max and db.keeper_pool_max, at most half of db.reader_connection_limit, so a rollout's two pods fit in it. 0 runs them on the request pool, as before."`
 	ReaderConnectionLimit  int           `koanf:"reader_connection_limit" default:"16" validate:"min=1,max=1000" desc:"The connection limit the database gives the service's read-only role, as the database release deploying it sets it: twice db.pool_max plus db.keeper_pool_max plus db.status_pool_max must fit in it: a second pod runs while a rollout replaces the first."`
-	PoolMin                int           `koanf:"pool_min" default:"1" validate:"min=0,max=64" desc:"Connections kept open when idle. At most pool_max."`
+	PoolMin                int           `koanf:"pool_min" default:"1" validate:"min=0,max=64" desc:"Connections of the requests' pool kept open when idle. At most db.pool_max less db.rare_pool_max."`
 	ConnectTimeout         time.Duration `koanf:"connect_timeout" default:"2s" validate:"min=100ms,max=30s" desc:"Time allowed to open one connection."`
 	MaxConnLifetime        time.Duration `koanf:"max_conn_lifetime" default:"12h" validate:"min=1m,max=24h" desc:"A connection older than this is closed after use, and its prepared statements with it: the next connection plans each statement afresh until the plan cache settles, which takes five runs of a statement on that connection. A statement asked a few dozen times an hour over the pool reaches five runs on a connection only when the connection lives for hours. Never longer than max_conn_idle."`
 	MaxConnIdle            time.Duration `koanf:"max_conn_idle" default:"12h" validate:"min=10s,max=24h" desc:"An idle connection older than this is closed. Never shorter than max_conn_lifetime: a connection closed sooner takes its prepared statements and their settled plans with it, and the off-request snapshot reads (every 5 to 10 minutes) would each land on a new connection and be planned again."`
@@ -100,7 +102,7 @@ type DB struct {
 	ApplicationName        string        `koanf:"application_name" default:"viafrei-api" validate:"required,max=63" desc:"application_name reported to the database."`
 	QueryExecMode          string        `koanf:"query_exec_mode" default:"cache_statement" validate:"oneof=cache_statement cache_describe describe_exec exec simple_protocol" desc:"How statements are sent: cache_statement prepares each statement once per connection and reuses it; the others are the driver's fallbacks for a pooler that cannot keep prepared statements."`
 	StatementCacheCapacity int           `koanf:"statement_cache_capacity" default:"416" validate:"min=1,max=4096" desc:"Prepared statements (or descriptions) cached per connection under cache_statement and cache_describe."`
-	WarmConnections        int           `koanf:"warm_connections" default:"0" validate:"min=0,max=64" desc:"Connections the instance opens before it is ready, each with db.warm_statements prepared, so the first requests find them open: 0 opens every one of db.pool_max. At most db.pool_max."`
+	WarmConnections        int           `koanf:"warm_connections" default:"0" validate:"min=0,max=64" desc:"Connections the instance opens before it is ready, each with db.warm_statements prepared, so the first requests find them open: 0 opens every one of the requests' pool (db.pool_max less db.rare_pool_max). At most that many."`
 	WarmStatements         []string      `koanf:"warm_statements" default:"" validate:"max=256" desc:"The named statements every new connection prepares as it opens, so no request pays their parse and analysis: empty prepares the place page's (the statements of listPlaceCards' cards and the sources' provenance). A name that is not a statement of the service refuses boot. Comma-separated in the environment."`
 	RegisterSnapshotTTL    time.Duration `koanf:"register_snapshot_ttl" default:"1s" validate:"min=0s,max=10s" desc:"How often the source register (the licence terms and holds of every family) is read again off the request path; requests answer from the last read. A change of terms or a hold reaches answers within this plus one read. 0s reads it on every request."`
 	RegisterStaleFor       time.Duration `koanf:"register_stale_for" default:"5s" validate:"min=1s,max=60s" desc:"How long the last register read still answers while the next reads fail; past it a request reads the register itself, and fails if that fails. Never shorter than register_snapshot_ttl."`
@@ -408,12 +410,12 @@ type Quota struct {
 }
 
 // Tiers holds the priority-admission tiers (gate 4). The permits are
-// db.pool_max (RATE-008).
+// db.pool_max less db.rare_pool_max (RATE-008).
 type Tiers struct {
 	Critical       CriticalTier `koanf:"critical"`
 	Standard       StandardTier `koanf:"standard"`
 	Bulk           BulkTier     `koanf:"bulk"`
-	PerKeyInflight int          `koanf:"per_key_inflight" default:"4" validate:"min=1,max=64" desc:"Permits one key may hold at once (RATE-016). At most db.pool_max (itself at most 64): a key that carries a site's pages (its renderer's in-flight calls) needs as many as the renderer runs at once."`
+	PerKeyInflight int          `koanf:"per_key_inflight" default:"3" validate:"min=1,max=64" desc:"Permits one key may hold at once (RATE-016), and places of the rare reads' gate (db.rare_queue_len). At most the permits, db.pool_max less db.rare_pool_max: a key that carries a site's pages (its renderer's in-flight calls) needs as many as the renderer runs at once."`
 }
 
 // CriticalTier is the highest tier.
@@ -422,7 +424,7 @@ type CriticalTier struct {
 	QueueLen           int           `koanf:"queue_len" default:"32" validate:"min=0,max=1024" desc:"Critical requests that may wait for a permit; one more is shed."`
 	ContinuingQueueLen int           `koanf:"continuing_queue_len" default:"8" validate:"min=0,max=1024" desc:"Later reads of critical requests already granted a permit that may wait before the new requests' reads; one more waits as a new request's read, under queue_len. 0 gives them no precedence (NFR-CAP-003)."`
 	QueueMaxWait       time.Duration `koanf:"queue_max_wait" default:"800ms" validate:"min=0s,max=2s" desc:"Longest time a critical request waits for a permit before it is shed. Less than deadline.request."`
-	PerKeyInflight     int           `koanf:"per_key_inflight" default:"0" validate:"min=0,max=16" desc:"Permits one key of a critical-tier plan may hold at once, in place of tiers.per_key_inflight; 0 keeps tiers.per_key_inflight: a service key that carries many users' calls (the MCP server's) needs as many as its callers run at once. A full such key must leave one tiers.per_key_inflight share to the other keys: at most db.pool_max minus tiers.per_key_inflight."`
+	PerKeyInflight     int           `koanf:"per_key_inflight" default:"0" validate:"min=0,max=16" desc:"Permits one key of a critical-tier plan may hold at once, in place of tiers.per_key_inflight; 0 keeps tiers.per_key_inflight: a service key that carries many users' calls (the MCP server's) needs as many as its callers run at once. A full such key must leave one tiers.per_key_inflight share to the other keys: at most the permits (db.pool_max less db.rare_pool_max) minus tiers.per_key_inflight."`
 }
 
 // StandardTier is the middle tier.
@@ -435,12 +437,17 @@ type StandardTier struct {
 
 // BulkTier is the lowest tier.
 type BulkTier struct {
-	Reserved           int           `koanf:"reserved" default:"0" validate:"min=0,max=16" desc:"Permits reserved for the bulk tier. No tier is below it, so they keep nothing from anyone; they count against db.pool_max only."`
+	Reserved           int           `koanf:"reserved" default:"0" validate:"min=0,max=16" desc:"Permits reserved for the bulk tier. No tier is below it, so they keep nothing from anyone; they count against the permits (db.pool_max less db.rare_pool_max) only."`
 	QueueLen           int           `koanf:"queue_len" default:"4" validate:"min=0,max=1024" desc:"Bulk requests that may wait for a permit; one more is shed."`
 	ContinuingQueueLen int           `koanf:"continuing_queue_len" default:"2" validate:"min=0,max=1024" desc:"Later reads of bulk requests already granted a permit that may wait before the new requests' reads; one more waits as a new request's read, under queue_len. 0 gives them no precedence (NFR-CAP-003)."`
 	QueueMaxWait       time.Duration `koanf:"queue_max_wait" default:"200ms" validate:"min=0s,max=2s" desc:"Longest time a bulk request waits for a permit before it is shed. Less than deadline.request."`
-	MaxInflight        int           `koanf:"max_inflight" default:"1" validate:"min=0,max=16" desc:"Permits the bulk tier may hold at once, however many are free (RATE-009). 0 keeps bulk out of storage. At most db.pool_max."`
+	MaxInflight        int           `koanf:"max_inflight" default:"1" validate:"min=0,max=16" desc:"Permits the bulk tier may hold at once, however many are free (RATE-009). 0 keeps bulk out of storage. At most the permits, db.pool_max less db.rare_pool_max."`
 }
+
+// RequestConns is the size of the requests' pool: db.pool_max less the rare
+// reads' own pool (db.rare_pool_max), and so the admission permits
+// (RATE-008).
+func (d DB) RequestConns() int { return d.PoolMax - d.RarePoolMax }
 
 // CardsBound is the permits one bundled card read may hold at once:
 // admission.cards_inflight, or half of tiers.per_key_inflight rounded up when
@@ -458,7 +465,7 @@ type Admission struct {
 	EWMAAlpha     float64       `koanf:"ewma_alpha" default:"0.2" validate:"min=0.01,max=1" desc:"Weight of the newest storage service time in the moving average the wait estimate uses (RATE-011)."`
 	CutHalfLife   time.Duration `koanf:"cut_half_life" default:"5s" validate:"min=0s,max=5m" desc:"Half-life of the hold time of the newest read a deadline cut: a refusal's Retry-After is never shorter than the queues take to drain at it. It never enters the wait estimate. 0s keeps Retry-After on the moving average alone."`
 	ShedStatus    int           `koanf:"shed_status" default:"429" validate:"oneof=429 503" desc:"HTTP status of an overloaded refusal: 429 or 503. The problem type is overloaded either way, with Retry-After."`
-	CardsInflight int           `koanf:"cards_inflight" default:"0" validate:"min=0,max=16" desc:"Permits one bundled card read (listPlaceCards) may hold at once: its cards' storage reads take their permits one by one, as any read does, at most this many at a time, so one page never takes its key's whole share. 0 is half of tiers.per_key_inflight, rounded up (2 of the default 4). At most tiers.per_key_inflight."`
+	CardsInflight int           `koanf:"cards_inflight" default:"0" validate:"min=0,max=16" desc:"Permits one bundled card read (listPlaceCards) may hold at once: its cards' storage reads take their permits one by one, as any read does, at most this many at a time, so one page never takes its key's whole share. 0 is half of tiers.per_key_inflight, rounded up (2 of the default 3). At most tiers.per_key_inflight."`
 }
 
 // Breaker holds the settings of the circuit breaker in front of storage

@@ -234,7 +234,49 @@ const punctualityFamily = "tripupdates"
 
 // Disruptions reads the alerts and the punctuality q asks for
 // (features.Disruptions).
+// An area's punctuality is read after, in a transaction of its own on the
+// rare reads' own pool (areaPunctualityOf): it reads its own snapshot, not
+// the alerts' and line's, and the request's permit of their read is given
+// back before it waits at the rare reads' gate.
 func (s *Store) Disruptions(ctx context.Context, q transit.DisruptionQuery, families []string) (transit.Disruptions, error) {
+	out, err := s.disruptions(ctx, q, families)
+	if err != nil || q.Area == "" {
+		return out, err
+	}
+	out.Punctuality, err = s.areaPunctualityOf(ctx, q.Area, families)
+	return out, err
+}
+
+// areaPunctualityOf reads the punctuality of area, of the families, with
+// the window before it when it observed a trip; nil when none. It runs on
+// the rare reads' own pool (onRare): a few calls a minute.
+func (s *Store) areaPunctualityOf(ctx context.Context, area string, families []string) (*transit.Punctuality, error) {
+	return ReadValue(onRare(ctx), s, func(ctx context.Context, tx pgx.Tx) (*transit.Punctuality, error) {
+		rows, _ := run(ctx, tx, punctualityOf(area, false), area, families)
+		ps, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (transit.Punctuality, error) {
+			var p transit.Punctuality
+			err := r.Scan(&p.AreaLevel, &p.AreaCode, &p.AreaName, &p.TripsObserved, &p.TripsLate, &p.TripsSkipping, &p.TripsUntimed,
+				&p.MedianWorstDelay, &p.StopsSeen, &p.ObservedAt, &p.Family)
+			return p, err
+		})
+		if err != nil || len(ps) == 0 {
+			return nil, err
+		}
+		p := &ps[0]
+		var w transit.PunctualityWindow
+		switch err := runRow(ctx, tx, punctualityOf(area, true), area, families).Scan(&w.TripsObserved, &w.TripsLate); {
+		case errors.Is(err, pgx.ErrNoRows):
+		case err != nil:
+			return nil, err
+		case w.TripsObserved > 0:
+			p.Previous = &w
+		}
+		return p, nil
+	})
+}
+
+// disruptions is Disruptions but for the area's punctuality.
+func (s *Store) disruptions(ctx context.Context, q transit.DisruptionQuery, families []string) (transit.Disruptions, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (transit.Disruptions, error) {
 		var out transit.Disruptions
 		args := []any{q.Now, families, nullText(q.Area), nullText(q.Line), q.Limit}
@@ -274,27 +316,6 @@ func (s *Store) Disruptions(ctx context.Context, q transit.DisruptionQuery, fami
 		for _, f := range families {
 			if f == punctualityFamily {
 				out.PunctualityRead = append(out.PunctualityRead, f)
-			}
-		}
-		rows, _ = run(ctx, tx, punctualityOf(q.Area, false), q.Area, families)
-		ps, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (transit.Punctuality, error) {
-			var p transit.Punctuality
-			err := r.Scan(&p.AreaLevel, &p.AreaCode, &p.AreaName, &p.TripsObserved, &p.TripsLate, &p.TripsSkipping, &p.TripsUntimed,
-				&p.MedianWorstDelay, &p.StopsSeen, &p.ObservedAt, &p.Family)
-			return p, err
-		})
-		if err != nil {
-			return out, err
-		}
-		if len(ps) > 0 {
-			out.Punctuality = &ps[0]
-			var w transit.PunctualityWindow
-			switch err := runRow(ctx, tx, punctualityOf(q.Area, true), q.Area, families).Scan(&w.TripsObserved, &w.TripsLate); {
-			case errors.Is(err, pgx.ErrNoRows):
-			case err != nil:
-				return out, err
-			case w.TripsObserved > 0:
-				out.Punctuality.Previous = &w
 			}
 		}
 		if q.LateOverMin <= 0 {

@@ -354,8 +354,10 @@ func describe(fe validator.FieldError) string {
 // crossField checks the rules between keys (CFG-004).
 func crossField(c *Config) Errors {
 	var out Errors
-	if c.DB.PoolMin > c.DB.PoolMax {
-		out = append(out, fmt.Sprintf("db.pool_min: %d is larger than db.pool_max %d", c.DB.PoolMin, c.DB.PoolMax))
+	if c.DB.RarePoolMax >= c.DB.PoolMax {
+		out = append(out, fmt.Sprintf("db.rare_pool_max: %d leaves the requests' pool no connection of db.pool_max %d", c.DB.RarePoolMax, c.DB.PoolMax))
+	} else if c.DB.PoolMin > c.DB.RequestConns() {
+		out = append(out, fmt.Sprintf("db.pool_min: %d is larger than the requests' pool, db.pool_max %d less db.rare_pool_max %d", c.DB.PoolMin, c.DB.PoolMax, c.DB.RarePoolMax))
 	}
 	if c.DB.MaxConnIdle < c.DB.MaxConnLifetime {
 		out = append(out, fmt.Sprintf("db.max_conn_idle: %s is shorter than db.max_conn_lifetime %s", c.DB.MaxConnIdle, c.DB.MaxConnLifetime))
@@ -408,20 +410,21 @@ func crossFieldBudget(c *Config) Errors {
 func crossFieldTiers(c *Config) Errors {
 	var out Errors
 	t := c.Tiers
-	if r := t.Critical.Reserved + t.Standard.Reserved + t.Bulk.Reserved; r > c.DB.PoolMax {
-		out = append(out, fmt.Sprintf("tiers.*.reserved: %d reserved permits are more than db.pool_max %d", r, c.DB.PoolMax))
+	// The permits are the requests' pool (db.pool_max less db.rare_pool_max).
+	if r := t.Critical.Reserved + t.Standard.Reserved + t.Bulk.Reserved; r > c.DB.RequestConns() {
+		out = append(out, fmt.Sprintf("tiers.*.reserved: %d reserved permits are more than the %d of db.pool_max %d less db.rare_pool_max %d", r, c.DB.RequestConns(), c.DB.PoolMax, c.DB.RarePoolMax))
 	}
-	if t.Bulk.MaxInflight > c.DB.PoolMax {
-		out = append(out, fmt.Sprintf("tiers.bulk.max_inflight: %d is more than db.pool_max %d", t.Bulk.MaxInflight, c.DB.PoolMax))
+	if t.Bulk.MaxInflight > c.DB.RequestConns() {
+		out = append(out, fmt.Sprintf("tiers.bulk.max_inflight: %d is more than the %d permits of db.pool_max %d less db.rare_pool_max %d", t.Bulk.MaxInflight, c.DB.RequestConns(), c.DB.PoolMax, c.DB.RarePoolMax))
 	}
-	if t.PerKeyInflight > c.DB.PoolMax {
-		out = append(out, fmt.Sprintf("tiers.per_key_inflight: %d is more than db.pool_max %d", t.PerKeyInflight, c.DB.PoolMax))
+	if t.PerKeyInflight > c.DB.RequestConns() {
+		out = append(out, fmt.Sprintf("tiers.per_key_inflight: %d is more than the %d permits of db.pool_max %d less db.rare_pool_max %d", t.PerKeyInflight, c.DB.RequestConns(), c.DB.PoolMax, c.DB.RarePoolMax))
 	}
 	if c.Admission.CardsInflight > t.PerKeyInflight {
 		out = append(out, fmt.Sprintf("admission.cards_inflight: %d is more than tiers.per_key_inflight %d", c.Admission.CardsInflight, t.PerKeyInflight))
 	}
-	if c.DB.WarmConnections > c.DB.PoolMax {
-		out = append(out, fmt.Sprintf("db.warm_connections: %d is more than db.pool_max %d", c.DB.WarmConnections, c.DB.PoolMax))
+	if c.DB.WarmConnections > c.DB.RequestConns() {
+		out = append(out, fmt.Sprintf("db.warm_connections: %d is more than the requests' pool, db.pool_max %d less db.rare_pool_max %d", c.DB.WarmConnections, c.DB.PoolMax, c.DB.RarePoolMax))
 	}
 	if r := c.Roads; r.SituationsDefault > r.SituationsMax {
 		out = append(out, fmt.Sprintf("roads.situations_default: %d is more than roads.situations_max %d", r.SituationsDefault, r.SituationsMax))
@@ -451,9 +454,9 @@ func crossFieldTiers(c *Config) Errors {
 	// A full service key (the MCP server's, on a critical-tier plan) leaves
 	// the other keys one general share, so it never takes the permits the
 	// site's keys read with (#168).
-	if t.Critical.PerKeyInflight > 0 && t.Critical.PerKeyInflight+t.PerKeyInflight > c.DB.PoolMax {
-		out = append(out, fmt.Sprintf("tiers.critical.per_key_inflight: %d leaves less than one tiers.per_key_inflight share (%d) of db.pool_max %d to the other keys",
-			t.Critical.PerKeyInflight, t.PerKeyInflight, c.DB.PoolMax))
+	if t.Critical.PerKeyInflight > 0 && t.Critical.PerKeyInflight+t.PerKeyInflight > c.DB.RequestConns() {
+		out = append(out, fmt.Sprintf("tiers.critical.per_key_inflight: %d leaves less than one tiers.per_key_inflight share (%d) of the %d permits of db.pool_max %d less db.rare_pool_max %d to the other keys",
+			t.Critical.PerKeyInflight, t.PerKeyInflight, c.DB.RequestConns(), c.DB.PoolMax, c.DB.RarePoolMax))
 	}
 	for _, w := range []struct {
 		key  string

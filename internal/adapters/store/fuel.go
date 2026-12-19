@@ -310,6 +310,12 @@ func nonEmpty(s string) *string {
 // alone; this is that view inlined on the base tables it reads, with the
 // same retraction filter. The row of no Land carries the unplaced count.
 // No family filter: the board is the platform's, read whole, as it does.
+// Only the stations with a price inside the held window are grouped (their
+// newest price is in it, or they are not on the board), found by the index
+// of the prices' instants (fuel_price_latest_observed): every station's
+// prices were grouped before the window was applied, a sequential scan of
+// fuel_price_latest at each read (#338; 2 438 of 13 227 stations held a
+// price in the 72 hours on prod, 2026-12-19).
 var fuelBoard = named("api_fuel_board", `
 with p as (
   select f.station_id, max(f.observed_at) observed_at,
@@ -318,6 +324,10 @@ with p as (
          max(f.price) filter (where f.product = 'diesel') diesel
   from fuel_price_latest f
   where f.deleted_at is null and f.price is not null and f.price > 0 and f.is_open is not false
+    and f.station_id in (select c.station_id from fuel_price_latest c
+                          where c.deleted_at is null and c.price is not null
+                            and c.observed_at <= (select $1::timestamptz)
+                            and c.observed_at > (select $1::timestamptz) - make_interval(secs => (select $2::int8)))
   group by f.station_id
 ),
 v as (
@@ -379,7 +389,11 @@ func (s *Store) FuelBoard(ctx context.Context, at time.Time, held, window time.D
 // the newest price held for the grade at all. The platform reads it
 // through views granted to its own role; this is them inlined on the base
 // tables, with the same retraction filter. No family filter: the summary
-// is the platform's, read whole, as the board is.
+// is the platform's, read whole, as the board is. The newest price of a
+// grade is read per grade from the index of the prices' instants
+// (fuel_price_latest_observed, newest first, the first of the grade): a
+// grouping of every price of the table was a sequential scan of it at each
+// read (#338).
 var fuelSummary = named("api_fuel_summary", `
 with fresh as (
   select f.product, f.price, f.observed_at, s.name station, s.brand, s.street, s.house_no, s.postcode, s.city, s.land, s.town_places
@@ -399,19 +413,14 @@ agg as (
          min(observed_at) window_from, max(observed_at) window_to
   from fresh
   group by product
-),
-ever as (
-  select product, max(observed_at) last_seen_any
-  from fuel_price_latest
-  where deleted_at is null and price is not null
-  group by product
 )
 select pr.code, pr.label, pr.unit, c.price::text, c.brand, c.station, c.street, c.house_no, c.postcode, c.city, c.land, c.town_places,
-       c.observed_at, round(a.median_price::numeric, 3)::text, coalesce(a.station_count, 0), a.window_from, a.window_to, e.last_seen_any
+       c.observed_at, round(a.median_price::numeric, 3)::text, coalesce(a.station_count, 0), a.window_from, a.window_to,
+       (select max(e.observed_at) from fuel_price_latest e
+         where e.product = pr.code and e.deleted_at is null and e.price is not null) as last_seen_any
 from fuel_products pr
 left join cheapest c on c.product = pr.code
 left join agg a on a.product = pr.code
-left join ever e on e.product = pr.code
 where pr.active and pr.mtsk
 order by pr.code`, "timestamptz", "int8")
 

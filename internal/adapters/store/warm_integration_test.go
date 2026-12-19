@@ -22,15 +22,16 @@ import (
 
 // TestATrialReadWarmsThePoolBeforeTheBreakerCloses (mcp #217): the trial
 // read that storage answers is answered at once, and the breaker closes
-// only once db.pool_max connections are open with every named statement
-// the process ran prepared on each.
+// only once the requests' pool's connections (db.pool_max less
+// db.rare_pool_max) are open with every named statement the process ran
+// prepared on each.
 func TestATrialReadWarmsThePoolBeforeTheBreakerCloses(t *testing.T) {
 	ctx := bounded(t)
 	now := time.Now()
 	changes := make(chan breaker.Change, 4)
 	b := breaker.New(breaker.Settings{FailureThreshold: 1, Window: time.Minute, OpenFor: time.Minute, HalfOpenProbes: 1},
 		func() time.Time { return now }, func(c breaker.Change) { changes <- c })
-	st := openStore(t, ctx, "VFAPI_DB_POOL_MIN=4", "VFAPI_DB_POOL_MAX=4").WithBreaker(b)
+	st := openStore(t, ctx, "VFAPI_DB_POOL_MIN=4", "VFAPI_DB_POOL_MAX=5", "VFAPI_DB_READER_CONNECTION_LIMIT=20").WithBreaker(b)
 	// A read served before the fault: its statements are what is warmed.
 	if _, err := st.Addresses(ctx, places.AddressQuery{Street: "Lindenufer", HouseNumber: "1", Limit: 1}, []string{"osm"}); err != nil {
 		t.Fatal(err)
@@ -131,7 +132,7 @@ func closing(t *testing.T, in <-chan breaker.Change) <-chan breaker.Change {
 // a connection lost while preparing is an error.
 func TestWarmUpFailures(t *testing.T) {
 	ctx := bounded(t)
-	st := openStore(t, ctx, "VFAPI_DB_POOL_MAX=4")
+	st := openStore(t, ctx, "VFAPI_DB_POOL_MAX=5", "VFAPI_DB_READER_CONNECTION_LIMIT=20")
 	gone, cancel := context.WithCancel(ctx)
 	cancel()
 	if w, err := st.Warm(gone); err == nil || w.Conns != 0 {

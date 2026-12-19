@@ -91,6 +91,7 @@ func TestPoolConfigCarriesEveryDBKey(t *testing.T) {
 	cfg, err := config.Load(config.Options{Environ: []string{
 		"VFAPI_DB_URL=postgres://reader:pw@db.invalid:6000/x",
 		"VFAPI_DB_POOL_MAX=7",
+		"VFAPI_DB_RARE_POOL_MAX=3",
 		"VFAPI_DB_READER_CONNECTION_LIMIT=20",
 		"VFAPI_DB_POOL_MIN=3",
 		"VFAPI_DB_CONNECT_TIMEOUT=1500ms",
@@ -111,7 +112,8 @@ func TestPoolConfigCarriesEveryDBKey(t *testing.T) {
 	if pc.ConnConfig.Host != "db.invalid" || pc.ConnConfig.Port != 6000 {
 		t.Errorf("db.url not used: %s:%d", pc.ConnConfig.Host, pc.ConnConfig.Port)
 	}
-	if pc.MaxConns != 7 || pc.MinConns != 3 {
+	// The requests' pool: db.pool_max less db.rare_pool_max.
+	if pc.MaxConns != 4 || pc.MinConns != 3 {
 		t.Errorf("pool bounds %d/%d", pc.MinConns, pc.MaxConns)
 	}
 	if pc.ConnConfig.ConnectTimeout != 1500*time.Millisecond || pc.MaxConnLifetime != 7*time.Minute || pc.MaxConnIdleTime != 9*time.Minute {
@@ -162,5 +164,13 @@ func TestBudgetUsesConfiguredDeadlineAndReserve(t *testing.T) {
 	defer cancel()
 	if budget, ok := st.Budget(ctx); ok {
 		t.Fatalf("a %s budget is below the 300ms floor and must be refused", budget)
+	}
+}
+
+// A store without a database (store.New) has no pool of the rare reads.
+func TestAStoreWithoutADatabaseHasNoRareConnections(t *testing.T) {
+	req.Covers(t, "CFG-004")
+	if got := store.New(nil, config.Defaults()).RareConnections(); got != 0 {
+		t.Fatalf("rare connections %d, want 0", got)
 	}
 }

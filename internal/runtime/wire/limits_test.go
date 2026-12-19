@@ -18,8 +18,9 @@ func TestAdmissionSettings(t *testing.T) {
 	req.Covers(t, "RATE-008")
 	cfg := config.Defaults()
 	s := wire.AdmissionSettings(cfg)
-	// The permits are the pool; the two upper tiers may use every one.
-	if s.Permits != cfg.DB.PoolMax || s.Tiers[admission.Critical].MaxInflight != cfg.DB.PoolMax || s.Tiers[admission.Standard].MaxInflight != cfg.DB.PoolMax {
+	// The permits are the requests' pool (db.pool_max less db.rare_pool_max);
+	// the two upper tiers may use every one.
+	if n := cfg.DB.PoolMax - cfg.DB.RarePoolMax; n != 3 || s.Permits != n || s.Tiers[admission.Critical].MaxInflight != n || s.Tiers[admission.Standard].MaxInflight != n {
 		t.Fatalf("permits: %+v", s)
 	}
 	if b := s.Tiers[admission.Bulk]; b.MaxInflight != cfg.Tiers.Bulk.MaxInflight || b.QueueLen != cfg.Tiers.Bulk.QueueLen || b.MaxWait != cfg.Tiers.Bulk.QueueMaxWait {

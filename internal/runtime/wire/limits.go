@@ -40,11 +40,12 @@ func BreakerAt(cfg *config.Config, log *slog.Logger, now func() time.Time) *brea
 }
 
 // AdmissionSettings reads the tiers.* and admission.* settings. The permits
-// are db.pool_max, so nothing ever waits inside the pool (RATE-008); the
+// are the requests' pool, db.pool_max less the rare reads' own pool
+// (db.rare_pool_max), so nothing ever waits inside the pool (RATE-008); the
 // critical and standard tiers may hold every permit.
 func AdmissionSettings(cfg *config.Config) admission.Settings {
 	t := cfg.Tiers
-	permits := cfg.DB.PoolMax
+	permits := cfg.DB.RequestConns()
 	return admission.Settings{
 		Permits: permits,
 		Tiers: [3]admission.TierSettings{

@@ -26,7 +26,7 @@ func backend(ctx context.Context, tx pgx.Tx) (int32, error) {
 // admission.
 func admitted(t *testing.T, keepers string) (*store.Store, *admission.Controller) {
 	t.Helper()
-	cfg := readerConfig(t, "VFAPI_DB_POOL_MAX=1", "VFAPI_DB_KEEPER_POOL_MAX="+keepers, "VFAPI_TIERS_CRITICAL_RESERVED=0", "VFAPI_TIERS_PER_KEY_INFLIGHT=1")
+	cfg := readerConfig(t, "VFAPI_DB_POOL_MAX=2", "VFAPI_DB_RARE_POOL_MAX=1", "VFAPI_DB_KEEPER_POOL_MAX="+keepers, "VFAPI_TIERS_CRITICAL_RESERVED=0", "VFAPI_TIERS_PER_KEY_INFLIGHT=1")
 	st, err := store.Open(bounded(t), cfg)
 	if err != nil {
 		t.Fatal(err)

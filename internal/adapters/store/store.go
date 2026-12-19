@@ -57,11 +57,15 @@ type Store struct {
 	// and the attribution half of the provenance run on it,
 	// with no request permit (onStatus). Nil runs them on pool.
 	statusPool *pgxpool.Pool
-	request    time.Duration
-	reserve    time.Duration
-	floor      time.Duration
-	step       time.Duration
-	nowFn      func() time.Time
+	// rarePool is the rare reads' own pool (db.rare_pool_max, #338), taken
+	// out of db.pool_max: an area's punctuality runs on it, with no request
+	// permit (onRare). Nil runs them on pool.
+	rarePool *pgxpool.Pool
+	request  time.Duration
+	reserve  time.Duration
+	floor    time.Duration
+	step     time.Duration
+	nowFn    func() time.Time
 	// warm is Warm, the warm-up of a trial read (warmed); tests replace it.
 	warm    func(context.Context) (Warmth, error)
 	warming warming
@@ -203,8 +207,10 @@ func poolConfig(cfg *config.Config, log *connLog) (*pgxpool.Config, error) {
 		// Never wrap the parse error: it may quote the URL, password included.
 		return nil, errors.New("store: db.url is not a valid connection URL")
 	}
-	pc.MaxConns = int32(cfg.DB.PoolMax) // #nosec G115 -- bounded 1..16 by the declaration
-	pc.MinConns = int32(cfg.DB.PoolMin) // #nosec G115 -- bounded 0..16 by the declaration
+	// The requests' pool: db.pool_max less the rare reads' own pool
+	// (db.rare_pool_max), which Open takes out of it.
+	pc.MaxConns = int32(cfg.DB.RequestConns()) // #nosec G115 -- bounded 1..63 by the declaration and the boot check
+	pc.MinConns = int32(cfg.DB.PoolMin)        // #nosec G115 -- bounded 0..16 by the declaration
 	pc.MaxConnLifetime = cfg.DB.MaxConnLifetime
 	pc.MaxConnIdleTime = cfg.DB.MaxConnIdle
 	pc.ConnConfig.ConnectTimeout = cfg.DB.ConnectTimeout
@@ -256,6 +262,10 @@ func Open(ctx context.Context, cfg *config.Config) (*Store, error) {
 		sc.MinConns = 0
 		s.statusPool = invariant.Must(pgxpool.NewWithConfig(ctx, sc))
 	}
+	rc := pc.Copy()
+	rc.MaxConns = int32(cfg.DB.RarePoolMax) // #nosec G115 -- bounded 1..4 by the declaration
+	rc.MinConns = 0
+	s.rarePool = invariant.Must(pgxpool.NewWithConfig(ctx, rc))
 	return s, nil
 }
 
@@ -286,6 +296,31 @@ func (s *Store) StatusConnections() int {
 	return int(s.statusPool.Config().MaxConns)
 }
 
+// rareKey marks a rare read's context (onRare).
+type rareKey struct{}
+
+// onRare marks ctx as a rare read's: a request's read of a statement asked
+// a few times a minute (an area's punctuality, #338). With the rare reads'
+// own pool (db.rare_pool_max) it runs there and takes no request permit:
+// that pool's size bounds it, as the status pool's does the status reads.
+//
+// Spread over the requests' pool, each run of such a statement landed on
+// a connection that had run it fewer than five times, which plan_cache_mode
+// auto plans with the values bound, so every run was planned (41 plans of
+// 37 calls of api_area_punctuality on prod, 2026-12-19); on the rare pool's
+// few connections each passes its five runs and keeps the plan it settles
+// on.
+func onRare(ctx context.Context) context.Context { return context.WithValue(ctx, rareKey{}, true) }
+
+// RareConnections is the most connections the rare reads' own pool holds
+// (db.rare_pool_max); 0 when they run on the requests' pool.
+func (s *Store) RareConnections() int {
+	if s.rarePool == nil {
+		return 0
+	}
+	return int(s.rarePool.Config().MaxConns)
+}
+
 // keeperKey marks a kept read's context (onKeeper).
 type keeperKey struct{}
 
@@ -295,11 +330,14 @@ type keeperKey struct{}
 func onKeeper(ctx context.Context) context.Context { return context.WithValue(ctx, keeperKey{}, true) }
 
 // poolOf is the pool a read of ctx runs on: the status reads' own for a
-// status read and the keepers' own for a kept read when there is one, the
-// requests' otherwise.
+// status read, the keepers' own for a kept read and the rare reads' own for
+// a rare read when there is one, the requests' otherwise.
 func (s *Store) poolOf(ctx context.Context) *pgxpool.Pool {
 	if s.statusPool != nil && ctx.Value(statusKey{}) != nil {
 		return s.statusPool
+	}
+	if s.rarePool != nil && ctx.Value(rareKey{}) != nil {
+		return s.rarePool
 	}
 	if s.keeperPool != nil && ctx.Value(keeperKey{}) != nil {
 		return s.keeperPool
@@ -376,6 +414,9 @@ func (s *Store) Close() {
 	}
 	if s.statusPool != nil {
 		s.statusPool.Close()
+	}
+	if s.rarePool != nil {
+		s.rarePool.Close()
 	}
 }
 
@@ -475,8 +516,8 @@ func ReadValue[T any](ctx context.Context, s *Store, fn func(context.Context, pg
 	release := func(bool) {}
 	// A kept read on the keepers' own pool waits for no request permit: the
 	// keepers' slots (db.kept_reads_at_once) bound it to that pool's size.
-	// A status read on the status reads' own pool waits for none either:
-	// that pool's size bounds it.
+	// A status read on the status reads' own pool, and a rare read on the
+	// rare reads' own, waits for none either: that pool's size bounds it.
 	if s.admit != nil && s.poolOf(ctx) == s.pool {
 		r, err := s.admit.AcquireRead(ctx)
 		if err != nil {

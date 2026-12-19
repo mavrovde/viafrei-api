@@ -102,16 +102,23 @@ var mapTowns, mapTownsIn = named("api_map_towns", mapTownsSQL(""), "text[]", "in
   and st_x(g.geom::geometry) between $4::float8 and $6::float8 and st_y(g.geom::geometry) between $5::float8 and $7::float8`),
 		"text[]", "integer", "integer", "float8", "float8", "float8", "float8")
 
+// mapTownsSQL is the towns' statement, within box when it is set. The $3
+// towns are taken first and each one's slug read after, by its key
+// (place_slugs' primary key): joined before the limit, every Gemeinde's slug
+// was read, a hash of the whole of place_slugs (11 000 rows, a sequential
+// scan each read, #338), for the few hundred kept.
 func mapTownsSQL(box string) string {
 	return `
-select g.admin_code, g.name, s.slug, st_y(g.geom::geometry), st_x(g.geom::geometry)
-from gazetteer_places g
-left join place_slugs s on s.ags = g.admin_code
-where ` + keyedGemeinde + ` and g.geom is not null
-  and 'bkg_gvisys' = any((select $1::text[])::text[])
-  and coalesce(g.population, 0) >= $2::integer` + box + `
-order by g.population desc nulls last, g.name, g.admin_code
-limit $3::integer`
+select t.admin_code, t.name, (select s.slug from place_slugs s where s.ags = t.admin_code), t.lat, t.lon
+from (
+  select g.admin_code, g.name, g.population, st_y(g.geom::geometry) as lat, st_x(g.geom::geometry) as lon
+  from gazetteer_places g
+  where ` + keyedGemeinde + ` and g.geom is not null
+    and 'bkg_gvisys' = any((select $1::text[])::text[])
+    and coalesce(g.population, 0) >= $2::integer` + box + `
+  order by g.population desc nulls last, g.name, g.admin_code
+  limit $3::integer) t
+order by t.population desc nulls last, t.name, t.admin_code`
 }
 
 // MapTowns returns the map's town layer of the families as q asks it

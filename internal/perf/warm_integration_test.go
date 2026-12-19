@@ -55,7 +55,9 @@ func TestTheFirstReadsAfterARepairFindAWarmPool(t *testing.T) {
 	arm := func(warm bool) (perf.Result, int) {
 		t.Helper()
 		cfg := *r.cfg
-		cfg.DB.PoolMin, cfg.DB.PoolMax = concurrency, concurrency
+		// The requests' pool of concurrency connections, all kept open:
+		// db.pool_max less the rare reads' (db.rare_pool_max).
+		cfg.DB.PoolMin, cfg.DB.PoolMax = concurrency, concurrency+cfg.DB.RarePoolMax
 		pc, err := store.PoolConfig(&cfg)
 		if err != nil {
 			t.Fatal(err)

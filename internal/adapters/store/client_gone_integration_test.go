@@ -21,7 +21,7 @@ import (
 // caller is answered at once.
 func TestAClientThatLeavesKeepsTheReadsConnection(t *testing.T) {
 	req.Covers(t, "NFR-PERF-001")
-	st, err := store.Open(context.Background(), readerConfig(t, "VFAPI_DB_POOL_MAX=1", "VFAPI_DB_POOL_MIN=1", "VFAPI_TIERS_CRITICAL_RESERVED=0", "VFAPI_TIERS_PER_KEY_INFLIGHT=1"))
+	st, err := store.Open(context.Background(), readerConfig(t, "VFAPI_DB_POOL_MAX=2", "VFAPI_DB_RARE_POOL_MAX=1", "VFAPI_DB_POOL_MIN=1", "VFAPI_TIERS_CRITICAL_RESERVED=0", "VFAPI_TIERS_PER_KEY_INFLIGHT=1"))
 	if err != nil {
 		t.Fatal(err)
 	}

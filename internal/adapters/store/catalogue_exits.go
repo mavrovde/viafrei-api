@@ -128,10 +128,16 @@ const exitPageSteps = "8"
 // exitListWindow is catalogue.ExitListWindow as an SQL interval.
 var exitListWindow = strconv.Itoa(int(catalogue.ExitListWindow/time.Second)) + " seconds"
 
+// Two named junctions of a road coincide (co) by the points j holds: each
+// row of j is its location-code row itself (cid 58, table 1, by its key),
+// which was joined again by the key for each side, and one side of that
+// join was planned as a hash of every point of the table, a sequential
+// scan of tmc_locations at each read (#338).
+//
 //nolint:misspell // materialized is the SQL keyword
 var catalogueExits = named("api_catalogue_exits", `
 with recursive j as materialized (
-  select t.road_number as road, t.lcd, coalesce(t.junction_no, '') as no, btrim(t.name) as name
+  select t.road_number as road, t.lcd, coalesce(t.junction_no, '') as no, btrim(t.name) as name, t.geom
     from tmc_locations t
    where t.cid = 58 and t.tabcd = 1 and t.tcd = 1 and t.road_number ~ '^A[1-9][0-9]{0,2}$' and coalesce(btrim(t.name), '') <> ''
      and 'bast_lcl' = any((`+ruledFamilies("$1::text[]")+`)::text[])),
@@ -139,9 +145,7 @@ co as materialized (
   select a.road, a.lcd as a, b.lcd as b
     from j a
     join j b on b.road = a.road and b.name = a.name and b.lcd <> a.lcd
-    join tmc_locations ta on ta.cid = 58 and ta.tabcd = 1 and ta.lcd = a.lcd
-    join tmc_locations tb on tb.cid = 58 and tb.tabcd = 1 and tb.lcd = b.lcd
-   where st_dwithin(tb.geom, ta.geom, 0.5)),
+   where st_dwithin(b.geom, a.geom, 0.5)),
 cp as materialized (
   select t.road_number as road, t.lcd, t.pos_off_lcd as po, t.neg_off_lcd as nf
     from tmc_locations t

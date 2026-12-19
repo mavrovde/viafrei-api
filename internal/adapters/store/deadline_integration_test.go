@@ -90,7 +90,7 @@ func slowStore(t *testing.T, ctx context.Context) (*store.Store, *slowPath, *adm
 	u.Host = p.ln.Addr().String()
 	cfg, err := config.Load(config.Options{Environ: []string{
 		"VFAPI_DB_URL=" + u.String(), "VFAPI_DB_CANCEL_GRACE=100ms",
-		"VFAPI_DB_POOL_MAX=1", "VFAPI_TIERS_CRITICAL_RESERVED=0", "VFAPI_TIERS_PER_KEY_INFLIGHT=1",
+		"VFAPI_DB_POOL_MAX=2", "VFAPI_DB_RARE_POOL_MAX=1", "VFAPI_TIERS_CRITICAL_RESERVED=0", "VFAPI_TIERS_PER_KEY_INFLIGHT=1",
 	}, RequireSecrets: true})
 	if err != nil {
 		t.Fatal(err)

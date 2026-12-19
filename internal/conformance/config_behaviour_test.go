@@ -129,7 +129,16 @@ func behaviours() map[string]behaviour {
 			defer st.Close()
 			return strconv.Itoa(st.StatusConnections())
 		}},
-		"db.warm_connections": {"3", func(t *testing.T, c *config.Config) string {
+		// The rare reads' own connections (#338): the pool the store opens.
+		"db.rare_pool_max": {"2", func(t *testing.T, c *config.Config) string {
+			st, err := store.Open(context.Background(), c)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer st.Close()
+			return strconv.Itoa(st.RareConnections())
+		}},
+		"db.warm_connections": {"2", func(t *testing.T, c *config.Config) string {
 			return fmt.Sprintf("%+v", store.New(nil, c).WarmSettings())
 		}},
 		"db.warm_statements": {"api_provenance_all", func(t *testing.T, c *config.Config) string {

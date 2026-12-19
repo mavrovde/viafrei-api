@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -94,7 +95,7 @@ func TestMotorwayAroundAnswersTheBlock(t *testing.T) {
 			t.Errorf("answer lacks %s: %s", want, body)
 		}
 	}
-	if strings.Contains(body, `"road":"A3","exitId"`) || strings.Contains(body, "50.1,9") || strings.Contains(log.String(), "50.1") {
+	if strings.Contains(body, `"road":"A3","exitId"`) || strings.Contains(body, "50.1,9") || strings.Contains(clockTimes.ReplaceAllString(log.String(), ""), "50.1") {
 		t.Errorf("own road as a crossing, or the position echoed/logged: %s / %s", body, log.String())
 	}
 	// The list is cut at the setting; no context, a failed live read logged.
@@ -138,3 +139,7 @@ func TestMotorwayAroundAnswersTheBlock(t *testing.T) {
 }
 
 func aroundRef(s string) *string { return &s }
+
+// clockTimes are the log's clock times (hh:mm:ss.fff), taken out before the position check: a line written at
+// second 50 carries "50.1…" in its time, which is no position.
+var clockTimes = regexp.MustCompile(`\d{2}:\d{2}:\d{2}(\.\d+)?`)

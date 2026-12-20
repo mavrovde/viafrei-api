@@ -359,6 +359,7 @@ func (s *Service) motorway(ctx context.Context, c *Conditions, q roads.CorridorQ
 		reasons += r.Count
 	}
 	m := roads.MotorwayAnswerOf(read, reasons, c.At)
+	s.motorwayWithoutCodes(&m)
 	c.Motorway = &m
 	return append([]string{roads.MotorwayFamily}, m.Families...), nil
 }
@@ -387,6 +388,7 @@ func (s *Service) roadStatus(ctx context.Context, key access.Record, c *Conditio
 		return nil, err
 	}
 	a := roads.RoadStatusAnswerOf(rq, read)
+	s.roadStatusWithoutCodes(&a)
 	answered := make([]string, 0, len(a.Answered)+len(a.Strategies))
 	for _, f := range a.Answered {
 		answered = append(answered, f.Family)

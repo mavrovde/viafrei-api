@@ -446,18 +446,32 @@ func WithoutRepeat(text string) string {
 }
 
 // CleanRoadEntryText is the cleaned words of one entry, nil when nothing
-// of it is content; language decides the decimal mark of a length. A raw
-// exchange-format code reads as its glossary term's German word, or is taken out
-// when it has none (withoutRawCodes, #105 B3). Codes
-// that would leave no word leave the text as published.
+// of it is content; language decides the decimal mark of a length. Codes
+// that would leave no word leave the text as published. It changes no
+// publisher's word: a raw exchange-format code stays as published here,
+// for the families whose terms forbid any change to their words keep them
+// word for word (the data terms are law); an answer takes its codes out
+// family by family (features' withoutCodes), a note to be translated in
+// noteText.
 func CleanRoadEntryText(text *string, language string) *string {
-	if out := cleanEntry(text, language, true); out != nil {
-		return out
-	}
-	return cleanEntry(text, language, false)
+	return entryText(text, language, false)
 }
 
-func cleanEntry(text *string, language string, codes bool) *string {
+// noteText is an entry's words to be translated (NoteOf, a row's section
+// and place): CleanRoadEntryText with each raw exchange-format code read
+// as its glossary term's German word, or taken out when it has none
+// (withoutRawCodes, #105 B3). Only the words of a family that may be
+// translated are ever planned, so no other family's words are changed.
+func noteText(text *string) *string { return entryText(text, "", true) }
+
+func entryText(text *string, language string, scrub bool) *string {
+	if out := cleanEntry(text, language, true, scrub); out != nil {
+		return out
+	}
+	return cleanEntry(text, language, false, scrub)
+}
+
+func cleanEntry(text *string, language string, codes, scrub bool) *string {
 	if text == nil {
 		return nil
 	}
@@ -475,7 +489,9 @@ func cleanEntry(text *string, language string, codes bool) *string {
 		if words, id := internalID(seg); id {
 			seg = words
 		}
-		seg = jsTrim(collapse(withoutRawCodes(seg)))
+		if scrub {
+			seg = jsTrim(collapse(withoutRawCodes(seg)))
+		}
 		if seg == "" || IsRoadEntryPlaceholder(seg) || IsRoadEntryRecordNumber(seg) {
 			continue
 		}

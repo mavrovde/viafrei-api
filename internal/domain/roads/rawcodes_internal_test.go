@@ -44,17 +44,22 @@ func TestARawCodeReadsAsItsTermOrIsTakenOut(t *testing.T) {
 		"Gefahr: vehicleOnWrongCarriageway":               "Gefahr: Falschfahrer",
 		"heavyTraffic, Stau auf 3 km":                     "Stau auf 3 km",
 	} {
-		if got := CleanRoadEntryText(&in, ""); got == nil || *got != want {
+		if got := noteText(&in); got == nil || *got != want {
 			t.Errorf("%q: %v, want %q", in, got, want)
+		}
+		// the entry rule itself changes no publisher's word: the families
+		// whose terms forbid a change keep their codes word for word
+		if got := CleanRoadEntryText(&in, ""); got == nil || *got != in {
+			t.Errorf("entry rule %q: %v", in, got)
 		}
 	}
 	// a glued German word is the glued-word rule's, never a code
 	glued := "Ampelregelung mitWechselampel"
-	if got := CleanRoadEntryText(&glued, ""); got == nil || !strings.Contains(*got, "echselampel") || DroppedCodes()["mitWechselampel"] != 0 {
+	if got := noteText(&glued); got == nil || !strings.Contains(*got, "echselampel") || DroppedCodes()["mitWechselampel"] != 0 {
 		t.Errorf("glued: %v", got)
 	}
 	only := "heavyTraffic"
-	if got := CleanRoadEntryText(&only, ""); got != nil {
+	if got := noteText(&only); got != nil {
 		t.Errorf("a code alone with no term: %q", *got)
 	}
 	if n := DroppedCodes()["heavyTraffic"] - before; n < 2 || strings.Count(log.String(), "code=heavyTraffic") > 1 || (before == 0 && !strings.Contains(log.String(), "kind=raw_code_dropped")) {

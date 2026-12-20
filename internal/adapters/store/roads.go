@@ -737,22 +737,22 @@ func coverageOf(rows pgx.Rows) (map[string]ampel.Coverage, error) {
 // deleted), not withdrawn and not cancelled, of the families $1, and has not
 // ended at $2.
 func lampWarnings(name, cond string, types ...string) stmt {
-	return named(name, lampWarningsSelect+`
+	return named(name, lampRowSelect+`
 from weather_warnings w
-where `+lampWarningsOpen+`
+where `+lampOpenFilter+`
   and `+cond+`
 order by w.level::int desc, 'dwd:' || w.id`, append([]string{"text[]", "timestamptz"}, types...)...)
 }
 
-// lampWarningsSelect is the row of a lamp's warning, of w: its family, its
+// lampRowSelect is the row of a lamp's warning, of w: its family, its
 // level, whether it has begun at $2, and its next start or end.
-const lampWarningsSelect = `
+const lampRowSelect = `
 select w.source_feed, w.level::int, w.valid_from <= (select $2::timestamptz),
   case when w.valid_from > (select $2::timestamptz) then w.valid_from else w.valid_to end`
 
-// lampWarningsOpen is lampWarnings' condition on a warning, w, before its
+// lampOpenFilter is lampWarnings' condition on a warning, w, before its
 // scope's.
-const lampWarningsOpen = `w.deleted_at is null and w.valid_from is not null and w.closed_at is null
+const lampOpenFilter = `w.deleted_at is null and w.valid_from is not null and w.closed_at is null
   and coalesce(w.closed_reason, '') <> 'withdrawn'
   and w.source_feed = any((select $1::text[])::text[])
   and (w.valid_to is null or w.valid_to > (select $2::timestamptz))`
@@ -788,14 +788,14 @@ var (
 	// own warnings on the open warnings' Land index (viafrei-database 0393),
 	// not every open warning of the country, as one condition with an or
 	// read them (on prod 11 ms for a Land with no warning, 4 227 rows read).
-	warningsInState = named("api_lamp_warnings_state", lampWarningsSelect+`
+	warningsInState = named("api_lamp_warnings_state", lampRowSelect+`
 from (select w.id, w.source_feed, w.level, w.valid_from, w.valid_to
         from weather_warnings w
-       where `+lampWarningsOpen+` and (select $3::text) = 'de'
+       where `+lampOpenFilter+` and (select $3::text) = 'de'
       union all
       select w.id, w.source_feed, w.level, w.valid_from, w.valid_to
         from weather_warnings w
-       where `+lampWarningsOpen+` and (select $3::text) <> 'de'
+       where `+lampOpenFilter+` and (select $3::text) <> 'de'
          and left(w.warncell_id, 1) in ('7', '8') and substr(w.warncell_id, 2, 2) = (select $3::text)) w
 order by w.level::int desc, 'dwd:' || w.id`, "text[]", "timestamptz", "text")
 )

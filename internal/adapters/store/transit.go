@@ -1052,9 +1052,9 @@ where a.source_ref = any($1) and `+"a.display_class <> 'withhold' and (a.audienc
   and `+alertLive("a", "$2"), "text[]", "timestamp with time zone")
 
 // affectedLifts are the stations' lifts and escalators out of service, of
-// the families ($1): those of the platform's station facilities
-// (relStationFacility) out of service, read on the tables themselves. A
-// lift of the open station equipment is out of service only by a state row
+// the families ($1): the platform's station facilities (the open station
+// equipment with its state, and the DB facilities) out of service, read on
+// the tables themselves. A lift of the open station equipment is out of service only by a state row
 // that says so, so the state rows out of service are read first, on their
 // own index (viafrei-database 0393), not every lift's state row; a DB
 // facility by its own state (db_facilities_not_active). The facilities are

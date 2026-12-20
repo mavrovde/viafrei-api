@@ -331,6 +331,9 @@ func sentenceBody(body, lang string, p Pack) (string, bool) {
 			if !ok {
 				continue
 			}
+			// the German's own colon after the location ("A7 Bad
+			// Hersfeld: Stau") is the one the join writes, never a second
+			head = strings.TrimRight(head, ":")
 			loc := slices.Clone(clauses[:k])
 			if head != "" {
 				loc = append(loc, head)

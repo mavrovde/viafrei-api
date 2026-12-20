@@ -67,3 +67,19 @@ func TestASentenceOnlyOfPlaceholders(t *testing.T) {
 		t.Fatalf("no pack: %+v", q)
 	}
 }
+
+// TestTheLocationsColonIsWrittenOnce (#105): a sentence that puts its own
+// colon after the location ("A7 Bad Hersfeld: Stau.") reads with one colon
+// in every language, as the one without it does.
+func TestTheLocationsColonIsWrittenOnce(t *testing.T) {
+	for lang := range translation.Routes {
+		with, ok := translation.TemplateOf("A7 Bad Hersfeld: Stau.", lang)
+		without, ok2 := translation.TemplateOf("A7 Bad Hersfeld Stau.", lang)
+		if !ok || !ok2 || strings.Contains(with, "::") || with != without || !strings.HasPrefix(with, "A7 Bad Hersfeld: ") {
+			t.Errorf("%s: %q (%v), without the colon %q (%v)", lang, with, ok, without, ok2)
+		}
+		if two, ok := translation.TemplateOf("A7, Bad Hersfeld: Stau.", lang); !ok || strings.Contains(two, "::") {
+			t.Errorf("%s: %q", lang, two)
+		}
+	}
+}

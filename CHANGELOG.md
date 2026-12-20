@@ -10,6 +10,23 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.17.0](https://github.com/mavrovde/viafrei-api/compare/v2.16.1...v2.17.0) (2026-12-20)
+
+
+### Added
+
+* **translation:** drain on shutdown, fill stats, local placeholder fills, glossary terms for raw codes ([#105](https://github.com/mavrovde/viafrei-api/issues/105)) ([#498](https://github.com/mavrovde/viafrei-api/issues/498)) ([e0486f7](https://github.com/mavrovde/viafrei-api/commit/e0486f7bda4cc0b88db69ac3b5de359cae47ab68))
+
+
+### Fixed
+
+* **httpapi:** an answer to accepted terms is no-store and noindex, never cached ([#111](https://github.com/mavrovde/viafrei-api/issues/111)) ([#497](https://github.com/mavrovde/viafrei-api/issues/497)) ([4e6e460](https://github.com/mavrovde/viafrei-api/commit/4e6e460bfea3ef3bcd7301de2744fb4a94ed3373))
+
+
+### Changed
+
+* **features:** the station page reads its board, lifts and DB's board together ([#500](https://github.com/mavrovde/viafrei-api/issues/500)) ([11423ee](https://github.com/mavrovde/viafrei-api/commit/11423eec2b72dae4ca664b7fc527c2c3c28fe4c3))
+
 ## [2.16.1](https://github.com/mavrovde/viafrei-api/compare/v2.16.0...v2.16.1) (2026-12-19)
 
 

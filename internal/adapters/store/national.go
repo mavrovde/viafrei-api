@@ -61,15 +61,22 @@ order by 1, 2, 4`, "text[]", "timestamp with time zone", "text[]"),
 	// array is a linear search per row, about 70 families over every
 	// station, which took 103 ms of the read on prod (#235: 6.8 ms hashed,
 	// the same 33 rows). The charging counts read charging_sites_open_public
-	// (viafrei-database 0378) with the text unchanged.
+	// (viafrei-database 0378) with the text unchanged. The window's prices
+	// are read first (win), on the day partitions' keys, and only their
+	// stations then by the stations' key: joined as one, the plan read
+	// every station and looked up its prices (on prod 13 242 stations read
+	// for 270 prices in a 30-minute window, 125 ms; 26 ms read first).
 	"energy": namedOpaque("api_national_energy", `
 with rules as materialized (`+sourceRules+`),
+win as materialized (
+  select o.station_id, o.product_code, o.price, o.source_ref, o.observed_at
+  from (`+relFuelPriceObservation+`) o
+  where o.price is not null and o.source_ref = any($1) and `+permitted("o")+`
+    and o.observed_at > $2::timestamptz - make_interval(secs => $3::int) and o.observed_at <= $2::timestamptz),
 latest as (
   select distinct on (o.station_id, o.product_code) o.product_code, o.price, o.source_ref
-  from (`+relFuelPriceObservation+`) o
+  from win o
   join (`+relFuelStation+`) s on s.station_id = o.station_id and s.withdrawn_at is null and s.source_ref in (select unnest($1::text[])) and `+permitted("s")+`
-  where o.price is not null and o.source_ref = any($1) and `+permitted("o")+`
-    and o.observed_at > $2::timestamptz - make_interval(secs => $3::int) and o.observed_at <= $2::timestamptz
   order by o.station_id, o.product_code, o.observed_at desc)
 select 'fuel', l.product_code, null::text, l.source_ref, count(*)::int, null::int,
        min(l.price)::float8, (percentile_cont(0.5) within group (order by l.price))::float8
@@ -108,6 +115,11 @@ select 'punctuality', p.area_level || ':' || p.area_code, p.area_name, p.source_
 from (`+relTransitPunctuality+`) p
 where p.source_ref = any($1) and `+permitted("p")+` and $2::timestamptz is not null
 order by 1, 2, 4`, "text[]", "timestamp with time zone"),
+	// The DB facilities' stations are joined (a station number is one
+	// station), not looked up per facility, and a stop place is looked up
+	// once per DHID (stopPlaceOfKey), not per reference: on prod 2 725
+	// references name 1 423 DHIDs. The DHID is read once per reference: the
+	// pattern costs about 7 µs a call.
 	"accessibility": namedOpaque("api_national_accessibility", `
 with f as (
   select e.kind as facility_kind, coalesce(st.state, 'unknown') as facility_status,
@@ -116,12 +128,18 @@ with f as (
   left join station_equipment_state st on st.equipment_id = e.equipment_id
   where e.closed_at is null
   union all
-  select x.kind, x.state, x.source_feed, (select d.ifopt from db_stations d where d.station_no = x.station_no)
+  select x.kind, x.state, x.source_feed, d.ifopt
   from db_facilities x
+  left join db_stations d on d.station_no = x.station_no
+), refs as materialized (
+  select r.station_ref, `+stationDHID("r.station_ref")+` as dhid
+  from (select distinct f.station_ref from f where f.station_ref is not null) r
 ), places as materialized (
-  select u.station_ref, sp.stop_place_id
-  from (select distinct f.station_ref from f where f.station_ref is not null) u
-  left join lateral (`+stopPlaceOf("u.station_ref")+`) sp on true
+  select r.station_ref, k.stop_place_id
+  from refs r
+  left join (select q.dhid, sp.stop_place_id
+             from (select distinct r.dhid from refs r where r.dhid is not null) q
+             left join lateral (`+stopPlaceOfKey("q.dhid")+`) sp on true) k on k.dhid = r.dhid
 )
 select 'facilities', f.facility_kind || '/' || coalesce(f.facility_status, 'unknown'), null::text, f.source_ref,
        count(*)::int, count(distinct p.stop_place_id)::int, null::float8, null::float8

@@ -1052,17 +1052,27 @@ where a.source_ref = any($1) and `+"a.display_class <> 'withhold' and (a.audienc
   and `+alertLive("a", "$2"), "text[]", "timestamp with time zone")
 
 // affectedLifts are the stations' lifts and escalators out of service, of
-// the families ($1). The out-of-service rows are kept first, in a subquery
-// the filter on the stop place id is not pushed into (offset 0): the view's
-// stop place id is a lookup per row, which that filter would otherwise run
-// for every facility, in service or not.
+// the families ($1): the platform's station facilities (the open station
+// equipment with its state, and the DB facilities) out of service, read on
+// the tables themselves. A lift of the open station equipment is out of service only by a state row
+// that says so, so the state rows out of service are read first, on their
+// own index (viafrei-database 0393), not every lift's state row; a DB
+// facility by its own state (db_facilities_not_active). The facilities are
+// all open to the public, so no display class or audience is tested. The
+// out-of-service rows are kept first, in a subquery the filter on the stop
+// place id is not pushed into (offset 0): the stop place id is a lookup per
+// row, which that filter would otherwise run for every facility.
 var affectedLifts = namedOpaque("api_affected_lifts", `
 select f.stop_place_id, count(*)::int, array_agg(distinct f.source_ref order by f.source_ref)
 from (
-  select f.stop_place_id, f.source_ref
-  from (`+relStationFacility+`) f
-  where f.facility_status = 'inactive' and f.source_ref = any($1)
-    and `+"f.display_class <> 'withhold' and (f.audience = 'public' or "+ownKeyOn+")"+`
+  select contract_stop_place_of(e.stop_place_id) as stop_place_id, st.source_feed as source_ref
+  from station_equipment_state st
+  join station_equipment e on e.equipment_id = st.equipment_id and e.closed_at is null
+  where st.state = 'inactive' and st.source_feed = any($1)
+  union all
+  select (select contract_stop_place_of(d.ifopt) from db_stations d where d.station_no = x.station_no), x.source_feed
+  from db_facilities x
+  where x.state = 'inactive' and x.source_feed = any($1)
   offset 0
 ) f
 where f.stop_place_id is not null
@@ -2016,21 +2026,27 @@ func (s *Store) StopSurveys(ctx context.Context, dhids, families []string) ([]tr
 	})
 }
 
-// stopPlaceOf is the platform's stop place of the station reference in ref
-// (contract_stop_place_of: the timetable's station, or the stop with no
-// parent, whose id is the reference's DHID or starts with it), as a
-// subquery of one column, stop_place_id, and at most one row: the same
-// lookup on the same index, without a call per station of the function,
-// which runs as its owner under its own search path (on prod a tenth of the
-// national accessibility summary).
-func stopPlaceOf(ref string) string {
+// stopPlaceOfKey is the platform's stop place of the station whose DHID is
+// key (contract_stop_place_of: the timetable's station, or the stop with no
+// parent, whose id is the DHID or starts with it), as a subquery of one
+// column, stop_place_id, and at most one row: the same lookup on the same
+// index, without a call per station of the function, which runs as its
+// owner under its own search path (on prod a tenth of the national
+// accessibility summary). A null key finds none.
+func stopPlaceOfKey(key string) string {
 	return `select '1:' || s.id as stop_place_id
-    from (select substring(` + ref + `, '^(?:dhid:)?([a-z]{2}:[0-9]{5}:[0-9]+)') as r) q
-    join stops s on s.gtfs_feed_key = 1 and s.deleted_at is null
-      and (s.id = q.r or (s.id ~>=~ (q.r || ':') and s.id ~<~ (q.r || ';')))
+    from stops s
+    where s.gtfs_feed_key = 1 and s.deleted_at is null
+      and (s.id = ` + key + ` or (s.id ~>=~ (` + key + ` || ':') and s.id ~<~ (` + key + ` || ';')))
       and (s.location_type = 1 or (s.location_type = 0 and s.parent_id is null))
-    order by (s.id = q.r) desc, s.id
+    order by (s.id = ` + key + `) desc, s.id
     limit 1`
+}
+
+// stationDHID is the DHID of the station reference in ref (its dhid: prefix
+// dropped, then country, district and number): null when it names none.
+func stationDHID(ref string) string {
+	return `substring(` + ref + `, '^(?:dhid:)?([a-z]{2}:[0-9]{5}:[0-9]+)')`
 }
 
 // lineColours reads the line colours of trips ($1 their feeds, $2 their

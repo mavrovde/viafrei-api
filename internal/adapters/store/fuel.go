@@ -393,26 +393,34 @@ func (s *Store) FuelBoard(ctx context.Context, at time.Time, held, window time.D
 // grade is read per grade from the index of the prices' instants
 // (fuel_price_latest_observed, newest first, the first of the grade): a
 // grouping of every price of the table was a sequential scan of it at each
-// read (#338).
+// read (#338). The cheapest is chosen on the window's prices alone, and
+// only its candidates (the grade's lowest price, then its newest
+// observation) take their station's words: a sort of every window price
+// with its station's words, for a name that breaks a tie only, took a third
+// of the read (on prod 1 255 prices in a 6-hour window, 20 ms; 13 ms).
 var fuelSummary = named("api_fuel_summary", `
 with fresh as (
-  select f.product, f.price, f.observed_at, s.name station, s.brand, s.street, s.house_no, s.postcode, s.city, s.land, s.town_places
+  select f.product, f.price, f.observed_at, f.station_id
   from fuel_price_latest f
   join fuel_stations s on s.id = f.station_id and s.deleted_at is null
   where f.deleted_at is null and f.price is not null and f.price > 0 and f.is_open is not false
     and f.observed_at <= (select $1::timestamptz)
     and f.observed_at > (select $1::timestamptz) - make_interval(secs => (select $2::int8))
 ),
-cheapest as (
-  select distinct on (product) product, price, observed_at, station, brand, street, house_no, postcode, city, land, town_places
-  from fresh
-  order by product, price asc, observed_at desc, station asc
-),
 agg as (
   select product, percentile_cont(0.5) within group (order by price) median_price, count(*)::int station_count,
-         min(observed_at) window_from, max(observed_at) window_to
+         min(observed_at) window_from, max(observed_at) window_to, min(price) low
   from fresh
   group by product
+),
+cheapest as (
+  select distinct on (c.product) c.product, c.price, c.observed_at, s.name station, s.brand, s.street, s.house_no, s.postcode, s.city, s.land, s.town_places
+  from (select fr.product, fr.price, fr.observed_at, fr.station_id,
+               max(fr.observed_at) over (partition by fr.product) as newest
+          from fresh fr join agg a on a.product = fr.product and fr.price = a.low) c
+  join fuel_stations s on s.id = c.station_id
+  where c.observed_at = c.newest
+  order by c.product, s.name asc
 )
 select pr.code, pr.label, pr.unit, c.price::text, c.brand, c.station, c.street, c.house_no, c.postcode, c.city, c.land, c.town_places,
        c.observed_at, round(a.median_price::numeric, 3)::text, coalesce(a.station_count, 0), a.window_from, a.window_to,

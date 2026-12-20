@@ -452,34 +452,6 @@ const relStationDisruption = `
   WHERE NOT COALESCE(k.excluded, false)
   GROUP BY c.station_ifopt, c.aimed_minute, c.line_key, c.source_feed, k.display_class, k.audience`
 
-// relStationFacility is the platform's station facility (kind v).
-const relStationFacility = `
- SELECT 'equipment:'::text || e.equipment_id AS facility_id,
-    contract_stop_place_of(e.stop_place_id) AS stop_place_id,
-    e.kind AS facility_kind,
-    e.description AS position_text,
-    COALESCE(st.state, 'unknown'::text) AS facility_status,
-    COALESCE(st.status_since, st.last_seen_at, e.last_seen_at) AS status_observed_at,
-    COALESCE(st.source_feed, e.source_feed) AS source_ref,
-    'open'::text AS display_class,
-    'public'::text AS audience
-   FROM station_equipment e
-     LEFT JOIN station_equipment_state st ON st.equipment_id = e.equipment_id
-  WHERE e.closed_at IS NULL
-UNION ALL
- SELECT 'fasta:'::text || f.equipment_no AS facility_id,
-    ( SELECT contract_stop_place_of(d.ifopt) AS contract_stop_place_of
-           FROM db_stations d
-          WHERE d.station_no = f.station_no) AS stop_place_id,
-    f.kind AS facility_kind,
-    f.description AS position_text,
-    f.state AS facility_status,
-    COALESCE(f.state_since, f.last_seen_at) AS status_observed_at,
-    f.source_feed AS source_ref,
-    'open'::text AS display_class,
-    'public'::text AS audience
-   FROM db_facilities f`
-
 // relStopPlace is the platform's stop place (kind v).
 const relStopPlace = `
  SELECT (s.gtfs_feed_key || ':'::text) || s.id AS stop_place_id,

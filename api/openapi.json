@@ -9914,7 +9914,7 @@
             "type": "boolean"
           },
           "state": {
-            "description": "done: text is the translation; pending: it is being made, show the German original meanwhile; none: no translator serves this instance, show the German original.",
+            "description": "done: text is the translation; pending: it is being made, show the German original meanwhile; none: no translator serves this instance, or the message holds a sentence no translation could carry (more names and values than its placeholders can number), show the German original.",
             "enum": [
               "done",
               "pending",

@@ -4,7 +4,7 @@ import "github.com/mavrovde/viafrei-api/internal/domain/translation"
 
 // MessageTranslation is a publisher's message text in the language asked.
 type MessageTranslation struct {
-	State    string   `json:"state" enum:"done,pending,none" doc:"done: text is the translation; pending: it is being made, show the German original meanwhile; none: no translator serves this instance, show the German original."`
+	State    string   `json:"state" enum:"done,pending,none" doc:"done: text is the translation; pending: it is being made, show the German original meanwhile; none: no translator serves this instance, or the message holds a sentence no translation could carry (more names and values than its placeholders can number), show the German original."`
 	Language string   `json:"language" doc:"The language of text (BCP 47), the language asked."`
 	Text     *string  `json:"text" nullable:"true" doc:"The translation, sentence by sentence, names and places as published, dates and numbers in the language's style; null unless done."`
 	Terms    []string `json:"terms" doc:"The safety glossary's words of the message (a closure, a jam, an accident, a danger, ice, fog, a wrong-way driver) in the language asked, each once, in the order they occur: pinned terms, never machine-translated, so a page shows them at once in every state."`

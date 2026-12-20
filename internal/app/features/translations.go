@@ -93,7 +93,8 @@ func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*
 		switch {
 		case done:
 			out[i] = &translation.Result{State: translation.Done, Lang: lang, Text: text, Machine: len(p.Keys()) > 0, Terms: terms}
-		case fill == nil:
+		case fill == nil || slices.ContainsFunc(missing, overLimit):
+			// no fill, or a sentence no translation could carry: German
 			out[i] = &translation.Result{State: translation.None, Lang: lang, Terms: terms, LeftOut: outside}
 		default:
 			for _, m := range missing {
@@ -104,6 +105,10 @@ func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*
 	}
 	return out
 }
+
+// overLimit is a sentence with more placeholders than a translation can
+// carry (translation.MaxSlots): never asked, its message stays German.
+func overLimit(s translation.Sentence) bool { return len(s.Masked.Slots) > translation.MaxSlots }
 
 // planMessage plans a message: with the safety glossary's term slots
 // (#105 B2).

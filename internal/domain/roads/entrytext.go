@@ -446,7 +446,9 @@ func WithoutRepeat(text string) string {
 }
 
 // CleanRoadEntryText is the cleaned words of one entry, nil when nothing
-// of it is content; language decides the decimal mark of a length. Codes
+// of it is content; language decides the decimal mark of a length. A raw
+// exchange-format code reads as its glossary term's German word, or is taken out
+// when it has none (withoutRawCodes, #105 B3). Codes
 // that would leave no word leave the text as published.
 func CleanRoadEntryText(text *string, language string) *string {
 	if out := cleanEntry(text, language, true); out != nil {
@@ -473,6 +475,7 @@ func cleanEntry(text *string, language string, codes bool) *string {
 		if words, id := internalID(seg); id {
 			seg = words
 		}
+		seg = jsTrim(collapse(withoutRawCodes(seg)))
 		if seg == "" || IsRoadEntryPlaceholder(seg) || IsRoadEntryRecordNumber(seg) {
 			continue
 		}

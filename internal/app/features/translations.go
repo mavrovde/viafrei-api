@@ -174,6 +174,14 @@ func (s *Service) streetsAt(ctx context.Context, asks []*geo.Point, msgs []trans
 // translate (roads.NoteTranslated: the road operator's, a city roadwork's)
 // is never translated.
 func (s *Service) translateSituations(ctx context.Context, items []roads.Situation, place string) {
+	for i := range items {
+		v := &items[i]
+		v.Headline = s.withoutCodes(v.Family, nil, v.Headline)
+		if v.Description != nil {
+			d := s.withoutCodes(v.Family, nil, *v.Description)
+			v.Description = &d
+		}
+	}
 	rows, asks := roads.SituationNotes(items, place)
 	msgs := make([]translation.Message, len(items))
 	for i, v := range items {
@@ -188,6 +196,17 @@ func (s *Service) translateSituations(ctx context.Context, items []roads.Situati
 	}
 }
 
+// withoutCodes is a publisher's answered text with its raw exchange-format codes
+// written as their glossary terms or taken out (roads.WithoutRawCodes,
+// #105 B3), unless its authors' terms forbid any change to their words:
+// the same authors whose words are never translated (plannable).
+func (s *Service) withoutCodes(family string, credits []string, text string) string {
+	if !translation.MayTranslate(family, credits) || slices.Contains(s.set.UntranslatedFamilies, family) {
+		return text
+	}
+	return roads.WithoutRawCodes(text)
+}
+
 // translateAlong sets the translation of every message's detail along a
 // motorway; its authors are its family and the publisher a relay names,
 // its names those of its card row (NoteRow).
@@ -197,11 +216,14 @@ func (s *Service) translateAlong(ctx context.Context, m *roads.Messages) {
 	}
 	msgs := make([]translation.Message, len(m.Items))
 	for i, v := range m.Items {
+		var credits []string
+		if v.Author != v.Family {
+			credits = []string{v.Author}
+		}
+		m.Items[i].Title = s.withoutCodes(v.Family, credits, v.Title)
 		if v.Detail != nil {
-			var credits []string
-			if v.Author != v.Family {
-				credits = []string{v.Author}
-			}
+			d := s.withoutCodes(v.Family, credits, *v.Detail)
+			m.Items[i].Detail, v.Detail = &d, &d
 			msgs[i] = translation.Message{Text: *v.Detail, Family: v.Family, Credits: credits, Row: v.NoteRow}
 		}
 	}

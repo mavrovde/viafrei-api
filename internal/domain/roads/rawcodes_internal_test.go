@@ -1,0 +1,116 @@
+package roads
+
+import (
+	"bytes"
+	"log/slog"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/translation"
+)
+
+// TestEveryCodeWithATermNamesAGlossaryTerm: every code's term is one the
+// glossary holds; a term it does not hold is refused.
+func TestEveryCodeWithATermNamesAGlossaryTerm(t *testing.T) {
+	if len(rawCodeWords) == 0 || rawCodeWords["stationaryTraffic"] != "Stau" || rawCodeWords["roadClosed"] != "Vollsperrung" ||
+		rawCodeWords["vehicleOnWrongCarriageway"] != "Falschfahrer" {
+		t.Fatalf("%v", rawCodeWords)
+	}
+	_, err := rawCodeWordsOf(map[string]string{"x": "noSuchTerm"}, translation.Glossary())
+	if err == nil || !strings.Contains(err.Error(), "noSuchTerm") {
+		t.Fatalf("%v", err)
+	}
+	defer func() {
+		if r := recover(); r == nil || !strings.Contains(r.(string), "noSuchTerm") {
+			t.Fatalf("recovered %v", r)
+		}
+	}()
+	mustWords(nil, err)
+}
+
+// TestARawCodeReadsAsItsTermOrIsTakenOut (#105 B3): the entry rule writes
+// a code with a glossary term as the term's German word and takes out a
+// code with none, logged once per code and counted every time; a glued
+// German word in camel case is no code.
+func TestARawCodeReadsAsItsTermOrIsTakenOut(t *testing.T) {
+	var log bytes.Buffer
+	LogDroppedCodes(slog.New(slog.NewTextHandler(&log, nil)))
+	defer LogDroppedCodes(nil)
+	before := DroppedCodes()["heavyTraffic"]
+	for in, want := range map[string]string{
+		"stationaryTraffic zwischen Kassel und Göttingen": "Stau zwischen Kassel und Göttingen",
+		"roadClosed: Bergung eines Lkw":                   "Vollsperrung: Bergung eines Lkw",
+		"Gefahr: vehicleOnWrongCarriageway":               "Gefahr: Falschfahrer",
+		"heavyTraffic, Stau auf 3 km":                     "Stau auf 3 km",
+	} {
+		if got := CleanRoadEntryText(&in, ""); got == nil || *got != want {
+			t.Errorf("%q: %v, want %q", in, got, want)
+		}
+	}
+	// a glued German word is the glued-word rule's, never a code
+	glued := "Ampelregelung mitWechselampel"
+	if got := CleanRoadEntryText(&glued, ""); got == nil || !strings.Contains(*got, "echselampel") || DroppedCodes()["mitWechselampel"] != 0 {
+		t.Errorf("glued: %v", got)
+	}
+	only := "heavyTraffic"
+	if got := CleanRoadEntryText(&only, ""); got != nil {
+		t.Errorf("a code alone with no term: %q", *got)
+	}
+	if n := DroppedCodes()["heavyTraffic"] - before; n < 2 || strings.Count(log.String(), "code=heavyTraffic") > 1 || (before == 0 && !strings.Contains(log.String(), "kind=raw_code_dropped")) {
+		t.Errorf("counted %d, log %s", n, log.String())
+	}
+}
+
+// TestAnAnsweredTextLosesOnlyItsCodes: a text with no code comes back byte
+// for byte; one with a code has it written as its term, its spaces single.
+func TestAnAnsweredTextLosesOnlyItsCodes(t *testing.T) {
+	plain := "Zwischen A und B\n  Stau."
+	if got := WithoutRawCodes(plain); got != plain {
+		t.Errorf("%q", got)
+	}
+	if got := WithoutRawCodes(" laneClosures  zwischen A und B. slowTraffic "); got != "Sperrung zwischen A und B." {
+		t.Errorf("%q", got)
+	}
+}
+
+// TestNoRawCodeReachesATranslation (#105 B3): in every language, a message
+// that holds codes is translated with their terms and shows none of them.
+func TestNoRawCodeReachesATranslation(t *testing.T) {
+	// the camel-case codes: a translation may say "fog" or "ice" itself
+	var camel []string
+	for _, k := range keysOf(rawCodeTerms) {
+		if strings.ToLower(k) != k {
+			camel = append(camel, k)
+		}
+	}
+	code := regexp.MustCompile(`\b(` + strings.Join(camel, "|") + `)\b`)
+	in := "queuingTraffic vor der Anschlussstelle. blackIce und denseFog, contraflow."
+	note := NoteOf(&in)
+	if note == nil || code.MatchString(*note) {
+		t.Fatalf("%v", note)
+	}
+	for lang := range translation.Routes {
+		p := translation.GlossaryPlanOf(*note, lang, nil)
+		cached := map[string]string{}
+		for _, s := range p.Sentences {
+			if code.MatchString(s.Masked.Text) || code.MatchString(s.Template) {
+				t.Errorf("%s: %q %q", lang, s.Masked.Text, s.Template)
+			}
+			cached[s.Key] = s.Masked.Text
+		}
+		text, _, done := p.Assemble(cached)
+		terms, _ := translation.TermsOf(*note, lang, nil)
+		if !done || code.MatchString(text) || len(terms) < 3 {
+			t.Errorf("%s: %q %v %v", lang, text, terms, done)
+		}
+	}
+}
+
+func keysOf(m map[string]string) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	return out
+}

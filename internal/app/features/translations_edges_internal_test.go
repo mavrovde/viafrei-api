@@ -107,3 +107,34 @@ func TestASentenceOverThePlaceholderLimitIsAnsweredGerman(t *testing.T) {
 		t.Fatalf("%+v jobs %d", r, len(f.jobs))
 	}
 }
+
+// TestNoRawCodeReachesAnAnsweredText (#105 B3): a situation's headline and
+// description and a message's title and detail along a motorway carry no
+// raw exchange-format code, in German too: a code is its glossary term, or taken
+// out; a family whose words may not be changed keeps them as published.
+func TestNoRawCodeReachesAnAnsweredText(t *testing.T) {
+	s := translating(&cacheFake{}, &fillFake{})
+	items := []roads.Situation{
+		{Family: "nms_events", Headline: "roadClosed", Description: text("roadClosed zwischen A und B. heavyTraffic")},
+		{Family: "nms_events", Headline: "Stau"},
+		{Family: "traffic_berlin", Headline: "roadClosed", Description: text("roadClosed zwischen A und B.")},
+	}
+	s.translateSituations(context.Background(), items, "")
+	if items[0].Headline != "Vollsperrung" || *items[0].Description != "Vollsperrung zwischen A und B." || items[1].Headline != "Stau" || items[1].Description != nil {
+		t.Errorf("%q %q %q", items[0].Headline, *items[0].Description, items[1].Headline)
+	}
+	if items[2].Headline != "roadClosed" || *items[2].Description != "roadClosed zwischen A und B." {
+		t.Errorf("a family whose words stay as published: %q %q", items[2].Headline, *items[2].Description)
+	}
+	m := &roads.Messages{Items: []roads.AlongMessage{
+		{Family: "nms_events", Author: "nms_events", Title: "stationaryTraffic", Detail: text("stationaryTraffic, 3 km")},
+		{Family: "nms_events", Author: "polizei_hamburg_lms", Title: "accident"},
+	}}
+	s.translateAlong(WithMessageLanguage(context.Background(), "pl"), m)
+	if m.Items[0].Title != "Stau" || *m.Items[0].Detail != "Stau, 3 km" || m.Items[1].Title != "Unfall" {
+		t.Errorf("%q %q %q", m.Items[0].Title, *m.Items[0].Detail, m.Items[1].Title)
+	}
+	if r := m.Items[0].Translation; r == nil || len(r.Terms) != 1 || r.Terms[0] == "" || strings.Contains(r.Terms[0], "Traffic") {
+		t.Errorf("%+v", r)
+	}
+}

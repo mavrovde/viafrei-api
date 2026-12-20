@@ -41197,6 +41197,12 @@
               },
               "Vary": {
                 "$ref": "#/components/headers/Vary"
+              },
+              "X-Robots-Tag": {
+                "description": "Sent noindex on every answer the operation gives a request that passes accept_terms. Such an answer is for the end user who accepted the terms alone: it is sent Cache-Control no-store, with no ETag and no Last-Modified, and is never stored, replayed or answered 304.",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -41249,6 +41255,12 @@
               },
               "RateLimit-Policy": {
                 "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-Robots-Tag": {
+                "description": "Sent noindex on every answer the operation gives a request that passes accept_terms. Such an answer is for the end user who accepted the terms alone: it is sent Cache-Control no-store, with no ETag and no Last-Modified, and is never stored, replayed or answered 304.",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -41267,6 +41279,12 @@
               },
               "RateLimit-Policy": {
                 "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-Robots-Tag": {
+                "description": "Sent noindex on every answer the operation gives a request that passes accept_terms. Such an answer is for the end user who accepted the terms alone: it is sent Cache-Control no-store, with no ETag and no Last-Modified, and is never stored, replayed or answered 304.",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -41291,6 +41309,12 @@
                 "schema": {
                   "type": "integer"
                 }
+              },
+              "X-Robots-Tag": {
+                "description": "Sent noindex on every answer the operation gives a request that passes accept_terms. Such an answer is for the end user who accepted the terms alone: it is sent Cache-Control no-store, with no ETag and no Last-Modified, and is never stored, replayed or answered 304.",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -41314,6 +41338,12 @@
                 "schema": {
                   "type": "integer"
                 }
+              },
+              "X-Robots-Tag": {
+                "description": "Sent noindex on every answer the operation gives a request that passes accept_terms. Such an answer is for the end user who accepted the terms alone: it is sent Cache-Control no-store, with no ETag and no Last-Modified, and is never stored, replayed or answered 304.",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -41332,6 +41362,12 @@
               },
               "RateLimit-Policy": {
                 "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-Robots-Tag": {
+                "description": "Sent noindex on every answer the operation gives a request that passes accept_terms. Such an answer is for the end user who accepted the terms alone: it is sent Cache-Control no-store, with no ETag and no Last-Modified, and is never stored, replayed or answered 304.",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           }
@@ -45160,6 +45196,12 @@
               },
               "Vary": {
                 "$ref": "#/components/headers/Vary"
+              },
+              "X-Robots-Tag": {
+                "description": "Sent noindex on every answer the operation gives a request that passes accept_terms. Such an answer is for the end user who accepted the terms alone: it is sent Cache-Control no-store, with no ETag and no Last-Modified, and is never stored, replayed or answered 304.",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -45212,6 +45254,12 @@
               },
               "RateLimit-Policy": {
                 "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-Robots-Tag": {
+                "description": "Sent noindex on every answer the operation gives a request that passes accept_terms. Such an answer is for the end user who accepted the terms alone: it is sent Cache-Control no-store, with no ETag and no Last-Modified, and is never stored, replayed or answered 304.",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -45230,6 +45278,12 @@
               },
               "RateLimit-Policy": {
                 "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-Robots-Tag": {
+                "description": "Sent noindex on every answer the operation gives a request that passes accept_terms. Such an answer is for the end user who accepted the terms alone: it is sent Cache-Control no-store, with no ETag and no Last-Modified, and is never stored, replayed or answered 304.",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -45254,6 +45308,12 @@
                 "schema": {
                   "type": "integer"
                 }
+              },
+              "X-Robots-Tag": {
+                "description": "Sent noindex on every answer the operation gives a request that passes accept_terms. Such an answer is for the end user who accepted the terms alone: it is sent Cache-Control no-store, with no ETag and no Last-Modified, and is never stored, replayed or answered 304.",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -45277,6 +45337,12 @@
                 "schema": {
                   "type": "integer"
                 }
+              },
+              "X-Robots-Tag": {
+                "description": "Sent noindex on every answer the operation gives a request that passes accept_terms. Such an answer is for the end user who accepted the terms alone: it is sent Cache-Control no-store, with no ETag and no Last-Modified, and is never stored, replayed or answered 304.",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -45295,6 +45361,12 @@
               },
               "RateLimit-Policy": {
                 "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-Robots-Tag": {
+                "description": "Sent noindex on every answer the operation gives a request that passes accept_terms. Such an answer is for the end user who accepted the terms alone: it is sent Cache-Control no-store, with no ETag and no Last-Modified, and is never stored, replayed or answered 304.",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           }
@@ -46351,6 +46423,12 @@
               },
               "Vary": {
                 "$ref": "#/components/headers/Vary"
+              },
+              "X-Robots-Tag": {
+                "description": "Sent noindex on every answer the operation gives a request that passes accept_terms. Such an answer is for the end user who accepted the terms alone: it is sent Cache-Control no-store, with no ETag and no Last-Modified, and is never stored, replayed or answered 304.",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -46403,6 +46481,12 @@
               },
               "RateLimit-Policy": {
                 "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-Robots-Tag": {
+                "description": "Sent noindex on every answer the operation gives a request that passes accept_terms. Such an answer is for the end user who accepted the terms alone: it is sent Cache-Control no-store, with no ETag and no Last-Modified, and is never stored, replayed or answered 304.",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -46421,6 +46505,12 @@
               },
               "RateLimit-Policy": {
                 "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-Robots-Tag": {
+                "description": "Sent noindex on every answer the operation gives a request that passes accept_terms. Such an answer is for the end user who accepted the terms alone: it is sent Cache-Control no-store, with no ETag and no Last-Modified, and is never stored, replayed or answered 304.",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -46445,6 +46535,12 @@
                 "schema": {
                   "type": "integer"
                 }
+              },
+              "X-Robots-Tag": {
+                "description": "Sent noindex on every answer the operation gives a request that passes accept_terms. Such an answer is for the end user who accepted the terms alone: it is sent Cache-Control no-store, with no ETag and no Last-Modified, and is never stored, replayed or answered 304.",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -46468,6 +46564,12 @@
                 "schema": {
                   "type": "integer"
                 }
+              },
+              "X-Robots-Tag": {
+                "description": "Sent noindex on every answer the operation gives a request that passes accept_terms. Such an answer is for the end user who accepted the terms alone: it is sent Cache-Control no-store, with no ETag and no Last-Modified, and is never stored, replayed or answered 304.",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -46486,6 +46588,12 @@
               },
               "RateLimit-Policy": {
                 "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-Robots-Tag": {
+                "description": "Sent noindex on every answer the operation gives a request that passes accept_terms. Such an answer is for the end user who accepted the terms alone: it is sent Cache-Control no-store, with no ETag and no Last-Modified, and is never stored, replayed or answered 304.",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           }
@@ -49837,6 +49945,12 @@
               },
               "Vary": {
                 "$ref": "#/components/headers/Vary"
+              },
+              "X-Robots-Tag": {
+                "description": "Sent noindex on every answer the operation gives a request that passes accept_terms. Such an answer is for the end user who accepted the terms alone: it is sent Cache-Control no-store, with no ETag and no Last-Modified, and is never stored, replayed or answered 304.",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -49889,6 +50003,12 @@
               },
               "RateLimit-Policy": {
                 "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-Robots-Tag": {
+                "description": "Sent noindex on every answer the operation gives a request that passes accept_terms. Such an answer is for the end user who accepted the terms alone: it is sent Cache-Control no-store, with no ETag and no Last-Modified, and is never stored, replayed or answered 304.",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -49907,6 +50027,12 @@
               },
               "RateLimit-Policy": {
                 "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-Robots-Tag": {
+                "description": "Sent noindex on every answer the operation gives a request that passes accept_terms. Such an answer is for the end user who accepted the terms alone: it is sent Cache-Control no-store, with no ETag and no Last-Modified, and is never stored, replayed or answered 304.",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -49931,6 +50057,12 @@
                 "schema": {
                   "type": "integer"
                 }
+              },
+              "X-Robots-Tag": {
+                "description": "Sent noindex on every answer the operation gives a request that passes accept_terms. Such an answer is for the end user who accepted the terms alone: it is sent Cache-Control no-store, with no ETag and no Last-Modified, and is never stored, replayed or answered 304.",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -49954,6 +50086,12 @@
                 "schema": {
                   "type": "integer"
                 }
+              },
+              "X-Robots-Tag": {
+                "description": "Sent noindex on every answer the operation gives a request that passes accept_terms. Such an answer is for the end user who accepted the terms alone: it is sent Cache-Control no-store, with no ETag and no Last-Modified, and is never stored, replayed or answered 304.",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -49972,6 +50110,12 @@
               },
               "RateLimit-Policy": {
                 "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-Robots-Tag": {
+                "description": "Sent noindex on every answer the operation gives a request that passes accept_terms. Such an answer is for the end user who accepted the terms alone: it is sent Cache-Control no-store, with no ETag and no Last-Modified, and is never stored, replayed or answered 304.",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           }
@@ -50206,6 +50350,12 @@
               },
               "Vary": {
                 "$ref": "#/components/headers/Vary"
+              },
+              "X-Robots-Tag": {
+                "description": "Sent noindex on every answer the operation gives a request that passes accept_terms. Such an answer is for the end user who accepted the terms alone: it is sent Cache-Control no-store, with no ETag and no Last-Modified, and is never stored, replayed or answered 304.",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -50258,6 +50408,12 @@
               },
               "RateLimit-Policy": {
                 "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-Robots-Tag": {
+                "description": "Sent noindex on every answer the operation gives a request that passes accept_terms. Such an answer is for the end user who accepted the terms alone: it is sent Cache-Control no-store, with no ETag and no Last-Modified, and is never stored, replayed or answered 304.",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -50276,6 +50432,12 @@
               },
               "RateLimit-Policy": {
                 "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-Robots-Tag": {
+                "description": "Sent noindex on every answer the operation gives a request that passes accept_terms. Such an answer is for the end user who accepted the terms alone: it is sent Cache-Control no-store, with no ETag and no Last-Modified, and is never stored, replayed or answered 304.",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -50300,6 +50462,12 @@
                 "schema": {
                   "type": "integer"
                 }
+              },
+              "X-Robots-Tag": {
+                "description": "Sent noindex on every answer the operation gives a request that passes accept_terms. Such an answer is for the end user who accepted the terms alone: it is sent Cache-Control no-store, with no ETag and no Last-Modified, and is never stored, replayed or answered 304.",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -50323,6 +50491,12 @@
                 "schema": {
                   "type": "integer"
                 }
+              },
+              "X-Robots-Tag": {
+                "description": "Sent noindex on every answer the operation gives a request that passes accept_terms. Such an answer is for the end user who accepted the terms alone: it is sent Cache-Control no-store, with no ETag and no Last-Modified, and is never stored, replayed or answered 304.",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           },
@@ -50341,6 +50515,12 @@
               },
               "RateLimit-Policy": {
                 "$ref": "#/components/headers/RateLimit-Policy"
+              },
+              "X-Robots-Tag": {
+                "description": "Sent noindex on every answer the operation gives a request that passes accept_terms. Such an answer is for the end user who accepted the terms alone: it is sent Cache-Control no-store, with no ETag and no Last-Modified, and is never stored, replayed or answered 304.",
+                "schema": {
+                  "type": "string"
+                }
               }
             }
           }

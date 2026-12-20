@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -26,6 +27,8 @@ var trRegister = []access.Terms{
 
 type trFake struct {
 	*fake
+	// mu guards the recordings: the station page reads its parts on goroutines of their own (LCP 3)
+	mu sync.Mutex
 	// colourErr fails LineColours; colourReads counts its reads.
 	colourErr   error
 	colourReads int
@@ -73,6 +76,8 @@ type trFake struct {
 }
 
 func (f *trFake) StationRecord(_ context.Context, id string, _ []string) (transit.StationRecord, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.gotRecordID = id
 	return f.record, f.recErr
 }
@@ -103,10 +108,14 @@ func (f *trFake) StationSlugs(_ context.Context, stops []transit.SlugAsk, fams [
 }
 
 func (f *trFake) StopStation(context.Context, string) (*transit.StopLink, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	return f.link, f.linkErr
 }
 
 func (f *trFake) StationAlerts(_ context.Context, q transit.StationAlertsQuery, _ []string) ([]transit.StationAlertRow, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.gotAlerts = q
 	return f.alertRows, f.alertErr
 }
@@ -118,6 +127,8 @@ func (f *trFake) StopSurveys(_ context.Context, dhids, fams []string) ([]transit
 
 // LineColours colours every departure it is given red on white.
 func (f *trFake) LineColours(_ context.Context, boards ...[]transit.Departure) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.colourReads++
 	red, white := "#FF0000", "#FFFFFF"
 	for _, b := range boards {
@@ -129,20 +140,28 @@ func (f *trFake) LineColours(_ context.Context, boards ...[]transit.Departure) e
 }
 
 func (f *trFake) TimetableReach(context.Context) (transit.Reach, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	return f.reach, f.reachErr
 }
 
 func (f *trFake) Facilities(_ context.Context, _ string, fams []string, _ time.Time) ([]transit.Facility, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.gotFacFams = fams
 	return f.facilities, f.facErr
 }
 
 func (f *trFake) Station(_ context.Context, id string, fams []string) (transit.Station, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.gotFamilies = fams
 	return f.station, f.stErr
 }
 
 func (f *trFake) Platforms(_ context.Context, evas, _ []string) ([]transit.PlatformRow, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.gotEvas = evas
 	return f.platforms, f.platErr
 }
@@ -153,6 +172,8 @@ func (f *trFake) StopBoards(_ context.Context, q transit.StopBoardsQuery, fams [
 }
 
 func (f *trFake) Departures(_ context.Context, q transit.DepartureQuery, _ []string) ([]transit.Departure, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.gotBoard = q
 	return f.calls, f.depErr
 }

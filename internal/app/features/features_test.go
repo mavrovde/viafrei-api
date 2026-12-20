@@ -5,6 +5,7 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -38,6 +39,8 @@ var register = []access.Terms{
 var errStore = errors.New("store down")
 
 type fake struct {
+	// mu guards the recordings: an answer's parts read on goroutines of their own (the station page's, LCP 3)
+	mu                                   sync.Mutex
 	agsGemeinde                          places.AgsGemeinde
 	agsErr                               error
 	gotAGSFams                           []string
@@ -145,6 +148,8 @@ func (f *fake) Feeding(_ context.Context, d provenance.Dataset, fams []string) (
 }
 
 func (f *fake) Register(context.Context) ([]access.Terms, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.regCalls++
 	if f.regFailAt > 0 && f.regCalls >= f.regFailAt {
 		return nil, errStore
@@ -165,6 +170,8 @@ func (f *fake) TermsTexts(_ context.Context, gates []string) ([]access.TermsText
 }
 
 func (f *fake) Provenance(ctx context.Context, fams []string, lang string) ([]provenance.Family, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.provCalls++
 	f.gotProvKept = append(f.gotProvKept, provenance.Kept(ctx))
 	provenance.NoteKeptRead(ctx, f.provAt)

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"regexp"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
@@ -135,27 +136,66 @@ func (s *Service) StationPage(ctx context.Context, key access.Record, q StationP
 	}
 	readOf := map[string][]string{"header": readHeader, "parking_charging": readFlags}
 	contributed, readFams := slices.Clone(header), slices.Clone(readHeader)
-	if rec.StopPlaceID != nil {
-		if !stop {
-			window.StationID = *rec.StopPlaceID
-			board, err = s.Departures(ctx, key, window)
-			read = err == nil
-			if err != nil && !errors.Is(err, access.ErrNonePermitted) && !errors.Is(err, transit.ErrNotFound) {
-				return StationPage{}, err
+	// The board, the lifts and DB's board each take the record alone, so they
+	// are read together (LCP 3: one after the other they were most of the
+	// page's time, and the page is read before a station page's first byte),
+	// at most Settings.ReadsAtOnce at once: each read takes one admission
+	// permit. Their failures are judged in the order they were read in
+	// before, so the answer's error is the same.
+	var (
+		boardErr, facilErr, dbErr error
+		db                        *transit.TrainBoard
+	)
+	// 0 runs them all at once (no slots).
+	var slots chan struct{}
+	if n := s.set.ReadsAtOnce; n > 0 {
+		slots = make(chan struct{}, n)
+	}
+	var wg sync.WaitGroup
+	parts := partPanics{log: s.log, answer: "station_page"}
+	part := func(name string, fn func()) {
+		parts.do(&wg, name, func() {
+			if slots != nil {
+				slots <- struct{}{}
+				defer func() { <-slots }()
 			}
+			fn()
+		})
+	}
+	if rec.StopPlaceID != nil {
+		stopPlace := *rec.StopPlaceID
+		if !stop {
+			window.StationID = stopPlace
+			part("departures", func() { board, boardErr = s.Departures(ctx, key, window) })
 		}
-		facil, err = s.Facilities(ctx, key, transit.FacilityQuery{StationID: *rec.StopPlaceID, Limit: s.set.PageLiftLimit})
-		hasFac = err == nil
-		if err != nil && !errors.Is(err, access.ErrNonePermitted) && !errors.Is(err, transit.ErrNotFound) {
-			return StationPage{}, err
-		}
+		part("facilities", func() {
+			facil, facilErr = s.Facilities(ctx, key, transit.FacilityQuery{StationID: stopPlace, Limit: s.set.PageLiftLimit})
+		})
 	}
 	// DB's board of the station speaks for the trains it lists, as the
 	// platform's station page reads it, where the key reads DB Timetables.
-	if rec.EVANo != nil && slices.Contains(stations, transit.TrainBoardFamily) {
-		db, _, err := s.freshTrainBoard(ctx, *rec.EVANo, now)
-		if err != nil {
-			return StationPage{}, err
+	trainBoard := rec.EVANo != nil && slices.Contains(stations, transit.TrainBoardFamily)
+	if trainBoard {
+		eva := *rec.EVANo
+		part("train_board", func() { db, _, dbErr = s.freshTrainBoard(ctx, eva, now) })
+	}
+	wg.Wait()
+	parts.raise()
+	if rec.StopPlaceID != nil {
+		if !stop {
+			read = boardErr == nil
+			if boardErr != nil && !errors.Is(boardErr, access.ErrNonePermitted) && !errors.Is(boardErr, transit.ErrNotFound) {
+				return StationPage{}, boardErr
+			}
+		}
+		hasFac = facilErr == nil
+		if facilErr != nil && !errors.Is(facilErr, access.ErrNonePermitted) && !errors.Is(facilErr, transit.ErrNotFound) {
+			return StationPage{}, facilErr
+		}
+	}
+	if trainBoard {
+		if dbErr != nil {
+			return StationPage{}, dbErr
 		}
 		var spoke bool
 		if board.Items, spoke = transit.WithTrainBoard(board.Items, db, now, now.Add(time.Duration(transit.RailWindowMin)*time.Minute)); spoke {

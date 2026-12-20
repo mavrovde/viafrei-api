@@ -737,17 +737,25 @@ func coverageOf(rows pgx.Rows) (map[string]ampel.Coverage, error) {
 // deleted), not withdrawn and not cancelled, of the families $1, and has not
 // ended at $2.
 func lampWarnings(name, cond string, types ...string) stmt {
-	return named(name, `
-select w.source_feed, w.level::int, w.valid_from <= (select $2::timestamptz),
-  case when w.valid_from > (select $2::timestamptz) then w.valid_from else w.valid_to end
+	return named(name, lampWarningsSelect+`
 from weather_warnings w
-where w.deleted_at is null and w.valid_from is not null and w.closed_at is null
-  and coalesce(w.closed_reason, '') <> 'withdrawn'
-  and w.source_feed = any((select $1::text[])::text[])
-  and (w.valid_to is null or w.valid_to > (select $2::timestamptz))
+where `+lampWarningsOpen+`
   and `+cond+`
 order by w.level::int desc, 'dwd:' || w.id`, append([]string{"text[]", "timestamptz"}, types...)...)
 }
+
+// lampWarningsSelect is the row of a lamp's warning, of w: its family, its
+// level, whether it has begun at $2, and its next start or end.
+const lampWarningsSelect = `
+select w.source_feed, w.level::int, w.valid_from <= (select $2::timestamptz),
+  case when w.valid_from > (select $2::timestamptz) then w.valid_from else w.valid_to end`
+
+// lampWarningsOpen is lampWarnings' condition on a warning, w, before its
+// scope's.
+const lampWarningsOpen = `w.deleted_at is null and w.valid_from is not null and w.closed_at is null
+  and coalesce(w.closed_reason, '') <> 'withdrawn'
+  and w.source_feed = any((select $1::text[])::text[])
+  and (w.valid_to is null or w.valid_to > (select $2::timestamptz))`
 
 // The lamp's warnings by scope. On a road they are those on the location-code
 // points of the road's junctions, as the platform's motorway page and its
@@ -773,8 +781,23 @@ var (
 	warningsNear = lampWarnings("api_lamp_warnings_near", `w.area is not null
   and st_dwithin(w.area, st_setsrid(st_makepoint((select $4::float8), (select $3::float8)), 4326)::geography, (select $5::float8))`,
 		"float8", "float8", "float8")
-	warningsInState = lampWarnings("api_lamp_warnings_state", `((select $3::text) = 'de'
-  or (left(w.warncell_id, 1) in ('7', '8') and substr(w.warncell_id, 2, 2) = (select $3::text)))`, "text")
+	// warningsInState are a Land's (lampWarnings): Germany's ("de") every
+	// warning, a Land's those of its Gemeinde and coast cells (8 and 7, then
+	// the Gemeinde key), whose first two digits are the Land. The two are
+	// branches of a union, each guarded by the scope, so a Land reads its
+	// own warnings on the open warnings' Land index (viafrei-database 0393),
+	// not every open warning of the country, as one condition with an or
+	// read them (on prod 11 ms for a Land with no warning, 4 227 rows read).
+	warningsInState = named("api_lamp_warnings_state", lampWarningsSelect+`
+from (select w.id, w.source_feed, w.level, w.valid_from, w.valid_to
+        from weather_warnings w
+       where `+lampWarningsOpen+` and (select $3::text) = 'de'
+      union all
+      select w.id, w.source_feed, w.level, w.valid_from, w.valid_to
+        from weather_warnings w
+       where `+lampWarningsOpen+` and (select $3::text) <> 'de'
+         and left(w.warncell_id, 1) in ('7', '8') and substr(w.warncell_id, 2, 2) = (select $3::text)) w
+order by w.level::int desc, 'dwd:' || w.id`, "text[]", "timestamptz", "text")
 )
 
 // scope is one read of the lamp's scope, run in the page's snapshot.

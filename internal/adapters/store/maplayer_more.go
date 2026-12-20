@@ -40,10 +40,19 @@ order by 1`, "text[]", "timestamptz")
 
 // mapWeatherNext is when the districts of mapWeatherDistricts next change
 // with the clock alone: the earliest start after $2, or end, of a warning
-// they count or will count; null when none starts or ends.
+// they count or will count; null when none starts or ends. A warning not
+// begun at $2 next changes at its start (it ends no earlier), one begun at
+// its end: the earliest start of those not begun and the earliest end of
+// those in force, each read on the open warnings' start index (viafrei-
+// database 0393), not every open warning's row (on prod 4 227 rows read for
+// the 86 in force).
 var mapWeatherNext = named("api_map_weather_next", `
-select min(least(case when w.valid_from > (select $2::timestamptz) then w.valid_from end, w.valid_to))
-`+warningsOpenOf, "text[]", "timestamptz")
+select least(
+  (select min(w.valid_from)
+   `+warningsOpenOf+`
+     and w.valid_from > (select $2::timestamptz)),
+  (select min(w.valid_to)
+   `+warningsInForceOf+`))`, "text[]", "timestamptz")
 
 // MapRailStations returns the live map's railway stations of the families
 // (mapRailStations).

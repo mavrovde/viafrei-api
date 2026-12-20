@@ -91,7 +91,8 @@ var mapWarningAt = time.Date(2101, 6, 1, 12, 0, 0, 0, time.UTC)
 // 99001 a frost and a heat warning of levels 2 and 4 from a Gemeinde and a
 // district cell, the frost ending an hour after mapWarningAt; in 99002 one
 // with no event; in 99003 one of level 0, one starting two hours after,
-// one closed; and one of a cell that is no Gemeinde's or district's.
+// one closed; in 99004 black ice ending ninety minutes after, later than
+// the frost; and one of a cell that is no Gemeinde's or district's.
 var mapWarningSeed = []string{
 	mapWarning("1", "899001001", "2", "FROST", "2101-06-01T10:00:00Z", "2101-06-01T13:00:00Z", false),
 	mapWarning("2", "799001000", "4", "HITZE", "2101-06-01T11:00:00Z", "", false),
@@ -100,6 +101,7 @@ var mapWarningSeed = []string{
 	mapWarning("5", "899003002", "3", "STURM", "2101-06-01T14:00:00Z", "", false),
 	mapWarning("6", "899003003", "3", "STURM", "2101-06-01T11:00:00Z", "", true),
 	mapWarning("7", "999003001", "3", "STURM", "2101-06-01T11:00:00Z", "", false),
+	mapWarning("8", "899004001", "2", "GLATTEIS", "2101-06-01T10:00:00Z", "2101-06-01T13:30:00Z", false),
 }
 
 func TestTheLiveMapsWeatherIsEachKreissWarningsInForce(t *testing.T) {
@@ -116,18 +118,25 @@ func TestTheLiveMapsWeatherIsEachKreissWarningsInForce(t *testing.T) {
 		t.Fatal(err)
 	}
 	got = slices.DeleteFunc(got, func(d weather.District) bool { return !strings.HasPrefix(d.AGS, "99") })
-	if len(got) != 2 || got[0].AGS != "99001" || got[0].Level != 4 || !slices.Equal(got[0].Events, []string{"FROST", "HITZE"}) ||
-		!slices.Equal(got[0].Families, fams) || got[1].AGS != "99002" || got[1].Level != 1 || got[1].Events == nil || len(got[1].Events) != 0 {
+	if len(got) != 3 || got[0].AGS != "99001" || got[0].Level != 4 || !slices.Equal(got[0].Events, []string{"FROST", "HITZE"}) ||
+		!slices.Equal(got[0].Families, fams) || got[1].AGS != "99002" || got[1].Level != 1 || got[1].Events == nil || len(got[1].Events) != 0 ||
+		got[2].AGS != "99004" || got[2].Level != 2 || !slices.Equal(got[2].Events, []string{"GLATTEIS"}) {
 		t.Errorf("districts: %+v", got)
 	}
 	if want := mapWarningAt.Add(time.Hour); next == nil || !next.Equal(want) || next.Location() != time.UTC {
 		t.Errorf("next %v, want the frost's end", next)
 	}
-	// Past the frost's end the heat stays, and the storm's start is next.
+	// Past the frost's end the heat and the black ice stay, and the black
+	// ice's end is next; past that the storm's start.
 	got, next, err = st.MapWeatherDistricts(ctx, fams, mapWarningAt.Add(time.Hour))
 	got = slices.DeleteFunc(got, func(d weather.District) bool { return !strings.HasPrefix(d.AGS, "99") })
-	if err != nil || len(got) != 2 || !slices.Equal(got[0].Events, []string{"HITZE"}) || next == nil || !next.Equal(mapWarningAt.Add(2*time.Hour)) {
+	if err != nil || len(got) != 3 || !slices.Equal(got[0].Events, []string{"HITZE"}) || next == nil || !next.Equal(mapWarningAt.Add(90*time.Minute)) {
 		t.Errorf("an hour on: %+v next %v %v", got, next, err)
+	}
+	got, next, err = st.MapWeatherDistricts(ctx, fams, mapWarningAt.Add(90*time.Minute))
+	got = slices.DeleteFunc(got, func(d weather.District) bool { return !strings.HasPrefix(d.AGS, "99") })
+	if err != nil || len(got) != 2 || next == nil || !next.Equal(mapWarningAt.Add(2*time.Hour)) {
+		t.Errorf("ninety minutes on: %+v next %v %v", got, next, err)
 	}
 	if got, next, err = st.MapWeatherDistricts(ctx, nil, mapWarningAt); err != nil || len(got) != 0 || next != nil {
 		t.Errorf("no family: %+v %v %v", got, next, err)

@@ -19,6 +19,37 @@ import (
 // as it reads now, then as it read.
 var rewrittenBefore = map[string][][2]string{
 	"api_fuel_summary": {
+		// the cheapest chosen on the window's prices, its candidates alone
+		// taking their station's words (the plan gate's fix): back to every
+		// window price with its station's words, sorted whole
+		{`select f.product, f.price, f.observed_at, f.station_id
+  from fuel_price_latest f`, `select f.product, f.price, f.observed_at, s.name station, s.brand, s.street, s.house_no, s.postcode, s.city, s.land, s.town_places
+  from fuel_price_latest f`},
+		{`agg as (
+  select product, percentile_cont(0.5) within group (order by price) median_price, count(*)::int station_count,
+         min(observed_at) window_from, max(observed_at) window_to, min(price) low
+  from fresh
+  group by product
+),
+cheapest as (
+  select distinct on (c.product) c.product, c.price, c.observed_at, s.name station, s.brand, s.street, s.house_no, s.postcode, s.city, s.land, s.town_places
+  from (select fr.product, fr.price, fr.observed_at, fr.station_id,
+               max(fr.observed_at) over (partition by fr.product) as newest
+          from fresh fr join agg a on a.product = fr.product and fr.price = a.low) c
+  join fuel_stations s on s.id = c.station_id
+  where c.observed_at = c.newest
+  order by c.product, s.name asc
+)`, `cheapest as (
+  select distinct on (product) product, price, observed_at, station, brand, street, house_no, postcode, city, land, town_places
+  from fresh
+  order by product, price asc, observed_at desc, station asc
+),
+agg as (
+  select product, percentile_cont(0.5) within group (order by price) median_price, count(*)::int station_count,
+         min(observed_at) window_from, max(observed_at) window_to
+  from fresh
+  group by product
+)`},
 		{`agg as (`, `ever as (
   select product, max(observed_at) last_seen_any
   from fuel_price_latest

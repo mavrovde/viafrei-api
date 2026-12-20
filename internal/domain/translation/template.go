@@ -323,10 +323,22 @@ func TemplateOf(sentence, lang string) (string, bool) {
 func sentenceBody(body, lang string, p Pack) (string, bool) {
 	clauses := splitClauses(body)
 	for k, clause := range clauses {
-		words := strings.Split(clause, " ")
-		for i := range words {
-			head := strings.Join(words[:i], " ")
-			tail := strings.Join(words[i:], " ")
+		// each split of the clause at a space, as offsets: the head and the
+		// tail are slices of it, never joined anew per split (a clause of a
+		// thousand words was quadratic, #105)
+		at := 0
+		for i := 0; at >= 0; i++ {
+			head, tail := "", clause
+			if i > 0 {
+				head, tail = clause[:at], clause[at+1:]
+			}
+			if next := strings.IndexByte(tail, ' '); next < 0 {
+				at = -1
+			} else if i == 0 {
+				at = next
+			} else {
+				at += 1 + next
+			}
 			phrases, ok := phrasesFrom(append([]string{tail}, clauses[k+1:]...), lang, p)
 			if !ok {
 				continue

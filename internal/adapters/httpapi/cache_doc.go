@@ -4,6 +4,8 @@ import (
 	"maps"
 
 	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
 )
 
 // cacheDoc says what the caching headers of a data answer mean.
@@ -43,4 +45,43 @@ func documentCaching(api huma.API) {
 			Headers:     cacheHeaders(),
 		}
 	}
+}
+
+// personalDoc says what an answer to a request that accepts terms carries
+// (answerPersonally).
+const personalDoc = "Sent noindex on every answer the operation gives a request that passes accept_terms. Such an answer is for the end user who accepted the terms alone: it is sent Cache-Control no-store, with no ETag and no Last-Modified, and is never stored, replayed or answered 304."
+
+// documentPersonal adds X-Robots-Tag to every answer an operation that reads
+// accept_terms gives (answerPersonally): all but the 401 of the key gate,
+// which answers before the operation, and the 304, which an accepting
+// request is never given. Each response is copied before its header is
+// added, so a response object another operation shares stays as it was.
+func documentPersonal(api huma.API) {
+	for _, item := range api.OpenAPI().Paths {
+		op := item.Get
+		if op == nil || !readsAcceptance(op) {
+			continue
+		}
+		for status, r := range op.Responses {
+			if status == "304" || status == "401" {
+				continue
+			}
+			c := *r
+			c.Headers = map[string]*huma.Param{}
+			maps.Copy(c.Headers, r.Headers)
+			c.Headers["X-Robots-Tag"] = stringHeader(personalDoc)
+			op.Responses[status] = &c
+		}
+	}
+}
+
+// readsAcceptance reports whether op takes accept_terms: its data a family's
+// terms gate.
+func readsAcceptance(op *huma.Operation) bool {
+	for _, p := range op.Parameters {
+		if p.In == "query" && p.Name == access.AcceptParameter {
+			return true
+		}
+	}
+	return false
 }

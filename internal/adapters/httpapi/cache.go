@@ -590,6 +590,10 @@ func cacheable(op *huma.Operation) bool {
 // tagged with them: an answer is never tagged with versions newer than its
 // data.
 func (s *server) cache(ctx huma.Context, next func(huma.Context)) {
+	if acceptsTerms(ctx) {
+		answerPersonally(ctx, next)
+		return
+	}
 	if !s.cfg.Cache.Enabled || !cacheable(ctx.Operation()) {
 		next(ctx)
 		return
@@ -643,6 +647,34 @@ func (s *server) cache(ctx huma.Context, next func(huma.Context)) {
 		return
 	}
 	s.run(ctx, next, key, inm, f, vs, versioned)
+}
+
+// acceptsTerms reports whether the request states its end user's acceptance
+// of terms (accept_terms) to an operation that reads it: an operation whose
+// data a family's terms gate, such as the Toll Collect SID's lorry-park
+// occupancy (api#111 A4). Elsewhere the parameter is ignored (strictQuery),
+// so it makes nothing personal there.
+func acceptsTerms(ctx huma.Context) bool {
+	return ctx.Query(access.AcceptParameter) != "" && readsAcceptance(ctx.Operation())
+}
+
+// answerPersonally answers a request that accepts terms for that request
+// alone (api#111 A4): the figures the terms gate are given only to the person
+// who accepted them, so the answer is never stored, never joins or leads an
+// identical request's read, is never replayed, carries no validator (no ETag,
+// no Last-Modified: a revalidation can never answer 304 with gated figures),
+// and is sent no-store and noindex, whatever its status. The operation's own
+// Cache-Control was the reason the SID occupancy went out private, max-age
+// 60 with an ETag: the result cache replaced it like any data answer's.
+func answerPersonally(ctx huma.Context, next func(huma.Context)) {
+	b := &bufferedContext{humaContext: ctx, header: http.Header{}}
+	next(b)
+	h := b.header
+	h.Del("ETag")
+	h.Del("Last-Modified")
+	h.Set("Cache-Control", noStore)
+	h.Set("X-Robots-Tag", "noindex")
+	send(ctx, b.status, h, b.body.Bytes())
 }
 
 // sendProblem writes a problem from the cache layer.

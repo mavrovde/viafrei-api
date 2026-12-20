@@ -524,6 +524,7 @@ func buildServer(d Deps, extra []operation, surf surface) (http.Handler, *server
 		if d.Config.Cache.Enabled {
 			documentCaching(api)
 		}
+		documentPersonal(api)
 		if err := everySchemaReached(api.OpenAPI()); err != nil {
 			return nil, nil, nil, err
 		}

@@ -43,6 +43,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/warmup"
 	"github.com/mavrovde/viafrei-api/internal/buildinfo"
 	"github.com/mavrovde/viafrei-api/internal/dbcontract"
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/invariant"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
 	"github.com/mavrovde/viafrei-api/internal/runtime/consolecli"
@@ -134,6 +135,10 @@ func serve(environ []string, stderr io.Writer) int {
 	addresses := ratelimit.NewIPLimiter(wire.AddressSettings(cfg), nil)
 	go addresses.Run(ctx)
 	at := wire.AnswerClock(cfg, log)
+
+	// A raw exchange-format code with no glossary term is taken out of the
+	// publishers' words; the first time each is, it is logged (#105 B3).
+	roads.LogDroppedCodes(log)
 
 	// The translation cache's background fill; off without a translator
 	// and the writer role.

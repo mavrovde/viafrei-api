@@ -55,6 +55,7 @@ func (s *Service) MotorwayPlans(ctx context.Context, key access.Record, road str
 		})
 	}
 	p := roads.MotorwayPlansOf(read.Rows, read.Stale, read.Register)
+	s.plansWithoutCodes(&p)
 	var credited []string
 	for _, st := range p.Strategies {
 		credited = append(credited, st.Family)

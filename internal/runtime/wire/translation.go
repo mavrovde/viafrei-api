@@ -17,7 +17,7 @@ import (
 func TranslationSettings(cfg *config.Config) translate.Settings {
 	t := cfg.Translation
 	return translate.Settings{MaxPending: t.QueueMax, CoolingMax: t.CoolingMax, TouchedMax: t.TouchedMax, WaitAsks: t.WaitAsks, Workers: t.Workers,
-		FailureCool: t.FailureCool, RetryCool: t.RetryCool, WaitPoll: t.WaitPoll, TouchFlush: t.TouchFlush}
+		FailureCool: t.FailureCool, RetryCool: t.RetryCool, WaitPoll: t.WaitPoll, TouchFlush: t.TouchFlush, DrainTimeout: t.DrainTimeout, StatsEvery: t.StatsEvery}
 }
 
 // Translator is the client of the self-hosted translator.
@@ -28,7 +28,9 @@ func Translator(cfg *config.Config) *translator.Client {
 // TranslationFill is the background fill of the translation cache, working
 // on ctx, and the closer of its writer pool; nil, and a closer that does
 // nothing, when translation.translator_url or translation.writer_url is
-// not set (no fill: a message not cached is answered German-only).
+// not set (no fill: a message not cached is answered German-only). The
+// fill stops when ctx ends and logs its window's counts until then; the
+// closer drains the sentences in flight (translation.drain_timeout).
 func TranslationFill(ctx context.Context, cfg *config.Config, log *slog.Logger) (features.TranslationFill, func(), error) {
 	t := cfg.Translation
 	if t.TranslatorURL == "" || !t.WriterURL.IsSet() {
@@ -40,8 +42,9 @@ func TranslationFill(ctx context.Context, cfg *config.Config, log *slog.Logger) 
 	}
 	w := translatestore.Open(ctx, pc)
 	q := translate.New(ctx, w, Translator(cfg), TranslationSettings(cfg), time.Now, log)
+	go q.Report(ctx)
 	return q, func() {
-		q.Drain(context.WithoutCancel(ctx))
+		q.Shutdown(context.WithoutCancel(ctx))
 		w.Close()
 	}, nil
 }

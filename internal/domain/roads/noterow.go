@@ -14,8 +14,9 @@ import (
 
 // NoteOf is a message's note as the platform's road card shows and
 // translates it: the publisher's description through the entry rule
-// (cleanRoadEntryText); nil when nothing of it is content.
-func NoteOf(description *string) *string { return CleanRoadEntryText(description, "") }
+// (cleanRoadEntryText), its raw codes as their terms (noteText); nil when
+// nothing of it is content.
+func NoteOf(description *string) *string { return noteText(description) }
 
 // NoteRowOf is the row of the platform's road card that shows a road
 // event's note, as far as its translation step reads names from it
@@ -63,10 +64,10 @@ func WithStreet(r translation.Row, street string) translation.Row {
 // its title names, else its place words, else the ends of its located
 // stretch that name a place, through the entry rule; empty when none.
 func roadSection(e now.Event, placeText *string) string {
-	if s := CleanRoadEntryText(now.TitlePartsOf(e.Road, now.EventTitle(e)).Section, ""); s != nil {
+	if s := noteText(now.TitlePartsOf(e.Road, now.EventTitle(e)).Section); s != nil {
 		return *s
 	}
-	if s := CleanRoadEntryText(placeText, ""); s != nil {
+	if s := noteText(placeText); s != nil {
 		return *s
 	}
 	return strings.Join(namedSectionEnds(e.ReferentFrom, e.ReferentTo), " – ")

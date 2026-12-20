@@ -448,6 +448,10 @@ func crossFieldTiers(c *Config) Errors {
 	if 2*c.Translation.WriterPoolMax > c.Translation.WriterConnectionShare {
 		out = append(out, fmt.Sprintf("translation.writer_pool_max: %d is more than half of translation.writer_connection_share %d (a rollout runs two pods)", c.Translation.WriterPoolMax, c.Translation.WriterConnectionShare))
 	}
+	// A shutdown lets a call begun just before it end.
+	if c.Translation.DrainTimeout < c.Translation.Timeout {
+		out = append(out, fmt.Sprintf("translation.drain_timeout: %s is less than translation.timeout %s (a call begun before the shutdown must be able to end)", c.Translation.DrainTimeout, c.Translation.Timeout))
+	}
 	if 2*(c.DB.PoolMax+c.DB.KeeperPoolMax+c.DB.StatusPoolMax) > c.DB.ReaderConnectionLimit {
 		out = append(out, fmt.Sprintf("db.pool_max: %d with db.keeper_pool_max %d and db.status_pool_max %d is more than half of db.reader_connection_limit %d (a rollout runs two pods)", c.DB.PoolMax, c.DB.KeeperPoolMax, c.DB.StatusPoolMax, c.DB.ReaderConnectionLimit))
 	}

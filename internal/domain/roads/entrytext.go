@@ -88,9 +88,9 @@ var (
 	planningDraft     = regexp.MustCompile(js(`(^|\s)xx_\s*`))
 	planningInternal  = regexp.MustCompile(js(`(^|\s)__\(`))
 	planningRampCore  = regexp.MustCompile(js(`\bRampe\s+\p{Lu}\s*(?:→|-+>)\s*\p{Lu}`))
-	planningPhaseCore = regexp.MustCompile(js(`^(?:BP\s*|Bauphase\s+)\d+[a-z]?(?:\.\d+)?(?:\s+und\s+\d+[a-z]?(?:\.\d+)?)?$`))
-	bastMarkerCore    = regexp.MustCompile(js(`^__\p{L}+(?:\s+\d+(?:[.,]\d+)*)?$`))
-	directionCodeCore = regexp.MustCompile(js(`^FR\s+\p{Lu}{1,3}$`))
+	planningPhaseCore = anchoredOf(js(`(?:BP\s*|Bauphase\s+)\d+[a-z]?(?:\.\d+)?(?:\s+und\s+\d+[a-z]?(?:\.\d+)?)?`))
+	bastMarkerCore    = anchoredOf(js(`__\p{L}+(?:\s+\d+(?:[.,]\d+)*)?`))
+	directionCodeCore = anchoredOf(js(`FR\s+\p{Lu}{1,3}`))
 	contactClauseCore = regexp.MustCompile(js(`(?:(?:Auftraggeber(?:in)?|Auftragnehmer(?:in)?|Ausführende[rs]?\s+(?:Firma|Unternehmen)|Ausführung|Unternehmer(?:in)?|Bauleitung(?:\s+[\p{Lu}\p{N}][\p{L}\p{N}.-]*)?|Verantwortliche\s+Person(?:en)?|Kontakt|Tel\.?|Telefon)\s*:|Baustellen-?[Hh]otline)`))
 )
 
@@ -210,16 +210,34 @@ func gluedWordAt(text string, i int) string {
 	return ""
 }
 
+// anchored is a core pattern of replaceAfterSpace: whole (^…$) and as the
+// longest prefix it can match (^…, leftmost-longest), which bounds the ends
+// worth trying.
+type anchored struct{ whole, prefix *regexp.Regexp }
+
+func anchoredOf(core string) anchored {
+	prefix := regexp.MustCompile(`^(?:` + core + `)`)
+	prefix.Longest()
+	return anchored{whole: regexp.MustCompile(`^(?:` + core + `)$`), prefix: prefix}
+}
+
 // replaceAfterSpace is the platform's global replace of a pattern
 // (^|\s)CORE followed by a look-ahead: each match starts at the text's
 // start or at a white space, core is anchored (^…$) and its longest end
 // that satisfies ahead (the rest after it) is taken; with keep the space
 // stays, else the match is replaced by one space. The search goes on after
-// the match.
-func replaceAfterSpace(text string, core *regexp.Regexp, ahead func(rest string) bool, keep bool) string {
+// the match. An end is tried only within the longest prefix core matches
+// there, none where it matches none: a long text with many spaces costs
+// one cheap prefix test per space, never a regexp per space and end (a
+// text of a thousand times was quadratic, #105).
+func replaceAfterSpace(text string, core anchored, ahead func(rest string) bool, keep bool) string {
 	longest := func(from int) int {
-		for e := len(text); e > from; e-- {
-			if (e == len(text) || utf8.RuneStart(text[e])) && core.MatchString(text[from:e]) && ahead(text[e:]) {
+		m := core.prefix.FindStringIndex(text[from:])
+		if m == nil {
+			return -1
+		}
+		for e := from + m[1]; e > from; e-- {
+			if (e == len(text) || utf8.RuneStart(text[e])) && core.whole.MatchString(text[from:e]) && ahead(text[e:]) {
 				return e
 			}
 		}
@@ -447,15 +465,31 @@ func WithoutRepeat(text string) string {
 
 // CleanRoadEntryText is the cleaned words of one entry, nil when nothing
 // of it is content; language decides the decimal mark of a length. Codes
-// that would leave no word leave the text as published.
+// that would leave no word leave the text as published. It changes no
+// publisher's word: a raw exchange-format code stays as published here,
+// for the families whose terms forbid any change to their words keep them
+// word for word (the data terms are law); an answer takes its codes out
+// family by family (features' withoutCodes), a note to be translated in
+// noteText.
 func CleanRoadEntryText(text *string, language string) *string {
-	if out := cleanEntry(text, language, true); out != nil {
-		return out
-	}
-	return cleanEntry(text, language, false)
+	return entryText(text, language, false)
 }
 
-func cleanEntry(text *string, language string, codes bool) *string {
+// noteText is an entry's words to be translated (NoteOf, a row's section
+// and place): CleanRoadEntryText with each raw exchange-format code read
+// as its glossary term's German word, or taken out when it has none
+// (withoutRawCodes, #105 B3). Only the words of a family that may be
+// translated are ever planned, so no other family's words are changed.
+func noteText(text *string) *string { return entryText(text, "", true) }
+
+func entryText(text *string, language string, scrub bool) *string {
+	if out := cleanEntry(text, language, true, scrub); out != nil {
+		return out
+	}
+	return cleanEntry(text, language, false, scrub)
+}
+
+func cleanEntry(text *string, language string, codes, scrub bool) *string {
 	if text == nil {
 		return nil
 	}
@@ -472,6 +506,9 @@ func cleanEntry(text *string, language string, codes bool) *string {
 		seg := withoutMarkers(jsTrim(parts[i]))
 		if words, id := internalID(seg); id {
 			seg = words
+		}
+		if scrub {
+			seg = jsTrim(collapse(withoutRawCodes(seg)))
 		}
 		if seg == "" || IsRoadEntryPlaceholder(seg) || IsRoadEntryRecordNumber(seg) {
 			continue

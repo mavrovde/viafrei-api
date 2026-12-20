@@ -27,6 +27,14 @@
 //     ends in the model just used, when one waits.
 //   - Touches. The rows an answer read have their last use moved at most
 //     once a day each, written every Settings.TouchFlush.
+//   - Drains on shutdown. Once the queue's context ends no sentence is
+//     begun and none is asked again; the sentences in flight end on a
+//     context of their own, so their answers are stored, and Shutdown
+//     waits for them at most Settings.DrainTimeout before it cuts them
+//     off (#105 C3).
+//   - Says what it did. Every Settings.StatsEvery one line counts the
+//     window: the sentences answers showed pending and what became of
+//     them (Report, #105 E1).
 package translate
 
 import (
@@ -61,8 +69,8 @@ type Writer interface {
 
 // Settings bound the queue.
 type Settings struct {
-	MaxPending, CoolingMax, TouchedMax, WaitAsks, Workers int
-	FailureCool, RetryCool, WaitPoll, TouchFlush          time.Duration
+	MaxPending, CoolingMax, TouchedMax, WaitAsks, Workers                  int
+	FailureCool, RetryCool, WaitPoll, TouchFlush, DrainTimeout, StatsEvery time.Duration
 }
 
 // Result is what Enqueue did with a sentence.
@@ -77,9 +85,13 @@ const (
 	Cooling     Result = "cooling"
 )
 
-// Counts are the queue's counters since it started.
+// Counts are the queue's counters since it started. Shown is every
+// sentence an answer showed pending and handed over: Queued, Joined to one
+// in flight, Held while cooling, or Full. Stopped is a sentence whose
+// asking the shutdown ended.
 type Counts struct {
 	Stored, Refused, Failed, Full, Skipped int
+	Shown, Queued, Joined, Held, Stopped   int
 }
 
 // Queue is the background fill.
@@ -104,13 +116,20 @@ type Queue struct {
 	running   int
 	idle      chan struct{}
 	n         Counts
-	ctx       context.Context
+	reported  Counts
+	// ctx is the queue's: its end stops it (no sentence begun, none asked
+	// again). inflight is the context of the calls in flight, ended only by
+	// abort.
+	ctx      context.Context
+	inflight context.Context
+	abort    context.CancelFunc
 }
 
 // New is a queue writing through w and asking tr; it works on ctx, whose
 // end stops it.
 func New(ctx context.Context, w Writer, tr Translator, set Settings, now func() time.Time, log *slog.Logger) *Queue {
-	return &Queue{w: w, tr: tr, set: set, now: now, log: log, ctx: ctx,
+	work, abort := context.WithCancel(context.WithoutCancel(ctx))
+	return &Queue{w: w, tr: tr, set: set, now: now, log: log, ctx: ctx, inflight: work, abort: abort,
 		sleep: func(ctx context.Context, d time.Duration) {
 			t := time.NewTimer(d)
 			defer t.Stop()
@@ -136,14 +155,21 @@ func (q *Queue) Enqueue(j translation.Job) Result {
 	if _, ok := translation.Routes[j.Lang]; !ok {
 		return Unsupported
 	}
+	if j.Slots > translation.MaxSlots {
+		// no translation of it could carry its placeholders: never asked
+		return Unsupported
+	}
 	id := idOf(j.Lang, j.Key)
 	q.mu.Lock()
 	defer q.mu.Unlock()
+	q.n.Shown++
 	if _, ok := q.jobs[id]; ok {
+		q.n.Joined++
 		return InFlight
 	}
 	if until, ok := q.cooling[id]; ok {
 		if until.After(q.now()) {
+			q.n.Held++
 			return Cooling
 		}
 		delete(q.cooling, id)
@@ -152,6 +178,7 @@ func (q *Queue) Enqueue(j translation.Job) Result {
 		q.n.Full++
 		return Full
 	}
+	q.n.Queued++
 	q.jobs[id] = j
 	q.order = append(q.order, id)
 	q.kick()
@@ -203,8 +230,11 @@ func (q *Queue) Held() (cooling, touched int) {
 	return len(q.cooling), len(q.touched)
 }
 
-// Drain waits until nothing waits, then writes the touches: the tests' and
-// the shutdown's door.
+// Drain waits until no sentence waits or is in flight, then writes the
+// touches: the tests' door, and the shutdown's (Shutdown). Once the
+// queue's context has ended it waits only for the sentences in flight.
+// When ctx ends first, the sentences in flight are cut off (the context
+// of their calls ends) and Drain returns.
 func (q *Queue) Drain(ctx context.Context) {
 	q.mu.Lock()
 	q.kick()
@@ -214,9 +244,50 @@ func (q *Queue) Drain(ctx context.Context) {
 		select {
 		case <-idle:
 		case <-ctx.Done():
+			q.abort()
 		}
 	}
 	q.flush(ctx)
+}
+
+// Shutdown is the process's last door, called once the queue's context has
+// ended: Drain, for at most Settings.DrainTimeout.
+func (q *Queue) Shutdown(ctx context.Context) {
+	ctx, cancel := context.WithTimeout(ctx, q.set.DrainTimeout)
+	defer cancel()
+	q.Drain(ctx)
+}
+
+// Report logs the window's counts (LogStats) every Settings.StatsEvery
+// until ctx ends; it returns at once when StatsEvery is 0.
+func (q *Queue) Report(ctx context.Context) {
+	if q.set.StatsEvery <= 0 {
+		return
+	}
+	t := time.NewTicker(q.set.StatsEvery)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			q.LogStats()
+		}
+	}
+}
+
+// LogStats logs one line: what the queue did since the line before (or its
+// start), and what it holds now.
+func (q *Queue) LogStats() {
+	q.mu.Lock()
+	n, was := q.n, q.reported
+	q.reported = n
+	pending, cooling := len(q.jobs), len(q.cooling)
+	q.mu.Unlock()
+	q.log.Info("translation fill: the window's sentences", "kind", "translation_fill_stats", "window", q.set.StatsEvery.String(),
+		"shown_pending", n.Shown-was.Shown, "queued", n.Queued-was.Queued, "joined", n.Joined-was.Joined, "cooling_hit", n.Held-was.Held,
+		"full", n.Full-was.Full, "stored", n.Stored-was.Stored, "refused", n.Refused-was.Refused, "failed", n.Failed-was.Failed,
+		"skipped", n.Skipped-was.Skipped, "stopped", n.Stopped-was.Stopped, "pending_now", pending, "cooling_now", cooling)
 }
 
 // kick starts workers up to Settings.Workers while jobs wait. Under q.mu.
@@ -278,6 +349,13 @@ func (q *Queue) work() {
 		got := q.ensure(job, job.Lang)
 		for asked := 1; got.wait != "" && asked < q.set.WaitAsks; asked++ {
 			q.sleep(q.ctx, q.set.WaitPoll)
+			if q.ctx.Err() != nil {
+				// shutting down: not asked again; the next process's
+				// answers hand the sentence over again
+				q.count(func(n *Counts) { n.Stopped++ })
+				got = outcome{stopped: true}
+				break
+			}
 			got = q.ensure(job, job.Lang)
 		}
 		if got.wait != "" {
@@ -296,6 +374,7 @@ func (q *Queue) work() {
 			}
 		}
 		switch {
+		case got.stopped:
 		case got.retry:
 			q.cool(id, q.now().Add(q.set.RetryCool))
 		case !got.ok:
@@ -304,7 +383,7 @@ func (q *Queue) work() {
 		flush := q.now().Sub(q.lastFlush) >= q.set.TouchFlush
 		q.mu.Unlock()
 		if flush {
-			q.flush(q.ctx)
+			q.flush(q.inflight)
 		}
 	}
 }
@@ -343,9 +422,9 @@ func (q *Queue) cool(id string, until time.Time) {
 // outcome is ensure's answer: the text (ok), or a retry soon, or a wait
 // for an answer that is coming, or nothing (not ok, no retry, no wait).
 type outcome struct {
-	text        string
-	ok, retry   bool
-	wait, model string
+	text               string
+	ok, retry, stopped bool
+	wait, model        string
 }
 
 // ensure is the cached translation of the job in lang under its route's
@@ -353,7 +432,7 @@ type outcome struct {
 func (q *Queue) ensure(job translation.Job, lang string) outcome {
 	steps := translation.Routes[lang]
 	model, _ := translation.CacheModel(lang)
-	have, found, err := q.w.Has(q.ctx, job.Key, lang, model)
+	have, found, err := q.w.Has(q.inflight, job.Key, lang, model)
 	if err != nil {
 		return q.stored(err)
 	}
@@ -371,12 +450,12 @@ func (q *Queue) ensure(job translation.Job, lang string) outcome {
 	step := steps[len(steps)-1]
 	var got outcome
 	inserted := false
-	locked, err := q.w.Locked(q.ctx, job.Key, lang, model, func(have string, found bool) (string, bool) {
+	locked, err := q.w.Locked(q.inflight, job.Key, lang, model, func(have string, found bool) (string, bool) {
 		if found {
 			got = outcome{text: have, ok: true}
 			return "", false
 		}
-		out := q.tr.Translate(q.ctx, step, input)
+		out := q.tr.Translate(q.inflight, step, input)
 		q.mu.Lock()
 		q.lastModel = step
 		q.mu.Unlock()

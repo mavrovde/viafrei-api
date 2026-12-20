@@ -182,23 +182,35 @@ type Plan struct {
 
 // PlanOf plans a message's text for lang, the names of its row masked as
 // names: the template table first, every other sentence masked and keyed.
-func PlanOf(text, lang string, names NameSet) Plan { return planOf(text, lang, names, Mask) }
+func PlanOf(text, lang string, names NameSet) Plan { return planOf(text, lang, names, Mask, false) }
 
 // GlossaryPlanOf is PlanOf with the safety glossary's words masked as
 // term slots (MaskTerms): a sentence the template table does not read
 // whole goes to the machine with its glossary words as placeholders and
 // is filled back term by term, so no safety word is machine-translated
-// (#105 B2). Its keys differ from PlanOf's only for a sentence that holds
-// a glossary word.
+// (#105 B2). A sentence whose masked text holds no word, only placeholders
+// (its names, values and terms) and signs, is its own translation: filled
+// back here, never asked of the machine (#105 D1). Its keys differ from
+// PlanOf's only for a sentence that holds a glossary word or no word.
 func GlossaryPlanOf(text, lang string, names NameSet) Plan {
-	return planOf(text, lang, names, MaskTerms)
+	return planOf(text, lang, names, MaskTerms, true)
 }
 
-func planOf(text, lang string, names NameSet, mask func(string, NameSet) Masked) Plan {
+// wordless is a masked text with no letter outside its placeholders.
+func wordless(masked string) bool {
+	return !anyLetter.MatchString(placeholder.ReplaceAllString(masked, ""))
+}
+
+var anyLetter = regexp.MustCompile(`\pL`)
+
+func planOf(text, lang string, names NameSet, mask func(string, NameSet) Masked, local bool) Plan {
 	p := Plan{Lang: lang}
 	for _, de := range Sentences(text) {
 		t, ok := TemplateOf(de, lang)
 		m := mask(de, names)
+		if !ok && local && wordless(m.Text) {
+			t, ok = Unmask(m.Text, m.Slots, lang)
+		}
 		p.Sentences = append(p.Sentences, Sentence{De: de, Template: t, Templated: ok, Masked: m, Key: Key(Normalise(m.Text))})
 	}
 	return p
@@ -286,6 +298,11 @@ type Message struct {
 	Credits []string
 	Row     Row
 }
+
+// MaxSlots is the most placeholders a sentence's translation can carry: a
+// placeholder is read with at most three digits ([1] to [999]). A sentence
+// with more is never asked of the translator.
+const MaxSlots = 999
 
 // Job is one sentence for the background fill: its key, its language, its
 // masked German (Text) and how many placeholders it carries.

@@ -93,7 +93,8 @@ func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*
 		switch {
 		case done:
 			out[i] = &translation.Result{State: translation.Done, Lang: lang, Text: text, Machine: len(p.Keys()) > 0, Terms: terms}
-		case fill == nil:
+		case fill == nil || slices.ContainsFunc(missing, overLimit):
+			// no fill, or a sentence no translation could carry: German
 			out[i] = &translation.Result{State: translation.None, Lang: lang, Terms: terms, LeftOut: outside}
 		default:
 			for _, m := range missing {
@@ -104,6 +105,10 @@ func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*
 	}
 	return out
 }
+
+// overLimit is a sentence with more placeholders than a translation can
+// carry (translation.MaxSlots): never asked, its message stays German.
+func overLimit(s translation.Sentence) bool { return len(s.Masked.Slots) > translation.MaxSlots }
 
 // planMessage plans a message: with the safety glossary's term slots
 // (#105 B2).
@@ -169,6 +174,11 @@ func (s *Service) streetsAt(ctx context.Context, asks []*geo.Point, msgs []trans
 // translate (roads.NoteTranslated: the road operator's, a city roadwork's)
 // is never translated.
 func (s *Service) translateSituations(ctx context.Context, items []roads.Situation, place string) {
+	for i := range items {
+		v := &items[i]
+		v.Headline = s.withoutCodes(v.Family, nil, v.Headline)
+		v.Description = s.withoutCodesIn(v.Family, nil, v.Description)
+	}
 	rows, asks := roads.SituationNotes(items, place)
 	msgs := make([]translation.Message, len(items))
 	for i, v := range items {
@@ -183,6 +193,112 @@ func (s *Service) translateSituations(ctx context.Context, items []roads.Situati
 	}
 }
 
+// withoutCodes is a publisher's answered text with its raw exchange-format
+// codes written as their glossary terms or taken out (roads.WithoutRawCodes,
+// #105 B3); a text with no code is returned byte for byte. The data terms
+// are law: the families whose terms forbid any change to their words (the
+// same authors whose words are never translated, plannable: their licence
+// permits no change, or the settings leave them untranslated) keep their
+// wording word for word, raw codes included.
+func (s *Service) withoutCodes(family string, credits []string, text string) string {
+	if !translation.MayTranslate(family, credits) || slices.Contains(s.set.UntranslatedFamilies, family) {
+		return text
+	}
+	return roads.WithoutRawCodes(text)
+}
+
+// withoutCodesIn is withoutCodes of an optional text: the same pointer when
+// nothing changes, nil when nothing is left (never a pointer to "").
+func (s *Service) withoutCodesIn(family string, credits []string, text *string) *string {
+	if text == nil {
+		return nil
+	}
+	t := s.withoutCodes(family, credits, *text)
+	switch t {
+	case *text:
+		return text
+	case "":
+		return nil
+	}
+	return &t
+}
+
+// linesWithoutCodes is withoutCodes of each line, a line left empty
+// dropped; the same lines when nothing changes.
+func (s *Service) linesWithoutCodes(family string, lines []string) []string {
+	out := make([]string, 0, len(lines))
+	changed := false
+	for _, l := range lines {
+		t := s.withoutCodes(family, nil, l)
+		changed = changed || t != l
+		if t != "" {
+			out = append(out, t)
+		}
+	}
+	if !changed {
+		return lines
+	}
+	return out
+}
+
+// roadStatusWithoutCodes takes the raw codes out of the publisher's words
+// of a road status (#105 B3): each entry's title, subtitle, description,
+// place, detail, site, section and cause, and each strategy's German words
+// and title (its English ones are the publisher's own English).
+func (s *Service) roadStatusWithoutCodes(a *roads.RoadStatusAnswer) {
+	for i := range a.Items {
+		v := &a.Items[i]
+		v.Title, v.Subtitle = s.withoutCodesIn(v.Family, nil, v.Title), s.withoutCodesIn(v.Family, nil, v.Subtitle)
+		v.Description = s.linesWithoutCodes(v.Family, v.Description)
+		v.PlaceText, v.DetailText = s.withoutCodesIn(v.Family, nil, v.PlaceText), s.withoutCodesIn(v.Family, nil, v.DetailText)
+		v.SiteName, v.SectionName, v.Cause = s.withoutCodesIn(v.Family, nil, v.SiteName), s.withoutCodesIn(v.Family, nil, v.SectionName), s.withoutCodesIn(v.Family, nil, v.Cause)
+	}
+	s.strategiesWithoutCodes(a.Strategies)
+}
+
+// bridgesWithoutCodes takes the raw codes out of the bridge states'
+// publisher words (#105 B3): each bridge's name and text.
+func (s *Service) bridgesWithoutCodes(b *roads.Bridges) {
+	if b == nil {
+		return
+	}
+	for i := range b.Items {
+		v := &b.Items[i]
+		v.Name, v.Text = s.withoutCodes(v.Family, nil, v.Name), s.withoutCodes(v.Family, nil, v.Text)
+	}
+}
+
+// plansWithoutCodes takes the raw codes out of a motorway's plans (#105
+// B3): each plan's place words (roads.PlanWhereOf) and each strategy's, as
+// the road status's.
+func (s *Service) plansWithoutCodes(p *roads.MotorwayPlans) {
+	for i := range p.Plans {
+		v := &p.Plans[i]
+		v.Where = s.withoutCodesIn(v.Family, nil, v.Where)
+	}
+	s.strategiesWithoutCodes(p.Strategies)
+}
+
+// strategiesWithoutCodes takes the raw codes out of each strategy's German
+// words and title (its English ones are the publisher's own English).
+func (s *Service) strategiesWithoutCodes(sts []roads.Strategy) {
+	for i := range sts {
+		v := &sts[i]
+		v.Words, v.Title = s.withoutCodesIn(v.Family, nil, v.Words), s.withoutCodesIn(v.Family, nil, v.Title)
+	}
+}
+
+// motorwayWithoutCodes takes the raw codes out of the road operator's
+// words of a motorway's entries (#105 B3): title, subtitle and the
+// description's lines shown.
+func (s *Service) motorwayWithoutCodes(m *roads.MotorwayAnswer) {
+	for i := range m.Entries {
+		v := &m.Entries[i]
+		v.Title, v.Subtitle = s.withoutCodesIn(roads.MotorwayFamily, nil, v.Title), s.withoutCodesIn(roads.MotorwayFamily, nil, v.Subtitle)
+		v.DescriptionShown = s.linesWithoutCodes(roads.MotorwayFamily, v.DescriptionShown)
+	}
+}
+
 // translateAlong sets the translation of every message's detail along a
 // motorway; its authors are its family and the publisher a relay names,
 // its names those of its card row (NoteRow).
@@ -192,13 +308,20 @@ func (s *Service) translateAlong(ctx context.Context, m *roads.Messages) {
 	}
 	msgs := make([]translation.Message, len(m.Items))
 	for i, v := range m.Items {
-		if v.Detail != nil {
-			var credits []string
-			if v.Author != v.Family {
-				credits = []string{v.Author}
-			}
-			msgs[i] = translation.Message{Text: *v.Detail, Family: v.Family, Credits: credits, Row: v.NoteRow}
+		var credits []string
+		if v.Author != v.Family {
+			credits = []string{v.Author}
 		}
+		m.Items[i].Title = s.withoutCodes(v.Family, credits, v.Title)
+		m.Items[i].Place = s.withoutCodesIn(v.Family, credits, v.Place)
+		m.Items[i].Detail = s.withoutCodesIn(v.Family, credits, v.Detail)
+		if d := m.Items[i].Detail; d != nil {
+			msgs[i] = translation.Message{Text: *d, Family: v.Family, Credits: credits, Row: v.NoteRow}
+		}
+	}
+	for i := range m.Detours {
+		d := &m.Detours[i]
+		d.Place = s.withoutCodesIn(d.Family, nil, d.Place)
 	}
 	asks := make([]*geo.Point, len(m.Items))
 	for i, v := range m.Items {

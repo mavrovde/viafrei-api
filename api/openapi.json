@@ -19186,7 +19186,7 @@
             "additionalProperties": {
               "type": "string"
             },
-            "description": "Per check: pass or fail. Present when not ready, or when a detail that leaves the instance ready fails (bound_values_unlogged: the database session may log bound values, so locateSpot is switched off).",
+            "description": "Per check: pass or fail (punctuality_snapshot: pass, stale or unreadable). Present when not ready, or when a detail that leaves the instance ready fails (bound_values_unlogged: the database session may log bound values, so locateSpot is switched off; punctuality_snapshot: stale when the newest snapshot of the areas' punctuality is older than db.punctuality_snapshot_max_age or missing, unreadable when its age could not be read; either way no area answers punctuality figures).",
             "type": "object"
           },
           "status": {

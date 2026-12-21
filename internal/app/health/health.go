@@ -4,6 +4,7 @@ package health
 
 import (
 	"context"
+	"log/slog"
 	"maps"
 	"sync"
 	"sync/atomic"
@@ -39,6 +40,8 @@ type Checker struct {
 	expected service.ContractVersion
 	timeout  time.Duration
 	unlogged *Unlogged
+	punct    PunctualitySnapshot
+	log      *slog.Logger
 }
 
 // NewChecker builds a Checker. timeout is health.ready_timeout.
@@ -61,6 +64,9 @@ func (c *Checker) Check(ctx context.Context) Result {
 		if c.unlogged.Check(ctx) {
 			res.Checks[CheckBoundValuesUnlogged] = Pass
 		}
+	}
+	if c.punct != nil {
+		res.Checks[CheckPunctualitySnapshot] = c.punctuality(ctx)
 	}
 	got, err := service.ParseContractVersion(raw)
 	if err != nil || !c.expected.Accepts(got) {
@@ -195,5 +201,49 @@ func (u *Unlogged) BoundValuesUnlogged() bool { return u.ok.Load() }
 // Ready.
 func (c *Checker) WithUnlogged(u *Unlogged) *Checker {
 	c.unlogged = u
+	return c
+}
+
+// CheckPunctualitySnapshot is the readiness detail of the areas'
+// punctuality snapshot (#507): pass while the newest snapshot the platform
+// wrote is no older than db.punctuality_snapshot_max_age. It never makes
+// the instance not ready: a stale snapshot only takes the punctuality
+// figures out of the answers.
+const CheckPunctualitySnapshot = "punctuality_snapshot"
+
+// The outcomes of CheckPunctualitySnapshot besides Pass: the snapshot is
+// older than db.punctuality_snapshot_max_age or missing (Stale), or its age
+// could not be read (Unreadable, logged with the error).
+const (
+	Stale      = "stale"
+	Unreadable = "unreadable"
+)
+
+// punctuality reads the snapshot's age for CheckPunctualitySnapshot; a read
+// that fails is logged with its error, so an unreadable snapshot is told
+// apart from a stale one.
+func (c *Checker) punctuality(ctx context.Context) string {
+	fresh, _, err := c.punct.PunctualitySnapshot(ctx)
+	switch {
+	case err != nil:
+		c.log.Warn("readiness: the punctuality snapshot's age could not be read, so its detail reads unreadable", slog.String("error", err.Error()))
+		return Unreadable
+	case !fresh:
+		return Stale
+	}
+	return Pass
+}
+
+// PunctualitySnapshot is the port to storage the punctuality detail reads:
+// whether the newest snapshot is held and fresh, and its age.
+type PunctualitySnapshot interface {
+	PunctualitySnapshot(ctx context.Context) (fresh bool, age time.Duration, err error)
+}
+
+// WithPunctuality makes every readiness check also read p, reported as the
+// detail CheckPunctualitySnapshot once storage answers, a failed read logged
+// to log; it never changes Ready.
+func (c *Checker) WithPunctuality(p PunctualitySnapshot, log *slog.Logger) *Checker {
+	c.punct, c.log = p, log
 	return c
 }

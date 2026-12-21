@@ -1,8 +1,11 @@
 package health_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -217,5 +220,67 @@ func TestUnloggedIsAReadinessDetail(t *testing.T) {
 	down := health.NewChecker(&reader{err: errors.New("down")}, expected, time.Second).WithUnlogged(u)
 	if r := down.Check(context.Background()); r.Ready || r.Checks[health.CheckBoundValuesUnlogged] != "" {
 		t.Fatalf("down: %+v", r)
+	}
+}
+
+// snapshot is a punctuality snapshot port with a set answer.
+type snapshot struct {
+	fresh bool
+	err   error
+	asked int
+}
+
+func (s *snapshot) PunctualitySnapshot(context.Context) (bool, time.Duration, error) {
+	s.asked++
+	return s.fresh, 4 * time.Minute, s.err
+}
+
+// TestAStalePunctualitySnapshotIsARedDetail (#507): the checker reports the
+// areas' punctuality snapshot as a detail once storage answers, stale while
+// it is old or missing, and never makes the instance not ready.
+func TestAStalePunctualitySnapshotIsARedDetail(t *testing.T) {
+	req.Covers(t, "FR-SVC-004")
+	expected, err := health.ExpectedVersion("", "0.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var logged bytes.Buffer
+	s := &snapshot{}
+	c := health.NewChecker(&reader{version: "0.1"}, expected, time.Second).WithPunctuality(s, slog.New(slog.NewTextHandler(&logged, nil)))
+	if r := c.Check(context.Background()); !r.Ready || r.Checks[health.CheckPunctualitySnapshot] != health.Stale {
+		t.Fatalf("stale: %+v", r)
+	}
+	s.fresh = true
+	if r := c.Check(context.Background()); !r.Ready || r.Checks[health.CheckPunctualitySnapshot] != health.Pass {
+		t.Fatalf("fresh: %+v", r)
+	}
+	if logged.Len() != 0 {
+		t.Fatalf("a stale or fresh snapshot logged: %s", logged.String())
+	}
+	down := health.NewChecker(&reader{err: errors.New("down")}, expected, time.Second).WithPunctuality(s, slog.New(slog.NewTextHandler(&logged, nil)))
+	asked := s.asked
+	if r := down.Check(context.Background()); r.Ready || r.Checks[health.CheckPunctualitySnapshot] != "" || s.asked != asked {
+		t.Fatalf("down: %+v", r)
+	}
+}
+
+// TestAnUnreadablePunctualitySnapshotIsLoggedAndToldApart (#507): a failed
+// read of the snapshot's age is its own detail, unreadable, not stale, and
+// is logged with the error's text; the instance stays ready.
+func TestAnUnreadablePunctualitySnapshotIsLoggedAndToldApart(t *testing.T) {
+	req.Covers(t, "FR-SVC-004")
+	expected, err := health.ExpectedVersion("", "0.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var logged bytes.Buffer
+	s := &snapshot{fresh: true, err: errors.New("relation is gone")}
+	c := health.NewChecker(&reader{version: "0.1"}, expected, time.Second).WithPunctuality(s, slog.New(slog.NewTextHandler(&logged, nil)))
+	if r := c.Check(context.Background()); !r.Ready || r.Checks[health.CheckPunctualitySnapshot] != health.Unreadable {
+		t.Fatalf("unreadable: %+v", r)
+	}
+	if line := logged.String(); !strings.Contains(line, "level=WARN") || !strings.Contains(line, "could not be read") ||
+		!strings.Contains(line, `error="relation is gone"`) {
+		t.Fatalf("the failed read is not logged with its error: %s", line)
 	}
 }

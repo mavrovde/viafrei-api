@@ -27,8 +27,11 @@ import (
 // summary, the catalogue's stations, places, charging sites and Land ticks,
 // Germany now's punctuality, main stations and motorway jams, the
 // arrivals board, the live map's rail delays, and a road's switched
-// strategies and plans (#338).
-const wantOpaque = 121
+// strategies and plans (#338). Since #507 an area's punctuality is one
+// statement over the platform's snapshot, its age a second; the two former
+// window statements stay, in the tests alone, as the snapshot's parity
+// reference (punctuality_definition_test.go).
+const wantOpaque = 122
 
 func TestEveryOpaqueReadDeclaresTheTypesPostgresInfers(t *testing.T) {
 	// The private copy and its migration are set-up, bounded as set-up is;

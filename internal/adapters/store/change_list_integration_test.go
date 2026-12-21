@@ -421,7 +421,10 @@ func TestAnAreasPunctualityIsItsLandsAlone(t *testing.T) {
 		// the view names a Kreis by either.
 		`insert into public.gazetteer_places (kind, name, name_norm, source_id, external_id, admin_code, geom)
 		 values ('city', 'Testmünchen', 'testmuenchen', 'bkg_gvisys', 'p-09162000', '09162000', vf_test.point(null)),
-		        ('district', 'Testkreis', 'testkreis', 'bkg_gvisys', 'p-05315', '05315', vf_test.point(null))`)
+		        ('district', 'Testkreis', 'testkreis', 'bkg_gvisys', 'p-05315', '05315', vf_test.point(null))`,
+		// The answer is read from the snapshot the platform computes from
+		// these delays (#507).
+		plantPunctualitySnapshot())
 	conn, err := cp.Owner(bounded(t))
 	if err != nil {
 		t.Fatal(err)

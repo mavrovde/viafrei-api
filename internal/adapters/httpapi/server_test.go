@@ -138,6 +138,14 @@ func TestReadyzReportsChecks(t *testing.T) {
 		t.Fatalf("ready with a failed detail: %d %s", w.Code, w.Body.String())
 	}
 	detail.result.Checks[health.CheckBoundValuesUnlogged] = "pass"
+	for _, outcome := range []string{health.Stale, health.Unreadable} {
+		detail.result.Checks[health.CheckPunctualitySnapshot] = outcome
+		w = doHealth(t, newHealthHandler(t, config.Defaults(), detail), "/readyz")
+		if w.Code != http.StatusOK || decode(t, w)["checks"].(map[string]any)[health.CheckPunctualitySnapshot] != outcome {
+			t.Fatalf("ready with a %s punctuality snapshot: %d %s", outcome, w.Code, w.Body.String())
+		}
+	}
+	detail.result.Checks[health.CheckPunctualitySnapshot] = "pass"
 	w = doHealth(t, newHealthHandler(t, config.Defaults(), detail), "/readyz")
 	if w.Code != http.StatusOK || strings.TrimSpace(w.Body.String()) != `{"status":"ready"}` {
 		t.Fatalf("ready with a passed detail: %d %s", w.Code, w.Body.String())

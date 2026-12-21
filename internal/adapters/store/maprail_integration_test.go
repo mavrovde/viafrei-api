@@ -85,9 +85,16 @@ var mapDelaySeed = append(slices.Clone(liveCalls),
 	 select v.ref, current_date, v.journey, 1, 'delfi_siri_et_zz', now() - v.age, v.line, date_trunc('minute', now()) + v.at, date_trunc('minute', now()) + v.at + make_interval(secs => v.delay), v.delay, v.recorded, v.cancelled, false
 	 from (values ('de:09999:1', 'mapd-late', 'S 1', interval '30 minutes', 600, false, false, interval '1 minute'),
 	              ('8099999', 'mapd-eva', 'RE 4', interval '40 minutes', 400, false, false, interval '1 minute'),
-	              ('8099999', (select journey_ref from public.delfi_siri_et_calls_latest where stop_ref = 'de:09999:1' and cancelled), 'RE 9', interval '10 minutes', 0, false, true, interval '0 minutes'),
 	              ('de:09999:1', 'mapd-later', 'S 1', interval '90 minutes', 900, false, false, interval '1 minute'),
 	              ('de:09999:1', 'mapd-recorded', 'S 1', interval '35 minutes', 900, true, false, interval '1 minute')) v(ref, journey, line, at, delay, recorded, cancelled, age)`,
+	// The cancelled call's second observation, under its EVA number, is the
+	// same departure: its aimed time is the planted call's own, never
+	// computed again from now(), as each seed statement is a transaction of
+	// its own and a minute may turn between them (the departure would then
+	// count twice: 2026-12-21 15:19 UTC).
+	`insert into public.delfi_siri_et_calls_latest (stop_ref, service_day, journey_ref, visit, source_feed, observed_at, line, aimed_dep, expected_dep, delay_s, recorded, cancelled, journey_cancelled)
+	 select '8099999', current_date, x.journey_ref, 1, 'delfi_siri_et_zz', now(), 'RE 9', x.aimed_dep, x.aimed_dep, 0, false, true, false
+	 from public.delfi_siri_et_calls_latest x where x.stop_ref = 'de:09999:1' and x.cancelled`,
 	`insert into public.db_stations (station_no, name, category, source_id, geom, ifopt, closed_at, content_hash, first_seen_at, last_seen_at, updated_at)
 	 values ('990201', 'Mapd Quiet Hbf', 2, 'db_stada', 'SRID=4326;POINT(10 50)', 'de:09998:1', null, 'h', now(), now(), now()),
 	        ('990202', 'Mapd Nameless', 3, 'db_stada', 'SRID=4326;POINT(10 51)', null, null, 'h', now(), now(), now())`,
@@ -99,7 +106,22 @@ var mapDelaySeed = append(slices.Clone(liveCalls),
 // statement counts on the same rows, whatever the chunk: the stations and
 // the counts read by the platform's own statements beside the API's.
 func TestTheRailDelaysAreThePlatformsCounts(t *testing.T) {
-	st, cp := private(t, mapDelaySeed...)
+	railDelaysAreThePlatformsCounts(t, mapDelaySeed)
+}
+
+// The same counts when the minute turned between the planted calls and the
+// rest of the seed: the planted calls read a minute earlier, as when their
+// statement ran at hh:mm:59 and the next at hh:mm+1:00. The cancelled call's
+// two observations stay one departure.
+func TestTheRailDelaysCountOnceAcrossAMinuteTurningInTheSeed(t *testing.T) {
+	seed := append(slices.Clone(liveCalls),
+		`update public.delfi_siri_et_calls_latest set aimed_dep = aimed_dep - interval '1 minute', expected_dep = expected_dep - interval '1 minute'`)
+	railDelaysAreThePlatformsCounts(t, append(seed, mapDelaySeed[len(liveCalls):]...))
+}
+
+func railDelaysAreThePlatformsCounts(t *testing.T, seed []string) {
+	t.Helper()
+	st, cp := private(t, seed...)
 	var fams, live []string
 	terms, rerr := st.Register(bounded(t))
 	if rerr != nil {

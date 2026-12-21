@@ -15,8 +15,10 @@
 //     reused by every pivot language.
 //   - Never a wrong name. A translation is stored only when it comes from
 //     the model version the row names and carries every placeholder of its
-//     masked sentence exactly once; anything else is dropped, counted, and
-//     not asked again for Settings.FailureCool.
+//     masked sentence exactly once; a translation that breaks one is asked
+//     again in the next placeholder form (translation.Forms), and one no
+//     form carries is dropped, counted, and not asked again for
+//     Settings.FailureCool.
 //   - Waits for an answer that is coming. Taken (the translator keeps the
 //     answer) and loading (it reads the model in) are asked again after
 //     Settings.WaitPoll, at most Settings.WaitAsks times, and only then
@@ -455,7 +457,7 @@ func (q *Queue) ensure(job translation.Job, lang string) outcome {
 			got = outcome{text: have, ok: true}
 			return "", false
 		}
-		out := q.tr.Translate(q.inflight, step, input)
+		out, intact := q.translate(step, input, job.Slots)
 		q.mu.Lock()
 		q.lastModel = step
 		q.mu.Unlock()
@@ -466,7 +468,7 @@ func (q *Queue) ensure(job translation.Job, lang string) outcome {
 			q.count(func(n *Counts) { n.Failed++ })
 			q.log.Warn("the translator did not translate a message sentence: shown German-only", "kind", "translation_failed", "reason", string(out.Reason), "model", step)
 			got = outcome{retry: out.Reason == translation.Busy || out.Reason == translation.Timeout || out.Reason == translation.Unavailable}
-		case out.Model != translation.ModelVersion(step) || !translation.PlaceholdersIntact(out.Text, job.Slots):
+		case out.Model != translation.ModelVersion(step) || !intact:
 			q.count(func(n *Counts) { n.Refused++ })
 			why := "placeholders"
 			if out.Model != translation.ModelVersion(step) {
@@ -490,6 +492,31 @@ func (q *Queue) ensure(job translation.Job, lang string) outcome {
 		q.count(func(n *Counts) { n.Stored++ })
 	}
 	return got
+}
+
+// translate asks the translator for input in step, in each placeholder
+// form that fits it (translation.Forms) until an answer carries every one of
+// its slots placeholders exactly once (#105 E1): the answer, read back into
+// brackets, and whether it did. A form whose call the translator does not
+// answer, or answers from another model version, ends the asking with that
+// answer; the next form is asked only for a translation that dropped,
+// doubled or broke a placeholder.
+func (q *Queue) translate(step, input string, slots int) (translation.Outcome, bool) {
+	var out translation.Outcome
+	for _, f := range translation.Forms {
+		if !f.Fits(input) {
+			continue
+		}
+		out = q.tr.Translate(q.inflight, step, f.Encode(input))
+		if !out.OK() || out.Model != translation.ModelVersion(step) {
+			return out, false
+		}
+		out.Text = f.Decode(out.Text)
+		if translation.PlaceholdersIntact(out.Text, slots) {
+			return out, true
+		}
+	}
+	return out, false
 }
 
 // stored counts and logs a cache that could not be read or written.

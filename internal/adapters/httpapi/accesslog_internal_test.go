@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -82,10 +83,76 @@ func TestTheRequestLineKeepsNoPosition(t *testing.T) {
 	var buf bytes.Buffer
 	log := slog.New(slog.NewJSONHandler(&buf, nil))
 	ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
-	accessLog(log, time.Now)(ok).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/v1/fuel-options?at=50.93812,6.95934&radius_m=5000", nil))
-	if line := buf.String(); !bytes.Contains(buf.Bytes(), []byte(`"path":"/v1/fuel-options"`)) || bytes.Contains(buf.Bytes(), []byte("50.9")) ||
-		bytes.Contains(buf.Bytes(), []byte("6.95")) || bytes.Contains(buf.Bytes(), []byte("radius")) {
-		t.Errorf("the request line: %s", line)
+	accessLog(log, time.Now)(ok).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, positionTarget, nil))
+	if err := keepsNoPosition(buf.Bytes()); err != nil {
+		t.Errorf("the request line: %v: %s", err, buf.String())
+	}
+}
+
+// positionTarget is a fuel request asking an area: its position and radius.
+const positionTarget = "/v1/fuel-options?at=50.93812,6.95934&radius_m=5000"
+
+// keepsNoPosition is nil when the request line names the fuel path and no
+// field but the logger's own time carries the position, the radius or the
+// query: the time is the instant the line was written, which may hold
+// "50.9" or "6.95" on its own (13:22:50.959Z), and is no part of the request.
+func keepsNoPosition(b []byte) error {
+	var line map[string]any
+	if err := json.Unmarshal(b, &line); err != nil {
+		return err
+	}
+	if line["path"] != "/v1/fuel-options" {
+		return fmt.Errorf("path = %v", line["path"])
+	}
+	delete(line, slog.TimeKey)
+	rest, err := json.Marshal(line)
+	if err != nil {
+		return err
+	}
+	for _, s := range []string{"50.9", "6.95", "radius", "at=", "?"} {
+		if bytes.Contains(rest, []byte(s)) {
+			return fmt.Errorf("a field carries %q", s)
+		}
+	}
+	return nil
+}
+
+// TestKeepsNoPositionReadsNoTime: a line written at an instant that holds
+// the position's digits (13:22:50.959Z, as on a CI run, or 13:22:56.951Z)
+// still keeps no position, and the same digits in any other field are
+// still caught.
+func TestKeepsNoPositionReadsNoTime(t *testing.T) {
+	for _, tc := range []struct {
+		sec, ms int
+		digits  string
+	}{{50, 959, "50.9"}, {56, 951, "6.95"}} {
+		at := time.Date(2026, 12, 21, 13, 22, tc.sec, tc.ms*int(time.Millisecond), time.UTC)
+		var buf bytes.Buffer
+		log := slog.New(slog.NewJSONHandler(&buf, &slog.HandlerOptions{ReplaceAttr: func(_ []string, a slog.Attr) slog.Attr {
+			if a.Key == slog.TimeKey {
+				return slog.Time(slog.TimeKey, at)
+			}
+			return a
+		}}))
+		ok := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+		accessLog(log, time.Now)(ok).ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, positionTarget, nil))
+		if !bytes.Contains(buf.Bytes(), []byte(tc.digits)) {
+			t.Fatalf("the line's time holds no %s: %s", tc.digits, buf.String())
+		}
+		if err := keepsNoPosition(buf.Bytes()); err != nil {
+			t.Errorf("the time trips the check: %v: %s", err, buf.String())
+		}
+	}
+	for _, leak := range []string{
+		`{"time":"x","path":"/v1/fuel-options","query":"at=50.93812,6.95934"}`,
+		`{"time":"x","path":"/v1/fuel-options","lat":50.93812}`,
+		`{"time":"x","path":"/v1/fuel-options","lon":6.95934}`,
+		`{"time":"x","path":"/v1/fuel-options","radius_m":5000}`,
+		`{"time":"x","path":"/v1/fuel-options?at=50.93812,6.95934"}`,
+	} {
+		if keepsNoPosition([]byte(leak)) == nil {
+			t.Errorf("a leak passes: %s", leak)
+		}
 	}
 }
 

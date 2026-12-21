@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"sync/atomic"
 
 	"github.com/go-chi/chi/v5"
 )
@@ -51,12 +52,12 @@ func allowed(router chi.Routes, path string) string {
 type shedKey struct{}
 
 // shedMark is set when the request is refused as overloaded.
-type shedMark struct{ shed bool }
+type shedMark struct{ shed atomic.Bool }
 
 // markShed records on ctx's request that it is refused as overloaded.
 func markShed(ctx context.Context) {
 	if m, ok := ctx.Value(shedKey{}).(*shedMark); ok {
-		m.shed = true
+		m.shed.Store(true)
 	}
 }
 
@@ -79,7 +80,7 @@ type shedWriter struct {
 }
 
 func (s *shedWriter) WriteHeader(code int) {
-	if s.mark.shed {
+	if s.mark.shed.Load() {
 		s.Header().Del("RateLimit")
 	}
 	s.ResponseWriter.WriteHeader(code)

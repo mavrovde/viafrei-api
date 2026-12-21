@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mavrovde/viafrei-api/internal/app/admission"
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
@@ -175,6 +176,45 @@ func TestACardTheKeyOrTheInstanceRefusesCarriesItsRefusal(t *testing.T) {
 	}
 	if typ := roads["answer"].(map[string]any)["type"]; !strings.HasSuffix(typ.(string), "/scope-denied") {
 		t.Fatalf("roads: %v", roads)
+	}
+}
+
+// A card that does not answer is logged with its operation, status and
+// problem: the bundle answers 200 all the same, so its own request line
+// names none of them. A card shed by admission is a warning; one refused
+// for good (switched off) is info.
+func TestACardThatDoesNotAnswerIsLogged(t *testing.T) {
+	req.Covers(t, "FR-PLACE-009")
+	f := everyAnswer()
+	f.err = &admission.Refusal{RetryAfter: time.Second}
+	var logs bytes.Buffer
+	w := do(t, featureHandler(t, config.Defaults(), f, &logs), http.MethodGet, "/v1/place-cards?at=52.52,13.405", bearer)
+	if w.Code != http.StatusOK {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	data, _ := decode(t, w)["data"].(map[string]any)
+	speed, _ := data["speed"].(map[string]any)
+	if speed["status"] == 200.0 {
+		t.Fatalf("speed answered with admission shedding: %v", speed)
+	}
+	shed := regexp.MustCompile(`"level":"WARN","msg":"a place card did not answer".*"card":"speed","operation":"listSpeedCameras","status":(429|503),"problem":"overloaded"`)
+	if !shed.MatchString(logs.String()) {
+		t.Errorf("the shed speed card is not logged as a warning: %s", logs.String())
+	}
+
+	cfg := config.Defaults()
+	cfg.Endpoints.Disabled = []string{"listParkingBays"}
+	logs.Reset()
+	w = do(t, featureHandler(t, cfg, everyAnswer(), &logs), http.MethodGet, "/v1/place-cards?at=52.52,13.405", bearer)
+	if w.Code != http.StatusOK {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	off := regexp.MustCompile(`"level":"INFO","msg":"a place card did not answer".*"card":"bays","operation":"listParkingBays","status":404,"problem":"feature-disabled"`)
+	if !off.MatchString(logs.String()) {
+		t.Errorf("the switched-off bays card is not logged as info: %s", logs.String())
+	}
+	if strings.Contains(logs.String(), `"card":"weather"`) {
+		t.Errorf("an answered card is logged: %s", logs.String())
 	}
 }
 

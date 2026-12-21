@@ -50,3 +50,32 @@ func FuzzLoadGlossary(f *testing.F) {
 		}
 	})
 }
+
+// FuzzForms (TEST-006, TST-016, #105 E1): a placeholder form reads the
+// translator's answer, untrusted text, back into brackets (Form.Decode):
+// any text is written and read without a crash; a sentence a form fits
+// reads back exactly as the brackets write it, every placeholder with its
+// own number and none added; and the brackets fit every sentence.
+func FuzzForms(f *testing.F) {
+	for _, s := range []string{"Die Linie [1] endet an [2].", "Linie X77 ab [1].", "Gleis {2} statt [1].", "Linie[1] fährt.",
+		"[1]5 Minuten", "{[1]}", "[ 1 ] und [\u00a02 ]", "X1 X2 {3} [4]", "", "[999] [1000]"} {
+		f.Add(s)
+	}
+	f.Fuzz(func(t *testing.T, text string) {
+		brackets := Forms[0].Encode(text)
+		if !Forms[0].Fits(text) {
+			t.Fatalf("%q: the brackets do not fit", text)
+		}
+		for _, form := range Forms {
+			read := form.Decode(text)
+			if form.Fits(text) {
+				if got := form.Decode(form.Encode(text)); got != brackets {
+					t.Fatalf("%s %q: read back %q, the brackets write %q", form.Name, text, got, brackets)
+				}
+			}
+			if form.Name != "brackets" && !form.Fits(text) && read == text && form.Decode(form.Encode(text)) == brackets {
+				t.Fatalf("%s %q: refused though it holds no token and reads back", form.Name, text)
+			}
+		}
+	})
+}

@@ -39,9 +39,13 @@ var Forms = []Form{
 // Fits tells whether masked can be sent in the form: the brackets always;
 // another form only when masked holds nothing its reading would take for a
 // placeholder (a line named X77, a brace of the publisher's), which would
-// otherwise come back as a placeholder the sentence never had.
+// otherwise come back as a placeholder the sentence never had, and when
+// its own writing reads back exactly as the brackets: a placeholder the
+// form would weld to the text beside it ("Linie[1]" written "LinieX1",
+// "[1]5" written "X15") is lost or read as another number, so such a
+// sentence is never sent in that form.
 func (f Form) Fits(masked string) bool {
-	return f.read == placeholder || !f.read.MatchString(masked)
+	return f.read == placeholder || !f.read.MatchString(masked) && f.Decode(f.Encode(masked)) == Forms[0].Encode(masked)
 }
 
 // Encode writes masked's bracket placeholders in the form.

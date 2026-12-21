@@ -44,6 +44,8 @@ func TestAPlaceholderFormNeverInventsOrRepairs(t *testing.T) {
 		{"Linie X77 ab [1].", true, true, false},
 		{"Linie AX7 ab [1].", true, true, true},
 		{"Gleis {2} statt [1].", true, false, true},
+		{"Linie[1] fährt.", true, true, false},
+		{"[1]5 Minuten", true, true, false},
 	} {
 		if brackets.Fits(k.masked) != k.brackets || curly.Fits(k.masked) != k.curly || x.Fits(k.masked) != k.xFits {
 			t.Errorf("%q: fits %v %v %v", k.masked, brackets.Fits(k.masked), curly.Fits(k.masked), x.Fits(k.masked))

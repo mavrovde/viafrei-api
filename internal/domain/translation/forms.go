@@ -21,6 +21,8 @@ import (
 // de-lt and 32 by de-fr; asking again in the curly form, then the X form,
 // only for the refused ones, left 12, 9 and 9.
 type Form struct {
+	// Name is the form's name in the fill's counts: brackets, curly, x.
+	Name  string
 	write func(n int) string
 	read  *regexp.Regexp
 }
@@ -29,9 +31,9 @@ type Form struct {
 // brackets first, so a sentence the machine already answered in brackets is
 // asked exactly as before.
 var Forms = []Form{
-	{write: func(n int) string { return "[" + strconv.Itoa(n) + "]" }, read: placeholder},
-	{write: func(n int) string { return "{" + strconv.Itoa(n) + "}" }, read: regexp.MustCompile(`\{[` + jsSpaceClass + `]*(\d{1,3})[` + jsSpaceClass + `]*\}`)},
-	{write: func(n int) string { return "X" + strconv.Itoa(n) }, read: regexp.MustCompile(`\bX(\d{1,3})\b`)},
+	{Name: "brackets", write: func(n int) string { return "[" + strconv.Itoa(n) + "]" }, read: placeholder},
+	{Name: "curly", write: func(n int) string { return "{" + strconv.Itoa(n) + "}" }, read: regexp.MustCompile(`\{[` + jsSpaceClass + `]*(\d{1,3})[` + jsSpaceClass + `]*\}`)},
+	{Name: "x", write: func(n int) string { return "X" + strconv.Itoa(n) }, read: regexp.MustCompile(`\bX(\d{1,3})\b`)},
 }
 
 // Fits tells whether masked can be sent in the form: the brackets always;

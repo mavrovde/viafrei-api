@@ -90,10 +90,14 @@ const (
 // Counts are the queue's counters since it started. Shown is every
 // sentence an answer showed pending and handed over: Queued, Joined to one
 // in flight, Held while cooling, or Full. Stopped is a sentence whose
-// asking the shutdown ended.
+// asking the shutdown ended. RescuedCurly and RescuedX are the stored
+// sentences a later placeholder form carried after the brackets broke
+// (translation.Forms, #105 E1), and FormCalls the translator calls made in
+// a form after the brackets.
 type Counts struct {
 	Stored, Refused, Failed, Full, Skipped int
 	Shown, Queued, Joined, Held, Stopped   int
+	RescuedCurly, RescuedX, FormCalls      int
 }
 
 // Queue is the background fill.
@@ -289,7 +293,9 @@ func (q *Queue) LogStats() {
 	q.log.Info("translation fill: the window's sentences", "kind", "translation_fill_stats", "window", q.set.StatsEvery.String(),
 		"shown_pending", n.Shown-was.Shown, "queued", n.Queued-was.Queued, "joined", n.Joined-was.Joined, "cooling_hit", n.Held-was.Held,
 		"full", n.Full-was.Full, "stored", n.Stored-was.Stored, "refused", n.Refused-was.Refused, "failed", n.Failed-was.Failed,
-		"skipped", n.Skipped-was.Skipped, "stopped", n.Stopped-was.Stopped, "pending_now", pending, "cooling_now", cooling)
+		"skipped", n.Skipped-was.Skipped, "stopped", n.Stopped-was.Stopped,
+		"rescued_curly", n.RescuedCurly-was.RescuedCurly, "rescued_x", n.RescuedX-was.RescuedX, "form_calls", n.FormCalls-was.FormCalls,
+		"pending_now", pending, "cooling_now", cooling)
 }
 
 // kick starts workers up to Settings.Workers while jobs wait. Under q.mu.
@@ -451,13 +457,13 @@ func (q *Queue) ensure(job translation.Job, lang string) outcome {
 	}
 	step := steps[len(steps)-1]
 	var got outcome
-	inserted := false
+	inserted, form := false, ""
 	locked, err := q.w.Locked(q.inflight, job.Key, lang, model, func(have string, found bool) (string, bool) {
 		if found {
 			got = outcome{text: have, ok: true}
 			return "", false
 		}
-		out, intact := q.translate(step, input, job.Slots)
+		out, intact, used := q.translate(step, input, job.Slots)
 		q.mu.Lock()
 		q.lastModel = step
 		q.mu.Unlock()
@@ -476,7 +482,7 @@ func (q *Queue) ensure(job translation.Job, lang string) outcome {
 			}
 			q.log.Warn("a translation was refused: shown German-only", "kind", "translation_refused", "model", step, "served", out.Model, "why", why)
 		default:
-			got, inserted = outcome{text: strings.TrimSpace(out.Text), ok: true}, true
+			got, inserted, form = outcome{text: strings.TrimSpace(out.Text), ok: true}, true, used
 			return got.text, true
 		}
 		return "", false
@@ -489,7 +495,15 @@ func (q *Queue) ensure(job translation.Job, lang string) outcome {
 		return outcome{}
 	}
 	if inserted {
-		q.count(func(n *Counts) { n.Stored++ })
+		q.count(func(n *Counts) {
+			n.Stored++
+			switch form {
+			case "curly":
+				n.RescuedCurly++
+			case "x":
+				n.RescuedX++
+			}
+		})
 	}
 	return got
 }
@@ -497,26 +511,30 @@ func (q *Queue) ensure(job translation.Job, lang string) outcome {
 // translate asks the translator for input in step, in each placeholder
 // form that fits it (translation.Forms) until an answer carries every one of
 // its slots placeholders exactly once (#105 E1): the answer, read back into
-// brackets, and whether it did. A form whose call the translator does not
+// brackets, whether it did, and the name of the form that carried it. Each
+// call in a form after the brackets is counted (FormCalls). A form whose call the translator does not
 // answer, or answers from another model version, ends the asking with that
 // answer; the next form is asked only for a translation that dropped,
 // doubled or broke a placeholder.
-func (q *Queue) translate(step, input string, slots int) (translation.Outcome, bool) {
+func (q *Queue) translate(step, input string, slots int) (translation.Outcome, bool, string) {
 	var out translation.Outcome
-	for _, f := range translation.Forms {
+	for i, f := range translation.Forms {
 		if !f.Fits(input) {
 			continue
 		}
+		if i > 0 {
+			q.count(func(n *Counts) { n.FormCalls++ })
+		}
 		out = q.tr.Translate(q.inflight, step, f.Encode(input))
 		if !out.OK() || out.Model != translation.ModelVersion(step) {
-			return out, false
+			return out, false, ""
 		}
 		out.Text = f.Decode(out.Text)
 		if translation.PlaceholdersIntact(out.Text, slots) {
-			return out, true
+			return out, true, f.Name
 		}
 	}
-	return out, false
+	return out, false, ""
 }
 
 // stored counts and logs a cache that could not be read or written.

@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/app/translate"
 	"github.com/mavrovde/viafrei-api/internal/domain/translation"
@@ -33,19 +34,19 @@ func TestTheFillAsksAgainInTheNextPlaceholderForm(t *testing.T) {
 		{"curly carries it", "[1] zwischen [2] gesperrt.",
 			[]translation.Outcome{broken, {Model: en, Text: " {1} closed between { 2 }. "}},
 			[]string{"[1] zwischen [2] gesperrt.", "{1} zwischen {2} gesperrt."}, "[1] closed between [2].",
-			translate.Counts{Stored: 1, Shown: 1, Queued: 1}},
+			translate.Counts{Stored: 1, Shown: 1, Queued: 1, RescuedCurly: 1, FormCalls: 1}},
 		{"X carries it", "[1] zwischen [2] gesperrt.",
 			[]translation.Outcome{broken, {Model: en, Text: "{1} closed"}, {Model: en, Text: "X2 closed after X1."}},
 			[]string{"[1] zwischen [2] gesperrt.", "{1} zwischen {2} gesperrt.", "X1 zwischen X2 gesperrt."}, "[2] closed after [1].",
-			translate.Counts{Stored: 1, Shown: 1, Queued: 1}},
+			translate.Counts{Stored: 1, Shown: 1, Queued: 1, RescuedX: 1, FormCalls: 2}},
 		{"no form carries it", "Linie X77 ab [1].",
 			[]translation.Outcome{broken, broken, broken},
 			[]string{"Linie X77 ab [1].", "Linie X77 ab {1}."}, "",
-			translate.Counts{Refused: 1, Shown: 1, Queued: 1}},
+			translate.Counts{Refused: 1, Shown: 1, Queued: 1, FormCalls: 1}},
 		{"a form that does not fit is passed over", "Gleis {2} statt [1].",
 			[]translation.Outcome{broken, {Model: en, Text: "Track {2} instead of X1."}},
 			[]string{"Gleis {2} statt [1].", "Gleis {2} statt X1."}, "Track {2} instead of [1].",
-			translate.Counts{Stored: 1, Shown: 1, Queued: 1}},
+			translate.Counts{Stored: 1, Shown: 1, Queued: 1, RescuedX: 1, FormCalls: 1}},
 		{"another model ends it", "[1] gesperrt.",
 			[]translation.Outcome{{Model: "opus-mt-de-en@000000000000", Text: "closed."}, {Model: en, Text: "{1} closed."}},
 			[]string{"[1] gesperrt."}, "",
@@ -53,11 +54,11 @@ func TestTheFillAsksAgainInTheNextPlaceholderForm(t *testing.T) {
 		{"another model ends it after a broken form", "[1] gesperrt.",
 			[]translation.Outcome{broken, {Model: "opus-mt-de-en@000000000000", Text: "{1} closed."}},
 			[]string{"[1] gesperrt.", "{1} gesperrt."}, "",
-			translate.Counts{Refused: 1, Shown: 1, Queued: 1}},
+			translate.Counts{Refused: 1, Shown: 1, Queued: 1, FormCalls: 1}},
 		{"no answer ends it", "[1] gesperrt.",
 			[]translation.Outcome{broken, {Reason: translation.Busy}},
 			[]string{"[1] gesperrt.", "{1} gesperrt."}, "",
-			translate.Counts{Failed: 1, Shown: 1, Queued: 1}},
+			translate.Counts{Failed: 1, Shown: 1, Queued: 1, FormCalls: 1}},
 	} {
 		c, s := newCache(), &stub{script: k.script}
 		q, _, log := queue(t, c, s, settings)
@@ -84,6 +85,40 @@ func TestTheFillAsksAgainInTheNextPlaceholderForm(t *testing.T) {
 		}
 		if (k.counts.Refused == 1) != strings.Contains(log.String(), why) {
 			t.Errorf("%s: log %s, want %s", k.name, log, why)
+		}
+	}
+}
+
+// TestTheStatsLineCountsTheRescues (#105 E1): the window's line names the
+// sentences each later form carried and the translator calls made in a
+// form after the brackets, and the next line starts again from zero.
+func TestTheStatsLineCountsTheRescues(t *testing.T) {
+	en := translation.ModelVersion("opus-mt-de-en")
+	broken := translation.Outcome{Model: en, Text: "closed."}
+	s := &stub{script: []translation.Outcome{
+		broken, {Model: en, Text: "{1} closed."},
+		broken, broken, {Model: en, Text: "X1 shut."},
+	}}
+	set := settings
+	set.StatsEvery = time.Hour
+	q, _, log := queue(t, newCache(), s, set)
+	for _, text := range []string{"[1] gesperrt.", "[1] zu."} {
+		j := job("en", text)
+		j.Slots = 1
+		q.Enqueue(j)
+		q.Drain(context.Background())
+	}
+	q.LogStats()
+	for _, w := range []string{"stored=2", "rescued_curly=1", "rescued_x=1", "form_calls=3"} {
+		if !strings.Contains(log.String(), w) {
+			t.Errorf("no %s in %s", w, log)
+		}
+	}
+	log.Reset()
+	q.LogStats()
+	for _, w := range []string{"rescued_curly=0", "rescued_x=0", "form_calls=0"} {
+		if !strings.Contains(log.String(), w) {
+			t.Errorf("no %s in %s", w, log)
 		}
 	}
 }

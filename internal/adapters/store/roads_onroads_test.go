@@ -24,7 +24,7 @@ func TestEachBranchKeepsOnlyTheRoadsAsked(t *testing.T) {
 }
 
 // TestAutobahnLocationIsTheStoredPoint: an Autobahn situation's location is
-// its stored point (autobahn_events.geom is a geography(Point,4326)), not a
+// its stored point (a situation is stored as a geography(Point,4326)), not a
 // point on the surface computed for every situation of the newest sweeps
 // that a read by radius tests: the same value, without the computation.
 func TestAutobahnLocationIsTheStoredPoint(t *testing.T) {

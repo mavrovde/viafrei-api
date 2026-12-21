@@ -50,20 +50,20 @@ func TestTheParkingCorridorDumpsTheLineOnce(t *testing.T) {
 	}
 }
 
-// TestAUUIDCopyTestsTheBetterRankedFeedsAsAList: a page slug's copy of a
-// point by its UUID tests the site's feed against the better-ranked feeds
-// as a list, so the sites within 60 m are read on the location index alone,
-// never joined to the feeds (whose generic plan read every site of each
-// feed by the site key), in the near read and in the corridor cut from it.
-func TestAUUIDCopyTestsTheBetterRankedFeedsAsAList(t *testing.T) {
-	list := "and ST_DWithin(cs.geom, o.geom, 60) and cs.source_feed = any(array(select r.feed from unnest($12::text[], $13::int[]) as r(feed, rank) where r.feed = any($5::text[]) and r.rank < "
-	joined := "as r(feed, rank) where r.feed = any($5::text[])) cr on cr.feed = cs.source_feed\n          join (select source_feed, site_id, point_key"
+// TestAUUIDCopyTestsTheBetterRankedSourcesAsAList: a page slug's copy of a
+// point by its UUID tests the site's source against the better-ranked
+// sources as a list, so the sites within 60 m are read on the location index
+// alone, never joined to the ranked sources (whose generic plan read every
+// site of each source by the site key), in the near read and in the corridor
+// cut from it. The copy by the EVSE id keeps its join: one join is left.
+func TestAUUIDCopyTestsTheBetterRankedSourcesAsAList(t *testing.T) {
+	list := "and ST_DWithin(cs.geom, o.geom, 60) and cs.source_feed = any(array(select r."
 	for _, s := range []stmt{chargingPlacesNear, chargingCorridor} {
 		if strings.Count(s.SQL, list) != 1 {
-			t.Errorf("%s: the UUID copy does not test the better-ranked feeds as a list", s.Name)
+			t.Errorf("%s: the UUID copy does not test the better-ranked sources as a list", s.Name)
 		}
-		if strings.Contains(s.SQL, joined) {
-			t.Errorf("%s: the UUID copy joins the feeds", s.Name)
+		if n := strings.Count(s.SQL, ") cr on cr."); n != 1 {
+			t.Errorf("%s: %d joins to the ranked sources, want the EVSE copy's one", s.Name, n)
 		}
 	}
 }

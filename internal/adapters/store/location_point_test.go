@@ -6,7 +6,7 @@ import (
 )
 
 // TestAPlacesPointIsItsStoredPoint: every branch of the nearest place reads
-// a place's point as its stored point (gazetteer_places.geom is a
+// a place's point as its stored point (a place is stored as a
 // geography(Point,4326)), never a point on the surface computed for each of
 // the kind's places it tests.
 func TestAPlacesPointIsItsStoredPoint(t *testing.T) {

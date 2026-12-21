@@ -29,9 +29,13 @@ order by s.category, s.name, g.slug`, "text[]")
 // families ($1), as the platform's live map colours them: the warnings of
 // warningsInForceOf grouped by the cell's Kreis key (digits 2 to 6), each
 // with its highest level, its events (German, in order) and the families
-// of its warnings. By key.
+// of its warnings. By key. The key is grouped under the "C" collation: it
+// is five digits, which sort and compare alike under every collation, and
+// the sort that groups every warning in force no longer calls the
+// database's collation for each comparison (on prod, 6 667 warnings in
+// force: 25 to 20 ms, median of 30).
 var mapWeatherDistricts = named("api_map_weather_districts", `
-select substring(w.warncell_id from 2 for 5), max(w.level::int)::int,
+select substring(w.warncell_id collate "C" from 2 for 5), max(w.level::int)::int,
        coalesce(array_agg(distinct w.event order by w.event) filter (where w.event is not null), '{}'),
        array_agg(distinct w.source_feed order by w.source_feed)
 `+warningsInForceOf+`

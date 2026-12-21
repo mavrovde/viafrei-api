@@ -34,11 +34,11 @@ type KeyPlan struct {
 // its licence requires.
 type Attribution struct {
 	Family          string  `json:"family" doc:"The source family id."`
-	Domain          string  `json:"domain" doc:"The domain the family answers for."`
+	Domain          string  `json:"domain" doc:"The domain the family answers for. Empty when the register gives the family none."`
 	Publisher       string  `json:"publisher" doc:"The publisher, as its licence asks to be named."`
-	Text            string  `json:"text" doc:"The attribution notice clients displaying the data must show, as stated: the year of retrieval it names is the answer's Europe/Berlin year."`
+	Text            string  `json:"text" doc:"The attribution notice clients displaying the data must show, as stated: the year of retrieval it names is the answer's Europe/Berlin year. Empty when the register holds none: a client then shows the publisher and the licence."`
 	Licence         string  `json:"licence" doc:"The licence's name."`
-	LicenceURL      string  `json:"licenceUrl" format:"uri" doc:"The licence's canonical URL."`
+	LicenceURL      string  `json:"licenceUrl" format:"uri" doc:"The licence's canonical URL; empty when the register links none (the licence is still named)."`
 	ShareAlike      bool    `json:"shareAlike" doc:"True for share-alike data."`
 	ShareAlikeOffer *string `json:"shareAlikeOffer" nullable:"true" format:"uri" doc:"Where the derived database is offered under the same licence; set when shareAlike."`
 	TermsURL        *string `json:"termsUrl" nullable:"true" format:"uri" doc:"The terms a client must follow or accept, when any."`

@@ -404,9 +404,14 @@ func (s *Store) readRegisterRows(ctx context.Context, tx pgx.Tx) ([]access.Terms
 		var (
 			t       access.Terms
 			classes []string
+			domain  *string
 		)
 		var audience string
-		err := r.Scan(&t.Family, &t.Domain, &classes, &t.AcceptanceRequired, &t.Version, &audience, &t.HoldReason)
+		err := r.Scan(&t.Family, &domain, &classes, &t.AcceptanceRequired, &t.Version, &audience, &t.HoldReason)
+		t.Domain = textOf(domain)
+		if err == nil {
+			s.warnNoDomain(registerRead.Name, t.Family, t.Domain)
+		}
 		t.Audience = access.Audience(audience)
 		for _, c := range classes {
 			t.UseClasses = append(t.UseClasses, access.UseClass(c))
@@ -423,8 +428,15 @@ func (s *Store) Sources(ctx context.Context, allowed []string) ([]access.Source,
 		// rows.Err as well).
 		rows, _ := run(ctx, tx, sourcesRead, allowed)
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (access.Source, error) {
-			var v access.Source
-			err := r.Scan(&v.Family, &v.Domain, &v.Publisher, &v.AttributionText, &v.Licence, &v.LicenceURL, &v.ShareAlike, &v.ShareAlikeOffer, &v.TermsURL)
+			var (
+				v                         access.Source
+				link, domain, attribution *string
+			)
+			err := r.Scan(&v.Family, &domain, &v.Publisher, &attribution, &v.Licence, &link, &v.ShareAlike, &v.ShareAlikeOffer, &v.TermsURL)
+			v.LicenceURL, v.Domain, v.AttributionText = textOf(link), textOf(domain), textOf(attribution)
+			if err == nil {
+				s.warnGaps(sourcesRead.Name, v)
+			}
 			return v, err
 		})
 	})

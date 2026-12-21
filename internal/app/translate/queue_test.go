@@ -219,7 +219,7 @@ func TestTheFillCoolsWhatTheTranslatorRefuses(t *testing.T) {
 		{translation.Outcome{Model: translation.ModelVersion("opus-mt-de-en"), Text: "x [1]"}, time.Hour},
 	} {
 		c := newCache()
-		q, clk, log := queue(t, c, &stub{script: []translation.Outcome{k.out}}, settings)
+		q, clk, log := queue(t, c, &stub{script: slices.Repeat([]translation.Outcome{k.out}, len(translation.Forms))}, settings)
 		j := job("en", "Sperrung.")
 		q.Enqueue(j)
 		q.Drain(context.Background())
@@ -240,7 +240,7 @@ func TestTheFillCoolsWhatTheTranslatorRefuses(t *testing.T) {
 
 // TestTheFillKeepsEveryNameOnce: a masked sentence's translation is stored
 // only when it carries each of its placeholders exactly once; one that
-// drops or doubles a name is refused and nothing is stored, as the
+// drops or doubles a name in every placeholder form is refused and nothing is stored, as the
 // platform's queue refuses it.
 func TestTheFillKeepsEveryNameOnce(t *testing.T) {
 	en := translation.ModelVersion("opus-mt-de-en")
@@ -252,7 +252,7 @@ func TestTheFillKeepsEveryNameOnce(t *testing.T) {
 		"[1] closed between [2] [3].": false,
 	} {
 		c := newCache()
-		q, _, _ := queue(t, c, &stub{script: []translation.Outcome{{Model: en, Text: text}}}, settings)
+		q, _, _ := queue(t, c, &stub{script: slices.Repeat([]translation.Outcome{{Model: en, Text: text}}, len(translation.Forms))}, settings)
 		q.Enqueue(j)
 		q.Drain(context.Background())
 		if (len(c.rows) == 1) != stored || (q.Counts().Refused == 1) == stored {

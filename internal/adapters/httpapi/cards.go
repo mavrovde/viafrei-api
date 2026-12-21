@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"runtime/debug"
@@ -362,7 +363,34 @@ func (s *server) readCards(ctx context.Context, in *PlaceCardsInput) []*cardAnsw
 		})
 	}
 	wg.Wait()
+	s.logFailedCards(ctx, answers)
 	return answers
+}
+
+// logFailedCards logs each card that did not answer 200, with its
+// operation, status and problem type: the request's own line says 200
+// whenever its input is valid, so a card shed, cut at its deadline or
+// refused is seen here or nowhere. A card that may answer otherwise on the
+// next ask (transientCard) is a warning; one refused for good is info.
+func (s *server) logFailedCards(ctx context.Context, answers []*cardAnswer) {
+	for i, a := range answers {
+		if a == nil || a.status == http.StatusOK {
+			continue
+		}
+		var p struct {
+			Type   string `json:"type"`
+			Detail string `json:"detail"`
+		}
+		// A card's failure is its operation's problem; a body that is not
+		// one names no type.
+		_ = json.Unmarshal(a.body, &p)
+		level := slog.LevelInfo
+		if transientCard(a.status) {
+			level = slog.LevelWarn
+		}
+		s.log.Log(ctx, level, "a place card did not answer", "requestId", RequestIDFrom(ctx), "card", placeCards[i].name,
+			"operation", placeCards[i].op, "status", a.status, "problem", p.Type[strings.LastIndex(p.Type, "/")+1:], "detail", p.Detail)
+	}
 }
 
 // cardsValidator is the ETag and Cache-Control of the cards' answers. The

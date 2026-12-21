@@ -1876,7 +1876,9 @@ func (s *Store) StationRecord(ctx context.Context, id string, families []string)
 // families $6 are read, by the stop catalogue's rule (catalogueStopStations:
 // a station whose page an underground OpenStreetMap match decided only with
 // that family), so a stop page is listed under the station the catalogue
-// lists it under.
+// lists it under. The $4 of a mode are ranked as the catalogue ranks them:
+// nearest first, then the family's key (gtfs_feed_key, root_id), the stops
+// near's rule (#338).
 //
 //nolint:misspell // materialized is the SQL keyword
 var stopStations = named("api_stop_stations", `
@@ -1909,15 +1911,14 @@ select n.ord, n.slug,
          || case when n.source_id = 'delfi_static' and n.ifopt is not null then array[n.ifopt] else '{}' end,
        t.root_id, t.name, coalesce(t.modes, '{}'), coalesce(t.stop_ids, '{}'), t.metres, st_y(t.geom::geometry), st_x(t.geom::geometry)
 from near n
-cross join fk
-cross join unnest((select $3::text[])) with ordinality m(mode, mord)
-cross join lateral (
-  select t.root_id, t.name, t.modes, t.stop_ids, t.geom, st_distance(t.geom, n.geom) metres
-  from transit_stop_modes t
-  where t.modes @> array[m.mode] and st_dwithin(t.geom, n.geom, (select $2::float8)) and t.gtfs_feed_key = any(fk.k)
-  order by t.geom <-> n.geom
-  limit (select $4::int)) t
-order by n.ord, m.mord, t.metres`, "text", "float8", "text[]", "int", "float8", "text[]")
+join (select n.ord, m.mord, t.root_id, t.name, t.modes, t.stop_ids, t.geom, t.gtfs_feed_key, st_distance(t.geom, n.geom) metres,
+             row_number() over (partition by n.ord, m.mord order by t.geom <-> n.geom, t.gtfs_feed_key, t.root_id) rn
+      from near n
+      cross join fk
+      join transit_stop_modes t on st_dwithin(t.geom, n.geom, (select $2::float8)) and t.gtfs_feed_key = any(fk.k)
+      join unnest((select $3::text[])) with ordinality m(mode, mord) on t.modes @> array[m.mode]) t
+  on t.ord = n.ord and t.rn <= (select $4::int)
+order by n.ord, t.mord, t.metres, t.gtfs_feed_key, t.root_id`, "text", "float8", "text[]", "int", "float8", "text[]")
 
 // StopStation reads the page of the stop id names under the nearest
 // station page of the families that lists it among the stops around it of
@@ -1950,7 +1951,7 @@ func (s *Store) StopStation(ctx context.Context, id string, families []string) (
 			}
 			st := &stations[len(stations)-1]
 			st.Near = append(st.Near, r.near)
-			st.Stops[r.near.Root] = r.stopIDs
+			keepFirstStops(st.Stops, r.near.Root, r.stopIDs)
 		}
 		_, stop, _ := strings.Cut(id, ":")
 		return transit.ListedStop(stations, stop), nil

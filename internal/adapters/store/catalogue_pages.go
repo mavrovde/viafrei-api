@@ -118,10 +118,11 @@ order by p.slug collate "C"`, "text[]", "integer", "integer")
 // It is set-based (review, prod 2026-12-21: a lateral nearest read per
 // station and mode took 15.4 s for 46,240 rows, past db.kept_timeout): the
 // own DHIDs are read once per station in s, the stops around come from one
-// spatial join ranked per station and mode (nearest first, the root
-// breaking an exact tie the lateral read left to the plan), and the
-// timetables of the families are one key array, so the join probes each
-// station once. The same rows on prod, but for those ties, in 5.8 s.
+// spatial join ranked per station and mode (nearest first, then the
+// family's key, gtfs_feed_key and root_id: the stops near's rule, #338, so
+// an exact tie, two timetables' copies of a stop too, is taken as the
+// station page takes it), and the timetables of the families are one key
+// array, so the join probes each station once. The same rows on prod, but for those ties, in 5.8 s.
 //
 //nolint:misspell // materialized is the SQL keyword
 var catalogueStopStations = namedOpaque("api_catalogue_stop_stations", `
@@ -145,7 +146,7 @@ s as materialized (
          or 'osm_underground_stations' = any(fam.f))),
 near as materialized (
   select n.station_no, m.mord, t.root_id, t.name, t.modes, t.stop_ids, t.geom, st_distance(t.geom, n.geom) metres, t.gtfs_feed_key,
-         row_number() over (partition by n.station_no, m.mord order by t.geom <-> n.geom, t.root_id) rn
+         row_number() over (partition by n.station_no, m.mord order by t.geom <-> n.geom, t.gtfs_feed_key, t.root_id) rn
   from s n
   cross join fk
   join transit_stop_modes t on st_dwithin(t.geom, n.geom, (select $2::float8)) and t.gtfs_feed_key = any(fk.k)
@@ -155,7 +156,7 @@ select n.slug, n.updated_at, n.source_id, n.own,
 from s n
 join near r on r.station_no = n.station_no and r.rn <= (select $4::int)
 join feeds f on f.gtfs_feed_key = r.gtfs_feed_key
-order by n.slug collate "C", r.mord, r.metres`, "text[]", "float8", "text[]", "int", "float8")
+order by n.slug collate "C", r.mord, r.metres, r.gtfs_feed_key, r.root_id`, "text[]", "float8", "text[]", "int", "float8")
 
 // catalogueRoads are, per road key and family of $1, whether a situation is
 // active at $2 (open, in force, and its family checked within $4 of its
@@ -460,13 +461,12 @@ func catalogueFuelPage(ctx context.Context, tx pgx.Tx, q catalogue.Query, famili
 }
 
 // stopStation is one station page's stops around it as catalogueStopStations
-// reads them, with its record's instant and family and each stop family's
-// own family by its root.
+// reads them, with its record's instant and family (each stop family's
+// own is its row's Family).
 type stopStation struct {
-	around   transit.StationAround
-	at       *time.Time
-	family   string
-	rootFams map[string]string
+	around transit.StationAround
+	at     *time.Time
+	family string
 }
 
 // stopPage is one stop page of the catalogue: its slug (<station>/<key>),
@@ -484,7 +484,7 @@ func catalogueStopPages(ctx context.Context, tx pgx.Tx, families []string) ([]st
 	var (
 		list                     []*stopStation
 		slug, family, root, name string
-		rootFam                  string
+		rootFam                  string // the stop family's family
 		at                       *time.Time
 		own, modes, stopIDs      []string
 		metres, lat, lon         float64
@@ -493,15 +493,23 @@ func catalogueStopPages(ctx context.Context, tx pgx.Tx, families []string) ([]st
 		float64(transit.StationDHIDRadiusM))
 	_, err := pgx.ForEachRow(rows, []any{&slug, &at, &family, &own, &root, &name, &modes, &stopIDs, &metres, &lat, &lon, &rootFam}, func() error {
 		if len(list) == 0 || list[len(list)-1].around.Slug != slug {
-			list = append(list, &stopStation{around: transit.StationAround{Slug: slug, Own: own, Stops: map[string][]string{}}, at: at, family: family, rootFams: map[string]string{}})
+			list = append(list, &stopStation{around: transit.StationAround{Slug: slug, Own: own, Stops: map[string][]string{}}, at: at, family: family})
 		}
 		st := list[len(list)-1]
-		st.around.Near = append(st.around.Near, transit.StopNear{Root: root, Name: name, Modes: modes, Metres: metres, At: geo.Point{Lat: lat, Lon: lon}})
-		st.around.Stops[root] = stopIDs
-		st.rootFams[root] = rootFam
+		st.around.Near = append(st.around.Near, transit.StopNear{Root: root, Name: name, Modes: modes, Metres: metres, At: geo.Point{Lat: lat, Lon: lon}, Family: rootFam})
+		keepFirstStops(st.around.Stops, root, stopIDs)
 		return nil
 	})
 	return stopPages(list), err
+}
+
+// keepFirstStops notes the stop ids of root's first row: the copy of a
+// root another timetable also holds comes later (by its key) and is the one
+// transit.PickStops drops, so its ids never replace the first's.
+func keepFirstStops(stops map[string][]string, root string, ids []string) {
+	if _, ok := stops[root]; !ok {
+		stops[root] = ids
+	}
 }
 
 // catalogueStopsPage is the page q asks of the stop pages all.
@@ -526,10 +534,7 @@ func stopPages(list []*stopStation) []stopPage {
 			if !ok {
 				continue
 			}
-			fams := []string{st.family}
-			for _, r := range f.Roots {
-				fams = append(fams, st.rootFams[r])
-			}
+			fams := append([]string{st.family}, f.Families...)
 			all = append(all, stopPage{slug: st.around.Slug + "/" + key, at: st.at, families: fams})
 		}
 	}

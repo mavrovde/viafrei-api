@@ -51,25 +51,25 @@ func TestTheStopCatalogueIsAnsweredFromItsKeptRead(t *testing.T) {
 // dropped as idle while it can answer; the other keepers keep theirs, and
 // it keeps their slots and timeout. A no-op without a keeper or with 0.
 func TestTheStopCatalogueIsKeptAtItsOwnCadence(t *testing.T) {
-	if s := (&Store{}).WithStopsKeeper(time.Hour, 3*time.Hour); s.stopsKept != nil {
+	if s := (&Store{}).WithStopsKeeper(time.Hour, 3*time.Hour, 30*time.Second); s.stopsKept != nil {
 		t.Fatal("a store without a keeper keeps the stop catalogue")
 	}
 	s := (&Store{nowFn: time.Now}).WithKeeper(time.Minute, 5*time.Minute, 10*time.Minute, 8*time.Second, 2)
 	before := s.stopsKept
-	if s.WithStopsKeeper(0, time.Hour); s.stopsKept != before {
+	if s.WithStopsKeeper(0, time.Hour, time.Minute); s.stopsKept != before {
 		t.Fatal("a cadence of 0 replaced the stop keeper")
 	}
-	for _, c := range []struct{ refresh, stale, wantStale time.Duration }{
-		{time.Hour, 3 * time.Hour, 3 * time.Hour},
-		{time.Hour, 30 * time.Minute, time.Hour},
+	for _, c := range []struct{ refresh, stale, timeout, wantStale, wantTimeout time.Duration }{
+		{time.Hour, 3 * time.Hour, 30 * time.Second, 3 * time.Hour, 30 * time.Second},
+		{time.Hour, 30 * time.Minute, 0, time.Hour, 8 * time.Second},
 	} {
-		set := s.WithStopsKeeper(c.refresh, c.stale).stopsKept.set
+		set := s.WithStopsKeeper(c.refresh, c.stale, c.timeout).stopsKept.set
 		if s.stopsKept.name != "catalogue_stops" || set.refreshAt != c.refresh || set.staleFor != c.wantStale || set.idle != c.wantStale ||
-			set.timeout != 8*time.Second || set.slots != before.set.slots {
+			set.timeout != c.wantTimeout || set.slots != before.set.slots {
 			t.Errorf("%v %v: %+v", c.refresh, c.stale, set)
 		}
 	}
-	if set := s.exitsKept.set; set.refreshAt != time.Minute || set.staleFor != 5*time.Minute || set.idle != 10*time.Minute {
+	if set := s.exitsKept.set; set.refreshAt != time.Minute || set.staleFor != 5*time.Minute || set.idle != 10*time.Minute || set.timeout != 8*time.Second {
 		t.Errorf("another keeper's cadence moved: %+v", set)
 	}
 }

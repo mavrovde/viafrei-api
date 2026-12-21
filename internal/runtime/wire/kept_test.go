@@ -19,7 +19,7 @@ func TestTheKeptSettingsAreTheConfigured(t *testing.T) {
 	k := wire.KeptSettings(c)
 	if k != (wire.Kept{RefreshAt: c.DB.KeptRefreshAt, StaleFor: c.DB.KeptStaleFor, Idle: c.DB.KeptIdle, Timeout: c.DB.KeptTimeout, Tick: c.DB.KeptTick, ReadsAtOnce: c.DB.KeptReadsAtOnce,
 		MotorwayRefreshAt: c.DB.KeptMotorwayRefreshAt, MotorwayStaleFor: c.DB.KeptMotorwayStaleFor,
-		StopsRefreshAt: c.DB.KeptStopsRefreshAt, StopsStaleFor: c.DB.KeptStopsStaleFor,
+		StopsRefreshAt: c.DB.KeptStopsRefreshAt, StopsStaleFor: c.DB.KeptStopsStaleFor, StopsTimeout: c.DB.KeptStopsTimeout,
 		MaxEntries: c.DB.KeptMaxEntries, MaxBytes: int64(c.DB.KeptMaxBytes), ReservedPercent: c.DB.KeptReservedPercent}) || k.ReadsAtOnce != 2 ||
 		k.MaxEntries != 4000 || k.MaxBytes != 128<<20 || k.ReservedPercent != 50 ||
 		// A motorway's page is kept at the platform's own cadence: the
@@ -27,7 +27,7 @@ func TestTheKeptSettingsAreTheConfigured(t *testing.T) {
 		k.MotorwayRefreshAt != 5*time.Minute || k.MotorwayStaleFor != 10*time.Minute ||
 		// The stop catalogue is one whole-list read: hourly, answered
 		// through three of them.
-		k.StopsRefreshAt != time.Hour || k.StopsStaleFor != 3*time.Hour {
+		k.StopsRefreshAt != time.Hour || k.StopsStaleFor != 3*time.Hour || k.StopsTimeout != 30*time.Second {
 		t.Fatalf("kept settings %+v", k)
 	}
 	// #402: without the keepers' own pool the keepers' slots leave the

@@ -202,7 +202,7 @@ func TestAKeptStopCatalogueIsTheLiveCatalogue(t *testing.T) {
 	owner(t, `select s.source_id from db_stations s join station_slugs g using (station_no)
 where s.closed_at is null and s.geom is not null order by g.slug limit 1`, &family)
 	st, cp := private(t, stopStationsSeed...)
-	kept := st.WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2).WithStopsKeeper(time.Hour, 3*time.Hour)
+	kept := st.WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2).WithStopsKeeper(time.Hour, 3*time.Hour, 30*time.Second)
 	live := storeOn(t, cp)
 	fams := []string{family, transit.TimetableFamily}
 	for _, aud := range []access.Audience{access.AudiencePublic, access.AudienceOwn} {

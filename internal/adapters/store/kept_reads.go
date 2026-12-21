@@ -213,15 +213,20 @@ func (s *Store) keptExits(ctx context.Context, families []string, now time.Time,
 // WithKeeper's cadence: its one read is the whole list (5.8 s on prod,
 // 2026-12-21), and the list changes with the stop data alone. A sitemap is
 // asked rarely, so a key is dropped only once neither idle nor staleFor saw
-// it asked. It shares WithKeeper's slots and timeout; call it before
-// WithKeptRoom. A no-op without WithKeeper or with refreshAt 0.
-func (s *Store) WithStopsKeeper(refreshAt, staleFor time.Duration) *Store {
+// it asked. Its read is bound by timeout, not WithKeeper's (the whole list
+// took 9.1 s cold on prod, past db.kept_timeout; it runs off the request
+// path); 0 keeps WithKeeper's. It shares WithKeeper's slots; call it
+// before WithKeptRoom. A no-op without WithKeeper or with refreshAt 0.
+func (s *Store) WithStopsKeeper(refreshAt, staleFor, timeout time.Duration) *Store {
 	if s.stopsKept == nil || refreshAt <= 0 {
 		return s
 	}
 	set := s.nowKept.set // WithKeeper's, whatever an earlier call set
 	set.refreshAt, set.staleFor = refreshAt, max(staleFor, refreshAt)
 	set.idle = max(set.idle, set.staleFor)
+	if timeout > 0 {
+		set.timeout = timeout
+	}
 	s.stopsKept = newKept[keptValue[[]stopPage]]("catalogue_stops", set, s.nowFn, s.log)
 	return s
 }

@@ -10,6 +10,19 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.18.0](https://github.com/mavrovde/viafrei-api/compare/v2.17.2...v2.18.0) (2026-12-21)
+
+
+### Added
+
+* **store:** an area's punctuality is read from the platform's minute snapshot ([#507](https://github.com/mavrovde/viafrei-api/issues/507)) ([#512](https://github.com/mavrovde/viafrei-api/issues/512)) ([5fdb51e](https://github.com/mavrovde/viafrei-api/commit/5fdb51e51d199c243a22150902c1edaad959013c))
+* **weather:** read DWD warnings from the platform's warnings domain; pin viafrei-database 0.24.0 ([#510](https://github.com/mavrovde/viafrei-api/issues/510)) ([bab3ea2](https://github.com/mavrovde/viafrei-api/commit/bab3ea28c2b20f1b17ec10bbcfa752c73f174c3d))
+
+
+### Fixed
+
+* **translation:** a cancelled read is a client gone, not a deadline, and fills nothing ([#105](https://github.com/mavrovde/viafrei-api/issues/105)) ([#508](https://github.com/mavrovde/viafrei-api/issues/508)) ([77066d2](https://github.com/mavrovde/viafrei-api/commit/77066d2317fed52699f5e1cfedc2ad11b5ce698a))
+
 ## [2.17.2](https://github.com/mavrovde/viafrei-api/compare/v2.17.1...v2.17.2) (2026-12-21)
 
 

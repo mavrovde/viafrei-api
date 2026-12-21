@@ -19,27 +19,27 @@ import (
 // begun; the live cell index holds the open ones.
 var stateWarnings = named("api_state_warnings", `
 select w.event, max(w.level::int)::int, count(distinct w.identifier)::int, count(distinct w.warncell_id)::int,
-       max(w.valid_to), array_agg(distinct w.source_feed order by w.source_feed)
+       max(w.valid_to), array_agg(distinct `+warningFamily("w")+` order by `+warningFamily("w")+`)
 `+stateWarningsOf+`
 group by w.event
 order by 2 desc, 1`, "text[]", "timestamptz", "text")
 
 // stateWarningsOf are the warnings stateWarnings counts, aliased w: those
 // of warningsInForceOf in the Land $3.
-const stateWarningsOf = warningsInForceOf + `
+var stateWarningsOf = warningsInForceOf + `
   and substring(w.warncell_id from 2 for 2) = (select $3::text)`
 
 // warningsInForceOf are the warnings of the families ($1) in force at $2
 // that a Land page or the live map counts, aliased w: open, begun and not
 // ended, with an area, of a Gemeinde or a coast or district cell (ids 8…
 // and 7…, whose digits 2 to 6 are the Kreis's key), at level 1 or above.
-const warningsInForceOf = warningsOpenOf + `
+var warningsInForceOf = warningsOpenOf + `
   and w.valid_from <= (select $2::timestamptz)`
 
 // warningsOpenOf are the warnings of warningsInForceOf, begun or not.
-const warningsOpenOf = `from weather_warnings w
-where w.closed_at is null and w.deleted_at is null and w.valid_from is not null and w.area is not null
-  and w.source_feed = any((select $1::text[])::text[])
+var warningsOpenOf = `from domains.weather_warnings w
+where w.closed_at is null and w.valid_from is not null and w.geom is not null
+  and ` + warningOfFamilies("w", "$1") + `
   and (w.valid_to is null or w.valid_to > (select $2::timestamptz))
   and left(w.warncell_id, 1) in ('7', '8')
   and w.level::int >= 1`
@@ -51,11 +51,11 @@ where w.closed_at is null and w.deleted_at is null and w.valid_from is not null 
 // warnings at a point read the English texts (warningEnglish).
 var stateEventsEnglish = named("api_state_events_english", `
 select w.event, e.event
-from (select w.event, min(w.raw->'properties'->>'EC_II') as ii
+from (select w.event, min(w.event_code_ii) as ii
       `+stateWarningsOf+`
       group by w.event) w
-join lateral (select e.event from weather_warnings_en_live e
-  where e.event_ii = w.ii and coalesce(e.event, '') <> '' order by e.sent_at desc nulls last, e.event limit 1) e on true
+join lateral (select e.event from domains.weather_warnings_en e
+  where e.closed_at is null and e.event_ii = w.ii and coalesce(e.event, '') <> '' order by e.sent_at desc nulls last, e.event limit 1) e on true
 where w.event is not null and '`+englishWarnings+`' = any((select $1::text[])::text[])
 order by 1`, "text[]", "timestamptz", "text")
 

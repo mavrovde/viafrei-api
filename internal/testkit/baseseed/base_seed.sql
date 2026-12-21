@@ -785,6 +785,64 @@ BEGIN
   RETURN NEW;
 END $$;
 
+-- The API reads the warnings from viafrei-ingestor's tables
+-- (domains.weather_warnings and domains.weather_warnings_en), the platform's
+-- (public.weather_warnings, public.weather_warnings_en) are where the seed
+-- and the tests write them, and the frozen view statements still read: every
+-- write of a platform row is written to the ingestor's table as the
+-- ingestor holds it, under the same id, so both read one set of warnings.
+-- The source is the family's (the API's warningSources), any other
+-- family's its own name; a deleted row and one with no start are not held
+-- (the ingestor keeps neither); EC_II is the event code column.
+CREATE OR REPLACE FUNCTION vf_test.weather_source(family text) RETURNS text LANGUAGE sql IMMUTABLE AS $f$
+  SELECT CASE family WHEN 'dwd_warnings' THEN 'dwd-warnungen-gemeinden' WHEN 'dwd_warnings_en' THEN 'dwd-cap-en' ELSE family END
+$f$;
+
+CREATE OR REPLACE FUNCTION vf_test.mirror_weather_warning() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP <> 'INSERT' THEN
+    DELETE FROM domains.weather_warnings WHERE id = OLD.id;
+  END IF;
+  IF TG_OP <> 'DELETE' AND NEW.deleted_at IS NULL AND NEW.valid_from IS NOT NULL THEN
+    INSERT INTO domains.weather_warnings (id, source_id, external_id, first_seen_at, closed_at, geom, identifier, warncell_id, version,
+                                          area_desc, event, event_code_ii, level, level_source, severity, urgency, certainty, headline,
+                                          description, instruction, official_sha256, valid_from, valid_to, published_at, area_sha256,
+                                          closed_reason, source_publisher, provider_updated_at, last_seen_at)
+    OVERRIDING SYSTEM VALUE
+    VALUES (NEW.id, vf_test.weather_source(NEW.source_feed), NEW.identifier || ':' || NEW.warncell_id || ':' || NEW.version,
+            NEW.first_seen_at, NEW.closed_at, NEW.area::geometry, NEW.identifier, NEW.warncell_id, NEW.version, NEW.area_desc, NEW.event,
+            NEW.raw->'properties'->>'EC_II', NEW.level, NEW.level_source, NEW.severity, NEW.urgency, NEW.certainty, NEW.headline,
+            NEW.description, NEW.instruction, NEW.official_sha256, NEW.valid_from, NEW.valid_to, NEW.published_at, NEW.area_sha256,
+            NEW.closed_reason, NEW.source_publisher, NEW.provider_updated_at, NEW.last_seen_at);
+  END IF;
+  RETURN NULL;
+END $$;
+
+CREATE OR REPLACE FUNCTION vf_test.mirror_weather_warning_en() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF TG_OP <> 'INSERT' THEN
+    DELETE FROM domains.weather_warnings_en WHERE id = OLD.id;
+  END IF;
+  IF TG_OP <> 'DELETE' THEN
+    INSERT INTO domains.weather_warnings_en (id, source_id, external_id, first_seen_at, closed_at, identifier, base_identifier, msg_type,
+                                             language, event, event_code, event_ii, headline, description, instruction, content_sha256,
+                                             sent_at, valid_from, valid_to, warncell_ids, closed_reason, source_publisher, provider_updated_at)
+    OVERRIDING SYSTEM VALUE
+    VALUES (NEW.id, vf_test.weather_source(NEW.source_feed), NEW.identifier || ':' || NEW.content_sha256, NEW.first_seen_at, NEW.closed_at,
+            NEW.identifier, NEW.base_identifier, NEW.msg_type, NEW.language, NEW.event, NEW.event_code, NEW.raw->'eventCodes'->>'II',
+            NEW.headline, NEW.description, NEW.instruction, NEW.content_sha256, NEW.sent_at, NEW.valid_from, NEW.valid_to,
+            to_jsonb(NEW.warncell_ids), NEW.closed_reason, NEW.source_publisher, NEW.provider_updated_at);
+  END IF;
+  RETURN NULL;
+END $$;
+
+DROP TRIGGER IF EXISTS vf_test_mirror ON public.weather_warnings;
+CREATE TRIGGER vf_test_mirror AFTER INSERT OR UPDATE OR DELETE ON public.weather_warnings
+  FOR EACH ROW EXECUTE FUNCTION vf_test.mirror_weather_warning();
+DROP TRIGGER IF EXISTS vf_test_mirror ON public.weather_warnings_en;
+CREATE TRIGGER vf_test_mirror AFTER INSERT OR UPDATE OR DELETE ON public.weather_warnings_en
+  FOR EACH ROW EXECUTE FUNCTION vf_test.mirror_weather_warning_en();
+
 -- -------------------------------------------------------------- rules, coverage
 
 CREATE OR REPLACE FUNCTION vf_test.seed_rule_topic() RETURNS trigger LANGUAGE plpgsql AS $$

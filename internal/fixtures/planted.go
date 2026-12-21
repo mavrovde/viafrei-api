@@ -299,14 +299,14 @@ var motorwayPageRows = "-- Along " + RoadWeatherRoad + " (fixtures.motorwayPageR
 	"select 'way', 690001, 'Parkplatz Autobahn', 'parkplatz autobahn', 'amenity', 'parking', 'Rastweg', '1',\n" +
 	"       st_setsrid(st_makepoint(st_x(t.geom::geometry) + 0.003, st_y(t.geom::geometry)), 4326)::geography, 'osm', '2026-03-01'\n" +
 	"  from public.tmc_locations t where t.cid = 58 and t.tabcd = 1 and t.road_number = " + str(RoadWeatherRoad) + " order by t.lcd limit 1;\n" +
-	"insert into public.charging_feed_register (feed_key, source_id, role, site_rank) values ('afir_alpha', 'afir_alpha', 'site', 1);\n" +
+	"insert into public.charging_feed_register (feed_key, source_id, role, site_rank) values ('charge_alpha', 'charge_alpha', 'site', 1);\n" +
 	"insert into public.charging_sites (source_feed, site_id, name, operator, geom, first_seen_at, updated_at)\n" +
-	"select 'afir_alpha', 'cs-a101', 'Rastanlage Laden', 'Autobahn Strom',\n" +
+	"select 'charge_alpha', 'cs-a101', 'Rastanlage Laden', 'Autobahn Strom',\n" +
 	"       st_setsrid(st_makepoint(st_x(t.geom::geometry), st_y(t.geom::geometry) - 0.0027), 4326)::geography, '2026-03-01T00:00:00Z', '2026-03-01T00:00:00Z'\n" +
 	"  from public.tmc_locations t where t.cid = 58 and t.tabcd = 1 and t.road_number = " + str(RoadWeatherRoad) + " order by t.lcd limit 1;\n" +
 	"insert into public.charging_points (source_feed, point_key, site_id, evse_id, current_type, max_power_kw, geom, connector_types)\n" +
 	"select s.source_feed, 'cs-a101-1', s.site_id, 'DE*SYN*EA101', 'DC', 150, s.geom, array['iec62196T2COMBO']\n" +
-	"  from public.charging_sites s where s.source_feed = 'afir_alpha' and s.site_id = 'cs-a101';\n" +
+	"  from public.charging_sites s where s.source_feed = 'charge_alpha' and s.site_id = 'cs-a101';\n" +
 	"insert into public.fuel_stations (id, name, brand, street, house_no, postcode, city, geom, source_feed)\n" +
 	"select 'fs-a101', 'Autobahn Tankstelle', 'Rastbrand', 'Rastweg', '2', '99999', 'Autobahngemeinde',\n" +
 	"       st_setsrid(st_makepoint(st_x(t.geom::geometry) - 0.003, st_y(t.geom::geometry)), 4326)::geography, 'tankerkoenig_gamma'\n" +

@@ -591,7 +591,7 @@ func TestPlacesCoverageNamesKindsLandsAndAddresses(t *testing.T) {
 func TestTheObjectOperationsAreSwitchedOffWithTheFeatures(t *testing.T) {
 	off := featureHandler(t, config.Defaults(), nil, nil)
 	for _, target := range []string{"/v1/germany", "/v1/affected-stations", "/v1/places/coverage",
-		"/v1/fuel-options/00000000-0000-4000-8000-000000000002", "/v1/charging-options/afir_alpha:cs-01-0002"} {
+		"/v1/fuel-options/00000000-0000-4000-8000-000000000002", "/v1/charging-options/charge_alpha:cs-01-0002"} {
 		assertProblem(t, do(t, off, http.MethodGet, target, bearer), 404, "feature-disabled")
 	}
 }

@@ -365,17 +365,17 @@ group by q.ref`, "text[]")
 // road's junction points, as SituationsOnRoad places them (lampWarnings),
 // worst first, then by id.
 var roadLampWarnings = named("api_road_lamp_warnings", `
-select q.ref, w.source_feed, w.level::int
+select q.ref, `+warningFamily("w")+`, w.level::int
 from unnest((select $3::text[])::text[]) q(ref)
 cross join lateral (
-  select w.source_feed, w.level, w.id from weather_warnings w
-  where w.deleted_at is null and w.valid_from is not null and w.closed_at is null
+  select w.source_id, w.level, w.id from domains.weather_warnings w
+  where w.valid_from is not null and w.closed_at is null
     and coalesce(w.closed_reason, '') <> 'withdrawn'
-    and w.source_feed = any((select $1::text[])::text[])
+    and `+warningOfFamilies("w", "$1")+`
     and (w.valid_to is null or w.valid_to > (select $2::timestamptz)) and w.valid_from <= (select $2::timestamptz)
     and w.id in (select o.id from tmc_locations t
-                 join weather_warnings o on st_intersects(o.area::geometry, t.geom::geometry(Point,4326))
-                   and o.closed_at is null and o.deleted_at is null
+                 join domains.weather_warnings o on st_intersects(o.geom, t.geom::geometry(Point,4326))
+                   and o.closed_at is null
                  where t.road_number = q.ref and `+motorwayJunctions+`)) w
 order by q.ref, w.level desc, 'dwd:' || w.id`, "text[]", "timestamptz", "text[]")
 

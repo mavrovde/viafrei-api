@@ -277,7 +277,7 @@ func TestExamplePlantsCoverTheJunctionLandsAndReportThePoints(t *testing.T) {
 	}
 	s := out.String()
 	for _, want := range []string{"insert into contract.message_coverage", "'roads_alpha', 'own'",
-		"('DE*SYN*E000010', '2026-03-29T23:55:00Z', 'available', 'afir_alpha')"} {
+		"('DE*SYN*E000010', '2026-03-29T23:55:00Z', 'available', 'charge_alpha')"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("the example rows lack %q:\n%s", want, s)
 		}

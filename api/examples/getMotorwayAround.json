@@ -11,8 +11,8 @@
     "sources": [
       "bast_lcl",
       "autobahn",
-      "afir_alpha",
-      "afir_beta",
+      "charge_alpha",
+      "charge_beta",
       "chargepool_gamma",
       "bkg_gvisys",
       "dwd"

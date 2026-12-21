@@ -73,11 +73,11 @@ func TestRegisterReadsEveryFamilysTerms(t *testing.T) {
 func TestSourcesReadsTheAllowedFamiliesOnly(t *testing.T) {
 	req.Covers(t, "SEC-031")
 	st := seeded(t)
-	got, err := st.Sources(bounded(t), []string{"roads_alpha", "afir_beta", "no-such-family"})
+	got, err := st.Sources(bounded(t), []string{"roads_alpha", "charge_beta", "no-such-family"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 2 || got[0].Family != "afir_beta" || got[1].Family != "roads_alpha" {
+	if len(got) != 2 || got[0].Family != "charge_beta" || got[1].Family != "roads_alpha" {
 		t.Fatalf("read %+v", got)
 	}
 	if b := got[0]; !b.ShareAlike || b.ShareAlikeOffer == nil || b.Publisher == "" || b.TermsURL == nil {
@@ -118,12 +118,12 @@ func TestTheRegisterFingerprintMovesWithEveryLicenceInput(t *testing.T) {
 	for _, change := range []struct{ name, do, undo string }{
 		{"register_version", `update contract.source set register_version = register_version + 1 where source_ref = 'truckpark_sid_static'`,
 			`update contract.source set register_version = register_version - 1 where source_ref = 'truckpark_sid_static'`},
-		{"use_classes", `update contract.source set use_classes = array_remove(use_classes, 'commercial') where source_ref = 'afir_alpha'`,
-			`update contract.source set use_classes = use_classes || '{commercial}' where source_ref = 'afir_alpha'`},
+		{"use_classes", `update contract.source set use_classes = array_remove(use_classes, 'commercial') where source_ref = 'charge_alpha'`,
+			`update contract.source set use_classes = use_classes || '{commercial}' where source_ref = 'charge_alpha'`},
 		{"a note", `update contract.source_note set body = body || ' (probe)' where source_ref = 'chargepool_gamma'`,
 			`update contract.source_note set body = left(body, -8) where source_ref = 'chargepool_gamma'`},
-		{"an attribution", `update contract.source set attribution_text = attribution_text || ' (probe)' where source_ref = 'afir_beta'`,
-			`update contract.source set attribution_text = left(attribution_text, -8) where source_ref = 'afir_beta'`},
+		{"an attribution", `update contract.source set attribution_text = attribution_text || ' (probe)' where source_ref = 'charge_beta'`,
+			`update contract.source set attribution_text = left(attribution_text, -8) where source_ref = 'charge_beta'`},
 	} {
 		if _, err := conn.Exec(ctx, change.do); err != nil {
 			t.Fatal(err)

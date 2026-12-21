@@ -160,7 +160,7 @@ order by 1, 2, 4`, "text[]", "timestamp with time zone"),
 select 'warnings', c.warning_level::text, null::text, c.source_ref, sum(c.warnings)::int, count(*)::int, null::float8, null::float8
 from (select w.warning_level, w.source_ref, w.warn_cell_id, count(*) as warnings
       from (`+relWeatherWarning+`) w
-      where w.withdrawn_at is null and w.message_status <> 'cancelled' and w.source_ref = any($1) and `+permitted("w")+`
+      where w.withdrawn_at is null and w.message_status <> 'cancelled' and `+warningOfFamilies("w", "$1")+` and `+permitted("w")+`
         and w.valid_from <= $2 and (w.valid_to is null or w.valid_to > $2)
       group by 1, 2, 3) c
 group by 2, 4

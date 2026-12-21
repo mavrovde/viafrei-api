@@ -418,7 +418,7 @@ func (s stack) issue(t *testing.T, use access.UseClass, families ...string) acce
 	return key
 }
 
-var allFamilies = []string{"afir_alpha", "afir_beta", "chargepool_gamma", "truckpark_sid_dyn", "roads_epsilon", "afir_zeta", "dwd_eta"}
+var allFamilies = []string{"charge_alpha", "charge_beta", "chargepool_gamma", "truckpark_sid_dyn", "roads_epsilon", "charge_zeta", "dwd_eta"}
 
 func TestGateRestrictedPurposeFamilyEndToEnd(t *testing.T) {
 	req.Covers(t, "SEC-030", "SEC-031")
@@ -455,8 +455,8 @@ func TestGateUnreviewedFamilyEndToEnd(t *testing.T) {
 
 func TestGateDisabledFamilyEndToEnd(t *testing.T) {
 	req.Covers(t, "SEC-030")
-	s := newStack(t, "VFAPI_SOURCES_DISABLED=afir_zeta")
-	if got := s.families(t, s.issue(t, "consumer", allFamilies...).Full); slices.Contains(got, "afir_zeta") || !slices.Contains(got, "afir_alpha") {
+	s := newStack(t, "VFAPI_SOURCES_DISABLED=charge_zeta")
+	if got := s.families(t, s.issue(t, "consumer", allFamilies...).Full); slices.Contains(got, "charge_zeta") || !slices.Contains(got, "charge_alpha") {
 		t.Fatalf("disabled family: %v", got)
 	}
 }
@@ -464,7 +464,7 @@ func TestGateDisabledFamilyEndToEnd(t *testing.T) {
 func TestGateFamilyOutsideThePlanEndToEnd(t *testing.T) {
 	req.Covers(t, "SEC-030")
 	s := newStack(t)
-	if got := s.families(t, s.issue(t, "consumer", "afir_alpha").Full); !slices.Equal(got, []string{"afir_alpha"}) {
+	if got := s.families(t, s.issue(t, "consumer", "charge_alpha").Full); !slices.Equal(got, []string{"charge_alpha"}) {
 		t.Fatalf("plan with one family read %v", got)
 	}
 }
@@ -472,7 +472,7 @@ func TestGateFamilyOutsideThePlanEndToEnd(t *testing.T) {
 func TestKeyRefusalsEndToEnd(t *testing.T) {
 	req.Covers(t, "SEC-001", "SEC-004", "SEC-010", "SEC-042")
 	s := newStack(t)
-	key := s.issue(t, "consumer", "afir_alpha")
+	key := s.issue(t, "consumer", "charge_alpha")
 	if w := s.get(t, key.Full); w.Code != http.StatusOK {
 		t.Fatalf("valid key: %d %s", w.Code, w.Body)
 	}
@@ -483,7 +483,7 @@ func TestKeyRefusalsEndToEnd(t *testing.T) {
 		t.Fatalf("revoked: %d %s", w.Code, w.Body)
 	}
 	sandbox := newStack(t, "VFAPI_AUTH_ENVIRONMENT=test")
-	live := s.issue(t, "consumer", "afir_alpha")
+	live := s.issue(t, "consumer", "charge_alpha")
 	if w := sandbox.get(t, live.Full); w.Code != http.StatusUnauthorized || !strings.Contains(w.Body.String(), "invalid-key") {
 		t.Fatalf("a live key on the sandbox: %d %s", w.Code, w.Body)
 	}

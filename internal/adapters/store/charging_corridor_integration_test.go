@@ -23,16 +23,16 @@ var corridorSeed = append(slices.Clone(placesSeed),
 	 (58, 1, 930001, '22.0', 'P', 1, 3, 'A93', '1', 'Hafen', 930002, vf_test.point(st_setsrid(st_makepoint(-30, 70.000899), 4326))),
 	 (58, 1, 930002, '22.0', 'P', 1, 3, 'A93', '2', 'Berg', 930003, vf_test.point(st_setsrid(st_makepoint(-30, 70.0090), 4326))),
 	 (58, 1, 930003, '22.0', 'P', 1, 3, 'A93', '3', 'Kai', null, vf_test.point(st_setsrid(st_makepoint(-30, 70.035973), 4326)))`,
-	placeSite("afir_alpha", "a9", "Neun", "", "", "", "", "", "", "70.0092"),
-	placePoint("afir_alpha", "a9", "a9k1", "XX*NEU*E1", "iec62196T2", "11", "", "", ""),
+	placeSite("charge_alpha", "a9", "Neun", "", "", "", "", "", "", "70.0092"),
+	placePoint("charge_alpha", "a9", "a9k1", "XX*NEU*E1", "iec62196T2", "11", "", "", ""),
 	// The register's (rank 90) copies of operator points: b1, 78 m from a1
 	// (beyond the twin radius), publishes a1's first EVSE; b2, 70 m from a7,
 	// publishes a7's point under its provider UUID. The copies are hidden,
 	// and the kept points stand in for the register's source.
-	placeSite("afir_beta", "b1", "Kopie Nord", "", "", "", "", "", "", "70.0016"),
-	placePoint("afir_beta", "b1", "b1k1", "XX*QPK*E1", "iec62196T2COMBO", "150", "", "", ""),
-	placeSite("afir_beta", "b2", "Kopie Kai", "", "", "", "", "", "", "70.0366"),
-	placePoint("afir_beta", "b2", "b2k1", "", "iec62196T2", "11", "", "", ""),
+	placeSite("charge_beta", "b1", "Kopie Nord", "", "", "", "", "", "", "70.0016"),
+	placePoint("charge_beta", "b1", "b1k1", "XX*QPK*E1", "iec62196T2COMBO", "150", "", "", ""),
+	placeSite("charge_beta", "b2", "Kopie Kai", "", "", "", "", "", "", "70.0366"),
+	placePoint("charge_beta", "b2", "b2k1", "", "iec62196T2", "11", "", "", ""),
 	`update public.charging_points set provider_point_id = '0f8fad5b-d9cb-469f-a165-70867728950e' where point_key in ('a7k1', 'b2k1')`,
 )
 
@@ -43,7 +43,7 @@ var corridorSeed = append(slices.Clone(placesSeed),
 func TestChargingCorridorReadsTheNearestSitesOfEachPoint(t *testing.T) {
 	st, pdb := private(t, corridorSeed...)
 	ctx := bounded(t)
-	reg, err := st.ChargingRegister(ctx, []string{"afir_alpha", "afir_beta", "afir_zeta"})
+	reg, err := st.ChargingRegister(ctx, []string{"charge_alpha", "charge_beta", "charge_zeta"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func TestChargingCorridorReadsTheNearestSitesOfEachPoint(t *testing.T) {
 	for _, r := range recs {
 		also[r.SiteID] = r.AlsoFeeds
 	}
-	for id, want := range map[string][]string{"a1": {"afir_beta"}, "a7": {"afir_beta"}, "a9": {}} {
+	for id, want := range map[string][]string{"a1": {"charge_beta"}, "a7": {"charge_beta"}, "a9": {}} {
 		if got, ok := also[id]; !ok || got == nil || !slices.Equal(got, want) {
 			t.Errorf("%s stands in for %v (read %v), want %v", id, got, ok, want)
 		}
@@ -88,7 +88,7 @@ func TestChargingCorridorReadsTheNearestSitesOfEachPoint(t *testing.T) {
 	}
 	// The answer over the store: each site at its junction.
 	svc := features.New(features.Repositories{Register: st, Roads: st, Charging: st, ChargingPlaces: st}, features.Settings{Language: "de"}, time.Now)
-	k := access.Record{Plan: access.Plan{Name: "t", UseClass: "commercial", Tier: "standard", Sources: []string{"afir_alpha", "afir_beta", "afir_zeta", features.CorridorFamily}}}
+	k := access.Record{Plan: access.Plan{Name: "t", UseClass: "commercial", Tier: "standard", Sources: []string{"charge_alpha", "charge_beta", "charge_zeta", features.CorridorFamily}}}
 	a, err := svc.MotorwayCharging(ctx, k, "A93", energy.HeldFilter{})
 	if err != nil || len(a.Sites) == 0 || a.Sites[0].Junction == nil || a.Sites[0].Junction.Name != "Hafen" {
 		t.Fatalf("answer %+v %v", a, err)

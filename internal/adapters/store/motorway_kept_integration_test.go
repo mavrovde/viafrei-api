@@ -133,7 +133,7 @@ type corridor struct {
 // read under another register is another read.
 func TestTheKeptChargingAlongAMotorwayIsTheLiveReadAtItsRead(t *testing.T) {
 	st, _ := private(t, corridorSeed...)
-	reg, err := st.ChargingRegister(bounded(t), []string{"afir_alpha", "afir_beta", "afir_zeta"})
+	reg, err := st.ChargingRegister(bounded(t), []string{"charge_alpha", "charge_beta", "charge_zeta"})
 	if err != nil {
 		t.Fatal(err)
 	}

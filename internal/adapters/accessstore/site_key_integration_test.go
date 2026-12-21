@@ -113,7 +113,7 @@ func TestTheSiteKeyIsUnderTheLicenceGate(t *testing.T) {
 	s := newLimitedStack(t, 0)
 	site := s.ownKeyOn(t, "site", 0)
 	got := s.families(t, site.Full)
-	if !slices.Contains(got, "afir_alpha") {
+	if !slices.Contains(got, "charge_alpha") {
 		t.Fatalf("the site key reads none of its plan's families: %v", got)
 	}
 	for _, f := range []string{"truckpark_sid_dyn", "roads_epsilon"} {

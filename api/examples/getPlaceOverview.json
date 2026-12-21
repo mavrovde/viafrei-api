@@ -11,8 +11,8 @@
     ],
     "sources": [
       "geonames",
-      "afir_alpha",
-      "afir_beta",
+      "charge_alpha",
+      "charge_beta",
       "park_alpha",
       "park_beta"
     ]

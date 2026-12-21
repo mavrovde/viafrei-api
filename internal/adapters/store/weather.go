@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -26,17 +27,17 @@ import (
 // (weather_warnings_live_area_geom): the read contract's view cast the area
 // to geometry(MultiPolygon,4326), an expression no index holds, and read
 // every open warning's area on prod (1.4 s a call).
-const warningPlaced = `from weather_warnings w
+var warningPlaced = `from domains.weather_warnings w
 ` + warningPlacedWhere
 
 // warningPlacedWhere is warningPlaced's condition, for a read that joins
 // more to the warning first.
-const warningPlacedWhere = `where w.closed_at is null and w.deleted_at is null and w.valid_from is not null
+var warningPlacedWhere = `where w.closed_at is null and w.valid_from is not null
   and w.closed_reason is distinct from 'withdrawn'
-  and w.source_feed = any((select $1::text[])::text[])
+  and ` + warningOfFamilies("w", "$1") + `
   and (w.valid_to is null or w.valid_to > (select $2::timestamptz))
-  and w.area is not null and w.area::geometry && (select st_setsrid(st_makepoint($4::float8, $3::float8), 4326))
-  and st_intersects(w.area, (select st_setsrid(st_makepoint($4::float8, $3::float8), 4326)::geography))`
+  and w.geom is not null and w.geom && (select st_setsrid(st_makepoint($4::float8, $3::float8), 4326))
+  and st_intersects(w.geom::geography, (select st_setsrid(st_makepoint($4::float8, $3::float8), 4326)::geography))`
 
 // warningHazard is the hazard of the warning aliased w, by its DWD event, as
 // the platform maps it.
@@ -47,7 +48,7 @@ const warningHazard = `case when w.event ~* 'gewitter' then 'thunderstorm'
   when w.event ~* 'frost' then 'frost' when w.event ~* 'uv' then 'uv' else 'other' end`
 
 // warningColumns are a warning's columns, as scanWarning reads them.
-var warningColumns = `select 'dwd:' || w.id warning_id, w.source_feed, ` + warningHazard + ` hazard, w.level::int warning_level,
+var warningColumns = `select 'dwd:' || w.id warning_id, ` + warningFamily("w") + ` source_feed, ` + warningHazard + ` hazard, w.level::int warning_level,
        coalesce(w.severity, w.level::text), 'Deutscher Wetterdienst', coalesce(w.headline, w.event),
        'de', w.valid_from, w.valid_to, coalesce(w.area_desc, ''), w.warncell_id, w.event, w.identifier, w.published_at,
        w.description, w.instruction, w.urgency, w.certainty, en.en_headline, en.en_description, en.en_instruction,
@@ -72,15 +73,62 @@ const englishUnaltered = `coalesce(coalesce(en.en_sha256, '') <> '' and (coalesc
 
 // warningEnglish joins the DWD's own English text of the warning aliased w
 // (#222), as the platform's warnings at a point read it: the English
-// message the DWD issues for the same alert, matched by its content
-// (weather_warning_english), read only while the English source is among
-// the families ($1). No match is NULLs.
-const warningEnglish = `left join lateral (select e.en_headline, e.en_description, e.en_instruction, e.en_sha256 from weather_warning_english(w.id) e
-  where '` + englishWarnings + `' = any((select $1::text[])::text[])) en on true
+// message the DWD issues for the same alert, matched by its content (its
+// issue, window, cell and event code II, as the platform's
+// weather_warning_english did), the newest by issue, read only while the
+// English source is among the families ($1). No match is NULLs.
+var warningEnglish = `left join lateral (select e.headline en_headline, e.description en_description, e.instruction en_instruction,
+         e.content_sha256 en_sha256
+    from domains.weather_warnings_en e
+   where '` + englishWarnings + `' = any((select $1::text[])::text[]) and e.closed_at is null
+     and e.sent_at = w.published_at and e.valid_from = w.valid_from and e.valid_to is not distinct from w.valid_to
+     and e.warncell_ids ? w.warncell_id and e.event_ii = w.event_code_ii
+   order by e.sent_at desc nulls last
+   limit 1) en on true
 `
 
 // englishWarnings is the source family of the DWD's English warnings.
 const englishWarnings = "dwd_warnings_en"
+
+// warningSources are the DWD warnings' sources the API names by another
+// family than their id. The warnings are the domain tables': the German ones
+// in domains.weather_warnings, the DWD's own English text in
+// domains.weather_warnings_en, each row owned by its source (source_id). The
+// API names a warning's family as it did when the platform's tables carried
+// it (source_feed): these two by this table, any other source by its id.
+var warningSources = []struct{ source, family string }{
+	{"dwd-warnungen-gemeinden", germanWarnings},
+	{"dwd-cap-en", englishWarnings},
+}
+
+// germanWarnings is the source family of the DWD's German warnings.
+const germanWarnings = "dwd_warnings"
+
+// warningFamily is the family of the warning row aliased a, by its source
+// (warningSources).
+func warningFamily(a string) string {
+	out := "coalesce(case " + a + ".source_id"
+	for _, m := range warningSources {
+		out += " when '" + m.source + "' then '" + m.family + "'"
+	}
+	return out + " end, " + a + ".source_id)"
+}
+
+// warningOfFamilies is the condition that the warning row aliased a is of a
+// family the text[] parameter p names (warningFamily): a source
+// warningSources names, of its family, or another source, by its id. The
+// sources are one array, read once, so the owner key's index holds it.
+func warningOfFamilies(a, p string) string {
+	values := make([]string, len(warningSources))
+	sources := make([]string, len(warningSources))
+	for i, m := range warningSources {
+		values[i] = "('" + m.source + "', '" + m.family + "')"
+		sources[i] = "'" + m.source + "'"
+	}
+	fams := "(select " + p + "::text[])::text[]"
+	return a + ".source_id = any(array(select m.s from (values " + strings.Join(values, ", ") + ") m(s, f) where m.f = any(" + fams + ")" +
+		" union all select f.f from unnest(" + fams + ") f(f) where f.f not in (" + strings.Join(sources, ", ") + ")))"
+}
 
 // warningsPage reads the placed warnings in force at now or starting before
 // $10 (now and the look-ahead) that the floor and the hazards keep, worst
@@ -89,7 +137,7 @@ const englishWarnings = "dwd_warnings_en"
 // the limit. Every parameter is read through a subquery, so the plan cache
 // keeps the generic plan.
 var warningsPage = named("api_weather_warnings_page", warningColumns+`
-from weather_warnings w
+from domains.weather_warnings w
 `+warningEnglish+warningPlacedWhere+`
   and w.valid_from < (select $10::timestamptz)
   and w.level >= (select $5::int)

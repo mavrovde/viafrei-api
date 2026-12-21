@@ -37,7 +37,7 @@ order by s.category, s.name, g.slug`, "text[]")
 var mapWeatherDistricts = named("api_map_weather_districts", `
 select substring(w.warncell_id collate "C" from 2 for 5), max(w.level::int)::int,
        coalesce(array_agg(distinct w.event order by w.event) filter (where w.event is not null), '{}'),
-       array_agg(distinct w.source_feed order by w.source_feed)
+       array_agg(distinct `+warningFamily("w")+` order by `+warningFamily("w")+`)
 `+warningsInForceOf+`
 group by 1
 order by 1`, "text[]", "timestamptz")

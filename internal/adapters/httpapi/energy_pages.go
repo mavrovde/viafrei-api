@@ -85,7 +85,7 @@ func registerFuelStation(api huma.API, s *server, op huma.Operation) {
 
 // ChargingSiteInput is the input of getChargingSite.
 type ChargingSiteInput struct {
-	ID string `path:"chargingId" maxLength:"200" pattern:"^[^\\x00-\\x1F\\x7F-\\x9F]+$" example:"afir_alpha:cs-01-0002" doc:"A charging site's id, as listChargingOptions answers it, or its page's slug (ChargingSite.slug: operator, town and street, with a key where two pages would share them). A slug answers the site its place's page stands for, with that page's slug: another slug for it (a renamed operator or street, read by the key it ends with, or another record of its place) answers the site with its current slug. A slug no site carries is not found."`
+	ID string `path:"chargingId" maxLength:"200" pattern:"^[^\\x00-\\x1F\\x7F-\\x9F]+$" example:"charge_alpha:cs-01-0002" doc:"A charging site's id, as listChargingOptions answers it, or its page's slug (ChargingSite.slug: operator, town and street, with a key where two pages would share them). A slug answers the site its place's page stands for, with that page's slug: another slug for it (a renamed operator or street, read by the key it ends with, or another record of its place) answers the site with its current slug. A slug no site carries is not found."`
 }
 
 // Resolve refuses an id that is not UTF-8: the pattern reads an invalid

@@ -2,6 +2,7 @@ package httpapi_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -95,9 +96,10 @@ func TestAnAcceptingRequestIsPersonalWhateverItsAnswer(t *testing.T) {
 	w := do(t, stale, http.MethodGet, "/v1/parking-options?at=52.52,13.405&accept_terms=sid-terms-0", bearer)
 	assertProblem(t, w, http.StatusForbidden, "terms-not-accepted")
 	assertPersonal(t, "refused", w)
+	logged := withoutTimestamps(t, log.String())
 	for _, leak := range []string{"accept_terms", "sid-terms", "52.52", "13.405"} {
-		if strings.Contains(log.String(), leak) {
-			t.Errorf("the log names %q: %s", leak, log.String())
+		if strings.Contains(logged, leak) {
+			t.Errorf("the log names %q: %s", leak, logged)
 		}
 	}
 	if !strings.Contains(log.String(), `"path":"/v1/parking-options"`) {
@@ -117,5 +119,43 @@ func TestAnAcceptingRequestIsPersonalWhateverItsAnswer(t *testing.T) {
 	w = do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/place-cards?at=52.52,13.405&accept_terms=sid-terms-1", bearer)
 	if w.Code != http.StatusOK || f.gotAccept != nil || w.Header().Get("X-Robots-Tag") != "" {
 		t.Fatalf("place cards: %d, accepted %v, %v", w.Code, f.gotAccept, w.Header())
+	}
+}
+
+// withoutTimestamps drops each JSON log line's "time" field before the log is
+// searched for a leaked query value: the clock's own digits can spell one
+// (00:52:52.52... holds "52.52"), which made the leak check fail by the minute.
+func withoutTimestamps(t *testing.T, log string) string {
+	t.Helper()
+	var out strings.Builder
+	for _, line := range strings.Split(strings.TrimSpace(log), "\n") {
+		if line == "" {
+			continue
+		}
+		var fields map[string]any
+		if err := json.Unmarshal([]byte(line), &fields); err != nil {
+			t.Fatalf("a log line is not JSON: %v: %s", err, line)
+		}
+		delete(fields, "time")
+		b, err := json.Marshal(fields)
+		if err != nil {
+			t.Fatalf("re-encoding a log line: %v", err)
+		}
+		out.Write(b)
+		out.WriteByte('\n')
+	}
+	return out.String()
+}
+
+// TestTheLeakCheckIgnoresOnlyTheClock: a timestamp spelling a probe value is
+// not a leak, and the same value in any other field still is.
+func TestTheLeakCheckIgnoresOnlyTheClock(t *testing.T) {
+	clock := `{"time":"2026-12-21T00:52:52.52Z","msg":"request","path":"/v1/parking-options"}` + "\n"
+	if strings.Contains(withoutTimestamps(t, clock), "52.52") {
+		t.Fatal("the clock's digits are read as a leak")
+	}
+	leak := `{"time":"2026-12-21T00:00:00Z","msg":"request","query":"at=52.52,13.405"}` + "\n"
+	if !strings.Contains(withoutTimestamps(t, leak), "52.52") {
+		t.Fatal("a leaked position outside the clock is no longer seen")
 	}
 }

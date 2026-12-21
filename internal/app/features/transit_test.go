@@ -107,7 +107,7 @@ func (f *trFake) StationSlugs(_ context.Context, stops []transit.SlugAsk, fams [
 	return out, f.slugsErr
 }
 
-func (f *trFake) StopStation(context.Context, string) (*transit.StopLink, error) {
+func (f *trFake) StopStation(context.Context, string, []string) (*transit.StopLink, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.link, f.linkErr

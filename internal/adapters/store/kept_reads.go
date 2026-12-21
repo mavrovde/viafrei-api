@@ -208,6 +208,24 @@ func (s *Store) keptExits(ctx context.Context, families []string, now time.Time,
 	return r.v, at, true
 }
 
+// WithStopsKeeper reads the stop catalogue (keptStops) again every
+// refreshAt and answers it until staleFor (at least refreshAt), in place of
+// WithKeeper's cadence: its one read is the whole list (5.8 s on prod,
+// 2026-12-21), and the list changes with the stop data alone. A sitemap is
+// asked rarely, so a key is dropped only once neither idle nor staleFor saw
+// it asked. It shares WithKeeper's slots and timeout; call it before
+// WithKeptRoom. A no-op without WithKeeper or with refreshAt 0.
+func (s *Store) WithStopsKeeper(refreshAt, staleFor time.Duration) *Store {
+	if s.stopsKept == nil || refreshAt <= 0 {
+		return s
+	}
+	set := s.nowKept.set // WithKeeper's, whatever an earlier call set
+	set.refreshAt, set.staleFor = refreshAt, max(staleFor, refreshAt)
+	set.idle = max(set.idle, set.staleFor)
+	s.stopsKept = newKept[keptValue[[]stopPage]]("catalogue_stops", set, s.nowFn, s.log)
+	return s
+}
+
 // keptStops answers the stop pages of the families from the kept read
 // when it holds one; otherwise it registers the read for the keeper and
 // answers false, and the caller reads live. The list changes with the

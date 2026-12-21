@@ -186,6 +186,8 @@ func behaviours() map[string]behaviour {
 		"db.kept_stale_for":           {"7m", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).StaleFor.String() }},
 		"db.kept_motorway_refresh_at": {"2m", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).MotorwayRefreshAt.String() }},
 		"db.kept_motorway_stale_for":  {"7m", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).MotorwayStaleFor.String() }},
+		"db.kept_stops_refresh_at":    {"2h0m0s", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).StopsRefreshAt.String() }},
+		"db.kept_stops_stale_for":     {"5h0m0s", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).StopsStaleFor.String() }},
 		"db.kept_idle":                {"2h", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).Idle.String() }},
 		"db.kept_timeout":             {"9s", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).Timeout.String() }},
 		"db.kept_tick":                {"20s", func(t *testing.T, c *config.Config) string { return wire.KeptSettings(c).Tick.String() }},

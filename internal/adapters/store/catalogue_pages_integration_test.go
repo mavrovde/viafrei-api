@@ -194,6 +194,41 @@ where s.closed_at is null and s.geom is not null order by g.slug limit 1`, &slug
 	}
 }
 
+// A kept stop catalogue (WithStopsKeeper) answers, every page, what the
+// live read answers, for the audience that asked: Catalogue's kept branch.
+// The first question reads live and registers its key for the start lap.
+func TestAKeptStopCatalogueIsTheLiveCatalogue(t *testing.T) {
+	var family string
+	owner(t, `select s.source_id from db_stations s join station_slugs g using (station_no)
+where s.closed_at is null and s.geom is not null order by g.slug limit 1`, &family)
+	st, cp := private(t, stopStationsSeed...)
+	kept := st.WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2).WithStopsKeeper(time.Hour, 3*time.Hour)
+	live := storeOn(t, cp)
+	fams := []string{family, transit.TimetableFamily}
+	for _, aud := range []access.Audience{access.AudiencePublic, access.AudienceOwn} {
+		for _, q := range []catalogue.Query{{Kind: catalogue.Stops, Limit: 500}, {Kind: catalogue.Stops, Limit: 1, Offset: 1}} {
+			if _, err := kept.Catalogue(access.WithAudience(bounded(t), aud), q, fams, time.Now()); err != nil {
+				t.Fatal(err)
+			}
+			if cold := kept.WarmKept(access.WithAudience(lapped(t), aud)); len(cold) != 0 {
+				t.Fatalf("%s: cold after the lap: %v", aud, cold)
+			}
+			ctx := access.WithAudience(bounded(t), aud)
+			got, err := kept.Catalogue(ctx, q, fams, time.Now())
+			if err != nil {
+				t.Fatal(err)
+			}
+			want, err := live.Catalogue(ctx, q, fams, time.Now())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(got, want) || want.Total == 0 {
+				t.Errorf("%s %+v: kept %+v\nlive %+v", aud, q, got, want)
+			}
+		}
+	}
+}
+
 var stopKeyShape = regexp.MustCompile(`^[a-z]{2}-\d{5}-[A-Za-z0-9_.-]{1,60}$`)
 
 // stopStationsSeed stands the first station page at the stop family

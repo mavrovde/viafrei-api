@@ -18,9 +18,9 @@ func TestStopPagesAreThePickedFamiliesTheSiteAnswers(t *testing.T) {
 		return transit.StopNear{Root: root, Name: root, Metres: m, Modes: []string{"bus"}}
 	}
 	b := &stopStation{around: transit.StationAround{Slug: "b-hbf", Near: []transit.StopNear{near("de:05315:2", 20), near("x:odd", 30)},
-		Stops: map[string][]string{}}, at: &at, family: "db_stada", feeds: map[string]string{"de:05315:2": "delfi_static", "x:odd": "delfi_static"}}
+		Stops: map[string][]string{}}, at: &at, family: "db_stada", rootFams: map[string]string{"de:05315:2": "delfi_static", "x:odd": "delfi_static"}}
 	a := &stopStation{around: transit.StationAround{Slug: "a-hbf", Near: []transit.StopNear{near("de:05315:1", 10)},
-		Stops: map[string][]string{}}, family: "delfi_static", feeds: map[string]string{"de:05315:1": "delfi_static"}}
+		Stops: map[string][]string{}}, family: "delfi_static", rootFams: map[string]string{"de:05315:1": "delfi_static"}}
 	got := stopPages([]*stopStation{b, a, a})
 	var slugs []string
 	for _, p := range got {

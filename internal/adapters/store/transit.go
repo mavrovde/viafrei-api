@@ -1872,7 +1872,11 @@ func (s *Store) StationRecord(ctx context.Context, id string, families []string)
 // $4 nearest families serving it within $2 metres of its point. It is the
 // platform's read of the stops around a station page (STOPS_NEAR_SQL at the
 // station's point, with the board's DHID pairing), asked of each station
-// near the stop.
+// near the stop. Only the stations and the stop families of the
+// families $6 are read, by the stop catalogue's rule (catalogueStopStations:
+// a station whose page an underground OpenStreetMap match decided only with
+// that family), so a stop page is listed under the station the catalogue
+// lists it under.
 //
 //nolint:misspell // materialized is the SQL keyword
 var stopStations = named("api_stop_stations", `
@@ -1882,11 +1886,18 @@ with fam as materialized (
   join transit_stop_modes t on t.gtfs_feed_key = x.gtfs_feed_key and t.root_id = coalesce(x.parent_id, x.id)
   where x.gtfs_feed_key = (select split_part($1::text, ':', 1)::smallint) and x.id = (select substr($1::text, strpos($1::text, ':') + 1))
     and x.deleted_at is null),
+fs as materialized (select (`+ruledFamilies("$6::text[]")+`)::text[] f),
+fk as materialized (select array(select d.gtfs_feed_key from feeds d cross join fs where d.source_feed = any(fs.f)) k),
 near as materialized (
   select s.station_no, g.slug, s.geom, s.source_id, s.ifopt, coalesce(s.eva_nos, '{}') || coalesce(array[s.eva_no], '{}') evas,
          row_number() over (order by st_distance(s.geom, f.geom), s.station_no) ord
   from fam f
+  cross join fs
   join db_stations s on s.closed_at is null and s.geom is not null and st_dwithin(s.geom, f.geom, (select $2::float8))
+   and s.source_id = any(fs.f)
+   and (not (s.source_id = 'delfi_static' and s.ifopt is not null
+             and exists (select 1 from station_metro_osm m where m.dhid = s.ifopt and m.decisive))
+        or 'osm_underground_stations' = any(fs.f))
   join lateral (select g.slug from station_slugs g where g.station_no = s.station_no order by g.assigned_at desc, g.slug limit 1) g on true)
 select n.ord, n.slug,
        coalesce((select array_agg(distinct z.external_id order by z.external_id)
@@ -1898,19 +1909,20 @@ select n.ord, n.slug,
          || case when n.source_id = 'delfi_static' and n.ifopt is not null then array[n.ifopt] else '{}' end,
        t.root_id, t.name, coalesce(t.modes, '{}'), coalesce(t.stop_ids, '{}'), t.metres, st_y(t.geom::geometry), st_x(t.geom::geometry)
 from near n
+cross join fk
 cross join unnest((select $3::text[])) with ordinality m(mode, mord)
 cross join lateral (
   select t.root_id, t.name, t.modes, t.stop_ids, t.geom, st_distance(t.geom, n.geom) metres
   from transit_stop_modes t
-  where t.modes @> array[m.mode] and st_dwithin(t.geom, n.geom, (select $2::float8))
+  where t.modes @> array[m.mode] and st_dwithin(t.geom, n.geom, (select $2::float8)) and t.gtfs_feed_key = any(fk.k)
   order by t.geom <-> n.geom
   limit (select $4::int)) t
-order by n.ord, m.mord, t.metres`, "text", "float8", "text[]", "int", "float8")
+order by n.ord, m.mord, t.metres`, "text", "float8", "text[]", "int", "float8", "text[]")
 
 // StopStation reads the page of the stop id names under the nearest
-// station page that lists it among the stops around it
-// (features.Transit); nil when none does.
-func (s *Store) StopStation(ctx context.Context, id string) (*transit.StopLink, error) {
+// station page of the families that lists it among the stops around it of
+// the families (features.Transit); nil when none does.
+func (s *Store) StopStation(ctx context.Context, id string, families []string) (*transit.StopLink, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (*transit.StopLink, error) {
 		type row struct {
 			ord      int64
@@ -1921,7 +1933,7 @@ func (s *Store) StopStation(ctx context.Context, id string) (*transit.StopLink, 
 			lat, lon float64
 		}
 		rows, _ := run(ctx, tx, stopStations, id, float64(transit.StationAroundM), transit.StationAroundModes, transit.StationAroundPerMode,
-			float64(transit.StationDHIDRadiusM))
+			float64(transit.StationDHIDRadiusM), families)
 		got, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (row, error) {
 			var v row
 			err := r.Scan(&v.ord, &v.slug, &v.own, &v.near.Root, &v.near.Name, &v.near.Modes, &v.stopIDs, &v.near.Metres, &v.lat, &v.lon)

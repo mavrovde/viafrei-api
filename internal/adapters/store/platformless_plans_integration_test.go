@@ -85,8 +85,11 @@ var platformlessCases = map[string]func(t *testing.T, ctx context.Context, c *pg
 			t.Fatal(err)
 		}
 		out := [][]any{}
+		fams := platformlessFamilyList(t, ctx, c)
 		for _, id := range append(ids, "0:none") {
-			out = append(out, []any{id, float64(transit.StationAroundM), transit.StationAroundModes, transit.StationAroundPerMode, float64(transit.StationDHIDRadiusM)})
+			for _, f := range [][]string{fams, {}} {
+				out = append(out, []any{id, float64(transit.StationAroundM), transit.StationAroundModes, transit.StationAroundPerMode, float64(transit.StationDHIDRadiusM), f})
+			}
 		}
 		return out
 	},

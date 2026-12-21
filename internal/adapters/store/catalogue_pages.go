@@ -115,39 +115,47 @@ order by p.slug collate "C"`, "text[]", "integer", "integer")
 // stops around, asked of every station page at once. A station with no
 // stop family around it has no row.
 //
+// It is set-based (review, prod 2026-12-21: a lateral nearest read per
+// station and mode took 15.4 s for 46,240 rows, past db.kept_timeout): the
+// own DHIDs are read once per station in s, the stops around come from one
+// spatial join ranked per station and mode (nearest first, the root
+// breaking an exact tie the lateral read left to the plan), and the
+// timetables of the families are one key array, so the join probes each
+// station once. The same rows on prod, but for those ties, in 5.8 s.
+//
 //nolint:misspell // materialized is the SQL keyword
 var catalogueStopStations = namedOpaque("api_catalogue_stop_stations", `
 with fam as materialized (select (`+ruledFamilies("$1::text[]")+`)::text[] f),
+fk as materialized (select array(select f.gtfs_feed_key from feeds f cross join fam where f.source_feed = any(fam.f)) k),
 s as materialized (
-  select g.slug, s.station_no, s.geom, s.source_id, s.ifopt, s.updated_at,
-         coalesce(s.eva_nos, '{}') || coalesce(array[s.eva_no], '{}') evas
+  select s.station_no, g.slug, s.geom, s.source_id, s.updated_at,
+         coalesce((select array_agg(distinct z.external_id order by z.external_id)
+                   from gazetteer_places a
+                   join gazetteer_places z on z.source_id = 'delfi_zhv' and z.kind = 'stop' and z.closed_at is null and z.geom is not null
+                    and st_dwithin(z.geom, a.geom, (select $5::float8))
+                   where a.source_id = 'db_stada' and a.kind = 'station' and a.closed_at is null and a.geom is not null
+                     and a.external_id = any(coalesce(s.eva_nos, '{}') || coalesce(array[s.eva_no], '{}'))), '{}')
+           || case when s.source_id = 'delfi_static' and s.ifopt is not null then array[s.ifopt] else '{}' end own
   from db_stations s
   cross join fam
   join lateral (select g.slug from station_slugs g where g.station_no = s.station_no order by g.assigned_at desc, g.slug limit 1) g on true
   where s.closed_at is null and s.geom is not null and s.source_id = any(fam.f)
     and (not (s.source_id = 'delfi_static' and s.ifopt is not null
               and exists (select 1 from station_metro_osm m where m.dhid = s.ifopt and m.decisive))
-         or 'osm_underground_stations' = any(fam.f)))
-select n.slug, n.updated_at, n.source_id,
-       coalesce((select array_agg(distinct z.external_id order by z.external_id)
-                 from gazetteer_places a
-                 join gazetteer_places z on z.source_id = 'delfi_zhv' and z.kind = 'stop' and z.closed_at is null and z.geom is not null
-                  and st_dwithin(z.geom, a.geom, (select $5::float8))
-                 where a.source_id = 'db_stada' and a.kind = 'station' and a.closed_at is null and a.geom is not null
-                   and a.external_id = any(n.evas)), '{}')
-         || case when n.source_id = 'delfi_static' and n.ifopt is not null then array[n.ifopt] else '{}' end,
-       t.root_id, t.name, coalesce(t.modes, '{}'), coalesce(t.stop_ids, '{}'), t.metres, st_y(t.geom::geometry), st_x(t.geom::geometry), t.source_feed
+         or 'osm_underground_stations' = any(fam.f))),
+near as materialized (
+  select n.station_no, m.mord, t.root_id, t.name, t.modes, t.stop_ids, t.geom, st_distance(t.geom, n.geom) metres, t.gtfs_feed_key,
+         row_number() over (partition by n.station_no, m.mord order by t.geom <-> n.geom, t.root_id) rn
+  from s n
+  cross join fk
+  join transit_stop_modes t on st_dwithin(t.geom, n.geom, (select $2::float8)) and t.gtfs_feed_key = any(fk.k)
+  join unnest((select $3::text[])) with ordinality m(mode, mord) on t.modes @> array[m.mode])
+select n.slug, n.updated_at, n.source_id, n.own,
+       r.root_id, r.name, coalesce(r.modes, '{}'), coalesce(r.stop_ids, '{}'), r.metres, st_y(r.geom::geometry), st_x(r.geom::geometry), f.source_feed
 from s n
-cross join fam
-cross join unnest((select $3::text[])) with ordinality m(mode, mord)
-cross join lateral (
-  select t.root_id, t.name, t.modes, t.stop_ids, t.geom, st_distance(t.geom, n.geom) metres, f.source_feed
-  from transit_stop_modes t
-  join feeds f on f.gtfs_feed_key = t.gtfs_feed_key
-  where t.modes @> array[m.mode] and st_dwithin(t.geom, n.geom, (select $2::float8)) and f.source_feed = any(fam.f)
-  order by t.geom <-> n.geom
-  limit (select $4::int)) t
-order by n.slug collate "C", m.mord, t.metres`, "text[]", "float8", "text[]", "int", "float8")
+join near r on r.station_no = n.station_no and r.rn <= (select $4::int)
+join feeds f on f.gtfs_feed_key = r.gtfs_feed_key
+order by n.slug collate "C", r.mord, r.metres`, "text[]", "float8", "text[]", "int", "float8")
 
 // catalogueRoads are, per road key and family of $1, whether a situation is
 // active at $2 (open, in force, and its family checked within $4 of its
@@ -455,10 +463,10 @@ func catalogueFuelPage(ctx context.Context, tx pgx.Tx, q catalogue.Query, famili
 // reads them, with its record's instant and family and each stop family's
 // own family by its root.
 type stopStation struct {
-	around transit.StationAround
-	at     *time.Time
-	family string
-	feeds  map[string]string
+	around   transit.StationAround
+	at       *time.Time
+	family   string
+	rootFams map[string]string
 }
 
 // stopPage is one stop page of the catalogue: its slug (<station>/<key>),
@@ -476,21 +484,21 @@ func catalogueStopPages(ctx context.Context, tx pgx.Tx, families []string) ([]st
 	var (
 		list                     []*stopStation
 		slug, family, root, name string
-		feed                     string
+		rootFam                  string
 		at                       *time.Time
 		own, modes, stopIDs      []string
 		metres, lat, lon         float64
 	)
 	rows, _ := run(ctx, tx, catalogueStopStations, families, float64(transit.StationAroundM), transit.StationAroundModes, transit.StationAroundPerMode,
 		float64(transit.StationDHIDRadiusM))
-	_, err := pgx.ForEachRow(rows, []any{&slug, &at, &family, &own, &root, &name, &modes, &stopIDs, &metres, &lat, &lon, &feed}, func() error {
+	_, err := pgx.ForEachRow(rows, []any{&slug, &at, &family, &own, &root, &name, &modes, &stopIDs, &metres, &lat, &lon, &rootFam}, func() error {
 		if len(list) == 0 || list[len(list)-1].around.Slug != slug {
-			list = append(list, &stopStation{around: transit.StationAround{Slug: slug, Own: own, Stops: map[string][]string{}}, at: at, family: family, feeds: map[string]string{}})
+			list = append(list, &stopStation{around: transit.StationAround{Slug: slug, Own: own, Stops: map[string][]string{}}, at: at, family: family, rootFams: map[string]string{}})
 		}
 		st := list[len(list)-1]
 		st.around.Near = append(st.around.Near, transit.StopNear{Root: root, Name: name, Modes: modes, Metres: metres, At: geo.Point{Lat: lat, Lon: lon}})
 		st.around.Stops[root] = stopIDs
-		st.feeds[root] = feed
+		st.rootFams[root] = rootFam
 		return nil
 	})
 	return stopPages(list), err
@@ -520,7 +528,7 @@ func stopPages(list []*stopStation) []stopPage {
 			}
 			fams := []string{st.family}
 			for _, r := range f.Roots {
-				fams = append(fams, st.feeds[r])
+				fams = append(fams, st.rootFams[r])
 			}
 			all = append(all, stopPage{slug: st.around.Slug + "/" + key, at: st.at, families: fams})
 		}

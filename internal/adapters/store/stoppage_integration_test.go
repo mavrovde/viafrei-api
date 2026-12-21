@@ -46,6 +46,7 @@ func TestStopStationIsTheStationThatListsIt(t *testing.T) {
 			`insert into public.station_slugs (slug, station_no, name, assigned_at) values ('` + slug + `', '` + no + `', 'x', now())`}
 	}
 	st, pdb := private(t, `refresh materialized view public.transit_stop_modes`) //nolint:misspell // the SQL keyword
+	fams := append(everyFamily(t), transit.TimetableFamily)                      // the stop's timetable
 	conn, err := pdb.Owner(bounded(t))
 	if err != nil {
 		t.Fatal(err)
@@ -65,18 +66,26 @@ func TestStopStationIsTheStationThatListsIt(t *testing.T) {
 		where x.id = '`+id+`' and x.deleted_at is null limit 1`).Scan(&root, &pt.Lat, &pt.Lon); err != nil {
 		t.Fatal(err)
 	}
-	if l, err := st.StopStation(bounded(t), stop); err != nil || l != nil {
+	if l, err := st.StopStation(bounded(t), stop, fams); err != nil || l != nil {
 		t.Errorf("no station near: %+v %v", l, err)
 	}
 	w := walkTo(t, st, stop, pt)
 	w.page(t, nil)
 	exec(station("99020", "walk-nord", "db_stada", "null")...)
-	l, err := st.StopStation(bounded(t), stop)
+	l, err := st.StopStation(bounded(t), stop, fams)
 	if err != nil || l == nil || *l != (transit.StopLink{Slug: "walk-nord", Key: transit.StopKey(root)}) {
 		t.Fatalf("%s listed under %+v: %v", stop, l, err)
 	}
-	if l, err := st.StopStation(bounded(t), "1:no-such-stop"); err != nil || l != nil {
+	if l, err := st.StopStation(bounded(t), "1:no-such-stop", fams); err != nil || l != nil {
 		t.Errorf("no stop: %+v %v", l, err)
+	}
+	// The families the stop catalogue lists it of: without the station's
+	// family, or with the station's alone (no stop family's), no station
+	// page lists it.
+	for _, less := range [][]string{slices.DeleteFunc(slices.Clone(fams), func(f string) bool { return f == "db_stada" }), {"db_stada"}} {
+		if l, err := st.StopStation(bounded(t), stop, less); err != nil || l != nil {
+			t.Errorf("of %v listed under %+v: %v", less, l, err)
+		}
 	}
 	w.page(t, &transit.StopLink{Slug: "walk-nord", Key: transit.StopKey(root)})
 	// The timetable station whose own DHID is the stop's level leaves it out.
@@ -86,7 +95,7 @@ func TestStopStationIsTheStationThatListsIt(t *testing.T) {
 	}
 	exec(append([]string{`update public.db_stations set closed_at = now() where station_no = '99020'`},
 		station(level, "walk-own", "delfi_static", "'"+level+"'")...)...)
-	if l, err := st.StopStation(bounded(t), stop); err != nil || l != nil {
+	if l, err := st.StopStation(bounded(t), stop, fams); err != nil || l != nil {
 		t.Errorf("an own stop is listed under %+v: %v", l, err)
 	}
 }
@@ -97,7 +106,7 @@ func TestStopStationFailsWithItsStatement(t *testing.T) {
 	stop, _ := boardingCall(t, "and (d.route_type = 3 or d.route_type between 700 and 716)")
 	fst, f := faultyOn(t, db.ReaderURL)
 	failEach(t, fst, f, "StopStation", func(ctx context.Context, s *store.Store) error {
-		_, err := s.StopStation(ctx, stop)
+		_, err := s.StopStation(ctx, stop, everyFamily(t))
 		return err
 	})
 }

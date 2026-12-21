@@ -211,6 +211,21 @@ const roadFreshCadences = 3.0
 // while it holds one (keptExits, #357: the statement took 3.4 s cold against
 // the request deadline), cut at now as a live read is.
 func (s *Store) Catalogue(ctx context.Context, q catalogue.Query, families []string, now time.Time) (catalogue.Page, error) {
+	if q.Kind == catalogue.Stops {
+		read := func(ctx context.Context) ([]stopPage, error) {
+			return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]stopPage, error) {
+				return catalogueStopPages(ctx, tx, families)
+			})
+		}
+		if all, ok := s.keptStops(ctx, families, read); ok {
+			return catalogueStopsPage(all, q), nil
+		}
+		all, err := read(ctx)
+		if err != nil {
+			return catalogue.Page{}, err
+		}
+		return catalogueStopsPage(all, q), nil
+	}
 	if q.Kind == catalogue.Exits {
 		read := func(ctx context.Context, now time.Time) ([]catalogue.ExitRow, error) {
 			return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]catalogue.ExitRow, error) {
@@ -240,8 +255,6 @@ func (s *Store) Catalogue(ctx context.Context, q catalogue.Query, families []str
 			return catalogueStatesPage(ctx, tx, q, families)
 		case catalogue.Fuel:
 			return catalogueFuelPage(ctx, tx, q, families)
-		case catalogue.Stops:
-			return catalogueStopsPage(ctx, tx, q, families)
 		}
 		return catalogue.Page{}, catalogue.ErrUnknownKind
 	})
@@ -457,7 +470,9 @@ type stopPage struct {
 	families []string
 }
 
-func catalogueStopsPage(ctx context.Context, tx pgx.Tx, q catalogue.Query, families []string) (catalogue.Page, error) {
+// catalogueStopPages reads the stop pages under every station page of the
+// families (catalogueStopStations, picked by stopPages).
+func catalogueStopPages(ctx context.Context, tx pgx.Tx, families []string) ([]stopPage, error) {
 	var (
 		list                     []*stopStation
 		slug, family, root, name string
@@ -478,15 +493,17 @@ func catalogueStopsPage(ctx context.Context, tx pgx.Tx, q catalogue.Query, famil
 		st.feeds[root] = feed
 		return nil
 	})
-	// A failed read answers its error (ReadValue drops the page), as the
-	// other kinds' do.
-	all := stopPages(list)
+	return stopPages(list), err
+}
+
+// catalogueStopsPage is the page q asks of the stop pages all.
+func catalogueStopsPage(all []stopPage, q catalogue.Query) catalogue.Page {
 	p := catalogue.Page{Total: len(all)}
 	for _, e := range all[min(q.Offset, len(all)):min(q.Offset+q.Limit, len(all))] {
 		p.Items = append(p.Items, catalogue.Entry{Slug: e.slug, LastModified: e.at})
 		p.Families = append(p.Families, e.families...)
 	}
-	return paged(p, q), err
+	return paged(p, q)
 }
 
 // stopPages are the stop pages under the station pages list: each station's

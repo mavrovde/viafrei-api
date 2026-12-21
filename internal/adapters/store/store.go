@@ -120,6 +120,9 @@ type Store struct {
 	affectedKept *kept[keptValue[transit.AffectedBoard]]
 	// exitsKept keeps the exit catalogue's rows off the request path (#357).
 	exitsKept *kept[keptValue[[]catalogue.ExitRow]]
+	// stopsKept keeps the stop catalogue's pages off the request path: one
+	// read asks the stops around every station page.
+	stopsKept *kept[keptValue[[]stopPage]]
 	// motorwaysKept, lampsKept and alertsKept keep the motorway catalogue,
 	// its lamps and the Länder's service alerts off the request path (#402).
 	motorwaysKept *kept[keptValue[motorwayList]]

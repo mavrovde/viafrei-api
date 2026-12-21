@@ -147,18 +147,18 @@ func TestWithKeptRoomBoundsEveryKeeper(t *testing.T) {
 		t.Fatal("a room made keepers")
 	}
 	s := (&Store{nowFn: time.Now}).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2)
-	s.WithKeptRoom(900, 9000, 50) // without the motorway keeper: nine shares
+	s.WithKeptRoom(1000, 10000, 50) // without the motorway keeper: ten shares
 	share := s.nowKept.set.room
-	if share == nil || share.room.maxEntries != 900 || share.reservedEntries != 50 || share.reservedBytes != 500 ||
-		share.room.sharedEntries != 450 || share.room.sharedBytes != 4500 {
+	if share == nil || share.room.maxEntries != 1000 || share.reservedEntries != 50 || share.reservedBytes != 500 ||
+		share.room.sharedEntries != 500 || share.room.sharedBytes != 5000 {
 		t.Fatalf("share %+v of room %+v", share, share.room)
 	}
-	s.WithMotorwayKeeper(5*time.Minute, 10*time.Minute).WithKeptRoom(1000, 10000, 50)
+	s.WithMotorwayKeeper(5*time.Minute, 10*time.Minute).WithKeptRoom(1100, 11000, 50)
 	room := s.motorwayKept.set.room.room
 	seen := map[*keptShare]bool{s.motorwayKept.set.room: true}
 	for name, r := range map[string]*keptShare{
 		"land": s.landKept.kept.set.room, "national": s.nationalKept.set.room, "affected": s.affectedKept.set.room,
-		"exits": s.exitsKept.set.room, "motorways": s.motorwaysKept.set.room, "lamps": s.lampsKept.set.room,
+		"exits": s.exitsKept.set.room, "stops": s.stopsKept.set.room, "motorways": s.motorwaysKept.set.room, "lamps": s.lampsKept.set.room,
 		"alerts": s.alertsKept.set.room, "provenance": s.provKept.set.room, "now": s.nowKept.set.room,
 	} {
 		if r.room != room || seen[r] || r.reservedEntries != 50 || r.reservedBytes != 500 {

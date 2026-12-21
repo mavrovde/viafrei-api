@@ -163,9 +163,7 @@ func TestCatalogueStopPagesAreTheStationPagesStops(t *testing.T) {
 	var slug, family string
 	owner(t, `select g.slug, s.source_id from db_stations s join station_slugs g using (station_no)
 where s.closed_at is null and s.geom is not null order by g.slug limit 1`, &slug, &family)
-	st, _ := private(t, `refresh materialized view public.transit_stop_modes`, //nolint:misspell // the SQL keyword
-		`update public.db_stations s set geom = (select t.geom from public.transit_stop_modes t where t.root_id = 'de:03001:1' limit 1)
-		  where s.station_no = (select g.station_no from public.station_slugs g where g.slug = '`+slug+`')`)
+	st, _ := private(t, stopStationsSeed...)
 	ctx := access.WithAudience(bounded(t), access.AudienceOwn)
 	fams := []string{family, transit.TimetableFamily}
 	all, err := st.Catalogue(ctx, catalogue.Query{Kind: catalogue.Stops, Limit: 50000}, fams, time.Now())
@@ -197,3 +195,13 @@ where s.closed_at is null and s.geom is not null order by g.slug limit 1`, &slug
 }
 
 var stopKeyShape = regexp.MustCompile(`^[a-z]{2}-\d{5}-[A-Za-z0-9_.-]{1,60}$`)
+
+// stopStationsSeed stands the first station page at the stop family
+// de:03001:1 over the refreshed stop families: the rows the stop catalogue's
+// read answers (the shared fixture holds no stop around a station page).
+var stopStationsSeed = []string{
+	`refresh materialized view public.transit_stop_modes`, //nolint:misspell // the SQL keyword
+	`update public.db_stations s set geom = (select t.geom from public.transit_stop_modes t where t.root_id = 'de:03001:1' limit 1)
+	  where s.station_no = (select g.station_no from public.station_slugs g join public.db_stations x using (station_no)
+	                        where x.closed_at is null and x.geom is not null order by g.slug limit 1)`,
+}

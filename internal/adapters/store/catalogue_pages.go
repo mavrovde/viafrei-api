@@ -122,7 +122,8 @@ order by p.slug collate "C"`, "text[]", "integer", "integer")
 // family's key, gtfs_feed_key and root_id: the stops near's rule, #338, so
 // an exact tie, two timetables' copies of a stop too, is taken as the
 // station page takes it), and the timetables of the families are one key
-// array, so the join probes each station once. The same rows on prod, but for those ties, in 5.8 s.
+// array, so the join probes each station once (prod, 2026-12-21: 46,240
+// rows in 5.5 to 6.9 s, kept off the request path, db.kept_stops_*).
 //
 //nolint:misspell // materialized is the SQL keyword
 var catalogueStopStations = namedOpaque("api_catalogue_stop_stations", `

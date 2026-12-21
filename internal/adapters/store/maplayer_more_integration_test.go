@@ -5,6 +5,7 @@ package store_test
 import (
 	"context"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/national"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 	"github.com/mavrovde/viafrei-api/internal/domain/weather"
@@ -140,6 +142,53 @@ func TestTheLiveMapsWeatherIsEachKreissWarningsInForce(t *testing.T) {
 	}
 	if got, next, err = st.MapWeatherDistricts(ctx, nil, mapWarningAt); err != nil || len(got) != 0 || next != nil {
 		t.Errorf("no family: %+v %v %v", got, next, err)
+	}
+}
+
+// TestTheNationalWarningsCountEachWarningAndEachCellOnce reads the national
+// picture's warnings over mapWarningSeed and a second frost warning in the
+// first frost's cell: per level and family, every warning in force once
+// and every cell once, as the warnings' own table counts them, so a level
+// with two warnings in one cell counts more warnings than cells.
+func TestTheNationalWarningsCountEachWarningAndEachCellOnce(t *testing.T) {
+	seed := append(slices.Clone(mapWarningSeed),
+		mapWarning("9", "899001001", "2", "FROST", "2101-06-01T09:00:00Z", "", false))
+	st, pdb := private(t, seed...)
+	ctx := bounded(t)
+	conn, err := pgx.Connect(ctx, pdb.OwnerURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close(context.Background())
+	fams := column(t, ctx, conn, `select distinct source_feed from public.weather_warnings where identifier like 'mapw-%'`)
+	rows, _ := conn.Query(ctx, `select w.level::int::text || '/' || w.source_feed || '/' || count(*) || '/' || count(distinct w.warncell_id)
+from public.weather_warnings w
+where w.deleted_at is null and w.closed_at is null and w.valid_from is not null and w.closed_reason is distinct from 'withdrawn'
+  and w.source_feed = any($1) and w.valid_from <= $2 and (w.valid_to is null or w.valid_to > $2)
+group by w.level::int, w.source_feed
+order by 1`, fams, mapWarningAt)
+	want, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		t.Fatal(err)
+	}
+	read, err := st.National(ctx, "weather", fams, mapWarningAt, time.Hour)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	shared := false
+	for _, r := range read.Rows {
+		if r.Section != national.SectionWarnings || r.M == nil {
+			t.Fatalf("not a warnings row: %+v", r)
+		}
+		got = append(got, r.Key+"/"+r.Family+"/"+strconv.Itoa(r.N)+"/"+strconv.Itoa(*r.M))
+		shared = shared || r.N > *r.M
+	}
+	if !slices.Equal(got, want) || !shared {
+		t.Errorf("warnings %v, the table counts %v (a level with a shared cell: %v)", got, want, shared)
+	}
+	if read, err := st.National(ctx, "weather", []string{"no-such-family"}, mapWarningAt, time.Hour); err != nil || len(read.Rows) != 0 {
+		t.Errorf("no family: %+v %v", read.Rows, err)
 	}
 }
 

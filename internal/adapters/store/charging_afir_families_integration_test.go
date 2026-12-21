@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
@@ -24,28 +25,48 @@ const afirUnregistered = "afir_zz_unregistered_stat"
 // list.
 const afirSites = `select r.feed_key from public.charging_feed_register r where r.feed_key ~ '^afir_' and r.role = 'site'`
 
-// afirFamiliesSeed registers every AFIR site family of the pinned image's
-// charging register as the ingestor registers it (ingestor.register_feed's
-// catalogue row: its own attribution and licence label), with a source
-// register row under its own key (as mobilithek_afir_pump_stat has), one
-// site and point each, 150 m apart, and a feed check; and one family with
-// the catalogue row and no register row.
+// afirShared is the licence_id the catalogue rows of 15 AFIR families share
+// on prod (2026-12-21): without a link, all 15 would resolve to its one
+// register row and answer with its text.
+const afirShared = "mobilithek_afir_shared"
+
+// afirSharedCount is how many families share it, as on prod.
+const afirSharedCount = 15
+
+// afirFamiliesSeed gives the pinned image's AFIR site families prod's shape:
+// a catalogue row as ingestor.register_feed writes it, with its own texts
+// (never the register's, so an answer shows which one it read), the first 15
+// under one shared licence_id whose register row has a third text; a source
+// register row and a feed_source_links row under the family's own key (as
+// viafrei-database 0404 adds them); one site and point each, 150 m apart; a
+// feed check whose two instants differ. And one family with a catalogue row
+// and no register row or link.
 var afirFamiliesSeed = []string{
 	`insert into public.charging_feed_register (feed_key, source_id, role, site_rank) values ('` + afirUnregistered + `', 'zz', 'site', 99)`,
 	`insert into public.feed_catalog (feed_key, provider, display_name, licence_id, licence_label, attribution, cadence_s, enabled)
-	 select k.feed_key, 'mobilithek', 'Betreiber ' || k.feed_key, case when k.feed_key = '` + afirUnregistered + `' then 'afir-art-20-no-licence' else k.feed_key end,
-	        'Lizenz von ' || k.feed_key, 'Quelle: ' || k.feed_key || ' über Mobilithek', 86400, true
+	 select k.feed_key, 'mobilithek', 'Betreiber ' || k.feed_key,
+	        case when k.feed_key = '` + afirUnregistered + `' then 'afir-art-20-no-licence'
+	             when row_number() over (order by k.feed_key) <= ` + fmt.Sprint(afirSharedCount) + ` then '` + afirShared + `' else k.feed_key end,
+	        'Katalog-Lizenz ' || k.feed_key, 'Katalog: ' || k.feed_key, 86400, true
 	   from (` + afirSites + `) k(feed_key)
 	 on conflict (feed_key) do update set licence_id = excluded.licence_id, licence_label = excluded.licence_label,
 	        attribution = excluded.attribution, display_name = excluded.display_name, cadence_s = excluded.cadence_s, closed_at = null`,
 	`insert into public.source_register (source_id, attribution_text, source_url, licence_label, share_alike, share_alike_database, use_classes,
 	        consumer_answers_only, no_redistribution, register_version)
-	 select k.feed_key, 'Quelle: ' || k.feed_key || ' über Mobilithek', 'https://example.test/' || k.feed_key, 'Lizenz von ' || k.feed_key,
+	 values ('` + afirShared + `', 'Quelle: geteilte Lizenzzeile', 'https://example.test/shared', 'Geteilte Lizenz', false, false, '{consumer}', true, true, current_date)
+	 on conflict (source_id) do update set attribution_text = excluded.attribution_text, licence_label = excluded.licence_label, use_classes = excluded.use_classes`,
+	`insert into public.source_register (source_id, attribution_text, source_url, licence_label, share_alike, share_alike_database, use_classes,
+	        consumer_answers_only, no_redistribution, register_version)
+	 select k.feed_key, 'Register: ' || k.feed_key || ' über Mobilithek', 'https://example.test/' || k.feed_key, 'Register-Lizenz ' || k.feed_key,
 	        false, false, '{consumer}', true, true, current_date
 	   from (` + afirSites + `) k(feed_key) where k.feed_key <> '` + afirUnregistered + `'
 	 on conflict (source_id) do update set attribution_text = excluded.attribution_text, licence_label = excluded.licence_label, use_classes = excluded.use_classes`,
+	`insert into public.feed_source_links (feed_key, source_id)
+	 select k.feed_key, k.feed_key from (` + afirSites + `) k(feed_key) where k.feed_key <> '` + afirUnregistered + `'
+	 on conflict (feed_key) do update set source_id = excluded.source_id`,
 	`insert into control.feed_state (ledger, key, last_success_at, last_changed_at, updated_at)
-	 select 'feed', k.feed_key, now(), now() - interval '1 hour', now() from (` + afirSites + `) k(feed_key)
+	 select 'feed', k.feed_key, date_trunc('second', now()) - interval '10 minutes', date_trunc('second', now()) - interval '1 hour', now()
+	   from (` + afirSites + `) k(feed_key)
 	 on conflict (ledger, key) do update set last_success_at = excluded.last_success_at, last_changed_at = excluded.last_changed_at`,
 	`insert into public.charging_sites (source_feed, site_id, name, operator, source_version, geom)
 	 select k.feed_key, 's1', 'Lader ' || k.feed_key, 'Betreiber ' || k.feed_key, '2026-12-21T00:00:00Z',
@@ -72,13 +93,25 @@ func TestEveryAfirFamilyIsAnsweredWithItsOwnAttributionAndFreshness(t *testing.T
 	}
 	defer func() { _ = conn.Close(ctx) }()
 	type family struct {
-		key  string
-		held bool
+		key, attribution, licence string
+		held                      bool
+		asOf                      time.Time
 	}
-	rows, err := conn.Query(ctx, `select r.feed_key,
+	// what each family must answer with, read from the rows, never rebuilt here:
+	// the attribution of its OWN register row (0404's link), the licence label
+	// contract_sources names (the catalogue's first), and the feed check's
+	// last_changed_at (control.data_status carries it; the seed sets the
+	// check's last success 50 minutes later, so the two cannot be mistaken)
+	rows, err := conn.Query(ctx, `select r.feed_key, g.attribution_text, c.licence_label,
 	        coalesce((select k.excluded or k.display_class = 'withhold' from public.contract_source_rules k
-	                   where r.feed_key ~ k.pattern order by k.priority limit 1), false)
-	   from (`+afirSites+`) r(feed_key) where r.feed_key <> '`+afirUnregistered+`' order by 1`)
+	                   where r.feed_key ~ k.pattern order by k.priority limit 1), false),
+	        f.last_changed_at
+	   from (`+afirSites+`) r(feed_key)
+	   join public.feed_source_links l on l.feed_key = r.feed_key
+	   join public.source_register g on g.source_id = l.source_id
+	   join public.feed_catalog c on c.feed_key = r.feed_key
+	   join control.feed_state f on f.ledger = 'feed' and f.key = r.feed_key
+	  where r.feed_key <> '`+afirUnregistered+`' order by 1`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,13 +119,19 @@ func TestEveryAfirFamilyIsAnsweredWithItsOwnAttributionAndFreshness(t *testing.T
 	var keys []string
 	for rows.Next() {
 		var f family
-		if err := rows.Scan(&f.key, &f.held); err != nil {
+		if err := rows.Scan(&f.key, &f.attribution, &f.licence, &f.held, &f.asOf); err != nil {
 			t.Fatal(err)
 		}
 		table = append(table, f)
 		keys = append(keys, f.key)
 	}
 	rows.Close()
+	// prod's shape: 15 catalogue rows share one licence_id, so only the link
+	// keeps their answers off the shared register row's text
+	var shared int
+	if err := conn.QueryRow(ctx, `select count(*) from public.feed_catalog where licence_id = $1`, afirShared).Scan(&shared); err != nil || shared != afirSharedCount {
+		t.Fatalf("%d catalogue rows share %s (%v)", shared, afirShared, err)
+	}
 	if len(table) < 52 {
 		t.Fatalf("the register holds %d AFIR site families", len(table))
 	}
@@ -123,14 +162,15 @@ func TestEveryAfirFamilyIsAnsweredWithItsOwnAttributionAndFreshness(t *testing.T
 				t.Fatalf("site answered %v, credited %v", answered[f.key], ok)
 			}
 			src := a.Families[i]
-			if want := "Quelle: " + f.key + " über Mobilithek"; src.Source.AttributionText != want {
-				t.Errorf("attribution %q, want %q", src.Source.AttributionText, want)
+			// the register's text, never the catalogue's nor the shared licence row's
+			if want := "Register: " + f.key + " über Mobilithek"; src.Source.AttributionText != want || f.attribution != want {
+				t.Errorf("attribution %q, want the register row's %q (read %q)", src.Source.AttributionText, want, f.attribution)
 			}
-			if want := "Lizenz von " + f.key; src.Source.Licence != want {
-				t.Errorf("licence %q, want %q", src.Source.Licence, want)
+			if src.Source.Licence != f.licence {
+				t.Errorf("licence %q, want %q", src.Source.Licence, f.licence)
 			}
-			if src.DataAsOf == nil {
-				t.Error("no freshness stamp")
+			if src.DataAsOf == nil || !src.DataAsOf.Equal(f.asOf) {
+				t.Errorf("freshness stamp %v, want the feed check's last change %v", src.DataAsOf, f.asOf)
 			}
 		})
 	}

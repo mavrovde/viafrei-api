@@ -164,12 +164,12 @@ pts as (
       and st_dwithin(p.geom, j.geom, (select $5::float8))
     offset 0) p
   where q.lcd = `+atJunction("q.ref", "p.geom", "(select $5::float8)")+`)
-select distinct on (pts.ref, pts.lcd, w.id) pts.ref, pts.lcd, w.source_feed, w.level::int
+select distinct on (pts.ref, pts.lcd, w.id) pts.ref, pts.lcd, `+warningFamily("w")+`, w.level::int
 from pts
-join weather_warnings w on st_intersects(w.area::geometry, pts.geom::geometry(Point,4326))
-  and w.deleted_at is null and w.valid_from is not null and w.closed_at is null
+join domains.weather_warnings w on st_intersects(w.geom, pts.geom::geometry(Point,4326))
+  and w.valid_from is not null and w.closed_at is null
   and coalesce(w.closed_reason, '') <> 'withdrawn'
-  and w.source_feed = any((select $1::text[])::text[])
+  and `+warningOfFamilies("w", "$1")+`
   and (w.valid_to is null or w.valid_to > (select $2::timestamptz)) and w.valid_from <= (select $2::timestamptz)
 order by pts.ref, pts.lcd, w.id`, "text[]", "timestamptz", "text[]", "int4[]", "float8")
 

@@ -64,23 +64,23 @@ with p as materialized (
 ), hit as materialized (
   select w.id, array_agg(st_y(p.g) order by p.lcd) lats, array_agg(st_x(p.g) order by p.lcd) lons
   from p
-  join weather_warnings w on w.area::geometry && p.g and st_intersects(w.area::geometry, p.g)
-  where w.closed_at is null and w.deleted_at is null and w.valid_from is not null
+  join domains.weather_warnings w on w.geom && p.g and st_intersects(w.geom, p.g)
+  where w.closed_at is null and w.valid_from is not null
     and w.closed_reason is distinct from 'withdrawn'
-    and w.source_feed = any((select $1::text[])::text[])
+    and `+warningOfFamilies("w", "$1")+`
     and (w.valid_to is null or w.valid_to > (select $2::timestamptz))
     and w.valid_from <= (select $4::timestamptz)
   group by w.id
 ), top as materialized (
   select h.id, h.lats, h.lons
   from hit h
-  join weather_warnings w on w.id = h.id
+  join domains.weather_warnings w on w.id = h.id
   order by w.level::int desc, w.valid_from, 'dwd:' || w.id
   limit (select $5::bigint)
 )
 `+warningColumns+`, h.lats, h.lons
 from top h
-join weather_warnings w on w.id = h.id
+join domains.weather_warnings w on w.id = h.id
 `+warningEnglish+`order by warning_level desc, w.valid_from, warning_id`, "text[]", "timestamptz", "text", "timestamptz", "bigint")
 
 // MotorwayWarnings reads, in one snapshot, the warnings of families on the

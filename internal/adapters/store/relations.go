@@ -797,7 +797,7 @@ const relTransitTripDelay = `
   GROUP BY d.trip_id, (split_part(d.stop_id, ':'::text, 2)), k.display_class, k.audience`
 
 // relWeatherWarning is the platform's weather warning (kind v).
-const relWeatherWarning = `
+var relWeatherWarning = `
  SELECT 'dwd:'::text || id AS warning_id,
         CASE
             WHEN event ~* 'gewitter'::text THEN 'thunderstorm'::text
@@ -827,19 +827,20 @@ const relWeatherWarning = `
     ( SELECT a.ags
            FROM ags_regions a
           WHERE a.ags = substr(w.warncell_id, 2, 5)) AS region_code,
-    source_feed AS source_ref,
+    ` + warningFamily("w") + ` AS source_ref,
     first_seen_at AS recorded_at,
     closed_at AS withdrawn_at,
     'open'::text AS display_class,
     'public'::text AS audience,
     warncell_id AS warn_cell_id,
     area_desc AS area_name,
-    area::geometry(MultiPolygon,4326) AS area,
+    geom::geometry(MultiPolygon,4326) AS area,
     event,
     identifier,
-    last_seen_at AS seen_at
-   FROM weather_warnings w
-  WHERE deleted_at IS NULL AND valid_from IS NOT NULL`
+    last_seen_at AS seen_at,
+    source_id
+   FROM domains.weather_warnings w
+  WHERE valid_from IS NOT NULL`
 
 // punctualityView is transit_punctuality_area_live's definition
 // (pg_get_viewdef at schema head 348).

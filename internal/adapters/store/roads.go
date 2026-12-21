@@ -738,7 +738,7 @@ func coverageOf(rows pgx.Rows) (map[string]ampel.Coverage, error) {
 // ended at $2.
 func lampWarnings(name, cond string, types ...string) stmt {
 	return named(name, lampRowSelect+`
-from weather_warnings w
+from domains.weather_warnings w
 where `+lampOpenFilter+`
   and `+cond+`
 order by w.level::int desc, 'dwd:' || w.id`, append([]string{"text[]", "timestamptz"}, types...)...)
@@ -746,15 +746,15 @@ order by w.level::int desc, 'dwd:' || w.id`, append([]string{"text[]", "timestam
 
 // lampRowSelect is the row of a lamp's warning, of w: its family, its
 // level, whether it has begun at $2, and its next start or end.
-const lampRowSelect = `
-select w.source_feed, w.level::int, w.valid_from <= (select $2::timestamptz),
+var lampRowSelect = `
+select ` + warningFamily("w") + `, w.level::int, w.valid_from <= (select $2::timestamptz),
   case when w.valid_from > (select $2::timestamptz) then w.valid_from else w.valid_to end`
 
 // lampOpenFilter is lampWarnings' condition on a warning, w, before its
 // scope's.
-const lampOpenFilter = `w.deleted_at is null and w.valid_from is not null and w.closed_at is null
+var lampOpenFilter = `w.valid_from is not null and w.closed_at is null
   and coalesce(w.closed_reason, '') <> 'withdrawn'
-  and w.source_feed = any((select $1::text[])::text[])
+  and ` + warningOfFamilies("w", "$1") + `
   and (w.valid_to is null or w.valid_to > (select $2::timestamptz))`
 
 // The lamp's warnings by scope. On a road they are those on the location-code
@@ -768,18 +768,27 @@ const lampOpenFilter = `w.deleted_at is null and w.valid_from is not null and w.
 // each point finds the open warnings on it through their area's GiST.
 var (
 	warningsOnRoad = lampWarnings("api_lamp_warnings_road", `w.id in (select o.id from tmc_locations t
-               join weather_warnings o on st_intersects(o.area::geometry, t.geom::geometry(Point,4326))
-                 and o.closed_at is null and o.deleted_at is null
+               join domains.weather_warnings o on st_intersects(o.geom, t.geom::geometry(Point,4326))
+                 and o.closed_at is null
                where t.road_number = (select $3::text) and `+motorwayJunctions+`)`, "text")
 	// warningsOnRoadStretch are those on the junctions of a stretch: $4
 	// their location codes.
 	warningsOnRoadStretch = lampWarnings("api_lamp_warnings_road_stretch", `w.id in (select o.id from tmc_locations t
-               join weather_warnings o on st_intersects(o.area::geometry, t.geom::geometry(Point,4326))
-                 and o.closed_at is null and o.deleted_at is null
+               join domains.weather_warnings o on st_intersects(o.geom, t.geom::geometry(Point,4326))
+                 and o.closed_at is null
                where t.road_number = (select $3::text) and `+motorwayJunctions+`
                  and t.lcd = any((select $4::int4[])::int4[]))`, "text", "int4[]")
-	warningsNear = lampWarnings("api_lamp_warnings_near", `w.area is not null
-  and st_dwithin(w.area, st_setsrid(st_makepoint((select $4::float8), (select $3::float8)), 4326)::geography, (select $5::float8))`,
+	// warningsNear are those whose area reaches within $5 metres of the
+	// point: first the open areas' index finds those whose box meets a box
+	// about the point no smaller than the radius (a degree of latitude is
+	// over 110 km, one of longitude over 110 km times the cosine of the
+	// farthest latitude), then the distance decides on the spheroid, as the
+	// platform's geography read did (without the box no index holds the
+	// test: 420 ms on a million versions, 0.6 ms with it).
+	warningsNear = lampWarnings("api_lamp_warnings_near", `w.geom is not null
+  and w.geom && st_expand(st_setsrid(st_makepoint((select $4::float8), (select $3::float8)), 4326),
+    (select $5::float8) / (110000 * cos(radians(least(89, abs((select $3::float8)) + (select $5::float8) / 110000)))), (select $5::float8) / 110000)
+  and st_dwithin(w.geom::geography, st_setsrid(st_makepoint((select $4::float8), (select $3::float8)), 4326)::geography, (select $5::float8))`,
 		"float8", "float8", "float8")
 	// warningsInState are a Land's (lampWarnings): Germany's ("de") every
 	// warning, a Land's those of its Gemeinde and coast cells (8 and 7, then
@@ -789,12 +798,12 @@ var (
 	// not every open warning of the country, as one condition with an or
 	// read them (on prod 11 ms for a Land with no warning, 4 227 rows read).
 	warningsInState = named("api_lamp_warnings_state", lampRowSelect+`
-from (select w.id, w.source_feed, w.level, w.valid_from, w.valid_to
-        from weather_warnings w
+from (select w.id, w.source_id, w.level, w.valid_from, w.valid_to
+        from domains.weather_warnings w
        where `+lampOpenFilter+` and (select $3::text) = 'de'
       union all
-      select w.id, w.source_feed, w.level, w.valid_from, w.valid_to
-        from weather_warnings w
+      select w.id, w.source_id, w.level, w.valid_from, w.valid_to
+        from domains.weather_warnings w
        where `+lampOpenFilter+` and (select $3::text) <> 'de'
          and left(w.warncell_id, 1) in ('7', '8') and substr(w.warncell_id, 2, 2) = (select $3::text)) w
 order by w.level::int desc, 'dwd:' || w.id`, "text[]", "timestamptz", "text")

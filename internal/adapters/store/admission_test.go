@@ -48,13 +48,29 @@ func TestAShedReadIsOverloaded(t *testing.T) {
 	}
 }
 
-func TestAReadEndedWhileWaitingIsDeadlineExhausted(t *testing.T) {
+// TestAReadCancelledWhileWaitingIsClientGone: a caller that goes away while
+// its read waits for a permit is a client gone, not a deadline (#105).
+func TestAReadCancelledWhileWaitingIsClientGone(t *testing.T) {
 	req.Covers(t, "NFR-PERF-004")
 	st, _, _ := held(t)
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	go func() { time.Sleep(20 * time.Millisecond); cancel() }()
 	err := st.Read(ctx, untouched)
-	if !errors.Is(err, store.ErrDeadlineExhausted) || !errors.Is(err, context.Canceled) {
+	if !errors.Is(err, store.ErrClientGone) || errors.Is(err, store.ErrDeadlineExhausted) || !errors.Is(err, context.Canceled) ||
+		!store.IsClientGone(err) || store.IsDeadline(err) {
+		t.Fatalf("got %v", err)
+	}
+}
+
+// TestAReadPastItsDeadlineWhileWaitingIsDeadlineExhausted: a read whose
+// deadline passes while it waits keeps the deadline's error (#105).
+func TestAReadPastItsDeadlineWhileWaitingIsDeadlineExhausted(t *testing.T) {
+	req.Covers(t, "NFR-PERF-004")
+	st, _, _ := held(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+	err := st.Read(ctx, untouched)
+	if !errors.Is(err, store.ErrDeadlineExhausted) || store.IsClientGone(err) || !store.IsDeadline(err) {
 		t.Fatalf("got %v", err)
 	}
 }

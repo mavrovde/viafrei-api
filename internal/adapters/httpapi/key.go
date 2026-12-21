@@ -158,7 +158,9 @@ func (s *server) storageProblem(ctx context.Context, err error) *Problem {
 	if errors.As(err, &open) {
 		return newProblem(ctx, SlugUpstreamUnavailable, "Storage is unavailable; it is not asked again until the time given.", limits.Seconds(open.RetryAfter))
 	}
-	if errors.Is(err, store.ErrDeadlineExhausted) {
+	// A caller that went away is answered as a deadline exhausted, as
+	// before #105: nobody reads it, and its request line says clientGone.
+	if errors.Is(err, store.ErrDeadlineExhausted) || errors.Is(err, store.ErrClientGone) {
 		noteRefusal(ctx, metering.DeadlineExhausted)
 		return newProblem(ctx, SlugDeadlineExhausted, "The request ran out of time.", 1)
 	}

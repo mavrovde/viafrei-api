@@ -5,6 +5,7 @@ import (
 	"context"
 	"log/slog"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -13,8 +14,9 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 )
 
-// writerFake is the translation cache's writer: no row is ever there.
-type writerFake struct{ stored int }
+// writerFake is the translation cache's writer: no row is ever there. The
+// queue's workers call it at once, so it counts atomically.
+type writerFake struct{ stored atomic.Int64 }
 
 func (w *writerFake) Has(context.Context, string, string, string) (string, bool, error) {
 	return "", false, nil
@@ -22,18 +24,19 @@ func (w *writerFake) Has(context.Context, string, string, string) (string, bool,
 
 func (w *writerFake) Locked(_ context.Context, _, _, _ string, fill func(string, bool) (string, bool)) (bool, error) {
 	if _, ok := fill("", false); ok {
-		w.stored++
+		w.stored.Add(1)
 	}
 	return true, nil
 }
 
 func (w *writerFake) Touch(context.Context, string, string, []string) error { return nil }
 
-// downTranslator is a translator that does not answer.
-type downTranslator struct{ calls int }
+// downTranslator is a translator that does not answer. The queue's workers
+// call it at once, so it counts atomically.
+type downTranslator struct{ calls atomic.Int64 }
 
 func (d *downTranslator) Translate(context.Context, string, string) translation.Outcome {
-	d.calls++
+	d.calls.Add(1)
 	return translation.Outcome{Reason: translation.Unavailable}
 }
 
@@ -66,8 +69,8 @@ func TestATranslatorThatIsDownLeavesEveryMessagePending(t *testing.T) {
 			t.Fatalf("round %d: the German changed: %v %v", round, *items[0].Description, *items[1].Description)
 		}
 	}
-	if n := q.Counts(); tr.calls != 2 || n.Failed != 2 || n.Held != 2 || w.stored != 0 {
-		t.Fatalf("calls %d, %+v, stored %d", tr.calls, n, w.stored)
+	if n := q.Counts(); tr.calls.Load() != 2 || n.Failed != 2 || n.Held != 2 || w.stored.Load() != 0 {
+		t.Fatalf("calls %d, %+v, stored %d", tr.calls.Load(), n, w.stored.Load())
 	}
 }
 

@@ -5,6 +5,7 @@ package wire
 import (
 	"time"
 
+	"github.com/mavrovde/viafrei-api/internal/adapters/httpapi"
 	"github.com/mavrovde/viafrei-api/internal/adapters/livesources"
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/app/features"
@@ -80,12 +81,17 @@ func FeatureSettings(cfg *config.Config) features.Settings {
 		Road: features.RoadReach{Stations: cfg.Weather.RoadStations, RadiusM: float64(cfg.Weather.RoadRadiusM),
 			Current: cfg.Weather.RoadCurrent, LookAhead: cfg.Weather.RoadLookAhead},
 		Disabled:    cfg.Sources.Disabled,
-		IsTimeout:   store.IsDeadline,
+		IsTimeout:   isTimeout,
+		RequestID:   httpapi.RequestIDFrom,
 		ReadsAtOnce: readsAtOnce(cfg),
 		NowCadence:  cfg.Compose.NowCadence,
 		NowStale:    cfg.Compose.NowStale,
 	}
 }
+
+// isTimeout is a part's read that ran out of time, or whose caller went away
+// first (a part of an answer nobody reads, outcome timeout as before #105).
+func isTimeout(err error) bool { return store.IsDeadline(err) || store.IsClientGone(err) }
 
 // readsAtOnce is the smallest share of permits any key may hold, so an
 // answer's own reads never queue behind each other, whatever its tier.

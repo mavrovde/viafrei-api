@@ -117,8 +117,14 @@ func TestRegisterSnapshotWaiterHonoursItsContext(t *testing.T) {
 	<-started
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
 	defer cancel()
-	if _, err := r.get(ctx, time.Now, read); !errors.Is(err, ErrDeadlineExhausted) {
+	if _, err := r.get(ctx, time.Now, read); !errors.Is(err, ErrDeadlineExhausted) || errors.Is(err, ErrClientGone) {
 		t.Fatalf("a waiter past its deadline got %v", err)
+	}
+	// #105: a waiter whose caller went away is a client gone.
+	gone, leave := context.WithCancel(context.Background())
+	time.AfterFunc(20*time.Millisecond, leave)
+	if _, err := r.get(gone, time.Now, read); !errors.Is(err, ErrClientGone) || errors.Is(err, ErrDeadlineExhausted) {
+		t.Fatalf("a waiter whose caller left got %v", err)
 	}
 	close(release)
 	<-done

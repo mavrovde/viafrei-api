@@ -102,9 +102,14 @@ func (s *Store) readProvenance(ctx context.Context, st stmt, args ...any) ([]pro
 				v            access.Source
 				staleAfter   *int64
 				kinds, texts []string
+				link         *string
 			)
-			err := r.Scan(&v.Family, &v.Domain, &v.Publisher, &v.AttributionText, &v.Licence, &v.LicenceURL,
+			err := r.Scan(&v.Family, &v.Domain, &v.Publisher, &v.AttributionText, &v.Licence, &link,
 				&v.ShareAlike, &v.ShareAlikeOffer, &v.TermsURL, &v.SourceURL, &staleAfter, &f.DataAsOf, &f.ReadAt, &f.Version, &kinds, &texts)
+			v.LicenceURL = textOf(link)
+			if err == nil {
+				s.warnUnlinked(st.Name, v)
+			}
 			f.Source = v
 			f.StaleAfter, f.NeverStale = threshold(staleAfter)
 			f.Notes = notesOf(kinds, texts)

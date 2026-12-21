@@ -328,6 +328,9 @@ func (s *Store) readProvenanceStatic(ctx context.Context, lang string, shared *s
 		if err != nil {
 			return nil, err
 		}
+		for _, it := range items {
+			s.warnUnlinked(provenanceStaticRead.Name, it.fam.Source)
+		}
 		s.provSnap.keep(lang, probe, at, items)
 		return items, nil
 	})
@@ -343,9 +346,11 @@ func readProvenanceStaticRows(ctx context.Context, tx pgx.Tx, lang string) ([]st
 			st           staticFamily
 			v            access.Source
 			kinds, texts []string
+			link         *string
 		)
-		err := r.Scan(&v.Family, &v.Domain, &v.Publisher, &v.AttributionText, &v.Licence, &v.LicenceURL,
+		err := r.Scan(&v.Family, &v.Domain, &v.Publisher, &v.AttributionText, &v.Licence, &link,
 			&v.ShareAlike, &v.ShareAlikeOffer, &v.TermsURL, &v.SourceURL, &st.cadence, &kinds, &texts)
+		v.LicenceURL = textOf(link)
 		st.fam.Source = v
 		st.fam.Notes = notesOf(kinds, texts)
 		return st, err

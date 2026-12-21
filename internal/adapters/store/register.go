@@ -423,8 +423,15 @@ func (s *Store) Sources(ctx context.Context, allowed []string) ([]access.Source,
 		// rows.Err as well).
 		rows, _ := run(ctx, tx, sourcesRead, allowed)
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (access.Source, error) {
-			var v access.Source
-			err := r.Scan(&v.Family, &v.Domain, &v.Publisher, &v.AttributionText, &v.Licence, &v.LicenceURL, &v.ShareAlike, &v.ShareAlikeOffer, &v.TermsURL)
+			var (
+				v    access.Source
+				link *string
+			)
+			err := r.Scan(&v.Family, &v.Domain, &v.Publisher, &v.AttributionText, &v.Licence, &link, &v.ShareAlike, &v.ShareAlikeOffer, &v.TermsURL)
+			v.LicenceURL = textOf(link)
+			if err == nil {
+				s.warnUnlinked(sourcesRead.Name, v)
+			}
 			return v, err
 		})
 	})

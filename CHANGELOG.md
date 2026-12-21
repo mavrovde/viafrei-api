@@ -10,6 +10,18 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.17.2](https://github.com/mavrovde/viafrei-api/compare/v2.17.1...v2.17.2) (2026-12-21)
+
+
+### Fixed
+
+* **translate:** ask a refused sentence again in the next placeholder form ([#105](https://github.com/mavrovde/viafrei-api/issues/105) E1) ([#505](https://github.com/mavrovde/viafrei-api/issues/505)) ([af2e96a](https://github.com/mavrovde/viafrei-api/commit/af2e96a6754cd0e4cc1c60fd88329dc39066a4e7))
+
+
+### Changed
+
+* **store:** count national warnings per cell first; group map districts under "C" ([#503](https://github.com/mavrovde/viafrei-api/issues/503)) ([5ad5da6](https://github.com/mavrovde/viafrei-api/commit/5ad5da67e186f2b98164d24bb58ea7a1ccd6bdb0))
+
 ## [2.17.1](https://github.com/mavrovde/viafrei-api/compare/v2.17.0...v2.17.1) (2026-12-20)
 
 

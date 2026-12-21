@@ -10,6 +10,13 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.19.0](https://github.com/mavrovde/viafrei-api/compare/v2.18.1...v2.19.0) (2026-12-21)
+
+
+### Added
+
+* **catalogue:** charging, fuel and stop page catalogues for the de/en sitemaps ([#518](https://github.com/mavrovde/viafrei-api/issues/518)) ([deb7629](https://github.com/mavrovde/viafrei-api/commit/deb76299e830d505299bd077927343130a6523c1))
+
 ## [2.18.1](https://github.com/mavrovde/viafrei-api/compare/v2.18.0...v2.18.1) (2026-12-21)
 
 

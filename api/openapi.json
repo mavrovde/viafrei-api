@@ -27008,7 +27008,7 @@
                     "value": {
                       "data": [
                         {
-                          "id": "afir_alpha:cs-01-0001",
+                          "id": "charge_alpha:cs-01-0001",
                           "name": "Kansilkamp Laden",
                           "operator": "Löckbrau Strom",
                           "operatorKey": "löckbrau",
@@ -27073,7 +27073,7 @@
                               }
                             }
                           ],
-                          "sourceFamily": "afir_alpha",
+                          "sourceFamily": "charge_alpha",
                           "slug": null,
                           "address": {
                             "street": null,
@@ -27091,7 +27091,7 @@
                           }
                         },
                         {
-                          "id": "afir_alpha:cs-01-0002",
+                          "id": "charge_alpha:cs-01-0002",
                           "name": "Kansilkamp Laden",
                           "operator": "Raungul Strom",
                           "operatorKey": "raungul",
@@ -27169,7 +27169,7 @@
                               }
                             }
                           ],
-                          "sourceFamily": "afir_alpha",
+                          "sourceFamily": "charge_alpha",
                           "slug": null,
                           "address": {
                             "street": null,
@@ -27194,7 +27194,7 @@
                         "asOf": "2026-03-29T23:55:00Z",
                         "freshness": [
                           {
-                            "family": "afir_alpha",
+                            "family": "charge_alpha",
                             "dataAsOf": "2026-03-29T23:55:00Z",
                             "ageS": 300,
                             "staleAfterS": 1800,
@@ -27204,7 +27204,7 @@
                         ],
                         "attribution": [
                           {
-                            "family": "afir_alpha",
+                            "family": "charge_alpha",
                             "domain": "energy",
                             "publisher": "Kleber Datenwerk",
                             "text": "Synthetic data from family alpha, licence CC BY 4.0.",
@@ -27212,8 +27212,8 @@
                             "licenceUrl": "https://licences.example/cc-by-4-0",
                             "shareAlike": false,
                             "shareAlikeOffer": null,
-                            "termsUrl": "https://alpha.example/terms/afir_alpha",
-                            "sourceUrl": "https://alpha.example/terms/afir_alpha"
+                            "termsUrl": "https://alpha.example/terms/charge_alpha",
+                            "sourceUrl": "https://alpha.example/terms/charge_alpha"
                           }
                         ],
                         "notes": {
@@ -27453,7 +27453,7 @@
             "schema": {
               "description": "A charging site's id, as listChargingOptions answers it, or its page's slug (ChargingSite.slug: operator, town and street, with a key where two pages would share them). A slug answers the site its place's page stands for, with that page's slug: another slug for it (a renamed operator or street, read by the key it ends with, or another record of its place) answers the site with its current slug. A slug no site carries is not found.",
               "examples": [
-                "afir_alpha:cs-01-0002"
+                "charge_alpha:cs-01-0002"
               ],
               "maxLength": 200,
               "pattern": "^[^\\x00-\\x1F\\x7F-\\x9F]+$",
@@ -27483,7 +27483,7 @@
                     "summary": "One charging site with its points",
                     "value": {
                       "data": {
-                        "id": "afir_alpha:cs-01-0002",
+                        "id": "charge_alpha:cs-01-0002",
                         "name": "Kansilkamp Laden",
                         "operator": "Raungul Strom",
                         "operatorKey": "raungul",
@@ -27561,7 +27561,7 @@
                             }
                           }
                         ],
-                        "sourceFamily": "afir_alpha",
+                        "sourceFamily": "charge_alpha",
                         "slug": null,
                         "address": {
                           "street": null,
@@ -27587,7 +27587,7 @@
                         "asOf": "2026-03-29T23:55:00Z",
                         "freshness": [
                           {
-                            "family": "afir_alpha",
+                            "family": "charge_alpha",
                             "dataAsOf": "2026-03-29T23:55:00Z",
                             "ageS": 300,
                             "staleAfterS": 1800,
@@ -27597,7 +27597,7 @@
                         ],
                         "attribution": [
                           {
-                            "family": "afir_alpha",
+                            "family": "charge_alpha",
                             "domain": "energy",
                             "publisher": "Kleber Datenwerk",
                             "text": "Synthetic data from family alpha, licence CC BY 4.0.",
@@ -27605,8 +27605,8 @@
                             "licenceUrl": "https://licences.example/cc-by-4-0",
                             "shareAlike": false,
                             "shareAlikeOffer": null,
-                            "termsUrl": "https://alpha.example/terms/afir_alpha",
-                            "sourceUrl": "https://alpha.example/terms/afir_alpha"
+                            "termsUrl": "https://alpha.example/terms/charge_alpha",
+                            "sourceUrl": "https://alpha.example/terms/charge_alpha"
                           }
                         ],
                         "notes": {
@@ -27617,7 +27617,7 @@
                         "warnings": []
                       },
                       "links": {
-                        "self": "https://api.viafrei.de/v1/charging-options/afir_alpha:cs-01-0002"
+                        "self": "https://api.viafrei.de/v1/charging-options/charge_alpha:cs-01-0002"
                       }
                     }
                   }
@@ -27805,10 +27805,10 @@
           {
             "lang": "Shell",
             "label": "curl",
-            "source": "curl -sS \"https://api.viafrei.de/v1/charging-options/afir_alpha:cs-01-0002\" \\\n  -H \"Authorization: Bearer $VIAFREI_API_KEY\""
+            "source": "curl -sS \"https://api.viafrei.de/v1/charging-options/charge_alpha:cs-01-0002\" \\\n  -H \"Authorization: Bearer $VIAFREI_API_KEY\""
           }
         ],
-        "x-example-request": "/v1/charging-options/afir_alpha:cs-01-0002",
+        "x-example-request": "/v1/charging-options/charge_alpha:cs-01-0002",
         "x-mcp-counterpart": "charging station search",
         "x-required-scope": "energy"
       }
@@ -30409,7 +30409,7 @@
                           {
                             "sites": 15,
                             "chargePoints": 37,
-                            "sourceFamily": "afir_alpha",
+                            "sourceFamily": "charge_alpha",
                             "register": false
                           }
                         ],
@@ -30502,7 +30502,7 @@
                         "asOf": "2026-03-29T23:52:30Z",
                         "freshness": [
                           {
-                            "family": "afir_alpha",
+                            "family": "charge_alpha",
                             "dataAsOf": "2026-03-29T23:55:00Z",
                             "ageS": 300,
                             "staleAfterS": 1800,
@@ -30552,7 +30552,7 @@
                         ],
                         "attribution": [
                           {
-                            "family": "afir_alpha",
+                            "family": "charge_alpha",
                             "domain": "energy",
                             "publisher": "Kleber Datenwerk",
                             "text": "Synthetic data from family alpha, licence CC BY 4.0.",
@@ -30560,8 +30560,8 @@
                             "licenceUrl": "https://licences.example/cc-by-4-0",
                             "shareAlike": false,
                             "shareAlikeOffer": null,
-                            "termsUrl": "https://alpha.example/terms/afir_alpha",
-                            "sourceUrl": "https://alpha.example/terms/afir_alpha"
+                            "termsUrl": "https://alpha.example/terms/charge_alpha",
+                            "sourceUrl": "https://alpha.example/terms/charge_alpha"
                           },
                           {
                             "family": "dwd_alpha",
@@ -31641,7 +31641,7 @@
                             ],
                             "opening": null,
                             "providerUpdatedAt": null,
-                            "sourceFamily": "afir_alpha"
+                            "sourceFamily": "charge_alpha"
                           },
                           {
                             "name": "H2 Kansilkamp",
@@ -31660,7 +31660,7 @@
                             ],
                             "opening": null,
                             "providerUpdatedAt": null,
-                            "sourceFamily": "afir_alpha"
+                            "sourceFamily": "charge_alpha"
                           }
                         ],
                         "nearest": null
@@ -31672,7 +31672,7 @@
                         "asOf": "2026-03-29T23:55:00Z",
                         "freshness": [
                           {
-                            "family": "afir_alpha",
+                            "family": "charge_alpha",
                             "dataAsOf": "2026-03-29T23:55:00Z",
                             "ageS": 300,
                             "staleAfterS": 1800,
@@ -31682,7 +31682,7 @@
                         ],
                         "attribution": [
                           {
-                            "family": "afir_alpha",
+                            "family": "charge_alpha",
                             "domain": "energy",
                             "publisher": "Kleber Datenwerk",
                             "text": "Synthetic data from family alpha, licence CC BY 4.0.",
@@ -31690,8 +31690,8 @@
                             "licenceUrl": "https://licences.example/cc-by-4-0",
                             "shareAlike": false,
                             "shareAlikeOffer": null,
-                            "termsUrl": "https://alpha.example/terms/afir_alpha",
-                            "sourceUrl": "https://alpha.example/terms/afir_alpha"
+                            "termsUrl": "https://alpha.example/terms/charge_alpha",
+                            "sourceUrl": "https://alpha.example/terms/charge_alpha"
                           }
                         ],
                         "notes": {
@@ -31950,7 +31950,7 @@
                         "expiresAt": "2026-06-28T00:00:00Z",
                         "sources": [
                           {
-                            "family": "afir_alpha",
+                            "family": "charge_alpha",
                             "domain": "energy",
                             "publisher": "Kleber Datenwerk",
                             "text": "Synthetic data from family alpha, licence CC BY 4.0.",
@@ -31958,7 +31958,7 @@
                             "licenceUrl": "https://licences.example/cc-by-4-0",
                             "shareAlike": false,
                             "shareAlikeOffer": null,
-                            "termsUrl": "https://alpha.example/terms/afir_alpha",
+                            "termsUrl": "https://alpha.example/terms/charge_alpha",
                             "sourceUrl": null
                           },
                           {
@@ -38645,7 +38645,7 @@
                             "status": null,
                             "sourceEnded": false,
                             "lastPublishedAt": null,
-                            "sourceFamily": "afir_alpha",
+                            "sourceFamily": "charge_alpha",
                             "alsoFamilies": [],
                             "junction": {
                               "id": "58:1:1001",
@@ -38666,35 +38666,23 @@
                         "asOf": "2026-03-29T23:55:00Z",
                         "freshness": [
                           {
-                            "family": "afir_alpha",
-                            "dataAsOf": "2026-03-29T23:55:00Z",
-                            "ageS": 300,
-                            "staleAfterS": 1800,
-                            "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:55:00Z"
-                          },
-                          {
                             "family": "bast_lcl",
                             "dataAsOf": null,
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
                             "lastCheckedAt": null
+                          },
+                          {
+                            "family": "charge_alpha",
+                            "dataAsOf": "2026-03-29T23:55:00Z",
+                            "ageS": 300,
+                            "staleAfterS": 1800,
+                            "stale": false,
+                            "lastCheckedAt": "2026-03-29T23:55:00Z"
                           }
                         ],
                         "attribution": [
-                          {
-                            "family": "afir_alpha",
-                            "domain": "energy",
-                            "publisher": "Kleber Datenwerk",
-                            "text": "Synthetic data from family alpha, licence CC BY 4.0.",
-                            "licence": "CC BY 4.0",
-                            "licenceUrl": "https://licences.example/cc-by-4-0",
-                            "shareAlike": false,
-                            "shareAlikeOffer": null,
-                            "termsUrl": "https://alpha.example/terms/afir_alpha",
-                            "sourceUrl": "https://alpha.example/terms/afir_alpha"
-                          },
                           {
                             "family": "bast_lcl",
                             "domain": "roads",
@@ -38706,6 +38694,18 @@
                             "shareAlikeOffer": null,
                             "termsUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html",
                             "sourceUrl": "https://www.bast.de/DE/Themen/Digitales/HF_1/Massnahmen/LCL/location-code-list.html"
+                          },
+                          {
+                            "family": "charge_alpha",
+                            "domain": "energy",
+                            "publisher": "Kleber Datenwerk",
+                            "text": "Synthetic data from family alpha, licence CC BY 4.0.",
+                            "licence": "CC BY 4.0",
+                            "licenceUrl": "https://licences.example/cc-by-4-0",
+                            "shareAlike": false,
+                            "shareAlikeOffer": null,
+                            "termsUrl": "https://alpha.example/terms/charge_alpha",
+                            "sourceUrl": "https://alpha.example/terms/charge_alpha"
                           }
                         ],
                         "notes": {

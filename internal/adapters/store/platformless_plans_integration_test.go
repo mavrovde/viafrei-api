@@ -73,7 +73,7 @@ var platformlessCases = map[string]func(t *testing.T, ctx context.Context, c *pg
 	// radius of the default and a small one; the family and none.
 	"api_parking_nearest_charging": casesOf(`select lo, la, r, f from (values ('{-19.7,-19.7,-19.7}'::float8[], '{74.7,74.719,74.8}'::float8[]), ('{}'::float8[], '{}'::float8[])) p(lo, la)
   cross join (values (500::float8), (50::float8)) r(r)
-  cross join (values ('{afir_alpha}'::text[]), ('{afir_alpha,afir_beta}'::text[])) f(f)`),
+  cross join (values ('{charge_alpha}'::text[]), ('{charge_alpha,charge_beta}'::text[])) f(f)`),
 	"api_stop_surveys": casesOf(`select d, f from (values ('{de:99998:1,de:99998:2,de:99998:9}'::text[]), ('{}'::text[])) d(d)
   cross join (values ('{bfrk_spnv,bfrk_oepnv,dresden_bf_haltestellen,muenster_bf_haltestellen,vbb_haltestellenzugaenge}'::text[]),
                      ('{vbb_haltestellenzugaenge}'::text[])) f(f)`),
@@ -469,11 +469,11 @@ union all select 'A98', now(), now() - interval '1 day'`),
 union all select '{}'::text[], '2026-03-29 12:00Z'::timestamptz, 'A101', '2026-03-30 00:00Z'::timestamptz, 20`),
 	// the planted line at 500 m and 1 km, every family and none, a line far
 	// off, now and the seed's day
-	"api_charging_corridor": casesOf(`select l.lons, l.lats, m.m, 250::bigint, f.f, null::numeric, null::text[], '{afir_zeta,afir_alpha_stale}'::text[], 3600, v.t,
-  v.t - interval '48 hours', '{afir_alpha,afir_beta}'::text[], '{1,90}'::int[], '{}'::text[], '{}'::text[], '{afir_beta}'::text[], 50::float8
+	"api_charging_corridor": casesOf(`select l.lons, l.lats, m.m, 250::bigint, f.f, null::numeric, null::text[], '{charge_zeta,charge_alpha_stale}'::text[], 3600, v.t,
+  v.t - interval '48 hours', '{charge_alpha,charge_beta}'::text[], '{1,90}'::int[], '{}'::text[], '{}'::text[], '{charge_beta}'::text[], 50::float8
   from (values ('{-30,-30,-30}'::float8[], '{70.000899,70.009,70.035973}'::float8[]), ('{-19.0}'::float8[], '{75.0}'::float8[])) l(lons, lats),
        (values (500::float8), (1000::float8)) m(m),
-       (values ('{afir_alpha,afir_beta}'::text[]), ('{}'::text[])) f(f),
+       (values ('{charge_alpha,charge_beta}'::text[]), ('{}'::text[])) f(f),
        (values (now())) v(t)`),
 	// the planted junctions, of the family and none, and a junction far off
 	// the planted road and one no reading names, every family and none,

@@ -32,25 +32,25 @@ var newestStatusSeed = func() []string {
 	rows := []string{
 		`select vf_test.ensure_day('public.charging_point_status', now())`,
 		`insert into public.charging_feed_register (feed_key, source_id, role, site_rank, twin_radius_m, stale_after_s, statement_max_age_s) values
-		   ('afir_alpha', 'a', 'site', 1, null, null, null), ('afir_zeta', 'z', 'status', null, null, 900, 3600),
-		   ('afir_beta', 'b', 'status', null, null, 900, 3600), ('afir_other', 'o', 'status', null, null, 900, 3600)`,
+		   ('charge_alpha', 'a', 'site', 1, null, null, null), ('charge_zeta', 'z', 'status', null, null, 900, 3600),
+		   ('charge_beta', 'b', 'status', null, null, 900, 3600), ('afir_other', 'o', 'status', null, null, 900, 3600)`,
 	}
 	for i := 1; i <= 8; i++ {
 		id := fmt.Sprint(i)
-		rows = append(rows, placeSite("afir_alpha", "n"+id, "Lader "+id, "Alpha", "", "", "", "", "", fmt.Sprintf("70.00%d", i)),
-			placePoint("afir_alpha", "n"+id, "n"+id+"k", "XX*NEW*E"+id, "iec62196T2", "22", "", "", ""))
+		rows = append(rows, placeSite("charge_alpha", "n"+id, "Lader "+id, "Alpha", "", "", "", "", "", fmt.Sprintf("70.00%d", i)),
+			placePoint("charge_alpha", "n"+id, "n"+id+"k", "XX*NEW*E"+id, "iec62196T2", "22", "", "", ""))
 	}
 	return append(rows,
-		tickOf("afir_zeta", "XX*NEW*E1", "AVAILABLE", "20 minutes", ""), tickOf("afir_zeta", "XX*NEW*E1", "CHARGING", "10 minutes", ""),
-		tickOf("afir_zeta", "XX*NEW*E2", "AVAILABLE", "10 minutes", ""), tickOf("afir_zeta", "XX*NEW*E2", "CHARGING", "2 minutes", ""),
-		tickOf("afir_zeta", "XX*NEW*E3", "AVAILABLE", "10 minutes", ""),
-		tickOf("afir_zeta", "XX*NEW*E3", "CHARGING", "7 minutes", "restrictedToNonCommercialUse"),
-		tickOf("afir_zeta", "XX*NEW*E4", "AVAILABLE", "10 minutes", ""), tickOf("afir_beta", "XX*NEW*E4", "CHARGING", "8 minutes", ""),
-		tickOf("afir_beta", "XX*NEW*E4", "AVAILABLE", "1 minute", ""),
-		tickOf("afir_zeta", "XX*NEW*E5", "AVAILABLE", "10 minutes", ""), tickOf("afir_other", "XX*NEW*E5", "CHARGING", "1 minute", ""),
+		tickOf("charge_zeta", "XX*NEW*E1", "AVAILABLE", "20 minutes", ""), tickOf("charge_zeta", "XX*NEW*E1", "CHARGING", "10 minutes", ""),
+		tickOf("charge_zeta", "XX*NEW*E2", "AVAILABLE", "10 minutes", ""), tickOf("charge_zeta", "XX*NEW*E2", "CHARGING", "2 minutes", ""),
+		tickOf("charge_zeta", "XX*NEW*E3", "AVAILABLE", "10 minutes", ""),
+		tickOf("charge_zeta", "XX*NEW*E3", "CHARGING", "7 minutes", "restrictedToNonCommercialUse"),
+		tickOf("charge_zeta", "XX*NEW*E4", "AVAILABLE", "10 minutes", ""), tickOf("charge_beta", "XX*NEW*E4", "CHARGING", "8 minutes", ""),
+		tickOf("charge_beta", "XX*NEW*E4", "AVAILABLE", "1 minute", ""),
+		tickOf("charge_zeta", "XX*NEW*E5", "AVAILABLE", "10 minutes", ""), tickOf("afir_other", "XX*NEW*E5", "CHARGING", "1 minute", ""),
 		`insert into public.charging_point_status_newest (evse_id, observed_at, source_feed, status)
-		 values ('XX*NEW*E6', '2000-01-01T00:00:00Z', 'afir_zeta', 'AVAILABLE')`,
-		tickOf("afir_zeta", "XX*NEW*E7", "AVAILABLE", "3 minutes", "restrictedToNonCommercialUse"),
+		 values ('XX*NEW*E6', '2000-01-01T00:00:00Z', 'charge_zeta', 'AVAILABLE')`,
+		tickOf("charge_zeta", "XX*NEW*E7", "AVAILABLE", "3 minutes", "restrictedToNonCommercialUse"),
 	)
 }()
 
@@ -62,7 +62,7 @@ func TestTheChargingStatusFromTheNewestReportsIsTheTicksStatus(t *testing.T) {
 	req.Covers(t, "FR-ENERGY-001", "FR-ENERGY-004")
 	st, _ := private(t, newestStatusSeed...)
 	ctx := bounded(t)
-	fams := []string{"afir_alpha", "afir_zeta", "afir_beta"}
+	fams := []string{"charge_alpha", "charge_zeta", "charge_beta"}
 	now := time.Now()
 	ring := func(at time.Time, id string, slugs bool) []any {
 		return []any{70.0, -30.0, fams, 10000.0, nil, 0.0, int64(50), at, nil, 0.0, nil, false, nil, id, slugs}
@@ -72,7 +72,7 @@ func TestTheChargingStatusFromTheNewestReportsIsTheTicksStatus(t *testing.T) {
 		for _, r := range []struct {
 			byID, slugs bool
 			id          string
-		}{{false, false, ""}, {false, true, ""}, {true, false, "afir_alpha:n4"}, {true, true, "afir_alpha:n2"}} {
+		}{{false, false, ""}, {false, true, ""}, {true, false, "charge_alpha:n4"}, {true, true, "charge_alpha:n2"}} {
 			got, err := store.ChargingRows(ctx, st, false, ring(at, r.id, r.slugs)...)
 			if err != nil {
 				t.Fatal(err)

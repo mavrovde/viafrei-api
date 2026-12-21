@@ -49,7 +49,7 @@ select '` + feed + `', '` + site + `', '` + key + `', ` + q(evse) + `, array['` 
 
 func placeStatus(evse, status, age string) string {
 	return `insert into public.charging_point_status (observed_at, evse_id, source_feed, raw, status)
-values (now() - interval '` + age + `', '` + evse + `', 'afir_zeta', '{}', '` + status + `')`
+values (now() - interval '` + age + `', '` + evse + `', 'charge_zeta', '{}', '` + status + `')`
 }
 
 // placesSeed: an operator's site with a free and an occupied point and a
@@ -61,47 +61,47 @@ values (now() - interval '` + age + `', '` + evse + `', 'afir_zeta', '{}', '` + 
 var placesSeed = []string{
 	`select vf_test.ensure_day('public.charging_point_status', now()), vf_test.ensure_day('public.charging_point_status', now() - interval '2 hours')`,
 	`insert into public.charging_feed_register (feed_key, source_id, role, site_rank, twin_radius_m, stale_after_s, statement_max_age_s) values
-	   ('afir_alpha', 'a', 'site', 1, null, null, null), ('afir_beta', 'b', 'site', 90, 50, null, null),
-	   ('afir_zeta', 'z', 'status', null, null, 900, 3600), ('afir_alpha_stale', 's', 'status', null, null, 900, 3600)`,
-	`update public.charging_feed_register set frozen_after_s = 7200, points_from = 'afir_alpha' where feed_key = 'afir_alpha_stale'`,
+	   ('charge_alpha', 'a', 'site', 1, null, null, null), ('charge_beta', 'b', 'site', 90, 50, null, null),
+	   ('charge_zeta', 'z', 'status', null, null, 900, 3600), ('charge_alpha_stale', 's', 'status', null, null, 900, 3600)`,
+	`update public.charging_feed_register set frozen_after_s = 7200, points_from = 'charge_alpha' where feed_key = 'charge_alpha_stale'`,
 	`insert into public.gazetteer_places (kind, name, name_norm, source_id, external_id, geom) values
 	   ('city', 'Nordhafen', 'nordhafen', 'bkg_gvisys', 'g1', st_setsrid(st_makepoint(-30, 70.008993), 4326)::geography),
 	   ('city', 'Fernstadt', 'fernstadt', 'bkg_gvisys', 'g2', st_setsrid(st_makepoint(-30, 70.269796), 4326)::geography)`,
 	`insert into public.osm_addresses (osm_type, osm_id, street, house_number, street_norm, house_number_norm, postcode, place, place_norm, geom, extract_date)
 	   values ('node', 7001, 'Kaiweg', '7', 'kaiweg', '7', '99999', 'Nordhafen', 'nordhafen', st_setsrid(st_makepoint(-30, 70.062952), 4326)::geography, '2026-11-01')`,
-	placeSite("afir_alpha", "a1", "Q-Park Nord", "Q-Park", "Hafenstraße", "1", "99999", "Nordhafen", "", "70.000899"),
-	placePoint("afir_alpha", "a1", "a1k1", "XX*QPK*E1", "iec62196T2COMBO", "150", "0.57", "false", ""),
-	placePoint("afir_alpha", "a1", "a1k2", "XX*QPK*E2", "iec62196T2", "22", "", "", ""),
+	placeSite("charge_alpha", "a1", "Q-Park Nord", "Q-Park", "Hafenstraße", "1", "99999", "Nordhafen", "", "70.000899"),
+	placePoint("charge_alpha", "a1", "a1k1", "XX*QPK*E1", "iec62196T2COMBO", "150", "0.57", "false", ""),
+	placePoint("charge_alpha", "a1", "a1k2", "XX*QPK*E2", "iec62196T2", "22", "", "", ""),
 	placeStatus("XX*QPK*E1", "AVAILABLE", "1 minute"),
 	placeStatus("XX*QPK*E2", "CHARGING", "1 minute"),
-	placeSite("afir_beta", "r1", "bnetza_lsr_70.00899_-30", "Ladewerk GmbH", "Bergweg", "5", "99999", "Nordhafen", "2026-09-01", "70.008993"),
-	placeSite("afir_beta", "r2", "bnetza_lsr_70.00917_-30", "Ladewerk GmbH", "Bergweg", "5", "99999", "Nordhafen", "2026-09-01", "70.009173"),
-	placeSite("afir_beta", "r3", "bnetza_lsr_70.00935_-30", "Ladewerk GmbH", "Bergweg", "5", "99999", "Nordhafen", "2026-09-01", "70.009353"),
-	placePoint("afir_beta", "r1", "r1k1", "", "iec62196T2COMBO", "50", "", "", ""),
-	placePoint("afir_beta", "r2", "r2k1", "", "iec62196T2COMBO", "50", "", "", ""),
-	placePoint("afir_beta", "r3", "r3k1", "", "iec62196T2COMBO", "50", "", "", ""),
-	placeSite("afir_alpha", "a5", "Altmarkt", "", "", "", "", "", "", "70.017986"),
-	placePoint("afir_alpha", "a5", "a5k1", "XX*ALT*E1", "iec62196T2", "11", "0.49", "true", ""),
+	placeSite("charge_beta", "r1", "bnetza_lsr_70.00899_-30", "Ladewerk GmbH", "Bergweg", "5", "99999", "Nordhafen", "2026-09-01", "70.008993"),
+	placeSite("charge_beta", "r2", "bnetza_lsr_70.00917_-30", "Ladewerk GmbH", "Bergweg", "5", "99999", "Nordhafen", "2026-09-01", "70.009173"),
+	placeSite("charge_beta", "r3", "bnetza_lsr_70.00935_-30", "Ladewerk GmbH", "Bergweg", "5", "99999", "Nordhafen", "2026-09-01", "70.009353"),
+	placePoint("charge_beta", "r1", "r1k1", "", "iec62196T2COMBO", "50", "", "", ""),
+	placePoint("charge_beta", "r2", "r2k1", "", "iec62196T2COMBO", "50", "", "", ""),
+	placePoint("charge_beta", "r3", "r3k1", "", "iec62196T2COMBO", "50", "", "", ""),
+	placeSite("charge_alpha", "a5", "Altmarkt", "", "", "", "", "", "", "70.017986"),
+	placePoint("charge_alpha", "a5", "a5k1", "XX*ALT*E1", "iec62196T2", "11", "0.49", "true", ""),
 	placeStatus("XX*ALT*E1", "AVAILABLE", "2 hours"),
-	placeSite("afir_alpha", "a6", "Nullplatz", "", "", "", "", "", "", "70.026979"),
-	placePoint("afir_alpha", "a6", "a6k1", "XX*NUL*E1", "iec62196T2", "11", "", "", ""),
+	placeSite("charge_alpha", "a6", "Nullplatz", "", "", "", "", "", "", "70.026979"),
+	placePoint("charge_alpha", "a6", "a6k1", "XX*NUL*E1", "iec62196T2", "11", "", "", ""),
 	placeStatus("XX*NUL*E1", "FAULTED", "1 minute"),
-	placeSite("afir_alpha", "a7", "Südkai", "", "", "", "", "", "", "70.035973"),
-	placePoint("afir_alpha", "a7", "a7k1", "", "iec62196T2", "11", "0.40", "", "19"),
-	placeSite("afir_beta", "r9", "bnetza_lsr_70.04497_-30", "", "Ringstraße", "2", "11111", "Fernstadt", "2026-10-01", "70.044966"),
-	placePoint("afir_beta", "r9", "r9k1", "", "iec62196T2", "22", "", "", ""),
-	placeSite("afir_beta", "r10", "bnetza_lsr_70.00989_-30", "", "Kaiweg", "7", "99999", "Nordhafen", "2026-09-01", "70.009892"),
-	placePoint("afir_beta", "r10", "r10k1", "", "iec62196T2", "22", "", "", ""),
+	placeSite("charge_alpha", "a7", "Südkai", "", "", "", "", "", "", "70.035973"),
+	placePoint("charge_alpha", "a7", "a7k1", "", "iec62196T2", "11", "0.40", "", "19"),
+	placeSite("charge_beta", "r9", "bnetza_lsr_70.04497_-30", "", "Ringstraße", "2", "11111", "Fernstadt", "2026-10-01", "70.044966"),
+	placePoint("charge_beta", "r9", "r9k1", "", "iec62196T2", "22", "", "", ""),
+	placeSite("charge_beta", "r10", "bnetza_lsr_70.00989_-30", "", "Kaiweg", "7", "99999", "Nordhafen", "2026-09-01", "70.009892"),
+	placePoint("charge_beta", "r10", "r10k1", "", "iec62196T2", "22", "", "", ""),
 	// Rows the platform's live charging views drop, so a read that loses
 	// their filters lists them and the places and the parity replay turn
 	// red: a site whose name marks it private (600 m), a deleted site
 	// (700 m) and a deleted point on the operator's site.
-	placeSite("afir_alpha", "x1", "Privatparkplatz Hafen", "", "", "", "", "", "", "70.005396"),
-	placePoint("afir_alpha", "x1", "x1k1", "", "iec62196T2", "11", "", "", ""),
-	placeSite("afir_alpha", "x2", "Abgerissen", "", "", "", "", "", "", "70.006295"),
-	placePoint("afir_alpha", "x2", "x2k1", "", "iec62196T2", "11", "", "", ""),
+	placeSite("charge_alpha", "x1", "Privatparkplatz Hafen", "", "", "", "", "", "", "70.005396"),
+	placePoint("charge_alpha", "x1", "x1k1", "", "iec62196T2", "11", "", "", ""),
+	placeSite("charge_alpha", "x2", "Abgerissen", "", "", "", "", "", "", "70.006295"),
+	placePoint("charge_alpha", "x2", "x2k1", "", "iec62196T2", "11", "", "", ""),
 	`update public.charging_sites set deleted_at = now() - interval '1 day' where site_id = 'x2'`,
-	placePoint("afir_alpha", "a1", "a1k9", "XX*QPK*E9", "iec62196T2", "300", "", "", ""),
+	placePoint("charge_alpha", "a1", "a1k9", "XX*QPK*E9", "iec62196T2", "300", "", "", ""),
 	`update public.charging_points set deleted_at = now() - interval '1 day' where point_key = 'a1k9'`,
 }
 
@@ -109,7 +109,7 @@ func placesService(st *store.Store) *features.Service {
 	return features.New(features.Repositories{Register: st, Charging: st, ChargingPlaces: st}, features.Settings{Language: "de"}, time.Now)
 }
 
-var placesKey = access.Record{Plan: access.Plan{Name: "t", UseClass: "commercial", Tier: "standard", Sources: []string{"afir_alpha", "afir_beta", "afir_zeta"}}}
+var placesKey = access.Record{Plan: access.Plan{Name: "t", UseClass: "commercial", Tier: "standard", Sources: []string{"charge_alpha", "charge_beta", "charge_zeta"}}}
 
 func TestChargingPlacesOnTheStore(t *testing.T) {
 	req.Covers(t, "FR-ENERGY-001", "FR-ENERGY-004")
@@ -210,8 +210,8 @@ func TestChargingPlacesOnTheStore(t *testing.T) {
 	}
 
 	// The site id is the key a charger watch takes back: the site by id.
-	site, err := placesService(st).ChargingSite(bounded(t), placesKey, "afir_alpha:"+byID["a1"].Members[0].Record.SiteID, time.Hour)
-	if err != nil || len(site.Items) != 1 || site.Items[0].ID != "afir_alpha:a1" {
+	site, err := placesService(st).ChargingSite(bounded(t), placesKey, "charge_alpha:"+byID["a1"].Members[0].Record.SiteID, time.Hour)
+	if err != nil || len(site.Items) != 1 || site.Items[0].ID != "charge_alpha:a1" {
 		t.Errorf("the site by its id: %+v %v", site.Items, err)
 	}
 
@@ -226,9 +226,9 @@ func TestChargingPlacesRegisterAndEmptyMasters(t *testing.T) {
 	req.Covers(t, "FR-ENERGY-001")
 	st, _ := private(t, placesSeed...)
 	ctx := bounded(t)
-	reg, err := st.ChargingRegister(ctx, []string{"afir_alpha_stale"})
+	reg, err := st.ChargingRegister(ctx, []string{"charge_alpha_stale"})
 	if err != nil || len(reg.Status) != 1 || reg.Status[0].FrozenAfter == nil || *reg.Status[0].FrozenAfter != 2*time.Hour ||
-		reg.Status[0].PointsFrom == nil || *reg.Status[0].PointsFrom != "afir_alpha" {
+		reg.Status[0].PointsFrom == nil || *reg.Status[0].PointsFrom != "charge_alpha" {
 		t.Fatalf("a frozen-after feed: %+v %v", reg, err)
 	}
 	// No site feed: no master, an empty array, not a null one; no record.
@@ -243,12 +243,12 @@ func TestChargingPlacesReadsFailEach(t *testing.T) {
 	_, pdb := private(t, placesSeed...)
 	fst, f := faultyOn(t, pdb.ReaderURL)
 	now := time.Now()
-	reg := energy.SourceRegister{Sites: []energy.SiteSource{{Key: "afir_beta", Rank: 90}}, Status: []energy.StatusSource{{Key: "afir_zeta", StaleAfter: time.Hour}}}
+	reg := energy.SourceRegister{Sites: []energy.SiteSource{{Key: "charge_beta", Rank: 90}}, Status: []energy.StatusSource{{Key: "charge_zeta", StaleAfter: time.Hour}}}
 	ten := 10
 	reg.Sites[0].TwinRadiusM = &ten
-	rec := energy.PlaceRecord{Source: "afir_beta", SiteID: "r10", Street: ptr("Kaiweg"), HouseNumber: ptr("7"), City: ptr("Nordhafen"), Postcode: ptr("99999")}
+	rec := energy.PlaceRecord{Source: "charge_beta", SiteID: "r10", Street: ptr("Kaiweg"), HouseNumber: ptr("7"), City: ptr("Nordhafen"), Postcode: ptr("99999")}
 	failEach(t, fst, f, "ChargingRegister", func(ctx context.Context, s *store.Store) error {
-		_, err := s.ChargingRegister(ctx, []string{"afir_beta"})
+		_, err := s.ChargingRegister(ctx, []string{"charge_beta"})
 		return err
 	})
 	failEach(t, fst, f, "ChargingPlaceRecords", func(ctx context.Context, s *store.Store) error {
@@ -282,9 +282,9 @@ func TestChargingAddressesOfSeveralRecordsInOneRead(t *testing.T) {
 	req.Covers(t, "FR-ENERGY-001")
 	st, _ := private(t, placesSeed...)
 	recs := []energy.PlaceRecord{
-		{Source: "afir_beta", SiteID: "n1", Street: ptr("Nirgendweg"), HouseNumber: ptr("1"), City: ptr("Nordhafen"), Postcode: ptr("99999")},
-		{Source: "afir_beta", SiteID: "r10", Street: ptr("Kaiweg"), HouseNumber: ptr("7"), City: ptr("Nordhafen"), Postcode: ptr("99999")},
-		{Source: "afir_beta", SiteID: "r11", Street: ptr("Kaiweg"), HouseNumber: ptr("7"), City: ptr("Nordhafen"), Postcode: ptr("")},
+		{Source: "charge_beta", SiteID: "n1", Street: ptr("Nirgendweg"), HouseNumber: ptr("1"), City: ptr("Nordhafen"), Postcode: ptr("99999")},
+		{Source: "charge_beta", SiteID: "r10", Street: ptr("Kaiweg"), HouseNumber: ptr("7"), City: ptr("Nordhafen"), Postcode: ptr("99999")},
+		{Source: "charge_beta", SiteID: "r11", Street: ptr("Kaiweg"), HouseNumber: ptr("7"), City: ptr("Nordhafen"), Postcode: ptr("")},
 	}
 	hits, err := st.ChargingAddresses(bounded(t), recs)
 	if err != nil || len(hits) != 3 {

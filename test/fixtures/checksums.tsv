@@ -4,6 +4,6 @@
 # machine with `go run ./cmd/fixturegen -verify test/fixtures/checksums.tsv`.
 # A change of the generator's output bumps fixtures.GeneratorVersion and
 # records these lines again.
-tiny	1	0.3.8	sha256:fa6540d71811eeb6227e68be2de011bf13ab601ad62c01c512812f61f8119c0b
-ci	1	0.3.8	sha256:192727a2696a4dc028c8350dff83de4eae6cb33dda8dbe3da39098260db6f600
-benchmark	1	0.3.8	sha256:b2f521a75cd499b3e06da51907c376275d5b91e2c5565c028a0a4f41097bf361
+tiny	1	0.3.9	sha256:dfcd1c1f06f8566b0c64755b546e6a0da597491d6d28906cb45b7e351bbdb22e
+ci	1	0.3.9	sha256:ce1af724395d15a4351afb81387dab4c3c7cda7b0cee181849822fe252840bf8
+benchmark	1	0.3.9	sha256:b7ec199af50d0b23dd21673f42ea54d45d67754557b776b344795f99ccd25759

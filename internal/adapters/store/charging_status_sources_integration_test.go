@@ -25,17 +25,17 @@ values (now() - interval '` + age + `', '` + evse + `', '` + src + `', '{}', '` 
 var statusSourcesSeed = []string{
 	`select vf_test.ensure_day('public.charging_point_status', now())`,
 	`insert into public.charging_feed_register (feed_key, source_id, role, site_rank, twin_radius_m, stale_after_s, statement_max_age_s) values
-	   ('afir_alpha', 'a', 'site', 1, null, null, null), ('afir_beta', 'b', 'site', 2, null, null, null),
-	   ('afir_zeta', 'z', 'status', null, null, 900, 3600), ('afir_alpha_stale', 's', 'status', null, null, 900, 3600)`,
-	placeSite("afir_alpha", "a1", "Hafenlader", "Alpha", "", "", "", "", "", "70.000899"),
-	placePoint("afir_alpha", "a1", "a1k1", "XX*ALP*E1", "iec62196T2", "22", "", "", ""),
-	statusFrom("afir_zeta", "XX*ALP*E1", "AVAILABLE", "2 minutes"),
-	placeSite("afir_beta", "g1", "Marktlader", "Gamma", "", "", "", "", "", "70.008993"),
-	placePoint("afir_beta", "g1", "g1k1", "XX*GAM*E1", "iec62196T2", "22", "", "", ""),
-	statusFrom("afir_alpha_stale", "XX*GAM*E1", "CHARGING", "3 minutes"),
-	placeSite("afir_beta", "g2", "Kailader", "Gamma", "", "", "", "", "", "70.017986"),
-	placePoint("afir_beta", "g2", "g2k1", "XX*GAM*E2", "iec62196T2", "22", "", "", ""),
-	statusFrom("afir_zeta", "XX*GAM*E2", "AVAILABLE", "4 minutes"),
+	   ('charge_alpha', 'a', 'site', 1, null, null, null), ('charge_beta', 'b', 'site', 2, null, null, null),
+	   ('charge_zeta', 'z', 'status', null, null, 900, 3600), ('charge_alpha_stale', 's', 'status', null, null, 900, 3600)`,
+	placeSite("charge_alpha", "a1", "Hafenlader", "Alpha", "", "", "", "", "", "70.000899"),
+	placePoint("charge_alpha", "a1", "a1k1", "XX*ALP*E1", "iec62196T2", "22", "", "", ""),
+	statusFrom("charge_zeta", "XX*ALP*E1", "AVAILABLE", "2 minutes"),
+	placeSite("charge_beta", "g1", "Marktlader", "Gamma", "", "", "", "", "", "70.008993"),
+	placePoint("charge_beta", "g1", "g1k1", "XX*GAM*E1", "iec62196T2", "22", "", "", ""),
+	statusFrom("charge_alpha_stale", "XX*GAM*E1", "CHARGING", "3 minutes"),
+	placeSite("charge_beta", "g2", "Kailader", "Gamma", "", "", "", "", "", "70.017986"),
+	placePoint("charge_beta", "g2", "g2k1", "XX*GAM*E2", "iec62196T2", "22", "", "", ""),
+	statusFrom("charge_zeta", "XX*GAM*E2", "AVAILABLE", "4 minutes"),
 }
 
 func TestChargingStatusIsReadFromEveryStatusSource(t *testing.T) {
@@ -43,7 +43,7 @@ func TestChargingStatusIsReadFromEveryStatusSource(t *testing.T) {
 	st, _ := private(t, statusSourcesSeed...)
 	ctx := bounded(t)
 	k := access.Record{Plan: access.Plan{Name: "t", UseClass: "commercial", Tier: "standard",
-		Sources: []string{"afir_alpha", "afir_beta", "afir_zeta", "afir_alpha_stale"}}}
+		Sources: []string{"charge_alpha", "charge_beta", "charge_zeta", "charge_alpha_stale"}}}
 	want := map[string]energy.Tally{"a1": {Available: 1, Total: 1}, "g1": {Occupied: 1, Total: 1}, "g2": {Available: 1, Total: 1}}
 
 	// One item a place: each place's live status, whichever source sent it.
@@ -72,10 +72,10 @@ func TestChargingStatusIsReadFromEveryStatusSource(t *testing.T) {
 			}
 		}
 	}
-	if !slices.Equal(reported, []string{"afir_alpha:a1", "afir_beta:g1", "afir_beta:g2"}) {
+	if !slices.Equal(reported, []string{"charge_alpha:a1", "charge_beta:g1", "charge_beta:g2"}) {
 		t.Errorf("sites with a reported status: %v", reported)
 	}
-	for _, id := range []string{"afir_alpha:a1", "afir_beta:g1", "afir_beta:g2"} {
+	for _, id := range []string{"charge_alpha:a1", "charge_beta:g1", "charge_beta:g2"} {
 		site, err := placesService(st).ChargingSite(ctx, k, id, time.Hour)
 		if err != nil || len(site.Items) != 1 || len(site.Items[0].Points) != 1 || site.Items[0].Points[0].Availability == nil {
 			t.Errorf("watch of %s: %+v %v", id, site.Items, err)

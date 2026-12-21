@@ -17,7 +17,7 @@ import (
 
 // GeneratorVersion changes whenever the output for a given seed and profile
 // changes.
-const GeneratorVersion = "0.3.8"
+const GeneratorVersion = "0.3.9"
 
 // TrainBoardRef is the one source of the train boards.
 const TrainBoardRef = "db_timetables"
@@ -240,7 +240,7 @@ func (g *gen) src(domain string, families ...string) string {
 // and every identifier has the form the view builds it in.
 //
 // A source's key decides its domain and its envelope on the platform, by the
-// patterns of the contract mapping: bkg_ places, dwd_ weather, afir_ and
+// patterns of the contract mapping: bkg_ places, dwd_ weather, charg and
 // chargepool energy, park and truckpark_sid parking, the timetables and db_ transit,
 // tankerkoenig fuel (own keys only), anything else roads.
 
@@ -263,11 +263,11 @@ var sourceList = []source{
 	{ref: "roads_alpha", family: "alpha", domain: "roads", target: 300},
 	{ref: "roads_alpha_stale", family: "alpha", domain: "roads", stale: true, target: 300},
 	{ref: "roads_epsilon", family: "epsilon", domain: "roads", target: 300},
-	{ref: "afir_alpha", family: "alpha", domain: "energy", target: 600},
-	{ref: "afir_alpha_stale", family: "alpha", domain: "energy", stale: true, target: 600},
-	{ref: "afir_beta", family: "beta", domain: "energy", target: 600},
+	{ref: "charge_alpha", family: "alpha", domain: "energy", target: 600},
+	{ref: "charge_alpha_stale", family: "alpha", domain: "energy", stale: true, target: 600},
+	{ref: "charge_beta", family: "beta", domain: "energy", target: 600},
 	{ref: "chargepool_gamma", family: "gamma", domain: "energy", target: 600},
-	{ref: "afir_zeta", family: "zeta", domain: "energy", target: 600},
+	{ref: "charge_zeta", family: "zeta", domain: "energy", target: 600},
 	{ref: "tankerkoenig_gamma", family: "gamma", domain: "energy", target: 300},
 	{ref: "park_alpha", family: "alpha", domain: "parking", target: 300},
 	{ref: "park_alpha_stale", family: "alpha", domain: "parking", stale: true, target: 300},
@@ -1167,7 +1167,7 @@ func (g *gen) rules() {
 func (g *gen) hydrogen() {
 	// The charging family's source carries them: a source of its own would
 	// shift the draws of every table before.
-	const ref = "afir_alpha"
+	const ref = "charge_alpha"
 	g.w.begin("hydrogen_station", "station_id", "name", "operator_name", "location", "refill", "source_ref", "recorded_at")
 	n := 0
 	for _, l := range g.lands {

@@ -2,7 +2,7 @@
   "fixture": {
     "profile": "tiny",
     "seed": 1,
-    "sha256": "fa6540d71811eeb6227e68be2de011bf13ab601ad62c01c512812f61f8119c0b"
+    "sha256": "dfcd1c1f06f8566b0c64755b546e6a0da597491d6d28906cb45b7e351bbdb22e"
   },
   "cases": [
     {
@@ -16,8 +16,8 @@
           "energy"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "chargepool_gamma",
           "tankerkoenig_gamma"
         ],
@@ -29,15 +29,15 @@
       "id": "charging-site",
       "operation": "getChargingSite",
       "counterpart": "charging station search",
-      "request": "/v1/charging-options/afir_alpha:cs-01-0002",
+      "request": "/v1/charging-options/charge_alpha:cs-01-0002",
       "key": {
         "useClass": "commercial",
         "scopes": [
           "energy"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "chargepool_gamma",
           "tankerkoenig_gamma"
         ],
@@ -56,8 +56,8 @@
           "energy"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "chargepool_gamma",
           "tankerkoenig_gamma"
         ],
@@ -76,8 +76,8 @@
           "energy"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "chargepool_gamma",
           "tankerkoenig_gamma"
         ],
@@ -96,8 +96,8 @@
           "energy"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "chargepool_gamma",
           "tankerkoenig_gamma"
         ],
@@ -664,7 +664,7 @@
           "energy"
         ],
         "sources": [
-          "afir_alpha"
+          "charge_alpha"
         ],
         "accepted": null
       },
@@ -681,7 +681,7 @@
           "energy"
         ],
         "sources": [
-          "afir_alpha"
+          "charge_alpha"
         ],
         "accepted": null
       },
@@ -698,7 +698,7 @@
           "energy"
         ],
         "sources": [
-          "afir_alpha"
+          "charge_alpha"
         ],
         "accepted": null
       },
@@ -1000,7 +1000,7 @@
         ],
         "sources": [
           "tankerkoenig_gamma",
-          "afir_alpha",
+          "charge_alpha",
           "park_alpha",
           "delfi_static",
           "bast_lcl",
@@ -1060,8 +1060,8 @@
           "energy"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "chargepool_gamma",
           "tankerkoenig_gamma"
         ],
@@ -1080,8 +1080,8 @@
           "energy"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "chargepool_gamma",
           "tankerkoenig_gamma"
         ],
@@ -1100,8 +1100,8 @@
           "energy"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "chargepool_gamma",
           "tankerkoenig_gamma"
         ],
@@ -1120,8 +1120,8 @@
           "energy"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "chargepool_gamma",
           "tankerkoenig_gamma"
         ],
@@ -1304,9 +1304,9 @@
           "transit"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
-          "afir_zeta",
+          "charge_alpha",
+          "charge_beta",
+          "charge_zeta",
           "bast_lcl",
           "bkg_gvisys",
           "chargepool_gamma",
@@ -1459,8 +1459,8 @@
           "rules"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "bast_lcl",
           "bkg_gvisys",
           "chargepool_gamma",
@@ -1504,8 +1504,8 @@
           "places"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "bast_lcl",
           "bkg_gvisys",
           "chargepool_gamma",
@@ -1548,8 +1548,8 @@
           "roads"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "bast_lcl",
           "bkg_gvisys",
           "chargepool_gamma",
@@ -1591,8 +1591,8 @@
           "roads"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "bast_lcl",
           "bkg_gvisys",
           "chargepool_gamma",
@@ -1634,8 +1634,8 @@
           "roads"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "bast_lcl",
           "bkg_gvisys",
           "chargepool_gamma",
@@ -1677,8 +1677,8 @@
           "roads"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "bast_lcl",
           "bkg_gvisys",
           "chargepool_gamma",
@@ -1720,8 +1720,8 @@
           "roads"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "bast_lcl",
           "bkg_gvisys",
           "chargepool_gamma",
@@ -1763,8 +1763,8 @@
           "roads"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "bast_lcl",
           "bkg_gvisys",
           "chargepool_gamma",
@@ -1806,8 +1806,8 @@
           "roads"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "bast_lcl",
           "bkg_gvisys",
           "chargepool_gamma",
@@ -1849,8 +1849,8 @@
           "roads"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "bast_lcl",
           "bkg_gvisys",
           "chargepool_gamma",
@@ -1895,8 +1895,8 @@
           "weather"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "bast_lcl",
           "bkg_gvisys",
           "chargepool_gamma",
@@ -1941,8 +1941,8 @@
           "weather"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "bast_lcl",
           "bkg_gvisys",
           "chargepool_gamma",
@@ -2005,8 +2005,8 @@
           "roads"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "bast_lcl",
           "bkg_gvisys",
           "chargepool_gamma",
@@ -2074,9 +2074,9 @@
           "transit"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
-          "afir_zeta",
+          "charge_alpha",
+          "charge_beta",
+          "charge_zeta",
           "bast_lcl",
           "bkg_gvisys",
           "chargepool_gamma",
@@ -2115,8 +2115,8 @@
           "places"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "bast_lcl",
           "bkg_gvisys",
           "chargepool_gamma",
@@ -2164,8 +2164,8 @@
           "accessibility"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "bast_lcl",
           "bkg_gvisys",
           "chargepool_gamma",

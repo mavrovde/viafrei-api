@@ -6,7 +6,7 @@
   "fixture": {
     "profile": "tiny",
     "seed": 1,
-    "sha256": "fa6540d71811eeb6227e68be2de011bf13ab601ad62c01c512812f61f8119c0b"
+    "sha256": "dfcd1c1f06f8566b0c64755b546e6a0da597491d6d28906cb45b7e351bbdb22e"
   },
   "cases": [
     {
@@ -20,8 +20,8 @@
           "energy"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "chargepool_gamma",
           "tankerkoenig_gamma"
         ],
@@ -30,412 +30,412 @@
       "now": "2026-03-30T00:00:00Z",
       "facts": [
         {
-          "name": "data[afir_alpha:cs-01-0001].address.city",
+          "name": "data[charge_alpha:cs-01-0001].address.city",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].address.number",
+          "name": "data[charge_alpha:cs-01-0001].address.number",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].address.postcode",
+          "name": "data[charge_alpha:cs-01-0001].address.postcode",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].address.street",
+          "name": "data[charge_alpha:cs-01-0001].address.street",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].availability",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].availability",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].connectors",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].connectors",
           "value": "[]"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].id",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].id",
           "value": "de*syn*e000010"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].maxPowerKw",
           "value": "50"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.card",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.free",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.open247",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.public",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.public",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].availability.observedAt",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].availability.observedAt",
           "value": "2026-03-29T05:12:45Z"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].availability.state",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].availability.state",
           "value": "stale"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].connectors",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].connectors",
           "value": "[]"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].id",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].id",
           "value": "de*syn*e000011"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].maxPowerKw",
           "value": "150"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].terms.card",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].terms.free",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].terms.open247",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].terms.public",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].terms.public",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.observedAt",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.observedAt",
           "value": "2026-03-29T03:28:20Z"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.state",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.state",
           "value": "stale"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].connectors",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].connectors",
           "value": "[]"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].id",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].id",
           "value": "de*syn*e000012"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].maxPowerKw",
           "value": "50"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.card",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.free",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.open247",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.public",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.public",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].distanceM",
+          "name": "data[charge_alpha:cs-01-0001].distanceM",
           "value": "2985"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].id",
-          "value": "afir_alpha:cs-01-0001"
+          "name": "data[charge_alpha:cs-01-0001].id",
+          "value": "charge_alpha:cs-01-0001"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].location.lat",
+          "name": "data[charge_alpha:cs-01-0001].location.lat",
           "value": "47.61284"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].location.lon",
+          "name": "data[charge_alpha:cs-01-0001].location.lon",
           "value": "7.82827"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].name",
+          "name": "data[charge_alpha:cs-01-0001].name",
           "value": "Kansilkamp Laden"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].operator",
+          "name": "data[charge_alpha:cs-01-0001].operator",
           "value": "Löckbrau Strom"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].operatorKey",
+          "name": "data[charge_alpha:cs-01-0001].operatorKey",
           "value": "löckbrau"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].slug",
+          "name": "data[charge_alpha:cs-01-0001].slug",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].sourceFamily",
-          "value": "afir_alpha"
+          "name": "data[charge_alpha:cs-01-0001].sourceFamily",
+          "value": "charge_alpha"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].summary.availableNow",
+          "name": "data[charge_alpha:cs-01-0001].summary.availableNow",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].summary.chargePoints",
+          "name": "data[charge_alpha:cs-01-0001].summary.chargePoints",
           "value": "3"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].summary.maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0001].summary.maxPowerKw",
           "value": "150"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].terms.card",
+          "name": "data[charge_alpha:cs-01-0001].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].terms.free",
+          "name": "data[charge_alpha:cs-01-0001].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].terms.open247",
+          "name": "data[charge_alpha:cs-01-0001].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].terms.public",
+          "name": "data[charge_alpha:cs-01-0001].terms.public",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].address.city",
+          "name": "data[charge_alpha:cs-01-0002].address.city",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].address.number",
+          "name": "data[charge_alpha:cs-01-0002].address.number",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].address.postcode",
+          "name": "data[charge_alpha:cs-01-0002].address.postcode",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].address.street",
+          "name": "data[charge_alpha:cs-01-0002].address.street",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000020].availability.observedAt",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].availability.observedAt",
           "value": "2026-03-29T19:36:17Z"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000020].availability.state",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].availability.state",
           "value": "stale"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000020].connectors",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].connectors",
           "value": "[]"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000020].id",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].id",
           "value": "de*syn*e000020"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000020].maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].maxPowerKw",
           "value": "11"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000020].terms.card",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000020].terms.free",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000020].terms.open247",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000020].terms.public",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].terms.public",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].availability",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].availability",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].connectors",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].connectors",
           "value": "[]"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].id",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].id",
           "value": "de*syn*e000021"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].maxPowerKw",
           "value": "22"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].terms.card",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].terms.free",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].terms.open247",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].terms.public",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].terms.public",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].availability.observedAt",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].availability.observedAt",
           "value": "2026-03-29T18:49:58Z"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].availability.state",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].availability.state",
           "value": "stale"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].connectors",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].connectors",
           "value": "[]"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].id",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].id",
           "value": "de*syn*e000022"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].maxPowerKw",
           "value": "50"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].terms.card",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].terms.free",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].terms.open247",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].terms.public",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].terms.public",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].availability.observedAt",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].availability.observedAt",
           "value": "2026-03-29T07:19:35Z"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].availability.state",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].availability.state",
           "value": "stale"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].connectors",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].connectors",
           "value": "[]"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].id",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].id",
           "value": "de*syn*e000023"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].maxPowerKw",
           "value": "22"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].terms.card",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].terms.free",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].terms.open247",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].terms.public",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].terms.public",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].distanceM",
+          "name": "data[charge_alpha:cs-01-0002].distanceM",
           "value": "3645"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].id",
-          "value": "afir_alpha:cs-01-0002"
+          "name": "data[charge_alpha:cs-01-0002].id",
+          "value": "charge_alpha:cs-01-0002"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].location.lat",
+          "name": "data[charge_alpha:cs-01-0002].location.lat",
           "value": "47.63871"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].location.lon",
+          "name": "data[charge_alpha:cs-01-0002].location.lon",
           "value": "7.75017"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].name",
+          "name": "data[charge_alpha:cs-01-0002].name",
           "value": "Kansilkamp Laden"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].operator",
+          "name": "data[charge_alpha:cs-01-0002].operator",
           "value": "Raungul Strom"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].operatorKey",
+          "name": "data[charge_alpha:cs-01-0002].operatorKey",
           "value": "raungul"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].slug",
+          "name": "data[charge_alpha:cs-01-0002].slug",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].sourceFamily",
-          "value": "afir_alpha"
+          "name": "data[charge_alpha:cs-01-0002].sourceFamily",
+          "value": "charge_alpha"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].summary.availableNow",
+          "name": "data[charge_alpha:cs-01-0002].summary.availableNow",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].summary.chargePoints",
+          "name": "data[charge_alpha:cs-01-0002].summary.chargePoints",
           "value": "4"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].summary.maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0002].summary.maxPowerKw",
           "value": "50"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].terms.card",
+          "name": "data[charge_alpha:cs-01-0002].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].terms.free",
+          "name": "data[charge_alpha:cs-01-0002].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].terms.open247",
+          "name": "data[charge_alpha:cs-01-0002].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].terms.public",
+          "name": "data[charge_alpha:cs-01-0002].terms.public",
           "value": "null"
         },
         {
-          "name": "meta.attribution[afir_alpha].family",
-          "value": "afir_alpha"
+          "name": "meta.attribution[charge_alpha].family",
+          "value": "charge_alpha"
         },
         {
           "name": "meta.notes.condition",
@@ -463,15 +463,15 @@
       "id": "charging-site",
       "operation": "getChargingSite",
       "counterpart": "charging station search",
-      "request": "/v1/charging-options/afir_alpha:cs-01-0002",
+      "request": "/v1/charging-options/charge_alpha:cs-01-0002",
       "key": {
         "useClass": "commercial",
         "scopes": [
           "energy"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "chargepool_gamma",
           "tankerkoenig_gamma"
         ],
@@ -641,7 +641,7 @@
         },
         {
           "name": "data.id",
-          "value": "afir_alpha:cs-01-0002"
+          "value": "charge_alpha:cs-01-0002"
         },
         {
           "name": "data.location.lat",
@@ -673,7 +673,7 @@
         },
         {
           "name": "data.sourceFamily",
-          "value": "afir_alpha"
+          "value": "charge_alpha"
         },
         {
           "name": "data.summary.availableNow",
@@ -708,8 +708,8 @@
           "value": "null"
         },
         {
-          "name": "meta.attribution[afir_alpha].family",
-          "value": "afir_alpha"
+          "name": "meta.attribution[charge_alpha].family",
+          "value": "charge_alpha"
         },
         {
           "name": "meta.notes.condition",
@@ -732,8 +732,8 @@
           "energy"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "chargepool_gamma",
           "tankerkoenig_gamma"
         ],
@@ -742,308 +742,308 @@
       "now": "2026-03-30T00:00:00Z",
       "facts": [
         {
-          "name": "data[afir_alpha:cs-01-0001].address.city",
+          "name": "data[charge_alpha:cs-01-0001].address.city",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].address.number",
+          "name": "data[charge_alpha:cs-01-0001].address.number",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].address.postcode",
+          "name": "data[charge_alpha:cs-01-0001].address.postcode",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].address.street",
+          "name": "data[charge_alpha:cs-01-0001].address.street",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].availability",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].availability",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].connectors",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].connectors",
           "value": "[]"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].id",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].id",
           "value": "de*syn*e000010"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].maxPowerKw",
           "value": "50"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.card",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.free",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.open247",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.public",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.public",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].availability.observedAt",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].availability.observedAt",
           "value": "2026-03-29T05:12:45Z"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].availability.state",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].availability.state",
           "value": "stale"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].connectors",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].connectors",
           "value": "[]"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].id",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].id",
           "value": "de*syn*e000011"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].maxPowerKw",
           "value": "150"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].terms.card",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].terms.free",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].terms.open247",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].terms.public",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].terms.public",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.observedAt",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.observedAt",
           "value": "2026-03-29T03:28:20Z"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.state",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.state",
           "value": "stale"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].connectors",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].connectors",
           "value": "[]"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].id",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].id",
           "value": "de*syn*e000012"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].maxPowerKw",
           "value": "50"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.card",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.free",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.open247",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.public",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.public",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].distanceM",
+          "name": "data[charge_alpha:cs-01-0001].distanceM",
           "value": "2985"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].id",
-          "value": "afir_alpha:cs-01-0001"
+          "name": "data[charge_alpha:cs-01-0001].id",
+          "value": "charge_alpha:cs-01-0001"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].location.lat",
+          "name": "data[charge_alpha:cs-01-0001].location.lat",
           "value": "47.61284"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].location.lon",
+          "name": "data[charge_alpha:cs-01-0001].location.lon",
           "value": "7.82827"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].name",
+          "name": "data[charge_alpha:cs-01-0001].name",
           "value": "Kansilkamp Laden"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].operator",
+          "name": "data[charge_alpha:cs-01-0001].operator",
           "value": "Löckbrau Strom"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].operatorKey",
+          "name": "data[charge_alpha:cs-01-0001].operatorKey",
           "value": "löckbrau"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].slug",
+          "name": "data[charge_alpha:cs-01-0001].slug",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].sourceFamily",
-          "value": "afir_alpha"
+          "name": "data[charge_alpha:cs-01-0001].sourceFamily",
+          "value": "charge_alpha"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].summary.availableNow",
+          "name": "data[charge_alpha:cs-01-0001].summary.availableNow",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].summary.chargePoints",
+          "name": "data[charge_alpha:cs-01-0001].summary.chargePoints",
           "value": "3"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].summary.maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0001].summary.maxPowerKw",
           "value": "150"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].terms.card",
+          "name": "data[charge_alpha:cs-01-0001].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].terms.free",
+          "name": "data[charge_alpha:cs-01-0001].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].terms.open247",
+          "name": "data[charge_alpha:cs-01-0001].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].terms.public",
+          "name": "data[charge_alpha:cs-01-0001].terms.public",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].address.city",
+          "name": "data[charge_alpha:cs-01-0002].address.city",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].address.number",
+          "name": "data[charge_alpha:cs-01-0002].address.number",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].address.postcode",
+          "name": "data[charge_alpha:cs-01-0002].address.postcode",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].address.street",
+          "name": "data[charge_alpha:cs-01-0002].address.street",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].availability.observedAt",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].availability.observedAt",
           "value": "2026-03-29T18:49:58Z"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].availability.state",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].availability.state",
           "value": "stale"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].connectors",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].connectors",
           "value": "[]"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].id",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].id",
           "value": "de*syn*e000022"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].maxPowerKw",
           "value": "50"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].terms.card",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].terms.free",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].terms.open247",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].terms.public",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].terms.public",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].distanceM",
+          "name": "data[charge_alpha:cs-01-0002].distanceM",
           "value": "3645"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].id",
-          "value": "afir_alpha:cs-01-0002"
+          "name": "data[charge_alpha:cs-01-0002].id",
+          "value": "charge_alpha:cs-01-0002"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].location.lat",
+          "name": "data[charge_alpha:cs-01-0002].location.lat",
           "value": "47.63871"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].location.lon",
+          "name": "data[charge_alpha:cs-01-0002].location.lon",
           "value": "7.75017"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].name",
+          "name": "data[charge_alpha:cs-01-0002].name",
           "value": "Kansilkamp Laden"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].operator",
+          "name": "data[charge_alpha:cs-01-0002].operator",
           "value": "Raungul Strom"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].operatorKey",
+          "name": "data[charge_alpha:cs-01-0002].operatorKey",
           "value": "raungul"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].slug",
+          "name": "data[charge_alpha:cs-01-0002].slug",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].sourceFamily",
-          "value": "afir_alpha"
+          "name": "data[charge_alpha:cs-01-0002].sourceFamily",
+          "value": "charge_alpha"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].summary.availableNow",
+          "name": "data[charge_alpha:cs-01-0002].summary.availableNow",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].summary.chargePoints",
+          "name": "data[charge_alpha:cs-01-0002].summary.chargePoints",
           "value": "1"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].summary.maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0002].summary.maxPowerKw",
           "value": "50"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].terms.card",
+          "name": "data[charge_alpha:cs-01-0002].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].terms.free",
+          "name": "data[charge_alpha:cs-01-0002].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].terms.open247",
+          "name": "data[charge_alpha:cs-01-0002].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].terms.public",
+          "name": "data[charge_alpha:cs-01-0002].terms.public",
           "value": "null"
         },
         {
-          "name": "meta.attribution[afir_alpha].family",
-          "value": "afir_alpha"
+          "name": "meta.attribution[charge_alpha].family",
+          "value": "charge_alpha"
         },
         {
           "name": "meta.notes.condition",
@@ -1074,8 +1074,8 @@
           "energy"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "chargepool_gamma",
           "tankerkoenig_gamma"
         ],
@@ -1084,412 +1084,412 @@
       "now": "2026-03-29T21:50:00Z",
       "facts": [
         {
-          "name": "data[afir_alpha:cs-01-0001].address.city",
+          "name": "data[charge_alpha:cs-01-0001].address.city",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].address.number",
+          "name": "data[charge_alpha:cs-01-0001].address.number",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].address.postcode",
+          "name": "data[charge_alpha:cs-01-0001].address.postcode",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].address.street",
+          "name": "data[charge_alpha:cs-01-0001].address.street",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].availability",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].availability",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].connectors",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].connectors",
           "value": "[]"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].id",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].id",
           "value": "de*syn*e000010"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].maxPowerKw",
           "value": "50"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.card",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.free",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.open247",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.public",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.public",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].availability.observedAt",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].availability.observedAt",
           "value": "2026-03-29T05:12:45Z"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].availability.state",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].availability.state",
           "value": "stale"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].connectors",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].connectors",
           "value": "[]"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].id",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].id",
           "value": "de*syn*e000011"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].maxPowerKw",
           "value": "150"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].terms.card",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].terms.free",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].terms.open247",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].terms.public",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].terms.public",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.observedAt",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.observedAt",
           "value": "2026-03-29T03:28:20Z"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.state",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.state",
           "value": "stale"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].connectors",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].connectors",
           "value": "[]"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].id",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].id",
           "value": "de*syn*e000012"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].maxPowerKw",
           "value": "50"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.card",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.free",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.open247",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.public",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.public",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].distanceM",
+          "name": "data[charge_alpha:cs-01-0001].distanceM",
           "value": "2985"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].id",
-          "value": "afir_alpha:cs-01-0001"
+          "name": "data[charge_alpha:cs-01-0001].id",
+          "value": "charge_alpha:cs-01-0001"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].location.lat",
+          "name": "data[charge_alpha:cs-01-0001].location.lat",
           "value": "47.61284"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].location.lon",
+          "name": "data[charge_alpha:cs-01-0001].location.lon",
           "value": "7.82827"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].name",
+          "name": "data[charge_alpha:cs-01-0001].name",
           "value": "Kansilkamp Laden"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].operator",
+          "name": "data[charge_alpha:cs-01-0001].operator",
           "value": "Löckbrau Strom"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].operatorKey",
+          "name": "data[charge_alpha:cs-01-0001].operatorKey",
           "value": "löckbrau"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].slug",
+          "name": "data[charge_alpha:cs-01-0001].slug",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].sourceFamily",
-          "value": "afir_alpha"
+          "name": "data[charge_alpha:cs-01-0001].sourceFamily",
+          "value": "charge_alpha"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].summary.availableNow",
+          "name": "data[charge_alpha:cs-01-0001].summary.availableNow",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].summary.chargePoints",
+          "name": "data[charge_alpha:cs-01-0001].summary.chargePoints",
           "value": "3"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].summary.maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0001].summary.maxPowerKw",
           "value": "150"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].terms.card",
+          "name": "data[charge_alpha:cs-01-0001].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].terms.free",
+          "name": "data[charge_alpha:cs-01-0001].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].terms.open247",
+          "name": "data[charge_alpha:cs-01-0001].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].terms.public",
+          "name": "data[charge_alpha:cs-01-0001].terms.public",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].address.city",
+          "name": "data[charge_alpha:cs-01-0002].address.city",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].address.number",
+          "name": "data[charge_alpha:cs-01-0002].address.number",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].address.postcode",
+          "name": "data[charge_alpha:cs-01-0002].address.postcode",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].address.street",
+          "name": "data[charge_alpha:cs-01-0002].address.street",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000020].availability.observedAt",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].availability.observedAt",
           "value": "2026-03-29T19:36:17Z"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000020].availability.state",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].availability.state",
           "value": "stale"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000020].connectors",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].connectors",
           "value": "[]"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000020].id",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].id",
           "value": "de*syn*e000020"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000020].maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].maxPowerKw",
           "value": "11"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000020].terms.card",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000020].terms.free",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000020].terms.open247",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000020].terms.public",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].terms.public",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].availability",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].availability",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].connectors",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].connectors",
           "value": "[]"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].id",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].id",
           "value": "de*syn*e000021"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].maxPowerKw",
           "value": "22"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].terms.card",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].terms.free",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].terms.open247",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].terms.public",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].terms.public",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].availability.observedAt",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].availability.observedAt",
           "value": "2026-03-29T18:49:58Z"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].availability.state",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].availability.state",
           "value": "stale"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].connectors",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].connectors",
           "value": "[]"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].id",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].id",
           "value": "de*syn*e000022"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].maxPowerKw",
           "value": "50"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].terms.card",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].terms.free",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].terms.open247",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].terms.public",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].terms.public",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].availability.observedAt",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].availability.observedAt",
           "value": "2026-03-29T07:19:35Z"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].availability.state",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].availability.state",
           "value": "stale"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].connectors",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].connectors",
           "value": "[]"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].id",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].id",
           "value": "de*syn*e000023"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].maxPowerKw",
           "value": "22"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].terms.card",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].terms.free",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].terms.open247",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].terms.public",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].terms.public",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].distanceM",
+          "name": "data[charge_alpha:cs-01-0002].distanceM",
           "value": "3645"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].id",
-          "value": "afir_alpha:cs-01-0002"
+          "name": "data[charge_alpha:cs-01-0002].id",
+          "value": "charge_alpha:cs-01-0002"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].location.lat",
+          "name": "data[charge_alpha:cs-01-0002].location.lat",
           "value": "47.63871"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].location.lon",
+          "name": "data[charge_alpha:cs-01-0002].location.lon",
           "value": "7.75017"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].name",
+          "name": "data[charge_alpha:cs-01-0002].name",
           "value": "Kansilkamp Laden"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].operator",
+          "name": "data[charge_alpha:cs-01-0002].operator",
           "value": "Raungul Strom"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].operatorKey",
+          "name": "data[charge_alpha:cs-01-0002].operatorKey",
           "value": "raungul"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].slug",
+          "name": "data[charge_alpha:cs-01-0002].slug",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].sourceFamily",
-          "value": "afir_alpha"
+          "name": "data[charge_alpha:cs-01-0002].sourceFamily",
+          "value": "charge_alpha"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].summary.availableNow",
+          "name": "data[charge_alpha:cs-01-0002].summary.availableNow",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].summary.chargePoints",
+          "name": "data[charge_alpha:cs-01-0002].summary.chargePoints",
           "value": "4"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].summary.maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0002].summary.maxPowerKw",
           "value": "50"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].terms.card",
+          "name": "data[charge_alpha:cs-01-0002].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].terms.free",
+          "name": "data[charge_alpha:cs-01-0002].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].terms.open247",
+          "name": "data[charge_alpha:cs-01-0002].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].terms.public",
+          "name": "data[charge_alpha:cs-01-0002].terms.public",
           "value": "null"
         },
         {
-          "name": "meta.attribution[afir_alpha].family",
-          "value": "afir_alpha"
+          "name": "meta.attribution[charge_alpha].family",
+          "value": "charge_alpha"
         },
         {
           "name": "meta.notes.condition",
@@ -1524,8 +1524,8 @@
           "energy"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "chargepool_gamma",
           "tankerkoenig_gamma"
         ],
@@ -1534,412 +1534,412 @@
       "now": "2026-03-29T22:10:00Z",
       "facts": [
         {
-          "name": "data[afir_alpha:cs-01-0001].address.city",
+          "name": "data[charge_alpha:cs-01-0001].address.city",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].address.number",
+          "name": "data[charge_alpha:cs-01-0001].address.number",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].address.postcode",
+          "name": "data[charge_alpha:cs-01-0001].address.postcode",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].address.street",
+          "name": "data[charge_alpha:cs-01-0001].address.street",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].availability",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].availability",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].connectors",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].connectors",
           "value": "[]"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].id",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].id",
           "value": "de*syn*e000010"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].maxPowerKw",
           "value": "50"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.card",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.free",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.open247",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.public",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.public",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].availability.observedAt",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].availability.observedAt",
           "value": "2026-03-29T05:12:45Z"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].availability.state",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].availability.state",
           "value": "stale"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].connectors",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].connectors",
           "value": "[]"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].id",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].id",
           "value": "de*syn*e000011"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].maxPowerKw",
           "value": "150"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].terms.card",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].terms.free",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].terms.open247",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].terms.public",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].terms.public",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.observedAt",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.observedAt",
           "value": "2026-03-29T03:28:20Z"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.state",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.state",
           "value": "stale"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].connectors",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].connectors",
           "value": "[]"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].id",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].id",
           "value": "de*syn*e000012"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].maxPowerKw",
           "value": "50"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.card",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.free",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.open247",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.public",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.public",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].distanceM",
+          "name": "data[charge_alpha:cs-01-0001].distanceM",
           "value": "2985"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].id",
-          "value": "afir_alpha:cs-01-0001"
+          "name": "data[charge_alpha:cs-01-0001].id",
+          "value": "charge_alpha:cs-01-0001"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].location.lat",
+          "name": "data[charge_alpha:cs-01-0001].location.lat",
           "value": "47.61284"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].location.lon",
+          "name": "data[charge_alpha:cs-01-0001].location.lon",
           "value": "7.82827"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].name",
+          "name": "data[charge_alpha:cs-01-0001].name",
           "value": "Kansilkamp Laden"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].operator",
+          "name": "data[charge_alpha:cs-01-0001].operator",
           "value": "Löckbrau Strom"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].operatorKey",
+          "name": "data[charge_alpha:cs-01-0001].operatorKey",
           "value": "löckbrau"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].slug",
+          "name": "data[charge_alpha:cs-01-0001].slug",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].sourceFamily",
-          "value": "afir_alpha"
+          "name": "data[charge_alpha:cs-01-0001].sourceFamily",
+          "value": "charge_alpha"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].summary.availableNow",
+          "name": "data[charge_alpha:cs-01-0001].summary.availableNow",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].summary.chargePoints",
+          "name": "data[charge_alpha:cs-01-0001].summary.chargePoints",
           "value": "3"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].summary.maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0001].summary.maxPowerKw",
           "value": "150"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].terms.card",
+          "name": "data[charge_alpha:cs-01-0001].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].terms.free",
+          "name": "data[charge_alpha:cs-01-0001].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].terms.open247",
+          "name": "data[charge_alpha:cs-01-0001].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].terms.public",
+          "name": "data[charge_alpha:cs-01-0001].terms.public",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].address.city",
+          "name": "data[charge_alpha:cs-01-0002].address.city",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].address.number",
+          "name": "data[charge_alpha:cs-01-0002].address.number",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].address.postcode",
+          "name": "data[charge_alpha:cs-01-0002].address.postcode",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].address.street",
+          "name": "data[charge_alpha:cs-01-0002].address.street",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000020].availability.observedAt",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].availability.observedAt",
           "value": "2026-03-29T19:36:17Z"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000020].availability.state",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].availability.state",
           "value": "stale"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000020].connectors",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].connectors",
           "value": "[]"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000020].id",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].id",
           "value": "de*syn*e000020"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000020].maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].maxPowerKw",
           "value": "11"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000020].terms.card",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000020].terms.free",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000020].terms.open247",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000020].terms.public",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].terms.public",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].availability",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].availability",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].connectors",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].connectors",
           "value": "[]"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].id",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].id",
           "value": "de*syn*e000021"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].maxPowerKw",
           "value": "22"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].terms.card",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].terms.free",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].terms.open247",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].terms.public",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].terms.public",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].availability.observedAt",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].availability.observedAt",
           "value": "2026-03-29T18:49:58Z"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].availability.state",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].availability.state",
           "value": "stale"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].connectors",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].connectors",
           "value": "[]"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].id",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].id",
           "value": "de*syn*e000022"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].maxPowerKw",
           "value": "50"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].terms.card",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].terms.free",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].terms.open247",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].terms.public",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].terms.public",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].availability.observedAt",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].availability.observedAt",
           "value": "2026-03-29T07:19:35Z"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].availability.state",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].availability.state",
           "value": "stale"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].connectors",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].connectors",
           "value": "[]"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].id",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].id",
           "value": "de*syn*e000023"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].maxPowerKw",
           "value": "22"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].terms.card",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].terms.free",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].terms.open247",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].terms.public",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].terms.public",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].distanceM",
+          "name": "data[charge_alpha:cs-01-0002].distanceM",
           "value": "3645"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].id",
-          "value": "afir_alpha:cs-01-0002"
+          "name": "data[charge_alpha:cs-01-0002].id",
+          "value": "charge_alpha:cs-01-0002"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].location.lat",
+          "name": "data[charge_alpha:cs-01-0002].location.lat",
           "value": "47.63871"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].location.lon",
+          "name": "data[charge_alpha:cs-01-0002].location.lon",
           "value": "7.75017"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].name",
+          "name": "data[charge_alpha:cs-01-0002].name",
           "value": "Kansilkamp Laden"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].operator",
+          "name": "data[charge_alpha:cs-01-0002].operator",
           "value": "Raungul Strom"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].operatorKey",
+          "name": "data[charge_alpha:cs-01-0002].operatorKey",
           "value": "raungul"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].slug",
+          "name": "data[charge_alpha:cs-01-0002].slug",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].sourceFamily",
-          "value": "afir_alpha"
+          "name": "data[charge_alpha:cs-01-0002].sourceFamily",
+          "value": "charge_alpha"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].summary.availableNow",
+          "name": "data[charge_alpha:cs-01-0002].summary.availableNow",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].summary.chargePoints",
+          "name": "data[charge_alpha:cs-01-0002].summary.chargePoints",
           "value": "4"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].summary.maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0002].summary.maxPowerKw",
           "value": "50"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].terms.card",
+          "name": "data[charge_alpha:cs-01-0002].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].terms.free",
+          "name": "data[charge_alpha:cs-01-0002].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].terms.open247",
+          "name": "data[charge_alpha:cs-01-0002].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].terms.public",
+          "name": "data[charge_alpha:cs-01-0002].terms.public",
           "value": "null"
         },
         {
-          "name": "meta.attribution[afir_alpha].family",
-          "value": "afir_alpha"
+          "name": "meta.attribution[charge_alpha].family",
+          "value": "charge_alpha"
         },
         {
           "name": "meta.notes.condition",
@@ -5972,7 +5972,7 @@
           "energy"
         ],
         "sources": [
-          "afir_alpha"
+          "charge_alpha"
         ],
         "accepted": null
       },
@@ -6024,7 +6024,7 @@
         },
         {
           "name": "data.stations[0].sourceFamily",
-          "value": "afir_alpha"
+          "value": "charge_alpha"
         },
         {
           "name": "data.stations[1].address",
@@ -6068,7 +6068,7 @@
         },
         {
           "name": "data.stations[1].sourceFamily",
-          "value": "afir_alpha"
+          "value": "charge_alpha"
         },
         {
           "name": "data.stations[2].address",
@@ -6112,7 +6112,7 @@
         },
         {
           "name": "data.stations[2].sourceFamily",
-          "value": "afir_alpha"
+          "value": "charge_alpha"
         },
         {
           "name": "data.stations[3].address",
@@ -6160,11 +6160,11 @@
         },
         {
           "name": "data.stations[3].sourceFamily",
-          "value": "afir_alpha"
+          "value": "charge_alpha"
         },
         {
-          "name": "meta.attribution[afir_alpha].family",
-          "value": "afir_alpha"
+          "name": "meta.attribution[charge_alpha].family",
+          "value": "charge_alpha"
         },
         {
           "name": "meta.notes.condition",
@@ -6195,7 +6195,7 @@
           "energy"
         ],
         "sources": [
-          "afir_alpha"
+          "charge_alpha"
         ],
         "accepted": null
       },
@@ -6251,11 +6251,11 @@
         },
         {
           "name": "data.stations[0].sourceFamily",
-          "value": "afir_alpha"
+          "value": "charge_alpha"
         },
         {
-          "name": "meta.attribution[afir_alpha].family",
-          "value": "afir_alpha"
+          "name": "meta.attribution[charge_alpha].family",
+          "value": "charge_alpha"
         },
         {
           "name": "meta.notes.condition",
@@ -6286,7 +6286,7 @@
           "energy"
         ],
         "sources": [
-          "afir_alpha"
+          "charge_alpha"
         ],
         "accepted": null
       },
@@ -6334,15 +6334,15 @@
         },
         {
           "name": "data.nearest.sourceFamily",
-          "value": "afir_alpha"
+          "value": "charge_alpha"
         },
         {
           "name": "data.stations",
           "value": "[]"
         },
         {
-          "name": "meta.attribution[afir_alpha].family",
-          "value": "afir_alpha"
+          "name": "meta.attribution[charge_alpha].family",
+          "value": "charge_alpha"
         },
         {
           "name": "meta.notes.condition",
@@ -7874,7 +7874,7 @@
         ],
         "sources": [
           "tankerkoenig_gamma",
-          "afir_alpha",
+          "charge_alpha",
           "park_alpha",
           "delfi_static",
           "bast_lcl",
@@ -8212,8 +8212,8 @@
           "energy"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "chargepool_gamma",
           "tankerkoenig_gamma"
         ],
@@ -8222,192 +8222,192 @@
       "now": "2026-03-30T00:00:00Z",
       "facts": [
         {
-          "name": "data[afir_alpha:cs-01-0001].address.city",
+          "name": "data[charge_alpha:cs-01-0001].address.city",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].address.number",
+          "name": "data[charge_alpha:cs-01-0001].address.number",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].address.postcode",
+          "name": "data[charge_alpha:cs-01-0001].address.postcode",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].address.street",
+          "name": "data[charge_alpha:cs-01-0001].address.street",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].availability",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].availability",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].connectors",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].connectors",
           "value": "[]"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].id",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].id",
           "value": "de*syn*e000010"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].maxPowerKw",
           "value": "50"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.card",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.free",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.open247",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.public",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.public",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].availability.observedAt",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].availability.observedAt",
           "value": "2026-03-29T05:12:45Z"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].availability.state",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].availability.state",
           "value": "stale"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].connectors",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].connectors",
           "value": "[]"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].id",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].id",
           "value": "de*syn*e000011"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].maxPowerKw",
           "value": "150"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].terms.card",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].terms.free",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].terms.open247",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000011].terms.public",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].terms.public",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.observedAt",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.observedAt",
           "value": "2026-03-29T03:28:20Z"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.state",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.state",
           "value": "stale"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].connectors",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].connectors",
           "value": "[]"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].id",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].id",
           "value": "de*syn*e000012"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].maxPowerKw",
           "value": "50"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.card",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.free",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.open247",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.public",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.public",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].distanceM",
+          "name": "data[charge_alpha:cs-01-0001].distanceM",
           "value": "2985"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].id",
-          "value": "afir_alpha:cs-01-0001"
+          "name": "data[charge_alpha:cs-01-0001].id",
+          "value": "charge_alpha:cs-01-0001"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].location.lat",
+          "name": "data[charge_alpha:cs-01-0001].location.lat",
           "value": "47.61284"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].location.lon",
+          "name": "data[charge_alpha:cs-01-0001].location.lon",
           "value": "7.82827"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].name",
+          "name": "data[charge_alpha:cs-01-0001].name",
           "value": "Kansilkamp Laden"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].operator",
+          "name": "data[charge_alpha:cs-01-0001].operator",
           "value": "Löckbrau Strom"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].operatorKey",
+          "name": "data[charge_alpha:cs-01-0001].operatorKey",
           "value": "löckbrau"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].slug",
+          "name": "data[charge_alpha:cs-01-0001].slug",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].sourceFamily",
-          "value": "afir_alpha"
+          "name": "data[charge_alpha:cs-01-0001].sourceFamily",
+          "value": "charge_alpha"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].summary.availableNow",
+          "name": "data[charge_alpha:cs-01-0001].summary.availableNow",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].summary.chargePoints",
+          "name": "data[charge_alpha:cs-01-0001].summary.chargePoints",
           "value": "3"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].summary.maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0001].summary.maxPowerKw",
           "value": "150"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].terms.card",
+          "name": "data[charge_alpha:cs-01-0001].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].terms.free",
+          "name": "data[charge_alpha:cs-01-0001].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].terms.open247",
+          "name": "data[charge_alpha:cs-01-0001].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].terms.public",
+          "name": "data[charge_alpha:cs-01-0001].terms.public",
           "value": "null"
         },
         {
-          "name": "meta.attribution[afir_alpha].family",
-          "value": "afir_alpha"
+          "name": "meta.attribution[charge_alpha].family",
+          "value": "charge_alpha"
         },
         {
           "name": "meta.notes.condition",
@@ -8442,8 +8442,8 @@
           "energy"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "chargepool_gamma",
           "tankerkoenig_gamma"
         ],
@@ -8452,340 +8452,340 @@
       "now": "2026-03-30T00:00:00Z",
       "facts": [
         {
-          "name": "data[afir_alpha:cs-01-0001].address.city",
+          "name": "data[charge_alpha:cs-01-0001].address.city",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].address.number",
+          "name": "data[charge_alpha:cs-01-0001].address.number",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].address.postcode",
+          "name": "data[charge_alpha:cs-01-0001].address.postcode",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].address.street",
+          "name": "data[charge_alpha:cs-01-0001].address.street",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].availability",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].availability",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].connectors",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].connectors",
           "value": "[]"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].id",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].id",
           "value": "de*syn*e000010"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].maxPowerKw",
           "value": "50"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.card",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.free",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.open247",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.public",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000010].terms.public",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.observedAt",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.observedAt",
           "value": "2026-03-29T03:28:20Z"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.state",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.state",
           "value": "stale"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].connectors",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].connectors",
           "value": "[]"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].id",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].id",
           "value": "de*syn*e000012"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].maxPowerKw",
           "value": "50"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.card",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.free",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.open247",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.public",
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].terms.public",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].distanceM",
+          "name": "data[charge_alpha:cs-01-0001].distanceM",
           "value": "2985"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].id",
-          "value": "afir_alpha:cs-01-0001"
+          "name": "data[charge_alpha:cs-01-0001].id",
+          "value": "charge_alpha:cs-01-0001"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].location.lat",
+          "name": "data[charge_alpha:cs-01-0001].location.lat",
           "value": "47.61284"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].location.lon",
+          "name": "data[charge_alpha:cs-01-0001].location.lon",
           "value": "7.82827"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].name",
+          "name": "data[charge_alpha:cs-01-0001].name",
           "value": "Kansilkamp Laden"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].operator",
+          "name": "data[charge_alpha:cs-01-0001].operator",
           "value": "Löckbrau Strom"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].operatorKey",
+          "name": "data[charge_alpha:cs-01-0001].operatorKey",
           "value": "löckbrau"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].slug",
+          "name": "data[charge_alpha:cs-01-0001].slug",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].sourceFamily",
-          "value": "afir_alpha"
+          "name": "data[charge_alpha:cs-01-0001].sourceFamily",
+          "value": "charge_alpha"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].summary.availableNow",
+          "name": "data[charge_alpha:cs-01-0001].summary.availableNow",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].summary.chargePoints",
+          "name": "data[charge_alpha:cs-01-0001].summary.chargePoints",
           "value": "2"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].summary.maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0001].summary.maxPowerKw",
           "value": "50"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].terms.card",
+          "name": "data[charge_alpha:cs-01-0001].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].terms.free",
+          "name": "data[charge_alpha:cs-01-0001].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].terms.open247",
+          "name": "data[charge_alpha:cs-01-0001].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0001].terms.public",
+          "name": "data[charge_alpha:cs-01-0001].terms.public",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].address.city",
+          "name": "data[charge_alpha:cs-01-0002].address.city",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].address.number",
+          "name": "data[charge_alpha:cs-01-0002].address.number",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].address.postcode",
+          "name": "data[charge_alpha:cs-01-0002].address.postcode",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].address.street",
+          "name": "data[charge_alpha:cs-01-0002].address.street",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].availability",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].availability",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].connectors",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].connectors",
           "value": "[]"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].id",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].id",
           "value": "de*syn*e000021"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].maxPowerKw",
           "value": "22"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].terms.card",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].terms.free",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].terms.open247",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000021].terms.public",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000021].terms.public",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].availability.observedAt",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].availability.observedAt",
           "value": "2026-03-29T18:49:58Z"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].availability.state",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].availability.state",
           "value": "stale"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].connectors",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].connectors",
           "value": "[]"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].id",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].id",
           "value": "de*syn*e000022"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].maxPowerKw",
           "value": "50"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].terms.card",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].terms.free",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].terms.open247",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000022].terms.public",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].terms.public",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].availability.observedAt",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].availability.observedAt",
           "value": "2026-03-29T07:19:35Z"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].availability.state",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].availability.state",
           "value": "stale"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].connectors",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].connectors",
           "value": "[]"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].id",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].id",
           "value": "de*syn*e000023"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].maxPowerKw",
           "value": "22"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].terms.card",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].terms.free",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].terms.open247",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].chargePoints[de*syn*e000023].terms.public",
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].terms.public",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].distanceM",
+          "name": "data[charge_alpha:cs-01-0002].distanceM",
           "value": "3645"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].id",
-          "value": "afir_alpha:cs-01-0002"
+          "name": "data[charge_alpha:cs-01-0002].id",
+          "value": "charge_alpha:cs-01-0002"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].location.lat",
+          "name": "data[charge_alpha:cs-01-0002].location.lat",
           "value": "47.63871"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].location.lon",
+          "name": "data[charge_alpha:cs-01-0002].location.lon",
           "value": "7.75017"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].name",
+          "name": "data[charge_alpha:cs-01-0002].name",
           "value": "Kansilkamp Laden"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].operator",
+          "name": "data[charge_alpha:cs-01-0002].operator",
           "value": "Raungul Strom"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].operatorKey",
+          "name": "data[charge_alpha:cs-01-0002].operatorKey",
           "value": "raungul"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].slug",
+          "name": "data[charge_alpha:cs-01-0002].slug",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].sourceFamily",
-          "value": "afir_alpha"
+          "name": "data[charge_alpha:cs-01-0002].sourceFamily",
+          "value": "charge_alpha"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].summary.availableNow",
+          "name": "data[charge_alpha:cs-01-0002].summary.availableNow",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].summary.chargePoints",
+          "name": "data[charge_alpha:cs-01-0002].summary.chargePoints",
           "value": "3"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].summary.maxPowerKw",
+          "name": "data[charge_alpha:cs-01-0002].summary.maxPowerKw",
           "value": "50"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].terms.card",
+          "name": "data[charge_alpha:cs-01-0002].terms.card",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].terms.free",
+          "name": "data[charge_alpha:cs-01-0002].terms.free",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].terms.open247",
+          "name": "data[charge_alpha:cs-01-0002].terms.open247",
           "value": "null"
         },
         {
-          "name": "data[afir_alpha:cs-01-0002].terms.public",
+          "name": "data[charge_alpha:cs-01-0002].terms.public",
           "value": "null"
         },
         {
-          "name": "meta.attribution[afir_alpha].family",
-          "value": "afir_alpha"
+          "name": "meta.attribution[charge_alpha].family",
+          "value": "charge_alpha"
         },
         {
           "name": "meta.notes.condition",
@@ -8816,8 +8816,8 @@
           "energy"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "chargepool_gamma",
           "tankerkoenig_gamma"
         ],
@@ -8866,8 +8866,8 @@
           "energy"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "chargepool_gamma",
           "tankerkoenig_gamma"
         ],
@@ -8880,8 +8880,8 @@
           "value": "[]"
         },
         {
-          "name": "meta.attribution[afir_alpha].family",
-          "value": "afir_alpha"
+          "name": "meta.attribution[charge_alpha].family",
+          "value": "charge_alpha"
         },
         {
           "name": "meta.notes.condition",
@@ -11456,9 +11456,9 @@
           "transit"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
-          "afir_zeta",
+          "charge_alpha",
+          "charge_beta",
+          "charge_zeta",
           "bast_lcl",
           "bkg_gvisys",
           "chargepool_gamma",
@@ -11487,155 +11487,155 @@
       "now": "2026-03-30T00:00:00Z",
       "facts": [
         {
-          "name": "data.charging.sites[afir_alpha:cs-16-0047].address.city",
+          "name": "data.charging.sites[charge_alpha:cs-16-0047].address.city",
           "value": "null"
         },
         {
-          "name": "data.charging.sites[afir_alpha:cs-16-0047].address.number",
+          "name": "data.charging.sites[charge_alpha:cs-16-0047].address.number",
           "value": "null"
         },
         {
-          "name": "data.charging.sites[afir_alpha:cs-16-0047].address.postcode",
+          "name": "data.charging.sites[charge_alpha:cs-16-0047].address.postcode",
           "value": "null"
         },
         {
-          "name": "data.charging.sites[afir_alpha:cs-16-0047].address.street",
+          "name": "data.charging.sites[charge_alpha:cs-16-0047].address.street",
           "value": "null"
         },
         {
-          "name": "data.charging.sites[afir_alpha:cs-16-0047].id",
-          "value": "afir_alpha:cs-16-0047"
+          "name": "data.charging.sites[charge_alpha:cs-16-0047].id",
+          "value": "charge_alpha:cs-16-0047"
         },
         {
-          "name": "data.charging.sites[afir_alpha:cs-16-0047].location.lat",
+          "name": "data.charging.sites[charge_alpha:cs-16-0047].location.lat",
           "value": "53.19974"
         },
         {
-          "name": "data.charging.sites[afir_alpha:cs-16-0047].location.lon",
+          "name": "data.charging.sites[charge_alpha:cs-16-0047].location.lon",
           "value": "13.36477"
         },
         {
-          "name": "data.charging.sites[afir_alpha:cs-16-0047].name",
+          "name": "data.charging.sites[charge_alpha:cs-16-0047].name",
           "value": "Hölkönrode Laden"
         },
         {
-          "name": "data.charging.sites[afir_alpha:cs-16-0047].operator",
+          "name": "data.charging.sites[charge_alpha:cs-16-0047].operator",
           "value": "Zisgom Strom"
         },
         {
-          "name": "data.charging.sites[afir_alpha:cs-16-0047].operatorKey",
+          "name": "data.charging.sites[charge_alpha:cs-16-0047].operatorKey",
           "value": "zisgom"
         },
         {
-          "name": "data.charging.sites[afir_alpha:cs-16-0047].slug",
+          "name": "data.charging.sites[charge_alpha:cs-16-0047].slug",
           "value": "null"
         },
         {
-          "name": "data.charging.sites[afir_alpha:cs-16-0047].sourceFamily",
-          "value": "afir_alpha"
+          "name": "data.charging.sites[charge_alpha:cs-16-0047].sourceFamily",
+          "value": "charge_alpha"
         },
         {
-          "name": "data.charging.sites[afir_alpha:cs-16-0047].summary.availableNow",
+          "name": "data.charging.sites[charge_alpha:cs-16-0047].summary.availableNow",
           "value": "null"
         },
         {
-          "name": "data.charging.sites[afir_alpha:cs-16-0047].summary.chargePoints",
+          "name": "data.charging.sites[charge_alpha:cs-16-0047].summary.chargePoints",
           "value": "1"
         },
         {
-          "name": "data.charging.sites[afir_alpha:cs-16-0047].summary.maxPowerKw",
+          "name": "data.charging.sites[charge_alpha:cs-16-0047].summary.maxPowerKw",
           "value": "11"
         },
         {
-          "name": "data.charging.sites[afir_alpha:cs-16-0047].terms.card",
+          "name": "data.charging.sites[charge_alpha:cs-16-0047].terms.card",
           "value": "null"
         },
         {
-          "name": "data.charging.sites[afir_alpha:cs-16-0047].terms.free",
+          "name": "data.charging.sites[charge_alpha:cs-16-0047].terms.free",
           "value": "null"
         },
         {
-          "name": "data.charging.sites[afir_alpha:cs-16-0047].terms.open247",
+          "name": "data.charging.sites[charge_alpha:cs-16-0047].terms.open247",
           "value": "null"
         },
         {
-          "name": "data.charging.sites[afir_alpha:cs-16-0047].terms.public",
+          "name": "data.charging.sites[charge_alpha:cs-16-0047].terms.public",
           "value": "null"
         },
         {
-          "name": "data.charging.sites[afir_zeta:cs-16-0046].address.city",
+          "name": "data.charging.sites[charge_zeta:cs-16-0046].address.city",
           "value": "null"
         },
         {
-          "name": "data.charging.sites[afir_zeta:cs-16-0046].address.number",
+          "name": "data.charging.sites[charge_zeta:cs-16-0046].address.number",
           "value": "null"
         },
         {
-          "name": "data.charging.sites[afir_zeta:cs-16-0046].address.postcode",
+          "name": "data.charging.sites[charge_zeta:cs-16-0046].address.postcode",
           "value": "null"
         },
         {
-          "name": "data.charging.sites[afir_zeta:cs-16-0046].address.street",
+          "name": "data.charging.sites[charge_zeta:cs-16-0046].address.street",
           "value": "null"
         },
         {
-          "name": "data.charging.sites[afir_zeta:cs-16-0046].id",
-          "value": "afir_zeta:cs-16-0046"
+          "name": "data.charging.sites[charge_zeta:cs-16-0046].id",
+          "value": "charge_zeta:cs-16-0046"
         },
         {
-          "name": "data.charging.sites[afir_zeta:cs-16-0046].location.lat",
+          "name": "data.charging.sites[charge_zeta:cs-16-0046].location.lat",
           "value": "53.21094"
         },
         {
-          "name": "data.charging.sites[afir_zeta:cs-16-0046].location.lon",
+          "name": "data.charging.sites[charge_zeta:cs-16-0046].location.lon",
           "value": "13.40736"
         },
         {
-          "name": "data.charging.sites[afir_zeta:cs-16-0046].name",
+          "name": "data.charging.sites[charge_zeta:cs-16-0046].name",
           "value": "Hölkönrode Laden"
         },
         {
-          "name": "data.charging.sites[afir_zeta:cs-16-0046].operator",
+          "name": "data.charging.sites[charge_zeta:cs-16-0046].operator",
           "value": "Stößgrir Strom"
         },
         {
-          "name": "data.charging.sites[afir_zeta:cs-16-0046].operatorKey",
+          "name": "data.charging.sites[charge_zeta:cs-16-0046].operatorKey",
           "value": "stößgrir"
         },
         {
-          "name": "data.charging.sites[afir_zeta:cs-16-0046].slug",
+          "name": "data.charging.sites[charge_zeta:cs-16-0046].slug",
           "value": "null"
         },
         {
-          "name": "data.charging.sites[afir_zeta:cs-16-0046].sourceFamily",
-          "value": "afir_zeta"
+          "name": "data.charging.sites[charge_zeta:cs-16-0046].sourceFamily",
+          "value": "charge_zeta"
         },
         {
-          "name": "data.charging.sites[afir_zeta:cs-16-0046].summary.availableNow",
+          "name": "data.charging.sites[charge_zeta:cs-16-0046].summary.availableNow",
           "value": "null"
         },
         {
-          "name": "data.charging.sites[afir_zeta:cs-16-0046].summary.chargePoints",
+          "name": "data.charging.sites[charge_zeta:cs-16-0046].summary.chargePoints",
           "value": "1"
         },
         {
-          "name": "data.charging.sites[afir_zeta:cs-16-0046].summary.maxPowerKw",
+          "name": "data.charging.sites[charge_zeta:cs-16-0046].summary.maxPowerKw",
           "value": "22"
         },
         {
-          "name": "data.charging.sites[afir_zeta:cs-16-0046].terms.card",
+          "name": "data.charging.sites[charge_zeta:cs-16-0046].terms.card",
           "value": "null"
         },
         {
-          "name": "data.charging.sites[afir_zeta:cs-16-0046].terms.free",
+          "name": "data.charging.sites[charge_zeta:cs-16-0046].terms.free",
           "value": "null"
         },
         {
-          "name": "data.charging.sites[afir_zeta:cs-16-0046].terms.open247",
+          "name": "data.charging.sites[charge_zeta:cs-16-0046].terms.open247",
           "value": "null"
         },
         {
-          "name": "data.charging.sites[afir_zeta:cs-16-0046].terms.public",
+          "name": "data.charging.sites[charge_zeta:cs-16-0046].terms.public",
           "value": "null"
         },
         {
@@ -11699,12 +11699,12 @@
           "value": "bkg_gvisys"
         },
         {
-          "name": "meta.attribution[afir_alpha].family",
-          "value": "afir_alpha"
+          "name": "meta.attribution[charge_alpha].family",
+          "value": "charge_alpha"
         },
         {
-          "name": "meta.attribution[afir_zeta].family",
-          "value": "afir_zeta"
+          "name": "meta.attribution[charge_zeta].family",
+          "value": "charge_zeta"
         },
         {
           "name": "meta.attribution[bkg_gvisys].family",
@@ -13193,8 +13193,8 @@
           "rules"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "bast_lcl",
           "bkg_gvisys",
           "chargepool_gamma",
@@ -13228,27 +13228,27 @@
       "ruling": "Lead ruling 2026-11-17: compared are the live-source families viafrei://coverage lists (family, staleAfterS, shareAlike); the reference families (bast_lcl, bkg_gvisys, delfi_static, geonames, osm, osm_speed_cameras, viafrei_rules), the domain and the domain filter are API-only. Lead ruling 2026-11-17 (round 3): its condition and purpose notes are register texts and are left out (meta.notes); a family not reviewed yet (no use class) is listed to ViaFrei's own keys, as the coverage resource lists it, and served to none.",
       "facts": [
         {
-          "name": "data[afir_alpha].family",
-          "value": "afir_alpha"
+          "name": "data[charge_alpha].family",
+          "value": "charge_alpha"
         },
         {
-          "name": "data[afir_alpha].shareAlike",
+          "name": "data[charge_alpha].shareAlike",
           "value": "false"
         },
         {
-          "name": "data[afir_alpha].staleAfterS",
+          "name": "data[charge_alpha].staleAfterS",
           "value": "1800"
         },
         {
-          "name": "data[afir_beta].family",
-          "value": "afir_beta"
+          "name": "data[charge_beta].family",
+          "value": "charge_beta"
         },
         {
-          "name": "data[afir_beta].shareAlike",
+          "name": "data[charge_beta].shareAlike",
           "value": "true"
         },
         {
-          "name": "data[afir_beta].staleAfterS",
+          "name": "data[charge_beta].staleAfterS",
           "value": "1800"
         },
         {
@@ -13436,12 +13436,12 @@
           "value": "900"
         },
         {
-          "name": "meta.attribution[afir_alpha].family",
-          "value": "afir_alpha"
+          "name": "meta.attribution[charge_alpha].family",
+          "value": "charge_alpha"
         },
         {
-          "name": "meta.attribution[afir_beta].family",
-          "value": "afir_beta"
+          "name": "meta.attribution[charge_beta].family",
+          "value": "charge_beta"
         },
         {
           "name": "meta.attribution[chargepool_gamma].family",
@@ -13520,8 +13520,8 @@
           "places"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "bast_lcl",
           "bkg_gvisys",
           "chargepool_gamma",
@@ -13570,8 +13570,8 @@
           "roads"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "bast_lcl",
           "bkg_gvisys",
           "chargepool_gamma",
@@ -13851,8 +13851,8 @@
           "roads"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "bast_lcl",
           "bkg_gvisys",
           "chargepool_gamma",
@@ -14244,8 +14244,8 @@
           "roads"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "bast_lcl",
           "bkg_gvisys",
           "chargepool_gamma",
@@ -14349,8 +14349,8 @@
           "roads"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "bast_lcl",
           "bkg_gvisys",
           "chargepool_gamma",
@@ -14442,8 +14442,8 @@
           "roads"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "bast_lcl",
           "bkg_gvisys",
           "chargepool_gamma",
@@ -14535,8 +14535,8 @@
           "roads"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "bast_lcl",
           "bkg_gvisys",
           "chargepool_gamma",
@@ -14624,8 +14624,8 @@
           "roads"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "bast_lcl",
           "bkg_gvisys",
           "chargepool_gamma",
@@ -14717,8 +14717,8 @@
           "roads"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "bast_lcl",
           "bkg_gvisys",
           "chargepool_gamma",
@@ -14769,8 +14769,8 @@
           "weather"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "bast_lcl",
           "bkg_gvisys",
           "chargepool_gamma",
@@ -14869,8 +14869,8 @@
           "weather"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "bast_lcl",
           "bkg_gvisys",
           "chargepool_gamma",
@@ -14985,8 +14985,8 @@
           "roads"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "bast_lcl",
           "bkg_gvisys",
           "chargepool_gamma",
@@ -15190,9 +15190,9 @@
           "transit"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
-          "afir_zeta",
+          "charge_alpha",
+          "charge_beta",
+          "charge_zeta",
           "bast_lcl",
           "bkg_gvisys",
           "chargepool_gamma",
@@ -15249,8 +15249,8 @@
           "places"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "bast_lcl",
           "bkg_gvisys",
           "chargepool_gamma",
@@ -15644,8 +15644,8 @@
           "accessibility"
         ],
         "sources": [
-          "afir_alpha",
-          "afir_beta",
+          "charge_alpha",
+          "charge_beta",
           "bast_lcl",
           "bkg_gvisys",
           "chargepool_gamma",
@@ -15687,7 +15687,7 @@
         },
         {
           "name": "data.charging[0].sourceFamily",
-          "value": "afir_alpha"
+          "value": "charge_alpha"
         },
         {
           "name": "data.charging[1].chargePoints",
@@ -15699,7 +15699,7 @@
         },
         {
           "name": "data.charging[1].sourceFamily",
-          "value": "afir_beta"
+          "value": "charge_beta"
         },
         {
           "name": "data.charging[2].chargePoints",
@@ -16162,12 +16162,12 @@
           "value": "dwd_eta"
         },
         {
-          "name": "meta.attribution[afir_alpha].family",
-          "value": "afir_alpha"
+          "name": "meta.attribution[charge_alpha].family",
+          "value": "charge_alpha"
         },
         {
-          "name": "meta.attribution[afir_beta].family",
-          "value": "afir_beta"
+          "name": "meta.attribution[charge_beta].family",
+          "value": "charge_beta"
         },
         {
           "name": "meta.attribution[chargepool_gamma].family",

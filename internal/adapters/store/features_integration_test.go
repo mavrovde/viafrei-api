@@ -91,7 +91,7 @@ func dbAsk(t *testing.T, ask string) {
 }
 
 // fixtureEnergy are the fixture's energy families a public key reads.
-var fixtureEnergy = []string{"afir_alpha", "afir_alpha_stale", "afir_beta", "afir_zeta", "chargepool_gamma"}
+var fixtureEnergy = []string{"charge_alpha", "charge_alpha_stale", "charge_beta", "charge_zeta", "chargepool_gamma"}
 
 // families returns the register's families of one domain.
 func families(t *testing.T, st *store.Store, domain string) []string {
@@ -114,7 +114,7 @@ func TestRegisterCarriesTheDomain(t *testing.T) {
 			t.Errorf("energy families %v lack %s", energy, f)
 		}
 	}
-	if got := families(t, st, "parking"); !slices.Contains(got, "truckpark_sid_static") || slices.Contains(got, "afir_alpha") || slices.Contains(energy, "park_alpha") {
+	if got := families(t, st, "parking"); !slices.Contains(got, "truckpark_sid_static") || slices.Contains(got, "charge_alpha") || slices.Contains(energy, "park_alpha") {
 		t.Errorf("parking families %v", got)
 	}
 }
@@ -122,11 +122,11 @@ func TestRegisterCarriesTheDomain(t *testing.T) {
 func TestProvenanceReadsTheGivenFamiliesInOneLanguage(t *testing.T) {
 	req.Covers(t, "ENV-003", "SEC-031")
 	st := seeded(t)
-	got, err := st.Provenance(bounded(t), []string{"chargepool_gamma", "truckpark_sid_static", "afir_alpha_stale", "geonames", "no-such-family"}, "en")
+	got, err := st.Provenance(bounded(t), []string{"chargepool_gamma", "truckpark_sid_static", "charge_alpha_stale", "geonames", "no-such-family"}, "en")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 4 || got[0].Source.Family != "afir_alpha_stale" || got[1].Source.Family != "chargepool_gamma" || got[2].Source.Family != "geonames" || got[3].Source.Family != "truckpark_sid_static" {
+	if len(got) != 4 || got[0].Source.Family != "charge_alpha_stale" || got[1].Source.Family != "chargepool_gamma" || got[2].Source.Family != "geonames" || got[3].Source.Family != "truckpark_sid_static" {
 		t.Fatalf("read %+v", got)
 	}
 	end := fixtures.ReferenceInstant.AddDate(0, 0, 2)
@@ -135,7 +135,7 @@ func TestProvenanceReadsTheGivenFamiliesInOneLanguage(t *testing.T) {
 	var asOf time.Time
 	var readAt *time.Time
 	owner(t, `select s.stale_after_s, f.data_as_of, f.confirmed_at from contract.source s join contract.source_freshness f using (source_ref)
-where source_ref = 'afir_alpha_stale'`, &staleAfterS, &asOf, &readAt)
+where source_ref = 'charge_alpha_stale'`, &staleAfterS, &asOf, &readAt)
 	// The read is the family's newest confirmation, which a dated note states.
 	if readAt == nil || stale.ReadAt == nil || !stale.ReadAt.Equal(*readAt) {
 		t.Errorf("read at %v, want %v", stale.ReadAt, readAt)
@@ -568,7 +568,7 @@ func TestPlaceReadsOnePlaceOfTheGivenFamilies(t *testing.T) {
 	if err != nil || p.ID != id || p.Family != fam || p.Name != name || p.Location != at || p.Kind == places.Other {
 		t.Errorf("place %+v, %v", p, err)
 	}
-	if _, err := st.Place(bounded(t), id, []string{"afir_alpha"}, nil); !errors.Is(err, places.ErrNotFound) {
+	if _, err := st.Place(bounded(t), id, []string{"charge_alpha"}, nil); !errors.Is(err, places.ErrNotFound) {
 		t.Errorf("a place of another family: %v", err)
 	}
 	if _, err := st.Place(bounded(t), "999999", []string{fam}, nil); !errors.Is(err, places.ErrNotFound) {

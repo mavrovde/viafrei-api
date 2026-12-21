@@ -10,7 +10,7 @@
       "places"
     ],
     "sources": [
-      "afir_alpha",
+      "charge_alpha",
       "park_alpha",
       "geonames"
     ]
@@ -33,7 +33,7 @@
       "expiresAt": "2026-06-28T00:00:00Z",
       "sources": [
         {
-          "family": "afir_alpha",
+          "family": "charge_alpha",
           "domain": "energy",
           "publisher": "Kleber Datenwerk",
           "text": "Synthetic data from family alpha, licence CC BY 4.0.",
@@ -41,7 +41,7 @@
           "licenceUrl": "https://licences.example/cc-by-4-0",
           "shareAlike": false,
           "shareAlikeOffer": null,
-          "termsUrl": "https://alpha.example/terms/afir_alpha",
+          "termsUrl": "https://alpha.example/terms/charge_alpha",
           "sourceUrl": null
         },
         {

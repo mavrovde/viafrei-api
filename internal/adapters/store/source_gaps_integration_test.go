@@ -13,7 +13,7 @@ import (
 )
 
 // A family no contract_source_domains pattern gives a domain, and one whose
-// attribution text neither its register row nor its feed catalogue row
+// attribution text neither its register row nor its source catalogue row
 // holds (both columns nullable), are answered with that field empty by the
 // register read, the provenance read (the one statement and the register
 // half alike) and the attribution read, instead of failing the read and
@@ -26,25 +26,29 @@ func TestAFamilyWithNoDomainOrAttributionIsAnsweredWithTheFieldEmptyAndLogged(t 
 	const published = `s.licence_code !~* '^pending' and s.publisher_name is not null
 	                   and not coalesce((select k.excluded or k.terms_gate is not null from contract_source_rules k where s.source_ref ~ k.pattern order by k.priority limit 1), false)`
 	// The family whose domain only the catch-all gives, and one with no
-	// register row (its attribution text is its feed catalogue's alone).
+	// register row (its attribution text is its source catalogue row's alone).
 	var noDomain, noAttribution string
 	ownerOf(t, cp, `select s.source_ref from contract_sources s
 	                 where `+published+` and s.source_ref ~ '^[a-z0-9_-]+$'
 	                   and (select d.pattern from contract_source_domains d where s.source_ref ~ d.pattern order by d.priority limit 1) = '.'
 	                 order by 1 limit 1`, &noDomain)
-	ownerOf(t, cp, `select s.source_ref from contract_sources s join feed_catalog c on c.feed_key = s.source_ref
+	ownerOf(t, cp, `select s.source_ref from contract_sources s
 	                 where `+published+` and s.register_id is null and s.source_ref <> '`+noDomain+`'
 	                 order by 1 limit 1`, &noAttribution)
+	var domainsDef string
+	ownerOf(t, cp, `select trim(trailing ';' from pg_get_viewdef('contract_source_domains'::regclass))`, &domainsDef)
 	conn, err := cp.Owner(bounded(t))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = conn.Close(bounded(t)) }()
 	for _, q := range []string{
-		`alter view contract_source_domains rename to contract_source_domains_all`,
-		fmt.Sprintf(`create view contract_source_domains as
-		   select d.priority, case when d.pattern = '.' then '^(?!%s$)' else d.pattern end pattern, d.domain from contract_source_domains_all d`, regexp.QuoteMeta(noDomain)),
-		`grant select on contract_source_domains to api_reader`,
+		// Replaced in place, so every read of the view (the frozen view
+		// statements the parity hook replays too) sees the catch-all
+		// leave noDomain out.
+		fmt.Sprintf(`create or replace view contract_source_domains as
+		   select d.priority, case when d.pattern = '.' then '^(?!%s$)' else d.pattern end pattern, d.domain
+		     from (%s) d`, regexp.QuoteMeta(noDomain), domainsDef),
 		`update feed_catalog set attribution = null where feed_key = '` + noAttribution + `'`,
 	} {
 		if _, err := conn.Exec(bounded(t), q); err != nil {

@@ -23,8 +23,8 @@ func TestAFamilyWhoseLicenceHasNoLinkIsAnsweredWithoutOneAndLogged(t *testing.T)
 	const label = "Nirgends verlinkte Lizenz (Test)"
 	_, cp := private(t)
 	var fam string
-	ownerOf(t, cp, `select s.source_ref from contract_sources s join feed_catalog c on c.feed_key = s.source_ref
-	                 where s.licence_code !~* '^pending' and s.publisher_name is not null
+	ownerOf(t, cp, `select s.source_ref from contract_sources s
+	                 where s.register_id is distinct from s.source_ref and s.licence_code !~* '^pending' and s.publisher_name is not null
 	                   and not coalesce((select k.excluded or k.terms_gate is not null from contract_source_rules k where s.source_ref ~ k.pattern order by k.priority limit 1), false)
 	                 order by 1 limit 1`, &fam)
 	conn, err := cp.Owner(bounded(t))

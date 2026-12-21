@@ -19,7 +19,7 @@ import (
 // The family's domain and attribution text are read as nullable for the same
 // reason: the domain is the first contract_source_domains pattern its key
 // matches (none when the register's patterns leave the key out), and the
-// attribution text is its register row's, else its feed catalogue's, both
+// attribution text is its register row's, else its source catalogue row's, both
 // nullable. Such a family is answered with the field empty, and every read
 // of it says so at warn, one line per missing field.
 
@@ -33,7 +33,7 @@ func (s *Store) warnGaps(read string, v access.Source) {
 	}
 	s.warnNoDomain(read, v.Family, v.Domain)
 	if v.AttributionText == "" {
-		s.log.Warn("store: a family has no attribution text (none in its register row or its feed catalogue row); it is answered without one",
+		s.log.Warn("store: a family has no attribution text (none in its register row or its source catalogue row); it is answered without one",
 			slog.String("read", read), slog.String("family", v.Family))
 	}
 }

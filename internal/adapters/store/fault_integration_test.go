@@ -513,6 +513,11 @@ func TestEveryStatementFaultFailsTheRead(t *testing.T) {
 			_, err := s.Catalogue(ctx, catalogue.Query{Kind: catalogue.Exits, Limit: 5}, every, now)
 			return err
 		},
+		// no stop keeper on this store: the uncached stop catalogue read takes the fault
+		"Catalogue stops": func(ctx context.Context, s *store.Store) error {
+			_, err := s.Catalogue(ctx, catalogue.Query{Kind: catalogue.Stops, Limit: 5}, every, now)
+			return err
+		},
 		"Zones": func(ctx context.Context, s *store.Store) error {
 			_, err := s.Zones(ctx, rules.ZoneQuery{At: &berlin}, every, now)
 			return err

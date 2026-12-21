@@ -3061,7 +3061,7 @@
         "additionalProperties": false,
         "properties": {
           "domain": {
-            "description": "The domain the family answers for.",
+            "description": "The domain the family answers for. Empty when the register gives the family none.",
             "type": "string"
           },
           "family": {
@@ -3113,7 +3113,7 @@
             ]
           },
           "text": {
-            "description": "The attribution notice clients displaying the data must show, as stated: the year of retrieval it names is the answer's Europe/Berlin year.",
+            "description": "The attribution notice clients displaying the data must show, as stated: the year of retrieval it names is the answer's Europe/Berlin year. Empty when the register holds none: a client then shows the publisher and the licence.",
             "type": "string"
           }
         },
@@ -21860,7 +21860,7 @@
         "additionalProperties": false,
         "properties": {
           "attribution": {
-            "description": "The attribution text: show it with any data of the source.",
+            "description": "The attribution text: show it with any data of the source. Empty when the register holds none: a client then shows the publisher and the licence.",
             "type": "string"
           },
           "dataAsOf": {
@@ -21872,6 +21872,7 @@
             ]
           },
           "domain": {
+            "description": "The domain the family answers for. Empty when the register gives the family none.",
             "type": "string"
           },
           "family": {

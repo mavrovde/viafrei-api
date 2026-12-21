@@ -398,7 +398,7 @@ b as (
                 then case when a.delay_s >= 600 then 'major' else 'minor' end
               when a.kind = 'warning' then 'info' else 'other' end severity,
          a.road road_ref, 'motorway' road_class, 'unknown' direction, null::text direction_label,
-         st_pointonsurface(a.geom::geometry)::geometry(Point,4326) location,
+         ` + autobahnLocation + ` location,
          ` + autobahnStarted + ` valid_from, null::timestamptz valid_to,
          null::int lanes_closed, null::int lanes_total, case when a.delay_s >= 0 then a.delay_s / 60 end delay_min,
          null::int affected_length_m, coalesce(a.title, a.kind) headline,
@@ -458,6 +458,15 @@ from b
 ` + eventRulePerRow + `
 where not coalesce(k.excluded, false))`
 }
+
+// autobahnLocation is an Autobahn situation's location: its point, as
+// stored. autobahn_events.geom is a geography(Point,4326), and a point's
+// point on the surface is the point itself, so the value is the one
+// st_pointonsurface(a.geom::geometry) gave; but a read by radius tests the
+// location of every situation of the newest sweeps (about 1 900 on prod),
+// and computing the point on the surface for each was a third of
+// api_area_messages' time on prod (2026-12-21: 24 ms to 16 ms, same rows).
+const autobahnLocation = `a.geom::geometry(Point,4326)`
 
 // eventRulePerRow is trafficEvents' match of the source rules for each
 // situation, by its source.

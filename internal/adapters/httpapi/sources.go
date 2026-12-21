@@ -15,11 +15,11 @@ type SourcesInput struct {
 // SourceRow is one source the key may read.
 type SourceRow struct {
 	Family          string     `json:"family"`
-	Domain          string     `json:"domain"`
+	Domain          string     `json:"domain" doc:"The domain the family answers for. Empty when the register gives the family none."`
 	Publisher       string     `json:"publisher"`
-	AttributionText string     `json:"attribution" doc:"The attribution text: show it with any data of the source."`
+	AttributionText string     `json:"attribution" doc:"The attribution text: show it with any data of the source. Empty when the register holds none: a client then shows the publisher and the licence."`
 	Licence         string     `json:"licence"`
-	LicenceURL      string     `json:"licenceUrl" format:"uri"`
+	LicenceURL      string     `json:"licenceUrl" format:"uri" doc:"The licence's canonical URL; empty when the register links none (the licence is still named)."`
 	ShareAlike      bool       `json:"shareAlike"`
 	TermsURL        *string    `json:"termsUrl" nullable:"true"`
 	SourceURL       *string    `json:"sourceUrl" nullable:"true" doc:"The page the source register names for the family; null when none is recorded."`

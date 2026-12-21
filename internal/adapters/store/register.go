@@ -3,7 +3,6 @@ package store
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"slices"
 	"sync"
@@ -140,7 +139,7 @@ func (r *snapshot[T]) join(ctx context.Context, now func() time.Time, read func(
 		}
 		return slices.Clone(f.items), nil
 	case <-ctx.Done():
-		return nil, fmt.Errorf("%w: %w", ErrDeadlineExhausted, ctx.Err())
+		return nil, ended(ctx, ctx.Err())
 	}
 }
 

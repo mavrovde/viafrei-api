@@ -2,10 +2,12 @@ package wire_test
 
 import (
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/mavrovde/viafrei-api/internal/adapters/httpapi"
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
 	"github.com/mavrovde/viafrei-api/internal/runtime/wire"
@@ -30,8 +32,12 @@ func TestFeatureSettings(t *testing.T) {
 	if s.Language != wire.Language || s.PartDeadline != 800*time.Millisecond || len(s.Disabled) != 1 || s.Disabled[0] != "src-x" || s.MaxWarnings != 100 {
 		t.Fatalf("settings %+v", s)
 	}
-	if !s.IsTimeout(store.ErrDeadlineExhausted) || s.IsTimeout(store.ErrUnavailable) {
-		t.Fatal("IsTimeout is not the store's deadline test")
+	if !s.IsTimeout(store.ErrDeadlineExhausted) || !s.IsTimeout(store.ErrClientGone) || s.IsTimeout(store.ErrUnavailable) {
+		t.Fatal("IsTimeout is not the store's deadline or client-gone test")
+	}
+	// #105: the request id of a use case's own log line is the transport's.
+	if s.RequestID == nil || reflect.ValueOf(s.RequestID).Pointer() != reflect.ValueOf(httpapi.RequestIDFrom).Pointer() {
+		t.Fatal("RequestID is not the transport's request id")
 	}
 }
 

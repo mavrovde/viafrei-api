@@ -259,6 +259,9 @@ type Settings struct {
 	Disabled []string
 	// IsTimeout reports whether a repository error means the time ran out.
 	IsTimeout func(error) bool
+	// RequestID is the id of the request ctx answers, for a log line the
+	// use cases write themselves; nil logs none.
+	RequestID func(context.Context) string
 	// NowCadence is how often a tile of Germany now can change, and
 	// NowStale the age past which its transit figures are stale.
 	NowCadence, NowStale time.Duration

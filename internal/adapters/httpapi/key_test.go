@@ -288,6 +288,8 @@ func TestKeyAnswerStorageFaults(t *testing.T) {
 		"no store":      {nil, "upstream-unavailable"},
 		"register down": {&fakeSources{regErr: store.ErrUnavailable}, "upstream-unavailable"},
 		"sources down":  {&fakeSources{register: fixtureRegister, srcErr: fmt.Errorf("%w: x", store.ErrDeadlineExhausted)}, "deadline-exhausted"},
+		// #105: a caller that went away is answered as before.
+		"client gone": {&fakeSources{register: fixtureRegister, srcErr: fmt.Errorf("%w: x", store.ErrClientGone)}, "deadline-exhausted"},
 	} {
 		w := do(t, keyedHandler(t, config.Defaults(), &fakeAuth{p: principal("consumer")}, c.src, nil), http.MethodGet, "/v1/key", bearer)
 		if w.Code != http.StatusServiceUnavailable || !strings.Contains(w.Body.String(), c.slug) {

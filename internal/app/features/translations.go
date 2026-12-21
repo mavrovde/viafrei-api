@@ -2,6 +2,7 @@ package features
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"slices"
 	"strconv"
@@ -72,11 +73,21 @@ func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*
 	}
 	fill := s.repos.TranslationFill
 	cached := map[string]string{}
+	// gone: the request's caller went away (its context cancelled, no
+	// deadline): nobody sees its answer, so none of its sentences is
+	// handed to the fill or counted as shown pending (#105 E1).
+	gone := false
 	if fill != nil && len(keys) > 0 {
 		got, err := s.repos.Translations.Translations(ctx, lang, model, keys)
-		if err != nil {
-			s.log.WarnContext(ctx, "translation cache unreadable: read as empty, its sentences pending", "kind", "translation_read_failed", "err", err.Error())
-		} else {
+		gone = cancelled(ctx)
+		switch {
+		case err != nil && gone:
+			s.log.WarnContext(ctx, "translation cache read cancelled: the caller went away, nothing handed to the fill", "kind", "translation_read_cancelled",
+				"requestId", s.requestID(ctx), "err", err.Error())
+		case err != nil:
+			s.log.WarnContext(ctx, "translation cache unreadable: read as empty, its sentences pending", "kind", "translation_read_failed",
+				"requestId", s.requestID(ctx), "err", err.Error())
+		default:
 			cached = got
 		}
 		if len(cached) > 0 {
@@ -96,6 +107,8 @@ func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*
 		case fill == nil || slices.ContainsFunc(missing, overLimit):
 			// no fill, or a sentence no translation could carry: German
 			out[i] = &translation.Result{State: translation.None, Lang: lang, Terms: terms, LeftOut: outside}
+		case gone:
+			out[i] = &translation.Result{State: translation.Pending, Lang: lang, Terms: terms, LeftOut: outside}
 		default:
 			for _, m := range missing {
 				fill.Enqueue(translation.Job{Key: m.Key, Lang: lang, Text: m.Masked.Text, Slots: len(m.Masked.Slots)})
@@ -104,6 +117,19 @@ func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*
 		}
 	}
 	return out
+}
+
+// cancelled reports whether ctx was cancelled: its caller went away. A
+// context whose deadline passed is not: that read ran out of time.
+func cancelled(ctx context.Context) bool { return errors.Is(ctx.Err(), context.Canceled) }
+
+// requestID is the id of the request ctx answers, empty without
+// Settings.RequestID.
+func (s *Service) requestID(ctx context.Context) string {
+	if s.set.RequestID == nil {
+		return ""
+	}
+	return s.set.RequestID(ctx)
 }
 
 // overLimit is a sentence with more placeholders than a translation can
@@ -158,8 +184,14 @@ func (s *Service) streetsAt(ctx context.Context, asks []*geo.Point, msgs []trans
 		return
 	}
 	streets, err := s.repos.Translations.StreetsNear(ctx, keys, at, s.set.StreetNearM)
-	if err != nil {
-		s.log.WarnContext(ctx, "street read failed: no street names a message", "kind", "translation_street_read_failed", "err", err.Error())
+	switch {
+	case err != nil && cancelled(ctx):
+		s.log.WarnContext(ctx, "street read cancelled: the caller went away, no street names a message", "kind", "translation_street_read_cancelled",
+			"requestId", s.requestID(ctx), "err", err.Error())
+		return
+	case err != nil:
+		s.log.WarnContext(ctx, "street read failed: no street names a message", "kind", "translation_street_read_failed",
+			"requestId", s.requestID(ctx), "err", err.Error())
 		return
 	}
 	for _, i := range asked {

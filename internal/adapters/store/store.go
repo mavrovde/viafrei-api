@@ -40,6 +40,10 @@ var (
 	// ErrDeadlineExhausted means the request budget ran out before or during
 	// the read. The handler answers 503 deadline-exhausted.
 	ErrDeadlineExhausted = errors.New("store: deadline exhausted")
+	// ErrClientGone means the request's context was cancelled before the
+	// read answered: its caller went away, no deadline ran out (#105). The
+	// handler answers it as a deadline exhausted, an answer nobody reads.
+	ErrClientGone = errors.New("store: client gone")
 	// ErrUnavailable means storage could not be reached or failed. The
 	// handler answers 503 upstream-unavailable.
 	ErrUnavailable = errors.New("store: storage unavailable")
@@ -542,14 +546,14 @@ func ReadValue[T any](ctx context.Context, s *Store, fn func(context.Context, pg
 		r, err := s.admit.AcquireRead(ctx)
 		if err != nil {
 			report(refused, err)
-			return zero, shed(err)
+			return zero, shed(ctx, err)
 		}
 		release = r
 	case s.rareGate != nil && pool == s.rarePool:
 		r, err := s.rareGate.Acquire(ctx)
 		if err != nil {
 			report(refused, err)
-			return zero, shed(err)
+			return zero, shed(ctx, err)
 		}
 		release = func(bool) { r() }
 	}
@@ -606,8 +610,18 @@ func ReadValue[T any](ctx context.Context, s *Store, fn func(context.Context, pg
 		if name := cur.Load(); name != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			admission.NoteCut(ctx, *name)
 		}
-		return zero, fmt.Errorf("%w: %w", ErrDeadlineExhausted, ctx.Err())
+		return zero, ended(ctx, ctx.Err())
 	}
+}
+
+// ended is the error of a read whose context ended before it answered:
+// ErrClientGone when the context was cancelled (its caller went away),
+// ErrDeadlineExhausted when its deadline passed. err is the cause it wraps.
+func ended(ctx context.Context, err error) error {
+	if errors.Is(ctx.Err(), context.Canceled) {
+		return fmt.Errorf("%w: %w", ErrClientGone, err)
+	}
+	return fmt.Errorf("%w: %w", ErrDeadlineExhausted, err)
 }
 
 // deadlineCut reports whether err is a read cut by its deadline: the
@@ -844,12 +858,13 @@ func prepareAll(ctx context.Context, c *pgx.Conn, stmts []stmt, log *slog.Logger
 }
 
 // shed is the error of a read admission refused: its refusal when it was
-// shed, ErrDeadlineExhausted when its context ended while it waited.
-func shed(err error) error {
+// shed, ErrClientGone or ErrDeadlineExhausted when its context ended while
+// it waited (ended).
+func shed(ctx context.Context, err error) error {
 	if errors.Is(err, admission.ErrOverloaded) {
 		return err
 	}
-	return fmt.Errorf("%w: %w", ErrDeadlineExhausted, err)
+	return ended(ctx, err)
 }
 
 // verdict is what a read tells the breaker. A read refused before storage
@@ -1055,6 +1070,9 @@ func (s *Store) takeSlot(ctx context.Context, tx slotTx) error {
 // IsDeadline reports whether err means the request budget ran out.
 func IsDeadline(err error) bool { return errors.Is(err, ErrDeadlineExhausted) }
 
+// IsClientGone reports whether err means the request's caller went away.
+func IsClientGone(err error) bool { return errors.Is(err, ErrClientGone) }
+
 // storageAnswers is the readiness read: storage answers a statement.
 var storageAnswers = named("api_storage_answers", `select true`)
 
@@ -1073,7 +1091,7 @@ func (s *Store) ContractVersion(ctx context.Context) (string, error) {
 
 func classify(ctx context.Context, err error) error {
 	if ctx.Err() != nil || errors.Is(err, context.DeadlineExceeded) {
-		return fmt.Errorf("%w: %w", ErrDeadlineExhausted, err)
+		return ended(ctx, err)
 	}
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "57014" { // query_canceled: the statement timeout fired

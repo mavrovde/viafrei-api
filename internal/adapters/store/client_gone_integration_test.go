@@ -41,7 +41,8 @@ func TestAClientThatLeavesKeepsTheReadsConnection(t *testing.T) {
 		got <- r
 		return struct{}{}, r.err
 	})
-	if !errors.Is(err, context.Canceled) || !errors.Is(err, store.ErrDeadlineExhausted) {
+	// #105: the caller's cancel is a client gone, not a deadline.
+	if !errors.Is(err, context.Canceled) || !errors.Is(err, store.ErrClientGone) || errors.Is(err, store.ErrDeadlineExhausted) {
 		t.Fatalf("err %v, want the caller's cancel", err)
 	}
 	if waited := time.Since(start); waited > 500*time.Millisecond {

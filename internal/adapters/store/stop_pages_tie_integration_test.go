@@ -50,7 +50,7 @@ var stopPagesTiePlant = func() []string {
 	extra = append(extra, station("99031", "zeta-hbf", "db_stada", "null", 50)...)
 	extra = append(extra, station("de:08111:700", "zeta-u", transit.TimetableFamily, "'de:08111:700'", 50.0001)...)
 	extra = append(extra, metroMatch("de:08111:700", 990030, true))
-	i := slices.IndexFunc(stopsNearPlant, func(s string) bool { return strings.HasPrefix(s, "refresh materialized view") })
+	i := slices.IndexFunc(stopsNearPlant, func(s string) bool { return strings.HasPrefix(s, "refresh ") })
 	return append(append(slices.Clone(stopsNearPlant[:i]), extra...), stopsNearPlant[i:]...)
 }()
 

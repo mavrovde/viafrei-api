@@ -30,8 +30,9 @@ import (
 // strategies and plans (#338). Since #507 an area's punctuality is one
 // statement over the platform's snapshot, its age a second; the two former
 // window statements stay, in the tests alone, as the snapshot's parity
-// reference (punctuality_definition_test.go).
-const wantOpaque = 122
+// reference (punctuality_definition_test.go). The sitemaps' catalogue adds
+// two: the fuel pages and the stop pages' stations.
+const wantOpaque = 124
 
 func TestEveryOpaqueReadDeclaresTheTypesPostgresInfers(t *testing.T) {
 	// The private copy and its migration are set-up, bounded as set-up is;

@@ -104,9 +104,10 @@ func TestStopStationIsTheStationThatListsIt(t *testing.T) {
 // whichever statement it struck.
 func TestStopStationFailsWithItsStatement(t *testing.T) {
 	stop, _ := boardingCall(t, "and (d.route_type = 3 or d.route_type between 700 and 716)")
+	fams := everyFamily(t)
 	fst, f := faultyOn(t, db.ReaderURL)
 	failEach(t, fst, f, "StopStation", func(ctx context.Context, s *store.Store) error {
-		_, err := s.StopStation(ctx, stop, everyFamily(t))
+		_, err := s.StopStation(ctx, stop, fams)
 		return err
 	})
 }

@@ -3073,7 +3073,7 @@
             "type": "string"
           },
           "licenceUrl": {
-            "description": "The licence's canonical URL.",
+            "description": "The licence's canonical URL; empty when the register links none (the licence is still named).",
             "format": "uri",
             "type": "string"
           },
@@ -21881,6 +21881,7 @@
             "type": "string"
           },
           "licenceUrl": {
+            "description": "The licence's canonical URL; empty when the register links none (the licence is still named).",
             "format": "uri",
             "type": "string"
           },

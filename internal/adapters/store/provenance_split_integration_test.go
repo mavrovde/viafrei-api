@@ -64,29 +64,33 @@ func TestTheSplitProvenanceReadAnswersAsTheOneStatement(t *testing.T) {
 	req.Covers(t, "ENV-003", "FR-PLACE-009")
 	one, split := storeWith(t, db.ReaderURL, oneStatement), storeWith(t, db.ReaderURL, splitRead)
 	all := registerFamilies(t, one)
+	// Each language is a test of its own: the three together read 72
+	// times, near the bound one test may take (TST-012).
 	compared := 0
 	for _, lang := range []string{"de", "en", "xx"} {
-		for _, fams := range [][]string{all, all[:1], {all[2], all[0]}, {all[0], all[0]}, {"nope"}, nil} {
-			// Each case has a request's bound of its own: one bound over
-			// all of them timed the run, not a read.
-			ctx := bounded(t)
-			want, err := one.Provenance(ctx, fams, lang)
-			if err != nil {
-				t.Fatal(err)
-			}
-			for _, c := range []context.Context{ctx, provenance.WithShared(ctx)} {
-				got, err := split.Provenance(c, fams, lang)
-				if err != nil || !reflect.DeepEqual(got, want) {
-					t.Errorf("%s %v: split %+v %v\none %+v", lang, fams, got, err, want)
+		t.Run(lang, func(t *testing.T) {
+			for _, fams := range [][]string{all, all[:1], {all[2], all[0]}, {all[0], all[0]}, {"nope"}, nil} {
+				// Each case has a request's bound of its own: one bound over
+				// all of them timed the run, not a read.
+				ctx := bounded(t)
+				want, err := one.Provenance(ctx, fams, lang)
+				if err != nil {
+					t.Fatal(err)
 				}
+				for _, c := range []context.Context{ctx, provenance.WithShared(ctx)} {
+					got, err := split.Provenance(c, fams, lang)
+					if err != nil || !reflect.DeepEqual(got, want) {
+						t.Errorf("%s %v: split %+v %v\none %+v", lang, fams, got, err, want)
+					}
+				}
+				// The one statement's shared read, every family unfiltered, is
+				// its own read too.
+				if got, err := one.Provenance(provenance.WithShared(ctx), fams, lang); err != nil || !reflect.DeepEqual(got, want) {
+					t.Errorf("%s %v: one shared %+v %v\none %+v", lang, fams, got, err, want)
+				}
+				compared += len(want)
 			}
-			// The one statement's shared read, every family unfiltered, is
-			// its own read too.
-			if got, err := one.Provenance(provenance.WithShared(ctx), fams, lang); err != nil || !reflect.DeepEqual(got, want) {
-				t.Errorf("%s %v: one shared %+v %v\none %+v", lang, fams, got, err, want)
-			}
-			compared += len(want)
-		}
+		})
 	}
 	if compared < 2*len(all) {
 		t.Fatalf("compared %d rows: the seed answers too few", compared)

@@ -159,8 +159,15 @@ const englishFamily = "dwd_warnings_en"
 // case, under a custom and a generic plan; the warnings of both tables are
 // one set (the seed writes each platform row to the domain table, as
 // its writer holds it). Each statement answers a row in some case.
+//
+// Which statements read the domain tables is checked on every run; the
+// comparison of their rows is the parity step's (-args -parity, a shard of
+// its own), as every other frozen statement's: its cases are thousands per
+// statement (api_weather_warnings_page 6178, each three reads under each
+// key), each read under a millisecond and no slower than the frozen one's,
+// but their sum is tens of seconds, which no test of the integration step
+// may take (TST-012).
 func TestWeatherReadsAnswerAsThePlatformTablesDid(t *testing.T) {
-	_, cp := private(t, weatherDomainsSeed...)
 	frozen := weatherPlatformReads(t)
 	byName := map[string]store.NamedRead{}
 	for _, r := range store.NamedReads() {
@@ -186,6 +193,10 @@ func TestWeatherReadsAnswerAsThePlatformTablesDid(t *testing.T) {
 			t.Errorf("%s reads the platform's warnings and has no frozen reading", r.Name)
 		}
 	}
+	if !store.ParityOn() {
+		t.Skip("the rows are compared in the parity step's set (-args -parity)")
+	}
+	_, cp := private(t, weatherDomainsSeed...)
 	for _, name := range slices.Sorted(maps.Keys(frozen)) {
 		t.Run(name, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), setupBound)

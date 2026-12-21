@@ -59,23 +59,44 @@ func StopKey(id string) string {
 	return strings.ReplaceAll(id, ":", "-")
 }
 
+// StationStops are the stop families listed around the station page st:
+// its near families less the station's own (by its DHIDs, at the station
+// level too), picked as the stops around a position are (PickStops), at
+// most StationStopsMax: the stop pages under that station page.
+func StationStops(st StationAround) []NearStop {
+	own := map[string]bool{}
+	for _, d := range st.Own {
+		own[cmp.Or(StationDHID(d), d)] = true
+	}
+	isOwn := func(id string) bool { return own[id] || own[StationDHID(id)] }
+	var rows []StopNear
+	for _, r := range st.Near {
+		if !isOwn(r.Root) && !slices.ContainsFunc(st.Stops[r.Root], isOwn) {
+			rows = append(rows, r)
+		}
+	}
+	return PickStops(rows, StationStopsMax)
+}
+
+// stopPageKey is the shape of a stop page's key the site answers: a stop
+// place's DHID (de:05315:11211) with its colons folded, of at most 60
+// characters after the Kreis key.
+var stopPageKey = regexp.MustCompile(`^[a-z]{2}-\d{5}-[A-Za-z0-9_.-]{1,60}$`)
+
+// StopPageKey is the key of the stop family root in its page's address
+// (StopKey), and whether the site answers a page under it: a key of
+// another shape is listed on the station page but never linked.
+func StopPageKey(root string) (string, bool) {
+	k := StopKey(root)
+	return k, stopPageKey.MatchString(k)
+}
+
 // ListedStop is the page of stop (a stop id, without its source prefix) under the
 // nearest of stations (nearest first) that lists it among the stops around
 // it, keyed by the family that holds it; nil when none lists it.
 func ListedStop(stations []StationAround, stop string) *StopLink {
 	for _, st := range stations {
-		own := map[string]bool{}
-		for _, d := range st.Own {
-			own[cmp.Or(StationDHID(d), d)] = true
-		}
-		isOwn := func(id string) bool { return own[id] || own[StationDHID(id)] }
-		var rows []StopNear
-		for _, r := range st.Near {
-			if !isOwn(r.Root) && !slices.ContainsFunc(st.Stops[r.Root], isOwn) {
-				rows = append(rows, r)
-			}
-		}
-		for _, f := range PickStops(rows, StationStopsMax) {
+		for _, f := range StationStops(st) {
 			for _, root := range f.Roots {
 				if root == stop || slices.Contains(st.Stops[root], stop) {
 					return &StopLink{Slug: st.Slug, Key: StopKey(f.Root)}

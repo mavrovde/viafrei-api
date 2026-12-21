@@ -1,6 +1,7 @@
 // Package catalogue is the domain of the reference records a client lists,
 // links or counts: the pages of one kind (stations, places, charging sites,
-// roads, Länder, motorway exits), each by its slug with the instant its data
+// roads, Länder, motorway exits, filling stations, the stops around a
+// station page), each by its slug with the instant its data
 // last changed.
 package catalogue
 
@@ -28,10 +29,12 @@ const (
 	Roads    Kind = "roads"
 	States   Kind = "states"
 	Exits    Kind = "exits"
+	Fuel     Kind = "fuel"
+	Stops    Kind = "stops"
 )
 
 // Kinds are the kinds the catalogue lists, in their documented order.
-var Kinds = []Kind{Stations, Places, Charging, Roads, States, Exits}
+var Kinds = []Kind{Stations, Places, Charging, Roads, States, Exits, Fuel, Stops}
 
 // ErrUnknownKind is the error of a kind the catalogue does not list.
 var ErrUnknownKind = errors.New("catalogue: unknown kind")

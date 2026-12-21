@@ -1,6 +1,8 @@
 package transit_test
 
 import (
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
@@ -53,5 +55,45 @@ func TestListedStopIsTheNearestStationListingIt(t *testing.T) {
 	}
 	if l := transit.ListedStop(nil, "de:1:a"); l != nil {
 		t.Errorf("no station: %+v", l)
+	}
+}
+
+// TestStopPageKeyIsTheSitesShape: a stop place's DHID folds to a key the
+// site answers; a root of another shape (no Kreis key, a character the
+// site's key refuses, longer than 60 after the Kreis key) folds but is no
+// page.
+func TestStopPageKeyIsTheSitesShape(t *testing.T) {
+	for root, want := range map[string]bool{
+		"de:05315:11211": true, "de:05315:11211_G": true, "de:05315:a.b-c": true,
+		"de:1:a": false, "000123": false, "de:05315:a b": false, "de:05315:" + strings.Repeat("x", 61): false,
+	} {
+		k, ok := transit.StopPageKey(root)
+		if ok != want || k != transit.StopKey(root) {
+			t.Errorf("%q: %q %v, want %v", root, k, ok, want)
+		}
+	}
+}
+
+// TestStationStopsArePickedAsTheStationPageLists: the station's own
+// families (by its DHIDs, at the station level, or by a stop id of the
+// family) are left out, and at most StationStopsMax are kept, nearest first.
+func TestStationStopsArePickedAsTheStationPageLists(t *testing.T) {
+	var near []transit.StopNear
+	stops := map[string][]string{}
+	for i, r := range []string{"own", "a", "b", "c", "d", "e", "f", "g", "h", "i"} {
+		near = append(near, transit.StopNear{Root: "de:05315:" + r, Name: "S" + r, Metres: float64(10 * i), Modes: []string{"bus"}})
+		stops["de:05315:"+r] = []string{"de:05315:" + r + ":1"}
+	}
+	stops["de:05315:a"] = []string{"de:05315:own2:1"}
+	got := transit.StationStops(transit.StationAround{Slug: "hbf", Own: []string{"de:05315:own:1:2", "de:05315:own2"}, Near: near, Stops: stops})
+	var roots []string
+	for _, f := range got {
+		roots = append(roots, f.Root)
+	}
+	if want := []string{"de:05315:b", "de:05315:c", "de:05315:d", "de:05315:e", "de:05315:f", "de:05315:g", "de:05315:h", "de:05315:i"}; !slices.Equal(roots, want) {
+		t.Errorf("%v, want %v", roots, want)
+	}
+	if got := transit.StationStops(transit.StationAround{Slug: "x"}); len(got) != 0 {
+		t.Errorf("no family around: %v", got)
 	}
 }

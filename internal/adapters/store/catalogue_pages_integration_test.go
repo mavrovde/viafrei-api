@@ -5,6 +5,7 @@ package store_test
 import (
 	"errors"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
+	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 )
 
 // TestCatalogueStationsArePagedBySlug: every open register station with a
@@ -119,3 +121,79 @@ func TestAnUnknownCatalogueKindIsRefused(t *testing.T) {
 		t.Errorf("%+v, %v", p, err)
 	}
 }
+
+// TestCatalogueFuelPagesArePagedBySlug: every open filling station with a
+// point and a page slug, counted, by slug, paged without a gap, of the
+// permitted families only; a withdrawn station's slug and a charging slug
+// are no fuel page.
+func TestCatalogueFuelPagesArePagedBySlug(t *testing.T) {
+	var a, b, c string
+	owner(t, `select (array_agg(id order by id))[1], (array_agg(id order by id))[2], (array_agg(id order by id))[3]
+from fuel_stations where deleted_at is null and geom is not null`, &a, &b, &c)
+	st, _ := private(t,
+		`insert into public.energy_page_slugs (kind, source_feed, item_id, slug, assigned_at) values
+		   ('fuel', '', '`+a+`', 'tanke-sued', now()), ('fuel', '', '`+b+`', 'tanke-nord', now()), ('fuel', '', '`+c+`', 'tanke-zu', now()),
+		   ('charging', 'ein_feed', '`+a+`', 'nur-laden', now())
+		 on conflict do nothing`,
+		`update public.fuel_stations set deleted_at = now() where id = '`+c+`'`)
+	ctx := access.WithAudience(bounded(t), access.AudienceOwn)
+	var fams []string
+	owner(t, `select array_agg(distinct coalesce(source_feed, source)) from fuel_stations`, &fams)
+	all, err := st.Catalogue(ctx, catalogue.Query{Kind: catalogue.Fuel, Limit: 50000}, fams, time.Now())
+	if err != nil || all.Total != 2 || all.HasMore || len(all.Families) == 0 || len(all.Items) != 2 ||
+		all.Items[0].Slug != "tanke-nord" || all.Items[1].Slug != "tanke-sued" || all.Items[0].LastModified == nil {
+		t.Fatalf("%+v %v", all, err)
+	}
+	second, err := st.Catalogue(ctx, catalogue.Query{Kind: catalogue.Fuel, Limit: 1, Offset: 1}, fams, time.Now())
+	if err != nil || second.Total != 2 || second.HasMore || len(second.Items) != 1 || second.Items[0].Slug != "tanke-sued" {
+		t.Errorf("the second page: %+v %v", second, err)
+	}
+	none, err := st.Catalogue(ctx, catalogue.Query{Kind: catalogue.Fuel, Limit: 5}, []string{"autobahn"}, time.Now())
+	if err != nil || none.Total != 0 || len(none.Items) != 0 {
+		t.Errorf("of no fuel family: %+v %v", none, err)
+	}
+}
+
+// TestCatalogueStopPagesAreTheStationPagesStops: a station page standing
+// at a stop family lists the families around it as <station>/<key>, by
+// slug, once each, paged without a gap, credited to the station's and the
+// timetable's families; nothing of a family not permitted, and no station
+// without a stop family around it.
+func TestCatalogueStopPagesAreTheStationPagesStops(t *testing.T) {
+	var slug, family string
+	owner(t, `select g.slug, s.source_id from db_stations s join station_slugs g using (station_no)
+where s.closed_at is null and s.geom is not null order by g.slug limit 1`, &slug, &family)
+	st, _ := private(t, `refresh materialized view public.transit_stop_modes`, //nolint:misspell // the SQL keyword
+		`update public.db_stations s set geom = (select t.geom from public.transit_stop_modes t where t.root_id = 'de:03001:1' limit 1)
+		  where s.station_no = (select g.station_no from public.station_slugs g where g.slug = '`+slug+`')`)
+	ctx := access.WithAudience(bounded(t), access.AudienceOwn)
+	fams := []string{family, transit.TimetableFamily}
+	all, err := st.Catalogue(ctx, catalogue.Query{Kind: catalogue.Stops, Limit: 50000}, fams, time.Now())
+	if err != nil || all.Total == 0 || all.Total != len(all.Items) || all.HasMore ||
+		!slices.Contains(all.Families, transit.TimetableFamily) || !slices.Contains(all.Families, family) {
+		t.Fatalf("%+v %v", all, err)
+	}
+	if !slices.ContainsFunc(all.Items, func(e catalogue.Entry) bool { return e.Slug == slug+"/de-03001-1" }) {
+		t.Errorf("the family the station stands at is not listed: %+v", all.Items)
+	}
+	for i, e := range all.Items {
+		station, key, ok := strings.Cut(e.Slug, "/")
+		if !ok || station != slug || !stopKeyShape.MatchString(key) || (i > 0 && all.Items[i-1].Slug >= e.Slug) {
+			t.Errorf("%d %q: no station page's stop, or out of order", i, e.Slug)
+		}
+	}
+	tail, err := st.Catalogue(ctx, catalogue.Query{Kind: catalogue.Stops, Limit: 2, Offset: all.Total - 1}, fams, time.Now())
+	if err != nil || len(tail.Items) != 1 || tail.HasMore || tail.Items[0].Slug != all.Items[all.Total-1].Slug {
+		t.Errorf("the last page: %+v %v", tail, err)
+	}
+	none, err := st.Catalogue(ctx, catalogue.Query{Kind: catalogue.Stops, Limit: 5}, []string{family}, time.Now())
+	if err != nil || none.Total != 0 || len(none.Items) != 0 {
+		t.Errorf("of no timetable family: %+v %v", none, err)
+	}
+	seed, err := seeded(t).Catalogue(ctx, catalogue.Query{Kind: catalogue.Stops, Limit: 5}, fams, time.Now())
+	if err != nil || seed.Total != 0 || len(seed.Items) != 0 || seed.Items == nil {
+		t.Errorf("no stop family around a station: %+v %v", seed, err)
+	}
+}
+
+var stopKeyShape = regexp.MustCompile(`^[a-z]{2}-\d{5}-[A-Za-z0-9_.-]{1,60}$`)

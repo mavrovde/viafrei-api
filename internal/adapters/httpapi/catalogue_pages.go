@@ -15,7 +15,7 @@ import (
 
 // CatalogueInput is the input of listCatalogue.
 type CatalogueInput struct {
-	Kind   string `path:"kind" enum:"stations,places,charging,roads,states,exits" example:"stations" doc:"The kind of record: stations, places (Gemeinden), charging (charging sites), roads (federal and Land roads), states (the sixteen Länder), exits (motorway junctions, a1/exit-145-holz)."`
+	Kind   string `path:"kind" enum:"stations,places,charging,roads,states,exits,fuel,stops" example:"stations" doc:"The kind of record: stations, places (Gemeinden), charging (charging sites), roads (federal and Land roads), states (the sixteen Länder), exits (motorway junctions, a1/exit-145-holz), fuel (filling stations), stops (the stops around a station page, koeln-hbf/de-05315-11201)."`
 	Limit  int    `query:"limit" minimum:"1" maximum:"50000" doc:"Most records; default 1000."`
 	Cursor string `query:"cursor" pattern:"^[0-9]{1,7}$" doc:"The meta.page.nextCursor of the page before; omit for the first page."`
 	// MinPopulation is places only; another kind refuses it.
@@ -41,8 +41,8 @@ func (in *CatalogueInput) Resolve(ctx huma.Context) []error {
 
 // CatalogueEntry is one record of a kind.
 type CatalogueEntry struct {
-	Slug          string     `json:"slug" doc:"The record's slug (for a Land's road: <land>/<road>, nw/l249; for a junction: <motorway>/<junction>)."`
-	LastModified  *time.Time `json:"lastModified" nullable:"true" doc:"When the record's data last changed; null when unknown. A charging site's is the day (midnight UTC) its data last changed."`
+	Slug          string     `json:"slug" doc:"The record's slug (for a Land's road: <land>/<road>, nw/l249; for a junction: <motorway>/<junction>; for a stop: <station>/<stop key>)."`
+	LastModified  *time.Time `json:"lastModified" nullable:"true" doc:"When the record's data last changed; null when unknown. A charging site's is the day (midnight UTC) its data last changed; a stop's is its station record's."`
 	Name          *string    `json:"name" nullable:"true" example:"Köln Hbf" doc:"A station's name, as the station register states it; null for every other kind."`
 	Town          *string    `json:"town" nullable:"true" example:"Köln" doc:"The town of a station's address, as the station register states it; null when it states none, and for every other kind."`
 	Category      *int       `json:"category" nullable:"true" minimum:"1" maximum:"7" example:"1" doc:"A station's DB station category (1 the largest, 7 the smallest); null when the register states none, for a station of the timetable alone, and for every other kind."`
@@ -54,9 +54,9 @@ type CatalogueEntry struct {
 
 // CatalogueData is the data member of listCatalogue.
 type CatalogueData struct {
-	Kind      string           `json:"kind" enum:"stations,places,charging,roads,states,exits"`
+	Kind      string           `json:"kind" enum:"stations,places,charging,roads,states,exits,fuel,stops"`
 	Total     int              `json:"total" doc:"How many records of the kind there are, of the families the key may read."`
-	Items     []CatalogueEntry `json:"items" doc:"Places by population, the largest first; the Länder by their official key; exits by motorway number, then in road order (the junction number; a junction without one last); stations and roads by slug; charging sites in the charging site list's key order."`
+	Items     []CatalogueEntry `json:"items" doc:"Places by population, the largest first; the Länder by their official key; exits by motorway number, then in road order (the junction number; a junction without one last); stations and roads by slug; charging sites in the charging site list's key order; filling stations and stops by slug."`
 	OdblOffer *string          `json:"odblOffer" nullable:"true" doc:"The offer of a machine-readable copy of the ODbL databases the page's entries name, in the answer's language, as the station index states it once under a list naming such a station; null when no entry names one."`
 }
 
@@ -81,7 +81,7 @@ type CatalogueOutput struct {
 
 func registerCatalogue(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "The reference records of one kind"
-	op.Description = "Every reference record of a kind by its slug, with how many there are and when each one's data last changed: what a client lists, links or counts. stations: the station register's open stations that have a slug; places: the Gemeinden of at least min_population people (default 10,000) that have a slug, the largest up to the service's cap (3,000 by default), each with its municipality key; min_population=0 lists every Gemeinde that has a page, uncapped; charging: the charging sites of the charging site list, a site once; roads: the federal and Land roads with a situation in force, or one ended in the last seven days; states: the sixteen Länder; exits: the named junctions of the location-code list, read live, that have a parking facility (a rest area, lorry park, park and ride or car park of a permitted family whose licence is not share-alike; never a bicycle or sharing site), or a current closure or roadworks site: one placed at the junction in the road operator's closing reading of today or yesterday (Europe/Berlin), begun (never a jam, never a site announced for later); a motorway crossing or fork of several motorways is one junction, at its lowest-numbered motorway; its lastModified is the newest stated start of those sites. Items come in the order data.items states. Needs the scope site, and each kind its own scope: stations transit, places places, charging energy, roads, states and exits roads (an exit's facilities count with the scope parking too)."
+	op.Description = "Every reference record of a kind by its slug, with how many there are and when each one's data last changed: what a client lists, links or counts. stations: the station register's open stations that have a slug; places: the Gemeinden of at least min_population people (default 10,000) that have a slug, the largest up to the service's cap (3,000 by default), each with its municipality key; min_population=0 lists every Gemeinde that has a page, uncapped; charging: the charging sites of the charging site list, a site once; roads: the federal and Land roads with a situation in force, or one ended in the last seven days; states: the sixteen Länder; exits: the named junctions of the location-code list, read live, that have a parking facility (a rest area, lorry park, park and ride or car park of a permitted family whose licence is not share-alike; never a bicycle or sharing site), or a current closure or roadworks site: one placed at the junction in the road operator's closing reading of today or yesterday (Europe/Berlin), begun (never a jam, never a site announced for later); a motorway crossing or fork of several motorways is one junction, at its lowest-numbered motorway; its lastModified is the newest stated start of those sites; fuel: the open filling stations that have a page slug; stops: the stop pages under the station pages, each station's stop families of the bus, tram and U-Bahn within 400 m (eight a mode, the station's own left out, at most eight), as its page lists them, whose key the site answers. Items come in the order data.items states. Needs the scope site, and each kind its own scope: stations and stops transit, places places, charging and fuel energy, roads, states and exits roads (an exit's facilities count with the scope parking too)."
 	featureResponses(api, &op, featureOffDoc)
 	huma.Register(api, op, func(ctx context.Context, in *CatalogueInput) (*CatalogueOutput, error) {
 		if err := s.featuresOff(ctx); err != nil {

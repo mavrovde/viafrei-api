@@ -114,3 +114,34 @@ func TestThePlaceCatalogueIsCappedAboveAFloorOnly(t *testing.T) {
 		}
 	}
 }
+
+// TestFuelAndStopPagesReadTheirOwnDomains: the fuel pages are read from
+// the energy families under the scope energy, the stop pages from the
+// transit families under the scope transit, each keeping the families it
+// reads (a stop's timetable family is never credited to the zHV); a key
+// without the kind's scope is refused.
+func TestFuelAndStopPagesReadTheirOwnDomains(t *testing.T) {
+	ctx := context.Background()
+	reg := []access.Terms{{Family: "tankerkoenig", Domain: "energy", UseClasses: all, Version: "v1"},
+		{Family: transit.TimetableFamily, Domain: "transit", UseClasses: all, Version: "v1"},
+		{Family: "autobahn", Domain: "roads", UseClasses: all, Version: "v1"}}
+	f := &pagesFake{fake: &fake{reg: reg}}
+	s := features.New(features.Repositories{Register: f, Pages: f}, features.Settings{Language: "en"}, func() time.Time { return now })
+	srcs := []string{"tankerkoenig", transit.TimetableFamily, "autobahn"}
+	both := key("commercial", []access.Scope{"energy", "transit"}, srcs...)
+	if _, _, err := s.CataloguePage(ctx, both, catalogue.Query{Kind: catalogue.Fuel, Limit: 10}); err != nil || !slices.Equal(f.asked, []string{"tankerkoenig"}) {
+		t.Errorf("fuel %v %v", f.asked, err)
+	}
+	tt := transit.TimetableFamily
+	f.items = []catalogue.Entry{{Slug: "koeln-hbf/de-05315-11211", Family: &tt}}
+	p, a, err := s.CataloguePage(ctx, both, catalogue.Query{Kind: catalogue.Stops, Limit: 10})
+	if err != nil || !slices.Equal(f.asked, []string{tt}) || *p.Items[0].Family != tt || !slices.Equal(names(a.Families), []string{tt}) {
+		t.Errorf("stops %v %+v %v %v", f.asked, p.Items, names(a.Families), err)
+	}
+	if _, _, err := s.CataloguePage(ctx, key("commercial", []access.Scope{"transit"}, srcs...), catalogue.Query{Kind: catalogue.Fuel, Limit: 10}); !errors.Is(err, features.ErrScopeDenied) {
+		t.Errorf("fuel without energy: %v", err)
+	}
+	if _, _, err := s.CataloguePage(ctx, key("commercial", []access.Scope{"energy"}, srcs...), catalogue.Query{Kind: catalogue.Stops, Limit: 10}); !errors.Is(err, features.ErrScopeDenied) {
+		t.Errorf("stops without transit: %v", err)
+	}
+}

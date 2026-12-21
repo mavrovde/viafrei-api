@@ -21,8 +21,10 @@ type Pages interface {
 
 // pageScopes are the scope and register domain each kind is read under:
 // the stations of the transit register, the place pages of the
-// gazetteer, the charging pages of the energy families, the road pages of
-// the roads families and the Land pages' instant of the road operator's.
+// gazetteer, the charging and fuel pages of the energy families, the road
+// pages of the roads families, the Land pages' instant of the road
+// operator's and the stop pages around a station of the transit families
+// (the station's register and the timetables of its stops).
 var pageScopes = map[catalogue.Kind]access.Scope{
 	catalogue.Stations: "transit",
 	catalogue.Places:   "places",
@@ -30,6 +32,8 @@ var pageScopes = map[catalogue.Kind]access.Scope{
 	catalogue.Roads:    "roads",
 	catalogue.States:   "roads",
 	catalogue.Exits:    "roads",
+	catalogue.Fuel:     "energy",
+	catalogue.Stops:    "transit",
 }
 
 // CataloguePage answers one page of a kind's records for key, from the

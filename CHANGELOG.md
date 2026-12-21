@@ -10,6 +10,14 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.18.1](https://github.com/mavrovde/viafrei-api/compare/v2.18.0...v2.18.1) (2026-12-21)
+
+
+### Fixed
+
+* **cards:** a place card that does not answer is logged with its operation, status and problem ([#514](https://github.com/mavrovde/viafrei-api/issues/514)) ([ae3ca57](https://github.com/mavrovde/viafrei-api/commit/ae3ca574866c280b3cfa3f59c5de800d8b52a98d))
+* **store:** one family without a licence link, domain or attribution no longer fails the provenance read ([#513](https://github.com/mavrovde/viafrei-api/issues/513)) ([f259de4](https://github.com/mavrovde/viafrei-api/commit/f259de4e020b8f43854459a951943dbfd1c86f0a))
+
 ## [2.18.0](https://github.com/mavrovde/viafrei-api/compare/v2.17.2...v2.18.0) (2026-12-21)
 
 

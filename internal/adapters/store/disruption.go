@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -82,112 +83,43 @@ var alertsCTE = strings.NewReplacer("{live}", alertLive("a", "$1"), "{inforce}",
 // (relAlertsCoverage).
 var alertsCoverage = named("api_alerts_coverage", relAlertsCoverage, "text", "timestamptz", "text[]")
 
-// areaPunctuality reads the punctuality of the area $1, of the families $2,
-// from the Land of the area alone (areaBound).
-var areaPunctuality = namedOpaque("api_area_punctuality", `select p.area_level, p.area_code, p.area_name, p.trips_observed, p.trips_late, p.trips_skipped_stop, p.trips_untimed,
-       p.median_worst_delay_s, p.stops_seen, p.observed_at, p.source_ref
-from (`+areaBound(relTransitPunctuality)+`) p
-where p.area_code = $1 and p.source_ref = any($2) and `+permitted("p")+`
-order by p.area_level
-limit 1`, "text", "text[]")
-
-// areaPunctualityPrevious reads the trips observed and late of the area $1,
-// of the families $2, over the window before the one areaPunctuality reads
-// (previousWindow), from the same reports: the trend's earlier count.
-var areaPunctualityPrevious = namedOpaque("api_area_punctuality_previous", `select p.trips_observed, p.trips_late
-from (`+strings.Replace(areaBound(relTransitPunctuality), punctualityOfArea, previousWindow(punctualityOfArea), 1)+`) p
-where p.area_code = $1 and p.source_ref = any($2) and `+permitted("p")+`
-order by p.area_level
-limit 1`, "text", "text[]")
-
-// areaPunctualityOfKreis and areaPunctualityPreviousOfKreis are
-// areaPunctuality and areaPunctualityPrevious for an area that is a Kreis or
-// a kreisfreie Stadt (a five-digit key), its Land's delays narrowed to the
-// trips that call in it (kreisOfArea).
-var (
-	areaPunctualityOfKreis = namedOpaque("api_area_punctuality_kreis", `select p.area_level, p.area_code, p.area_name, p.trips_observed, p.trips_late, p.trips_skipped_stop, p.trips_untimed,
-       p.median_worst_delay_s, p.stops_seen, p.observed_at, p.source_ref
-from (`+strings.Replace(areaBound(relTransitPunctuality), punctualityOfArea, kreisOfArea(punctualityOfArea), 1)+`) p
-where p.area_code = $1 and p.source_ref = any($2) and `+permitted("p")+`
-order by p.area_level
-limit 1`, "text", "text[]")
-	areaPunctualityPreviousOfKreis = namedOpaque("api_area_punctuality_previous_kreis", `select p.trips_observed, p.trips_late
-from (`+strings.Replace(areaBound(relTransitPunctuality), punctualityOfArea, kreisOfArea(previousWindow(punctualityOfArea)), 1)+`) p
-where p.area_code = $1 and p.source_ref = any($2) and `+permitted("p")+`
-order by p.area_level
-limit 1`, "text", "text[]")
+// areaPunctualitySnapshot reads the punctuality of the area $1, of the
+// families $2, current and previous window, from the newest snapshot of
+// every area's punctuality (domains.transit_punctuality, viafrei-database
+// 0397), which the platform computes once a
+// minute from the DELFI Trip Updates delays with the platform's definition
+// (relTransitPunctuality) at one instant, snapshot_at, for both windows. It
+// answers one row while a snapshot is held: its instant and age, and the
+// area's row of each window (null when the window has none). The rule of
+// relTransitPunctuality is kept at read: a row with no trip observed,
+// untimed or skipping is no row, a source the contract rules exclude is
+// none, and permitted. Only the newest snapshot's rows are read: an open
+// row of an older one (a run that could not close it) never reads as
+// current. Each call re-counted every delay of the area's Land in the
+// window, its cost following the service day (#507: 50 to 334 ms on prod,
+// 2026-12-20/21); it reads a few rows.
+//
+//nolint:misspell // materialized is the SQL keyword
+var areaPunctualitySnapshot = namedOpaque("api_area_punctuality_snapshot", `with s as materialized (
+  select t.snapshot_at from domains.transit_punctuality t where t.closed_at is null order by t.snapshot_at desc limit 1
+), p as (
+  select distinct on (r.time_window) r.time_window, r.area_level, r.area_code, r.area_name, r.trips_observed, r.trips_late,
+         r.trips_skipped_stop, r.trips_untimed, r.median_worst_delay_s, r.stops_seen, r.newest_at, r.source_ref
+    from (select t.time_window, t.area_level, t.area_code, t.area_name, t.trips_observed, t.trips_late, t.trips_skipped_stop,
+                 t.trips_untimed, t.median_worst_delay_s, t.stops_seen, t.newest_at, t.source_ref, coalesce(k.display_class, 'open') as display_class, coalesce(k.audience, 'public') as audience
+            from s join domains.transit_punctuality t on t.snapshot_at = s.snapshot_at
+            left join lateral (select k.excluded, k.audience, k.display_class from contract_source_rules k
+                                where 'delfi_rt_tu' ~ k.pattern order by k.priority limit 1) k on true
+           where t.closed_at is null and t.area_code = $1 and t.source_ref = any($2)
+             and (t.trips_observed + t.trips_untimed + t.trips_skipped_stop) > 0 and not coalesce(k.excluded, false)) r
+   where `+permitted("r")+`
+   order by r.time_window, r.area_level
 )
-
-// punctualityOf is the punctuality statement, current or previous window,
-// for the area: the Kreis twin for a five-digit key.
-func punctualityOf(area string, previous bool) stmt {
-	switch kreis := len(area) == 5; {
-	case kreis && previous:
-		return areaPunctualityPreviousOfKreis
-	case kreis:
-		return areaPunctualityOfKreis
-	case previous:
-		return areaPunctualityPrevious
-	default:
-		return areaPunctuality
-	}
-}
-
-// kreisOfArea narrows the area-bound punctuality definition def to the
-// Kreis $1 (a five-digit key): the Land's delays are read only for the trips
-// with a delay in the Kreis, under the same filters and window, and the
-// city and district names only for its key. A Kreis's row counts its
-// trips' delays in the Kreis, each trip's whole-trip figures (t: untimed)
-// over the trip's every delay in the Land, and its own stops, all of which
-// the narrowing keeps, so it is the same row;
-// the Land's and the other Kreise's rows, which the narrowing changes, are
-// never the answer for a five-digit area. The whole Land was read for one
-// Kreis: 38 622 delays of Bayern for München, 209 ms; narrowed, 60 ms, and
-// 4.7 s to 0.9 s over 43 Kreise with the same rows (prod, 2026-12-17). It
-// panics at init when def no longer reads its delays, or its names, once,
-// so the narrowing is never dropped quietly.
-func kreisOfArea(def string) string {
-	const (
-		delays = " d0\n                          WHERE "
-		end    = "\n                        ), tk AS ("
-		land   = ", 2) = l.land AND "
-	)
-	if strings.Count(def, delays) != 1 || !strings.Contains(def[:strings.Index(def, delays)], "FROM ") {
-		panic("store: the punctuality definition does not read its delays once: the Kreis has no place")
-	}
-	head := def[:strings.Index(def, delays)]
-	table := head[strings.LastIndex(head, "FROM ")+len("FROM "):]
-	from := "FROM " + table + delays
-	where := def[strings.Index(def, from)+len(from):]
-	where = where[:max(strings.Index(where, end), 0)]
-	if strings.Count(where, land) != 1 {
-		panic("store: the punctuality definition's delays are not bound to the Land once: the Kreis has no place")
-	}
-	trips := strings.ReplaceAll(strings.Replace(where, land, ", 5) = $1::text AND ", 1), "d0.", "d1.")
-	def = strings.Replace(def, from+where, from+where+"\n AND d0.trip_id IN (SELECT d1.trip_id FROM "+table+" d1 WHERE "+trips+")", 1)
-	for _, names := range [][2]string{
-		{"g.admin_code ~ '^[0-9]{5}000$'::text\n", "g.admin_code ~ '^[0-9]{5}000$'::text AND g.admin_code = $1::text || '000'\n"},
-		{"g.admin_code ~ '^[0-9]{5}$'::text\n", "g.admin_code ~ '^[0-9]{5}$'::text AND g.admin_code = $1::text\n"},
-	} {
-		if strings.Count(def, names[0]) != 1 {
-			panic("store: the punctuality definition does not read its city and district names once: the Kreis has no place")
-		}
-		def = strings.Replace(def, names[0], names[1], 1)
-	}
-	return def
-}
-
-// previousWindow is the punctuality definition def over the 30 minutes
-// before its own (now less 60 to now less 30 minutes); it panics at init
-// when def no longer reads its window once, so the shift is never dropped
-// quietly.
-func previousWindow(def string) string {
-	const window = "d0.observed_at >= (now() - '00:30:00'::interval) AND d0.observed_at <= now()"
-	if n := strings.Count(def, window); n != 1 {
-		panic(fmt.Sprintf("store: the punctuality definition reads its window %d times, not once: the previous window has no place", n))
-	}
-	return strings.Replace(def, window, "d0.observed_at >= (now() - '01:00:00'::interval) AND d0.observed_at < (now() - '00:30:00'::interval)", 1)
-}
+select s.snapshot_at, extract(epoch from now() - s.snapshot_at)::float8,
+       c.area_level, c.area_code, c.area_name, c.trips_observed, c.trips_late, c.trips_skipped_stop, c.trips_untimed,
+       c.median_worst_delay_s, c.stops_seen, c.newest_at, c.source_ref,
+       v.trips_observed, v.trips_late
+from s left join p c on c.time_window = 'current' left join p v on v.time_window = 'previous'`, "text", "text[]")
 
 // areaTrips counts the trips observed at the stops whose official key starts
 // with $1, and those more than $2 minutes late at one of them, of the
@@ -248,31 +180,82 @@ func (s *Store) Disruptions(ctx context.Context, q transit.DisruptionQuery, fami
 }
 
 // areaPunctualityOf reads the punctuality of area, of the families, with
-// the window before it when it observed a trip; nil when none. It runs on
-// the rare reads' own pool (onRare): a few calls a minute.
+// the window before it when it observed a trip, from the newest snapshot
+// (areaPunctualitySnapshot); nil when none. A snapshot older than
+// db.punctuality_snapshot_max_age, or none at all, answers no figures, as an
+// area with none does, and is logged with its age: the figures would be of
+// another moment than the answer's. It runs on the rare reads' own pool
+// (onRare): a few calls a minute.
 func (s *Store) areaPunctualityOf(ctx context.Context, area string, families []string) (*transit.Punctuality, error) {
 	return ReadValue(onRare(ctx), s, func(ctx context.Context, tx pgx.Tx) (*transit.Punctuality, error) {
-		rows, _ := run(ctx, tx, punctualityOf(area, false), area, families)
-		ps, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (transit.Punctuality, error) {
-			var p transit.Punctuality
-			err := r.Scan(&p.AreaLevel, &p.AreaCode, &p.AreaName, &p.TripsObserved, &p.TripsLate, &p.TripsSkipping, &p.TripsUntimed,
-				&p.MedianWorstDelay, &p.StopsSeen, &p.ObservedAt, &p.Family)
-			return p, err
-		})
-		if err != nil || len(ps) == 0 {
-			return nil, err
-		}
-		p := &ps[0]
-		var w transit.PunctualityWindow
-		switch err := runRow(ctx, tx, punctualityOf(area, true), area, families).Scan(&w.TripsObserved, &w.TripsLate); {
+		var (
+			r  punctualityRow
+			at time.Time
+			ag float64
+		)
+		err := runRow(ctx, tx, areaPunctualitySnapshot, area, families).Scan(&at, &ag, &r.level, &r.code, &r.name, &r.observed, &r.late,
+			&r.skipping, &r.untimed, &r.median, &r.stops, &r.newest, &r.family, &r.prevObserved, &r.prevLate)
+		switch {
 		case errors.Is(err, pgx.ErrNoRows):
+			s.log.Warn("punctuality: no snapshot is held, so no area answers punctuality figures (domains.transit_punctuality has no open row)",
+				slog.String("area", area))
+			return nil, nil
 		case err != nil:
 			return nil, err
-		case w.TripsObserved > 0:
-			p.Previous = &w
 		}
-		return p, nil
+		if age := time.Duration(ag * float64(time.Second)); age > s.punctualityMaxAge {
+			s.log.Warn("punctuality: the snapshot is stale, so the area answers no punctuality figures",
+				slog.String("area", area), slog.Time("snapshot_at", at.UTC()), slog.Int64("age_s", int64(age/time.Second)),
+				slog.Int64("max_age_s", int64(s.punctualityMaxAge/time.Second)))
+			return nil, nil
+		}
+		return r.punctuality(), nil
 	})
+}
+
+// punctualityRow is a row of areaPunctualitySnapshot past its instant and
+// age: the area's current window (all null when it has none) and its
+// previous window's counts (null when it has none).
+type punctualityRow struct {
+	level, code, name, family                        *string
+	observed, late, skipping, untimed, median, stops *int
+	newest                                           *time.Time
+	prevObserved, prevLate                           *int
+}
+
+// punctuality is the row's answer: nil when the current window has no row;
+// the previous window only when it observed a trip.
+func (r punctualityRow) punctuality() *transit.Punctuality {
+	if r.level == nil {
+		return nil
+	}
+	p := &transit.Punctuality{AreaLevel: *r.level, AreaCode: *r.code, AreaName: r.name, TripsObserved: *r.observed, TripsLate: *r.late,
+		TripsSkipping: *r.skipping, TripsUntimed: *r.untimed, MedianWorstDelay: r.median, StopsSeen: *r.stops, ObservedAt: r.newest, Family: *r.family}
+	if r.prevObserved != nil && *r.prevObserved > 0 {
+		p.Previous = &transit.PunctualityWindow{TripsObserved: *r.prevObserved, TripsLate: *r.prevLate}
+	}
+	return p
+}
+
+// punctualitySnapshotAge reads how old the newest snapshot of the areas'
+// punctuality is, in seconds; null when none is held.
+var punctualitySnapshotAge = namedOpaque("api_punctuality_snapshot_age",
+	`select extract(epoch from now() - max(t.snapshot_at))::float8 from domains.transit_punctuality t where t.closed_at is null`)
+
+// PunctualitySnapshot reports whether the newest snapshot of the areas'
+// punctuality is held and no older than db.punctuality_snapshot_max_age,
+// and its age (health.Punctuality, a readiness detail).
+func (s *Store) PunctualitySnapshot(ctx context.Context) (fresh bool, age time.Duration, err error) {
+	ageS, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (*float64, error) {
+		var a *float64
+		err := runRow(ctx, tx, punctualitySnapshotAge).Scan(&a)
+		return a, err
+	})
+	if err != nil || ageS == nil {
+		return false, 0, err
+	}
+	age = time.Duration(*ageS * float64(time.Second))
+	return age <= s.punctualityMaxAge, age, nil
 }
 
 // disruptions is Disruptions but for the area's punctuality.

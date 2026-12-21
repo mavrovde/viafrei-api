@@ -51,7 +51,8 @@ equal buffers mean the same plan, and a difference in time is the host.
 | api_affected_places | 430/1 263 | 3/5 | 16 786 | 5 668/6 873 | refs found through the stops' indexes | station disruptions |
 | api_service_alerts | 42/112 | 3/5 | 352 | — | mechanical | region alerts |
 | api_alerts_summary | 21/49 | 3/5 | 369 | — | mechanical | region alerts |
-| api_area_punctuality | 4.3/8.8 | 3/5 | 0 | 4.8/20.3 | mechanical | region punctuality |
+| api_area_punctuality_snapshot | 0.18/0.20 (834 rows of the prod snapshot, 2026-12-21) | 3/5 | 26 | 404 for a Land, 227 for a Kreis (its two window statements on prod, 1 207 to 9 861 buffers, 2026-12-21) | read from the snapshot of every area the platform computes once a minute (#507; the computing read took 3.5 s on prod) | region punctuality |
+| api_punctuality_snapshot_age | < 1 | settled | 26 | — | the readiness detail | health |
 | api_area_trips | 2.2/2.7 | 3/5 | 0 | 1.3/2.1 | mechanical | region punctuality |
 | api_line_in_timetable | 37/59 | 3/5 | 368 | 69/97 | mechanical | line pages |
 | api_national_energy | 1 309/1 509 | 3/5 | 246 135 | 4 547/8 445 (675 045; 7 268 inlined, same hour) | source rules once per family; points counted per site first (A/B in one session: 1 901 against 2 265) | national page |

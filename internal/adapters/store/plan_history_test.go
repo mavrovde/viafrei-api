@@ -44,7 +44,7 @@ func TestOnlyAStatementReadWhollyOpaqueIsRenewed(t *testing.T) {
 			t.Errorf("%q settles %v, want %v", sql, got, want)
 		}
 	}
-	if !settles(kreisNames.Name) || !settles(areaPunctuality.Name) {
+	if !settles(kreisNames.Name) || !settles(areaPunctualitySnapshot.Name) {
 		t.Error("an opaque statement does not settle")
 	}
 	if settles(placeCandidates.Name) {

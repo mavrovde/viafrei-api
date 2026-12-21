@@ -40,7 +40,7 @@ func registerHealth(api huma.API, s *server, op huma.Operation) {
 // addresses or error text.
 type ReadinessBody struct {
 	Status string            `json:"status" enum:"ready,not_ready" doc:"ready when every check passes."`
-	Checks map[string]string `json:"checks,omitempty" doc:"Per check: pass or fail. Present when not ready, or when a detail that leaves the instance ready fails (bound_values_unlogged: the database session may log bound values, so locateSpot is switched off)."`
+	Checks map[string]string `json:"checks,omitempty" doc:"Per check: pass or fail (punctuality_snapshot: pass, stale or unreadable). Present when not ready, or when a detail that leaves the instance ready fails (bound_values_unlogged: the database session may log bound values, so locateSpot is switched off; punctuality_snapshot: stale when the newest snapshot of the areas' punctuality is older than db.punctuality_snapshot_max_age or missing, unreadable when its age could not be read; either way no area answers punctuality figures)."`
 }
 
 // ReadinessOutput is the readiness response.
@@ -80,7 +80,8 @@ func registerReadiness(api huma.API, s *server, op huma.Operation) {
 		if res.Ready {
 			out.Status = http.StatusOK
 			out.Body = ReadinessBody{Status: "ready"}
-			if res.Checks[health.CheckBoundValuesUnlogged] == health.Fail {
+			if res.Checks[health.CheckBoundValuesUnlogged] == health.Fail || res.Checks[health.CheckPunctualitySnapshot] == health.Stale ||
+				res.Checks[health.CheckPunctualitySnapshot] == health.Unreadable {
 				out.Body.Checks = res.Checks
 			}
 			return out, nil

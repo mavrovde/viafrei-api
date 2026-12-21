@@ -71,11 +71,14 @@ type Store struct {
 	rareGate *admission.Gate
 	// rareQueue is db.rare_queue_len.
 	rareQueue int
-	request   time.Duration
-	reserve   time.Duration
-	floor     time.Duration
-	step      time.Duration
-	nowFn     func() time.Time
+	// punctualityMaxAge is db.punctuality_snapshot_max_age: the oldest snapshot
+	// of the areas' punctuality an answer reads figures from.
+	punctualityMaxAge time.Duration
+	request           time.Duration
+	reserve           time.Duration
+	floor             time.Duration
+	step              time.Duration
+	nowFn             func() time.Time
 	// warm is Warm, the warm-up of a trial read (warmed); tests replace it.
 	warm    func(context.Context) (Warmth, error)
 	warming warming
@@ -200,6 +203,10 @@ func (s *Store) WithAdmission(c *admission.Controller) *Store {
 // RareQueueLen is the most rare reads that wait for a connection of their
 // own pool at once (db.rare_queue_len).
 func (s *Store) RareQueueLen() int { return s.rareQueue }
+
+// PunctualitySnapshotMaxAge is the oldest snapshot of the areas' punctuality
+// an answer reads figures from (db.punctuality_snapshot_max_age).
+func (s *Store) PunctualitySnapshotMaxAge() time.Duration { return s.punctualityMaxAge }
 
 // execModes maps db.query_exec_mode to the driver's modes.
 var execModes = map[string]pgx.QueryExecMode{
@@ -365,18 +372,19 @@ func (s *Store) poolOf(ctx context.Context) *pgxpool.Pool {
 // New wraps an existing pool.
 func New(pool *pgxpool.Pool, cfg *config.Config) *Store {
 	s := &Store{
-		pool:      pool,
-		request:   cfg.Deadline.Request,
-		rareQueue: cfg.DB.RareQueueLen,
-		reserve:   cfg.Deadline.Reserve,
-		floor:     cfg.DB.StatementTimeoutFloor,
-		step:      cfg.DB.StatementTimeoutStep,
-		nowFn:     time.Now,
-		pace:      realPace,
-		log:       slog.Default(),
-		connLog:   &connLog{},
-		reg:       registerSnapshot{ttl: cfg.DB.RegisterSnapshotTTL, staleFor: max(cfg.DB.RegisterSnapshotTTL, cfg.DB.RegisterStaleFor)},
-		roads:     roadSnapshot{ttl: cfg.DB.RoadSnapshotTTL, staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
+		pool:              pool,
+		request:           cfg.Deadline.Request,
+		rareQueue:         cfg.DB.RareQueueLen,
+		punctualityMaxAge: cfg.DB.PunctualitySnapshotMaxAge,
+		reserve:           cfg.Deadline.Reserve,
+		floor:             cfg.DB.StatementTimeoutFloor,
+		step:              cfg.DB.StatementTimeoutStep,
+		nowFn:             time.Now,
+		pace:              realPace,
+		log:               slog.Default(),
+		connLog:           &connLog{},
+		reg:               registerSnapshot{ttl: cfg.DB.RegisterSnapshotTTL, staleFor: max(cfg.DB.RegisterSnapshotTTL, cfg.DB.RegisterStaleFor)},
+		roads:             roadSnapshot{ttl: cfg.DB.RoadSnapshotTTL, staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},
 		// The live map's lines are read and kept with the road shapes
 		// (readRoadsAndLands); only how long they answer is their own.
 		mapLines:         snapshot[roads.MapLine]{staleFor: max(cfg.DB.RoadSnapshotTTL, cfg.DB.RoadStaleFor)},

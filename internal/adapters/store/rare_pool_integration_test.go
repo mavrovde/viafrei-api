@@ -27,7 +27,7 @@ import (
 // watch answers it. The permits are the requests' pool alone.
 func TestAnAreasPunctualityRunsOnTheRareConnections(t *testing.T) {
 	req.Covers(t, "NFR-PERF-001", "CFG-004")
-	plain, cp := private(t, areaTripDelays()...)
+	plain, cp := private(t, append(areaTripDelays(), plantPunctualitySnapshot())...)
 	reg, err := plain.Register(bounded(t))
 	if err != nil {
 		t.Fatal(err)

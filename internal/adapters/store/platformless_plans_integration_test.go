@@ -135,8 +135,8 @@ var platformlessCases = map[string]func(t *testing.T, ctx context.Context, c *pg
 	// register's alone and of none.
 	"api_map_rail_delays": casesOf(`select f.f, i.i from (values (` + platformlessFamilies + `), ('{db_stada}'::text[]), ('{}'::text[])) f(f),
 		(values ((select coalesce(array_agg(ifopt order by ifopt), '{}') from public.db_stations where ifopt is not null)), ('{}'::text[])) i(i)`),
-	"api_area_punctuality_previous":       casesOf(`select a.a, ` + platformlessFamilies + ` from (values ('de'), ('08'), ('09'), ('11'), ('none')) a(a)`),
-	"api_area_punctuality_previous_kreis": casesOf(`select a.a, ` + platformlessFamilies + ` from (values ('09162'), ('08111'), ('11000'), ('none0')) a(a)`),
+	"api_area_punctuality_snapshot": casesOf(`select a.a, ` + platformlessFamilies + ` from (values ('de'), ('08'), ('09'), ('11'), ('09162'), ('08111'), ('11000'), ('none0')) a(a)`),
+	"api_punctuality_snapshot_age":  casesOf(`select`),
 	"api_location_land_area": casesOf(`select p.lat, p.lon, ` + platformlessFamilies + `
 from (values (52.52::float8, 13.405::float8), (74.5, -19.5), (74.7, -19.7), (47.0, 6.0)) p(lat, lon)`),
 	// The reader's own statements in this database, one run first so there
@@ -703,11 +703,10 @@ func platformlessCopy(rows ...string) func(t *testing.T) string {
 // platformlessNoRows are the statements whose rows the shared fixture may
 // not hold, each with its reason; any other answers a row in some case.
 var platformlessNoRows = map[string]string{
-	"api_area_punctuality_previous":       "the shared fixture keeps no previous punctuality window",
-	"api_area_punctuality_previous_kreis": "the shared fixture keeps no previous punctuality window",
-	"api_stop_stations":                   "the shared fixture's stops lie near no station page",
-	"api_state_events_english":            "the shared fixture keeps no English event name",
-	"api_plan_drifted":                    "a fresh connection holds no statement whose plan history drifted; a drifted one is read in TestADriftedOpaqueStatementIsPreparedAfreshAndSettlesGeneric",
+	"api_area_punctuality_snapshot": "the shared fixture keeps no punctuality snapshot; a planted one is read in TestTheSnapshotAnswersAsTheDefinitionAtItsInstant",
+	"api_stop_stations":             "the shared fixture's stops lie near no station page",
+	"api_state_events_english":      "the shared fixture keeps no English event name",
+	"api_plan_drifted":              "a fresh connection holds no statement whose plan history drifted; a drifted one is read in TestADriftedOpaqueStatementIsPreparedAfreshAndSettlesGeneric",
 }
 
 // TestThePlatformlessStatementsSettleAndAnswerAsEitherPlan: every named

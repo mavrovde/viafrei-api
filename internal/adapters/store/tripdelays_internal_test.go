@@ -140,13 +140,13 @@ func TestTheKreisNarrowingRefusesADefinitionWithoutItsPlaces(t *testing.T) {
 	if got := kreisOfArea(from + land + end + city + kr); !strings.Contains(got, "d1.observed_at >= now()") {
 		t.Errorf("a definition with every place is not narrowed: %s", got)
 	}
-	for area, want := range map[string][2]stmt{
+	for area, want := range map[string][2]string{
 		"09162": {areaPunctualityOfKreis, areaPunctualityPreviousOfKreis},
 		"09":    {areaPunctuality, areaPunctualityPrevious},
 		"de":    {areaPunctuality, areaPunctualityPrevious},
 	} {
-		if punctualityOf(area, false).Name != want[0].Name || punctualityOf(area, true).Name != want[1].Name {
-			t.Errorf("%s reads %s and %s", area, punctualityOf(area, false).Name, punctualityOf(area, true).Name)
+		if punctualityOf(area, false) != want[0] || punctualityOf(area, true) != want[1] {
+			t.Errorf("%s reads another definition", area)
 		}
 	}
 }

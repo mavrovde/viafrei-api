@@ -187,7 +187,7 @@ func areaTripDelays() []string {
 // shared database holds no such trips of its own, so the shared fault test
 // never reaches the window before.
 func TestAnAreasPunctualityWindowFaultFailsTheRead(t *testing.T) {
-	st, cp := private(t, areaTripDelays()...)
+	st, cp := private(t, append(areaTripDelays(), plantPunctualitySnapshot())...)
 	reg, err := st.Register(bounded(t))
 	if err != nil {
 		t.Fatal(err)
@@ -233,7 +233,7 @@ func TestAnAreasPunctualityWindowFaultFailsTheRead(t *testing.T) {
 // id, no area was ever answered with it.
 func TestAnAreasTripDelaysAreReadUnderThePublishedFamily(t *testing.T) {
 	const area = "09162"
-	st, _ := private(t, areaTripDelays()...)
+	st, _ := private(t, append(areaTripDelays(), plantPunctualitySnapshot())...)
 	reg, err := st.Register(bounded(t))
 	if err != nil {
 		t.Fatal(err)

@@ -158,7 +158,7 @@ func serve(environ []string, stderr io.Writer) int {
 		log.Warn("locateSpot is switched off: the reader session may log bound values (log_parameter_max_length, log_parameter_max_length_on_error not both 0)")
 	}
 	bootCancel()
-	ready := health.Hold(health.Memoise(health.NewChecker(st, expected, cfg.Health.ReadyTimeout).WithUnlogged(unlogged), cfg.Health.ReadyCacheTTL, time.Now))
+	ready := health.Hold(health.Memoise(health.NewChecker(st, expected, cfg.Health.ReadyTimeout).WithUnlogged(unlogged).WithPunctuality(st, log), cfg.Health.ReadyCacheTTL, time.Now))
 	deps := httpapi.Deps{
 		Config:          cfg,
 		Readiness:       ready,

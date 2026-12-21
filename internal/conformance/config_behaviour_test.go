@@ -133,6 +133,10 @@ func behaviours() map[string]behaviour {
 		"db.rare_queue_len": {"2", func(t *testing.T, c *config.Config) string {
 			return strconv.Itoa(store.New(nil, c).RareQueueLen())
 		}},
+		// The oldest punctuality snapshot an answer reads figures from (#507).
+		"db.punctuality_snapshot_max_age": {"5m", func(t *testing.T, c *config.Config) string {
+			return store.New(nil, c).PunctualitySnapshotMaxAge().String()
+		}},
 		// The rare reads' own connections (#338): the pool the store opens.
 		"db.rare_pool_max": {"2", func(t *testing.T, c *config.Config) string {
 			st, err := store.Open(context.Background(), c)

@@ -91,7 +91,7 @@ func (s *Service) StationPage(ctx context.Context, key access.Record, q StationP
 		if board, err = s.Departures(ctx, key, window); err != nil {
 			return StationPage{}, err
 		}
-		if link, err = s.repos.Transit.StopStation(ctx, q.StationID); err != nil {
+		if link, err = s.repos.Transit.StopStation(ctx, q.StationID, stations); err != nil {
 			return StationPage{}, err
 		}
 		at := board.Station.Location

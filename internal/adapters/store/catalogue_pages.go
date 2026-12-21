@@ -3,11 +3,13 @@ package store
 import (
 	"context"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 )
 
@@ -81,6 +83,82 @@ left join lateral (
   limit $2::int4 offset $3::int4) p on true
 order by p.ord`, "text[]", "integer", "integer")
 
+// catalogueFuel are the fuel pages: every open filling station with a
+// point, of the families $1, that holds a page slug (a station's slug is
+// keyed by its id alone, of no source: the fuel page's own read), by slug,
+// with the instant its record last changed and its family. One row with
+// the total and no page when the page $2, $3 asks lies past the end.
+//
+//nolint:misspell // materialized is the SQL keyword
+var catalogueFuel = namedOpaque("api_catalogue_fuel", `
+with k as materialized (
+  select e.slug, f.updated_at, coalesce(f.source_feed, f.source) family
+  from fuel_stations f
+  join energy_page_slugs e on e.kind = 'fuel' and e.source_feed = '' and e.item_id = f.id
+  where f.deleted_at is null and f.geom is not null
+    and coalesce(f.source_feed, f.source) = any((`+ruledFamilies("$1::text[]")+`)::text[])),
+p as (select k.slug, k.updated_at, k.family from k order by k.slug collate "C" limit $2::int4 offset $3::int4)
+select t.n, p.slug, p.updated_at, p.family
+from (select count(*)::int n from k) t
+left join p on true
+order by p.slug collate "C"`, "text[]", "integer", "integer")
+
+// catalogueStopStations are the stops around every station page: each
+// open station of the families $1 with a page slug and a point (the
+// station catalogue's; one whose page exists only because an underground
+// OpenStreetMap station decided it only when $1 holds that match's
+// family), by slug, with its record's instant and family, its own DHIDs
+// (the zHV stops within $5 metres of a StaDa point of its EVA numbers, and
+// a timetable station's own DHID) and, for each mode of $3 in order, the $4
+// nearest stop families of the families $1 serving it within $2 metres of
+// its point, each with its family: stopStations' read of one station's
+// stops around, asked of every station page at once. A station with no
+// stop family around it has no row.
+//
+// It is set-based (review, prod 2026-12-21: a lateral nearest read per
+// station and mode took 15.4 s for 46,240 rows, past db.kept_timeout): the
+// own DHIDs are read once per station in s, the stops around come from one
+// spatial join ranked per station and mode (nearest first, then the
+// family's key, gtfs_feed_key and root_id: the stops near's rule, #338, so
+// an exact tie, two timetables' copies of a stop too, is taken as the
+// station page takes it), and the timetables of the families are one key
+// array, so the join probes each station once (prod, 2026-12-21: 46,240
+// rows in 5.5 to 6.9 s, kept off the request path, db.kept_stops_*).
+//
+//nolint:misspell // materialized is the SQL keyword
+var catalogueStopStations = namedOpaque("api_catalogue_stop_stations", `
+with fam as materialized (select (`+ruledFamilies("$1::text[]")+`)::text[] f),
+fk as materialized (select array(select f.gtfs_feed_key from feeds f cross join fam where f.source_feed = any(fam.f)) k),
+s as materialized (
+  select s.station_no, g.slug, s.geom, s.source_id, s.updated_at,
+         coalesce((select array_agg(distinct z.external_id order by z.external_id)
+                   from gazetteer_places a
+                   join gazetteer_places z on z.source_id = 'delfi_zhv' and z.kind = 'stop' and z.closed_at is null and z.geom is not null
+                    and st_dwithin(z.geom, a.geom, (select $5::float8))
+                   where a.source_id = 'db_stada' and a.kind = 'station' and a.closed_at is null and a.geom is not null
+                     and a.external_id = any(coalesce(s.eva_nos, '{}') || coalesce(array[s.eva_no], '{}'))), '{}')
+           || case when s.source_id = 'delfi_static' and s.ifopt is not null then array[s.ifopt] else '{}' end own
+  from db_stations s
+  cross join fam
+  join lateral (select g.slug from station_slugs g where g.station_no = s.station_no order by g.assigned_at desc, g.slug limit 1) g on true
+  where s.closed_at is null and s.geom is not null and s.source_id = any(fam.f)
+    and (not (s.source_id = 'delfi_static' and s.ifopt is not null
+              and exists (select 1 from station_metro_osm m where m.dhid = s.ifopt and m.decisive))
+         or 'osm_underground_stations' = any(fam.f))),
+near as materialized (
+  select n.station_no, m.mord, t.root_id, t.name, t.modes, t.stop_ids, t.geom, st_distance(t.geom, n.geom) metres, t.gtfs_feed_key,
+         row_number() over (partition by n.station_no, m.mord order by t.geom <-> n.geom, t.gtfs_feed_key, t.root_id) rn
+  from s n
+  cross join fk
+  join transit_stop_modes t on st_dwithin(t.geom, n.geom, (select $2::float8)) and t.gtfs_feed_key = any(fk.k)
+  join unnest((select $3::text[])) with ordinality m(mode, mord) on t.modes @> array[m.mode])
+select n.slug, n.updated_at, n.source_id, n.own,
+       r.root_id, r.name, coalesce(r.modes, '{}'), coalesce(r.stop_ids, '{}'), r.metres, st_y(r.geom::geometry), st_x(r.geom::geometry), f.source_feed
+from s n
+join near r on r.station_no = n.station_no and r.rn <= (select $4::int)
+join feeds f on f.gtfs_feed_key = r.gtfs_feed_key
+order by n.slug collate "C", r.mord, r.metres, r.gtfs_feed_key, r.root_id`, "text[]", "float8", "text[]", "int", "float8")
+
 // catalogueRoads are, per road key and family of $1, whether a situation is
 // active at $2 (open, in force, and its family checked within $4 of its
 // cadences), the newest end of an ended one and the newest first sighting
@@ -143,6 +221,21 @@ const roadFreshCadences = 3.0
 // while it holds one (keptExits, #357: the statement took 3.4 s cold against
 // the request deadline), cut at now as a live read is.
 func (s *Store) Catalogue(ctx context.Context, q catalogue.Query, families []string, now time.Time) (catalogue.Page, error) {
+	if q.Kind == catalogue.Stops {
+		read := func(ctx context.Context) ([]stopPage, error) {
+			return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]stopPage, error) {
+				return catalogueStopPages(ctx, tx, families)
+			})
+		}
+		if all, ok := s.keptStops(ctx, families, read); ok {
+			return catalogueStopsPage(all, q), nil
+		}
+		all, err := read(ctx)
+		if err != nil {
+			return catalogue.Page{}, err
+		}
+		return catalogueStopsPage(all, q), nil
+	}
 	if q.Kind == catalogue.Exits {
 		read := func(ctx context.Context, now time.Time) ([]catalogue.ExitRow, error) {
 			return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]catalogue.ExitRow, error) {
@@ -170,6 +263,8 @@ func (s *Store) Catalogue(ctx context.Context, q catalogue.Query, families []str
 			return catalogueRoadsPage(ctx, tx, q, families, now)
 		case catalogue.States:
 			return catalogueStatesPage(ctx, tx, q, families)
+		case catalogue.Fuel:
+			return catalogueFuelPage(ctx, tx, q, families)
 		}
 		return catalogue.Page{}, catalogue.ErrUnknownKind
 	})
@@ -346,6 +441,106 @@ func catalogueStatesPage(ctx context.Context, tx pgx.Tx, q catalogue.Query, fami
 		p.Families = []string{"autobahn"}
 	}
 	return paged(p, q), nil
+}
+
+func catalogueFuelPage(ctx context.Context, tx pgx.Tx, q catalogue.Query, families []string) (catalogue.Page, error) {
+	var (
+		p            catalogue.Page
+		slug, family *string
+		at           *time.Time
+	)
+	rows, _ := run(ctx, tx, catalogueFuel, families, q.Limit, q.Offset)
+	_, err := pgx.ForEachRow(rows, []any{&p.Total, &slug, &at, &family}, func() error {
+		if slug == nil || family == nil {
+			return nil
+		}
+		p.Items = append(p.Items, catalogue.Entry{Slug: *slug, LastModified: at})
+		p.Families = append(p.Families, *family)
+		return nil
+	})
+	return paged(p, q), err
+}
+
+// stopStation is one station page's stops around it as catalogueStopStations
+// reads them, with its record's instant and family (each stop family's
+// own is its row's Family).
+type stopStation struct {
+	around transit.StationAround
+	at     *time.Time
+	family string
+}
+
+// stopPage is one stop page of the catalogue: its slug (<station>/<key>),
+// its station record's instant, and the families its station and its stop
+// family are read from.
+type stopPage struct {
+	slug     string
+	at       *time.Time
+	families []string
+}
+
+// catalogueStopPages reads the stop pages under every station page of the
+// families (catalogueStopStations, picked by stopPages).
+func catalogueStopPages(ctx context.Context, tx pgx.Tx, families []string) ([]stopPage, error) {
+	var (
+		list                     []*stopStation
+		slug, family, root, name string
+		rootFam                  string // the stop family's family
+		at                       *time.Time
+		own, modes, stopIDs      []string
+		metres, lat, lon         float64
+	)
+	rows, _ := run(ctx, tx, catalogueStopStations, families, float64(transit.StationAroundM), transit.StationAroundModes, transit.StationAroundPerMode,
+		float64(transit.StationDHIDRadiusM))
+	_, err := pgx.ForEachRow(rows, []any{&slug, &at, &family, &own, &root, &name, &modes, &stopIDs, &metres, &lat, &lon, &rootFam}, func() error {
+		if len(list) == 0 || list[len(list)-1].around.Slug != slug {
+			list = append(list, &stopStation{around: transit.StationAround{Slug: slug, Own: own, Stops: map[string][]string{}}, at: at, family: family})
+		}
+		st := list[len(list)-1]
+		st.around.Near = append(st.around.Near, transit.StopNear{Root: root, Name: name, Modes: modes, Metres: metres, At: geo.Point{Lat: lat, Lon: lon}, Family: rootFam})
+		keepFirstStops(st.around.Stops, root, stopIDs)
+		return nil
+	})
+	return stopPages(list), err
+}
+
+// keepFirstStops notes the stop ids of root's first row: the copy of a
+// root another timetable also holds comes later (by its key) and is the one
+// transit.PickStops drops, so its ids never replace the first's.
+func keepFirstStops(stops map[string][]string, root string, ids []string) {
+	if _, ok := stops[root]; !ok {
+		stops[root] = ids
+	}
+}
+
+// catalogueStopsPage is the page q asks of the stop pages all.
+func catalogueStopsPage(all []stopPage, q catalogue.Query) catalogue.Page {
+	p := catalogue.Page{Total: len(all)}
+	for _, e := range all[min(q.Offset, len(all)):min(q.Offset+q.Limit, len(all))] {
+		p.Items = append(p.Items, catalogue.Entry{Slug: e.slug, LastModified: e.at})
+		p.Families = append(p.Families, e.families...)
+	}
+	return paged(p, q)
+}
+
+// stopPages are the stop pages under the station pages list: each station's
+// picked stop families (transit.StationStops) whose key the site answers
+// (transit.StopPageKey), by slug, each once (two roots folding to one key
+// are one page).
+func stopPages(list []*stopStation) []stopPage {
+	var all []stopPage
+	for _, st := range list {
+		for _, f := range transit.StationStops(st.around) {
+			key, ok := transit.StopPageKey(f.Root)
+			if !ok {
+				continue
+			}
+			fams := append([]string{st.family}, f.Families...)
+			all = append(all, stopPage{slug: st.around.Slug + "/" + key, at: st.at, families: fams})
+		}
+	}
+	slices.SortFunc(all, func(a, b stopPage) int { return strings.Compare(a.slug, b.slug) })
+	return slices.CompactFunc(all, func(a, b stopPage) bool { return a.slug == b.slug })
 }
 
 // paged sets whether a page follows, the items never nil, and each family

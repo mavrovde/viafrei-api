@@ -85,8 +85,11 @@ var platformlessCases = map[string]func(t *testing.T, ctx context.Context, c *pg
 			t.Fatal(err)
 		}
 		out := [][]any{}
+		fams := platformlessFamilyList(t, ctx, c)
 		for _, id := range append(ids, "0:none") {
-			out = append(out, []any{id, float64(transit.StationAroundM), transit.StationAroundModes, transit.StationAroundPerMode, float64(transit.StationDHIDRadiusM)})
+			for _, f := range [][]string{fams, {}} {
+				out = append(out, []any{id, float64(transit.StationAroundM), transit.StationAroundModes, transit.StationAroundPerMode, float64(transit.StationDHIDRadiusM), f})
+			}
 		}
 		return out
 	},
@@ -212,6 +215,10 @@ select i.i, f.f from i, f union all select i.i, '{}'::text[] from i`),
 	},
 	"api_catalogue_charging": casesOf(`select f.f, v.l, v.o from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
   (values (50, 0), (1, 1), (5, 1000000)) v(l, o)`),
+	"api_catalogue_fuel": casesOf(`select f.f, v.l, v.o from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f,
+  (values (50, 0), (1, 1), (5, 1000000)) v(l, o)`),
+	"api_catalogue_stop_stations": casesOf(`select f.f, 400.0::float8, '{subway,tram,bus}'::text[], 8, 300.0::float8
+  from (select ` + platformlessFamilies + ` f union all select '{}'::text[]) f`),
 	"api_catalogue_exits": func(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
 		fams := platformlessFamilyList(t, ctx, c)
 		return [][]any{{fams, exitNow}, {fams, time.Now()}, {fams, exitNow.Add(-400 * 24 * time.Hour)}, {[]string{}, exitNow}}
@@ -597,10 +604,11 @@ var platformlessDatabase = map[string]func(t *testing.T) string{
 	// A Land's area, as TestTheLandAndAbroadAreReadFromTheLandAreas plants it.
 	// The rows of the site's pages' reads that the shared fixture lacks,
 	// as each read's own test plants them.
-	"api_catalogue_exits":   platformlessCopy(exitsSeed...),
-	"api_now_jams_autobahn": platformlessCopy(nowJamsSeed...),
-	"api_now_jams_police":   platformlessCopy(nowJamsSeed...),
-	"api_now_reports":       platformlessCopy(nowReportsSeed...),
+	"api_catalogue_exits":         platformlessCopy(exitsSeed...),
+	"api_catalogue_stop_stations": platformlessCopy(stopStationsSeed...),
+	"api_now_jams_autobahn":       platformlessCopy(nowJamsSeed...),
+	"api_now_jams_police":         platformlessCopy(nowJamsSeed...),
+	"api_now_reports":             platformlessCopy(nowReportsSeed...),
 	// The messages of TestMotorwayMessagesReadTheCorridor.
 	"api_motorway_messages":         platformlessCopy(messagesSeed()...),
 	"api_motorway_relay_munis":      platformlessCopy(messagesSeed()...),

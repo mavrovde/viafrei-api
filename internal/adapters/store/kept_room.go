@@ -158,7 +158,7 @@ type roomed interface{ setRoom(share *keptShare) }
 // shared over, so the shares' count is never stated twice. A test reads
 // every kept field of Store against it. WithKeeper is on.
 func (s *Store) keepers() []roomed {
-	all := []roomed{s.landKept.kept, s.nationalKept, s.affectedKept, s.exitsKept, s.motorwaysKept,
+	all := []roomed{s.landKept.kept, s.nationalKept, s.affectedKept, s.exitsKept, s.stopsKept, s.motorwaysKept,
 		s.lampsKept, s.alertsKept, s.provKept, s.nowKept}
 	if s.motorwayKept != nil {
 		all = append(all, s.motorwayKept)

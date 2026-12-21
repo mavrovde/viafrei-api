@@ -88,7 +88,7 @@ func (f *nbFake) StationSlugs(context.Context, []transit.SlugAsk, []string) ([]t
 	return nil, nil
 }
 
-func (f *nbFake) StopStation(context.Context, string) (*transit.StopLink, error) {
+func (f *nbFake) StopStation(context.Context, string, []string) (*transit.StopLink, error) {
 	return nil, nil
 }
 

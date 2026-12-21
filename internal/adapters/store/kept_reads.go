@@ -58,6 +58,7 @@ func (s *Store) WithKeeper(refreshAt, staleFor, idle, timeout time.Duration, rea
 	s.nationalKept = newKept[keptValue[[]national.Row]]("national", set, s.nowFn, s.log)
 	s.affectedKept = newKept[keptValue[transit.AffectedBoard]]("affected_stations", set, s.nowFn, s.log)
 	s.exitsKept = newKept[keptValue[[]catalogue.ExitRow]]("catalogue_exits", set, s.nowFn, s.log)
+	s.stopsKept = newKept[keptValue[[]stopPage]]("catalogue_stops", set, s.nowFn, s.log)
 	s.motorwaysKept = newKept[keptValue[motorwayList]]("motorways", set, s.nowFn, s.log)
 	s.lampsKept = newKept[keptValue[map[string]roads.Page]]("road_lamps", set, s.nowFn, s.log)
 	s.alertsKept = newKept[keptValue[[]transit.StateAlertRow]]("state_alerts", set, s.nowFn, s.log)
@@ -77,6 +78,7 @@ func (s *Store) Keep(ctx context.Context, tick time.Duration) {
 	wg.Go(func() { s.nationalKept.keep(ctx, tick) })
 	wg.Go(func() { s.affectedKept.keep(ctx, tick) })
 	wg.Go(func() { s.exitsKept.keep(ctx, tick) })
+	wg.Go(func() { s.stopsKept.keep(ctx, tick) })
 	wg.Go(func() { s.motorwaysKept.keep(ctx, tick) })
 	wg.Go(func() { s.lampsKept.keep(ctx, tick) })
 	wg.Go(func() { s.alertsKept.keep(ctx, tick) })
@@ -106,6 +108,7 @@ func (s *Store) WarmKept(ctx context.Context) []string {
 		{s.nationalKept.name, s.nationalKept.warm},
 		{s.affectedKept.name, s.affectedKept.warm},
 		{s.exitsKept.name, s.exitsKept.warm},
+		{s.stopsKept.name, s.stopsKept.warm},
 		// The catalogue's list before its lamps: the lamps' key is the roads
 		// the list names, registered when the lap's question reads them.
 		{s.motorwaysKept.name, s.motorwaysKept.warm},
@@ -203,6 +206,51 @@ func (s *Store) keptExits(ctx context.Context, families []string, now time.Time,
 		return nil, time.Time{}, false
 	}
 	return r.v, at, true
+}
+
+// WithStopsKeeper reads the stop catalogue (keptStops) again every
+// refreshAt and answers it until staleFor (at least refreshAt), in place of
+// WithKeeper's cadence: its one read is the whole list (5.8 s on prod,
+// 2026-12-21), and the list changes with the stop data alone. A sitemap is
+// asked rarely, so a key is dropped only once neither idle nor staleFor saw
+// it asked. Its read is bound by timeout, not WithKeeper's (the whole list
+// took 9.1 s cold on prod, past db.kept_timeout; it runs off the request
+// path); 0 keeps WithKeeper's. It shares WithKeeper's slots; call it
+// before WithKeptRoom. A no-op without WithKeeper or with refreshAt 0.
+func (s *Store) WithStopsKeeper(refreshAt, staleFor, timeout time.Duration) *Store {
+	if s.stopsKept == nil || refreshAt <= 0 {
+		return s
+	}
+	set := s.nowKept.set // WithKeeper's, whatever an earlier call set
+	set.refreshAt, set.staleFor = refreshAt, max(staleFor, refreshAt)
+	set.idle = max(set.idle, set.staleFor)
+	if timeout > 0 {
+		set.timeout = timeout
+	}
+	s.stopsKept = newKept[keptValue[[]stopPage]]("catalogue_stops", set, s.nowFn, s.log)
+	return s
+}
+
+// keptStops answers the stop pages of the families from the kept read
+// when it holds one; otherwise it registers the read for the keeper and
+// answers false, and the caller reads live. The list changes with the
+// data alone, so a kept read is answered as it is.
+func (s *Store) keptStops(ctx context.Context, families []string,
+	read func(ctx context.Context) ([]stopPage, error)) ([]stopPage, bool) {
+	if s.stopsKept == nil {
+		return nil, false
+	}
+	aud := access.AudienceOf(ctx)
+	r, _, ok := s.stopsKept.lookup(string(aud)+"|"+familiesKey(families), func(ctx context.Context) (keptValue[[]stopPage], error) {
+		ctx = access.WithAudience(ctx, aud)
+		at := s.nowFn()
+		rows, err := read(ctx)
+		return keptValue[[]stopPage]{at: at, v: rows}, err
+	}, false)
+	if !ok {
+		return nil, false
+	}
+	return r.v, true
 }
 
 // motorwayList is a kept motorway catalogue: its roads and the families its

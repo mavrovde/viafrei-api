@@ -44,9 +44,10 @@ type Transit interface {
 	// DB's register of the given families holds a station of.
 	StationSlugs(ctx context.Context, stops []transit.SlugAsk, families []string) ([]transit.StationSlug, error)
 	// StopStation returns the page of the stop id names under the nearest
-	// station page that lists it among the stops around it; nil when none
-	// does.
-	StopStation(ctx context.Context, id string) (*transit.StopLink, error)
+	// station page of the given families that lists it among the stops
+	// around it of those families (the stop catalogue's rule); nil when
+	// none does.
+	StopStation(ctx context.Context, id string, families []string) (*transit.StopLink, error)
 	// StationAlerts returns the alerts in force near a station.
 	StationAlerts(ctx context.Context, q transit.StationAlertsQuery, families []string) ([]transit.StationAlertRow, error)
 	// StopSurveys returns the step-free survey rows of the given families

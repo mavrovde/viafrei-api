@@ -10,6 +10,13 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.17.1](https://github.com/mavrovde/viafrei-api/compare/v2.17.0...v2.17.1) (2026-12-20)
+
+
+### Changed
+
+* **store:** six plan-gate reds of 2.17.0 read what they answer, rows unchanged ([#501](https://github.com/mavrovde/viafrei-api/issues/501)) ([af8e422](https://github.com/mavrovde/viafrei-api/commit/af8e4227e086373b2e6c44c9ba37eedf0ae1721e))
+
 ## [2.17.0](https://github.com/mavrovde/viafrei-api/compare/v2.16.1...v2.17.0) (2026-12-20)
 
 

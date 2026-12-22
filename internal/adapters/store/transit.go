@@ -324,7 +324,8 @@ order by k.dist, k.name, k.stop_place_id`
 // states: every station of the page is within the last one's distance and
 // 1 %, and 2 metres for the distances rounded to a metre. Within the reach
 // the page's own order and ties decide, so its rows are keysPage's. Where
-// the radius holds fewer than the limit the reach is the radius.
+// the radius holds fewer than the limit the walk has met every one of them,
+// so the reach ends at the farthest; where it holds none the reach is 0.
 //
 // The position is read as a value of its own: joined, it is no order the
 // index can walk.
@@ -335,7 +336,7 @@ func nearestPage(where string) string {
 	page := replaceOnce(keysPage(where, false, true), "$5::double precision", "(select r.m from reach r)")
 	return strings.ReplaceAll(`
 reach as materialized (
-  select least($5::double precision, (
+  select least($5::double precision, coalesce((
     select max(n.d) * 1.01 + 2
     from (select s.location::geography <-> here.g d
           from (`+stationKeys(false)+`) s
@@ -344,8 +345,7 @@ reach as materialized (
             and s.source_ref = any($1::text[])
             and `+permitted("s")+where+`
           order by s.location::geography <-> here.g
-          limit $6::bigint) n
-    having count(*) = $6::bigint)) m),`+page, "here.g", at)
+          limit $6::bigint) n), 0)) m),`+page, "here.g", at)
 }
 
 // railwayStops narrows a railway search to the stops an open DB record

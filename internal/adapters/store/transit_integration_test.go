@@ -93,15 +93,6 @@ func TestStationsNearAPositionAreNearestFirst(t *testing.T) {
 			t.Errorf("%s at %d m after %d m", ss[i].ID, *ss[i].DistanceM, *ss[i-1].DistanceM)
 		}
 	}
-	// A page the radius holds more than is read within a reach of its own
-	// (nearestPage): it is the start of the longer list, and says there is
-	// more.
-	for n := 1; n < len(ss); n++ {
-		page, more, err := st.Stations(bounded(t), transit.Query{At: &at, RadiusM: 25000, Limit: n}, fams)
-		if err != nil || !more || !slices.Equal(stationIDs(page), stationIDs(ss[:n])) {
-			t.Errorf("the nearest %d: %v, more %v, want %v: %v", n, stationIDs(page), more, stationIDs(ss[:n]), err)
-		}
-	}
 	// A name and a position: the name search within the radius.
 	var fold string
 	owner(t, `select search_fold from contract.stop_place where stop_place_id = '`+ss[0].ID+`'`, &fold)

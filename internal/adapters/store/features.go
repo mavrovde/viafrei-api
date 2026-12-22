@@ -329,7 +329,7 @@ var parkingFacilities = parkingFacilitiesOf(parking.TablesAll)
 // gate (source_feed under cond).
 func parkingOccupancy(cond string, newest bool) string {
 	branch := func(table string, tbls ...string) string {
-		b := `select t.observed_at, t.spaces_free, t.spaces_total, t.status, t.source_feed, t.confidentiality
+		b := `select t.observed_at, t.spaces_free, t.spaces_total, t.occupancy_pct, t.status, t.source_feed, t.confidentiality
   from ` + table + ` t where f.tbl in ('` + strings.Join(tbls, `', '`) + `') and t.facility_id = f.raw_id and ` + cond
 		if newest {
 			b = `(` + b + ` order by t.observed_at desc limit 1)`
@@ -534,11 +534,12 @@ select f.facility_id, f.source_feed, f.name, f.operator,
        o.free_spaces, o.total_spaces, o.occupancy_status, o.observed_at, o.source_ref,
        f.facilities, f.facilities_absent, f.kind, f.external_id, f.tbl in ('bysa', 'odbl'),
        case when o.observed_at is not null then o.observed_at < $7 - make_interval(secs => coalesce((select max(s.stale_after_s) from (` + parkingStale + `) s), ` + strconv.Itoa(parking.UnknownStaleS) + `)) end,
-       f.road, case when f.capacity_truck > 0 then f.capacity_truck end
+       f.road, case when f.capacity_truck > 0 then f.capacity_truck end, o.occupancy_pct
 from ` + parkingFacilitiesOf(set) + ` f
 cross join here
 left join lateral (
-  select o.spaces_free free_spaces, o.spaces_total total_spaces, ` + parkingStatus + ` occupancy_status, o.observed_at, o.source_feed source_ref
+  select o.spaces_free free_spaces, o.spaces_total total_spaces, ` + parkingStatus + ` occupancy_status, o.observed_at, o.source_feed source_ref,
+         o.occupancy_pct::float8 occupancy_pct
   from ` + parkingOccupancy(parkingKept("t", "source_feed", "$4")+` and `+parkingReading("t", "$7"), true) + ` o
   order by o.observed_at desc
   limit 1) o on true
@@ -687,6 +688,7 @@ func (s *Store) ParkingNear(ctx context.Context, q parking.Query, listed, occupa
 				v           parking.Site
 				kind        string
 				free, total *int
+				percent     *float64
 				state       *string
 				observed    *time.Time
 				family      *string
@@ -694,11 +696,11 @@ func (s *Store) ParkingNear(ctx context.Context, q parking.Query, listed, occupa
 				stale       *bool
 			)
 			err := r.Scan(&v.ID, &v.Family, &v.Name, &v.Operator, &kind, &v.Location.Lat, &v.Location.Lon, &v.DistanceM,
-				&free, &total, &state, &observed, &family, &has, &lacks, &v.StoredKind, &v.ExternalID, &v.ShareAlike, &stale, &v.Road, &v.CapacityTruck)
+				&free, &total, &state, &observed, &family, &has, &lacks, &v.StoredKind, &v.ExternalID, &v.ShareAlike, &stale, &v.Road, &v.CapacityTruck, &percent)
 			v.Kind = parking.MapKind(kind)
 			v.Amenities = parking.StatedOf(has, lacks)
 			if state != nil {
-				v.Occupancy = &parking.Occupancy{Free: free, Total: total, State: parking.MapState(*state), ObservedAt: observed.UTC(), Family: *family, Stale: *stale}
+				v.Occupancy = &parking.Occupancy{Free: free, Total: total, Percent: percent, State: parking.MapState(*state), ObservedAt: observed.UTC(), Family: *family, Stale: *stale}
 			}
 			return v, err
 		})

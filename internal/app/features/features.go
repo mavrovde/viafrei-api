@@ -755,6 +755,15 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 	if err != nil {
 		return Answer[parking.Site]{}, err
 	}
+	gated := map[string]bool{}
+	for _, t := range reg {
+		gated[t.Family] = t.AcceptanceRequired
+	}
+	sites, unnoted, err := s.withholdUnnoted(ctx, sites, gated, pending)
+	if err != nil {
+		return Answer[parking.Site]{}, err
+	}
+	partial = partial || len(unnoted) > 0
 	var contributed, occupancy []string
 	// A site whose terms are not accepted is not listed, as the platform's
 	// parking search lists no Toll Collect site before its terms are
@@ -764,10 +773,6 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 	sites = parking.FoldSites(withholdPending(sites, pending), now)
 	if q.Limit > 0 && len(sites) > q.Limit {
 		sites, more = sites[:q.Limit], true
-	}
-	gated := map[string]bool{}
-	for _, t := range reg {
-		gated[t.Family] = t.AcceptanceRequired
 	}
 	// A site of a gated family (a Toll Collect site) is named beside the
 	// list, as the platform names it: with no other site listed, the
@@ -859,7 +864,52 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 	// its: without one, its condition is not shown.
 	unshown := slices.DeleteFunc(slices.Clone(parking.OccupancyCaveatFamilies), func(f string) bool { return slices.Contains(occupancy, f) })
 	fams = withholdConditions(withholdConditions(fams, pending), unshown)
-	return Answer[parking.Site]{Items: sites, HasMore: more, Families: fams, Partial: partial, Withheld: pending, Terms: terms, Unavailable: gate.SwitchedOff(answering), At: now, NextReport: next, Around: around, Scope: scope}, nil
+	return Answer[parking.Site]{Items: sites, HasMore: more, Families: fams, Partial: partial, Withheld: pending, Terms: terms, Unavailable: append(gate.SwitchedOff(answering), unnoted...), At: now, NextReport: next, Around: around, Scope: scope}, nil
+}
+
+// termsNotes are the kinds of register note a figure of a family whose
+// terms a person must accept is given beside (api#111 K5, B5): the
+// condition under which it is given and the purpose it may be used for.
+var termsNotes = []provenance.NoteKind{provenance.Condition, provenance.Purpose}
+
+// withholdUnnoted takes the report off every site whose newest report is of
+// a family whose terms a person must accept (gated) and has accepted (not
+// pending), when the register states no condition or no purpose note for
+// that family in the answer's language (api#111 K5, B5; the steward's
+// ruling of 2026-12-22): a figure never goes out without both notes beside
+// it, so a missing note refuses the figure rather than leaving the answer
+// without the note. The families refused are returned, for the answer to
+// name their data as unavailable, which is not "no data"; a refused report
+// is neither shown nor credited. The register is read only when such a
+// report was read, and it runs before the twins are folded, as
+// withholdPending does.
+func (s *Service) withholdUnnoted(ctx context.Context, sites []parking.Site, gated map[string]bool, pending []string) ([]parking.Site, []string, error) {
+	var fams []string
+	for _, site := range sites {
+		if o := site.Occupancy; o != nil && gated[o.Family] && !slices.Contains(pending, o.Family) && !slices.Contains(fams, o.Family) {
+			fams = append(fams, o.Family)
+		}
+	}
+	if len(fams) == 0 {
+		return sites, nil, nil
+	}
+	slices.Sort(fams)
+	read, err := s.repos.Register.Provenance(ctx, fams, s.lang(ctx))
+	if err != nil {
+		return nil, nil, err
+	}
+	unnoted := slices.DeleteFunc(fams, func(fam string) bool {
+		i := slices.IndexFunc(read, func(f provenance.Family) bool { return f.Source.Family == fam })
+		return i >= 0 && !slices.ContainsFunc(termsNotes, func(kind provenance.NoteKind) bool {
+			return len(provenance.Notes(read[i:i+1], kind)) == 0
+		})
+	})
+	for i, site := range sites {
+		if site.Occupancy != nil && slices.Contains(unnoted, site.Occupancy.Family) {
+			sites[i].Occupancy = nil
+		}
+	}
+	return sites, unnoted, nil
 }
 
 // withholdPending marks a site whose newest report is of a family whose

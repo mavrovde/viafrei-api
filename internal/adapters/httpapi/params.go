@@ -56,6 +56,14 @@ func strictQuery(api huma.API) func(huma.Context, func(huma.Context)) {
 			}
 		}
 		if len(errs) > 0 {
+			if acceptsTerms(ctx) {
+				// The refusal answers a request that accepts terms, before
+				// the cache layer that marks such an answer (answerPersonally)
+				// is reached: it is personal as every other answer to that
+				// request is (api#111 A4).
+				ctx.SetHeader("Cache-Control", noStore)
+				ctx.SetHeader("X-Robots-Tag", "noindex")
+			}
 			_ = huma.WriteErr(api, ctx, http.StatusBadRequest, "invalid parameters", errs...)
 			return
 		}

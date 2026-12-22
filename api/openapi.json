@@ -17093,7 +17093,7 @@
             "description": "The amenities the site's own publisher states it has and states it lacks; an amenity in neither is unknown, never absent."
           },
           "capacityTruck": {
-            "description": "The lorry spaces the publisher states; null when it states none or 0.",
+            "description": "The site's static capacity in lorry spaces, as its publisher's static site data states it (sourceFamily, credited in meta.attribution): a fixed figure of the site, not a live count, and never taken from an occupancy report. null when it states none or 0.",
             "format": "int64",
             "type": [
               "integer",
@@ -17152,7 +17152,7 @@
             "description": "The last report; null when none is published, or while the terms are not accepted.",
             "properties": {
               "free": {
-                "description": "Free spaces; null when not published, never 0 for unknown.",
+                "description": "Free spaces; null when not published, never 0 for unknown. Always null in a report of the Toll Collect SID (truckpark_sid_dyn): the source publishes no free-space count, and none is derived from the percentage (the SID's terms: no reliable prediction of free spaces).",
                 "format": "int64",
                 "type": [
                   "integer",
@@ -17163,6 +17163,15 @@
                 "description": "When the occupancy was reported.",
                 "format": "date-time",
                 "type": "string"
+              },
+              "percent": {
+                "description": "The occupancy in per cent, as the source publishes it (the Toll Collect SID in steps of 5), never computed from free and total; above 100 where a source reports more vehicles than marked spaces. null when the report states none. Part of the report: withheld with it while the terms are not accepted.",
+                "format": "double",
+                "minimum": 0,
+                "type": [
+                  "number",
+                  "null"
+                ]
               },
               "state": {
                 "description": "Open enumeration; treat an unknown value as other.",
@@ -17177,7 +17186,7 @@
                 "type": "string"
               },
               "total": {
-                "description": "Spaces in total; null when not published.",
+                "description": "Spaces in total as the report itself states them; null when not published. Always null in a report of the Toll Collect SID, which publishes no total: a lorry park's capacity is the site's capacityTruck, static data of the site's own source.",
                 "format": "int64",
                 "type": [
                   "integer",
@@ -17188,6 +17197,7 @@
             "required": [
               "free",
               "total",
+              "percent",
               "state",
               "observedAt"
             ],
@@ -17464,7 +17474,7 @@
             "description": "The amenities the site's own publisher states it has and states it lacks; an amenity in neither is unknown, never absent."
           },
           "capacityTruck": {
-            "description": "The lorry spaces the publisher states; null when it states none or 0.",
+            "description": "The site's static capacity in lorry spaces, as its publisher's static site data states it (sourceFamily, credited in meta.attribution): a fixed figure of the site, not a live count, and never taken from an occupancy report. null when it states none or 0.",
             "format": "int64",
             "type": [
               "integer",
@@ -17520,7 +17530,7 @@
             "description": "The last report; null when none is published, or while the terms are not accepted.",
             "properties": {
               "free": {
-                "description": "Free spaces; null when not published, never 0 for unknown.",
+                "description": "Free spaces; null when not published, never 0 for unknown. Always null in a report of the Toll Collect SID (truckpark_sid_dyn): the source publishes no free-space count, and none is derived from the percentage (the SID's terms: no reliable prediction of free spaces).",
                 "format": "int64",
                 "type": [
                   "integer",
@@ -17531,6 +17541,15 @@
                 "description": "When the occupancy was reported.",
                 "format": "date-time",
                 "type": "string"
+              },
+              "percent": {
+                "description": "The occupancy in per cent, as the source publishes it (the Toll Collect SID in steps of 5), never computed from free and total; above 100 where a source reports more vehicles than marked spaces. null when the report states none. Part of the report: withheld with it while the terms are not accepted.",
+                "format": "double",
+                "minimum": 0,
+                "type": [
+                  "number",
+                  "null"
+                ]
               },
               "state": {
                 "description": "Open enumeration; treat an unknown value as other.",
@@ -17545,7 +17564,7 @@
                 "type": "string"
               },
               "total": {
-                "description": "Spaces in total; null when not published.",
+                "description": "Spaces in total as the report itself states them; null when not published. Always null in a report of the Toll Collect SID, which publishes no total: a lorry park's capacity is the site's capacityTruck, static data of the site's own source.",
                 "format": "int64",
                 "type": [
                   "integer",
@@ -17556,6 +17575,7 @@
             "required": [
               "free",
               "total",
+              "percent",
               "state",
               "observedAt"
             ],
@@ -41060,14 +41080,34 @@
             }
           },
           {
-            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "description": "The site language of the page asking (de, en, ru, bg, uk, ro, tr, fr, es, nl, pl, it, lt, cs, hu, sk, da, pt, hr, sr, el, lv): the answer's own texts (source notes, rules texts, notices) are German for de and English for every other; the provider message texts are asked in it. Default: the instance's language, German.",
             "example": "en",
             "in": "query",
             "name": "lang",
             "schema": {
               "enum": [
                 "de",
-                "en"
+                "en",
+                "ru",
+                "bg",
+                "uk",
+                "ro",
+                "tr",
+                "fr",
+                "es",
+                "nl",
+                "pl",
+                "it",
+                "lt",
+                "cs",
+                "hu",
+                "sk",
+                "da",
+                "pt",
+                "hr",
+                "sr",
+                "el",
+                "lv"
               ],
               "type": "string"
             }
@@ -46284,14 +46324,34 @@
             }
           },
           {
-            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "description": "The site language of the page asking (de, en, ru, bg, uk, ro, tr, fr, es, nl, pl, it, lt, cs, hu, sk, da, pt, hr, sr, el, lv): the answer's own texts (source notes, rules texts, notices) are German for de and English for every other; the provider message texts are asked in it. Default: the instance's language, German.",
             "example": "en",
             "in": "query",
             "name": "lang",
             "schema": {
               "enum": [
                 "de",
-                "en"
+                "en",
+                "ru",
+                "bg",
+                "uk",
+                "ro",
+                "tr",
+                "fr",
+                "es",
+                "nl",
+                "pl",
+                "it",
+                "lt",
+                "cs",
+                "hu",
+                "sk",
+                "da",
+                "pt",
+                "hr",
+                "sr",
+                "el",
+                "lv"
               ],
               "type": "string"
             }

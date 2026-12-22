@@ -1001,8 +1001,9 @@ func (in *ParkingInput) Resolve(ctx huma.Context) []error {
 
 // Occupancy is the last reported occupancy of a parking site.
 type Occupancy struct {
-	Free       *int      `json:"free" nullable:"true" doc:"Free spaces; null when not published, never 0 for unknown."`
-	Total      *int      `json:"total" nullable:"true" doc:"Spaces in total; null when not published."`
+	Free       *int      `json:"free" nullable:"true" doc:"Free spaces; null when not published, never 0 for unknown. Always null in a report of the Toll Collect SID (truckpark_sid_dyn): the source publishes no free-space count, and none is derived from the percentage (the SID's terms: no reliable prediction of free spaces)."`
+	Total      *int      `json:"total" nullable:"true" doc:"Spaces in total as the report itself states them; null when not published. Always null in a report of the Toll Collect SID, which publishes no total: a lorry park's capacity is the site's capacityTruck, static data of the site's own source."`
+	Percent    *float64  `json:"percent" nullable:"true" minimum:"0" doc:"The occupancy in per cent, as the source publishes it (the Toll Collect SID in steps of 5), never computed from free and total; above 100 where a source reports more vehicles than marked spaces. null when the report states none. Part of the report: withheld with it while the terms are not accepted."`
 	State      string    `json:"state" enum:"free,filling,full,closed,unknown,other" doc:"Open enumeration; treat an unknown value as other."`
 	ObservedAt time.Time `json:"observedAt" doc:"When the occupancy was reported."`
 }
@@ -1024,7 +1025,7 @@ type ParkingListing struct {
 	NearbyAmenities    []NearbyAmenity  `json:"nearbyAmenities" nullable:"true" doc:"What OpenStreetMap maps near the site (500 m around a city car park, park and ride or other site, else 300 m; along a motorway 300 m): the nearest named entry of each amenity, none the site's publisher states, nearest first, five at most; null when not read (a nearby search, a place overview)."`
 	AlsoSourceFamilies []string         `json:"alsoSourceFamilies" doc:"The families of the other sources that publish this same site (its twins, by the platform's twin rule: the registry's edges between an operator's table and a broader one, and the bundles that yield to a publisher's own row near them), folded into this one item and credited in meta.attribution; empty when none. The occupancy is then this item's own while it is current, else a twin's current one (its family in occupancy is credited), and none when every source's report is stale."`
 	Road               *string          `json:"road" nullable:"true" doc:"The road the publisher files the site under (A 7, B 27); null when it names none."`
-	CapacityTruck      *int             `json:"capacityTruck" nullable:"true" doc:"The lorry spaces the publisher states; null when it states none or 0."`
+	CapacityTruck      *int             `json:"capacityTruck" nullable:"true" doc:"The site's static capacity in lorry spaces, as its publisher's static site data states it (sourceFamily, credited in meta.attribution): a fixed figure of the site, not a live count, and never taken from an occupancy report. null when it states none or 0."`
 	NearestCharging    *NearestCharging `json:"nearestCharging,omitempty" doc:"With include=nearest_charging: the charging site nearest the site; absent when not asked or when none is in reach."`
 }
 
@@ -1120,7 +1121,7 @@ func parkingSites(a features.Answer[parking.Site]) ([]ParkingListing, bool) {
 			item.DistanceM = &d
 		}
 		if o := v.Occupancy; o != nil {
-			item.Occupancy = &Occupancy{Free: o.Free, Total: o.Total, State: string(o.State), ObservedAt: o.ObservedAt.UTC()}
+			item.Occupancy = &Occupancy{Free: o.Free, Total: o.Total, Percent: o.Percent, State: string(o.State), ObservedAt: o.ObservedAt.UTC()}
 		}
 		withheld = withheld || v.TermsRequired
 		out[i] = item
@@ -1362,7 +1363,7 @@ type ParkingSite struct {
 	NearbyAmenities    []NearbyAmenity  `json:"nearbyAmenities" nullable:"true" doc:"What OpenStreetMap maps near the site (500 m around a city car park, park and ride or other site, else 300 m; along a motorway 300 m): the nearest named entry of each amenity, none the site's publisher states, nearest first, five at most; null when not read (a nearby search, a place overview)."`
 	AlsoSourceFamilies []string         `json:"alsoSourceFamilies" doc:"The families of the other sources that publish this same site (its twins, by the platform's twin rule: the registry's edges between an operator's table and a broader one, and the bundles that yield to a publisher's own row near them), folded into this one item and credited in meta.attribution; empty when none. The occupancy is then this item's own while it is current, else a twin's current one (its family in occupancy is credited), and none when every source's report is stale."`
 	Road               *string          `json:"road" nullable:"true" doc:"The road the publisher files the site under (A 7, B 27); null when it names none."`
-	CapacityTruck      *int             `json:"capacityTruck" nullable:"true" doc:"The lorry spaces the publisher states; null when it states none or 0."`
+	CapacityTruck      *int             `json:"capacityTruck" nullable:"true" doc:"The site's static capacity in lorry spaces, as its publisher's static site data states it (sourceFamily, credited in meta.attribution): a fixed figure of the site, not a live count, and never taken from an occupancy report. null when it states none or 0."`
 	NearestCharging    *NearestCharging `json:"nearestCharging,omitempty" doc:"With include=nearest_charging: the charging site nearest the site; absent when not asked or when none is in reach."`
 }
 

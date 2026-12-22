@@ -63,8 +63,11 @@ func mapCode[T ~string](raw string, known []T, other T) T {
 // where the source published none: an unknown count is never zero (ENV-041).
 type Occupancy struct {
 	Free, Total *int
-	State       State
-	ObservedAt  time.Time
+	// Percent is the occupancy percentage as the source published it,
+	// never computed from the counts; nil where it published none.
+	Percent    *float64
+	State      State
+	ObservedAt time.Time
 	// Family is the source family of the report.
 	Family string
 	// Stale is set when the report is older than three of its family's
@@ -83,7 +86,8 @@ type Site struct {
 	Location  geo.Point
 	DistanceM int
 	// Road is the road the publisher files the site under; CapacityTruck
-	// the lorry spaces it states, nil for none or 0.
+	// the lorry spaces its static data states (the site's own family, never
+	// a report's), nil for none or 0.
 	Road          *string
 	CapacityTruck *int
 	// Unranged is set when the site is stated without a distance, as the

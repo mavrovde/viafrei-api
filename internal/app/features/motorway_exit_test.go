@@ -157,9 +157,15 @@ func TestMotorwayExitRefusals(t *testing.T) {
 	}
 	m.exitErr, f.provErr = nil, errStore
 	if _, err := s.MotorwayExit(ctx, exitKey(), "A3", "58:1:100"); !errors.Is(err, errStore) {
-		t.Errorf("attribution: %v", err)
+		t.Errorf("parking families' register rows: %v", err)
 	}
-	f.provErr, f.regErr = nil, errStore
+	// The first provenance read is the parking families', the second the
+	// answer's own credits: an answer without them is none.
+	f.provErrOnCall, f.provCalls = 2, 0
+	if a, err := s.MotorwayExit(ctx, exitKey(), "A3", "58:1:100"); !errors.Is(err, errStore) || a.Road != "" || f.provCalls != 2 {
+		t.Errorf("attribution: %+v %v after %d provenance reads", a, err, f.provCalls)
+	}
+	f.provErr, f.provErrOnCall, f.regErr = nil, 0, errStore
 	if _, err := s.MotorwayExit(ctx, exitKey(), "A3", "58:1:100"); !errors.Is(err, errStore) {
 		t.Errorf("charging register: %v", err)
 	}

@@ -112,6 +112,7 @@ type RoadSituation struct {
 	Position               *RoadPosition       `json:"position" doc:"Where it lies along its road: its chainage on the answers about one road, and the junctions of its motorway it lies between on every answer. Null when it has neither."`
 	DistanceM              *int                `json:"distanceM,omitempty" doc:"Distance from the asked position in metres. Present on the conditions near a position."`
 	SourceFamily           string              `json:"sourceFamily" doc:"The source family of the item; its attribution is in meta.attribution."`
+	AlsoFrom               []string            `json:"alsoFrom,omitempty" doc:"The other source families that state this same situation, listed once: a city's roadworks a road administration publishes too. Name each beside sourceFamily; each one's attribution is in meta.attribution. Absent when one family states it."`
 	EventKey               *string             `json:"eventKey" nullable:"true" doc:"The platform's own key of the event, stable across ticks: its source, the source record and the publisher's key (source:sourceId#sourceKey), as the platform keys its road events. A client that keeps a permalink to an event hashes it. Null for a situation of no such record (a city's roadworks)."`
 	JamEnd                 *JamEnd             `json:"jamEnd" doc:"For a jam, where it ends as the publisher's description words it: the first place of its line \"zwischen X und Y\", as the platform's motorway page says it; null for any other kind, or when no line says it."`
 	Town                   *SituationTown      `json:"town" doc:"The town of the stretch the situation is placed on, as the platform's motorway page names it in an entry's where line: the town of junctionFrom or junctionTo in the register's order (the earlier one's when it has one), a junction's town being the nearest municipality of 10,000 people or more within 10 km of it (BKG). Null when the situation is placed on no junction, when neither junction has a town, or for a key that may not read the municipalities."`
@@ -127,7 +128,7 @@ func roadSituation(v roads.Situation) RoadSituation {
 		DelayMin: v.DelayMin, LengthM: v.LengthM, Headline: v.Headline, Description: v.Description,
 		TextLanguage: v.TextLanguage, Subtitle: v.Subtitle, Blocked: v.Blocked, ClosureScope: optional(string(v.ClosureScope)),
 		UpdatedAt: v.UpdatedAt.UTC(), UpdatedAtLocal: local(v.UpdatedAt),
-		DistanceM: v.DistanceM, SourceFamily: v.Family, EventKey: v.EventKey, State: v.State, AutobahnList: v.AutobahnList, DescriptionTranslation: messageTranslation(v.Translation),
+		DistanceM: v.DistanceM, SourceFamily: v.Family, AlsoFrom: v.AlsoFrom, EventKey: v.EventKey, State: v.State, AutobahnList: v.AutobahnList, DescriptionTranslation: messageTranslation(v.Translation),
 	}
 	if v.Headline != "" {
 		by := roads.HeadlineByPublisher

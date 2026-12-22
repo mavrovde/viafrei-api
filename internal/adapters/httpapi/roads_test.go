@@ -584,3 +584,26 @@ func TestRoadAnswersStateTheSourcesStand(t *testing.T) {
 		}
 	}
 }
+
+// A situation two publishers state names the other beside its own family;
+// one that a single family states says nothing of another.
+func TestASituationNamesTheOtherPublishers(t *testing.T) {
+	req.Covers(t, "FR-ROAD-001", "SEC-030")
+	f := everyAnswer()
+	f.conditions.Items = []roads.Situation{closure(), closure()}
+	f.conditions.Items[0].AlsoFrom = []string{"src-beta-roads"}
+	w := do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/motorways/A8/conditions", bearer)
+	data, _ := decode(t, w)["data"].(map[string]any)
+	sits, _ := data["situations"].([]any)
+	if len(sits) != 2 {
+		t.Fatalf("status %d: %s", w.Code, w.Body)
+	}
+	s0, _ := sits[0].(map[string]any)
+	s1, _ := sits[1].(map[string]any)
+	if also, _ := s0["alsoFrom"].([]any); len(also) != 1 || also[0] != "src-beta-roads" || s0["sourceFamily"] != "src-alpha-roads" {
+		t.Errorf("two publishers: %v beside %v", s0["alsoFrom"], s0["sourceFamily"])
+	}
+	if v, has := s1["alsoFrom"]; has {
+		t.Errorf("one publisher: %v", v)
+	}
+}

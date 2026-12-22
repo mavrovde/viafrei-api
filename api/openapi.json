@@ -2237,6 +2237,13 @@
             "additionalProperties": false,
             "description": "A closure, roadworks, jam or warning of the road operator: its situation as getMotorwayConditions states it; null for any other row, or when the situation is no longer held.",
             "properties": {
+              "alsoFrom": {
+                "description": "The other source families that state this same situation, listed once: a city's roadworks a road administration publishes too. Name each beside sourceFamily; each one's attribution is in meta.attribution. Absent when one family states it.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "autobahnList": {
                 "description": "For a situation of the Autobahn GmbH (sourceFamily autobahn), the list the Autobahn GmbH published the item in: warning, roadworks, closure (the carriageway's closures, those roadWide.closures counts) or closure_entry_exit (a junction's entry or exit closed). It differs from kind where the publisher marks a warning or roadworks blocked: kind and severity say what the situation is, autobahnList where it was listed. Null for any other publisher. Open enumeration.",
                 "enum": [
@@ -20348,6 +20355,13 @@
       "RoadSituation": {
         "additionalProperties": false,
         "properties": {
+          "alsoFrom": {
+            "description": "The other source families that state this same situation, listed once: a city's roadworks a road administration publishes too. Name each beside sourceFamily; each one's attribution is in meta.attribution. Absent when one family states it.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "autobahnList": {
             "description": "For a situation of the Autobahn GmbH (sourceFamily autobahn), the list the Autobahn GmbH published the item in: warning, roadworks, closure (the carriageway's closures, those roadWide.closures counts) or closure_entry_exit (a junction's entry or exit closed). It differs from kind where the publisher marks a warning or roadworks blocked: kind and severity say what the situation is, autobahnList where it was listed. Null for any other publisher. Open enumeration.",
             "enum": [

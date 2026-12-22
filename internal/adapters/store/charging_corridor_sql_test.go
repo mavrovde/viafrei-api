@@ -49,3 +49,21 @@ func TestTheParkingCorridorDumpsTheLineOnce(t *testing.T) {
 		}
 	}
 }
+
+// TestAUUIDCopyTestsTheBetterRankedSourcesAsAList: a page slug's copy of a
+// point by its UUID tests the site's source against the better-ranked
+// sources as a list, so the sites within 60 m are read on the location index
+// alone, never joined to the ranked sources (whose generic plan read every
+// site of each source by the site key), in the near read and in the corridor
+// cut from it. The copy by the EVSE id keeps its join: one join is left.
+func TestAUUIDCopyTestsTheBetterRankedSourcesAsAList(t *testing.T) {
+	list := "and ST_DWithin(cs.geom, o.geom, 60) and cs.source_feed = any(array(select r."
+	for _, s := range []stmt{chargingPlacesNear, chargingCorridor} {
+		if strings.Count(s.SQL, list) != 1 {
+			t.Errorf("%s: the UUID copy does not test the better-ranked sources as a list", s.Name)
+		}
+		if n := strings.Count(s.SQL, ") cr on cr."); n != 1 {
+			t.Errorf("%s: %d joins to the ranked sources, want the EVSE copy's one", s.Name, n)
+		}
+	}
+}

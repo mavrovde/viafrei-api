@@ -10,6 +10,27 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.21.0](https://github.com/mavrovde/viafrei-api/compare/v2.20.0...v2.21.0) (2026-12-22)
+
+
+### Added
+
+* a fast motorway exit answer, words for message kinds, the source's own status time, and place names kept in translations ([#538](https://github.com/mavrovde/viafrei-api/issues/538)) ([6dde055](https://github.com/mavrovde/viafrei-api/commit/6dde055d003e6883dc93aa5b05f63ca1e0c6cc76))
+* **parking:** a lorry-park report states its occupancy percentage, given only beside its register notes ([#111](https://github.com/mavrovde/viafrei-api/issues/111)) ([#535](https://github.com/mavrovde/viafrei-api/issues/535)) ([57c776d](https://github.com/mavrovde/viafrei-api/commit/57c776d5a0b96b29ef5769b041075009f630598c))
+
+
+### Changed
+
+* **cards:** the place cards make fewer and cheaper reads, the row rule fails closed, and a charging site reads its status by the provider's id ([#537](https://github.com/mavrovde/viafrei-api/issues/537)) ([7865d9d](https://github.com/mavrovde/viafrei-api/commit/7865d9d5f4191910ae30ebe28ab88a46e169685b))
+* **store:** a Land's weather warnings are sorted by their id byte by byte ([#533](https://github.com/mavrovde/viafrei-api/issues/533)) ([3e3cb34](https://github.com/mavrovde/viafrei-api/commit/3e3cb34e608c0d0e4c8d35f445905438dadef144))
+
+
+### Build and CI
+
+* bump github/codeql-action init and analyze to 4.39.7 together ([#539](https://github.com/mavrovde/viafrei-api/issues/539)) ([eba5d32](https://github.com/mavrovde/viafrei-api/commit/eba5d32c5c583357e6baf120793ad1fc3df66602))
+* bump github/codeql-action/upload-sarif from 4.39.5 to 4.39.7 ([#525](https://github.com/mavrovde/viafrei-api/issues/525)) ([7f46544](https://github.com/mavrovde/viafrei-api/commit/7f465449dfeaec42fe6ae393e2ba0306a605e1ab))
+* bump googleapis/release-please-action from 5.0.0 to 5.0.3 ([#524](https://github.com/mavrovde/viafrei-api/issues/524)) ([618c44b](https://github.com/mavrovde/viafrei-api/commit/618c44bd6b2c4097b7912e84f6da70dadc0da562))
+
 ## [2.20.0](https://github.com/mavrovde/viafrei-api/compare/v2.19.0...v2.20.0) (2026-12-22)
 
 

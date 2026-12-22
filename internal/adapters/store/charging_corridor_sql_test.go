@@ -74,7 +74,7 @@ func TestAUUIDCopyTestsTheBetterRankedSourcesAsAList(t *testing.T) {
 // parameters, each one of its own.
 func TestTheCorridorSitesReadLooksForNoReport(t *testing.T) {
 	q := parkingCorridorSites
-	if strings.Contains(q.SQL, "parking_occupancy") || strings.Count(q.SQL, "st_dumppoints") != 1 || len(q.Types) != 9 {
+	if strings.Contains(q.SQL, "occupancy") || strings.Count(q.SQL, "st_dumppoints") != 1 || len(q.Types) != 9 {
 		t.Errorf("the sites read: %d types, %d dumps", len(q.Types), strings.Count(q.SQL, "st_dumppoints"))
 	}
 	for n := 1; n <= 10; n++ {

@@ -11,6 +11,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/parking"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
@@ -60,10 +61,11 @@ func TestMotorwayExitCarriesTheWhereaboutsOfItsJunction(t *testing.T) {
 	if err != nil || a.Whereabouts != nil || !errors.Is(a.WhereaboutsFailed, errStore) || slices.Contains(famNames(a.Meta.Families), "f1") || len(a.Meta.Families) == 0 {
 		t.Errorf("unread: %+v, failed %v, %v", a.Whereabouts, a.WhereaboutsFailed, err)
 	}
-	// So is one whose credits are not read: the answer's own were (the
-	// first provenance read), the description's were not (the second).
+	// So is one whose credits are not read: the parking families' register
+	// rows and the answer's own credits were (the first two provenance
+	// reads), the description's were not (the third).
 	s, f := exitWhereService(&locationFake{v: v}, 0)
-	f.provErr, f.provErrOnCall, f.provCalls = errStore, 2, 0
+	f.provErr, f.provErrOnCall, f.provCalls = errStore, 3, 0
 	a, err = s.MotorwayExit(ctx, k, "A3", "58:1:110")
 	if err != nil || a.Whereabouts != nil || !errors.Is(a.WhereaboutsFailed, errStore) || slices.Contains(famNames(a.Meta.Families), "f1") || len(a.Meta.Families) == 0 {
 		t.Errorf("credits unread: %+v, failed %v, %v", a.Whereabouts, a.WhereaboutsFailed, err)
@@ -82,7 +84,7 @@ func TestMotorwayExitReadsTheParkingSitesAlone(t *testing.T) {
 	}
 	j := exitRegister().Junctions[1]
 	if q := f.gotParking; !q.SitesOnly || !q.Nearest || q.Road != "A3" || q.Limit != features.ExitParkingMax ||
-		q.At != (geo.Point{Lat: j.Lat, Lon: j.Lon}) || q.RadiusM != roads.ExitNextM+roads.ExitAroundM {
+		q.At != (geo.Point{Lat: j.Lat, Lon: j.Lon}) || q.RadiusM != roads.ExitNextM+roads.ExitAroundM || q.Kind != "truck" {
 		t.Errorf("the parking read: %+v", q)
 	}
 	if !slices.Equal(f.gotListed, []string{exitPark}) || !slices.Equal(f.gotOccupancy, []string{exitPark}) {
@@ -92,6 +94,42 @@ func TestMotorwayExitReadsTheParkingSitesAlone(t *testing.T) {
 	f.gotTables = nil
 	if _, err := s.MotorwayExit(context.Background(), exitKey(exitPark), "A3", "58:1:110"); err != nil || len(f.gotTables) != 0 {
 		t.Errorf("no drawable family: %d parking reads, %v", len(f.gotTables), err)
+	}
+}
+
+// TestMotorwayExitParkingFamiliesAreTheRegisters: which families' lorry
+// parks may be an exit's next stop is read from the register (a licence a
+// map may draw, with an attribution), not from a list of names: a family
+// no list ever named is read once its register row permits it, one whose
+// licence a map may not draw is not, and a site that is no lorry park is
+// no stop. The licence gate is the key's, unchanged: a family the key may
+// not read is not read.
+func TestMotorwayExitParkingFamiliesAreTheRegisters(t *testing.T) {
+	ctx := context.Background()
+	f, m := &cpFake{}, &motorwaysFake{exit: roads.ExitRead{Register: exitRegister()}}
+	s, _ := exitService(f, m)
+	f.reg = append(f.reg, access.Terms{Family: "lorry_park_new", Domain: "parking", UseClasses: all, Version: "v1"},
+		access.Terms{Family: "lorry_park_share_alike", Domain: "parking", UseClasses: all, Version: "v1"},
+		access.Terms{Family: "lorry_park_pending", Domain: "parking", UseClasses: all, Version: "v1"})
+	f.texts["lorry_park_new"], f.licences["lorry_park_new"] = "© new", "CC BY 4.0"
+	f.texts["lorry_park_share_alike"], f.licences["lorry_park_share_alike"] = "© sa", "ODbL"
+	f.texts["lorry_park_pending"], f.licences["lorry_park_pending"] = "© later", "CC BY 4.0"
+	f.parks = []parking.Site{
+		{ID: "garage", Family: "lorry_park_new", StoredKind: "car_park", Location: geo.Point{Lat: 50.101, Lon: 9}},
+		{ID: "new", Family: "lorry_park_new", StoredKind: "truck", Location: geo.Point{Lat: 50.105, Lon: 9}},
+	}
+	k := key("commercial", []access.Scope{"roads"}, "op", "lsr", "st", features.CorridorFamily, roads.MotorwayFamily, exitPark, "p_other",
+		"lorry_park_new", "lorry_park_share_alike", "lorry_park_pending")
+	a, err := s.MotorwayExit(ctx, k, "A3", "58:1:110")
+	if err != nil || a.Ways.Pos.Next == nil || a.Ways.Pos.Next.ID != "new" || !slices.Contains(famNames(a.Meta.Families), "lorry_park_new") {
+		t.Fatalf("the next stop: %+v, %v", a.Ways.Pos.Next, err)
+	}
+	if want := []string{"lorry_park_new", exitPark}; !slices.Equal(f.gotListed, want) {
+		t.Errorf("the families read %v, want %v", f.gotListed, want)
+	}
+	// The key that may not read the new family reads the others' alone.
+	if _, err := s.MotorwayExit(ctx, exitKey(), "A3", "58:1:110"); err != nil || !slices.Equal(f.gotListed, []string{exitPark}) {
+		t.Errorf("without the family: %v, %v", f.gotListed, err)
 	}
 }
 

@@ -21,12 +21,13 @@ import (
 // it, as the platform's CORRIDOR_PARKING_MAX.
 const ExitParkingMax = 600
 
-// exitParkingFamilies are the parking sources the platform's motorway map
-// may draw (MAP_PARKING_SOURCES): the next stop is one of their sites.
-var exitParkingFamilies = []string{
-	"autobahn", "mobilithek_truckpark_static_geonutzv", "mobilithek_park_bosch_static",
-	"mobilithek_park_bosch_dyn", "mobilithek_park_thiersheim_static", "mobilithek_park_christophorus",
-}
+// exitParkingKind is the stored kind of the parking sites a motorway's map
+// draws and an exit's next stop is one of: a lorry park or rest area, as
+// every site of the platform's MAP_PARKING_SOURCES is. Which families'
+// sites those are is read from the register (exitParking), never listed
+// here: a list of family names went stale when the families were renamed,
+// and the lorry parks of every family but the road operator's were lost.
+const exitParkingKind = "truck"
 
 var (
 	// mapLicence are the licences whose rows a map may draw (MAP_LICENCE).
@@ -246,26 +247,39 @@ func (s *Service) exitChargers(ctx context.Context, key access.Record, road stri
 // the key may read no parking family (or only ones whose terms wait).
 //
 // The read is asked for what its answers can use, not for the road's whole
-// list: the sites alone (no occupancy, no report time) of the drawable
-// families the key may read and, with a reachM, only those within it of at
-// (0 = the whole road's).
+// list: the sites alone (no occupancy, no report time) of exitParkingKind,
+// of the families the key may read that a map may draw by the register's
+// licence and attribution of each (mapDrawable, as the chargers') and, with
+// a reachM, only those within it of at (0 = the whole road's).
 func (s *Service) exitParking(ctx context.Context, reg []access.Terms, gate access.Gate, road string, at geo.Point, reachM int, now time.Time) ([]roads.ExitStop, bool, error) {
 	permitted, partial, err := gate.Answer(access.Answering(reg, "parking"))
 	if err != nil {
 		return nil, true, nil
 	}
-	drawable := slices.DeleteFunc(slices.Clone(permitted), func(f string) bool { return !slices.Contains(exitParkingFamilies, f) })
+	if len(permitted) == 0 {
+		return nil, partial, nil
+	}
+	sources, err := s.repos.Register.Provenance(ctx, permitted, s.lang(ctx))
+	if err != nil {
+		return nil, false, err
+	}
+	var drawable []string
+	for _, f := range sources {
+		if mapDrawable(f.Source.Family, f.Source) {
+			drawable = append(drawable, f.Source.Family)
+		}
+	}
 	if len(drawable) == 0 {
 		return nil, partial, nil
 	}
 	sites, _, _, err := s.repos.Parking.ParkingNear(ctx, parking.Query{Road: road, Nearest: true, SitesOnly: true, Limit: ExitParkingMax,
-		At: at, RadiusM: reachM}, drawable, drawable, now)
+		Kind: exitParkingKind, At: at, RadiusM: reachM}, drawable, drawable, now)
 	if err != nil {
 		return nil, false, err
 	}
 	var out []roads.ExitStop
 	for _, v := range sites {
-		if slices.Contains(exitParkingFamilies, v.Family) {
+		if slices.Contains(drawable, v.Family) && v.StoredKind == exitParkingKind {
 			out = append(out, roads.ExitStop{Kind: roads.StopParking, ID: v.ID, Name: v.Name, Family: v.Family,
 				At: roads.LatLon{Lat: v.Location.Lat, Lon: v.Location.Lon}})
 		}

@@ -67,7 +67,7 @@ func TestMotorwayAroundAnswersTheBlock(t *testing.T) {
 	}}
 	s, mf, rf := aroundService(f, m)
 	rf.sits = []roads.Situation{{Family: roads.MotorwayFamily, Kind: "closure"}}
-	f.parks = []parking.Site{{ID: "pk", Family: exitPark, Location: geo.Point{Lat: 50.105, Lon: 9}}}
+	f.parks = []parking.Site{{ID: "pk", Family: exitPark, StoredKind: "truck", Location: geo.Point{Lat: 50.105, Lon: 9}}}
 	mf.towns = []places.MapTown{{Name: "Big", At: geo.Point{Lat: 50.1, Lon: 9.01}}, {Name: "", At: geo.Point{Lat: 50.1, Lon: 9}}, {Name: "Far", At: geo.Point{Lat: 53, Lon: 9}}}
 	d := "M0 0L1 1"
 	mf.streetRows = []streets.Class{{Class: 1, Ways: 2, D: &d}}

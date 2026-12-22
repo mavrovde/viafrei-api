@@ -35,6 +35,8 @@ access.console_passkey	sign_count	bigint
 access.console_passkey	flags	smallint
 access.console_passkey	created_at	timestamp with time zone
 access.console_passkey	last_used_at	timestamp with time zone
+access.key_origins	key_id	text
+access.key_origins	issued_plan_name	text
 access.plan	plan_name	text
 access.plan	use_class	text
 access.plan	tier	text

@@ -51,7 +51,8 @@ type TranslationFill interface {
 // whole text is (it was translated before its phrases were read one by one)
 // is answered with that translation and asks for nothing: a release of the
 // phrases never shows a translated message pending again nor has the
-// translators do all shown messages anew (#105 E1).
+// translators do all shown messages anew (#105 E1). The price: a wrong word
+// in that translation stays until the phrases are held or the message ends.
 func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*translation.Result {
 	out := make([]*translation.Result, len(msgs))
 	lang, model, ok := s.asked(ctx)

@@ -27138,7 +27138,8 @@
                               "maxPowerKw": 50,
                               "availability": {
                                 "state": "available",
-                                "observedAt": "2026-03-29T23:55:00Z"
+                                "observedAt": "2026-03-29T23:55:00Z",
+                                "received": true
                               },
                               "connectors": [],
                               "terms": {
@@ -27154,7 +27155,8 @@
                               "maxPowerKw": 150,
                               "availability": {
                                 "state": "occupied",
-                                "observedAt": "2026-03-29T23:48:00Z"
+                                "observedAt": "2026-03-29T23:48:00Z",
+                                "received": true
                               },
                               "connectors": [],
                               "terms": {
@@ -27170,7 +27172,8 @@
                               "maxPowerKw": 50,
                               "availability": {
                                 "state": "stale",
-                                "observedAt": "2026-03-29T03:28:20Z"
+                                "observedAt": "2026-03-29T03:28:20Z",
+                                "received": true
                               },
                               "connectors": [],
                               "terms": {
@@ -27191,6 +27194,7 @@
                           },
                           "sourceEnded": null,
                           "bay": null,
+                          "sourceVersion": null,
                           "terms": {
                             "open247": null,
                             "card": null,
@@ -27221,7 +27225,8 @@
                               "maxPowerKw": 11,
                               "availability": {
                                 "state": "available",
-                                "observedAt": "2026-03-29T23:52:00Z"
+                                "observedAt": "2026-03-29T23:52:00Z",
+                                "received": true
                               },
                               "connectors": [],
                               "terms": {
@@ -27250,7 +27255,8 @@
                               "maxPowerKw": 50,
                               "availability": {
                                 "state": "stale",
-                                "observedAt": "2026-03-29T18:49:58Z"
+                                "observedAt": "2026-03-29T18:49:58Z",
+                                "received": true
                               },
                               "connectors": [],
                               "terms": {
@@ -27266,7 +27272,8 @@
                               "maxPowerKw": 22,
                               "availability": {
                                 "state": "stale",
-                                "observedAt": "2026-03-29T07:19:35Z"
+                                "observedAt": "2026-03-29T07:19:35Z",
+                                "received": true
                               },
                               "connectors": [],
                               "terms": {
@@ -27287,6 +27294,7 @@
                           },
                           "sourceEnded": null,
                           "bay": null,
+                          "sourceVersion": null,
                           "terms": {
                             "open247": null,
                             "card": null,
@@ -27613,7 +27621,8 @@
                             "maxPowerKw": 11,
                             "availability": {
                               "state": "available",
-                              "observedAt": "2026-03-29T23:52:00Z"
+                              "observedAt": "2026-03-29T23:52:00Z",
+                              "received": true
                             },
                             "connectors": [],
                             "terms": {
@@ -27642,7 +27651,8 @@
                             "maxPowerKw": 50,
                             "availability": {
                               "state": "stale",
-                              "observedAt": "2026-03-29T18:49:58Z"
+                              "observedAt": "2026-03-29T18:49:58Z",
+                              "received": true
                             },
                             "connectors": [],
                             "terms": {
@@ -27658,7 +27668,8 @@
                             "maxPowerKw": 22,
                             "availability": {
                               "state": "stale",
-                              "observedAt": "2026-03-29T07:19:35Z"
+                              "observedAt": "2026-03-29T07:19:35Z",
+                              "received": true
                             },
                             "connectors": [],
                             "terms": {
@@ -27679,6 +27690,7 @@
                         },
                         "sourceEnded": null,
                         "bay": null,
+                        "sourceVersion": null,
                         "terms": {
                           "open247": null,
                           "card": null,
@@ -39379,7 +39391,8 @@
                             "lanes": null,
                             "delayMin": null,
                             "lengthM": null,
-                            "headline": "GeneralObstruction",
+                            "headline": "",
+                            "headlineBy": null,
                             "description": null,
                             "textLanguage": "de",
                             "subtitle": null,
@@ -39416,7 +39429,8 @@
                             "lanes": null,
                             "delayMin": null,
                             "lengthM": null,
-                            "headline": "GeneralObstruction",
+                            "headline": "",
+                            "headlineBy": null,
                             "description": null,
                             "textLanguage": "de",
                             "subtitle": null,
@@ -39635,7 +39649,8 @@
                             "lanes": null,
                             "delayMin": null,
                             "lengthM": null,
-                            "headline": "GeneralObstruction",
+                            "headline": "",
+                            "headlineBy": null,
                             "description": null,
                             "textLanguage": "de",
                             "subtitle": null,
@@ -52492,7 +52507,8 @@
                             "lanes": null,
                             "delayMin": null,
                             "lengthM": null,
-                            "headline": "MaintenanceWorks",
+                            "headline": "",
+                            "headlineBy": null,
                             "description": null,
                             "textLanguage": "de",
                             "subtitle": null,
@@ -52846,7 +52862,8 @@
                         "lanes": null,
                         "delayMin": null,
                         "lengthM": null,
-                        "headline": "GeneralObstruction",
+                        "headline": "",
+                        "headlineBy": null,
                         "description": null,
                         "textLanguage": "de",
                         "subtitle": null,
@@ -55531,7 +55548,8 @@
                             "lanes": null,
                             "delayMin": null,
                             "lengthM": null,
-                            "headline": "MaintenanceWorks",
+                            "headline": "",
+                            "headlineBy": null,
                             "description": null,
                             "textLanguage": "de",
                             "subtitle": null,
@@ -55568,7 +55586,8 @@
                             "lanes": null,
                             "delayMin": null,
                             "lengthM": null,
-                            "headline": "GeneralObstruction",
+                            "headline": "",
+                            "headlineBy": null,
                             "description": null,
                             "textLanguage": "de",
                             "subtitle": null,
@@ -55605,7 +55624,8 @@
                             "lanes": null,
                             "delayMin": null,
                             "lengthM": null,
-                            "headline": "GeneralObstruction",
+                            "headline": "",
+                            "headlineBy": null,
                             "description": null,
                             "textLanguage": "de",
                             "subtitle": null,
@@ -60121,7 +60141,8 @@
                             "lanes": null,
                             "delayMin": null,
                             "lengthM": null,
-                            "headline": "MaintenanceWorks",
+                            "headline": "",
+                            "headlineBy": null,
                             "description": null,
                             "textLanguage": "de",
                             "subtitle": null,

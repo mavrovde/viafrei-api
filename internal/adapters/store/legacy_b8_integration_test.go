@@ -47,9 +47,9 @@ select s.source_ref, s.domain, p.display_name, s.attribution_text, l.licence_nam
        s.share_alike_offer_url is not null, s.share_alike_offer_url, ` + legacyTermsPage + `, p.website, s.stale_after_s, f.data_as_of, f.confirmed_at,
        ` + familyVersion + `,
        array(select n.note_kind from contract.source_note n
-             where n.source_ref = s.source_ref and n.lang = $2::text order by n.note_kind, n.body),
+             where n.source_ref = s.source_ref and n.lang = ` + legacyNoteLanguage + ` order by n.note_kind, n.body),
        array(select n.body from contract.source_note n
-             where n.source_ref = s.source_ref and n.lang = $2::text order by n.note_kind, n.body)
+             where n.source_ref = s.source_ref and n.lang = ` + legacyNoteLanguage + ` order by n.note_kind, n.body)
 from contract.source s
 join contract.publisher p using (publisher_id)
 join contract.licence l using (licence_code)
@@ -60,8 +60,14 @@ order by s.source_ref`
 	// the frozen read without its family filter, the notes' language in $1.
 	all := strings.ReplaceAll(strings.Replace(legacyReads["api_provenance"],
 		"where s.source_ref = any($1::text[])\n", "", 1), "$2::text", "$1::text")
-	if strings.Contains(all, "source_ref = any(") || strings.Contains(all, "$2") || !strings.Contains(all, "n.lang = $1::text") {
+	if strings.Contains(all, "source_ref = any(") || strings.Contains(all, "$2") || !strings.Contains(all, "else $1::text end") {
 		panic("api_provenance_all: the frozen read kept its family filter or its $2")
 	}
 	legacyReads["api_provenance_all"] = all
 }
+
+// legacyNoteLanguage is the view's notes as the provenance read takes them
+// since a purpose note is the provider's own German clause (api#111 K5 B5,
+// data steward 2026-12-22): a purpose note of the German row whatever
+// language $2 asks, every other note of the language asked.
+const legacyNoteLanguage = `case n.note_kind when 'purpose' then 'de' else $2::text end`

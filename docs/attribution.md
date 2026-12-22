@@ -70,6 +70,9 @@ Each operation also states its attribution rule in the OpenAPI document
    the family's condition note (`meta.notes.condition`), which you show
    verbatim with it. Terms that are not the current ones are refused with
    `403 terms-not-accepted`, whose `terms` member carries the current text.
+   These families are served to ViaFrei's own keys only (its site and its
+   MCP server): any other key is answered without their values and without
+   the offer in `meta.terms`, whatever it passes in `accept_terms`.
    Nothing is stored with your key: every request states its own
    acceptance, and an operation whose data no terms gate ignores the
    parameter.

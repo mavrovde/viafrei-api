@@ -451,8 +451,12 @@ func attribution(r access.Source) Attribution {
 const (
 	partialDetail = "A source family that could answer was withheld under the key's licence terms."
 	termsDetail   = "Sites marked termsRequired are listed without their occupancy until their terms are accepted."
-	partDetail    = "At least one asked part is not ok; meta.parts says why."
-	staleDetail   = "The data of at least one family is older than its design threshold; see meta.freshness."
+	// unavailableDetail says that a family is switched off (sources.disabled
+	// or sources.terms_gated_off, api#111 K5, B9): its data is unavailable,
+	// which is not "no data".
+	unavailableDetail = "A source family that answers this question is switched off on this instance: its data is unavailable, which is not the same as no data."
+	partDetail        = "At least one asked part is not ok; meta.parts says why."
+	staleDetail       = "The data of at least one family is older than its design threshold; see meta.freshness."
 )
 
 func (s *server) dataMeta(ctx context.Context, fams []provenance.Family, at time.Time, partial bool, partialText string) DataMeta {
@@ -1215,6 +1219,9 @@ func (s *server) parkingAnswer(ctx context.Context, q parking.Query, bays *featu
 	if withheld {
 		detail += " " + termsDetail
 	}
+	if len(a.Unavailable) > 0 {
+		detail += " " + unavailableDetail
+	}
 	fams, partial := a.Families, a.Partial
 	if bays != nil {
 		fams, partial = withBayFamilies(fams, *bays), partial || bays.Meta.Partial
@@ -1513,6 +1520,9 @@ func registerOverview(api huma.API, s *server, op huma.Operation) {
 		}
 		if withheld {
 			details = append(details, termsDetail)
+		}
+		if o.Parking != nil && len(o.Parking.Unavailable) > 0 {
+			details = append(details, unavailableDetail)
 		}
 		if missingPart(o.Parts) {
 			details = append(details, partDetail)

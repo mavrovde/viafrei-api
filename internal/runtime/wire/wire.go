@@ -80,12 +80,13 @@ func FeatureSettings(cfg *config.Config) features.Settings {
 		MotorwayRuns:      roads.RoadWeatherRuns{Stale: cfg.Weather.MotorwayRunStale, Unavailable: cfg.Weather.MotorwayRunUnavailable},
 		Road: features.RoadReach{Stations: cfg.Weather.RoadStations, RadiusM: float64(cfg.Weather.RoadRadiusM),
 			Current: cfg.Weather.RoadCurrent, LookAhead: cfg.Weather.RoadLookAhead},
-		Disabled:    cfg.Sources.Disabled,
-		IsTimeout:   isTimeout,
-		RequestID:   httpapi.RequestIDFrom,
-		ReadsAtOnce: readsAtOnce(cfg),
-		NowCadence:  cfg.Compose.NowCadence,
-		NowStale:    cfg.Compose.NowStale,
+		Disabled:      cfg.Sources.Disabled,
+		TermsGatedOff: cfg.Sources.TermsGatedOff,
+		IsTimeout:     isTimeout,
+		RequestID:     httpapi.RequestIDFrom,
+		ReadsAtOnce:   readsAtOnce(cfg),
+		NowCadence:    cfg.Compose.NowCadence,
+		NowStale:      cfg.Compose.NowStale,
 	}
 }
 

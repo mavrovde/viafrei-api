@@ -23,8 +23,12 @@ var register = []access.Terms{
 
 var all = []string{"alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta"}
 
-// pub is the audience of a key that is not one of ViaFrei's own.
-const pub = access.AudiencePublic
+// pub is the audience of a key that is not one of ViaFrei's own; own is the
+// audience of ViaFrei's own keys (the site's and the MCP server's).
+const (
+	pub = access.AudiencePublic
+	own = access.AudienceOwn
+)
 
 func plan(use access.UseClass, sources ...string) access.Plan {
 	return access.Plan{Name: "p", UseClass: use, Sources: sources}
@@ -69,13 +73,26 @@ func TestGateTermsAcceptanceFamily(t *testing.T) {
 		{"the current version", []string{"delta-terms-2"}, access.Allowed},
 	}
 	for _, c := range cases {
-		if got := access.NewGate(register, p, pub, c.accepted, nil).Refused("delta"); got != c.want {
+		if got := access.NewGate(register, p, own, c.accepted, nil).Refused("delta"); got != c.want {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+		// A key that is not ViaFrei's own never reads a family whose terms
+		// need accepting, whatever the request accepts, and is not told
+		// that an acceptance is what it lacks (api#111 K5, B1 to B3).
+		for _, aud := range []access.Audience{pub, ""} {
+			if got := access.NewGate(register, p, aud, c.accepted, nil).Refused("delta"); got != access.OwnAudienceOnly {
+				t.Errorf("%s as a key of audience %q: %q, want %q", c.name, aud, got, access.OwnAudienceOnly)
+			}
 		}
 	}
 	accepted := []string{"delta-terms-2"}
-	if got := access.NewGate(register, plan("non_commercial", all...), pub, accepted, nil).Refused("delta"); got != access.UseClassForbidden {
+	if got := access.NewGate(register, plan("non_commercial", all...), own, accepted, nil).Refused("delta"); got != access.UseClassForbidden {
 		t.Errorf("acceptance must not lift a use-class refusal: %q", got)
+	}
+	// The rule is about the terms, not the family's audience: an own key
+	// reads a public family without terms as before.
+	if got := access.NewGate(register, p, own, nil, nil).Refused("alpha"); got != access.Allowed {
+		t.Errorf("alpha for an own key: %q", got)
 	}
 }
 
@@ -127,11 +144,23 @@ func TestGateOrder(t *testing.T) {
 	g := access.NewGate(reg, p, pub, nil, []string{"dis-held"})
 	for fam, want := range map[string]access.Refusal{
 		"dis-held": access.Disabled, "held-own": access.Held, "own-plan": access.OwnAudienceOnly,
-		"plan-use": access.NotInPlan, "use-terms": access.UseClassForbidden,
+		"plan-use": access.NotInPlan, "use-terms": access.OwnAudienceOnly,
 	} {
 		if got := g.Refused(fam); got != want {
 			t.Errorf("%s: %q, want %q", fam, got, want)
 		}
+	}
+	// For an own key the terms rule comes after the use class.
+	if got := access.NewGate(reg, p, own, nil, nil).Refused("use-terms"); got != access.UseClassForbidden {
+		t.Errorf("use-terms for an own key: %q, want %q", got, access.UseClassForbidden)
+	}
+	// A family outside the plan whose terms need accepting is refused to a
+	// public key by its audience first.
+	if got := access.NewGate(reg, plan("commercial"), pub, nil, nil).Refused("use-terms"); got != access.OwnAudienceOnly {
+		t.Errorf("use-terms outside a public key's plan: %q, want %q", got, access.OwnAudienceOnly)
+	}
+	if got := access.NewGate(reg, plan("commercial"), own, nil, nil).Refused("use-terms"); got != access.NotInPlan {
+		t.Errorf("use-terms outside an own key's plan: %q, want %q", got, access.NotInPlan)
 	}
 }
 
@@ -230,11 +259,16 @@ func TestAnswer(t *testing.T) {
 	if _, _, err := g.Answer([]string{"gamma", "epsilon"}); !errors.Is(err, access.ErrNonePermitted) {
 		t.Errorf("none permitted: %v", err)
 	}
-	if _, _, err := g.Answer([]string{"delta"}); !errors.Is(err, access.ErrTermsNotAccepted) {
+	o := access.NewGate(register, plan("commercial", all...), own, nil, nil)
+	if _, _, err := o.Answer([]string{"delta"}); !errors.Is(err, access.ErrTermsNotAccepted) {
 		t.Errorf("terms only: %v", err)
 	}
-	if _, _, err := g.Answer([]string{"delta", "gamma"}); !errors.Is(err, access.ErrNonePermitted) {
+	if _, _, err := o.Answer([]string{"delta", "gamma"}); !errors.Is(err, access.ErrNonePermitted) {
 		t.Errorf("terms and use class: %v", err)
+	}
+	// A public key is not told that an acceptance is all it lacks.
+	if _, _, err := g.Answer([]string{"delta"}); !errors.Is(err, access.ErrNonePermitted) || errors.Is(err, access.ErrTermsNotAccepted) {
+		t.Errorf("terms only, as a public key: %v", err)
 	}
 	if _, _, err := g.Answer(nil); !errors.Is(err, access.ErrNonePermitted) {
 		t.Errorf("nothing answering: %v", err)
@@ -254,11 +288,15 @@ func TestAnsweringIsTheDomainsFamiliesSorted(t *testing.T) {
 
 func TestPendingIsTermsOnly(t *testing.T) {
 	req.Covers(t, "SEC-030")
-	g := access.NewGate(register, plan("commercial", "alpha", "gamma", "delta", "epsilon"), pub, nil, nil)
+	g := access.NewGate(register, plan("commercial", "alpha", "gamma", "delta", "epsilon"), own, nil, nil)
 	if got := g.Pending(all); !slices.Equal(got, []string{"delta"}) {
 		t.Errorf("Pending = %v, want only the family waiting for acceptance", got)
 	}
-	accepted := access.NewGate(register, plan("commercial", "delta"), pub, []string{"delta-terms-2"}, nil)
+	// Nothing waits for a public key's acceptance: none is offered to it.
+	if got := access.NewGate(register, plan("commercial", "alpha", "gamma", "delta", "epsilon"), pub, nil, nil).Pending(all); len(got) != 0 {
+		t.Errorf("Pending for a public key = %v", got)
+	}
+	accepted := access.NewGate(register, plan("commercial", "delta"), own, []string{"delta-terms-2"}, nil)
 	if got := accepted.Pending(all); len(got) != 0 {
 		t.Errorf("Pending after acceptance = %v", got)
 	}
@@ -286,5 +324,72 @@ func TestGateUnreviewedFamily(t *testing.T) {
 		if got := g.Catalogued(fams); !slices.Equal(got, want) {
 			t.Errorf("catalogued for %s: %v, want %v", aud, got, want)
 		}
+	}
+}
+
+// TestSwitchedOffAreTheDisabledFamilies (api#111 K5, B9): the families an
+// instance switched off are told apart from every other refusal, for any
+// key, so an answer can say that their data is unavailable.
+func TestSwitchedOffAreTheDisabledFamilies(t *testing.T) {
+	req.Covers(t, "SEC-030")
+	for _, aud := range []access.Audience{pub, own} {
+		g := access.NewGate(register, plan("commercial", all...), aud, []string{"delta-terms-2"}, []string{"delta", "zeta"})
+		if got := g.SwitchedOff(all); !slices.Equal(got, []string{"delta", "zeta"}) {
+			t.Errorf("%s: switched off %v, want delta and zeta", aud, got)
+		}
+		if got := g.SwitchedOff([]string{"alpha", "gamma", "epsilon", "eta"}); len(got) != 0 {
+			t.Errorf("%s: a refusal for another reason is told as switched off: %v", aud, got)
+		}
+		if g.Permits("delta") || len(g.Pending(all)) != 0 {
+			t.Errorf("%s: a switched-off family is read or waits for an acceptance", aud)
+		}
+	}
+	if got := access.NewGate(register, plan("commercial", all...), own, nil, nil).SwitchedOff(all); len(got) != 0 {
+		t.Errorf("nothing is switched off, yet %v", got)
+	}
+	// Only the plan's families: a key whose plan does not carry a
+	// switched-off family is refused it as disabled all the same, and is
+	// told nothing of the switch.
+	without := access.NewGate(register, plan("commercial", "alpha", "zeta"), own, nil, []string{"delta", "zeta"})
+	if got := without.SwitchedOff(all); !slices.Equal(got, []string{"zeta"}) || without.Refused("delta") != access.Disabled {
+		t.Errorf("a plan without delta: switched off %v, delta refused as %q", got, without.Refused("delta"))
+	}
+}
+
+// TestDeniedIsTheDisabledFamiliesAndWithTheSwitchEveryGatedOne (api#111 K5,
+// B9): one switch denies every family whose terms need accepting, whatever
+// families carry them, beside the families disabled by name; without it only
+// those are denied, and the list handed in is never changed.
+func TestDeniedIsTheDisabledFamiliesAndWithTheSwitchEveryGatedOne(t *testing.T) {
+	req.Covers(t, "SEC-030")
+	reg := append(slices.Clone(register), access.Terms{Family: "theta", UseClasses: access.UseClasses, AcceptanceRequired: true, Version: "delta-terms-2"})
+	disabled := []string{"zeta", "delta"}
+	if got := access.Denied(reg, disabled, false); !slices.Equal(got, []string{"zeta", "delta"}) {
+		t.Errorf("without the switch: %v", got)
+	}
+	if got := access.Denied(reg, disabled, true); !slices.Equal(got, []string{"zeta", "delta", "theta"}) {
+		t.Errorf("with the switch: %v, want the disabled ones and each gated family once", got)
+	}
+	if got := access.Denied(reg, nil, true); !slices.Equal(got, []string{"delta", "theta"}) {
+		t.Errorf("the switch alone: %v", got)
+	}
+	if len(access.Denied(reg, nil, false)) != 0 || !slices.Equal(disabled, []string{"zeta", "delta"}) {
+		t.Errorf("nothing switched: %v, the list handed in %v", access.Denied(reg, nil, false), disabled)
+	}
+	// The kept gates decide under the switch: an own key that accepted the
+	// current terms reads the gated families without it and none with it,
+	// where they are told as switched off, never as waiting for terms.
+	accepted := []string{"delta-terms-2"}
+	p := plan("commercial", "alpha", "delta", "theta")
+	on := access.NewGates(nil).TermsGatedOff(false).For(reg, p, own, accepted)
+	off := access.NewGates(nil).TermsGatedOff(true).For(reg, p, own, accepted)
+	if !on.Permits("delta") || !on.Permits("theta") || len(on.SwitchedOff([]string{"delta", "theta"})) != 0 {
+		t.Errorf("without the switch: allowed %v", on.Allowed())
+	}
+	if !slices.Equal(off.Allowed(), []string{"alpha"}) || !slices.Equal(off.SwitchedOff([]string{"alpha", "delta", "theta"}), []string{"delta", "theta"}) {
+		t.Errorf("with the switch: allowed %v, switched off %v", off.Allowed(), off.SwitchedOff([]string{"alpha", "delta", "theta"}))
+	}
+	if pending := access.NewGates(nil).TermsGatedOff(true).For(reg, p, own, nil).Pending([]string{"delta", "theta"}); len(pending) != 0 {
+		t.Errorf("with the switch, terms are still waited for: %v", pending)
 	}
 }

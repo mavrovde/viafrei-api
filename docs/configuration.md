@@ -192,7 +192,8 @@ Cross-field rules: `db.pool_min` ≤ `db.pool_max` − `db.rare_pool_max`; `db.m
 | `translation.timeout` | `VFAPI_TRANSLATION_TIMEOUT` | duration | `1800ms` | 100ms to 1800ms | Deadline of one call to the translator; under the two-second ceiling, the fill never waits longer for one sentence. |
 | `translation.workers` | `VFAPI_TRANSLATION_WORKERS` | int | `1` | 1 to 4 | How many sentences the fill translates at a time: the translator has one CPU and holds two models. |
 | `translation.queue_max` | `VFAPI_TRANSLATION_QUEUE_MAX` | int | `200` | 1 to 10000 | How many sentences may wait for the fill; beyond, a sentence waits for the next answer that shows it. |
-| `translation.failure_cool` | `VFAPI_TRANSLATION_FAILURE_COOL` | duration | `1h` | 1s to 24h | How long a sentence the translator failed on, or answered with a translation the fill refused, is not asked again. |
+| `translation.failure_cool` | `VFAPI_TRANSLATION_FAILURE_COOL` | duration | `1h` | 1s to 24h | How long a sentence the translator failed on is not asked again. |
+| `translation.refused_cool` | `VFAPI_TRANSLATION_REFUSED_COOL` | duration | `24h` | 1s to 168h | How long a sentence whose translation the fill refused, because it dropped, doubled or invented a name's or a value's placeholder in every form, is not asked again: the same model answers it the same way. |
 | `translation.retry_cool` | `VFAPI_TRANSLATION_RETRY_COOL` | duration | `60s` | 1s to 1h | How long a sentence the translator could not take just now (busy, too slow, unreachable) waits before it is asked again. |
 | `translation.cooling_max` | `VFAPI_TRANSLATION_COOLING_MAX` | int | `20000` | 1 to 1000000 | The most sentences held cooling; over it the lapsed entries go, then the oldest. |
 | `translation.wait_poll` | `VFAPI_TRANSLATION_WAIT_POLL` | duration | `400ms` | 10ms to 10s | The pause before asking again for a sentence the translator has taken or whose model it is loading. |

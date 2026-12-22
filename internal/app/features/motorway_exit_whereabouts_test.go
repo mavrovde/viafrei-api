@@ -84,7 +84,7 @@ func TestMotorwayExitReadsTheParkingSitesAlone(t *testing.T) {
 	}
 	j := exitRegister().Junctions[1]
 	if q := f.gotParking; !q.SitesOnly || !q.Nearest || q.Road != "A3" || q.Limit != features.ExitParkingMax ||
-		q.At != (geo.Point{Lat: j.Lat, Lon: j.Lon}) || q.RadiusM != roads.ExitNextM+roads.ExitAroundM || q.Kind != "truck" {
+		q.At != (geo.Point{Lat: j.Lat, Lon: j.Lon}) || q.RadiusM != features.ExitParkingReachM || q.Kind != "truck" {
 		t.Errorf("the parking read: %+v", q)
 	}
 	if !slices.Equal(f.gotListed, []string{exitPark}) || !slices.Equal(f.gotOccupancy, []string{exitPark}) {
@@ -110,16 +110,24 @@ func TestMotorwayExitParkingFamiliesAreTheRegisters(t *testing.T) {
 	s, _ := exitService(f, m)
 	f.reg = append(f.reg, access.Terms{Family: "lorry_park_new", Domain: "parking", UseClasses: all, Version: "v1"},
 		access.Terms{Family: "lorry_park_share_alike", Domain: "parking", UseClasses: all, Version: "v1"},
-		access.Terms{Family: "lorry_park_pending", Domain: "parking", UseClasses: all, Version: "v1"})
+		access.Terms{Family: "lorry_park_pending", Domain: "parking", UseClasses: all, Version: "v1"},
+		access.Terms{Family: "lorry_park_terms", Domain: "parking", UseClasses: all, AcceptanceRequired: true, Version: "terms-1"})
+	f.texts["lorry_park_terms"], f.licences["lorry_park_terms"] = "© terms", "CC BY 4.0"
 	f.texts["lorry_park_new"], f.licences["lorry_park_new"] = "© new", "CC BY 4.0"
 	f.texts["lorry_park_share_alike"], f.licences["lorry_park_share_alike"] = "© sa", "ODbL"
 	f.texts["lorry_park_pending"], f.licences["lorry_park_pending"] = "© later", "CC BY 4.0"
 	f.parks = []parking.Site{
 		{ID: "garage", Family: "lorry_park_new", StoredKind: "car_park", Location: geo.Point{Lat: 50.101, Lon: 9}},
 		{ID: "new", Family: "lorry_park_new", StoredKind: "truck", Location: geo.Point{Lat: 50.105, Lon: 9}},
+		// Nearer than any, and of families kept back: were one read and
+		// answered, it would be the next stop.
+		{ID: "share-alike", Family: "lorry_park_share_alike", StoredKind: "truck", Location: geo.Point{Lat: 50.102, Lon: 9}},
+		{ID: "pending", Family: "lorry_park_pending", StoredKind: "truck", Location: geo.Point{Lat: 50.103, Lon: 9}},
+		{ID: "terms", Family: "lorry_park_terms", StoredKind: "truck", Location: geo.Point{Lat: 50.104, Lon: 9}},
+		{ID: "pk", Family: exitPark, StoredKind: "truck", Location: geo.Point{Lat: 50.109, Lon: 9}},
 	}
 	k := key("commercial", []access.Scope{"roads"}, "op", "lsr", "st", features.CorridorFamily, roads.MotorwayFamily, exitPark, "p_other",
-		"lorry_park_new", "lorry_park_share_alike", "lorry_park_pending")
+		"lorry_park_new", "lorry_park_share_alike", "lorry_park_pending", "lorry_park_terms")
 	a, err := s.MotorwayExit(ctx, k, "A3", "58:1:110")
 	if err != nil || a.Ways.Pos.Next == nil || a.Ways.Pos.Next.ID != "new" || !slices.Contains(famNames(a.Meta.Families), "lorry_park_new") {
 		t.Fatalf("the next stop: %+v, %v", a.Ways.Pos.Next, err)
@@ -127,9 +135,38 @@ func TestMotorwayExitParkingFamiliesAreTheRegisters(t *testing.T) {
 	if want := []string{"lorry_park_new", exitPark}; !slices.Equal(f.gotListed, want) {
 		t.Errorf("the families read %v, want %v", f.gotListed, want)
 	}
+	// Each family kept back, and by what: the map's licence rule keeps the
+	// share-alike one and the one not yet open, the key's gate the one
+	// whose terms the request has not accepted (its licence a map may
+	// draw); p_other has no attribution. None is read, credited or shown.
+	for _, kept := range []string{"lorry_park_share_alike", "lorry_park_pending", "lorry_park_terms", "p_other"} {
+		if slices.Contains(f.gotListed, kept) || slices.Contains(f.gotOccupancy, kept) || slices.Contains(famNames(a.Meta.Families), kept) {
+			t.Errorf("%s: read %v, credited %v", kept, f.gotListed, famNames(a.Meta.Families))
+		}
+	}
+	// The gate is the key's own: one of ViaFrei's keys, which alone reads a
+	// family whose terms need accepting, reads it no more here, where the
+	// request accepts none.
+	own := ownKey("commercial", []access.Scope{"roads"}, "op", "lsr", "st", features.CorridorFamily, roads.MotorwayFamily, exitPark, "lorry_park_terms")
+	if a, err := s.MotorwayExit(ctx, own, "A3", "58:1:110"); err != nil || slices.Contains(f.gotListed, "lorry_park_terms") || a.Ways.Pos.Next == nil || a.Ways.Pos.Next.ID != "pk" {
+		t.Errorf("unaccepted terms: read %v, next %+v, %v", f.gotListed, a.Ways.Pos.Next, err)
+	}
 	// The key that may not read the new family reads the others' alone.
 	if _, err := s.MotorwayExit(ctx, exitKey(), "A3", "58:1:110"); err != nil || !slices.Equal(f.gotListed, []string{exitPark}) {
 		t.Errorf("without the family: %v, %v", f.gotListed, err)
+	}
+}
+
+// TestExitParkingReachCoversASiteAtTheCorridorsEdge: the radius the exit's
+// parking read is bounded by holds every site that can be a next stop. A
+// stop is at most roads.ExitNextM from the junction on a sphere; the read
+// measures on the spheroid (at most 0.6 percent more) and reads the road's
+// points parking.CorridorM beyond the sites, so the margin over
+// roads.ExitNextM covers both, whichever constant is changed.
+func TestExitParkingReachCoversASiteAtTheCorridorsEdge(t *testing.T) {
+	margin := float64(features.ExitParkingReachM - roads.ExitNextM)
+	if spheroid := 0.006 * roads.ExitNextM; margin < spheroid || margin < parking.CorridorM || margin < roads.ExitAroundM {
+		t.Errorf("the margin %v m: the spheroid needs %v, the corridor %d, the block %d", margin, spheroid, parking.CorridorM, roads.ExitAroundM)
 	}
 }
 

@@ -17,6 +17,15 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
+// ExitParkingReachM is how far from a junction, as the crow flies, the
+// exit's answer reads parking sites. A next stop lies within
+// roads.ExitNextM of the junction on a sphere (roads.ExitWaysOf); the read
+// measures on the spheroid, which differs by under one percent, and bounds
+// the road's points CorridorM further out than the sites. The margin is the
+// larger of roads.ExitAroundM and parking.CorridorM, so a site at the
+// corridor's edge is read whichever of the two is changed.
+const ExitParkingReachM = roads.ExitNextM + max(roads.ExitAroundM, parking.CorridorM)
+
 // ExitParkingMax is how many parking sites a motorway's page reads along
 // it, as the platform's CORRIDOR_PARKING_MAX.
 const ExitParkingMax = 600
@@ -144,11 +153,7 @@ func (s *Service) MotorwayExit(ctx context.Context, key access.Record, road, exi
 	}
 	part("charging", &chargeErr, func() { chargers, partial, chargeErr = s.exitChargers(ctx, key, r.Ref) })
 	part("parking", &parkErr, func() {
-		// A next stop lies within roads.ExitNextM of the junction as the
-		// crow flies on a sphere (roads.ExitWaysOf); the read measures on
-		// the spheroid, which differs by under one percent, so it is given
-		// roads.ExitAroundM more.
-		parks, parkingPartial, parkErr = s.exitParking(ctx, reg, gate, r.Ref, geo.Point{Lat: at.Lat, Lon: at.Lon}, roads.ExitNextM+roads.ExitAroundM, now)
+		parks, parkingPartial, parkErr = s.exitParking(ctx, reg, gate, r.Ref, geo.Point{Lat: at.Lat, Lon: at.Lon}, ExitParkingReachM, now)
 	})
 	part("whereabouts", &whereErr, func() {
 		where, whereNamed, whereErr = s.pageLocated(ctx, key, geo.Point{Lat: at.Lat, Lon: at.Lon})

@@ -809,6 +809,9 @@ func OnKeeper(ctx context.Context) context.Context { return onKeeper(ctx) }
 // the boards and a call's planned instant, for the clock-change test.
 func TimesOfDay(from, to string) string { return timesOfDay(from, to) }
 
+// LampStateOrder is the id key a Land's warnings are sorted by.
+func LampStateOrder() string { return lampStateOrder }
+
 // ShownFamilies is the store's own predicate of the families of expr (a
 // text[] expression) a public key is given with nothing held back: the
 // statement the parking reads apply, for a test that states which families

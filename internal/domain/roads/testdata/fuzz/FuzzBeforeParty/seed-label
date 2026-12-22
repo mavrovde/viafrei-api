@@ -1,0 +1,2 @@
+go test fuzz v1
+string("Hauptstr. 5, Bauherr: X, Tel. 0234 12345")

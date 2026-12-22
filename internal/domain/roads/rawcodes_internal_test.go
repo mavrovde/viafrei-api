@@ -127,6 +127,7 @@ func TestWhatARawCodeIs(t *testing.T) {
 	for _, in := range []string{
 		"", "A7 B4n L1032 K12", "AS McDorf, BadStadt/WestTor", "mitWechselampel", "Unfall, Baustelle", "Roadclosed",
 		"Infos: https://example.org/roadworks/roadClosed?x=accident", "www.example.org/roadClosed", "roadworks.example.de/accident, A7", "accident@example.de", "ICE-Trasse, LKW, UMLEITUNG", "Plan_A, bau_stelle",
+		"a__b foo_ _x __", "https://example.org/a__b", "foo__bar@example.de", "www.example.org/_", "https://example.org/a_ä", "ÄÖÜß, ä_ö",
 	} {
 		if HasRawCode(in) || WithoutRawCodes(in) != in {
 			t.Errorf("%q is read as a code: %q", in, WithoutRawCodes(in))

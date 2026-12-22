@@ -153,22 +153,22 @@ func rawCodeWordsOf(terms map[string]string, glossary []translation.Term) (map[s
 // whatever words it is made of.
 var rawCodeToken = regexp.MustCompile(`(?:https?://|www\.)[^\s,;]+|[\p{L}\p{N}.@_-]+\.(?:de|com|eu|info|net|org)\b(?:/[^\s,;]*)?|\b(?:[a-z]+(?:_[a-z]+)+|[A-Z]+(?:_[A-Z]+)+)\b|[\p{L}\p{N}]+`)
 
+// spelledCode is a whole token in the publishers' other spellings of an
+// enumeration: road_closed, STATIONARY_TRAFFIC or ROADWORKS. A short word in
+// capitals is none (ICE is a train). Its letters are ASCII, no part is empty.
+var spelledCode = regexp.MustCompile(`^(?:[a-z]+(?:_[a-z]+)+|[A-Z]+(?:_[A-Z]+)+|[A-Z]{4,})$`)
+
 // codeOf is the code of rawCodeTerms a token writes, and whether it is one: as
-// it stands, or as publishers spell their enumerations too, road_closed,
-// STATIONARY_TRAFFIC or ROADWORKS. A short word in capitals is none (ICE is a
-// train).
+// it stands, or in another spelling (spelledCode).
 func codeOf(w string) (string, bool) {
-	if _, ok := rawCodeTerms[w]; ok {
-		return w, true
+	code := w
+	if spelledCode.MatchString(w) {
+		parts := strings.Split(strings.ToLower(w), "_")
+		for i, p := range parts[1:] {
+			parts[i+1] = strings.ToUpper(p[:1]) + p[1:]
+		}
+		code = strings.Join(parts, "")
 	}
-	if !strings.Contains(w, "_") && (len(w) < 4 || strings.ToUpper(w) != w) {
-		return "", false
-	}
-	parts := strings.Split(strings.ToLower(w), "_")
-	for i, p := range parts[1:] {
-		parts[i+1] = strings.ToUpper(p[:1]) + p[1:]
-	}
-	code := strings.Join(parts, "")
 	_, ok := rawCodeTerms[code]
 	return code, ok
 }

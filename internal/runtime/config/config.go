@@ -247,7 +247,8 @@ type Audit struct {
 
 // Sources holds the licence-gate switches.
 type Sources struct {
-	Disabled []string `koanf:"disabled" default:"" desc:"Source families the licence gate always denies, whatever the plan (SEC-030). Comma-separated in the environment."`
+	Disabled      []string `koanf:"disabled" default:"" desc:"Source families the licence gate always denies, whatever the plan (SEC-030). Comma-separated in the environment."`
+	TermsGatedOff bool     `koanf:"terms_gated_off" default:"false" desc:"Switches off, for every key, every source family whose terms a person must accept (the Toll Collect SID's lorry-park occupancy): no figure is given whatever the request accepts, no terms are offered, and a parking answer says that a source's data is unavailable, which is not the same as no data."`
 }
 
 // Geo holds the settings of position searches.

@@ -236,10 +236,14 @@ func TestLifecycleAgainstTheStore(t *testing.T) {
 			t.Fatalf("an audit row holds secret material: %s", r.all)
 		}
 	}
-	if want := []string{"issue", "rotate", "plan_move", "revoke"}; !slices.Equal(actions, want) {
+	// The platform records a key's change of plan itself, from a trigger and
+	// under the database's own actor, beside the key tool's record of the move.
+	if want := []string{"issue", "rotate", "key_plan_changed", "plan_move", "revoke"}; !slices.Equal(actions, want) {
 		t.Fatalf("audit %v, want %v", actions, want)
 	}
-	if got[2].before != plan || got[2].after != other || got[3].reason != "leaked" || got[0].actor != "tester" {
+	if got[2].before != plan || got[2].after != other || !strings.HasPrefix(got[2].actor, "db:") ||
+		got[3].before != plan || got[3].after != other || got[3].actor != "tester" ||
+		got[4].reason != "leaked" || got[0].actor != "tester" {
 		t.Fatalf("audit details %+v", got)
 	}
 }

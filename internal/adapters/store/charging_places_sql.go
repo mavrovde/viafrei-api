@@ -15,6 +15,16 @@ package store
 // $11, the status feeds $14 that speak for the master feeds $15) and the
 // record ids. $16 are the twin feeds and $17 their radius.
 //
+// A page slug's copy of a point by its UUID (a better-ranked feed's site
+// within 60 m holding a point of the same provider UUID) keeps the
+// better-ranked feeds as a list the site's feed is tested against
+// (cs.source_feed = any(array(...))), not as a join: joined, the generic
+// plan read each feed's sites by the site key and intersected them with the
+// sites within 60 m, every site of a large feed for each feed and point
+// (api_charging_corridor on prod, 2026-12-21: 620 ms to 273 ms, 49 232 to
+// 19 700 buffers, the same rows); tested, the sites within 60 m are read on
+// the location index alone.
+//
 //nolint:misspell // materialized is the SQL keyword
 var chargingPlacesNear = named("api_charging_places_near", `
 with near as materialized (
@@ -246,11 +256,10 @@ select k.source_feed, k.site_id,
          where cq.closed_at is null and coalesce(cq.confidentiality, 'noRestriction') = 'noRestriction' and cs.closed_at is null and coalesce(cs.confidentiality, 'noRestriction') = 'noRestriction'
           and ST_DWithin(cs.geom, o.geom, 60) and cr.rank < (select sr.rank from (select r.feed, r.rank from unnest($12::text[], $13::int[]) as r(feed, rank) where r.feed = any($5::text[])) sr where sr.feed = o.source_feed))
     or (case when cp.provider_point_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then lower(cp.provider_point_id) end is not null and exists (select 1 from (select source_feed, site_id, closed_at, confidentiality, geom, operator_tokens, street_key, house_key, postcode from charging_sites where deleted_at is null and not access_private) cs
-          join (select r.feed, r.rank from unnest($12::text[], $13::int[]) as r(feed, rank) where r.feed = any($5::text[])) cr on cr.feed = cs.source_feed
           join (select source_feed, site_id, point_key, evse_id, provider_point_id, connector_types, max_power_kw, closed_at, confidentiality, price_per_kwh, price_tax_included, price_tax_rate, price_currency, price_last_updated, price_adhoc_zero, charging_register_opening_hours(extras) register_opening_hours, charging_register_payment_card(extras) register_payment_card, charging_register_free_of_charge(extras) register_free_of_charge, charging_register_parking(extras) register_parking from charging_points where deleted_at is null) cq on cq.source_feed = cs.source_feed and cq.site_id = cs.site_id
          where (case when cq.provider_point_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then lower(cq.provider_point_id) end) = (case when cp.provider_point_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then lower(cp.provider_point_id) end)
           and cq.closed_at is null and coalesce(cq.confidentiality, 'noRestriction') = 'noRestriction' and cs.closed_at is null and coalesce(cs.confidentiality, 'noRestriction') = 'noRestriction'
-          and ST_DWithin(cs.geom, o.geom, 60) and cr.rank < (select sr.rank from (select r.feed, r.rank from unnest($12::text[], $13::int[]) as r(feed, rank) where r.feed = any($5::text[])) sr where sr.feed = o.source_feed)))))))), min(o.site_id)) from (select source_feed, site_id, closed_at, confidentiality, geom, operator_tokens, street_key, house_key, postcode from charging_sites where deleted_at is null and not access_private) o
+          and ST_DWithin(cs.geom, o.geom, 60) and cs.source_feed = any(array(select r.feed from unnest($12::text[], $13::int[]) as r(feed, rank) where r.feed = any($5::text[]) and r.rank < (select sr.rank from (select r.feed, r.rank from unnest($12::text[], $13::int[]) as r(feed, rank) where r.feed = any($5::text[])) sr where sr.feed = o.source_feed)))))))))), min(o.site_id)) from (select source_feed, site_id, closed_at, confidentiality, geom, operator_tokens, street_key, house_key, postcode from charging_sites where deleted_at is null and not access_private) o
     where ST_DWithin(o.geom, ST_SetSRID(ST_MakePoint(k.lon, k.lat), 4326)::geography, 1)
       and (row(o.source_feed, ST_X(o.geom::geometry), ST_Y(o.geom::geometry)) = row(k.source_feed, k.lon, k.lat)) is true
       and o.closed_at is null and coalesce(o.confidentiality, 'noRestriction') = 'noRestriction'

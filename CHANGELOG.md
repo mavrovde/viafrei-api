@@ -10,6 +10,29 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.20.0](https://github.com/mavrovde/viafrei-api/compare/v2.19.0...v2.20.0) (2026-12-22)
+
+
+### Added
+
+* **access:** lorry-park occupancy is read by ViaFrei's own keys alone, one switch turns it off ([#111](https://github.com/mavrovde/viafrei-api/issues/111)) ([#530](https://github.com/mavrovde/viafrei-api/issues/530)) ([543aaed](https://github.com/mavrovde/viafrei-api/commit/543aaedb97867181050eaaaf81ae4a6a99402707))
+
+
+### Changed
+
+* **store:** three read statements cost less database time and return the same rows: Autobahn area messages, the nearest place, and charging along a corridor ([#528](https://github.com/mavrovde/viafrei-api/issues/528)) ([ae50121](https://github.com/mavrovde/viafrei-api/commit/ae50121509726a25cf1e0aaee98b22eede0b8277))
+
+### Fixed
+
+* **db:** the API runs on viafrei-database 0.27.0, schema head 404, and now needs that database release applied first ([#531](https://github.com/mavrovde/viafrei-api/issues/531)) ([8cb7360](https://github.com/mavrovde/viafrei-api/commit/8cb736016008b7fda3903f026ac029f6e96dbccb))
+
+
+### Dependencies
+
+* bump github.com/moby/moby/api from 1.57.0 to 1.57.1 ([#522](https://github.com/mavrovde/viafrei-api/issues/522)) ([7116fca](https://github.com/mavrovde/viafrei-api/commit/7116fca4e89c5102237cfaa7ae7b5a2ca3707e48))
+* bump golang.org/x/text from 0.44.0 to 0.45.0 ([#523](https://github.com/mavrovde/viafrei-api/issues/523)) ([03203f3](https://github.com/mavrovde/viafrei-api/commit/03203f3275000b72dff51e20c4657fb6b166c7ed))
+* bump library/golang from `d428728` to `d545147` ([#521](https://github.com/mavrovde/viafrei-api/issues/521)) ([ea56bb4](https://github.com/mavrovde/viafrei-api/commit/ea56bb4a5e832b32169f24bc73f8d10ccc2def02))
+
 ## [2.19.0](https://github.com/mavrovde/viafrei-api/compare/v2.18.1...v2.19.0) (2026-12-21)
 
 

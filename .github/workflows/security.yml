@@ -69,7 +69,7 @@ jobs:
             -c 'git config --global --add safe.directory /repo && gitleaks git /repo --redact --verbose --exit-code 1 --report-format sarif --report-path /tmp/gitleaks.sarif'
       - name: Upload SARIF to code scanning
         if: always() && hashFiles('sarif/gitleaks.sarif') != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: sarif/gitleaks.sarif
           category: gitleaks
@@ -152,7 +152,7 @@ jobs:
           retention-days: 30
       - name: Upload SARIF to code scanning
         if: always() && hashFiles('zap-report/zap.sarif') != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: zap-report/zap.sarif
           category: zap

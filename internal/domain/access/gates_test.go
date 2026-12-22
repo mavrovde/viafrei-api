@@ -61,14 +61,13 @@ func TestAChangedRegisterDropsTheKeptGates(t *testing.T) {
 	gates := access.NewGates(nil)
 	p := plan("consumer", all...)
 	accepted := []string{"delta-terms-2"}
-	before := gates.For(register, p, pub, accepted)
+	before := gates.For(register, p, own, accepted)
 	if !before.Permits("alpha") || !before.Permits("delta") {
 		t.Fatal("the first gate does not permit alpha and delta")
 	}
 	changes := map[string]func([]access.Terms){
 		"held":       func(r []access.Terms) { r[0].HoldReason = "no_api_terms" },
 		"use class":  func(r []access.Terms) { r[0].UseClasses[0] = "commercial" },
-		"own":        func(r []access.Terms) { r[0].Audience = access.AudienceOwn },
 		"new terms":  func(r []access.Terms) { r[3].Version = "delta-terms-3" },
 		"accept":     func(r []access.Terms) { r[0].AcceptanceRequired = true },
 		"unreviewed": func(r []access.Terms) { r[0].UseClasses = nil },
@@ -79,18 +78,30 @@ func TestAChangedRegisterDropsTheKeptGates(t *testing.T) {
 			changed[i].UseClasses = slices.Clone(changed[i].UseClasses)
 		}
 		change(changed)
-		got := gates.For(changed, p, pub, accepted)
-		if d := sameGate(got, access.NewGate(changed, p, pub, accepted, nil)); d != "" {
+		got := gates.For(changed, p, own, accepted)
+		if d := sameGate(got, access.NewGate(changed, p, own, accepted, nil)); d != "" {
 			t.Errorf("%s: the gate after the change was not decided again: %s", name, d)
 		}
 		if d := sameGate(got, before); d == "" {
 			t.Errorf("%s: the change did not change the gate, so it proves nothing", name)
 		}
-		if d := sameGate(gates.For(register, p, pub, accepted), before); d != "" {
+		if d := sameGate(gates.For(register, p, own, accepted), before); d != "" {
 			t.Errorf("%s: the register changed back is not decided as before: %s", name, d)
 		}
 	}
-	removed := gates.For(register[1:], p, pub, accepted)
+	// A family made ViaFrei's own changes a public key's gate (an own key
+	// reads it either way).
+	public := gates.For(register, p, pub, accepted)
+	owned := slices.Clone(register)
+	owned[0].Audience = access.AudienceOwn
+	got := gates.For(owned, p, pub, accepted)
+	if d := sameGate(got, access.NewGate(owned, p, pub, accepted, nil)); d != "" {
+		t.Errorf("own: the gate after the change was not decided again: %s", d)
+	}
+	if d := sameGate(got, public); d == "" {
+		t.Error("own: the change did not change the gate, so it proves nothing")
+	}
+	removed := gates.For(register[1:], p, own, accepted)
 	if removed.Permits("alpha") || removed.Refused("alpha") != access.Unknown {
 		t.Error("a family gone from the register is still decided as before")
 	}

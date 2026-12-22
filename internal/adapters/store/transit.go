@@ -22,12 +22,14 @@ import (
 // stored with no position is placed at 0,0 nowhere: the board names it. It
 // reads the station's family too, the stops the platform's departure board
 // reads (stationFamily).
-var stationByID = namedOpaque("api_station_by_id", `
+var stationByID = namedOpaque("api_station_by_id", stationByIDSQL, "text", "text[]")
+
+var stationByIDSQL = `
 select s.stop_place_id, s.name, coalesce(st_y(s.location), 0), coalesce(st_x(s.location), 0), s.national_stop_code,
        s.region_code, coalesce(s.modes, '{}'), s.source_ref,
-       array(select f.id from (`+stationFamily("s.stop_place_id")+`) f(id) where f.id <> s.stop_place_id order by f.id)
-from (`+relStopPlace+`) s
-where s.stop_place_id = $1 and s.withdrawn_at is null and s.source_ref = any($2) and `+permitted("s"), "text", "text[]")
+       array(select f.id from (` + stationFamily("s.stop_place_id") + `) f(id) where f.id <> s.stop_place_id order by f.id)
+from (` + relStopPlace + `) s
+where s.stop_place_id = $1 and s.withdrawn_at is null and s.source_ref = any($2) and ` + permitted("s")
 
 // stationFamily is the family of the station of the id id (an SQL
 // expression), as the platform's board
@@ -73,25 +75,29 @@ const dhidStation = `^([a-z]{2}:[0-9]{5,8}:[^:_]+)`
 // Station reads the station with this id (features.Transit).
 func (s *Store) Station(ctx context.Context, id string, families []string) (transit.Station, error) {
 	out, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (transit.Station, error) {
-		var (
-			v      transit.Station
-			modes  []string
-			points []string
-		)
-		err := runRow(ctx, tx, stationByID, id, families).Scan(&v.ID, &v.Name, &v.Location.Lat, &v.Location.Lon,
-			&v.NationalCode, &v.RegionCode, &modes, &v.Family, &points)
-		v.StopIDs = transit.FamilyOf(v.ID, points)
+		v, err := scanStation(runRow(ctx, tx, stationByID, id, families).Scan)
 		if errors.Is(err, pgx.ErrNoRows) {
 			// No such station is an answer, not a failure of storage.
 			return transit.Station{}, nil
 		}
-		v.Modes = transit.MapModes(modes)
 		return v, err
 	})
 	if err == nil && out.ID == "" {
 		err = transit.ErrNotFound
 	}
 	return out, err
+}
+
+// scanStation reads a row of stationByIDSQL, after the columns before.
+func scanStation(scan func(...any) error, before ...any) (transit.Station, error) {
+	var (
+		v      transit.Station
+		modes  []string
+		points []string
+	)
+	err := scan(append(before, &v.ID, &v.Name, &v.Location.Lat, &v.Location.Lon, &v.NationalCode, &v.RegionCode, &modes, &v.Family, &points)...)
+	v.StopIDs, v.Modes = transit.FamilyOf(v.ID, points), transit.MapModes(modes)
+	return v, err
 }
 
 // stationsPage reads the stations of the given families that answer a
@@ -940,16 +946,19 @@ func (s *Store) Departures(ctx context.Context, q transit.DepartureQuery, famili
 // families and the answer read them from one read.
 //
 //nolint:misspell // materialized is the SQL keyword
-var stationFacilities = namedOpaque("api_station_facilities", `
+var stationFacilities = namedOpaque("api_station_facilities", stationFacilitiesSQL, "text", "text[]", "timestamp with time zone")
+
+//nolint:misspell // materialized is the SQL keyword
+var stationFacilitiesSQL = `
 with fac as materialized (
   select f.facility_id, f.facility_kind, f.position_text, f.facility_status, f.status_observed_at, f.source_ref,
          f.equipment_no, f.listed_ref, f.state_explanation
-  from (`+stationFacilityOf+`) f
-  where f.source_ref = any($2) and `+permitted("f")+`),
+  from (` + stationFacilityOf + `) f
+  where f.source_ref = any($2) and ` + permitted("f") + `),
 stale as materialized (
   select r.ref, s.stale_after_s
   from (select distinct f.source_ref ref from fac f) r
-  cross join lateral (select s.stale_after_s from (`+relSource+`) s where s.source_ref = r.ref offset 0) s)
+  cross join lateral (select s.stale_after_s from (` + relSource + `) s where s.source_ref = r.ref offset 0) s)
 select f.facility_id, f.facility_kind, f.position_text,
        case when f.status_observed_at is null then 'unknown'
             when s.stale_after_s is not null and f.status_observed_at < $3::timestamptz - make_interval(secs => s.stale_after_s) then 'unknown'
@@ -959,7 +968,7 @@ select f.facility_id, f.facility_kind, f.position_text,
        case when lower(btrim(f.state_explanation)) in ('', 'available', 'not available') then null else btrim(f.state_explanation) end
 from fac f
 join stale s on s.ref = f.source_ref
-order by f.facility_id`, "text", "text[]", "timestamp with time zone")
+order by f.facility_id`
 
 // stationFacilityOf is the station facility relation of the station $1
 // only: of the DHIDs of its stop family and of the stops the family's
@@ -1027,11 +1036,74 @@ func (s *Store) Facilities(ctx context.Context, station string, families []strin
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]transit.Facility, error) {
 		rows, _ := run(ctx, tx, stationFacilities, station, families, now)
 		fs, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (transit.Facility, error) {
-			var v transit.Facility
-			err := r.Scan(&v.ID, &v.Kind, &v.Position, &v.State, &v.ObservedAt, &v.Family, &v.EquipmentNo, &v.Listing, &v.StateExplanation)
-			return v, err
+			return scanFacility(r.Scan)
 		})
 		return transit.OnePerUnit(fs), err
+	})
+}
+
+// scanFacility reads a row of stationFacilitiesSQL, after the columns before.
+func scanFacility(scan func(...any) error, before ...any) (transit.Facility, error) {
+	var v transit.Facility
+	return v, scan(append(before, &v.ID, &v.Kind, &v.Position, &v.State, &v.ObservedAt, &v.Family, &v.EquipmentNo, &v.Listing, &v.StateExplanation)...)
+}
+
+// eachStop is the statement sql, which reads one stop place id ($1) and
+// answers columns columns, for every stop of $1 (text[]): each stop's rows
+// after its place among the stops (from 1), ordered by it and then by sql's
+// first column, as sql orders them.
+func eachStop(sql string, columns int) string {
+	list := make([]string, columns)
+	for i := range list {
+		list[i] = "c" + strconv.Itoa(i+1)
+	}
+	return `
+select a.ord::int, q.` + strings.Join(list, ", q.") + `
+from unnest($1) with ordinality a(id, ord)
+cross join lateral (` + strings.ReplaceAll(sql, "$1", "a.id") + `) q(` + strings.Join(list, ", ") + `)
+order by a.ord, q.c1`
+}
+
+// stopStationsByID and stopFacilities are stationByID and stationFacilities
+// for a list of stops: the same rows, stop by stop, in one statement.
+var (
+	stopStationsByID = namedOpaque("api_stations_by_ids", eachStop(stationByIDSQL, 9), "text[]", "text[]")
+	stopFacilities   = namedOpaque("api_stops_facilities", eachStop(stationFacilitiesSQL, 9), "text[]", "text[]", "timestamp with time zone")
+)
+
+// StopFacilities reads, for each stop of ids, its station of the families
+// stations, as Station does, and its facilities of the families permitted
+// at now, as Facilities does: both in one read of one snapshot, so a list of
+// stops takes one admission permit once, not two a stop. A stop no station
+// answers for is nil.
+func (s *Store) StopFacilities(ctx context.Context, ids, stations, permitted []string, now time.Time) ([]*transit.StopFacilities, error) {
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]*transit.StopFacilities, error) {
+		out := make([]*transit.StopFacilities, len(ids))
+		var ord int
+		rows, _ := run(ctx, tx, stopStationsByID, ids, stations)
+		sts, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (*transit.StopFacilities, error) {
+			st, err := scanStation(r.Scan, &ord)
+			v := &transit.StopFacilities{Station: st}
+			if err == nil {
+				out[ord-1] = v
+			}
+			return v, err
+		})
+		if err != nil || len(sts) == 0 {
+			return out, err
+		}
+		rows, _ = run(ctx, tx, stopFacilities, ids, permitted, now)
+		_, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (struct{}, error) {
+			f, err := scanFacility(r.Scan, &ord)
+			if err == nil && out[ord-1] != nil {
+				out[ord-1].Facilities = append(out[ord-1].Facilities, f)
+			}
+			return struct{}{}, err
+		})
+		for _, v := range sts {
+			v.Facilities = transit.OnePerUnit(v.Facilities)
+		}
+		return out, err
 	})
 }
 

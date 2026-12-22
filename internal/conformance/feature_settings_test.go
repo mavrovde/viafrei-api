@@ -195,6 +195,11 @@ func (f *askedFeatures) Facilities(_ context.Context, _ access.Record, q transit
 	return features.StationFacilities{}, nil
 }
 
+func (f *askedFeatures) StopFacilities(_ context.Context, _ access.Record, _ []string, limit int) ([]*features.StationFacilities, error) {
+	f.asked = fmt.Sprintf("limit=%d", limit)
+	return nil, nil
+}
+
 func (f *askedFeatures) HydrogenStations(_ context.Context, _ access.Record, q energy.HydrogenQuery) (features.HydrogenStations, error) {
 	f.asked = fmt.Sprintf("limit=%d", q.Limit)
 	return features.HydrogenStations{}, nil

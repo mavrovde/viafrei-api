@@ -84,7 +84,7 @@ func FeatureSettings(cfg *config.Config) features.Settings {
 		TermsGatedOff: cfg.Sources.TermsGatedOff,
 		IsTimeout:     isTimeout,
 		RequestID:     httpapi.RequestIDFrom,
-		ReadsAtOnce:   readsAtOnce(cfg),
+		ReadsAtOnce:   cfg.ReadsAtOnce(),
 		NowCadence:    cfg.Compose.NowCadence,
 		NowStale:      cfg.Compose.NowStale,
 	}
@@ -93,15 +93,6 @@ func FeatureSettings(cfg *config.Config) features.Settings {
 // isTimeout is a part's read that ran out of time, or whose caller went away
 // first (a part of an answer nobody reads, outcome timeout as before #105).
 func isTimeout(err error) bool { return store.IsDeadline(err) || store.IsClientGone(err) }
-
-// readsAtOnce is the smallest share of permits any key may hold, so an
-// answer's own reads never queue behind each other, whatever its tier.
-func readsAtOnce(cfg *config.Config) int {
-	if n := cfg.Tiers.Critical.PerKeyInflight; n > 0 {
-		return min(n, cfg.Tiers.PerKeyInflight)
-	}
-	return cfg.Tiers.PerKeyInflight
-}
 
 // Language is the language of every answer's texts until language
 // negotiation arrives.

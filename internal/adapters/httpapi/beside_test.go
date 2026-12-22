@@ -39,9 +39,9 @@ func (s slowAnswers) PlaceLorry(ctx context.Context, k access.Record, at geo.Poi
 	return s.fakeFeatures.PlaceLorry(ctx, k, at)
 }
 
-func (s slowAnswers) Facilities(ctx context.Context, k access.Record, q transit.FacilityQuery) (features.StationFacilities, error) {
+func (s slowAnswers) StopFacilities(ctx context.Context, k access.Record, ids []string, limit int) ([]*features.StationFacilities, error) {
 	time.Sleep(slowRead)
-	return s.fakeFeatures.Facilities(ctx, k, q)
+	return s.fakeFeatures.StopFacilities(ctx, k, ids, limit)
 }
 
 func (s slowAnswers) Sharing(ctx context.Context, k access.Record, q transit.SharingQuery) (features.SharingAnswer, error) {
@@ -72,6 +72,36 @@ func TestIndependentReadsOfACardRunSideBySide(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The stops' facilities are one read, however many stops the board has.
+func TestTheStopsFacilitiesAreOneRead(t *testing.T) {
+	f := everyAnswer()
+	f.stops.Items = nil
+	for _, id := range []string{"1:de:05315:11201", "1:de:05315:11202", "1:de:05315:11203"} {
+		f.stops.Items = append(f.stops.Items, transit.StopBoard{Stop: transit.NearStop{StopNear: transit.StopNear{Root: id, Name: "Dom", Family: "src-alpha-transit"}}})
+	}
+	w := do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/stop-boards?at=50.94,6.96&include=facilities", bearer)
+	if w.Code != http.StatusOK || f.facilReads != 1 || strings.Count(w.Body.String(), `"facilities":{`) != 3 {
+		t.Errorf("%d, %d reads: %s", w.Code, f.facilReads, w.Body)
+	}
+}
+
+// At most config's ReadsAtOnce of them run together: a key whose share is
+// one permit has them read one after another.
+func TestTheReadsOfACardKeepReadsAtOnce(t *testing.T) {
+	f := everyAnswer()
+	f.placeLorry.LongCredited = []string{}
+	cfg := config.Defaults()
+	cfg.Tiers.PerKeyInflight = 1
+	synctest.Test(t, func(t *testing.T) {
+		h := featureHandler(t, cfg, slowAnswers{fakeFeatures: f}, nil)
+		start := time.Now()
+		w := do(t, h, http.MethodGet, "/v1/road-conditions?at=50.8,12.2&include=lorry", bearer)
+		if took := time.Since(start); w.Code != http.StatusOK || took != 2*slowRead {
+			t.Errorf("%d after %v, want two reads' %v", w.Code, took, 2*slowRead)
+		}
+	})
 }
 
 // A panic of the read beside is the request's own 500, logged with the stack

@@ -64,6 +64,7 @@ type fakeFeatures struct {
 	facilBy       map[string]features.StationFacilities
 	facilDelay    map[string]time.Duration
 	facilCalls    int
+	facilReads    int // the reads of a list of stops
 	fuelBoard     energy.FuelBoard
 	fuelBoardErr  error
 	fbWindow      time.Duration

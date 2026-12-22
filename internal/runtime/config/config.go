@@ -456,6 +456,16 @@ type BulkTier struct {
 // (RATE-008).
 func (d DB) RequestConns() int { return d.PoolMax - d.RarePoolMax }
 
+// ReadsAtOnce is the most reads one answer runs at the same time: the
+// smallest share of permits any key may hold, so an answer's own reads never
+// queue behind each other, whatever its tier.
+func (c *Config) ReadsAtOnce() int {
+	if n := c.Tiers.Critical.PerKeyInflight; n > 0 {
+		return min(n, c.Tiers.PerKeyInflight)
+	}
+	return c.Tiers.PerKeyInflight
+}
+
 // CardsBound is the permits one bundled card read may hold at once:
 // admission.cards_inflight, or half of tiers.per_key_inflight rounded up when
 // it is 0.

@@ -3,6 +3,8 @@
 package store_test
 
 import (
+	"errors"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -322,5 +324,50 @@ func TestAStationsFacilitiesAreThoseNamingItsDHIDExactly(t *testing.T) {
 	want := []string{"equipment:diid:9990940", "equipment:diid:9990941", "fasta:9990930", "fasta:9990931"}
 	if !slices.Equal(got, want) {
 		t.Errorf("the station's facilities %v, want %v", got, want)
+	}
+}
+
+// A list of stops reads each stop's station and facilities as the reads of
+// one stop do, in the list's order, a stop named twice twice; a stop no
+// station answers for is none.
+func TestAListOfStopsReadsEachStopAsTheReadOfOne(t *testing.T) {
+	st := seeded(t)
+	var ids, fams []string
+	owner(t, `select `+facilityStops, &ids)
+	owner(t, `select array_agg(source_ref order by source_ref) from public.contract_sources`, &fams)
+	ids = append(ids, ids[0])
+	units := 0
+	for _, at := range []time.Time{time.Now(), time.Now().Add(240 * time.Hour)} {
+		got, err := st.StopFacilities(bounded(t), ids, fams, fams, at)
+		if err != nil || len(got) != len(ids) {
+			t.Fatalf("%d of %d stops, %v", len(got), len(ids), err)
+		}
+		for i, id := range ids {
+			station, err := st.Station(bounded(t), id, fams)
+			if errors.Is(err, transit.ErrNotFound) {
+				if got[i] != nil {
+					t.Errorf("%s: %+v, want none", id, got[i])
+				}
+				continue
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			fs, err := st.Facilities(bounded(t), id, fams, at)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got[i] == nil {
+				t.Errorf("%s: none in the list, alone %+v", id, station)
+				continue
+			}
+			units += len(fs)
+			if !reflect.DeepEqual(got[i].Station, station) || len(got[i].Facilities) != len(fs) || (len(fs) > 0 && !reflect.DeepEqual(got[i].Facilities, fs)) {
+				t.Errorf("%s in the list: %+v, alone: %+v %+v", id, *got[i], station, fs)
+			}
+		}
+	}
+	if units == 0 {
+		t.Error("no stop answered a facility: the check proves nothing")
 	}
 }

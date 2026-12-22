@@ -27,7 +27,7 @@ var placePageStatements = []string{
 	"api_provenance_fresh", "api_provenance_static", "api_provenance_static_probe", "api_register_probe", "api_road", "api_road_coverage",
 	"api_road_forecast_near", "api_road_lamp_messages", "api_road_lamp_warnings", "api_road_sources",
 	"api_road_stations_loaded", "api_rule_topic", "api_schema_facts", "api_sharing_nearest", "api_sharing_stations_near", "api_sharing_vehicles_near", "api_speed_official", "api_speed_official_cells",
-	"api_speed_osm", "api_states_near", "api_station_by_id", "api_station_facilities", "api_stop_surveys", "api_stops_near",
+	"api_speed_osm", "api_states_near", "api_stations_by_ids", "api_stop_surveys", "api_stops_facilities", "api_stops_near",
 	"api_weather_warnings_here", "api_weather_warnings_page", "api_zone_entries", "api_zones_at",
 }
 

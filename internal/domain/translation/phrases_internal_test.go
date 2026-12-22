@@ -19,11 +19,18 @@ func bookFile(t *testing.T) phrasesFile {
 	return f
 }
 
+// leftOut are the languages whose words for a phrase nobody could vouch for:
+// the machine translates it there.
+var leftOut = map[string][]string{
+	"shoulderBlocked": {"hu"}, "rightBlocked": {"hu"}, "leftBlocked": {"hu"}, "middleBlocked": {"hu"}, "laneBlocked": {"hu"},
+	"lanesBlocked": {"hu"}, "carriagewayBlocked": {"hu"}, "junctionBlocked": {"hu", "lt"},
+	"accidentDamage": {"ru", "uk"}, "trafficDiverted": {"tr"}, "roadCleared": {"el", "hu", "lt", "pl"},
+}
+
 // TestTheFrequentPhrasesAreInEveryLanguage: each phrase, thing and lane has
 // its words in every language the API translates into; a language left out
 // must be named here, so none is by oversight.
 func TestTheFrequentPhrasesAreInEveryLanguage(t *testing.T) {
-	leftOut := map[string][]string{}
 	f := bookFile(t)
 	if len(f.Phrases) < 45 || len(f.Things) < 40 || len(f.Lanes) < 8 {
 		t.Fatalf("%d phrases, %d things, %d lanes", len(f.Phrases), len(f.Things), len(f.Lanes))
@@ -166,8 +173,10 @@ func TestAFrequentPhraseIsReadWithItsValues(t *testing.T) {
 			for lang, p := range roadText.packs {
 				text := hole.ReplaceAllStringFunc(de, func(h string) string { return sample[hole.FindStringSubmatch(h)[2]] })
 				got, ok := frequentPhrase(text, lang, p)
+				if ok == slices.Contains(leftOut[e.Key], lang) {
+					t.Errorf("%q in %s: read %v", text, lang, ok)
+				}
 				if !ok {
-					t.Errorf("%q in %s is not read", text, lang)
 					continue
 				}
 				read++

@@ -63,6 +63,10 @@ func TestAPlaceIsNeverAskedOfTheMachine(t *testing.T) {
 		{"one line, one frequent phrase", "A3 zwischen Königsforst und Lohmar ungesicherte Unfallstelle", nil},
 		{"a known line after the list is a phrase, the next is not", "A3 Köln Richtung Frankfurt\nzwischen Königsforst und Lohmar\ngesperrt, Hang abgerutscht\n(Streckenweise stockender Verkehr)\nBitte Geduld haben.",
 			[]string{"Hang abgerutscht", "Bitte Geduld haben."}},
+		{"a road's word taken for a name by the table", "A93 Holledau Richtung Regensburg\nzwischen Rastplatz Großmuß-Ost und Saalhaupt\nFahrbahn auf 1 Fahrstreifen verengt, Baustelle", []string{"Fahrbahn auf [1] Fahrstreifen verengt"}},
+		{"names of the landscape", "B22 Weiden Richtung Bayreuth\nzwischen Weiden in der Oberpfalz und Altenstadt an der Waldnaab\nHang abgerutscht", []string{"Hang abgerutscht"}},
+		{"a name before the end's connector", "A3 Nürnberg Richtung Passau\nzwischen Aicha vorm Wald und Passau-Nord\nHang abgerutscht", []string{"Hang abgerutscht"}},
+		{"a name before the Rhön", "B285 Mellrichstadt Richtung Dorndorf\nzwischen Nordheim vor der Rhön und Heufurt\nHang abgerutscht", []string{"Hang abgerutscht"}},
 		{"a signed detour keeps its number", "A448 Bochum-West Richtung Witten\nin Höhe Kreuz Bochum\ngesperrt, Umfahrung mit U88 frei",
 			[]string{"Umfahrung mit [1] frei"}},
 	} {
@@ -169,5 +173,51 @@ func TestALongLineIsPlannedInTime(t *testing.T) {
 	}
 	if took, bound := time.Since(start), 2*time.Second; took > bound {
 		t.Errorf("%s, more than %s", took, bound)
+	}
+}
+
+// TestARoadsWordIsNoName: "zwischen Königsforst und Lohmar auf der
+// Gegenfahrbahn" says on which carriageway, it is no town: such a line is no
+// place, and the message is no answer of the table with a German road word
+// in it. Real names with the same small words stay names.
+func TestARoadsWordIsNoName(t *testing.T) {
+	for _, where := range []string{"auf der Gegenfahrbahn", "auf der Fahrbahn", "auf der Überholspur", "auf der Abbiegespur", "in der Baustelle", "in der Ausfahrt",
+		"in der Einfahrt", "auf der Auffahrt", "in der Zufahrt", "auf der Rampe", "an der Rampe", "an der Baustelle", "an der Anschlussstelle", "an der Unfallstelle",
+		"an der Engstelle", "an der Überfahrt", "an der Kreuzung", "an der Ampel", "an der Brücke", "an der Einmündung", "vor der Kreuzung", "auf dem Standstreifen", "auf den Fahrstreifen", "an den Fahrbahnen", "in der Überleitung",
+		"unter der Brücke", "beim Tunnel"} {
+		lines := []string{"A3 Köln Richtung Frankfurt", "zwischen Königsforst und Lohmar " + where, "gesperrt"}
+		for _, l := range [][]string{lines, {strings.Join(lines, " ")}} {
+			for _, s := range translation.MessagePlanOf(l, "en", nil).Sentences {
+				if s.Templated {
+					t.Errorf("%q: answered by the table as %q", l, s.Template)
+				}
+			}
+		}
+	}
+	for _, name := range []string{"Wörth an der Donau", "Rothenburg ob der Tauber", "Neumarkt in der Oberpfalz", "Ostheim vor der Rhön", "Homburg vor der Höhe", "Neunburg vorm Wald", "Neustadt an der Weinstraße"} {
+		p := translation.MessagePlanOf([]string{"A3 Köln Richtung Frankfurt", "zwischen Königsforst und " + name, "gesperrt"}, "en", nil)
+		if got, _, ok := p.Assemble(nil); !ok || got != "A3 Köln towards Frankfurt between Königsforst and "+name+": closed" {
+			t.Errorf("%s: %q %v", name, got, ok)
+		}
+	}
+}
+
+// TestAClosureBeforeThePlaceIsWords: the closure a publisher writes before
+// the street is translated, never a part of the street's name.
+func TestAClosureBeforeThePlaceIsWords(t *testing.T) {
+	for de, want := range map[string]string{
+		"Straßensperrung Mülhauser Straße Baustelle":                "road closed: Mülhauser Straße: roadworks",
+		"Teilsperrung Mülhauser Straße Baustelle":                   "partially closed: Mülhauser Straße: roadworks",
+		"Brückensperrung Mülhauser Straße Baustelle. Bitte Geduld.": "",
+		"Straßensperrung Baustelle":                                 "road closed: Roadworks",
+	} {
+		p := translation.MessagePlanOf([]string{de}, "en", nil)
+		got, _, ok := p.Assemble(nil)
+		if got != want || ok != (want != "") {
+			t.Errorf("%q: %q %v, want %q", de, got, ok, want)
+		}
+		if p.Sentences[0].Template == de || !p.Sentences[0].Templated {
+			t.Errorf("%q: %+v", de, p.Sentences[0])
+		}
 	}
 }

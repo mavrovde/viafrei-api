@@ -1554,8 +1554,7 @@
   {
    "key": "thing_deer",
    "de": [
-    "Rehe",
-    "Reh"
+    "Rehe"
    ],
    "text": {
     "bg": "сърни",
@@ -1706,7 +1705,6 @@
     "es": "arcén bloqueado",
     "fr": "bande d’arrêt d’urgence bloquée",
     "hr": "zaustavni trak blokiran",
-    "hu": "leállósáv elzárva",
     "it": "corsia di emergenza bloccata",
     "lt": "kelkraštis užblokuotas",
     "lv": "nomale bloķēta",
@@ -1735,7 +1733,6 @@
     "es": "carril derecho bloqueado",
     "fr": "voie de droite bloquée",
     "hr": "desni prometni trak blokiran",
-    "hu": "a jobb oldali sáv elzárva",
     "it": "corsia di destra bloccata",
     "lt": "dešinioji eismo juosta užblokuota",
     "lv": "labā josla bloķēta",
@@ -1764,7 +1761,6 @@
     "es": "carril izquierdo bloqueado",
     "fr": "voie de gauche bloquée",
     "hr": "lijevi prometni trak blokiran",
-    "hu": "a bal oldali sáv elzárva",
     "it": "corsia di sinistra bloccata",
     "lt": "kairioji eismo juosta užblokuota",
     "lv": "kreisā josla bloķēta",
@@ -1793,7 +1789,6 @@
     "es": "carril central bloqueado",
     "fr": "voie du milieu bloquée",
     "hr": "srednji prometni trak blokiran",
-    "hu": "a középső sáv elzárva",
     "it": "corsia centrale bloccata",
     "lt": "vidurinė eismo juosta užblokuota",
     "lv": "vidējā josla bloķēta",
@@ -1822,7 +1817,6 @@
     "es": "carril bloqueado",
     "fr": "voie bloquée",
     "hr": "prometni trak blokiran",
-    "hu": "sáv elzárva",
     "it": "corsia bloccata",
     "lt": "eismo juosta užblokuota",
     "lv": "josla bloķēta",
@@ -1851,7 +1845,6 @@
     "es": "carriles bloqueados: {n}",
     "fr": "voies bloquées : {n}",
     "hr": "blokirani prometni trakovi: {n}",
-    "hu": "elzárt sávok: {n}",
     "it": "corsie bloccate: {n}",
     "lt": "užblokuota eismo juostų: {n}",
     "lv": "bloķētas joslas: {n}",
@@ -1880,7 +1873,6 @@
     "es": "calzada bloqueada en este sentido",
     "fr": "chaussée bloquée dans ce sens",
     "hr": "kolnik blokiran u ovom smjeru",
-    "hu": "ebben az irányban az útpálya elzárva",
     "it": "carreggiata bloccata in questa direzione",
     "lt": "važiuojamoji dalis užblokuota šia kryptimi",
     "lv": "brauktuve bloķēta šajā virzienā",
@@ -1909,9 +1901,7 @@
     "es": "enlace bloqueado",
     "fr": "échangeur bloqué",
     "hr": "čvor je blokiran",
-    "hu": "a csomópont el van zárva",
     "it": "svincolo bloccato",
-    "lt": "sankryža užblokuota",
     "lv": "mezgls ir bloķēts",
     "nl": "aansluiting geblokkeerd",
     "pl": "węzeł zablokowany",
@@ -1922,6 +1912,49 @@
     "sr": "петља је блокирана",
     "tr": "kavşak tıkalı",
     "uk": "розв'язка заблокована"
+   }
+  },
+  {
+   "key": "streetClosure",
+   "de": [
+    "Straßensperrung"
+   ],
+   "all": "@roadClosed"
+  },
+  {
+   "key": "bridgeClosure",
+   "de": [
+    "Brückensperrung"
+   ],
+   "all": "@bridgeClosed"
+  },
+  {
+   "key": "partClosed",
+   "de": [
+    "Teilsperrung"
+   ],
+   "text": {
+    "bg": "частично затворено",
+    "cs": "částečná uzavírka",
+    "da": "delvist spærret",
+    "el": "μερικώς κλειστό",
+    "en": "partially closed",
+    "es": "cerrado parcialmente",
+    "fr": "partiellement fermé",
+    "hr": "djelomično zatvoreno",
+    "hu": "részben lezárva",
+    "it": "chiuso parzialmente",
+    "lt": "iš dalies uždaryta",
+    "lv": "daļēji slēgts",
+    "nl": "gedeeltelijk afgesloten",
+    "pl": "częściowo zamknięte",
+    "pt": "parcialmente fechado",
+    "ro": "închis parțial",
+    "ru": "частично перекрыто",
+    "sk": "čiastočne uzavreté",
+    "sr": "делимично затворено",
+    "tr": "kısmen kapalı",
+    "uk": "частково перекрито"
    }
   },
   {
@@ -2325,11 +2358,9 @@
     "pl": "usuwanie szkód powypadkowych",
     "pt": "reparação de danos de acidente",
     "ro": "remedierea pagubelor produse de accident",
-    "ru": "устранение последствий ДТП",
     "sk": "odstraňovanie škôd po nehode",
     "sr": "отклањање штете после незгоде",
-    "tr": "kaza hasarının giderilmesi",
-    "uk": "усунення наслідків ДТП"
+    "tr": "kaza hasarının giderilmesi"
    }
   },
   {
@@ -2448,7 +2479,6 @@
     "ru": "движение перенаправляется",
     "sk": "premávka je odklonená",
     "sr": "саобраћај се преусмерава",
-    "tr": "trafik başka yöne aktarılıyor",
     "uk": "рух перенаправляють"
    }
   },
@@ -2782,17 +2812,13 @@
     "bg": "пътят е разчистен",
     "cs": "silnice uvolněna",
     "da": "vejen er ryddet",
-    "el": "ο δρόμος καθαρίστηκε",
     "en": "road cleared",
     "es": "calzada despejada",
     "fr": "chaussée dégagée",
     "hr": "cesta je raščišćena",
-    "hu": "az út megtisztítva",
     "it": "strada sgomberata",
-    "lt": "kelias išvalytas",
     "lv": "ceļš atbrīvots",
     "nl": "weg vrijgemaakt",
-    "pl": "droga oczyszczona",
     "pt": "estrada desimpedida",
     "ro": "drumul a fost eliberat",
     "ru": "дорога освобождена",

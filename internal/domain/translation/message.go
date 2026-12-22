@@ -28,14 +28,25 @@ import (
 // MessagePlanOf plans a message's note for lang from its lines, each
 // through the entry rule: GlossaryPlanOf, but for the place and the phrases
 // of a traffic message, which are planned one by one. A first sentence the
-// table reads whole is planned as GlossaryPlanOf plans it.
+// table reads whole is planned as GlossaryPlanOf plans it, unless it took a
+// road's word for a name ("... und Saalhaupt Fahrbahn auf 1: lane
+// narrowing"): then only if the message cannot be read better.
 func MessagePlanOf(lines []string, lang string, names NameSet) Plan {
 	note := strings.Join(lines, " ")
 	names = withDetourSigns(names, note)
 	p := GlossaryPlanOf(note, lang, names)
 	pack, ok := PackOf(lang)
-	if !ok || len(p.Sentences) == 0 || p.Sentences[0].Templated {
+	if !ok || len(p.Sentences) == 0 {
 		return p
+	}
+	if first := &p.Sentences[0]; first.Templated {
+		en, _ := TemplateOf(first.De, "en")
+		if !roadWord.MatchString(en) {
+			return p
+		}
+		if s := closureFirst(first.De, lang, pack); s != nil {
+			return Plan{Lang: lang, Sentences: append(s, p.Sentences[1:]...)}
+		}
 	}
 	if n := placeLines(lines); n > 0 {
 		head, list := alsoPlace(Normalise(strings.Join(lines[:n], " ")), Normalise(lines[n]))
@@ -112,10 +123,37 @@ func placeLines(lines []string) int {
 }
 
 // isPlace tells whether a line is read whole as a place. The words of a
-// pack do not decide it, so any pack answers.
+// pack do not decide it, so any pack answers; the English one leaves no
+// German word but the names, so a road's word left in it was taken for one
+// ("Lohmar auf der Gegenfahrbahn") and the line is no place.
 func isPlace(line string) bool {
-	_, ok := placeIn(Normalise(line), roadText.packs["en"])
-	return ok
+	en, ok := placeIn(Normalise(line), roadText.packs["en"])
+	return ok && !roadWord.MatchString(en)
+}
+
+// roadWord is a German word for a part of the road or for what happens on
+// it, at the end of a word: a name that ends in one is none for certain. A
+// street called so ("Horner Rampe") is only asked of the machine.
+var roadWord = regexp.MustCompile(`(?i)(?:fahrbahn|spur|streifen|rampe|stelle|(?:aus|ein|auf|ab|über|zu)fahrt|fahrtrichtung|überleitung|sperrung|arbeit|(?:hoch|tief|neu|aus|um|leitungs|straßen|brücken)bau|kreuzung|einmündung|ampel| an de[rmn] \p{L}*brücke)(?:en|n|e)?(?:[^\p{L}]|$)`)
+
+// closures are the words for a closure that may stand before a place
+// ("Straßensperrung Mülhauser Straße Baustelle"): no part of its name.
+var closures = []string{"Straßensperrung ", "Teilsperrung ", "Brückensperrung "}
+
+// closureFirst is a sentence that begins with a closure and is read whole
+// by the table without it: the closure, then the sentence. Nil when it is
+// not so.
+func closureFirst(de, lang string, p Pack) []Sentence {
+	for _, c := range closures {
+		rest, found := strings.CutPrefix(de, c)
+		closure, held := phraseAt([]string{strings.TrimSpace(c)}, 0, lang, p)
+		en, read := TemplateOf(rest, "en")
+		if found && held > 0 && read && !roadWord.MatchString(en) {
+			t, _ := TemplateOf(rest, lang)
+			return append(closure, Sentence{De: rest, Template: t, Templated: true, Join: ": "})
+		}
+	}
+	return nil
 }
 
 // alsoPlace moves a connector that needs no name ("in beiden Richtungen")
@@ -140,7 +178,9 @@ const glue = " "
 
 var (
 	// "Wörth an der Donau", "Aicha vorm Wald"
-	nameWithin = regexp.MustCompile(`(\p{Lu}\S*) (?:(an|ob|in|vor|auf|unter|bei) (der|den|dem)|(vorm|beim|unterm)) (\p{Lu})`)
+	// only: the words after the other prepositions are the landscapes such
+	// names hold, for "auf der" and "in der" say where on the road it is
+	nameWithin = regexp.MustCompile(`(\p{Lu}\S*) (?:(?:an|ob) (?:der|den|dem) \p{Lu}|(?:in der (?:Oberpfalz|Pfalz|Eifel|Heide|Rhön|Wetterau|Au)|vor der (?:Rhön|Höhe)|vorm Wald)(?:[^\p{L}]|$))`)
 	// "Hilter a.T.W.", "Wörth a.d. Donau"
 	nameShort = regexp.MustCompile(` (\p{Ll}\.\p{L}+\.(?:\p{L}+\.)*)`)
 	// "Wiesbadener Kreuz": a proper name; "Kreuz Hilden" is a connector's
@@ -150,15 +190,13 @@ var (
 )
 
 // placeIn is a place in the pack's words (translateLocation), the names
-// translateLocation cannot tell from words read as one word each. Only for
-// a text known to be a place: in a sentence "Tiere auf der Fahrbahn" would
-// be such a name. A link road ("Überleitung zur A7") is no place it reads:
-// the table has no word for it and would leave the German one as a name.
+// translateLocation cannot tell from words read as one word each. isPlace
+// has refused a road's word among them.
 func placeIn(place string, p Pack) (string, bool) {
-	if strings.Contains(place, "Überleitung") {
-		return "", false
-	}
-	g := nameWithin.ReplaceAllStringFunc(place, func(m string) string { return strings.ReplaceAll(m, " ", glue) })
+	g := nameWithin.ReplaceAllStringFunc(place, func(m string) string {
+		name := strings.TrimRight(m, " ")
+		return strings.ReplaceAll(name, " ", glue) + m[len(name):]
+	})
 	g = nameShort.ReplaceAllString(g, glue+"$1")
 	g = nameCross.ReplaceAllString(g, "$1"+glue+"$2$3")
 	g = firstEnd.ReplaceAllStringFunc(g, func(m string) string { return strings.ReplaceAll(m, ", ", ","+glue) })

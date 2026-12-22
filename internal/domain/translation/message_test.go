@@ -162,16 +162,16 @@ func TestTheRowsNamesAreStillMasked(t *testing.T) {
 	}
 }
 
-// TestALongLineIsPlannedInTime: a line of thousands of words is no place and
+// TestALongLineIsPlannedInTime: a line of hundreds of words is no place and
 // is found to be none in time that grows with its length (#105: a scan that
 // joins the rest anew at every word is quadratic). The bound is a ratio, so
 // it holds on any machine, with the race detector or without: four times the
 // words take the scan four to seven times as long, one that reads the rest as
-// phrases at every word about fifteen times. The short line counts its
+// phrases at every word about thirteen times. The short line counts its
 // fastest of five passes; the long one is read again, three times at most,
 // only while it looks a little too slow: a pause of the machine is in neither.
 func TestALongLineIsPlannedInTime(t *testing.T) {
-	const words, most = 1000, 11.0
+	const words, most = 200, 9.0
 	pass := func(n int) time.Duration {
 		text := "A3 " + strings.Repeat("Wort ", n) + ", gesperrt, frei"
 		start := time.Now()

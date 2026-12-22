@@ -102,9 +102,9 @@ func TestASentenceOverThePlaceholderLimitIsAnsweredGerman(t *testing.T) {
 	s := translating(&cacheFake{}, f)
 	words := make([]string, translation.MaxSlots+1)
 	for i := range words {
-		words[i] = "12:" + []string{"00", "15", "30", "45"}[i%4]
+		words[i] = "A7"
 	}
-	items := []roads.Situation{{Family: "nms_events", Description: text("Sperrung um " + strings.Join(words, " und ") + " Uhr.")}}
+	items := []roads.Situation{{Family: "nms_events", Description: text("Sperrung auf " + strings.Join(words, " ") + ".")}}
 	s.translateSituations(WithMessageLanguage(context.Background(), "fr"), items, "")
 	if r := items[0].Translation; r == nil || r.State != translation.None || len(f.jobs) != 0 {
 		t.Fatalf("%+v jobs %d", r, len(f.jobs))

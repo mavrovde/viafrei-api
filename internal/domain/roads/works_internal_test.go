@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
 
@@ -130,6 +131,25 @@ func TestThePlaceEndsBeforeAPartysName(t *testing.T) {
 		{"Musterweg, www.example.org", "Musterweg"},
 		{"Telgter Straße, Firmastraße, Bauherrenweg", "Telgter Straße, Firmastraße, Bauherrenweg"},
 		{"00000 Musterstadt, Musterweg 100-104", "00000 Musterstadt, Musterweg 100-104"},
+		{"Musterweg Auftragnehmer Mustermann", "Musterweg"},
+		{"Musterweg, Auftragnehmerin: Mustermann", "Musterweg"},
+		{"Musterweg, Unternehmer Mustermann", "Musterweg"},
+		{"Musterweg, Bauleitung Mustermann", "Musterweg"},
+		{"Musterweg, Bauleiterin Mustermann", "Musterweg"},
+		{"Musterweg, ausführender: Mustermann", "Musterweg"},
+		{"Musterweg, Ausführende Mustermann", "Musterweg"},
+		{"Musterweg, Inhaberin Mustermann", "Musterweg"},
+		{"Musterweg, Inhaber Mustermann", "Musterweg"},
+		{"Musterweg, Kontakt Mustermann", "Musterweg"},
+		{"Musterweg, Kontakte: Mustermann", "Musterweg"},
+		{"Musterweg, 030.23125000", "Musterweg"},
+		{"Musterweg, 0151.23.12.50.00", "Musterweg"},
+		{"Musterweg, +49.30.23125000", "Musterweg"},
+		{"Musterweg ab 01.12.2026", "Musterweg ab 01.12.2026"},
+		{"Musterweg, 01067 01.12.2026", "Musterweg, 01067 01.12.2026"},
+		{"Musterweg, 01067 01.12.2026-05.12.2026", "Musterweg, 01067 01.12.2026-05.12.2026"},
+		{"Musterweg, 01067 01.12. - 05.12.2026", "Musterweg, 01067 01.12. - 05.12.2026"},
+		{"Musterweg, 01067 01.12.2026, 030.23125000", "Musterweg, 01067 01.12.2026"},
 		{" ", ""},
 	} {
 		got := WorksPlace(&c.place)
@@ -141,3 +161,50 @@ func TestThePlaceEndsBeforeAPartysName(t *testing.T) {
 		t.Errorf("no place: %q", *got)
 	}
 }
+
+// A work of the newer store is answered without a word that may name a
+// person, whichever of its texts holds it, its place leading its description;
+// a text that names nobody stays byte for byte.
+func TestAWorksTextsEndBeforeAPartysName(t *testing.T) {
+	req.Covers(t, "FR-ROAD-006", "SEC-030")
+	s := func(v string) *string { return &v }
+	work := func(headline string, description *string) Situation {
+		return Situation{ID: "roadworks:bochum-baustellen:1", Headline: headline, Description: description, Note: SituationNote{At: &geo.Point{}}}
+	}
+	for name, c := range map[string]struct {
+		headline           string
+		description, place *string
+		wantHeadline       string
+		wantDescription    *string
+		wantPlace          *string
+	}{
+		"in the title":        {"Kanalbau, Bauherr Mustermann", s("Vollsperrung"), s("Musterweg 3"), "Kanalbau", s("Musterweg 3 · Vollsperrung"), s("Musterweg 3")},
+		"in the description":  {"Kanalbau", s("Vollsperrung.\nBauleitung: Mustermann, 030.23125000"), s("Musterweg 3"), "Kanalbau", s("Musterweg 3 · Vollsperrung."), s("Musterweg 3")},
+		"in the place":        {"Kanalbau", s("Vollsperrung"), s("Musterweg 3, Inhaber Mustermann"), "Kanalbau", s("Musterweg 3 · Vollsperrung"), s("Musterweg 3")},
+		"nothing else in any": {"Firma Mustermann", s("Kontakt Mustermann"), s("Bauherr Mustermann"), "", nil, nil},
+		"no description":      {"Kanalbau", nil, s("Musterweg 3"), "Kanalbau", s("Musterweg 3"), s("Musterweg 3")},
+		"no place":            {"Kanalbau", s("Vollsperrung"), nil, "Kanalbau", s("Vollsperrung"), nil},
+		"names nobody":        {"Kanalbau -Tagesbaustelle-", s("Vollsperrung\nab 01.12.2026 - "), s("Musterweg"), "Kanalbau -Tagesbaustelle-", s("Musterweg · Vollsperrung\nab 01.12.2026 - "), s("Musterweg")},
+		"words that begin as a label": {"Baustelle Einfamilienhaus: Telefonnetz, Mobilfunkantenne", s("Stellplätze, Kontaktschleife, Unternehmerstraße, Bauleitplanung"), nil,
+			"Baustelle Einfamilienhaus: Telefonnetz, Mobilfunkantenne", s("Stellplätze, Kontaktschleife, Unternehmerstraße, Bauleitplanung"), nil},
+	} {
+		v := work(c.headline, c.description)
+		v.CleanCityWork(c.place)
+		if v.Headline != c.wantHeadline || !samePtr(v.Description, c.wantDescription) || !samePtr(v.PlaceText, c.wantPlace) || !samePtr(v.Note.PlaceWords, c.wantPlace) {
+			t.Errorf("%s: headline %q, description %v, place %v, place words %v", name, v.Headline, v.Description, v.PlaceText, v.Note.PlaceWords)
+		}
+	}
+	// A work of the older stores keeps its texts, a traffic message its note.
+	old := Situation{ID: "roadworks:kiel_baustellen:1", Headline: "Kanalbau", Description: s("Vollsperrung")}
+	old.CleanCityWork(s("Musterweg 3, Bauherr Mustermann"))
+	if old.Headline != "Kanalbau" || *old.Description != "Vollsperrung" || *old.PlaceText != "Musterweg 3" || old.Note.PlaceWords != nil {
+		t.Errorf("an older store's work: %+v", old)
+	}
+	message := Situation{ID: "message:1", Description: s("Unfall"), Note: SituationNote{At: &geo.Point{}, PlaceWords: s("Musterkreuz")}}
+	message.CleanCityWork(nil)
+	if *message.Description != "Unfall" || *message.Note.PlaceWords != "Musterkreuz" || message.PlaceText != nil {
+		t.Errorf("a traffic message: %+v", message)
+	}
+}
+
+func samePtr(a, b *string) bool { return a == nil && b == nil || a != nil && b != nil && *a == *b }

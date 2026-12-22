@@ -37,8 +37,10 @@ const (
 // are one work, shown by the point with the strongest restriction, the
 // nearest of these; its distance is to the nearest of its points.
 //
-// The street leads the description, since the title does not name it; it is
-// the place words too, which streetKey reads.
+// The place, title and description are the publisher's own words, which may
+// name a private person: they are cleaned, and the street put before the
+// description, where the row is read (roads.CleanCityWork). streetKey reads the
+// place.
 var domainWorksNear = citySituations(`
   select distinct on (d.source_id, d.work)
          'roadworks:' || d.source_id || ':' || d.work event_id,
@@ -48,7 +50,7 @@ var domainWorksNear = citySituations(`
          null::text road_ref, 'other' road_class, 'unknown' direction, null::text direction_label, d.anchor location,
          coalesce(d.starts, d.first_seen_at) valid_from, d.ends valid_to,
          null::int lanes_closed, null::int lanes_total, null::int delay_min, null::int affected_length_m,
-         d.title headline, nullif(concat_ws(' · ', d.place, d.description), '') description, 'de' text_lang,
+         d.title headline, d.description, 'de' text_lang,
          d.source_id source_ref, d.work origin_key, null::timestamptz published_at, d.first_seen_at recorded_at,
          d.observed_at changed_at, null::timestamptz withdrawn_at,
          'traffic_message' record_class, null::text subtitle, d.place place_text, d.closed is_blocked,

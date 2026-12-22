@@ -79,3 +79,19 @@ func FuzzForms(f *testing.F) {
 		}
 	})
 }
+
+// FuzzLoadPhrases (TEST-006, TST-016): the frequent phrases are read by
+// loadPhrases: any bytes read without a crash, to a book or an error, never
+// both, never neither.
+func FuzzLoadPhrases(f *testing.F) {
+	for _, s := range []string{string(phrasesJSON), `{}`, `{`, `{"phrases":[{"key":"a","de":["{v:N"],"all":"@a"}]}`,
+		`{"lanes":[{"key":"l","de":["("],"all":"x"}],"things":[{"key":"t","de":[""],"all":"y"}]}`} {
+		f.Add([]byte(s))
+	}
+	f.Fuzz(func(t *testing.T, raw []byte) {
+		b, err := loadPhrases(raw, map[string]string{"N": `\d+`}, roadText)
+		if (b == nil) == (err == nil) {
+			t.Fatalf("%q: phrases %v, error %v", raw, b != nil, err)
+		}
+	})
+}

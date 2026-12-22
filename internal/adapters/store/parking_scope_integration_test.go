@@ -16,8 +16,10 @@ import (
 // its sites, those without a report of free spaces, and those of a family
 // not gated; a report read from a family left out of the occupancy
 // families is no report, so the count reveals nothing it holds back.
+//
+// The copy of the database with the reports planted is setup, made before the
+// case, so the case's own time is that of its reads (TST-012).
 func TestARoadsParkingScopeCountsWhatTheListKeeps(t *testing.T) {
-	req.Covers(t, "FR-PARK-002", "SEC-030")
 	// Half the sites filed under a road report free spaces, a quarter a
 	// state with no count, so the without-occupancy count has both.
 	st, cp := private(t,
@@ -36,58 +38,61 @@ func TestARoadsParkingScopeCountsWhatTheListKeeps(t *testing.T) {
 	// and a free-space filter keeps none of them.
 	var withheld []string
 	ownerOf(t, cp, `select coalesce(array_agg(distinct source_feed), '{}') from public.parking_occupancy where observed_at > now() - interval '1 hour'`, &withheld)
-	now := time.Now()
-	withheldSeen := 0
-	for _, road := range append(roads, "A0") {
-		for _, q := range []parking.Query{
-			{Road: road, Limit: 1},
-			{Road: road, Limit: 1, Kind: "truck"},
-			{Road: road, Limit: 1, FreeMin: 1},
-		} {
-			for _, occ := range [][]string{listed, nil} {
-				for _, gated := range [][]string{{}, listed[:1]} {
-					for _, w := range [][]string{nil, withheld} {
-						q := q
-						q.Withheld = w
-						got, err := st.ParkingRoadScope(bounded(t), q, listed, occ, gated, now)
-						if err != nil {
-							t.Fatalf("%s %+v: %v", road, q, err)
-						}
-						all := q
-						all.Limit = 10000
-						sites, more, _, err := st.ParkingNear(bounded(t), all, listed, occ, now)
-						if err != nil || more {
-							t.Fatalf("%s: the whole list: %v, more %v", road, err, more)
-						}
-						want := parking.Scope{Sites: len(sites)}
-						for _, s := range sites {
-							if s.Occupancy != nil && slices.Contains(w, s.Occupancy.Family) {
-								if q.FreeMin > 0 {
-									t.Errorf("%s %+v: a free-space filter kept a withheld report: %+v", road, q, s)
+	t.Run("the scope is the list over every page, for every road and filter", func(t *testing.T) {
+		req.Covers(t, "FR-PARK-002", "SEC-030")
+		now := time.Now()
+		withheldSeen := 0
+		for _, road := range append(roads, "A0") {
+			for _, q := range []parking.Query{
+				{Road: road, Limit: 1},
+				{Road: road, Limit: 1, Kind: "truck"},
+				{Road: road, Limit: 1, FreeMin: 1},
+			} {
+				for _, occ := range [][]string{listed, nil} {
+					for _, gated := range [][]string{{}, listed[:1]} {
+						for _, w := range [][]string{nil, withheld} {
+							q := q
+							q.Withheld = w
+							got, err := st.ParkingRoadScope(bounded(t), q, listed, occ, gated, now)
+							if err != nil {
+								t.Fatalf("%s %+v: %v", road, q, err)
+							}
+							all := q
+							all.Limit = 10000
+							sites, more, _, err := st.ParkingNear(bounded(t), all, listed, occ, now)
+							if err != nil || more {
+								t.Fatalf("%s: the whole list: %v, more %v", road, err, more)
+							}
+							want := parking.Scope{Sites: len(sites)}
+							for _, s := range sites {
+								if s.Occupancy != nil && slices.Contains(w, s.Occupancy.Family) {
+									if q.FreeMin > 0 {
+										t.Errorf("%s %+v: a free-space filter kept a withheld report: %+v", road, q, s)
+									}
+									withheldSeen++
+									want.WithoutOccupancy++
+								} else if s.Occupancy == nil || s.Occupancy.Free == nil {
+									want.WithoutOccupancy++
+								} else {
+									withReport++
 								}
-								withheldSeen++
-								want.WithoutOccupancy++
-							} else if s.Occupancy == nil || s.Occupancy.Free == nil {
-								want.WithoutOccupancy++
-							} else {
-								withReport++
+								if !slices.Contains(gated, s.Family) {
+									want.Ungated++
+								}
 							}
-							if !slices.Contains(gated, s.Family) {
-								want.Ungated++
+							if got != want {
+								t.Errorf("%s %+v, occupancy %v, gated %v: scope %+v, the list over every page %+v", road, q, occ, gated, got, want)
 							}
-						}
-						if got != want {
-							t.Errorf("%s %+v, occupancy %v, gated %v: scope %+v, the list over every page %+v", road, q, occ, gated, got, want)
 						}
 					}
 				}
 			}
 		}
-	}
-	if withheldSeen == 0 {
-		t.Error("no listed site carried a withheld report: the withheld count proves nothing")
-	}
-	if withReport == 0 {
-		t.Error("no listed site carried a report of free spaces: the without-occupancy count proves nothing")
-	}
+		if withheldSeen == 0 {
+			t.Error("no listed site carried a withheld report: the withheld count proves nothing")
+		}
+		if withReport == 0 {
+			t.Error("no listed site carried a report of free spaces: the without-occupancy count proves nothing")
+		}
+	})
 }

@@ -360,6 +360,8 @@ var noPlatformRead = map[string]string{
 	"api_provenance_static_probe":     "the API's own probe of the row versions the register half of its provenance (api_provenance_static) is read from; it answers no question",
 	"api_charging_feed_register":      "the platform holds the charging feed register as code, not as a table it reads",
 	"api_stop_surveys":                "the platform's stations card reads the step-free surveys by stop DHID on their table, with no view in between (BFRK_AT_STOPS_SQL); its rows are asserted on their own (TestStopSurveysReadTheOpenRowsOfTheStops)",
+	"api_stations_by_ids":             "api_station_by_id for a list of stops (the stop boards' facilities), its text built from it; its rows are asserted equal to it stop by stop (TestAListOfStopsReadsEachStopAsTheReadOfOne), and api_station_by_id is compared with its view statement",
+	"api_stops_facilities":            "api_station_facilities for a list of stops (the stop boards' facilities), its text built from it; its rows are asserted equal to it stop by stop (TestAListOfStopsReadsEachStopAsTheReadOfOne), and api_station_facilities is compared with its view statement",
 	"api_stop_stations":               "the platform's route lists a station page's stops from the page, not the station pages around a stop; its rows are asserted on their own (TestStopStationIsTheStationThatListsIt)",
 	"api_state_events_english":        "the platform names a Land's events in German only; the English names are the API's own (lang=en)",
 	"api_address_objects":             "the platform reads what is mapped at an address in its own two OpenStreetMap statements, not through a view; its rows are asserted on their own (TestAnAddressFoldsOneDoorAndNamesWhatIsMappedAtIt)",
@@ -403,6 +405,7 @@ var noPlatformRead = map[string]string{
 	"api_motorway_road_weather":       "a read the site's pages added in this API (the road-weather stations along a motorway with their forecast hours); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestTheRoadWeatherReadsTheStationsAlongTheRoad)",
 	"api_motorway_timeline":           "a read the site's pages added in this API (today's hours of a motorway's hourly jam ledger); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestTheTimelineReadsTodaysHoursOfTheRoad)",
 	"api_charging_slug_owner":         "a read the site's pages added in this API (the place record a charging page slug names); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestAChargingPageSlugNamesItsPlacesRecord)",
+	"api_parking_corridor_sites":      "the corridor read's sites alone, within a radius of a point when one is given (the exit page and the around block read no report of a site); a read added in this API, so there is no view statement to compare with; its rows are asserted beside the corridor read's (TestParkingFiltersAndRoadReadTheStoredKindAmenitiesAndCorridor)",
 	"api_parking_corridor":            "a read the site's pages added in this API (a motorway's parking sites in its page's order and cut, the nearest a point of the line first, as the exit page reads them); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestParkingFiltersAndRoadReadTheStoredKindAmenitiesAndCorridor)",
 	"api_motorway_exit_summary":       "a read the site's pages added in this API (a motorway's summary row as its exit page reads it: the sweep it was read at and its counts); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestMotorwayExitReadsTheRegisterAndTheLiveHalf)",
 	"api_motorway_exit_held_listing":  "a read the site's pages added in this API (the closures and works the summary worker wrote beside a motorway's row at its sweep, which the exit page takes instead of asking again); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestMotorwayExitTakesTheListsHeldBesideTheSummary)",
@@ -817,6 +820,16 @@ func LampStateOrder() string { return lampStateOrder }
 // statement the parking reads apply, for a test that states which families
 // an answer may carry without reading the source rules a second time.
 func ShownFamilies(expr string) string { return heldFamilies(expr) }
+
+// RuledFamilies is ruledFamilies and RowRule permitted: the shared
+// spellings of the row rule.
+func RuledFamilies(expr string) string { return ruledFamilies(expr) }
+
+// RowRule is permitted.
+func RowRule(alias string) string { return permitted(alias) }
+
+// OnStatus is onStatus.
+func OnStatus(ctx context.Context) context.Context { return onStatus(ctx) }
 
 // CallAt is callAt.
 const CallAt = callAt

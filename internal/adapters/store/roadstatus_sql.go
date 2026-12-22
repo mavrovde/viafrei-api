@@ -220,7 +220,7 @@ var (
          p.valid_windows is not null as windowed,
          coalesce(p.valid_windows @> $2::timestamptz, false) as window_now,
          p.feed_ts,
-         jsonb_path_query_first(o.n, '$.generalPublicComment[*] ? (@.commentExtension[0].commentExtended[0].commentType2[0]."#text" == "roadworksName").comment[0].values[0].value[0]."#text"') #>> '{}' as site_name,
+         `+worksName("o.n")+` as site_name,
          jsonb_path_query_first(o.n, '$.groupOfLocations[0].**.roadName[0].values[0].value[0]."#text"') #>> '{}' as section_name,
          jsonb_path_query_first(o.n, '$.cause[0].causeDescription[0].values[0].value[0]."#text"') #>> '{}' as cause,
          p.total_rows, p.total_planned, p.total_current, p.total_closed, p.total_programme, p.near_rows, p.near_closed, p.feed_keys, p.current_feed_keys,
@@ -264,7 +264,7 @@ var (
 	roadStatusStrategy = namedOpaque("api_road_status_strategies", `
   select r.feed_key, r.source_id, r.publication_id, r.road_number, r.event_type,
          r.referent_from, r.referent_to,
-         jsonb_path_query_first(o.n, '$.generalPublicComment[*] ? (@.commentExtension[0].commentExtended[0].commentType2[0]."#text" == "roadworksName").comment[0].values[0].value[0]."#text"') #>> '{}' as name,
+         `+worksName("o.n")+` as name,
          jsonb_path_query_first(o.n, '$.groupOfLocations[0].**.roadName[0].values[0].value[0]."#text"') #>> '{}' as section,
          case when r.feed_key = any($6::text[]) then (select string_agg(v.n, ', ' order by v.o) from (
              select r.j #>> '{}' as n, min(r.o) as o

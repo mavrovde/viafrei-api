@@ -18,10 +18,11 @@ import (
 const releaseShards = 25
 
 // shardBudget is the most estimated work a release shard may carry, in
-// seconds of a ubuntu-24.04 runner: with the 8 to 23 s of checkout, Go setup
-// and upload that run 45751491495 measured around the units, a shard job
-// stays under 10 minutes, well inside its timeout-minutes: 30.
-const shardBudget = 540.0
+// seconds of a ubuntu-24.04 runner. The estimate is one run's times
+// (50991440097), and they vary: between two runs one unit took 0.58 to 1.59
+// times as long, a whole shard up to 1.55 times. So a shard at the budget
+// may take about 16 minutes, well inside its timeout-minutes: 30.
+const shardBudget = 630.0
 
 // budgetFindings are the shards over their budget. A shard of one unit
 // whose mutants are all of one mutator of one file (len(want) == 1) cannot

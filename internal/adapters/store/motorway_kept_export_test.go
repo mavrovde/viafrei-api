@@ -1,6 +1,11 @@
 package store
 
-import "time"
+import (
+	"context"
+	"maps"
+	"slices"
+	"time"
+)
 
 // KeepMotorwaysAt turns on the keepers, the motorway keeper with its
 // defaults' cadence and reading at at, for the integration tests: the
@@ -21,4 +26,13 @@ func (s *Store) KeptMotorwayKeys() []string {
 		out = append(out, k)
 	}
 	return out
+}
+
+// RoadsShaped are the motorways the store holds the shape of.
+func (s *Store) RoadsShaped(ctx context.Context) []string {
+	shapes, err := s.roadShapes(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return slices.Sorted(maps.Keys(shapes))
 }

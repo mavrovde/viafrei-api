@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -37,13 +38,28 @@ where ` + filter + `s.publisher_name is not null and s.licence_code is not null
 order by s.source_ref`
 }
 
-// noteArrays are the kinds and the texts of family s's register notes in
-// lang, as two arrays in the same order.
+// noteKept keeps the register notes n an answer in lang states. A condition
+// note is the platform's own text, read in lang. A purpose note is the
+// provider's own clause, which exists in German alone: it is read from the
+// German row whatever language is asked, so it is the same bytes in every
+// language and never a translation (data steward 2026-12-22, api#111 K5
+// B5). It is spelt as two equalities on the language, as the one equality
+// it replaced was, not as a case over the note's kind: under the case the
+// planner estimates one note in all and joins the register to each note in
+// a loop (on the test database, 2026-12-22: 270 to 300 ms against 37 ms,
+// and the attribution's renewal ran out of its deadline); under the two
+// equalities the plan and its time are the ones before the rule.
+func noteKept(lang string) string {
+	return `(n.lang = (select ` + lang + `) and n.note_kind <> 'purpose' or n.lang = 'de' and n.note_kind = 'purpose')`
+}
+
+// noteArrays are the kinds and the texts of family s's register notes for
+// an answer in lang (noteKept), as two arrays in the same order.
 func noteArrays(lang string) string {
 	return `array(select n.note_kind from contract_sources c join source_register_notes n on n.source_id = c.register_id
-             where c.source_ref = s.source_ref and n.lang = (select ` + lang + `) order by n.note_kind, n.body),
+             where c.source_ref = s.source_ref and ` + noteKept(lang) + ` order by n.note_kind, n.body),
        array(select n.body from contract_sources c join source_register_notes n on n.source_id = c.register_id
-             where c.source_ref = s.source_ref and n.lang = (select ` + lang + `) order by n.note_kind, n.body)`
+             where c.source_ref = s.source_ref and ` + noteKept(lang) + ` order by n.note_kind, n.body)`
 }
 
 // provenanceRead is the provenance of the families $1, the notes in $2.
@@ -187,7 +203,7 @@ func (s *Store) ChargingNear(ctx context.Context, q energy.Query, families []str
 				access                  string
 				pointID, current, state *string
 				power                   *float64
-				observed                *time.Time
+				observed, stated        *time.Time
 				family                  *string
 				plugs, held, said       []string
 			)
@@ -195,12 +211,12 @@ func (s *Store) ChargingNear(ctx context.Context, q energy.Query, families []str
 			err := r.Scan(&v.site.ID, &v.site.Family, &v.site.Name, &v.site.Operator, &access,
 				&v.site.Location.Lat, &v.site.Location.Lon, &v.site.DistanceM,
 				&pointID, &current, &power, &state, &observed, &family, &v.next, &v.total,
-				&a.Street, &a.HouseNumber, &a.Postcode, &a.City, &v.site.Slug, &plugs, &held, &said)
+				&a.Street, &a.HouseNumber, &a.Postcode, &a.City, &v.site.Slug, &plugs, &held, &said, &v.site.SourceVersion, &stated)
 			v.site.Access = energy.MapAccess(access)
 			if pointID != nil {
 				v.point = &energy.ChargePoint{ID: *pointID, Current: energy.MapCurrent(current), MaxPowerKw: power, ConnectorTypes: plugs, Terms: held, TermsSaid: said}
 				if state != nil {
-					v.point.Availability = &energy.Availability{State: energy.MapState(*state), ObservedAt: observed.UTC(), Family: *family}
+					v.point.Availability = &energy.Availability{State: energy.MapState(*state), ObservedAt: observed.UTC(), StatedAt: stated, Family: *family}
 				}
 			}
 			return v, err
@@ -329,7 +345,7 @@ var parkingFacilities = parkingFacilitiesOf(parking.TablesAll)
 // gate (source_feed under cond).
 func parkingOccupancy(cond string, newest bool) string {
 	branch := func(table string, tbls ...string) string {
-		b := `select t.observed_at, t.spaces_free, t.spaces_total, t.status, t.source_feed, t.confidentiality
+		b := `select t.observed_at, t.spaces_free, t.spaces_total, t.occupancy_pct, t.status, t.source_feed, t.confidentiality
   from ` + table + ` t where f.tbl in ('` + strings.Join(tbls, `', '`) + `') and t.facility_id = f.raw_id and ` + cond
 		if newest {
 			b = `(` + b + ` order by t.observed_at desc limit 1)`
@@ -346,17 +362,22 @@ func parkingOccupancy(cond string, newest bool) string {
 
 // heldFamilies are the families of expr (a text[] expression) their
 // source rule gives the key and holds nothing back from: as ruledFamilies,
-// and with no hold. Each family's rule (the first by priority whose pattern
-// it matches) is found once and both its gate and its hold read off it, not
-// matched again for each: on prod the matching was most of a parking read.
+// and with no hold. A family's rule is the first by priority whose pattern
+// it matches; on prod matching every rule of every family was most of a
+// parking read. Only a rule that keeps rows back (keepsBack) can refuse a
+// family, and few do: a family that matches none of those is given by
+// whichever rule is its first, or by none, so its first rule is looked for
+// only when it matches one.
 func heldFamilies(expr string) string {
 	return `select coalesce(array_agg(x.f), '{}') f from unnest(` + expr + `) x(f)
-  left join lateral (select k.excluded, k.display_class, k.audience, k.hold_reason
-    from contract_source_rules k where x.f ~ k.pattern order by k.priority limit 1) k on true
- where coalesce(not coalesce(k.excluded, false) and coalesce(k.display_class, 'open') <> 'withhold'
-      and (coalesce(k.audience, 'public') = 'public' or ` + ownKeyOn + `), true)
-   and k.hold_reason is null`
+ where not exists (select from contract_source_rules k where case when ` + keepsBack + ` then x.f ~ k.pattern else false end)
+    or not coalesce((select ` + keepsBack + ` from contract_source_rules k where x.f ~ k.pattern order by k.priority limit 1), false)`
 }
+
+// keepsBack is whether the source rule k keeps a family's rows from the key:
+// excluded, withheld, held, or for ViaFrei's own keys alone and the key none.
+const keepsBack = `(coalesce(k.excluded, false) or coalesce(k.display_class, 'open') = 'withhold' or k.hold_reason is not null
+      or not (coalesce(k.audience, 'public') = 'public' or ` + ownKeyOn + `))`
 
 // parkingKept is a facility's or a report's own rule over alias a with the
 // family column col: of the families fams, and not confidential.
@@ -401,15 +422,45 @@ func parkingCorridorPairs(line string) string {
 // its ids and its order reads its distance, so the line's points are
 // dumped and matched once, on the location index, not once more for each
 // facility kept (on prod about 260 points for each of 345 sites, 440 ms of
-// the read's 480).
+// the read's 480). points, when not empty, is a condition on the line's
+// points d: only those are matched.
 //
 //nolint:misspell // materialized is the SQL keyword
-func parkingCorridorNear() string {
+func parkingCorridorNear(points string) string {
+	if points != "" {
+		points = `
+  where ` + points
+	}
 	return `,
 near as materialized (
   select x.id, min(st_distance(` + strings.Replace(parkingLocation, "f.", "x.", 1) + `::geography, d.geom::geography)) dist
-  ` + parkingCorridorPairs("$12") + `
+  ` + parkingCorridorPairs("$12") + points + `
   group by x.id)`
+}
+
+// parkingCorridorAround are the two conditions of a corridor read of the
+// sites within $5 metres of the position (here), every site when $5 is 0:
+// on a point d of the line, and on a site f. A site within $5 of the
+// position and CorridorM of a point of the line has that point, and the
+// point nearest to it, within $5 and CorridorM of the position, so its
+// distance to the line is the whole road's.
+func parkingCorridorAround() (points, sites string) {
+	return `$5 <= 0 or st_dwithin(d.geom::geography, (select h.g from here h), $5 + ` + strconv.Itoa(parking.CorridorM) + `)`,
+		`($5 <= 0 or st_dwithin(` + parkingLocation + `::geography, here.g, $5))`
+}
+
+// renumbered is sql with each parameter of kept (ascending, every one sql
+// names) numbered by its place in kept: a statement built from another's
+// text with fewer parameters.
+func renumbered(sql string, kept []int) string {
+	return parameter.ReplaceAllStringFunc(sql, func(p string) string {
+		n, _ := strconv.Atoi(p[1:])
+		i := slices.Index(kept, n)
+		if i < 0 {
+			panic("renumbered: " + p + " is not kept")
+		}
+		return "$" + strconv.Itoa(i+1)
+	})
 }
 
 // shiftParams moves the where's $7..$10 to $8..$10 and $12, the positions
@@ -513,7 +564,7 @@ func parkingStatementsOf(road, nearest bool, set parking.Tables) (next, list stm
 		// both read from the corridor's distances (parkingCorridorNear).
 		corridor := `f.raw_id = any(array(
     select x.id ` + parkingCorridorPairs("$12") + `))`
-		here, listWhere = parkingHere+parkingCorridorNear(), swapOnce(listWhere, corridor, `f.raw_id = any(array(select n.id from near n))`)
+		here, listWhere = parkingHere+parkingCorridorNear(""), swapOnce(listWhere, corridor, `f.raw_id = any(array(select n.id from near n))`)
 		name, order = "corridor", `(select n.dist from near n where n.id = f.raw_id) nulls first, f.raw_id`
 	}
 	nextSQL := parkingHere + `
@@ -526,34 +577,61 @@ cross join lateral (
 where f.closed_at is null and f.geom is not null
   and ` + parkingKept("f", "source_feed", "$3") + `
   and ` + where
-	listSQL := here + `
+	// The list's parts that read a site's newest report: the columns, the
+	// read itself and the free-space filter. A sites-only read (sites)
+	// answers the columns null and has neither of the other two.
+	percentCol := `o.occupancy_pct`
+	reportCols, staleCol := `o.free_spaces, o.total_spaces, o.occupancy_status, o.observed_at, o.source_ref`,
+		`case when o.observed_at is not null then o.observed_at < $7 - make_interval(secs => coalesce((select max(s.stale_after_s) from (`+parkingStale+`) s), `+strconv.Itoa(parking.UnknownStaleS)+`)) end`
+	report := `
+left join lateral (
+  select o.spaces_free free_spaces, o.spaces_total total_spaces, ` + parkingStatus + ` occupancy_status, o.observed_at, o.source_feed source_ref,
+         o.occupancy_pct::float8 occupancy_pct
+  from ` + parkingOccupancy(parkingKept("t", "source_feed", "$4")+` and `+parkingReading("t", "$7"), true) + ` o
+  order by o.observed_at desc
+  limit 1) o on true`
+	freeMin := `
+  and ($6 <= 0 or (` + parkingDisclosed(lw) + ` and o.free_spaces >= $6 and (
+        select s.stale_after_s is null or o.observed_at >= $7 - make_interval(secs => s.stale_after_s)
+        from (` + parkingStale + `) s)))`
+	listOf := func(here, listWhere, reportCols, staleCol, percentCol, report, freeMin string) string {
+		return here + `
 select f.facility_id, f.source_feed, f.name, f.operator,
        case f.kind when 'car_park' then 'garage' when 'rest_area' then 'rest_area' when 'park_and_ride' then 'park_and_ride' when 'truck' then 'truck_parking' else 'other' end,
        st_y(` + parkingLocation + `), st_x(` + parkingLocation + `),
        ` + parkingDistance(q) + `,
-       o.free_spaces, o.total_spaces, o.occupancy_status, o.observed_at, o.source_ref,
+       ` + reportCols + `,
        f.facilities, f.facilities_absent, f.kind, f.external_id, f.tbl in ('bysa', 'odbl'),
-       case when o.observed_at is not null then o.observed_at < $7 - make_interval(secs => coalesce((select max(s.stale_after_s) from (` + parkingStale + `) s), ` + strconv.Itoa(parking.UnknownStaleS) + `)) end,
-       f.road, case when f.capacity_truck > 0 then f.capacity_truck end
+       ` + staleCol + `,
+       f.road, case when f.capacity_truck > 0 then f.capacity_truck end, ` + percentCol + `
 from ` + parkingFacilitiesOf(set) + ` f
-cross join here
-left join lateral (
-  select o.spaces_free free_spaces, o.spaces_total total_spaces, ` + parkingStatus + ` occupancy_status, o.observed_at, o.source_feed source_ref
-  from ` + parkingOccupancy(parkingKept("t", "source_feed", "$4")+` and `+parkingReading("t", "$7"), true) + ` o
-  order by o.observed_at desc
-  limit 1) o on true
+cross join here` + report + `
 where f.closed_at is null and f.geom is not null
   and ` + parkingKept("f", "source_feed", "$3") + `
-  and ` + listWhere + `
-  and ($6 <= 0 or (` + parkingDisclosed(lw) + ` and o.free_spaces >= $6 and (
-        select s.stale_after_s is null or o.observed_at >= $7 - make_interval(secs => s.stale_after_s)
-        from (` + parkingStale + `) s)))
+  and ` + listWhere + freeMin + `
 order by ` + order + `
 limit $11`
+	}
+	listSQL := listOf(here, listWhere, reportCols, staleCol, percentCol, report, freeMin)
 	list = named("api_parking_"+name, opaqued(listSQL, lt...), lt...)
 	if nearest {
-		// The road's next report is the road read's (parkingNextRoad).
-		return stmt{}, list
+		// The road's next report is the road read's (parkingNextRoad). The
+		// sites alone (parking.Query.SitesOnly): the same sites in the same
+		// order, with no report read and none of its parameters ($4 the
+		// reports' families, $6 the free spaces, $7 the instant, $13 the
+		// withheld families), the others numbered anew in their order; and
+		// only those within $5 of the position when one is given
+		// (parkingCorridorAround). On prod a site's newest report was 97 of
+		// 100 buffers of the read.
+		points, around := parkingCorridorAround()
+		kept := []int{1, 2, 3, 5, 8, 9, 10, 11, 12}
+		st := make([]string, len(kept))
+		for i, n := range kept {
+			st[i] = lt[n-1]
+		}
+		sitesSQL := renumbered(listOf(parkingHere+parkingCorridorNear(points), listWhere+`
+  and `+around, `null::int, null::int, null::text, null::timestamptz, null::text`, `null::boolean`, `null::float8`, ``, ``), kept)
+		return named("api_parking_corridor_sites", opaqued(sitesSQL, st...), st...), list
 	}
 	return named("api_parking_next_"+name, opaqued(nextSQL, nt...), nt...), list
 }
@@ -562,8 +640,10 @@ limit $11`
 var (
 	parkingNextNear, parkingNear = parkingStatements(false, false)
 	parkingNextRoad, parkingRoad = parkingStatements(true, false)
-	_, parkingCorridor           = parkingStatements(true, true)
-	parkingRoadScope             = parkingScopeStatement()
+	// The corridor's read has no next statement of its own: its first is
+	// the read of the sites alone (parking.Query.SitesOnly).
+	parkingCorridorSites, parkingCorridor = parkingStatements(true, true)
+	parkingRoadScope                      = parkingScopeStatement()
 	// A position read split by licence (parking.Query.Tables): the tables
 	// of no share-alike licence, and the share-alike ones; their next
 	// report is the whole circle's (parkingNextNear).
@@ -677,16 +757,22 @@ func (s *Store) ParkingNear(ctx context.Context, q parking.Query, listed, occupa
 				list = parkingCorridor
 			}
 		}
-		nextRows, _ := run(ctx, tx, next, parkingArgs(q, line, q.At.Lat, q.At.Lon, listed, occupancy, float64(q.RadiusM), now, parkingKind(q), parkingAmenities(q), q.Road)...)
 		var nextErr error
-		a.next, nextErr = pgx.CollectOneRow(nextRows, pgx.RowTo[*time.Time])
-		rows, _ := run(ctx, tx, list, parkingArgs(q, line, q.At.Lat, q.At.Lon, listed, occupancy, float64(q.RadiusM), q.FreeMin, now, parkingKind(q), parkingAmenities(q), q.Road, q.Limit+1)...)
+		var rows pgx.Rows
+		if q.Road != "" && q.Nearest && q.SitesOnly {
+			rows, _ = run(ctx, tx, parkingCorridorSites, q.At.Lat, q.At.Lon, listed, float64(q.RadiusM), parkingKind(q), parkingAmenities(q), q.Road, q.Limit+1, line)
+		} else {
+			nextRows, _ := run(ctx, tx, next, parkingArgs(q, line, q.At.Lat, q.At.Lon, listed, occupancy, float64(q.RadiusM), now, parkingKind(q), parkingAmenities(q), q.Road)...)
+			a.next, nextErr = pgx.CollectOneRow(nextRows, pgx.RowTo[*time.Time])
+			rows, _ = run(ctx, tx, list, parkingArgs(q, line, q.At.Lat, q.At.Lon, listed, occupancy, float64(q.RadiusM), q.FreeMin, now, parkingKind(q), parkingAmenities(q), q.Road, q.Limit+1)...)
+		}
 		var err error
 		a.sites, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (parking.Site, error) {
 			var (
 				v           parking.Site
 				kind        string
 				free, total *int
+				percent     *float64
 				state       *string
 				observed    *time.Time
 				family      *string
@@ -694,11 +780,11 @@ func (s *Store) ParkingNear(ctx context.Context, q parking.Query, listed, occupa
 				stale       *bool
 			)
 			err := r.Scan(&v.ID, &v.Family, &v.Name, &v.Operator, &kind, &v.Location.Lat, &v.Location.Lon, &v.DistanceM,
-				&free, &total, &state, &observed, &family, &has, &lacks, &v.StoredKind, &v.ExternalID, &v.ShareAlike, &stale, &v.Road, &v.CapacityTruck)
+				&free, &total, &state, &observed, &family, &has, &lacks, &v.StoredKind, &v.ExternalID, &v.ShareAlike, &stale, &v.Road, &v.CapacityTruck, &percent)
 			v.Kind = parking.MapKind(kind)
 			v.Amenities = parking.StatedOf(has, lacks)
 			if state != nil {
-				v.Occupancy = &parking.Occupancy{Free: free, Total: total, State: parking.MapState(*state), ObservedAt: observed.UTC(), Family: *family, Stale: *stale}
+				v.Occupancy = &parking.Occupancy{Free: free, Total: total, Percent: percent, State: parking.MapState(*state), ObservedAt: observed.UTC(), Family: *family, Stale: *stale}
 			}
 			return v, err
 		})
@@ -812,6 +898,11 @@ func chargingNearRead() stmt {
 	}
 	q := `
 with here as (select st_setsrid(st_makepoint($2, $1), 4326)::geography g),
+pairs as materialized (
+  select r.feed_key status_feed, r.points_from master_feed
+  from charging_feed_register r
+  where r.role <> 'site' and r.points_from is not null
+    and (r.feed_key = any((` + ruledFamilies("$3") + `)::text[])) is true),
 ring as materialized (
   select c.source_feed, c.origin_key, c.access, c.operator_name, c.geom <-> here.g d
   from ` + chargingSiteRows + ` c, here
@@ -820,7 +911,7 @@ ring as materialized (
 near as (
 (
   select c.site_id, c.source_feed source_ref, c.name, c.operator_name, c.access, c.origin_key,
-         c.street, c.house_number, c.postcode, c.city, c.geom,
+         c.street, c.house_number, c.postcode, c.city, c.source_version, c.geom,
          st_y(c.geom::geometry) lat, st_x(c.geom::geometry) lon,
          round(st_distance(c.geom, (select h.g from here h)))::int dist,
          k.d
@@ -833,7 +924,7 @@ near as (
   union all
 (
   select c.site_id, c.source_feed source_ref, c.name, c.operator_name, c.access, c.origin_key,
-         c.street, c.house_number, c.postcode, c.city, c.geom,
+         c.street, c.house_number, c.postcode, c.city, c.source_version, c.geom,
          st_y(c.geom::geometry) lat, st_x(c.geom::geometry) lon,
          round(st_distance(c.geom, here.g))::int dist,
          c.geom <-> here.g d
@@ -846,7 +937,7 @@ near as (
   fetch first $7 rows with ties)),
 sites as (
   select n.site_id, n.source_ref, n.name, n.operator_name, n.access, n.lat, n.lon, n.dist, n.origin_key,
-         n.street, n.house_number, n.postcode, n.city, n.geom,
+         n.street, n.house_number, n.postcode, n.city, n.source_version, n.geom,
          row_number() over (order by n.d, n.source_ref, n.origin_key) rn
   from near n
   order by rn
@@ -866,7 +957,7 @@ select s.site_id, s.source_ref, s.name, s.operator_name, s.access, s.lat, s.lon,
        p.point_id, p.current_kind, p.power_max_kw::float8, o.availability, o.observed_at, o.source_ref,
        nx.next_at, (select t.n from total t),
        s.street, s.house_number, s.postcode, s.city, g.slug, p.connector_types,
-       ` + termsHeld + `, ` + termsSaid + `
+       ` + termsHeld + `, ` + termsSaid + `, s.source_version, o.stated_at
 from sites s
 left join pages g on g.source_ref = s.source_ref and g.lat = s.lat and g.lon = s.lon
 left join ` + chargePointRows + ` p on p.source_feed = s.source_ref and p.raw_site = s.origin_key and ` + pointFilter + `
@@ -884,7 +975,7 @@ order by s.rn = $7, s.dist, s.site_id, p.point_id`
 const chargingSiteRows = `(
   select s.source_feed || ':' || s.site_id site_id, s.source_feed, s.site_id origin_key, s.name, s.operator operator_name,
          case when s.access_private then 'restricted' else 'public' end access, s.geom,
-         s.street, s.house_number, s.postcode, s.city
+         s.street, s.house_number, s.postcode, s.city, s.source_version
   from charging_sites s
   where s.deleted_at is null and s.closed_at is null and s.geom is not null
     and coalesce(s.confidentiality, 'noRestriction') = 'noRestriction' and s.access_private is not true)`
@@ -894,7 +985,7 @@ const chargingSiteRows = `(
 // is its EVSE id, else its family and key. Its family is its site's, so its
 // source rule is the one the site was read under.
 const chargePointRows = `(
-  select coalesce(p.evse_id, p.source_feed || ':' || p.point_key) point_id, p.source_feed, p.site_id raw_site,
+  select coalesce(p.evse_id, p.source_feed || ':' || p.point_key) point_id, p.provider_point_id, p.source_feed, p.site_id raw_site,
          case when p.current_type ~* '^ac' then 'ac' when p.current_type ~* '^dc' then 'dc' when p.current_type is not null then 'other' end current_kind,
          p.max_power_kw::numeric(7,2) power_max_kw, p.connector_types,
          array_remove(array[
@@ -985,8 +1076,53 @@ func familiesOnce(q string) string {
 		"with fams as materialized (select ("+ruledFamilies("$3")+")::text[] f),\nhere as (", 1)
 }
 
-// chargeStatus is each point's status at $8 and the next report after it,
-// over the status sources of the families $3 that may be shown. The newest
+// chargeStatusKeys are the keys a point p's status reports are filed under,
+// as the place read matches them (chargingPlacesNear), in the order two
+// reports of one instant are told apart: its id under any status source;
+// its provider's id under the status source the register pairs with its
+// own (the statement's pairs: the source whose points_from is the point's
+// source); and its provider's id under the status sources paired with the
+// other site sources that hold the same point (tw, chargeStatusTwins). A
+// source that reports under the provider's own id, of a point that states
+// an EVSE id apart, is matched by the second only. The provider's id is not
+// read again where it is the point's id.
+const chargeStatusKeys = `(
+    select p.point_id match_key, null::text only_feed, 0 ord
+    union all
+    select p.provider_point_id, pr.status_feed, 1
+    from pairs pr
+    where pr.master_feed = p.source_feed and p.provider_point_id <> p.point_id
+    union all
+    select p.provider_point_id, f.status_feed, 2
+    from unnest(tw.sources) f(status_feed)) sk`
+
+// chargeStatusTwins are, for a point p whose provider's id is a UUID, the
+// status sources the register pairs with the other site sources that hold
+// an open point of the same provider's id: the place read's twins
+// (uuid_feeds), which give a point its twin's reports. Each paired site
+// source is probed by its key and the id (charging_points_provider_point),
+// once a point; an id that is no UUID probes none. The id is matched as
+// written, on that index, where the place read compares the lower-case
+// spelling: on production, 2026-12-22, none of the 2,385 UUIDs held by two
+// site sources differs by case between them.
+const chargeStatusTwins = `left join lateral (
+  select array_agg(distinct pr.status_feed) sources
+  from pairs pr
+  join charging_points h on h.source_feed = pr.master_feed and h.provider_point_id = p.provider_point_id
+  where p.provider_point_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    and pr.master_feed <> p.source_feed
+    and h.deleted_at is null and h.closed_at is null and coalesce(h.confidentiality, 'noRestriction') = 'noRestriction') tw on true
+`
+
+// chargeStatus is each point's status at $8 with the time its source states
+// for it (the publication's, else the record's) and the next report after it,
+// over the status sources of the families $3 that may be shown, under each
+// of the point's keys (chargeStatusKeys); of two reports of one instant the
+// point's own key answers, then the source's name. Under one key no two
+// reports share an instant, so the ticks' pick of one key (order by
+// o.observed_at desc limit 1) needs no further order: a tick's key is its
+// id and its instant (charging_point_status_pkey), whichever source filed
+// it, and a newest row is a tick's copy. The newest
 // report of each point and source (charging_point_status_newest, kept by the
 // ticks' triggers) answers when every allowed one is at or before $8, open
 // and still a tick: then it is the report at $8 and there is none after. A
@@ -995,35 +1131,40 @@ func familiesOnce(q string) string {
 // the partitions' lowest bound, which costs a catalogue read on every
 // statement. A point with a newest report after $8, a confidential one or
 // one without its tick reads its ticks, as before.
-var chargeStatus = `left join lateral (
+var chargeStatus = chargeStatusTwins + `left join lateral (
   select bool_or(n.observed_at > $8 or coalesce(n.confidentiality, 'noRestriction') <> 'noRestriction'
            or not exists (select 1 from charging_point_status t
                           where t.evse_id = n.evse_id and t.observed_at = n.observed_at and t.source_feed = n.source_feed)) ticks
-  from charging_point_status_newest n
-  where n.evse_id = p.point_id and n.source_feed = any((` + ruledFamilies("$3") + `)::text[])) nw on true
+  from ` + chargeStatusKeys + `
+  join charging_point_status_newest n on n.evse_id = sk.match_key and (sk.only_feed is null or n.source_feed = sk.only_feed)
+  where n.source_feed = any((` + ruledFamilies("$3") + `)::text[])) nw on true
 left join lateral (
-  select o.availability, o.observed_at, o.source_ref
-  from (
-    select ` + chargeAvailability + ` availability, o.observed_at, o.source_feed source_ref
+  select o.availability, o.observed_at, o.stated_at, o.source_ref
+  from ` + chargeStatusKeys + `
+  cross join lateral (
+    select ` + chargeAvailability + ` availability, o.observed_at, coalesce(o.feed_ts, o.last_updated) stated_at, o.source_feed source_ref, sk.ord
     from charging_point_status_newest o
     where not coalesce(nw.ticks, false)
-      and o.evse_id = p.point_id and o.source_feed = any((` + ruledFamilies("$3") + `)::text[]) and o.observed_at <= $8
+      and o.evse_id = sk.match_key and (sk.only_feed is null or o.source_feed = sk.only_feed)
+      and o.source_feed = any((` + ruledFamilies("$3") + `)::text[]) and o.observed_at <= $8
       and coalesce(o.confidentiality, 'noRestriction') = 'noRestriction'
     union all
-    (select ` + chargeAvailability + ` availability, o.observed_at, o.source_feed source_ref
+    (select ` + chargeAvailability + ` availability, o.observed_at, coalesce(o.feed_ts, o.last_updated) stated_at, o.source_feed source_ref, sk.ord
      from charging_point_status o
      where nw.ticks
-       and o.evse_id = p.point_id and o.source_feed = any((` + ruledFamilies("$3") + `)::text[]) and o.observed_at <= $8
+       and o.evse_id = sk.match_key and (sk.only_feed is null or o.source_feed = sk.only_feed)
+       and o.source_feed = any((` + ruledFamilies("$3") + `)::text[]) and o.observed_at <= $8
        and coalesce(o.confidentiality, 'noRestriction') = 'noRestriction'
      order by o.observed_at desc
      limit 1)) o
-  order by o.observed_at desc
+  order by o.observed_at desc, o.ord, o.source_ref
   limit 1) o on true
 left join lateral (
   select min(o.observed_at) next_at
-  from charging_point_status o
+  from ` + chargeStatusKeys + `
+  join charging_point_status o on o.evse_id = sk.match_key and (sk.only_feed is null or o.source_feed = sk.only_feed)
   where nw.ticks
-    and o.evse_id = p.point_id and o.source_feed = any((` + ruledFamilies("$3") + `)::text[]) and o.observed_at > $8
+    and o.source_feed = any((` + ruledFamilies("$3") + `)::text[]) and o.observed_at > $8
     and coalesce(o.confidentiality, 'noRestriction') = 'noRestriction') nx on true`
 
 // chargeAvailability is a status report's state over charging_point_status

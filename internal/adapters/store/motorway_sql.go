@@ -242,7 +242,7 @@ var (
    order by f.road`, "text[]", "timestamptz", "boolean")
 	motorwayPlans = named("api_motorway_plans_now", `
   select e.feed_key, e.publication_id, e.source_id, e.road_number, e.event_type,
-         jsonb_path_query_first(o.n, '$.generalPublicComment[*] ? (@.commentExtension[0].commentExtended[0].commentType2[0]."#text" == "roadworksName").comment[0].values[0].value[0]."#text"') #>> '{}' as name,
+         `+worksName("o.n")+` as name,
          jsonb_path_query_first(o.n, '$.groupOfLocations[0].**.roadName[0].values[0].value[0]."#text"') #>> '{}' as section,
          jsonb_path_query_first(o.n, '$.cause[0].causeDescription[0].values[0].value[0]."#text"') #>> '{}' as cause,
          coalesce(lower(w.x), e.overall_start) as window_from,

@@ -185,6 +185,10 @@ func TestJudgePointsAndTallies(t *testing.T) {
 	if j.PointAsOf[0] != nil || j.PointStatedAt[0] != nil || !j.PointAsOf[4].Equal(*ago(90 * time.Minute)) || !j.PointStatedAt[4].Equal(*ago(2 * time.Hour)) {
 		t.Errorf("PointAsOf %v, PointStatedAt %v", j.PointAsOf, j.PointStatedAt)
 	}
+	// Only a row whose source states no time is dated by its receipt.
+	if want := []bool{false, true, true, true, false, false, true}; !reflect.DeepEqual(j.PointReceived, want) {
+		t.Errorf("PointReceived %v, want %v", j.PointReceived, want)
+	}
 	// Two stale points of one time, both of a backlogged source: its receipt
 	// is kept.
 	b := JudgePoints([]PlacePoint{backlogged(time.Minute), backlogged(time.Minute)}, windows, liveness, judgeNow)

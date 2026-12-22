@@ -361,3 +361,14 @@ func TestTitlePartsOfIsTheSplitItself(t *testing.T) {
 		t.Errorf("%+v %+v", p, q)
 	}
 }
+
+// TestAReportWithoutATitleStatesNoVerbatimWords: a report whose publisher
+// gives no title has its record type as What, a key and never words, so
+// the report states nothing verbatim; one with a title states the title.
+func TestAReportWithoutATitleStatesNoVerbatimWords(t *testing.T) {
+	top := []Event{{Key: "a", Source: "x", Kind: "closure", What: "CLOSURE", Untitled: true}, {Key: "b", Source: "x", Kind: "closure", What: "Sperrung"}}
+	fig, _ := BuildReports(top, PlacesNear{Read: true}, nil, time.Hour)
+	if len(fig.Items) != 2 || fig.Items[0].WhatVerbatim != "" || fig.Items[1].WhatVerbatim != "Sperrung" {
+		t.Errorf("verbatim: %+v", fig.Items)
+	}
+}

@@ -18,7 +18,9 @@
 //     masked sentence exactly once; a translation that breaks one is asked
 //     again in the next placeholder form (translation.Forms), and one no
 //     form carries is dropped, counted, and not asked again for
-//     Settings.FailureCool.
+//     Settings.RefusedCool: the same model answers the same sentence the
+//     same way, so an early second asking is a call for nothing. Any other
+//     failure is not asked again for Settings.FailureCool.
 //   - Waits for an answer that is coming. Taken (the translator keeps the
 //     answer) and loading (it reads the model in) are asked again after
 //     Settings.WaitPoll, at most Settings.WaitAsks times, and only then
@@ -71,8 +73,8 @@ type Writer interface {
 
 // Settings bound the queue.
 type Settings struct {
-	MaxPending, CoolingMax, TouchedMax, WaitAsks, Workers                  int
-	FailureCool, RetryCool, WaitPoll, TouchFlush, DrainTimeout, StatsEvery time.Duration
+	MaxPending, CoolingMax, TouchedMax, WaitAsks, Workers                               int
+	FailureCool, RefusedCool, RetryCool, WaitPoll, TouchFlush, DrainTimeout, StatsEvery time.Duration
 }
 
 // Result is what Enqueue did with a sentence.
@@ -385,6 +387,8 @@ func (q *Queue) work() {
 		case got.stopped:
 		case got.retry:
 			q.cool(id, q.now().Add(q.set.RetryCool))
+		case got.refused:
+			q.cool(id, q.now().Add(q.set.RefusedCool))
 		case !got.ok:
 			q.cool(id, q.now().Add(q.set.FailureCool))
 		}
@@ -428,10 +432,12 @@ func (q *Queue) cool(id string, until time.Time) {
 }
 
 // outcome is ensure's answer: the text (ok), or a retry soon, or a wait
-// for an answer that is coming, or nothing (not ok, no retry, no wait).
+// for an answer that is coming, or refused (the pinned model's own answer
+// breaks a placeholder in every form), or nothing (none of these).
 type outcome struct {
 	text               string
 	ok, retry, stopped bool
+	refused            bool
 	wait, model        string
 }
 
@@ -480,6 +486,7 @@ func (q *Queue) ensure(job translation.Job, lang string) outcome {
 			if out.Model != translation.ModelVersion(step) {
 				why = "model"
 			}
+			got = outcome{refused: why == "placeholders"}
 			q.log.Warn("a translation was refused: shown German-only", "kind", "translation_refused", "model", step, "served", out.Model, "why", why)
 		default:
 			got, inserted, form = outcome{text: strings.TrimSpace(out.Text), ok: true}, true, used

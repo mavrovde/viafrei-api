@@ -376,3 +376,7 @@ denylist	internal/adapters/store/stop_pages_tie_integration_test.go	-	owner deci
 denylist	internal/adapters/store/charging_afir_families_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 vocabulary	internal/adapters/store/charging_afir_families_integration_test.go	feed	owner decision 2026-11-23: the platform's table and column names this file's statements read carry this word
 vocabulary	internal/adapters/store/charging_afir_families_integration_test.go	ingest	owner decision 2026-11-23: the platform's schema and table names this file's statements read carry this word
+denylist	internal/adapters/store/charging_status_provider_key_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them plants their rows and names those tables
+vocabulary	internal/adapters/store/charging_status_provider_key_integration_test.go	feed	owner decision 2026-11-23: the platform's table and column names this test's rows are planted in carry this word
+denylist	internal/adapters/store/charging_reads_internal_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+denylist	internal/adapters/store/legacy_b6_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them keeps the frozen read over those tables and names them

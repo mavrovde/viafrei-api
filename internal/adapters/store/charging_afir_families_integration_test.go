@@ -35,7 +35,7 @@ const afirShared = "mobilithek_afir_shared"
 const afirSharedCount = 15
 
 // afirShown and afirHeld are the AFIR site families of the pinned image's
-// own seed (viafrei-database 0.27.0, head 404) by the store's predicate
+// own seed (viafrei-database 0.30.0, head 417) by the store's predicate
 // (store.ShownFamilies: not excluded, not withheld, a public audience, no
 // hold reason): the families a public key is answered with, and those it is
 // answered with none of. Both branches of the test below are run, each by

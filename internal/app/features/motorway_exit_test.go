@@ -15,7 +15,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
-const exitPark = "mobilithek_park_bosch_static"
+const exitPark = "park_bosch_static"
 
 // exitRegister is a straight road north along longitude 9 from latitude 50:
 // 21 points 0.01° apart, the junctions Alpha (code 100), Charlie (110) and
@@ -41,7 +41,7 @@ func exitRegister() roads.Register {
 // of cpTerms, the junctions' register, the road operator and two parking
 // families, one the map may draw.
 func exitService(f *cpFake, m *motorwaysFake) (*features.Service, *roadFake) {
-	f.fake = &fake{texts: map[string]string{"op": "© op", "lsr": "© lsr"}, licences: map[string]string{"op": "CC BY 4.0", "lsr": "ODbL"}}
+	f.fake = &fake{texts: map[string]string{"op": "© op", "lsr": "© lsr", exitPark: "© park"}, licences: map[string]string{"op": "CC BY 4.0", "lsr": "ODbL", exitPark: "GeoNutzV"}}
 	f.reg = append(slices.Clone(cpTerms),
 		access.Terms{Family: features.CorridorFamily, Domain: "roads", UseClasses: all, Version: "v1"},
 		access.Terms{Family: roads.MotorwayFamily, Domain: "roads", UseClasses: all, Version: "v1"},
@@ -69,7 +69,7 @@ func TestMotorwayExitListsEachCarriageway(t *testing.T) {
 		{Source: "op", SiteID: "fast", Name: cpStr("Fast"), Location: geo.Point{Lat: 50.13, Lon: 9}},
 		{Source: "lsr", SiteID: "share", Location: geo.Point{Lat: 50.12, Lon: 9}},
 	}
-	f.parks = []parking.Site{{ID: "other", Family: "p_other", Location: geo.Point{Lat: 50.105, Lon: 9}}, {ID: "pk", Family: exitPark, Location: geo.Point{Lat: 50.14, Lon: 9}}}
+	f.parks = []parking.Site{{ID: "other", Family: "p_other", StoredKind: "truck", Location: geo.Point{Lat: 50.105, Lon: 9}}, {ID: "pk", Family: exitPark, StoredKind: "truck", Location: geo.Point{Lat: 50.14, Lon: 9}}}
 	ctx := context.Background()
 	a, err := s.MotorwayExit(ctx, exitKey(), "a3", "58:1:110")
 	if err != nil || a.Road != "A3" || a.Exit != 1 || len(a.Register.Junctions) != 3 {
@@ -89,7 +89,7 @@ func TestMotorwayExitListsEachCarriageway(t *testing.T) {
 		t.Errorf("families %v partial %v", fams, a.Meta.Partial)
 	}
 	// A drawable parking site nearer than the charger is the next stop.
-	f.parks = append(f.parks, parking.Site{ID: "near", Family: exitPark, Location: geo.Point{Lat: 50.115, Lon: 9}})
+	f.parks = append(f.parks, parking.Site{ID: "near", Family: exitPark, StoredKind: "truck", Location: geo.Point{Lat: 50.115, Lon: 9}})
 	if a, _ = s.MotorwayExit(ctx, exitKey(), "A3", "58:1:110"); a.Ways.Pos.Next.ID != "near" || !slices.Contains(famNames(a.Meta.Families), exitPark) {
 		t.Errorf("parking next %+v", a.Ways.Pos.Next)
 	}
@@ -157,9 +157,15 @@ func TestMotorwayExitRefusals(t *testing.T) {
 	}
 	m.exitErr, f.provErr = nil, errStore
 	if _, err := s.MotorwayExit(ctx, exitKey(), "A3", "58:1:100"); !errors.Is(err, errStore) {
-		t.Errorf("attribution: %v", err)
+		t.Errorf("parking families' register rows: %v", err)
 	}
-	f.provErr, f.regErr = nil, errStore
+	// The first provenance read is the parking families', the second the
+	// answer's own credits: an answer without them is none.
+	f.provErrOnCall, f.provCalls = 2, 0
+	if a, err := s.MotorwayExit(ctx, exitKey(), "A3", "58:1:100"); !errors.Is(err, errStore) || a.Road != "" || f.provCalls != 2 {
+		t.Errorf("attribution: %+v %v after %d provenance reads", a, err, f.provCalls)
+	}
+	f.provErr, f.provErrOnCall, f.regErr = nil, 0, errStore
 	if _, err := s.MotorwayExit(ctx, exitKey(), "A3", "58:1:100"); !errors.Is(err, errStore) {
 		t.Errorf("charging register: %v", err)
 	}

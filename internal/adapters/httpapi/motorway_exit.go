@@ -82,6 +82,7 @@ type MotorwayExitData struct {
 	AroundM     int              `json:"aroundM" doc:"How far along the road either side of the junction situations are listed, in metres."`
 	NextWithinM int              `json:"nextWithinM" doc:"How far the next stop is looked for, in metres."`
 	Ways        []ExitWay        `json:"ways" minItems:"2" maxItems:"2" doc:"Both carriageways: pos, then neg."`
+	Whereabouts *LocationData    `json:"whereabouts,omitempty" required:"false" doc:"The description of the junction's point as describeLocation answers it, for a key with the scope places that may read a places family: the Gemeinde, district and Land it lies in, the nearest motorway junction and the low-emission zone verdict. Its source families are credited in meta.attribution. Left out for any other key, and when its read failed (meta.partial is then true and a warning says so)."`
 	Interchange *ExitInterchange `json:"interchange" doc:"The interchange (Autobahnkreuz) or triangle (Autobahndreieck) the junction is, as one place of every motorway it joins: points of two motorways with the same name within 3 km, or within 200 m whatever their names, are one. Null for any other junction, an unnamed one, or one that joins no other motorway."`
 }
 
@@ -149,10 +150,11 @@ func registerMotorwayExit(api huma.API, s *server, op huma.Operation) {
 			s.log.WarnContext(ctx, "the road operator's lists of a motorway exit did not answer; they read as unread", "requestId", RequestIDFrom(ctx), "road", a.Road, "error", a.LiveFailed)
 			noteDegraded(ctx)
 		}
+		w := s.whereaboutsRead(ctx, pageWhereabouts{fams: a.Meta.Families, partial: a.Meta.Partial}, a.Whereabouts, a.WhereaboutsFailed)
 		return &MotorwayExitOutput{CacheControl: noStore, Body: MotorwayExitEnvelope{
 			Data: MotorwayExitData{Road: a.Road, Exit: *exitRef(a.Register, a.Exit), Live: string(a.Ways.Live), AroundM: roads.ExitAroundM, NextWithinM: roads.ExitNextM,
-				Ways: []ExitWay{exitWay(a.Register, a.Ways.Pos), exitWay(a.Register, a.Ways.Neg)}, Interchange: exitInterchange(a.Interchange)},
-			Meta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Links: s.selfLink(ctx)}}, nil
+				Ways: []ExitWay{exitWay(a.Register, a.Ways.Pos), exitWay(a.Register, a.Ways.Neg)}, Whereabouts: w.data, Interchange: exitInterchange(a.Interchange)},
+			Meta: s.dataMeta(ctx, w.fams, a.Meta.At, w.partial || w.unread, w.detail()), Links: s.selfLink(ctx)}}, nil
 	})
 }
 

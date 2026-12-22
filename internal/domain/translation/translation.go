@@ -21,6 +21,7 @@
 package translation
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"regexp"
@@ -172,6 +173,9 @@ type Sentence struct {
 	Templated bool
 	Masked    Masked
 	Key       string
+	// Join is what stands between the sentence and the one before it; empty
+	// for one space.
+	Join string
 }
 
 // Plan is a message planned for a language: its sentences, in order.
@@ -229,21 +233,32 @@ func (p Plan) Keys() []string {
 }
 
 // Assemble is the message in the plan's language, its sentences joined by
-// one space: each from the table, or from the cache's masked translation
-// with its names and values filled back; false, with the sentences still
-// missing (each key once), when one is not held or its cached text does
-// not carry its placeholders exactly once. Never half a translation.
+// one space or their own Join: each from the table, or from the cache's
+// masked translation with its names and values filled back; false, with the
+// sentences still missing (each key once), when one is not held or its
+// cached text does not carry its placeholders exactly once. Never half a
+// translation.
 func (p Plan) Assemble(cached map[string]string) (string, []Sentence, bool) {
-	parts := make([]string, 0, len(p.Sentences))
+	var out strings.Builder
+	add := func(s Sentence, text string) {
+		if out.Len() > 0 {
+			out.WriteString(cmp.Or(s.Join, " "))
+		}
+		out.WriteString(text)
+	}
 	var missing []Sentence
 	for _, s := range p.Sentences {
 		if s.Templated {
-			parts = append(parts, s.Template)
+			add(s, s.Template)
 			continue
 		}
 		hit, ok := cached[s.Key]
 		filled := ""
 		if ok {
+			if s.Join != "" && !strings.HasSuffix(s.De, ".") {
+				// the machine ends a phrase of a list like a sentence
+				hit = strings.TrimSuffix(hit, ".")
+			}
 			filled, ok = Unmask(hit, s.Masked.Slots, p.Lang)
 		}
 		if !ok {
@@ -252,12 +267,12 @@ func (p Plan) Assemble(cached map[string]string) (string, []Sentence, bool) {
 			}
 			continue
 		}
-		parts = append(parts, filled)
+		add(s, filled)
 	}
 	if len(missing) > 0 {
 		return "", missing, false
 	}
-	return strings.Join(parts, " "), nil, true
+	return out.String(), nil, true
 }
 
 // State is how far a message's translation is.
@@ -291,9 +306,11 @@ type Result struct {
 // Message is one message's German text as published, the family that
 // wrote it and the publishers a relay names (their licence ids), and the
 // fields of the row it is shown on that name places: it is translated only
-// when MayTranslate permits it.
+// when MayTranslate permits it. Lines is Text as the publisher breaks its
+// lines, when Text has lost them.
 type Message struct {
 	Text    string
+	Lines   string
 	Family  string
 	Credits []string
 	Row     Row

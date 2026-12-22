@@ -97,6 +97,19 @@ const legacyOccupancy = `(select o.facility_id, o.observed_at, o.free_spaces, o.
          o.display_class, o.audience, o.confidentiality, o.terms_gate, o.hold_reason
     from contract.occupancy_observation o where o.facility_id like 'sid:%')`
 
+// legacyParkingPercent is the percentage of a site's reading o, which the
+// view does not carry (api#111 A1): its own tick row's (the tick table its
+// id names, at its instant and family), as published. The SID's reports
+// are read under the id of the site they name, as legacyOccupancy reads
+// them.
+const legacyParkingPercent = `(select t.occupancy_pct::float8 from (
+    select 'p:' || facility_id facility_id, observed_at, source_feed, occupancy_pct from parking_occupancy union all
+    select 'odbl:' || facility_id, observed_at, source_feed, occupancy_pct from parking_occupancy_odbl union all
+    select 'sid:' || facility_id, observed_at, source_feed, occupancy_pct from parking_occupancy_sid union all
+    select 'p:' || facility_id, observed_at, source_feed, occupancy_pct from parking_occupancy_sid) t
+   where t.facility_id = f.facility_id and t.observed_at = o.observed_at and t.source_feed = o.source_ref
+   order by t.occupancy_pct nulls last limit 1)`
+
 func legacyParking(road bool) (next, list string) {
 	q := parking.Query{}
 	if road {
@@ -127,7 +140,8 @@ select f.facility_id, f.source_ref, f.name, f.operator_name, ` + legacyParkingKi
        st_y(f.location), st_x(f.location),
        ` + legacyParkingDistance(q) + `,
        o.free_spaces, o.total_spaces, o.occupancy_status, o.observed_at, o.source_ref,
-       f.amenities, f.amenities_absent, ` + legacyParkingTwinFacts + `
+       f.amenities, f.amenities_absent, ` + legacyParkingTwinFacts + `,
+       ` + legacyParkingPercent + `
 from contract.parking_facility f
 cross join here
 left join lateral (

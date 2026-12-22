@@ -59,6 +59,7 @@ type Features interface {
 	StopBoards(ctx context.Context, key access.Record, q transit.StopBoardsQuery) (features.StopBoards, error)
 	StationPage(ctx context.Context, key access.Record, q features.StationPageQuery) (features.StationPage, error)
 	Facilities(ctx context.Context, key access.Record, q transit.FacilityQuery) (features.StationFacilities, error)
+	StopFacilities(ctx context.Context, key access.Record, ids []string, limit int) ([]*features.StationFacilities, error)
 	RequestRefresh(ctx context.Context, key access.Record, a refresh.Ask) (refresh.Request, error)
 	Refresh(ctx context.Context, key access.Record, id string) (refresh.Request, error)
 	ParkingBays(ctx context.Context, key access.Record, q parking.BayQuery) (features.BaysAnswer, error)
@@ -455,8 +456,12 @@ const (
 	// or sources.terms_gated_off, api#111 K5, B9): its data is unavailable,
 	// which is not "no data".
 	unavailableDetail = "A source family that answers this question is switched off on this instance: its data is unavailable, which is not the same as no data."
-	partDetail        = "At least one asked part is not ok; meta.parts says why."
-	staleDetail       = "The data of at least one family is older than its design threshold; see meta.freshness."
+	// unnotedDetail says that a family's figures are not given because the
+	// register lacks a note they may only be given beside (api#111 K5, B5):
+	// unavailable as well, for a cause of its own, and not "no data".
+	unnotedDetail = "A source family that answers this question may only be given beside its register notes, and one of them is missing: its data is unavailable, which is not the same as no data."
+	partDetail    = "At least one asked part is not ok; meta.parts says why."
+	staleDetail   = "The data of at least one family is older than its design threshold; see meta.freshness."
 )
 
 func (s *server) dataMeta(ctx context.Context, fams []provenance.Family, at time.Time, partial bool, partialText string) DataMeta {
@@ -661,7 +666,8 @@ func (in *ChargingInput) Resolve(ctx huma.Context) []error {
 // Availability is the last reported state of a charge point.
 type Availability struct {
 	State      string    `json:"state" enum:"available,occupied,reserved,out_of_order,unknown,other,stale" doc:"Open enumeration; treat an unknown value as other. reserved is never sent: a point reported reserved is answered occupied, as the MCP capability answers it. stale: the report is older than the status age limit (30 minutes by default) or than its family's freshness threshold, and is not counted in summary.availableNow."`
-	ObservedAt time.Time `json:"observedAt" doc:"When the state was reported."`
+	ObservedAt time.Time `json:"observedAt" doc:"When the state was reported, as its source states it (its publication's time, else the record's), never later than the service received it; under group=place, when it was last confirmed. The age limits of state are measured from the receipt, so a current state may carry an older time."`
+	Received   bool      `json:"received,omitempty" doc:"True when the source states no time of its own: observedAt is then when the service received the report; absent otherwise."`
 }
 
 // ChargePoint is one point of a charging site.
@@ -737,22 +743,23 @@ type ChargingSummary struct {
 
 // ChargingSite is one item of listChargingOptions.
 type ChargingSite struct {
-	ID           string               `json:"id"`
-	Name         *string              `json:"name" nullable:"true"`
-	Operator     *string              `json:"operator" nullable:"true"`
-	OperatorKey  *string              `json:"operatorKey" nullable:"true" example:"enbw" doc:"The operator's brand key: the first word of three letters or more (or a short brand) that is not a legal-form or generic word, lower case, as the operator filter matches by; null when the operator names no brand or none is published."`
-	Location     Position             `json:"location"`
-	DistanceM    int                  `json:"distanceM" doc:"Distance from the asked position, in metres."`
-	Access       string               `json:"access" enum:"public,restricted,unknown,other" doc:"Open enumeration; treat an unknown value as other."`
-	Summary      ChargingSummary      `json:"summary"`
-	ChargePoints []ChargePoint        `json:"chargePoints"`
-	SourceFamily string               `json:"sourceFamily" doc:"The source family of the item; its attribution is in meta.attribution."`
-	Place        *ChargingPlace       `json:"place,omitempty" doc:"Only with group=place: the place this item stands for. The item is then its first record, name is the place's label (its name and address, never a record id), and chargePoints are every record's points."`
-	Slug         *string              `json:"slug" nullable:"true" doc:"The slug of the site's charging page (operator, town, street, and a key where two pages would share them): the page of its place, one source's records at one coordinate, which stands for the least of their ids. getChargingSite takes it as chargingId and answers that record. Filled for every key in group=place (the place's lead site); otherwise, on every other operation that returns a charging site (listChargingOptions, getChargingSite, listNearby, getPlaceOverview and the charger watch), only for a key with the scope site, since the slug is read for the site's pages alone, and null for every other key. null too when no page slug is assigned."`
-	Address      ChargingAddress      `json:"address" doc:"The site's postal address as its operator publishes it; each part null when not published."`
-	SourceEnded  *ChargingSourceEnded `json:"sourceEnded" doc:"Set when the publisher has ended the site's source and the site still answers in the source's grace window, as the site's charging card marks it: such a site states no availability (its points carry none, not even from another source), carries no slug and yields 100 m in the order; a client says the source ended in its place. null for a current source, and under group=place, where place.sourceEnded says it."`
-	Bay          *ChargingBay         `json:"bay" doc:"The on-street EV bays beside the site whose sensors report (within 25 m, each bay counted at the site it is nearest to), as the site's charging card tallies them; null when no such bay is near, when the key may read no bay source, and under group=place."`
-	Terms        ChargeTerms          `json:"terms" doc:"The site's terms of use, as the site's charging card and its conditions filter judge a site by its points (chargePoints[].terms): true when one point states the term true, false when a point states it and none states it true, null when no point states it."`
+	ID            string               `json:"id"`
+	Name          *string              `json:"name" nullable:"true"`
+	Operator      *string              `json:"operator" nullable:"true"`
+	OperatorKey   *string              `json:"operatorKey" nullable:"true" example:"enbw" doc:"The operator's brand key: the first word of three letters or more (or a short brand) that is not a legal-form or generic word, lower case, as the operator filter matches by; null when the operator names no brand or none is published."`
+	Location      Position             `json:"location"`
+	DistanceM     int                  `json:"distanceM" doc:"Distance from the asked position, in metres."`
+	Access        string               `json:"access" enum:"public,restricted,unknown,other" doc:"Open enumeration; treat an unknown value as other."`
+	Summary       ChargingSummary      `json:"summary"`
+	ChargePoints  []ChargePoint        `json:"chargePoints"`
+	SourceFamily  string               `json:"sourceFamily" doc:"The source family of the item; its attribution is in meta.attribution."`
+	Place         *ChargingPlace       `json:"place,omitempty" doc:"Only with group=place: the place this item stands for. The item is then its first record, name is the place's label (its name and address, never a record id), and chargePoints are every record's points."`
+	Slug          *string              `json:"slug" nullable:"true" doc:"The slug of the site's charging page (operator, town, street, and a key where two pages would share them): the page of its place, one source's records at one coordinate, which stands for the least of their ids. getChargingSite takes it as chargingId and answers that record. Filled for every key in group=place (the place's lead site); otherwise, on every other operation that returns a charging site (listChargingOptions, getChargingSite, listNearby, getPlaceOverview and the charger watch), only for a key with the scope site, since the slug is read for the site's pages alone, and null for every other key. null too when no page slug is assigned."`
+	Address       ChargingAddress      `json:"address" doc:"The site's postal address as its operator publishes it; each part null when not published."`
+	SourceEnded   *ChargingSourceEnded `json:"sourceEnded" doc:"Set when the publisher has ended the site's source and the site still answers in the source's grace window, as the site's charging card marks it: such a site states no availability (its points carry none, not even from another source), carries no slug and yields 100 m in the order; a client says the source ended in its place. null for a current source, and under group=place, where place.sourceEnded says it."`
+	Bay           *ChargingBay         `json:"bay" doc:"The on-street EV bays beside the site whose sensors report (within 25 m, each bay counted at the site it is nearest to), as the site's charging card tallies them; null when no such bay is near, when the key may read no bay source, and under group=place."`
+	SourceVersion *string              `json:"sourceVersion" nullable:"true" example:"2026-07-01T00:00:16Z" doc:"The publication the site's own data (name, address, points) was last read from, as its source states it: a time, or a date alone; null when the source states none, and under group=place."`
+	Terms         ChargeTerms          `json:"terms" doc:"The site's terms of use, as the site's charging card and its conditions filter judge a site by its points (chargePoints[].terms): true when one point states the term true, false when a point states it and none states it true, null when no point states it."`
 }
 
 // ChargingSourceEnded is an ended source's mark on a charging site.
@@ -833,7 +840,7 @@ func chargingSites(ctx context.Context, a features.Answer[energy.Site], maxAge t
 			ID: v.ID, Name: v.Name, Operator: v.Operator, OperatorKey: operatorKeyOf(v.Operator), Location: position(v.Location), DistanceM: v.DistanceM,
 			Access: string(v.Access), ChargePoints: []ChargePoint{}, SourceFamily: v.Family,
 			Summary: ChargingSummary{ChargePoints: sum.ChargePoints, AvailableNow: sum.AvailableNow, MaxPowerKw: sum.MaxPowerKw},
-			Slug:    v.Slug,
+			Slug:    v.Slug, SourceVersion: v.SourceVersion,
 			Address: ChargingAddress{Street: v.Address.Street, Number: v.Address.HouseNumber, Postcode: v.Address.Postcode, City: v.Address.City},
 		}
 		lang := answerLanguage(ctx)
@@ -844,7 +851,7 @@ func chargingSites(ctx context.Context, a features.Answer[energy.Site], maxAge t
 				cp.Current = &c
 			}
 			if r := p.Availability; r != nil && r.Says() {
-				cp.Availability = &Availability{State: string(r.Shown(a.At, limit(r.Family))), ObservedAt: r.ObservedAt.UTC()}
+				cp.Availability = &Availability{State: string(r.Shown(a.At, limit(r.Family))), ObservedAt: r.ReportedAt().UTC(), Received: r.StatedAt == nil}
 				// A live report is shown as stale once it is older than its
 				// limit: the cached answer ends then, and the shown state is
 				// part of its ETag.
@@ -1001,8 +1008,9 @@ func (in *ParkingInput) Resolve(ctx huma.Context) []error {
 
 // Occupancy is the last reported occupancy of a parking site.
 type Occupancy struct {
-	Free       *int      `json:"free" nullable:"true" doc:"Free spaces; null when not published, never 0 for unknown."`
-	Total      *int      `json:"total" nullable:"true" doc:"Spaces in total; null when not published."`
+	Free       *int      `json:"free" nullable:"true" doc:"Free spaces; null when not published, never 0 for unknown. Always null in a report of the Toll Collect SID (truckpark_sid_dyn): the source publishes no free-space count, and none is derived from the percentage (the SID's terms: no reliable prediction of free spaces)."`
+	Total      *int      `json:"total" nullable:"true" doc:"Spaces in total as the report itself states them; null when not published. Always null in a report of the Toll Collect SID, which publishes no total: a lorry park's capacity is the site's capacityTruck, static data of the site's own source."`
+	Percent    *float64  `json:"percent" nullable:"true" minimum:"0" doc:"The occupancy in per cent, as the source publishes it (the Toll Collect SID in steps of 5), never computed from free and total; above 100 where a source reports more vehicles than marked spaces. null when the report states none. Part of the report: withheld with it while the terms are not accepted."`
 	State      string    `json:"state" enum:"free,filling,full,closed,unknown,other" doc:"Open enumeration; treat an unknown value as other."`
 	ObservedAt time.Time `json:"observedAt" doc:"When the occupancy was reported."`
 }
@@ -1024,7 +1032,7 @@ type ParkingListing struct {
 	NearbyAmenities    []NearbyAmenity  `json:"nearbyAmenities" nullable:"true" doc:"What OpenStreetMap maps near the site (500 m around a city car park, park and ride or other site, else 300 m; along a motorway 300 m): the nearest named entry of each amenity, none the site's publisher states, nearest first, five at most; null when not read (a nearby search, a place overview)."`
 	AlsoSourceFamilies []string         `json:"alsoSourceFamilies" doc:"The families of the other sources that publish this same site (its twins, by the platform's twin rule: the registry's edges between an operator's table and a broader one, and the bundles that yield to a publisher's own row near them), folded into this one item and credited in meta.attribution; empty when none. The occupancy is then this item's own while it is current, else a twin's current one (its family in occupancy is credited), and none when every source's report is stale."`
 	Road               *string          `json:"road" nullable:"true" doc:"The road the publisher files the site under (A 7, B 27); null when it names none."`
-	CapacityTruck      *int             `json:"capacityTruck" nullable:"true" doc:"The lorry spaces the publisher states; null when it states none or 0."`
+	CapacityTruck      *int             `json:"capacityTruck" nullable:"true" doc:"The site's static capacity in lorry spaces, as its publisher's static site data states it (sourceFamily, credited in meta.attribution): a fixed figure of the site, not a live count, and never taken from an occupancy report. null when it states none or 0."`
 	NearestCharging    *NearestCharging `json:"nearestCharging,omitempty" doc:"With include=nearest_charging: the charging site nearest the site; absent when not asked or when none is in reach."`
 }
 
@@ -1120,7 +1128,7 @@ func parkingSites(a features.Answer[parking.Site]) ([]ParkingListing, bool) {
 			item.DistanceM = &d
 		}
 		if o := v.Occupancy; o != nil {
-			item.Occupancy = &Occupancy{Free: o.Free, Total: o.Total, State: string(o.State), ObservedAt: o.ObservedAt.UTC()}
+			item.Occupancy = &Occupancy{Free: o.Free, Total: o.Total, Percent: o.Percent, State: string(o.State), ObservedAt: o.ObservedAt.UTC()}
 		}
 		withheld = withheld || v.TermsRequired
 		out[i] = item
@@ -1221,6 +1229,9 @@ func (s *server) parkingAnswer(ctx context.Context, q parking.Query, bays *featu
 	}
 	if len(a.Unavailable) > 0 {
 		detail += " " + unavailableDetail
+	}
+	if len(a.Unnoted) > 0 {
+		detail += " " + unnotedDetail
 	}
 	fams, partial := a.Families, a.Partial
 	if bays != nil {
@@ -1362,7 +1373,7 @@ type ParkingSite struct {
 	NearbyAmenities    []NearbyAmenity  `json:"nearbyAmenities" nullable:"true" doc:"What OpenStreetMap maps near the site (500 m around a city car park, park and ride or other site, else 300 m; along a motorway 300 m): the nearest named entry of each amenity, none the site's publisher states, nearest first, five at most; null when not read (a nearby search, a place overview)."`
 	AlsoSourceFamilies []string         `json:"alsoSourceFamilies" doc:"The families of the other sources that publish this same site (its twins, by the platform's twin rule: the registry's edges between an operator's table and a broader one, and the bundles that yield to a publisher's own row near them), folded into this one item and credited in meta.attribution; empty when none. The occupancy is then this item's own while it is current, else a twin's current one (its family in occupancy is credited), and none when every source's report is stale."`
 	Road               *string          `json:"road" nullable:"true" doc:"The road the publisher files the site under (A 7, B 27); null when it names none."`
-	CapacityTruck      *int             `json:"capacityTruck" nullable:"true" doc:"The lorry spaces the publisher states; null when it states none or 0."`
+	CapacityTruck      *int             `json:"capacityTruck" nullable:"true" doc:"The site's static capacity in lorry spaces, as its publisher's static site data states it (sourceFamily, credited in meta.attribution): a fixed figure of the site, not a live count, and never taken from an occupancy report. null when it states none or 0."`
 	NearestCharging    *NearestCharging `json:"nearestCharging,omitempty" doc:"With include=nearest_charging: the charging site nearest the site; absent when not asked or when none is in reach."`
 }
 
@@ -1523,6 +1534,9 @@ func registerOverview(api huma.API, s *server, op huma.Operation) {
 		}
 		if o.Parking != nil && len(o.Parking.Unavailable) > 0 {
 			details = append(details, unavailableDetail)
+		}
+		if o.Parking != nil && len(o.Parking.Unnoted) > 0 {
+			details = append(details, unnotedDetail)
 		}
 		if missingPart(o.Parts) {
 			details = append(details, partDetail)

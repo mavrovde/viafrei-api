@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -52,6 +53,8 @@ type trFake struct {
 	facilities  []transit.Facility
 	facErr      error
 	gotFacFams  []string
+	gotFacIDs   []string
+	missing     []string
 	reach       transit.Reach
 	reachErr    error
 	record      transit.StationRecord
@@ -150,6 +153,21 @@ func (f *trFake) Facilities(_ context.Context, _ string, fams []string, _ time.T
 	defer f.mu.Unlock()
 	f.gotFacFams = fams
 	return f.facilities, f.facErr
+}
+
+// StopFacilities answers each stop its station and facilities, a stop of
+// missing none.
+func (f *trFake) StopFacilities(_ context.Context, ids, stations, permitted []string, _ time.Time) ([]*transit.StopFacilities, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.gotFamilies, f.gotFacFams, f.gotFacIDs = stations, permitted, ids
+	out := make([]*transit.StopFacilities, len(ids))
+	for i, id := range ids {
+		if !slices.Contains(f.missing, id) {
+			out[i] = &transit.StopFacilities{Station: f.station, Facilities: f.facilities}
+		}
+	}
+	return out, f.facErr
 }
 
 func (f *trFake) Station(_ context.Context, id string, fams []string) (transit.Station, error) {
@@ -499,6 +517,41 @@ func TestStopBoardsListTheAlertsEachStopIsTold(t *testing.T) {
 	h := &trFake{stopBoards: []transit.StopBoard{stop("1:a", []string{"de:05315:1"}, nil)}}
 	if a, err := trService(h).StopBoards(context.Background(), key("commercial", []access.Scope{"transit"}, "t1"), transit.StopBoardsQuery{Limit: 8}); err != nil || a.AlertsTotal != 0 || len(a.Items[0].Alerts) != 0 {
 		t.Errorf("no rows: %+v %v", a, err)
+	}
+}
+
+// The facilities of a list of stops are one read, each stop's answer the one
+// Facilities gives it; a stop no station answers for has none.
+func TestStopFacilitiesAnswerEachStopAsFacilitiesDoes(t *testing.T) {
+	req.Covers(t, "FR-TRANSIT-003", "SEC-030")
+	f := &trFake{station: transit.Station{ID: "1:s", Family: "t1"}, missing: []string{"1:none"}, facilities: []transit.Facility{
+		{ID: "x", State: "active", Family: "a1"}, {ID: "y", State: "inactive", Family: "a1", Listing: "a2"},
+	}}
+	k := key("commercial", []access.Scope{"transit"}, "t1", "t2", "a1", "a2")
+	want, err := trService(f).Facilities(context.Background(), k, transit.FacilityQuery{StationID: "1:s", Limit: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := trService(f).StopFacilities(context.Background(), k, []string{"1:none", "1:s"}, 1)
+	if err != nil || len(got) != 2 || got[0] != nil || got[1] == nil || !reflect.DeepEqual(*got[1], want) ||
+		!slices.Equal(f.gotFacIDs, []string{"1:none", "1:s"}) || !slices.Equal(f.gotFacFams, []string{"a1", "a2"}) {
+		t.Errorf("%+v, %v; want none and %+v", got, err, want)
+	}
+	full := key("commercial", []access.Scope{"transit"}, "t1", "a1")
+	st := transit.Station{ID: "1:s", Family: "t1"}
+	for name, c := range map[string]struct {
+		f    *trFake
+		k    access.Record
+		want error
+	}{
+		"register":   {&trFake{fake: &fake{regErr: errStore}}, full, errStore},
+		"no access":  {&trFake{}, key("commercial", []access.Scope{"transit"}, "t1"), access.ErrNonePermitted},
+		"read":       {&trFake{station: st, facErr: errStore}, full, errStore},
+		"post-check": {&trFake{station: st, facilities: []transit.Facility{{Family: "t2"}}}, full, features.ErrGateViolation},
+	} {
+		if _, err := trService(c.f).StopFacilities(context.Background(), c.k, []string{"1:s"}, 5); !errors.Is(err, c.want) {
+			t.Errorf("%s: %v, want %v", name, err, c.want)
+		}
 	}
 }
 

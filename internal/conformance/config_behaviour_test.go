@@ -314,6 +314,7 @@ func behaviours() map[string]behaviour {
 		"translation.workers":       {"2", translationFill},
 		"translation.queue_max":     {"50", translationFill},
 		"translation.failure_cool":  {"2h", translationFill},
+		"translation.refused_cool":  {"48h", translationFill},
 		"translation.retry_cool":    {"30s", translationFill},
 		"translation.cooling_max":   {"100", translationFill},
 		"translation.wait_poll":     {"200ms", translationFill},

@@ -99,8 +99,13 @@ func mapCode[T ~string](raw string, known []T, other T) T {
 
 // Availability is the last reported state of a charge point.
 type Availability struct {
-	State      State
+	State State
+	// ObservedAt is when the service received the report: the age limits
+	// (Live) are measured from it.
 	ObservedAt time.Time
+	// StatedAt is the time the source states for the report, its
+	// publication's, else its record's; nil when it states none.
+	StatedAt *time.Time
 	// Family is the source family of the report.
 	Family string
 }
@@ -112,6 +117,16 @@ type Availability struct {
 // stale.
 func StatusLimit(maxAge, staleAfter time.Duration) time.Duration {
 	return min(maxAge, staleAfter)
+}
+
+// ReportedAt is the time an answer gives for the report: the source's own,
+// never later than its receipt (a source's clock may run ahead), and the
+// receipt when the source states none.
+func (a Availability) ReportedAt() time.Time {
+	if a.StatedAt != nil && a.StatedAt.Before(a.ObservedAt) {
+		return *a.StatedAt
+	}
+	return a.ObservedAt
 }
 
 // Says reports whether the report states anything: a report of unknown, or
@@ -170,6 +185,9 @@ type Site struct {
 	// Bay is the tally of the on-street EV bays beside it whose sensors
 	// report; nil when none is near or none was read.
 	Bay *Bay
+	// SourceVersion is the publication the site was last read from, as its
+	// source states it: a time or a date; nil when it states none.
+	SourceVersion *string
 	// Ended is set when its publisher ended its source and it still
 	// answers in the source's grace window; nil else.
 	Ended *SourceEnded

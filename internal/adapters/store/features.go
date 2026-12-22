@@ -37,13 +37,23 @@ where ` + filter + `s.publisher_name is not null and s.licence_code is not null
 order by s.source_ref`
 }
 
-// noteArrays are the kinds and the texts of family s's register notes in
-// lang, as two arrays in the same order.
+// noteLanguage is the register language a note n is read in for an answer
+// in lang. A condition note is the platform's own text, read in lang. A
+// purpose note is the provider's own clause, which exists in German alone:
+// it is read from the German row whatever language is asked, so it is the
+// same bytes in every language and never a translation (data steward
+// 2026-12-22, api#111 K5 B5).
+func noteLanguage(lang string) string {
+	return `case n.note_kind when 'purpose' then 'de' else (select ` + lang + `) end`
+}
+
+// noteArrays are the kinds and the texts of family s's register notes for
+// an answer in lang (noteLanguage), as two arrays in the same order.
 func noteArrays(lang string) string {
 	return `array(select n.note_kind from contract_sources c join source_register_notes n on n.source_id = c.register_id
-             where c.source_ref = s.source_ref and n.lang = (select ` + lang + `) order by n.note_kind, n.body),
+             where c.source_ref = s.source_ref and n.lang = ` + noteLanguage(lang) + ` order by n.note_kind, n.body),
        array(select n.body from contract_sources c join source_register_notes n on n.source_id = c.register_id
-             where c.source_ref = s.source_ref and n.lang = (select ` + lang + `) order by n.note_kind, n.body)`
+             where c.source_ref = s.source_ref and n.lang = ` + noteLanguage(lang) + ` order by n.note_kind, n.body)`
 }
 
 // provenanceRead is the provenance of the families $1, the notes in $2.

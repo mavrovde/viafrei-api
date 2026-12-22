@@ -37,23 +37,27 @@ const (
 
 var sidAt = geo.Point{Lat: 49.0, Lon: 10.0}
 
-// sidPurpose is the purpose note planted for the SID's register entry: one
-// German sentence under both of the register's languages, as the register
-// holds a provider's own clause (synthetic here).
-const sidPurpose = "Die Daten dienen nur als Hilfsmittel (synthetischer Zweckhinweis)."
+// sidPurpose is the purpose note planted for the SID's register entry, its
+// German row (synthetic here). sidPurposeOther is planted under en and
+// differs on purpose: the purpose note is read from the German row for
+// every language, so no answer states it.
+const (
+	sidPurpose      = "Die Daten dienen nur als Hilfsmittel (synthetischer Zweckhinweis)."
+	sidPurposeOther = "A row of another language, which no answer states (synthetic)."
+)
 
-// sidPurposeRows plants the purpose note of the SID's register entry, the
-// same body under de and en.
+// sidPurposeRows plants the purpose note of the SID's register entry: two
+// rows that differ.
 const sidPurposeRows = `insert into public.source_register_notes (source_id, note_kind, lang, body)
-	 select distinct c.register_id, 'purpose', l.lang, '` + sidPurpose + `'
-	   from public.contract_sources c, (values ('de'), ('en')) l(lang)
+	 select distinct c.register_id, 'purpose', l.lang, l.body
+	   from public.contract_sources c, (values ('de', '` + sidPurpose + `'), ('en', '` + sidPurposeOther + `')) l(lang, body)
 	  where c.source_ref = '` + sidFamily + `'
 	 on conflict (source_id, note_kind, lang) do update set body = excluded.body`
 
-// sidPurposeGone removes the purpose note again: the register then states
-// no purpose for the SID.
+// sidPurposeGone removes the German purpose row again: the register then
+// states no purpose for the SID, whatever its row of another language says.
 const sidPurposeGone = `delete from public.source_register_notes n using public.contract_sources c
-	  where c.source_ref = '` + sidFamily + `' and n.source_id = c.register_id and n.note_kind = 'purpose'`
+	  where c.source_ref = '` + sidFamily + `' and n.source_id = c.register_id and n.note_kind = 'purpose' and n.lang = 'de'`
 
 // sidPlanted is the private database with the site and its two reports,
 // and the A96's location-code points the road read draws its corridor from.

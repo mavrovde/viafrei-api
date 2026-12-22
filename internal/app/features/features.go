@@ -320,6 +320,11 @@ type Answer[T any] struct {
 	// on this instance (sources.disabled, sources.terms_gated_off): the answer says that their data
 	// is unavailable, never that there is none (a parking answer).
 	Unavailable []string
+	// Unnoted are the families whose figures the answer does not give
+	// because the register lacks a note they may only be given beside (a
+	// parking answer, api#111 K5 B5): their data is unavailable too, for
+	// that reason and not for a switch.
+	Unnoted []string
 	// At is the instant the answer is computed at.
 	At time.Time
 	// NextReport is the earliest report the read considered that is dated
@@ -864,7 +869,7 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 	// its: without one, its condition is not shown.
 	unshown := slices.DeleteFunc(slices.Clone(parking.OccupancyCaveatFamilies), func(f string) bool { return slices.Contains(occupancy, f) })
 	fams = withholdConditions(withholdConditions(fams, pending), unshown)
-	return Answer[parking.Site]{Items: sites, HasMore: more, Families: fams, Partial: partial, Withheld: pending, Terms: terms, Unavailable: append(gate.SwitchedOff(answering), unnoted...), At: now, NextReport: next, Around: around, Scope: scope}, nil
+	return Answer[parking.Site]{Items: sites, HasMore: more, Families: fams, Partial: partial, Withheld: pending, Terms: terms, Unavailable: gate.SwitchedOff(answering), Unnoted: unnoted, At: now, NextReport: next, Around: around, Scope: scope}, nil
 }
 
 // termsNotes are the kinds of register note a figure of a family whose
@@ -879,8 +884,8 @@ var termsNotes = []provenance.NoteKind{provenance.Condition, provenance.Purpose}
 // ruling of 2026-12-22): a figure never goes out without both notes beside
 // it, so a missing note refuses the figure rather than leaving the answer
 // without the note. The families refused are returned, for the answer to
-// name their data as unavailable, which is not "no data"; a refused report
-// is neither shown nor credited. The register is read only when such a
+// say that their data is unavailable for want of a register note, which is
+// not "no data"; a refused report is neither shown nor credited. The register is read only when such a
 // report was read, and it runs before the twins are folded, as
 // withholdPending does.
 func (s *Service) withholdUnnoted(ctx context.Context, sites []parking.Site, gated map[string]bool, pending []string) ([]parking.Site, []string, error) {

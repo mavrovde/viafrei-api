@@ -14,7 +14,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
 
-// percentOf is a report as the lorry-park feed whose terms need accepting
+// percentOf is a report as the lorry-park source whose terms need accepting
 // sends it: a percentage and a status, no free and no total count.
 func percentOf(pct float64, fam string) *parking.Occupancy {
 	return &parking.Occupancy{Percent: &pct, State: parking.StateFilling, Family: fam}
@@ -90,8 +90,9 @@ func TestTheOccupancyPercentageIsGatedWithItsReport(t *testing.T) {
 // is given only beside its condition and its purpose note. With both in the
 // register the answer carries the report and both notes, whatever language
 // is asked; with either missing the report is taken off (no state, no
-// percentage), the family is not credited, and the answer names its data
-// as unavailable, which is not "no data". The site and the open family's
+// percentage), the family is not credited, and the answer names it as a
+// family whose notes are missing (Unnoted), which is neither "no data" nor
+// a family switched off (Unavailable). The site and the open family's
 // report beside it stay.
 func TestAGatedFigureIsGivenOnlyBesideItsNotes(t *testing.T) {
 	req.Covers(t, "FR-PARK-003", "SEC-030", "ENV-003")
@@ -113,8 +114,8 @@ func TestAGatedFigureIsGivenOnlyBesideItsNotes(t *testing.T) {
 	}
 	for _, lang := range []string{"de", "en"} {
 		a := ask(lang, cond, purpose)
-		if o := a.Items[1].Occupancy; o == nil || o.Percent == nil || *o.Percent != 85 || len(a.Unavailable) != 0 || a.Partial {
-			t.Errorf("%s, both notes: report %+v, unavailable %v, partial %v", lang, o, a.Unavailable, a.Partial)
+		if o := a.Items[1].Occupancy; o == nil || o.Percent == nil || *o.Percent != 85 || len(a.Unavailable)+len(a.Unnoted) != 0 || a.Partial {
+			t.Errorf("%s, both notes: report %+v, unavailable %v, unnoted %v, partial %v", lang, o, a.Unavailable, a.Unnoted, a.Partial)
 		}
 		if got := provenance.Notes(a.Families, provenance.Purpose); !slices.Equal(got, []string{"p2 Zweck"}) {
 			t.Errorf("%s: the purpose note %q", lang, got)
@@ -128,8 +129,8 @@ func TestAGatedFigureIsGivenOnlyBesideItsNotes(t *testing.T) {
 		if a.Items[1].Occupancy != nil || a.Items[1].TermsRequired {
 			t.Errorf("%s: the report is given: %+v", name, a.Items[1])
 		}
-		if !slices.Equal(a.Unavailable, []string{"p2"}) || !a.Partial || !slices.Equal(names(a.Families), []string{"p1"}) || a.Terms != nil {
-			t.Errorf("%s: unavailable %v, partial %v, credited %v, terms %+v", name, a.Unavailable, a.Partial, names(a.Families), a.Terms)
+		if !slices.Equal(a.Unnoted, []string{"p2"}) || len(a.Unavailable) != 0 || !a.Partial || !slices.Equal(names(a.Families), []string{"p1"}) || a.Terms != nil {
+			t.Errorf("%s: unnoted %v, unavailable %v, partial %v, credited %v, terms %+v", name, a.Unnoted, a.Unavailable, a.Partial, names(a.Families), a.Terms)
 		}
 	}
 	// The register cannot be read: no answer, never the figure without its
@@ -138,5 +139,44 @@ func TestAGatedFigureIsGivenOnlyBesideItsNotes(t *testing.T) {
 	accepted := access.WithAccepted(context.Background(), []string{"p2-terms-1"})
 	if a, err := service(f, nil).Parking(accepted, ownKey("commercial", allScopes, everything...), parking.Query{}); err == nil || len(a.Items) != 0 {
 		t.Errorf("an unread register: %+v, %v", a.Items, err)
+	}
+}
+
+// TestAStaticCapacityIsCreditedByItsSitesOwnFamily (api#111 A1 as amended,
+// the steward's ruling of 2026-12-22): a site's static capacity is the
+// site's own figure, so the answer credits it by the site's own family
+// beside the family of the report. A site of the open family keeps its
+// capacity and its family's line whether or not the gated report beside it
+// is given; a site the gated family alone lists (its own static data) is
+// listed only once the terms are accepted, then with its capacity and that
+// family's line.
+func TestAStaticCapacityIsCreditedByItsSitesOwnFamily(t *testing.T) {
+	req.Covers(t, "FR-PARK-002", "FR-PARK-003", "ENV-003")
+	forty, twelve := 40, 12
+	parks := []parking.Site{
+		{ID: "a", Family: "p1", CapacityTruck: &forty, Occupancy: percentOf(85, "p2")},
+		{ID: "b", Family: "p2", CapacityTruck: &twelve},
+	}
+	ask := func(ctx context.Context) features.Answer[parking.Site] {
+		t.Helper()
+		a, err := service(&fake{parks: slices.Clone(parks)}, nil).Parking(ctx, ownKey("commercial", allScopes, everything...), parking.Query{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a
+	}
+	a := ask(context.Background())
+	if len(a.Items) != 1 || a.Items[0].ID != "a" || a.Items[0].CapacityTruck == nil || *a.Items[0].CapacityTruck != 40 || a.Items[0].Occupancy != nil {
+		t.Errorf("before the acceptance: %+v", a.Items)
+	}
+	if !slices.Equal(names(a.Families), []string{"p1"}) {
+		t.Errorf("before the acceptance the capacity is credited by %v, want its site's family alone", names(a.Families))
+	}
+	a = ask(access.WithAccepted(context.Background(), []string{"p2-terms-1"}))
+	if len(a.Items) != 2 || a.Items[0].Occupancy == nil || a.Items[0].CapacityTruck == nil || a.Items[1].CapacityTruck == nil || *a.Items[1].CapacityTruck != 12 {
+		t.Fatalf("after the acceptance: %+v", a.Items)
+	}
+	if !slices.Equal(names(a.Families), []string{"p1", "p2"}) {
+		t.Errorf("after the acceptance: credited %v, want the capacity's family and the report's", names(a.Families))
 	}
 }

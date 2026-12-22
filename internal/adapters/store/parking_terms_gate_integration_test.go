@@ -591,12 +591,17 @@ func purposeNotes(t *testing.T, a lorryAnswer, family string) []string {
 	return n.Purpose
 }
 
-// TestTheSIDsPurposeNoteIsTheSameInEveryLanguage is K5 B5 as the steward
-// ruled it on 2026-12-22, over the database: the purpose note is the
-// provider's own German clause, held under both of the register's
-// languages, so an answer with a figure states it byte-equal in each of
-// the seven languages the product serves, on both routes.
-func TestTheSIDsPurposeNoteIsTheSameInEveryLanguage(t *testing.T) {
+// unnotedSaid is what an answer says of a source whose figures are not
+// given for want of a register note.
+const unnotedSaid = "beside its register notes, and one of them is missing"
+
+// TestAPurposeNoteIsReadFromTheGermanRow is K5 B5 as the steward ruled it
+// on 2026-12-22, over a register whose two purpose rows differ: the purpose
+// note is the provider's own German clause, read from the German row
+// whatever language is asked, so an answer with a figure states it
+// byte-equal in each of the seven languages the product serves, on both
+// routes, and never the other row.
+func TestAPurposeNoteIsReadFromTheGermanRow(t *testing.T) {
 	req.Covers(t, "FR-PARK-003", "ENV-003")
 	r := newTermsGateRig(t)
 	accept := "&accept_terms=" + r.gate
@@ -609,16 +614,19 @@ func TestTheSIDsPurposeNoteIsTheSameInEveryLanguage(t *testing.T) {
 			if got := purposeNotes(t, a, sidFamily); len(got) != 1 || got[0] != sidPurpose {
 				t.Errorf("%s in %s: the purpose note %q, want %q", target, lang, got, sidPurpose)
 			}
+			if strings.Contains(w.Body.String(), sidPurposeOther) || a.saysUnavailable() {
+				t.Errorf("%s in %s: the answer states the other row or an unavailable source: %s", target, lang, w.Body)
+			}
 		}
 	}
 }
 
 // TestWithoutItsPurposeNoteTheSIDGivesNoFigure: the register states no
-// purpose for the SID (the rows are not there), so no key gets a figure of
-// it, whatever it accepts: no state, no percentage, no count. The site
-// keeps the report of another family, the SID is neither credited nor
-// offered, and the answer says that a source's data is unavailable, which
-// is not "no data".
+// purpose for the SID (its German row is not there; the row of another
+// language does not stand in), so no key gets a figure of it, whatever it
+// accepts: no state, no percentage, no count. The SID is not credited, and
+// the answer says that a source's data is unavailable for want of a
+// register note, which is neither "no data" nor a source switched off.
 func TestWithoutItsPurposeNoteTheSIDGivesNoFigure(t *testing.T) {
 	req.Covers(t, "FR-PARK-003", "SEC-030")
 	r := newTermsGateRigOn(t, []string{sidPurposeGone})
@@ -632,8 +640,8 @@ func TestWithoutItsPurposeNoteTheSIDGivesNoFigure(t *testing.T) {
 					t.Errorf("%s in %s: %s states a report: %+v", target, lang, id, p)
 				}
 			}
-			if !a.saysUnavailable() {
-				t.Errorf("%s in %s: the answer does not say that a source is unavailable: %+v", target, lang, a.Meta.Warnings)
+			if !a.saysUnavailable() || !strings.Contains(w.Body.String(), unnotedSaid) || strings.Contains(w.Body.String(), "switched off on this instance") {
+				t.Errorf("%s in %s: the answer does not say that a source is unavailable for want of a note: %+v", target, lang, a.Meta.Warnings)
 			}
 		}
 	}

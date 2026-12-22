@@ -103,12 +103,20 @@ else is denied:
 
 A figure of a family whose terms a person must accept is given only beside
 its register notes: when the register states no condition note or no purpose
-note for the family in the answer's language, a parking answer gives no
-report of it (no state, no percentage), does not credit it, and says that a
-source's data is unavailable, which is not the same as no data (data steward
-2026-12-22). The purpose note is the provider's own German clause, held under
-both of the register's languages, so it is the same text in every language
-asked. The report of such a family states the occupancy percentage, a state
+note for the family, a parking answer gives no report of it (no state, no
+percentage), does not credit it, and says that a source's data is unavailable
+because a register note is missing, which is neither "no data" nor a source
+switched off (data steward 2026-12-22). The condition note is read in the
+answer's language. The purpose note is the provider's own German clause: it
+is read from the register's German row whatever language is asked, so it is
+the same text in every language and never a translation.
+
+Deploy order: the viafrei-database release that carries the two purpose rows
+of the Toll Collect SID must be on production before an API release with this
+rule. Without the German purpose row the API withholds every SID figure and
+says so in each parking answer.
+
+The report of such a family states the occupancy percentage, a state
 and its instant; its `free` and `total` are null (the source publishes neither),
 and no free-space figure is derived. A lorry park's capacity is the site's
 `capacityTruck`: static data of the site's own source family, credited by

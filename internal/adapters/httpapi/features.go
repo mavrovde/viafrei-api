@@ -455,8 +455,12 @@ const (
 	// or sources.terms_gated_off, api#111 K5, B9): its data is unavailable,
 	// which is not "no data".
 	unavailableDetail = "A source family that answers this question is switched off on this instance: its data is unavailable, which is not the same as no data."
-	partDetail        = "At least one asked part is not ok; meta.parts says why."
-	staleDetail       = "The data of at least one family is older than its design threshold; see meta.freshness."
+	// unnotedDetail says that a family's figures are not given because the
+	// register lacks a note they may only be given beside (api#111 K5, B5):
+	// unavailable as well, for a cause of its own, and not "no data".
+	unnotedDetail = "A source family that answers this question may only be given beside its register notes, and one of them is missing: its data is unavailable, which is not the same as no data."
+	partDetail    = "At least one asked part is not ok; meta.parts says why."
+	staleDetail   = "The data of at least one family is older than its design threshold; see meta.freshness."
 )
 
 func (s *server) dataMeta(ctx context.Context, fams []provenance.Family, at time.Time, partial bool, partialText string) DataMeta {
@@ -1223,6 +1227,9 @@ func (s *server) parkingAnswer(ctx context.Context, q parking.Query, bays *featu
 	if len(a.Unavailable) > 0 {
 		detail += " " + unavailableDetail
 	}
+	if len(a.Unnoted) > 0 {
+		detail += " " + unnotedDetail
+	}
 	fams, partial := a.Families, a.Partial
 	if bays != nil {
 		fams, partial = withBayFamilies(fams, *bays), partial || bays.Meta.Partial
@@ -1524,6 +1531,9 @@ func registerOverview(api huma.API, s *server, op huma.Operation) {
 		}
 		if o.Parking != nil && len(o.Parking.Unavailable) > 0 {
 			details = append(details, unavailableDetail)
+		}
+		if o.Parking != nil && len(o.Parking.Unnoted) > 0 {
+			details = append(details, unnotedDetail)
 		}
 		if missingPart(o.Parts) {
 			details = append(details, partDetail)

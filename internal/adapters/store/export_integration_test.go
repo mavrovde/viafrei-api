@@ -809,5 +809,11 @@ func OnKeeper(ctx context.Context) context.Context { return onKeeper(ctx) }
 // the boards and a call's planned instant, for the clock-change test.
 func TimesOfDay(from, to string) string { return timesOfDay(from, to) }
 
+// ShownFamilies is the store's own predicate of the families of expr (a
+// text[] expression) a public key is given with nothing held back: the
+// statement the parking reads apply, for a test that states which families
+// an answer may carry without reading the source rules a second time.
+func ShownFamilies(expr string) string { return heldFamilies(expr) }
+
 // CallAt is callAt.
 const CallAt = callAt

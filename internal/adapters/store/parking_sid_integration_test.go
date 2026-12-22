@@ -33,6 +33,9 @@ const (
 	// none.
 	sidPercent        = 75
 	sidNoCountPercent = 85
+	// The planted site's static capacity, stated by its own family's static
+	// data (the national table), not by any report.
+	sidSiteCapacity = 40
 )
 
 var sidAt = geo.Point{Lat: 49.0, Lon: 10.0}
@@ -68,9 +71,9 @@ func sidPlanted(t *testing.T) (st *store.Store, cp *pgtest.DB, open string) {
 		`insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, junction_no, name, pos_off_lcd, geom) values
 	 (58, 1, 960010, '22.0', 'P', 1, 3, 'A96', '10', 'Nord', 960011, vf_test.point(st_setsrid(st_makepoint(10.00, 49.0), 4326))),
 	 (58, 1, 960011, '22.0', 'P', 1, 3, 'A96', '11', 'Süd', null, vf_test.point(st_setsrid(st_makepoint(10.01369, 49.0), 4326)))`,
-		`insert into public.parking_facilities (id, source_feed, external_id, kind, name, road, geom, attribution_id, first_seen_at, updated_at)
+		`insert into public.parking_facilities (id, source_feed, external_id, kind, name, road, geom, attribution_id, capacity_truck, first_seen_at, updated_at)
 	 overriding system value
-	 select 970001, p.source_feed, 'sid-970001', 'truck', 'Rastplatz SID', 'A96', st_setsrid(st_makepoint(10.0, 49.0), 4326), p.attribution_id, now(), now()
+	 select 970001, p.source_feed, 'sid-970001', 'truck', 'Rastplatz SID', 'A96', st_setsrid(st_makepoint(10.0, 49.0), 4326), p.attribution_id, 40, now(), now()
 	   from public.parking_facilities p where p.id = 2`,
 		`select vf_test.ensure_day('public.parking_occupancy'::regclass, now()), vf_test.ensure_day('public.parking_occupancy_sid'::regclass, now())`,
 		`insert into public.parking_occupancy (facility_id, source_feed, observed_at, spaces_free, spaces_total, status, raw)

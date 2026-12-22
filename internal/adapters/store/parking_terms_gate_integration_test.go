@@ -68,7 +68,25 @@ type lorryPark struct {
 		Percent    *float64  `json:"percent"`
 		ObservedAt time.Time `json:"observedAt"`
 	} `json:"occupancy"`
-	TermsRequired bool `json:"termsRequired"`
+	TermsRequired bool   `json:"termsRequired"`
+	SourceFamily  string `json:"sourceFamily"`
+	CapacityTruck *int   `json:"capacityTruck"`
+}
+
+// statesItsStaticCapacity holds the planted site's static capacity and its
+// credit (api#111 A1 as amended; data steward 2026-12-22): the capacity is
+// the site's own family's static figure, so it is answered with that
+// family's own line in meta.attribution whether or not a report of another
+// family is given beside it.
+func statesItsStaticCapacity(t *testing.T, name string, a lorryAnswer) {
+	t.Helper()
+	p := a.park(t, sidSite)
+	if p.CapacityTruck == nil || *p.CapacityTruck != sidSiteCapacity {
+		t.Errorf("%s: %s states the capacity %v, want %d", name, sidSite, p.CapacityTruck, sidSiteCapacity)
+	}
+	if p.SourceFamily == "" || p.SourceFamily == sidFamily || !a.credits(p.SourceFamily) {
+		t.Errorf("%s: the capacity's family %q is not credited: %+v", name, p.SourceFamily, a.Meta.Attribution)
+	}
 }
 
 // lorryAnswer is a parking answer: its sites, the terms it offers, the
@@ -318,6 +336,7 @@ func TestLorryParkOccupancyOverHTTP(t *testing.T) {
 		for _, target := range []string{road, near} {
 			a, w := r.answer(t, keyOwn, target)
 			tellsNoSIDFigure(t, target, w)
+			statesItsStaticCapacity(t, target+" before the acceptance", a)
 			for _, id := range []string{sidSite, sidNoCount, sidOld} {
 				if p := a.park(t, id); !p.TermsRequired || p.Occupancy != nil {
 					t.Errorf("%s: %s before the acceptance: %+v", target, id, p)
@@ -388,6 +407,8 @@ func TestLorryParkOccupancyOverHTTP(t *testing.T) {
 			if _, ok := a.Meta.NotesByFamily[sidFamily]; !ok || !a.credits(sidFamily) {
 				t.Errorf("%s: the SID is not credited with its note: %s", target, w.Body)
 			}
+			// Both lines: the report's family above, the capacity's here.
+			statesItsStaticCapacity(t, target+" after the acceptance", a)
 		}
 	})
 
@@ -635,6 +656,7 @@ func TestWithoutItsPurposeNoteTheSIDGivesNoFigure(t *testing.T) {
 		for _, lang := range servedLanguages {
 			a, w := r.answer(t, keyOwn, target+accept+"&lang="+lang)
 			tellsNoSIDFigure(t, target+" in "+lang, w)
+			statesItsStaticCapacity(t, target+" in "+lang+" without the purpose note", a)
 			for _, id := range []string{sidNoCount, sidOld} {
 				if p := a.park(t, id); p.Occupancy != nil {
 					t.Errorf("%s in %s: %s states a report: %+v", target, lang, id, p)

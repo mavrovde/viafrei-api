@@ -145,9 +145,11 @@ func TestAGatedFigureIsGivenOnlyBesideItsNotes(t *testing.T) {
 // TestAStaticCapacityIsCreditedByItsSitesOwnFamily (api#111 A1 as amended,
 // the steward's ruling of 2026-12-22): a site's static capacity is the
 // site's own figure, so the answer credits it by the site's own family
-// beside the family of the report. A site of the open family keeps its
-// capacity and its family's line whether or not the gated report beside it
-// is given; a site the gated family alone lists (its own static data) is
+// beside the family of the report. This is the lorry parks' case: a site
+// of the national static table (the open family) whose report is the gated
+// family's carries both credit lines, and keeps its capacity and its own
+// line when the gated report is withheld (the terms not accepted, or its
+// register notes missing); a site the gated family alone lists (its own static data) is
 // listed only once the terms are accepted, then with its capacity and that
 // family's line.
 func TestAStaticCapacityIsCreditedByItsSitesOwnFamily(t *testing.T) {
@@ -178,5 +180,19 @@ func TestAStaticCapacityIsCreditedByItsSitesOwnFamily(t *testing.T) {
 	}
 	if !slices.Equal(names(a.Families), []string{"p1", "p2"}) {
 		t.Errorf("after the acceptance: credited %v, want the capacity's family and the report's", names(a.Families))
+	}
+	// The gated family's notes are missing: its report is taken off, and
+	// the open family's site keeps its capacity and its own line.
+	f := &fake{parks: []parking.Site{{ID: "a", Family: "p1", CapacityTruck: &forty, Occupancy: percentOf(85, "p2")}, {ID: "c", Family: "p1"}},
+		notes: map[string][]provenance.Note{}}
+	a, err := service(f, nil).Parking(access.WithAccepted(context.Background(), []string{"p2-terms-1"}), ownKey("commercial", allScopes, everything...), parking.Query{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(a.Items) != 2 || a.Items[0].Occupancy != nil || a.Items[0].CapacityTruck == nil || *a.Items[0].CapacityTruck != 40 {
+		t.Errorf("notes missing: %+v", a.Items)
+	}
+	if !slices.Equal(names(a.Families), []string{"p1"}) || !slices.Equal(a.Unnoted, []string{"p2"}) {
+		t.Errorf("notes missing: credited %v, unnoted %v", names(a.Families), a.Unnoted)
 	}
 }

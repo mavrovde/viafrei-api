@@ -27,9 +27,40 @@ const (
 	sidSite   = "p:970001"
 	sidFree   = 9
 	openFree  = 4
+	// The percentages the SID's reports state, synthetic, in its steps of
+	// 5: the planted site's, and that of the site whose report states no
+	// count (as the SID sends every report). The old report states
+	// none.
+	sidPercent        = 75
+	sidNoCountPercent = 85
+	// The planted site's static capacity, stated by its own family's static
+	// data (the national table), not by any report.
+	sidSiteCapacity = 40
 )
 
 var sidAt = geo.Point{Lat: 49.0, Lon: 10.0}
+
+// sidPurpose is the purpose note planted for the SID's register entry, its
+// German row (synthetic here). sidPurposeOther is planted under en and
+// differs on purpose: the purpose note is read from the German row for
+// every language, so no answer states it.
+const (
+	sidPurpose      = "Die Daten dienen nur als Hilfsmittel (synthetischer Zweckhinweis)."
+	sidPurposeOther = "A row of another language, which no answer states (synthetic)."
+)
+
+// sidPurposeRows plants the purpose note of the SID's register entry: two
+// rows that differ.
+const sidPurposeRows = `insert into public.source_register_notes (source_id, note_kind, lang, body)
+	 select distinct c.register_id, 'purpose', l.lang, l.body
+	   from public.contract_sources c, (values ('de', '` + sidPurpose + `'), ('en', '` + sidPurposeOther + `')) l(lang, body)
+	  where c.source_ref = '` + sidFamily + `'
+	 on conflict (source_id, note_kind, lang) do update set body = excluded.body`
+
+// sidPurposeGone removes the German purpose row again: the register then
+// states no purpose for the SID, whatever its row of another language says.
+const sidPurposeGone = `delete from public.source_register_notes n using public.contract_sources c
+	  where c.source_ref = '` + sidFamily + `' and n.source_id = c.register_id and n.note_kind = 'purpose' and n.lang = 'de'`
 
 // sidPlanted is the private database with the site and its two reports,
 // and the A96's location-code points the road read draws its corridor from.
@@ -40,15 +71,16 @@ func sidPlanted(t *testing.T) (st *store.Store, cp *pgtest.DB, open string) {
 		`insert into public.tmc_locations (cid, tabcd, lcd, lcl_version, class, tcd, stcd, road_number, junction_no, name, pos_off_lcd, geom) values
 	 (58, 1, 960010, '22.0', 'P', 1, 3, 'A96', '10', 'Nord', 960011, vf_test.point(st_setsrid(st_makepoint(10.00, 49.0), 4326))),
 	 (58, 1, 960011, '22.0', 'P', 1, 3, 'A96', '11', 'Süd', null, vf_test.point(st_setsrid(st_makepoint(10.01369, 49.0), 4326)))`,
-		`insert into public.parking_facilities (id, source_feed, external_id, kind, name, road, geom, attribution_id, first_seen_at, updated_at)
+		`insert into public.parking_facilities (id, source_feed, external_id, kind, name, road, geom, attribution_id, capacity_truck, first_seen_at, updated_at)
 	 overriding system value
-	 select 970001, p.source_feed, 'sid-970001', 'truck', 'Rastplatz SID', 'A96', st_setsrid(st_makepoint(10.0, 49.0), 4326), p.attribution_id, now(), now()
+	 select 970001, p.source_feed, 'sid-970001', 'truck', 'Rastplatz SID', 'A96', st_setsrid(st_makepoint(10.0, 49.0), 4326), p.attribution_id, 40, now(), now()
 	   from public.parking_facilities p where p.id = 2`,
 		`select vf_test.ensure_day('public.parking_occupancy'::regclass, now()), vf_test.ensure_day('public.parking_occupancy_sid'::regclass, now())`,
 		`insert into public.parking_occupancy (facility_id, source_feed, observed_at, spaces_free, spaces_total, status, raw)
 	 select 970001, p.source_feed, now() - interval '30 minutes', 4, 40, 'spacesAvailable', '{}' from public.parking_facilities p where p.id = 2`,
-		`insert into public.parking_occupancy_sid (facility_id, source_feed, observed_at, spaces_free, spaces_total, status, raw)
-	 values (970001, '`+sidFamily+`', now() - interval '5 minutes', 9, 40, 'spacesAvailable', '{}')`)
+		`insert into public.parking_occupancy_sid (facility_id, source_feed, observed_at, spaces_free, spaces_total, occupancy_pct, status, raw)
+	 values (970001, '`+sidFamily+`', now() - interval '5 minutes', 9, 40, 75, 'spacesAvailable', '{}')`,
+		sidPurposeRows)
 	ownerOf(t, cp, `select source_feed from public.parking_facilities where id = 2`, &open)
 	return st, cp, open
 }
@@ -79,9 +111,9 @@ func sidPlantedMore(t *testing.T, cp *pgtest.DB) {
 	        (values (970002, 'Rastplatz ohne Zahl', 10.003), (970003, 'Rastplatz ohne Meldung', 10.006), (970004, 'Rastplatz alte Meldung', 10.009)) v(id, name, lon)
 	  where p.id = 2`,
 		`select vf_test.ensure_day('public.parking_occupancy_sid'::regclass, now() - interval '6 hours')`,
-		`insert into public.parking_occupancy_sid (facility_id, source_feed, observed_at, spaces_free, spaces_total, status, raw) values
-	 (970002, '`+sidFamily+`', now() - interval '2 minutes', null, 40, 'spacesAvailable', '{}'),
-	 (970004, '`+sidFamily+`', now() - interval '6 hours', 12, 40, 'spacesAvailable', '{}')`,
+		`insert into public.parking_occupancy_sid (facility_id, source_feed, observed_at, spaces_free, spaces_total, occupancy_pct, status, raw) values
+	 (970002, '`+sidFamily+`', now() - interval '2 minutes', null, 40, 85, 'spacesAvailable', '{}'),
+	 (970004, '`+sidFamily+`', now() - interval '6 hours', 12, 40, null, 'spacesAvailable', '{}')`,
 		`select control.family_holdings_refresh(null)`)
 }
 

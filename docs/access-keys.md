@@ -101,6 +101,27 @@ else is denied:
    end user accepts the terms, and each request says so; see
    [attribution](attribution.md).
 
+A figure of a family whose terms a person must accept is given only beside
+its register notes: when the register states no condition note or no purpose
+note for the family, a parking answer gives no report of it (no state, no
+percentage), does not credit it, and says that a source's data is unavailable
+because a register note is missing, which is neither "no data" nor a source
+switched off (data steward 2026-12-22). The condition note is read in the
+answer's language. The purpose note is the provider's own German clause: it
+is read from the register's German row whatever language is asked, so it is
+the same text in every language and never a translation.
+
+Deploy order: the viafrei-database release that carries the two purpose rows
+of the Toll Collect SID must be on production before an API release with this
+rule. Without the German purpose row the API withholds every SID figure and
+says so in each parking answer.
+
+The report of such a family states the occupancy percentage, a state
+and its instant; its `free` and `total` are null (the source publishes neither),
+and no free-space figure is derived. A lorry park's capacity is the site's
+`capacityTruck`: static data of the site's own source family, credited by
+that family's own line in `meta.attribution`.
+
 The allowed set is passed into the storage read, so a denied family is never
 read. Every returned item is checked against the set again; a violation
 aborts the answer with `500 internal` and is logged as an error.

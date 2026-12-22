@@ -31,6 +31,7 @@
         "occupancy": {
           "free": 106,
           "total": 231,
+          "percent": null,
           "state": "free",
           "observedAt": "2026-03-29T19:53:27Z"
         },

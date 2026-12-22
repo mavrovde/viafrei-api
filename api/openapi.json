@@ -28545,14 +28545,14 @@
                         "notes": {
                           "condition": [],
                           "purpose": [
-                            "For consumer information only (synthetic)."
+                            "Nur zur Information von Verbraucherinnen und Verbrauchern (synthetisch)."
                           ]
                         },
                         "notesByFamily": {
                           "tankerkoenig_gamma": {
                             "condition": [],
                             "purpose": [
-                              "For consumer information only (synthetic)."
+                              "Nur zur Information von Verbraucherinnen und Verbrauchern (synthetisch)."
                             ]
                           }
                         },
@@ -28863,14 +28863,14 @@
                         "notes": {
                           "condition": [],
                           "purpose": [
-                            "For consumer information only (synthetic)."
+                            "Nur zur Information von Verbraucherinnen und Verbrauchern (synthetisch)."
                           ]
                         },
                         "notesByFamily": {
                           "tankerkoenig_gamma": {
                             "condition": [],
                             "purpose": [
-                              "For consumer information only (synthetic)."
+                              "Nur zur Information von Verbraucherinnen und Verbrauchern (synthetisch)."
                             ]
                           }
                         },
@@ -30653,14 +30653,14 @@
                         "notes": {
                           "condition": [],
                           "purpose": [
-                            "For consumer information only (synthetic)."
+                            "Nur zur Information von Verbraucherinnen und Verbrauchern (synthetisch)."
                           ]
                         },
                         "notesByFamily": {
                           "tankerkoenig_gamma": {
                             "condition": [],
                             "purpose": [
-                              "For consumer information only (synthetic)."
+                              "Nur zur Information von Verbraucherinnen und Verbrauchern (synthetisch)."
                             ]
                           }
                         },
@@ -40763,14 +40763,14 @@
                         "notes": {
                           "condition": [],
                           "purpose": [
-                            "For consumer information only (synthetic)."
+                            "Nur zur Information von Verbraucherinnen und Verbrauchern (synthetisch)."
                           ]
                         },
                         "notesByFamily": {
                           "tankerkoenig_gamma": {
                             "condition": [],
                             "purpose": [
-                              "For consumer information only (synthetic)."
+                              "Nur zur Information von Verbraucherinnen und Verbrauchern (synthetisch)."
                             ]
                           }
                         },
@@ -41135,6 +41135,7 @@
                           "occupancy": {
                             "free": 32,
                             "total": 229,
+                            "percent": null,
                             "state": "free",
                             "observedAt": "2026-03-29T15:37:54Z"
                           },
@@ -46379,6 +46380,7 @@
                           "occupancy": {
                             "free": 106,
                             "total": 231,
+                            "percent": null,
                             "state": "free",
                             "observedAt": "2026-03-29T19:53:27Z"
                           },

@@ -43,7 +43,11 @@ order by s.source_ref`
 // German row whatever language is asked, so it is the same bytes in every
 // language and never a translation (data steward 2026-12-22, api#111 K5
 // B5). It is spelt as two equalities on the language, as the one equality
-// it replaced was, not as a case over the note's kind.
+// it replaced was, not as a case over the note's kind: under the case the
+// planner estimates one note in all and joins the register to each note in
+// a loop (on the test database, 2026-12-22: 270 to 300 ms against 37 ms,
+// and the attribution's renewal ran out of its deadline); under the two
+// equalities the plan and its time are the ones before the rule.
 func noteKept(lang string) string {
 	return `(n.lang = (select ` + lang + `) and n.note_kind <> 'purpose' or n.lang = 'de' and n.note_kind = 'purpose')`
 }

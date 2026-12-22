@@ -28,6 +28,10 @@ updates:
       default-days: 7
     commit-message:
       prefix: ci
+    groups:
+      # init, analyze and upload-sarif must be one version: each alone fails the CodeQL job.
+      codeql:
+        patterns: ["github/codeql-action*"]
     open-pull-requests-limit: 5
   - package-ecosystem: docker
     directory: /

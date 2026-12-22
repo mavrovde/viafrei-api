@@ -84,7 +84,8 @@ func TestTheMotorwayAlongAnswersTheMessagesAndBridges(t *testing.T) {
 			Detours: []roads.Detour{{Family: "detours_nrw", Title: "Umleitung", Via: &via, VehiclesOnly: true, At: &at}, {Family: "detours_nrw"}},
 			Sight:   []roads.PoliceSight{{Land: "02", Sight: "fresh"}},
 		},
-		Bridges: &roads.Bridges{Outcome: roads.OutcomeOK, Items: []roads.Bridge{{Family: "bridges_sh", Name: "Rader Hochbrücke", State: "restricted", Text: "Windwarnung", At: &at, Junction: &j}}},
+		Bridges: &roads.Bridges{Outcome: roads.OutcomeOK, Items: []roads.Bridge{{Family: "bridges_sh", Name: "Rader Hochbrücke", State: "restricted", Text: "Windwarnung", At: &at, Junction: &j},
+			{Family: "bridges_sh", Name: roads.BridgeWord, NameBy: roads.HeadlineByViaFrei, State: "closed"}}},
 	}}
 	h := featureHandler(t, config.Defaults(), f, nil)
 	w := do(t, h, http.MethodGet, "/v1/motorways/A7/along?needs=messages,bridges", bearer)
@@ -116,7 +117,7 @@ func TestTheMotorwayAlongAnswersTheMessagesAndBridges(t *testing.T) {
 	}
 	b := d["bridges"].(map[string]any)
 	bi := b["items"].([]any)[0].(map[string]any)
-	if b["outcome"] != "ok" || bi["name"] != "Rader Hochbrücke" || bi["state"] != "restricted" || bi["text"] != "Windwarnung" || bi["junction"] == nil {
+	if b["outcome"] != "ok" || bi["name"] != "Rader Hochbrücke" || bi["state"] != "restricted" || bi["text"] != "Windwarnung" || bi["junction"] == nil || bi["nameBy"] != nil || b["items"].([]any)[1].(map[string]any)["nameBy"] != "viafrei" {
 		t.Errorf("bridges %v", b)
 	}
 	f.mwAlong = features.AlongAnswer{Road: "A7"}

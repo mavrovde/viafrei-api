@@ -72,7 +72,13 @@ func TestATitleWithACodeIsHeadedByItsKind(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for name, a := range map[string]features.Answer[roads.Situation]{"the list": list.Answer, "one situation": one} {
+		// a road's answer reads the register again for its road status
+		f.road = roads.Road{Ref: "A1", Class: roads.ClassMotorway}
+		road, err := s.MotorwayConditions(ctx, k, roads.CorridorQuery{Road: "A1", Limit: 5})
+		if err != nil || road.RoadStatus == nil {
+			t.Fatalf("%+v %v", road, err)
+		}
+		for name, a := range map[string]features.Answer[roads.Situation]{"the list": list.Answer, "one situation": one, "the road": road.Answer} {
 			v := a.Items[0]
 			if v.Headline != "Straßensperrung" || v.HeadlineBy != roads.HeadlineByViaFrei || v.HeadlineIn == nil || v.HeadlineIn.Text != "Yol kapatma" || v.Description != nil {
 				t.Errorf("%s: %+v", name, v)

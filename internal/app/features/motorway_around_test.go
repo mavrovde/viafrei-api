@@ -274,7 +274,9 @@ func TestMotorwayAroundLayers(t *testing.T) {
 	m.roadWeather = roads.RoadWeatherRead{Checked: true, Stations: []weather.RoadStation{{ID: "s1", Name: "Station", Family: "rw", ForecastFamily: "rw",
 		Location: geo.Point{Lat: 50.102, Lon: 9}, Hours: []weather.RoadHour{{ValidAt: now, RunAt: now.Add(-time.Hour), Class: &slip}}}}}
 	place, bridge, state := "A3 Alpha", "Brücke roadClosed", "Brücke voll gesperrt"
-	m.messages = roads.MessagesRead{Rows: []roads.MessageRow{{ReportRow: nowRow("traffic_sh", "1", "accident", &lat, &lon), PlaceText: &place},
+	message := nowRow("traffic_sh", "1", "accident", &lat, &lon)
+	message.Title = cpStr("A3 roadClosed")
+	m.messages = roads.MessagesRead{Rows: []roads.MessageRow{{ReportRow: message, PlaceText: &place},
 		{ReportRow: nowRow(roads.BridgeFamily, "2", "roadworks", &lat, &lon), PlaceText: &bridge, DetailText: &state}},
 		Checks: map[string]ampel.Confirmation{"traffic_sh": {At: &read, IntervalS: &interval}}, Lands: []string{"01"}}
 	r.road.States = []string{"01"}
@@ -294,6 +296,9 @@ func TestMotorwayAroundLayers(t *testing.T) {
 	}
 	if i := slices.IndexFunc(a.Around.Items, func(i roads.AroundItem) bool { return i.Row.Kind == roads.AroundBridge }); i < 0 || *a.Around.Items[i].Row.Name != "Brücke Vollsperrung" {
 		t.Errorf("the bridge's name keeps its code, or no bridge: %d", i)
+	}
+	if i := slices.IndexFunc(a.Around.Items, func(i roads.AroundItem) bool { return i.Row.Kind == roads.AroundMessage }); i < 0 || *a.Around.Items[i].Row.Name != "" || a.Around.Items[i].Row.Signal == nil {
+		t.Errorf("the message's title keeps its code, or its signal is lost: %d", i)
 	}
 	if v, ok := a.Situations["c1"]; !ok || v.ID != "c1" {
 		t.Errorf("situations %+v", a.Situations)

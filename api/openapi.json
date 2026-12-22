@@ -345,7 +345,14 @@
             ]
           },
           "name": {
-            "description": "The bridge, in the publisher's words.",
+            "description": "The bridge, in the publisher's words; or, with nameBy viafrei, ViaFrei's own word.",
+            "type": "string"
+          },
+          "nameBy": {
+            "description": "viafrei: the name is ViaFrei's own word for a bridge, for the publisher gives none or its name carried a raw exchange-format code and is left out. Absent for the publisher's own.",
+            "enum": [
+              "viafrei"
+            ],
             "type": "string"
           },
           "sourceFamily": {
@@ -2215,11 +2222,18 @@
             "description": "The row's own point (of a folded row's copies, the one nearest the anchor); a jam at its end."
           },
           "name": {
-            "description": "A service area's name, a DWD warning's event; else null.",
+            "description": "A service area's name, a DWD warning's event, a message's title (empty when it has none), a bridge's name; else null.",
             "type": [
               "string",
               "null"
             ]
+          },
+          "nameBy": {
+            "description": "viafrei: a bridge's name is ViaFrei's own word, as listMotorwayAlong says it. Absent for a publisher's.",
+            "enum": [
+              "viafrei"
+            ],
+            "type": "string"
           },
           "side": {
             "description": "null at the anchor.",

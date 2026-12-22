@@ -26,7 +26,7 @@ func (s *Service) situationWithoutCodes(ctx context.Context, v *roads.Situation)
 		lang, _ := MessageLanguageOf(ctx)
 		v.HeadByKind(lang)
 	}
-	s.eachWithoutCodes(v.Family, nil, &v.Description, &v.Subtitle, &v.Towards)
+	s.eachWithoutCodes(v.Family, nil, &v.Description, &v.Subtitle, &v.Towards, &v.PlaceText)
 	v.JamEnd = s.jamEndWithoutCodes(v.Family, v.JamEnd)
 }
 
@@ -76,6 +76,21 @@ func (s *Service) reportsWithoutCodes(top []now.Event) {
 		}
 		s.eachWithoutCodes(e.Source, nil, &e.Subtitle, &e.Extent, &e.ReferentFrom, &e.ReferentTo)
 	}
+}
+
+// aroundMessageRows are the rows of the messages and bridges around a
+// position: judged by the publishers' own words, named without raw codes.
+func (s *Service) aroundMessageRows(m roads.Messages, b roads.Bridges) []roads.AroundRow {
+	rows := roads.AroundMessageRows(m, b)
+	for i := range m.Items {
+		v := &m.Items[i]
+		v.Title = s.withoutCodes(v.Family, relayedFrom(*v), v.Title)
+	}
+	s.bridgesWithoutCodes(&b)
+	for i, r := range roads.AroundMessageRows(m, b) {
+		rows[i].Name, rows[i].NameBy = r.Name, r.NameBy
+	}
+	return rows
 }
 
 // jamsWithoutCodes takes the raw codes out of the publishers' words of the

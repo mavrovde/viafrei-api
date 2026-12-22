@@ -90,7 +90,8 @@ type AlongMessages struct {
 // AlongBridge is one bridge's state along the motorway.
 type AlongBridge struct {
 	SourceFamily string            `json:"sourceFamily"`
-	Name         string            `json:"name" doc:"The bridge, in the publisher's words."`
+	Name         string            `json:"name" doc:"The bridge, in the publisher's words; or, with nameBy viafrei, ViaFrei's own word."`
+	NameBy       *string           `json:"nameBy,omitempty" enum:"viafrei" doc:"viafrei: the name is ViaFrei's own word for a bridge, for the publisher gives none or its name carried a raw exchange-format code and is left out. Absent for the publisher's own."`
 	State        string            `json:"state" enum:"closed,restricted" doc:"closed: its words close it and lift no closure; restricted: a wind warning, a speed, weight or vehicle limit."`
 	Text         string            `json:"text" doc:"The publisher's state text, its internal references taken out."`
 	Location     *Position         `json:"location" doc:"Its point; null when the publisher sends none."`
@@ -392,7 +393,7 @@ func alongBridges(b *roads.Bridges) *AlongBridges {
 	out := &AlongBridges{Outcome: b.Outcome, Items: make([]AlongBridge, len(b.Items))}
 	for i, x := range b.Items {
 		loc, j := alongPlace(x.At, x.Junction)
-		out.Items[i] = AlongBridge{SourceFamily: x.Family, Name: x.Name, State: x.State, Text: x.Text, Location: loc, Junction: j}
+		out.Items[i] = AlongBridge{SourceFamily: x.Family, Name: x.Name, NameBy: optional(x.NameBy), State: x.State, Text: x.Text, Location: loc, Junction: j}
 	}
 	return out
 }

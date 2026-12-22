@@ -127,7 +127,7 @@ func TestTheMotorwayAlongReadsTheMessagesOnce(t *testing.T) {
 		t.Fatalf("read %+v %v hits %d fams %v", a, err, m.messagesHit, m.gotMsgFams)
 	}
 	if a.Messages.Outcome != roads.OutcomeOK || len(a.Messages.Items) != 1 || a.Messages.Items[0].Junction.Name != "Rendsburg" || a.Messages.Sight[0] != (roads.PoliceSight{Land: "01", Sight: ampel.SightFresh}) ||
-		a.Bridges.Outcome != roads.OutcomeOK || a.Bridges.Items[0].State != "closed" || len(a.Meta.Families) != 2 || a.Meta.Partial {
+		a.Bridges.Outcome != roads.OutcomeOK || a.Bridges.Items[0].State != "closed" || a.Bridges.Items[0].Name != roads.BridgeWord || a.Bridges.Items[0].NameBy != roads.HeadlineByViaFrei || len(a.Meta.Families) != 2 || a.Meta.Partial {
 		t.Errorf("parts %+v %+v %+v", a.Messages, a.Bridges, a.Meta.Families)
 	}
 	// only the bridges readable: the messages withheld, the read of the bridges' source alone

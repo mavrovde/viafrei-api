@@ -342,6 +342,7 @@ func (s *Service) MotorwayConditions(ctx context.Context, key access.Record, q r
 		if c.Families, err = s.attributed(ctx, slices.Compact(names)); err != nil {
 			return Conditions{}, err
 		}
+		creditChanges(c.Families, c.Items)
 	}
 	return unregistered(c, q), nil
 }

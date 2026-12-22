@@ -69,3 +69,26 @@ func TestARoadAnswerCreditsATranslatedText(t *testing.T) {
 		t.Errorf("no line: credit %q, %+v", credit, tr)
 	}
 }
+
+// A road's answer, whose credits are read anew for its road status, keeps the
+// line that says a text was translated (#105 B3).
+func TestARoadsStatusKeepsTheCreditOfATranslatedText(t *testing.T) {
+	req.Covers(t, "LIC-003")
+	const family, changed = "norderstedt-baustellen", "own line, data changed: text machine-translated"
+	words := "Aufbau einer Behelfsampel."
+	f := &roadFake{fake: &fake{reg: []access.Terms{{Family: family, Domain: "roads", UseClasses: all, Version: "v1"}, {Family: roads.MotorwayFamily, Domain: "roads", UseClasses: all, Version: "v1"}},
+		texts: map[string]string{family: "own line"}, notes: map[string][]provenance.Note{family: {{Kind: provenance.TranslatedCredit, Text: changed}}}},
+		road: roads.Road{Ref: "A7", Class: roads.ClassMotorway},
+		sits: []roads.Situation{{ID: "roadworks:" + family + ":1", Family: family, Description: &words, Note: roads.SituationNote{At: &geo.Point{Lat: 53.7, Lon: 10}}}}}
+	s := features.New(features.Repositories{Register: f, Roads: f, Translations: echoCache{}, TranslationFill: noFill{}},
+		features.Settings{Language: "en", StreetReads: 2, StreetNearM: 150}, func() time.Time { return now })
+	c, err := s.MotorwayConditions(features.WithMessageLanguage(context.Background(), "en"), key("consumer", roadsScope, family, roads.MotorwayFamily), roads.CorridorQuery{Road: "A7", Limit: 5})
+	if err != nil || c.RoadStatus == nil || len(c.Items) != 1 || c.Items[0].Translation == nil {
+		t.Fatalf("%+v, %v", c, err)
+	}
+	if !slices.ContainsFunc(c.Families, func(v provenance.Family) bool {
+		return v.Source.Family == family && v.Source.AttributionText == changed
+	}) {
+		t.Errorf("credited %+v", c.Families)
+	}
+}

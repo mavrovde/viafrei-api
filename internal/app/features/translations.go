@@ -267,17 +267,35 @@ func wordHeadlines(ctx context.Context, fams []provenance.Family, items []roads.
 		if v.HeadlineBy == "" {
 			continue
 		}
-		at := slices.IndexFunc(fams, func(f provenance.Family) bool { return f.Source.Family == v.Family })
-		if at >= 0 {
-			if f, ok := fams[at].Edited(); ok {
-				fams[at] = f
-				continue
-			}
-		}
-		if !v.HeadedByKind() {
+		if !creditEdited(fams, v.Family) && !v.HeadedByKind() {
 			v.WithoutHeadline()
 		}
 	}
+}
+
+// creditEdited credits family in fams as its licence asks for data that was
+// changed (provenance.Family.Edited), and reports whether it could.
+func creditEdited(fams []provenance.Family, family string) bool {
+	at := slices.IndexFunc(fams, func(f provenance.Family) bool { return f.Source.Family == family })
+	if at < 0 {
+		return false
+	}
+	f, ok := fams[at].Edited()
+	if ok {
+		fams[at] = f
+	}
+	return ok
+}
+
+// creditChanges credits in fams, a new read of the register, the changes the
+// answered items already show: a headline of ViaFrei's own and a translation.
+func creditChanges(fams []provenance.Family, items []roads.Situation) {
+	for _, v := range items {
+		if v.HeadlineBy == roads.HeadlineByViaFrei {
+			creditEdited(fams, v.Family)
+		}
+	}
+	creditTranslated(fams, items)
 }
 
 // creditTranslated states, in the credit of each family whose licence asks it
@@ -382,14 +400,17 @@ func (s *Service) roadStatusWithoutCodes(a *roads.RoadStatusAnswer) {
 
 // bridgesWithoutCodes takes the raw codes out of the bridge states'
 // publisher words (#105 B3): each bridge's name and text; one with no name
-// left is a Brücke, as one published without a title is.
+// left has ViaFrei's own word, and says so.
 func (s *Service) bridgesWithoutCodes(b *roads.Bridges) {
 	if b == nil {
 		return
 	}
 	for i := range b.Items {
 		v := &b.Items[i]
-		v.Name, v.Text = cmp.Or(s.withoutCodes(v.Family, nil, v.Name), "Brücke"), s.withoutCodes(v.Family, nil, v.Text)
+		v.Text = s.withoutCodes(v.Family, nil, v.Text)
+		if v.Name = s.withoutCodes(v.Family, nil, v.Name); v.Name == "" {
+			v.Name, v.NameBy = roads.BridgeWord, roads.HeadlineByViaFrei
+		}
 	}
 }
 
@@ -443,6 +464,15 @@ func (s *Service) motorwayWithoutCodes(m *roads.MotorwayAnswer) {
 	}
 }
 
+// relayedFrom is the publisher a relay names as v's author; nil when its
+// family is the author.
+func relayedFrom(v roads.AlongMessage) []string {
+	if v.Author == v.Family {
+		return nil
+	}
+	return []string{v.Author}
+}
+
 // translateAlong sets the translation of every message's detail along a
 // motorway; its authors are its family and the publisher a relay names,
 // its names those of its card row (NoteRow).
@@ -452,10 +482,7 @@ func (s *Service) translateAlong(ctx context.Context, m *roads.Messages) {
 	}
 	msgs := make([]translation.Message, len(m.Items))
 	for i, v := range m.Items {
-		var credits []string
-		if v.Author != v.Family {
-			credits = []string{v.Author}
-		}
+		credits := relayedFrom(v)
 		m.Items[i].Title = s.withoutCodes(v.Family, credits, v.Title)
 		m.Items[i].Place = s.withoutCodesIn(v.Family, credits, v.Place)
 		m.Items[i].Detail = s.withoutCodesIn(v.Family, credits, v.Detail)

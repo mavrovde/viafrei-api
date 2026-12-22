@@ -173,7 +173,7 @@ func TestBridgesDetoursAndPlansLoseTheirCodes(t *testing.T) {
 	if v := b.Items[0]; v.Name != "Brücke Vollsperrung" || v.Text != "Sperrung, Gewicht 7,5 t" {
 		t.Errorf("%+v", v)
 	}
-	if v := b.Items[1]; v.Name != "Brücke" || v.Text != "" {
+	if v := b.Items[1]; v.Name != "Brücke" || v.NameBy != roads.HeadlineByViaFrei || v.Text != "" || b.Items[0].NameBy != "" {
 		t.Errorf("a code in words that may not be changed: %+v", v)
 	}
 	plain := "Kreuz Kaiserberg"

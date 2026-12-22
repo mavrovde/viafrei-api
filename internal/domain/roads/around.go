@@ -97,9 +97,11 @@ type AroundJamFacts struct {
 // publisher names ("X → Y"), a jam's facts, and the Ampel signal it gives
 // when it lies ahead (nil: none).
 type AroundRow struct {
-	Kind       string
-	ID         *string
-	Name       *string
+	Kind string
+	ID   *string
+	Name *string
+	// NameBy is HeadlineByViaFrei for a name of ViaFrei's own; empty else.
+	NameBy     string
 	Points     []LatLon
 	Directions []string
 	Jam        *AroundJamFacts

@@ -121,3 +121,8 @@ B	listRoadConditions	*	data.situations[*].headline	the platform states the messa
 C	listRoadConditions	extra	data.situations[*].headlineBy	who worded the headline, the publisher or ViaFrei (#105 B3)
 B	listStateRoadConditions	*	data.situations[*].headline	the platform states the message's record type (MaintenanceWorks), the API its own word for it, or none for a family whose terms it does not know (#105 B3); kind says what the message is on both sides
 C	listStateRoadConditions	extra	data.situations[*].headlineBy	who worded the headline, the publisher or ViaFrei (#105 B3)
+C	listChargingOptions	extra	data[*].chargePoints[*].availability.received	true where the source states no time of its own and observedAt is the receipt; the fixtures' status sources state none
+C	getChargingSite	extra	data.chargePoints[*].availability.received	true where the source states no time of its own and observedAt is the receipt; the fixtures' status sources state none
+C	listChargingOptions	extra	data[*].sourceVersion	the publication the site was last read from, as its source states it, null where it states none
+C	getChargingSite	extra	data.sourceVersion	the publication the site was last read from, as its source states it, null where it states none
+C	getPlaceOverview	extra	data.charging.sites[*].sourceVersion	the publication the site was last read from, as its source states it, null where it states none

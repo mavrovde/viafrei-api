@@ -1016,7 +1016,9 @@ const chargeStatusKeys = `(
 // (uuid_feeds), which give a point its twin's reports. Each paired site
 // source is probed by its key and the id (charging_points_provider_point),
 // once a point; an id that is no UUID probes none. The id is matched as
-// written: a provider's UUID is filed in one spelling.
+// written, on that index, where the place read compares the lower-case
+// spelling: on production, 2026-12-22, none of the 2,385 UUIDs held by two
+// site sources differs by case between them.
 const chargeStatusTwins = `left join lateral (
   select array_agg(distinct pr.status_feed) sources
   from pairs pr
@@ -1029,7 +1031,11 @@ const chargeStatusTwins = `left join lateral (
 // chargeStatus is each point's status at $8 and the next report after it,
 // over the status sources of the families $3 that may be shown, under each
 // of the point's keys (chargeStatusKeys); of two reports of one instant the
-// point's own key answers, then the source's name. The newest
+// point's own key answers, then the source's name. Under one key no two
+// reports share an instant, so the ticks' pick of one key (order by
+// o.observed_at desc limit 1) needs no further order: a tick's key is its
+// id and its instant (charging_point_status_pkey), whichever source filed
+// it, and a newest row is a tick's copy. The newest
 // report of each point and source (charging_point_status_newest, kept by the
 // ticks' triggers) answers when every allowed one is at or before $8, open
 // and still a tick: then it is the report at $8 and there is none after. A

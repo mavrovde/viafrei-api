@@ -15,6 +15,14 @@ package store
 // $11, the status feeds $14 that speak for the master feeds $15) and the
 // record ids. $16 are the twin feeds and $17 their radius.
 //
+// A point's status is the newest report under its keys: its EVSE id, its
+// provider's id under the paired status feed, a twin's under its own. Of
+// two reports of one instant the keys' order answers, then the feed's
+// name, as in the site's own read (chargeStatus). The pick of one key
+// (order by t.observed_at desc limit 1) needs no further order: a report's
+// key is its id and its instant (charging_point_status_pkey), whichever
+// feed filed it, so one key holds one report an instant.
+//
 // A page slug's copy of a point by its UUID (a better-ranked feed's site
 // within 60 m holding a point of the same provider UUID) keeps the
 // better-ranked feeds as a list the site's feed is tested against

@@ -173,14 +173,54 @@ func codeOf(w string) (string, bool) {
 	return code, ok
 }
 
-// HasRawCode reports whether a text carries an exchange-format code (codeOf):
-// a text that may not be changed is then left out as a whole (#105 B3). A
-// code of one lower-case word (contraflow, ice) is that English word there,
-// in a German text too.
+// roadSpace is the space inside a road number (A 7), roadNumber a token that
+// names a road, and partEnd what stands between two parts of a text: any mark
+// but a hyphen inside a word, and a dash between spaces.
+var (
+	roadSpace  = regexp.MustCompile(`\b(BAB|St|[ABEKLS])[ \x{00a0}]+(\d)`)
+	roadNumber = regexp.MustCompile(`^(?:BAB|(?:BAB|St|[ABEKLS])\d+[a-z]?)$`)
+	partEnd    = regexp.MustCompile(`[^\s_'’-]|\s-+\s|\n`)
+)
+
+// plainWord reports whether a code is written as one lower-case word, which
+// is an English word too (contraflow, ice).
+func plainWord(w string) bool { return strings.ToLower(w) == w && !strings.Contains(w, "_") }
+
+// HasRawCode reports whether a German text carries an exchange-format code
+// (codeOf): a text that may not be changed is then left out as a whole (#105
+// B3). A plain word is a code where it is a whole part of the text, road
+// numbers set aside ("A9 | roadworks", "contraflow"); among other words
+// ("contraflow auf der A8") it is that word.
 func HasRawCode(text string) bool {
+	text = roadSpace.ReplaceAllString(text, "$1$2")
+	code, others, end := false, false, 0
+	for _, at := range rawCodeToken.FindAllStringIndex(text, -1) {
+		if partEnd.MatchString(text[end:at[0]]) {
+			if code && !others {
+				return true
+			}
+			code, others = false, false
+		}
+		w := text[at[0]:at[1]]
+		end = at[1]
+		switch _, ok := codeOf(w); {
+		case ok && !plainWord(w):
+			return true
+		case ok:
+			code = true
+		case !roadNumber.MatchString(w):
+			others = true
+		}
+	}
+	return code && !others
+}
+
+// HasRawCodeInEnglish is HasRawCode of an English text, in which a plain word
+// (accident, fog) is that word wherever it stands.
+func HasRawCodeInEnglish(text string) bool {
 	return slices.ContainsFunc(rawCodeToken.FindAllString(text, -1), func(w string) bool {
 		_, ok := codeOf(w)
-		return ok && (strings.ToLower(w) != w || strings.Contains(w, "_"))
+		return ok && !plainWord(w)
 	})
 }
 

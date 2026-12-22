@@ -21,8 +21,8 @@ func TestNoRawCodeReachesARoadStatusOrMotorway(t *testing.T) {
 		Items: []roads.RoadStatusItem{
 			{Family: "nms_events", Title: text("roadClosed"), Subtitle: &plain, Description: []string{"laneClosures zwischen A und B", "heavyTraffic", plain},
 				PlaceText: text("bei B queuingTraffic"), DetailText: text("heavyTraffic"), SiteName: &plain, Cause: text("accidentInvestigationWork")},
-			{Family: "traffic_berlin", Title: text("roadClosed"), Subtitle: &plain, Description: []string{plain, "seriousAccident auf der A1"},
-				RefFrom: text("slowTraffic"), RefTo: &plain, DetourVia: text("narrowLanes")},
+			{Family: "traffic_berlin", Title: text("roadClosed"), Subtitle: &plain, Description: []string{plain, "A1: accident"},
+				RefFrom: text("slowTraffic"), RefTo: &plain, DetourVia: text("contraflow")},
 			{Family: "traffic_berlin", Title: &plain, Description: same},
 		},
 		Strategies: []roads.Strategy{{Family: "nms_events", Words: text("Umleitung wegen roadClosed"), Title: &plain, Via: text("laneClosures U1"), TitleEn: text("accident"), WordsEn: text("roadClosed")}},
@@ -45,10 +45,10 @@ func TestNoRawCodeReachesARoadStatusOrMotorway(t *testing.T) {
 	}
 	// the road operator's licence permits no translation (licences.json)
 	end := roads.JamEnd{Text: plain}
-	plans := []roads.PlanNow{{Family: "roadworks_akd", Name: text("longTermRoadworks A3"), Section: &plain, Cause: text("maintenanceWork")}}
+	plans := []roads.PlanNow{{Family: "roadworks_akd", Name: text("roadworks A3"), Section: &plain, Cause: text("maintenanceWork")}}
 	m := roads.MotorwayAnswer{Plans: plans, Entries: []roads.MotorwayEntry{
 		{MotorwayEventRow: roads.MotorwayEventRow{Title: &plain, Subtitle: text("stationaryTraffic")}, DescriptionShown: same,
-			Jam: &roads.JamDetail{End: &roads.JamEnd{Text: "zwischen roadClosed und B"}, Causes: []string{"seriousAccident"}, Detours: same}},
+			Jam: &roads.JamDetail{End: &roads.JamEnd{Text: "zwischen roadClosed und B"}, Causes: []string{"accident"}, Detours: same}},
 		{MotorwayEventRow: roads.MotorwayEventRow{Title: text("roadClosed")}, DescriptionShown: []string{plain, "slowTraffic"}, Jam: &roads.JamDetail{End: &end}},
 	}}
 	s.motorwayWithoutCodes(&m)
@@ -92,7 +92,7 @@ func TestNoRawCodeReachesGermanyNow(t *testing.T) {
 	s := translating(&cacheFake{}, &fillFake{})
 	plain := "A9 | Nord"
 	top := []now.Event{
-		{Source: "autobahn", Kind: "closure", What: "A9 | roadClosed", Subtitle: text("laneClosures"), Extent: text("slowTraffic"), ReferentFrom: &plain, ReferentTo: text("narrowLanes")},
+		{Source: "autobahn", Kind: "closure", What: "A9 | roadClosed", Subtitle: text("laneClosures"), Extent: text("slowTraffic"), ReferentFrom: &plain, ReferentTo: text("contraflow")},
 		{Source: "autobahn", Kind: "closure", What: plain, Subtitle: &plain},
 		{Source: "nms_events", Kind: "jam", What: "queuingTraffic bei B"},
 		{Source: "nms_events", Kind: "jam", What: "abnormalTraffic", Untitled: true},
@@ -183,7 +183,7 @@ func TestBridgesDetoursAndPlansLoseTheirCodes(t *testing.T) {
 		t.Errorf("%+v", m.Detours)
 	}
 	p := roads.MotorwayPlans{
-		Plans: []roads.Plan{{Family: "nms_events", Where: text("roadClosed AS Nord")}, {Family: "nms_events", Where: &plain}, {Family: "nms_events", Where: text("heavyTraffic")}, {Family: "traffic_berlin", Where: text("roadClosed"), Title: text("longTermRoadworks"),
+		Plans: []roads.Plan{{Family: "nms_events", Where: text("roadClosed AS Nord")}, {Family: "nms_events", Where: &plain}, {Family: "nms_events", Where: text("heavyTraffic")}, {Family: "traffic_berlin", Where: text("roadClosed"), Title: text("roadworks"),
 			What: roads.What{Measure: text("narrowLanes")}, Facts: &roads.EntryFacts{WorksType: text("resurfacingWork")}}},
 		Strategies: []roads.Strategy{{Family: "nms_events", Words: text("wegen roadClosed")}},
 	}

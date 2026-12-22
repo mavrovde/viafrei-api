@@ -436,7 +436,7 @@ func (s *Service) strategiesWithoutCodes(sts []roads.Strategy) {
 		v := &sts[i]
 		s.eachWithoutCodes(v.Family, nil, &v.Words, &v.Title, &v.Via)
 		for _, t := range []**string{&v.WordsEn, &v.TitleEn} {
-			if *t != nil && roads.HasRawCode(**t) {
+			if *t != nil && roads.HasRawCodeInEnglish(**t) {
 				*t = nil
 			}
 		}

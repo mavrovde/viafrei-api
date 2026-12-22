@@ -6,16 +6,16 @@ import (
 )
 
 // FuzzRawCodes (#105 B3): the words a raw code is looked for in are a
-// publisher's. Whatever they are, neither rule panics, and a text that writes
+// publisher's. Whatever they are, no rule panics, and a text that writes
 // no listed code in any spelling is neither left out nor changed.
 // Seed corpus: testdata/fuzz/FuzzRawCodes (test/fuzz/targets.tsv).
 func FuzzRawCodes(f *testing.F) {
-	for _, s := range []string{"A8 roadClosed", "STATIONARY_TRAFFIC", "a__b foo_ _x", "https://example.org/a__b", "foo__bar@example.de", "ä_ö ICE", ""} {
+	for _, s := range []string{"A8 roadClosed", "STATIONARY_TRAFFIC", "a__b foo_ _x", "https://example.org/a__b", "foo__bar@example.de", "ä_ö ICE", "A 9 | roadworks", ""} {
 		f.Add(s)
 	}
 	listed := keysOf(rawCodeTerms)
 	f.Fuzz(func(t *testing.T, s string) {
-		has, out := HasRawCode(s), WithoutRawCodes(s)
+		has, out := HasRawCode(s) || HasRawCodeInEnglish(s), WithoutRawCodes(s)
 		flat := strings.ToLower(strings.ReplaceAll(s, "_", ""))
 		for _, c := range listed {
 			if strings.Contains(flat, strings.ToLower(c)) {

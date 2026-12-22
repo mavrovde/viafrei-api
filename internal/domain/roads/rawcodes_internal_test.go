@@ -117,10 +117,11 @@ func TestNoRawCodeReachesATranslation(t *testing.T) {
 // road number, a place name in camel
 // case, a glued German word and a web or mail address are none, in the rule
 // that leaves a text out and in the one that edits it. A code of one
-// lower-case word is that English word, and leaves no text out.
+// lower-case word is a code as a whole part of a German text, and that
+// English word among others and in an English text.
 func TestWhatARawCodeIs(t *testing.T) {
 	for _, c := range RecordCodes {
-		if HasRawCode("A7: "+c+", Nord") != (strings.ToLower(c) != c) {
+		if !HasRawCode("A7: "+c+", Nord") || HasRawCodeInEnglish(c) != (strings.ToLower(c) != c) {
 			t.Errorf("%s", c)
 		}
 	}
@@ -129,16 +130,21 @@ func TestWhatARawCodeIs(t *testing.T) {
 		"Infos: https://example.org/roadworks/roadClosed?x=accident", "www.example.org/roadClosed", "roadworks.example.de/accident, A7", "accident@example.de", "ICE-Trasse, LKW, UMLEITUNG", "Plan_A, bau_stelle",
 		"a__b foo_ _x __", "https://example.org/a__b", "foo__bar@example.de", "www.example.org/_", "https://example.org/a_ä", "ÄÖÜß, ä_ö",
 	} {
-		if HasRawCode(in) || WithoutRawCodes(in) != in {
+		if HasRawCode(in) || HasRawCodeInEnglish(in) || WithoutRawCodes(in) != in {
 			t.Errorf("%q is read as a code: %q", in, WithoutRawCodes(in))
 		}
 	}
 	if !HasRawCode("https://example.org/a,roadClosed") || !HasRawCode("Gesperrt.roadClosed") || !HasRawCode("(laneClosures)") {
 		t.Error("a code beside other text is not seen")
 	}
-	for _, in := range []string{"contraflow auf der A8", "Snow and ice on the road"} {
+	for _, in := range []string{"contraflow auf der A8", "Snow and ice on the road", "A8: Vorsicht ice", "roadworks-Bereich", "A contraflow"} {
 		if HasRawCode(in) {
 			t.Errorf("%q is left out for a plain word", in)
+		}
+	}
+	for _, in := range []string{"accident", "A9 | roadworks", "A7: contraflow", "A 7 contraflow", "BAB A7 - fog - Nord", "roadworks, contraflow", "(ice) A8", "Stau. snowfall"} {
+		if !HasRawCode(in) || HasRawCodeInEnglish(in) {
+			t.Errorf("%q: a plain code %v, in English %v", in, HasRawCode(in), HasRawCodeInEnglish(in))
 		}
 	}
 	for in, want := range map[string]string{"A8 roadClosed": "A8 Vollsperrung", "A8 road_closed": "A8 Vollsperrung", "A8 STATIONARY_TRAFFIC": "A8 Stau", "A8 ROADWORKS": "A8 Baustelle"} {

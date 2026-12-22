@@ -4,7 +4,10 @@ package store_test
 
 import (
 	"context"
+	"fmt"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -38,20 +41,51 @@ from pt, fam, lateral (values (fam.f), ('{}'::text[])) v(fs),
 // circle alone answers: sites, the cut, the reports and the next one.
 func TestTheParkingCirclesAreEachTheirOwnList(t *testing.T) {
 	req.Covers(t, "FR-PLACE-009")
-	st := seeded(t)
+	// Beside the seed's site 1 a truck site 1 km off, a rest area 3 km off
+	// and a car park 20 km off, the first two with a report before now and
+	// one after it.
+	site := func(id int, kind string, dLat float64) string {
+		return fmt.Sprintf(`select %d, p.source_feed, 'circle-%d', '%s', 'Circle %d', st_translate(p.geom::geometry, 0, %g), p.attribution_id, now(), now()
+	 from public.parking_facilities p where p.id = 1`, id, id, kind, id, dLat)
+	}
+	st, db := private(t,
+		`insert into public.parking_facilities (id, source_feed, external_id, kind, name, geom, attribution_id, first_seen_at, updated_at)
+	 overriding system value `+strings.Join([]string{site(970001, "truck", 0.009), site(970002, "rest_area", 0.027), site(970003, "car_park", 0.18)}, "\n union all "),
+		`insert into public.parking_occupancy (facility_id, source_feed, observed_at, raw, spaces_free, spaces_total)
+	 select f.id, o.source_feed, o.observed_at + v.d, '{}', v.n, 40
+	 from (select source_feed, min(observed_at) observed_at from public.parking_occupancy where facility_id = 1 group by 1 order by 2 limit 1) o,
+	   (values (970001), (970002)) f(id), (values (interval '-1 minute', 7), (interval '1 minute', 9)) v(d, n)`)
 	listed := families(t, st, "parking")
 	var (
 		at  geo.Point
 		now time.Time
 	)
-	owner(t, `select st_y(f.geom::geometry), st_x(f.geom::geometry), min(o.observed_at)
-from public.parking_facilities f join public.parking_occupancy o on o.facility_id = f.id
-where f.geom is not null and f.closed_at is null and f.deleted_at is null group by f.id having count(*) >= 2 order by f.id limit 1`, &at.Lat, &at.Lon, &now)
-	qs := []parking.Query{{At: at, RadiusM: everywhere, Limit: 40}, {At: at, RadiusM: everywhere, Limit: 6, Kind: "truck"},
-		{At: at, RadiusM: 1, Limit: 1}, {At: at, RadiusM: everywhere, Limit: 1, Kind: "rest_area"}}
+	conn, err := db.Owner(bounded(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close(context.Background()) }()
+	if err := conn.QueryRow(bounded(t), `select st_y(f.geom::geometry), st_x(f.geom::geometry), min(o.observed_at)
+from public.parking_facilities f join public.parking_occupancy o on o.facility_id = f.id where f.id = 1 group by f.id`).Scan(&at.Lat, &at.Lon, &now); err != nil {
+		t.Fatal(err)
+	}
+	qs := []parking.Query{{At: at, RadiusM: everywhere, Limit: 40}, {At: at, RadiusM: 5000, Limit: 6, Kind: "truck"},
+		{At: at, RadiusM: 1, Limit: 1}, {At: at, RadiusM: 5000, Limit: 1, Kind: "rest_area"}}
 	got, err := st.ParkingCircles(bounded(t), qs, listed, listed, now)
-	if err != nil || len(got) != len(qs) || len(got[0].Sites) < 2 || !got[3].More || got[0].Next == nil {
+	if err != nil || len(got) != len(qs) {
 		t.Fatalf("%+v, %v", got, err)
+	}
+	for i, want := range [][]string{{"p:1", "p:970001", "p:970002", "p:970003"}, {"p:970001"}, {"p:1"}, {"p:1"}} {
+		ids := make([]string, len(got[i].Sites))
+		for j, s := range got[i].Sites {
+			ids[j] = s.ID
+		}
+		if !slices.Equal(ids, want) || got[i].More != (i == 3) || got[i].Next == nil {
+			t.Fatalf("circle %d lists %v (more %t, next %v), want %v", i, ids, got[i].More, got[i].Next, want)
+		}
+	}
+	if o := got[1].Sites[0].Occupancy; o == nil || o.Free == nil || *o.Free != 7 {
+		t.Errorf("the truck site's report %+v, want the one before the instant", o)
 	}
 	for i, q := range qs {
 		sites, more, next, err := st.ParkingNear(bounded(t), q, listed, listed, now)

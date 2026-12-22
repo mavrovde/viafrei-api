@@ -40,9 +40,10 @@ type memoEntry[V any] struct {
 // them, so every read made for that answer must be no older than they are;
 // a read kept under the same versions was made after a read of those
 // versions, and one under other versions is never answered. A read without
-// versions (one no answer is tagged for: a keeper's) has a key of its own, so
-// the reads of one round of the keepers share one read of the status, at most
-// ttl old, and none of theirs answers a tagged answer.
+// versions (one no answer is tagged for: a keeper's, or a request's whose
+// answer is not cached, as with the cache off or terms accepted) has a key of
+// its own: these reads share one read of the status, at most ttl old, and it
+// never answers a tagged answer.
 func memoKey(ctx context.Context, families []string) string {
 	vs, ok := provenance.VersionsIn(ctx)
 	if !ok {

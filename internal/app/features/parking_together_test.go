@@ -135,8 +135,9 @@ func TestAListNotAskedTogetherIsReadAlone(t *testing.T) {
 	}
 }
 
-// The first list asked reads, the others wait for it; a failed read is not
-// kept, and one whose request ends while it waits answers that.
+// The first list asked reads, the others wait for it and answer its error; a
+// failed read is not kept, so a list asked after it reads again, and one whose
+// request ends while it waits answers that.
 func TestTheParkingListsWaitForTheirOneRead(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		c := &circles{fake: &fake{}, near: byRadius, wait: time.Second, err: []error{errStore, nil}}
@@ -148,16 +149,42 @@ func TestTheParkingListsWaitForTheirOneRead(t *testing.T) {
 			wg.Go(func() { _, errs[i] = s.Parking(ctx, parkKey, q) })
 		}
 		wg.Wait()
-		failed := 0
-		for _, err := range errs {
-			if errors.Is(err, errStore) {
-				failed++
-			} else if err != nil {
-				t.Error(err)
+		for i, err := range errs {
+			if !errors.Is(err, errStore) {
+				t.Errorf("list %d: %v", i, err)
 			}
 		}
-		if failed != 1 || len(c.together) != 2 || time.Since(start) != 2*time.Second {
-			t.Errorf("%d failed, %d reads in %v", failed, len(c.together), time.Since(start))
+		if len(c.together) != 1 || time.Since(start) != time.Second {
+			t.Errorf("%d reads in %v", len(c.together), time.Since(start))
+		}
+		for i, q := range cardAsks {
+			if a, err := s.Parking(ctx, parkKey, q); err != nil || len(a.Items) != 1 {
+				t.Errorf("list %d asked after the failure: %+v, %v", i, a.Items, err)
+			}
+		}
+		if len(c.together) != 2 {
+			t.Errorf("%d reads after the failure", len(c.together))
+		}
+	})
+	// A list of other families does not answer the failure of theirs.
+	synctest.Test(t, func(t *testing.T) {
+		c := &circles{fake: &fake{}, near: byRadius, wait: time.Second, err: []error{errStore}}
+		s, ctx := c.service(), features.WithParkingTogether(t.Context(), cardAsks...)
+		var wg sync.WaitGroup
+		wg.Go(func() {
+			if _, err := s.Parking(ctx, parkKey, cardAsks[0]); !errors.Is(err, errStore) {
+				t.Error(err)
+			}
+		})
+		synctest.Wait()
+		wg.Go(func() {
+			if _, err := s.Parking(ctx, ownKey("commercial", allScopes, everything...), cardAsks[1]); err != nil {
+				t.Error(err)
+			}
+		})
+		wg.Wait()
+		if len(c.together) != 2 {
+			t.Errorf("%d reads", len(c.together))
 		}
 	})
 	synctest.Test(t, func(t *testing.T) {
@@ -190,6 +217,22 @@ func TestTheParkingListsOfOtherFamiliesAreReadAgain(t *testing.T) {
 	}
 	if len(c.listed) != 2 || slices.Equal(c.listed[0], c.listed[1]) {
 		t.Errorf("read of %v", c.listed)
+	}
+}
+
+// Lists of the same families are read again when other ones of them are
+// withheld: the next report of a withheld family is not read.
+func TestTheParkingListsOfOtherWithheldFamiliesAreReadAgain(t *testing.T) {
+	c := &circles{fake: &fake{}, near: byRadius}
+	ctx := features.WithParkingTogether(context.Background(), cardAsks...)
+	accepted := access.WithAccepted(ctx, []string{"p2-terms-1"})
+	for _, ctx := range []context.Context{ctx, accepted, accepted} {
+		if _, err := c.service().Parking(ctx, ownKey("commercial", allScopes, everything...), cardAsks[0]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(c.together) != 2 || !slices.Equal(c.listed[0], c.listed[1]) || len(c.together[0][0].Withheld) == 0 || len(c.together[1][0].Withheld) != 0 {
+		t.Errorf("read of %v as %+v", c.listed, c.together)
 	}
 }
 

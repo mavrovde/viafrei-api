@@ -711,8 +711,8 @@ type roadSources struct {
 
 // readSources reads sourcesSelect of families in tx, the confirmations into
 // confirmations (sourcesOf), or answers the read of the same families at the
-// same versions, or of the keepers, kept within db.provenance_status_ttl
-// (sourcesMemo, memoKey).
+// same versions, or of any other read without versions, kept within
+// db.provenance_status_ttl (sourcesMemo, memoKey).
 func (s *Store) readSources(ctx context.Context, tx pgx.Tx, families []string, confirmations map[string]ampel.Confirmation) ([]provenance.Family, error) {
 	key := memoKey(ctx, families)
 	if v, ok := s.sourcesMemo.get(key, s.nowFn()); ok {

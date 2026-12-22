@@ -3,6 +3,7 @@ package features
 import (
 	"context"
 	"slices"
+	"sync/atomic"
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
@@ -16,10 +17,14 @@ type parkingTogether struct {
 	// turn lets one read run at a time; a list that cannot have it waits
 	// until it can or its request ends.
 	turn chan struct{}
-	// listed are the families the lists were read of, near each ask's list;
-	// nil until the read answered.
-	listed []string
-	near   []parking.Near
+	// listed and withheld are the families the last read was made of; near
+	// is each ask's list, or err why there is none.
+	listed, withheld []string
+	near             []parking.Near
+	err              error
+	// failures counts the failed reads: a list that waited through one of
+	// its own families answers its error.
+	failures atomic.Int64
 }
 
 type parkingTogetherKey struct{}
@@ -52,26 +57,33 @@ func (s *Service) parkingList(ctx context.Context, q, fq parking.Query, listed [
 }
 
 // together is the list of t's ask i, read as fq, from the one read of every
-// ask, which the first list asked makes; a failed read is not kept, so the
-// next list reads again.
+// ask, which the first list asked makes. A failed read is the answer of the
+// lists that wait for it, so they do not try it one after another, and it is
+// not kept: a list asked after it reads again.
 func (s *Service) together(ctx context.Context, t *parkingTogether, i int, fq parking.Query, listed []string, now time.Time) (parking.Near, error) {
+	failures := t.failures.Load()
 	select {
 	case t.turn <- struct{}{}:
 	case <-ctx.Done():
 		return parking.Near{}, ctx.Err()
 	}
 	defer func() { <-t.turn }()
-	if t.near == nil || !slices.Equal(t.listed, listed) {
+	same := slices.Equal(t.listed, listed) && slices.Equal(t.withheld, fq.Withheld)
+	if same && t.err != nil && t.failures.Load() != failures {
+		return parking.Near{}, t.err
+	}
+	if t.near == nil || !same {
 		asks := make([]parking.Query, len(t.asks))
 		for j, a := range t.asks {
 			a.Limit, a.Withheld = a.Limit*parking.TwinFetch, fq.Withheld
 			asks[j] = a
 		}
-		near, err := s.repos.Parking.ParkingCircles(ctx, asks, listed, listed, now)
-		if err != nil {
-			return parking.Near{}, err
+		t.listed, t.withheld = listed, fq.Withheld
+		if t.near, t.err = s.repos.Parking.ParkingCircles(ctx, asks, listed, listed, now); t.err != nil {
+			t.near = nil
+			t.failures.Add(1)
+			return parking.Near{}, t.err
 		}
-		t.near, t.listed = near, listed
 	}
 	// The caller changes the sites it is given (a withheld report is taken
 	// off), so each list is its caller's own.

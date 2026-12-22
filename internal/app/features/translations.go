@@ -278,6 +278,30 @@ func wordHeadlines(ctx context.Context, fams []provenance.Family, items []roads.
 	}
 }
 
+// creditTranslated states, in the credit of each family whose licence asks it
+// (translation.StatesChange), that a text of it was translated, where items
+// show one: the family's translated credit replaces its line in fams. A
+// family that holds no such credit answers its text in German alone.
+func creditTranslated(fams []provenance.Family, items []roads.Situation) {
+	for i := range items {
+		v := &items[i]
+		if v.Translation == nil || !translation.StatesChange(v.Family) {
+			continue
+		}
+		at := slices.IndexFunc(fams, func(f provenance.Family) bool { return f.Source.Family == v.Family })
+		holds := false
+		if at >= 0 {
+			var f provenance.Family
+			if f, holds = fams[at].Translated(); holds && v.Translation.State == translation.Done {
+				fams[at] = f
+			}
+		}
+		if !holds {
+			v.Translation = nil
+		}
+	}
+}
+
 // withoutCodes is a publisher's answered text with its raw exchange-format
 // codes written as their glossary terms or taken out (roads.WithoutRawCodes,
 // #105 B3); a text with no code is returned byte for byte. The data terms

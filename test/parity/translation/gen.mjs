@@ -184,8 +184,23 @@ const credited = families.flatMap((f) => {
   const own = familyLicence(f);
   return own === undefined ? [] : [[f, mayTranslateMessageOf([own])]];
 });
+// The sources the platform credits but does not read itself, by the name their
+// rows carry in the newer store: each one's licence is its entry in the
+// platform's attribution register, judged by the platform's own list of
+// licences that permit an adaptation. Without an entry the generator stops.
+const REGISTER_FAMILIES = { "bochum-baustellen": "bochum_baustellen", "norderstedt-baustellen": "norderstedt_baustellen", "rostock-baustellen": "rostock_baustellen" };
+// The licence that asks for a change to be stated in the credit.
+const CHANGE_STATED = "dl-de/by-2-0";
+const registered = Object.entries(REGISTER_FAMILIES).map(([family, id]) => {
+  const row = core.ATTRIBUTION[id];
+  if (row === undefined || core.holdsNoData(row)) throw new Error(`no register entry ${id}`);
+  if (families.includes(family)) throw new Error(`the platform reads ${family} itself`);
+  return { family, licence: row.license, translated: core.ADAPTATION_LICENCE_LABELS.has(row.license) };
+});
+out.registerFamilies = registered;
 const licences = {
-  families: Object.fromEntries(credited.filter(([f]) => !nameDenied(f))),
+  families: Object.fromEntries([...credited.filter(([f]) => !nameDenied(f)), ...registered.map((r) => [r.family, r.translated])].sort(([a], [b]) => byCodeUnit(a, b))),
+  changeStated: registered.filter((r) => r.translated && r.licence === CHANGE_STATED).map((r) => r.family),
   familyHashes: Object.fromEntries(credited.filter(([f]) => nameDenied(f)).map(([f, may]) => [sha(f), may]).sort(([a], [b]) => (a < b ? -1 : 1))),
   credits: Object.fromEntries(Object.values(core.RELAY_ORIGIN_CREDITS).map((id) => [id, mayTranslateMessage(id)])),
 };

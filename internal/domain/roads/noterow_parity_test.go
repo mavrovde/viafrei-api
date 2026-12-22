@@ -199,6 +199,10 @@ func TestTheCityRoadworksAreNotTranslated(t *testing.T) {
 	city := roads.Situation{ID: "roadworks:roadworks_kassel:1", Family: "roadworks_kassel"}
 	hamburg := roads.Situation{ID: "roadworks:hh_bauweiser:7", Family: "hh_bauweiser"}
 	row := roads.Situation{ID: "message:traffic_kassel:p1", Family: "traffic_kassel"}
+	// A work of the newer store carries the point its note is read at.
+	if work := (roads.Situation{ID: "roadworks:bochum-baustellen:1", Family: "bochum-baustellen", Note: roads.SituationNote{At: &geo.Point{Lat: 51.48, Lon: 7.22}}}); !roads.NoteTranslated(work) {
+		t.Error("a work of the newer store is not translated")
+	}
 	operator := roads.Situation{ID: "autobahn:x", Family: roads.MotorwayFamily}
 	if !w.ControlTranslated || roads.NoteTranslated(city) != w.CityWorksTranslated || roads.NoteTranslated(hamburg) != w.HhRoadworksTranslated ||
 		!roads.NoteTranslated(row) || roads.NoteTranslated(operator) {

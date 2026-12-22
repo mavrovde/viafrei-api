@@ -218,6 +218,10 @@ func TestAPlaceListsTheDomainsRoadworks(t *testing.T) {
 					v.Description == nil || *v.Description != w.street+" · laut Plan" || v.Headline != "Leitungsarbeiten" {
 					t.Errorf("%s: %+v", v.ID, v)
 				}
+				// Its note is read at its point, with its street as a name, so it is translated.
+				if v.Note.At == nil || *v.Note.At != *v.Location || v.Note.PlaceWords == nil || *v.Note.PlaceWords != w.street || !roads.NoteTranslated(v) {
+					t.Errorf("%s: the note %+v", v.ID, v.Note)
+				}
 			}
 			cited := credits(c)
 			if cited[s.family] != s.credit {

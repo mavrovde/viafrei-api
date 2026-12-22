@@ -77,39 +77,44 @@ var cityWorksNear = citySituations(`
     from hh_roadworks h
     where h.closed_at is null and h.released
       and h.source_feed = any($1)
-      and ` + cityBox("h.geom") + `
-      and st_dwithin(h.geom::geography, ` + cityPoint + `::geography, $10)
+      and `+cityBox("h.geom")+`
+      and st_dwithin(h.geom::geography, `+cityPoint+`::geography, $10)
     order by h.title, st_astext(h.geom), h.starts_on, h.ends_on, h.site_id) hh
   union all
   select 'roadworks:' || w.source_feed || ':' || w.site_id,
-         case when ` + cityClosure + ` then 'closure' when w.kind = 'roadworks' then 'roadworks'
+         case when `+cityClosure+` then 'closure' when w.kind = 'roadworks' then 'roadworks'
               when w.kind = 'event' then 'restriction' else 'other' end,
-         case when ` + cityClosure + ` then 'road_closed' when w.kind = 'roadworks' then 'lane_closed'
+         case when `+cityClosure+` then 'road_closed' when w.kind = 'roadworks' then 'lane_closed'
               when w.kind = 'event' then 'minor' else 'other' end,
-         w.road_number, ` + cityClass("w.road_number") + `, 'unknown', null::text, w.anchor,
+         w.road_number, `+cityClass("w.road_number")+`, 'unknown', null::text, w.anchor,
          coalesce(w.starts_at, w.first_seen_at), w.ends_at,
          null::int, null::int, null::int, null::int,
          w.title, w.detail_text, 'de',
          w.source_feed, w.site_id, w.provider_updated_at, w.first_seen_at,
          coalesce(w.provider_updated_at, w.first_seen_at), null::timestamptz,
-         'traffic_message', null::text, w.place_text, ` + cityClosure + `,
+         'traffic_message', null::text, w.place_text, `+cityClosure+`,
          null::text, null::int, w.geom
   from opendata_roadworks w
   where w.closed_at is null and w.answerable and w.affects_traffic
     and w.source_feed = any($1)
     and (w.ends_at is null or w.ends_at > $2)
-    and ` + cityBox("w.geom") + `
-    and st_dwithin(w.geom::geography, ` + cityPoint + `::geography, $10)`)
+    and `+cityBox("w.geom")+`
+    and st_dwithin(w.geom::geography, `+cityPoint+`::geography, $10)`, noNote)
+
+// noNote is no point to read a row's note at (citySituations).
+const noNote = `null::float8 note_lon, null::float8 note_lat`
 
 // citySituations is the city roadworks rows (a select of eventRow's columns
 // to delay_s, then reach) as situations: each under its family's rule, the
-// excluded families' left out.
-func citySituations(rows string) string {
+// excluded families' left out. noteAt is the longitude and the latitude (over
+// b) their notes are read at for a translation (roads.NoteTranslated), noNote
+// for rows the cards never translate.
+func citySituations(rows, noteAt string) string {
 	return `(select b.event_id, b.event_kind, b.severity, b.road_ref, b.road_class, b.direction, b.direction_label, b.location, b.valid_from, b.valid_to, b.lanes_closed, b.lanes_total, b.delay_min, b.affected_length_m, b.headline, b.description, b.text_lang, b.source_ref, b.origin_key, b.published_at, b.recorded_at, b.changed_at, b.withdrawn_at, b.record_class, b.subtitle, b.place_text, b.is_blocked, b.traffic_type, b.delay_s, b.reach,
        array[b.source_ref] source_refs,
        coalesce(k.display_class, 'open') display_class, coalesce(k.audience, 'public') audience,
        null::text confidentiality, k.origin_restriction, b.valid_from shown_from, null::text closure_scope, null::text state_code,
-       null::text note_type, null::text referent_from, null::text referent_to, null::float8 note_lon, null::float8 note_lat,
+       null::text note_type, null::text referent_from, null::text referent_to, ` + noteAt + `,
        null::bigint note_ref
 from (` + rows + `) b
 ` + rulesOfFamilies("b.source_ref") + `

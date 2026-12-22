@@ -56,17 +56,22 @@ var domainWorksNear = citySituations(`
   from (
     select w.source_id, w.external_id, split_part(w.external_id, ':', 1) work, w.kind, w.restriction, w.title, w.description,
            coalesce(w.street, w.place_text) place, w.geom, w.anchor, w.first_seen_at, w.observed_at,
-           ` + domainStart + ` starts, ` + domainEnd + ` ends,
-           ` + cityClosureOf("coalesce(w.closure, w.restriction = 'closed', false)") + ` closed
+           `+domainStart+` starts, `+domainEnd+` ends,
+           `+cityClosureOf("coalesce(w.closure, w.restriction = 'closed', false)")+` closed
     from domains.road_works w
     where w.closed_at is null and coalesce(w.answerable, true) and coalesce(w.affects_traffic, true)
       and w.source_id = any($1)
       and exists (select from feed_catalog c where c.feed_key = w.source_id and c.enabled)
-      and ` + cityBox("w.geom") + `
-      and st_dwithin(w.geom::geography, ` + cityPoint + `::geography, $10)) d
+      and `+cityBox("w.geom")+`
+      and st_dwithin(w.geom::geography, `+cityPoint+`::geography, $10)) d
   where d.ends is null or d.ends > $2
   order by d.source_id, d.work, d.closed desc, coalesce(d.restriction = 'restricted', false) desc,
-           st_distance(d.geom::geography, ` + cityPoint + `::geography), d.external_id`)
+           st_distance(d.geom::geography, `+cityPoint+`::geography), d.external_id`, domainNote)
+
+// domainNote is where a work's note is read for its translation: its own
+// point, so its description is translated as a traffic message's is, the
+// street it leads with kept as a name.
+const domainNote = `st_x(b.location::geometry) note_lon, st_y(b.location::geometry) note_lat`
 
 // twinDistanceM is how far apart, in metres, two publishers' points of one
 // work may lie (domainTwins). On prod the one work two publishers carried lay

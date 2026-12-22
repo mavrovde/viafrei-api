@@ -78,6 +78,7 @@
   "bfrk_oepnv": true,
   "bfrk_spnv": true,
   "bnetza_lsr": true,
+  "bochum-baustellen": true,
   "bochum_umweltzone": true,
   "bonn_verkehrslage": true,
   "bridges_sh": true,
@@ -179,6 +180,7 @@
   "muenster_bf_haltestellen": true,
   "muenster_pls": true,
   "nms_events": true,
+  "norderstedt-baustellen": true,
   "ocpdb_chargecloud_dyn": true,
   "ocpdb_chargecloud_stat": true,
   "ocpdb_taubert_dyn": true,
@@ -230,6 +232,7 @@
   "roadworks_mv_planned": true,
   "roadworks_nlstbv": true,
   "roadworks_nrw_lvz": true,
+  "rostock-baustellen": true,
   "routing_bab": false,
   "routing_bayern": true,
   "routing_dvl_ni": true,
@@ -275,6 +278,9 @@
   "vrn_rt": true,
   "vrr_park_ride": true
  },
+ "changeStated": [
+  "norderstedt-baustellen"
+ ],
  "familyHashes": {
   "ce0c06b8cddcaa9b185cc1069b3962e8eaba879fd192de5dcd9e54f9492d77e2": true
  },

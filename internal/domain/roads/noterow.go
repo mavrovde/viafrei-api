@@ -182,7 +182,9 @@ const cityWorksEvent = "roadworks:"
 // operator's items carry no note (their description lines are shown as
 // published), and the city roadworks are listed in the road card's own
 // blocks, their words in German on the German page only, with no street
-// read for them.
+// read for them. The works of the platform's newer store, which no such
+// block lists, are translated as a traffic message is: the store gives the
+// point their note is read at.
 func NoteTranslated(v Situation) bool {
-	return v.Family != MotorwayFamily && !strings.HasPrefix(v.ID, cityWorksEvent)
+	return v.Family != MotorwayFamily && (!strings.HasPrefix(v.ID, cityWorksEvent) || v.Note.At != nil)
 }

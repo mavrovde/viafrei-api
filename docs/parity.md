@@ -374,7 +374,10 @@ nothing, so that family contributed nothing and neither side credits it.
   and either bridge works on one bridge both name, or the same kind of works
   (a title word both use, not one any works may carry, "Vollsperrung" or
   "Arbeiten") whose first and last days both agree within a day. Two works that match one
-  situation are both listed beside it. The lamp does not read them, as it
+  situation are both listed beside it. Its description is translated as a
+  traffic message's is, the street kept as a name, though the platform shows
+  the older stores' city roadworks in German alone; where the licence asks
+  that a change be stated, the credit then says so. The lamp does not read them, as it
   reads no city roadworks.
 - **Placement credits BKG.** A Land's road conditions credit the family
   that placed its situations in the Land (the read contract's

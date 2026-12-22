@@ -77,3 +77,35 @@ func TestWhatTheKeptPlansDoNotAnswer(t *testing.T) {
 		t.Error("a store without keepers kept something")
 	}
 }
+
+// With the kept read, the road shapes and the junctions' Länder in memory, a
+// road's placed plans read nothing either (this store has no database): the
+// register comes from memory, each junction with its Land.
+func TestThePlacedPlansOfAWarmRoadReadNothing(t *testing.T) {
+	at := time.Date(2026, 12, 22, 8, 0, 0, 0, time.UTC)
+	s := plansKept(t, at, func() time.Time { return at }, "a,b").WithRoadSnapshot(time.Minute, time.Minute)
+	land := "DE-NW"
+	s.roads.items, s.roads.at = []roadShape{{ref: "A3", register: roads.Register{Junctions: []roads.RegisterJunction{{Code: 7}}}}}, at
+	s.lands.set(map[string]roadLands{"A3": {byJunction: map[string]*string{"58:1:7": &land}}}, at)
+	r, err := s.MotorwayPlans(access.WithAudience(t.Context(), access.AudienceOwn), "A3", []string{"a", "b"}, at, true)
+	if err != nil || len(r.Rows) != 1 || r.Register == nil || len(r.Register.Junctions) != 1 {
+		t.Fatalf("%+v, %v", r, err)
+	}
+	if j := r.Register.Junctions[0]; j.Code != 7 || j.Land == nil || *j.Land != land {
+		t.Errorf("junction %+v, want code 7 in %s", j, land)
+	}
+}
+
+// A keeper's read whose road shapes cannot be read keeps nothing: the caller
+// reads live. Its time is up at once here, so the shapes' read fails first.
+func TestPlansWithoutRoadShapesAreNotKept(t *testing.T) {
+	at := time.Date(2026, 12, 22, 8, 0, 0, 0, time.UTC)
+	s := (&Store{nowFn: func() time.Time { return at }}).WithRoadSnapshot(time.Minute, time.Minute).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 0, 2)
+	own := access.WithAudience(t.Context(), access.AudienceOwn)
+	for i := range 2 { // registered by the first ask, read by the step, asked again
+		if r, _, ok := s.keptPlans(own, "A3", []string{"a"}); ok || r.Rows != nil {
+			t.Fatalf("ask %d was answered: %+v", i, r)
+		}
+		s.nowKept.step(t.Context(), 10*time.Second)
+	}
+}

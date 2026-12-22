@@ -112,6 +112,42 @@ func TestNoRawCodeReachesATranslation(t *testing.T) {
 	}
 }
 
+// TestWhatARawCodeIs (#105 B3): every record and management type of the
+// exchange format, as a word of its own; a road number, a place name in camel
+// case, a glued German word and a web or mail address are none, in the rule
+// that leaves a text out and in the one that edits it. In English a code of
+// one lower-case word is that word.
+func TestWhatARawCodeIs(t *testing.T) {
+	for _, c := range RecordCodes {
+		if !HasRawCode("A7: "+c+", Nord") || HasRawCodeInEnglish(c) != (strings.ToLower(c) != c) {
+			t.Errorf("%s", c)
+		}
+	}
+	for _, in := range []string{
+		"", "A7 B4n L1032 K12", "AS McDorf, BadStadt/WestTor", "mitWechselampel", "Unfall, Baustelle", "Roadclosed",
+		"Infos: https://example.org/roadworks/roadClosed?x=accident", "www.example.org/roadClosed", "roadworks.example.de/accident, A7", "accident@example.de",
+	} {
+		if HasRawCode(in) || HasRawCodeInEnglish(in) || WithoutRawCodes(in) != in {
+			t.Errorf("%q is read as a code: %q", in, WithoutRawCodes(in))
+		}
+	}
+	if !HasRawCode("https://example.org/a,roadClosed") || !HasRawCode("Gesperrt.roadClosed") || !HasRawCode("(laneClosures)") {
+		t.Error("a code beside other text is not seen")
+	}
+}
+
+// TestASituationIsHeadedByItsKind (#105 B3): ViaFrei's own word for the kind,
+// in the language asked beside it; the neutral one for a kind with none.
+func TestASituationIsHeadedByItsKind(t *testing.T) {
+	for kind, want := range map[Kind]string{KindClosure: "Straßensperrung", KindRoadworks: "Baustelle", KindJam: "Stau", KindAccident: "Unfall",
+		KindRestriction: "Verkehrseinschränkung", KindHazard: "Verkehrsmeldung", KindOther: "Verkehrsmeldung"} {
+		s := Situation{Kind: kind, Headline: "x", HeadlineIn: &HeadlineIn{}}
+		if s.HeadByKind("de"); s.Headline != want || s.HeadlineBy != HeadlineByViaFrei || s.HeadlineIn != nil || KindHeadline(kind) != want {
+			t.Errorf("%s: %+v", kind, s)
+		}
+	}
+}
+
 func keysOf(m map[string]string) []string {
 	out := make([]string, 0, len(m))
 	for k := range m {

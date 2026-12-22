@@ -47,7 +47,7 @@ type AlongMessage struct {
 	CreditedFamilies  []string            `json:"creditedFamilies" doc:"The families credited on it: every folded message's family, the families that carry it, the police office a relay names, and the location register for a message placed by its location codes."`
 	Title             *string             `json:"title" nullable:"true" doc:"Its title in the publisher's words; null when it has only its record type."`
 	Place             *string             `json:"place" nullable:"true" doc:"Where, in the publisher's words, its internal references taken out; null when none."`
-	Detail            *string             `json:"detail" nullable:"true" doc:"The publisher's description as published, white space single; null when none."`
+	Detail            *string             `json:"detail" nullable:"true" doc:"The publisher's description as published, white space single; null when none, or when left out: a text that carries a raw exchange-format code and may not be changed is left out as a whole."`
 	DelaySeconds      *int                `json:"delaySeconds" nullable:"true" doc:"The delay the publisher states, in seconds; null when none."`
 	Since             *time.Time          `json:"since" nullable:"true"`
 	Until             *time.Time          `json:"until" nullable:"true"`

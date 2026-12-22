@@ -1144,7 +1144,7 @@
             ]
           },
           "detail": {
-            "description": "The publisher's description as published, white space single; null when none.",
+            "description": "The publisher's description as published, white space single; null when none, or when left out: a text that carries a raw exchange-format code and may not be changed is left out as a whole.",
             "type": [
               "string",
               "null"
@@ -2283,7 +2283,7 @@
                 ]
               },
               "description": {
-                "description": "Plain text, in textLanguage; null when not published.",
+                "description": "Plain text, in textLanguage; null when not published, or when left out: a text that carries a raw exchange-format code and may not be changed is left out as a whole.",
                 "type": [
                   "string",
                   "null"
@@ -2325,7 +2325,7 @@
                 ]
               },
               "headline": {
-                "description": "Plain text, in textLanguage: the publisher's title, or, for a traffic message (stored without one), ViaFrei's own word for its kind (headlineBy). Empty when no title is held and the data terms do not allow ViaFrei a word of its own: a client then shows its own name of kind, never an empty line. Never a record type or another code.",
+                "description": "Plain text, in textLanguage: the publisher's title, or ViaFrei's own word for its kind (headlineBy), for a traffic message (stored without one) and for a title left out because it carries a raw exchange-format code the data terms do not let ViaFrei write out. Empty when no title is held and the data terms do not allow ViaFrei a word of its own: a client then shows its own name of kind, never an empty line. Never a record type or another code.",
                 "type": "string"
               },
               "headlineBy": {
@@ -15778,7 +15778,7 @@
             ]
           },
           "whatVerbatim": {
-            "description": "The publisher's title exactly as it arrived; empty when it gives none: kind says what the report is.",
+            "description": "The publisher's title exactly as it arrived; empty when it gives none, or when left out (a text that carries a raw exchange-format code and may not be changed is left out as a whole): kind says what the report is.",
             "type": "string"
           },
           "whereRaw": {
@@ -20412,7 +20412,7 @@
             ]
           },
           "description": {
-            "description": "Plain text, in textLanguage; null when not published.",
+            "description": "Plain text, in textLanguage; null when not published, or when left out: a text that carries a raw exchange-format code and may not be changed is left out as a whole.",
             "type": [
               "string",
               "null"
@@ -20454,7 +20454,7 @@
             ]
           },
           "headline": {
-            "description": "Plain text, in textLanguage: the publisher's title, or, for a traffic message (stored without one), ViaFrei's own word for its kind (headlineBy). Empty when no title is held and the data terms do not allow ViaFrei a word of its own: a client then shows its own name of kind, never an empty line. Never a record type or another code.",
+            "description": "Plain text, in textLanguage: the publisher's title, or ViaFrei's own word for its kind (headlineBy), for a traffic message (stored without one) and for a title left out because it carries a raw exchange-format code the data terms do not let ViaFrei write out. Empty when no title is held and the data terms do not allow ViaFrei a word of its own: a client then shows its own name of kind, never an empty line. Never a record type or another code.",
             "type": "string"
           },
           "headlineBy": {
@@ -20849,7 +20849,7 @@
             "type": "boolean"
           },
           "detail": {
-            "description": "The publisher's own description, German; null when none.",
+            "description": "The publisher's own description, German; null when none, or when left out: a text that carries a raw exchange-format code and may not be changed is left out as a whole.",
             "type": [
               "string",
               "null"
@@ -24465,7 +24465,14 @@
         "additionalProperties": false,
         "properties": {
           "headline": {
-            "description": "The jam's headline as the road operator published it, in German.",
+            "description": "The jam's headline as the road operator published it, in German; or, with headlineBy viafrei, ViaFrei's own word.",
+            "type": "string"
+          },
+          "headlineBy": {
+            "description": "viafrei: the headline is ViaFrei's own word for a jam, never the road operator's: its headline carried a raw exchange-format code and is left out. Absent for the operator's own.",
+            "enum": [
+              "viafrei"
+            ],
             "type": "string"
           },
           "kind": {

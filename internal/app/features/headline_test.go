@@ -46,3 +46,40 @@ func TestTheConditionsAndOneSituationWordTheirHeadlines(t *testing.T) {
 		}
 	}
 }
+
+// TestATitleWithACodeIsHeadedByItsKind (#105 B3): the road operator's title
+// and description that carry a code are left out of the list and of the single
+// situation, headed by ViaFrei's own word and said to be, whether or not the
+// family has a credit for edited data; where it has one, it is used.
+func TestATitleWithACodeIsHeadedByItsKind(t *testing.T) {
+	for note, want := range map[string]string{"": "Zeile", "Zeile, bearbeitet": "Zeile, bearbeitet"} {
+		words := "roadClosed zwischen A und B"
+		f := &roadFake{
+			fake: &fake{reg: []access.Terms{{Family: "autobahn", Domain: "roads", UseClasses: all, Version: "v1"}}, texts: map[string]string{"autobahn": "Zeile"}},
+			sits: []roads.Situation{{ID: "autobahn:x", Family: "autobahn", Kind: roads.KindClosure, Headline: "A1 | roadClosed", Description: &words}},
+		}
+		if note != "" {
+			f.notes = map[string][]provenance.Note{"autobahn": {{Kind: provenance.TranslatedCredit, Text: note}}}
+		}
+		s := features.New(features.Repositories{Register: f, Roads: f}, features.Settings{Language: "de", EndedRetention: 24 * time.Hour}, func() time.Time { return now })
+		ctx := features.WithMessageLanguage(context.Background(), "tr")
+		k := key("commercial", roadsScope, "autobahn")
+		one, err := s.RoadSituation(ctx, k, "autobahn:x")
+		if err != nil {
+			t.Fatal(err)
+		}
+		list, err := s.RoadConditions(ctx, k, roads.AreaQuery{State: "01"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for name, a := range map[string]features.Answer[roads.Situation]{"the list": list.Answer, "one situation": one} {
+			v := a.Items[0]
+			if v.Headline != "Straßensperrung" || v.HeadlineBy != roads.HeadlineByViaFrei || v.HeadlineIn == nil || v.HeadlineIn.Text != "Yol kapatma" || v.Description != nil {
+				t.Errorf("%s: %+v", name, v)
+			}
+			if a.Families[0].Source.AttributionText != want {
+				t.Errorf("%s: credited %q", name, a.Families[0].Source.AttributionText)
+			}
+		}
+	}
+}

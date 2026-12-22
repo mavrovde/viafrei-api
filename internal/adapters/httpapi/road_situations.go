@@ -71,7 +71,7 @@ type RoadSituationItem struct {
 	Lat           *float64                      `json:"lat" nullable:"true" doc:"Its point's latitude; null when the publisher gave no point."`
 	Lon           *float64                      `json:"lon" nullable:"true"`
 	PlaceText     *string                       `json:"place" nullable:"true" doc:"The publisher's own words for its place (event name, location description or road name), German; null when none."`
-	DetailText    *string                       `json:"detail" nullable:"true" doc:"The publisher's own description, German; null when none."`
+	DetailText    *string                       `json:"detail" nullable:"true" doc:"The publisher's own description, German; null when none, or when left out: a text that carries a raw exchange-format code and may not be changed is left out as a whole."`
 	DetourVia     *string                       `json:"detourVia" nullable:"true" doc:"A signed detour's roads as the publisher numbers them, comma-separated; null when none."`
 	Gemeinde      NullableRoadSituationGemeinde `json:"gemeinde" doc:"The Gemeinde nearest its point within roads.situations_place_max_m (15 km by default), when the key may read the gazetteer; null without one."`
 	SourceFamily  string                        `json:"sourceFamily" doc:"Its credit in meta.attribution."`

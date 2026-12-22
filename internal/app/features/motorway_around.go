@@ -401,6 +401,7 @@ func (s *Service) aroundLayers(ctx context.Context, reg []access.Terms, gate acc
 		return nil, false, err
 	}
 	m, b := roads.MessagesAlong(read, road, now)
+	s.bridgesWithoutCodes(&b)
 	in.Rows = append(in.Rows, roads.AroundMessageRows(m, b)...)
 	return m.Sight, partial, nil
 }

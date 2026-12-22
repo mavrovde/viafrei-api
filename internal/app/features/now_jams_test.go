@@ -42,7 +42,7 @@ func TestJamsTileCountsTheCities(t *testing.T) {
 	nms, ab, berlin := "nms_events", "autobahn", "11000000"
 	f := &nowFake{fake: &fake{reg: reg},
 		police:   []live.PoliceJamRow{{City: 1, CurrentFeeds: []string{"traffic_bw", "nms_events"}, CheckedAt: &checked, PlaceID: &berlin, Family: &nms, ID: "p1", Total: 1, VersionAt: now}},
-		motorway: []live.MotorwayJamRow{{City: 2, Family: &ab, Road: "A1", ID: "w1", Total: 1}}}
+		motorway: []live.MotorwayJamRow{{City: 2, Family: &ab, Road: "A1", ID: "w1", Title: sp("A1 | slowTraffic"), Total: 1}}}
 	s := features.New(features.Repositories{Register: f, Now: f},
 		features.Settings{Language: "en", NowCadence: time.Minute, NowStale: 15 * time.Minute}, func() time.Time { return now })
 	site := []access.Scope{access.ScopeSite}
@@ -56,6 +56,9 @@ func TestJamsTileCountsTheCities(t *testing.T) {
 		!slices.Equal(j.Sources, []string{"nms_events", "traffic_bw", "autobahn", "bkg_gvisys"}) || !slices.Equal(j.Missing, []string{"traffic_sh"}) ||
 		!j.Seen.At.Equal(checked) || j.Seen.StaleAfter != 30*time.Minute {
 		t.Fatalf("%+v", j)
+	}
+	if slices.ContainsFunc(j.Jams.Longest, func(l live.JamShown) bool { return l.Line.Where != "—" }) || len(j.Jams.Longest) != 2 {
+		t.Errorf("a code in a jam's words (#105 B3): %+v", j.Jams.Longest)
 	}
 	f.motorwayAsked = false
 	// traffic_bw is current but not asked: neither credited nor its note.

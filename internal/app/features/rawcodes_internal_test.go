@@ -4,25 +4,28 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/now"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
 // TestNoRawCodeReachesARoadStatusOrMotorway (#105 B3): the road status's
 // and the motorway's publisher words lose their raw codes as the message
 // answers do; a text with no code is the same text, a line left empty is
-// dropped, and a family whose words may not be changed (the road
-// operator's own, a family the settings leave untranslated) keeps them as
-// published (the data terms are law).
+// dropped, and a text with a code of a family whose words may not be changed
+// (the road operator's own, a family the settings leave untranslated) is left
+// out as a whole, never edited (the data terms are law).
 func TestNoRawCodeReachesARoadStatusOrMotorway(t *testing.T) {
 	s := translating(&cacheFake{}, &fillFake{})
-	plain := "Zwischen A und B"
+	plain, same := "Zwischen A und B", []string{"A3 | AS McDorf", "Stau"}
 	a := roads.RoadStatusAnswer{
 		Items: []roads.RoadStatusItem{
 			{Family: "nms_events", Title: text("roadClosed"), Subtitle: &plain, Description: []string{"laneClosures zwischen A und B", "heavyTraffic", plain},
 				PlaceText: text("bei B queuingTraffic"), DetailText: text("heavyTraffic"), SiteName: &plain, Cause: text("accidentInvestigationWork")},
-			{Family: "traffic_berlin", Title: text("roadClosed"), Description: []string{"heavyTraffic"}},
+			{Family: "traffic_berlin", Title: text("roadClosed"), Subtitle: &plain, Description: []string{plain, "accident auf der A1"},
+				RefFrom: text("slowTraffic"), RefTo: &plain, DetourVia: text("contraflow")},
+			{Family: "traffic_berlin", Title: &plain, Description: same},
 		},
-		Strategies: []roads.Strategy{{Family: "nms_events", Words: text("Umleitung wegen roadClosed"), Title: &plain, TitleEn: text("accident")}},
+		Strategies: []roads.Strategy{{Family: "nms_events", Words: text("Umleitung wegen roadClosed"), Title: &plain, Via: text("laneClosures U1"), TitleEn: text("accident"), WordsEn: text("roadClosed")}},
 	}
 	s.roadStatusWithoutCodes(&a)
 	v := a.Items[0]
@@ -30,20 +33,87 @@ func TestNoRawCodeReachesARoadStatusOrMotorway(t *testing.T) {
 		v.DetailText != nil || v.SiteName != &plain || v.SectionName != nil || *v.Cause != roads.WithoutRawCodes("accidentInvestigationWork") || *v.Cause == "accidentInvestigationWork" {
 		t.Errorf("%+v", v)
 	}
-	if w := a.Items[1]; *w.Title != "roadClosed" || !slices.Equal(w.Description, []string{"heavyTraffic"}) {
+	if w := a.Items[1]; w.Title != nil || w.Subtitle != &plain || w.Description == nil || len(w.Description) != 0 || w.RefFrom != nil || w.RefTo != &plain || w.DetourVia != nil {
+		t.Errorf("a code in words that may not be changed: %+v", w)
+	}
+	if w := a.Items[2]; w.Title != &plain || &w.Description[0] != &same[0] {
 		t.Errorf("a family whose words stay as published: %+v", w)
 	}
-	if st := a.Strategies[0]; *st.Words != "Umleitung wegen Vollsperrung" || st.Title != &plain || *st.TitleEn != "accident" {
+	// in the publisher's own English a word is a word, a camel-case code a code
+	if st := a.Strategies[0]; *st.Words != "Umleitung wegen Vollsperrung" || st.Title != &plain || *st.Via != "Sperrung U1" || *st.TitleEn != "accident" || st.WordsEn != nil {
 		t.Errorf("%+v", st)
 	}
-	// the road operator's licence permits no translation (licences.json):
-	// its words, raw codes included, stay as published, byte for byte
-	same := []string{"roadClosed", "slowTraffic"}
-	sub := "stationaryTraffic"
-	m := roads.MotorwayAnswer{Entries: []roads.MotorwayEntry{{MotorwayEventRow: roads.MotorwayEventRow{Title: &plain, Subtitle: &sub}, DescriptionShown: same}}}
+	// the road operator's licence permits no translation (licences.json)
+	end := roads.JamEnd{Text: plain}
+	plans := []roads.PlanNow{{Family: "roadworks_akd", Name: text("roadworks A3"), Section: &plain, Cause: text("maintenanceWork")}}
+	m := roads.MotorwayAnswer{Plans: plans, Entries: []roads.MotorwayEntry{
+		{MotorwayEventRow: roads.MotorwayEventRow{Title: &plain, Subtitle: text("stationaryTraffic")}, DescriptionShown: same,
+			Jam: &roads.JamDetail{End: &roads.JamEnd{Text: "zwischen roadClosed und B"}, Causes: []string{"accident"}, Detours: same}},
+		{MotorwayEventRow: roads.MotorwayEventRow{Title: text("roadClosed")}, DescriptionShown: []string{plain, "slowTraffic"}, Jam: &roads.JamDetail{End: &end}},
+	}}
 	s.motorwayWithoutCodes(&m)
-	if e := m.Entries[0]; e.Title != &plain || e.Subtitle != &sub || &e.DescriptionShown[0] != &same[0] || !slices.Equal(e.DescriptionShown, []string{"roadClosed", "slowTraffic"}) {
+	if e := m.Entries[0]; e.Title != &plain || e.Subtitle != nil || &e.DescriptionShown[0] != &same[0] || e.Jam.End != nil || len(e.Jam.Causes) != 0 || &e.Jam.Detours[0] != &same[0] {
+		t.Errorf("%+v %+v", e, e.Jam)
+	}
+	if e := m.Entries[1]; e.Title != nil || len(e.DescriptionShown) != 0 || e.Jam.End != &end {
+		t.Errorf("%+v %+v", e, e.Jam)
+	}
+	if p := m.Plans[0]; p.Name != nil || p.Section != &plain || p.Cause != nil || plans[0].Name == nil {
+		t.Errorf("%+v, the read's own %+v", p, plans[0])
+	}
+}
+
+// TestNoRawCodeReachesAJamOrAnExit (#105 B3): a jam of the day whose headline
+// carries a code is headed by ViaFrei's own word and says so, and an exit's
+// event is left with its kind; the others keep the road operator's words.
+func TestNoRawCodeReachesAJamOrAnExit(t *testing.T) {
+	s := translating(&cacheFake{}, &fillFake{})
+	plain := "A3 | Stau"
+	tl := roads.Timeline{Hours: []roads.TimelineHour{{Items: []roads.TimelineJam{{Headline: plain, Subtitle: &plain}, {Headline: "A3 | queuingTraffic", Subtitle: text("heavyTraffic")}, {}}}}}
+	s.timelineWithoutCodes(&tl)
+	want := []roads.TimelineJam{{Headline: plain, Subtitle: &plain}, {Headline: "Stau", HeadlineBy: roads.HeadlineByViaFrei}, {}}
+	if !slices.Equal(tl.Hours[0].Items, want) {
+		t.Errorf("%+v", tl.Hours[0].Items)
+	}
+	event := func(title *string) roads.ExitWayEvent {
+		return roads.ExitWayEvent{ExitEvent: roads.ExitEvent{Kind: "jam", Title: title}}
+	}
+	w := roads.ExitWays{Pos: roads.ExitWay{Events: []roads.ExitWayEvent{event(&plain), event(text("slowTraffic"))}}, Neg: roads.ExitWay{Events: []roads.ExitWayEvent{event(text("roadClosed"))}}}
+	s.exitWithoutCodes(&w)
+	if w.Pos.Events[0].Title != &plain || w.Pos.Events[1].Title != nil || w.Neg.Events[0].Title != nil {
+		t.Errorf("%+v", w)
+	}
+}
+
+// TestNoRawCodeReachesGermanyNow (#105 B3): a ranked report whose title carries
+// a code is one with no title, its kind saying what it is, and its place
+// words go with their codes; a longest jam's words likewise.
+func TestNoRawCodeReachesGermanyNow(t *testing.T) {
+	s := translating(&cacheFake{}, &fillFake{})
+	plain := "A9 | Nord"
+	top := []now.Event{
+		{Source: "autobahn", Kind: "closure", What: "A9 | roadClosed", Subtitle: text("laneClosures"), Extent: text("slowTraffic"), ReferentFrom: &plain, ReferentTo: text("contraflow")},
+		{Source: "autobahn", Kind: "closure", What: plain, Subtitle: &plain},
+		{Source: "nms_events", Kind: "jam", What: "queuingTraffic bei B"},
+		{Source: "nms_events", Kind: "jam", What: "abnormalTraffic", Untitled: true},
+	}
+	s.reportsWithoutCodes(top)
+	if e := top[0]; e.What != "closure" || !e.Untitled || e.Subtitle != nil || e.Extent != nil || e.ReferentFrom != &plain || e.ReferentTo != nil {
 		t.Errorf("%+v", e)
+	}
+	if top[1].What != plain || top[1].Untitled || top[1].Subtitle != &plain || top[2].What != "Stau bei B" || top[3].What != "abnormalTraffic" {
+		t.Errorf("%+v", top[1:])
+	}
+	jams := []now.JamShown{
+		{Line: now.JamLine{Family: "traffic_sh", Where: "A7, slowTraffic", Text: text("A7\nslowTraffic"), Direction: text("heavyTraffic")}},
+		{Line: now.JamLine{Family: "autobahn", Where: plain, Direction: &plain}},
+	}
+	s.jamsWithoutCodes(jams)
+	if l := jams[0].Line; l.Where != "—" || l.Text != nil || l.Direction != nil {
+		t.Errorf("%+v", l)
+	}
+	if l := jams[1].Line; l.Where != plain || l.Direction != &plain {
+		t.Errorf("%+v", l)
 	}
 }
 
@@ -58,17 +128,17 @@ func TestAnAlongPlaceLosesItsCodes(t *testing.T) {
 	}
 }
 
-// TestARelayedMessageOfAnUncreditedAuthorKeepsItsWords (#105 B3): a
+// TestARelayedMessageOfAnUncreditedAuthorIsNeverEdited (#105 B3): a
 // message a relay names a publisher of, whose licence the list does not
-// credit, may not be changed: its title, place and detail stay byte for
-// byte, though its family alone would permit the change.
-func TestARelayedMessageOfAnUncreditedAuthorKeepsItsWords(t *testing.T) {
+// credit, may not be changed, though its family alone would permit it: its
+// texts with a code are left out, one without stays byte for byte.
+func TestARelayedMessageOfAnUncreditedAuthorIsNeverEdited(t *testing.T) {
 	s := translating(&cacheFake{}, &fillFake{})
-	place, detail := "bei B queuingTraffic", "roadClosed zwischen A und B"
+	place, detail := "bei B queuingTraffic", "Zwischen A und B"
 	m := &roads.Messages{Items: []roads.AlongMessage{{Family: "nms_events", Author: "no_such_relay_author", Title: "roadClosed", Place: &place, Detail: &detail}}}
 	s.translateAlong(t.Context(), m)
 	v := m.Items[0]
-	if v.Title != "roadClosed" || v.Place != &place || *v.Place != "bei B queuingTraffic" || v.Detail != &detail || *v.Detail != "roadClosed zwischen A und B" {
+	if v.Title != "" || v.Place != nil || v.Detail != &detail {
 		t.Errorf("%q %v %v", v.Title, v.Place, v.Detail)
 	}
 }
@@ -103,21 +173,22 @@ func TestBridgesDetoursAndPlansLoseTheirCodes(t *testing.T) {
 	if v := b.Items[0]; v.Name != "Brücke Vollsperrung" || v.Text != "Sperrung, Gewicht 7,5 t" {
 		t.Errorf("%+v", v)
 	}
-	if v := b.Items[1]; v.Name != "Brücke roadClosed" || v.Text != "roadClosed" {
-		t.Errorf("a family whose words stay as published: %+v", v)
+	if v := b.Items[1]; v.Name != "Brücke" || v.Text != "" {
+		t.Errorf("a code in words that may not be changed: %+v", v)
 	}
 	plain := "Kreuz Kaiserberg"
-	m := &roads.Messages{Detours: []roads.Detour{{Family: roads.NRWDetourFamily, Place: text("bei B roadClosed")}, {Family: roads.NRWDetourFamily, Place: &plain}, {Family: roads.NRWDetourFamily}}}
+	m := &roads.Messages{Detours: []roads.Detour{{Family: roads.NRWDetourFamily, Title: "roadClosed A1", Place: text("bei B roadClosed"), Via: text("laneClosures U1")}, {Family: roads.NRWDetourFamily, Place: &plain}, {Family: roads.NRWDetourFamily}}}
 	s.translateAlong(t.Context(), m)
-	if *m.Detours[0].Place != "bei B Vollsperrung" || m.Detours[1].Place != &plain || m.Detours[2].Place != nil {
+	if *m.Detours[0].Place != "bei B Vollsperrung" || m.Detours[0].Title != "Vollsperrung A1" || *m.Detours[0].Via != "Sperrung U1" || m.Detours[1].Place != &plain || m.Detours[2].Place != nil {
 		t.Errorf("%+v", m.Detours)
 	}
 	p := roads.MotorwayPlans{
-		Plans:      []roads.Plan{{Family: "nms_events", Where: text("roadClosed AS Nord")}, {Family: "nms_events", Where: &plain}, {Family: "nms_events", Where: text("heavyTraffic")}, {Family: "traffic_berlin", Where: text("roadClosed")}},
+		Plans: []roads.Plan{{Family: "nms_events", Where: text("roadClosed AS Nord")}, {Family: "nms_events", Where: &plain}, {Family: "nms_events", Where: text("heavyTraffic")}, {Family: "traffic_berlin", Where: text("roadClosed"), Title: text("roadworks"),
+			What: roads.What{Measure: text("narrowLanes")}, Facts: &roads.EntryFacts{WorksType: text("resurfacingWork")}}},
 		Strategies: []roads.Strategy{{Family: "nms_events", Words: text("wegen roadClosed")}},
 	}
 	s.plansWithoutCodes(&p)
-	if *p.Plans[0].Where != "Vollsperrung AS Nord" || p.Plans[1].Where != &plain || p.Plans[2].Where != nil || *p.Plans[3].Where != "roadClosed" || *p.Strategies[0].Words != "wegen Vollsperrung" {
+	if *p.Plans[0].Where != "Vollsperrung AS Nord" || p.Plans[1].Where != &plain || p.Plans[2].Where != nil || p.Plans[3].Where != nil || p.Plans[3].Title != nil || p.Plans[3].What.Measure != nil || p.Plans[3].Facts.WorksType != nil || *p.Strategies[0].Words != "wegen Vollsperrung" {
 		t.Errorf("%+v", p)
 	}
 }

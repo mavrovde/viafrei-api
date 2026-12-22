@@ -71,6 +71,13 @@ func TestReportsTileRanksAndPlacesTheReports(t *testing.T) {
 	if works.Place.Kind != live.PlaceSection || len(works.Place.ExitSlugs) != 2 || *works.Place.ExitSlugs[0] != "exit-100-holz" || *works.Place.ExitSlugs[1] != "exit-101-koeln-nord" {
 		t.Errorf("section %+v", works.Place)
 	}
+	// A title that carries a raw code is left out (#105 B3): the kind stays.
+	title := f.reports[1].Title
+	f.reports[1].Title = sp("A3 roadClosed")
+	if a, _ = s.Now(ctx, key("commercial", site, "autobahn"), []live.Topic{live.Reports}); a.Tiles[0].Reports.Items[0].WhatVerbatim != "" || a.Tiles[0].Reports.Items[0].What != nil {
+		t.Errorf("a code in a title %+v", a.Tiles[0].Reports.Items[0])
+	}
+	f.reports[1].Title = title
 	// A failed lookup costs the names; without the location-code list no exit is linked.
 	f.nearErr = errors.New("boom")
 	a, _ = s.Now(ctx, key("commercial", site, "autobahn"), []live.Topic{live.Reports})

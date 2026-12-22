@@ -61,6 +61,7 @@ func (s *Service) RoadSituations(ctx context.Context, key access.Record, p catal
 			if r.GemAGS != nil {
 				contributed = append(contributed, gazetteerFamily)
 			}
+			s.eachWithoutCodes(r.Family, nil, &r.PlaceText, &r.DetailText)
 			kind := now.EventTypeKind(r.EventType)
 			r.Closes = r.Closes || kind == "closure"
 			out.Items = append(out.Items, RoadSituation{RoadSituationRow: r, Kind: kind, Group: r.Group(at)})

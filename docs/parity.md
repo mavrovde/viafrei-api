@@ -468,6 +468,13 @@ projected with rules/3, which this harness no longer reads (`Load` refuses
 it, and `lock_test.go` asserts that), so it can be
 compared only by a checkout of its own time.
 
+A raw exchange-format code (`roadClosed`) in a publisher's words never
+reaches an answer, in any language. Where the data terms permit a change it
+reads as its glossary word; where they do not, the text that carries it is
+left out as a whole and never edited, a title then being ViaFrei's own word
+for the kind (`headlineBy` says so) or, where the answer states the kind
+beside it, null. A text without a code stays word for word.
+
 ## What fails
 
 - A fact missing, extra or changed: the harness prints each one by name, for

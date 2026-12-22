@@ -463,6 +463,7 @@ func (s *Service) RoadSituation(ctx context.Context, key access.Record, id strin
 	if err := gate.Check([]string{sit.Family}); err != nil {
 		return Answer[roads.Situation]{}, err
 	}
+	s.situationWithoutCodes(ctx, &sit)
 	items := []roads.Situation{sit}
 	fams, err := s.attributed(ctx, append([]string{sit.Family}, placedFor(gate, items)...))
 	if err != nil {

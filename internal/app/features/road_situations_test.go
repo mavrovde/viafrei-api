@@ -50,9 +50,10 @@ func TestRoadSituationsReadTheRoadPageFamilies(t *testing.T) {
 	s, f := rsService(rsRegister)
 	works, acc := "constructionWorks", "accident"
 	ags, name := "08111000", "Stuttgart"
+	coded := "roadClosed bis Montag"
 	ended := now.Add(-time.Hour)
 	f.rsRows = []catalogue.RoadSituationRow{
-		{Family: "traffic_bw", PublicationID: "p1", EventType: &works, InForce: true, Fresh: true, GemAGS: &ags, GemName: &name},
+		{Family: "traffic_bw", PublicationID: "p1", EventType: &works, PlaceText: &name, DetailText: &coded, InForce: true, Fresh: true, GemAGS: &ags, GemName: &name},
 		{Family: "roadworks_bayern", PublicationID: "p2", EventType: &acc, Closes: true, EndedAt: &ended},
 		{Family: "traffic_bw", PublicationID: "p3"},
 	}
@@ -67,7 +68,7 @@ func TestRoadSituationsReadTheRoadPageFamilies(t *testing.T) {
 	if !a.More || len(a.Items) != 2 || a.Road.Key != "B10" || !a.Meta.At.Equal(now) || a.Meta.Partial {
 		t.Fatalf("answer %+v", a)
 	}
-	if i := a.Items[0]; i.Kind != "roadworks" || i.Group != catalogue.RoadGroupNow || i.Closes || *i.GemName != "Stuttgart" {
+	if i := a.Items[0]; i.Kind != "roadworks" || i.Group != catalogue.RoadGroupNow || i.Closes || *i.GemName != "Stuttgart" || i.PlaceText != &name || i.DetailText != nil {
 		t.Errorf("first %+v", i)
 	}
 	if i := a.Items[1]; i.Kind != "accident" || i.Group != catalogue.RoadGroupEnded || !i.Closes {

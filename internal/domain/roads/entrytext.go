@@ -466,11 +466,10 @@ func WithoutRepeat(text string) string {
 // CleanRoadEntryText is the cleaned words of one entry, nil when nothing
 // of it is content; language decides the decimal mark of a length. Codes
 // that would leave no word leave the text as published. It changes no
-// publisher's word: a raw exchange-format code stays as published here,
-// for the families whose terms forbid any change to their words keep them
-// word for word (the data terms are law); an answer takes its codes out
-// family by family (features' withoutCodes), a note to be translated in
-// noteText.
+// publisher's word: a raw exchange-format code stays as published here. An
+// answer takes the codes out, or leaves out the text of a family whose terms
+// forbid any change to its words (features' withoutCodes); a note to be
+// translated loses them in noteText.
 func CleanRoadEntryText(text *string, language string) *string {
 	return entryText(text, language, false)
 }

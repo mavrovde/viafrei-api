@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"log/slog"
 	"regexp"
+	"slices"
+	"strings"
 	"sync"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/translation"
@@ -29,6 +31,14 @@ var rawCodeTerms = map[string]string{
 	"narrowLanes":                   "",
 	"hardShoulderRunning":           "",
 	"useOfSpecifiedLanesOrCarriagewaysAllowed": "",
+	"laneOrCarriagewayClosed":                  "closed",
+	"intermittentShortTermClosures":            "closed",
+	"newRoadworksLayout":                       "roadworks",
+	"hardShoulderRunningInOperation":           "",
+	"useOfHardShoulderAllowed":                 "",
+	"doNotUseSpecifiedLanesOrCarriageways":     "",
+	"keepToTheLeft":                            "",
+	"keepToTheRight":                           "",
 	// abnormalTrafficType
 	"stationaryTraffic": "jam",
 	"queuingTraffic":    "jam",
@@ -99,6 +109,9 @@ var rawCodeTerms = map[string]string{
 	"carParks":                               "",
 	"transitInformation":                     "",
 	"roadsideServiceDisruption":              "",
+	"roadsideAssistance":                     "",
+	"networkManagement":                      "",
+	"trafficElement":                         "",
 }
 
 // rawCodeWords are the German words of the codes with a term: the term's
@@ -135,7 +148,28 @@ func rawCodeWordsOf(terms map[string]string, glossary []translation.Term) (map[s
 	return out, nil
 }
 
-var rawCodeToken = regexp.MustCompile(`[\p{L}\p{N}]+`)
+// rawCodeToken is what is looked up in rawCodeTerms: a word, or a whole web
+// or mail address, which is no code whatever words it is made of.
+var rawCodeToken = regexp.MustCompile(`(?:https?://|www\.)[^\s,;]+|[\p{L}\p{N}.@_-]+\.(?:de|com|eu|info|net|org)\b(?:/[^\s,;]*)?|[\p{L}\p{N}]+`)
+
+// hasCode reports whether a token of text is a code keep keeps.
+func hasCode(text string, keep func(code string) bool) bool {
+	return slices.ContainsFunc(rawCodeToken.FindAllString(text, -1), func(w string) bool {
+		_, ok := rawCodeTerms[w]
+		return ok && keep(w)
+	})
+}
+
+// HasRawCode reports whether a German text carries an exchange-format code
+// (rawCodeTerms): a text that may not be changed is then left out as a whole
+// (#105 B3).
+func HasRawCode(text string) bool { return hasCode(text, func(string) bool { return true }) }
+
+// HasRawCodeInEnglish is HasRawCode of an English text, in which a code of one
+// lower-case word (accident, fog) is that word.
+func HasRawCodeInEnglish(text string) bool {
+	return hasCode(text, func(w string) bool { return strings.ToLower(w) != w })
+}
 
 // codes counts the dropped codes; each is logged the first time.
 var codes = struct {

@@ -273,8 +273,9 @@ func TestMotorwayAroundLayers(t *testing.T) {
 	slip := 4
 	m.roadWeather = roads.RoadWeatherRead{Checked: true, Stations: []weather.RoadStation{{ID: "s1", Name: "Station", Family: "rw", ForecastFamily: "rw",
 		Location: geo.Point{Lat: 50.102, Lon: 9}, Hours: []weather.RoadHour{{ValidAt: now, RunAt: now.Add(-time.Hour), Class: &slip}}}}}
-	place := "A3 Alpha"
-	m.messages = roads.MessagesRead{Rows: []roads.MessageRow{{ReportRow: nowRow("traffic_sh", "1", "accident", &lat, &lon), PlaceText: &place}},
+	place, bridge, state := "A3 Alpha", "Brücke roadClosed", "Brücke voll gesperrt"
+	m.messages = roads.MessagesRead{Rows: []roads.MessageRow{{ReportRow: nowRow("traffic_sh", "1", "accident", &lat, &lon), PlaceText: &place},
+		{ReportRow: nowRow(roads.BridgeFamily, "2", "roadworks", &lat, &lon), PlaceText: &bridge, DetailText: &state}},
 		Checks: map[string]ampel.Confirmation{"traffic_sh": {At: &read, IntervalS: &interval}}, Lands: []string{"01"}}
 	r.road.States = []string{"01"}
 	r.sits = []roads.Situation{{Family: roads.MotorwayFamily, Kind: "closure"}}
@@ -290,6 +291,9 @@ func TestMotorwayAroundLayers(t *testing.T) {
 	counts := roads.AroundCounts(a.Around.Items)
 	if counts[roads.AroundCamera] != 1 || counts[roads.AroundRoadWeather] != 1 || counts[roads.AroundMessage] != 1 || a.Meta.Partial {
 		t.Errorf("counts %v partial %v", counts, a.Meta.Partial)
+	}
+	if i := slices.IndexFunc(a.Around.Items, func(i roads.AroundItem) bool { return i.Row.Kind == roads.AroundBridge }); i < 0 || *a.Around.Items[i].Row.Name != "Brücke Vollsperrung" {
+		t.Errorf("the bridge's name keeps its code, or no bridge: %d", i)
 	}
 	if v, ok := a.Situations["c1"]; !ok || v.ID != "c1" {
 		t.Errorf("situations %+v", a.Situations)

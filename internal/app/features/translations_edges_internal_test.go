@@ -114,20 +114,29 @@ func TestASentenceOverThePlaceholderLimitIsAnsweredGerman(t *testing.T) {
 // TestNoRawCodeReachesAnAnsweredText (#105 B3): a situation's headline and
 // description and a message's title and detail along a motorway carry no
 // raw exchange-format code, in German too: a code is its glossary term, or taken
-// out; a family whose words may not be changed keeps them as published.
+// out; a text of a family whose words may not be changed that carries one is
+// left out, a title then ViaFrei's own word for the kind and said to be, and one
+// that carries none stays word for word.
 func TestNoRawCodeReachesAnAnsweredText(t *testing.T) {
 	s := translating(&cacheFake{}, &fillFake{})
+	plain, end := "A1: zwischen A und B, Info: https://example.org/roadworks", roads.JamEnd{Text: "zwischen A und B"}
 	items := []roads.Situation{
 		{Family: "nms_events", Headline: "roadClosed", Description: text("roadClosed zwischen A und B. heavyTraffic")},
 		{Family: "nms_events", Headline: "Stau"},
-		{Family: "traffic_berlin", Headline: "roadClosed", Description: text("roadClosed zwischen A und B.")},
+		{Family: "traffic_berlin", Kind: roads.KindClosure, Headline: "roadClosed", Description: text("roadClosed zwischen A und B."), Subtitle: text("laneClosures"),
+			Towards: text("slowTraffic"), JamEnd: &roads.JamEnd{Text: "zwischen heavyTraffic und B"}},
+		{Family: "autobahn", Headline: "A1 | AS McDorf", Description: &plain, Subtitle: &plain, JamEnd: &end},
 	}
-	s.translateSituations(context.Background(), items, "")
+	s.translateSituations(WithMessageLanguage(context.Background(), "en"), items, "")
 	if items[0].Headline != "Vollsperrung" || *items[0].Description != "Vollsperrung zwischen A und B." || items[1].Headline != "Stau" || items[1].Description != nil {
 		t.Errorf("%q %q %q", items[0].Headline, *items[0].Description, items[1].Headline)
 	}
-	if items[2].Headline != "roadClosed" || *items[2].Description != "roadClosed zwischen A und B." {
-		t.Errorf("a family whose words stay as published: %q %q", items[2].Headline, *items[2].Description)
+	if v := items[2]; v.Headline != "Straßensperrung" || v.HeadlineBy != roads.HeadlineByViaFrei || *v.HeadlineIn != (roads.HeadlineIn{Lang: "en", Text: "Road closure"}) ||
+		v.Description != nil || v.Subtitle != nil || v.Towards != nil || v.JamEnd != nil || v.Translation != nil {
+		t.Errorf("a code in words that may not be changed: %+v", v)
+	}
+	if v := items[3]; v.Headline != "A1 | AS McDorf" || v.HeadlineBy != "" || v.Description != &plain || v.Subtitle != &plain || v.JamEnd != &end {
+		t.Errorf("a family whose words stay as published: %+v", v)
 	}
 	m := &roads.Messages{Items: []roads.AlongMessage{
 		{Family: "nms_events", Author: "nms_events", Title: "stationaryTraffic", Detail: text("stationaryTraffic, 3 km")},

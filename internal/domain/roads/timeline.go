@@ -18,7 +18,10 @@ type TimelineRow struct {
 // TimelineJam is a jam an hour of the timeline names.
 type TimelineJam struct {
 	Headline string
-	Subtitle *string
+	// HeadlineBy is HeadlineByViaFrei for a headline of ViaFrei's own (the
+	// publisher's was left out); empty for the publisher's.
+	HeadlineBy string
+	Subtitle   *string
 }
 
 // TimelineHour is one hour of today on a motorway: whether it has begun,

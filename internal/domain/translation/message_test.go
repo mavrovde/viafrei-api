@@ -163,16 +163,35 @@ func TestTheRowsNamesAreStillMasked(t *testing.T) {
 }
 
 // TestALongLineIsPlannedInTime: a line of thousands of words is no place and
-// is found to be none in time (#105: a scan that joins the rest anew at every
-// word is quadratic).
+// is found to be none in time that grows with its length (#105: a scan that
+// joins the rest anew at every word is quadratic). The bound is a ratio, so
+// it holds on any machine, with the race detector or without: four times the
+// words take the scan four to seven times as long, one that reads the rest as
+// phrases at every word about fifteen times. The short line counts its
+// fastest of five passes; the long one is read again, three times at most,
+// only while it looks a little too slow: a pause of the machine is in neither.
 func TestALongLineIsPlannedInTime(t *testing.T) {
-	text := "A3 " + strings.Repeat("Wort ", 20000) + ", gesperrt, frei"
-	start := time.Now()
-	if p := translation.MessagePlanOf([]string{text}, "en", nil); len(p.Sentences) != 1 {
-		t.Errorf("%d sentences", len(p.Sentences))
+	const words, most = 1000, 11.0
+	pass := func(n int) time.Duration {
+		text := "A3 " + strings.Repeat("Wort ", n) + ", gesperrt, frei"
+		start := time.Now()
+		if p := translation.MessagePlanOf([]string{text}, "en", nil); len(p.Sentences) != 1 {
+			t.Errorf("%d sentences", len(p.Sentences))
+		}
+		return time.Since(start)
 	}
-	if took, bound := time.Since(start), 2*time.Second; took > bound {
-		t.Errorf("%s, more than %s", took, bound)
+	short := pass(words)
+	for range 4 {
+		short = min(short, pass(words))
+	}
+	long := pass(4 * words)
+	for i := 1; i < 3 && float64(long) > most*float64(short) && float64(long) < 2*most*float64(short); i++ {
+		long = min(long, pass(4*words))
+	}
+	ratio := float64(long) / float64(short)
+	t.Logf("%d words %v, %d words %v: %.1f times", words, short, 4*words, long, ratio)
+	if ratio > most {
+		t.Errorf("four times the words take %.1f times as long (%v and %v), more than %.0f: the scan is quadratic", ratio, short, long, most)
 	}
 }
 
@@ -219,5 +238,49 @@ func TestAClosureBeforeThePlaceIsWords(t *testing.T) {
 		if p.Sentences[0].Template == de || !p.Sentences[0].Templated {
 			t.Errorf("%q: %+v", de, p.Sentences[0])
 		}
+	}
+}
+
+// TestTheOppositeDirectionIsNeverLeftGerman: a closure in the opposite
+// direction or on the opposite carriageway is no answer of the table with
+// the German word in it, on lines, on one line, alone or in a later
+// sentence; the machine gets the word. The table's own phrase for traffic
+// led onto that carriageway stays its phrase.
+func TestTheOppositeDirectionIsNeverLeftGerman(t *testing.T) {
+	const where = "A3 Köln Richtung Frankfurt"
+	for _, l := range [][]string{
+		{where, "zwischen Königsforst und Lohmar in Gegenrichtung", "gesperrt, Hang abgerutscht"},
+		{where, "zwischen Königsforst und Lohmar in Gegenrichtung", "gesperrt"},
+		{where, "zwischen Königsforst und Lohmar", "in Gegenrichtung gesperrt"},
+		{where, "zwischen Königsforst und Lohmar", "Gegenfahrbahn gesperrt"},
+		{where + " zwischen Königsforst und Lohmar in Gegenrichtung gesperrt"},
+		{where + " zwischen Königsforst und Lohmar auf Gegenfahrbahn gesperrt"},
+		{where + " auf Gegenfahrbahn gesperrt"},
+		{where + " Gegenrichtung gesperrt"},
+		{"in Gegenrichtung gesperrt"},
+		{"In Gegenrichtung gesperrt"},
+		{"auf Gegenfahrbahn gesperrt"},
+		{"Gegenrichtung gesperrt"},
+		{"Gegenfahrbahn gesperrt"},
+		{"Baustelle. Gegenrichtung gesperrt."},
+	} {
+		for _, lang := range []string{"en", "ru"} {
+			for name, p := range map[string]translation.Plan{"message": translation.MessagePlanOf(l, lang, nil), "text": translation.TextPlanOf(strings.Join(l, " "), lang, nil)} {
+				asked := false
+				for _, s := range p.Sentences {
+					if s.Templated && strings.Contains(strings.ToLower(s.Template), "gegen") {
+						t.Errorf("%s %s %q: answered by the table as %q", name, lang, l, s.Template)
+					}
+					asked = asked || !s.Templated && strings.Contains(strings.ToLower(s.Masked.Text), "gegen")
+				}
+				if _, _, done := p.Assemble(nil); done || !asked {
+					t.Errorf("%s %s %q: done %v, the word asked %v", name, lang, l, done, asked)
+				}
+			}
+		}
+	}
+	p := translation.MessagePlanOf([]string{"Verkehr wird über die Gegenfahrbahn geleitet"}, "en", nil)
+	if got, _, ok := p.Assemble(nil); !ok || got != "Traffic is routed onto the opposite carriageway" {
+		t.Errorf("%q %v", got, ok)
 	}
 }

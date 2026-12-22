@@ -167,7 +167,7 @@ var planMessage = translation.MessagePlanOf
 
 // planWhole plans a message as one text, as its held translations were
 // asked before.
-var planWhole = translation.GlossaryPlanOf
+var planWhole = translation.TextPlanOf
 
 // asked is the message language the request asks and its cache model,
 // when the road text serves it and a cache is configured.

@@ -26,15 +26,15 @@ import (
 // table; a message that has neither is planned as one text, as before.
 
 // MessagePlanOf plans a message's note for lang from its lines, each
-// through the entry rule: GlossaryPlanOf, but for the place and the phrases
+// through the entry rule: TextPlanOf, but for the place and the phrases
 // of a traffic message, which are planned one by one. A first sentence the
-// table reads whole is planned as GlossaryPlanOf plans it, unless it took a
+// table reads whole is planned as TextPlanOf plans it, unless it took a
 // road's word for a name ("... und Saalhaupt Fahrbahn auf 1: lane
 // narrowing"): then only if the message cannot be read better.
 func MessagePlanOf(lines []string, lang string, names NameSet) Plan {
 	note := strings.Join(lines, " ")
 	names = withDetourSigns(names, note)
-	p := GlossaryPlanOf(note, lang, names)
+	p := TextPlanOf(note, lang, names)
 	pack, ok := PackOf(lang)
 	if !ok || len(p.Sentences) == 0 {
 		return p
@@ -61,7 +61,7 @@ func MessagePlanOf(lines []string, lang string, names NameSet) Plan {
 			}
 			q.add(" ", Plan{Sentences: s})
 		}
-		q.add(" ", GlossaryPlanOf(strings.Join(lines[n:], " "), lang, names))
+		q.add(" ", TextPlanOf(strings.Join(lines[n:], " "), lang, names))
 		return q
 	}
 	head, phrases, rest, ok := placeBefore(p.Sentences[0].De, lang, pack)
@@ -70,9 +70,31 @@ func MessagePlanOf(lines []string, lang string, names NameSet) Plan {
 	}
 	q := planPlace(head, lang, pack)
 	q.add(": ", planList(phrases, lang, names, pack))
-	q.add(", ", GlossaryPlanOf(rest, lang, names))
+	q.add(", ", TextPlanOf(rest, lang, names))
 	q.add(" ", Plan{Sentences: p.Sentences[1:]})
 	return q
+}
+
+// opposite is a German word for the other direction or carriageway
+// ("Gegenrichtung", "Gegenfahrbahn") left in what the table read.
+var opposite = regexp.MustCompile(`(?i)(?:^|[^\p{L}])gegen\p{L}`)
+
+// TextPlanOf plans a message as one text: GlossaryPlanOf, but a sentence the
+// table read with the opposite direction taken for a name ("in
+// Gegenrichtung: closed") goes to the machine whole: its answer would put
+// the closure on the wrong side of the road.
+func TextPlanOf(text, lang string, names NameSet) Plan {
+	p := GlossaryPlanOf(text, lang, names)
+	for i := range p.Sentences {
+		s := &p.Sentences[i]
+		if !s.Templated {
+			continue
+		}
+		if en, _ := TemplateOf(s.De, "en"); opposite.MatchString(en) {
+			s.Template, s.Templated = "", false
+		}
+	}
+	return p
 }
 
 // detourSign is the number of a signed detour ("U88"), a road's name on its
@@ -134,7 +156,7 @@ func isPlace(line string) bool {
 // roadWord is a German word for a part of the road or for what happens on
 // it, at the end of a word: a name that ends in one is none for certain. A
 // street called so ("Horner Rampe") is only asked of the machine.
-var roadWord = regexp.MustCompile(`(?i)(?:fahrbahn|spur|streifen|rampe|stelle|(?:aus|ein|auf|ab|über|zu)fahrt|fahrtrichtung|überleitung|sperrung|arbeit|(?:hoch|tief|neu|aus|um|leitungs|straßen|brücken)bau|kreuzung|einmündung|ampel| an de[rmn] \p{L}*brücke)(?:en|n|e)?(?:[^\p{L}]|$)`)
+var roadWord = regexp.MustCompile(`(?i)(?:(?:^|[^\p{L}])gegen\p{L}*|fahrbahn|spur|streifen|rampe|stelle|(?:aus|ein|auf|ab|über|zu)fahrt|fahrtrichtung|überleitung|sperrung|arbeit|(?:hoch|tief|neu|aus|um|leitungs|straßen|brücken)bau|kreuzung|einmündung|ampel| an de[rmn] \p{L}*brücke)(?:en|n|e)?(?:[^\p{L}]|$)`)
 
 // closures are the words for a closure that may stand before a place
 // ("Straßensperrung Mülhauser Straße Baustelle"): no part of its name.

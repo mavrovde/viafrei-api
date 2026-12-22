@@ -31,36 +31,40 @@ func TestAPlaceIsNeverAskedOfTheMachine(t *testing.T) {
 		name, text string
 		asked      []string
 	}{
-		{"a stretch", "A70 Schweinfurt/Werneck Richtung Bamberg\nzwischen Haßfurt und Knetzgau\nStandstreifen blockiert",
-			[]string{"Standstreifen blockiert"}},
-		{"another stretch", "A3 Nürnberg Richtung Passau\nzwischen Straubing und Bogen\nStandstreifen blockiert",
-			[]string{"Standstreifen blockiert"}},
-		{"the table's phrases are not asked, the date neither", "A3 Köln Richtung Frankfurt\nzwischen Königsforst und Lohmar\nBaustelle, Standstreifen blockiert, bis 22.12.2026 16:30 Uhr",
-			[]string{"Standstreifen blockiert"}},
-		{"both directions belong to the place", "Berlin-Mitte, Spandauer Straße\nin Höhe Rathausstraße\nin beiden Richtungen Standstreifen blockiert",
-			[]string{"Standstreifen blockiert"}},
+		{"a stretch", "A70 Schweinfurt/Werneck Richtung Bamberg\nzwischen Haßfurt und Knetzgau\nHang abgerutscht",
+			[]string{"Hang abgerutscht"}},
+		{"another stretch", "A3 Nürnberg Richtung Passau\nzwischen Straubing und Bogen\nHang abgerutscht",
+			[]string{"Hang abgerutscht"}},
+		{"the table's phrases are not asked, the date neither", "A3 Köln Richtung Frankfurt\nzwischen Königsforst und Lohmar\nBaustelle, Hang abgerutscht, bis 22.12.2026 16:30 Uhr",
+			[]string{"Hang abgerutscht"}},
+		{"both directions belong to the place", "Berlin-Mitte, Spandauer Straße\nin Höhe Rathausstraße\nin beiden Richtungen Hang abgerutscht",
+			[]string{"Hang abgerutscht"}},
 		{"a remark is apart from its phrase", "A96 Lindau Richtung München\nzwischen Gräfelfing und München-Blumenau\nGegenstände auf der Fahrbahn (eine Schaufel)",
 			[]string{"(eine Schaufel)"}},
-		{"a remark after a phrase the table does not hold", "A96 Lindau Richtung München\nzwischen Gräfelfing und München-Blumenau\nStandstreifen blockiert (eine Schaufel)",
-			[]string{"Standstreifen blockiert", "(eine Schaufel)"}},
-		{"a phrase with no word but the glossary's is not asked", "A3 Köln Richtung Frankfurt\nzwischen Königsforst und Lohmar\nNebel, Standstreifen blockiert",
-			[]string{"Standstreifen blockiert"}},
-		{"a clause that goes on stays with its phrase", "A3 Köln Richtung Frankfurt\nzwischen Königsforst und Lohmar\nbitte beachten Sie, dass der Standstreifen blockiert ist, langsam fahren",
-			[]string{"bitte beachten Sie, dass der Standstreifen blockiert ist", "langsam fahren"}},
+		{"a remark after a phrase the table does not hold", "A96 Lindau Richtung München\nzwischen Gräfelfing und München-Blumenau\nHang abgerutscht (eine Schaufel)",
+			[]string{"Hang abgerutscht", "(eine Schaufel)"}},
+		{"a phrase with no word but the glossary's is not asked", "A3 Köln Richtung Frankfurt\nzwischen Königsforst und Lohmar\nNebel, Hang abgerutscht",
+			[]string{"Hang abgerutscht"}},
+		{"a clause that goes on stays with its phrase", "A3 Köln Richtung Frankfurt\nzwischen Königsforst und Lohmar\nbitte beachten Sie, dass der Hang abgerutscht ist, Hang abgerutscht",
+			[]string{"bitte beachten Sie, dass der Hang abgerutscht ist", "Hang abgerutscht"}},
 		{"the sentences after the list stay whole", "Berlin-Buckow, Rudower Straße\nzwischen Kormoranweg und Zadekstraße\ngesperrt, Bauarbeiten\nAnwohner, Lieferverkehr und Rettungsdienst sind frei. Bitte langsam fahren.",
 			[]string{"Anwohner, Lieferverkehr und Rettungsdienst sind frei.", "Bitte langsam fahren."}},
-		{"names of several words", "A3 Nürnberg Richtung Passau\nzwischen Aicha vorm Wald und Wörth an der Donau/Wiesent\nStandstreifen blockiert",
-			[]string{"Standstreifen blockiert"}},
-		{"an interchange's own name", "A3 Köln Richtung Frankfurt\nzwischen Raststätte Medenbach West und Wiesbadener Kreuz\nStandstreifen blockiert",
-			[]string{"Standstreifen blockiert"}},
-		{"an abbreviation inside a name", "A33 Osnabrück Richtung Bielefeld\nzwischen Hilter a.T.W. und Dissen\nStandstreifen blockiert",
-			[]string{"Standstreifen blockiert"}},
-		{"a comma inside the first end", "St2790 Füssen\nzwischen B17, Schwangauer Straße und Hintere Gasse\nStandstreifen blockiert",
-			[]string{"Standstreifen blockiert"}},
+		{"names of several words", "A3 Nürnberg Richtung Passau\nzwischen Aicha vorm Wald und Wörth an der Donau/Wiesent\nHang abgerutscht",
+			[]string{"Hang abgerutscht"}},
+		{"an interchange's own name", "A3 Köln Richtung Frankfurt\nzwischen Raststätte Medenbach West und Wiesbadener Kreuz\nHang abgerutscht",
+			[]string{"Hang abgerutscht"}},
+		{"an abbreviation inside a name", "A33 Osnabrück Richtung Bielefeld\nzwischen Hilter a.T.W. und Dissen\nHang abgerutscht",
+			[]string{"Hang abgerutscht"}},
+		{"a comma inside the first end", "St2790 Füssen\nzwischen B17, Schwangauer Straße und Hintere Gasse\nHang abgerutscht",
+			[]string{"Hang abgerutscht"}},
 		{"one line: a phrase of the table ends the place", "Landstuhl, Bruchwiesenstraße zwischen Brauereistraße und Marktplatz Baustelle, gesperrt, Baustellenausfahrt beachten. Bitte langsam fahren.",
 			[]string{"Baustellenausfahrt beachten.", "Bitte langsam fahren."}},
-		{"a signed detour keeps its number", "A448 Bochum-West Richtung Witten\nin Höhe Kreuz Bochum\ngesperrt, empfohlene Umleitung: U88",
-			[]string{"empfohlene Umleitung: [1]"}},
+		{"one line of known phrases alone", "A61 Mönchengladbach Richtung Koblenz zwischen Brohltalbrücke und Wehr Grünpflege, 1 rechter Fahrstreifen gesperrt, bis 22.12.2026 16:30 Uhr", nil},
+		{"one line, one frequent phrase", "A3 zwischen Königsforst und Lohmar ungesicherte Unfallstelle", nil},
+		{"a known line after the list is a phrase, the next is not", "A3 Köln Richtung Frankfurt\nzwischen Königsforst und Lohmar\ngesperrt, Hang abgerutscht\n(Streckenweise stockender Verkehr)\nBitte Geduld haben.",
+			[]string{"Hang abgerutscht", "Bitte Geduld haben."}},
+		{"a signed detour keeps its number", "A448 Bochum-West Richtung Witten\nin Höhe Kreuz Bochum\ngesperrt, Umfahrung mit U88 frei",
+			[]string{"Umfahrung mit [1] frei"}},
 	} {
 		p := translation.MessagePlanOf(lines(c.text), "en", nil)
 		if got := asked(p); !slices.Equal(got, c.asked) {
@@ -79,13 +83,14 @@ func TestAMessageWithNoCertainPlaceIsPlannedAsOneText(t *testing.T) {
 		"Pflanzungen\nzwischen Heckelberg und Grüntal halbseitige Verkehrsführung",
 		"Tiere auf der Fahrbahn, bitte langsam fahren",
 		"A3 Köln Richtung Frankfurt\nzwischen Königsforst und Lohmar",
-		"A3 Köln Richtung Frankfurt\nStandstreifen blockiert\nbitte langsam fahren",
-		"stadtauswärts halbseitig\nzwischen Königsforst und Lohmar\nStandstreifen blockiert",
-		"A3 zwischen Königsforst und Lohmar ungesicherte Unfallstelle",
+		"A3 Köln Richtung Frankfurt\nHang abgerutscht\nbitte langsam fahren",
+		"stadtauswärts halbseitig\nzwischen Königsforst und Lohmar\nHang abgerutscht",
+		"A3 zwischen Königsforst und Lohmar Hang abgerutscht",
+		"B9 Köln Richtung Bad Stein, Umfahrung ist frei",
 		"A3 Köln Richtung Frankfurt gesperrt, die Umfahrung ist frei",
-		"Ober-Olm, Obergasse zwischen Essenheimer Straße und Pfarrgasse Wartungsarbeiten, gesperrt, Umfahrung ist frei",
+		"Ober-Olm, Obergasse zwischen Essenheimer Straße und Pfarrgasse Böschungsarbeiten, gesperrt, Umfahrung ist frei",
 		"Halbseitige Sperrung, Umfahrung ist frei",
-		"A8 München Richtung Stuttgart\nKreuz Ulm Überleitung zur A7 Richtung Füssen\nStandstreifen blockiert",
+		"A8 München Richtung Stuttgart\nKreuz Ulm Überleitung zur A7 Richtung Füssen\nHang abgerutscht",
 		"",
 	} {
 		got, want := translation.MessagePlanOf(lines(text), "en", nil), translation.GlossaryPlanOf(strings.Join(lines(text), " "), "en", nil)
@@ -93,7 +98,7 @@ func TestAMessageWithNoCertainPlaceIsPlannedAsOneText(t *testing.T) {
 			t.Errorf("%q: %q, want %q", text, asked(got), asked(want))
 		}
 	}
-	if p := translation.MessagePlanOf(lines("A3 Köln Richtung Frankfurt\nzwischen A und B\nStandstreifen blockiert"), "xx", nil); len(p.Sentences) != 1 || p.Sentences[0].Templated {
+	if p := translation.MessagePlanOf(lines("A3 Köln Richtung Frankfurt\nzwischen A und B\nHang abgerutscht"), "xx", nil); len(p.Sentences) != 1 || p.Sentences[0].Templated {
 		t.Errorf("a language no pack serves: %+v", p)
 	}
 }
@@ -104,15 +109,15 @@ func TestAMessageWithNoCertainPlaceIsPlannedAsOneText(t *testing.T) {
 // and value the publisher wrote is there word for word, in every language;
 // and one phrase missing leaves the message pending with that phrase alone.
 func TestAMessageIsPutTogetherInItsOwnOrder(t *testing.T) {
-	text := "A3 Nürnberg Richtung Passau\nzwischen Straubing und Bogen\nStandstreifen blockiert (eine Schaufel), 1 km Stau, bis 22.12.2026 16:30 Uhr\nUmfahrung über die B8 bei Aach."
+	text := "A3 Nürnberg Richtung Passau\nzwischen Straubing und Bogen\nHang abgerutscht (eine Schaufel), 1 km Stau, bis 22.12.2026 16:30 Uhr\nUmfahrung über die B8 bei Aach."
 	p := translation.MessagePlanOf(lines(text), "en", nil)
 	cached := map[string]string{
-		translation.Key("Standstreifen blockiert"):          "hard shoulder blocked.",
+		translation.Key("Hang abgerutscht"):                 "slope slipped.",
 		translation.Key("(eine Schaufel)"):                  "(a shovel)",
 		translation.Key("Umfahrung über die [1] bei Aach."): "Bypass via the [1] near Aach.",
 	}
 	got, missing, ok := p.Assemble(cached)
-	want := "A3 Nürnberg towards Passau between Straubing and Bogen: hard shoulder blocked (a shovel), traffic jam: 1 km, until 22/12/2026, 16:30 Bypass via the B8 near Aach."
+	want := "A3 Nürnberg towards Passau between Straubing and Bogen: slope slipped (a shovel), traffic jam: 1 km, until 22/12/2026, 16:30 Bypass via the B8 near Aach."
 	if !ok || got != want || len(missing) != 0 {
 		t.Errorf("%q %v %v, want %q", got, missing, ok, want)
 	}

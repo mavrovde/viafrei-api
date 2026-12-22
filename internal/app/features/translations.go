@@ -47,7 +47,11 @@ type TranslationFill interface {
 // glossary's words go to no machine: planned as term slots and filled
 // term by term, and every answer names the message's terms in the
 // language, with, unless done, whether words outside the glossary are
-// left out (#105 B2).
+// left out (#105 B2). A message whose phrases are not all held but whose
+// whole text is (it was translated before its phrases were read one by one)
+// is answered with that translation and asks for nothing: a release of the
+// phrases never shows a translated message pending again nor has the
+// translators do all shown messages anew (#105 E1).
 func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*translation.Result {
 	out := make([]*translation.Result, len(msgs))
 	lang, model, ok := s.asked(ctx)
@@ -55,6 +59,7 @@ func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*
 		return out
 	}
 	plans := make([]*translation.Plan, len(msgs))
+	whole := make([]translation.Plan, len(msgs))
 	notes := make([]string, len(msgs))
 	names := make([]translation.NameSet, len(msgs))
 	var keys []string
@@ -67,7 +72,8 @@ func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*
 		names[i] = translation.NamesOf(m.Row)
 		p := planMessage(roads.NoteLines(cmp.Or(m.Lines, m.Text), *note), lang, names[i])
 		plans[i] = &p
-		for _, k := range p.Keys() {
+		whole[i] = planWhole(*note, lang, names[i])
+		for _, k := range wanted(p, whole[i]) {
 			if !slices.Contains(keys, k) {
 				keys = append(keys, k)
 			}
@@ -102,6 +108,11 @@ func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*
 			continue
 		}
 		text, missing, done := p.Assemble(cached)
+		if !done {
+			if t, _, held := whole[i].Assemble(cached); held {
+				text, done = t, true
+			}
+		}
 		terms, outside := translation.TermsOf(notes[i], lang, names[i])
 		switch {
 		case done:
@@ -119,6 +130,16 @@ func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*
 		}
 	}
 	return out
+}
+
+// wanted are the keys to read for a message: its plan's and, when that has
+// any, those of its whole text, which may be held from before.
+func wanted(p, whole translation.Plan) []string {
+	keys := p.Keys()
+	if len(keys) == 0 {
+		return nil
+	}
+	return slices.Concat(keys, whole.Keys())
 }
 
 // cancelled reports whether ctx was cancelled: its caller went away. A
@@ -142,6 +163,10 @@ func overLimit(s translation.Sentence) bool { return len(s.Masked.Slots) > trans
 // table and its phrases one by one (#105 E1), with the safety glossary's
 // term slots (#105 B2).
 var planMessage = translation.MessagePlanOf
+
+// planWhole plans a message as one text, as its held translations were
+// asked before.
+var planWhole = translation.GlossaryPlanOf
 
 // asked is the message language the request asks and its cache model,
 // when the road text serves it and a cache is configured.

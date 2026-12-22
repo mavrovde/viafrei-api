@@ -41,7 +41,16 @@ func MessagePlanOf(lines []string, lang string, names NameSet) Plan {
 		head, list := alsoPlace(Normalise(strings.Join(lines[:n], " ")), Normalise(lines[n]))
 		q := planPlace(head, lang, pack)
 		q.add(": ", planList(splitClauses(list), lang, names, pack))
-		q.add(" ", GlossaryPlanOf(strings.Join(lines[n+1:], " "), lang, names))
+		// lines after the list that are phrases too ("(streckenweise
+		// stockender Verkehr)"), then the publisher's sentences
+		for n++; n < len(lines); n++ {
+			s, _ := phraseAt([]string{Normalise(lines[n])}, 0, lang, pack)
+			if s == nil {
+				break
+			}
+			q.add(" ", Plan{Sentences: s})
+		}
+		q.add(" ", GlossaryPlanOf(strings.Join(lines[n:], " "), lang, names))
 		return q
 	}
 	head, phrases, rest, ok := placeBefore(p.Sentences[0].De, lang, pack)
@@ -185,12 +194,17 @@ func planList(clauses []string, lang string, names NameSet, p Pack) Plan {
 	return out
 }
 
-// phraseAt is the longest phrase of the table that begins at clause i, and
-// the clause after it; 0 when there is none.
+// phraseAt is the longest phrase that begins at clause i, of the template
+// table or of the frequent ones (frequentPhrase), and the clause after it; 0
+// when there is none.
 func phraseAt(clauses []string, i int, lang string, p Pack) ([]Sentence, int) {
 	for j := min(len(clauses), i+3); j > i; j-- {
 		de := strings.Join(clauses[i:j], ", ")
-		if t, ok := translatePhrase(de, lang, p); ok {
+		t, ok := translatePhrase(de, lang, p)
+		if !ok {
+			t, ok = frequentPhrase(de, lang, p)
+		}
+		if ok {
 			return []Sentence{{De: de, Template: t, Templated: true}}, j
 		}
 	}
@@ -201,12 +215,14 @@ func phraseAt(clauses []string, i int, lang string, p Pack) ([]Sentence, int) {
 // translation when no word is left (wordless).
 func planPhrase(de, lang string, names NameSet, p Pack) []Sentence {
 	if m := remark.FindStringSubmatch(de); m != nil {
-		head, _ := phraseAt([]string{m[1]}, 0, lang, p)
-		if head == nil {
-			head = planPhrase(m[1], lang, names, p)
+		var q Plan
+		for _, part := range m[1:] {
+			s, _ := phraseAt([]string{part}, 0, lang, p)
+			if s == nil {
+				s = planPhrase(part, lang, names, p)
+			}
+			q.add(" ", Plan{Sentences: s})
 		}
-		q := Plan{Sentences: head}
-		q.add(" ", Plan{Sentences: planPhrase(m[2], lang, names, p)})
 		return q.Sentences
 	}
 	m := MaskTerms(de, names)
@@ -226,7 +242,7 @@ func planPhrase(de, lang string, names NameSet, p Pack) []Sentence {
 // False when the sentence is not so.
 func placeBefore(sentence, lang string, p Pack) (place string, phrases []string, rest string, ok bool) {
 	clauses := splitClauses(sentence)
-	for k := range max(0, len(clauses)-1) {
+	for k := range clauses {
 		tail := slices.Clone(clauses[k:])
 		for at, r := range clauses[k] {
 			if r != ' ' || !beginsPhrase(clauses[k][at+1:]) {
@@ -241,7 +257,7 @@ func placeBefore(sentence, lang string, p Pack) (place string, phrases []string,
 				}
 				n = next
 			}
-			if n == 0 || n == len(tail) || goesOn.MatchString(tail[n]) {
+			if n == 0 || n < len(tail) && goesOn.MatchString(tail[n]) || !endsPlace(tail[0], lang, p) {
 				continue
 			}
 			head := strings.TrimRight(strings.Join(slices.Concat(clauses[:k], []string{clauses[k][:at]}), ", "), ":")
@@ -253,10 +269,40 @@ func placeBefore(sentence, lang string, p Pack) (place string, phrases []string,
 	return "", nil, "", false
 }
 
-// beginsPhrase tells whether a phrase of the table may begin the text, by
-// its literal head: read before the clauses are joined for every word.
+// endsPlace tells whether a phrase may end a place on one line: any of the
+// template table, and a frequent one of two words at least. A thing's word
+// alone may be the place's own ("Richtung Bad Stein, gesperrt" is a town,
+// no stone).
+func endsPlace(clause, lang string, p Pack) bool {
+	_, ok := translatePhrase(clause, lang, p)
+	return ok || strings.Contains(clause, " ")
+}
+
+// beginsPhrase tells whether a phrase may begin the text, by its first
+// word: read before the clauses are joined for every word.
 func beginsPhrase(text string) bool {
-	return slices.ContainsFunc(roadText.compiled, func(c compiled) bool { return c.mayMatch(text) })
+	first, _, _ := strings.Cut(text, " ")
+	return first != "" && (isDigit(rune(first[0])) || phraseStarts[strings.ToLower(first)])
+}
+
+// phraseStarts are the first words of the phrases, those of the template
+// table and the frequent ones, in lower case; a phrase that begins with a
+// value begins with a digit.
+var phraseStarts = startsOf(roadText.compiled, thePhrases)
+
+func startsOf(table []compiled, b *phraseBook) map[string]bool {
+	out := map[string]bool{"gefahr": true, "ein": true, "eine": true, "einen": true}
+	add := func(de string) {
+		first, _, _ := strings.Cut(strings.ToLower(de), " ")
+		out[first] = true
+	}
+	for _, c := range slices.Concat(table, b.phrases) {
+		add(c.head)
+	}
+	for de := range b.things {
+		add(de)
+	}
+	return out
 }
 
 // hasConnector tells whether a place holds a connector.

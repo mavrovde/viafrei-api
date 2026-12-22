@@ -180,12 +180,22 @@ func (f *fake) Provenance(ctx context.Context, fams []string, lang string) ([]pr
 	if f.provErr != nil && (f.provErrOnCall == 0 || f.provErrOnCall == f.provCalls) {
 		return nil, f.provErr
 	}
+	notes := f.notes
+	if notes == nil {
+		// The family whose terms need accepting states both of its notes,
+		// as the register does, unless a test states its own.
+		notes = gatedNotes
+	}
 	out := make([]provenance.Family, len(fams))
 	for i, s := range fams {
-		out[i] = provenance.Family{Source: access.Source{Family: s, AttributionText: f.texts[s], Licence: f.licences[s]}, Notes: f.notes[s], ReadAt: f.readAt}
+		out[i] = provenance.Family{Source: access.Source{Family: s, AttributionText: f.texts[s], Licence: f.licences[s]}, Notes: notes[s], ReadAt: f.readAt}
 	}
 	return out, nil
 }
+
+// gatedNotes are the register notes of p2, the family whose terms need
+// accepting: a figure of it is given only beside both.
+var gatedNotes = map[string][]provenance.Note{"p2": {{Kind: provenance.Condition, Text: "p2 condition"}, {Kind: provenance.Purpose, Text: "p2 purpose"}}}
 
 func (f *fake) ChargingNear(ctx context.Context, q energy.Query, fams []string, at time.Time) ([]energy.Site, bool, *time.Time, *int, error) {
 	f.gotFamilies, f.gotNow, f.gotSiteID, f.gotSlugs = fams, at, q.SiteID, q.PageSlugs
@@ -565,7 +575,7 @@ func TestParkingListsAKeyWhoseFamiliesAreAllPending(t *testing.T) {
 func TestParkingWithholdsAPendingFamilysReport(t *testing.T) {
 	req.Covers(t, "FR-PARK-002", "FR-PARK-003", "SEC-030")
 	cond := provenance.Note{Kind: provenance.Condition, Text: "p2 condition"}
-	notes := map[string][]provenance.Note{"p2": {cond}}
+	notes := map[string][]provenance.Note{"p2": {cond, {Kind: provenance.Purpose, Text: "p2 purpose"}}}
 	parks := func() []parking.Site {
 		return []parking.Site{{ID: "a", Family: "p1", Occupancy: free(3, "p1")}, {ID: "s", Family: "p1", Occupancy: free(7, "p2")}}
 	}

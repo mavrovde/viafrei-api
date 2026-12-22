@@ -37,13 +37,28 @@ where ` + filter + `s.publisher_name is not null and s.licence_code is not null
 order by s.source_ref`
 }
 
-// noteArrays are the kinds and the texts of family s's register notes in
-// lang, as two arrays in the same order.
+// noteKept keeps the register notes n an answer in lang states. A condition
+// note is the platform's own text, read in lang. A purpose note is the
+// provider's own clause, which exists in German alone: it is read from the
+// German row whatever language is asked, so it is the same bytes in every
+// language and never a translation (data steward 2026-12-22, api#111 K5
+// B5). It is spelt as two equalities on the language, as the one equality
+// it replaced was, not as a case over the note's kind: under the case the
+// planner estimates one note in all and joins the register to each note in
+// a loop (on the test database, 2026-12-22: 270 to 300 ms against 37 ms,
+// and the attribution's renewal ran out of its deadline); under the two
+// equalities the plan and its time are the ones before the rule.
+func noteKept(lang string) string {
+	return `(n.lang = (select ` + lang + `) and n.note_kind <> 'purpose' or n.lang = 'de' and n.note_kind = 'purpose')`
+}
+
+// noteArrays are the kinds and the texts of family s's register notes for
+// an answer in lang (noteKept), as two arrays in the same order.
 func noteArrays(lang string) string {
 	return `array(select n.note_kind from contract_sources c join source_register_notes n on n.source_id = c.register_id
-             where c.source_ref = s.source_ref and n.lang = (select ` + lang + `) order by n.note_kind, n.body),
+             where c.source_ref = s.source_ref and ` + noteKept(lang) + ` order by n.note_kind, n.body),
        array(select n.body from contract_sources c join source_register_notes n on n.source_id = c.register_id
-             where c.source_ref = s.source_ref and n.lang = (select ` + lang + `) order by n.note_kind, n.body)`
+             where c.source_ref = s.source_ref and ` + noteKept(lang) + ` order by n.note_kind, n.body)`
 }
 
 // provenanceRead is the provenance of the families $1, the notes in $2.
@@ -329,7 +344,7 @@ var parkingFacilities = parkingFacilitiesOf(parking.TablesAll)
 // gate (source_feed under cond).
 func parkingOccupancy(cond string, newest bool) string {
 	branch := func(table string, tbls ...string) string {
-		b := `select t.observed_at, t.spaces_free, t.spaces_total, t.status, t.source_feed, t.confidentiality
+		b := `select t.observed_at, t.spaces_free, t.spaces_total, t.occupancy_pct, t.status, t.source_feed, t.confidentiality
   from ` + table + ` t where f.tbl in ('` + strings.Join(tbls, `', '`) + `') and t.facility_id = f.raw_id and ` + cond
 		if newest {
 			b = `(` + b + ` order by t.observed_at desc limit 1)`
@@ -539,11 +554,12 @@ select f.facility_id, f.source_feed, f.name, f.operator,
        o.free_spaces, o.total_spaces, o.occupancy_status, o.observed_at, o.source_ref,
        f.facilities, f.facilities_absent, f.kind, f.external_id, f.tbl in ('bysa', 'odbl'),
        case when o.observed_at is not null then o.observed_at < $7 - make_interval(secs => coalesce((select max(s.stale_after_s) from (` + parkingStale + `) s), ` + strconv.Itoa(parking.UnknownStaleS) + `)) end,
-       f.road, case when f.capacity_truck > 0 then f.capacity_truck end
+       f.road, case when f.capacity_truck > 0 then f.capacity_truck end, o.occupancy_pct
 from ` + parkingFacilitiesOf(set) + ` f
 cross join here
 left join lateral (
-  select o.spaces_free free_spaces, o.spaces_total total_spaces, ` + parkingStatus + ` occupancy_status, o.observed_at, o.source_feed source_ref
+  select o.spaces_free free_spaces, o.spaces_total total_spaces, ` + parkingStatus + ` occupancy_status, o.observed_at, o.source_feed source_ref,
+         o.occupancy_pct::float8 occupancy_pct
   from ` + parkingOccupancy(parkingKept("t", "source_feed", "$4")+` and `+parkingReading("t", "$7"), true) + ` o
   order by o.observed_at desc
   limit 1) o on true
@@ -692,6 +708,7 @@ func (s *Store) ParkingNear(ctx context.Context, q parking.Query, listed, occupa
 				v           parking.Site
 				kind        string
 				free, total *int
+				percent     *float64
 				state       *string
 				observed    *time.Time
 				family      *string
@@ -699,11 +716,11 @@ func (s *Store) ParkingNear(ctx context.Context, q parking.Query, listed, occupa
 				stale       *bool
 			)
 			err := r.Scan(&v.ID, &v.Family, &v.Name, &v.Operator, &kind, &v.Location.Lat, &v.Location.Lon, &v.DistanceM,
-				&free, &total, &state, &observed, &family, &has, &lacks, &v.StoredKind, &v.ExternalID, &v.ShareAlike, &stale, &v.Road, &v.CapacityTruck)
+				&free, &total, &state, &observed, &family, &has, &lacks, &v.StoredKind, &v.ExternalID, &v.ShareAlike, &stale, &v.Road, &v.CapacityTruck, &percent)
 			v.Kind = parking.MapKind(kind)
 			v.Amenities = parking.StatedOf(has, lacks)
 			if state != nil {
-				v.Occupancy = &parking.Occupancy{Free: free, Total: total, State: parking.MapState(*state), ObservedAt: observed.UTC(), Family: *family, Stale: *stale}
+				v.Occupancy = &parking.Occupancy{Free: free, Total: total, Percent: percent, State: parking.MapState(*state), ObservedAt: observed.UTC(), Family: *family, Stale: *stale}
 			}
 			return v, err
 		})

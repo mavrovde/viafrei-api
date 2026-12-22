@@ -704,6 +704,16 @@ from contract.parking_facility where facility_id = any('{`+strings.Join(statedID
 	if !slices.Equal(slices.Sorted(slices.Values(got)), slices.Sorted(slices.Values(byName))) || len(got) == 0 {
 		t.Fatalf("the nearest read lists %v, the road read %v", got, byName)
 	}
+	// A caller that reads no next report (the exit's answer) is given the
+	// same sites in the same order, and no report time.
+	unasked, _, next, err := st.ParkingNear(bounded(t), parking.Query{Road: road, Nearest: true, NoNext: true, Limit: 100}, listed, listed, time.Now())
+	unaskedIDs := make([]string, len(unasked))
+	for i, s := range unasked {
+		unaskedIDs[i] = s.ID
+	}
+	if err != nil || next != nil || !slices.Equal(unaskedIDs, got) {
+		t.Fatalf("without the next report: %v, next %v, %v", unaskedIDs, next, err)
+	}
 	// the order of the sites' own points by the line's points, then by row id
 	rows := make([]string, len(nearest))
 	for i, s := range nearest {

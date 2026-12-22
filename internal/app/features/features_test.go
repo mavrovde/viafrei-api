@@ -84,8 +84,10 @@ type fake struct {
 	gotProvKept []bool
 	// provAt, when set, is the instant a kept read answered every
 	// provenance read marked kept (#402).
-	provAt                               time.Time
-	provErrOnCall                        int
+	provAt        time.Time
+	provErrOnCall int
+	// gotParking is the last parking query read.
+	gotParking                           parking.Query
 	sites                                []energy.Site
 	inRadius                             int
 	nearCount                            *int
@@ -223,6 +225,7 @@ func (f *fake) ChargingSiteContext(_ context.Context, _ geo.Point, towns, exits 
 
 func (f *fake) ParkingNear(_ context.Context, q parking.Query, listed, occ []string, at time.Time) ([]parking.Site, bool, *time.Time, error) {
 	f.gotTables = append(f.gotTables, q.Tables)
+	f.gotParking = q
 	if q.Tables == parking.TablesShareAlike {
 		return slices.Clone(f.shared), false, nil, f.sharedErr
 	}

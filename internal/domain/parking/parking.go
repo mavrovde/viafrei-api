@@ -172,6 +172,9 @@ type Query struct {
 	// distance to the nearest point, then by the facility's row; Limit cuts
 	// that order.
 	Nearest bool
+	// NoNext says the caller does not read the earliest future report: it
+	// is not looked for, and the read answers none.
+	NoNext bool
 	// Kind keeps only the sites whose source stores this kind (the
 	// platform's car_park, park_and_ride or truck); empty keeps every kind.
 	Kind string

@@ -6,11 +6,14 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"sync"
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
@@ -55,6 +58,14 @@ type MotorwayExitAnswer struct {
 	// the answer reads its lists as unread, as the platform's page does,
 	// and the caller logs it.
 	LiveFailed error
+	// Whereabouts is the description of the junction's point as
+	// PageLocation answers it; nil for a key that may not read it, when it
+	// names nothing to read, or when its read failed. Its families are
+	// among Meta's.
+	Whereabouts *LocationAnswer
+	// WhereaboutsFailed is why the description was not read: the answer
+	// stands without it, and the caller logs it and answers partial.
+	WhereaboutsFailed error
 }
 
 // MotorwayExit answers an exit's both directions for key as the platform's
@@ -80,11 +91,57 @@ func (s *Service) MotorwayExit(ctx context.Context, key access.Record, road, exi
 		return MotorwayExitAnswer{}, access.ErrNonePermitted
 	}
 	live, now, fresh := gate.Permits(roads.MotorwayFamily), s.now(), s.set.MotorwaySummaryFresh
-	read, err := s.repos.Motorways.MotorwayExit(ctx, r.Ref, now, fresh, live)
-	if err != nil {
-		return MotorwayExitAnswer{}, err
+	// The road's own read, the chargers along it and the parking along it
+	// ask nothing of each other, so they are read together, at most
+	// Settings.ReadsAtOnce at once (each read takes one admission permit):
+	// one after the other they were the answer's time, most of it the
+	// chargers' and the parking's. The description of the junction's point
+	// needs the junction, which the road's read gives, so it follows that
+	// read in its part, beside the other two. Their failures are judged in
+	// the order they were read in before, so the answer's error is the same.
+	var (
+		read                    roads.ExitRead
+		exit                    = -1
+		readErr, chargeErr      error
+		parkErr                 error
+		chargers, parks         []roads.ExitStop
+		partial, parkingPartial bool
+		where                   *LocationAnswer
+		whereNamed              []string
+		whereErr                error
+	)
+	var slots chan struct{}
+	if n := s.set.ReadsAtOnce; n > 0 {
+		slots = make(chan struct{}, n)
 	}
-	exit := slices.IndexFunc(read.Register.Junctions, func(j roads.RegisterJunction) bool { return "58:1:"+strconv.Itoa(j.Code) == exitID })
+	var wg sync.WaitGroup
+	parts := partPanics{log: s.log, answer: "motorway_exit"}
+	part := func(name string, fn func()) {
+		parts.do(&wg, name, func() {
+			if slots != nil {
+				slots <- struct{}{}
+				defer func() { <-slots }()
+			}
+			fn()
+		})
+	}
+	part("road", func() {
+		if read, readErr = s.repos.Motorways.MotorwayExit(ctx, r.Ref, now, fresh, live); readErr != nil {
+			return
+		}
+		exit = slices.IndexFunc(read.Register.Junctions, func(j roads.RegisterJunction) bool { return "58:1:"+strconv.Itoa(j.Code) == exitID })
+		if exit >= 0 {
+			j := read.Register.Junctions[exit]
+			where, whereNamed, whereErr = s.pageLocated(ctx, key, geo.Point{Lat: j.Lat, Lon: j.Lon})
+		}
+	})
+	part("charging", func() { chargers, partial, chargeErr = s.exitChargers(ctx, key, r.Ref) })
+	part("parking", func() { parks, parkingPartial, parkErr = s.exitParking(ctx, reg, gate, r.Ref, now) })
+	wg.Wait()
+	parts.raise()
+	if readErr != nil {
+		return MotorwayExitAnswer{}, readErr
+	}
 	if exit < 0 {
 		return MotorwayExitAnswer{}, roads.ErrUnknownExit
 	}
@@ -95,14 +152,13 @@ func (s *Service) MotorwayExit(ctx context.Context, key access.Record, road, exi
 	if in.Live == roads.ExitLiveRead {
 		in.Events = roads.ExitEventsOf(read.Register, read.Listing, read.Warnings)
 	}
-	var partial bool
-	if in.Charging, partial, err = s.exitChargers(ctx, key, r.Ref); err != nil {
-		return MotorwayExitAnswer{}, err
+	if chargeErr != nil {
+		return MotorwayExitAnswer{}, chargeErr
 	}
-	parkingPartial := false
-	if in.Parking, parkingPartial, err = s.exitParking(ctx, reg, gate, r.Ref, now); err != nil {
-		return MotorwayExitAnswer{}, err
+	if parkErr != nil {
+		return MotorwayExitAnswer{}, parkErr
 	}
+	in.Charging, in.Parking = chargers, parks
 	ways, ok := roads.ExitWaysOf(in)
 	if !ok {
 		return MotorwayExitAnswer{}, roads.ErrUnknownExit
@@ -129,7 +185,20 @@ func (s *Service) MotorwayExit(ctx context.Context, key access.Record, road, exi
 	if err != nil {
 		return MotorwayExitAnswer{}, err
 	}
+	// The description's families are credited beside the answer's own, as
+	// PageLocation credits a page's; a failure of the description or of its
+	// credits leaves it out and the answer standing.
+	if whereErr == nil && where != nil {
+		var with []provenance.Family
+		if with, whereErr = s.withCredits(ctx, fams, whereNamed); whereErr == nil {
+			fams = with
+		}
+	}
+	if whereErr != nil {
+		where = nil
+	}
 	return MotorwayExitAnswer{Road: r.Ref, Register: read.Register, Exit: exit, Ways: ways, Interchange: ix, LiveFailed: read.LiveFailed,
+		Whereabouts: where, WhereaboutsFailed: whereErr,
 		Meta: Answer[struct{}]{Families: fams, Partial: partial || parkingPartial || !live, At: now}}, nil
 }
 
@@ -171,7 +240,7 @@ func (s *Service) exitParking(ctx context.Context, reg []access.Terms, gate acce
 	if err != nil {
 		return nil, true, nil
 	}
-	sites, _, _, err := s.repos.Parking.ParkingNear(ctx, parking.Query{Road: road, Nearest: true, Limit: ExitParkingMax}, permitted, permitted, now)
+	sites, _, _, err := s.repos.Parking.ParkingNear(ctx, parking.Query{Road: road, Nearest: true, NoNext: true, Limit: ExitParkingMax}, permitted, permitted, now)
 	if err != nil {
 		return nil, false, err
 	}

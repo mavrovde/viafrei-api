@@ -12076,6 +12076,10 @@
             "maxItems": 2,
             "minItems": 2,
             "type": "array"
+          },
+          "whereabouts": {
+            "$ref": "#/components/schemas/LocationData",
+            "description": "The description of the junction's point as describeLocation answers it, for a key with the scope places that may read a places family: the Gemeinde, district and Land it lies in, the nearest motorway junction and the low-emission zone verdict. Its source families are credited in meta.attribution. Left out for any other key, and when its read failed (meta.partial is then true and a warning says so)."
           }
         },
         "required": [

@@ -698,9 +698,11 @@ func (s *Store) ParkingNear(ctx context.Context, q parking.Query, listed, occupa
 				list = parkingCorridor
 			}
 		}
-		nextRows, _ := run(ctx, tx, next, parkingArgs(q, line, q.At.Lat, q.At.Lon, listed, occupancy, float64(q.RadiusM), now, parkingKind(q), parkingAmenities(q), q.Road)...)
 		var nextErr error
-		a.next, nextErr = pgx.CollectOneRow(nextRows, pgx.RowTo[*time.Time])
+		if !q.NoNext {
+			nextRows, _ := run(ctx, tx, next, parkingArgs(q, line, q.At.Lat, q.At.Lon, listed, occupancy, float64(q.RadiusM), now, parkingKind(q), parkingAmenities(q), q.Road)...)
+			a.next, nextErr = pgx.CollectOneRow(nextRows, pgx.RowTo[*time.Time])
+		}
 		rows, _ := run(ctx, tx, list, parkingArgs(q, line, q.At.Lat, q.At.Lon, listed, occupancy, float64(q.RadiusM), q.FreeMin, now, parkingKind(q), parkingAmenities(q), q.Road, q.Limit+1)...)
 		var err error
 		a.sites, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (parking.Site, error) {

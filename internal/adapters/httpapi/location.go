@@ -212,6 +212,18 @@ func (w pageWhereabouts) detail() string {
 func (s *server) whereabouts(ctx context.Context, at geo.Point, w pageWhereabouts) pageWhereabouts {
 	where, fams, err := s.features.PageLocation(ctx, principalFrom(ctx).Key, at, w.fams)
 	if err != nil {
+		return s.whereaboutsRead(ctx, w, nil, err)
+	}
+	w.fams = fams
+	return s.whereaboutsRead(ctx, w, where, nil)
+}
+
+// whereaboutsRead is w with the description where a page's answer read for
+// it (nil for none), or with its failure err: logged, the block left out
+// and the page partial (whereabouts). w.fams are the page's families with
+// the description's already among them.
+func (s *server) whereaboutsRead(ctx context.Context, w pageWhereabouts, where *features.LocationAnswer, err error) pageWhereabouts {
+	if err != nil {
 		if errors.Is(err, features.ErrGateViolation) {
 			s.log.ErrorContext(ctx, "licence gate post-check aborted a page's whereabouts; they are left out", "requestId", RequestIDFrom(ctx), "error", err)
 		} else {
@@ -220,7 +232,6 @@ func (s *server) whereabouts(ctx context.Context, at geo.Point, w pageWhereabout
 		w.unread = true
 		return w
 	}
-	w.fams = fams
 	if where != nil {
 		d := locationData(*where)
 		w.data, w.partial = &d, w.partial || where.Meta.Partial

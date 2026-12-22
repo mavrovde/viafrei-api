@@ -151,6 +151,9 @@ type SignedDetour struct {
 type MessageEvent struct {
 	now.Event
 	PlaceText, DetailText *string
+	// DetailLines is DetailText as the publisher breaks its lines, which
+	// tell its place from what happens there (NoteLines).
+	DetailLines           *string
 	Detour                *SignedDetour
 	PublicationID, TwinOf *string
 	Rank                  int
@@ -178,7 +181,7 @@ func MessageEventsOf(rows []MessageRow) ([]MessageEvent, bool) {
 	rows = rows[:min(len(rows), MessagesMax)]
 	out := make([]MessageEvent, len(rows))
 	for i, r := range rows {
-		e := MessageEvent{Event: now.EventOf(r.ReportRow), PlaceText: cleanWords(r.PlaceText), DetailText: cleanWords(r.DetailText), TwinOf: r.TwinOf}
+		e := MessageEvent{Event: now.EventOf(r.ReportRow), PlaceText: cleanWords(r.PlaceText), DetailText: cleanWords(r.DetailText), DetailLines: r.DetailText, TwinOf: r.TwinOf}
 		if r.EventType != nil && *r.EventType == "reroutingManagement" && r.DetourVehicles != nil {
 			e.Detour = &SignedDetour{Via: cleanWords(r.DetourVia), VehiclesOnly: *r.DetourVehicles}
 		}
@@ -664,12 +667,15 @@ type AlongMessage struct {
 	Credits              []string
 	Title                string
 	Place, Detail        *string
-	DelayS               *int
-	Since, Until         *time.Time
-	BothDirections       bool
-	Copies               int
-	At                   *geo.Point
-	Junction             *Junction
+	// DetailLines is Detail as the publisher breaks its lines, read by its
+	// translation alone.
+	DetailLines    *string
+	DelayS         *int
+	Since, Until   *time.Time
+	BothDirections bool
+	Copies         int
+	At             *geo.Point
+	Junction       *Junction
 	// Translation is Detail in the message language asked; nil when none
 	// is asked, the language is German, or the message may not be
 	// translated.
@@ -857,7 +863,7 @@ func MessagesAlong(r MessagesRead, road string, at time.Time) (Messages, Bridges
 		}
 		p, j := place(e)
 		m.Items = append(m.Items, AlongMessage{Kind: e.Kind, Family: e.Source, Author: author, Credits: lines, Title: now.EventTitle(e.Event),
-			Place: CleanRoadEntryText(e.PlaceText, ""), Detail: e.DetailText, DelayS: e.DelayS, Since: e.Since, Until: e.Until,
+			Place: CleanRoadEntryText(e.PlaceText, ""), Detail: e.DetailText, DetailLines: e.DetailLines, DelayS: e.DelayS, Since: e.Since, Until: e.Until,
 			BothDirections: s.bothDirections, Copies: len(s.members), At: p, Junction: j,
 			NoteRow: NoteRowOf(e.Event, e.PlaceText, "", "", s.bothDirections), StreetAt: StreetAsk(e.Event, e.PlaceText)})
 	}

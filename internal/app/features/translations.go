@@ -1,6 +1,7 @@
 package features
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"maps"
@@ -64,7 +65,7 @@ func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*
 		}
 		notes[i] = *note
 		names[i] = translation.NamesOf(m.Row)
-		p := planMessage(*note, lang, names[i])
+		p := planMessage(roads.NoteLines(cmp.Or(m.Lines, m.Text), *note), lang, names[i])
 		plans[i] = &p
 		for _, k := range p.Keys() {
 			if !slices.Contains(keys, k) {
@@ -137,9 +138,10 @@ func (s *Service) requestID(ctx context.Context) string {
 // carry (translation.MaxSlots): never asked, its message stays German.
 func overLimit(s translation.Sentence) bool { return len(s.Masked.Slots) > translation.MaxSlots }
 
-// planMessage plans a message: with the safety glossary's term slots
-// (#105 B2).
-var planMessage = translation.GlossaryPlanOf
+// planMessage plans a message from its lines: its place by the template
+// table and its phrases one by one (#105 E1), with the safety glossary's
+// term slots (#105 B2).
+var planMessage = translation.MessagePlanOf
 
 // asked is the message language the request asks and its cache model,
 // when the road text serves it and a cache is configured.
@@ -374,6 +376,9 @@ func (s *Service) translateAlong(ctx context.Context, m *roads.Messages) {
 		m.Items[i].Detail = s.withoutCodesIn(v.Family, credits, v.Detail)
 		if d := m.Items[i].Detail; d != nil {
 			msgs[i] = translation.Message{Text: *d, Family: v.Family, Credits: credits, Row: v.NoteRow}
+			if v.DetailLines != nil {
+				msgs[i].Lines = *v.DetailLines
+			}
 		}
 	}
 	for i := range m.Detours {

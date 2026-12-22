@@ -6,6 +6,7 @@ import (
 	"os"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/translation"
@@ -65,9 +66,12 @@ func TestTheTranslationStatesAreThePlatforms(t *testing.T) {
 		t.Fatalf("%d cases", len(g.States))
 	}
 	// Planned as the platform plans: the safety glossary's term slots are
-	// the API's own (#105 B2), held by the glossary's tests.
-	defer func(p func(string, string, translation.NameSet) translation.Plan) { planMessage = p }(planMessage)
-	planMessage = translation.PlanOf
+	// the API's own (#105 B2), held by the glossary's tests, and so is the
+	// reading of a message's lines (#105 E1), held by its own.
+	defer func(p func([]string, string, translation.NameSet) translation.Plan) { planMessage = p }(planMessage)
+	planMessage = func(lines []string, lang string, names translation.NameSet) translation.Plan {
+		return translation.PlanOf(strings.Join(lines, " "), lang, names)
+	}
 	for _, c := range g.States {
 		m := g.Messages[c.Message]
 		row := translation.Row{Road: str(m.Item.Road), Place: str(m.Place), Junction: str(m.Item.Junction),

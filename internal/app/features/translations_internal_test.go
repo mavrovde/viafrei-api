@@ -292,3 +292,51 @@ func TestASituationListNamesThePageAndTheStreet(t *testing.T) {
 		t.Errorf("asked %v, jobs %q, a city roadwork %+v", c.asked, got, items[2].Translation)
 	}
 }
+
+// Two motorways with the same phrase hand the fill one sentence: the places
+// are the template table's (#105 E1), also where the answered text has lost
+// the publisher's line breaks (the messages along a motorway) and the lines
+// are read beside it. Before, each place was a sentence of its own, shown
+// pending until the machine had answered it.
+func TestAPhraseIsPendingOnceForEveryPlace(t *testing.T) {
+	const one, two = "A70 Schweinfurt/Werneck Richtung Bamberg\nzwischen Haßfurt und Knetzgau\nStandstreifen blockiert",
+		"A3 Nürnberg Richtung Passau\nzwischen Straubing und Bogen\nStandstreifen blockiert"
+	key := translation.Key("Standstreifen blockiert")
+	ctx := WithMessageLanguage(context.Background(), "en")
+	situations := func(s *Service) []*translation.Result {
+		items := []roads.Situation{{Family: "nms_events", Description: text(one)}, {Family: "nms_events", Description: text(two)}}
+		s.translateSituations(ctx, items, "")
+		return []*translation.Result{items[0].Translation, items[1].Translation}
+	}
+	along := func(s *Service) []*translation.Result {
+		flat := func(v string) *string { return text(strings.ReplaceAll(v, "\n", " ")) }
+		m := &roads.Messages{Items: []roads.AlongMessage{
+			{Family: "nms_events", Author: "nms_events", Detail: flat(one), DetailLines: text(one)},
+			{Family: "nms_events", Author: "nms_events", Detail: flat(two), DetailLines: text(two)}}}
+		s.translateAlong(ctx, m)
+		return []*translation.Result{m.Items[0].Translation, m.Items[1].Translation}
+	}
+	for name, answer := range map[string]func(*Service) []*translation.Result{"situations": situations, "along": along} {
+		f := &fillFake{}
+		answer(translating(&cacheFake{}, f))
+		for _, j := range f.jobs {
+			if j != (translation.Job{Key: key, Lang: "en", Text: "Standstreifen blockiert"}) {
+				t.Errorf("%s: asked %+v", name, j)
+			}
+		}
+		if len(f.jobs) != 2 {
+			t.Errorf("%s: %d sentences pending, one for each message", name, len(f.jobs))
+		}
+		f = &fillFake{}
+		got := answer(translating(&cacheFake{rows: map[string]string{key: "hard shoulder blocked"}}, f))
+		for i, want := range []string{"A70 Schweinfurt/Werneck towards Bamberg between Haßfurt and Knetzgau: hard shoulder blocked",
+			"A3 Nürnberg towards Passau between Straubing and Bogen: hard shoulder blocked"} {
+			if got[i] == nil || got[i].State != translation.Done || got[i].Text != want || !got[i].Machine {
+				t.Errorf("%s: %+v, want %q", name, got[i], want)
+			}
+		}
+		if len(f.jobs) != 0 {
+			t.Errorf("%s: %+v asked although held", name, f.jobs)
+		}
+	}
+}

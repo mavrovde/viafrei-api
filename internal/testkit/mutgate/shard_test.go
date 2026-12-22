@@ -14,17 +14,15 @@ import (
 )
 
 // The count the full run of .github/workflows/mutation.yml is cut into
-// (its matrix shard: [1, ..., 20] and -shard "$SHARD/20"): as many as GitHub
-// runs at once for this account. In run 50991440097 five of 25 shards waited
-// 5 to 7 minutes for a runner and the last ended 26 minutes after the first
-// began; one full wave ends sooner than two short ones.
-const releaseShards = 20
+// (its matrix shard: [1, ..., 25] and -shard "$SHARD/25").
+const releaseShards = 25
 
 // shardBudget is the most estimated work a release shard may carry, in
-// seconds of a ubuntu-24.04 runner: with the checkout, Go setup and upload
-// around the units (run 50991440097: under 40 s beyond the estimate), a
-// shard job stays under 15 minutes, well inside its timeout-minutes: 30.
-const shardBudget = 840.0
+// seconds of a ubuntu-24.04 runner. The estimate is one run's times
+// (50991440097), and they vary: between two runs one unit took 0.58 to 1.59
+// times as long, a whole shard up to 1.55 times. So a shard at the budget
+// may take about 16 minutes, well inside its timeout-minutes: 30.
+const shardBudget = 630.0
 
 // budgetFindings are the shards over their budget. A shard of one unit
 // whose mutants are all of one mutator of one file (len(want) == 1) cannot

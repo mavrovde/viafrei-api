@@ -990,23 +990,46 @@ func familiesOnce(q string) string {
 		"with fams as materialized (select ("+ruledFamilies("$3")+")::text[] f),\nhere as (", 1)
 }
 
-// chargeStatusKeys are the keys a point p's status reports are filed under:
-// its id under any status source, and its provider's id under the status
-// source the register pairs with its own (the statement's pairs: the source
-// whose points_from is the point's source), as the place read matches them
-// (chargingPlacesNear). A source that reports under the provider's own id,
-// of a point that states an EVSE id apart, is matched by the second only.
-// The provider's id is not read again where it is the point's id.
+// chargeStatusKeys are the keys a point p's status reports are filed under,
+// as the place read matches them (chargingPlacesNear), in the order two
+// reports of one instant are told apart: its id under any status source;
+// its provider's id under the status source the register pairs with its
+// own (the statement's pairs: the source whose points_from is the point's
+// source); and its provider's id under the status sources paired with the
+// other site sources that hold the same point (tw, chargeStatusTwins). A
+// source that reports under the provider's own id, of a point that states
+// an EVSE id apart, is matched by the second only. The provider's id is not
+// read again where it is the point's id.
 const chargeStatusKeys = `(
-    select p.point_id match_key, null::text only_feed
+    select p.point_id match_key, null::text only_feed, 0 ord
     union all
-    select p.provider_point_id, pr.status_feed
+    select p.provider_point_id, pr.status_feed, 1
     from pairs pr
-    where pr.master_feed = p.source_feed and p.provider_point_id <> p.point_id) sk`
+    where pr.master_feed = p.source_feed and p.provider_point_id <> p.point_id
+    union all
+    select p.provider_point_id, f.status_feed, 2
+    from unnest(tw.sources) f(status_feed)) sk`
+
+// chargeStatusTwins are, for a point p whose provider's id is a UUID, the
+// status sources the register pairs with the other site sources that hold
+// an open point of the same provider's id: the place read's twins
+// (uuid_feeds), which give a point its twin's reports. Each paired site
+// source is probed by its key and the id (charging_points_provider_point),
+// once a point; an id that is no UUID probes none. The id is matched as
+// written: a provider's UUID is filed in one spelling.
+const chargeStatusTwins = `left join lateral (
+  select array_agg(distinct pr.status_feed) sources
+  from pairs pr
+  join charging_points h on h.source_feed = pr.master_feed and h.provider_point_id = p.provider_point_id
+  where p.provider_point_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    and pr.master_feed <> p.source_feed
+    and h.deleted_at is null and h.closed_at is null and coalesce(h.confidentiality, 'noRestriction') = 'noRestriction') tw on true
+`
 
 // chargeStatus is each point's status at $8 and the next report after it,
 // over the status sources of the families $3 that may be shown, under each
-// of the point's keys (chargeStatusKeys). The newest
+// of the point's keys (chargeStatusKeys); of two reports of one instant the
+// point's own key answers, then the source's name. The newest
 // report of each point and source (charging_point_status_newest, kept by the
 // ticks' triggers) answers when every allowed one is at or before $8, open
 // and still a tick: then it is the report at $8 and there is none after. A
@@ -1015,7 +1038,7 @@ const chargeStatusKeys = `(
 // the partitions' lowest bound, which costs a catalogue read on every
 // statement. A point with a newest report after $8, a confidential one or
 // one without its tick reads its ticks, as before.
-var chargeStatus = `left join lateral (
+var chargeStatus = chargeStatusTwins + `left join lateral (
   select bool_or(n.observed_at > $8 or coalesce(n.confidentiality, 'noRestriction') <> 'noRestriction'
            or not exists (select 1 from charging_point_status t
                           where t.evse_id = n.evse_id and t.observed_at = n.observed_at and t.source_feed = n.source_feed)) ticks
@@ -1026,14 +1049,14 @@ left join lateral (
   select o.availability, o.observed_at, o.source_ref
   from ` + chargeStatusKeys + `
   cross join lateral (
-    select ` + chargeAvailability + ` availability, o.observed_at, o.source_feed source_ref
+    select ` + chargeAvailability + ` availability, o.observed_at, o.source_feed source_ref, sk.ord
     from charging_point_status_newest o
     where not coalesce(nw.ticks, false)
       and o.evse_id = sk.match_key and (sk.only_feed is null or o.source_feed = sk.only_feed)
       and o.source_feed = any((` + ruledFamilies("$3") + `)::text[]) and o.observed_at <= $8
       and coalesce(o.confidentiality, 'noRestriction') = 'noRestriction'
     union all
-    (select ` + chargeAvailability + ` availability, o.observed_at, o.source_feed source_ref
+    (select ` + chargeAvailability + ` availability, o.observed_at, o.source_feed source_ref, sk.ord
      from charging_point_status o
      where nw.ticks
        and o.evse_id = sk.match_key and (sk.only_feed is null or o.source_feed = sk.only_feed)
@@ -1041,7 +1064,7 @@ left join lateral (
        and coalesce(o.confidentiality, 'noRestriction') = 'noRestriction'
      order by o.observed_at desc
      limit 1)) o
-  order by o.observed_at desc
+  order by o.observed_at desc, o.ord, o.source_ref
   limit 1) o on true
 left join lateral (
   select min(o.observed_at) next_at

@@ -30,7 +30,9 @@ func TestOneStatementServesEveryChargingRead(t *testing.T) {
 		"the total of the ring":   `then \(select count\(\*\)::int from ring r\)`,
 		"the kept sites only":     `fetch first \(\(select \$7::bigint\)::bigint\) rows with ties\) k\s+join`,
 		"the register's pairs":    `pairs as materialized \(\s+select r\.feed_key status_feed, r\.points_from master_feed\s+from charging_feed_register r`, //nolint:misspell // the SQL keyword
-		"the provider's id":       `select p\.provider_point_id, pr\.status_feed\s+from pairs pr\s+where pr\.master_feed = p\.source_feed and p\.provider_point_id <> p\.point_id\) sk`,
+		"the provider's id":       `select p\.provider_point_id, pr\.status_feed, 1\s+from pairs pr\s+where pr\.master_feed = p\.source_feed and p\.provider_point_id <> p\.point_id\s+union all`,
+		"a twin's status source":  `join charging_points h on h\.source_feed = pr\.master_feed and h\.provider_point_id = p\.provider_point_id`,
+		"the fixed tiebreak":      `order by o\.observed_at desc, o\.ord, o\.source_ref\s+limit 1\) o on true`,
 	} {
 		if !regexp.MustCompile(re).MatchString(st.SQL) {
 			t.Errorf("%s: not in the statement", what)

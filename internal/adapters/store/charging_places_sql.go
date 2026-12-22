@@ -299,14 +299,14 @@ left join lateral (
   select t.evse_id, t.status, t.operation_status, t.opening_status, t.observed_at, t.feed_ts, t.last_updated,
          t.exchange_protocol, t.source_feed, t.confidentiality
     from (
-      select p.evse_id as match_key, null::text as only_feed
+      select p.evse_id as match_key, null::text as only_feed, 0 as ord
        where p.evse_id is not null
       union all
-      select p.provider_point_id, pr.status_feed
+      select p.provider_point_id, pr.status_feed, 1
         from unnest($14::text[], $15::text[]) as pr(status_feed, master_feed)
        where pr.master_feed = p.source_feed and p.provider_point_id is not null
       union all
-      select h.provider_point_id, pr.status_feed
+      select h.provider_point_id, pr.status_feed, 2
         from unnest(p.uuid_feeds, p.uuid_ids) as h(source_feed, provider_point_id)
         join unnest($14::text[], $15::text[]) as pr(status_feed, master_feed) on pr.master_feed = h.source_feed
        where h.source_feed <> p.source_feed and h.provider_point_id is not null
@@ -325,7 +325,7 @@ left join lateral (
        order by t.observed_at desc
        limit 1
     ) t
-   order by t.observed_at desc
+   order by t.observed_at desc, k.ord, t.source_feed
    limit 1
 ) s on coalesce(s.confidentiality, 'noRestriction') = 'noRestriction'
 group by k.source_feed, k.site_id, k.name, k.operator, k.street, k.house_number, k.postcode, k.city,

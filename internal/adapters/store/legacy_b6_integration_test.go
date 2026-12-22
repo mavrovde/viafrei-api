@@ -83,6 +83,18 @@ left join lateral (
                where cp.source_feed || ':' || cp.site_id = s.site_id
                  and coalesce(cp.evse_id, cp.source_feed || ':' || cp.point_key) = p.point_id
                  and cp.deleted_at is null and fr.role <> 'site'
+                 and o.point_id = cp.provider_point_id and o.source_ref = fr.feed_key)
+    -- carried on purpose: and by the status source paired with another site
+    -- source that holds an open point of the same provider's UUID, the
+    -- place read's twin.
+    or exists (select 1 from charging_points cp
+               join charging_points h on h.provider_point_id = cp.provider_point_id and h.source_feed <> cp.source_feed
+               join charging_feed_register fr on fr.points_from = h.source_feed
+               where cp.source_feed || ':' || cp.site_id = s.site_id
+                 and coalesce(cp.evse_id, cp.source_feed || ':' || cp.point_key) = p.point_id
+                 and cp.deleted_at is null and fr.role <> 'site'
+                 and cp.provider_point_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+                 and h.deleted_at is null and h.closed_at is null and coalesce(h.confidentiality, 'noRestriction') = 'noRestriction'
                  and o.point_id = cp.provider_point_id and o.source_ref = fr.feed_key))
     and o.source_ref = any($3) and o.observed_at <= $8 and ` + permitted("o") + `
   order by o.observed_at desc
@@ -100,6 +112,18 @@ left join lateral (
                where cp.source_feed || ':' || cp.site_id = s.site_id
                  and coalesce(cp.evse_id, cp.source_feed || ':' || cp.point_key) = p.point_id
                  and cp.deleted_at is null and fr.role <> 'site'
+                 and o.point_id = cp.provider_point_id and o.source_ref = fr.feed_key)
+    -- carried on purpose: and by the status source paired with another site
+    -- source that holds an open point of the same provider's UUID, the
+    -- place read's twin.
+    or exists (select 1 from charging_points cp
+               join charging_points h on h.provider_point_id = cp.provider_point_id and h.source_feed <> cp.source_feed
+               join charging_feed_register fr on fr.points_from = h.source_feed
+               where cp.source_feed || ':' || cp.site_id = s.site_id
+                 and coalesce(cp.evse_id, cp.source_feed || ':' || cp.point_key) = p.point_id
+                 and cp.deleted_at is null and fr.role <> 'site'
+                 and cp.provider_point_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+                 and h.deleted_at is null and h.closed_at is null and coalesce(h.confidentiality, 'noRestriction') = 'noRestriction'
                  and o.point_id = cp.provider_point_id and o.source_ref = fr.feed_key))
     and o.source_ref = any($3) and o.observed_at > $8 and ` + permitted("o") + `) nx on true
 order by s.rn = $7, s.dist, s.site_id, p.point_id`

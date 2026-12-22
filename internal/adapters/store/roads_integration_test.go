@@ -52,13 +52,17 @@ func countOnA101(t *testing.T, now time.Time, predicate string) (n int) {
 	return n
 }
 
-// hasMessage says whether the lamp's messages carry the situation's: one of its
-// kind, description and delay, and of its headline where the situation has one.
-// The store gives a traffic message none, so two of a kind with the same
-// description and delay are not told apart.
+// hasMessage says whether the lamp's messages carry the situation's. The lamp's
+// message states the stored headline, which for a traffic message is its record
+// type ("situation" for none); the situation has no headline then and holds the
+// type in its note.
 func hasMessage(msgs []roads.Message, s roads.Situation) bool {
+	stored := "situation"
+	if s.Note.EventType != nil {
+		stored = *s.Note.EventType
+	}
 	return slices.ContainsFunc(msgs, func(m roads.Message) bool {
-		return m.Kind == s.Kind && (s.Headline == "" || m.Headline == s.Headline) &&
+		return m.Kind == s.Kind && (m.Headline == s.Headline || s.Headline == "" && m.Headline == stored) &&
 			(m.Description == nil) == (s.Description == nil) && (m.Description == nil || *m.Description == *s.Description) &&
 			(m.DelayMin == nil) == (s.DelayMin == nil) && (m.DelayMin == nil || *m.DelayMin == *s.DelayMin)
 	})

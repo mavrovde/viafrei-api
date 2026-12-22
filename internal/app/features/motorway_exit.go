@@ -117,8 +117,7 @@ func (s *Service) MotorwayExit(ctx context.Context, key access.Record, road, exi
 	// side by side (SideBySide), at most Settings.ReadsAtOnce at once (each
 	// read takes one admission permit): one after the other they were the
 	// answer's time. The answer's error is the first in the order they were
-	// read in before. A read whose request has ended begins nothing, also
-	// when its turn and the end come together. The description's own
+	// read in before. The description's own
 	// failure is no failure of the answer: it is kept and the block left
 	// out.
 	var (
@@ -130,18 +129,18 @@ func (s *Service) MotorwayExit(ctx context.Context, key access.Record, road, exi
 	)
 	here := geo.Point{Lat: at.Lat, Lon: at.Lon}
 	err = SideBySide(ctx, s.log, "motorway_exit", s.set.ReadsAtOnce,
-		SideRead{Name: "charging", Read: begun(func(ctx context.Context) (err error) {
+		SideRead{Name: "charging", Read: func(ctx context.Context) (err error) {
 			chargers, partial, err = s.exitChargers(ctx, key, r.Ref)
 			return err
-		})},
-		SideRead{Name: "parking", Read: begun(func(ctx context.Context) (err error) {
+		}},
+		SideRead{Name: "parking", Read: func(ctx context.Context) (err error) {
 			parks, parkingPartial, err = s.exitParking(ctx, reg, gate, r.Ref, here, ExitParkingReachM, now)
 			return err
-		})},
-		SideRead{Name: "whereabouts", Read: begun(func(ctx context.Context) error {
+		}},
+		SideRead{Name: "whereabouts", Read: func(ctx context.Context) error {
 			where, whereNamed, whereErr = s.pageLocated(ctx, key, here)
 			return nil
-		})})
+		}})
 	if err != nil {
 		return MotorwayExitAnswer{}, err
 	}
@@ -194,18 +193,6 @@ func (s *Service) MotorwayExit(ctx context.Context, key access.Record, road, exi
 	return MotorwayExitAnswer{Road: r.Ref, Register: read.Register, Exit: exit, Ways: ways, Interchange: ix, LiveFailed: read.LiveFailed,
 		Whereabouts: where, WhereaboutsFailed: whereErr,
 		Meta: Answer[struct{}]{Families: fams, Partial: partial || parkingPartial || !live, At: now}}, nil
-}
-
-// begun is read for a request that has not ended: for one that has, it
-// reads nothing and answers the request's error. SideBySide may give a read
-// its turn in the instant its request ends.
-func begun(read func(ctx context.Context) error) func(ctx context.Context) error {
-	return func(ctx context.Context) error {
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		return read(ctx)
-	}
 }
 
 // exitChargers are the chargers along the road the map may draw, as the

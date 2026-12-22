@@ -84,7 +84,8 @@ type SideRead struct {
 // the one before it. The error is the first in the reads' order, the one they
 // gave read one after another. A read that fails cancels the reads after it,
 // whose answers nobody needs then, but none before it: a failure of those
-// would be the answer's, so they run to their end. A read's panic is raised
+// would be the answer's, so they run to their end. A read whose request has
+// ended begins nothing. A read's panic is raised
 // again on the caller's goroutine once every read has ended (partPanics).
 func SideBySide(ctx context.Context, log *slog.Logger, answer string, atOnce int, reads ...SideRead) error {
 	if atOnce <= 0 || atOnce > len(reads) {
@@ -112,6 +113,10 @@ func SideBySide(ctx context.Context, log *slog.Logger, answer string, atOnce int
 				return
 			}
 			defer func() { <-slots }()
+			// The turn and the end may come together: select picks either.
+			if errs[i] = rctx.Err(); errs[i] != nil {
+				return
+			}
 			errs[i] = r.Read(rctx)
 			read = errs[i] == nil
 		}

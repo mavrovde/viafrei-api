@@ -76,13 +76,22 @@ does not survive a pepper rotation; print a new one.
 A source family is served to a key only when all of these hold; anything
 else is denied:
 
-1. the family is not in `sources.disabled`;
+1. the family is not in `sources.disabled`, and its terms need no accepting
+   while `sources.terms_gated_off` is set (the one switch that turns the
+   Toll Collect SID's lorry-park occupancy off for every key; a parking
+   answer then says that a source's data is unavailable, which is not the
+   same as no data);
 2. the read contract holds the family back from no key (its `hold_reason` is
    empty; a family is held, for example, while the API's own terms its
    licence asks for do not exist yet);
 3. the family is for every key, or the key is one of ViaFrei's own: a family
    whose `audience` is `own` (licences that permit only ViaFrei's own
-   display) is read by keys of audience `own` alone;
+   display) is read by keys of audience `own` alone, and so is every family
+   whose terms a person must accept (the Toll Collect SID's lorry-park
+   occupancy), whatever its `audience`, the plan or the request's
+   `accept_terms`: the site and the MCP server put the terms to their end
+   user, and no other key gets a figure through the API (data steward
+   2026-12-21);
 4. the family is in the key's plan;
 5. the plan's use class (`consumer`, `non_commercial`, `commercial`) is one
    the family's terms permit;

@@ -21,6 +21,9 @@ import (
 // request cannot add profiles by what it sends.
 type Gates struct {
 	disabled []string
+	// termsGatedOff also denies every family whose terms need accepting
+	// (Denied).
+	termsGatedOff bool
 
 	mu        sync.Mutex
 	register  []Terms
@@ -30,6 +33,14 @@ type Gates struct {
 // NewGates keeps gates that also deny the disabled families.
 func NewGates(disabled []string) *Gates {
 	return &Gates{disabled: slices.Clone(disabled), byProfile: map[string]Gate{}}
+}
+
+// TermsGatedOff makes the gates also deny every family whose terms a person
+// must accept (sources.terms_gated_off), and returns them. It is called
+// once, before the first gate is asked for.
+func (c *Gates) TermsGatedOff(off bool) *Gates {
+	c.termsGatedOff = off
+	return c
 }
 
 // For is the gate NewGate decides for register and the key's profile.
@@ -44,7 +55,7 @@ func (c *Gates) For(register []Terms, plan Plan, audience Audience, accepted []s
 	if g, ok := c.byProfile[key]; ok {
 		return g
 	}
-	g := NewGate(c.register, plan, audience, accepted, c.disabled)
+	g := NewGate(c.register, plan, audience, accepted, Denied(c.register, c.disabled, c.termsGatedOff))
 	c.byProfile[key] = g
 	return g
 }

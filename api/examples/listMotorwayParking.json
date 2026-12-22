@@ -12,7 +12,8 @@
       "park_beta",
       "truckpark_sid_static",
       "truckpark_sid_dyn"
-    ]
+    ],
+    "audience": "own"
   },
   "status": 200,
   "response": {

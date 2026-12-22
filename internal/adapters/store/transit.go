@@ -191,6 +191,9 @@ limit $6::bigint`
 			// stops, where keying first gains nothing (237-257 ms either
 			// way).
 			body = `,` + keysPage(where, m&(shapeCode|shapeRailway) != 0, true)
+			if m == shapeNear {
+				body = `,` + nearestPage(where)
+			}
 		}
 		if m&(shapeText|shapeNear|shapeCode) == 0 {
 			body = `,` + unnarrowedPage(where, m&shapeRailway != 0)
@@ -307,6 +310,42 @@ cross join lateral (select s.stop_place_id, s.name, s.location, s.national_stop_
                      where s.stop_place_id = k.stop_place_id
                      limit 1) p
 order by k.dist, k.name, k.stop_place_id`
+}
+
+// nearestPage is keysPage for a search by position alone (where its radius),
+// read nearest first: reach is the radius cut to the distance the page's
+// last station can have, and the page reads only the stops within it. The
+// radius alone read, placed and sorted every stop in it for a page of 21
+// (9 592 stops within 20 km of Berlin: 132-155 ms, 21 700 buffers; 4 ms, 460
+// buffers with the reach; prod, 2026-12-22).
+//
+// The nearest limit stops are walked in the location index's order, whose
+// distance is the sphere's and at most 0.6 % from the spheroid's the page
+// states: every station of the page is within the last one's distance and
+// 1 %, and 2 metres for the distances rounded to a metre. Within the reach
+// the page's own order and ties decide, so its rows are keysPage's. Where
+// the radius holds fewer than the limit the reach is the radius.
+//
+// The position is read as a value of its own: joined, it is no order the
+// index can walk.
+//
+//nolint:misspell // materialized is the SQL keyword
+func nearestPage(where string) string {
+	const at = `(select h.g from here h)`
+	page := replaceOnce(keysPage(where, false, true), "$5::double precision", "(select r.m from reach r)")
+	return strings.ReplaceAll(`
+reach as materialized (
+  select least($5::double precision, (
+    select max(n.d) * 1.01 + 2
+    from (select s.location::geography <-> here.g d
+          from (`+stationKeys(false)+`) s
+          where s.withdrawn_at is null
+            and s.location is not null
+            and s.source_ref = any($1::text[])
+            and `+permitted("s")+where+`
+          order by s.location::geography <-> here.g
+          limit $6::bigint) n
+    having count(*) = $6::bigint)) m),`+page, "here.g", at)
 }
 
 // railwayStops narrows a railway search to the stops an open DB record

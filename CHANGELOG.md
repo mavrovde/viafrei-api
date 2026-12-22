@@ -18,9 +18,13 @@ See [docs/RELEASING.md](docs/RELEASING.md).
 * **access:** lorry-park occupancy is read by ViaFrei's own keys alone, one switch turns it off ([#111](https://github.com/mavrovde/viafrei-api/issues/111)) ([#530](https://github.com/mavrovde/viafrei-api/issues/530)) ([543aaed](https://github.com/mavrovde/viafrei-api/commit/543aaedb97867181050eaaaf81ae4a6a99402707))
 
 
+### Changed
+
+* **store:** three read statements cost less database time and return the same rows: Autobahn area messages, the nearest place, and charging along a corridor ([#528](https://github.com/mavrovde/viafrei-api/issues/528)) ([ae50121](https://github.com/mavrovde/viafrei-api/commit/ae50121509726a25cf1e0aaee98b22eede0b8277))
+
 ### Fixed
 
-* **db:** the API runs on viafrei-database 0.27.0, schema head 404 ([#531](https://github.com/mavrovde/viafrei-api/issues/531)) ([8cb7360](https://github.com/mavrovde/viafrei-api/commit/8cb736016008b7fda3903f026ac029f6e96dbccb))
+* **db:** the API runs on viafrei-database 0.27.0, schema head 404, and now needs that database release applied first ([#531](https://github.com/mavrovde/viafrei-api/issues/531)) ([8cb7360](https://github.com/mavrovde/viafrei-api/commit/8cb736016008b7fda3903f026ac029f6e96dbccb))
 
 
 ### Dependencies

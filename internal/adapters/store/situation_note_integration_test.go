@@ -63,3 +63,42 @@ func TestATrafficMessageCarriesItsOwnWords(t *testing.T) {
 		t.Errorf("near %+v", near.Items)
 	}
 }
+
+// Works whose first record names them are described by that name, where the
+// street stands, above the kind of works; a name that says no more than the
+// kind, or holds no word, leaves the first comment as it was.
+func TestWorksAreDescribedByTheirName(t *testing.T) {
+	comment := func(kind, text string) string {
+		return `{"comment": [{"values": [{"value": [{"#text": "` + text + `"}]}]}],
+      "commentExtension": [{"commentExtended": [{"commentType2": [{"#text": "` + kind + `"}]}]}]}`
+	}
+	cases := []struct{ key, kind, name, want string }{
+		{"street", "Kanalisationsarbeiten", "Vollsperrung der Musterstraße", "Vollsperrung der Musterstraße\nKanalisationsarbeiten"},
+		{"same", "Sonstiges", "Sonstiges", "Sonstiges"},
+		{"year", "Vollausbau", "2026", "Vollausbau"},
+	}
+	rows := make([]string, len(cases))
+	for i, c := range cases {
+		rows[i] = `('note', 'note', '` + c.key + `', 1, '{"situationRecord": [{"generalPublicComment": [` + comment("roadworksType", c.kind) + `, ` +
+			comment("routeRecommendation", "Richtung Neudorf") + `, ` + comment("roadworksName", c.name) + `]}]}', 'maintenanceWorks',
+    st_setsrid(st_makepoint(9.5, 51.3), 4326), now() - interval '1 day', now() + interval '1 day', 'note', now(), now(), now(), now())`
+	}
+	st, _ := private(t, `insert into public.road_events (feed_key, source_id, publication_id, version, payload, event_type, geom,
+    overall_start, overall_end, source_feed, feed_ts, first_seen_at, updated_at, last_seen_at) values `+strings.Join(rows, ",\n"))
+	near, err := st.SituationsNear(bounded(t), roads.AreaQuery{At: geo.Point{Lat: 51.3, Lon: 9.5}, RadiusM: 1000, Limit: 10},
+		roads.Families{Roads: []string{"note"}}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, v := range near.Items {
+		if v.Description != nil {
+			got[strings.TrimPrefix(v.ID, "datex:note:")] = *v.Description
+		}
+	}
+	for _, c := range cases {
+		if got[c.key] != c.want {
+			t.Errorf("%s: %q, want %q", c.key, got[c.key], c.want)
+		}
+	}
+}

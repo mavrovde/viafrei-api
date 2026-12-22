@@ -148,27 +148,40 @@ func rawCodeWordsOf(terms map[string]string, glossary []translation.Term) (map[s
 	return out, nil
 }
 
-// rawCodeToken is what is looked up in rawCodeTerms: a word, or a whole web
-// or mail address, which is no code whatever words it is made of.
-var rawCodeToken = regexp.MustCompile(`(?:https?://|www\.)[^\s,;]+|[\p{L}\p{N}.@_-]+\.(?:de|com|eu|info|net|org)\b(?:/[^\s,;]*)?|[\p{L}\p{N}]+`)
+// rawCodeToken is what is looked up in rawCodeTerms (codeOf): a word, words
+// joined by underscores, or a whole web or mail address, which is no code
+// whatever words it is made of.
+var rawCodeToken = regexp.MustCompile(`(?:https?://|www\.)[^\s,;]+|[\p{L}\p{N}.@_-]+\.(?:de|com|eu|info|net|org)\b(?:/[^\s,;]*)?|\b(?:[a-z]+(?:_[a-z]+)+|[A-Z]+(?:_[A-Z]+)+)\b|[\p{L}\p{N}]+`)
 
-// hasCode reports whether a token of text is a code keep keeps.
-func hasCode(text string, keep func(code string) bool) bool {
-	return slices.ContainsFunc(rawCodeToken.FindAllString(text, -1), func(w string) bool {
-		_, ok := rawCodeTerms[w]
-		return ok && keep(w)
-	})
+// codeOf is the code of rawCodeTerms a token writes, and whether it is one: as
+// it stands, or as publishers spell their enumerations too, road_closed,
+// STATIONARY_TRAFFIC or ROADWORKS. A short word in capitals is none (ICE is a
+// train).
+func codeOf(w string) (string, bool) {
+	if _, ok := rawCodeTerms[w]; ok {
+		return w, true
+	}
+	if !strings.Contains(w, "_") && (len(w) < 4 || strings.ToUpper(w) != w) {
+		return "", false
+	}
+	parts := strings.Split(strings.ToLower(w), "_")
+	for i, p := range parts[1:] {
+		parts[i+1] = strings.ToUpper(p[:1]) + p[1:]
+	}
+	code := strings.Join(parts, "")
+	_, ok := rawCodeTerms[code]
+	return code, ok
 }
 
-// HasRawCode reports whether a German text carries an exchange-format code
-// (rawCodeTerms): a text that may not be changed is then left out as a whole
-// (#105 B3).
-func HasRawCode(text string) bool { return hasCode(text, func(string) bool { return true }) }
-
-// HasRawCodeInEnglish is HasRawCode of an English text, in which a code of one
-// lower-case word (accident, fog) is that word.
-func HasRawCodeInEnglish(text string) bool {
-	return hasCode(text, func(w string) bool { return strings.ToLower(w) != w })
+// HasRawCode reports whether a text carries an exchange-format code (codeOf):
+// a text that may not be changed is then left out as a whole (#105 B3). A
+// code of one lower-case word (contraflow, ice) is that English word there,
+// in a German text too.
+func HasRawCode(text string) bool {
+	return slices.ContainsFunc(rawCodeToken.FindAllString(text, -1), func(w string) bool {
+		_, ok := codeOf(w)
+		return ok && (strings.ToLower(w) != w || strings.Contains(w, "_"))
+	})
 }
 
 // codes counts the dropped codes; each is logged the first time.
@@ -212,15 +225,15 @@ func dropped(code string) {
 // reaches an answer, in any language (#105 B3).
 func withoutRawCodes(segment string) string {
 	return rawCodeToken.ReplaceAllStringFunc(segment, func(w string) string {
-		key, ok := rawCodeTerms[w]
+		code, ok := codeOf(w)
 		if !ok {
 			return w
 		}
-		if key == "" {
-			dropped(w)
+		if rawCodeTerms[code] == "" {
+			dropped(code)
 			return ""
 		}
-		return rawCodeWords[w]
+		return rawCodeWords[code]
 	})
 }
 

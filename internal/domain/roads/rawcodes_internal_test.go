@@ -113,26 +113,37 @@ func TestNoRawCodeReachesATranslation(t *testing.T) {
 }
 
 // TestWhatARawCodeIs (#105 B3): every record and management type of the
-// exchange format, as a word of its own; a road number, a place name in camel
+// exchange format, as a word of its own, in the publishers' other spellings too; a
+// road number, a place name in camel
 // case, a glued German word and a web or mail address are none, in the rule
-// that leaves a text out and in the one that edits it. In English a code of
-// one lower-case word is that word.
+// that leaves a text out and in the one that edits it. A code of one
+// lower-case word is that English word, and leaves no text out.
 func TestWhatARawCodeIs(t *testing.T) {
 	for _, c := range RecordCodes {
-		if !HasRawCode("A7: "+c+", Nord") || HasRawCodeInEnglish(c) != (strings.ToLower(c) != c) {
+		if HasRawCode("A7: "+c+", Nord") != (strings.ToLower(c) != c) {
 			t.Errorf("%s", c)
 		}
 	}
 	for _, in := range []string{
 		"", "A7 B4n L1032 K12", "AS McDorf, BadStadt/WestTor", "mitWechselampel", "Unfall, Baustelle", "Roadclosed",
-		"Infos: https://example.org/roadworks/roadClosed?x=accident", "www.example.org/roadClosed", "roadworks.example.de/accident, A7", "accident@example.de",
+		"Infos: https://example.org/roadworks/roadClosed?x=accident", "www.example.org/roadClosed", "roadworks.example.de/accident, A7", "accident@example.de", "ICE-Trasse, LKW, UMLEITUNG", "Plan_A, bau_stelle",
 	} {
-		if HasRawCode(in) || HasRawCodeInEnglish(in) || WithoutRawCodes(in) != in {
+		if HasRawCode(in) || WithoutRawCodes(in) != in {
 			t.Errorf("%q is read as a code: %q", in, WithoutRawCodes(in))
 		}
 	}
 	if !HasRawCode("https://example.org/a,roadClosed") || !HasRawCode("Gesperrt.roadClosed") || !HasRawCode("(laneClosures)") {
 		t.Error("a code beside other text is not seen")
+	}
+	for _, in := range []string{"contraflow auf der A8", "Snow and ice on the road"} {
+		if HasRawCode(in) {
+			t.Errorf("%q is left out for a plain word", in)
+		}
+	}
+	for in, want := range map[string]string{"A8 roadClosed": "A8 Vollsperrung", "A8 road_closed": "A8 Vollsperrung", "A8 STATIONARY_TRAFFIC": "A8 Stau", "A8 ROADWORKS": "A8 Baustelle"} {
+		if !HasRawCode(in) || WithoutRawCodes(in) != want {
+			t.Errorf("%q: %v %q", in, HasRawCode(in), WithoutRawCodes(in))
+		}
 	}
 }
 

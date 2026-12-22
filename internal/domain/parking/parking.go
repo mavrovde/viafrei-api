@@ -172,6 +172,12 @@ type Query struct {
 	// distance to the nearest point, then by the facility's row; Limit cuts
 	// that order.
 	Nearest bool
+	// SitesOnly, with Road and Nearest, says the caller reads the sites
+	// alone: neither a site's occupancy nor the earliest future report is
+	// looked for, and the read answers neither. The sites and their order
+	// are those of the read that looks for both; it takes no FreeMin. With
+	// a RadiusM, only the sites within it of At are read (0 = the road's).
+	SitesOnly bool
 	// Kind keeps only the sites whose source stores this kind (the
 	// platform's car_park, park_and_ride or truck); empty keeps every kind.
 	Kind string

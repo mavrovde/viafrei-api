@@ -258,7 +258,7 @@ func chargingPlaces(ctx context.Context, a features.PlacesAnswer) ([]ChargingSit
 					cp.ID = *pt.EvseID
 				}
 				if st, ok := pointVerdictState[m.States[k]]; ok && m.PointAsOf[k] != nil {
-					cp.Availability = &Availability{State: string(st), ObservedAt: m.PointAsOf[k].UTC()}
+					cp.Availability = &Availability{State: string(st), ObservedAt: m.PointAsOf[k].UTC(), Received: m.PointReceived[k]}
 					noteShown(ctx, "charging "+item.ID+"/"+cp.ID+"="+cp.Availability.State)
 				}
 				switch m.States[k] {

@@ -136,14 +136,14 @@ func TestThePinnedReleaseBuiltTheSchema(t *testing.T) {
 	var schemas, roles, settings int
 	err = conn.QueryRow(ctx, `select
 		(select count(*) from pg_namespace where nspname in ('public', 'control', 'domains', 'contract', 'access')),
-		(select count(*) from pg_roles where rolname in ('viafrei_mcp', 'viafrei_digest', 'api_reader', 'api_access')),
+		(select count(*) from pg_roles where rolname in ('viafrei_mcp', 'api_reader', 'api_access')),
 		(select count(*) from pg_db_role_setting s join pg_database d on d.oid = s.setdatabase where d.datname = current_database())`).
 		Scan(&schemas, &roles, &settings)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if schemas != 5 || roles != 4 || settings == 0 {
-		t.Fatalf("schemas %d of 5, roles %d of 4, role settings in this database %d", schemas, roles, settings)
+	if schemas != 5 || roles != 3 || settings == 0 {
+		t.Fatalf("schemas %d of 5, roles %d of 3, role settings in this database %d", schemas, roles, settings)
 	}
 	if harness.Pin.Head < 1 {
 		t.Fatalf("the harness names no pin: %+v", harness.Pin)

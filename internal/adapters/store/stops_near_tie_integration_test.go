@@ -12,6 +12,8 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/transit"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
 
@@ -163,4 +165,45 @@ func explain(t *testing.T, ctx context.Context, conn *pgx.Conn, q string) string
 		t.Fatal(err)
 	}
 	return strings.Join(lines, "\n")
+}
+
+// A page near a position reads the nearest stops, then those within a reach
+// of the last one (nearestPage). Five stops lie around (50, 1), west of the
+// fixture's: one at the point, one 1001 m north and one 1003 m east, which on
+// the sphere the index walks is the nearer of the two, and two feeds' stops
+// at one point 1500 m away. Every page is the start of the whole list, the
+// tie cut by the station's id, and says whether there is more.
+func TestStationsNearAPositionAreCutWhereTheWholeListIs(t *testing.T) {
+	req.Covers(t, "FR-TRANSIT-001")
+	st, _ := private(t,
+		`insert into feeds (provider, feed_version, gtfs_feed_key, source_feed) values ('ta', 'v', 81, 'tie_a'), ('tb', 'v', 82, 'tie_b')`,
+		`insert into stops (gtfs_feed_key, id, name, geom, location_type)
+		   select k, id, 'Halt', st_setsrid(st_makepoint(lon, lat), 4326)::geography, 0
+		     from (values (82, 'tie', 1, 50.013484), (81, 'tie', 1, 50.013484), (81, 'east', 1.0139909, 50),
+		                  (81, 'north', 1, 50.0090022), (82, 'here', 1, 50)) v(k, id, lon, lat)`)
+	whole := []string{"82:here", "81:north", "81:east", "81:tie", "82:tie"}
+	both := []string{"tie_a", "tie_b"}
+	for _, c := range []struct {
+		name          string
+		lat           float64
+		radius, limit int
+		fams, want    []string
+		more          bool
+	}{
+		{"the nearest", 50, 5000, 1, both, whole[:1], true},
+		{"past the point", 50, 5000, 2, both, whole[:2], true},
+		{"up to the tie", 50, 5000, 3, both, whole[:3], true},
+		{"through the tie", 50, 5000, 4, both, whole[:4], true},
+		{"all", 50, 5000, 5, both, whole, false},
+		{"fewer in the radius than the limit", 50, 1200, 5, both, whole[:3], false},
+		{"few of the family", 50, 5000, 4, []string{"tie_b"}, []string{"82:here", "82:tie"}, false},
+		{"none in the radius", 51, 500, 5, both, []string{}, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			ss, more, err := st.Stations(bounded(t), transit.Query{At: &geo.Point{Lat: c.lat, Lon: 1}, RadiusM: c.radius, Limit: c.limit}, c.fams)
+			if got := stationIDs(ss); err != nil || more != c.more || !slices.Equal(got, c.want) {
+				t.Errorf("%v, more %v, want %v, more %v: %v", got, more, c.want, c.more, err)
+			}
+		})
+	}
 }

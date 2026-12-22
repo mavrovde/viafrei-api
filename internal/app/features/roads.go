@@ -220,6 +220,7 @@ func (s *Service) conditions(ctx context.Context, key access.Record, ahead bool,
 		at = oldestRead(p.ReadAt, provenance.KeptReadAt(pctx))
 	}
 	s.translateSituations(ctx, p.Items, place)
+	wordHeadlines(ctx, attributed, p.Items)
 	return Conditions{
 		Answer: Answer[roads.Situation]{Items: p.Items, HasMore: p.HasMore, Families: attributed, Partial: partial, At: at,
 			ChangesAt: p.ChangesAt(at)},
@@ -446,6 +447,7 @@ func (s *Service) RoadSituation(ctx context.Context, key access.Record, id strin
 	if err != nil {
 		return Answer[roads.Situation]{}, err
 	}
+	wordHeadlines(ctx, fams, items)
 	out := Answer[roads.Situation]{Items: items, Families: fams, At: now}
 	// An ended situation is answered until it leaves the retention.
 	if sit.Until != nil {

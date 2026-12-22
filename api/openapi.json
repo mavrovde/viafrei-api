@@ -2318,8 +2318,24 @@
                 ]
               },
               "headline": {
-                "description": "Plain text, in textLanguage.",
+                "description": "Plain text, in textLanguage: the publisher's title, or, for a traffic message (stored without one), ViaFrei's own word for its kind (headlineBy). Empty when no title is held and the data terms do not allow ViaFrei a word of its own: a client then shows its own name of kind, never an empty line. Never a record type or another code.",
                 "type": "string"
+              },
+              "headlineBy": {
+                "description": "Who worded headline: publisher, or viafrei for a word of ViaFrei's own fixed table; null when headline is empty. Open enumeration.",
+                "enum": [
+                  "publisher",
+                  "viafrei",
+                  null
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "headlineTranslation": {
+                "$ref": "#/components/schemas/HeadlineWord",
+                "description": "A headline worded by viafrei in the language asked (lang, on the operations that take the site's languages), from the same fixed table: en, ru, bg, uk, ro or tr. Absent for German, for any other language and for a publisher's headline: show headline."
               },
               "id": {
                 "type": "string"
@@ -2652,6 +2668,7 @@
               "delayMin",
               "lengthM",
               "headline",
+              "headlineBy",
               "description",
               "textLanguage",
               "subtitle",
@@ -3737,9 +3754,13 @@
             "description": "The last report; null when none is published, or when the last one says nothing (its state unknown or not a known code).",
             "properties": {
               "observedAt": {
-                "description": "When the state was reported.",
+                "description": "When the state was reported, as its source states it (its publication's time, else the record's), never later than the service received it; under group=place, when it was last confirmed. The age limits of state are measured from the receipt, so a current state may carry an older time.",
                 "format": "date-time",
                 "type": "string"
+              },
+              "received": {
+                "description": "True when the source states no time of its own: observedAt is then when the service received the report; absent otherwise.",
+                "type": "boolean"
               },
               "state": {
                 "description": "Open enumeration; treat an unknown value as other. reserved is never sent: a point reported reserved is answered occupied, as the MCP capability answers it. stale: the report is older than the status age limit (30 minutes by default) or than its family's freshness threshold, and is not counted in summary.availableNow.",
@@ -4521,6 +4542,16 @@
             "description": "The source family of the item; its attribution is in meta.attribution.",
             "type": "string"
           },
+          "sourceVersion": {
+            "description": "The publication the site's own data (name, address, points) was last read from, as its source states it: a time, or a date alone; null when the source states none, and under group=place.",
+            "examples": [
+              "2026-07-01T00:00:16Z"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "summary": {
             "$ref": "#/components/schemas/ChargingSummary"
           },
@@ -4544,6 +4575,7 @@
           "address",
           "sourceEnded",
           "bay",
+          "sourceVersion",
           "terms"
         ],
         "type": "object"
@@ -4759,6 +4791,16 @@
             "description": "The source family of the item; its attribution is in meta.attribution.",
             "type": "string"
           },
+          "sourceVersion": {
+            "description": "The publication the site's own data (name, address, points) was last read from, as its source states it: a time, or a date alone; null when the source states none, and under group=place.",
+            "examples": [
+              "2026-07-01T00:00:16Z"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "summary": {
             "$ref": "#/components/schemas/ChargingSummary"
           },
@@ -4827,6 +4869,7 @@
           "address",
           "sourceEnded",
           "bay",
+          "sourceVersion",
           "terms"
         ],
         "type": "object"
@@ -7801,6 +7844,24 @@
         ],
         "type": "object"
       },
+      "HeadlineWord": {
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "description": "The language of text (BCP 47), the language asked.",
+            "type": "string"
+          },
+          "text": {
+            "description": "The headline in that language.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "language",
+          "text"
+        ],
+        "type": "object"
+      },
       "HealthBody": {
         "additionalProperties": false,
         "properties": {
@@ -10393,7 +10454,7 @@
             ]
           },
           "items": {
-            "description": "Every row within the radius in the block's order (the jam the position is in, jams ahead with weather, jams ahead, other jams with weather, then by distance), at most roads.around_list_max.",
+            "description": "Every row within the radius in the block's order (the jam the position is in, jams ahead with weather, jams ahead, other jams with weather, then by distance), at most roads.around_list_max. A parking site never takes the place of a closure, works, a jam or a warning of the road operator.",
             "items": {
               "$ref": "#/components/schemas/AroundItemOut"
             },
@@ -12076,6 +12137,10 @@
             "maxItems": 2,
             "minItems": 2,
             "type": "array"
+          },
+          "whereabouts": {
+            "$ref": "#/components/schemas/LocationData",
+            "description": "The description of the junction's point as describeLocation answers it, for a key with the scope places that may read a places family: the Gemeinde, district and Land it lies in, the nearest motorway junction and the low-emission zone verdict. Its source families are credited in meta.attribution. Left out for any other key, and when its read failed (meta.partial is then true and a warning says so)."
           }
         },
         "required": [
@@ -15695,7 +15760,7 @@
             ]
           },
           "whatVerbatim": {
-            "description": "The publisher's title exactly as it arrived.",
+            "description": "The publisher's title exactly as it arrived; empty when it gives none: kind says what the report is.",
             "type": "string"
           },
           "whereRaw": {
@@ -20364,8 +20429,24 @@
             ]
           },
           "headline": {
-            "description": "Plain text, in textLanguage.",
+            "description": "Plain text, in textLanguage: the publisher's title, or, for a traffic message (stored without one), ViaFrei's own word for its kind (headlineBy). Empty when no title is held and the data terms do not allow ViaFrei a word of its own: a client then shows its own name of kind, never an empty line. Never a record type or another code.",
             "type": "string"
+          },
+          "headlineBy": {
+            "description": "Who worded headline: publisher, or viafrei for a word of ViaFrei's own fixed table; null when headline is empty. Open enumeration.",
+            "enum": [
+              "publisher",
+              "viafrei",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "headlineTranslation": {
+            "$ref": "#/components/schemas/HeadlineWord",
+            "description": "A headline worded by viafrei in the language asked (lang, on the operations that take the site's languages), from the same fixed table: en, ru, bg, uk, ro or tr. Absent for German, for any other language and for a publisher's headline: show headline."
           },
           "id": {
             "type": "string"
@@ -20698,6 +20779,7 @@
           "delayMin",
           "lengthM",
           "headline",
+          "headlineBy",
           "description",
           "textLanguage",
           "subtitle",
@@ -27056,7 +27138,8 @@
                               "maxPowerKw": 50,
                               "availability": {
                                 "state": "available",
-                                "observedAt": "2026-03-29T23:55:00Z"
+                                "observedAt": "2026-03-29T23:55:00Z",
+                                "received": true
                               },
                               "connectors": [],
                               "terms": {
@@ -27072,7 +27155,8 @@
                               "maxPowerKw": 150,
                               "availability": {
                                 "state": "occupied",
-                                "observedAt": "2026-03-29T23:48:00Z"
+                                "observedAt": "2026-03-29T23:48:00Z",
+                                "received": true
                               },
                               "connectors": [],
                               "terms": {
@@ -27088,7 +27172,8 @@
                               "maxPowerKw": 50,
                               "availability": {
                                 "state": "stale",
-                                "observedAt": "2026-03-29T03:28:20Z"
+                                "observedAt": "2026-03-29T03:28:20Z",
+                                "received": true
                               },
                               "connectors": [],
                               "terms": {
@@ -27109,6 +27194,7 @@
                           },
                           "sourceEnded": null,
                           "bay": null,
+                          "sourceVersion": null,
                           "terms": {
                             "open247": null,
                             "card": null,
@@ -27139,7 +27225,8 @@
                               "maxPowerKw": 11,
                               "availability": {
                                 "state": "available",
-                                "observedAt": "2026-03-29T23:52:00Z"
+                                "observedAt": "2026-03-29T23:52:00Z",
+                                "received": true
                               },
                               "connectors": [],
                               "terms": {
@@ -27168,7 +27255,8 @@
                               "maxPowerKw": 50,
                               "availability": {
                                 "state": "stale",
-                                "observedAt": "2026-03-29T18:49:58Z"
+                                "observedAt": "2026-03-29T18:49:58Z",
+                                "received": true
                               },
                               "connectors": [],
                               "terms": {
@@ -27184,7 +27272,8 @@
                               "maxPowerKw": 22,
                               "availability": {
                                 "state": "stale",
-                                "observedAt": "2026-03-29T07:19:35Z"
+                                "observedAt": "2026-03-29T07:19:35Z",
+                                "received": true
                               },
                               "connectors": [],
                               "terms": {
@@ -27205,6 +27294,7 @@
                           },
                           "sourceEnded": null,
                           "bay": null,
+                          "sourceVersion": null,
                           "terms": {
                             "open247": null,
                             "card": null,
@@ -27531,7 +27621,8 @@
                             "maxPowerKw": 11,
                             "availability": {
                               "state": "available",
-                              "observedAt": "2026-03-29T23:52:00Z"
+                              "observedAt": "2026-03-29T23:52:00Z",
+                              "received": true
                             },
                             "connectors": [],
                             "terms": {
@@ -27560,7 +27651,8 @@
                             "maxPowerKw": 50,
                             "availability": {
                               "state": "stale",
-                              "observedAt": "2026-03-29T18:49:58Z"
+                              "observedAt": "2026-03-29T18:49:58Z",
+                              "received": true
                             },
                             "connectors": [],
                             "terms": {
@@ -27576,7 +27668,8 @@
                             "maxPowerKw": 22,
                             "availability": {
                               "state": "stale",
-                              "observedAt": "2026-03-29T07:19:35Z"
+                              "observedAt": "2026-03-29T07:19:35Z",
+                              "received": true
                             },
                             "connectors": [],
                             "terms": {
@@ -27597,6 +27690,7 @@
                         },
                         "sourceEnded": null,
                         "bay": null,
+                        "sourceVersion": null,
                         "terms": {
                           "open247": null,
                           "card": null,
@@ -39297,7 +39391,8 @@
                             "lanes": null,
                             "delayMin": null,
                             "lengthM": null,
-                            "headline": "GeneralObstruction",
+                            "headline": "",
+                            "headlineBy": null,
                             "description": null,
                             "textLanguage": "de",
                             "subtitle": null,
@@ -39334,7 +39429,8 @@
                             "lanes": null,
                             "delayMin": null,
                             "lengthM": null,
-                            "headline": "GeneralObstruction",
+                            "headline": "",
+                            "headlineBy": null,
                             "description": null,
                             "textLanguage": "de",
                             "subtitle": null,
@@ -39553,7 +39649,8 @@
                             "lanes": null,
                             "delayMin": null,
                             "lengthM": null,
-                            "headline": "GeneralObstruction",
+                            "headline": "",
+                            "headlineBy": null,
                             "description": null,
                             "textLanguage": "de",
                             "subtitle": null,
@@ -52410,7 +52507,8 @@
                             "lanes": null,
                             "delayMin": null,
                             "lengthM": null,
-                            "headline": "MaintenanceWorks",
+                            "headline": "",
+                            "headlineBy": null,
                             "description": null,
                             "textLanguage": "de",
                             "subtitle": null,
@@ -52764,7 +52862,8 @@
                         "lanes": null,
                         "delayMin": null,
                         "lengthM": null,
-                        "headline": "GeneralObstruction",
+                        "headline": "",
+                        "headlineBy": null,
                         "description": null,
                         "textLanguage": "de",
                         "subtitle": null,
@@ -55449,7 +55548,8 @@
                             "lanes": null,
                             "delayMin": null,
                             "lengthM": null,
-                            "headline": "MaintenanceWorks",
+                            "headline": "",
+                            "headlineBy": null,
                             "description": null,
                             "textLanguage": "de",
                             "subtitle": null,
@@ -55486,7 +55586,8 @@
                             "lanes": null,
                             "delayMin": null,
                             "lengthM": null,
-                            "headline": "GeneralObstruction",
+                            "headline": "",
+                            "headlineBy": null,
                             "description": null,
                             "textLanguage": "de",
                             "subtitle": null,
@@ -55523,7 +55624,8 @@
                             "lanes": null,
                             "delayMin": null,
                             "lengthM": null,
-                            "headline": "GeneralObstruction",
+                            "headline": "",
+                            "headlineBy": null,
                             "description": null,
                             "textLanguage": "de",
                             "subtitle": null,
@@ -60039,7 +60141,8 @@
                             "lanes": null,
                             "delayMin": null,
                             "lengthM": null,
-                            "headline": "MaintenanceWorks",
+                            "headline": "",
+                            "headlineBy": null,
                             "description": null,
                             "textLanguage": "de",
                             "subtitle": null,

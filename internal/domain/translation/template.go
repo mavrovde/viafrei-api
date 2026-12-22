@@ -50,8 +50,13 @@ func fill(template string, values map[string]string) string {
 // translatePhrase is a whole clause as one phrase of the table; false when
 // none reads it.
 func translatePhrase(clause, lang string, p Pack) (string, bool) {
-	text := jsTrim(clause)
-	for _, c := range roadText.compiled {
+	return matchPhrase(roadText.compiled, p.Phrases, jsTrim(clause), lang, p)
+}
+
+// matchPhrase is a text as one of the phrases, in words, its values in the
+// page's numbers; false when none of them reads it or words has it not.
+func matchPhrase(phrases []compiled, words map[string]string, text, lang string, p Pack) (string, bool) {
+	for _, c := range phrases {
 		if !c.mayMatch(text) {
 			continue
 		}
@@ -74,8 +79,8 @@ func translatePhrase(clause, lang string, p Pack) (string, bool) {
 			}
 			values[h[0]] = v
 		}
-		if ok {
-			return fill(p.Phrases[c.key], values), true
+		if words, there := words[c.key]; ok && there {
+			return fill(words, values), true
 		}
 	}
 	return "", false

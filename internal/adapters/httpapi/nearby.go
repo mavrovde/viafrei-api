@@ -246,6 +246,11 @@ func nearbyEnvelope(s *server, ctx context.Context, a features.NearbyAnswer, q f
 	if a.Motorways != nil {
 		ms := nearbyMotorways(a.Motorways.Items)
 		data.Motorways = &ms
+		for _, m := range a.Motorways.Items {
+			if m.Plans != nil {
+				s.notePlansRead(ctx, *m.Plans)
+			}
+		}
 	}
 	var needs []NeedBlock
 	for _, c := range q.Categories {

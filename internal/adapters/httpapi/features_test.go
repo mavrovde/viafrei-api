@@ -808,6 +808,36 @@ func TestChargingSummaryJudgesEachReportByItsOwnFamily(t *testing.T) {
 	}
 }
 
+// A point's status carries its source's time, not the service's receipt; a
+// report whose source states none says so. Whether it counts is judged by the
+// receipt, as before, and the site names the publication it was read from.
+func TestAChargePointStatusCarriesItsSourcesTime(t *testing.T) {
+	req.Covers(t, "FR-ENERGY-004")
+	received, stated, version := fixedNow.Add(-time.Minute), fixedNow.Add(-2*time.Hour), "2026-07-01T00:00:16Z"
+	f := everyAnswer()
+	fam := f.charging.Items[0].Points[0].Availability.Family
+	f.charging.Items[0].SourceVersion = &version
+	f.charging.Items[0].Points = []energy.ChargePoint{
+		{ID: "cp-1", Availability: &energy.Availability{State: energy.StateAvailable, ObservedAt: received, StatedAt: &stated, Family: fam}},
+		{ID: "cp-2", Availability: &energy.Availability{State: energy.StateAvailable, ObservedAt: received, Family: fam}},
+	}
+	data, _ := decode(t, do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/charging-options?at=52.52,13.405", bearer))["data"].([]any)
+	site, _ := data[0].(map[string]any)
+	points, _ := site["chargePoints"].([]any)
+	for i, want := range []map[string]any{
+		{"state": "available", "observedAt": stated.UTC().Format(time.RFC3339Nano)},
+		{"state": "available", "observedAt": received.UTC().Format(time.RFC3339Nano), "received": true},
+	} {
+		p, _ := points[i].(map[string]any)
+		if !reflect.DeepEqual(p["availability"], any(want)) {
+			t.Errorf("point %d: %v, want %v", i+1, p["availability"], want)
+		}
+	}
+	if site["sourceVersion"] != version {
+		t.Errorf("sourceVersion %v", site["sourceVersion"])
+	}
+}
+
 func TestOverviewWithAMissingPartIsPartial(t *testing.T) {
 	req.Covers(t, "FR-BRIEF-005", "NFR-RES-003")
 	f := everyAnswer()

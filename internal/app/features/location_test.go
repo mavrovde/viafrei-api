@@ -54,6 +54,9 @@ func (f *locationFake) GemeindeAt(context.Context, geo.Point, int, []string) (*p
 }
 
 func (f *locationFake) Location(_ context.Context, _ places.LocationQuery, fams []string) (places.Location, error) {
+	if f.held != nil {
+		f.held()
+	}
 	f.gotFams = fams
 	return f.v, f.err
 }

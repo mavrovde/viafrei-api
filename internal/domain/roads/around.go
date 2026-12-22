@@ -723,6 +723,41 @@ func AroundAccount(reg Register, a Around, dir string, sight []ampel.SightEntry)
 	return out
 }
 
+// Listed are the items the block lists, at most limit, in its order: the
+// first ones, except that a parking site never takes the place of a row of the
+// road operator (AroundOperatorKind: a closure, works, a jam, a warning).
+// Every such row that would be listed with no parking site around is, and the
+// other rows fill the places left.
+func (a Around) Listed(limit int) []AroundItem {
+	if len(a.Items) <= limit {
+		return a.Items
+	}
+	listed, others, left := make([]bool, len(a.Items)), 0, limit
+	for i, x := range a.Items {
+		if x.Row.Kind == AroundParking {
+			continue
+		}
+		if others++; others > limit {
+			break
+		}
+		if AroundOperatorKind(x.Row.Kind) {
+			listed[i] = true
+			left--
+		}
+	}
+	out := make([]AroundItem, 0, limit)
+	for i, x := range a.Items {
+		if !listed[i] {
+			if left == 0 {
+				continue
+			}
+			left--
+		}
+		out = append(out, x)
+	}
+	return out
+}
+
 // AroundCounts are the items of each kind, every one.
 func AroundCounts(items []AroundItem) map[string]int {
 	out := map[string]int{}

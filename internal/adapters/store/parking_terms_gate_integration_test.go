@@ -622,24 +622,31 @@ const unnotedSaid = "beside its register notes, and one of them is missing"
 // whatever language is asked, so an answer with a figure states it
 // byte-equal in each of the seven languages the product serves, on both
 // routes, and never the other row.
+//
+// The rig (a copy of the database with the SID planted, the handler, and
+// the first read of each route, which prepares its statements) is setup,
+// built before the case as in the tests above, so the case's own time is
+// that of its fourteen answers (TST-012).
 func TestAPurposeNoteIsReadFromTheGermanRow(t *testing.T) {
-	req.Covers(t, "FR-PARK-003", "ENV-003")
 	r := newTermsGateRig(t)
 	accept := "&accept_terms=" + r.gate
-	for _, target := range []string{lorryRoad, lorryNear} {
-		for _, lang := range servedLanguages {
-			a, w := r.answer(t, keyOwn, target+accept+"&lang="+lang)
-			if p := a.park(t, sidSite); p.Occupancy == nil || p.Occupancy.Percent == nil {
-				t.Fatalf("%s in %s: no figure: %s", target, lang, w.Body)
-			}
-			if got := purposeNotes(t, a, sidFamily); len(got) != 1 || got[0] != sidPurpose {
-				t.Errorf("%s in %s: the purpose note %q, want %q", target, lang, got, sidPurpose)
-			}
-			if strings.Contains(w.Body.String(), sidPurposeOther) || a.saysUnavailable() {
-				t.Errorf("%s in %s: the answer states the other row or an unavailable source: %s", target, lang, w.Body)
+	t.Run("K5 B5 the German clause in each served language, on both routes", func(t *testing.T) {
+		req.Covers(t, "FR-PARK-003", "ENV-003")
+		for _, target := range []string{lorryRoad, lorryNear} {
+			for _, lang := range servedLanguages {
+				a, w := r.answer(t, keyOwn, target+accept+"&lang="+lang)
+				if p := a.park(t, sidSite); p.Occupancy == nil || p.Occupancy.Percent == nil {
+					t.Fatalf("%s in %s: no figure: %s", target, lang, w.Body)
+				}
+				if got := purposeNotes(t, a, sidFamily); len(got) != 1 || got[0] != sidPurpose {
+					t.Errorf("%s in %s: the purpose note %q, want %q", target, lang, got, sidPurpose)
+				}
+				if strings.Contains(w.Body.String(), sidPurposeOther) || a.saysUnavailable() {
+					t.Errorf("%s in %s: the answer states the other row or an unavailable source: %s", target, lang, w.Body)
+				}
 			}
 		}
-	}
+	})
 }
 
 // TestWithoutItsPurposeNoteTheSIDGivesNoFigure: the register states no
@@ -649,24 +656,26 @@ func TestAPurposeNoteIsReadFromTheGermanRow(t *testing.T) {
 // the answer says that a source's data is unavailable for want of a
 // register note, which is neither "no data" nor a source switched off.
 func TestWithoutItsPurposeNoteTheSIDGivesNoFigure(t *testing.T) {
-	req.Covers(t, "FR-PARK-003", "SEC-030")
 	r := newTermsGateRigOn(t, []string{sidPurposeGone})
 	accept := "&accept_terms=" + r.gate
-	for _, target := range []string{lorryRoad, lorryNear} {
-		for _, lang := range servedLanguages {
-			a, w := r.answer(t, keyOwn, target+accept+"&lang="+lang)
-			tellsNoSIDFigure(t, target+" in "+lang, w)
-			statesItsStaticCapacity(t, target+" in "+lang+" without the purpose note", a)
-			for _, id := range []string{sidNoCount, sidOld} {
-				if p := a.park(t, id); p.Occupancy != nil {
-					t.Errorf("%s in %s: %s states a report: %+v", target, lang, id, p)
+	t.Run("no purpose note, no figure in any served language, on both routes", func(t *testing.T) {
+		req.Covers(t, "FR-PARK-003", "SEC-030")
+		for _, target := range []string{lorryRoad, lorryNear} {
+			for _, lang := range servedLanguages {
+				a, w := r.answer(t, keyOwn, target+accept+"&lang="+lang)
+				tellsNoSIDFigure(t, target+" in "+lang, w)
+				statesItsStaticCapacity(t, target+" in "+lang+" without the purpose note", a)
+				for _, id := range []string{sidNoCount, sidOld} {
+					if p := a.park(t, id); p.Occupancy != nil {
+						t.Errorf("%s in %s: %s states a report: %+v", target, lang, id, p)
+					}
+				}
+				if !a.saysUnavailable() || !strings.Contains(w.Body.String(), unnotedSaid) || strings.Contains(w.Body.String(), "switched off on this instance") {
+					t.Errorf("%s in %s: the answer does not say that a source is unavailable for want of a note: %+v", target, lang, a.Meta.Warnings)
 				}
 			}
-			if !a.saysUnavailable() || !strings.Contains(w.Body.String(), unnotedSaid) || strings.Contains(w.Body.String(), "switched off on this instance") {
-				t.Errorf("%s in %s: the answer does not say that a source is unavailable for want of a note: %+v", target, lang, a.Meta.Warnings)
-			}
 		}
-	}
+	})
 }
 
 // TestTheSwitchTurnsTheSIDOffForEveryKey is K5 B9 over the database: with

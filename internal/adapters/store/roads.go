@@ -149,19 +149,34 @@ order by s.rn`
 // noteText is a traffic message's own words, its publisher's description
 // (the first general public comment of no type or of the type
 // description), as the platform's road read reads a road event's
-// detailText and its road card shows it as the row's note; notePlace is
+// detailText and its road card shows it as the row's note; for works whose
+// first record names them (worksName), that name, and under it the kind of
+// works: the first comment of such a message is its kind alone, or a bare
+// "Bauphase", and the street stands in the name. notePlace is
 // the publisher's words for where it is (its event name, else its
 // location descriptor, else the first road name of its locations), the
 // road read's placeText. Both are over road_events e; the motorway page's
 // read (api_motorway_messages) reads the same, and its kind rule (jamNow,
 // worksText) is read beside them.
-const (
-	noteText  = `jsonb_path_query_first(e.payload, '$.situationRecord.generalPublicComment ? (!exists(@.commentType) || @.commentType."#text" == "description").comment.values.value."#text"') #>> '{}'`
+var (
+	noteText = `coalesce((select nullif(w.name, w.kind) || coalesce(e'\n' || w.kind, '')
+              from (select ` + worksName("r.n") + ` as name,
+                           jsonb_path_query_first(r.n, '$.generalPublicComment ? (@.commentExtension.commentExtended.commentType2."#text" == "roadworksType").comment.values.value."#text"') #>> '{}' as kind
+                      from (select e.payload #> '{situationRecord,0}' as n offset 0) r offset 0) w
+             where w.name ~ '[[:alpha:]]{4}'),
+           jsonb_path_query_first(e.payload, '$.situationRecord.generalPublicComment ? (!exists(@.commentType) || @.commentType."#text" == "description").comment.values.value."#text"') #>> '{}')`
 	notePlace = `coalesce(
            jsonb_path_query_first(e.payload, '$.headerInformation.headerInformationExtension.EventName."#text"') #>> '{}',
            jsonb_path_query_first(e.payload, '$.situationRecord.generalPublicComment ? (@.commentType."#text" == "locationDescriptor").comment.values.value."#text"') #>> '{}',
            jsonb_path_query_first(e.payload, '$.situationRecord.groupOfLocations.**.roadName.values.value."#text"') #>> '{}')`
 )
+
+// worksName is the name of the works a DATEX record rec (jsonb) gives in its
+// comment of the type roadworksName: where they are, and often what they
+// close ("Vollsperrung der Oppenhofstraße").
+func worksName(rec string) string {
+	return `jsonb_path_query_first(` + rec + `, '$.generalPublicComment[*] ? (@.commentExtension[0].commentExtended[0].commentType2[0]."#text" == "roadworksName").comment[0].values[0].value[0]."#text"') #>> '{}'`
+}
 
 // situationFilter is the condition every list read applies: an active,
 // published situation of the given families whose validity overlaps the
@@ -955,7 +970,7 @@ func scanSituationWith(r pgx.CollectableRow, extra ...any) (roads.Situation, err
 		s.Until = &u
 	}
 	s.LanesClosed, s.LanesTotal, s.DelayMin, s.LengthM = lanesClosed, lanesTotal, delay, length
-	s.Headline, s.TextLanguage = headline, lang
+	s.Headline, s.TextLanguage = roads.PublishedHeadline(v.ID, headline, v.Note.EventType), lang
 	return v, err
 }
 

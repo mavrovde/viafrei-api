@@ -18,6 +18,23 @@ import (
 // nothing of it is content.
 func NoteOf(description *string) *string { return noteText(description) }
 
+// NoteLines is a message's note (NoteOf) in the publisher's lines: each line
+// of text through the entry rule, those it empties left out. The lines say
+// where the place ends (translation.MessagePlanOf), so they count only when
+// together they are the note word for word; else the note is one line.
+func NoteLines(text, note string) []string {
+	var out []string
+	for l := range strings.SplitSeq(text, "\n") {
+		if n := noteText(&l); n != nil {
+			out = append(out, *n)
+		}
+	}
+	if strings.Join(out, " ") != note {
+		return []string{note}
+	}
+	return out
+}
+
 // NoteRowOf is the row of the platform's road card that shows a road
 // event's note, as far as its translation step reads names from it
 // (roadListing, then itemNames): the event's road; its stretch

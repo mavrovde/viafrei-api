@@ -307,8 +307,9 @@ union all select 'none', ''`),
 	"api_station_of_slug": casesOf(`(select g.slug from public.station_slugs g order by g.slug limit 3)
 union all select 'none'`),
 	// An exit's summary row: a road with a row, one without.
-	"api_parking_corridor":      parkingCorridorCases,
-	"api_motorway_exit_summary": casesOf(`select 'A1' union all select 'A999'`),
+	"api_parking_corridor":       parkingCorridorCases,
+	"api_parking_corridor_sites": parkingCorridorSitesCases,
+	"api_motorway_exit_summary":  casesOf(`select 'A1' union all select 'A999'`),
 	// The held lists: of a row that holds them, and of none.
 	"api_motorway_exit_held_listing":  casesOf(`select 'A1' union all select 'A999'`),
 	"api_motorway_exit_held_warnings": casesOf(`select 'A1' union all select 'A999'`),
@@ -852,6 +853,20 @@ func caseKey(c []any) string {
 		fmt.Fprintf(&b, "%T:%v\x00", v, v)
 	}
 	return b.String()
+}
+
+// parkingCorridorSitesCases are the cases of the corridor's read of the
+// sites alone: the corridor read's (parkingCorridorCases) without the
+// arguments of a report, over the whole road and within a radius of a
+// facility's point.
+func parkingCorridorSitesCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
+	t.Helper()
+	return casesOf(`select p.lat, p.lon, c.fs, p.r, c.k, c.am, c.road, c.l, c.line from (`+parkingCases(true, true)+`) c,
+  lateral (select 0::float8 lat, 0::float8 lon, 0::float8 r
+           union all (select st_y(st_pointonsurface(geom::geometry)), st_x(st_pointonsurface(geom::geometry)), 5000::float8
+                      from public.parking_facilities where geom is not null order by id limit 1)) p
+where cardinality(c.fs) > 0 and c.am is null and c.free = 0
+  and c.t = (select max(observed_at) - interval '1 second' from public.parking_occupancy)`)(t, ctx, c)
 }
 
 // parkingCorridorCases are the corridor read's cases. Its text is no longer

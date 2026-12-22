@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -97,7 +98,9 @@ func TestThePlacedPlansOfAWarmRoadReadNothing(t *testing.T) {
 }
 
 // A keeper's read whose road shapes cannot be read keeps nothing: the caller
-// reads live. Its time is up at once here, so the shapes' read fails first.
+// reads live. Its time is up at once here, so the shapes' read fails first,
+// and the read ends with that failure: the plans' own read, never asked
+// then, would say ErrDeadlineExhausted.
 func TestPlansWithoutRoadShapesAreNotKept(t *testing.T) {
 	at := time.Date(2026, 12, 22, 8, 0, 0, 0, time.UTC)
 	s := (&Store{nowFn: func() time.Time { return at }}).WithRoadSnapshot(time.Minute, time.Minute).WithKeeper(time.Minute, 5*time.Minute, time.Hour, 0, 2)
@@ -107,5 +110,15 @@ func TestPlansWithoutRoadShapesAreNotKept(t *testing.T) {
 			t.Fatalf("ask %d was answered: %+v", i, r)
 		}
 		s.nowKept.step(t.Context(), 10*time.Second)
+	}
+	ended, cancel := context.WithTimeout(t.Context(), 0)
+	defer cancel()
+	for key, e := range s.nowKept.entries {
+		if _, err := e.read(ended); !errors.Is(err, context.DeadlineExceeded) || errors.Is(err, ErrDeadlineExhausted) {
+			t.Errorf("%s ended with %v, want the road shapes' failure", key, err)
+		}
+	}
+	if len(s.nowKept.entries) != 1 {
+		t.Errorf("%d kept reads registered, want the plans' one", len(s.nowKept.entries))
 	}
 }

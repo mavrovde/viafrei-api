@@ -70,8 +70,25 @@ func (s *Service) Location(ctx context.Context, key access.Record, q places.Loca
 // names; with no fact it names none, the page's own families standing. The
 // page's answer is partial when the description is.
 func (s *Service) PageLocation(ctx context.Context, key access.Record, at geo.Point, fams []provenance.Family) (*LocationAnswer, []provenance.Family, error) {
-	if !key.Plan.Has(placesScope) {
+	a, named, err := s.pageLocated(ctx, key, at)
+	if err != nil {
+		return nil, nil, err
+	}
+	if a == nil {
 		return nil, fams, nil
+	}
+	if fams, err = s.withCredits(ctx, fams, named); err != nil {
+		return nil, nil, err
+	}
+	return a, fams, nil
+}
+
+// pageLocated is PageLocation's description of at and the families it
+// names, sorted, each once, before they are credited: a page that reads its
+// own rows beside the description credits them once it has its families.
+func (s *Service) pageLocated(ctx context.Context, key access.Record, at geo.Point) (*LocationAnswer, []string, error) {
+	if !key.Plan.Has(placesScope) {
+		return nil, nil, nil
 	}
 	reg, gate, err := s.gate(ctx, key)
 	if err != nil {
@@ -79,19 +96,16 @@ func (s *Service) PageLocation(ctx context.Context, key access.Record, at geo.Po
 	}
 	l, err := s.locate(ctx, reg, gate, places.LocationQuery{At: at})
 	if errors.Is(err, access.ErrNonePermitted) || errors.Is(err, access.ErrTermsNotAccepted) {
-		return nil, fams, nil
+		return nil, nil, nil
 	}
 	if err != nil {
 		return nil, nil, err
 	}
 	named := append(l.facts, l.zone...)
 	slices.Sort(named)
-	if fams, err = s.withCredits(ctx, fams, slices.Compact(named)); err != nil {
-		return nil, nil, err
-	}
 	a := l.answer
 	a.Meta.At = s.now()
-	return &a, fams, nil
+	return &a, slices.Compact(named), nil
 }
 
 // placesScope is the scope describeLocation needs.

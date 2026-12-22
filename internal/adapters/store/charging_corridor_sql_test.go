@@ -1,6 +1,7 @@
 package store
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -64,6 +65,33 @@ func TestAUUIDCopyTestsTheBetterRankedSourcesAsAList(t *testing.T) {
 		}
 		if n := strings.Count(s.SQL, ") cr on cr."); n != 1 {
 			t.Errorf("%s: %d joins to the ranked sources, want the EVSE copy's one", s.Name, n)
+		}
+	}
+}
+
+// TestRenumberedNumbersTheKeptParametersByTheirPlace: a statement built
+// from another's text names its parameters by their place among those
+// kept, and refuses a text that names one it does not keep.
+func TestRenumberedNumbersTheKeptParametersByTheirPlace(t *testing.T) {
+	if got := renumbered("$2 $10 $1 $2", []int{1, 2, 10}); got != "$2 $3 $1 $2" {
+		t.Errorf("renumbered: %q", got)
+	}
+	if msg := panics(func() { renumbered("$1 $3", []int{1}) }); msg != "renumbered: $3 is not kept" {
+		t.Errorf("a parameter not kept: %q", msg)
+	}
+}
+
+// TestTheCorridorSitesReadLooksForNoReport: the sites-alone read of the
+// corridor reads no report table, dumps the line once and names nine
+// parameters, each one of its own.
+func TestTheCorridorSitesReadLooksForNoReport(t *testing.T) {
+	q := parkingCorridorSites
+	if strings.Contains(q.SQL, "occupancy") || strings.Count(q.SQL, "st_dumppoints") != 1 || len(q.Types) != 9 {
+		t.Errorf("the sites read: %d types, %d dumps", len(q.Types), strings.Count(q.SQL, "st_dumppoints"))
+	}
+	for n := 1; n <= 10; n++ {
+		if has := strings.Contains(q.SQL, "$"+strconv.Itoa(n)+"::"); has != (n <= 9) {
+			t.Errorf("parameter $%d named: %v", n, has)
 		}
 	}
 }

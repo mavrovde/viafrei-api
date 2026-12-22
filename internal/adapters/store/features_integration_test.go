@@ -704,6 +704,27 @@ from contract.parking_facility where facility_id = any('{`+strings.Join(statedID
 	if !slices.Equal(slices.Sorted(slices.Values(got)), slices.Sorted(slices.Values(byName))) || len(got) == 0 {
 		t.Fatalf("the nearest read lists %v, the road read %v", got, byName)
 	}
+	// A caller that reads the sites alone (the exit's answer) is given the
+	// same sites in the same order, no occupancy and no report time.
+	unasked, _, next, err := st.ParkingNear(bounded(t), parking.Query{Road: road, Nearest: true, SitesOnly: true, Limit: 100}, listed, listed, time.Now())
+	unaskedIDs := make([]string, len(unasked))
+	for i, s := range unasked {
+		unaskedIDs[i] = s.ID
+	}
+	if err != nil || next != nil || !slices.Equal(unaskedIDs, got) || slices.ContainsFunc(unasked, func(s parking.Site) bool { return s.Occupancy != nil }) {
+		t.Fatalf("without the next report: %v, next %v, %v", unaskedIDs, next, err)
+	}
+	// Within a radius of a site's own point the read lists that site, and
+	// only sites of the whole road's list, in its order.
+	around, _, _, err := st.ParkingNear(bounded(t), parking.Query{Road: road, Nearest: true, SitesOnly: true, Limit: 100, At: unasked[0].Location, RadiusM: 5000}, listed, listed, time.Now())
+	aroundIDs := make([]string, len(around))
+	for i, s := range around {
+		aroundIDs[i] = s.ID
+	}
+	inOrder := slices.DeleteFunc(slices.Clone(unaskedIDs), func(id string) bool { return !slices.Contains(aroundIDs, id) })
+	if err != nil || !slices.Contains(aroundIDs, unasked[0].ID) || !slices.Equal(aroundIDs, inOrder) {
+		t.Fatalf("within a radius: %v of %v, %v", aroundIDs, unaskedIDs, err)
+	}
 	// the order of the sites' own points by the line's points, then by row id
 	rows := make([]string, len(nearest))
 	for i, s := range nearest {

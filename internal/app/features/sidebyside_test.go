@@ -97,6 +97,24 @@ func TestAReadCancelledBeforeItsTurnIsNotRead(t *testing.T) {
 	})
 }
 
+// A read of a request that has ended begins nothing, though its turn is
+// free: every one answers the request's error.
+func TestAReadOfAnEndedRequestBeginsNothing(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	var read atomic.Int32
+	reads := make([]features.SideRead, 64) // turn and end both ready: a race either way for each
+	for i := range reads {
+		reads[i] = features.SideRead{Name: "read", Read: func(context.Context) error {
+			read.Add(1)
+			return nil
+		}}
+	}
+	if err := features.SideBySide(ctx, quiet, "a", 0, reads...); !errors.Is(err, context.Canceled) || read.Load() != 0 {
+		t.Errorf("%v, %d reads", err, read.Load())
+	}
+}
+
 // A read's panic ends the reads after it and is raised on the caller's
 // goroutine.
 func TestAPanicOfASideReadIsTheCallers(t *testing.T) {

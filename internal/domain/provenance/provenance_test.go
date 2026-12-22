@@ -20,7 +20,8 @@ func at(d time.Duration) *time.Time {
 func TestMapNoteKind(t *testing.T) {
 	req.Covers(t, "ENV-051")
 	for raw, want := range map[string]provenance.NoteKind{
-		"purpose": provenance.Purpose, "condition": provenance.Condition, "x_unmapped": provenance.Condition, "": provenance.Condition,
+		"translated_credit": provenance.TranslatedCredit,
+		"purpose":           provenance.Purpose, "condition": provenance.Condition, "x_unmapped": provenance.Condition, "": provenance.Condition,
 	} {
 		if got := provenance.MapNoteKind(raw); got != want {
 			t.Errorf("MapNoteKind(%q) = %q, want %q", raw, got, want)

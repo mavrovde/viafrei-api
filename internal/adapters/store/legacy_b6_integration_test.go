@@ -44,7 +44,7 @@ sites as (
   order by rn
   limit $7),
 own as (
-  select s.site_id, r.street, r.house_number, r.postcode, r.city, r.geom
+  select s.site_id, r.street, r.house_number, r.postcode, r.city, r.source_version, r.geom
   from sites s join ` + chargingSiteRows + ` r on r.site_id = s.site_id),
 pages as materialized (
   select k.source_ref, k.lat, k.lon, ` + chargingPageSlug("k") + ` slug
@@ -61,7 +61,10 @@ select s.site_id, s.source_ref, s.name, s.operator_name, s.access, s.lat, s.lon,
        p.point_id, p.current_kind, p.power_max_kw::float8, o.availability, o.observed_at, o.source_ref,
        nx.next_at, (select t.n from total t),
        w.street, w.house_number, w.postcode, w.city, g.slug, pc.connector_types,
-       ` + termsHeld + `, ` + termsSaid + `
+       ` + termsHeld + `, ` + termsSaid + `, w.source_version,
+       -- carried on purpose: the view states no time of the source's own.
+       (select coalesce(t.feed_ts, t.last_updated) from charging_point_status t
+        where t.evse_id = o.point_id and t.observed_at = o.observed_at and t.source_feed = o.source_ref)
 from sites s
 left join own w on w.site_id = s.site_id
 left join pages g on g.source_ref = s.source_ref and g.lat = s.lat and g.lon = s.lon
@@ -71,7 +74,7 @@ left join lateral (
   where r.point_id = p.point_id and r.source_feed || ':' || r.raw_site = s.site_id
   limit 1) pc on true
 left join lateral (
-  select availability, observed_at, source_ref
+  select availability, observed_at, source_ref, point_id
   from contract.charge_point_state_observation o
   where (o.point_id = p.point_id
     -- carried on purpose: a report filed under the provider's own id of the

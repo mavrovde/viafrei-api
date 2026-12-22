@@ -252,7 +252,15 @@ type Situation struct {
 	LanesTotal  *int
 	DelayMin    *int
 	LengthM     *int
-	Headline    string
+	// Headline is the publisher's, or ViaFrei's own word for a traffic
+	// message's kind (WordHeadline); empty when neither may be stated.
+	Headline string
+	// HeadlineBy is HeadlineByViaFrei for a headline of ViaFrei's own; empty
+	// for the publisher's or none.
+	HeadlineBy string
+	// HeadlineIn is a headline of ViaFrei's own in the language asked; nil
+	// when that is German or one the table does not hold.
+	HeadlineIn  *HeadlineIn
 	Description *string
 	// TextLanguage is the language of Headline and Description.
 	TextLanguage string

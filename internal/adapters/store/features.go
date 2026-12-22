@@ -361,7 +361,7 @@ func heldFamilies(expr string) string {
 // keepsBack is whether the source rule k keeps a family's rows from the key:
 // excluded, withheld, held, or for ViaFrei's own keys alone and the key none.
 const keepsBack = `(coalesce(k.excluded, false) or coalesce(k.display_class, 'open') = 'withhold' or k.hold_reason is not null
-      or not (coalesce(k.audience, 'public') = 'public' or coalesce(` + ownKeyOn + `, false)))`
+      or not (coalesce(k.audience, 'public') = 'public' or ` + ownKeyOn + `))`
 
 // parkingKept is a facility's or a report's own rule over alias a with the
 // family column col: of the families fams, and not confidential.

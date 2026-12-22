@@ -820,5 +820,15 @@ func LampStateOrder() string { return lampStateOrder }
 // an answer may carry without reading the source rules a second time.
 func ShownFamilies(expr string) string { return heldFamilies(expr) }
 
+// RuledFamilies is ruledFamilies and RowRule permitted: the shared
+// spellings of the row rule.
+func RuledFamilies(expr string) string { return ruledFamilies(expr) }
+
+// RowRule is permitted.
+func RowRule(alias string) string { return permitted(alias) }
+
+// OnStatus is onStatus.
+func OnStatus(ctx context.Context) context.Context { return onStatus(ctx) }
+
 // CallAt is callAt.
 const CallAt = callAt

@@ -968,8 +968,12 @@ func ownKey(ctx context.Context) string {
 // ViaFrei's own keys only for an own key. A missing setting reads as not own.
 const rowRule = `%[1]s.display_class <> 'withhold' and (%[1]s.audience = 'public' or ` + ownKeyOn + `)`
 
-// ownKeyOn is true when ownKeySetting is on.
-const ownKeyOn = `current_setting('` + ownKeySetting + `', true) = 'on'`
+// ownKeyOn is true when ownKeySetting is on and false otherwise, never null:
+// transact sets it in the round trip that opens each read's transaction, so
+// every read has it, but on a connection that never had it the setting reads
+// null, and a rule that takes null for "no rule matches" (sourceRuled) would
+// give ViaFrei's own families away. Missing means not own.
+const ownKeyOn = `coalesce(current_setting('` + ownKeySetting + `', true), 'off') = 'on'`
 
 // permitted is rowRule over the view aliased alias.
 func permitted(alias string) string { return fmt.Sprintf(rowRule, alias) }

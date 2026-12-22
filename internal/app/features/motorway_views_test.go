@@ -156,7 +156,8 @@ func (m *motorwaysFake) MotorwayCrossings(ctx context.Context, road string, fams
 	return m.crossings, m.err
 }
 
-func (m *motorwaysFake) MotorwayPlans(_ context.Context, road string, fams []string, at time.Time, place bool) (roads.MotorwayPlansRead, error) {
+func (m *motorwaysFake) MotorwayPlans(ctx context.Context, road string, fams []string, at time.Time, place bool) (roads.MotorwayPlansRead, error) {
+	provenance.NoteKeptRead(ctx, m.keptAt)
 	m.gotRoad, m.gotFams, m.gotNow, m.gotPlace = road, fams, at, place
 	return m.plans, m.err
 }

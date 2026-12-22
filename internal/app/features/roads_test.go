@@ -1,11 +1,14 @@
 package features_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -1221,5 +1224,27 @@ func TestMotorwayConditionsAttributeOnceAfterTheSituations(t *testing.T) {
 	f.provCalls, f.provErr, f.provErrOnCall = 0, errStore, 2
 	if _, err = s.MotorwayConditions(ctx, k, roads.CorridorQuery{Road: "A8"}); !errors.Is(err, errStore) || f.provCalls != 2 {
 		t.Errorf("failed attribution: %v after %d", err, f.provCalls)
+	}
+}
+
+// The names of parties that are not on the reviewed list are counted in one
+// line of the log, over the whole answer; an answer without any says nothing.
+func TestTheNamesLeftOutAreCountedInTheLog(t *testing.T) {
+	var logs bytes.Buffer
+	f := &roadFake{sits: []roads.Situation{{ID: "a", Family: "r2", WorksUnlisted: 2}, {ID: "b", Family: "r2", WorksUnlisted: 1}, {ID: "c", Family: "r2"}}}
+	ask := func() string {
+		logs.Reset()
+		svc := roadService(f).WithLogger(slog.New(slog.NewJSONHandler(&logs, nil)))
+		if _, err := svc.RoadConditions(context.Background(), key("consumer", roadsScope, "r1", "r2"), roads.AreaQuery{RadiusM: 900}); err != nil {
+			t.Fatal(err)
+		}
+		return logs.String()
+	}
+	if l := ask(); strings.Count(l, "\n") != 1 || !strings.Contains(l, `"kind":"works_names_unlisted","count":3`) {
+		t.Errorf("log %q", l)
+	}
+	f.sits = f.sits[2:]
+	if l := ask(); l != "" {
+		t.Errorf("nothing left out, log %q", l)
 	}
 }

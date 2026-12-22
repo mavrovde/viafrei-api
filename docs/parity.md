@@ -379,6 +379,16 @@ nothing, so that family contributed nothing and neither side credits it.
   the older stores' city roadworks in German alone; where the licence asks
   that a change be stated, the credit then says so. The lamp does not read them, as it
   reads no city roadworks.
+- **A city roadwork names its place and its parties.** In an answer around a
+  position (the place's cards too) it carries `place`, its publisher's own
+  words, and `works`, whom it names as client, contractor, responsible or
+  requester. Only whole names from a reviewed list
+  (`internal/domain/roads/works_names.tsv`) are answered: public bodies and
+  companies. Any other may be a private person's; it is left out, and only
+  the number of names left out is logged. The place is
+  the published one, the house number with it, and ends before a word that
+  names a client, a firm or a contact. The names are read for the listed rows
+  alone, by the store's primary key.
 - **Placement credits BKG.** A Land's road conditions credit the family
   that placed its situations in the Land (the read contract's
   `placement_source_ref`, BKG's municipalities), and a station name that

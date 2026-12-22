@@ -2475,6 +2475,10 @@
                   "null"
                 ]
               },
+              "place": {
+                "description": "A city roadwork's place in its publisher's own words, German: a street, a stretch or a whole sentence, with the house number where it is published, up to a word that names a client, a firm or a contact. Present on the conditions near a position, where the publisher states one; show it as published, never translated.",
+                "type": "string"
+              },
               "position": {
                 "additionalProperties": false,
                 "description": "Where it lies along its road: its chainage on the answers about one road, and the junctions of its motorway it lies between on every answer. Null when it has neither.",
@@ -2659,6 +2663,13 @@
               },
               "validity": {
                 "$ref": "#/components/schemas/TimeWindow"
+              },
+              "works": {
+                "description": "Who a city roadwork is done for or by, as its publisher names them: public bodies and companies alone, from a reviewed list. A name not on the list is left out and not marked, so an absent field does not say the publisher names nobody. Present on the conditions near a position.",
+                "items": {
+                  "$ref": "#/components/schemas/WorksParty"
+                },
+                "type": "array"
               }
             },
             "required": [
@@ -20593,6 +20604,10 @@
               "null"
             ]
           },
+          "place": {
+            "description": "A city roadwork's place in its publisher's own words, German: a street, a stretch or a whole sentence, with the house number where it is published, up to a word that names a client, a firm or a contact. Present on the conditions near a position, where the publisher states one; show it as published, never translated.",
+            "type": "string"
+          },
           "position": {
             "additionalProperties": false,
             "description": "Where it lies along its road: its chainage on the answers about one road, and the junctions of its motorway it lies between on every answer. Null when it has neither.",
@@ -20777,6 +20792,13 @@
           },
           "validity": {
             "$ref": "#/components/schemas/TimeWindow"
+          },
+          "works": {
+            "description": "Who a city roadwork is done for or by, as its publisher names them: public bodies and companies alone, from a reviewed list. A name not on the list is left out and not marked, so an absent field does not say the publisher names nobody. Present on the conditions near a position.",
+            "items": {
+              "$ref": "#/components/schemas/WorksParty"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -25425,6 +25447,48 @@
           "certainty",
           "levelSource",
           "english"
+        ],
+        "type": "object"
+      },
+      "WorksParty": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "description": "public: an authority or another public body; company: a company or a utility. Open enumeration.",
+            "enum": [
+              "public",
+              "company"
+            ],
+            "examples": [
+              "public"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "description": "The name as published; never translated.",
+            "examples": [
+              "Stadt Musterstadt"
+            ],
+            "type": "string"
+          },
+          "role": {
+            "description": "What the publisher names it as: client (who commissions the works), contractor (who carries them out), responsible (who answers for them) or requester (at whose request they are done). Open enumeration.",
+            "enum": [
+              "client",
+              "contractor",
+              "responsible",
+              "requester"
+            ],
+            "examples": [
+              "client"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "name",
+          "kind"
         ],
         "type": "object"
       },

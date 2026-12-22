@@ -239,12 +239,20 @@ type Situation struct {
 	// AlsoFrom are the other families that state this same situation, each
 	// credited beside Family: a city's work a road administration publishes
 	// too is listed once. Empty for a situation one family states.
-	AlsoFrom  []string
-	Kind      Kind
-	Severity  Severity
-	Road      *string
-	Class     Class
-	Direction Direction
+	AlsoFrom []string
+	// PlaceText is a city roadwork's place in its publisher's words
+	// (WorksPlace); nil for any other situation and where none is published.
+	PlaceText *string
+	// Works are a city roadwork's parties whose names are on the reviewed
+	// list, and WorksUnlisted how many names it gives that are not
+	// (WorksParties).
+	Works         []WorksParty
+	WorksUnlisted int
+	Kind          Kind
+	Severity      Severity
+	Road          *string
+	Class         Class
+	Direction     Direction
 	// Towards is the signed destination of the carriageway, as published
 	// (the road operator's from its subtitle, OperatorTowards).
 	Towards  *string

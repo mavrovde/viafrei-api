@@ -385,3 +385,4 @@ denylist	internal/adapters/store/roads_domain.go	-	owner decision 2026-11-23: th
 denylist	internal/adapters/store/road_domain_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 vocabulary	internal/adapters/store/road_domain_integration_test.go	ingest	owner decision 2026-11-23: the value the platform's source catalogue holds, which this test plants, carries this word
 vocabulary	internal/adapters/store/road_domain_integration_test.go	datex	the prefix of a traffic message's id in the API's answers, which this test compares
+denylist	internal/adapters/store/road_works_parties_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables

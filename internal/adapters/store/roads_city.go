@@ -120,3 +120,20 @@ from (` + rows + `) b
 ` + rulesOfFamilies("b.source_ref") + `
 where not coalesce(k.excluded, false))`
 }
+
+// worksListed are the columns of a listed city roadwork (the row s: its
+// family c2, its publisher's key c24) that its own row alone holds, read by
+// its primary key: the names it gives for its parties, by role
+// (roads.WorksRoles), null for a store that publishes none. The organisation
+// column names the client only in Hamburg's store; Karlsruhe's is the
+// publishing authority.
+const worksListed = `,
+       case when s.c2 = 'hh_bauweiser' then (select jsonb_build_object('client', h.organisation) from hh_roadworks h where h.site_id = s.c24)
+            when s.c2 in ('aachen_baustellen', 'freiburg_baustellen', 'dortmund_baustellen', 'kiel_baustellen', 'karlsruhe_baustellen', 'karlsruhe_veranstaltungen') then (
+         select case p.source_feed
+                  when 'aachen_baustellen' then jsonb_build_object('client', p.props ->> 'bauherr', 'contractor', p.props ->> 'firma')
+                  when 'freiburg_baustellen' then jsonb_build_object('client', p.props ->> 'bauherr')
+                  when 'dortmund_baustellen' then jsonb_build_object('client', p.props ->> 'auftraggeber')
+                  when 'kiel_baustellen' then jsonb_build_object('responsible', p.props ->> 'Verantwortlich')
+                  else jsonb_build_object('requester', p.props ->> 'verursacher') end
+         from opendata_roadworks p where p.source_feed = s.c2 and p.site_id = s.c24) end`

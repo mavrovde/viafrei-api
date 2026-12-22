@@ -129,6 +129,13 @@ func noteWords(at string) string {
 // at at) are read after the limit, for the rows it keeps alone, and the
 // rows keep the read's order.
 func situationSelect(at, extras string, n int, from, order, tail string) string {
+	return situationSelectListed(at, extras, n, "", from, order, tail)
+}
+
+// situationSelectListed is situationSelect with more columns after the
+// extras: listed, each after a comma, over the row s, which are read as the
+// note words are, for the rows the read keeps alone.
+func situationSelectListed(at, extras string, n int, listed, from, order, tail string) string {
 	out := make([]string, n)
 	for i := range out {
 		out[i] = fmt.Sprintf("s.x%d", i+1)
@@ -138,7 +145,7 @@ func situationSelect(at, extras string, n int, from, order, tail string) string 
 		rank, by = `row_number() over (order by `+order+`) rn`, `
   order by `+order
 	}
-	return `select ` + situationColumns + `, ` + strings.Join(out, ", ") + `
+	return `select ` + situationColumns + `, ` + strings.Join(out, ", ") + listed + `
 from (
   select ` + situationInner + `, ` + extras + `, ` + rank + `
   ` + from + by + tail + `) s
@@ -874,7 +881,8 @@ type scope struct {
 	// motorways are counted (stateMotorways); empty for any other scope.
 	motorways string
 	// twinned marks the list near a point, which names the families of the
-	// works each situation stands for (domainTwins).
+	// works each situation stands for (domainTwins) and a city roadwork's
+	// place and parties (worksListed).
 	twinned bool
 }
 
@@ -907,14 +915,20 @@ func scanCounted(r pgx.CollectableRow) (counted, error) {
 }
 
 // scanCountedTwinned reads a listed situation near a point, the counts by
-// family and the families of the works it stands for (domainTwins).
+// family, the families of the works it stands for (domainTwins) and a city
+// roadwork's place and parties (worksListed). A party's name not on the
+// reviewed list ends here: only their number goes on (roads.WorksParties).
 func scanCountedTwinned(r pgx.CollectableRow) (counted, error) {
 	var (
-		c    counted
-		also []string
+		c     counted
+		also  []string
+		place *string
+		names map[string]*string
 	)
-	s, err := scanSituationWith(r, &c.counts, &also)
+	s, err := scanSituationWith(r, &c.counts, &also, &place, &names)
 	s.AlsoFrom = also
+	s.PlaceText = roads.WorksPlace(place)
+	s.Works, s.WorksUnlisted = roads.WorksParties(s.Family, names)
 	c.situation = s
 	return c, err
 }
@@ -1366,7 +1380,9 @@ func areaCityRows(rel, more string) string {
 // (cityWorksNear) and those of domain (domainWorksNear), counted and
 // ordered as one list. A work of domain that a situation of the others states
 // too (domainTwins) is listed once, as the stricter of the two, which carries
-// the other's family (x4) so both are credited. The city rows measure to the asked point themselves:
+// the other's family (x4) so both are credited. A city roadwork carries its
+// place words (x5) and, for the rows listed alone, its parties
+// (worksListed). The city rows measure to the asked point themselves:
 // here, named once, is inlined into the traffic situations' read, whose
 // radius test then takes the situations' location index; named twice it
 // would be materialised and that index lost.
@@ -1389,9 +1405,10 @@ answering as (
   select `+eventRow+`, e.dist from listed e where not exists (select from twins t where t.twin = e.event_id and t.stricter)
   union all
   select `+eventRow+`, e.dist from works e where not exists (select from twins t where t.work = e.event_id and not t.stricter))
-`+situationSelect("$2::timestamptz", `null::float8 x1, e.dist x2,
+`+situationSelectListed("$2::timestamptz", `null::float8 x1, e.dist x2,
        (select jsonb_object_agg(c.source_ref, c.n) from (select source_ref, count(*)::int n from answering group by source_ref) c) x3,
-       (select array[case when t.stricter then t.twin_family else t.family end] from twins t where e.event_id = case when t.stricter then t.work else t.twin end) x4`, 4,
+       (select array[case when t.stricter then t.twin_family else t.family end] from twins t where e.event_id = case when t.stricter then t.work else t.twin end) x4,
+       case when starts_with(e.event_id, 'roadworks:') then e.place_text end x5`, 5, worksListed,
 		`from answering e`, `coalesce(array_position($6::text[], e.severity), 0) desc, e.dist, e.event_id`, `
   limit $14 offset $17`),
 		"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "float8", "float8", "float8", "text[]", "bool", "text[]", "int8", "timestamptz", "timestamptz", "int8")

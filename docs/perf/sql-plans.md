@@ -923,3 +923,25 @@ minute: Bochum 57 works, Rostock 119, Norderstedt 48. Of Bochum's works one
 was already listed, as a road administration's message 96 m away: it is
 listed once, with both credited. No open work lay within 500 m of a row of the
 two older city stores.
+
+## A city roadwork's place and parties in the list near a point (2026-12-22)
+
+`api_area_situations` reads, for the rows it lists, the names a city roadwork
+gives for its parties and, when measured, whether it is a no-stopping zone (`worksListed`,
+`roads_city.go`): one look-up by the store's primary key after the order and
+the limit; the place words were in the row already. Prod, read only,
+2026-12-22, evening: `PREPARE`, then `EXPLAIN (ANALYZE, BUFFERS)` of the
+statement before and after in turn, twice each, 5 km around the centre, 21
+rows, every family of the register. The figures are the second round's.
+
+| City | Buffers before | after | Added per looked-up row | Index |
+|-|-|-|-|-|
+| Karlsruhe | 2 534 | 2 618 | 4.0 (21 rows) | `opendata_roadworks_pkey` |
+| Aachen | 2 723 | 2 807 | 4.0 (21 rows) | `opendata_roadworks_pkey` |
+| München | 3 470 | 3 554 | 4.0 (21 rows) | `opendata_roadworks_pkey` |
+| Hamburg | 3 045 | 3 105 | 3.0 (20 rows) | `hh_roadworks_pkey` |
+
+A look-up took 9 to 13 µs. The other cities' rows ask no look-up, and since the
+zone is no longer told, München's ask none either (not measured again). The time of
+the whole statement varied more between two runs of one form than between the
+forms.

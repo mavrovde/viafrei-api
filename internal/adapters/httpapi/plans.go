@@ -155,9 +155,22 @@ func registerMotorwayPlans(api huma.API, s *server, op huma.Operation) {
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}
+		s.notePlansRead(ctx, a)
 		return &MotorwayPlansOutput{CacheControl: noStore, Body: MotorwayPlansEnvelope{Data: motorwayPlansData(a),
 			Meta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, false, partialDetail), Links: s.selfLink(ctx)}}, nil
 	})
+}
+
+// notePlansRead records that the answer states plans of a kept read. That
+// read may be older than the versions the answer is tagged with, so the
+// answer ends when the kept read is due again (db.kept_refresh_at), and its
+// validator names the read: a later read's answer is never a 304 of it.
+func (s *server) notePlansRead(ctx context.Context, a features.PlansAnswer) {
+	if a.KeptAt.IsZero() {
+		return
+	}
+	noteShown(ctx, "plans as of "+a.KeptAt.UTC().Format(time.RFC3339Nano))
+	noteChangesAt(ctx, a.KeptAt.Add(s.cfg.DB.KeptRefreshAt))
 }
 
 // motorwayPlansData is the data of a plans answer.

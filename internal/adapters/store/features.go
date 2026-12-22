@@ -812,6 +812,11 @@ func chargingNearRead() stmt {
 	}
 	q := `
 with here as (select st_setsrid(st_makepoint($2, $1), 4326)::geography g),
+pairs as materialized (
+  select r.feed_key status_feed, r.points_from master_feed
+  from charging_feed_register r
+  where r.role <> 'site' and r.points_from is not null
+    and (r.feed_key = any((` + ruledFamilies("$3") + `)::text[])) is true),
 ring as materialized (
   select c.source_feed, c.origin_key, c.access, c.operator_name, c.geom <-> here.g d
   from ` + chargingSiteRows + ` c, here
@@ -894,7 +899,7 @@ const chargingSiteRows = `(
 // is its EVSE id, else its family and key. Its family is its site's, so its
 // source rule is the one the site was read under.
 const chargePointRows = `(
-  select coalesce(p.evse_id, p.source_feed || ':' || p.point_key) point_id, p.source_feed, p.site_id raw_site,
+  select coalesce(p.evse_id, p.source_feed || ':' || p.point_key) point_id, p.provider_point_id, p.source_feed, p.site_id raw_site,
          case when p.current_type ~* '^ac' then 'ac' when p.current_type ~* '^dc' then 'dc' when p.current_type is not null then 'other' end current_kind,
          p.max_power_kw::numeric(7,2) power_max_kw, p.connector_types,
          array_remove(array[
@@ -985,8 +990,23 @@ func familiesOnce(q string) string {
 		"with fams as materialized (select ("+ruledFamilies("$3")+")::text[] f),\nhere as (", 1)
 }
 
+// chargeStatusKeys are the keys a point p's status reports are filed under:
+// its id under any status source, and its provider's id under the status
+// source the register pairs with its own (the statement's pairs: the source
+// whose points_from is the point's source), as the place read matches them
+// (chargingPlacesNear). A source that reports under the provider's own id,
+// of a point that states an EVSE id apart, is matched by the second only.
+// The provider's id is not read again where it is the point's id.
+const chargeStatusKeys = `(
+    select p.point_id match_key, null::text only_feed
+    union all
+    select p.provider_point_id, pr.status_feed
+    from pairs pr
+    where pr.master_feed = p.source_feed and p.provider_point_id <> p.point_id) sk`
+
 // chargeStatus is each point's status at $8 and the next report after it,
-// over the status sources of the families $3 that may be shown. The newest
+// over the status sources of the families $3 that may be shown, under each
+// of the point's keys (chargeStatusKeys). The newest
 // report of each point and source (charging_point_status_newest, kept by the
 // ticks' triggers) answers when every allowed one is at or before $8, open
 // and still a tick: then it is the report at $8 and there is none after. A
@@ -999,21 +1019,25 @@ var chargeStatus = `left join lateral (
   select bool_or(n.observed_at > $8 or coalesce(n.confidentiality, 'noRestriction') <> 'noRestriction'
            or not exists (select 1 from charging_point_status t
                           where t.evse_id = n.evse_id and t.observed_at = n.observed_at and t.source_feed = n.source_feed)) ticks
-  from charging_point_status_newest n
-  where n.evse_id = p.point_id and n.source_feed = any((` + ruledFamilies("$3") + `)::text[])) nw on true
+  from ` + chargeStatusKeys + `
+  join charging_point_status_newest n on n.evse_id = sk.match_key and (sk.only_feed is null or n.source_feed = sk.only_feed)
+  where n.source_feed = any((` + ruledFamilies("$3") + `)::text[])) nw on true
 left join lateral (
   select o.availability, o.observed_at, o.source_ref
-  from (
+  from ` + chargeStatusKeys + `
+  cross join lateral (
     select ` + chargeAvailability + ` availability, o.observed_at, o.source_feed source_ref
     from charging_point_status_newest o
     where not coalesce(nw.ticks, false)
-      and o.evse_id = p.point_id and o.source_feed = any((` + ruledFamilies("$3") + `)::text[]) and o.observed_at <= $8
+      and o.evse_id = sk.match_key and (sk.only_feed is null or o.source_feed = sk.only_feed)
+      and o.source_feed = any((` + ruledFamilies("$3") + `)::text[]) and o.observed_at <= $8
       and coalesce(o.confidentiality, 'noRestriction') = 'noRestriction'
     union all
     (select ` + chargeAvailability + ` availability, o.observed_at, o.source_feed source_ref
      from charging_point_status o
      where nw.ticks
-       and o.evse_id = p.point_id and o.source_feed = any((` + ruledFamilies("$3") + `)::text[]) and o.observed_at <= $8
+       and o.evse_id = sk.match_key and (sk.only_feed is null or o.source_feed = sk.only_feed)
+       and o.source_feed = any((` + ruledFamilies("$3") + `)::text[]) and o.observed_at <= $8
        and coalesce(o.confidentiality, 'noRestriction') = 'noRestriction'
      order by o.observed_at desc
      limit 1)) o
@@ -1021,9 +1045,10 @@ left join lateral (
   limit 1) o on true
 left join lateral (
   select min(o.observed_at) next_at
-  from charging_point_status o
+  from ` + chargeStatusKeys + `
+  join charging_point_status o on o.evse_id = sk.match_key and (sk.only_feed is null or o.source_feed = sk.only_feed)
   where nw.ticks
-    and o.evse_id = p.point_id and o.source_feed = any((` + ruledFamilies("$3") + `)::text[]) and o.observed_at > $8
+    and o.source_feed = any((` + ruledFamilies("$3") + `)::text[]) and o.observed_at > $8
     and coalesce(o.confidentiality, 'noRestriction') = 'noRestriction') nx on true`
 
 // chargeAvailability is a status report's state over charging_point_status

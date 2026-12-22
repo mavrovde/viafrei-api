@@ -73,13 +73,35 @@ left join lateral (
 left join lateral (
   select availability, observed_at, source_ref
   from contract.charge_point_state_observation o
-  where o.point_id = p.point_id and o.source_ref = any($3) and o.observed_at <= $8 and ` + permitted("o") + `
+  where (o.point_id = p.point_id
+    -- carried on purpose: a report filed under the provider's own id of the
+    -- point by the status source the register pairs with the point's site
+    -- source is the point's too, as the place read matches it; the view
+    -- knows a report by the point's id alone.
+    or exists (select 1 from charging_points cp
+               join charging_feed_register fr on fr.points_from = cp.source_feed
+               where cp.source_feed || ':' || cp.site_id = s.site_id
+                 and coalesce(cp.evse_id, cp.source_feed || ':' || cp.point_key) = p.point_id
+                 and cp.deleted_at is null and fr.role <> 'site'
+                 and o.point_id = cp.provider_point_id and o.source_ref = fr.feed_key))
+    and o.source_ref = any($3) and o.observed_at <= $8 and ` + permitted("o") + `
   order by o.observed_at desc
   limit 1) o on true
 left join lateral (
   select min(o.observed_at) next_at
   from contract.charge_point_state_observation o
-  where o.point_id = p.point_id and o.source_ref = any($3) and o.observed_at > $8 and ` + permitted("o") + `) nx on true
+  where (o.point_id = p.point_id
+    -- carried on purpose: a report filed under the provider's own id of the
+    -- point by the status source the register pairs with the point's site
+    -- source is the point's too, as the place read matches it; the view
+    -- knows a report by the point's id alone.
+    or exists (select 1 from charging_points cp
+               join charging_feed_register fr on fr.points_from = cp.source_feed
+               where cp.source_feed || ':' || cp.site_id = s.site_id
+                 and coalesce(cp.evse_id, cp.source_feed || ':' || cp.point_key) = p.point_id
+                 and cp.deleted_at is null and fr.role <> 'site'
+                 and o.point_id = cp.provider_point_id and o.source_ref = fr.feed_key))
+    and o.source_ref = any($3) and o.observed_at > $8 and ` + permitted("o") + `) nx on true
 order by s.rn = $7, s.dist, s.site_id, p.point_id`
 	q = replaceOnce(q, "st_dwithin(c.location::geography, here.g, $4) and $14::text = ''",
 		"((st_dwithin(c.location::geography, here.g, $4) and $14::text = '') or ($14::text <> '' and c.site_id = $14::text and $4::float8 >= 0))")

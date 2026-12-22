@@ -29,6 +29,8 @@ func TestOneStatementServesEveryChargingRead(t *testing.T) {
 		"the ring read once":      `ring as materialized \(`, //nolint:misspell // the SQL keyword
 		"the total of the ring":   `then \(select count\(\*\)::int from ring r\)`,
 		"the kept sites only":     `fetch first \(\(select \$7::bigint\)::bigint\) rows with ties\) k\s+join`,
+		"the register's pairs":    `pairs as materialized \(\s+select r\.feed_key status_feed, r\.points_from master_feed\s+from charging_feed_register r`, //nolint:misspell // the SQL keyword
+		"the provider's id":       `select p\.provider_point_id, pr\.status_feed\s+from pairs pr\s+where pr\.master_feed = p\.source_feed and p\.provider_point_id <> p\.point_id\) sk`,
 	} {
 		if !regexp.MustCompile(re).MatchString(st.SQL) {
 			t.Errorf("%s: not in the statement", what)
@@ -41,14 +43,14 @@ func TestOneStatementServesEveryChargingRead(t *testing.T) {
 
 // TestTheChargingReadMatchesTheFamiliesOnce: the charging read matches the
 // families $3 against their source rules once, in its fams, and every family
-// filter reads that (the ring, the site's branch, the site's total, the
+// filter reads that (the register's pairs, the ring, the site's branch, the site's total, the
 // two status laterals and the next report): an inline match is an init plan of its
 // own, about 1.5 ms with a key's families, each time it is written.
 //
 //nolint:misspell // materialized is the SQL keyword
 func TestTheChargingReadMatchesTheFamiliesOnce(t *testing.T) {
 	st := chargingNear
-	if n, m := strings.Count(st.SQL, "x(f)"), strings.Count(st.SQL, "from fams fm"); n != 1 || m != 7 ||
+	if n, m := strings.Count(st.SQL, "x(f)"), strings.Count(st.SQL, "from fams fm"); n != 1 || m != 8 ||
 		!strings.Contains(st.SQL, "with fams as materialized (") {
 		t.Errorf("%d rule matches, %d filters on fams", n, m)
 	}

@@ -257,6 +257,9 @@ type Settings struct {
 	Road RoadReach
 	// Disabled are the families the licence gate always denies.
 	Disabled []string
+	// TermsGatedOff also denies every family whose terms a person must
+	// accept (sources.terms_gated_off).
+	TermsGatedOff bool
 	// IsTimeout reports whether a repository error means the time ran out.
 	IsTimeout func(error) bool
 	// RequestID is the id of the request ctx answers, for a log line the
@@ -287,7 +290,7 @@ type Service struct {
 
 // New returns the service.
 func New(repos Repositories, set Settings, now func() time.Time) *Service {
-	return &Service{repos: repos, set: set, now: now, gates: access.NewGates(set.Disabled), log: slog.Default()}
+	return &Service{repos: repos, set: set, now: now, gates: access.NewGates(set.Disabled).TermsGatedOff(set.TermsGatedOff), log: slog.Default()}
 }
 
 // WithLogger has the service log to log.
@@ -313,6 +316,10 @@ type Answer[T any] struct {
 	// Terms are the texts of the terms the withheld families need accepted,
 	// verbatim, for the caller to show its user before it accepts them.
 	Terms []access.TermsText
+	// Unavailable are the families that could answer and are switched off
+	// on this instance (sources.disabled, sources.terms_gated_off): the answer says that their data
+	// is unavailable, never that there is none (a parking answer).
+	Unavailable []string
 	// At is the instant the answer is computed at.
 	At time.Time
 	// NextReport is the earliest report the read considered that is dated
@@ -852,7 +859,7 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 	// its: without one, its condition is not shown.
 	unshown := slices.DeleteFunc(slices.Clone(parking.OccupancyCaveatFamilies), func(f string) bool { return slices.Contains(occupancy, f) })
 	fams = withholdConditions(withholdConditions(fams, pending), unshown)
-	return Answer[parking.Site]{Items: sites, HasMore: more, Families: fams, Partial: partial, Withheld: pending, Terms: terms, At: now, NextReport: next, Around: around, Scope: scope}, nil
+	return Answer[parking.Site]{Items: sites, HasMore: more, Families: fams, Partial: partial, Withheld: pending, Terms: terms, Unavailable: gate.SwitchedOff(answering), At: now, NextReport: next, Around: around, Scope: scope}, nil
 }
 
 // withholdPending marks a site whose newest report is of a family whose

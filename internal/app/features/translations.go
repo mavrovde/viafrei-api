@@ -9,6 +9,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/app/translate"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 )
@@ -222,6 +223,32 @@ func (s *Service) translateSituations(ctx context.Context, items []roads.Situati
 	res := s.translate(ctx, msgs)
 	for i := range items {
 		items[i].Translation = res[i]
+	}
+}
+
+// wordHeadlines words the headline of every traffic message of items in
+// ViaFrei's own word for its kind (Situation.WordHeadline), in the message
+// language asked too. A family whose ruling asks it (roads.HeadlineMarked) is
+// credited in fams under a line that says the data was edited: its own when
+// that says so, else the register's credit of an edited text. Without such a
+// line its messages have no headline.
+func wordHeadlines(ctx context.Context, fams []provenance.Family, items []roads.Situation) {
+	lang, _ := MessageLanguageOf(ctx)
+	for i := range items {
+		v := &items[i]
+		v.WordHeadline(lang)
+		if v.HeadlineBy == "" || !roads.HeadlineMarked(v.Family) {
+			continue
+		}
+		at := slices.IndexFunc(fams, func(f provenance.Family) bool { return f.Source.Family == v.Family })
+		if at >= 0 && !fams[at].StatesEdit() {
+			if f, _ := fams[at].Translated(); f.StatesEdit() {
+				fams[at] = f
+			}
+		}
+		if at < 0 || !fams[at].StatesEdit() {
+			v.WithoutHeadline()
+		}
 	}
 }
 

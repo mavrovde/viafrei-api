@@ -955,7 +955,7 @@ func scanSituationWith(r pgx.CollectableRow, extra ...any) (roads.Situation, err
 		s.Until = &u
 	}
 	s.LanesClosed, s.LanesTotal, s.DelayMin, s.LengthM = lanesClosed, lanesTotal, delay, length
-	s.Headline, s.TextLanguage = headline, lang
+	s.Headline, s.TextLanguage = roads.PublishedHeadline(v.ID, headline, v.Note.EventType), lang
 	return v, err
 }
 

@@ -2318,8 +2318,24 @@
                 ]
               },
               "headline": {
-                "description": "Plain text, in textLanguage.",
+                "description": "Plain text, in textLanguage: the publisher's title, or, for a traffic message (stored without one), ViaFrei's own word for its kind (headlineBy). Empty when no title is held and the data terms do not allow ViaFrei a word of its own: a client then shows its own name of kind, never an empty line. Never a record type or another code.",
                 "type": "string"
+              },
+              "headlineBy": {
+                "description": "Who worded headline: publisher, or viafrei for a word of ViaFrei's own fixed table; null when headline is empty. Open enumeration.",
+                "enum": [
+                  "publisher",
+                  "viafrei",
+                  null
+                ],
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "headlineTranslation": {
+                "$ref": "#/components/schemas/HeadlineWord",
+                "description": "A headline worded by viafrei in the language asked (lang, on the operations that take the site's languages), from the same fixed table: en, ru, bg, uk, ro or tr. Absent for German, for any other language and for a publisher's headline: show headline."
               },
               "id": {
                 "type": "string"
@@ -2652,6 +2668,7 @@
               "delayMin",
               "lengthM",
               "headline",
+              "headlineBy",
               "description",
               "textLanguage",
               "subtitle",
@@ -7798,6 +7815,24 @@
           "data",
           "meta",
           "links"
+        ],
+        "type": "object"
+      },
+      "HeadlineWord": {
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "description": "The language of text (BCP 47), the language asked.",
+            "type": "string"
+          },
+          "text": {
+            "description": "The headline in that language.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "language",
+          "text"
         ],
         "type": "object"
       },
@@ -15699,7 +15734,7 @@
             ]
           },
           "whatVerbatim": {
-            "description": "The publisher's title exactly as it arrived.",
+            "description": "The publisher's title exactly as it arrived; empty when it gives none: kind says what the report is.",
             "type": "string"
           },
           "whereRaw": {
@@ -20368,8 +20403,24 @@
             ]
           },
           "headline": {
-            "description": "Plain text, in textLanguage.",
+            "description": "Plain text, in textLanguage: the publisher's title, or, for a traffic message (stored without one), ViaFrei's own word for its kind (headlineBy). Empty when no title is held and the data terms do not allow ViaFrei a word of its own: a client then shows its own name of kind, never an empty line. Never a record type or another code.",
             "type": "string"
+          },
+          "headlineBy": {
+            "description": "Who worded headline: publisher, or viafrei for a word of ViaFrei's own fixed table; null when headline is empty. Open enumeration.",
+            "enum": [
+              "publisher",
+              "viafrei",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "headlineTranslation": {
+            "$ref": "#/components/schemas/HeadlineWord",
+            "description": "A headline worded by viafrei in the language asked (lang, on the operations that take the site's languages), from the same fixed table: en, ru, bg, uk, ro or tr. Absent for German, for any other language and for a publisher's headline: show headline."
           },
           "id": {
             "type": "string"
@@ -20702,6 +20753,7 @@
           "delayMin",
           "lengthM",
           "headline",
+          "headlineBy",
           "description",
           "textLanguage",
           "subtitle",

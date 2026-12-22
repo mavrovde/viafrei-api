@@ -52,10 +52,11 @@ func countOnA101(t *testing.T, now time.Time, predicate string) (n int) {
 	return n
 }
 
-// hasMessage says whether the lamp's messages carry the situation's.
+// hasMessage says whether the lamp's messages carry the situation's, by the
+// stored headline where the situation has one (a traffic message has none).
 func hasMessage(msgs []roads.Message, s roads.Situation) bool {
 	return slices.ContainsFunc(msgs, func(m roads.Message) bool {
-		return m.Kind == s.Kind && m.Headline == s.Headline &&
+		return m.Kind == s.Kind && (s.Headline == "" || m.Headline == s.Headline) &&
 			(m.Description == nil) == (s.Description == nil) && (m.Description == nil || *m.Description == *s.Description) &&
 			(m.DelayMin == nil) == (s.DelayMin == nil) && (m.DelayMin == nil || *m.DelayMin == *s.DelayMin)
 	})

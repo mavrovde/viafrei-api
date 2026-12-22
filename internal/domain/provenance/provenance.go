@@ -6,6 +6,7 @@ package provenance
 import (
 	"context"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
@@ -33,18 +34,22 @@ const (
 // NoteKind is the kind of a licence note.
 type NoteKind string
 
-// The two kinds of licence note: a condition the data may only be used
-// under, and the purpose it may only be used for.
+// The kinds of licence note: a condition the data may only be used under,
+// the purpose it may only be used for, and the credit line that replaces the
+// family's own where an answer shows a translated text of it (Translated),
+// which is never shown as a note.
 const (
-	Condition NoteKind = "condition"
-	Purpose   NoteKind = "purpose"
+	Condition        NoteKind = "condition"
+	Purpose          NoteKind = "purpose"
+	TranslatedCredit NoteKind = "translated_credit"
 )
 
 // MapNoteKind maps a stored note kind. A kind the service does not know is
 // treated as a condition: an unknown note is shown, never dropped.
 func MapNoteKind(raw string) NoteKind {
-	if raw == string(Purpose) {
-		return Purpose
+	switch k := NoteKind(raw); k {
+	case Purpose, TranslatedCredit:
+		return k
 	}
 	return Condition
 }
@@ -231,6 +236,24 @@ func Notes(fams []Family, kind NoteKind) []string {
 		}
 	}
 	return out
+}
+
+// Translated returns the family as an answer that shows a translated text of
+// it credits it: under its translated credit, and whether it holds one.
+func (f Family) Translated() (Family, bool) {
+	for _, n := range f.Notes {
+		if n.Kind == TranslatedCredit {
+			f.Source.AttributionText = n.Text
+			return f, true
+		}
+	}
+	return f, false
+}
+
+// StatesEdit reports whether the family's credit says its data was edited, in
+// the word the register's lines use.
+func (f Family) StatesEdit() bool {
+	return strings.Contains(f.Source.AttributionText, "bearbeitet")
 }
 
 // Without returns the family without its notes of kind. A family whose gated

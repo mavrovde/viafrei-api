@@ -79,6 +79,12 @@ type JamEnd struct {
 	Place *string  `json:"place" nullable:"true" doc:"The place named, verbatim; null when the text has another shape."`
 }
 
+// HeadlineWord is a headline of ViaFrei's own in a language asked.
+type HeadlineWord struct {
+	Language string `json:"language" doc:"The language of text (BCP 47), the language asked."`
+	Text     string `json:"text" doc:"The headline in that language."`
+}
+
 // RoadSituation is anything that affects travel on a road.
 type RoadSituation struct {
 	ID                     string              `json:"id"`
@@ -93,7 +99,9 @@ type RoadSituation struct {
 	Lanes                  *Lanes              `json:"lanes" doc:"Closed and total lanes; null when neither is published."`
 	DelayMin               *int                `json:"delayMin" nullable:"true" doc:"The published delay in minutes; null when not published."`
 	LengthM                *int                `json:"lengthM" nullable:"true" doc:"The published length in metres; null when not published."`
-	Headline               string              `json:"headline" doc:"Plain text, in textLanguage."`
+	Headline               string              `json:"headline" doc:"Plain text, in textLanguage: the publisher's title, or, for a traffic message (stored without one), ViaFrei's own word for its kind (headlineBy). Empty when no title is held and the data terms do not allow ViaFrei a word of its own: a client then shows its own name of kind, never an empty line. Never a record type or another code."`
+	HeadlineBy             *string             `json:"headlineBy" nullable:"true" enum:"publisher,viafrei" doc:"Who worded headline: publisher, or viafrei for a word of ViaFrei's own fixed table; null when headline is empty. Open enumeration."`
+	HeadlineTranslation    *HeadlineWord       `json:"headlineTranslation,omitempty" doc:"A headline worded by viafrei in the language asked (lang, on the operations that take the site's languages), from the same fixed table: en, ru, bg, uk, ro or tr. Absent for German, for any other language and for a publisher's headline: show headline."`
 	Description            *string             `json:"description" nullable:"true" doc:"Plain text, in textLanguage; null when not published."`
 	TextLanguage           string              `json:"textLanguage" doc:"The language of headline and description (BCP 47)."`
 	Subtitle               *string             `json:"subtitle" nullable:"true" doc:"The publisher's second line, in textLanguage (on Autobahn GmbH messages the carriageway's direction); null when not published."`
@@ -120,6 +128,16 @@ func roadSituation(v roads.Situation) RoadSituation {
 		TextLanguage: v.TextLanguage, Subtitle: v.Subtitle, Blocked: v.Blocked, ClosureScope: optional(string(v.ClosureScope)),
 		UpdatedAt: v.UpdatedAt.UTC(), UpdatedAtLocal: local(v.UpdatedAt),
 		DistanceM: v.DistanceM, SourceFamily: v.Family, EventKey: v.EventKey, State: v.State, AutobahnList: v.AutobahnList, DescriptionTranslation: messageTranslation(v.Translation),
+	}
+	if v.Headline != "" {
+		by := roads.HeadlineByPublisher
+		if v.HeadlineBy != "" {
+			by = v.HeadlineBy
+		}
+		out.HeadlineBy = &by
+	}
+	if h := v.HeadlineIn; h != nil {
+		out.HeadlineTranslation = &HeadlineWord{Language: h.Lang, Text: h.Text}
 	}
 	if v.AtKm != nil || v.Place.Placed() {
 		out.Position = &RoadPosition{FromKm: v.AtKm}

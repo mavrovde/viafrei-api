@@ -819,6 +819,9 @@ func MessagesAlong(r MessagesRead, road string, at time.Time) (Messages, Bridges
 				continue
 			}
 			name := e.What
+			if e.Untitled {
+				name = "Brücke"
+			}
 			if n := CleanRoadEntryText(e.PlaceText, ""); n != nil {
 				name = *n
 			}

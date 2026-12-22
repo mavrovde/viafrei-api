@@ -39,20 +39,21 @@ type memoEntry[V any] struct {
 // cache reads the versions before the operation and tags its answer with
 // them, so every read made for that answer must be no older than they are;
 // a read kept under the same versions was made after a read of those
-// versions, and one under other versions is never answered. Without
-// versions (a read no answer is tagged for, as a keeper's) there is no key
-// and the status is read.
-func memoKey(ctx context.Context, families []string) (string, bool) {
+// versions, and one under other versions is never answered. A read without
+// versions (one no answer is tagged for: a keeper's) has a key of its own, so
+// the reads of one round of the keepers share one read of the status, at most
+// ttl old, and none of theirs answers a tagged answer.
+func memoKey(ctx context.Context, families []string) string {
 	vs, ok := provenance.VersionsIn(ctx)
 	if !ok {
-		return "", false
+		return "\x02" + strings.Join(families, "\x00")
 	}
 	var b strings.Builder
 	b.WriteString(vs.Register)
 	for _, f := range families {
 		b.WriteString("\x00" + f + "\x01" + vs.Families[f] + "\x01" + vs.Confirmations[f])
 	}
-	return b.String(), true
+	return b.String()
 }
 
 // get is the read of key kept at most ttl before now.

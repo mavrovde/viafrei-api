@@ -92,6 +92,11 @@ func TestNearbyMotorwaysAnswerTheCard(t *testing.T) {
 	if got := famNames(a.Motorways.Families); len(got) != len(slices.Compact(slices.Sorted(slices.Values(got)))) {
 		t.Errorf("a family credited twice: %v", got)
 	}
+	// Plans a kept read answered are as of it, and so is the card.
+	m.keptAt = now.Add(-30 * time.Second)
+	if a, err = s.Nearby(ctx, k, q); err != nil || !a.Motorways.Items[0].Plans.Meta.At.Equal(m.keptAt) || !a.Motorways.At.Equal(m.keptAt) || !a.Meta.At.Equal(m.keptAt) {
+		t.Errorf("as of %v, want the kept read's %v: %v", a.Meta.At, m.keptAt, err)
+	}
 	// A key that may read no plan source, and a road the register lacks:
 	// no plans, the category still answers.
 	k = key("commercial", []access.Scope{"roads"}, roads.MotorwayFamily, features.CorridorFamily)

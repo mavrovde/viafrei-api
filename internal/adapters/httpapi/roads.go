@@ -568,18 +568,30 @@ func registerRoadConditions(api huma.API, s *server, op huma.Operation) {
 			q.Classes = append(q.Classes, roads.Class(c))
 			types = append(types, c)
 		}
-		c, err := s.features.RoadConditions(ctx, principalFrom(ctx).Key, q)
-		if err != nil {
+		// The lorry networks ask the position alone, nothing of the
+		// situations: they are read beside them, not behind them.
+		var (
+			c features.Conditions
+			l features.PlaceLorryAnswer
+		)
+		key, askLorry := principalFrom(ctx).Key, slices.Contains(in.Include, "lorry")
+		reads := []features.SideRead{{Name: "conditions", Read: func(ctx context.Context) (err error) {
+			c, err = s.features.RoadConditions(ctx, key, q)
+			return err
+		}}}
+		if askLorry {
+			reads = append(reads, features.SideRead{Name: "lorry", Read: func(ctx context.Context) (err error) {
+				l, err = s.features.PlaceLorry(ctx, key, q.At)
+				return err
+			}})
+		}
+		if err := features.SideBySide(ctx, s.log, "road_conditions", s.cfg.ReadsAtOnce(), reads...); err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}
 		noteLamp(ctx, c)
 		fams, partial := c.Families, c.Partial
 		var lorry *RoadLorry
-		if slices.Contains(in.Include, "lorry") {
-			l, err := s.features.PlaceLorry(ctx, principalFrom(ctx).Key, q.At)
-			if err != nil {
-				return nil, s.featureProblem(ctx, err)
-			}
+		if askLorry {
 			lorry = roadLorry(l, answerLanguage(ctx))
 			// A family both reads credit is credited once, as
 			// stopBoardsIncluded credits it.

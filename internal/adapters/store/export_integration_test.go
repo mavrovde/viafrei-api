@@ -360,6 +360,8 @@ var noPlatformRead = map[string]string{
 	"api_provenance_static_probe":     "the API's own probe of the row versions the register half of its provenance (api_provenance_static) is read from; it answers no question",
 	"api_charging_feed_register":      "the platform holds the charging feed register as code, not as a table it reads",
 	"api_stop_surveys":                "the platform's stations card reads the step-free surveys by stop DHID on their table, with no view in between (BFRK_AT_STOPS_SQL); its rows are asserted on their own (TestStopSurveysReadTheOpenRowsOfTheStops)",
+	"api_stations_by_ids":             "api_station_by_id for a list of stops (the stop boards' facilities), its text built from it; its rows are asserted equal to it stop by stop (TestAListOfStopsReadsEachStopAsTheReadOfOne), and api_station_by_id is compared with its view statement",
+	"api_stops_facilities":            "api_station_facilities for a list of stops (the stop boards' facilities), its text built from it; its rows are asserted equal to it stop by stop (TestAListOfStopsReadsEachStopAsTheReadOfOne), and api_station_facilities is compared with its view statement",
 	"api_stop_stations":               "the platform's route lists a station page's stops from the page, not the station pages around a stop; its rows are asserted on their own (TestStopStationIsTheStationThatListsIt)",
 	"api_state_events_english":        "the platform names a Land's events in German only; the English names are the API's own (lang=en)",
 	"api_address_objects":             "the platform reads what is mapped at an address in its own two OpenStreetMap statements, not through a view; its rows are asserted on their own (TestAnAddressFoldsOneDoorAndNamesWhatIsMappedAtIt)",
@@ -817,6 +819,16 @@ func LampStateOrder() string { return lampStateOrder }
 // statement the parking reads apply, for a test that states which families
 // an answer may carry without reading the source rules a second time.
 func ShownFamilies(expr string) string { return heldFamilies(expr) }
+
+// RuledFamilies is ruledFamilies and RowRule permitted: the shared
+// spellings of the row rule.
+func RuledFamilies(expr string) string { return ruledFamilies(expr) }
+
+// RowRule is permitted.
+func RowRule(alias string) string { return permitted(alias) }
+
+// OnStatus is onStatus.
+func OnStatus(ctx context.Context) context.Context { return onStatus(ctx) }
 
 // CallAt is callAt.
 const CallAt = callAt

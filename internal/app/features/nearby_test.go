@@ -104,6 +104,10 @@ func (f *nbFake) StopBoards(context.Context, transit.StopBoardsQuery, []string) 
 	return nil, nil
 }
 
+func (f *nbFake) StopFacilities(context.Context, []string, []string, []string, time.Time) ([]*transit.StopFacilities, error) {
+	return nil, nil
+}
+
 func (f *nbFake) Facilities(context.Context, string, []string, time.Time) ([]transit.Facility, error) {
 	return nil, nil
 }

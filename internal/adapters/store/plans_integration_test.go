@@ -4,10 +4,13 @@ package store_test
 
 import (
 	"context"
+	"reflect"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
@@ -75,4 +78,48 @@ func TestMotorwayPlansReadTheStrategiesAndPlans(t *testing.T) {
 		_, err := s.MotorwayPlans(ctx, "A101", fams, now, true)
 		return err
 	})
+}
+
+// Every motorway's plans, read by the keeper in one read of all roads, are
+// what each road's own read answers at that instant: the same rows in the
+// same order, the same stale sources and the same register.
+func TestTheKeptPlansAreEachRoadsOwnRead(t *testing.T) {
+	st, pdb := private(t, append(plansSeed,
+		`insert into public.road_events (feed_key, source_id, publication_id, version, payload, event_type, road_number, overall_start, overall_end, source_feed, first_seen_at, updated_at, last_seen_at, geom)
+		 select 'roadworks_akd', 'a', 'x' || r.road || g, 1, '{"situationRecord": [{}]}', 'MaintenanceWorks', r.road, now() - make_interval(mins => g % 7), now() + interval '1 day', 'roadworks_akd', now(), now(), now(), null
+		   from (select distinct road from public.autobahn_roads order by road limit 3) r cross join generate_series(1, 70) g`)...)
+	fams := roads.PlanReadFamilies()
+	alone, _ := faultyOn(t, pdb.ReaderURL) // no keepers: every read is live
+	list := append(st.RoadsShaped(bounded(t)), "A9999")
+	keep := st.WithKeeper(time.Minute, 5*time.Minute, time.Hour, 8*time.Second, 2)
+	if _, err := keep.MotorwayPlans(bounded(t), "A101", fams, time.Now(), true); err != nil {
+		t.Fatal(err)
+	}
+	if cold := keep.WarmKept(bounded(t)); len(cold) > 0 {
+		t.Fatalf("not kept: %v", cold)
+	}
+	rows := 0
+	for _, road := range list {
+		ctx := provenance.WithKept(bounded(t))
+		got, err := keep.MotorwayPlans(ctx, road, fams, time.Now(), true)
+		at := provenance.KeptReadAt(ctx)
+		if err != nil || at.IsZero() != (road == "A9999") {
+			t.Fatalf("%s: kept at %v, %v", road, at, err)
+		}
+		if at.IsZero() {
+			at = time.Now()
+		}
+		live, err := alone.MotorwayPlans(bounded(t), road, fams, at, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rows += len(got.Rows)
+		if !slices.EqualFunc(got.Rows, live.Rows, func(a, b roads.StrategyRow) bool { return reflect.DeepEqual(a, b) }) ||
+			!reflect.DeepEqual(got.Stale, live.Stale) || !reflect.DeepEqual(got.Register, live.Register) {
+			t.Errorf("%s: kept %+v, its own read %+v", road, got, live)
+		}
+	}
+	if rows < 3 {
+		t.Errorf("%d rows: the check proves nothing", rows)
+	}
 }

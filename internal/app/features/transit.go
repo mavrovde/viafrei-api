@@ -60,6 +60,10 @@ type Transit interface {
 	// Facilities returns the lifts and escalators of a station, of the
 	// given families, each with its state at now.
 	Facilities(ctx context.Context, station string, families []string, now time.Time) ([]transit.Facility, error)
+	// StopFacilities returns, for each stop of ids, its station as Station
+	// reads it of the families stations (nil when it is not found) and its
+	// facilities as Facilities reads them of the families permitted.
+	StopFacilities(ctx context.Context, ids, stations, permitted []string, now time.Time) ([]*transit.StopFacilities, error)
 }
 
 // Stations answers "which station is this" and "which stations are near
@@ -294,34 +298,50 @@ func (s *Service) StopBoards(ctx context.Context, key access.Record, q transit.S
 	if err != nil {
 		return StopBoards{}, err
 	}
-	// The lines' colours of the departures the boards answer, in one read.
-	rows := make([][]transit.Departure, len(bs))
-	for i := range bs {
-		rows[i] = bs[i].Board.Rows
+	// What is read about the boards is read side by side: each read asks the
+	// stops and their departures alone, none what another answers. Each sets a
+	// field of its own: the departures' colours, the stops' alerts, their
+	// surveys.
+	var (
+		slugs                 map[string]transit.StationSlug
+		alertFams, surveyFams []string
+		alertsTotal           int
+		surveyPartial         bool
+	)
+	reads := []SideRead{
+		{"line_colours", func(ctx context.Context) error {
+			// The lines' colours of the departures the boards answer, in one read.
+			rows := make([][]transit.Departure, len(bs))
+			for i := range bs {
+				rows[i] = bs[i].Board.Rows
+			}
+			return s.repos.Transit.LineColours(ctx, rows...)
+		}},
+		{"slugs", func(ctx context.Context) (err error) {
+			asks := make([]transit.SlugAsk, len(bs))
+			for i := range bs {
+				st := &bs[i].Stop
+				asks[i] = transit.SlugAsk{ID: st.Root, Name: st.Name, At: &st.At}
+			}
+			slugs, err = s.slugsOf(ctx, permitted, asks)
+			return err
+		}},
+		{"alerts", func(ctx context.Context) (err error) {
+			alertFams, alertsTotal, err = s.stopAlerts(ctx, permitted, bs)
+			return err
+		}},
 	}
-	if err := s.repos.Transit.LineColours(ctx, rows...); err != nil {
-		return StopBoards{}, err
-	}
-	asks := make([]transit.SlugAsk, len(bs))
-	for i, b := range bs {
-		asks[i] = transit.SlugAsk{ID: b.Stop.Root, Name: b.Stop.Name, At: &b.Stop.At}
-	}
-	slugs, err := s.slugsOf(ctx, permitted, asks)
-	if err != nil {
-		return StopBoards{}, err
-	}
-	alertFams, alertsTotal, err := s.stopAlerts(ctx, permitted, bs)
-	if err != nil {
-		return StopBoards{}, err
-	}
-	contributed := alertFams
 	if q.Survey {
-		surveyFams, surveyPartial, err := s.stopSurveys(ctx, reg, gate, bs)
-		if err != nil {
-			return StopBoards{}, err
-		}
-		contributed, partial = append(contributed, surveyFams...), partial || surveyPartial
+		reads = append(reads, SideRead{"surveys", func(ctx context.Context) (err error) {
+			surveyFams, surveyPartial, err = s.stopSurveys(ctx, reg, gate, bs)
+			return err
+		}})
 	}
+	if err := SideBySide(ctx, s.log, "stop_boards", s.set.ReadsAtOnce, reads...); err != nil {
+		return StopBoards{}, err
+	}
+	contributed := append(alertFams, surveyFams...)
+	partial = partial || surveyPartial
 	var labels, listed []string
 	for i, b := range bs {
 		if sl, ok := slugs[b.Stop.Root]; ok {
@@ -379,7 +399,8 @@ type StationFacilities struct {
 // its own Kreise.
 func (s *Service) stopAlerts(ctx context.Context, permitted []string, bs []transit.StopBoard) ([]string, int, error) {
 	q := transit.StationAlertsQuery{Now: s.now(), IDs: []string{}, Lines: []string{}, Kreis: []string{}, Limit: s.set.AlertsRead, Told: []transit.KreisLine{}}
-	for _, b := range bs {
+	for i := range bs {
+		b := &bs[i]
 		kreise := transit.StopKreise(b.Stop)
 		q.IDs = appendNew(q.IDs, b.Stop.StopIDs...)
 		q.Lines = appendNew(q.Lines, b.Stop.Lines...)
@@ -408,8 +429,8 @@ func (s *Service) stopAlerts(ctx context.Context, permitted []string, bs []trans
 	for _, r := range rows {
 		total = r.Messages
 	}
-	for i, b := range bs {
-		bs[i].Alerts = transit.StopAlerts(rows, b.Stop)
+	for i := range bs {
+		bs[i].Alerts = transit.StopAlerts(rows, bs[i].Stop)
 		for _, a := range bs[i].Alerts {
 			fams = appendNew(fams, a.CarriedBy...)
 		}
@@ -434,8 +455,8 @@ func (s *Service) stopSurveys(ctx context.Context, reg []access.Terms, gate acce
 	if err != nil {
 		return nil, false, nil
 	}
-	for _, b := range bs {
-		dhids = appendNew(dhids, transit.StopDHIDs(b.Stop)...)
+	for i := range bs {
+		dhids = appendNew(dhids, transit.StopDHIDs(bs[i].Stop)...)
 	}
 	if len(dhids) == 0 {
 		return nil, partial, nil
@@ -446,47 +467,95 @@ func (s *Service) stopSurveys(ctx context.Context, reg []access.Terms, gate acce
 		return nil, false, err
 	}
 	var fams []string
-	for i, b := range bs {
-		v, credited := transit.StopSurvey(transit.StopDHIDs(b.Stop), rows)
+	for i := range bs {
+		v, credited := transit.StopSurvey(transit.StopDHIDs(bs[i].Stop), rows)
 		bs[i].Survey = v
 		fams = appendNew(fams, credited...)
 	}
 	return fams, partial, nil
 }
 
-// Facilities answers "do the lifts work at this station" for key, as
-// transit.ListFacilities lists them. Facilities are read under the
-// accessibility domain, the station under transit.
-func (s *Service) Facilities(ctx context.Context, key access.Record, q transit.FacilityQuery) (StationFacilities, error) {
+// facilityGate is what a facility read of a key runs under: the families of
+// the stations and of the facilities it may read.
+type facilityGate struct {
+	gate                access.Gate
+	stations, permitted []string
+	partial             bool
+}
+
+// facilityGate judges the families of a facility read for key: facilities
+// are read under the accessibility domain, the station under transit.
+func (s *Service) facilityGate(ctx context.Context, key access.Record) (facilityGate, error) {
 	reg, gate, err := s.gate(ctx, key)
 	if err != nil {
-		return StationFacilities{}, err
+		return facilityGate{}, err
 	}
 	stations, stPartial, err := gate.Answer(access.Answering(reg, "transit"))
 	if err != nil {
-		return StationFacilities{}, err
+		return facilityGate{}, err
 	}
 	permitted, partial, err := gate.Answer(access.Answering(reg, "accessibility"))
+	return facilityGate{gate: gate, stations: stations, permitted: permitted, partial: partial || stPartial}, err
+}
+
+// Facilities answers "do the lifts work at this station" for key, as
+// transit.ListFacilities lists them.
+func (s *Service) Facilities(ctx context.Context, key access.Record, q transit.FacilityQuery) (StationFacilities, error) {
+	g, err := s.facilityGate(ctx, key)
 	if err != nil {
 		return StationFacilities{}, err
 	}
-	if q.StationID, err = s.stopOfID(ctx, stations, q.StationID); err != nil {
+	if q.StationID, err = s.stopOfID(ctx, g.stations, q.StationID); err != nil {
 		return StationFacilities{}, err
 	}
-	st, err := s.repos.Transit.Station(ctx, q.StationID, stations)
+	st, err := s.repos.Transit.Station(ctx, q.StationID, g.stations)
 	if err != nil {
 		return StationFacilities{}, err
 	}
 	now := s.now()
-	all, err := s.repos.Transit.Facilities(ctx, q.StationID, permitted, now)
+	all, err := s.repos.Transit.Facilities(ctx, q.StationID, g.permitted, now)
 	if err != nil {
 		return StationFacilities{}, err
 	}
-	l := transit.ListFacilities(all, q)
+	return s.facilitiesOf(ctx, g, transit.StopFacilities{Station: st, Facilities: all}, q, now)
+}
+
+// StopFacilities answers Facilities for each of the stops ids (stop place
+// ids), at most limit units each, from one read of them all; a stop no
+// station answers for is nil.
+func (s *Service) StopFacilities(ctx context.Context, key access.Record, ids []string, limit int) ([]*StationFacilities, error) {
+	g, err := s.facilityGate(ctx, key)
+	if err != nil {
+		return nil, err
+	}
+	now := s.now()
+	read, err := s.repos.Transit.StopFacilities(ctx, ids, g.stations, g.permitted, now)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]*StationFacilities, len(read))
+	for i, v := range read {
+		if v == nil {
+			continue
+		}
+		a, err := s.facilitiesOf(ctx, g, *v, transit.FacilityQuery{StationID: ids[i], Limit: limit}, now)
+		if err != nil {
+			return nil, err
+		}
+		out[i] = &a
+	}
+	return out, nil
+}
+
+// facilitiesOf is the answer of the station and the facilities v read under
+// g at now, with the station's platforms.
+func (s *Service) facilitiesOf(ctx context.Context, g facilityGate, v transit.StopFacilities, q transit.FacilityQuery, now time.Time) (StationFacilities, error) {
+	st, l := v.Station, transit.ListFacilities(v.Facilities, q)
 	contributed := []string{st.Family}
 	var plat []transit.PlatformRow
 	if len(st.EVANumbers) > 0 {
-		if plat, err = s.repos.Transit.Platforms(ctx, st.EVANumbers, permitted); err != nil {
+		var err error
+		if plat, err = s.repos.Transit.Platforms(ctx, st.EVANumbers, g.permitted); err != nil {
 			return StationFacilities{}, err
 		}
 	}
@@ -503,15 +572,15 @@ func (s *Service) Facilities(ctx context.Context, key access.Record, q transit.F
 			contributed = append(contributed, f.Listing)
 		}
 	}
-	if err := gate.Check(contributed); err != nil {
+	if err := g.gate.Check(contributed); err != nil {
 		return StationFacilities{}, err
 	}
-	fams, err := s.provenanceOf(ctx, contributed, permitted)
+	fams, err := s.provenanceOf(ctx, contributed, g.permitted)
 	if err != nil {
 		return StationFacilities{}, err
 	}
 	return StationFacilities{
-		Answer:  Answer[transit.Facility]{Items: l.Rows, HasMore: l.Active+l.Inactive+l.Unknown > len(l.Rows), Families: fams, Partial: partial || stPartial, At: now},
+		Answer:  Answer[transit.Facility]{Items: l.Rows, HasMore: l.Active+l.Inactive+l.Unknown > len(l.Rows), Families: fams, Partial: g.partial, At: now},
 		Station: st, Active: l.Active, Inactive: l.Inactive, Unknown: l.Unknown,
 		Platforms: transit.PlatformsOf(plat), PlatformsAt: platAt,
 	}, nil

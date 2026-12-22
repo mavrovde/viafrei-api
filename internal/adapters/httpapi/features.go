@@ -59,6 +59,7 @@ type Features interface {
 	StopBoards(ctx context.Context, key access.Record, q transit.StopBoardsQuery) (features.StopBoards, error)
 	StationPage(ctx context.Context, key access.Record, q features.StationPageQuery) (features.StationPage, error)
 	Facilities(ctx context.Context, key access.Record, q transit.FacilityQuery) (features.StationFacilities, error)
+	StopFacilities(ctx context.Context, key access.Record, ids []string, limit int) ([]*features.StationFacilities, error)
 	RequestRefresh(ctx context.Context, key access.Record, a refresh.Ask) (refresh.Request, error)
 	Refresh(ctx context.Context, key access.Record, id string) (refresh.Request, error)
 	ParkingBays(ctx context.Context, key access.Record, q parking.BayQuery) (features.BaysAnswer, error)

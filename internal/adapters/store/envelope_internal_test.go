@@ -22,7 +22,7 @@ func TestOwnKeyFollowsTheKeyAudience(t *testing.T) {
 		}
 	}
 	if got := held("f"); !strings.Contains(got, "f.display_class <> 'withhold'") || !strings.Contains(got, "f.hold_reason is null") ||
-		!strings.Contains(got, "f.audience = 'public' or current_setting('viafrei_api.own_key', true) = 'on'") {
+		!strings.Contains(got, "f.audience = 'public' or coalesce(current_setting('viafrei_api.own_key', true), 'off') = 'on'") {
 		t.Errorf("held(f) = %s", got)
 	}
 }

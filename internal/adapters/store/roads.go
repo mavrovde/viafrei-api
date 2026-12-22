@@ -1359,7 +1359,9 @@ var (
   and `+fmt.Sprintf(canonicalRef, "e.road_ref")+` = $3 and `+roadKeyIs("e.road_ref", "$3")+`
   and ($4::text = 'both' or e.direction = $4::text or not e.direction = any($5))
   and `+inStretch("e.location", 6), "text[]", "timestamptz", "text", "text", "text[]", "float8[]", "float8[]", "int4", "int4")
-	messagesNear = opaqueNamed("api_area_messages", messagesSelect("")+`
+	// The motorway rows near the point are narrowed before their situations
+	// are built, as the list's are (motorwayNear).
+	messagesNear = opaqueNamed("api_area_messages", motorwayNear(messagesSelect(""), "st_setsrid(st_makepoint($4, $3), 4326)::geography", "$5")+`
   and e.location is not null
   and st_dwithin(e.location::geography, st_setsrid(st_makepoint($4, $3), 4326)::geography, $5)`, "text[]", "timestamptz", "float8", "float8", "float8")
 	messagesInState = opaqueNamed("api_state_messages", messagesSelect("$3")+`

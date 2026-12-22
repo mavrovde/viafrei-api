@@ -23,6 +23,11 @@ import (
 // platformlessFamilies are every family the register holds.
 const platformlessFamilies = `(select array_agg(source_ref order by source_ref) from public.contract_sources)`
 
+// facilityStops are a stop none knows and the fixture's stops the stations'
+// equipment is filed under.
+const facilityStops = `(select array_agg(gtfs_feed_key::text || ':' || id order by gtfs_feed_key, id) || '{1:none}'::text[] from public.stops where deleted_at is null and location_type = 1
+      and (id in (select ifopt from public.db_stations) or id in (select stop_place_id from public.station_equipment)))`
+
 // platformlessCases are the argument sets of each named statement that has
 // no platform statement to compare with (store.NoPlatformRead): every one
 // has its cases, so none escapes the plan checks the parity gives the rest.
@@ -74,6 +79,11 @@ var platformlessCases = map[string]func(t *testing.T, ctx context.Context, c *pg
 	"api_parking_nearest_charging": casesOf(`select lo, la, r, f from (values ('{-19.7,-19.7,-19.7}'::float8[], '{74.7,74.719,74.8}'::float8[]), ('{}'::float8[], '{}'::float8[])) p(lo, la)
   cross join (values (500::float8), (50::float8)) r(r)
   cross join (values ('{charge_alpha}'::text[]), ('{charge_alpha,charge_beta}'::text[])) f(f)`),
+	// The fixture's stations with facilities and one stop none knows, that
+	// stop alone, and none.
+	"api_stations_by_ids": casesOf(`select s.s, ` + platformlessFamilies + ` from (values (` + facilityStops + `), ('{1:none}'::text[]), ('{}'::text[])) s(s)`),
+	"api_stops_facilities": casesOf(`select s.s, ` + platformlessFamilies + `, a.a from (values (` + facilityStops + `), ('{1:none}'::text[]), ('{}'::text[])) s(s)
+  cross join (values (now()), (now() + interval '10 days')) a(a)`),
 	"api_stop_surveys": casesOf(`select d, f from (values ('{de:99998:1,de:99998:2,de:99998:9}'::text[]), ('{}'::text[])) d(d)
   cross join (values ('{bfrk_spnv,bfrk_oepnv,dresden_bf_haltestellen,muenster_bf_haltestellen,vbb_haltestellenzugaenge}'::text[]),
                      ('{vbb_haltestellenzugaenge}'::text[])) f(f)`),

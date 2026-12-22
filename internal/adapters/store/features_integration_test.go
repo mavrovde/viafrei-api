@@ -159,8 +159,9 @@ where source_ref = 'charge_alpha_stale'`, &staleAfterS, &asOf, &readAt)
 		t.Errorf("fresh family %+v", gamma)
 	}
 	// A purpose note is the provider's own German clause: the German row's
-	// text whatever language is asked (api#111 K5 B5), though the register
-	// holds another text under en. A condition note is in the language asked.
+	// text whatever language is asked (api#111 K5 B5); a register whose rows
+	// differ is read in the lorry parks' tests (sidPurposeRows). A condition
+	// note is in the language asked.
 	germanPurpose := provenance.Note{Kind: provenance.Purpose, Text: "Nur zur Information von Verbraucherinnen und Verbrauchern (synthetisch)."}
 	if !slices.Equal(gamma.Notes, []provenance.Note{germanPurpose}) {
 		t.Errorf("purpose notes %+v", gamma.Notes)

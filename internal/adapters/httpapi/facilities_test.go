@@ -2,6 +2,7 @@ package httpapi_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"testing"
 	"time"
@@ -29,6 +30,24 @@ func (f *fakeFeatures) Facilities(ctx context.Context, key access.Record, q tran
 		return a, nil
 	}
 	return f.facilities, f.err
+}
+
+// StopFacilities answers each stop as Facilities does, one it does not know
+// or may not read as none.
+func (f *fakeFeatures) StopFacilities(ctx context.Context, key access.Record, ids []string, limit int) ([]*features.StationFacilities, error) {
+	f.record(func() { f.facilReads++ })
+	out := make([]*features.StationFacilities, len(ids))
+	for i, id := range ids {
+		a, err := f.Facilities(ctx, key, transit.FacilityQuery{StationID: id, Limit: limit})
+		switch {
+		case errors.Is(err, access.ErrNonePermitted) || errors.Is(err, transit.ErrNotFound):
+		case err != nil:
+			return nil, err
+		default:
+			out[i] = &a
+		}
+	}
+	return out, nil
 }
 
 func TestFacilitiesAnswer(t *testing.T) {

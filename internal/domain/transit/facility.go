@@ -134,3 +134,9 @@ const facilityStopPrefix = "1:"
 func FacilitiesKnowable(stopID string) bool {
 	return strings.HasPrefix(stopID, facilityStopPrefix)
 }
+
+// StopFacilities is a stop's station with every facility it has.
+type StopFacilities struct {
+	Station    Station
+	Facilities []Facility
+}

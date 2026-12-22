@@ -151,7 +151,7 @@ func (s *Service) MotorwayAround(ctx context.Context, key access.Record, q Aroun
 	if err != nil {
 		return MotorwayAroundAnswer{}, err
 	}
-	parkingSites, pPartial, err := s.exitParking(ctx, reg, gate, r.Ref, now)
+	parkingSites, pPartial, err := s.exitParking(ctx, reg, gate, r.Ref, geo.Point{}, 0, now)
 	if err != nil {
 		return MotorwayAroundAnswer{}, err
 	}

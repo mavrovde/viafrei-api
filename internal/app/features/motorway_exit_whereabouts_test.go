@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
@@ -68,16 +70,76 @@ func TestMotorwayExitCarriesTheWhereaboutsOfItsJunction(t *testing.T) {
 	}
 }
 
-// TestMotorwayExitDoesNotAskForTheNextParkingReport: the answer reads no
-// report time of the parking along the road, so the read is told not to
-// look for one.
-func TestMotorwayExitDoesNotAskForTheNextParkingReport(t *testing.T) {
+// TestMotorwayExitReadsTheParkingSitesAlone: the answer reads neither a
+// parking site's occupancy nor a report time, only sites of the families
+// the map may draw, and none beyond the reach of a next stop from the
+// junction, so the read is told to look for no more.
+func TestMotorwayExitReadsTheParkingSitesAlone(t *testing.T) {
 	f, m := &cpFake{}, &motorwaysFake{exit: roads.ExitRead{Register: exitRegister()}}
 	s, _ := exitService(f, m)
 	if _, err := s.MotorwayExit(context.Background(), exitKey(), "A3", "58:1:110"); err != nil {
 		t.Fatal(err)
 	}
-	if q := f.gotParking; !q.NoNext || !q.Nearest || q.Road != "A3" || q.Limit != features.ExitParkingMax {
+	j := exitRegister().Junctions[1]
+	if q := f.gotParking; !q.SitesOnly || !q.Nearest || q.Road != "A3" || q.Limit != features.ExitParkingMax ||
+		q.At != (geo.Point{Lat: j.Lat, Lon: j.Lon}) || q.RadiusM != roads.ExitNextM+roads.ExitAroundM {
 		t.Errorf("the parking read: %+v", q)
+	}
+	if !slices.Equal(f.gotListed, []string{exitPark}) || !slices.Equal(f.gotOccupancy, []string{exitPark}) {
+		t.Errorf("the families read: %v, %v", f.gotListed, f.gotOccupancy)
+	}
+	// A key that may read no drawable family reads no parking.
+	f.gotTables = nil
+	if _, err := s.MotorwayExit(context.Background(), exitKey(exitPark), "A3", "58:1:110"); err != nil || len(f.gotTables) != 0 {
+		t.Errorf("no drawable family: %d parking reads, %v", len(f.gotTables), err)
+	}
+}
+
+// TestMotorwayExitUnknownJunctionReadsNoStops: the road's read decides
+// first, so a junction the register does not hold pays for neither the
+// chargers nor the parking along the road.
+func TestMotorwayExitUnknownJunctionReadsNoStops(t *testing.T) {
+	f, m := &cpFake{}, &motorwaysFake{exit: roads.ExitRead{Register: exitRegister()}}
+	s, _ := exitService(f, m)
+	if _, err := s.MotorwayExit(context.Background(), exitKey(), "A3", "58:1:999"); !errors.Is(err, roads.ErrUnknownExit) {
+		t.Fatal(err)
+	}
+	if len(f.gotTables) != 0 || f.gotCorridor != "" {
+		t.Errorf("an unknown junction read %d parking lists and the chargers %q", len(f.gotTables), f.gotCorridor)
+	}
+	m.exitErr = errStore
+	if _, err := s.MotorwayExit(context.Background(), exitKey(), "A3", "58:1:110"); !errors.Is(err, errStore) || len(f.gotTables) != 0 || f.gotCorridor != "" {
+		t.Errorf("a failed road read: %v, %d parking lists, the chargers %q", err, len(f.gotTables), f.gotCorridor)
+	}
+}
+
+// TestMotorwayExitPartsStopWaitingWhenTheRequestEnds: with one read at a
+// time, a part waiting for its turn leaves the wait when the request is
+// cancelled and begins no read of its own.
+func TestMotorwayExitPartsStopWaitingWhenTheRequestEnds(t *testing.T) {
+	k := key("commercial", []access.Scope{"roads", "places"}, "op", "lsr", "st", features.CorridorFamily, roads.MotorwayFamily, exitPark, "p_other", "f1")
+	s, f := exitWhereService(&locationFake{v: places.Location{Gemeinde: &places.Gemeinde{Name: "Köln", Family: "f1"}}}, 1)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var begun atomic.Int32
+	started, release := make(chan struct{}, 2), make(chan struct{})
+	f.held = func() {
+		begun.Add(1)
+		started <- struct{}{}
+		<-release
+	}
+	done := make(chan error, 1)
+	go func() {
+		_, err := s.MotorwayExit(ctx, k, "A3", "58:1:110")
+		done <- err
+	}()
+	<-started
+	cancel()
+	close(release)
+	if err := <-done; err != nil && !errors.Is(err, context.Canceled) {
+		t.Errorf("the answer's error: %v", err)
+	}
+	if n := begun.Load(); n != 1 {
+		t.Errorf("%d reads began, want the one that held the turn", n)
 	}
 }

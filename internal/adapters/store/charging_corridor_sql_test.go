@@ -1,6 +1,7 @@
 package store
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -64,6 +65,21 @@ func TestAUUIDCopyTestsTheBetterRankedSourcesAsAList(t *testing.T) {
 		}
 		if n := strings.Count(s.SQL, ") cr on cr."); n != 1 {
 			t.Errorf("%s: %d joins to the ranked sources, want the EVSE copy's one", s.Name, n)
+		}
+	}
+}
+
+// TestTheCorridorSitesReadLooksForNoReport: the sites-alone read of the
+// corridor reads no report table, dumps the line once and names nine
+// parameters, each one of its own.
+func TestTheCorridorSitesReadLooksForNoReport(t *testing.T) {
+	q := parkingCorridorSites
+	if strings.Contains(q.SQL, "parking_occupancy") || strings.Count(q.SQL, "st_dumppoints") != 1 || len(q.Types) != 9 {
+		t.Errorf("the sites read: %d types, %d dumps", len(q.Types), strings.Count(q.SQL, "st_dumppoints"))
+	}
+	for n := 1; n <= 10; n++ {
+		if has := strings.Contains(q.SQL, "$"+strconv.Itoa(n)+"::"); has != (n <= 9) {
+			t.Errorf("parameter $%d named: %v", n, has)
 		}
 	}
 }

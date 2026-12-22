@@ -91,19 +91,28 @@ func (s *Service) MotorwayExit(ctx context.Context, key access.Record, road, exi
 		return MotorwayExitAnswer{}, access.ErrNonePermitted
 	}
 	live, now, fresh := gate.Permits(roads.MotorwayFamily), s.now(), s.set.MotorwaySummaryFresh
-	// The road's own read, the chargers along it and the parking along it
-	// ask nothing of each other, so they are read together, at most
-	// Settings.ReadsAtOnce at once (each read takes one admission permit):
-	// one after the other they were the answer's time, most of it the
-	// chargers' and the parking's. The description of the junction's point
-	// needs the junction, which the road's read gives, so it follows that
-	// read in its part, beside the other two. Their failures are judged in
-	// the order they were read in before, so the answer's error is the same.
+	// The road's own read decides first: it is the cheapest of the answer's
+	// reads (on prod under a millisecond of storage), an unknown junction
+	// pays for no other, and its junction is where the others look from.
+	read, err := s.repos.Motorways.MotorwayExit(ctx, r.Ref, now, fresh, live)
+	if err != nil {
+		return MotorwayExitAnswer{}, err
+	}
+	exit := slices.IndexFunc(read.Register.Junctions, func(j roads.RegisterJunction) bool { return "58:1:"+strconv.Itoa(j.Code) == exitID })
+	if exit < 0 {
+		return MotorwayExitAnswer{}, roads.ErrUnknownExit
+	}
+	at := read.Register.Junctions[exit]
+	// The chargers along the road, the parking along it and the description
+	// of the junction's point ask nothing of each other, so they are read
+	// together, at most Settings.ReadsAtOnce at once (each read takes one
+	// admission permit): one after the other they were the answer's time. A
+	// part that waits for its turn stops waiting when the request ends; a
+	// part whose request has ended reads nothing and answers the request's
+	// error. Their failures are judged in the order they were read in
+	// before, so the answer's error is the same.
 	var (
-		read                    roads.ExitRead
-		exit                    = -1
-		readErr, chargeErr      error
-		parkErr                 error
+		chargeErr, parkErr      error
 		chargers, parks         []roads.ExitStop
 		partial, parkingPartial bool
 		where                   *LocationAnswer
@@ -116,34 +125,40 @@ func (s *Service) MotorwayExit(ctx context.Context, key access.Record, road, exi
 	}
 	var wg sync.WaitGroup
 	parts := partPanics{log: s.log, answer: "motorway_exit"}
-	part := func(name string, fn func()) {
+	part := func(name string, failed *error, fn func()) {
 		parts.do(&wg, name, func() {
 			if slots != nil {
-				slots <- struct{}{}
-				defer func() { <-slots }()
+				select {
+				case slots <- struct{}{}:
+					defer func() { <-slots }()
+				case <-ctx.Done():
+				}
+			}
+			if err := ctx.Err(); err != nil {
+				*failed = err
+				return
 			}
 			fn()
 		})
 	}
-	part("road", func() {
-		if read, readErr = s.repos.Motorways.MotorwayExit(ctx, r.Ref, now, fresh, live); readErr != nil {
-			return
-		}
-		exit = slices.IndexFunc(read.Register.Junctions, func(j roads.RegisterJunction) bool { return "58:1:"+strconv.Itoa(j.Code) == exitID })
-		if exit >= 0 {
-			j := read.Register.Junctions[exit]
-			where, whereNamed, whereErr = s.pageLocated(ctx, key, geo.Point{Lat: j.Lat, Lon: j.Lon})
-		}
+	part("charging", &chargeErr, func() { chargers, partial, chargeErr = s.exitChargers(ctx, key, r.Ref) })
+	part("parking", &parkErr, func() {
+		// A next stop lies within roads.ExitNextM of the junction as the
+		// crow flies on a sphere (roads.ExitWaysOf); the read measures on
+		// the spheroid, which differs by under one percent, so it is given
+		// roads.ExitAroundM more.
+		parks, parkingPartial, parkErr = s.exitParking(ctx, reg, gate, r.Ref, geo.Point{Lat: at.Lat, Lon: at.Lon}, roads.ExitNextM+roads.ExitAroundM, now)
 	})
-	part("charging", func() { chargers, partial, chargeErr = s.exitChargers(ctx, key, r.Ref) })
-	part("parking", func() { parks, parkingPartial, parkErr = s.exitParking(ctx, reg, gate, r.Ref, now) })
+	part("whereabouts", &whereErr, func() {
+		where, whereNamed, whereErr = s.pageLocated(ctx, key, geo.Point{Lat: at.Lat, Lon: at.Lon})
+	})
 	wg.Wait()
 	parts.raise()
-	if readErr != nil {
-		return MotorwayExitAnswer{}, readErr
+	if chargeErr != nil {
+		return MotorwayExitAnswer{}, chargeErr
 	}
-	if exit < 0 {
-		return MotorwayExitAnswer{}, roads.ErrUnknownExit
+	if parkErr != nil {
+		return MotorwayExitAnswer{}, parkErr
 	}
 	in := roads.ExitInput{Register: read.Register, Exit: exit, Live: roads.ExitLiveUnread}
 	if live && read.LiveFailed == nil {
@@ -151,12 +166,6 @@ func (s *Service) MotorwayExit(ctx context.Context, key access.Record, road, exi
 	}
 	if in.Live == roads.ExitLiveRead {
 		in.Events = roads.ExitEventsOf(read.Register, read.Listing, read.Warnings)
-	}
-	if chargeErr != nil {
-		return MotorwayExitAnswer{}, chargeErr
-	}
-	if parkErr != nil {
-		return MotorwayExitAnswer{}, parkErr
 	}
 	in.Charging, in.Parking = chargers, parks
 	ways, ok := roads.ExitWaysOf(in)
@@ -235,12 +244,22 @@ func (s *Service) exitChargers(ctx context.Context, key access.Record, road stri
 // families key may read, the nearest ExitParkingMax, the drawable kept), with
 // whether a family that could answer was withheld; none, and partial, when
 // the key may read no parking family (or only ones whose terms wait).
-func (s *Service) exitParking(ctx context.Context, reg []access.Terms, gate access.Gate, road string, now time.Time) ([]roads.ExitStop, bool, error) {
+//
+// The read is asked for what its answers can use, not for the road's whole
+// list: the sites alone (no occupancy, no report time) of the drawable
+// families the key may read and, with a reachM, only those within it of at
+// (0 = the whole road's).
+func (s *Service) exitParking(ctx context.Context, reg []access.Terms, gate access.Gate, road string, at geo.Point, reachM int, now time.Time) ([]roads.ExitStop, bool, error) {
 	permitted, partial, err := gate.Answer(access.Answering(reg, "parking"))
 	if err != nil {
 		return nil, true, nil
 	}
-	sites, _, _, err := s.repos.Parking.ParkingNear(ctx, parking.Query{Road: road, Nearest: true, NoNext: true, Limit: ExitParkingMax}, permitted, permitted, now)
+	drawable := slices.DeleteFunc(slices.Clone(permitted), func(f string) bool { return !slices.Contains(exitParkingFamilies, f) })
+	if len(drawable) == 0 {
+		return nil, partial, nil
+	}
+	sites, _, _, err := s.repos.Parking.ParkingNear(ctx, parking.Query{Road: road, Nearest: true, SitesOnly: true, Limit: ExitParkingMax,
+		At: at, RadiusM: reachM}, drawable, drawable, now)
 	if err != nil {
 		return nil, false, err
 	}

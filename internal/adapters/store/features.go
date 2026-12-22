@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -421,15 +422,45 @@ func parkingCorridorPairs(line string) string {
 // its ids and its order reads its distance, so the line's points are
 // dumped and matched once, on the location index, not once more for each
 // facility kept (on prod about 260 points for each of 345 sites, 440 ms of
-// the read's 480).
+// the read's 480). points, when not empty, is a condition on the line's
+// points d: only those are matched.
 //
 //nolint:misspell // materialized is the SQL keyword
-func parkingCorridorNear() string {
+func parkingCorridorNear(points string) string {
+	if points != "" {
+		points = `
+  where ` + points
+	}
 	return `,
 near as materialized (
   select x.id, min(st_distance(` + strings.Replace(parkingLocation, "f.", "x.", 1) + `::geography, d.geom::geography)) dist
-  ` + parkingCorridorPairs("$12") + `
+  ` + parkingCorridorPairs("$12") + points + `
   group by x.id)`
+}
+
+// parkingCorridorAround are the two conditions of a corridor read of the
+// sites within $5 metres of the position (here), every site when $5 is 0:
+// on a point d of the line, and on a site f. A site within $5 of the
+// position and CorridorM of a point of the line has that point, and the
+// point nearest to it, within $5 and CorridorM of the position, so its
+// distance to the line is the whole road's.
+func parkingCorridorAround() (points, sites string) {
+	return `$5 <= 0 or st_dwithin(d.geom::geography, (select h.g from here h), $5 + ` + strconv.Itoa(parking.CorridorM) + `)`,
+		`($5 <= 0 or st_dwithin(` + parkingLocation + `::geography, here.g, $5))`
+}
+
+// renumbered is sql with each parameter of kept (ascending, every one sql
+// names) numbered by its place in kept: a statement built from another's
+// text with fewer parameters.
+func renumbered(sql string, kept []int) string {
+	return parameter.ReplaceAllStringFunc(sql, func(p string) string {
+		n, _ := strconv.Atoi(p[1:])
+		i := slices.Index(kept, n)
+		if i < 0 {
+			panic("renumbered: " + p + " is not kept")
+		}
+		return "$" + strconv.Itoa(i+1)
+	})
 }
 
 // shiftParams moves the where's $7..$10 to $8..$10 and $12, the positions
@@ -533,7 +564,7 @@ func parkingStatementsOf(road, nearest bool, set parking.Tables) (next, list stm
 		// both read from the corridor's distances (parkingCorridorNear).
 		corridor := `f.raw_id = any(array(
     select x.id ` + parkingCorridorPairs("$12") + `))`
-		here, listWhere = parkingHere+parkingCorridorNear(), swapOnce(listWhere, corridor, `f.raw_id = any(array(select n.id from near n))`)
+		here, listWhere = parkingHere+parkingCorridorNear(""), swapOnce(listWhere, corridor, `f.raw_id = any(array(select n.id from near n))`)
 		name, order = "corridor", `(select n.dist from near n where n.id = f.raw_id) nulls first, f.raw_id`
 	}
 	nextSQL := parkingHere + `
@@ -546,35 +577,61 @@ cross join lateral (
 where f.closed_at is null and f.geom is not null
   and ` + parkingKept("f", "source_feed", "$3") + `
   and ` + where
-	listSQL := here + `
-select f.facility_id, f.source_feed, f.name, f.operator,
-       case f.kind when 'car_park' then 'garage' when 'rest_area' then 'rest_area' when 'park_and_ride' then 'park_and_ride' when 'truck' then 'truck_parking' else 'other' end,
-       st_y(` + parkingLocation + `), st_x(` + parkingLocation + `),
-       ` + parkingDistance(q) + `,
-       o.free_spaces, o.total_spaces, o.occupancy_status, o.observed_at, o.source_ref,
-       f.facilities, f.facilities_absent, f.kind, f.external_id, f.tbl in ('bysa', 'odbl'),
-       case when o.observed_at is not null then o.observed_at < $7 - make_interval(secs => coalesce((select max(s.stale_after_s) from (` + parkingStale + `) s), ` + strconv.Itoa(parking.UnknownStaleS) + `)) end,
-       f.road, case when f.capacity_truck > 0 then f.capacity_truck end, o.occupancy_pct
-from ` + parkingFacilitiesOf(set) + ` f
-cross join here
+	// The list's parts that read a site's newest report: the columns, the
+	// read itself and the free-space filter. A sites-only read (sites)
+	// answers the columns null and has neither of the other two.
+	percentCol := `o.occupancy_pct`
+	reportCols, staleCol := `o.free_spaces, o.total_spaces, o.occupancy_status, o.observed_at, o.source_ref`,
+		`case when o.observed_at is not null then o.observed_at < $7 - make_interval(secs => coalesce((select max(s.stale_after_s) from (`+parkingStale+`) s), `+strconv.Itoa(parking.UnknownStaleS)+`)) end`
+	report := `
 left join lateral (
   select o.spaces_free free_spaces, o.spaces_total total_spaces, ` + parkingStatus + ` occupancy_status, o.observed_at, o.source_feed source_ref,
          o.occupancy_pct::float8 occupancy_pct
   from ` + parkingOccupancy(parkingKept("t", "source_feed", "$4")+` and `+parkingReading("t", "$7"), true) + ` o
   order by o.observed_at desc
-  limit 1) o on true
-where f.closed_at is null and f.geom is not null
-  and ` + parkingKept("f", "source_feed", "$3") + `
-  and ` + listWhere + `
+  limit 1) o on true`
+	freeMin := `
   and ($6 <= 0 or (` + parkingDisclosed(lw) + ` and o.free_spaces >= $6 and (
         select s.stale_after_s is null or o.observed_at >= $7 - make_interval(secs => s.stale_after_s)
-        from (` + parkingStale + `) s)))
+        from (` + parkingStale + `) s)))`
+	listOf := func(here, listWhere, reportCols, staleCol, percentCol, report, freeMin string) string {
+		return here + `
+select f.facility_id, f.source_feed, f.name, f.operator,
+       case f.kind when 'car_park' then 'garage' when 'rest_area' then 'rest_area' when 'park_and_ride' then 'park_and_ride' when 'truck' then 'truck_parking' else 'other' end,
+       st_y(` + parkingLocation + `), st_x(` + parkingLocation + `),
+       ` + parkingDistance(q) + `,
+       ` + reportCols + `,
+       f.facilities, f.facilities_absent, f.kind, f.external_id, f.tbl in ('bysa', 'odbl'),
+       ` + staleCol + `,
+       f.road, case when f.capacity_truck > 0 then f.capacity_truck end, ` + percentCol + `
+from ` + parkingFacilitiesOf(set) + ` f
+cross join here` + report + `
+where f.closed_at is null and f.geom is not null
+  and ` + parkingKept("f", "source_feed", "$3") + `
+  and ` + listWhere + freeMin + `
 order by ` + order + `
 limit $11`
+	}
+	listSQL := listOf(here, listWhere, reportCols, staleCol, percentCol, report, freeMin)
 	list = named("api_parking_"+name, opaqued(listSQL, lt...), lt...)
 	if nearest {
-		// The road's next report is the road read's (parkingNextRoad).
-		return stmt{}, list
+		// The road's next report is the road read's (parkingNextRoad). The
+		// sites alone (parking.Query.SitesOnly): the same sites in the same
+		// order, with no report read and none of its parameters ($4 the
+		// reports' families, $6 the free spaces, $7 the instant, $13 the
+		// withheld families), the others numbered anew in their order; and
+		// only those within $5 of the position when one is given
+		// (parkingCorridorAround). On prod a site's newest report was 97 of
+		// 100 buffers of the read.
+		points, around := parkingCorridorAround()
+		kept := []int{1, 2, 3, 5, 8, 9, 10, 11, 12}
+		st := make([]string, len(kept))
+		for i, n := range kept {
+			st[i] = lt[n-1]
+		}
+		sitesSQL := renumbered(listOf(parkingHere+parkingCorridorNear(points), listWhere+`
+  and `+around, `null::int, null::int, null::text, null::timestamptz, null::text`, `null::boolean`, `null::float8`, ``, ``), kept)
+		return named("api_parking_corridor_sites", opaqued(sitesSQL, st...), st...), list
 	}
 	return named("api_parking_next_"+name, opaqued(nextSQL, nt...), nt...), list
 }
@@ -583,8 +640,10 @@ limit $11`
 var (
 	parkingNextNear, parkingNear = parkingStatements(false, false)
 	parkingNextRoad, parkingRoad = parkingStatements(true, false)
-	_, parkingCorridor           = parkingStatements(true, true)
-	parkingRoadScope             = parkingScopeStatement()
+	// The corridor's read has no next statement of its own: its first is
+	// the read of the sites alone (parking.Query.SitesOnly).
+	parkingCorridorSites, parkingCorridor = parkingStatements(true, true)
+	parkingRoadScope                      = parkingScopeStatement()
 	// A position read split by licence (parking.Query.Tables): the tables
 	// of no share-alike licence, and the share-alike ones; their next
 	// report is the whole circle's (parkingNextNear).
@@ -699,11 +758,14 @@ func (s *Store) ParkingNear(ctx context.Context, q parking.Query, listed, occupa
 			}
 		}
 		var nextErr error
-		if !q.NoNext {
+		var rows pgx.Rows
+		if q.Road != "" && q.Nearest && q.SitesOnly {
+			rows, _ = run(ctx, tx, parkingCorridorSites, q.At.Lat, q.At.Lon, listed, float64(q.RadiusM), parkingKind(q), parkingAmenities(q), q.Road, q.Limit+1, line)
+		} else {
 			nextRows, _ := run(ctx, tx, next, parkingArgs(q, line, q.At.Lat, q.At.Lon, listed, occupancy, float64(q.RadiusM), now, parkingKind(q), parkingAmenities(q), q.Road)...)
 			a.next, nextErr = pgx.CollectOneRow(nextRows, pgx.RowTo[*time.Time])
+			rows, _ = run(ctx, tx, list, parkingArgs(q, line, q.At.Lat, q.At.Lon, listed, occupancy, float64(q.RadiusM), q.FreeMin, now, parkingKind(q), parkingAmenities(q), q.Road, q.Limit+1)...)
 		}
-		rows, _ := run(ctx, tx, list, parkingArgs(q, line, q.At.Lat, q.At.Lon, listed, occupancy, float64(q.RadiusM), q.FreeMin, now, parkingKind(q), parkingAmenities(q), q.Road, q.Limit+1)...)
 		var err error
 		a.sites, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (parking.Site, error) {
 			var (

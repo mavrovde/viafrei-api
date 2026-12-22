@@ -129,14 +129,6 @@ func (s *Service) MotorwayExit(ctx context.Context, key access.Record, road, exi
 		whereErr                error
 	)
 	here := geo.Point{Lat: at.Lat, Lon: at.Lon}
-	begun := func(read func(ctx context.Context) error) func(ctx context.Context) error {
-		return func(ctx context.Context) error {
-			if err := ctx.Err(); err != nil {
-				return err
-			}
-			return read(ctx)
-		}
-	}
 	err = SideBySide(ctx, s.log, "motorway_exit", s.set.ReadsAtOnce,
 		SideRead{Name: "charging", Read: begun(func(ctx context.Context) (err error) {
 			chargers, partial, err = s.exitChargers(ctx, key, r.Ref)
@@ -204,6 +196,18 @@ func (s *Service) MotorwayExit(ctx context.Context, key access.Record, road, exi
 		Meta: Answer[struct{}]{Families: fams, Partial: partial || parkingPartial || !live, At: now}}, nil
 }
 
+// begun is read for a request that has not ended: for one that has, it
+// reads nothing and answers the request's error. SideBySide may give a read
+// its turn in the instant its request ends.
+func begun(read func(ctx context.Context) error) func(ctx context.Context) error {
+	return func(ctx context.Context) error {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		return read(ctx)
+	}
+}
+
 // exitChargers are the chargers along the road the map may draw, as the
 // motorway page lists them (MotorwayCharging), with whether a family that
 // could answer was withheld; none, and partial, when the key may read no
@@ -247,9 +251,6 @@ func (s *Service) exitParking(ctx context.Context, reg []access.Terms, gate acce
 	permitted, partial, err := gate.Answer(access.Answering(reg, "parking"))
 	if err != nil {
 		return nil, true, nil
-	}
-	if len(permitted) == 0 {
-		return nil, partial, nil
 	}
 	sources, err := s.repos.Register.Provenance(ctx, permitted, s.lang(ctx))
 	if err != nil {

@@ -69,6 +69,18 @@ func TestAUUIDCopyTestsTheBetterRankedSourcesAsAList(t *testing.T) {
 	}
 }
 
+// TestRenumberedNumbersTheKeptParametersByTheirPlace: a statement built
+// from another's text names its parameters by their place among those
+// kept, and refuses a text that names one it does not keep.
+func TestRenumberedNumbersTheKeptParametersByTheirPlace(t *testing.T) {
+	if got := renumbered("$2 $10 $1 $2", []int{1, 2, 10}); got != "$2 $3 $1 $2" {
+		t.Errorf("renumbered: %q", got)
+	}
+	if msg := panics(func() { renumbered("$1 $3", []int{1}) }); msg != "renumbered: $3 is not kept" {
+		t.Errorf("a parameter not kept: %q", msg)
+	}
+}
+
 // TestTheCorridorSitesReadLooksForNoReport: the sites-alone read of the
 // corridor reads no report table, dumps the line once and names nine
 // parameters, each one of its own.

@@ -1,0 +1,115 @@
+package store
+
+// The city roadworks the platform keeps in domains.road_works, one row per
+// record of a publisher, each owned by its source (source_id, which is its
+// family). They are read around a position, as the older stores' city
+// roadworks are (roads_city.go), from the table itself.
+
+// domainDays is whether the row w states its period in days: both ends it
+// states are midnight UTC, the form of a publisher that dates in whole days
+// (a day never starts at that instant in Germany). Its last day is then
+// included.
+const domainDays = `((w.starts_at at time zone 'UTC')::time = '00:00' and coalesce((w.ends_at at time zone 'UTC')::time = '00:00', true))`
+
+// domainStart and domainEnd are the period of the row w: the instants
+// stated, or, for days (domainDays), from the start of the first Berlin day
+// to the end of the last.
+const (
+	domainStart = `case when ` + domainDays + ` then (w.starts_at at time zone 'UTC') at time zone 'Europe/Berlin' else w.starts_at end`
+	domainEnd   = `case when ` + domainDays + ` then ((w.ends_at at time zone 'UTC') + interval '1 day') at time zone 'Europe/Berlin' else w.ends_at end`
+)
+
+// domainWorksNear are the open roadworks of domains.road_works of the
+// families $1 within $10 metres of the asked position, not ended at $2, as
+// situations (cityWorksNear's columns). A row its writer holds back
+// (answerable) or that does not touch traffic (affects_traffic) is not read;
+// a null of either reads as the column says, true. A source its owner
+// switched off (feed_catalog.enabled) gives none, whatever rows it left open.
+// One not read well within three of its cadences keeps its rows, as every store
+// of this list does: the answer's freshness marks the source stale.
+//
+// A work closes its road when the row says so (closure, else the restriction
+// closed). Otherwise it is roadworks: a lane closed where the publisher
+// restricts the road, and no more than information where the publisher
+// states no effect on it, or another than one on the road.
+//
+// One permit may span several points, each a row keyed <permit>:<point>: they
+// are one work, shown by the point with the strongest restriction, the
+// nearest of these; its distance is to the nearest of its points.
+//
+// The street leads the description, since the title does not name it; it is
+// the place words too, which streetKey reads.
+var domainWorksNear = citySituations(`
+  select distinct on (d.source_id, d.work)
+         'roadworks:' || d.source_id || ':' || d.work event_id,
+         case when d.closed then 'closure' when d.kind = 'event' then 'restriction' when d.kind = 'message' then 'other' else 'roadworks' end event_kind,
+         case when d.closed then 'road_closed' when d.kind = 'event' then 'minor' when d.kind = 'message' then 'other'
+              when d.restriction = 'restricted' then 'lane_closed' else 'info' end severity,
+         null::text road_ref, 'other' road_class, 'unknown' direction, null::text direction_label, d.anchor location,
+         coalesce(d.starts, d.first_seen_at) valid_from, d.ends valid_to,
+         null::int lanes_closed, null::int lanes_total, null::int delay_min, null::int affected_length_m,
+         d.title headline, nullif(concat_ws(' · ', d.place, d.description), '') description, 'de' text_lang,
+         d.source_id source_ref, d.work origin_key, null::timestamptz published_at, d.first_seen_at recorded_at,
+         d.observed_at changed_at, null::timestamptz withdrawn_at,
+         'traffic_message' record_class, null::text subtitle, d.place place_text, d.closed is_blocked,
+         null::text traffic_type, null::int delay_s, st_collect(d.geom) over (partition by d.source_id, d.work) reach
+  from (
+    select w.source_id, w.external_id, split_part(w.external_id, ':', 1) work, w.kind, w.restriction, w.title, w.description,
+           coalesce(w.street, w.place_text) place, w.geom, w.anchor, w.first_seen_at, w.observed_at,
+           ` + domainStart + ` starts, ` + domainEnd + ` ends,
+           ` + cityClosureOf("coalesce(w.closure, w.restriction = 'closed', false)") + ` closed
+    from domains.road_works w
+    where w.closed_at is null and coalesce(w.answerable, true) and coalesce(w.affects_traffic, true)
+      and w.source_id = any($1)
+      and exists (select from feed_catalog c where c.feed_key = w.source_id and c.enabled)
+      and ` + cityBox("w.geom") + `
+      and st_dwithin(w.geom::geography, ` + cityPoint + `::geography, $10)) d
+  where d.ends is null or d.ends > $2
+  order by d.source_id, d.work, d.closed desc, coalesce(d.restriction = 'restricted', false) desc,
+           st_distance(d.geom::geography, ` + cityPoint + `::geography), d.external_id`)
+
+// twinDistanceM is how far apart, in metres, two publishers' points of one
+// work may lie (domainTwins). On prod the one work two publishers carried lay
+// 96 m apart (2026-12-22), the message's point being the start of its stretch.
+const twinDistanceM = `150`
+
+// streetWords is a text's words for the comparison of street names: lower
+// case, every "Straße", "strasse" and "Str." one form, anything but a letter
+// or a digit a space, one space at each end.
+func streetWords(text string) string {
+	return `(' ' || btrim(regexp_replace(regexp_replace(lower(` + text + `), 'stra(ß|ss)e|str\.', 'str', 'g'), '[^a-z0-9äöüß]+', ' ', 'g')) || ' ')`
+}
+
+// streetKey is the name of the street a place names first: its words
+// (streetWords) before a house number, a bracket, a second street or the
+// words for a section.
+func streetKey(place string) string {
+	return streetWords(`regexp_replace(` + place + `, '([(;,/0-9]|\s(gem\.|zwischen|von|bis|ggü|nähe)).*$', '', 'i')`)
+}
+
+// twinWordsOf is what the situation l says in its own words: its headline,
+// description and place, and for a traffic message every comment it
+// publishes, where a road administration names the works.
+const twinWordsOf = `concat_ws(' ', l.headline, l.description, l.place_text,
+           (select string_agg(q.v #>> '{}', ' ') from road_events m,
+                   jsonb_path_query(m.payload, '$.situationRecord.generalPublicComment.comment.values.value."#text"') q(v)
+             where m.id = l.note_ref))`
+
+// twinBox is the cheap bounding-box test before the distance: twinDistanceM
+// in degrees of longitude at a latitude past Germany's northernmost.
+const twinBox = `l.location && st_expand(w.reach, ` + twinDistanceM + ` / 111320.0 / 0.5)`
+
+// domainTwins are the works (w, rows of domainWorksNear) another publisher's
+// situation of the list (listed) states too, each with that situation, the
+// nearest: roadworks, a closure or a restriction at most twinDistanceM from
+// one of the work's points, whichever is shown,
+// in a period that overlaps the work's, whose own words name the work's
+// street. A name under five letters is too short to tell a street by.
+var domainTwins = `select distinct on (w.event_id) w.event_id work, w.source_ref family, l.event_id twin
+  from works w
+  join listed l on l.event_kind in ('roadworks', 'closure', 'restriction')
+   and ` + twinBox + ` and st_dwithin(l.location::geography, w.reach::geography, ` + twinDistanceM + `)
+   and (l.valid_to is null or l.valid_to > w.valid_from) and (w.valid_to is null or w.valid_to > l.valid_from)
+  where length(` + streetKey("w.place_text") + `) >= 7
+    and strpos(` + streetWords(twinWordsOf) + `, ` + streetKey("w.place_text") + `) > 0
+  order by w.event_id, st_distance(l.location::geography, w.reach::geography), l.event_id`

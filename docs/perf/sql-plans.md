@@ -78,7 +78,6 @@ execution explained with `analyze, buffers`. "Before" is the view statement
 it replaced, as `pg_stat_statements` held it on prod the same day (mean per
 call). Times are per execution, after the first.
 
-
 | statement | before (view) | after | plans (generic/custom) | plan of the last execution |
 |-|-|-|-|-|
 | api_weather_warnings_page | 421 ms mean, up to 1.4 s | 1.6-2.5 ms | 5 / 5 | bitmap AND of the open rows' area index (`weather_warnings_live_area_geom`) and the area index |
@@ -896,3 +895,31 @@ read where a stop has too few departures (12 places: 308 ms before, 292 after),
 and one statement that reads the real-time figures of the shown departures
 alone (297 ms). The answer states each line's mode over the whole window, so
 the timetable's part is read either way.
+
+## The newer city roadworks in the list near a point (2026-12-22)
+
+`api_area_situations` reads `domains.road_works` beside the two older city
+stores and lists a work two publishers carry once (`roads_domain.go`). Prod,
+read only, 2026-12-22, about 10:20 Berlin, host load 13.5, under
+`store.ReadSettings`: `PREPARE`, eight `EXECUTE`s at 20 km around eight city
+centres (Bochum, Rostock, Norderstedt, Berlin, München, Köln, Karlsruhe,
+Hamburg) with every family of the register, `pg_prepared_statements`, then
+`EXPLAIN (ANALYZE, BUFFERS)` around Bochum. Main's statement and this one ran
+in turn, twice each. They ran as the owner: the API's role had no grant on the
+table yet; the table's read policy is every role's and keeps every row, so it
+adds no condition to the plan.
+
+| Statement | Time p50/max (ms), two rounds | Plans g/c | Buffers | Rows | Indexes | Where the time goes |
+|-|-|-|-|-|-|-|
+| api_area_situations, main | 99/330, 94/336 | 3/5 | 3 853 | 21 | as in Release A | the traffic situations |
+| api_area_situations | 110/281, 138/364 | 3/5 | 4 953 | 21 | also `road_works_geom`, `feed_catalog_pkey` | the works 15 ms (138 rows read, 59 works after the permits are folded), the comparison with the 314 other situations 27 ms |
+
+The first form of the comparison measured the distance of every pair (18 408,
+51 ms); a bounding-box test before it halved that. The table needs no new
+index: 1 026 rows, 462 of them open.
+
+What it adds within 8 km (6 km for Norderstedt) of the centre, in force at that
+minute: Bochum 57 works, Rostock 119, Norderstedt 48. Of Bochum's works one
+was already listed, as a road administration's message 96 m away: it is
+listed once, with both credited. No open work lay within 500 m of a row of the
+two older city stores.

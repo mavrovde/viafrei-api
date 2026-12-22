@@ -233,9 +233,13 @@ type Situation struct {
 	// (source:sourceId#sourceKey), as the platform keys the events of its
 	// road reads; nil for a situation of no such record (a city's
 	// roadworks) or without the publisher's key.
-	EventKey  *string
-	ID        string
-	Family    string
+	EventKey *string
+	ID       string
+	Family   string
+	// AlsoFrom are the other families that state this same situation, each
+	// credited beside Family: a city's work a road administration publishes
+	// too is listed once. Empty for a situation one family states.
+	AlsoFrom  []string
 	Kind      Kind
 	Severity  Severity
 	Road      *string

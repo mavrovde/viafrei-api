@@ -172,7 +172,12 @@ func (s *Service) conditions(ctx context.Context, key access.Record, ahead bool,
 	for _, w := range p.Warnings {
 		contributed = append(contributed, w.Family)
 	}
-	if err := gate.Check(contributed); err != nil {
+	// The other publishers of a situation listed once are credited with it.
+	var also []string
+	for _, v := range p.Items {
+		also = append(also, v.AlsoFrom...)
+	}
+	if err := gate.Check(append(slices.Clone(contributed), also...)); err != nil {
 		return Conditions{}, err
 	}
 	// The attribution: the families that contributed a situation, or every
@@ -188,6 +193,7 @@ func (s *Service) conditions(ctx context.Context, key access.Record, ahead bool,
 		}
 	}
 	consulted = append(consulted, contributed[len(p.Items):]...)
+	consulted = append(consulted, also...)
 	// The weather families whose warnings the lamp reads, not those of road
 	// weather (a road-weather station's note and credit belong to an
 	// answer that states its readings).

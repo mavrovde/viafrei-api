@@ -873,6 +873,9 @@ type scope struct {
 	// motorways is, for a Land's read, the Land (de: every Land) whose
 	// motorways are counted (stateMotorways); empty for any other scope.
 	motorways string
+	// twinned marks the list near a point, which names the families of the
+	// works each situation stands for (domainTwins).
+	twinned bool
 }
 
 // coveringSelect reads which of the given families hold a situation that
@@ -899,6 +902,19 @@ type counted struct {
 func scanCounted(r pgx.CollectableRow) (counted, error) {
 	var c counted
 	s, err := scanSituationWith(r, &c.counts)
+	c.situation = s
+	return c, err
+}
+
+// scanCountedTwinned reads a listed situation near a point, the counts by
+// family and the families of the works it stands for (domainTwins).
+func scanCountedTwinned(r pgx.CollectableRow) (counted, error) {
+	var (
+		c    counted
+		also []string
+	)
+	s, err := scanSituationWith(r, &c.counts, &also)
+	s.AlsoFrom = also
 	c.situation = s
 	return c, err
 }
@@ -1036,6 +1052,9 @@ func (s *Store) readList(ctx context.Context, tx pgx.Tx, shapes map[string]roadS
 	scan := scanCounted
 	if sc.byRoad {
 		scan = scanCountedByRoad
+	}
+	if sc.twinned {
+		scan = scanCountedTwinned
 	}
 	rows, err := pgx.CollectRows(res, scan)
 	// Every row carries the counts of the whole filtered set, the families
@@ -1196,12 +1215,7 @@ var (
 	situationsOnRoad        = roadSituations("api_road_situations", "")
 	situationsOnRoadStretch = roadSituations("api_road_situations_stretch", `
     and `+inStretch("e.location", 16), "float8[]", "float8[]", "int4", "int4")
-	situationsNear = areaSituations("api_area_situations", `
-  union all
-  select `+eventRow+`, round(st_distance(e.reach::geography, `+cityPoint+`::geography))::int dist
-  from `+cityWorksNear+` e
-  where `+situationFilter(15)+`
-    and (e.road_class = any($11) or ($12 and not e.road_class = any($13)))`)
+	situationsNear        = areaSituations("api_area_situations", areaCityRows(cityWorksNear, ""), areaCityRows(domainWorksNear, ", e.reach"))
 	situationsInStateList = opaqueNamed("api_state_situations", `
 with answering as (
   select `+eventRowKind(stateKind)+`
@@ -1337,25 +1351,47 @@ b as (`, `
 b as (`)
 }
 
+// areaCityRows are the city roadworks rel (cityWorksNear, domainWorksNear)
+// the list near a point keeps, each with its distance, then the columns more.
+func areaCityRows(rel, more string) string {
+	return `
+  select ` + eventRow + `, round(st_distance(e.reach::geography, ` + cityPoint + `::geography))::int dist` + more + `
+  from ` + rel + ` e
+  where ` + situationFilter(15) + `
+    and (e.road_class = any($11) or ($12 and not e.road_class = any($13)))`
+}
+
 // areaSituations is the statement name of the situations near a point
-// (situationsNear's arguments), the traffic situations and then the rows
-// city adds to them (the city roadworks, cityWorksNear), counted and
-// ordered as one list. The city rows measure to the asked point themselves:
+// (situationsNear's arguments), the traffic situations with the rows of city
+// (cityWorksNear) and those of domain (domainWorksNear), counted and
+// ordered as one list. A work of domain that a situation of the others states
+// too (domainTwins) is listed once, as that situation, which carries the
+// work's family (x4) so both are credited. The city rows measure to the asked point themselves:
 // here, named once, is inlined into the traffic situations' read, whose
 // radius test then takes the situations' location index; named twice it
 // would be materialised and that index lost.
-func areaSituations(name, city string) stmt {
+//
+//nolint:misspell // materialized is the SQL keyword
+func areaSituations(name, city, domain string) stmt {
 	return opaqueNamed(name, `
 with here as (select st_setsrid(st_makepoint($9, $8), 4326)::geography g),
-answering as (
+listed as materialized (
   select `+eventRow+`, round(st_distance(e.location::geography, here.g))::int dist
   from `+motorwayNear(trafficEventsOf("", "$2::timestamptz"), "st_setsrid(st_makepoint($9, $8), 4326)::geography", "$10")+` e, here
   where `+situationFilter(15)+`
     and e.location is not null
     and st_dwithin(e.location::geography, here.g, $10)
-    and (e.road_class = any($11) or ($12 and not e.road_class = any($13)))`+city+`)
+    and (e.road_class = any($11) or ($12 and not e.road_class = any($13)))
+  union all`+city+`),
+works as materialized (`+domain+`),
+twins as materialized (`+domainTwins+`),
+answering as (
+  select `+eventRow+`, e.dist from listed e
+  union all
+  select `+eventRow+`, e.dist from works e where not exists (select from twins t where t.work = e.event_id))
 `+situationSelect("$2::timestamptz", `null::float8 x1, e.dist x2,
-       (select jsonb_object_agg(c.source_ref, c.n) from (select source_ref, count(*)::int n from answering group by source_ref) c) x3`, 3,
+       (select jsonb_object_agg(c.source_ref, c.n) from (select source_ref, count(*)::int n from answering group by source_ref) c) x3,
+       (select array_agg(distinct t.family order by t.family) from twins t where t.twin = e.event_id) x4`, 4,
 		`from answering e`, `coalesce(array_position($6::text[], e.severity), 0) desc, e.dist, e.event_id`, `
   limit $14 offset $17`),
 		"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "float8", "float8", "float8", "text[]", "bool", "text[]", "int8", "timestamptz", "timestamptz", "int8")
@@ -1536,6 +1572,7 @@ func (s *Store) SituationsNear(ctx context.Context, q roads.AreaQuery, fams road
 		warningArgs: []any{q.At.Lat, q.At.Lon, q.RadiusM},
 		states:      statesNear,
 		stateArgs:   []any{q.At.Lat, q.At.Lon, q.RadiusM},
+		twinned:     true,
 	})
 }
 

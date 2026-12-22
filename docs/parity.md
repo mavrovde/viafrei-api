@@ -357,6 +357,21 @@ nothing, so that family contributed nothing and neither side credits it.
   ab …"): such a site is listed as the roadworks it is in the window, with
   its closure dates in no field of its own. A road's answer reads no city roadworks: the platform
   reads them by a point alone, never by a road number.
+- **A place reads the platform's newer city roadworks too.** Beside the
+  stores above, an answer around a position lists the open works of
+  `domains.road_works` (Bochum, Rostock and Norderstedt today), each credited
+  to its own source, now and over a window ahead. A source switched off in
+  the source catalogue gives none. A work is a closure when its row says so
+  (`closure`, else the restriction `closed`), a lane closed when the publisher
+  restricts the road, and `info` when it states no effect on it. The
+  description leads with the street. A permit of several points is one work,
+  with the strongest restriction of its points; its id is `roadworks:`, the
+  source and the permit. A period stated in days runs to the end of its last
+  Berlin day. A work another listed situation states too (roadworks, a
+  closure or a restriction within 150 m of one of its points, in an
+  overlapping period, whose own words name the work's street) is listed once,
+  as that situation, and the answer credits both sources. The lamp does not
+  read them, as it reads no city roadworks.
 - **Placement credits BKG.** A Land's road conditions credit the family
   that placed its situations in the Land (the read contract's
   `placement_source_ref`, BKG's municipalities), and a station name that

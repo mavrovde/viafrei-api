@@ -39,7 +39,8 @@ func TestAPlaceAheadReadsTheCityRoadworksByDefault(t *testing.T) {
 	}
 	for _, f := range []string{"hh_bauweiser", "kiel_baustellen", "sh_baustellen", "bb_baustellen", "freiburg_baustellen", "stuttgart_baustellen",
 		"karlsruhe_baustellen", "karlsruhe_veranstaltungen", "frankfurt_verkehr", "berlin_planb", "duisburg_baustellen", "aachen_baustellen",
-		"ingolstadt_baustellen", "koeln_baustellen", "muenster_baustellen", "dortmund_baustellen", "muenchen_baustellen", "bemas_bw"} {
+		"ingolstadt_baustellen", "koeln_baustellen", "muenster_baustellen", "dortmund_baustellen", "muenchen_baustellen", "bemas_bw",
+		"bochum-baustellen", "norderstedt-baustellen", "rostock-baustellen"} {
 		if !slices.Contains(cfg.Roads.PlannedPlaceFamilies, f) {
 			t.Errorf("roads.planned_place_families %v lacks %s", cfg.Roads.PlannedPlaceFamilies, f)
 		}
@@ -47,7 +48,7 @@ func TestAPlaceAheadReadsTheCityRoadworksByDefault(t *testing.T) {
 	// A Land's list reads no city roadworks, so its families are the
 	// place's without them.
 	for _, f := range cfg.Roads.PlannedLandFamilies {
-		if !slices.Contains(cfg.Roads.PlannedPlaceFamilies, f) || f == "hh_bauweiser" || strings.HasSuffix(f, "_baustellen") {
+		if !slices.Contains(cfg.Roads.PlannedPlaceFamilies, f) || f == "hh_bauweiser" || strings.HasSuffix(f, "_baustellen") || strings.HasSuffix(f, "-baustellen") {
 			t.Errorf("roads.planned_land_families holds %s", f)
 		}
 	}

@@ -329,6 +329,22 @@ func TestRoadConditionsAnswerAnArea(t *testing.T) {
 	lit(t, "a closure", c, roads.LampRed, roads.ReasonRoadClosed)
 }
 
+// TestASituationTwoPublishersStateCreditsBoth: a situation listed once for
+// two publishers credits both, and one that stands for a family the key may
+// not read is refused, never answered uncredited.
+func TestASituationTwoPublishersStateCreditsBoth(t *testing.T) {
+	req.Covers(t, "FR-ROAD-006", "SEC-030")
+	f := &roadFake{sits: []roads.Situation{{ID: "a", Family: "r2", AlsoFrom: []string{"r1"}}}}
+	q := roads.AreaQuery{RadiusM: 900}
+	c, err := roadService(f).RoadConditions(context.Background(), key("consumer", roadsScope, "r1", "r2"), q)
+	if err != nil || len(c.Items) != 1 || !slices.Equal(names(c.Families), []string{"r1", "r2"}) {
+		t.Errorf("credits %v: %v", names(c.Families), err)
+	}
+	if _, err := roadService(f).RoadConditions(context.Background(), key("consumer", roadsScope, "r2"), q); err == nil {
+		t.Error("a situation that stands for a family the key may not read is answered")
+	}
+}
+
 // A kept page (#365) is answered as of its own read, not the request: its
 // age is the read's, and what changes after it is judged from it.
 func TestAKeptPageIsAnsweredAsOfItsRead(t *testing.T) {

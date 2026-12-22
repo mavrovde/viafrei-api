@@ -347,6 +347,13 @@ func TestSwitchedOffAreTheDisabledFamilies(t *testing.T) {
 	if got := access.NewGate(register, plan("commercial", all...), own, nil, nil).SwitchedOff(all); len(got) != 0 {
 		t.Errorf("nothing is switched off, yet %v", got)
 	}
+	// Only the plan's families: a key whose plan does not carry a
+	// switched-off family is refused it as disabled all the same, and is
+	// told nothing of the switch.
+	without := access.NewGate(register, plan("commercial", "alpha", "zeta"), own, nil, []string{"delta", "zeta"})
+	if got := without.SwitchedOff(all); !slices.Equal(got, []string{"zeta"}) || without.Refused("delta") != access.Disabled {
+		t.Errorf("a plan without delta: switched off %v, delta refused as %q", got, without.Refused("delta"))
+	}
 }
 
 // TestDeniedIsTheDisabledFamiliesAndWithTheSwitchEveryGatedOne (api#111 K5,

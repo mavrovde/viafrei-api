@@ -155,6 +155,9 @@ type Gate struct {
 	allowed []string
 	refused map[string]Refusal
 	own     bool
+	// off are the families of the key's plan that the instance switched
+	// off (SwitchedOff).
+	off []string
 }
 
 // NewGate decides every family of the register for a key of plan and
@@ -165,6 +168,9 @@ func NewGate(register []Terms, plan Plan, audience Audience, accepted []string, 
 	for _, t := range register {
 		if r := p.decide(t); r != Allowed {
 			g.refused[t.Family] = r
+			if r == Disabled && p.sources.has(t.Family) {
+				g.off = append(g.off, t.Family)
+			}
 			continue
 		}
 		g.allowed = append(g.allowed, t.Family)
@@ -299,13 +305,15 @@ func Denied(register []Terms, disabled []string, termsGatedOff bool) []string {
 	return out
 }
 
-// SwitchedOff returns the families among answering that this instance has
-// switched off (Denied): their data is unavailable to every key, which an
-// answer says apart from "no data" (api#111 K5, B9).
+// SwitchedOff returns the families among answering that are in the key's
+// plan and that this instance has switched off (Denied): their data is
+// unavailable to every key, which an answer says apart from "no data"
+// (api#111 K5, B9). A family outside the plan is not named: the key was
+// never to read it, so the switch changes nothing for it.
 func (g Gate) SwitchedOff(answering []string) []string {
 	var out []string
 	for _, f := range answering {
-		if g.Refused(f) == Disabled {
+		if slices.Contains(g.off, f) {
 			out = append(out, f)
 		}
 	}

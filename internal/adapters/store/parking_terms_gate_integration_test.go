@@ -556,6 +556,18 @@ func TestLorryParkOccupancyOverHTTP(t *testing.T) {
 func TestTheSwitchTurnsTheSIDOffForEveryKey(t *testing.T) {
 	r := newTermsGateRig(t, "VFAPI_SOURCES_TERMS_GATED_OFF=true")
 	accept := "&accept_terms=" + r.gate
+	// A key whose plan does not carry the SID (A3) is answered as without
+	// the switch: nothing of its plan is switched off, so nothing is said.
+	t.Run("K5 B9 A3 switched off, a plan without the SID is told nothing of the switch", func(t *testing.T) {
+		req.Covers(t, "FR-PARK-003", "SEC-033")
+		for _, target := range []string{lorryRoad, lorryNear, lorryRoad + accept, lorryNear + accept} {
+			a, w := r.answer(t, keyNoSID, target)
+			keepsTheOpenReport(t, target, a, w)
+			if a.saysUnavailable() {
+				t.Errorf("%s: a plan without the SID is told a source is switched off: %+v", target, a.Meta.Warnings)
+			}
+		}
+	})
 	for _, key := range []string{keyOwn, keyPublic} {
 		t.Run("K5 B9 switched off, a key that is "+key+" is told unavailable and gets no figure", func(t *testing.T) {
 			req.Covers(t, "FR-PARK-003", "SEC-030")

@@ -12,6 +12,9 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
 
+// first is the answer of an answer and its fake.
+func first(a features.Answer[parking.Site], _ *fake) features.Answer[parking.Site] { return a }
+
 // TestParkingNamesASwitchedOffFamilyAsUnavailable (api#111 K5, B9): with the
 // family whose terms need accepting switched off on the instance, no key
 // gets its report, whatever the request accepts: the site keeps the report
@@ -45,6 +48,18 @@ func TestParkingNamesASwitchedOffFamilyAsUnavailable(t *testing.T) {
 	// the family.
 	if a, f := ask(nil, ownKey("commercial", allScopes, everything...), true); !slices.Equal(a.Unavailable, []string{"p2"}) || !a.Partial || slices.Contains(f.gotListed, "p2") || a.Terms != nil {
 		t.Errorf("the switch: unavailable %v, partial %v, listed %v, terms %+v", a.Unavailable, a.Partial, f.gotListed, a.Terms)
+	}
+	// A key whose plan does not carry the family (api#111 A3) is told
+	// nothing of the switch, by name or by the one switch: it is answered
+	// as it is without the switch.
+	plain, _ := ask(nil, ownKey("commercial", allScopes, "e1", "p1", "pl"))
+	for _, a := range []features.Answer[parking.Site]{
+		first(ask([]string{"p2"}, ownKey("commercial", allScopes, "e1", "p1", "pl"))),
+		first(ask(nil, ownKey("commercial", allScopes, "e1", "p1", "pl"), true)),
+	} {
+		if len(a.Unavailable) != 0 || a.Partial != plain.Partial || len(a.Items) != 1 || !slices.Equal(names(a.Families), []string{"p1"}) {
+			t.Errorf("a plan without the family: unavailable %v, partial %v (%v without the switch), items %+v", a.Unavailable, a.Partial, plain.Partial, a.Items)
+		}
 	}
 	if a, _ := ask(nil, ownKey("commercial", allScopes, everything...)); len(a.Unavailable) != 0 || a.Partial {
 		t.Errorf("nothing switched off: unavailable %v, partial %v", a.Unavailable, a.Partial)

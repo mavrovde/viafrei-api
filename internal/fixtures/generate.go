@@ -17,7 +17,7 @@ import (
 
 // GeneratorVersion changes whenever the output for a given seed and profile
 // changes.
-const GeneratorVersion = "0.3.9"
+const GeneratorVersion = "0.3.10"
 
 // TrainBoardRef is the one source of the train boards.
 const TrainBoardRef = "db_timetables"
@@ -394,6 +394,11 @@ func (g *gen) provenance() {
 		case "delta":
 			g.w.row(str(s.ref), str("condition"), str("de"), str("Nutzung nur nach Annahme der Bedingungen (synthetisch)."))
 			g.w.row(str(s.ref), str("condition"), str("en"), str("Use only after accepting the terms (synthetic)."))
+			// The purpose note is the provider's own German clause under
+			// both languages: a figure of the family is given only beside
+			// it (api#111 K5, B5).
+			g.w.row(str(s.ref), str("purpose"), str("de"), str("Nur als Hilfsmittel, keine verlässliche Vorhersage (synthetisch)."))
+			g.w.row(str(s.ref), str("purpose"), str("en"), str("Nur als Hilfsmittel, keine verlässliche Vorhersage (synthetisch)."))
 		}
 	}
 	// A platform source's interval is its confirmation interval: the

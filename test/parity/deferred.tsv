@@ -110,3 +110,7 @@ C	getPlaceOverview	extra	data.charging.sites[*].terms	the site's terms, each tru
 C	listSharingOptions	extra	data.radiusM	the radius the stations and vehicles were read in
 C	listSharingOptions	extra	data.stationsSourceFamilies	the families of every station counted in the radius, each credited
 C	listSharingOptions	extra	data.vehicles.sourceFamilies	the families of every vehicle counted, each credited
+C	listParkingOptions	extra	data[*].occupancy.percent	the occupancy percentage a report's source publishes, null where it publishes none (api#111 A1 as amended 2026-12-22); the platform states no percentage
+C	listMotorwayParking	extra	data[*].occupancy.percent	the occupancy percentage a report's source publishes, null where it publishes none (api#111 A1 as amended 2026-12-22); the platform states no percentage
+C	getPlaceOverview	extra	data.parking.sites[*].occupancy.percent	the occupancy percentage a report's source publishes, null where it publishes none (api#111 A1 as amended 2026-12-22); the platform states no percentage
+C	listParkingOptions	*	meta.notes.purpose	a figure of a family whose terms a person must accept is given only beside its purpose note, the provider's own German clause (api#111 K5 B5, data steward 2026-12-22); the platform stated none

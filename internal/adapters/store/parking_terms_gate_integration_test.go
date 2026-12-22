@@ -65,9 +65,28 @@ type lorryPark struct {
 	Occupancy *struct {
 		Free       *int      `json:"free"`
 		Total      *int      `json:"total"`
+		Percent    *float64  `json:"percent"`
 		ObservedAt time.Time `json:"observedAt"`
 	} `json:"occupancy"`
-	TermsRequired bool `json:"termsRequired"`
+	TermsRequired bool   `json:"termsRequired"`
+	SourceFamily  string `json:"sourceFamily"`
+	CapacityTruck *int   `json:"capacityTruck"`
+}
+
+// statesItsStaticCapacity holds the planted site's static capacity and its
+// credit (api#111 A1 as amended; data steward 2026-12-22): the capacity is
+// the site's own family's static figure, so it is answered with that
+// family's own line in meta.attribution whether or not a report of another
+// family is given beside it.
+func statesItsStaticCapacity(t *testing.T, name string, a lorryAnswer) {
+	t.Helper()
+	p := a.park(t, sidSite)
+	if p.CapacityTruck == nil || *p.CapacityTruck != sidSiteCapacity {
+		t.Errorf("%s: %s states the capacity %v, want %d", name, sidSite, p.CapacityTruck, sidSiteCapacity)
+	}
+	if p.SourceFamily == "" || p.SourceFamily == sidFamily || !a.credits(p.SourceFamily) {
+		t.Errorf("%s: the capacity's family %q is not credited: %+v", name, p.SourceFamily, a.Meta.Attribution)
+	}
 }
 
 // lorryAnswer is a parking answer: its sites, the terms it offers, the
@@ -138,8 +157,18 @@ type termsGateRig struct {
 // further settings of the instance, as its environment states them.
 func newTermsGateRig(t *testing.T, env ...string) termsGateRig {
 	t.Helper()
+	return newTermsGateRigOn(t, nil, env...)
+}
+
+// newTermsGateRigOn is newTermsGateRig over a database further changed by
+// rows, as its owner, before anything reads it.
+func newTermsGateRigOn(t *testing.T, rows []string, env ...string) termsGateRig {
+	t.Helper()
 	st, cp, _ := sidPlanted(t)
 	sidPlantedMore(t, cp)
+	if len(rows) > 0 {
+		ownerExec(t, cp, rows...)
+	}
 	reg, err := st.Register(bounded(t))
 	if err != nil {
 		t.Fatal(err)
@@ -252,11 +281,12 @@ func (r termsGateRig) refused(t *testing.T, key, target string, status int, slug
 }
 
 // tellsNoSIDFigure fails when the answer names the SID's family or carries
-// one of its planted counts: the open family's report states 4 free.
+// one of its planted counts or percentages: the open family's report states
+// 4 free and no percentage.
 func tellsNoSIDFigure(t *testing.T, name string, w *httptest.ResponseRecorder) {
 	t.Helper()
 	body := w.Body.String()
-	for _, leak := range []string{`"free":9`, `"free":12`, sidFamily} {
+	for _, leak := range []string{`"free":9`, `"free":12`, `"percent":75`, `"percent":85`, sidFamily} {
 		if strings.Contains(body, leak) {
 			t.Errorf("%s: the answer tells %s: %s", name, leak, body)
 		}
@@ -271,7 +301,7 @@ func keepsTheOpenReport(t *testing.T, name string, a lorryAnswer, w *httptest.Re
 	t.Helper()
 	tellsNoSIDFigure(t, name, w)
 	p := a.park(t, sidSite)
-	if p.TermsRequired || p.Occupancy == nil || p.Occupancy.Free == nil || *p.Occupancy.Free != openFree {
+	if p.TermsRequired || p.Occupancy == nil || p.Occupancy.Free == nil || *p.Occupancy.Free != openFree || p.Occupancy.Percent != nil {
 		t.Errorf("%s: %s: %+v", name, sidSite, p)
 	}
 	for _, id := range []string{sidNoCount, sidOld} {
@@ -306,6 +336,7 @@ func TestLorryParkOccupancyOverHTTP(t *testing.T) {
 		for _, target := range []string{road, near} {
 			a, w := r.answer(t, keyOwn, target)
 			tellsNoSIDFigure(t, target, w)
+			statesItsStaticCapacity(t, target+" before the acceptance", a)
 			for _, id := range []string{sidSite, sidNoCount, sidOld} {
 				if p := a.park(t, id); !p.TermsRequired || p.Occupancy != nil {
 					t.Errorf("%s: %s before the acceptance: %+v", target, id, p)
@@ -331,7 +362,13 @@ func TestLorryParkOccupancyOverHTTP(t *testing.T) {
 				t.Errorf("%s: the refusal does not offer the current terms: %s", target, w.Body)
 			}
 			r.refused(t, keyOwn, target+"&accept_terms=x", http.StatusBadRequest, "invalid-parameter")
-			r.refused(t, keyOwn, target+accept+accept, http.StatusBadRequest, "invalid-parameter")
+			// A4: a refusal of an accepting request's query is personal too.
+			for _, bad := range []string{accept + accept, accept + "&ids=p:970001"} {
+				h := r.refused(t, keyOwn, target+bad, http.StatusBadRequest, "invalid-parameter").Header()
+				if h.Get("Cache-Control") != "no-store" || h.Get("X-Robots-Tag") != "noindex" {
+					t.Errorf("%s%s: Cache-Control %q, X-Robots-Tag %q", target, bad, h.Get("Cache-Control"), h.Get("X-Robots-Tag"))
+				}
+			}
 		}
 	})
 
@@ -346,11 +383,19 @@ func TestLorryParkOccupancyOverHTTP(t *testing.T) {
 			if p.TermsRequired || p.Occupancy == nil || p.Occupancy.Free == nil || *p.Occupancy.Free != sidFree {
 				t.Fatalf("%s: %s after the acceptance: %+v", target, sidSite, p)
 			}
+			// A1 as amended 2026-12-22: the percentage as stored, and
+			// null where the report states none.
+			if p.Occupancy.Percent == nil || *p.Occupancy.Percent != sidPercent {
+				t.Errorf("%s: %s states the percentage %v, want %d", target, sidSite, p.Occupancy.Percent, sidPercent)
+			}
+			if n := a.park(t, sidNoCount); n.Occupancy == nil || n.Occupancy.Percent == nil || *n.Occupancy.Percent != sidNoCountPercent || n.Occupancy.Free != nil {
+				t.Errorf("%s: a report of a percentage and no count: %+v", target, n.Occupancy)
+			}
 			if age := time.Since(p.Occupancy.ObservedAt); age < 4*time.Minute || age > 7*time.Minute {
 				t.Errorf("%s: the report's age %s, want five minutes", target, age)
 			}
 			old := a.park(t, sidOld)
-			if old.Occupancy == nil || old.Occupancy.Free == nil || *old.Occupancy.Free != sidOldFree {
+			if old.Occupancy == nil || old.Occupancy.Free == nil || *old.Occupancy.Free != sidOldFree || old.Occupancy.Percent != nil {
 				t.Fatalf("%s: the old report: %+v", target, old)
 			}
 			if age := time.Since(old.Occupancy.ObservedAt); age < sidOldAge-time.Minute || age > sidOldAge+2*time.Minute {
@@ -362,6 +407,8 @@ func TestLorryParkOccupancyOverHTTP(t *testing.T) {
 			if _, ok := a.Meta.NotesByFamily[sidFamily]; !ok || !a.credits(sidFamily) {
 				t.Errorf("%s: the SID is not credited with its note: %s", target, w.Body)
 			}
+			// Both lines: the report's family above, the capacity's here.
+			statesItsStaticCapacity(t, target+" after the acceptance", a)
 		}
 	})
 
@@ -488,7 +535,7 @@ func TestLorryParkOccupancyOverHTTP(t *testing.T) {
 	t.Run("K5 B6 B7 only the listed fields leave and no parameter names a vehicle or a person", func(t *testing.T) {
 		req.Covers(t, "FR-PARK-003")
 		site := []string{"alsoSourceFamilies", "amenities", "capacityTruck", "distanceM", "id", "kind", "location", "name", "nearbyAmenities", "occupancy", "operator", "road", "sourceFamily", "termsRequired"}
-		reading := []string{"free", "observedAt", "state", "total"}
+		reading := []string{"free", "observedAt", "percent", "state", "total"}
 		for _, target := range []string{road, near, road + accept, near + accept} {
 			_, w := r.answer(t, keyOwn, target)
 			var raw struct {
@@ -546,6 +593,80 @@ func TestLorryParkOccupancyOverHTTP(t *testing.T) {
 			}
 		}
 	})
+}
+
+// servedLanguages are the seven languages the product serves.
+var servedLanguages = []string{"de", "en", "ru", "bg", "uk", "ro", "tr"}
+
+// purposeNotes are the purpose notes an answer states for family.
+func purposeNotes(t *testing.T, a lorryAnswer, family string) []string {
+	t.Helper()
+	var n struct {
+		Purpose []string `json:"purpose"`
+	}
+	if raw, ok := a.Meta.NotesByFamily[family]; ok {
+		if err := json.Unmarshal(raw, &n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return n.Purpose
+}
+
+// unnotedSaid is what an answer says of a source whose figures are not
+// given for want of a register note.
+const unnotedSaid = "beside its register notes, and one of them is missing"
+
+// TestAPurposeNoteIsReadFromTheGermanRow is K5 B5 as the steward ruled it
+// on 2026-12-22, over a register whose two purpose rows differ: the purpose
+// note is the provider's own German clause, read from the German row
+// whatever language is asked, so an answer with a figure states it
+// byte-equal in each of the seven languages the product serves, on both
+// routes, and never the other row.
+func TestAPurposeNoteIsReadFromTheGermanRow(t *testing.T) {
+	req.Covers(t, "FR-PARK-003", "ENV-003")
+	r := newTermsGateRig(t)
+	accept := "&accept_terms=" + r.gate
+	for _, target := range []string{lorryRoad, lorryNear} {
+		for _, lang := range servedLanguages {
+			a, w := r.answer(t, keyOwn, target+accept+"&lang="+lang)
+			if p := a.park(t, sidSite); p.Occupancy == nil || p.Occupancy.Percent == nil {
+				t.Fatalf("%s in %s: no figure: %s", target, lang, w.Body)
+			}
+			if got := purposeNotes(t, a, sidFamily); len(got) != 1 || got[0] != sidPurpose {
+				t.Errorf("%s in %s: the purpose note %q, want %q", target, lang, got, sidPurpose)
+			}
+			if strings.Contains(w.Body.String(), sidPurposeOther) || a.saysUnavailable() {
+				t.Errorf("%s in %s: the answer states the other row or an unavailable source: %s", target, lang, w.Body)
+			}
+		}
+	}
+}
+
+// TestWithoutItsPurposeNoteTheSIDGivesNoFigure: the register states no
+// purpose for the SID (its German row is not there; the row of another
+// language does not stand in), so no key gets a figure of it, whatever it
+// accepts: no state, no percentage, no count. The SID is not credited, and
+// the answer says that a source's data is unavailable for want of a
+// register note, which is neither "no data" nor a source switched off.
+func TestWithoutItsPurposeNoteTheSIDGivesNoFigure(t *testing.T) {
+	req.Covers(t, "FR-PARK-003", "SEC-030")
+	r := newTermsGateRigOn(t, []string{sidPurposeGone})
+	accept := "&accept_terms=" + r.gate
+	for _, target := range []string{lorryRoad, lorryNear} {
+		for _, lang := range servedLanguages {
+			a, w := r.answer(t, keyOwn, target+accept+"&lang="+lang)
+			tellsNoSIDFigure(t, target+" in "+lang, w)
+			statesItsStaticCapacity(t, target+" in "+lang+" without the purpose note", a)
+			for _, id := range []string{sidNoCount, sidOld} {
+				if p := a.park(t, id); p.Occupancy != nil {
+					t.Errorf("%s in %s: %s states a report: %+v", target, lang, id, p)
+				}
+			}
+			if !a.saysUnavailable() || !strings.Contains(w.Body.String(), unnotedSaid) || strings.Contains(w.Body.String(), "switched off on this instance") {
+				t.Errorf("%s in %s: the answer does not say that a source is unavailable for want of a note: %+v", target, lang, a.Meta.Warnings)
+			}
+		}
+	}
 }
 
 // TestTheSwitchTurnsTheSIDOffForEveryKey is K5 B9 over the database: with

@@ -60,9 +60,15 @@ func askLanguage(api huma.API) func(huma.Context, func(huma.Context)) {
 // language (German for de, English for every other); the message language
 // is asked of the answer under its context (features.WithMessageLanguage).
 // An operation joins by its id.
+//
+// The two parking lists join although they carry no provider message: they
+// offer the terms a person must accept (meta.terms) and give that person
+// the figures, so the page asking is in the person's own language, and one
+// of the site's languages was refused as no answer language (lang=uk
+// answered 400, api#111).
 var SiteLanguageOperations = []string{
 	"listPlaceCards", "listRoadConditions", "getMotorwayConditions", "listMotorwayAlong", "listStateRoadConditions", "listRoadSituations",
-	"getMotorwayAround",
+	"getMotorwayAround", "listParkingOptions", "listMotorwayParking",
 }
 
 func siteLanguageParam() *huma.Param {

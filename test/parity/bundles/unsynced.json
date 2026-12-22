@@ -6,7 +6,7 @@
   "fixture": {
     "profile": "tiny",
     "seed": 1,
-    "sha256": "dfcd1c1f06f8566b0c64755b546e6a0da597491d6d28906cb45b7e351bbdb22e"
+    "sha256": "0c6026df85ae59aaeea6f833c161ea20867a9223caa607c6fdfdf7cc024fef30"
   },
   "cases": [
     {
@@ -2028,6 +2028,10 @@
           "value": "2026-03-29T19:53:27Z"
         },
         {
+          "name": "data[p:27].occupancy.percent",
+          "value": "null"
+        },
+        {
           "name": "data[p:27].occupancy.state",
           "value": "free"
         },
@@ -2134,6 +2138,10 @@
           "value": "2026-03-29T19:53:27Z"
         },
         {
+          "name": "data[p:27].occupancy.percent",
+          "value": "null"
+        },
+        {
           "name": "data[p:27].occupancy.state",
           "value": "free"
         },
@@ -2198,6 +2206,10 @@
           "value": "2026-03-29T18:23:12Z"
         },
         {
+          "name": "data[sid:7].occupancy.percent",
+          "value": "null"
+        },
+        {
           "name": "data[sid:7].occupancy.state",
           "value": "free"
         },
@@ -2242,8 +2254,12 @@
           "value": "1"
         },
         {
-          "name": "meta.notes.purpose",
-          "value": "[]"
+          "name": "meta.notes.purpose[truckpark_sid_dyn]",
+          "value": "1"
+        },
+        {
+          "name": "meta.notes.purpose[truckpark_sid_static]",
+          "value": "1"
         },
         {
           "name": "meta.page.hasMore",
@@ -9100,6 +9116,10 @@
           "value": "2026-03-29T19:53:27Z"
         },
         {
+          "name": "data[p:27].occupancy.percent",
+          "value": "null"
+        },
+        {
           "name": "data[p:27].occupancy.state",
           "value": "free"
         },
@@ -9209,6 +9229,10 @@
         {
           "name": "data[p:9].occupancy.observedAt",
           "value": "2026-03-29T15:37:54Z"
+        },
+        {
+          "name": "data[p:9].occupancy.percent",
+          "value": "null"
         },
         {
           "name": "data[p:9].occupancy.state",
@@ -11671,6 +11695,10 @@
           "value": "87"
         },
         {
+          "name": "data.parking.sites[p:31].occupancy.percent",
+          "value": "null"
+        },
+        {
           "name": "data.parking.sites[p:31].road",
           "value": "null"
         },
@@ -11699,16 +11727,16 @@
           "value": "bkg_gvisys"
         },
         {
+          "name": "meta.attribution[bkg_gvisys].family",
+          "value": "bkg_gvisys"
+        },
+        {
           "name": "meta.attribution[charge_alpha].family",
           "value": "charge_alpha"
         },
         {
           "name": "meta.attribution[charge_zeta].family",
           "value": "charge_zeta"
-        },
-        {
-          "name": "meta.attribution[bkg_gvisys].family",
-          "value": "bkg_gvisys"
         },
         {
           "name": "meta.attribution[park_beta].family",

@@ -177,7 +177,7 @@ func (s *Service) MotorwayAround(ctx context.Context, key access.Record, q Aroun
 	if slices.ContainsFunc(a.Items, func(i roads.AroundItem) bool { return i.Row.Kind == roads.AroundDWD }) {
 		credited = append(credited, warnFams...)
 	}
-	sits, sitFams, err := s.aroundSituations(ctx, reg, gate, a.Items, now)
+	sits, sitFams, err := s.aroundSituations(ctx, reg, gate, a.Listed(s.set.Around.ListMax), now)
 	if err != nil {
 		return MotorwayAroundAnswer{}, err
 	}
@@ -322,14 +322,14 @@ func (s *Service) aroundWarnings(ctx context.Context, reg []access.Terms, gate a
 }
 
 // aroundSituations are the situations of the road operator's rows the
-// block lists (the first ListMax items), by id, as RoadSituation answers
+// block lists (roads.Around.Listed), by id, as RoadSituation answers
 // each, read in one statement, with their descriptions' translations, and
 // the families they credit; a situation no longer held, or of a family key
 // may not read, is left out.
-func (s *Service) aroundSituations(ctx context.Context, reg []access.Terms, gate access.Gate, items []roads.AroundItem, now time.Time) (map[string]roads.Situation, []string, error) {
+func (s *Service) aroundSituations(ctx context.Context, reg []access.Terms, gate access.Gate, listed []roads.AroundItem, now time.Time) (map[string]roads.Situation, []string, error) {
 	out := map[string]roads.Situation{}
 	var ids []string
-	for _, i := range items[:min(len(items), s.set.Around.ListMax)] {
+	for _, i := range listed {
 		if i.Row.ID != nil && roads.AroundOperatorKind(i.Row.Kind) {
 			ids = append(ids, *i.Row.ID)
 		}

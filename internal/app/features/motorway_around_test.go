@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -44,6 +45,29 @@ func aroundService(f *cpFake, m *motorwaysFake) (*features.Service, *mapFake, *r
 func aroundKey(drop ...string) access.Record {
 	return key("commercial", []access.Scope{"roads", "places"}, slices.DeleteFunc([]string{"op", "lsr", "st", features.CorridorFamily, roads.MotorwayFamily, exitPark, "p_other",
 		places.KreisFamily, streets.Family, "dwd"}, func(f string) bool { return slices.Contains(drop, f) })...)
+}
+
+// On a busy road the lorry parks of every family are nearer than the
+// closure: it stays on the list, and its situation is read.
+func TestLorryParksPushNoClosureOffTheAroundList(t *testing.T) {
+	read, lat, lon := now.Add(-time.Minute), 50.13, 9.0
+	f, m := &cpFake{}, &motorwaysFake{exit: roads.ExitRead{Register: exitRegister(),
+		Live:    roads.ExitLiveInput{Summary: &roads.ExitSummary{ReadAt: &read, Tick: &read, Closures: 1}},
+		Listing: []roads.RoadStatusLiveRow{{Road: "A3", Kind: "closure", ID: "c1", Title: cpStr("A3 | Alpha - Echo"), Lat: &lat, Lon: &lon}},
+	}}
+	s, _, rf := aroundService(f, m)
+	rf.sits = []roads.Situation{{Family: roads.MotorwayFamily, Kind: "closure"}}
+	for i := range 40 {
+		f.parks = append(f.parks, parking.Site{ID: "pk" + strconv.Itoa(i), Family: exitPark, StoredKind: "truck", Location: geo.Point{Lat: 50.1 + float64(i)*0.0002, Lon: 9}})
+	}
+	a, err := s.MotorwayAround(context.Background(), aroundKey(), features.AroundQuery{Road: "A3", At: &roads.LatLon{Lat: 50.1, Lon: 9}, RadiusM: 5000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed := roads.AroundCounts(a.Around.Listed(a.ListMax))
+	if all := roads.AroundCounts(a.Around.Items); all[roads.AroundParking] != 40 || listed[roads.AroundClosure] != 1 || listed[roads.AroundParking] != 29 || len(a.Situations) != 1 {
+		t.Errorf("of %v listed %v, situations %v", all, listed, a.Situations)
+	}
 }
 
 func TestMotorwayAroundAnswersTheBlock(t *testing.T) {

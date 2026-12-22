@@ -10428,7 +10428,7 @@
             ]
           },
           "items": {
-            "description": "Every row within the radius in the block's order (the jam the position is in, jams ahead with weather, jams ahead, other jams with weather, then by distance), at most roads.around_list_max.",
+            "description": "Every row within the radius in the block's order (the jam the position is in, jams ahead with weather, jams ahead, other jams with weather, then by distance), at most roads.around_list_max. A parking site never takes the place of a closure, works, a jam or a warning of the road operator.",
             "items": {
               "$ref": "#/components/schemas/AroundItemOut"
             },

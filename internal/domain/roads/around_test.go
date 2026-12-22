@@ -1,6 +1,7 @@
 package roads
 
 import (
+	"cmp"
 	"math"
 	"slices"
 	"testing"
@@ -243,6 +244,45 @@ func TestAroundRank(t *testing.T) {
 	in.Slippery = nil
 	if a, _ := MotorwayAroundOf(in); *a.Items[0].Row.ID != "c" {
 		t.Fatalf("rank without weather %v", kinds(a))
+	}
+}
+
+// A busy road: more rows than the list holds. Parking sites, however many
+// and near, push no closure, works or warning off it; the order stays, and
+// the places left are the nearest of the other rows. Without parking sites
+// the list is its first rows, as the platform's.
+func TestParkingPushesNoOperatorRowOffTheList(t *testing.T) {
+	item := func(kind string, metres float64) AroundItem {
+		return AroundItem{Row: AroundRow{Kind: kind}, Metres: metres}
+	}
+	var busy, bare Around
+	for i := range 40 {
+		busy.Items = append(busy.Items, item(AroundParking, float64(i)))
+	}
+	for _, i := range []AroundItem{item(AroundCharging, 100), item(AroundClosure, 200), item(AroundService, 300), item(AroundRoadworks, 400), item(AroundWarning, 500)} {
+		busy.Items, bare.Items = append(busy.Items, i), append(bare.Items, i)
+	}
+	got := busy.Listed(30)
+	if n := AroundCounts(got); len(got) != 30 || n[AroundParking] != 27 || n[AroundClosure] != 1 || n[AroundRoadworks] != 1 || n[AroundWarning] != 1 {
+		t.Errorf("busy: %d rows, %v", len(got), n)
+	}
+	if !slices.IsSortedFunc(got, func(a, b AroundItem) int { return cmp.Compare(a.Metres, b.Metres) }) || got[26].Metres != 26 {
+		t.Errorf("busy: not the nearest, in order: %+v", got)
+	}
+	// With no parking site: the first rows, a farther operator's row cut.
+	if n := AroundCounts(bare.Listed(3)); n[AroundCharging] != 1 || n[AroundClosure] != 1 || n[AroundService] != 1 {
+		t.Errorf("without parking: %v", n)
+	}
+	// The operator's rows alone fill it, and no more.
+	busy.Items = busy.Items[:1]
+	for i := range 40 {
+		busy.Items = append(busy.Items, item(AroundRoadworks, float64(100+i)))
+	}
+	if got := busy.Listed(30); len(got) != 30 || got[0].Row.Kind != AroundRoadworks || got[29].Metres != 129 {
+		t.Errorf("works alone: %d, first %+v", len(got), got[0])
+	}
+	if got := bare.Listed(5); len(got) != 5 {
+		t.Errorf("a list that fits: %d", len(got))
 	}
 }
 

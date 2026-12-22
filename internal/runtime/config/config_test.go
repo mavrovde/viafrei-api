@@ -217,7 +217,10 @@ func TestCrossFieldRules(t *testing.T) {
 		"db.statement_timeout_floor:",
 		"compose.part_deadline: 800ms × 2 parts is longer than deadline.request minus deadline.reserve",
 		"compose.along_part_deadline: 1.5s is not shorter than deadline.request minus deadline.reserve",
+		"compose.cards_time_min: 150ms is longer than deadline.request minus deadline.reserve",
 	)
+	_, err = config.Load(config.Options{Environ: []string{"VFAPI_DEADLINE_REQUEST=1s", "VFAPI_COMPOSE_PART_DEADLINE=450ms", "VFAPI_COMPOSE_ALONG_PART_DEADLINE=900ms", "VFAPI_COMPOSE_CARDS_TIME_MIN=951ms"}})
+	assertRefused(t, err, "compose.cards_time_min: 951ms is longer than deadline.request minus deadline.reserve")
 	// A shutdown lets a translator call begun before it end (#105 C3).
 	_, err = config.Load(config.Options{Environ: []string{"VFAPI_TRANSLATION_DRAIN_TIMEOUT=1s"}})
 	assertRefused(t, err, "translation.drain_timeout: 1s is less than translation.timeout 1.8s (a call begun before the shutdown must be able to end)")

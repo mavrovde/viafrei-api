@@ -134,14 +134,20 @@ func (r StatusRow) isDelta() bool {
 	return r.ExchangeProtocol != nil && strings.ToLower(strings.TrimSpace(*r.ExchangeProtocol)) == "deltapull"
 }
 
+// stated is the time the source states for the row: a delta row's
+// lastUpdated, any other row's publication time; nil when it sent none.
+func (r StatusRow) stated() *time.Time {
+	if r.isDelta() {
+		return r.LastUpdated
+	}
+	return r.SourceTs
+}
+
 // statementAt is the instant a row states its status as of: a delta row's
 // lastUpdated, any other row's publication time, our pull when the
 // publisher sent none, never later than our pull.
 func statementAt(r StatusRow) time.Time {
-	stated := r.SourceTs
-	if r.isDelta() {
-		stated = r.LastUpdated
-	}
+	stated := r.stated()
 	if stated == nil || !stated.Before(r.ObservedAt) {
 		return r.ObservedAt
 	}
@@ -265,6 +271,9 @@ type JudgedPoints struct {
 	// PointAsOf and PointStatedAt are, per point, when its status was last
 	// confirmed and what its own newest row states; nil for none.
 	PointAsOf, PointStatedAt []*time.Time
+	// PointReceived is, per point, whether PointAsOf is only when the
+	// service received the report, its source stating no time.
+	PointReceived []bool
 	// StaleBacklogReceivedAt is set when the newest stale status's source
 	// delivers a backlog: its newest receipt.
 	StaleBacklogReceivedAt *time.Time
@@ -292,6 +301,7 @@ func JudgePoints(points []PlacePoint, windows []StatusSource, liveness []SourceL
 			j.States = append(j.States, VerdictUnknown)
 			j.PointAsOf = append(j.PointAsOf, nil)
 			j.PointStatedAt = append(j.PointStatedAt, nil)
+			j.PointReceived = append(j.PointReceived, false)
 			continue
 		case VerdictStale:
 			j.States = append(j.States, VerdictStale)
@@ -301,6 +311,7 @@ func JudgePoints(points []PlacePoint, windows []StatusSource, liveness []SourceL
 		asOf, stated := r.asOf, statementAt(*sr)
 		j.PointAsOf = append(j.PointAsOf, &asOf)
 		j.PointStatedAt = append(j.PointStatedAt, &stated)
+		j.PointReceived = append(j.PointReceived, sr.stated() == nil && asOf.Equal(sr.ObservedAt))
 		if !containsString(j.StatusSources, sr.Source) {
 			j.StatusSources = append(j.StatusSources, sr.Source)
 		}

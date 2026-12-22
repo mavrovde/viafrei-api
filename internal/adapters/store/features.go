@@ -203,7 +203,7 @@ func (s *Store) ChargingNear(ctx context.Context, q energy.Query, families []str
 				access                  string
 				pointID, current, state *string
 				power                   *float64
-				observed                *time.Time
+				observed, stated        *time.Time
 				family                  *string
 				plugs, held, said       []string
 			)
@@ -211,12 +211,12 @@ func (s *Store) ChargingNear(ctx context.Context, q energy.Query, families []str
 			err := r.Scan(&v.site.ID, &v.site.Family, &v.site.Name, &v.site.Operator, &access,
 				&v.site.Location.Lat, &v.site.Location.Lon, &v.site.DistanceM,
 				&pointID, &current, &power, &state, &observed, &family, &v.next, &v.total,
-				&a.Street, &a.HouseNumber, &a.Postcode, &a.City, &v.site.Slug, &plugs, &held, &said)
+				&a.Street, &a.HouseNumber, &a.Postcode, &a.City, &v.site.Slug, &plugs, &held, &said, &v.site.SourceVersion, &stated)
 			v.site.Access = energy.MapAccess(access)
 			if pointID != nil {
 				v.point = &energy.ChargePoint{ID: *pointID, Current: energy.MapCurrent(current), MaxPowerKw: power, ConnectorTypes: plugs, Terms: held, TermsSaid: said}
 				if state != nil {
-					v.point.Availability = &energy.Availability{State: energy.MapState(*state), ObservedAt: observed.UTC(), Family: *family}
+					v.point.Availability = &energy.Availability{State: energy.MapState(*state), ObservedAt: observed.UTC(), StatedAt: stated, Family: *family}
 				}
 			}
 			return v, err
@@ -911,7 +911,7 @@ ring as materialized (
 near as (
 (
   select c.site_id, c.source_feed source_ref, c.name, c.operator_name, c.access, c.origin_key,
-         c.street, c.house_number, c.postcode, c.city, c.geom,
+         c.street, c.house_number, c.postcode, c.city, c.source_version, c.geom,
          st_y(c.geom::geometry) lat, st_x(c.geom::geometry) lon,
          round(st_distance(c.geom, (select h.g from here h)))::int dist,
          k.d
@@ -924,7 +924,7 @@ near as (
   union all
 (
   select c.site_id, c.source_feed source_ref, c.name, c.operator_name, c.access, c.origin_key,
-         c.street, c.house_number, c.postcode, c.city, c.geom,
+         c.street, c.house_number, c.postcode, c.city, c.source_version, c.geom,
          st_y(c.geom::geometry) lat, st_x(c.geom::geometry) lon,
          round(st_distance(c.geom, here.g))::int dist,
          c.geom <-> here.g d
@@ -937,7 +937,7 @@ near as (
   fetch first $7 rows with ties)),
 sites as (
   select n.site_id, n.source_ref, n.name, n.operator_name, n.access, n.lat, n.lon, n.dist, n.origin_key,
-         n.street, n.house_number, n.postcode, n.city, n.geom,
+         n.street, n.house_number, n.postcode, n.city, n.source_version, n.geom,
          row_number() over (order by n.d, n.source_ref, n.origin_key) rn
   from near n
   order by rn
@@ -957,7 +957,7 @@ select s.site_id, s.source_ref, s.name, s.operator_name, s.access, s.lat, s.lon,
        p.point_id, p.current_kind, p.power_max_kw::float8, o.availability, o.observed_at, o.source_ref,
        nx.next_at, (select t.n from total t),
        s.street, s.house_number, s.postcode, s.city, g.slug, p.connector_types,
-       ` + termsHeld + `, ` + termsSaid + `
+       ` + termsHeld + `, ` + termsSaid + `, s.source_version, o.stated_at
 from sites s
 left join pages g on g.source_ref = s.source_ref and g.lat = s.lat and g.lon = s.lon
 left join ` + chargePointRows + ` p on p.source_feed = s.source_ref and p.raw_site = s.origin_key and ` + pointFilter + `
@@ -975,7 +975,7 @@ order by s.rn = $7, s.dist, s.site_id, p.point_id`
 const chargingSiteRows = `(
   select s.source_feed || ':' || s.site_id site_id, s.source_feed, s.site_id origin_key, s.name, s.operator operator_name,
          case when s.access_private then 'restricted' else 'public' end access, s.geom,
-         s.street, s.house_number, s.postcode, s.city
+         s.street, s.house_number, s.postcode, s.city, s.source_version
   from charging_sites s
   where s.deleted_at is null and s.closed_at is null and s.geom is not null
     and coalesce(s.confidentiality, 'noRestriction') = 'noRestriction' and s.access_private is not true)`
@@ -1114,7 +1114,8 @@ const chargeStatusTwins = `left join lateral (
     and h.deleted_at is null and h.closed_at is null and coalesce(h.confidentiality, 'noRestriction') = 'noRestriction') tw on true
 `
 
-// chargeStatus is each point's status at $8 and the next report after it,
+// chargeStatus is each point's status at $8 with the time its source states
+// for it (the publication's, else the record's) and the next report after it,
 // over the status sources of the families $3 that may be shown, under each
 // of the point's keys (chargeStatusKeys); of two reports of one instant the
 // point's own key answers, then the source's name. Under one key no two
@@ -1138,17 +1139,17 @@ var chargeStatus = chargeStatusTwins + `left join lateral (
   join charging_point_status_newest n on n.evse_id = sk.match_key and (sk.only_feed is null or n.source_feed = sk.only_feed)
   where n.source_feed = any((` + ruledFamilies("$3") + `)::text[])) nw on true
 left join lateral (
-  select o.availability, o.observed_at, o.source_ref
+  select o.availability, o.observed_at, o.stated_at, o.source_ref
   from ` + chargeStatusKeys + `
   cross join lateral (
-    select ` + chargeAvailability + ` availability, o.observed_at, o.source_feed source_ref, sk.ord
+    select ` + chargeAvailability + ` availability, o.observed_at, coalesce(o.feed_ts, o.last_updated) stated_at, o.source_feed source_ref, sk.ord
     from charging_point_status_newest o
     where not coalesce(nw.ticks, false)
       and o.evse_id = sk.match_key and (sk.only_feed is null or o.source_feed = sk.only_feed)
       and o.source_feed = any((` + ruledFamilies("$3") + `)::text[]) and o.observed_at <= $8
       and coalesce(o.confidentiality, 'noRestriction') = 'noRestriction'
     union all
-    (select ` + chargeAvailability + ` availability, o.observed_at, o.source_feed source_ref, sk.ord
+    (select ` + chargeAvailability + ` availability, o.observed_at, coalesce(o.feed_ts, o.last_updated) stated_at, o.source_feed source_ref, sk.ord
      from charging_point_status o
      where nw.ticks
        and o.evse_id = sk.match_key and (sk.only_feed is null or o.source_feed = sk.only_feed)

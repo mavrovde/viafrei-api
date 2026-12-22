@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
+	"github.com/mavrovde/viafrei-api/internal/domain/energy"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
 
@@ -110,4 +112,60 @@ func TestTheChargingStatusFromTheNewestReportsIsTheTicksStatus(t *testing.T) {
 	if statuses == 0 || nexts == 0 {
 		t.Errorf("the cases read %d statuses and %d later reports", statuses, nexts)
 	}
+}
+
+// A point's status carries the time its source states, its publication's,
+// else its record's, beside the receipt, from the newest reports and from the
+// ticks alike; the site carries the publication it was read from.
+func TestAChargingStatusCarriesItsSourcesTime(t *testing.T) {
+	req.Covers(t, "FR-ENERGY-004")
+	now := time.Now().UTC().Truncate(time.Second)
+	received, published, changed := now.Add(-time.Minute), now.Add(-5*time.Minute), now.Add(-9*time.Minute)
+	rows := append([]string{}, newestStatusSeed[:2]...)
+	quoted := func(at *time.Time) string {
+		if at == nil {
+			return "null"
+		}
+		return "'" + at.Format(time.RFC3339) + "'"
+	}
+	want := map[string]*time.Time{"XX*TIM*E1": &published, "XX*TIM*E2": &changed, "XX*TIM*E3": nil}
+	for i, c := range []struct{ source, record *time.Time }{{&published, &changed}, {nil, &changed}, {nil, nil}} {
+		id := fmt.Sprint(i + 1)
+		rows = append(rows, placeSite("charge_alpha", "t"+id, "Lader "+id, "Alpha", "", "", "", "", "2026-07-01T00:00:16Z", "70.00"+id),
+			placePoint("charge_alpha", "t"+id, "t"+id+"k", "XX*TIM*E"+id, "iec62196T2", "22", "", "", ""),
+			`insert into public.charging_point_status (observed_at, evse_id, source_feed, raw, status, feed_ts, last_updated) values ('`+
+				received.Format(time.RFC3339)+`', 'XX*TIM*E`+id+`', 'charge_zeta', '{}', 'AVAILABLE', `+quoted(c.source)+`, `+quoted(c.record)+`)`,
+			// A later report sends the read at an earlier time to the ticks.
+			`insert into public.charging_point_status (observed_at, evse_id, source_feed, raw, status) values ('`+
+				now.Add(time.Minute).Format(time.RFC3339)+`', 'XX*TIM*E`+id+`', 'charge_zeta', '{}', 'CHARGING')`)
+	}
+	read := func(st *store.Store) {
+		t.Helper()
+		sites, _, _, _, err := st.ChargingNear(bounded(t), energy.Query{At: geo.Point{Lat: 70, Lon: -30}, RadiusM: 10000, Access: energy.FilterAll, Limit: 10},
+			[]string{"charge_alpha", "charge_zeta"}, now)
+		if err != nil || len(sites) != 3 {
+			t.Fatalf("%v %v", sites, err)
+		}
+		for _, s := range sites {
+			if s.SourceVersion == nil || *s.SourceVersion != "2026-07-01T00:00:16Z" {
+				t.Errorf("%s: publication %v", s.ID, s.SourceVersion)
+			}
+			p := s.Points[0]
+			a, w := p.Availability, want[p.ID]
+			if a == nil || a.State != energy.StateAvailable || !a.ObservedAt.Equal(received) ||
+				(a.StatedAt == nil) != (w == nil) || w != nil && !a.StatedAt.Equal(*w) {
+				t.Errorf("%s: %+v, want the source's time %v", p.ID, a, w)
+			}
+		}
+	}
+	ticks, _ := private(t, rows...)
+	read(ticks)
+	var only []string
+	for i, r := range rows {
+		if i < 2 || (i-2)%4 != 3 {
+			only = append(only, r)
+		}
+	}
+	newest, _ := private(t, only...)
+	read(newest)
 }

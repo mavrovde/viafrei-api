@@ -3754,9 +3754,13 @@
             "description": "The last report; null when none is published, or when the last one says nothing (its state unknown or not a known code).",
             "properties": {
               "observedAt": {
-                "description": "When the state was reported.",
+                "description": "When the state was reported, as its source states it (its publication's time, else the record's), never later than the service received it; under group=place, when it was last confirmed. The age limits of state are measured from the receipt, so a current state may carry an older time.",
                 "format": "date-time",
                 "type": "string"
+              },
+              "received": {
+                "description": "True when the source states no time of its own: observedAt is then when the service received the report; absent otherwise.",
+                "type": "boolean"
               },
               "state": {
                 "description": "Open enumeration; treat an unknown value as other. reserved is never sent: a point reported reserved is answered occupied, as the MCP capability answers it. stale: the report is older than the status age limit (30 minutes by default) or than its family's freshness threshold, and is not counted in summary.availableNow.",
@@ -4538,6 +4542,16 @@
             "description": "The source family of the item; its attribution is in meta.attribution.",
             "type": "string"
           },
+          "sourceVersion": {
+            "description": "The publication the site's own data (name, address, points) was last read from, as its source states it: a time, or a date alone; null when the source states none, and under group=place.",
+            "examples": [
+              "2026-07-01T00:00:16Z"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "summary": {
             "$ref": "#/components/schemas/ChargingSummary"
           },
@@ -4561,6 +4575,7 @@
           "address",
           "sourceEnded",
           "bay",
+          "sourceVersion",
           "terms"
         ],
         "type": "object"
@@ -4776,6 +4791,16 @@
             "description": "The source family of the item; its attribution is in meta.attribution.",
             "type": "string"
           },
+          "sourceVersion": {
+            "description": "The publication the site's own data (name, address, points) was last read from, as its source states it: a time, or a date alone; null when the source states none, and under group=place.",
+            "examples": [
+              "2026-07-01T00:00:16Z"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "summary": {
             "$ref": "#/components/schemas/ChargingSummary"
           },
@@ -4844,6 +4869,7 @@
           "address",
           "sourceEnded",
           "bay",
+          "sourceVersion",
           "terms"
         ],
         "type": "object"

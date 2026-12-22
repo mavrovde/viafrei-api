@@ -15,7 +15,7 @@ import (
 // point's ticks, every daily partition probed, under the point's keys
 // (chargeStatusKeys).
 var legacyChargeStatus = chargeStatusTwins + `left join lateral (
-  select ` + chargeAvailability + ` availability, o.observed_at, o.source_feed source_ref
+  select ` + chargeAvailability + ` availability, o.observed_at, coalesce(o.feed_ts, o.last_updated) stated_at, o.source_feed source_ref
   from ` + chargeStatusKeys + `
   join charging_point_status o on o.evse_id = sk.match_key and (sk.only_feed is null or o.source_feed = sk.only_feed)
   where o.source_feed = any((` + ruledFamilies("$3") + `)::text[]) and o.observed_at <= $8

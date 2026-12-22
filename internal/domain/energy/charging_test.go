@@ -198,3 +198,27 @@ func TestAReportOfUnknownSaysNothing(t *testing.T) {
 		t.Errorf("available %v from reports that say nothing", *got.AvailableNow)
 	}
 }
+
+// The time an answer gives for a report is its source's, never after the
+// receipt; whether the report still counts is judged by the receipt.
+func TestAReportIsDatedByItsSourceAndAgedByItsReceipt(t *testing.T) {
+	req.Covers(t, "FR-ENERGY-004")
+	now := time.Date(2026, 7, 1, 13, 20, 0, 0, time.UTC)
+	received := now.Add(-time.Minute)
+	stated, ahead := now.Add(-2*time.Hour), now.Add(time.Minute)
+	for _, c := range []struct {
+		name         string
+		stated, want time.Time
+	}{{"none", time.Time{}, received}, {"stated", stated, stated}, {"ahead", ahead, received}} {
+		a := energy.Availability{State: energy.StateAvailable, ObservedAt: received}
+		if !c.stated.IsZero() {
+			a.StatedAt = &c.stated
+		}
+		if got := a.ReportedAt(); !got.Equal(c.want) {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+		if !a.Live(now, 30*time.Minute) {
+			t.Errorf("%s: a report received a minute ago does not count", c.name)
+		}
+	}
+}

@@ -568,17 +568,28 @@ func registerRoadConditions(api huma.API, s *server, op huma.Operation) {
 			q.Classes = append(q.Classes, roads.Class(c))
 			types = append(types, c)
 		}
+		// The lorry networks ask the position alone, nothing of the
+		// situations: they are read beside them, not behind them.
+		var (
+			l        features.PlaceLorryAnswer
+			lorryErr error
+			wait     = func() {}
+		)
+		askLorry := slices.Contains(in.Include, "lorry")
+		if askLorry {
+			wait = beside(func() { l, lorryErr = s.features.PlaceLorry(ctx, principalFrom(ctx).Key, q.At) })
+		}
 		c, err := s.features.RoadConditions(ctx, principalFrom(ctx).Key, q)
+		wait()
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}
 		noteLamp(ctx, c)
 		fams, partial := c.Families, c.Partial
 		var lorry *RoadLorry
-		if slices.Contains(in.Include, "lorry") {
-			l, err := s.features.PlaceLorry(ctx, principalFrom(ctx).Key, q.At)
-			if err != nil {
-				return nil, s.featureProblem(ctx, err)
+		if askLorry {
+			if lorryErr != nil {
+				return nil, s.featureProblem(ctx, lorryErr)
 			}
 			lorry = roadLorry(l, answerLanguage(ctx))
 			// A family both reads credit is credited once, as

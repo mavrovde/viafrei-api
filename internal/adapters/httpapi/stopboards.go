@@ -207,15 +207,15 @@ func (s *server) stopBoardsIncluded(ctx context.Context, include []string, at ge
 		partial = partial || p
 	}
 	key := principalFrom(ctx).Key
+	found := make([]*features.StationFacilities, len(data.Stops))
+	errs := make([]error, len(data.Stops))
+	var wg sync.WaitGroup
 	if slices.Contains(include, "facilities") {
 		// Each stop's facilities are read at once, not one stop after
 		// another: their storage reads take their permits as any read does,
 		// so admission bounds them (a bundled card's at
 		// admission.cards_inflight, else the key's tiers.per_key_inflight),
 		// and the stops are at most the board's validated limit.
-		found := make([]*features.StationFacilities, len(data.Stops))
-		errs := make([]error, len(data.Stops))
-		var wg sync.WaitGroup
 		for i := range data.Stops {
 			// A stop of a timetable no facility read knows is not read:
 			// its read would answer no facility.
@@ -233,27 +233,35 @@ func (s *server) stopBoardsIncluded(ctx context.Context, include []string, at ge
 				}
 			})
 		}
-		wg.Wait()
-		// In the stops' order, so the credits and the first failure are
-		// the same whatever read ends first.
-		for i, f := range found {
-			if errs[i] != nil {
-				return nil, false, errs[i]
-			}
-			if f != nil {
-				d := facilitiesData(*f)
-				data.Stops[i].Facilities = &d
-				add(f.Families, f.Partial)
-			}
+	}
+	// The sharing asks the position alone, nothing of the stops, so it is
+	// read beside their facilities, not behind the last of them.
+	var (
+		sh    features.SharingAnswer
+		shErr error
+	)
+	sharing, q := slices.Contains(include, "sharing"), s.sharingQuery(at, 0, 0, true)
+	if sharing {
+		sh, shErr = s.features.Sharing(ctx, key, q)
+	}
+	wg.Wait()
+	// The facilities first, in the stops' order, then the sharing, so the
+	// credits and the first failure are the same whatever read ends first.
+	for i, f := range found {
+		if errs[i] != nil {
+			return nil, false, errs[i]
+		}
+		if f != nil {
+			d := facilitiesData(*f)
+			data.Stops[i].Facilities = &d
+			add(f.Families, f.Partial)
 		}
 	}
-	if slices.Contains(include, "sharing") {
-		q := s.sharingQuery(at, 0, 0, true)
-		sh, err := s.features.Sharing(ctx, key, q)
+	if sharing {
 		switch {
-		case errors.Is(err, access.ErrNonePermitted):
-		case err != nil:
-			return nil, false, err
+		case errors.Is(shErr, access.ErrNonePermitted):
+		case shErr != nil:
+			return nil, false, shErr
 		default:
 			d := sharingData(sh, q.RadiusM)
 			data.Sharing = &d

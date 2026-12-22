@@ -741,3 +741,62 @@ point they are placed at, so a lamp judged from them is the road's, the
 catalogue's motorway.lamp, which the card already carries. The field
 waits for a kept read of junction pages. api_junction_lands stays a
 background read (above).
+
+### The place cards: the lamp's messages near a point, and independent reads side by side (2026-12-22)
+
+`GET /v1/place-cards` answered 19 % of its requests after more than 500 ms
+in the production window read. The time went
+to waiting for the key's admission permits, not to one slow statement: a
+bundle no other bundle overlapped in its process was over 500 ms in 2.6 % of
+cases, one overlapped by two others in 47 %. The position's Gemeinde is not
+the cost: the neighbours' statement, the dearest that reads it, takes 3 ms.
+Two changes, no row of any answer changed.
+
+**api_area_messages** narrows the newest motorway rows to the radius's box
+before a situation is built of them, as api_area_situations does
+(`motorwayNear`); it built and measured every motorway row of the country
+for each position. Measured on prod, read only, old and new text in turn in
+one snapshot, seven executions each, the first dropped (execution ms,
+median / max; the rows compared whole, identical in all eight cases):
+
+| position, radius | before | after | shared buffers, both |
+|-|-|-|-|
+| Köln, 5 km | 18.0 / 18.9 | 13.3 / 14.5 | 1 362 |
+| Garding, 5 km | 18.3 / 42.0 | 15.4 / 20.0 | 1 068 |
+| Kehl (border), 5 km | 12.9 / 25.1 | 7.8 / 13.7 | 1 075 |
+| Frankfurt, 5 km | 19.0 / 27.4 | 13.5 / 17.1 | 1 405 |
+| Leverkusen, 5 km | 30.4 / 53.7 | 26.4 / 36.0 | 1 419 |
+| Hamburg, 5 km | 25.5 / 31.1 | 20.4 / 21.1 | 1 633 |
+| Aachen, 20 km | 23.0 / 26.0 | 16.6 / 17.3 | 1 394 |
+| Kassel, 1.2 km | 18.1 / 19.7 | 9.2 / 10.3 | 1 076 |
+
+The plan reads the same pages: the newest sweeps are read either way, and
+the saving is the situations no longer built.
+
+**Reads that do not need each other's answer run side by side**: a stop
+board's line colours, page slugs, alerts and surveys; the sharing beside
+the stops' facilities; the lorry networks beside the road situations. The
+statements, their number and their permits are unchanged; each read no
+longer queues for its permit behind the one before it. The three plan reads
+of the nearby motorways stay one after another: in a replay of the window's
+arrivals, reading them at once gained nothing.
+
+What remains is the bundle's own database time, about 210 ms over some 45
+reads, of which no statement holds more than a seventh. A replay of the
+window's arrivals through the permits, each bundle's reads scaled to the
+storage time it logged (an estimate: it answers 14.8 % over 500 ms where
+production logged 19.6 %), gives:
+
+| bundles over 500 ms | share |
+|-|-|
+| before | 14.8 % |
+| the lamp's messages narrowed | 12.7 % |
+| and the independent reads side by side | 9.4 % |
+| then, not done: the nearby motorways' plans read once for all requests (14 ms a bundle) | 6.9 % |
+| then, not done: the family rules' patterns judged cheaper in the parking reads (8 ms) | 8.0 % |
+| then, not done: the stop boards' calls at half their time (14 ms) | 7.0 % |
+| those three together | 3.8 % |
+
+Each line marked "then" is on the 9.4 % alone. Dear in a large city of
+North Rhine-Westphalia only: api_lorry_place_sevas (Köln 111 ms, 9 841
+buffers; 1 ms elsewhere).

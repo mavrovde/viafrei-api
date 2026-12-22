@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
@@ -294,34 +295,48 @@ func (s *Service) StopBoards(ctx context.Context, key access.Record, q transit.S
 	if err != nil {
 		return StopBoards{}, err
 	}
-	// The lines' colours of the departures the boards answer, in one read.
-	rows := make([][]transit.Departure, len(bs))
-	for i := range bs {
-		rows[i] = bs[i].Board.Rows
-	}
-	if err := s.repos.Transit.LineColours(ctx, rows...); err != nil {
-		return StopBoards{}, err
-	}
-	asks := make([]transit.SlugAsk, len(bs))
-	for i, b := range bs {
-		asks[i] = transit.SlugAsk{ID: b.Stop.Root, Name: b.Stop.Name, At: &b.Stop.At}
-	}
-	slugs, err := s.slugsOf(ctx, permitted, asks)
-	if err != nil {
-		return StopBoards{}, err
-	}
-	alertFams, alertsTotal, err := s.stopAlerts(ctx, permitted, bs)
-	if err != nil {
-		return StopBoards{}, err
-	}
-	contributed := alertFams
-	if q.Survey {
-		surveyFams, surveyPartial, err := s.stopSurveys(ctx, reg, gate, bs)
-		if err != nil {
-			return StopBoards{}, err
+	// What is read about the boards is read side by side: each read asks the
+	// stops and their departures alone, none what another answers, and one
+	// after another each waited for its permit behind the one before it.
+	// Each sets a field of its own (the departures' colours, the stops'
+	// alerts, their surveys), and their failures are judged in the order they
+	// were read in before, so the answer's error is the same.
+	var (
+		slugs                                   map[string]transit.StationSlug
+		alertFams, surveyFams                   []string
+		alertsTotal                             int
+		surveyPartial                           bool
+		colourErr, slugErr, alertErr, surveyErr error
+		wg                                      sync.WaitGroup
+	)
+	parts := partPanics{log: s.log, answer: "stop_boards"}
+	parts.do(&wg, "line_colours", func() {
+		// The lines' colours of the departures the boards answer, in one read.
+		rows := make([][]transit.Departure, len(bs))
+		for i := range bs {
+			rows[i] = bs[i].Board.Rows
 		}
-		contributed, partial = append(contributed, surveyFams...), partial || surveyPartial
+		colourErr = s.repos.Transit.LineColours(ctx, rows...)
+	})
+	parts.do(&wg, "slugs", func() {
+		asks := make([]transit.SlugAsk, len(bs))
+		for i := range bs {
+			st := &bs[i].Stop
+			asks[i] = transit.SlugAsk{ID: st.Root, Name: st.Name, At: &st.At}
+		}
+		slugs, slugErr = s.slugsOf(ctx, permitted, asks)
+	})
+	parts.do(&wg, "alerts", func() { alertFams, alertsTotal, alertErr = s.stopAlerts(ctx, permitted, bs) })
+	if q.Survey {
+		parts.do(&wg, "surveys", func() { surveyFams, surveyPartial, surveyErr = s.stopSurveys(ctx, reg, gate, bs) })
 	}
+	wg.Wait()
+	parts.raise()
+	if err := cmp.Or(colourErr, slugErr, alertErr, surveyErr); err != nil {
+		return StopBoards{}, err
+	}
+	contributed := append(alertFams, surveyFams...)
+	partial = partial || surveyPartial
 	var labels, listed []string
 	for i, b := range bs {
 		if sl, ok := slugs[b.Stop.Root]; ok {
@@ -379,7 +394,8 @@ type StationFacilities struct {
 // its own Kreise.
 func (s *Service) stopAlerts(ctx context.Context, permitted []string, bs []transit.StopBoard) ([]string, int, error) {
 	q := transit.StationAlertsQuery{Now: s.now(), IDs: []string{}, Lines: []string{}, Kreis: []string{}, Limit: s.set.AlertsRead, Told: []transit.KreisLine{}}
-	for _, b := range bs {
+	for i := range bs {
+		b := &bs[i]
 		kreise := transit.StopKreise(b.Stop)
 		q.IDs = appendNew(q.IDs, b.Stop.StopIDs...)
 		q.Lines = appendNew(q.Lines, b.Stop.Lines...)
@@ -408,8 +424,8 @@ func (s *Service) stopAlerts(ctx context.Context, permitted []string, bs []trans
 	for _, r := range rows {
 		total = r.Messages
 	}
-	for i, b := range bs {
-		bs[i].Alerts = transit.StopAlerts(rows, b.Stop)
+	for i := range bs {
+		bs[i].Alerts = transit.StopAlerts(rows, bs[i].Stop)
 		for _, a := range bs[i].Alerts {
 			fams = appendNew(fams, a.CarriedBy...)
 		}
@@ -434,8 +450,8 @@ func (s *Service) stopSurveys(ctx context.Context, reg []access.Terms, gate acce
 	if err != nil {
 		return nil, false, nil
 	}
-	for _, b := range bs {
-		dhids = appendNew(dhids, transit.StopDHIDs(b.Stop)...)
+	for i := range bs {
+		dhids = appendNew(dhids, transit.StopDHIDs(bs[i].Stop)...)
 	}
 	if len(dhids) == 0 {
 		return nil, partial, nil
@@ -446,8 +462,8 @@ func (s *Service) stopSurveys(ctx context.Context, reg []access.Terms, gate acce
 		return nil, false, err
 	}
 	var fams []string
-	for i, b := range bs {
-		v, credited := transit.StopSurvey(transit.StopDHIDs(b.Stop), rows)
+	for i := range bs {
+		v, credited := transit.StopSurvey(transit.StopDHIDs(bs[i].Stop), rows)
 		bs[i].Survey = v
 		fams = appendNew(fams, credited...)
 	}

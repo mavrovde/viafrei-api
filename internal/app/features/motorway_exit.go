@@ -6,7 +6,6 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
-	"sync"
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
@@ -115,56 +114,44 @@ func (s *Service) MotorwayExit(ctx context.Context, key access.Record, road, exi
 	at := read.Register.Junctions[exit]
 	// The chargers along the road, the parking along it and the description
 	// of the junction's point ask nothing of each other, so they are read
-	// together, at most Settings.ReadsAtOnce at once (each read takes one
-	// admission permit): one after the other they were the answer's time. A
-	// part that waits for its turn stops waiting when the request ends; a
-	// part whose request has ended reads nothing and answers the request's
-	// error. Their failures are judged in the order they were read in
-	// before, so the answer's error is the same.
+	// side by side (SideBySide), at most Settings.ReadsAtOnce at once (each
+	// read takes one admission permit): one after the other they were the
+	// answer's time. The answer's error is the first in the order they were
+	// read in before. A read whose request has ended begins nothing, also
+	// when its turn and the end come together. The description's own
+	// failure is no failure of the answer: it is kept and the block left
+	// out.
 	var (
-		chargeErr, parkErr      error
 		chargers, parks         []roads.ExitStop
 		partial, parkingPartial bool
 		where                   *LocationAnswer
 		whereNamed              []string
 		whereErr                error
 	)
-	var slots chan struct{}
-	if n := s.set.ReadsAtOnce; n > 0 {
-		slots = make(chan struct{}, n)
-	}
-	var wg sync.WaitGroup
-	parts := partPanics{log: s.log, answer: "motorway_exit"}
-	part := func(name string, failed *error, fn func()) {
-		parts.do(&wg, name, func() {
-			if slots != nil {
-				select {
-				case slots <- struct{}{}:
-					defer func() { <-slots }()
-				case <-ctx.Done():
-				}
-			}
+	here := geo.Point{Lat: at.Lat, Lon: at.Lon}
+	begun := func(read func(ctx context.Context) error) func(ctx context.Context) error {
+		return func(ctx context.Context) error {
 			if err := ctx.Err(); err != nil {
-				*failed = err
-				return
+				return err
 			}
-			fn()
-		})
+			return read(ctx)
+		}
 	}
-	part("charging", &chargeErr, func() { chargers, partial, chargeErr = s.exitChargers(ctx, key, r.Ref) })
-	part("parking", &parkErr, func() {
-		parks, parkingPartial, parkErr = s.exitParking(ctx, reg, gate, r.Ref, geo.Point{Lat: at.Lat, Lon: at.Lon}, ExitParkingReachM, now)
-	})
-	part("whereabouts", &whereErr, func() {
-		where, whereNamed, whereErr = s.pageLocated(ctx, key, geo.Point{Lat: at.Lat, Lon: at.Lon})
-	})
-	wg.Wait()
-	parts.raise()
-	if chargeErr != nil {
-		return MotorwayExitAnswer{}, chargeErr
-	}
-	if parkErr != nil {
-		return MotorwayExitAnswer{}, parkErr
+	err = SideBySide(ctx, s.log, "motorway_exit", s.set.ReadsAtOnce,
+		SideRead{Name: "charging", Read: begun(func(ctx context.Context) (err error) {
+			chargers, partial, err = s.exitChargers(ctx, key, r.Ref)
+			return err
+		})},
+		SideRead{Name: "parking", Read: begun(func(ctx context.Context) (err error) {
+			parks, parkingPartial, err = s.exitParking(ctx, reg, gate, r.Ref, here, ExitParkingReachM, now)
+			return err
+		})},
+		SideRead{Name: "whereabouts", Read: begun(func(ctx context.Context) error {
+			where, whereNamed, whereErr = s.pageLocated(ctx, key, here)
+			return nil
+		})})
+	if err != nil {
+		return MotorwayExitAnswer{}, err
 	}
 	in := roads.ExitInput{Register: read.Register, Exit: exit, Live: roads.ExitLiveUnread}
 	if live && read.LiveFailed == nil {

@@ -781,22 +781,84 @@ longer queues for its permit behind the one before it. The three plan reads
 of the nearby motorways stay one after another: in a replay of the window's
 arrivals, reading them at once gained nothing.
 
-What remains is the bundle's own database time, about 210 ms over some 45
-reads, of which no statement holds more than a seventh. A replay of the
-window's arrivals through the permits, each bundle's reads scaled to the
-storage time it logged (an estimate: it answers 14.8 % over 500 ms where
-production logged 19.6 %), gives:
+At radius 0 and at the largest radius (50 km), eleven positions each, the
+rows are identical too: at 0, 12.7 ms before and 7.8 after (the medians'
+median); at 50 km mostly 4 to 12 ms less (Kehl, 22.4 to 15.1), with no
+measurable difference where the answer is large (Köln, 119 kB, 45 to 60 ms
+either way).
 
-| bundles over 500 ms | share |
-|-|-|
-| before | 14.8 % |
-| the lamp's messages narrowed | 12.7 % |
-| and the independent reads side by side | 9.4 % |
-| then, not done: the nearby motorways' plans read once for all requests (14 ms a bundle) | 6.9 % |
-| then, not done: the family rules' patterns judged cheaper in the parking reads (8 ms) | 8.0 % |
-| then, not done: the stop boards' calls at half their time (14 ms) | 7.0 % |
-| those three together | 3.8 % |
+The reads run at most `ReadsAtOnce` together (`features.SideBySide`), as a
+station page's do, and a failed read cancels the ones after it.
 
-Each line marked "then" is on the 9.4 % alone. Dear in a large city of
-North Rhine-Westphalia only: api_lorry_place_sevas (Köln 111 ms, 9 841
-buffers; 1 ms elsewhere).
+**The facilities of a board's stops are one read**, not two a stop:
+api_stations_by_ids and api_stops_facilities are the texts of
+api_station_by_id and api_station_facilities over a list. Measured on prod
+in one snapshot, the rows identical in all six places (execution ms, medians,
+the single statements' sum before):
+
+| place | stations before / after | facilities before / after |
+|-|-|-|
+| Köln | 5.8 / 2.4 | 26.0 / 20.8 |
+| Berlin | 12.8 / 10.6 | 45.5 / 37.2 |
+| Hamburg | 5.2 / 1.8 | 27.0 / 19.6 |
+| Garding | 4.5 / 1.6 | 7.7 / 2.3 |
+| Kehl | 6.8 / 3.0 | 20.2 / 12.4 |
+| Kassel | 4.6 / 2.2 | 11.2 / 5.5 |
+
+The gain is the permits: about nine reads a bundle become one.
+
+**The nearby motorways' plans come from a kept read of every motorway's**
+(`db.kept_refresh_at`, 60 s): one read of all 121 roads (115 to 250 ms, 222
+rows) a minute per family set and audience in place of three reads a bundle.
+The sources change these rows every 15 minutes at the most (the last 24
+hours: 27 changes of one, one of another), and the answer is as of the kept
+read. The roads compared (A1, A3, A7, A9, A57) answer the rows of their own
+read in its order.
+
+**The parking reads' family rule** looks for a family's first rule only when
+a rule that keeps rows back matches it (`heldFamilies`). For the 71 families
+kept: 2.5 to 1.0 ms for an own key, 3.1 to 1.6 ms for a public one, once or
+more a statement; the parking statements take 1 to 3 ms less in most places
+(Köln api_parking_near_own 12.9 to 10.3, Kehl api_parking_near_share_alike
+6.2 to 4.3) and answer the same rows in every case read. The energy reads
+keep their own form, which was faster there.
+
+**api_lorry_place_city** asks each source's reach on its own and stops at its
+first row. As a semi-join every row within 10 km was measured, then compared
+with every source (execution ms, medians; rows identical in 21 cases):
+
+| place | before | after | shared buffers before / after |
+|-|-|-|-|
+| Dresden, 5 km | 234 | 148 | 10 844 / 4 339 |
+| Dresden, 300 m | 98 | 15 | 8 212 / 1 707 |
+| Hamburg, 5 km | 101 | 52 | 5 788 / 3 106 |
+| Köln, 5 km | 45 | 24 | 2 191 / 1 537 |
+| Bonn, 5 km | 1.8 | 4.0 | 160 / 467 |
+| no network near | 1.0 | 1.0 | 102 / 106 |
+
+**Tried and not taken: api_lorry_place_sevas.** Its cost in Köln (94 to 110
+ms, 5 700 lines within the box) is the distance on the spheroid, about 8 µs a
+line for some 45 ms, and two scans of the same rows. Reading the rows once
+halves the buffers and answers the same rows, but saves 20 ms at best and nothing in some places, and
+the same form of the city statement went from 264 ms to 2.2 s in Dresden.
+The distance is what has to go: a stored planar geometry (its distance takes
+3 ms for the same lines), which is a column of the database's own release.
+
+A replay of the window's arrivals through the permits, each bundle's reads
+scaled to the storage time it logged, with 7 ms a read beside its statements
+(an estimate: it answers 12.8 % over 500 ms where production logged 19.6 %;
+the last column leaves those 7 ms out):
+
+| bundles over 500 ms, each line with the ones above it | reads | share | without overhead |
+|-|-|-|-|
+| before | 45 | 12.8 % | 16.8 % |
+| the lamp's messages narrowed | 45 | 12.4 % | 14.2 % |
+| independent reads side by side | 45 | 8.5 % | 12.3 % |
+| the stops' facilities in one read | 36 | 6.6 % | 11.7 % |
+| the nearby motorways' plans kept | 33 | 5.4 % | 10.4 % |
+| the parking reads' family rule | 33 | 5.1 % | 9.8 % |
+| the city lorry networks' reach | 33 | 5.0 % | 9.6 % |
+
+The effect in production is not measured. What remains is the bundle's own
+work, the stop boards' calls first (one statement already, 27 ms a bundle,
+spread over each call's delay lookups).

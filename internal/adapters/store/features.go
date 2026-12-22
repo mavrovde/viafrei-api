@@ -346,17 +346,22 @@ func parkingOccupancy(cond string, newest bool) string {
 
 // heldFamilies are the families of expr (a text[] expression) their
 // source rule gives the key and holds nothing back from: as ruledFamilies,
-// and with no hold. Each family's rule (the first by priority whose pattern
-// it matches) is found once and both its gate and its hold read off it, not
-// matched again for each: on prod the matching was most of a parking read.
+// and with no hold. A family's rule is the first by priority whose pattern
+// it matches; on prod matching every rule of every family was most of a
+// parking read. Only a rule that keeps rows back (keepsBack) can refuse a
+// family, and few do: a family that matches none of those is given by
+// whichever rule is its first, or by none, so its first rule is looked for
+// only when it matches one.
 func heldFamilies(expr string) string {
 	return `select coalesce(array_agg(x.f), '{}') f from unnest(` + expr + `) x(f)
-  left join lateral (select k.excluded, k.display_class, k.audience, k.hold_reason
-    from contract_source_rules k where x.f ~ k.pattern order by k.priority limit 1) k on true
- where coalesce(not coalesce(k.excluded, false) and coalesce(k.display_class, 'open') <> 'withhold'
-      and (coalesce(k.audience, 'public') = 'public' or ` + ownKeyOn + `), true)
-   and k.hold_reason is null`
+ where not exists (select from contract_source_rules k where case when ` + keepsBack + ` then x.f ~ k.pattern else false end)
+    or not coalesce((select ` + keepsBack + ` from contract_source_rules k where x.f ~ k.pattern order by k.priority limit 1), false)`
 }
+
+// keepsBack is whether the source rule k keeps a family's rows from the key:
+// excluded, withheld, held, or for ViaFrei's own keys alone and the key none.
+const keepsBack = `(coalesce(k.excluded, false) or coalesce(k.display_class, 'open') = 'withhold' or k.hold_reason is not null
+      or not (coalesce(k.audience, 'public') = 'public' or coalesce(` + ownKeyOn + `, false)))`
 
 // parkingKept is a facility's or a report's own rule over alias a with the
 // family column col: of the families fams, and not confidential.

@@ -87,21 +87,18 @@ func wordOf(eventType *string, kind Kind) headlineWord {
 	return neutralWord
 }
 
-// markedHeadlineFamilies are the families whose words stay as published and
-// whose headline ViaFrei may word itself, only under a credit that says the
-// data was edited (the data steward's ruling of 2026-12-22).
-var markedHeadlineFamilies = []string{"ald_14d", "roadworks_akd", "traffic_hamburg", "traffic_hannover", "traffic_sh"}
-
-// HeadlineMarked reports whether a headline of ViaFrei's own on a message of
-// family needs a credit that says the data was edited.
-func HeadlineMarked(family string) bool { return slices.Contains(markedHeadlineFamilies, family) }
+// ruledHeadlineFamilies are the families whose words stay as published and
+// whose headline ViaFrei may word itself all the same (the data steward's
+// ruling of 2026-12-22).
+var ruledHeadlineFamilies = []string{"ald_14d", "roadworks_akd", "traffic_hamburg", "traffic_hannover", "traffic_sh"}
 
 // mayWordHeadline reports whether ViaFrei may word the headline of a message
 // of family: its licence permits an adaptation, or it is ruled for the
 // headline alone. Any other, one the licence list does not hold among them,
-// is answered with no headline.
+// is answered with no headline. The credit it is shown under is the caller's
+// to judge (provenance.Family.Edited).
 func mayWordHeadline(family string) bool {
-	return HeadlineMarked(family) || translation.MayTranslate(family, nil)
+	return slices.Contains(ruledHeadlineFamilies, family) || translation.MayTranslate(family, nil)
 }
 
 // isMessage reports whether the situation of id is a traffic message, whose

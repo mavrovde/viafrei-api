@@ -228,27 +228,25 @@ func (s *Service) translateSituations(ctx context.Context, items []roads.Situati
 
 // wordHeadlines words the headline of every traffic message of items in
 // ViaFrei's own word for its kind (Situation.WordHeadline), in the message
-// language asked too. A family whose ruling asks it (roads.HeadlineMarked) is
-// credited in fams under a line that says the data was edited: its own when
-// that says so, else the register's credit of an edited text. Without such a
-// line its messages have no headline.
+// language asked too. That changes the data, so each such family is credited in
+// fams as its licence asks (provenance.Family.Edited); one that cannot be, or
+// is not credited, has no headline.
 func wordHeadlines(ctx context.Context, fams []provenance.Family, items []roads.Situation) {
 	lang, _ := MessageLanguageOf(ctx)
 	for i := range items {
 		v := &items[i]
 		v.WordHeadline(lang)
-		if v.HeadlineBy == "" || !roads.HeadlineMarked(v.Family) {
+		if v.HeadlineBy == "" {
 			continue
 		}
 		at := slices.IndexFunc(fams, func(f provenance.Family) bool { return f.Source.Family == v.Family })
-		if at >= 0 && !fams[at].StatesEdit() {
-			if f, _ := fams[at].Translated(); f.StatesEdit() {
+		if at >= 0 {
+			if f, ok := fams[at].Edited(); ok {
 				fams[at] = f
+				continue
 			}
 		}
-		if at < 0 || !fams[at].StatesEdit() {
-			v.WithoutHeadline()
-		}
+		v.WithoutHeadline()
 	}
 }
 

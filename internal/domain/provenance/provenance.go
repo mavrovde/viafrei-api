@@ -5,6 +5,7 @@ package provenance
 
 import (
 	"context"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -250,10 +251,26 @@ func (f Family) Translated() (Family, bool) {
 	return f, false
 }
 
-// StatesEdit reports whether the family's credit says its data was edited, in
-// the word the register's lines use.
-func (f Family) StatesEdit() bool {
-	return strings.Contains(f.Source.AttributionText, "bearbeitet")
+// editMark is a credit's word that the data was changed, as the register's
+// lines state it in either language.
+var editMark = regexp.MustCompile(`(?i)\b(?:bearbeitet|edited|Daten (?:ver|ge)ändert|data changed)\b`)
+
+// waivesCredit reports whether the family's licence waives every condition,
+// the statement of a change among them.
+func (f Family) waivesCredit() bool {
+	l := strings.ToLower(f.Source.Licence)
+	return strings.HasPrefix(l, "cc0") || strings.HasPrefix(l, "dl-de/zero")
+}
+
+// Edited returns the family as an answer that changed its data credits it, and
+// whether it may: as it is when its licence waives the statement or its line
+// makes it, else under its translated credit when that makes it.
+func (f Family) Edited() (Family, bool) {
+	if f.waivesCredit() || editMark.MatchString(f.Source.AttributionText) {
+		return f, true
+	}
+	t, _ := f.Translated()
+	return t, editMark.MatchString(t.Source.AttributionText)
 }
 
 // Without returns the family without its notes of kind. A family whose gated

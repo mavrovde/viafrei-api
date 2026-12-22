@@ -279,6 +279,14 @@ func key(use access.UseClass, scopes []access.Scope, sources ...string) access.R
 	return access.Record{Plan: access.Plan{UseClass: use, Scopes: scopes, Sources: sources}}
 }
 
+// ownKey is key for one of ViaFrei's own keys (the site's, the MCP
+// server's): the only keys that read a family whose terms need accepting.
+func ownKey(use access.UseClass, scopes []access.Scope, sources ...string) access.Record {
+	k := key(use, scopes, sources...)
+	k.Audience = access.AudienceOwn
+	return k
+}
+
 var everything = []string{"e1", "e2", "p1", "p2", "pl"}
 
 var allScopes = []access.Scope{"places", "energy", "parking"}
@@ -426,7 +434,7 @@ func TestParkingDoesNotListPendingFamilies(t *testing.T) {
 		{ID: "b", Family: "p2", Occupancy: free(5, "p2")},
 		{ID: "c", Family: "p1"},
 	}}
-	a, err := service(f, nil).Parking(context.Background(), key("commercial", allScopes, everything...), parking.Query{})
+	a, err := service(f, nil).Parking(context.Background(), ownKey("commercial", allScopes, everything...), parking.Query{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -450,17 +458,17 @@ func TestParkingDoesNotListPendingFamilies(t *testing.T) {
 	// Accepted, p2's site is listed with its reading beside another site,
 	// named without a distance as the platform names a Toll Collect site.
 	f = &fake{parks: []parking.Site{{ID: "a", Family: "p1"}, {ID: "b", Family: "p2", Occupancy: free(5, "p2")}}}
-	if a, err := service(f, nil).Parking(accepted, key("commercial", allScopes, everything...), parking.Query{}); err != nil || a.Partial || a.Items[1].Occupancy == nil || !a.Items[1].Unranged || a.Items[0].Unranged || a.Terms != nil || f.gotTerms != nil {
+	if a, err := service(f, nil).Parking(accepted, ownKey("commercial", allScopes, everything...), parking.Query{}); err != nil || a.Partial || a.Items[1].Occupancy == nil || !a.Items[1].Unranged || a.Items[0].Unranged || a.Terms != nil || f.gotTerms != nil {
 		t.Errorf("after acceptance: %+v, %v", a, err)
 	}
 	// With no other site, the platform's answer is empty: the gated site
 	// is not named alone.
 	f = &fake{parks: []parking.Site{{ID: "b", Family: "p2", Occupancy: free(5, "p2")}}}
-	if a, err := service(f, nil).Parking(accepted, key("commercial", allScopes, everything...), parking.Query{}); err != nil || len(a.Items) != 0 {
+	if a, err := service(f, nil).Parking(accepted, ownKey("commercial", allScopes, everything...), parking.Query{}); err != nil || len(a.Items) != 0 {
 		t.Errorf("a gated site alone: %+v, %v", a, err)
 	}
 	f = &fake{}
-	if a, err := service(f, nil).Parking(context.Background(), key("commercial", allScopes, "p1"), parking.Query{}); err != nil || len(a.Families) != 0 {
+	if a, err := service(f, nil).Parking(context.Background(), ownKey("commercial", allScopes, "p1"), parking.Query{}); err != nil || len(a.Families) != 0 {
 		t.Errorf("an empty answer over an empty scope credits none: %v, %v", names(a.Families), err)
 	}
 }
@@ -474,7 +482,7 @@ func TestParkingStatesAPendingFamilysConditionOnlyOnceAccepted(t *testing.T) {
 	parks := []parking.Site{{ID: "a", Family: "p1", Occupancy: free(3, "p1")}, {ID: "b", Family: "p2", Occupancy: free(5, "p2")}}
 	ask := func(ctx context.Context) features.Answer[parking.Site] {
 		t.Helper()
-		a, err := service(&fake{parks: parks, notes: notes}, nil).Parking(ctx, key("commercial", allScopes, everything...), parking.Query{})
+		a, err := service(&fake{parks: parks, notes: notes}, nil).Parking(ctx, ownKey("commercial", allScopes, everything...), parking.Query{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -531,7 +539,7 @@ func TestParkingListsAKeyWhoseFamiliesAreAllPending(t *testing.T) {
 		{Family: "p4", Domain: "parking", UseClasses: all, AcceptanceRequired: true, Version: "v1"},
 	}
 	f := &fake{reg: reg, parks: []parking.Site{{ID: "b", Family: "p2", Occupancy: free(5, "p2")}, {ID: "d", Family: "p4"}}}
-	a, err := service(f, nil).Parking(context.Background(), key("commercial", allScopes, "p2", "p4"), parking.Query{})
+	a, err := service(f, nil).Parking(context.Background(), ownKey("commercial", allScopes, "p2", "p4"), parking.Query{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -543,7 +551,7 @@ func TestParkingListsAKeyWhoseFamiliesAreAllPending(t *testing.T) {
 	}
 	// Pending and otherwise refused together: the pending one is read, not listed.
 	f = &fake{parks: []parking.Site{{ID: "b", Family: "p2"}}}
-	if a, err := service(f, nil).Parking(context.Background(), key("commercial", allScopes, "p2"), parking.Query{}); err != nil || !a.Partial || !slices.Equal(f.gotListed, []string{"p2"}) {
+	if a, err := service(f, nil).Parking(context.Background(), ownKey("commercial", allScopes, "p2"), parking.Query{}); err != nil || !a.Partial || !slices.Equal(f.gotListed, []string{"p2"}) {
 		t.Errorf("a pending family beside a refused one: %+v, %v", a, err)
 	}
 }
@@ -561,7 +569,7 @@ func TestParkingWithholdsAPendingFamilysReport(t *testing.T) {
 	parks := func() []parking.Site {
 		return []parking.Site{{ID: "a", Family: "p1", Occupancy: free(3, "p1")}, {ID: "s", Family: "p1", Occupancy: free(7, "p2")}}
 	}
-	k := key("commercial", allScopes, everything...)
+	k := ownKey("commercial", allScopes, everything...)
 	f := &fake{parks: parks(), notes: notes}
 	a, err := service(f, nil).Parking(context.Background(), k, parking.Query{})
 	if err != nil {
@@ -677,7 +685,7 @@ func statuses(o features.Overview) []features.Status {
 func TestOverviewComposesTheParts(t *testing.T) {
 	req.Covers(t, "FR-BRIEF-008", "FR-BRIEF-002", "ENV-004")
 	f := &fake{place: berlin, sites: []energy.Site{site("e1")}, parks: []parking.Site{{Family: "p2"}}}
-	o, err := service(f, nil).Overview(context.Background(), key("commercial", allScopes, everything...), features.OverviewQuery{PlaceID: "pl-1"})
+	o, err := service(f, nil).Overview(context.Background(), ownKey("commercial", allScopes, everything...), features.OverviewQuery{PlaceID: "pl-1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -692,7 +700,7 @@ func TestOverviewComposesTheParts(t *testing.T) {
 
 	accepted := access.WithAccepted(context.Background(), []string{"p2-terms-1"})
 	f = &fake{place: berlin}
-	o, err = service(f, nil).Overview(accepted, key("consumer", allScopes, everything...), features.OverviewQuery{Needs: []features.Part{features.PartParking}})
+	o, err = service(f, nil).Overview(accepted, ownKey("consumer", allScopes, everything...), features.OverviewQuery{Needs: []features.Part{features.PartParking}})
 	if err != nil || !slices.Equal(statuses(o), []features.Status{features.StatusNotRequested, features.StatusOK}) || o.Charging != nil || o.Partial {
 		t.Errorf("needs parking: %v, %v, partial %v", statuses(o), err, o.Partial)
 	}
@@ -723,7 +731,7 @@ func TestOverviewStatesAPendingFamilysConditionOnlyOnceAccepted(t *testing.T) {
 	ask := func(ctx context.Context) features.Overview {
 		t.Helper()
 		f := &fake{place: berlin, parks: []parking.Site{{ID: "a", Family: "p1"}, {ID: "b", Family: "p2", Occupancy: free(5, "p2")}}, notes: notes}
-		o, err := service(f, nil).Overview(ctx, key("commercial", allScopes, everything...), features.OverviewQuery{PlaceID: "pl-1", Needs: []features.Part{features.PartParking}})
+		o, err := service(f, nil).Overview(ctx, ownKey("commercial", allScopes, everything...), features.OverviewQuery{PlaceID: "pl-1", Needs: []features.Part{features.PartParking}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -830,7 +838,7 @@ func TestOverviewRefusals(t *testing.T) {
 func TestAWrongTermsVersionIsRefusedWithTheCurrentTexts(t *testing.T) {
 	req.Covers(t, "FR-PARK-003", "SEC-030")
 	stale := access.WithAccepted(context.Background(), []string{"p2-terms-0"})
-	k := key("commercial", allScopes, everything...)
+	k := ownKey("commercial", allScopes, everything...)
 	check := func(name string, err error, f *fake) {
 		t.Helper()
 		var r *features.TermsRefusal
@@ -896,7 +904,7 @@ func TestARoadParkingAnswerCountsItsScopeAsTheListKeepsIt(t *testing.T) {
 	req.Covers(t, "FR-PARK-002", "SEC-030")
 	ctx := context.Background()
 	f := &fake{parks: []parking.Site{{ID: "a", Family: "p1"}}, scope: parking.Scope{Sites: 7, WithoutOccupancy: 3, Ungated: 5}}
-	a, err := service(f, nil).Parking(ctx, key("commercial", allScopes, everything...), parking.Query{Road: "A7", Limit: 1})
+	a, err := service(f, nil).Parking(ctx, ownKey("commercial", allScopes, everything...), parking.Query{Road: "A7", Limit: 1})
 	if err != nil || a.Scope == nil || *a.Scope != f.scope {
 		t.Fatalf("scope %+v, %v", a.Scope, err)
 	}
@@ -909,25 +917,25 @@ func TestARoadParkingAnswerCountsItsScopeAsTheListKeepsIt(t *testing.T) {
 	// With no site of a family that needs no terms, the list names none
 	// and so does its count.
 	f.scope = parking.Scope{Sites: 2, WithoutOccupancy: 2}
-	if a, err = service(f, nil).Parking(ctx, key("commercial", allScopes, everything...), parking.Query{Road: "A7"}); err != nil || *a.Scope != (parking.Scope{}) {
+	if a, err = service(f, nil).Parking(ctx, ownKey("commercial", allScopes, everything...), parking.Query{Road: "A7"}); err != nil || *a.Scope != (parking.Scope{}) {
 		t.Errorf("only gated sites: %+v, %v", a.Scope, err)
 	}
 	// Around a position there is no scope, and none is read.
 	f.scopeCalls = 0
-	if a, err = service(f, nil).Parking(ctx, key("commercial", allScopes, everything...), parking.Query{}); err != nil || a.Scope != nil || f.scopeCalls != 0 {
+	if a, err = service(f, nil).Parking(ctx, ownKey("commercial", allScopes, everything...), parking.Query{}); err != nil || a.Scope != nil || f.scopeCalls != 0 {
 		t.Errorf("around a position: %+v, %d reads, %v", a.Scope, f.scopeCalls, err)
 	}
 	// A key that may use the location-code points is credited with their
 	// register on every road search, whatever the corridor found.
 	f.reg = append(slices.Clone(register), access.Terms{Family: features.CorridorFamily, Domain: "places", UseClasses: all, Version: "v1"})
 	f.gotProv = nil
-	if a, err = service(f, nil).Parking(ctx, key("commercial", allScopes, append(slices.Clone(everything), features.CorridorFamily)...), parking.Query{Road: "A7"}); err != nil ||
+	if a, err = service(f, nil).Parking(ctx, ownKey("commercial", allScopes, append(slices.Clone(everything), features.CorridorFamily)...), parking.Query{Road: "A7"}); err != nil ||
 		!slices.Contains(f.gotProv[len(f.gotProv)-1], features.CorridorFamily) {
 		t.Errorf("corridor credit: %v, %v", f.gotProv, err)
 	}
 	f.reg = nil
 	f.scopeErr = errStore
-	if _, err = service(f, nil).Parking(ctx, key("commercial", allScopes, everything...), parking.Query{Road: "A7"}); !errors.Is(err, errStore) {
+	if _, err = service(f, nil).Parking(ctx, ownKey("commercial", allScopes, everything...), parking.Query{Road: "A7"}); !errors.Is(err, errStore) {
 		t.Errorf("a failed count: %v", err)
 	}
 }

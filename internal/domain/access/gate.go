@@ -108,7 +108,8 @@ func (s set) has(name string) bool {
 }
 
 // decide applies the licence gate to one family for the key: it is readable
-// only if it is not disabled, not held, for the key's audience, in the plan,
+// only if it is not disabled, not held, for the key's audience (a family
+// whose terms need accepting is for ViaFrei's own keys only), in the plan,
 // the plan's use class is permitted by its terms, and the request accepted
 // the current terms when they need accepting (SEC-030, SEC-034). Anything
 // else is denied.
@@ -122,6 +123,15 @@ func (p profile) decide(t Terms) Refusal {
 		return Held
 	}
 	if t.Audience == AudienceOwn && p.audience != AudienceOwn {
+		return OwnAudienceOnly
+	}
+	// A family whose terms a person must accept (the Toll Collect SID's
+	// lorry-park occupancy) is read by ViaFrei's own keys alone, whatever
+	// the register's audience, the plan or the request's acceptance: the
+	// site and the MCP server put the terms to their end user, and no
+	// other key has a recorded contract that binds its users to them (data
+	// steward 2026-12-21, api#111 K5, B1 to B3).
+	if t.AcceptanceRequired && p.audience != AudienceOwn {
 		return OwnAudienceOnly
 	}
 	if !p.sources.has(t.Family) {
@@ -145,6 +155,9 @@ type Gate struct {
 	allowed []string
 	refused map[string]Refusal
 	own     bool
+	// off are the families of the key's plan that the instance switched
+	// off (SwitchedOff).
+	off []string
 }
 
 // NewGate decides every family of the register for a key of plan and
@@ -155,6 +168,9 @@ func NewGate(register []Terms, plan Plan, audience Audience, accepted []string, 
 	for _, t := range register {
 		if r := p.decide(t); r != Allowed {
 			g.refused[t.Family] = r
+			if r == Disabled && p.sources.has(t.Family) {
+				g.off = append(g.off, t.Family)
+			}
 			continue
 		}
 		g.allowed = append(g.allowed, t.Family)
@@ -265,6 +281,39 @@ func (g Gate) Pending(answering []string) []string {
 	var out []string
 	for _, f := range answering {
 		if g.Refused(f) == TermsNotAccepted {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// Denied returns the families an instance's switches deny to every key
+// under register: the disabled ones (sources.disabled) and, with
+// termsGatedOff (sources.terms_gated_off), every family whose terms a
+// person must accept, so one switch turns the Toll Collect SID's lorry-park
+// occupancy off whatever families carry it (api#111 K5, B9).
+func Denied(register []Terms, disabled []string, termsGatedOff bool) []string {
+	out := slices.Clone(disabled)
+	if !termsGatedOff {
+		return out
+	}
+	for _, t := range register {
+		if t.AcceptanceRequired && !slices.Contains(out, t.Family) {
+			out = append(out, t.Family)
+		}
+	}
+	return out
+}
+
+// SwitchedOff returns the families among answering that are in the key's
+// plan and that this instance has switched off (Denied): their data is
+// unavailable to every key, which an answer says apart from "no data"
+// (api#111 K5, B9). A family outside the plan is not named: the key was
+// never to read it, so the switch changes nothing for it.
+func (g Gate) SwitchedOff(answering []string) []string {
+	var out []string
+	for _, f := range answering {
+		if slices.Contains(g.off, f) {
 			out = append(out, f)
 		}
 	}

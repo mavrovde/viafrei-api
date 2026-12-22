@@ -1,6 +1,7 @@
 package features
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"maps"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/app/translate"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 )
@@ -45,7 +47,12 @@ type TranslationFill interface {
 // glossary's words go to no machine: planned as term slots and filled
 // term by term, and every answer names the message's terms in the
 // language, with, unless done, whether words outside the glossary are
-// left out (#105 B2).
+// left out (#105 B2). A message whose phrases are not all held but whose
+// whole text is (it was translated before its phrases were read one by one)
+// is answered with that translation and asks for nothing: a release of the
+// phrases never shows a translated message pending again nor has the
+// translators do all shown messages anew (#105 E1). The price: a wrong word
+// in that translation stays until the phrases are held or the message ends.
 func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*translation.Result {
 	out := make([]*translation.Result, len(msgs))
 	lang, model, ok := s.asked(ctx)
@@ -53,6 +60,7 @@ func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*
 		return out
 	}
 	plans := make([]*translation.Plan, len(msgs))
+	whole := make([]translation.Plan, len(msgs))
 	notes := make([]string, len(msgs))
 	names := make([]translation.NameSet, len(msgs))
 	var keys []string
@@ -63,9 +71,10 @@ func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*
 		}
 		notes[i] = *note
 		names[i] = translation.NamesOf(m.Row)
-		p := planMessage(*note, lang, names[i])
+		p := planMessage(roads.NoteLines(cmp.Or(m.Lines, m.Text), *note), lang, names[i])
 		plans[i] = &p
-		for _, k := range p.Keys() {
+		whole[i] = planWhole(*note, lang, names[i])
+		for _, k := range wanted(p, whole[i]) {
 			if !slices.Contains(keys, k) {
 				keys = append(keys, k)
 			}
@@ -100,6 +109,11 @@ func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*
 			continue
 		}
 		text, missing, done := p.Assemble(cached)
+		if !done {
+			if t, _, held := whole[i].Assemble(cached); held {
+				text, done = t, true
+			}
+		}
 		terms, outside := translation.TermsOf(notes[i], lang, names[i])
 		switch {
 		case done:
@@ -119,6 +133,16 @@ func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*
 	return out
 }
 
+// wanted are the keys to read for a message: its plan's and, when that has
+// any, those of its whole text, which may be held from before.
+func wanted(p, whole translation.Plan) []string {
+	keys := p.Keys()
+	if len(keys) == 0 {
+		return nil
+	}
+	return slices.Concat(keys, whole.Keys())
+}
+
 // cancelled reports whether ctx was cancelled: its caller went away. A
 // context whose deadline passed is not: that read ran out of time.
 func cancelled(ctx context.Context) bool { return errors.Is(ctx.Err(), context.Canceled) }
@@ -136,9 +160,14 @@ func (s *Service) requestID(ctx context.Context) string {
 // carry (translation.MaxSlots): never asked, its message stays German.
 func overLimit(s translation.Sentence) bool { return len(s.Masked.Slots) > translation.MaxSlots }
 
-// planMessage plans a message: with the safety glossary's term slots
-// (#105 B2).
-var planMessage = translation.GlossaryPlanOf
+// planMessage plans a message from its lines: its place by the template
+// table and its phrases one by one (#105 E1), with the safety glossary's
+// term slots (#105 B2).
+var planMessage = translation.MessagePlanOf
+
+// planWhole plans a message as one text, as its held translations were
+// asked before.
+var planWhole = translation.TextPlanOf
 
 // asked is the message language the request asks and its cache model,
 // when the road text serves it and a cache is configured.
@@ -222,6 +251,30 @@ func (s *Service) translateSituations(ctx context.Context, items []roads.Situati
 	res := s.translate(ctx, msgs)
 	for i := range items {
 		items[i].Translation = res[i]
+	}
+}
+
+// wordHeadlines words the headline of every traffic message of items in
+// ViaFrei's own word for its kind (Situation.WordHeadline), in the message
+// language asked too. That changes the data, so each such family is credited in
+// fams as its licence asks (provenance.Family.Edited); one that cannot be, or
+// is not credited, has no headline.
+func wordHeadlines(ctx context.Context, fams []provenance.Family, items []roads.Situation) {
+	lang, _ := MessageLanguageOf(ctx)
+	for i := range items {
+		v := &items[i]
+		v.WordHeadline(lang)
+		if v.HeadlineBy == "" {
+			continue
+		}
+		at := slices.IndexFunc(fams, func(f provenance.Family) bool { return f.Source.Family == v.Family })
+		if at >= 0 {
+			if f, ok := fams[at].Edited(); ok {
+				fams[at] = f
+				continue
+			}
+		}
+		v.WithoutHeadline()
 	}
 }
 
@@ -349,6 +402,9 @@ func (s *Service) translateAlong(ctx context.Context, m *roads.Messages) {
 		m.Items[i].Detail = s.withoutCodesIn(v.Family, credits, v.Detail)
 		if d := m.Items[i].Detail; d != nil {
 			msgs[i] = translation.Message{Text: *d, Family: v.Family, Credits: credits, Row: v.NoteRow}
+			if v.DetailLines != nil {
+				msgs[i].Lines = *v.DetailLines
+			}
 		}
 	}
 	for i := range m.Detours {

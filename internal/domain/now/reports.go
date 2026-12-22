@@ -63,7 +63,10 @@ type ReportRow struct {
 
 // Event is one report as the ranking reads it.
 type Event struct {
-	Key, Source, Kind, What  string
+	Key, Source, Kind, What string
+	// Untitled is true when the publisher gives no title: What is then its
+	// record type or kind, a key and never words to show.
+	Untitled                 bool
 	EventType                *string
 	Road                     *string
 	Lon, Lat                 *float64
@@ -171,7 +174,7 @@ func EventOf(r ReportRow) Event {
 		what = *r.EventType
 	}
 	return Event{
-		Key: r.Source + ":" + r.SourceID + "#" + r.SourceKey, Source: r.Source, Kind: kind, What: what, EventType: r.EventType,
+		Key: r.Source + ":" + r.SourceID + "#" + r.SourceKey, Source: r.Source, Kind: kind, What: what, Untitled: r.Title == nil, EventType: r.EventType,
 		Road: normalRoad(r.Road), Lon: r.Lon, Lat: r.Lat, Subtitle: r.Subtitle, Extent: r.Extent,
 		ReferentFrom: r.ReferentFrom, ReferentTo: r.ReferentTo, Since: r.Since, Until: r.Until, DelayS: r.DelayS,
 		LastSeen: r.LastSeen, Band: bandOf(kind, r.DelayS),
@@ -708,8 +711,12 @@ func BuildReports(top []Event, near PlacesNear, exits *ExitIndex, staleAfter tim
 		if also == nil {
 			also = []string{}
 		}
+		verbatim := e.What
+		if e.Untitled {
+			verbatim = ""
+		}
 		r := Report{
-			Rank: i + 1, Kind: e.Kind, What: parts.What, WhatVerbatim: e.What, Road: e.Road, Place: p,
+			Rank: i + 1, Kind: e.Kind, What: parts.What, WhatVerbatim: verbatim, Road: e.Road, Place: p,
 			Direction: directionOf(e.Subtitle), WhereRaw: whereText(e), Since: e.Since, Until: e.Until, DelayS: e.DelayS,
 			Seen: Seen{At: e.LastSeen, StaleAfter: staleAfter}, Family: e.Source, Also: also,
 		}

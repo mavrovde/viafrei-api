@@ -5,7 +5,9 @@ package provenance
 
 import (
 	"context"
+	"regexp"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
@@ -33,18 +35,22 @@ const (
 // NoteKind is the kind of a licence note.
 type NoteKind string
 
-// The two kinds of licence note: a condition the data may only be used
-// under, and the purpose it may only be used for.
+// The kinds of licence note: a condition the data may only be used under,
+// the purpose it may only be used for, and the credit line that replaces the
+// family's own where an answer shows a translated text of it (Translated),
+// which is never shown as a note.
 const (
-	Condition NoteKind = "condition"
-	Purpose   NoteKind = "purpose"
+	Condition        NoteKind = "condition"
+	Purpose          NoteKind = "purpose"
+	TranslatedCredit NoteKind = "translated_credit"
 )
 
 // MapNoteKind maps a stored note kind. A kind the service does not know is
 // treated as a condition: an unknown note is shown, never dropped.
 func MapNoteKind(raw string) NoteKind {
-	if raw == string(Purpose) {
-		return Purpose
+	switch k := NoteKind(raw); k {
+	case Purpose, TranslatedCredit:
+		return k
 	}
 	return Condition
 }
@@ -231,6 +237,40 @@ func Notes(fams []Family, kind NoteKind) []string {
 		}
 	}
 	return out
+}
+
+// Translated returns the family as an answer that shows a translated text of
+// it credits it: under its translated credit, and whether it holds one.
+func (f Family) Translated() (Family, bool) {
+	for _, n := range f.Notes {
+		if n.Kind == TranslatedCredit {
+			f.Source.AttributionText = n.Text
+			return f, true
+		}
+	}
+	return f, false
+}
+
+// editMark is a credit's word that the data was changed, as the register's
+// lines state it in either language.
+var editMark = regexp.MustCompile(`(?i)\b(?:bearbeitet|edited|Daten (?:ver|ge)ändert|data changed)\b`)
+
+// waivesCredit reports whether the family's licence waives every condition,
+// the statement of a change among them.
+func (f Family) waivesCredit() bool {
+	l := strings.ToLower(f.Source.Licence)
+	return strings.HasPrefix(l, "cc0") || strings.HasPrefix(l, "dl-de/zero")
+}
+
+// Edited returns the family as an answer that changed its data credits it, and
+// whether it may: as it is when its licence waives the statement or its line
+// makes it, else under its translated credit when that makes it.
+func (f Family) Edited() (Family, bool) {
+	if f.waivesCredit() || editMark.MatchString(f.Source.AttributionText) {
+		return f, true
+	}
+	t, _ := f.Translated()
+	return t, editMark.MatchString(t.Source.AttributionText)
 }
 
 // Without returns the family without its notes of kind. A family whose gated

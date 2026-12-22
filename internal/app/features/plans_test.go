@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
@@ -48,6 +49,12 @@ func TestTheMotorwayPlansAnswerWhatTheOperatorPlans(t *testing.T) {
 	if got := famNames(a.Meta.Families); !slices.Equal(got, []string{features.CorridorFamily, "roadworks_akd", "routing_bab", "routing_bayern"}) {
 		t.Fatalf("families %v", got)
 	}
+	// Rows of a kept read say its instant; rows read for the answer say none.
+	m.keptAt = now.Add(-3 * time.Minute)
+	if kept, err := s.MotorwayPlans(ctx, k, "A3"); err != nil || !kept.KeptAt.Equal(m.keptAt) || !kept.Meta.At.Equal(m.keptAt) || !a.KeptAt.IsZero() {
+		t.Fatalf("kept at %v as of %v, live at %v: %v", kept.KeptAt, kept.Meta.At, a.KeptAt, err)
+	}
+	m.keptAt = time.Time{}
 	// Without the list: not placed, a strategy located through it not said.
 	k = key("commercial", []access.Scope{"roads"}, "routing_bab", "routing_bayern", "roadworks_akd")
 	if a, err = s.MotorwayPlans(ctx, k, "A3"); err != nil || m.gotPlace || len(a.Strategies) != 1 || a.Strategies[0].Family != "routing_bayern" ||

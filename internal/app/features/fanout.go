@@ -1,6 +1,8 @@
 package features
 
 import (
+	"cmp"
+	"context"
 	"fmt"
 	"log/slog"
 	"runtime/debug"
@@ -67,4 +69,64 @@ func (p *partPanics) raise() {
 	if p.panicked != nil {
 		panic(p.panicked)
 	}
+}
+
+// SideRead is one of the reads SideBySide runs: its name, for the log of its
+// panic, and the read, which keeps what it answers itself.
+type SideRead struct {
+	Name string
+	Read func(ctx context.Context) error
+}
+
+// SideBySide runs reads that ask nothing of each other's answers at the same
+// time, at most atOnce of them (Settings.ReadsAtOnce; 0 all), so an answer
+// waits for its slowest read and none queues for its admission permit behind
+// the one before it. The error is the first in the reads' order, the one they
+// gave read one after another. A read that fails cancels the reads after it,
+// whose answers nobody needs then, but none before it: a failure of those
+// would be the answer's, so they run to their end. A read whose request has
+// ended begins nothing. A read's panic is raised
+// again on the caller's goroutine once every read has ended (partPanics).
+func SideBySide(ctx context.Context, log *slog.Logger, answer string, atOnce int, reads ...SideRead) error {
+	if atOnce <= 0 || atOnce > len(reads) {
+		atOnce = len(reads)
+	}
+	slots, errs := make(chan struct{}, atOnce), make([]error, len(reads))
+	cancels, runs := make([]context.CancelFunc, len(reads)), make([]func(), len(reads))
+	for i, r := range reads {
+		rctx, cancel := context.WithCancel(ctx)
+		defer cancel()
+		cancels[i] = cancel
+		runs[i] = func() {
+			read := false
+			defer func() {
+				if !read {
+					for _, cancel := range cancels[i+1:] {
+						cancel()
+					}
+				}
+			}()
+			select {
+			case slots <- struct{}{}:
+			case <-rctx.Done():
+				errs[i] = rctx.Err()
+				return
+			}
+			defer func() { <-slots }()
+			// The turn and the end may come together: select picks either.
+			if errs[i] = rctx.Err(); errs[i] != nil {
+				return
+			}
+			errs[i] = r.Read(rctx)
+			read = errs[i] == nil
+		}
+	}
+	panics := partPanics{log: log, answer: answer}
+	var wg sync.WaitGroup
+	for i, r := range reads {
+		panics.do(&wg, r.Name, runs[i])
+	}
+	wg.Wait()
+	panics.raise()
+	return cmp.Or(errs...)
 }

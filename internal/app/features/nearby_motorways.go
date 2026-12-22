@@ -62,6 +62,7 @@ func (s *Service) nearbyMotorways(ctx context.Context, key access.Record, q Near
 			}
 			items[i].Plans = &p
 			fams, partial = append(fams, p.Meta.Families...), partial || p.Meta.Partial
+			m.At = oldestRead(m.At, p.Meta.At) // a kept read's plans are as of it
 		}
 	}
 	fams = uniqueFamilies(fams)

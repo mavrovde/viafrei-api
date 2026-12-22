@@ -251,7 +251,7 @@ type MotorwayAroundData struct {
 	Stretch   *AroundSpan         `json:"stretch" doc:"The radius as a stretch: the first and last junction within it."`
 	Trip      *AroundTrip         `json:"trip" doc:"Null when no carriageway is asked."`
 	Lamp      AroundLamp          `json:"lamp"`
-	Items     []AroundItemOut     `json:"items" doc:"Every row within the radius in the block's order (the jam the position is in, jams ahead with weather, jams ahead, other jams with weather, then by distance), at most roads.around_list_max."`
+	Items     []AroundItemOut     `json:"items" doc:"Every row within the radius in the block's order (the jam the position is in, jams ahead with weather, jams ahead, other jams with weather, then by distance), at most roads.around_list_max. A parking site never takes the place of a closure, works, a jam or a warning of the road operator."`
 	Counts    map[string]int      `json:"counts" doc:"The items of each kind, every one, also past the list's length."`
 	Crossings []AroundCrossingOut `json:"crossings"`
 	Related   []AroundRelated     `json:"related" doc:"The motorways related to the road that it does not cross (a spur, the road it branches off, a bridge across an interruption), as the platform's motorway page lists them after its crossings: one per other motorway, by kind, then road; every one, inside the radius or not, as the platform sends them."`
@@ -359,10 +359,7 @@ func aroundData(a features.MotorwayAroundAnswer) MotorwayAroundData {
 	for _, r := range a.Account.Reasons {
 		d.Lamp.Reasons = append(d.Lamp.Reasons, AroundReason{Reason: string(r.Reason), Lamp: string(r.Lamp), Count: r.Count})
 	}
-	for n, i := range ar.Items {
-		if n >= a.ListMax {
-			break
-		}
+	for _, i := range ar.Listed(a.ListMax) {
 		item := aroundItem(reg, i)
 		if v, ok := a.Situations[*cmp.Or(i.Row.ID, new(string))]; ok {
 			sit := roadSituation(v)

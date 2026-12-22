@@ -17,7 +17,7 @@ import (
 func TranslationSettings(cfg *config.Config) translate.Settings {
 	t := cfg.Translation
 	return translate.Settings{MaxPending: t.QueueMax, CoolingMax: t.CoolingMax, TouchedMax: t.TouchedMax, WaitAsks: t.WaitAsks, Workers: t.Workers,
-		FailureCool: t.FailureCool, RetryCool: t.RetryCool, WaitPoll: t.WaitPoll, TouchFlush: t.TouchFlush, DrainTimeout: t.DrainTimeout, StatsEvery: t.StatsEvery}
+		FailureCool: t.FailureCool, RefusedCool: t.RefusedCool, RetryCool: t.RetryCool, WaitPoll: t.WaitPoll, TouchFlush: t.TouchFlush, DrainTimeout: t.DrainTimeout, StatsEvery: t.StatsEvery}
 }
 
 // Translator is the client of the self-hosted translator.

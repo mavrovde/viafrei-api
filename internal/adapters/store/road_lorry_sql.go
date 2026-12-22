@@ -1,7 +1,9 @@
 package store
 
 // Code generated from the platform's lorry place statements (scratch generator); the texts are the platform's,
-// each column projection written out, as the store reads no row whole.
+// each column projection written out, as the store reads no row whole. The city networks' covered sources are asked
+// one by one, each ending at its first row within reach: as a semi-join the planner measured every row within
+// $5 (7,800 in Dresden, half of the statement) and compared each with every source.
 
 // lorryPlaceSQL is each lorry network's place statement, by network.
 //
@@ -260,7 +262,7 @@ var lorryPlaceSQL = map[string]string{
          ), '[]'::jsonb) as priority,
          '[]'::jsonb as zones,
          array(select f from unnest(array['lorry_koeln_verbindungen', 'lorry_koeln_beschraenkungen', 'lorry_dresden_verbotszonen', 'lorry_dresden_vorrangrouten', 'lorry_hh_gst_netz']::text[]) f
-              where f = any($6::text[]) and exists (select 1 from lorry_city_live r where r.source_feed = f and r.layer <> 'zone' and ST_DWithin(r.geom, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography, $5::float8))) as covered_feeds,
+              where f = any($6::text[]) and (select true from lorry_city_live r where r.source_feed = f and r.layer <> 'zone' and ST_DWithin(r.geom, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography, $5::float8) limit 1)) as covered_feeds,
          coalesce((select jsonb_agg(jsonb_build_object('source_feed', h.source_feed, 'read_at', h.read_at) order by h.source_feed) from (select r.feed_key source_feed, max(r.finished_at) read_at from feed_runs r where r.feed_key = any($6::text[]) and r.feed_key = any(array['lorry_bast_langlkw', 'lorry_hh_langlkw', 'lorry_sevas_nrw', 'lorry_ivm_vorrangnetz', 'lorry_ivm_beschilderung', 'lorry_hb_durchfahrtshoehen', 'lorry_hb_fuehrungshoehen', 'lorry_koeln_verbindungen', 'lorry_koeln_beschraenkungen', 'lorry_dresden_verbotszonen', 'lorry_dresden_vorrangrouten', 'lorry_hh_gst_netz']) and r.status in ('ok', 'unchanged') and r.finished_at is not null group by r.feed_key) h), '[]'::jsonb) as reads
     from (select (
            with y as materialized (

@@ -274,6 +274,10 @@ func (f *cachedFeatures) Facilities(context.Context, access.Record, transit.Faci
 	return features.StationFacilities{}, nil
 }
 
+func (f *cachedFeatures) StopFacilities(context.Context, access.Record, []string, int) ([]*features.StationFacilities, error) {
+	return nil, nil
+}
+
 func (f *cachedFeatures) HydrogenStations(context.Context, access.Record, energy.HydrogenQuery) (features.HydrogenStations, error) {
 	return features.HydrogenStations{}, nil
 }

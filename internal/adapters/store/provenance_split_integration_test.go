@@ -205,7 +205,7 @@ func TestTheSplitProvenanceReadsTheDataStatusLiveAndTheRegisterPerSnapshot(t *te
 	}
 
 	ownerExec(t, cp, `update public.source_register_notes n set body = n.body || ' (changed)' from public.contract_sources s
- where n.source_id = s.register_id and s.source_ref = '`+fam+`' and n.lang = 'en'`)
+ where n.source_id = s.register_id and s.source_ref = '`+fam+`'`)
 	changed := read(one)
 	if reflect.DeepEqual(changed.Notes, live.Notes) {
 		t.Fatal("the note did not change")
@@ -227,7 +227,7 @@ func TestTheSplitProvenanceReadsTheDataStatusLiveAndTheRegisterPerSnapshot(t *te
 	<-kept
 	// Past db.provenance_stale_for without a renewal, a request reads it.
 	ownerExec(t, cp, `update public.source_register_notes n set body = n.body || ' (again)' from public.contract_sources s
- where n.source_id = s.register_id and s.source_ref = '`+fam+`' and n.lang = 'en'`)
+ where n.source_id = s.register_id and s.source_ref = '`+fam+`'`)
 	_, staleFor := split.ProvenanceSnapshot()
 	store.AgeProvenanceSnapshots(split, staleFor)
 	if renewed, want := read(split), read(one); !reflect.DeepEqual(renewed, want) || reflect.DeepEqual(renewed.Notes, changed.Notes) {
@@ -338,7 +338,7 @@ func TestTheRegisterHalfIsReadAgainOnlyWhenItsRowsMove(t *testing.T) {
 	}
 	last := read(split)
 	for _, change := range []string{
-		`update public.source_register_notes set body = body || ' (changed)' where source_id = '` + reg + `' and lang = 'en'`,
+		`update public.source_register_notes set body = body || ' (changed)' where source_id = '` + reg + `'`,
 		`insert into public.licence_texts (licence_label, url, url_kind) values ('` + licence + `', 'https://licence.example/changed', 'licence_text')
 		 on conflict (licence_label) do update set url = excluded.url || '/again'`,
 		`update public.source_register set attribution_text = coalesce(attribution_text, '') || ' (changed)' where source_id = '` + reg + `'`,

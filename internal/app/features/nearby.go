@@ -116,7 +116,11 @@ func (s *Service) Nearby(ctx context.Context, key access.Record, q NearbyQuery) 
 	}
 	slices.Sort(families)
 	fams, err := s.attributed(ctx, slices.Compact(families))
-	out.Meta = Answer[struct{}]{Families: fams, Partial: partial, At: s.now()}
+	at := s.now()
+	if out.Motorways != nil {
+		at = oldestRead(at, out.Motorways.At) // their plans may be a kept read's
+	}
+	out.Meta = Answer[struct{}]{Families: fams, Partial: partial, At: at}
 	return out, err
 }
 

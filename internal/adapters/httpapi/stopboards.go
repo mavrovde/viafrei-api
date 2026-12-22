@@ -7,7 +7,6 @@ import (
 	"math"
 	"slices"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -206,59 +205,65 @@ func (s *server) stopBoardsIncluded(ctx context.Context, include []string, at ge
 		}
 		partial = partial || p
 	}
-	key := principalFrom(ctx).Key
+	var (
+		key     = principalFrom(ctx).Key
+		reads   []features.SideRead
+		known   []int // the stops whose facilities are read, by index
+		found   []*features.StationFacilities
+		sharing *features.SharingAnswer
+	)
 	if slices.Contains(include, "facilities") {
-		// Each stop's facilities are read at once, not one stop after
-		// another: their storage reads take their permits as any read does,
-		// so admission bounds them (a bundled card's at
-		// admission.cards_inflight, else the key's tiers.per_key_inflight),
-		// and the stops are at most the board's validated limit.
-		found := make([]*features.StationFacilities, len(data.Stops))
-		errs := make([]error, len(data.Stops))
-		var wg sync.WaitGroup
-		for i := range data.Stops {
-			// A stop of a timetable no facility read knows is not read:
-			// its read would answer no facility.
-			if !transit.FacilitiesKnowable(data.Stops[i].ID) {
-				continue
+		// The stops' facilities are one read, not one a stop. A stop of a
+		// timetable no facility read knows is not asked: its read would
+		// answer no facility.
+		var ids []string
+		for i, st := range data.Stops {
+			if transit.FacilitiesKnowable(st.ID) {
+				known, ids = append(known, i), append(ids, st.ID)
 			}
-			wg.Go(func() {
-				f, err := s.features.Facilities(ctx, key, transit.FacilityQuery{StationID: data.Stops[i].ID, Limit: facilitiesDefaultLimit})
-				switch {
-				case errors.Is(err, access.ErrNonePermitted) || errors.Is(err, transit.ErrNotFound):
-				case err != nil:
-					errs[i] = err
-				default:
-					found[i] = &f
-				}
-			})
 		}
-		wg.Wait()
-		// In the stops' order, so the credits and the first failure are
-		// the same whatever read ends first.
-		for i, f := range found {
-			if errs[i] != nil {
-				return nil, false, errs[i]
-			}
-			if f != nil {
-				d := facilitiesData(*f)
-				data.Stops[i].Facilities = &d
-				add(f.Families, f.Partial)
-			}
+		if len(ids) > 0 {
+			reads = append(reads, features.SideRead{Name: "facilities", Read: func(ctx context.Context) (err error) {
+				found, err = s.features.StopFacilities(ctx, key, ids, facilitiesDefaultLimit)
+				return permittedOnly(err)
+			}})
 		}
 	}
+	q := s.sharingQuery(at, 0, 0, true)
 	if slices.Contains(include, "sharing") {
-		q := s.sharingQuery(at, 0, 0, true)
-		sh, err := s.features.Sharing(ctx, key, q)
-		switch {
-		case errors.Is(err, access.ErrNonePermitted):
-		case err != nil:
-			return nil, false, err
-		default:
-			d := sharingData(sh, q.RadiusM)
-			data.Sharing = &d
-			add(sh.Meta.Families, sh.Meta.Partial)
+		// The sharing asks the position alone, nothing of the stops, so it
+		// is read beside their facilities, not behind them.
+		reads = append(reads, features.SideRead{Name: "sharing", Read: func(ctx context.Context) error {
+			a, err := s.features.Sharing(ctx, key, q)
+			if err == nil {
+				sharing = &a
+			}
+			return permittedOnly(err)
+		}})
+	}
+	if err := features.SideBySide(ctx, s.log, "stop_boards", s.cfg.ReadsAtOnce(), reads...); err != nil {
+		return nil, false, err
+	}
+	for k, f := range found {
+		if f != nil {
+			d := facilitiesData(*f)
+			data.Stops[known[k]].Facilities = &d
+			add(f.Families, f.Partial)
 		}
+	}
+	if sharing != nil {
+		d := sharingData(*sharing, q.RadiusM)
+		data.Sharing = &d
+		add(sharing.Meta.Families, sharing.Meta.Partial)
 	}
 	return fams, partial, nil
+}
+
+// permittedOnly is err, none when it says only that the key may read no
+// family of what was asked: a part the key may not read is left out.
+func permittedOnly(err error) error {
+	if errors.Is(err, access.ErrNonePermitted) {
+		return nil
+	}
+	return err
 }

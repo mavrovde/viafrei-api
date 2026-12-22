@@ -15,6 +15,14 @@ package store
 // $11, the status feeds $14 that speak for the master feeds $15) and the
 // record ids. $16 are the twin feeds and $17 their radius.
 //
+// A point's status is the newest report under its keys: its EVSE id, its
+// provider's id under the paired status feed, a twin's under its own. Of
+// two reports of one instant the keys' order answers, then the feed's
+// name, as in the site's own read (chargeStatus). The pick of one key
+// (order by t.observed_at desc limit 1) needs no further order: a report's
+// key is its id and its instant (charging_point_status_pkey), whichever
+// feed filed it, so one key holds one report an instant.
+//
 // A page slug's copy of a point by its UUID (a better-ranked feed's site
 // within 60 m holding a point of the same provider UUID) keeps the
 // better-ranked feeds as a list the site's feed is tested against
@@ -299,14 +307,14 @@ left join lateral (
   select t.evse_id, t.status, t.operation_status, t.opening_status, t.observed_at, t.feed_ts, t.last_updated,
          t.exchange_protocol, t.source_feed, t.confidentiality
     from (
-      select p.evse_id as match_key, null::text as only_feed
+      select p.evse_id as match_key, null::text as only_feed, 0 as ord
        where p.evse_id is not null
       union all
-      select p.provider_point_id, pr.status_feed
+      select p.provider_point_id, pr.status_feed, 1
         from unnest($14::text[], $15::text[]) as pr(status_feed, master_feed)
        where pr.master_feed = p.source_feed and p.provider_point_id is not null
       union all
-      select h.provider_point_id, pr.status_feed
+      select h.provider_point_id, pr.status_feed, 2
         from unnest(p.uuid_feeds, p.uuid_ids) as h(source_feed, provider_point_id)
         join unnest($14::text[], $15::text[]) as pr(status_feed, master_feed) on pr.master_feed = h.source_feed
        where h.source_feed <> p.source_feed and h.provider_point_id is not null
@@ -325,7 +333,7 @@ left join lateral (
        order by t.observed_at desc
        limit 1
     ) t
-   order by t.observed_at desc
+   order by t.observed_at desc, k.ord, t.source_feed
    limit 1
 ) s on coalesce(s.confidentiality, 'noRestriction') = 'noRestriction'
 group by k.source_feed, k.site_id, k.name, k.operator, k.street, k.house_number, k.postcode, k.city,

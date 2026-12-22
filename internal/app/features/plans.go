@@ -3,8 +3,10 @@ package features
 import (
 	"context"
 	"slices"
+	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
@@ -14,6 +16,9 @@ type PlansAnswer struct {
 	Road string
 	roads.MotorwayPlans
 	Meta Answer[struct{}]
+	// KeptAt is the instant of the kept read the rows are from; zero when
+	// they were read for this answer.
+	KeptAt time.Time
 }
 
 // MotorwayPlans answers "what does the motorway operator plan or recommend
@@ -41,8 +46,8 @@ func (s *Service) MotorwayPlans(ctx context.Context, key access.Record, road str
 		return PlansAnswer{}, access.ErrNonePermitted
 	}
 	tmc := gate.Permits(CorridorFamily)
-	now := s.now()
-	read, err := s.repos.Motorways.MotorwayPlans(ctx, r.Ref, permitted, now, tmc)
+	now, kctx := s.now(), provenance.WithKept(ctx) // the plans may be a kept read's
+	read, err := s.repos.Motorways.MotorwayPlans(kctx, r.Ref, permitted, now, tmc)
 	if err != nil {
 		return PlansAnswer{}, err
 	}
@@ -75,5 +80,6 @@ func (s *Service) MotorwayPlans(ctx context.Context, key access.Record, road str
 	if err != nil {
 		return PlansAnswer{}, err
 	}
-	return PlansAnswer{Road: r.Ref, MotorwayPlans: p, Meta: Answer[struct{}]{Families: attributed, At: now}}, nil
+	keptAt := provenance.KeptReadAt(kctx)
+	return PlansAnswer{Road: r.Ref, MotorwayPlans: p, KeptAt: keptAt, Meta: Answer[struct{}]{Families: attributed, At: oldestRead(now, keptAt)}}, nil
 }

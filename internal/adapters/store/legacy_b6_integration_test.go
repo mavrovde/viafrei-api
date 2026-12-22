@@ -44,7 +44,7 @@ sites as (
   order by rn
   limit $7),
 own as (
-  select s.site_id, r.street, r.house_number, r.postcode, r.city, r.geom
+  select s.site_id, r.street, r.house_number, r.postcode, r.city, r.source_version, r.geom
   from sites s join ` + chargingSiteRows + ` r on r.site_id = s.site_id),
 pages as materialized (
   select k.source_ref, k.lat, k.lon, ` + chargingPageSlug("k") + ` slug
@@ -61,7 +61,10 @@ select s.site_id, s.source_ref, s.name, s.operator_name, s.access, s.lat, s.lon,
        p.point_id, p.current_kind, p.power_max_kw::float8, o.availability, o.observed_at, o.source_ref,
        nx.next_at, (select t.n from total t),
        w.street, w.house_number, w.postcode, w.city, g.slug, pc.connector_types,
-       ` + termsHeld + `, ` + termsSaid + `
+       ` + termsHeld + `, ` + termsSaid + `, w.source_version,
+       -- carried on purpose: the view states no time of the source's own.
+       (select coalesce(t.feed_ts, t.last_updated) from charging_point_status t
+        where t.evse_id = o.point_id and t.observed_at = o.observed_at and t.source_feed = o.source_ref)
 from sites s
 left join own w on w.site_id = s.site_id
 left join pages g on g.source_ref = s.source_ref and g.lat = s.lat and g.lon = s.lon
@@ -71,15 +74,61 @@ left join lateral (
   where r.point_id = p.point_id and r.source_feed || ':' || r.raw_site = s.site_id
   limit 1) pc on true
 left join lateral (
-  select availability, observed_at, source_ref
+  select availability, observed_at, source_ref, point_id
   from contract.charge_point_state_observation o
-  where o.point_id = p.point_id and o.source_ref = any($3) and o.observed_at <= $8 and ` + permitted("o") + `
+  where (o.point_id = p.point_id
+    -- carried on purpose: a report filed under the provider's own id of the
+    -- point by the status source the register pairs with the point's site
+    -- source is the point's too, as the place read matches it; the view
+    -- knows a report by the point's id alone.
+    or exists (select 1 from charging_points cp
+               join charging_feed_register fr on fr.points_from = cp.source_feed
+               where cp.source_feed || ':' || cp.site_id = s.site_id
+                 and coalesce(cp.evse_id, cp.source_feed || ':' || cp.point_key) = p.point_id
+                 and cp.deleted_at is null and fr.role <> 'site'
+                 and o.point_id = cp.provider_point_id and o.source_ref = fr.feed_key)
+    -- carried on purpose: and by the status source paired with another site
+    -- source that holds an open point of the same provider's UUID, the
+    -- place read's twin.
+    or exists (select 1 from charging_points cp
+               join charging_points h on h.provider_point_id = cp.provider_point_id and h.source_feed <> cp.source_feed
+               join charging_feed_register fr on fr.points_from = h.source_feed
+               where cp.source_feed || ':' || cp.site_id = s.site_id
+                 and coalesce(cp.evse_id, cp.source_feed || ':' || cp.point_key) = p.point_id
+                 and cp.deleted_at is null and fr.role <> 'site'
+                 and cp.provider_point_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+                 and h.deleted_at is null and h.closed_at is null and coalesce(h.confidentiality, 'noRestriction') = 'noRestriction'
+                 and o.point_id = cp.provider_point_id and o.source_ref = fr.feed_key))
+    and o.source_ref = any($3) and o.observed_at <= $8 and ` + permitted("o") + `
   order by o.observed_at desc
   limit 1) o on true
 left join lateral (
   select min(o.observed_at) next_at
   from contract.charge_point_state_observation o
-  where o.point_id = p.point_id and o.source_ref = any($3) and o.observed_at > $8 and ` + permitted("o") + `) nx on true
+  where (o.point_id = p.point_id
+    -- carried on purpose: a report filed under the provider's own id of the
+    -- point by the status source the register pairs with the point's site
+    -- source is the point's too, as the place read matches it; the view
+    -- knows a report by the point's id alone.
+    or exists (select 1 from charging_points cp
+               join charging_feed_register fr on fr.points_from = cp.source_feed
+               where cp.source_feed || ':' || cp.site_id = s.site_id
+                 and coalesce(cp.evse_id, cp.source_feed || ':' || cp.point_key) = p.point_id
+                 and cp.deleted_at is null and fr.role <> 'site'
+                 and o.point_id = cp.provider_point_id and o.source_ref = fr.feed_key)
+    -- carried on purpose: and by the status source paired with another site
+    -- source that holds an open point of the same provider's UUID, the
+    -- place read's twin.
+    or exists (select 1 from charging_points cp
+               join charging_points h on h.provider_point_id = cp.provider_point_id and h.source_feed <> cp.source_feed
+               join charging_feed_register fr on fr.points_from = h.source_feed
+               where cp.source_feed || ':' || cp.site_id = s.site_id
+                 and coalesce(cp.evse_id, cp.source_feed || ':' || cp.point_key) = p.point_id
+                 and cp.deleted_at is null and fr.role <> 'site'
+                 and cp.provider_point_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+                 and h.deleted_at is null and h.closed_at is null and coalesce(h.confidentiality, 'noRestriction') = 'noRestriction'
+                 and o.point_id = cp.provider_point_id and o.source_ref = fr.feed_key))
+    and o.source_ref = any($3) and o.observed_at > $8 and ` + permitted("o") + `) nx on true
 order by s.rn = $7, s.dist, s.site_id, p.point_id`
 	q = replaceOnce(q, "st_dwithin(c.location::geography, here.g, $4) and $14::text = ''",
 		"((st_dwithin(c.location::geography, here.g, $4) and $14::text = '') or ($14::text <> '' and c.site_id = $14::text and $4::float8 >= 0))")

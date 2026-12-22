@@ -6,7 +6,7 @@
   "fixture": {
     "profile": "tiny",
     "seed": 1,
-    "sha256": "dfcd1c1f06f8566b0c64755b546e6a0da597491d6d28906cb45b7e351bbdb22e"
+    "sha256": "14533136e1c9bea86e6f0c637990cde1e6ea8785040e21e9f69511063659a091"
   },
   "cases": [
     {
@@ -82,6 +82,10 @@
           "value": "2026-03-29T05:12:45Z"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].availability.received",
+          "value": "true"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].availability.state",
           "value": "stale"
         },
@@ -116,6 +120,10 @@
         {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.observedAt",
           "value": "2026-03-29T03:28:20Z"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.received",
+          "value": "true"
         },
         {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.state",
@@ -186,6 +194,10 @@
           "value": "charge_alpha"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].sourceVersion",
+          "value": "null"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].summary.availableNow",
           "value": "null"
         },
@@ -232,6 +244,10 @@
         {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].availability.observedAt",
           "value": "2026-03-29T19:36:17Z"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].availability.received",
+          "value": "true"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].availability.state",
@@ -302,6 +318,10 @@
           "value": "2026-03-29T18:49:58Z"
         },
         {
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].availability.received",
+          "value": "true"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].availability.state",
           "value": "stale"
         },
@@ -336,6 +356,10 @@
         {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].availability.observedAt",
           "value": "2026-03-29T07:19:35Z"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].availability.received",
+          "value": "true"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].availability.state",
@@ -404,6 +428,10 @@
         {
           "name": "data[charge_alpha:cs-01-0002].sourceFamily",
           "value": "charge_alpha"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].sourceVersion",
+          "value": "null"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].summary.availableNow",
@@ -500,6 +528,10 @@
           "value": "2026-03-29T19:36:17Z"
         },
         {
+          "name": "data.chargePoints[de*syn*e000020].availability.received",
+          "value": "true"
+        },
+        {
           "name": "data.chargePoints[de*syn*e000020].availability.state",
           "value": "stale"
         },
@@ -568,6 +600,10 @@
           "value": "2026-03-29T18:49:58Z"
         },
         {
+          "name": "data.chargePoints[de*syn*e000022].availability.received",
+          "value": "true"
+        },
+        {
           "name": "data.chargePoints[de*syn*e000022].availability.state",
           "value": "stale"
         },
@@ -602,6 +638,10 @@
         {
           "name": "data.chargePoints[de*syn*e000023].availability.observedAt",
           "value": "2026-03-29T07:19:35Z"
+        },
+        {
+          "name": "data.chargePoints[de*syn*e000023].availability.received",
+          "value": "true"
         },
         {
           "name": "data.chargePoints[de*syn*e000023].availability.state",
@@ -674,6 +714,10 @@
         {
           "name": "data.sourceFamily",
           "value": "charge_alpha"
+        },
+        {
+          "name": "data.sourceVersion",
+          "value": "null"
         },
         {
           "name": "data.summary.availableNow",
@@ -794,6 +838,10 @@
           "value": "2026-03-29T05:12:45Z"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].availability.received",
+          "value": "true"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].availability.state",
           "value": "stale"
         },
@@ -828,6 +876,10 @@
         {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.observedAt",
           "value": "2026-03-29T03:28:20Z"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.received",
+          "value": "true"
         },
         {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.state",
@@ -898,6 +950,10 @@
           "value": "charge_alpha"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].sourceVersion",
+          "value": "null"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].summary.availableNow",
           "value": "null"
         },
@@ -944,6 +1000,10 @@
         {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].availability.observedAt",
           "value": "2026-03-29T18:49:58Z"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].availability.received",
+          "value": "true"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].availability.state",
@@ -1012,6 +1072,10 @@
         {
           "name": "data[charge_alpha:cs-01-0002].sourceFamily",
           "value": "charge_alpha"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].sourceVersion",
+          "value": "null"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].summary.availableNow",
@@ -1136,6 +1200,10 @@
           "value": "2026-03-29T05:12:45Z"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].availability.received",
+          "value": "true"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].availability.state",
           "value": "stale"
         },
@@ -1170,6 +1238,10 @@
         {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.observedAt",
           "value": "2026-03-29T03:28:20Z"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.received",
+          "value": "true"
         },
         {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.state",
@@ -1240,6 +1312,10 @@
           "value": "charge_alpha"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].sourceVersion",
+          "value": "null"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].summary.availableNow",
           "value": "null"
         },
@@ -1286,6 +1362,10 @@
         {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].availability.observedAt",
           "value": "2026-03-29T19:36:17Z"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].availability.received",
+          "value": "true"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].availability.state",
@@ -1356,6 +1436,10 @@
           "value": "2026-03-29T18:49:58Z"
         },
         {
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].availability.received",
+          "value": "true"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].availability.state",
           "value": "stale"
         },
@@ -1390,6 +1474,10 @@
         {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].availability.observedAt",
           "value": "2026-03-29T07:19:35Z"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].availability.received",
+          "value": "true"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].availability.state",
@@ -1458,6 +1546,10 @@
         {
           "name": "data[charge_alpha:cs-01-0002].sourceFamily",
           "value": "charge_alpha"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].sourceVersion",
+          "value": "null"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].summary.availableNow",
@@ -1586,6 +1678,10 @@
           "value": "2026-03-29T05:12:45Z"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].availability.received",
+          "value": "true"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].availability.state",
           "value": "stale"
         },
@@ -1620,6 +1716,10 @@
         {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.observedAt",
           "value": "2026-03-29T03:28:20Z"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.received",
+          "value": "true"
         },
         {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.state",
@@ -1690,6 +1790,10 @@
           "value": "charge_alpha"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].sourceVersion",
+          "value": "null"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].summary.availableNow",
           "value": "null"
         },
@@ -1736,6 +1840,10 @@
         {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].availability.observedAt",
           "value": "2026-03-29T19:36:17Z"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].availability.received",
+          "value": "true"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000020].availability.state",
@@ -1806,6 +1914,10 @@
           "value": "2026-03-29T18:49:58Z"
         },
         {
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].availability.received",
+          "value": "true"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].availability.state",
           "value": "stale"
         },
@@ -1840,6 +1952,10 @@
         {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].availability.observedAt",
           "value": "2026-03-29T07:19:35Z"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].availability.received",
+          "value": "true"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].availability.state",
@@ -1908,6 +2024,10 @@
         {
           "name": "data[charge_alpha:cs-01-0002].sourceFamily",
           "value": "charge_alpha"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].sourceVersion",
+          "value": "null"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].summary.availableNow",
@@ -2028,6 +2148,10 @@
           "value": "2026-03-29T19:53:27Z"
         },
         {
+          "name": "data[p:27].occupancy.percent",
+          "value": "null"
+        },
+        {
           "name": "data[p:27].occupancy.state",
           "value": "free"
         },
@@ -2134,6 +2258,10 @@
           "value": "2026-03-29T19:53:27Z"
         },
         {
+          "name": "data[p:27].occupancy.percent",
+          "value": "null"
+        },
+        {
           "name": "data[p:27].occupancy.state",
           "value": "free"
         },
@@ -2198,6 +2326,10 @@
           "value": "2026-03-29T18:23:12Z"
         },
         {
+          "name": "data[sid:7].occupancy.percent",
+          "value": "null"
+        },
+        {
           "name": "data[sid:7].occupancy.state",
           "value": "free"
         },
@@ -2242,8 +2374,12 @@
           "value": "1"
         },
         {
-          "name": "meta.notes.purpose",
-          "value": "[]"
+          "name": "meta.notes.purpose[truckpark_sid_dyn]",
+          "value": "1"
+        },
+        {
+          "name": "meta.notes.purpose[truckpark_sid_static]",
+          "value": "1"
         },
         {
           "name": "meta.page.hasMore",
@@ -4054,7 +4190,11 @@
         },
         {
           "name": "data.situations[datex:syn:ev-00011].headline",
-          "value": "MaintenanceWorks"
+          "value": ""
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00011].headlineBy",
+          "value": "null"
         },
         {
           "name": "data.situations[datex:syn:ev-00011].id",
@@ -4232,7 +4372,11 @@
         },
         {
           "name": "data.situations[datex:syn:ev-00001].headline",
-          "value": "GeneralObstruction"
+          "value": ""
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00001].headlineBy",
+          "value": "null"
         },
         {
           "name": "data.situations[datex:syn:ev-00001].id",
@@ -4328,7 +4472,11 @@
         },
         {
           "name": "data.situations[datex:syn:ev-00003].headline",
-          "value": "GeneralObstruction"
+          "value": ""
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00003].headlineBy",
+          "value": "null"
         },
         {
           "name": "data.situations[datex:syn:ev-00003].id",
@@ -4424,7 +4572,11 @@
         },
         {
           "name": "data.situations[datex:syn:ev-00020].headline",
-          "value": "GeneralObstruction"
+          "value": ""
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00020].headlineBy",
+          "value": "null"
         },
         {
           "name": "data.situations[datex:syn:ev-00020].id",
@@ -4520,7 +4672,11 @@
         },
         {
           "name": "data.situations[datex:syn:ev-00022].headline",
-          "value": "GeneralObstruction"
+          "value": ""
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00022].headlineBy",
+          "value": "null"
         },
         {
           "name": "data.situations[datex:syn:ev-00022].id",
@@ -4616,7 +4772,11 @@
         },
         {
           "name": "data.situations[datex:syn:ev-00028].headline",
-          "value": "MaintenanceWorks"
+          "value": ""
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00028].headlineBy",
+          "value": "null"
         },
         {
           "name": "data.situations[datex:syn:ev-00028].id",
@@ -4712,7 +4872,11 @@
         },
         {
           "name": "data.situations[datex:syn:ev-00031].headline",
-          "value": "GeneralObstruction"
+          "value": ""
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00031].headlineBy",
+          "value": "null"
         },
         {
           "name": "data.situations[datex:syn:ev-00031].id",
@@ -4808,7 +4972,11 @@
         },
         {
           "name": "data.situations[datex:syn:ev-00032].headline",
-          "value": "GeneralObstruction"
+          "value": ""
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00032].headlineBy",
+          "value": "null"
         },
         {
           "name": "data.situations[datex:syn:ev-00032].id",
@@ -4904,7 +5072,11 @@
         },
         {
           "name": "data.situations[datex:syn:ev-00033].headline",
-          "value": "GeneralObstruction"
+          "value": ""
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00033].headlineBy",
+          "value": "null"
         },
         {
           "name": "data.situations[datex:syn:ev-00033].id",
@@ -5547,7 +5719,11 @@
         },
         {
           "name": "data.situations[datex:syn:ev-00028].headline",
-          "value": "MaintenanceWorks"
+          "value": ""
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00028].headlineBy",
+          "value": "null"
         },
         {
           "name": "data.situations[datex:syn:ev-00028].id",
@@ -8274,6 +8450,10 @@
           "value": "2026-03-29T05:12:45Z"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].availability.received",
+          "value": "true"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000011].availability.state",
           "value": "stale"
         },
@@ -8308,6 +8488,10 @@
         {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.observedAt",
           "value": "2026-03-29T03:28:20Z"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.received",
+          "value": "true"
         },
         {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.state",
@@ -8376,6 +8560,10 @@
         {
           "name": "data[charge_alpha:cs-01-0001].sourceFamily",
           "value": "charge_alpha"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].sourceVersion",
+          "value": "null"
         },
         {
           "name": "data[charge_alpha:cs-01-0001].summary.availableNow",
@@ -8504,6 +8692,10 @@
           "value": "2026-03-29T03:28:20Z"
         },
         {
+          "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.received",
+          "value": "true"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0001].chargePoints[de*syn*e000012].availability.state",
           "value": "stale"
         },
@@ -8570,6 +8762,10 @@
         {
           "name": "data[charge_alpha:cs-01-0001].sourceFamily",
           "value": "charge_alpha"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0001].sourceVersion",
+          "value": "null"
         },
         {
           "name": "data[charge_alpha:cs-01-0001].summary.availableNow",
@@ -8652,6 +8848,10 @@
           "value": "2026-03-29T18:49:58Z"
         },
         {
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].availability.received",
+          "value": "true"
+        },
+        {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000022].availability.state",
           "value": "stale"
         },
@@ -8686,6 +8886,10 @@
         {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].availability.observedAt",
           "value": "2026-03-29T07:19:35Z"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].availability.received",
+          "value": "true"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].chargePoints[de*syn*e000023].availability.state",
@@ -8754,6 +8958,10 @@
         {
           "name": "data[charge_alpha:cs-01-0002].sourceFamily",
           "value": "charge_alpha"
+        },
+        {
+          "name": "data[charge_alpha:cs-01-0002].sourceVersion",
+          "value": "null"
         },
         {
           "name": "data[charge_alpha:cs-01-0002].summary.availableNow",
@@ -9100,6 +9308,10 @@
           "value": "2026-03-29T19:53:27Z"
         },
         {
+          "name": "data[p:27].occupancy.percent",
+          "value": "null"
+        },
+        {
           "name": "data[p:27].occupancy.state",
           "value": "free"
         },
@@ -9209,6 +9421,10 @@
         {
           "name": "data[p:9].occupancy.observedAt",
           "value": "2026-03-29T15:37:54Z"
+        },
+        {
+          "name": "data[p:9].occupancy.percent",
+          "value": "null"
         },
         {
           "name": "data[p:9].occupancy.state",
@@ -9799,7 +10015,11 @@
         },
         {
           "name": "data.situations[datex:syn:bast-0001].headline",
-          "value": "MaintenanceWorks"
+          "value": ""
+        },
+        {
+          "name": "data.situations[datex:syn:bast-0001].headlineBy",
+          "value": "null"
         },
         {
           "name": "data.situations[datex:syn:bast-0001].id",
@@ -9895,7 +10115,11 @@
         },
         {
           "name": "data.situations[datex:syn:bast-0002].headline",
-          "value": "MaintenanceWorks"
+          "value": ""
+        },
+        {
+          "name": "data.situations[datex:syn:bast-0002].headlineBy",
+          "value": "null"
         },
         {
           "name": "data.situations[datex:syn:bast-0002].id",
@@ -9991,7 +10215,11 @@
         },
         {
           "name": "data.situations[datex:syn:bast-0003].headline",
-          "value": "MaintenanceWorks"
+          "value": ""
+        },
+        {
+          "name": "data.situations[datex:syn:bast-0003].headlineBy",
+          "value": "null"
         },
         {
           "name": "data.situations[datex:syn:bast-0003].id",
@@ -10766,7 +10994,11 @@
         },
         {
           "name": "data.situations[datex:syn:bast-0001].headline",
-          "value": "MaintenanceWorks"
+          "value": ""
+        },
+        {
+          "name": "data.situations[datex:syn:bast-0001].headlineBy",
+          "value": "null"
         },
         {
           "name": "data.situations[datex:syn:bast-0001].id",
@@ -10862,7 +11094,11 @@
         },
         {
           "name": "data.situations[datex:syn:bast-0002].headline",
-          "value": "MaintenanceWorks"
+          "value": ""
+        },
+        {
+          "name": "data.situations[datex:syn:bast-0002].headlineBy",
+          "value": "null"
         },
         {
           "name": "data.situations[datex:syn:bast-0002].id",
@@ -10958,7 +11194,11 @@
         },
         {
           "name": "data.situations[datex:syn:bast-0003].headline",
-          "value": "MaintenanceWorks"
+          "value": ""
+        },
+        {
+          "name": "data.situations[datex:syn:bast-0003].headlineBy",
+          "value": "null"
         },
         {
           "name": "data.situations[datex:syn:bast-0003].id",
@@ -11054,7 +11294,11 @@
         },
         {
           "name": "data.situations[datex:syn:bast-0004].headline",
-          "value": "MaintenanceWorks"
+          "value": ""
+        },
+        {
+          "name": "data.situations[datex:syn:bast-0004].headlineBy",
+          "value": "null"
         },
         {
           "name": "data.situations[datex:syn:bast-0004].id",
@@ -11236,7 +11480,11 @@
         },
         {
           "name": "data.situations[datex:syn:ev-00020].headline",
-          "value": "GeneralObstruction"
+          "value": ""
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00020].headlineBy",
+          "value": "null"
         },
         {
           "name": "data.situations[datex:syn:ev-00020].id",
@@ -11332,7 +11580,11 @@
         },
         {
           "name": "data.situations[datex:syn:ev-00022].headline",
-          "value": "GeneralObstruction"
+          "value": ""
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00022].headlineBy",
+          "value": "null"
         },
         {
           "name": "data.situations[datex:syn:ev-00022].id",
@@ -11535,6 +11787,10 @@
           "value": "charge_alpha"
         },
         {
+          "name": "data.charging.sites[charge_alpha:cs-16-0047].sourceVersion",
+          "value": "null"
+        },
+        {
           "name": "data.charging.sites[charge_alpha:cs-16-0047].summary.availableNow",
           "value": "null"
         },
@@ -11611,6 +11867,10 @@
           "value": "charge_zeta"
         },
         {
+          "name": "data.charging.sites[charge_zeta:cs-16-0046].sourceVersion",
+          "value": "null"
+        },
+        {
           "name": "data.charging.sites[charge_zeta:cs-16-0046].summary.availableNow",
           "value": "null"
         },
@@ -11671,6 +11931,10 @@
           "value": "87"
         },
         {
+          "name": "data.parking.sites[p:31].occupancy.percent",
+          "value": "null"
+        },
+        {
           "name": "data.parking.sites[p:31].road",
           "value": "null"
         },
@@ -11699,16 +11963,16 @@
           "value": "bkg_gvisys"
         },
         {
+          "name": "meta.attribution[bkg_gvisys].family",
+          "value": "bkg_gvisys"
+        },
+        {
           "name": "meta.attribution[charge_alpha].family",
           "value": "charge_alpha"
         },
         {
           "name": "meta.attribution[charge_zeta].family",
           "value": "charge_zeta"
-        },
-        {
-          "name": "meta.attribution[bkg_gvisys].family",
-          "value": "bkg_gvisys"
         },
         {
           "name": "meta.attribution[park_beta].family",
@@ -11772,7 +12036,11 @@
         },
         {
           "name": "data.situations[datex:syn:ev-00010].headline",
-          "value": "GeneralObstruction"
+          "value": ""
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00010].headlineBy",
+          "value": "null"
         },
         {
           "name": "data.situations[datex:syn:ev-00010].id",
@@ -11868,7 +12136,11 @@
         },
         {
           "name": "data.situations[datex:syn:ev-00011].headline",
-          "value": "MaintenanceWorks"
+          "value": ""
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00011].headlineBy",
+          "value": "null"
         },
         {
           "name": "data.situations[datex:syn:ev-00011].id",
@@ -11964,7 +12236,11 @@
         },
         {
           "name": "data.situations[datex:syn:ev-00033].headline",
-          "value": "GeneralObstruction"
+          "value": ""
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00033].headlineBy",
+          "value": "null"
         },
         {
           "name": "data.situations[datex:syn:ev-00033].id",
@@ -12112,7 +12388,11 @@
         },
         {
           "name": "data.situations[datex:syn:ev-00011].headline",
-          "value": "MaintenanceWorks"
+          "value": ""
+        },
+        {
+          "name": "data.situations[datex:syn:ev-00011].headlineBy",
+          "value": "null"
         },
         {
           "name": "data.situations[datex:syn:ev-00011].id",

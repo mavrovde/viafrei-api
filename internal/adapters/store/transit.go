@@ -22,12 +22,14 @@ import (
 // stored with no position is placed at 0,0 nowhere: the board names it. It
 // reads the station's family too, the stops the platform's departure board
 // reads (stationFamily).
-var stationByID = namedOpaque("api_station_by_id", `
+var stationByID = namedOpaque("api_station_by_id", stationByIDSQL, "text", "text[]")
+
+var stationByIDSQL = `
 select s.stop_place_id, s.name, coalesce(st_y(s.location), 0), coalesce(st_x(s.location), 0), s.national_stop_code,
        s.region_code, coalesce(s.modes, '{}'), s.source_ref,
-       array(select f.id from (`+stationFamily("s.stop_place_id")+`) f(id) where f.id <> s.stop_place_id order by f.id)
-from (`+relStopPlace+`) s
-where s.stop_place_id = $1 and s.withdrawn_at is null and s.source_ref = any($2) and `+permitted("s"), "text", "text[]")
+       array(select f.id from (` + stationFamily("s.stop_place_id") + `) f(id) where f.id <> s.stop_place_id order by f.id)
+from (` + relStopPlace + `) s
+where s.stop_place_id = $1 and s.withdrawn_at is null and s.source_ref = any($2) and ` + permitted("s")
 
 // stationFamily is the family of the station of the id id (an SQL
 // expression), as the platform's board
@@ -73,25 +75,29 @@ const dhidStation = `^([a-z]{2}:[0-9]{5,8}:[^:_]+)`
 // Station reads the station with this id (features.Transit).
 func (s *Store) Station(ctx context.Context, id string, families []string) (transit.Station, error) {
 	out, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (transit.Station, error) {
-		var (
-			v      transit.Station
-			modes  []string
-			points []string
-		)
-		err := runRow(ctx, tx, stationByID, id, families).Scan(&v.ID, &v.Name, &v.Location.Lat, &v.Location.Lon,
-			&v.NationalCode, &v.RegionCode, &modes, &v.Family, &points)
-		v.StopIDs = transit.FamilyOf(v.ID, points)
+		v, err := scanStation(runRow(ctx, tx, stationByID, id, families).Scan)
 		if errors.Is(err, pgx.ErrNoRows) {
 			// No such station is an answer, not a failure of storage.
 			return transit.Station{}, nil
 		}
-		v.Modes = transit.MapModes(modes)
 		return v, err
 	})
 	if err == nil && out.ID == "" {
 		err = transit.ErrNotFound
 	}
 	return out, err
+}
+
+// scanStation reads a row of stationByIDSQL, after the columns before.
+func scanStation(scan func(...any) error, before ...any) (transit.Station, error) {
+	var (
+		v      transit.Station
+		modes  []string
+		points []string
+	)
+	err := scan(append(before, &v.ID, &v.Name, &v.Location.Lat, &v.Location.Lon, &v.NationalCode, &v.RegionCode, &modes, &v.Family, &points)...)
+	v.StopIDs, v.Modes = transit.FamilyOf(v.ID, points), transit.MapModes(modes)
+	return v, err
 }
 
 // stationsPage reads the stations of the given families that answer a
@@ -185,6 +191,9 @@ limit $6::bigint`
 			// stops, where keying first gains nothing (237-257 ms either
 			// way).
 			body = `,` + keysPage(where, m&(shapeCode|shapeRailway) != 0, true)
+			if m == shapeNear {
+				body = `,` + nearestPage(where)
+			}
 		}
 		if m&(shapeText|shapeNear|shapeCode) == 0 {
 			body = `,` + unnarrowedPage(where, m&shapeRailway != 0)
@@ -301,6 +310,42 @@ cross join lateral (select s.stop_place_id, s.name, s.location, s.national_stop_
                      where s.stop_place_id = k.stop_place_id
                      limit 1) p
 order by k.dist, k.name, k.stop_place_id`
+}
+
+// nearestPage is keysPage for a search by position alone (where its radius),
+// read nearest first: reach is the radius cut to the distance the page's
+// last station can have, and the page reads only the stops within it. The
+// radius alone read, placed and sorted every stop in it for a page of 21
+// (9 592 stops within 20 km of Berlin: 132-155 ms, 21 700 buffers; 4 ms, 460
+// buffers with the reach; prod, 2026-12-22).
+//
+// The nearest limit stops are walked in the location index's order, whose
+// distance is the sphere's and at most 0.6 % from the spheroid's the page
+// states: every station of the page is within the last one's distance and
+// 1 %, and 2 metres for the distances rounded to a metre. Within the reach
+// the page's own order and ties decide, so its rows are keysPage's. Where
+// the radius holds fewer than the limit the walk has met every one of them,
+// so the reach ends at the farthest; where it holds none the reach is 0.
+//
+// The position is read as a value of its own: joined, it is no order the
+// index can walk.
+//
+//nolint:misspell // materialized is the SQL keyword
+func nearestPage(where string) string {
+	const at = `(select h.g from here h)`
+	page := replaceOnce(keysPage(where, false, true), "$5::double precision", "(select r.m from reach r)")
+	return strings.ReplaceAll(`
+reach as materialized (
+  select least($5::double precision, coalesce((
+    select max(n.d) * 1.01 + 2
+    from (select s.location::geography <-> here.g d
+          from (`+stationKeys(false)+`) s
+          where s.withdrawn_at is null
+            and s.location is not null
+            and s.source_ref = any($1::text[])
+            and `+permitted("s")+where+`
+          order by s.location::geography <-> here.g
+          limit $6::bigint) n), 0)) m),`+page, "here.g", at)
 }
 
 // railwayStops narrows a railway search to the stops an open DB record
@@ -940,16 +985,19 @@ func (s *Store) Departures(ctx context.Context, q transit.DepartureQuery, famili
 // families and the answer read them from one read.
 //
 //nolint:misspell // materialized is the SQL keyword
-var stationFacilities = namedOpaque("api_station_facilities", `
+var stationFacilities = namedOpaque("api_station_facilities", stationFacilitiesSQL, "text", "text[]", "timestamp with time zone")
+
+//nolint:misspell // materialized is the SQL keyword
+var stationFacilitiesSQL = `
 with fac as materialized (
   select f.facility_id, f.facility_kind, f.position_text, f.facility_status, f.status_observed_at, f.source_ref,
          f.equipment_no, f.listed_ref, f.state_explanation
-  from (`+stationFacilityOf+`) f
-  where f.source_ref = any($2) and `+permitted("f")+`),
+  from (` + stationFacilityOf + `) f
+  where f.source_ref = any($2) and ` + permitted("f") + `),
 stale as materialized (
   select r.ref, s.stale_after_s
   from (select distinct f.source_ref ref from fac f) r
-  cross join lateral (select s.stale_after_s from (`+relSource+`) s where s.source_ref = r.ref offset 0) s)
+  cross join lateral (select s.stale_after_s from (` + relSource + `) s where s.source_ref = r.ref offset 0) s)
 select f.facility_id, f.facility_kind, f.position_text,
        case when f.status_observed_at is null then 'unknown'
             when s.stale_after_s is not null and f.status_observed_at < $3::timestamptz - make_interval(secs => s.stale_after_s) then 'unknown'
@@ -959,7 +1007,7 @@ select f.facility_id, f.facility_kind, f.position_text,
        case when lower(btrim(f.state_explanation)) in ('', 'available', 'not available') then null else btrim(f.state_explanation) end
 from fac f
 join stale s on s.ref = f.source_ref
-order by f.facility_id`, "text", "text[]", "timestamp with time zone")
+order by f.facility_id`
 
 // stationFacilityOf is the station facility relation of the station $1
 // only: of the DHIDs of its stop family and of the stops the family's
@@ -1027,11 +1075,74 @@ func (s *Store) Facilities(ctx context.Context, station string, families []strin
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]transit.Facility, error) {
 		rows, _ := run(ctx, tx, stationFacilities, station, families, now)
 		fs, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (transit.Facility, error) {
-			var v transit.Facility
-			err := r.Scan(&v.ID, &v.Kind, &v.Position, &v.State, &v.ObservedAt, &v.Family, &v.EquipmentNo, &v.Listing, &v.StateExplanation)
-			return v, err
+			return scanFacility(r.Scan)
 		})
 		return transit.OnePerUnit(fs), err
+	})
+}
+
+// scanFacility reads a row of stationFacilitiesSQL, after the columns before.
+func scanFacility(scan func(...any) error, before ...any) (transit.Facility, error) {
+	var v transit.Facility
+	return v, scan(append(before, &v.ID, &v.Kind, &v.Position, &v.State, &v.ObservedAt, &v.Family, &v.EquipmentNo, &v.Listing, &v.StateExplanation)...)
+}
+
+// eachStop is the statement sql, which reads one stop place id ($1) and
+// answers columns columns, for every stop of $1 (text[]): each stop's rows
+// after its place among the stops (from 1), ordered by it and then by sql's
+// first column, as sql orders them.
+func eachStop(sql string, columns int) string {
+	list := make([]string, columns)
+	for i := range list {
+		list[i] = "c" + strconv.Itoa(i+1)
+	}
+	return `
+select a.ord::int, q.` + strings.Join(list, ", q.") + `
+from unnest($1::text[]) with ordinality a(id, ord)
+cross join lateral (` + strings.ReplaceAll(sql, "$1", "a.id") + `) q(` + strings.Join(list, ", ") + `)
+order by a.ord, q.c1`
+}
+
+// stopStationsByID and stopFacilities are stationByID and stationFacilities
+// for a list of stops: the same rows, stop by stop, in one statement.
+var (
+	stopStationsByID = namedOpaque("api_stations_by_ids", eachStop(stationByIDSQL, 9), "text[]", "text[]")
+	stopFacilities   = namedOpaque("api_stops_facilities", eachStop(stationFacilitiesSQL, 9), "text[]", "text[]", "timestamp with time zone")
+)
+
+// StopFacilities reads, for each stop of ids, its station of the families
+// stations, as Station does, and its facilities of the families permitted
+// at now, as Facilities does: both in one read of one snapshot, so a list of
+// stops takes one admission permit once, not two a stop. A stop no station
+// answers for is nil.
+func (s *Store) StopFacilities(ctx context.Context, ids, stations, permitted []string, now time.Time) ([]*transit.StopFacilities, error) {
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]*transit.StopFacilities, error) {
+		out := make([]*transit.StopFacilities, len(ids))
+		var ord int
+		rows, _ := run(ctx, tx, stopStationsByID, ids, stations)
+		sts, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (*transit.StopFacilities, error) {
+			st, err := scanStation(r.Scan, &ord)
+			v := &transit.StopFacilities{Station: st}
+			if err == nil {
+				out[ord-1] = v
+			}
+			return v, err
+		})
+		if err != nil || len(sts) == 0 {
+			return out, err
+		}
+		rows, _ = run(ctx, tx, stopFacilities, ids, permitted, now)
+		_, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (struct{}, error) {
+			f, err := scanFacility(r.Scan, &ord)
+			if err == nil && out[ord-1] != nil {
+				out[ord-1].Facilities = append(out[ord-1].Facilities, f)
+			}
+			return struct{}{}, err
+		})
+		for _, v := range sts {
+			v.Facilities = transit.OnePerUnit(v.Facilities)
+		}
+		return out, err
 	})
 }
 

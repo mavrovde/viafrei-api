@@ -44,5 +44,16 @@ func TestTheAreasMotorwayRowsAreKeptByTheirDistanceAlone(t *testing.T) {
 		if !slices.Equal(got, c.want) {
 			t.Errorf("within %d m: %v, want %v", c.radius, got, c.want)
 		}
+		// The lamp reads the same situations, each by its own headline.
+		var said []string
+		for _, m := range p.Messages {
+			if _, id, ok := strings.Cut(m.Headline, "A991 | "); ok {
+				said = append(said, id)
+			}
+		}
+		slices.Sort(said)
+		if !slices.Equal(said, c.want) {
+			t.Errorf("the lamp within %d m: %v, want %v", c.radius, said, c.want)
+		}
 	}
 }

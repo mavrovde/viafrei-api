@@ -2,6 +2,9 @@ package httpapi
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -155,9 +158,32 @@ func registerMotorwayPlans(api huma.API, s *server, op huma.Operation) {
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}
+		s.notePlansRead(ctx, a)
 		return &MotorwayPlansOutput{CacheControl: noStore, Body: MotorwayPlansEnvelope{Data: motorwayPlansData(a),
 			Meta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, false, partialDetail), Links: s.selfLink(ctx)}}, nil
 	})
+}
+
+// notePlansRead records the plans an answer states. Their content is part of
+// its validator, so a revalidation is a 304 while they are the same,
+// whichever read they are from, and never one of plans that changed. Plans of
+// a kept read may be older than the versions the answer is tagged with, so
+// the answer also ends once the keeper's next read has landed: that read is
+// due db.kept_refresh_at after the kept one, begins within a db.kept_tick
+// and takes at most db.kept_timeout. While it is overdue (the keeper's reads
+// fail, or wait), the answer is held for one more try each time, so a weak
+// storage is not asked the answer's other reads on every request.
+func (s *server) notePlansRead(ctx context.Context, a features.PlansAnswer) {
+	said, _ := json.Marshal(motorwayPlansData(a)) // plain values: it cannot fail
+	noteShown(ctx, fmt.Sprintf("plans %x", sha256.Sum256(said)))
+	if a.KeptAt.IsZero() {
+		return
+	}
+	due := a.KeptAt.Add(s.cfg.DB.KeptRefreshAt)
+	if now := s.at(); due.Before(now) {
+		due = now
+	}
+	noteChangesAt(ctx, due.Add(s.cfg.DB.KeptTick+s.cfg.DB.KeptTimeout))
 }
 
 // motorwayPlansData is the data of a plans answer.

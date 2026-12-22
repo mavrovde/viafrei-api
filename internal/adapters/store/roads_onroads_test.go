@@ -37,3 +37,15 @@ func TestAutobahnLocationIsTheStoredPoint(t *testing.T) {
 		}
 	}
 }
+
+// TestAnAreaReadBuildsOnlyTheMotorwayRowsNearIt: the two reads near a point,
+// the list and the lamp's messages, narrow the motorway rows of the newest
+// sweeps to the radius's box before a situation is built of them; without
+// it every row of the country is built and measured for each position asked.
+func TestAnAreaReadBuildsOnlyTheMotorwayRowsNearIt(t *testing.T) {
+	for _, s := range []stmt{messagesNear, situationsNear} {
+		if strings.Count(s.SQL, "where e.geom && _st_expand(") != 1 {
+			t.Errorf("%s builds every motorway row of the country", s.Name)
+		}
+	}
+}

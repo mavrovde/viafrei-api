@@ -15,7 +15,8 @@ import (
 // language then reads term by term from the glossary; a code listed with
 // no term ("") is taken out. A camel-case word that is no exchange-format value
 // (a glued German word, "mitWechselampel") is not a code and is left to
-// the glued-word rule.
+// the glued-word rule. The record class conditions is not listed: it is an
+// English word too, which a text may say.
 var rawCodeTerms = map[string]string{
 	// roadOrCarriagewayOrLaneManagementType
 	"roadClosed":                    "fullyClosed",
@@ -74,15 +75,30 @@ var rawCodeTerms = map[string]string{
 	"vehicleOnFire":             "danger",
 	"dangerOfFire":              "danger",
 	// situation record classes
-	"abnormalTraffic":                   "",
-	"roadOrCarriagewayOrLaneManagement": "",
-	"maintenanceWorks":                  "roadworks",
-	"generalObstruction":                "hazard",
-	"vehicleObstruction":                "",
-	"animalPresenceObstruction":         "hazard",
-	"poorEnvironmentConditions":         "",
-	"nonWeatherRelatedRoadConditions":   "",
-	"weatherRelatedRoadConditions":      "",
+	"abnormalTraffic":                        "",
+	"roadOrCarriagewayOrLaneManagement":      "",
+	"maintenanceWorks":                       "roadworks",
+	"generalObstruction":                     "hazard",
+	"vehicleObstruction":                     "",
+	"animalPresenceObstruction":              "hazard",
+	"poorEnvironmentConditions":              "",
+	"nonWeatherRelatedRoadConditions":        "",
+	"weatherRelatedRoadConditions":           "",
+	"constructionWorks":                      "roadworks",
+	"environmentalObstruction":               "hazard",
+	"infrastructureDamageObstruction":        "hazard",
+	"equipmentOrSystemFault":                 "",
+	"operatorAction":                         "",
+	"reroutingManagement":                    "",
+	"generalNetworkManagement":               "",
+	"speedManagement":                        "",
+	"generalInstructionOrMessageToRoadUsers": "",
+	"authorityOperation":                     "",
+	"publicEvent":                            "",
+	"disturbanceActivity":                    "",
+	"carParks":                               "",
+	"transitInformation":                     "",
+	"roadsideServiceDisruption":              "",
 }
 
 // rawCodeWords are the German words of the codes with a term: the term's

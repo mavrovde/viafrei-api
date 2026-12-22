@@ -118,7 +118,7 @@ func echo(model, text string) translation.Outcome {
 }
 
 var settings = translate.Settings{MaxPending: 4, CoolingMax: 3, TouchedMax: 100, WaitAsks: 3, Workers: 1,
-	FailureCool: time.Hour, RetryCool: time.Minute, WaitPoll: time.Millisecond, TouchFlush: time.Minute, DrainTimeout: time.Minute}
+	FailureCool: time.Hour, RefusedCool: 24 * time.Hour, RetryCool: time.Minute, WaitPoll: time.Millisecond, TouchFlush: time.Minute, DrainTimeout: time.Minute}
 
 type clock struct {
 	mu sync.Mutex
@@ -203,8 +203,9 @@ func TestTheFillWaitsForAnAnswerThatIsComing(t *testing.T) {
 }
 
 // TestTheFillCoolsWhatTheTranslatorRefuses: busy, too slow or unreachable
-// is asked again after RetryCool; unsupported, a wrong model and an
-// invented placeholder after FailureCool, and nothing is stored.
+// is asked again after RetryCool; unsupported and a wrong model after
+// FailureCool; an invented placeholder, which the same model would invent
+// again, after RefusedCool (#105 E1); and nothing is stored.
 func TestTheFillCoolsWhatTheTranslatorRefuses(t *testing.T) {
 	for _, k := range []struct {
 		out  translation.Outcome
@@ -216,7 +217,7 @@ func TestTheFillCoolsWhatTheTranslatorRefuses(t *testing.T) {
 		{translation.Outcome{Reason: translation.Unsupported}, time.Hour},
 		{translation.Outcome{Reason: translation.Malformed}, time.Hour},
 		{translation.Outcome{Model: "opus-mt-de-en@000000000000", Text: "x"}, time.Hour},
-		{translation.Outcome{Model: translation.ModelVersion("opus-mt-de-en"), Text: "x [1]"}, time.Hour},
+		{translation.Outcome{Model: translation.ModelVersion("opus-mt-de-en"), Text: "x [1]"}, 24 * time.Hour},
 	} {
 		c := newCache()
 		q, clk, log := queue(t, c, &stub{script: slices.Repeat([]translation.Outcome{k.out}, len(translation.Forms))}, settings)

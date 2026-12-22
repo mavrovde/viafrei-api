@@ -928,6 +928,9 @@ func scanCountedTwinned(r pgx.CollectableRow) (counted, error) {
 	s, err := scanSituationWith(r, &c.counts, &also, &place, &names)
 	s.AlsoFrom = also
 	s.PlaceText = roads.WorksPlace(place)
+	if s.Note.At != nil && s.Note.PlaceWords == nil {
+		s.Note.PlaceWords = place // the street a translated work's note leads with is a name (domainNote)
+	}
 	s.Works, s.WorksUnlisted = roads.WorksParties(s.Family, names)
 	c.situation = s
 	return c, err

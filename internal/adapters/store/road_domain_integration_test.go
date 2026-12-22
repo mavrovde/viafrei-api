@@ -24,10 +24,11 @@ import (
 var domainSources = []struct {
 	family, credit string
 	at             geo.Point
+	cadence        string // seconds, as the platform's catalogue states it
 }{
-	{"bochum-baustellen", "Baustellen: Stadt Bochum, CC0 1.0 (https://opendata.ruhr/dataset/bochum-baustellen)", geo.Point{Lat: 51.4818, Lon: 7.2162}},
-	{"rostock-baustellen", "Baustellen: Hanse- und Universitätsstadt Rostock, CC0 1.0 (https://www.opendata-hro.de/dataset/baustellen)", geo.Point{Lat: 54.0887, Lon: 12.1405}},
-	{"norderstedt-baustellen", "Baustellen: Herausgeber: Stadtverwaltung Norderstedt, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), bearbeitet (https://www.govdata.de/daten/-/details/baustelleninformation)", geo.Point{Lat: 53.7063, Lon: 9.9930}},
+	{"bochum-baustellen", "Baustellen: Stadt Bochum, CC0 1.0 (https://opendata.ruhr/dataset/bochum-baustellen)", geo.Point{Lat: 51.4818, Lon: 7.2162}, "3600"},
+	{"rostock-baustellen", "Baustellen: Hanse- und Universitätsstadt Rostock, CC0 1.0 (https://www.opendata-hro.de/dataset/baustellen)", geo.Point{Lat: 54.0887, Lon: 12.1405}, "86400"},
+	{"norderstedt-baustellen", "Baustellen: Herausgeber: Stadtverwaltung Norderstedt, Datenlizenz Deutschland – Namensnennung – Version 2.0 (www.govdata.de/dl-de/by-2-0), bearbeitet (https://www.govdata.de/daten/-/details/baustelleninformation)", geo.Point{Lat: 53.7063, Lon: 9.9930}, "86400"},
 }
 
 // The two other publishers a work may also be carried by: a road
@@ -48,7 +49,7 @@ func domainSeed(works ...string) []string {
 			label = "Datenlizenz Deutschland – Namensnennung – Version 2.0"
 		}
 		rows = append(rows, `insert into public.feed_catalog (feed_key, provider, display_name, licence_id, licence_label, attribution, cadence_s, enabled, published_by)
-			values ('`+s.family+`', 'test', '`+s.family+`', 'cc0-1.0', '`+label+`', '`+s.credit+`', 3600, true, 'ingestor')
+			values ('`+s.family+`', 'test', '`+s.family+`', 'cc0-1.0', '`+label+`', '`+s.credit+`', `+s.cadence+`, true, 'ingestor')
 			on conflict (feed_key) do update set enabled = true`)
 	}
 	for _, f := range []string{adminFamily, landFamily} {
@@ -430,6 +431,7 @@ func assertUnfolded(t *testing.T, c features.Conditions, want []string) {
 		}
 	}
 	slices.Sort(got)
+	slices.Sort(want)
 	if !slices.Equal(got, want) {
 		t.Errorf("lists %v, want %v", got, want)
 	}

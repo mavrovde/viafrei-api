@@ -235,6 +235,14 @@ func principal(c parity.Case) auth.Principal {
 	for _, s := range c.Key.Scopes {
 		k.Plan.Scopes = append(k.Plan.Scopes, access.Scope(s))
 	}
+	// A question that states an acceptance of terms was answered by the
+	// platform's MCP server, which put the terms to its user: it is asked
+	// as one of ViaFrei's own keys, the only keys that read a family whose
+	// terms need accepting (api#111 K5). The frozen bundles name no audience
+	// for these cases, and their questions cannot change.
+	if u, err := url.Parse(c.Request); err == nil && u.Query().Has(access.AcceptParameter) {
+		k.Audience = access.AudienceOwn
+	}
 	return auth.Principal{Key: k}
 }
 

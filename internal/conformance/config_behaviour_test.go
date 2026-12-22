@@ -588,6 +588,13 @@ func behaviours() map[string]behaviour {
 			register := []access.Terms{{Family: "alpha", UseClasses: access.UseClasses}}
 			return fmt.Sprint(access.NewGate(register, access.Plan{UseClass: "consumer", Sources: []string{"alpha"}}, access.AudiencePublic, nil, c.Sources.Disabled).Allowed())
 		}},
+		"sources.terms_gated_off": {"true", func(t *testing.T, c *config.Config) string {
+			// One of ViaFrei's own keys that accepted the current terms reads
+			// the family whose terms need accepting; with the switch, no key does.
+			register := []access.Terms{{Family: "alpha", UseClasses: access.UseClasses, AcceptanceRequired: true, Version: "alpha-terms-1"}}
+			gates := access.NewGates(c.Sources.Disabled).TermsGatedOff(c.Sources.TermsGatedOff)
+			return fmt.Sprint(gates.For(register, access.Plan{UseClass: "consumer", Sources: []string{"alpha"}}, access.AudienceOwn, []string{"alpha-terms-1"}).Allowed())
+		}},
 	}
 }
 

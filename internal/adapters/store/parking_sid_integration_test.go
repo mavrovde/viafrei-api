@@ -53,6 +53,38 @@ func sidPlanted(t *testing.T) (st *store.Store, cp *pgtest.DB, open string) {
 	return st, cp, open
 }
 
+// The lorry parks sidPlantedMore plants beside sidPlanted's site, each a
+// site of the national table filed under the A96:
+//
+//	p:970002  its only report is the SID's and states no free count
+//	p:970003  no report at all
+//	p:970004  its only report is the SID's, six hours old, 12 free
+const (
+	sidNoCount  = "p:970002"
+	sidNoReport = "p:970003"
+	sidOld      = "p:970004"
+	sidOldFree  = 12
+	sidOldAge   = 6 * time.Hour
+)
+
+// sidPlantedMore plants the three further lorry parks in sidPlanted's
+// database.
+func sidPlantedMore(t *testing.T, cp *pgtest.DB) {
+	t.Helper()
+	ownerExec(t, cp,
+		`insert into public.parking_facilities (id, source_feed, external_id, kind, name, road, geom, attribution_id, first_seen_at, updated_at)
+	 overriding system value
+	 select v.id, p.source_feed, 'sid-' || v.id, 'truck', v.name, 'A96', st_setsrid(st_makepoint(v.lon, 49.0), 4326), p.attribution_id, now(), now()
+	   from public.parking_facilities p,
+	        (values (970002, 'Rastplatz ohne Zahl', 10.003), (970003, 'Rastplatz ohne Meldung', 10.006), (970004, 'Rastplatz alte Meldung', 10.009)) v(id, name, lon)
+	  where p.id = 2`,
+		`select vf_test.ensure_day('public.parking_occupancy_sid'::regclass, now() - interval '6 hours')`,
+		`insert into public.parking_occupancy_sid (facility_id, source_feed, observed_at, spaces_free, spaces_total, status, raw) values
+	 (970002, '`+sidFamily+`', now() - interval '2 minutes', null, 40, 'spacesAvailable', '{}'),
+	 (970004, '`+sidFamily+`', now() - interval '6 hours', 12, 40, 'spacesAvailable', '{}')`,
+		`select control.family_holdings_refresh(null)`)
+}
+
 // credited are the families an answer credits.
 func credited(fams []provenance.Family) []string {
 	out := make([]string, len(fams))
@@ -116,7 +148,7 @@ func TestASIDReportIsWithheldUntilItsTermsAreAccepted(t *testing.T) {
 	req.Covers(t, "FR-PARK-002", "FR-PARK-003", "SEC-030")
 	st, _, open := sidPlanted(t)
 	fams := append(families(t, st, "parking"), features.CorridorFamily)
-	k := access.Record{Plan: access.Plan{Name: "t", UseClass: "consumer", Tier: "standard", Sources: fams, Scopes: []access.Scope{"parking"}}}
+	k := access.Record{Audience: access.AudienceOwn, Plan: access.Plan{Name: "t", UseClass: "consumer", Tier: "standard", Sources: fams, Scopes: []access.Scope{"parking"}}}
 	svc := features.New(features.Repositories{Register: st, Parking: st}, wire.FeatureSettings(readerConfig(t)), time.Now)
 	q := parking.Query{Road: "A96", Nearest: true, Limit: 50}
 	site := func(a features.Answer[parking.Site]) parking.Site {

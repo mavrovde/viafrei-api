@@ -126,7 +126,7 @@ func (s *server) permittedSources(ctx context.Context, k access.Record) ([]Attri
 	}
 	// Terms are accepted per request, by the operations whose data they
 	// gate; the key's own sources are those it reads without any.
-	gate := access.NewGate(register, k.Plan, k.Audience, nil, s.cfg.Sources.Disabled)
+	gate := access.NewGate(register, k.Plan, k.Audience, nil, access.Denied(register, s.cfg.Sources.Disabled, s.cfg.Sources.TermsGatedOff))
 	rows, err := s.sources.Sources(ctx, gate.Allowed())
 	if err != nil {
 		return nil, s.storageProblem(ctx, err)

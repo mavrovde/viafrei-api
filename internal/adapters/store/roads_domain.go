@@ -99,17 +99,61 @@ const twinWordsOf = `concat_ws(' ', l.headline, l.description, l.place_text,
 // in degrees of longitude at a latitude past Germany's northernmost.
 const twinBox = `l.location && st_expand(w.reach, ` + twinDistanceM + ` / 111320.0 / 0.5)`
 
+// bridgeName is the bridge a place names ("Neveltalbrücke"), by streetWords:
+// null when it names none, or one by its kind alone, which many share.
+func bridgeName(place string) string {
+	return `nullif(regexp_replace(coalesce(substring(` + streetWords(place) + ` from ' ([a-zäöüß]{3,}brücke) '), ''),
+           '^(auto|eisen)?bahnbrücke$|^(behelfs|fußgänger|geh|kabel|rad|schlauch|str)(weg)?brücke$', ''), '')`
+}
+
+// sameBridge is whether the work w and the situation l are works on one
+// bridge: the work's place names it, its title says bridge works, and the
+// situation's words name it and say bridge works too.
+var sameBridge = `(strpos(` + streetWords("w.headline") + `, ' brücken') > 0
+     and strpos(` + streetWords(twinWordsOf) + `, ' ' || ` + bridgeName("w.place_text") + ` || ' ') > 0
+     and strpos(` + streetWords(twinWordsOf) + `, ' brücken') > 0)`
+
+// genericWords are the title words, as streetWords writes them, that say works
+// or their effect on the road and not which works: any two may share them.
+const genericWords = `'baustelle', 'baustellen', 'baustelleneinrichtung', 'arbeiten', 'bauarbeiten', 'strnbauarbeiten', 'tiefbauarbeiten',
+           'sanierungsarbeiten', 'maßnahme', 'maßnahmen', 'baumaßnahme', 'baumaßnahmen', 'sanierung', 'erneuerung', 'instandsetzung',
+           'reparatur', 'herstellung', 'errichtung', 'einrichtung', 'verlegung', 'anschluss',
+           'sperrung', 'sperrungen', 'vollsperrung', 'teilsperrung', 'strnsperrung', 'gesperrt', 'halbseitig', 'halbseitige', 'halbseitiger',
+           'fahrbahn', 'fahrbahnen', 'fahrbahneinengung', 'fahrbahnverengung', 'fahrstreifen', 'einengung', 'verengung', 'umleitung',
+           'behinderung', 'behinderungen', 'verkehrsbehinderung', 'verkehrsbehinderungen', 'haltverbot', 'beschilderung',
+           'temporäre', 'sonstige', 'sonstiges', 'genehmigung', 'jahresgenehmigung'`
+
+// sameWorks is whether w and l are the same kind of works over the same
+// days: both begin and both end within a day of each other, and a word of the
+// work's title (eight letters or more, none of genericWords) is among the
+// situation's.
+var sameWorks = `(abs(extract(epoch from w.valid_from - l.valid_from)) <= 86400 and abs(extract(epoch from w.valid_to - l.valid_to)) <= 86400
+     and exists (select from regexp_split_to_table(btrim(` + streetWords("w.headline") + `), ' ') x
+                  where length(x) >= 8 and x not in (` + genericWords + `) and strpos(` + streetWords(twinWordsOf) + `, ' ' || x || ' ') > 0))`
+
 // domainTwins are the works (w, rows of domainWorksNear) another publisher's
 // situation of the list (listed) states too, each with that situation, the
 // nearest: roadworks, a closure or a restriction at most twinDistanceM from
-// one of the work's points, whichever is shown,
-// in a period that overlaps the work's, whose own words name the work's
-// street. A name under five letters is too short to tell a street by.
-var domainTwins = `select distinct on (w.event_id) w.event_id work, w.source_ref family, l.event_id twin
+// one of the work's points, whichever is shown, in a period that overlaps the
+// work's, whose own words name the work's street, and that is the same work
+// by sameBridge or sameWorks. A street, a distance and an overlap alone are no
+// evidence: a dig and a resurfacing share all three. A name under five
+// letters is too short to tell a street by.
+//
+// Two works that match one situation are not told apart, so neither is
+// folded: no situation ever stands for more than one work, and no title or
+// period of a second is lost. stricter is whether the work's severity ($6,
+// mildest first) is above the situation's: the stricter of the two is shown.
+var domainTwins = `select p.work, p.family, p.twin, p.twin_family, p.stricter from (
+  select d.work, d.family, d.twin, d.twin_family, d.stricter, count(*) over (partition by d.twin) works from (
+  select distinct on (w.event_id) w.event_id work, w.source_ref family, l.event_id twin, l.source_ref twin_family,
+         coalesce(array_position($6::text[], w.severity), 0) > coalesce(array_position($6::text[], l.severity), 0) stricter
   from works w
   join listed l on l.event_kind in ('roadworks', 'closure', 'restriction')
    and ` + twinBox + ` and st_dwithin(l.location::geography, w.reach::geography, ` + twinDistanceM + `)
    and (l.valid_to is null or l.valid_to > w.valid_from) and (w.valid_to is null or w.valid_to > l.valid_from)
   where length(` + streetKey("w.place_text") + `) >= 7
     and strpos(` + streetWords(twinWordsOf) + `, ` + streetKey("w.place_text") + `) > 0
-  order by w.event_id, st_distance(l.location::geography, w.reach::geography), l.event_id`
+    and (` + sameBridge + ` or ` + sameWorks + `)
+  order by w.event_id, st_distance(l.location::geography, w.reach::geography), l.event_id) d) p
+  where p.works = 1`

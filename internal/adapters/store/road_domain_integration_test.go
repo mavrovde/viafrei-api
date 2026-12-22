@@ -296,57 +296,138 @@ func TestAPermitOfSeveralPointsIsOneWork(t *testing.T) {
 	}
 }
 
+// titled is the row of work with the title its publisher gives it.
+func titled(row, title string) string { return strings.Replace(row, "Leitungsarbeiten", title, 1) }
+
+// message is a road administration's roadworks message, which names its place
+// and works in a comment, as the platform stores it.
+func message(id, comment, lon, lat, from, until string) string {
+	return `insert into public.road_events (feed_key, source_id, publication_id, version, payload, event_type, road_number, geom,
+	    overall_start, overall_end, source_feed, feed_ts, first_seen_at, updated_at, last_seen_at)
+	 values ('` + adminFamily + `', 'adm', '` + id + `', 1,
+	  '{"situationRecord": [{"generalPublicComment": [{"comment": [{"values": [{"value": [{"#text": "` + comment + `"}]}]}]}]}]}',
+	  'constructionWorks', 'L651', st_setsrid(st_makepoint(` + lon + `, ` + lat + `), 4326), ` + from + `, ` + until + `, '` + adminFamily + `', now(), now(), now(), now())`
+}
+
+// portal is a site of a Land's roadworks portal.
+func portal(id, title, place, lon, lat, from, until string) string {
+	return `insert into opendata_roadworks (source_feed, source_publisher, site_id, kind, title, closure, props, geom, anchor, content_hash,
+	    first_seen_at, last_seen_at, starts_at, ends_at, place_text)
+	 select '` + landFamily + `', 'Synthetic Land', '` + id + `', 'roadworks', '` + title + `', false, '{}', p.g, p.g, 'h', now(), now(), ` + from + `, ` + until + `, '` + place + `'
+	 from (select st_setsrid(st_makepoint(` + lon + `, ` + lat + `), 4326) g) p`
+}
+
 // TestAWorkTwoPublishersCarryIsListedOnce: a city's work a road
-// administration's message states too, or a Land's portal, is listed once, as
-// the other publisher's situation, with both credited. A work on another
+// administration's message states too (one bridge), or a Land's portal (one
+// kind of works over the same days), is listed once with both credited, and
+// as the stricter of the two: a closure is never hidden behind a message of a
+// lane closed. A dig beside the bridge on the same street, a work on another
 // street, one farther away and one of another time are listed beside it.
 func TestAWorkTwoPublishersCarryIsListedOnce(t *testing.T) {
 	req.Covers(t, "FR-ROAD-006", "SEC-030")
 	bochum, norder := domainSources[0], domainSources[2]
 	lon, lat := num(bochum.at.Lon), num(bochum.at.Lat)
 	nlon, nlat := num(norder.at.Lon), num(norder.at.Lat)
+	const bridge = "Munscheider Str. 12 (Musterbachbrücke) gem. Plan"
 	st, _ := private(t, domainSeed(
-		`insert into public.road_events (feed_key, source_id, publication_id, version, payload, event_type, road_number, geom,
-		    overall_start, overall_end, source_feed, feed_ts, first_seen_at, updated_at, last_seen_at)
-		 values ('`+adminFamily+`', 'adm', 'bridge', 1,
-		  '{"situationRecord": [{"generalPublicComment": [{"comment": [{"values": [{"value": [{"#text": "Brückenneubau"}]}]}]},
-		    {"comment": [{"values": [{"value": [{"#text": "L 651 / Bochum, Munscheider Straße\nErsatzneubau"}]}]}]}]}]}',
-		  'constructionWorks', 'L651', st_setsrid(st_makepoint(`+lon+`, `+lat+`), 4326), `+yesterday+`, now() + interval '2 days', '`+adminFamily+`', now(), now(), now(), now())`,
-		`insert into opendata_roadworks (source_feed, source_publisher, site_id, kind, title, closure, props, geom, anchor, content_hash,
-		    first_seen_at, last_seen_at, starts_at, ends_at, place_text)
-		 select '`+landFamily+`', 'Synthetic Land', 'land-1', 'roadworks', 'Deckenerneuerung', false, '{}', p.g, p.g, 'h', now(), now(), `+yesterday+`, `+nextWeek+`, 'L 82, Ulzburger Straße'
-		 from (select st_setsrid(st_makepoint(`+nlon+`, `+nlat+`), 4326) g) p`,
-		work(bochum.family, "twin:1", "Munscheider Str. 12 (Brücke) gem. Plan", "restricted", num(bochum.at.Lon+0.0013), lat, yesterday, nextWeek, "", ""),
+		message("bridge", `Brückenneubau L 651 / Bochum, Munscheider Straße\nErsatzneubau Musterbachbrücke`, lon, lat, yesterday, `now() + interval '2 days'`),
+		portal("land-1", "Leitungsarbeiten Gas", "L 82, Ulzburger Straße", nlon, nlat, yesterday, nextWeek),
+		titled(work(bochum.family, "twin:1", bridge, "restricted", num(bochum.at.Lon+0.0013), lat, yesterday, nextWeek, "", ""), "Brückenbauarbeiten"),
 		// the permit's other point, nearer to nothing: the permit is one work
-		work(bochum.family, "twin:2", "Munscheider Str. 12 (Brücke) gem. Plan", "closed", num(bochum.at.Lon+0.02), lat, yesterday, nextWeek, "", ""),
+		titled(work(bochum.family, "twin:2", bridge, "closed", num(bochum.at.Lon+0.02), lat, yesterday, nextWeek, "", ""), "Brückenbauarbeiten"),
+		work(bochum.family, "dig", "Munscheider Str. 14 (Musterbachbrücke)", "restricted", lon, lat, yesterday, nextWeek, "", ""),
 		work(bochum.family, "street", "Hattinger Str. 3", "restricted", lon, lat, yesterday, nextWeek, "", ""),
-		work(bochum.family, "away", "Munscheider Str. 99", "restricted", num(bochum.at.Lon+0.005), lat, yesterday, nextWeek, "", ""),
-		work(bochum.family, "later", "Munscheider Str. 1", "restricted", lon, lat, `now() + interval '3 days'`, `now() + interval '4 days'`, "", ""),
-		work(norder.family, "twin", "Ulzburger Str. 7", "restricted", nlon, nlat, yesterday, nextWeek, "", ""))...)
+		titled(work(bochum.family, "away", bridge, "restricted", num(bochum.at.Lon+0.005), lat, yesterday, nextWeek, "", ""), "Brückenbauarbeiten"),
+		titled(work(bochum.family, "later", bridge, "restricted", lon, lat, `now() + interval '3 days'`, `now() + interval '4 days'`, "", ""), "Brückenbauarbeiten"),
+		work(norder.family, "twin", "Ulzburger Str. 7", "restricted", nlon, nlat, yesterday, nextWeek, "", ""),
+	)...)
 	svc, k := domainService(t, st)
+	const closure, land = "roadworks:bochum-baustellen:twin", "roadworks:" + landFamily + ":land-1"
 	c := domainAnswer(t, svc, k, bochum.at, false)
-	if got := domainIDs(c); !slices.Equal(got, []string{"roadworks:bochum-baustellen:away", "roadworks:bochum-baustellen:street"}) {
+	if got := domainIDs(c); !slices.Equal(got, []string{"roadworks:bochum-baustellen:away", "roadworks:bochum-baustellen:dig", "roadworks:bochum-baustellen:street", closure}) {
 		t.Errorf("Bochum lists %v beside the administration's message", got)
 	}
-	if got := domainIDs(domainAnswer(t, svc, k, bochum.at, true)); !slices.Contains(got, "roadworks:bochum-baustellen:later") || slices.Contains(got, "roadworks:bochum-baustellen:twin") {
+	if slices.ContainsFunc(c.Items, func(v roads.Situation) bool { return v.ID == "datex:adm:bridge" }) {
+		t.Error("the message of the milder state is listed beside the closure it states too")
+	}
+	assertTwin(t, c, closure, adminFamily, "Synthetic works of "+adminFamily+".")
+	if i := slices.IndexFunc(c.Items, func(v roads.Situation) bool { return v.ID == closure }); i < 0 || c.Items[i].Kind != roads.KindClosure || !c.Items[i].Blocked {
+		t.Error("the closure is not shown as a closure")
+	}
+	if got := domainIDs(domainAnswer(t, svc, k, bochum.at, true)); !slices.Contains(got, "roadworks:bochum-baustellen:later") {
 		t.Errorf("the week ahead lists %v: a work that begins after the message ends is another", got)
 	}
-	assertTwin(t, c, "datex:adm:bridge", bochum.family, bochum.credit)
-	assertTwin(t, domainAnswer(t, svc, k, norder.at, false), "roadworks:"+landFamily+":land-1", norder.family, norder.credit)
-	if got := domainIDs(domainAnswer(t, svc, k, norder.at, false)); len(got) != 0 {
-		t.Errorf("Norderstedt lists %v beside the Land's site", got)
+	n := domainAnswer(t, svc, k, norder.at, false)
+	assertTwin(t, n, land, norder.family, norder.credit)
+	if got := domainIDs(n); len(got) != 0 {
+		t.Errorf("Norderstedt lists %v beside the Land's site of the same state", got)
 	}
 	// A key that may not read the administration gets the city's own row.
 	alone, ak := domainService(t, st, adminFamily)
-	if got := domainIDs(domainAnswer(t, alone, ak, bochum.at, false)); !slices.Contains(got, "roadworks:bochum-baustellen:twin") {
-		t.Errorf("without the administration Bochum lists %v", got)
+	if a := domainAnswer(t, alone, ak, bochum.at, false); !slices.Contains(domainIDs(a), closure) || credits(a)[adminFamily] != "" {
+		t.Errorf("without the administration Bochum lists %v, credits %v", domainIDs(a), credits(a))
 	}
-	// Nor is a work lost to a situation the question leaves out: the
-	// closures alone list the city's closure, not the administration's works.
 	closures, err := svc.RoadConditions(bounded(t), k, roads.AreaQuery{At: bochum.at, RadiusM: 3000, Limit: 50,
 		Filter: roads.Filter{MinSeverity: roads.SeverityRoadClosed}})
-	if err != nil || !slices.Equal(domainIDs(closures), []string{"roadworks:bochum-baustellen:twin"}) {
+	if err != nil || !slices.Equal(domainIDs(closures), []string{closure}) {
 		t.Errorf("the closures alone list %v: %v", domainIDs(closures), err)
+	}
+}
+
+// TestTwoWorksOnOneStreetStayTwo: a street, a distance and overlapping days
+// are no evidence that two publishers mean one work. A dig beside a
+// resurfacing stays two, over other days or over the same; so do bridge works
+// on a bridge named by its kind alone, and two works over the same days whose
+// titles share only words any works may carry.
+func TestTwoWorksOnOneStreetStayTwo(t *testing.T) {
+	req.Covers(t, "FR-ROAD-006")
+	s := domainSources[0]
+	lon, lat := num(s.at.Lon), num(s.at.Lat)
+	st, _ := private(t, domainSeed(
+		portal("surface", "Deckenerneuerung", "Musterallee", lon, lat, yesterday, nextWeek),
+		portal("footbridge", "Brückensanierung an der Fußgängerbrücke", "Beispielallee", lon, lat, yesterday, nextWeek),
+		portal("generic", "Leitungsarbeiten: Vollsperrung der Fahrbahn, Straßenbauarbeiten", "Probenallee", lon, lat, yesterday, nextWeek),
+		titled(work(s.family, "generic", "Probenallee 9", "closed", lon, lat, yesterday, nextWeek, "", ""), "Kranarbeiten, Straßenbauarbeiten, Vollsperrung der Fahrbahn"),
+		work(s.family, "dig-same-days", "Musterallee 3", "closed", lon, lat, yesterday, nextWeek, "", ""),
+		titled(work(s.family, "surface-other-days", "Musterallee 5", "restricted", lon, lat, `now() - interval '20 days'`, `now() + interval '30 days'`, "", ""), "Deckenerneuerung"),
+		titled(work(s.family, "footbridge", "Beispielallee 1 (Fußgängerbrücke)", "restricted", lon, lat, `now() - interval '20 days'`, nextWeek, "", ""), "Brückenbauarbeiten"),
+	)...)
+	svc, k := domainService(t, st)
+	assertUnfolded(t, domainAnswer(t, svc, k, s.at, false), []string{"roadworks:" + landFamily + ":footbridge", "roadworks:" + landFamily + ":generic", "roadworks:" + landFamily + ":surface",
+		"roadworks:bochum-baustellen:dig-same-days", "roadworks:bochum-baustellen:footbridge", "roadworks:bochum-baustellen:generic", "roadworks:bochum-baustellen:surface-other-days"})
+}
+
+// TestASituationNeverStandsForTwoWorks: when two works match one situation
+// neither is folded, so no work's title or period is lost.
+func TestASituationNeverStandsForTwoWorks(t *testing.T) {
+	req.Covers(t, "FR-ROAD-006")
+	s := domainSources[1]
+	lon, lat := num(s.at.Lon), num(s.at.Lat)
+	st, _ := private(t, domainSeed(
+		portal("land-2", "Leitungsarbeiten", "Musterallee", lon, lat, yesterday, nextWeek),
+		work(s.family, "one", "Musterallee 3", "closed", lon, lat, yesterday, nextWeek, "", ""),
+		work(s.family, "two", "Musterallee 40", "restricted", lon, lat, yesterday, nextWeek, "", ""),
+	)...)
+	svc, k := domainService(t, st)
+	assertUnfolded(t, domainAnswer(t, svc, k, s.at, false), []string{"roadworks:" + landFamily + ":land-2", "roadworks:rostock-baustellen:one", "roadworks:rostock-baustellen:two"})
+}
+
+// assertUnfolded checks that c lists each city roadwork of want and no other,
+// none standing for another.
+func assertUnfolded(t *testing.T, c features.Conditions, want []string) {
+	t.Helper()
+	var got []string
+	for _, v := range c.Items {
+		if strings.HasPrefix(v.ID, "roadworks:") {
+			got = append(got, v.ID)
+		}
+		if len(v.AlsoFrom) > 0 {
+			t.Errorf("%s stands for %v", v.ID, v.AlsoFrom)
+		}
+	}
+	slices.Sort(got)
+	if !slices.Equal(got, want) {
+		t.Errorf("lists %v, want %v", got, want)
 	}
 }
 

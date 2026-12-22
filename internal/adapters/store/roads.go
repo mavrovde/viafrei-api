@@ -1365,8 +1365,8 @@ func areaCityRows(rel, more string) string {
 // (situationsNear's arguments), the traffic situations with the rows of city
 // (cityWorksNear) and those of domain (domainWorksNear), counted and
 // ordered as one list. A work of domain that a situation of the others states
-// too (domainTwins) is listed once, as that situation, which carries the
-// work's family (x4) so both are credited. The city rows measure to the asked point themselves:
+// too (domainTwins) is listed once, as the stricter of the two, which carries
+// the other's family (x4) so both are credited. The city rows measure to the asked point themselves:
 // here, named once, is inlined into the traffic situations' read, whose
 // radius test then takes the situations' location index; named twice it
 // would be materialised and that index lost.
@@ -1386,12 +1386,12 @@ listed as materialized (
 works as materialized (`+domain+`),
 twins as materialized (`+domainTwins+`),
 answering as (
-  select `+eventRow+`, e.dist from listed e
+  select `+eventRow+`, e.dist from listed e where not exists (select from twins t where t.twin = e.event_id and t.stricter)
   union all
-  select `+eventRow+`, e.dist from works e where not exists (select from twins t where t.work = e.event_id))
+  select `+eventRow+`, e.dist from works e where not exists (select from twins t where t.work = e.event_id and not t.stricter))
 `+situationSelect("$2::timestamptz", `null::float8 x1, e.dist x2,
        (select jsonb_object_agg(c.source_ref, c.n) from (select source_ref, count(*)::int n from answering group by source_ref) c) x3,
-       (select array_agg(distinct t.family order by t.family) from twins t where t.twin = e.event_id) x4`, 4,
+       (select array[case when t.stricter then t.twin_family else t.family end] from twins t where e.event_id = case when t.stricter then t.work else t.twin end) x4`, 4,
 		`from answering e`, `coalesce(array_position($6::text[], e.severity), 0) desc, e.dist, e.event_id`, `
   limit $14 offset $17`),
 		"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "float8", "float8", "float8", "text[]", "bool", "text[]", "int8", "timestamptz", "timestamptz", "int8")

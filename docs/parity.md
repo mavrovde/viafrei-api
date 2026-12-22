@@ -367,11 +367,15 @@ nothing, so that family contributed nothing and neither side credits it.
   description leads with the street. A permit of several points is one work,
   with the strongest restriction of its points; its id is `roadworks:`, the
   source and the permit. A period stated in days runs to the end of its last
-  Berlin day. A work another listed situation states too (roadworks, a
-  closure or a restriction within 150 m of one of its points, in an
-  overlapping period, whose own words name the work's street) is listed once,
-  as that situation, and the answer credits both sources. The lamp does not
-  read them, as it reads no city roadworks.
+  Berlin day. A work another listed situation states too is listed once, as
+  the stricter of the two, which names the other source in `alsoFrom`, and
+  the answer credits both. They are one work only on evidence: within 150 m,
+  in overlapping periods, the situation's own words naming the work's street,
+  and either bridge works on one bridge both name, or the same kind of works
+  (a title word both use, not one any works may carry, "Vollsperrung" or
+  "Arbeiten") whose first and last days both agree within a day. Two works that match one
+  situation are both listed beside it. The lamp does not read them, as it
+  reads no city roadworks.
 - **Placement credits BKG.** A Land's road conditions credit the family
   that placed its situations in the Land (the read contract's
   `placement_source_ref`, BKG's municipalities), and a station name that

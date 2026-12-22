@@ -1059,7 +1059,7 @@ func eachStop(sql string, columns int) string {
 	}
 	return `
 select a.ord::int, q.` + strings.Join(list, ", q.") + `
-from unnest($1) with ordinality a(id, ord)
+from unnest($1::text[]) with ordinality a(id, ord)
 cross join lateral (` + strings.ReplaceAll(sql, "$1", "a.id") + `) q(` + strings.Join(list, ", ") + `)
 order by a.ord, q.c1`
 }

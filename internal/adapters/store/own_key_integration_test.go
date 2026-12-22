@@ -58,7 +58,9 @@ func TestAConnectionWithoutTheOwnKeySettingGivesNoOwnRow(t *testing.T) {
 // savepoint too; and nothing of an own key's read stays on the connection.
 func TestEveryPathOfAReadStatesTheKey(t *testing.T) {
 	req.Covers(t, "LIC-010", "SEC-032")
-	st := openStore(t, bounded(t), "VFAPI_DB_POOL_MAX=2", "VFAPI_DB_KEEPER_POOL_MAX=1", "VFAPI_DB_STATUS_POOL_MAX=1", "VFAPI_DB_RARE_POOL_MAX=1")
+	// one connection a pool, so an own key's read and the next one share it;
+	// a key then holds one permit and nothing is reserved
+	st := openStore(t, bounded(t), "VFAPI_TIERS_CRITICAL_RESERVED=0", "VFAPI_TIERS_PER_KEY_INFLIGHT=1", "VFAPI_DB_POOL_MAX=2", "VFAPI_DB_KEEPER_POOL_MAX=1", "VFAPI_DB_STATUS_POOL_MAX=1", "VFAPI_DB_RARE_POOL_MAX=1")
 	for name, path := range map[string]func(context.Context) context.Context{
 		"request": func(ctx context.Context) context.Context { return ctx },
 		"keeper":  store.OnKeeper, "status": store.OnStatus, "rare": store.OnRare,

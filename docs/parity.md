@@ -364,10 +364,13 @@ nothing, so that family contributed nothing and neither side credits it.
   the source catalogue gives none. A work is a closure when its row says so
   (`closure`, else the restriction `closed`), a lane closed when the publisher
   restricts the road, and `info` when it states no effect on it. The
-  description leads with the street. Its place, title and description end
-  before the first word that names a client, a firm or a contact, or a
-  telephone number, before they are answered or translated: such words may
-  name a private person. A permit of several points is one work,
+  description leads with the street. The place, title and description of every
+  city roadwork, of the older stores too, end before the first word that labels
+  a client, a firm or a contact, or a telephone number, before they are
+  answered or translated, and hold no e-mail address; a place holds no web
+  address either. Such words may name a
+  private person. A bare name without such a label cannot be told from any other
+  word and stays. A permit of several points is one work,
   with the strongest restriction of its points; its id is `roadworks:`, the
   source and the permit. A period stated in days runs to the end of its last
   Berlin day. A work another listed situation states too is listed once, as

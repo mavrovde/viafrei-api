@@ -36,7 +36,8 @@ func (*askedFill) Touch(string, string, []string) {}
 // publisher writes into any text of a city roadwork (its street, its place
 // where it states no street, its title, its description) are nowhere in the
 // answer, German or translated, nor in what the translator is asked; the
-// words before them are in both.
+// words before them are in both. So is a work of the older city store, which
+// is not translated.
 func TestNoNameOfAWorkIsAnsweredOrTranslated(t *testing.T) {
 	req.Covers(t, "FR-ROAD-006", "SEC-030")
 	s := domainSources[0]
@@ -47,7 +48,14 @@ func TestNoNameOfAWorkIsAnsweredOrTranslated(t *testing.T) {
 	}
 	st, _ := private(t, domainSeed(
 		planted("street", `'Musterweg 3, Inhaberin Erika Mustermann'`, `'bei Erika Mustermann'`),
-		planted("place", `null`, `'Beispielallee, Kontakt Erika Mustermann 030.23125000'`))...)
+		planted("place", `null`, `'Beispielallee, Kontakt Erika Mustermann 030.23125000'`),
+		`insert into vf_seed.source (source_ref, domain, licence_code, attribution_text, terms_url, use_classes, freshness_target_s, stale_after_s, register_version)
+			select 'kiel_baustellen', 'roads', 'CC BY 4.0', 'Synthetic works.', 'https://example.org/kiel', '{consumer,non_commercial,commercial}', 900, 2700, current_date
+			where not exists (select 1 from contract_sources where source_ref = 'kiel_baustellen')`,
+		`insert into opendata_roadworks (source_feed, source_publisher, site_id, kind, title, detail_text, organisation, props, geom, anchor, content_hash, first_seen_at, last_seen_at, starts_at, ends_at, place_text)
+			select 'kiel_baustellen', 'Synthetic city', 'older', 'roadworks', 'Gleisbau, Auftragnehmer Erika Mustermann', 'Halbseitig gesperrt. Kontakt Erika Mustermann +49 (0)30 23125000', 'Synthetic city', '{}',
+			       p, p, md5('older'), `+yesterday+`, now(), `+yesterday+`, `+nextWeek+`, 'Probekai 7, Bauleiter Erika Mustermann'
+			from st_setsrid(st_makepoint(`+num(s.at.Lon)+`, `+num(s.at.Lat)+`), 4326) p`)...)
 	reg, err := st.Register(bounded(t))
 	if err != nil {
 		t.Fatal(err)
@@ -83,7 +91,8 @@ func TestNoNameOfAWorkIsAnsweredOrTranslated(t *testing.T) {
 				t.Errorf("%q: the answer holds %q: %s", lang, name, body)
 			}
 		}
-		for _, words := range []string{"Musterweg 3 · Aufbau einer Behelfsampel", "Beispielallee · Aufbau einer Behelfsampel", `"headline":"Kanalbau"`, `"place":"Musterweg 3"`, `"place":"Beispielallee"`} {
+		for _, words := range []string{"Musterweg 3 · Aufbau einer Behelfsampel", "Beispielallee · Aufbau einer Behelfsampel", `"headline":"Kanalbau"`, `"place":"Musterweg 3"`, `"place":"Beispielallee"`,
+			`"headline":"Gleisbau"`, `"description":"Halbseitig gesperrt."`, `"place":"Probekai 7"`} {
 			if !strings.Contains(body, words) {
 				t.Errorf("%q: the answer lacks %q: %s", lang, words, body)
 			}

@@ -145,6 +145,54 @@ func TestThePlaceEndsBeforeAPartysName(t *testing.T) {
 		{"Musterweg, 030.23125000", "Musterweg"},
 		{"Musterweg, 0151.23.12.50.00", "Musterweg"},
 		{"Musterweg, +49.30.23125000", "Musterweg"},
+		{"Musterweg, +49 (0)30 23125000", "Musterweg"},
+		{"Musterweg, +49(0)151 23125000", "Musterweg"},
+		{"Musterweg, +49 (0) 30.23125000", "Musterweg"},
+		{"Musterweg, 0049 (0)30 23125000", "Musterweg"},
+		{"Musterweg, Kontaktperson Mustermann", "Musterweg"},
+		{"Musterweg, Ansprechperson: Mustermann", "Musterweg"},
+		{"Musterweg, Ansprechpersonen Mustermann", "Musterweg"},
+		{"Musterweg, Eigentümer Mustermann", "Musterweg"},
+		{"Musterweg, Eigentümerin Mustermann", "Musterweg"},
+		{"Musterweg, Grundstückseigentümer Mustermann", "Musterweg"},
+		{"Musterweg, Grundstücks-Eigentümerin Mustermann", "Musterweg"},
+		{"Musterweg, Eigentu\u0308mer Mustermann", "Musterweg"},
+		{"Musterweg, Antragsteller Mustermann", "Musterweg"},
+		{"Musterweg, Antragstellerin: Mustermann", "Musterweg"},
+		{"Musterweg, Bauherrschaft Mustermann", "Musterweg"},
+		{"Musterweg, Baufirma Mustermann", "Musterweg"},
+		{"Musterweg, Baufirmen Mustermann", "Musterweg"},
+		{"Musterweg, Fa Mustermann", "Musterweg"},
+		{"Musterweg, Herr Mustermann", "Musterweg"},
+		{"Musterweg, Herrn Mustermann", "Musterweg"},
+		{"Musterweg, Frau Mustermann", "Musterweg"},
+		{"Musterweg, Familie Mustermann", "Musterweg"},
+		{"Musterweg, c/o Mustermann", "Musterweg"},
+		{"Musterweg, Bauherr-Mustermann", "Musterweg"},
+		{"Musterweg, Bauleiter-in Mustermann", "Musterweg"},
+		{"Musterweg, 01067 01.12.26-05.12.26", "Musterweg, 01067 01.12.26-05.12.26"},
+		{"Musterweg, 01067 01.12.26, Tor 2", "Musterweg, 01067 01.12.26, Tor 2"},
+		{"Musterweg, 01067 23.12.25.00", "Musterweg"},
+		{"Kontaktschleife Bauherrenweg, Eigentümerweg, Frauenplan, Herrenstraße, Familienbad, Fabrikweg, Frau-Muster-Weg, Telefon-Leitung", "Kontaktschleife Bauherrenweg, Eigentümerweg, Frauenplan, Herrenstraße, Familienbad, Fabrikweg, Frau-Muster-Weg, Telefon-Leitung"},
+		{"Musterweg, Inh. Mustermann", "Musterweg"},
+		{"Musterweg, Fam. Mustermann", "Musterweg"},
+		{"Musterweg, Hr. Mustermann", "Musterweg"},
+		{"Musterweg, Hrn. Mustermann", "Musterweg"},
+		{"Musterweg, Fr. Mustermann", "Musterweg"},
+		{"Musterweg, Fr.Mustermann", "Musterweg"},
+		{"Musterweg, Fr. von Mustermann", "Musterweg"},
+		{"Musterweg, Ansprechp. Mustermann", "Musterweg"},
+		{"Musterweg, Bauherr\u00a0Mustermann", "Musterweg"},
+		{"Musterweg, Fa.\u00a0Mustermann", "Musterweg"},
+		{"Musterweg, Fr.\u202fMustermann", "Musterweg"},
+		{"Musterweg, 030\u202f23\u00a012\u202f50\u00a000", "Musterweg"},
+		{"Musterweg, Bauherr\u2011Mustermann", "Musterweg"},
+		{"Musterweg, Bauleiter\u2010in Mustermann", "Musterweg"},
+		{"Musterweg, Baustellen\u2011Hotline 1", "Musterweg"},
+		{"Musterweg, Mo.-Fr. 7-17 Uhr", "Musterweg, Mo.-Fr. 7-17 Uhr"},
+		{"Musterweg, Mo.-Fr. von 7 bis 17 Uhr", "Musterweg, Mo.-Fr. von 7 bis 17 Uhr"},
+		{"Musterweg, Mo.\u2011Fr. Vollsperrung", "Musterweg, Mo.\u2011Fr. Vollsperrung"},
+		{"Muster\u2011Platz, S\u2011Bahn\u00a0Halt, Bauherr Mustermann", "Muster\u2011Platz, S\u2011Bahn Halt"},
 		{"Musterweg ab 01.12.2026", "Musterweg ab 01.12.2026"},
 		{"Musterweg, 01067 01.12.2026", "Musterweg, 01067 01.12.2026"},
 		{"Musterweg, 01067 01.12.2026-05.12.2026", "Musterweg, 01067 01.12.2026-05.12.2026"},
@@ -162,9 +210,10 @@ func TestThePlaceEndsBeforeAPartysName(t *testing.T) {
 	}
 }
 
-// A work of the newer store is answered without a word that may name a
-// person, whichever of its texts holds it, its place leading its description;
-// a text that names nobody stays byte for byte.
+// A city roadwork is answered without a word that may name a person,
+// whichever of its texts and whichever store holds it; the place of a work of
+// the newer store leads its description; a text that names nobody stays byte
+// for byte.
 func TestAWorksTextsEndBeforeAPartysName(t *testing.T) {
 	req.Covers(t, "FR-ROAD-006", "SEC-030")
 	s := func(v string) *string { return &v }
@@ -182,9 +231,14 @@ func TestAWorksTextsEndBeforeAPartysName(t *testing.T) {
 		"in the description":  {"Kanalbau", s("Vollsperrung.\nBauleitung: Mustermann, 030.23125000"), s("Musterweg 3"), "Kanalbau", s("Musterweg 3 · Vollsperrung."), s("Musterweg 3")},
 		"in the place":        {"Kanalbau", s("Vollsperrung"), s("Musterweg 3, Inhaber Mustermann"), "Kanalbau", s("Musterweg 3 · Vollsperrung"), s("Musterweg 3")},
 		"nothing else in any": {"Firma Mustermann", s("Kontakt Mustermann"), s("Bauherr Mustermann"), "", nil, nil},
-		"no description":      {"Kanalbau", nil, s("Musterweg 3"), "Kanalbau", s("Musterweg 3"), s("Musterweg 3")},
-		"no place":            {"Kanalbau", s("Vollsperrung"), nil, "Kanalbau", s("Vollsperrung"), nil},
-		"names nobody":        {"Kanalbau -Tagesbaustelle-", s("Vollsperrung\nab 01.12.2026 - "), s("Musterweg"), "Kanalbau -Tagesbaustelle-", s("Musterweg · Vollsperrung\nab 01.12.2026 - "), s("Musterweg")},
+		"a web address stays": {"Kanalbau, www.example.org/kontakt", s("Mehr unter https://example.org/firma/030-23125000 zum Bau.\nweitere Sperrungen"), nil,
+			"Kanalbau, www.example.org/kontakt", s("Mehr unter https://example.org/firma/030-23125000 zum Bau.\nweitere Sperrungen"), nil},
+		"a party after a web address": {"Kanalbau", s("Mehr unter www.example.org, Bauherr Mustermann"), nil, "Kanalbau", s("Mehr unter www.example.org"), nil},
+		"an e-mail address goes":      {"Kanalbau muster@example.org", s("Fragen an muster@example.org bis Mai"), nil, "Kanalbau", s("Fragen an bis Mai"), nil},
+		"no description":              {"Kanalbau", nil, s("Musterweg 3"), "Kanalbau", s("Musterweg 3"), s("Musterweg 3")},
+		"no place":                    {"Kanalbau", s("Vollsperrung"), nil, "Kanalbau", s("Vollsperrung"), nil},
+		"names nobody, decomposed":    {"Gru\u0308nschnitt", s("Vollsperrung fu\u0308r Busse"), nil, "Gru\u0308nschnitt", s("Vollsperrung fu\u0308r Busse"), nil},
+		"names nobody":                {"Kanalbau -Tagesbaustelle-", s("Vollsperrung\nab 01.12.2026 - "), s("Musterweg"), "Kanalbau -Tagesbaustelle-", s("Musterweg · Vollsperrung\nab 01.12.2026 - "), s("Musterweg")},
 		"words that begin as a label": {"Baustelle Einfamilienhaus: Telefonnetz, Mobilfunkantenne", s("Stellplätze, Kontaktschleife, Unternehmerstraße, Bauleitplanung"), nil,
 			"Baustelle Einfamilienhaus: Telefonnetz, Mobilfunkantenne", s("Stellplätze, Kontaktschleife, Unternehmerstraße, Bauleitplanung"), nil},
 	} {
@@ -194,15 +248,16 @@ func TestAWorksTextsEndBeforeAPartysName(t *testing.T) {
 			t.Errorf("%s: headline %q, description %v, place %v, place words %v", name, v.Headline, v.Description, v.PlaceText, v.Note.PlaceWords)
 		}
 	}
-	// A work of the older stores keeps its texts, a traffic message its note.
-	old := Situation{ID: "roadworks:kiel_baustellen:1", Headline: "Kanalbau", Description: s("Vollsperrung")}
+	// A work of the older stores has no point its note is read at: it is
+	// cleaned too, its place in place alone. A traffic message stays as it is.
+	old := Situation{ID: "roadworks:kiel_baustellen:1", Headline: "Kanalbau, Bauherr Mustermann", Description: s("Vollsperrung,\u00a0Kontakt\u202fMustermann")}
 	old.CleanCityWork(s("Musterweg 3, Bauherr Mustermann"))
 	if old.Headline != "Kanalbau" || *old.Description != "Vollsperrung" || *old.PlaceText != "Musterweg 3" || old.Note.PlaceWords != nil {
 		t.Errorf("an older store's work: %+v", old)
 	}
-	message := Situation{ID: "message:1", Description: s("Unfall"), Note: SituationNote{At: &geo.Point{}, PlaceWords: s("Musterkreuz")}}
+	message := Situation{ID: "message:1", Headline: "Firma", Description: s("Unfall, Kontakt"), Note: SituationNote{At: &geo.Point{}, PlaceWords: s("Musterkreuz")}}
 	message.CleanCityWork(nil)
-	if *message.Description != "Unfall" || *message.Note.PlaceWords != "Musterkreuz" || message.PlaceText != nil {
+	if message.Headline != "Firma" || *message.Description != "Unfall, Kontakt" || *message.Note.PlaceWords != "Musterkreuz" || message.PlaceText != nil {
 		t.Errorf("a traffic message: %+v", message)
 	}
 }

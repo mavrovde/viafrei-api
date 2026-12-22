@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
@@ -32,6 +33,17 @@ const afirShared = "mobilithek_afir_shared"
 
 // afirSharedCount is how many families share it, as on prod.
 const afirSharedCount = 15
+
+// afirShown and afirHeld are the AFIR site families of the pinned image's
+// own seed (viafrei-database 0.27.0, head 404) by the store's predicate
+// (store.ShownFamilies: not excluded, not withheld, a public audience, no
+// hold reason): the families a public key is answered with, and those it is
+// answered with none of. Both branches of the test below are run, each by
+// its number; a new pin that moves a family fails here and is restated.
+const (
+	afirShown = 52
+	afirHeld  = 9
+)
 
 // afirFamiliesSeed gives the pinned image's AFIR site families prod's shape:
 // a catalogue row as ingestor.register_feed writes it, with its own texts
@@ -103,8 +115,7 @@ func TestEveryAfirFamilyIsAnsweredWithItsOwnAttributionAndFreshness(t *testing.T
 	// last_changed_at (control.data_status carries it; the seed sets the
 	// check's last success 50 minutes later, so the two cannot be mistaken)
 	rows, err := conn.Query(ctx, `select r.feed_key, g.attribution_text, c.licence_label,
-	        coalesce((select k.excluded or k.display_class = 'withhold' from public.contract_source_rules k
-	                   where r.feed_key ~ k.pattern order by k.priority limit 1), false),
+	        r.feed_key <> all((`+store.ShownFamilies(`(select array_agg(x.feed_key) from (`+afirSites+`) x)`)+`)::text[]),
 	        f.last_changed_at
 	   from (`+afirSites+`) r(feed_key)
 	   join public.feed_source_links l on l.feed_key = r.feed_key
@@ -132,8 +143,16 @@ func TestEveryAfirFamilyIsAnsweredWithItsOwnAttributionAndFreshness(t *testing.T
 	if err := conn.QueryRow(ctx, `select count(*) from public.feed_catalog where licence_id = $1`, afirShared).Scan(&shared); err != nil || shared != afirSharedCount {
 		t.Fatalf("%d catalogue rows share %s (%v)", shared, afirShared, err)
 	}
-	if len(table) < 52 {
-		t.Fatalf("the register holds %d AFIR site families", len(table))
+	var shown, held int
+	for _, f := range table {
+		if f.held {
+			held++
+		} else {
+			shown++
+		}
+	}
+	if shown != afirShown || held != afirHeld {
+		t.Fatalf("the register holds %d shown and %d held AFIR site families, want %d and %d", shown, held, afirShown, afirHeld)
 	}
 
 	k := access.Record{Plan: access.Plan{Name: "t", UseClass: "consumer", Tier: "standard", Sources: append(slices.Clone(keys), afirUnregistered)}}

@@ -213,6 +213,29 @@ type Query struct {
 	ChargingRadiusM int
 }
 
+// Circle tells whether q asks for the sites of one circle by their distance
+// and kind alone, over every table: neither along a road nor filtered by
+// free spaces or amenities. Such lists around one position are read
+// together (Near).
+func (q Query) Circle() bool {
+	return q.Road == "" && q.FreeMin <= 0 && len(q.Amenities) == 0 && q.Tables == TablesAll
+}
+
+// Near is the list of one circle: its sites, nearest first, whether more lie
+// in it, and the earliest report after the read's instant of any of them.
+type Near struct {
+	Sites []Site
+	More  bool
+	Next  *time.Time
+}
+
+// Cut keeps the first limit sites, and says whether there were more.
+func (n *Near) Cut(limit int) {
+	if len(n.Sites) > limit {
+		n.Sites, n.More = n.Sites[:limit], true
+	}
+}
+
 // Tables is a set of the parking tables, by licence.
 type Tables int
 

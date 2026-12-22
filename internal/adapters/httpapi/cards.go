@@ -22,6 +22,8 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/admission"
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/parking"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 )
 
@@ -34,6 +36,30 @@ type placeCard struct {
 	query func(at string, in *PlaceCardsInput) url.Values
 	// place: only with a place (its path names it).
 	place bool
+	// parking is a parking list's circle and kind, the query's own: the
+	// cards' lists are read together (features.WithParkingTogether).
+	parking *parking.Query
+}
+
+// parkingCard is a parking list's card: q's radius, limit and kind, and what
+// else its query asks in pairs.
+func parkingCard(name string, q parking.Query, pairs ...string) placeCard {
+	pairs = append(pairs, "radius_m", strconv.Itoa(q.RadiusM), "limit", strconv.Itoa(q.Limit))
+	if q.Kind != "" {
+		pairs = append(pairs, "kind", q.Kind)
+	}
+	return placeCard{name: name, op: "listParkingOptions", path: "/v1/parking-options", query: atQuery(pairs...), parking: &q}
+}
+
+// cardParking are the parking lists the cards ask at a position.
+func cardParking(at geo.Point) []parking.Query {
+	var asks []parking.Query
+	for _, c := range placeCards {
+		if c.parking != nil {
+			asks = append(asks, parking.Query{At: at, RadiusM: c.parking.RadiusM, Limit: c.parking.Limit, Kind: c.parking.Kind})
+		}
+	}
+	return asks
 }
 
 // placeNeeds are the categories of the place page's nearby card: the
@@ -69,9 +95,9 @@ var placeCards = []placeCard{
 		return q
 	}},
 	{name: "weather", op: "getWeatherRisk", path: "/v1/weather-risk", query: atQuery()},
-	{name: "parking", op: "listParkingOptions", path: "/v1/parking-options", query: atQuery("radius_m", "5000", "limit", "20", "include", "nearest_charging")},
-	{name: "lorryParks", op: "listParkingOptions", path: "/v1/parking-options", query: atQuery("radius_m", "15000", "limit", "3", "kind", "truck")},
-	{name: "restAreas", op: "listParkingOptions", path: "/v1/parking-options", query: atQuery("radius_m", "15000", "limit", "3", "kind", "rest_area")},
+	parkingCard("parking", parking.Query{RadiusM: 5000, Limit: 20}, "include", "nearest_charging"),
+	parkingCard("lorryParks", parking.Query{RadiusM: 15000, Limit: 3, Kind: "truck"}),
+	parkingCard("restAreas", parking.Query{RadiusM: 15000, Limit: 3, Kind: "rest_area"}),
 	{name: "charging", op: "listChargingOptions", path: "/v1/charging-options", query: atQuery("radius_m", "5000", "limit", "5")},
 	{name: "nearby", op: "listNearby", path: "/v1/nearby", query: atQuery("radius_m", "15000", "categories", placeNeeds)},
 	{name: "stops", op: "listStopBoards", path: "/v1/stop-boards", query: atQuery("radius_m", "5000", "include", "facilities,sharing,survey")},
@@ -306,13 +332,14 @@ type cardHeadersKey struct{}
 
 // readCards asks every card of in at once, through the cards' own
 // operations under this request's key, its admission (at most
-// admission.cards_inflight permits held at once) and one shared read of the
-// sources' attribution. The cards share the request's deadline unchanged:
+// admission.cards_inflight permits held at once), one shared read of the
+// sources' attribution and one of the three parking lists. The cards share the request's deadline unchanged:
 // admission takes deadline.reserve off it once, for each storage read, as
 // for any request's read, and that is the time left to write the answer.
 // nil is a card not asked.
 func (s *server) readCards(ctx context.Context, in *PlaceCardsInput) []*cardAnswer {
 	ctx = provenance.WithShared(admission.WithBound(ctx, s.cfg.CardsBound()))
+	ctx = features.WithParkingTogether(ctx, cardParking(in.point)...)
 	hdr, _ := ctx.Value(cardHeadersKey{}).(http.Header)
 	answers := make([]*cardAnswer, len(placeCards))
 	var wg sync.WaitGroup

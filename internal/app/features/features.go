@@ -64,6 +64,14 @@ type Parking interface {
 	// the free-space filter, if any. Occupancy is read from the occupancy
 	// families only and never after now.
 	ParkingNear(ctx context.Context, q parking.Query, listed, occupancy []string, now time.Time) ([]parking.Site, bool, *time.Time, error)
+	// ParkingCircles returns the lists of qs, circles around one position
+	// (parking.Query.Circle), each as ParkingNear answers it alone, from one
+	// read.
+	ParkingCircles(ctx context.Context, qs []parking.Query, listed, occupancy []string, now time.Time) ([]parking.Near, error)
+	// ParkingFamilies returns the family of each site of the listed families
+	// that q's circle holds of its kind, by distance then id, at most
+	// q.Limit, whatever its report or amenities.
+	ParkingFamilies(ctx context.Context, q parking.Query, listed []string) ([]string, error)
 	// LandsAt reads the Land each point lies in by the platform's one
 	// point-to-Land rule, "" where it names none.
 	LandsAt(ctx context.Context, at []geo.Point) ([]string, error)
@@ -663,30 +671,45 @@ const CorridorFamily = "bast_lcl"
 
 // parkingCoverage are the families of the sites in q's scope of its kind,
 // else of any kind, before the free-space and amenity filters, gated
-// families left out; empty when the scope holds none.
-func (s *Service) parkingCoverage(ctx context.Context, q parking.Query, listed, permitted []string, gated map[string]bool, now time.Time) ([]string, error) {
+// families left out; empty when the scope holds none. whole, when not nil,
+// are the families of every site of q's kind in the scope, which the list's
+// own read already named: they are not read again.
+func (s *Service) parkingCoverage(ctx context.Context, q parking.Query, whole, listed, permitted []string, gated map[string]bool, now time.Time) ([]string, error) {
 	q.FreeMin, q.Amenities, q.Limit = 0, nil, s.set.CoverageScan
-	out, err := s.coverageOfKind(ctx, q, listed, permitted, gated, now)
-	if err != nil || len(out) > 0 || q.Kind == "" {
+	var out []string
+	var err error
+	if whole != nil {
+		out = ungated(whole[:min(len(whole), q.Limit)], gated)
+	} else {
+		out, err = s.coverageOfKind(ctx, q, listed, permitted, gated, now)
+	}
+	// A kind no source stores (parking.FilterKind) was read as every kind.
+	if err != nil || len(out) > 0 || parking.FilterKind(q.Kind) == "" {
 		return out, err
 	}
 	q.Kind = ""
 	return s.coverageOfKind(ctx, q, listed, permitted, gated, now)
 }
 
-// coverageOfKind are the families of the sites of q, gated families left out.
-func (s *Service) coverageOfKind(ctx context.Context, q parking.Query, listed, permitted []string, gated map[string]bool, now time.Time) ([]string, error) {
-	sites, _, _, err := s.repos.Parking.ParkingNear(ctx, q, listed, permitted, now)
-	if err != nil {
-		return nil, err
-	}
+// ungated are the families of fams that need no terms accepted.
+func ungated(fams []string, gated map[string]bool) []string {
 	var out []string
-	for _, site := range sites {
-		if !gated[site.Family] {
-			out = append(out, site.Family)
+	for _, f := range fams {
+		if !gated[f] {
+			out = append(out, f)
 		}
 	}
-	return out, nil
+	return out
+}
+
+// coverageOfKind are the families of the sites of q, gated families left out.
+func (s *Service) coverageOfKind(ctx context.Context, q parking.Query, listed, permitted []string, gated map[string]bool, now time.Time) ([]string, error) {
+	if q.Road == "" {
+		fams, err := s.repos.Parking.ParkingFamilies(ctx, q, listed)
+		return ungated(fams, gated), err
+	}
+	sites, _, _, err := s.repos.Parking.ParkingNear(ctx, q, listed, permitted, now)
+	return ungated(parkingFamiliesOf(sites), gated), err
 }
 
 // insideRegisterLand keeps a regional register's sites where they belong,
@@ -753,7 +776,14 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 	// filter keeps no such site and the next report reads none of them
 	// (parking.Query.Withheld), so the page, its cut and its clock are the
 	// same whatever the withheld report says.
-	sites, more, next, err := s.repos.Parking.ParkingNear(ctx, fq, listed, listed, now)
+	read, err := s.parkingList(ctx, q, fq, listed, now)
+	sites, more, next := read.Sites, read.More, read.Next
+	// whole are the families of every site of the kind asked in the circle,
+	// when the list read them all.
+	var whole []string
+	if fq.Circle() && fq.Limit > 0 && !more {
+		whole = parkingFamiliesOf(sites)
+	}
 	if err == nil {
 		sites, err = s.insideRegisterLand(ctx, sites)
 	}
@@ -824,7 +854,7 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 		// holds of the kind asked, else of any kind, before the other
 		// filters, as the platform's parking search counts its coverage;
 		// a gated family is never counted.
-		if credited, err = s.parkingCoverage(ctx, q, listed, permitted, gated, now); err != nil {
+		if credited, err = s.parkingCoverage(ctx, q, whole, listed, permitted, gated, now); err != nil {
 			return Answer[parking.Site]{}, err
 		}
 	}

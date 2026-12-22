@@ -5,6 +5,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/humatest"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/runtime/config"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
@@ -183,5 +185,29 @@ func TestTheCardsCreditsAreTheAnsweredCardsOnce(t *testing.T) {
 	}
 	if c, n := cardsCredits(nil); c == nil || n == nil || len(c)+len(n) != 0 {
 		t.Errorf("no card: %v %v", c, n)
+	}
+}
+
+// The parking lists read together are the cards' own: every parking card's
+// circle, as its query asks it.
+func TestTheCardsParkingListsAreTheirQueries(t *testing.T) {
+	at := geo.Point{Lat: 52.52, Lon: 13.405}
+	asks := cardParking(at)
+	n := 0
+	for _, c := range placeCards {
+		if c.op != "listParkingOptions" {
+			continue
+		}
+		if n == len(asks) {
+			t.Fatalf("%s is not read with the others", c.name)
+		}
+		q, a := c.query("52.52,13.405", &PlaceCardsInput{}), asks[n]
+		if a.At != at || !a.Circle() || q.Get("radius_m") != strconv.Itoa(a.RadiusM) || q.Get("limit") != strconv.Itoa(a.Limit) || q.Get("kind") != a.Kind {
+			t.Errorf("%s asks %v, read as %+v", c.name, q, a)
+		}
+		n++
+	}
+	if n != len(asks) || n != 3 {
+		t.Errorf("%d parking cards, %d read together", n, len(asks))
 	}
 }

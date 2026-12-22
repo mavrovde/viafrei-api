@@ -34,6 +34,15 @@ func (p *parkSeq) ParkingNear(_ context.Context, q parking.Query, _, _ []string,
 	return p.reads[i], false, nil, p.errs[i]
 }
 
+func (p *parkSeq) ParkingFamilies(ctx context.Context, q parking.Query, listed []string) ([]string, error) {
+	sites, _, _, err := p.ParkingNear(ctx, q, listed, nil, time.Time{})
+	var out []string
+	for _, site := range sites {
+		out = append(out, site.Family)
+	}
+	return out, err
+}
+
 func parkService(p *parkSeq) *features.Service {
 	return features.New(features.Repositories{Register: p, Parking: p}, features.Settings{Language: "en", CoverageScan: 37}, func() time.Time { return now })
 }

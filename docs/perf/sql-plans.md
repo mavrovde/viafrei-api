@@ -116,6 +116,8 @@ call). Times are per execution, after the first.
 | api_charging_near, by id | | 0.8-29 ms; 2026-12-17 one statement with the ring (#337): 2.2-2.9 ms on prod, buffers equal to the statement it replaced | 8 / 5 | the sites' key, in the branch run only when $14 names a site (a one-time filter of the generic plan) |
 | api_charging_in_radius | 24 ms mean | 3-13 ms | 5 / 5 | |
 | api_place_by_id | 162 ms mean, up to 256 ms | 0.1-3.5 ms | 5 / 5 | `gazetteer_places_pkey`: the view's text id matched no index |
+| api_parking_circles | (new 2026-12-22) | 9.3 ms, 2 475 blocks for the place cards' three lists; the six statements it replaces 27 ms, 4 662 blocks | not counted yet | every unfiltered position list, one or several circles in one read: the families' rules and the ring of the widest circle once, a report only for the sites listed, the next report once a site; rows and next reports equal in 45 lists at 15 places on prod |
+| api_parking_near_families | (new 2026-12-22) | 3.5 ms, 165 blocks | not counted yet | an empty list's coverage: the sites' families alone, where api_parking_near and api_parking_next_near read every report (9 ms, 1 554 blocks) |
 | api_parking_near | 2.6 s mean, up to 7.4 s | 2-97 ms | 5 / 5 | the facilities' location indexes; each facility's newest report is one backward probe of its own table's key, where the view's composed id read every report and sorted them |
 | api_parking_next_near | | 4-52 ms | 5 / 5 | |
 | api_freshness_versions | 612 ms mean, up to 1.6 s | 386 ms-1.3 s | no parameters | the same fingerprint, byte for byte; most of it is the motorway junctions' Land, as before |
@@ -864,3 +866,25 @@ the last column leaves those 7 ms out):
 The effect in production is not measured. What remains is the bundle's own
 work, the stop boards' calls first (one statement already, 27 ms a bundle,
 spread over each call's delay lookups).
+
+### The place cards' parking lists and the keepers' road sources (2026-12-22)
+
+listPlaceCards was 61 % of the storage time of the API's requests on prod, and
+its parking card, lorry parks and rest areas read api_parking_near and
+api_parking_next_near each on their own, with one or two more of both when a
+list was empty (its credits): about five of each a bundle. They are one read
+now (features.WithParkingTogether, api_parking_circles), and an empty list
+that read its whole circle names its credits from that read. Measured on prod
+in one warm session, 15 places: 538 ms for the six statements a place, 167 ms
+for the one.
+
+api_road_sources was read about six times a second, some five of them by the
+keepers (calculated from their rounds), whose reads carry no versions and so
+were never shared. They share one read of a family set within
+db.provenance_status_ttl now, under a key no tagged answer reads.
+
+Tried and not taken: a shorter first window for api_stop_boards_calls, the rest
+read where a stop has too few departures (12 places: 308 ms before, 292 after),
+and one statement that reads the real-time figures of the shown departures
+alone (297 ms). The answer states each line's mode over the whole window, so
+the timetable's part is read either way.

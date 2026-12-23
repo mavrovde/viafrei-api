@@ -132,6 +132,8 @@ type CitySegment struct {
 	SpeedKmh  *int
 	Since     *time.Time
 	RoadClass *string
+	// Street is the street's name as the source gives it; nil where it names none.
+	Street    *string
 	At        geo.Point
 	DistanceM int
 }

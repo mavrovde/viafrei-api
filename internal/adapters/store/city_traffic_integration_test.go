@@ -35,8 +35,8 @@ var cityTrafficSeed = []string{
 	 values ('hh_verkehrslage', date_trunc('minute', now()), date_trunc('minute', now()) - interval '5 minutes', 5, 'not_free'),
 	        ('bonn_verkehrslage', date_trunc('minute', now()), now() - interval '2 days', 1, 'all')
 	 on conflict (feed_key) do update set observed_at = excluded.observed_at, measured_at = excluded.measured_at, segments = excluded.segments, listing = excluded.listing`,
-	`insert into public.city_traffic_state (segment_id, status, level, speed_kmh, status_since, last_seen_at, source_feed, source_publisher)
-	 select v.id, v.status, v.level, v.speed, now() - interval '20 minutes', date_trunc('minute', now()) - v.age, v.feed, 'p'
+	`insert into public.city_traffic_state (segment_id, status, level, speed_kmh, status_since, last_seen_at, source_feed, source_publisher, extras)
+	 select v.id, v.status, v.level, v.speed, now() - interval '20 minutes', date_trunc('minute', now()) - v.age, v.feed, 'p', case v.id when 9002 then '{"street": "Aachener Straße"}'::jsonb end
 	   from (values (9001, 'dicht', 'heavy', null::int, interval '0', 'hh_verkehrslage'), (9002, 'zäh', 'congested', 12, interval '0', 'hh_verkehrslage'),
 	                (9003, 'keine Angabe', null, null, interval '0', 'hh_verkehrslage'), (9004, 'dicht', 'heavy', null, interval '5 minutes', 'hh_verkehrslage'),
 	                (9005, 'dicht', 'heavy', null, interval '0', 'hh_verkehrslage'), (9006, 'Stau', 'congested', null, interval '0', 'bonn_verkehrslage')) v(id, status, level, speed, age, feed)`,
@@ -97,6 +97,10 @@ func TestCityStatesAreTheNewestListingNearThePosition(t *testing.T) {
 	if len(s.Items) != 2 || s.Items[0].ID != 9001 || s.Items[0].SpeedKmh != nil || *s.Items[0].RoadClass != "Hauptverkehrsstraße" || s.Items[0].DistanceM < 100 || s.Items[0].DistanceM > 120 ||
 		s.Items[0].Since == nil || s.Items[1].ID != 9002 || *s.Items[1].SpeedKmh != 12 || s.Items[1].At.Lat < 54.5019 || s.Items[1].At.Lat > 54.5021 {
 		t.Errorf("segments %+v", s.Items)
+	}
+	// The street is the one the source names, and none where it names none.
+	if s.Items[0].Street != nil || s.Items[1].Street == nil || *s.Items[1].Street != "Aachener Straße" {
+		t.Errorf("streets %v %v", s.Items[0].Street, s.Items[1].Street)
 	}
 	// The limit bounds the segments, not the counts.
 	q.Limit = 1

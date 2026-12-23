@@ -41,11 +41,11 @@ fresh as materialized (
      and p.feed_key in (select n.source_feed from near n)
 ),
 said as materialized (
-  select n.id, n.source_feed, n.road_class, n.geom, n.metres, t.status, t.level, t.speed_kmh, t.status_since
+  select n.id, n.source_feed, n.road_class, n.geom, n.metres, t.status, t.level, t.speed_kmh, t.status_since, t.street
     from near n
     join fresh f on f.feed_key = n.source_feed
     cross join lateral (
-      select x.status, x.level, x.speed_kmh, x.status_since
+      select x.status, x.level, x.speed_kmh, x.status_since, x.extras->>'street' as street
         from city_traffic_state x
        where x.segment_id = n.id and x.last_seen_at = f.observed_at and x.status is not null
       offset 0) t
@@ -54,10 +54,10 @@ select f.feed_key, f.listing = 'all', f.measured_at,
        coalesce((select jsonb_agg(jsonb_build_object('level', c.level, 'word', c.status, 'count', c.n) order by c.n desc, c.status)
                    from (select s.level, s.status, count(*) as n from said s where s.source_feed = f.feed_key group by s.level, s.status) c), '[]'::jsonb),
        (select count(*)::int from said s where s.source_feed = f.feed_key and s.level in ('heavy', 'congested', 'impossible')),
-       x.id, x.level, x.status, x.speed_kmh::int, x.status_since, x.road_class, x.lat, x.lon, round(x.metres)::int
+       x.id, x.level, x.status, x.speed_kmh::int, x.status_since, x.road_class, x.lat, x.lon, round(x.metres)::int, x.street
   from fresh f
   left join lateral (
-    select s.id, s.level, s.status, s.speed_kmh, s.status_since, s.road_class, s.metres,
+    select s.id, s.level, s.status, s.speed_kmh, s.status_since, s.road_class, s.metres, s.street,
            st_y(st_closestpoint(s.geom::geometry, `+atPoint+`::geometry)) as lat, st_x(st_closestpoint(s.geom::geometry, `+atPoint+`::geometry)) as lon
       from said s
      where s.source_feed = f.feed_key and s.level in ('heavy', 'congested', 'impossible')
@@ -80,6 +80,7 @@ func (s *Store) CityStates(ctx context.Context, q roads.CityTrafficQuery, famili
 			speed, dist  *int
 			since        *time.Time
 			class        *string
+			street       *string
 			lat, lon     *float64
 			countedLevel []struct {
 				Level *string `json:"level"`
@@ -87,7 +88,7 @@ func (s *Store) CityStates(ctx context.Context, q roads.CityTrafficQuery, famili
 				Count int     `json:"count"`
 			}
 		)
-		_, err := pgx.ForEachRow(rows, []any{&st.Family, &st.ListsAll, &st.MeasuredAt, &countedLevel, &st.NotFlowing, &id, &level, &word, &speed, &since, &class, &lat, &lon, &dist}, func() error {
+		_, err := pgx.ForEachRow(rows, []any{&st.Family, &st.ListsAll, &st.MeasuredAt, &countedLevel, &st.NotFlowing, &id, &level, &word, &speed, &since, &class, &lat, &lon, &dist, &street}, func() error {
 			if n := len(out); n == 0 || out[n-1].Family != st.Family {
 				v := roads.CityState{Family: st.Family, ListsAll: st.ListsAll, MeasuredAt: st.MeasuredAt.UTC(), NotFlowing: st.NotFlowing}
 				for _, c := range countedLevel {
@@ -98,7 +99,7 @@ func (s *Store) CityStates(ctx context.Context, q roads.CityTrafficQuery, famili
 			if id == nil {
 				return nil
 			}
-			seg := roads.CitySegment{ID: *id, Level: roads.CityLevelOf(level), Word: *word, SpeedKmh: speed, RoadClass: class, DistanceM: *dist}
+			seg := roads.CitySegment{ID: *id, Level: roads.CityLevelOf(level), Word: *word, SpeedKmh: speed, RoadClass: class, Street: street, DistanceM: *dist}
 			seg.At.Lat, seg.At.Lon = *lat, *lon
 			if since != nil {
 				at := since.UTC()

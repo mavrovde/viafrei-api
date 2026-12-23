@@ -60,7 +60,8 @@ func cityFixture() cityAnswers {
 		traffic: features.CityTrafficAnswer{Meta: cityMeta(), CityTraffic: roads.CityTraffic{SectionsTotal: 9, ChangesAt: fixedNow.Add(25 * time.Minute),
 			States: []roads.CityState{{Family: "src-city", MeasuredAt: measured, NotFlowing: 9,
 				Levels: []roads.CityLevelCount{{Level: "heavy", Word: "dicht", Count: 8}, {Level: "congested", Word: "zäh", Count: 1}},
-				Items:  []roads.CitySegment{{ID: 4589, Level: "heavy", Word: "dicht", Since: &since, RoadClass: sp("Hauptverkehrsstraße"), At: geo.Point{Lat: 53.55, Lon: 9.99}, DistanceM: 207}}}},
+				Items: []roads.CitySegment{{ID: 4589, Level: "heavy", Word: "dicht", Since: &since, RoadClass: sp("Hauptverkehrsstraße"), At: geo.Point{Lat: 53.55, Lon: 9.99}, DistanceM: 207},
+					{ID: 4590, Level: "congested", Word: "zäh", Street: sp("Aachener Straße"), DistanceM: 300}}}},
 			Counts: []roads.CountSection{
 				{ID: "0274:2", Families: []string{"src-counts", "src-sites"}, Name: "Zählstelle", At: geo.Point{Lat: 53.55, Lon: 9.98}, DistanceM: 460, Start: &start, End: &end, Vehicles: number(64), Heavy: number(5),
 					Directions: []roads.CountDirection{{Direction: sp("Nord nach Süd"), Vehicles: number(29), Usual: number(50)}}, Percent: number(64),
@@ -117,6 +118,9 @@ func TestCityTrafficAnswer(t *testing.T) {
 	if d["radiusM"] != 2000.0 || d["countsTotal"] != 9.0 || st["notFlowing"] != 9.0 || st["listsAll"] != false || st["measuredLocal"] == nil || len(st["counts"].([]any)) != 2 ||
 		seg["id"] != "4589" || seg["level"] != "heavy" || seg["street"] != nil || seg["speed"] != nil || seg["streetClass"] != "Hauptverkehrsstraße" || seg["since"] == nil {
 		t.Errorf("state %v", st)
+	}
+	if named := st["segments"].([]any)[1].(map[string]any); named["street"] != "Aachener Straße" {
+		t.Errorf("the street the source names: %v", named)
 	}
 	counts := d["counts"].([]any)
 	c0, c1, c2 := counts[0].(map[string]any), counts[1].(map[string]any), counts[2].(map[string]any)

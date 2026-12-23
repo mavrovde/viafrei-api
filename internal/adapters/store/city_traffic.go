@@ -2,7 +2,6 @@ package store
 
 import (
 	"context"
-	"encoding/json"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -74,9 +73,8 @@ func (s *Store) CityStates(ctx context.Context, q roads.CityTrafficQuery, famili
 		var (
 			out []roads.CityState
 			st  roads.CityState
-			// levels is the counts' JSON, the rest one listed segment, null
-			// where the source lists none.
-			levels       []byte
+			// countedLevel is the counts' JSON, the rest one listed segment,
+			// null where the source lists none.
 			id           *int64
 			level, word  *string
 			speed, dist  *int
@@ -89,12 +87,8 @@ func (s *Store) CityStates(ctx context.Context, q roads.CityTrafficQuery, famili
 				Count int     `json:"count"`
 			}
 		)
-		_, err := pgx.ForEachRow(rows, []any{&st.Family, &st.ListsAll, &st.MeasuredAt, &levels, &st.NotFlowing, &id, &level, &word, &speed, &since, &class, &lat, &lon, &dist}, func() error {
+		_, err := pgx.ForEachRow(rows, []any{&st.Family, &st.ListsAll, &st.MeasuredAt, &countedLevel, &st.NotFlowing, &id, &level, &word, &speed, &since, &class, &lat, &lon, &dist}, func() error {
 			if n := len(out); n == 0 || out[n-1].Family != st.Family {
-				countedLevel = nil
-				if err := json.Unmarshal(levels, &countedLevel); err != nil {
-					return err
-				}
 				v := roads.CityState{Family: st.Family, ListsAll: st.ListsAll, MeasuredAt: st.MeasuredAt.UTC(), NotFlowing: st.NotFlowing}
 				for _, c := range countedLevel {
 					v.Levels = append(v.Levels, roads.CityLevelCount{Level: roads.CityLevelOf(c.Level), Word: c.Word, Count: c.Count})

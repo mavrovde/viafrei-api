@@ -292,11 +292,13 @@
  "autobahn": {
   "answers": {
    "duplicate_rank": 0,
+   "motorway_operator": true,
    "rank": 10,
    "reads": [
     "road_status",
     "national"
    ],
+   "role": "sweep",
    "scope": "national"
   },
   "may_translate": false
@@ -305,6 +307,7 @@
   "answers": {
    "by_location_code": true,
    "closure_in_text": true,
+   "motorway_operator": true,
    "place_in_text": true,
    "rank": 40,
    "reads": [
@@ -554,6 +557,7 @@
  },
  "dresden_bf_haltestellen": {
   "answers": {
+   "publisher_name": "Landeshauptstadt Dresden",
    "rank": 30
   },
   "may_translate": true
@@ -576,13 +580,15 @@
  },
  "dwd-cap-en": {
   "answers": {
-   "public_name": "dwd_warnings_en"
+   "public_name": "dwd_warnings_en",
+   "role": "warnings"
   },
   "may_translate": false
  },
  "dwd-warnungen-gemeinden": {
   "answers": {
-   "public_name": "dwd_warnings"
+   "public_name": "dwd_warnings",
+   "role": "warnings"
   },
   "may_translate": false
  },
@@ -595,11 +601,15 @@
   "may_translate": true
  },
  "dwd_warnings": {
-  "answers": {},
+  "answers": {
+   "role": "warnings"
+  },
   "may_translate": true
  },
  "dwd_warnings_en": {
-  "answers": {},
+  "answers": {
+   "role": "warnings"
+  },
   "may_translate": true
  },
  "essen_geschwindigkeit": {
@@ -830,23 +840,33 @@
   "may_translate": true
  },
  "kvb_aufzuege": {
-  "answers": {},
+  "answers": {
+   "units": "number"
+  },
   "may_translate": true
  },
  "kvb_aufzugsstoerung": {
-  "answers": {},
+  "answers": {
+   "units": "number"
+  },
   "may_translate": true
  },
  "kvb_fahrtreppen": {
-  "answers": {},
+  "answers": {
+   "units": "number"
+  },
   "may_translate": true
  },
  "kvb_fahrtreppenstoerung": {
-  "answers": {},
+  "answers": {
+   "units": "number"
+  },
   "may_translate": true
  },
  "kvb_haltestellenbereiche": {
-  "answers": {},
+  "answers": {
+   "units": "number"
+  },
   "may_translate": true
  },
  "leipzig_pr": {
@@ -867,75 +887,78 @@
  },
  "lorry_dresden_verbotszonen": {
   "answers": {
-   "network": "city",
    "rank": 80
   },
   "may_translate": true
  },
  "lorry_dresden_vorrangrouten": {
   "answers": {
-   "network": "city",
    "rank": 90
   },
   "may_translate": true
  },
  "lorry_hb_durchfahrtshoehen": {
   "answers": {
-   "network": "hb",
+   "publisher_name": "VMZ Bremen",
    "rank": 40
   },
   "may_translate": true
  },
  "lorry_hb_fuehrungshoehen": {
   "answers": {
-   "network": "hb",
+   "publisher_name": "VMZ Bremen",
    "rank": 50
   },
   "may_translate": true
  },
  "lorry_hh_gst_netz": {
   "answers": {
-   "network": "city",
    "rank": 100
   },
   "may_translate": true
  },
  "lorry_hh_langlkw": {
-  "answers": {},
+  "answers": {
+   "since_year": 2015
+  },
   "may_translate": true
  },
  "lorry_ivm_beschilderung": {
   "answers": {
-   "network": "ivm",
+   "no_map": true,
+   "publisher_name": "ivm Frankfurt RheinMain",
    "rank": 30
   },
   "may_translate": true
  },
  "lorry_ivm_vorrangnetz": {
   "answers": {
-   "network": "ivm",
+   "database_name": "Lkw-Vorrangnetz Frankfurt RheinMain (ivm)",
+   "no_map": true,
+   "publisher_name": "ivm Frankfurt RheinMain",
    "rank": 20
   },
   "may_translate": false
  },
  "lorry_koeln_beschraenkungen": {
   "answers": {
-   "network": "city",
    "rank": 70
   },
   "may_translate": true
  },
  "lorry_koeln_verbindungen": {
   "answers": {
-   "network": "city",
    "rank": 60
   },
   "may_translate": true
  },
  "lorry_sevas_nrw": {
   "answers": {
-   "network": "sevas",
-   "rank": 10
+   "database_name": "SEVAS (NRW.Mobidrom)",
+   "no_map": true,
+   "publisher_name": "NRW.Mobidrom (SEVAS)",
+   "rank": 10,
+   "streets_named": true
   },
   "may_translate": false
  },
@@ -1009,6 +1032,7 @@
  },
  "muenster_bf_haltestellen": {
   "answers": {
+   "publisher_name": "Stadtwerke Münster",
    "rank": 40
   },
   "may_translate": true
@@ -1074,6 +1098,24 @@
  "openstation_siri_fm": {
   "answers": {},
   "may_translate": true
+ },
+ "osm": {
+  "answers": {
+   "no_map": true
+  },
+  "may_translate": false
+ },
+ "osm_speed_cameras": {
+  "answers": {
+   "no_map": true
+  },
+  "may_translate": false
+ },
+ "osm_underground_stations": {
+  "answers": {
+   "no_map": true
+  },
+  "may_translate": false
  },
  "park_bosch_dyn": {
   "answers": {},
@@ -1604,6 +1646,7 @@
  "routing_bab": {
   "answers": {
    "by_location_code": true,
+   "publisher_name": "Autobahn GmbH",
    "rank": 500,
    "strategy": true
   },
@@ -1612,6 +1655,7 @@
  "routing_bayern": {
   "answers": {
    "end_is_next_read": true,
+   "publisher_name": "Autobahn GmbH",
    "rank": 510,
    "reads": [],
    "strategy": true
@@ -1620,6 +1664,7 @@
  },
  "routing_dvl_ni": {
   "answers": {
+   "publisher_name": "Niedersächsische Landesbehörde für Straßenbau und Verkehr",
    "rank": 520,
    "reads": [],
    "strategy": true
@@ -1946,15 +1991,21 @@
   "may_translate": true
  },
  "tuc_vdv462": {
-  "answers": {},
+  "answers": {
+   "no_map": true
+  },
   "may_translate": false
  },
  "uba_umweltzonen": {
-  "answers": {},
+  "answers": {
+   "name_is_key": true,
+   "scope": "national"
+  },
   "may_translate": true
  },
  "vbb_haltestellenzugaenge": {
   "answers": {
+   "publisher_name": "VBB",
    "rank": 50
   },
   "may_translate": true
@@ -1988,7 +2039,12 @@
   "may_translate": true
  },
  "vrn_rt": {
-  "answers": {},
+  "answers": {
+   "punctuality_modes": [
+    "bus",
+    "tram"
+   ]
+  },
   "may_translate": true
  },
  "vrr_park_ride": {

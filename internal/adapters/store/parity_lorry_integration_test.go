@@ -14,11 +14,7 @@ import (
 // lorryFamilies are every lorry family a place answer reads, and one of
 // each network alone.
 func lorryFamilies() [][]string {
-	var every []string
-	for _, n := range roads.LorryPlaceNetworks {
-		every = append(every, n.Families...)
-	}
-	every = append(every, "lorry_bast_langlkw", "lorry_hh_langlkw")
+	every := roads.LorryFamilies()
 	return [][]string{every, {"lorry_sevas_nrw", "lorry_bast_langlkw"}, {}}
 }
 
@@ -59,7 +55,7 @@ func lorryLongCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
 
 func init() {
 	for _, n := range roads.LorryPlaceNetworks {
-		namedCases["api_lorry_place_"+n.Key] = lorryPlaceCases
+		namedCases["api_lorry_place_"+n] = lorryPlaceCases
 	}
 	namedCases["api_lorry_long_near"] = lorryLongCases
 }

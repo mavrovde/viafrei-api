@@ -299,7 +299,7 @@ func (f *fakeFeatures) PlaceLorry(context.Context, access.Record, geo.Point) (fe
 	return f.placeLorry, f.placeLorryErr
 }
 
-func (f *fakeFeatures) Sources(context.Context, access.Record, string) ([]provenance.Family, features.Answer[struct{}], error) {
+func (f *fakeFeatures) Sources(context.Context, access.Record, string) ([]features.ListedSource, features.Answer[struct{}], error) {
 	return f.sources, f.sourcesMeta, f.err
 }
 

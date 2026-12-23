@@ -41,6 +41,9 @@ var factFields = []factField{
 	{"licence,changes", ""},
 	{"licence,may_translate", ""},
 	{"answers", ""},
+	{"name", ""},
+	{"publisher", ""},
+	{"licence,label", ""},
 }
 
 // factOf is the fact at path of the source_facts row alias, as jsonb.

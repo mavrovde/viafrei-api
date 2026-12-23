@@ -34,9 +34,18 @@ func Registered() []answers.Registered {
 	out := make([]answers.Registered, 0, len(all))
 	for _, name := range slices.Sorted(maps.Keys(all)) {
 		r := all[name]
-		out = append(out, answers.Registered{Source: name, Answers: r.Answers, MayTranslate: r.MayTranslate})
+		out = append(out, answers.Registered{Source: name, Answers: r.Answers, MayTranslate: r.MayTranslate, Rows: lorryRows[name]})
 	}
 	return out
+}
+
+// lorryRows are the kinds of rows of the lorry sources: a register read finds
+// them in the tables, which a unit test has not.
+var lorryRows = map[string][]string{
+	"lorry_sevas_nrw": {"lorry:sevas"}, "lorry_ivm_vorrangnetz": {"lorry:ivm"}, "lorry_ivm_beschilderung": {"lorry:ivm"},
+	"lorry_hb_durchfahrtshoehen": {"lorry:hb"}, "lorry_hb_fuehrungshoehen": {"lorry:hb"}, "lorry_koeln_verbindungen": {"lorry:city"},
+	"lorry_koeln_beschraenkungen": {"lorry:city"}, "lorry_dresden_verbotszonen": {"lorry:city"}, "lorry_dresden_vorrangrouten": {"lorry:city"},
+	"lorry_hh_gst_netz": {"lorry:city"}, "lorry_bast_langlkw": {"lorry:long"}, "lorry_hh_langlkw": {"lorry:long"},
 }
 
 // Set is the set of the seeded sources and of more.

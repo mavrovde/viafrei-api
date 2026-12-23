@@ -13,6 +13,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/transit"
@@ -75,6 +76,8 @@ type StopSurvey struct {
 	Guidance  int                 `json:"guidance" minimum:"0" doc:"The platforms with a tactile guidance strip."`
 	Boarding  *StopSurveyBoarding `json:"boarding,omitempty" doc:"The platforms by the publisher's boarding class; absent when it classed none."`
 	StepFree  *string             `json:"stepFree" nullable:"true" enum:"yes,partial" doc:"The publisher's statement for the whole stop: yes or partial; null when it states none."`
+
+	PublisherName *string `json:"publisherName" nullable:"true" doc:"The name of the survey's publisher; null when none is registered: the source's attribution then names it."`
 }
 
 // StopSurveyBoarding are a stop's platforms by boarding class.
@@ -89,7 +92,7 @@ func stopSurvey(v *transit.Survey) *StopSurvey {
 	if v == nil {
 		return nil
 	}
-	out := &StopSurvey{Source: v.Source, Validated: v.Validated, Lifts: v.Lifts, Ramps: v.Ramps, Guidance: v.Guidance, StepFree: v.StepFree}
+	out := &StopSurvey{PublisherName: optional(answers.Of(v.Source).PublisherName), Source: v.Source, Validated: v.Validated, Lifts: v.Lifts, Ramps: v.Ramps, Guidance: v.Guidance, StepFree: v.StepFree}
 	if b := v.Boarding; b != nil {
 		out.Boarding = &StopSurveyBoarding{Level: b.Level, Limited: b.Limited, None: b.None}
 	}

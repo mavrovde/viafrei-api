@@ -22,7 +22,8 @@ import (
 // None of it is a term: the licence gate reads neither.
 var answersRead = named("api_source_answers", `
 select s.source_ref, case when own.has then `+factOf("x", "answers")+` else g.answers end,
-       coalesce(case when own.has or g.source_id is null then `+factOf("x", "licence,may_translate")+` = 'true' else g.may_translate end, false)
+       coalesce(case when own.has or g.source_id is null then `+factOf("x", "licence,may_translate")+` = 'true' else g.may_translate end, false),
+       coalesce(`+factTextOf("publisher")+`, '')
 from contract_sources s
 left join source_register g on g.source_id = s.register_id
 left join public.source_facts x on x.source_id = s.source_ref
@@ -61,7 +62,7 @@ func (s *Store) readAnswers(ctx context.Context, tx pgx.Tx, terms []access.Terms
 	rows, _ := run(ctx, tx, answersRead) // a failed query surfaces through CollectRows
 	read, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (answers.Registered, error) {
 		var v answers.Registered
-		err := r.Scan(&v.Source, &v.Answers, &v.MayTranslate)
+		err := r.Scan(&v.Source, &v.Answers, &v.MayTranslate, &v.Publisher)
 		v.Rows = kinds[v.Source]
 		return v, err
 	})

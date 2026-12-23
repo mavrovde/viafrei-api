@@ -27,6 +27,8 @@ type AlongWebcam struct {
 	Location  Position          `json:"location"`
 	DistanceM int               `json:"distanceM" doc:"Its distance in metres from the nearest point of the motorway's line, rounded."`
 	Junction  *MotorwayJunction `json:"junction" doc:"The junction nearest it within 15 km, as the platform's motorway page places it; null when none is."`
+
+	SourceFamily string `json:"sourceFamily" doc:"The source family of the camera; its attribution is in meta.attribution."`
 }
 
 // AlongWebcams is the webcams part: Hamburg's traffic-view cameras along
@@ -249,7 +251,7 @@ func alongWebcams(w *roads.Webcams) *AlongWebcams {
 		out.CheckedAt = &t
 	}
 	for i, c := range w.Items {
-		out.Items[i] = AlongWebcam{ID: c.ID, Label: c.Label, Location: position(c.Location), DistanceM: int(math.Round(c.DistanceM))}
+		out.Items[i] = AlongWebcam{SourceFamily: roads.WebcamsFamily, ID: c.ID, Label: c.Label, Location: position(c.Location), DistanceM: int(math.Round(c.DistanceM))}
 		if c.Junction != nil {
 			j := motorwayJunction(*c.Junction)
 			out.Items[i].Junction = &j

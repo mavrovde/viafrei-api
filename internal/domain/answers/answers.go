@@ -34,6 +34,18 @@ const (
 
 	ListCurrent         = "current"
 	ListYearlyStatistic = "yearly_statistic"
+	ListCheckLog        = "check_log"
+	ListAnnouncement    = "announcement"
+
+	// The roles a source has in an answer: a road operator's sweep and the
+	// official warnings are what a lamp rests on (LampRoles).
+	RoleSource    = "source"
+	RoleReference = "reference"
+	RoleSweep     = "sweep"
+	RoleWarnings  = "warnings"
+
+	UnitsAsPublished = "published"
+	UnitsByNumber    = "number"
 
 	ScopeNational = "national"
 	ScopeLand     = "land"
@@ -139,13 +151,60 @@ type Facts struct {
 	YieldsWithinM  float64
 	ReadingMaxAgeS int
 	LiveCaveat     bool
-	Network        string
-	ListKind       string
+	// DatabaseName is the name of the source's database, which its licence asks
+	// to be named beside the rows (ODbL); empty for one that asks none.
+	DatabaseName string
+	ListKind     string
+
+	// PublisherName is the publisher's name alone, to print beside a row; empty
+	// when none is registered.
+	PublisherName string
+	// MotorwayOperator is a source of the motorways' own operator.
+	MotorwayOperator bool
+	// Role is what the source is in an answer; empty when it states none.
+	Role string
+	// Units is how a station's lifts and escalators are named: as published, or
+	// by their number alone where the publisher's terms ask it.
+	Units string
+	// PunctualityModes are the modes a punctuality count covers; nil for all.
+	PunctualityModes []string
+	// NoMap is a source whose rows may not be drawn on a map.
+	NoMap bool
+	// SinceYear is the year the rows have been in force since; 0 when the source
+	// states none for all of them.
+	SinceYear int
+	// StreetsNamed is a network that names the streets of its routes.
+	StreetsNamed bool
+	// NameIsKey is a list whose rows carry a key in the place of a name.
+	NameIsKey bool
 }
+
+// LampRole reports whether a lamp rests on a source of this role: when its
+// data is old, no lamp of the answer is green for want of a report.
+func LampRole(role string) bool { return role == RoleSweep || role == RoleWarnings }
+
+// CreditedWith are the further sources a row of the source may have to be
+// credited to: the location-code register, and whom it relays.
+func (f Facts) CreditedWith() []string {
+	var out []string
+	if f.ByLocationCode {
+		out = append(out, LocationCodeRegister)
+	}
+	for _, r := range f.Relayed {
+		if r.Credit != "" {
+			out = append(out, r.Credit)
+		}
+	}
+	return out
+}
+
+// LocationCodeRegister is the location-code list, the register a row placed by
+// its codes is credited with.
+const LocationCodeRegister = "bast_lcl"
 
 // Defaults are the facts of a source that states none.
 func Defaults(source string) Facts {
-	return Facts{Rank: DefaultRank, DuplicateRank: DefaultRank, Scope: ScopeCity, PublicName: source, Plan: PlanNone, Police: PoliceNone, Network: source, ListKind: ListCurrent}
+	return Facts{Rank: DefaultRank, DuplicateRank: DefaultRank, Scope: ScopeCity, PublicName: source, Plan: PlanNone, Police: PoliceNone, ListKind: ListCurrent, Units: UnitsAsPublished}
 }
 
 // reader reads the fields of one answers object, noting each that is not of
@@ -264,8 +323,17 @@ func Read(source string, object []byte) (Facts, []string) {
 	take(r, "yields_within_m", &f.YieldsWithinM, 0, metres)
 	restrict(r, "reading_max_age_s", &f.ReadingMaxAgeS, 1, func(v int) bool { return v > 0 })
 	restrict(r, "live_caveat", &f.LiveCaveat, true, nil)
-	take(r, "network", &f.Network, source, text)
-	restrict(r, "list_kind", &f.ListKind, ListYearlyStatistic, oneOf(ListCurrent, ListYearlyStatistic))
+	take(r, "database_name", &f.DatabaseName, "", text)
+	restrict(r, "list_kind", &f.ListKind, ListYearlyStatistic, oneOf(ListCurrent, ListYearlyStatistic, ListCheckLog, ListAnnouncement))
+	take(r, "publisher_name", &f.PublisherName, "", text)
+	take(r, "motorway_operator", &f.MotorwayOperator, false, nil)
+	take(r, "role", &f.Role, "", oneOf(RoleSource, RoleReference, RoleSweep, RoleWarnings))
+	restrict(r, "units", &f.Units, UnitsByNumber, oneOf(UnitsAsPublished, UnitsByNumber))
+	take(r, "punctuality_modes", &f.PunctualityModes, nil, func(v []string) bool { return !slices.Contains(v, "") })
+	restrict(r, "no_map", &f.NoMap, true, nil)
+	take(r, "since_year", &f.SinceYear, 0, func(v int) bool { return v > 1900 })
+	take(r, "streets_named", &f.StreetsNamed, false, nil)
+	take(r, "name_is_key", &f.NameIsKey, false, nil)
 	for name := range r.fields {
 		if !r.known[name] {
 			r.wrong = append(r.wrong, name)
@@ -288,6 +356,9 @@ type Registered struct {
 	Answers      []byte
 	MayTranslate bool
 	Rows         []string
+	// Publisher is the publisher's name in the source's own registration; it
+	// stands before the publisher_name of its answers.
+	Publisher string
 }
 
 // The kinds of rows that let a source be read by an answer its facts do not
@@ -324,6 +395,9 @@ func NewSet(registered []Registered) (*Set, map[string][]string) {
 			if v.facts, bad = Read(r.Source, r.Answers); len(bad) > 0 {
 				wrong[r.Source] = bad
 			}
+		}
+		if r.Publisher != "" {
+			v.facts.PublisherName = r.Publisher
 		}
 		s.sources[r.Source] = v
 	}
@@ -379,6 +453,14 @@ func (s *Set) MayTranslate(name string) bool {
 // Which are the sources whose facts are as is says, by rank, then by name.
 func (s *Set) Which(is func(Facts) bool) []string {
 	return s.which(func(v source) bool { return is(v.facts) })
+}
+
+// Having are the sources that have rows of one of the kinds given, by rank,
+// then by name.
+func (s *Set) Having(kinds ...string) []string {
+	return s.which(func(v source) bool {
+		return slices.ContainsFunc(kinds, func(k string) bool { return slices.Contains(v.rows, k) })
+	})
 }
 
 func (s *Set) which(is func(source) bool) []string {

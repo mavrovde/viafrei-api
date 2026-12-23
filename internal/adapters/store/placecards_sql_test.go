@@ -12,7 +12,7 @@ import (
 // api_lorry_place_city, TestTheKeptParkingFamiliesAreThoseTheirFirstRuleGives).
 func TestThePlaceCardsStatementsDoNoNeedlessWork(t *testing.T) {
 	city := lorryPlaceSQL["city"]
-	if !strings.Contains(city, "f = any($6::text[]) and (select true from ") || !strings.Contains(city, "$5::float8) limit 1)) as covered_") {
+	if !strings.Contains(city, "then (select true from ") || !strings.Contains(city, "$5::float8) limit 1) end order by u.o) as covered_") {
 		t.Error("the city networks' covered sources are not asked one by one to their first row")
 	}
 	held := heldFamilies("$1")

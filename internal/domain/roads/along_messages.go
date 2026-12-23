@@ -37,7 +37,7 @@ const (
 
 // TMCRegisterFamily is the location-code register a message placed by its
 // codes is credited with.
-const TMCRegisterFamily = "bast_lcl"
+const TMCRegisterFamily = answers.LocationCodeRegister
 
 // MessageFamilies are the sources the messages read asks: the national
 // messages, the Land messages and the city sources.

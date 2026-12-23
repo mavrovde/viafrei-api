@@ -7,6 +7,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
@@ -43,6 +44,19 @@ type SpeedCamera struct {
 	StaleYear      *int      `json:"staleYear" nullable:"true" doc:"The year of a publication over twelve months old; null otherwise."`
 	Location       *Position `json:"location" doc:"The position; null for a street of a town list."`
 	SourceFamily   string    `json:"sourceFamily"`
+	Basis          string    `json:"basis" enum:"list,yearly_statistic,check_log,announcement" doc:"What the row rests on: list, a list kept up to date; yearly_statistic, the statistic of a past year, which does not say that the place is checked today; check_log, the record of checks made; announcement, a check announced for a time. Open enumeration."`
+}
+
+// basisOf is what a location of the source family rests on.
+func basisOf(kind, family string) string {
+	list := answers.Of(family).ListKind
+	switch {
+	case list == answers.ListCurrent && kind == "mobile_announced":
+		return answers.ListAnnouncement
+	case list == answers.ListCurrent:
+		return "list"
+	}
+	return list
 }
 
 // SpeedData is the data of listSpeedCameras.
@@ -77,7 +91,7 @@ func day(t *time.Time) *string {
 func speedCameras(cs []roads.SpeedCamera) []SpeedCamera {
 	out := make([]SpeedCamera, len(cs))
 	for i, c := range cs {
-		out[i] = SpeedCamera{ID: c.ID, Kind: c.Kind, Enforces: c.Enforces, Street: c.Street, LocationText: c.LocationText,
+		out[i] = SpeedCamera{Basis: basisOf(c.Kind, c.Family), ID: c.ID, Kind: c.Kind, Enforces: c.Enforces, Street: c.Street, LocationText: c.LocationText,
 			Municipality: c.Municipality, Direction: c.Direction, MaxSpeedKmh: c.MaxSpeedKmh, MaxSpeedHGVKmh: c.MaxSpeedHGVKm,
 			ValidFrom: day(c.ValidFrom), ValidTo: day(c.ValidTo), DataAsOf: day(c.DataAsOf), StaleYear: c.StaleYear, SourceFamily: c.Family}
 		if c.Location != nil {

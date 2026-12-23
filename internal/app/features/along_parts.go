@@ -126,6 +126,7 @@ func (s *Service) MotorwayAlong(ctx context.Context, key access.Record, road str
 		return nil
 	}
 	var lorryFailed []error
+	lorryFamilies := roads.LorryODbLFamilies()
 	parts := map[string]alongPart{
 		roads.AlongMessages: {
 			families: slices.DeleteFunc(slices.Clone(roads.MessageFamilies()), func(f string) bool { return slices.Contains(roads.BridgeFamilies(), f) }),
@@ -182,10 +183,10 @@ func (s *Service) MotorwayAlong(ctx context.Context, key access.Record, road str
 			},
 		},
 		roads.AlongLorry: {
-			families: roads.LorryODbLFamilies,
+			families: lorryFamilies,
 			read: func(ctx context.Context) (string, []string, error) {
 				var readable []string
-				for _, f := range roads.LorryODbLFamilies {
+				for _, f := range lorryFamilies {
 					if gate.Permits(f) {
 						readable = append(readable, f)
 					}

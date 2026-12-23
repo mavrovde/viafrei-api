@@ -10,6 +10,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
@@ -56,18 +57,22 @@ func TestSourcesListsWhatTheKeyMayRead(t *testing.T) {
 	s := service(f, nil)
 	k := key("commercial", []access.Scope{"energy", "places"}, everything...)
 	fams, meta, err := s.Sources(ctx, k, "energy")
-	if err != nil || !slices.Equal(names(fams), []string{"e1"}) || !meta.Partial || !meta.At.Equal(now) {
-		t.Fatalf("energy: %v %+v %v", names(fams), meta, err)
+	if err != nil || !slices.Equal(listed(fams), []string{"e1"}) || !meta.Partial || !meta.At.Equal(now) {
+		t.Fatalf("energy: %v %+v %v", listed(fams), meta, err)
 	}
 	fams, meta, err = s.Sources(ctx, k, "")
-	if err != nil || !slices.Contains(names(fams), "pl") || !meta.Partial {
-		t.Fatalf("all: %v %+v %v", names(fams), meta, err)
+	if err != nil || !slices.Contains(listed(fams), "pl") || !meta.Partial {
+		t.Fatalf("all: %v %+v %v", listed(fams), meta, err)
 	}
 	if fams, meta, err = s.Sources(ctx, key("commercial", nil, "e1"), "parking"); err != nil || fams != nil || !meta.Partial {
 		t.Fatalf("none: %v %+v %v", fams, meta, err)
 	}
 	if fams, meta, err = s.Sources(ctx, k, "no-such-domain"); err != nil || fams != nil || meta.Partial {
 		t.Fatalf("no domain: %v %+v %v", fams, meta, err)
+	}
+	f.legalErr = errStore
+	if _, _, err := s.Sources(ctx, k, "energy"); !errors.Is(err, errStore) {
+		t.Fatalf("legal: %v", err)
 	}
 	f.provErr = errStore
 	if _, _, err := s.Sources(ctx, k, "energy"); !errors.Is(err, errStore) {
@@ -76,6 +81,51 @@ func TestSourcesListsWhatTheKeyMayRead(t *testing.T) {
 	f.regErr = errStore
 	if _, _, err := s.Sources(ctx, k, "energy"); !errors.Is(err, errStore) {
 		t.Fatalf("register: %v", err)
+	}
+}
+
+func listed(vs []features.ListedSource) []string {
+	var out []string
+	for _, v := range vs {
+		out = append(out, v.Source.Family)
+	}
+	return out
+}
+
+// The list names each source's terms, says which are listed without data, and
+// names no private person.
+func TestSourcesListTheirTerms(t *testing.T) {
+	ctx := context.Background()
+	person := "Privatperson"
+	terms := func(family string, change func(*access.Terms)) access.Terms {
+		v := access.Terms{Family: family, Domain: "roads", UseClasses: []access.UseClass{"consumer", "commercial"}}
+		if change != nil {
+			change(&v)
+		}
+		return v
+	}
+	f := &fake{texts: map[string]string{"bast_lcl": "© codes"}, legal: []provenance.Legal{{Family: "private", PublisherName: &person}, {Family: "gated", Notes: []provenance.LegalNote{{Lang: "de", Body: "am {date}"}}}}}
+	f.reg = []access.Terms{terms("credited", nil), terms("private", nil), terms("gated", func(v *access.Terms) { v.AcceptanceRequired, v.Version = true, "g-1" }), terms("bast_lcl", nil)}
+	s := service(f, nil)
+	k := ownKey("commercial", allScopes, "credited", "private", "gated", "bast_lcl")
+	got, meta, err := s.Sources(ctx, k, "")
+	if !errors.Is(err, provenance.ErrUndated) {
+		t.Fatalf("a dated note without a read: %v %v %v", listed(got), meta, err)
+	}
+	f.legal[1].Notes[0].Body = "immer"
+	got, meta, err = s.Sources(ctx, k, "")
+	if err != nil || !slices.Equal(listed(got), []string{"bast_lcl", "credited", "gated"}) || slices.Contains(names(meta.Families), "private") {
+		t.Fatalf("%v %v %v", listed(got), names(meta.Families), err)
+	}
+	if c := got[1]; c.DatabaseName != "DB" || !c.Shown || len(c.CreditParts) != 2 || c.CreditParts[0].AttributionText == "" || c.CreditParts[1].AttributionText != "" || c.Terms != nil {
+		t.Errorf("credited: %+v", c)
+	}
+	if g := got[2]; !g.Shown || len(g.Terms) != 1 || g.Terms[0].Gate != "g-1" || g.Legal.Notes[0].Body != "immer" {
+		t.Errorf("gated: %+v", g)
+	}
+	f.termsErr = errStore
+	if _, _, err := s.Sources(ctx, k, ""); !errors.Is(err, errStore) {
+		t.Fatalf("terms: %v", err)
 	}
 }
 

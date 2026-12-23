@@ -3,6 +3,9 @@ package roads
 import (
 	"slices"
 	"strings"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 )
 
 // LorryAlongM is how far from a point of a motorway's line a lorry row of
@@ -22,36 +25,44 @@ const (
 // publisher the block names.
 type LorryNetwork struct{ Key, Publisher string }
 
-// LorryNetworks are the two ODbL lorry databases, in the page's order:
-// NRW.Mobidrom's SEVAS, then ivm's Lkw-Vorrangnetz. One statement reads
-// each; an ODbL database is never joined to another.
-var LorryNetworks = []LorryNetwork{
-	{Key: "sevas", Publisher: "NRW.Mobidrom (SEVAS)"},
-	{Key: "ivm", Publisher: "ivm Frankfurt RheinMain"},
+// LorryNetworks are the keys of the two ODbL lorry databases, in the page's
+// order: SEVAS (NRW), then the priority network of Frankfurt RheinMain. One
+// statement reads each; an ODbL database is never joined to another.
+var LorryNetworks = []string{"sevas", "ivm"}
+
+// LorryODbLFamilies are the sources whose rows in one of these networks are
+// an ODbL 1.0 derived database (their geometry is OpenStreetMap's), by rank:
+// those that name the database the licence asks to name. A network's layer
+// that names none is no part of the database, and is not among them.
+func LorryODbLFamilies() []string {
+	kinds := make([]string, len(LorryNetworks))
+	for i, k := range LorryNetworks {
+		kinds[i] = access.RowsLorry + k
+	}
+	return slices.DeleteFunc(answers.Current().Having(kinds...), func(f string) bool { return answers.Of(f).DatabaseName == "" })
 }
 
-// LorryODbLFamilies are the lorry families whose rows are an ODbL 1.0 derived
-// database (their geometry is OpenStreetMap's), in the register's order;
-// lorryODbLDatabase names each as the share-alike offer names it. ivm's own
-// sign layer is a separate layer, not among them.
-var (
-	LorryODbLFamilies = []string{"lorry_sevas_nrw", "lorry_ivm_vorrangnetz"}
-	lorryODbLDatabase = map[string]string{
-		"lorry_sevas_nrw":       "SEVAS (NRW.Mobidrom)",
-		"lorry_ivm_vorrangnetz": "Lkw-Vorrangnetz Frankfurt RheinMain (ivm)",
-	}
-)
-
-// LorryODbLDatabases are the ODbL databases among the credited families,
-// by name, in the register's order.
+// LorryODbLDatabases are the ODbL databases among the credited families, by
+// name, in the order of their rank.
 func LorryODbLDatabases(credited []string) []string {
 	out := []string{}
-	for _, k := range LorryODbLFamilies {
+	for _, k := range LorryODbLFamilies() {
 		if slices.Contains(credited, k) {
-			out = append(out, lorryODbLDatabase[k])
+			out = append(out, answers.Of(k).DatabaseName)
 		}
 	}
 	return out
+}
+
+// lorryPublishers are the publishers of families, each once.
+func lorryPublishers(families []string) string {
+	var out []string
+	for _, f := range families {
+		if n := answers.Of(f).PublisherName; n != "" {
+			out = appendOnce(out, n)
+		}
+	}
+	return strings.Join(out, ", ")
 }
 
 // LorryKindCount is how many distinct restrictions of one kind a network
@@ -226,7 +237,7 @@ func LorryAlong(r LorryRead, answering []string) Lorry {
 }
 
 // lorryBlock is one network's block, or false when it lists nothing.
-func lorryBlock(r LorryRead, n LorryNetwork, row LorryAlongRow, answering []string) (LorryBlock, bool) {
+func lorryBlock(r LorryRead, key string, row LorryAlongRow, answering []string) (LorryBlock, bool) {
 	families := []string{}
 	for _, f := range row.Families {
 		if slices.Contains(answering, f) {
@@ -236,7 +247,7 @@ func lorryBlock(r LorryRead, n LorryNetwork, row LorryAlongRow, answering []stri
 	if len(families) == 0 {
 		return LorryBlock{}, false
 	}
-	b := LorryBlock{Network: n, Kinds: []LorryKindCount{}, Credits: families, ODbLDatabases: LorryODbLDatabases(families), Items: []LorryRestriction{}, Stretches: []LorryStretch{}}
+	b := LorryBlock{Network: LorryNetwork{Key: key, Publisher: lorryPublishers(families)}, Kinds: []LorryKindCount{}, Credits: families, ODbLDatabases: LorryODbLDatabases(families), Items: []LorryRestriction{}, Stretches: []LorryStretch{}}
 	for _, k := range row.Kinds {
 		if k.N > 0 {
 			b.Kinds = append(b.Kinds, k)

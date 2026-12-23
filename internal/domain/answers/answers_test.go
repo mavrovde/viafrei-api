@@ -155,6 +155,8 @@ var restricting = map[string]func(f answers.Facts) bool{
 	"reading_max_age_s":   func(f answers.Facts) bool { return f.ReadingMaxAgeS == 1 },
 	"list_kind":           func(f answers.Facts) bool { return f.ListKind == answers.ListYearlyStatistic },
 	"relayed":             func(f answers.Facts) bool { return f.NeverTranslate && f.Relayed == nil },
+	"units":               func(f answers.Facts) bool { return f.Units == answers.UnitsByNumber },
+	"no_map":              func(f answers.Facts) bool { return f.NoMap },
 }
 
 // TestAWrongFieldIsNamedAndRestricts walks every field: a value of another
@@ -169,7 +171,8 @@ func TestAWrongFieldIsNamedAndRestricts(t *testing.T) {
 		"relayed":       {`[{"id_pattern": "(", "credit": "c"}]`, `[{"id_pattern": "", "credit": "c"}]`, `[{"id_pattern": "x"}]`, `[{"id_pattern": "x", "credit": "c", "land": "99"}]`},
 		"parties":       {`{"owner": "x"}`, `{"client": ""}`, `[]`},
 		"parking_twins": {`[{"source": "x"}]`, `[{"within_m": 5}]`, `[{"source": "x", "within_m": 5, "same_name_within_m": -1}]`}, "yields_within_m": {`-1`, `"3"`}, "reading_max_age_s": {`0`, `"3"`},
-		"live_caveat": {`"x"`}, "network": {`""`}, "list_kind": {`"weekly"`}, "no_such_field": {`1`},
+		"live_caveat": {`"x"`}, "database_name": {`""`, `4`}, "list_kind": {`"weekly"`},
+		"publisher_name": {`""`}, "motorway_operator": {`1`}, "role": {`"king"`}, "units": {`"x"`}, "punctuality_modes": {`[""]`, `"bus"`}, "no_map": {`"x"`}, "since_year": {`12`}, "streets_named": {`1`}, "name_is_key": {`1`}, "no_such_field": {`1`},
 	} {
 		for _, v := range values {
 			f, wrong := answers.Read("s", []byte(`{"`+field+`": `+v+`}`))
@@ -223,5 +226,22 @@ func TestAForbiddenTranslationOutranksTheLicence(t *testing.T) {
 		if got := s.MayTranslate("s"); got != want {
 			t.Errorf("%s: %v", object, got)
 		}
+	}
+}
+
+func TestTheRegisteredPublisherStandsBeforeTheAnswers(t *testing.T) {
+	set, wrong := answers.NewSet([]answers.Registered{{Source: "a", Publisher: "Registered", Answers: []byte(`{"publisher_name": "Stated"}`)}, {Source: "b", Answers: []byte(`{"publisher_name": "Stated"}`)}, {Source: "c", Publisher: "Registered"}})
+	if len(wrong) != 0 || set.Of("a").PublisherName != "Registered" || set.Of("b").PublisherName != "Stated" || set.Of("c").PublisherName != "Registered" {
+		t.Errorf("%v %v %v %v", set.Of("a").PublisherName, set.Of("b").PublisherName, set.Of("c").PublisherName, wrong)
+	}
+	if !answers.LampRole(answers.RoleSweep) || !answers.LampRole(answers.RoleWarnings) || answers.LampRole(answers.RoleSource) {
+		t.Error("lamp roles")
+	}
+}
+
+func TestCreditedWithNamesTheRegisterAndTheRelayed(t *testing.T) {
+	f, _ := answers.Read("s", []byte(`{"by_location_code": true, "relayed": [{"id_pattern": "x", "credit": "c"}]}`))
+	if got := f.CreditedWith(); !slices.Equal(got, []string{answers.LocationCodeRegister, "c"}) || answers.Defaults("s").CreditedWith() != nil {
+		t.Errorf("%v", got)
 	}
 }

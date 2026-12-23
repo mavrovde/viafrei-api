@@ -57,7 +57,7 @@ type PlaceLorryAnswer struct {
 func (s *Service) PlaceLorry(ctx context.Context, key access.Record, at geo.Point) (PlaceLorryAnswer, error) {
 	out := PlaceLorryAnswer{}
 	v, meta, err := listedOwn(ctx, s, key, "roads", func(permitted []string) (roads.PlaceLorryFacts, []string, error) {
-		f, err := s.repos.Lorry.PlaceLorry(ctx, at, permitted)
+		f, err := s.repos.Lorry.PlaceLorry(ctx, at, slices.DeleteFunc(roads.LorryFamilies(), func(f string) bool { return !slices.Contains(permitted, f) }))
 		var fams []string
 		out.Credited = make([][]string, len(f.Networks))
 		for i, n := range f.Networks {

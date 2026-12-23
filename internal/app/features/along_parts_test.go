@@ -24,7 +24,7 @@ func alongService(r *roadFake, m *motorwaysFake, isTimeout func(error) bool) *fe
 		r.fake = &fake{}
 	}
 	r.reg = append(append([]access.Terms{}, motorwayRegister...), access.Terms{Family: roads.WebcamsFamily, Domain: "roads", UseClasses: all, Version: "v1"})
-	for _, f := range append(append(slices.Clone(roads.MessageFamilies()), contextFamilies...), roads.LorryODbLFamilies...) {
+	for _, f := range append(append(slices.Clone(roads.MessageFamilies()), contextFamilies...), roads.LorryODbLFamilies()...) {
 		r.reg = append(r.reg, access.Terms{Family: f, Domain: "roads", UseClasses: all, Version: "v1"})
 	}
 	return features.New(features.Repositories{Register: r, Roads: r, Motorways: m},

@@ -1810,6 +1810,10 @@
           },
           "location": {
             "$ref": "#/components/schemas/Position"
+          },
+          "sourceFamily": {
+            "description": "The source family of the camera; its attribution is in meta.attribution.",
+            "type": "string"
           }
         },
         "required": [
@@ -1817,7 +1821,8 @@
           "label",
           "location",
           "distanceM",
-          "junction"
+          "junction",
+          "sourceFamily"
         ],
         "type": "object"
       },
@@ -2489,9 +2494,17 @@
                   "null"
                 ]
               },
+              "motorwayOperator": {
+                "description": "True when the source is the motorways' own operator.",
+                "type": "boolean"
+              },
               "place": {
                 "description": "A city roadwork's place in its publisher's own words, German: a street, a stretch or a whole sentence, with the house number where it is published, up to a word that names a client, a firm or a contact. Present on the conditions near a position, where the publisher states one; show it as published, never translated.",
                 "type": "string"
+              },
+              "plannedOnly": {
+                "description": "True when the source publishes plans only: its row says that works are planned for the time, never that they are under way.",
+                "type": "boolean"
               },
               "position": {
                 "additionalProperties": false,
@@ -2583,6 +2596,11 @@
                   "null"
                 ]
               },
+              "precedence": {
+                "description": "Which source's row to keep when two of an answer state one event: the lowest number; equal numbers have no order. 1000 for a source without a rank of its own.",
+                "format": "int64",
+                "type": "integer"
+              },
               "road": {
                 "description": "The road reference without spaces (A8); null when the situation is on no numbered road.",
                 "type": [
@@ -2598,6 +2616,15 @@
                   "state",
                   "urban",
                   "other"
+                ],
+                "type": "string"
+              },
+              "scope": {
+                "description": "How far the source (sourceFamily) reaches: national, one Land, or a city or district. Open enumeration.",
+                "enum": [
+                  "national",
+                  "land",
+                  "city"
                 ],
                 "type": "string"
               },
@@ -2714,6 +2741,10 @@
               "jamEnd",
               "town",
               "autobahnList",
+              "scope",
+              "precedence",
+              "motorwayOperator",
+              "plannedOnly",
               "state"
             ],
             "type": [
@@ -3469,6 +3500,13 @@
             "format": "date-time",
             "type": "string"
           },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "language": {
             "description": "The language of the texts in data (BCP 47).",
             "type": "string"
@@ -3734,6 +3772,13 @@
             "description": "When the service produced this body.",
             "format": "date-time",
             "type": "string"
+          },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "language": {
             "description": "The language of the texts in data (BCP 47).",
@@ -4081,6 +4126,13 @@
             "description": "Only when data is empty: how many charging sites the key may read within the radius, every filter dropped (the platform's \"I know N charging sites in that circle\").",
             "format": "int64",
             "type": "integer"
+          },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "language": {
             "description": "The language of the texts in data (BCP 47).",
@@ -4517,6 +4569,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "fromRegister": {
+            "description": "True when the site is stated by the official charging register (sourceFamily or alsoFamilies names it), not by an operator's own data alone.",
+            "type": "boolean"
+          },
           "id": {
             "type": "string"
           },
@@ -4616,6 +4672,7 @@
           "sourceEnded",
           "bay",
           "sourceVersion",
+          "fromRegister",
           "terms"
         ],
         "type": "object"
@@ -4720,6 +4777,10 @@
             "description": "Distance from the asked position, in metres.",
             "format": "int64",
             "type": "integer"
+          },
+          "fromRegister": {
+            "description": "True when the site is stated by the official charging register (sourceFamily or alsoFamilies names it), not by an operator's own data alone.",
+            "type": "boolean"
           },
           "id": {
             "type": "string"
@@ -4918,6 +4979,7 @@
           "sourceEnded",
           "bay",
           "sourceVersion",
+          "fromRegister",
           "terms"
         ],
         "type": "object"
@@ -5737,6 +5799,26 @@
         ],
         "type": "object"
       },
+      "CreditPart": {
+        "additionalProperties": false,
+        "properties": {
+          "attribution": {
+            "description": "Its attribution; null when that source is not in this list (another domain, or not for this key).",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "family": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "family",
+          "attribution"
+        ],
+        "type": "object"
+      },
       "CursorPage": {
         "additionalProperties": false,
         "properties": {
@@ -5793,6 +5875,13 @@
             "description": "When the service produced this body.",
             "format": "date-time",
             "type": "string"
+          },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "language": {
             "description": "The language of the texts in data (BCP 47).",
@@ -6078,6 +6167,13 @@
             "format": "date-time",
             "type": "string"
           },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "language": {
             "description": "The language of the texts in data (BCP 47).",
             "type": "string"
@@ -6341,6 +6437,13 @@
                   "null"
                 ]
               },
+              "modes": {
+                "description": "The modes the source counts (bus, tram, ...), where it counts some only; empty when it counts every mode it runs or states none.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "name": {
                 "type": [
                   "string",
@@ -6421,6 +6524,7 @@
               "stopsReporting",
               "observedAt",
               "sourceFamily",
+              "modes",
               "previous"
             ],
             "type": [
@@ -6492,6 +6596,13 @@
               "integer",
               "null"
             ]
+          },
+          "modes": {
+            "description": "The modes the source counts (bus, tram, ...), where it counts some only; empty when it counts every mode it runs or states none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "name": {
             "type": [
@@ -6573,6 +6684,7 @@
           "stopsReporting",
           "observedAt",
           "sourceFamily",
+          "modes",
           "previous"
         ],
         "type": "object"
@@ -7145,6 +7257,16 @@
               "null"
             ]
           },
+          "role": {
+            "description": "What the family is in an answer: sweep, the motorway operator's own reading of every motorway; warnings, the official weather warnings; reference, a register or another source with no fixed interval; source, any other. Open enumeration.",
+            "enum": [
+              "sweep",
+              "warnings",
+              "reference",
+              "source"
+            ],
+            "type": "string"
+          },
           "stale": {
             "description": "True when ageS is above staleAfterS, or dataAsOf is unknown; never for a family with no fixed interval.",
             "type": "boolean"
@@ -7161,7 +7283,8 @@
           "ageS",
           "staleAfterS",
           "stale",
-          "lastCheckedAt"
+          "lastCheckedAt",
+          "role"
         ],
         "type": "object"
       },
@@ -7601,6 +7724,13 @@
             "description": "When the service produced this body.",
             "format": "date-time",
             "type": "string"
+          },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "language": {
             "description": "The language of the texts in data (BCP 47).",
@@ -10284,6 +10414,14 @@
           "name": {
             "type": "string"
           },
+          "nameIsRegisterKey": {
+            "description": "True when name is a key of the register, not a name to show: call the zone by city.",
+            "type": "boolean"
+          },
+          "national": {
+            "description": "True when the row is of the national register of zones, false for a city's own publication.",
+            "type": "boolean"
+          },
           "publisher": {
             "type": [
               "string",
@@ -10319,7 +10457,9 @@
           "inside",
           "distanceM",
           "sameZone",
-          "sourceFamily"
+          "sourceFamily",
+          "national",
+          "nameIsRegisterKey"
         ],
         "type": "object"
       },
@@ -11943,6 +12083,13 @@
             "format": "date-time",
             "type": "string"
           },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "language": {
             "description": "The language of the texts in data (BCP 47).",
             "type": "string"
@@ -13289,6 +13436,13 @@
             "format": "date-time",
             "type": "string"
           },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "language": {
             "description": "The language of the texts in data (BCP 47).",
             "type": "string"
@@ -13388,6 +13542,13 @@
             "description": "When the service produced this body.",
             "format": "date-time",
             "type": "string"
+          },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "language": {
             "description": "The language of the texts in data (BCP 47).",
@@ -14538,6 +14699,16 @@
       "MotorwaySpeedCamera": {
         "additionalProperties": false,
         "properties": {
+          "basis": {
+            "description": "What the row rests on: list, a list kept up to date; yearly_statistic, the statistic of a past year, which does not say that the place is checked today; check_log, the record of checks made; announcement, a check announced for a time. Open enumeration.",
+            "enum": [
+              "list",
+              "yearly_statistic",
+              "check_log",
+              "announcement"
+            ],
+            "type": "string"
+          },
           "dataAsOf": {
             "description": "The day the list was published (YYYY-MM-DD); null when not known.",
             "type": [
@@ -14728,7 +14899,8 @@
           "dataAsOf",
           "staleYear",
           "location",
-          "sourceFamily"
+          "sourceFamily",
+          "basis"
         ],
         "type": "object"
       },
@@ -15448,6 +15620,13 @@
             "description": "When the service produced this body.",
             "format": "date-time",
             "type": "string"
+          },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "language": {
             "description": "The language of the texts in data (BCP 47).",
@@ -16875,6 +17054,13 @@
             "format": "date-time",
             "type": "string"
           },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "language": {
             "description": "The language of the texts in data (BCP 47).",
             "type": "string"
@@ -17492,6 +17678,13 @@
             "description": "When the service produced this body.",
             "format": "date-time",
             "type": "string"
+          },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "language": {
             "description": "The language of the texts in data (BCP 47).",
@@ -18253,6 +18446,13 @@
             "description": "When the service produced this body.",
             "format": "date-time",
             "type": "string"
+          },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "language": {
             "description": "The language of the texts in data (BCP 47).",
@@ -19054,6 +19254,13 @@
             "format": "date-time",
             "type": "string"
           },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "language": {
             "description": "The language of the texts in data (BCP 47).",
             "type": "string"
@@ -19627,6 +19834,13 @@
             "description": "When the service produced this body.",
             "format": "date-time",
             "type": "string"
+          },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "language": {
             "description": "The language of the texts in data (BCP 47).",
@@ -20668,6 +20882,13 @@
             "format": "date-time",
             "type": "string"
           },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "language": {
             "description": "The language of the texts in data (BCP 47).",
             "type": "string"
@@ -21215,6 +21436,14 @@
             "format": "int64",
             "type": "integer"
           },
+          "since": {
+            "description": "The year since which the road is permitted, where the source's list is of one year; null otherwise. The source's conditions are in meta.notesByFamily.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "sourceFamily": {
             "type": "string"
           }
@@ -21223,7 +21452,8 @@
           "road",
           "sourceFamily",
           "segments",
-          "nearestM"
+          "nearestM",
+          "since"
         ],
         "type": "object"
       },
@@ -21286,6 +21516,13 @@
             },
             "type": "array"
           },
+          "publisher": {
+            "description": "The name of the network's publisher; null when none is registered or when creditedFamilies is empty: the attributions then name it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "readDates": {
             "description": "When each lorry family the key may read was last read.",
             "items": {
@@ -21299,6 +21536,10 @@
               "$ref": "#/components/schemas/RoadLorryRestriction"
             },
             "type": "array"
+          },
+          "streetsNamed": {
+            "description": "True when the network names the streets of its priority routes; false when streets holds the name of the nearest street only.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -21311,7 +21552,9 @@
           "groups",
           "restrictions",
           "priority",
-          "readDates"
+          "readDates",
+          "publisher",
+          "streetsNamed"
         ],
         "type": "object"
       },
@@ -21741,9 +21984,17 @@
               "null"
             ]
           },
+          "motorwayOperator": {
+            "description": "True when the source is the motorways' own operator.",
+            "type": "boolean"
+          },
           "place": {
             "description": "A city roadwork's place in its publisher's own words, German: a street, a stretch or a whole sentence, with the house number where it is published, up to a word that names a client, a firm or a contact. Present on the conditions near a position, where the publisher states one; show it as published, never translated.",
             "type": "string"
+          },
+          "plannedOnly": {
+            "description": "True when the source publishes plans only: its row says that works are planned for the time, never that they are under way.",
+            "type": "boolean"
           },
           "position": {
             "additionalProperties": false,
@@ -21835,6 +22086,11 @@
               "null"
             ]
           },
+          "precedence": {
+            "description": "Which source's row to keep when two of an answer state one event: the lowest number; equal numbers have no order. 1000 for a source without a rank of its own.",
+            "format": "int64",
+            "type": "integer"
+          },
           "road": {
             "description": "The road reference without spaces (A8); null when the situation is on no numbered road.",
             "type": [
@@ -21850,6 +22106,15 @@
               "state",
               "urban",
               "other"
+            ],
+            "type": "string"
+          },
+          "scope": {
+            "description": "How far the source (sourceFamily) reaches: national, one Land, or a city or district. Open enumeration.",
+            "enum": [
+              "national",
+              "land",
+              "city"
             ],
             "type": "string"
           },
@@ -21966,6 +22231,10 @@
           "jamEnd",
           "town",
           "autobahnList",
+          "scope",
+          "precedence",
+          "motorwayOperator",
+          "plannedOnly",
           "state"
         ],
         "type": "object"
@@ -22281,6 +22550,20 @@
             ],
             "type": "string"
           },
+          "locatedBy": {
+            "description": "The source families of the registers the strategy is placed by, to credit beside its own; empty when it places itself.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "publisher": {
+            "description": "Whose recommendation it is: the publisher's name; null when none is registered: the source's attribution then names it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "road": {
             "type": "string"
           },
@@ -22354,7 +22637,9 @@
           "from",
           "to",
           "since",
-          "until"
+          "until",
+          "publisher",
+          "locatedBy"
         ],
         "type": "object"
       },
@@ -22651,11 +22936,16 @@
           },
           "sourceFamily": {
             "type": "string"
+          },
+          "strategy": {
+            "description": "True for a source of strategies (guidance), false for one of works and messages.",
+            "type": "boolean"
           }
         },
         "required": [
           "sourceFamily",
-          "lastChecked"
+          "lastChecked",
+          "strategy"
         ],
         "type": "object"
       },
@@ -23133,12 +23423,76 @@
         ],
         "type": "object"
       },
+      "SourceCondition": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "description": "no_redistribution: the data may be shown, not passed on. accept_terms: a person must accept text before the data is answered (accept_terms). verbatim_note: show text word for word beside the data. share_alike: a version derived from the data is under the same licence.",
+            "enum": [
+              "no_redistribution",
+              "accept_terms",
+              "verbatim_note",
+              "share_alike"
+            ],
+            "type": "string"
+          },
+          "text": {
+            "description": "The text to show, unaltered; null when only the condition itself is recorded.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "textLanguage": {
+            "description": "BCP 47 language of text. A condition held in several languages is listed once for each.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "description": "The page the condition is published on, or the licence for share_alike; null when none is recorded.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "text",
+          "textLanguage",
+          "url"
+        ],
+        "type": "object"
+      },
       "SourceRow": {
         "additionalProperties": false,
         "properties": {
           "attribution": {
             "description": "The attribution text: show it with any data of the source. Empty when the register holds none: a client then shows the publisher and the licence.",
             "type": "string"
+          },
+          "changesNote": {
+            "description": "The statement that the data was changed, apart from the attribution (which may hold it as well); null when none is recorded.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "conditions": {
+            "description": "What the licence or the publisher asks beyond the attribution; empty when nothing is recorded.",
+            "items": {
+              "$ref": "#/components/schemas/SourceCondition"
+            },
+            "type": "array"
+          },
+          "creditParts": {
+            "description": "Further sources a row of this source may also be credited to, such as the register of location codes that places it or the publisher it relays; an answer's meta.attribution names those it used. Empty when none.",
+            "items": {
+              "$ref": "#/components/schemas/CreditPart"
+            },
+            "type": "array"
           },
           "dataAsOf": {
             "description": "The instant up to which the source's data was last known current; null when never.",
@@ -23148,9 +23502,23 @@
               "null"
             ]
           },
+          "databaseName": {
+            "description": "The name of the database, where the licence asks for it to be named; null otherwise.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "domain": {
             "description": "The domain the family answers for. Empty when the register gives the family none.",
             "type": "string"
+          },
+          "exportUrl": {
+            "description": "Where the share-alike version of the data is offered; null for a source without that duty.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "family": {
             "type": "string"
@@ -23158,16 +23526,56 @@
           "licence": {
             "type": "string"
           },
+          "licenceTextUrl": {
+            "description": "Where the text of the licence can be read. Null when the licence has no text of its own: do not present licenceUrl as one, licenceUrlKind says what it leads to.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "licenceUrl": {
             "description": "The licence's canonical URL; empty when the register links none (the licence is still named).",
             "format": "uri",
             "type": "string"
           },
+          "licenceUrlKind": {
+            "description": "What licenceUrl leads to: the licence's text, a statute, the source's own terms, a page of the provider, or the description of a class of use of the access point; null when not recorded.",
+            "enum": [
+              "licence_text",
+              "statute",
+              "source_terms",
+              "provider_page",
+              "rights_class",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "publisher": {
             "type": "string"
           },
+          "publisherName": {
+            "description": "The publisher's name alone, as the source's registration gives it; null when none is recorded: the attribution then names it. (publisher is the register's longer title.)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "shareAlike": {
             "type": "boolean"
+          },
+          "shown": {
+            "description": "True when the source's data is answered to this key (after its terms are accepted, where conditions holds accept_terms). False for a source that is only listed: its licence does not allow its data to be answered here.",
+            "type": "boolean"
+          },
+          "sourceName": {
+            "description": "The name of the source, as its registration gives it; null when none is recorded.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "sourceUrl": {
             "description": "The page the source register names for the family; null when none is recorded.",
@@ -23190,11 +23598,30 @@
             ],
             "type": "string"
           },
+          "summaryText": {
+            "description": "The attribution to use instead where the source's texts are shown summarised or translated; null when none is recorded: attribution then applies.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "termsCheckedAt": {
+            "description": "The day the source's terms were last read; null when not recorded.",
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "termsUrl": {
             "type": [
               "string",
               "null"
             ]
+          },
+          "usage": {
+            "$ref": "#/components/schemas/SourceUsage",
+            "description": "What the source's rows are, so that a client can word and order them without knowing the source by name."
           }
         },
         "required": [
@@ -23208,7 +23635,20 @@
           "termsUrl",
           "sourceUrl",
           "dataAsOf",
-          "status"
+          "status",
+          "shown",
+          "sourceName",
+          "publisherName",
+          "databaseName",
+          "licenceTextUrl",
+          "licenceUrlKind",
+          "changesNote",
+          "conditions",
+          "exportUrl",
+          "termsCheckedAt",
+          "creditParts",
+          "usage",
+          "summaryText"
         ],
         "type": "object"
       },
@@ -23245,6 +23685,105 @@
         ],
         "type": "object"
       },
+      "SourceUsage": {
+        "additionalProperties": false,
+        "properties": {
+          "basis": {
+            "description": "As SpeedCamera.basis.",
+            "enum": [
+              "list",
+              "yearly_statistic",
+              "check_log",
+              "announcement"
+            ],
+            "type": "string"
+          },
+          "endIsNextRead": {
+            "description": "True when the end it states is the time of its next reading, not the end of the event.",
+            "type": "boolean"
+          },
+          "liveCaveat": {
+            "description": "True when its publisher warns that its live figures can be wrong: show the note of the source beside them.",
+            "type": "boolean"
+          },
+          "mapUse": {
+            "description": "False when its rows may not be drawn on a map of other sources' rows: a share-alike database, or a source whose terms say so.",
+            "type": "boolean"
+          },
+          "modes": {
+            "description": "The modes its punctuality counts cover, where it counts some only.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "motorwayOperator": {
+            "description": "True for the motorways' own operator.",
+            "type": "boolean"
+          },
+          "permit": {
+            "description": "True when its rows are permits: the work may be done in the time, it need not be under way.",
+            "type": "boolean"
+          },
+          "plannedOnly": {
+            "description": "True when it publishes plans only.",
+            "type": "boolean"
+          },
+          "precedence": {
+            "description": "As RoadSituation.precedence.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "programme": {
+            "description": "True when its rows are a yearly works programme, whose dates are not yet fixed.",
+            "type": "boolean"
+          },
+          "role": {
+            "description": "As meta.freshness[].role.",
+            "enum": [
+              "sweep",
+              "warnings",
+              "reference",
+              "source"
+            ],
+            "type": "string"
+          },
+          "scope": {
+            "description": "How far the source reaches. Open enumeration.",
+            "enum": [
+              "national",
+              "land",
+              "city"
+            ],
+            "type": "string"
+          },
+          "strategy": {
+            "description": "True when its rows are switched strategies (guidance).",
+            "type": "boolean"
+          },
+          "timeIsPublication": {
+            "description": "True when the time it states is that of the publication, not of the last change.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "scope",
+          "precedence",
+          "role",
+          "motorwayOperator",
+          "plannedOnly",
+          "programme",
+          "strategy",
+          "permit",
+          "endIsNextRead",
+          "timeIsPublication",
+          "liveCaveat",
+          "basis",
+          "mapUse",
+          "modes"
+        ],
+        "type": "object"
+      },
       "SourcesEnvelope": {
         "additionalProperties": false,
         "properties": {
@@ -23271,6 +23810,16 @@
       "SpeedCamera": {
         "additionalProperties": false,
         "properties": {
+          "basis": {
+            "description": "What the row rests on: list, a list kept up to date; yearly_statistic, the statistic of a past year, which does not say that the place is checked today; check_log, the record of checks made; announcement, a check announced for a time. Open enumeration.",
+            "enum": [
+              "list",
+              "yearly_statistic",
+              "check_log",
+              "announcement"
+            ],
+            "type": "string"
+          },
           "dataAsOf": {
             "description": "The day the list was published (YYYY-MM-DD); null when not known.",
             "type": [
@@ -23405,7 +23954,8 @@
           "dataAsOf",
           "staleYear",
           "location",
-          "sourceFamily"
+          "sourceFamily",
+          "basis"
         ],
         "type": "object"
       },
@@ -23858,6 +24408,13 @@
             "description": "When the service produced this body.",
             "format": "date-time",
             "type": "string"
+          },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "language": {
             "description": "The language of the texts in data (BCP 47).",
@@ -24654,6 +25211,10 @@
       "StationFacility": {
         "additionalProperties": false,
         "properties": {
+          "descriptionShown": {
+            "description": "False when the source's terms ask that position, its own description, is not shown as the unit's name: show label.",
+            "type": "boolean"
+          },
           "equipmentNo": {
             "description": "DB's equipment number of the unit, as its source lists it, the number the platform's station facilities check names a unit by; null when the source gives none (the unit is then named by its id).",
             "type": [
@@ -24667,6 +25228,13 @@
           "kind": {
             "description": "elevator, escalator or other. Open enumeration.",
             "type": "string"
+          },
+          "label": {
+            "description": "What to call the unit where its source asks that its own description is not shown (descriptionShown false): its number; null when it has none, and for any other source.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "nameShared": {
             "description": "Another unit of the station has the same kind and position, listed or beyond the limit: name this unit by its number.",
@@ -24702,7 +25270,9 @@
           "sourceFamily",
           "equipmentNo",
           "stateExplanation",
-          "nameShared"
+          "nameShared",
+          "label",
+          "descriptionShown"
         ],
         "type": "object"
       },
@@ -24873,6 +25443,13 @@
             "description": "When the service produced this body.",
             "format": "date-time",
             "type": "string"
+          },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "language": {
             "description": "The language of the texts in data (BCP 47).",
@@ -25270,6 +25847,13 @@
             "minimum": 0,
             "type": "integer"
           },
+          "publisherName": {
+            "description": "The name of the survey's publisher; null when none is registered: the source's attribution then names it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "ramps": {
             "description": "The ramps the survey counted.",
             "format": "int64",
@@ -25309,7 +25893,8 @@
           "lifts",
           "ramps",
           "guidance",
-          "stepFree"
+          "stepFree",
+          "publisherName"
         ],
         "type": "object"
       },
@@ -26318,6 +26903,13 @@
             "description": "When the service produced this body.",
             "format": "date-time",
             "type": "string"
+          },
+          "lampFamilies": {
+            "description": "The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "language": {
             "description": "The language of the texts in data (BCP 47).",
@@ -56663,7 +57255,7 @@
     },
     "/v1/sources": {
       "get": {
-        "description": "Every source family the key may read, of one domain or all: its publisher, attribution text, licence and terms, and whether its data is still arriving (green inside its freshness window, red stale, grey never known current). The platform's attribution, coverage and source-status resources. By family.",
+        "description": "Every source family the key may read, of one domain or all: its publisher, attribution text, licence, terms and conditions, and whether its data is still arriving (green inside its freshness window, red stale, grey never known current). The platform's attribution, coverage and source-status resources. By family.",
         "operationId": "listSources",
         "parameters": [
           {

@@ -13,6 +13,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
@@ -120,6 +121,10 @@ type RoadSituation struct {
 	Town                   *SituationTown      `json:"town" doc:"The town of the stretch the situation is placed on, as the platform's motorway page names it in an entry's where line: the town of junctionFrom or junctionTo in the register's order (the earlier one's when it has one), a junction's town being the nearest municipality of 10,000 people or more within 10 km of it (BKG). Null when the situation is placed on no junction, when neither junction has a town, or for a key that may not read the municipalities."`
 	DescriptionTranslation *MessageTranslation `json:"descriptionTranslation,omitempty" doc:"The description in the language asked (lang, on the operations that take the site's languages), present only when a language other than German is asked and the publisher's licence permits a translation: done with the translation, pending while it is made (show the description, in German, meanwhile), none when no translator serves this instance (show the German). Absent: show the description as published."`
 	AutobahnList           *string             `json:"autobahnList" nullable:"true" enum:"warning,roadworks,closure,closure_entry_exit" doc:"For a situation of the Autobahn GmbH (sourceFamily autobahn), the list the Autobahn GmbH published the item in: warning, roadworks, closure (the carriageway's closures, those roadWide.closures counts) or closure_entry_exit (a junction's entry or exit closed). It differs from kind where the publisher marks a warning or roadworks blocked: kind and severity say what the situation is, autobahnList where it was listed. Null for any other publisher. Open enumeration."`
+	Scope                  string              `json:"scope" enum:"national,land,city" doc:"How far the source (sourceFamily) reaches: national, one Land, or a city or district. Open enumeration."`
+	Precedence             int                 `json:"precedence" doc:"Which source's row to keep when two of an answer state one event: the lowest number; equal numbers have no order. 1000 for a source without a rank of its own."`
+	MotorwayOperator       bool                `json:"motorwayOperator" doc:"True when the source is the motorways' own operator."`
+	PlannedOnly            bool                `json:"plannedOnly" doc:"True when the source publishes plans only: its row says that works are planned for the time, never that they are under way."`
 	State                  *string             `json:"state" nullable:"true" doc:"The two-digit key of the Land the situation lies in: the Land the platform placed it in from its point (the nearest municipality centre, as listStateRoadConditions places them), stored with the situation, or looked up on a Land's answer. Null when it is placed in none."`
 }
 
@@ -148,6 +153,8 @@ func roadSituation(v roads.Situation) RoadSituation {
 		UpdatedAt: v.UpdatedAt.UTC(), UpdatedAtLocal: local(v.UpdatedAt),
 		DistanceM: v.DistanceM, SourceFamily: v.Family, AlsoFrom: v.AlsoFrom, Place: v.PlaceText, Works: worksParties(v.Works), EventKey: v.EventKey, State: v.State, AutobahnList: v.AutobahnList, DescriptionTranslation: messageTranslation(v.Translation),
 	}
+	how := answers.Of(v.Family)
+	out.Scope, out.Precedence, out.MotorwayOperator, out.PlannedOnly = how.Scope, how.DuplicateRank, how.MotorwayOperator, how.Plan == answers.PlansOnly
 	if v.Headline != "" {
 		by := roads.HeadlineByPublisher
 		if v.HeadlineBy != "" {

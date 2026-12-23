@@ -34,6 +34,9 @@ type Register interface {
 	// TermsTexts returns the texts of the given terms gates, every
 	// language.
 	TermsTexts(ctx context.Context, gates []string) ([]access.TermsText, error)
+	// SourceLegal returns what is held of the terms of the given families
+	// beside their credit.
+	SourceLegal(ctx context.Context, families []string) ([]provenance.Legal, error)
 }
 
 // Charging is the port to the charging store.

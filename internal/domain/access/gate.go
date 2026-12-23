@@ -47,6 +47,11 @@ const (
 	// of these kinds.
 	RowsBorderCrossing = "border_crossing"
 	RowsMotorwayDetour = "motorway_detour"
+	// RowsLorry, followed by a network's key, are rows of the lorry network
+	// of that key, each a table of its own; RowsLongLorry are roads of the
+	// long-lorry network.
+	RowsLorry     = "lorry:"
+	RowsLongLorry = "lorry:long"
 )
 
 // WithRows are named, in their order, and after them the other families of

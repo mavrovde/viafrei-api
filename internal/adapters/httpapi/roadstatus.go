@@ -3,6 +3,7 @@ package httpapi
 import (
 	"time"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
@@ -91,12 +92,16 @@ type RoadStatusGuidance struct {
 	To      *string    `json:"to" nullable:"true"`
 	Since   *time.Time `json:"since" nullable:"true"`
 	Until   *time.Time `json:"until" nullable:"true" doc:"Null when the publisher states none, or its stated end is its next pull."`
+
+	Publisher *string  `json:"publisher" nullable:"true" doc:"Whose recommendation it is: the publisher's name; null when none is registered: the source's attribution then names it."`
+	LocatedBy []string `json:"locatedBy" doc:"The source families of the registers the strategy is placed by, to credit beside its own; empty when it places itself."`
 }
 
 // RoadStatusStaleCheck is a strategy source not current.
 type RoadStatusStaleCheck struct {
 	Family    string     `json:"sourceFamily"`
 	CheckedAt *time.Time `json:"lastChecked" nullable:"true"`
+	Strategy  bool       `json:"strategy" doc:"True for a source of strategies (guidance), false for one of works and messages."`
 }
 
 func roadStatusBlock(a *roads.RoadStatusAnswer) *RoadStatusBlock {
@@ -132,13 +137,22 @@ func roadStatusBlock(a *roads.RoadStatusAnswer) *RoadStatusBlock {
 // roadStatusGuidance is a strategy as the answers state it, its window in
 // UTC whatever zone the store read it in.
 func roadStatusGuidance(v roads.Strategy) RoadStatusGuidance {
-	return RoadStatusGuidance{Road: v.Road, Family: v.Family, ID: v.ID, Kind: v.Kind, Via: v.Via, Words: v.Words, Title: v.Title,
+	how := answers.Of(v.Family)
+	return RoadStatusGuidance{Publisher: optional(how.PublisherName), LocatedBy: locatedBy(how), Road: v.Road, Family: v.Family, ID: v.ID, Kind: v.Kind, Via: v.Via, Words: v.Words, Title: v.Title,
 		TitleEn: v.TitleEn, WordsEn: v.WordsEn, From: v.From, To: v.To, Since: utc(v.Since), Until: utc(v.Until)}
 }
 
 // roadStatusStaleCheck is a source not read for its age, its check in UTC.
 func roadStatusStaleCheck(v roads.SourceCheck) RoadStatusStaleCheck {
-	return RoadStatusStaleCheck{Family: v.Family, CheckedAt: utc(v.CheckedAt)}
+	return RoadStatusStaleCheck{Family: v.Family, CheckedAt: utc(v.CheckedAt), Strategy: answers.Of(v.Family).Strategy}
+}
+
+// locatedBy are the registers the rows of a source are placed by; never nil.
+func locatedBy(how answers.Facts) []string {
+	if how.ByLocationCode {
+		return []string{answers.LocationCodeRegister}
+	}
+	return []string{}
 }
 
 // utcEach is each instant of ts in UTC, a nil one kept nil; never nil.

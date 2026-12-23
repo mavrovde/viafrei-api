@@ -7,6 +7,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/rules"
 	"github.com/mavrovde/viafrei-api/internal/domain/weather"
@@ -240,6 +241,9 @@ type LowEmissionZone struct {
 	DistanceM    int      `json:"distanceM" doc:"0 when inside or without a position, else the distance to it in metres."`
 	SameZone     []string `json:"sameZone" doc:"Other publishers' rows of the same zone in this answer (they share at least half of the smaller one's area)."`
 	SourceFamily string   `json:"sourceFamily"`
+
+	National          bool `json:"national" doc:"True when the row is of the national register of zones, false for a city's own publication."`
+	NameIsRegisterKey bool `json:"nameIsRegisterKey" doc:"True when name is a key of the register, not a name to show: call the zone by city."`
 }
 
 // ZoneVerdict is the zone answer of a position.
@@ -385,7 +389,8 @@ func registerDrivingRules(api huma.API, s *server, op huma.Operation) {
 				zones = []LowEmissionZone{}
 			}
 			for _, r := range z.Zones {
-				zones = append(zones, LowEmissionZone{Key: r.Key, Role: r.Role, Name: r.Name, City: r.City, Publisher: r.Publisher,
+				how := answers.Of(r.Family)
+				zones = append(zones, LowEmissionZone{National: how.Scope == answers.ScopeNational, NameIsRegisterKey: how.NameIsKey, Key: r.Key, Role: r.Role, Name: r.Name, City: r.City, Publisher: r.Publisher,
 					Inside: r.Inside, DistanceM: r.DistanceM, SameZone: append([]string{}, r.SameZone...), SourceFamily: r.Family})
 			}
 			if v := z.Verdict; v != nil {

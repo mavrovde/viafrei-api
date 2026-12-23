@@ -3,6 +3,9 @@ package roads
 import (
 	"slices"
 	"time"
+
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 )
 
 // The lorry facts around a place, as the platform's road card reads them:
@@ -21,20 +24,29 @@ const (
 	LorryLongNearMax    = 6
 )
 
-// LorryPlaceNetworks are the lorry networks a place's answer reads, in the
-// card's order: SEVAS (NRW), ivm (Frankfurt RheinMain), Bremen's heights
-// and the cities' networks, with the families each publishes.
-var LorryPlaceNetworks = []LorryPlaceNetwork{
-	{Key: "sevas", Families: []string{"lorry_sevas_nrw"}},
-	{Key: "ivm", Families: []string{"lorry_ivm_vorrangnetz", "lorry_ivm_beschilderung"}},
-	{Key: "hb", Families: []string{"lorry_hb_durchfahrtshoehen", "lorry_hb_fuehrungshoehen"}},
-	{Key: "city", Families: []string{"lorry_koeln_verbindungen", "lorry_koeln_beschraenkungen", "lorry_dresden_verbotszonen", "lorry_dresden_vorrangrouten", "lorry_hh_gst_netz"}},
+// LorryPlaceNetworks are the keys of the lorry networks a place's answer
+// reads, each a table of its own, in the card's order: SEVAS (NRW), ivm
+// (Frankfurt RheinMain), Bremen's heights and the cities' networks.
+var LorryPlaceNetworks = []string{"sevas", "ivm", "hb", LorryCityNetwork}
+
+// LorryCityNetwork is the network several cities' lists share: its answer
+// names the ones that cover the place.
+const LorryCityNetwork = "city"
+
+// LorryNetworkFamilies are the sources with rows in the network of key, by
+// rank.
+func LorryNetworkFamilies(key string) []string {
+	return answers.Current().Having(access.RowsLorry + key)
 }
 
-// LorryPlaceNetwork is a lorry network a place's answer reads.
-type LorryPlaceNetwork struct {
-	Key      string
-	Families []string
+// LorryFamilies are the sources with rows in a lorry network or among the
+// long-lorry roads, by rank.
+func LorryFamilies() []string {
+	kinds := []string{access.RowsLongLorry}
+	for _, k := range LorryPlaceNetworks {
+		kinds = append(kinds, access.RowsLorry+k)
+	}
+	return answers.Current().Having(kinds...)
 }
 
 // PlaceLorryKind is how many restrictions of a kind are within the radius
@@ -154,10 +166,10 @@ func (p PlaceLorry) Credited(permitted []string) []string {
 		add(x.Family)
 	}
 	if len(out) == 0 && p.Covered {
-		if p.Network == "city" {
+		if p.Network == LorryCityNetwork {
 			add(p.CoveredFamilies...)
-		} else if i := slices.IndexFunc(LorryPlaceNetworks, func(n LorryPlaceNetwork) bool { return n.Key == p.Network }); i >= 0 {
-			for _, f := range LorryPlaceNetworks[i].Families {
+		} else {
+			for _, f := range LorryNetworkFamilies(p.Network) {
 				if slices.Contains(permitted, f) {
 					add(f)
 				}

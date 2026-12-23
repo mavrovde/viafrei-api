@@ -185,7 +185,7 @@ func TestTheMotorwayAlongAnswersTheLorryNetworks(t *testing.T) {
 	j := roads.Junction{ID: "58:1:9", Name: "Kreuz Ost", Kind: "junction", Lat: 51.2, Lon: 7.1}
 	value, sign, lat, lon := 3.8, "265", 51.21, 7.12
 	f := &fakeFeatures{mwAlong: features.AlongAnswer{Road: "A1", Lorry: &roads.Lorry{Outcome: roads.OutcomeOK, Credits: []string{"lorry_sevas_nrw"}, Blocks: []roads.LorryBlock{{
-		Network: roads.LorryNetworks[0], Kinds: []roads.LorryKindCount{{Kind: "height", N: 2}}, Restrictions: 2, PrioritySegments: 4, PriorityRoutes: 1,
+		Network: roads.LorryNetwork{Key: "sevas", Publisher: "NRW.Mobidrom (SEVAS)"}, Kinds: []roads.LorryKindCount{{Kind: "height", N: 2}}, Restrictions: 2, PrioritySegments: 4, PriorityRoutes: 1,
 		Credits: []string{"lorry_sevas_nrw"}, ODbLDatabases: []string{"SEVAS (NRW.Mobidrom)"}, ItemsLeftOut: 1, Unplaced: 2,
 		Items: []roads.LorryRestriction{
 			{LorryAlongItem: roads.LorryAlongItem{ID: 42, Family: "lorry_sevas_nrw", Kind: "height", Sign: &sign, Value: &value, Exceptions: []string{"Anlieger frei"}, Lat: &lat, Lon: &lon}, From: &j, To: &j},

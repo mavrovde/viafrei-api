@@ -147,6 +147,11 @@ func rowKinds(ref string) string {
              union all select '` + access.RowsCityWorks + `' where exists (select from opendata_roadworks w where w.source_feed = ` + ref + `)
                                     or exists (select from domains.road_works w where w.source_id = ` + ref + `)
              union all select '` + access.RowsStopSurvey + `' where exists (select from bfrk_stops b where b.source_feed = ` + ref + `)
+             union all select '` + access.RowsLorry + `sevas' where exists (select from lorry_sevas l where l.source_feed = ` + ref + `)
+             union all select '` + access.RowsLorry + `ivm' where exists (select from lorry_ivm l where l.source_feed = ` + ref + `)
+             union all select '` + access.RowsLorry + `hb' where exists (select from lorry_hb l where l.source_feed = ` + ref + `)
+             union all select '` + access.RowsLorry + `city' where exists (select from lorry_city l where l.source_feed = ` + ref + `)
+             union all select '` + access.RowsLongLorry + `' where exists (select from lorry_long_network l where l.source_feed = ` + ref + `)
              union all select c.kind from (select distinct c.source_feed, c.kind from road_context_features c
                                             where c.closed_at is null and c.kind in ('` + access.RowsBorderCrossing + `', '` + access.RowsMotorwayDetour + `')) c
                         where c.source_feed = ` + ref + ` order by 1)`

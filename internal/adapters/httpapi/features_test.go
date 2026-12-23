@@ -42,7 +42,7 @@ import (
 // records what it was asked.
 type fakeFeatures struct {
 	city        cityAnswers
-	sources     []provenance.Family
+	sources     []features.ListedSource
 	sourcesMeta features.Answer[struct{}]
 	motorways   features.MotorwaysAnswer
 	timeline    features.TimelineAnswer

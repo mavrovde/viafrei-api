@@ -14,6 +14,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	refs "github.com/mavrovde/viafrei-api/internal/domain/catalogue"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
@@ -53,7 +54,7 @@ type Features interface {
 	MotorwayPlans(ctx context.Context, key access.Record, road string) (features.PlansAnswer, error)
 	MotorwayAlong(ctx context.Context, key access.Record, road string, q features.AlongQuery) (features.AlongAnswer, error)
 	MotorwayPlaces(ctx context.Context, key access.Record, road string) (features.PlacesAlongAnswer, error)
-	Sources(ctx context.Context, key access.Record, domain string) ([]provenance.Family, features.Answer[struct{}], error)
+	Sources(ctx context.Context, key access.Record, domain string) ([]features.ListedSource, features.Answer[struct{}], error)
 	Stations(ctx context.Context, key access.Record, q transit.Query) (features.Answer[transit.Station], error)
 	Departures(ctx context.Context, key access.Record, q transit.DepartureQuery) (features.Board, error)
 	StopBoards(ctx context.Context, key access.Record, q transit.StopBoardsQuery) (features.StopBoards, error)
@@ -385,6 +386,8 @@ type FreshnessEntry struct {
 	// LastCheckedAt is the family's newest read: when its source was last
 	// asked and its data found current, a new or a confirmed unchanged copy.
 	LastCheckedAt *time.Time `json:"lastCheckedAt" nullable:"true" doc:"When the family's source was last asked and its data found current, whether it brought a new copy or confirmed the data unchanged (UTC); null when it never was. Beside dataAsOf it says how recently an unchanged answer was confirmed."`
+	// Role is what the family is in the answer.
+	Role string `json:"role" enum:"sweep,warnings,reference,source" doc:"What the family is in an answer: sweep, the motorway operator's own reading of every motorway; warnings, the official weather warnings; reference, a register or another source with no fixed interval; source, any other. Open enumeration."`
 }
 
 // neverStaleS is staleAfterS of a family with no fixed interval: the /v1
@@ -434,6 +437,8 @@ type DataMeta struct {
 	Freshness   []FreshnessEntry `json:"freshness" doc:"One entry per contributing source family."`
 	Attribution []Attribution    `json:"attribution" doc:"One entry per contributing source family; clients displaying the data must show its text."`
 	Notes       Notes            `json:"notes"`
+	// LampFamilies is additive: the families a lamp rests on.
+	LampFamilies []string `json:"lampFamilies,omitempty" doc:"The families of the answer that a lamp rests on (role sweep or warnings in meta.freshness): while one of them is stale, the absence of reports is no green. Absent when the answer has none."`
 	// NotesByFamily is additive: notes as before, split by family.
 	NotesByFamily map[string]Notes `json:"notesByFamily" doc:"The licence notes of meta.notes split by the source family each belongs to, so a client prints a note beside that family's attribution; one entry per family that has a note, empty when none has. A note the answer itself adds (a dated caveat of the answer) is in meta.notes only."`
 	Warnings      []DataWarning    `json:"warnings" doc:"Warnings about this answer; empty when there is none."`
@@ -478,7 +483,10 @@ func (s *server) dataMeta(ctx context.Context, fams []provenance.Family, at time
 		noteFreshness(ctx, f, fr, at)
 		fs = append(fs, fr)
 		m.Freshness = append(m.Freshness, FreshnessEntry{Family: fr.Family, DataAsOf: utc(fr.DataAsOf), AgeS: fr.AgeS, StaleAfterS: staleAfterS(fr), Stale: fr.Stale,
-			LastCheckedAt: utcOrNil(f.ReadAt)})
+			LastCheckedAt: utcOrNil(f.ReadAt), Role: roleOf(f)})
+		if answers.LampRole(roleOf(f)) {
+			m.LampFamilies = append(m.LampFamilies, fr.Family)
+		}
 		m.Attribution = append(m.Attribution, attribution(f.Source))
 		if !f.FilledUntil.IsZero() {
 			// A filled year is wrong from the next new year on: no stored
@@ -496,6 +504,17 @@ func (s *server) dataMeta(ctx context.Context, fams []provenance.Family, at time
 		m.Warnings = append(m.Warnings, DataWarning{Code: "data_stale", Detail: staleDetail})
 	}
 	return m
+}
+
+// roleOf is the role the source states, else what its interval says.
+func roleOf(f provenance.Family) string {
+	switch how := answers.Of(f.Source.Family); {
+	case how.Role != "":
+		return how.Role
+	case f.NeverStale:
+		return answers.RoleReference
+	}
+	return answers.RoleSource
 }
 
 // noteFreshness tells the cache how the family's freshness entry changes with
@@ -764,7 +783,13 @@ type ChargingSite struct {
 	SourceEnded   *ChargingSourceEnded `json:"sourceEnded" doc:"Set when the publisher has ended the site's source and the site still answers in the source's grace window, as the site's charging card marks it: such a site states no availability (its points carry none, not even from another source), carries no slug and yields 100 m in the order; a client says the source ended in its place. null for a current source, and under group=place, where place.sourceEnded says it."`
 	Bay           *ChargingBay         `json:"bay" doc:"The on-street EV bays beside the site whose sensors report (within 25 m, each bay counted at the site it is nearest to), as the site's charging card tallies them; null when no such bay is near, when the key may read no bay source, and under group=place."`
 	SourceVersion *string              `json:"sourceVersion" nullable:"true" example:"2026-07-01T00:00:16Z" doc:"The publication the site's own data (name, address, points) was last read from, as its source states it: a time, or a date alone; null when the source states none. It is the publisher's time of these standing data: never the time of a status (chargePoints[].availability.observedAt) nor of the service's own reading. Under group=place that of the place's first record, whose family sourceFamily names."`
+	FromRegister  bool                 `json:"fromRegister" doc:"True when the site is stated by the official charging register (sourceFamily or alsoFamilies names it), not by an operator's own data alone."`
 	Terms         ChargeTerms          `json:"terms" doc:"The site's terms of use, as the site's charging card and its conditions filter judge a site by its points (chargePoints[].terms): true when one point states the term true, false when a point states it and none states it true, null when no point states it."`
+}
+
+// fromRegister reports whether the official register is among a site's sources.
+func fromRegister(family string, also []string) bool {
+	return family == energy.RegisterFamily || slices.Contains(also, energy.RegisterFamily)
 }
 
 // ChargingSourceEnded is an ended source's mark on a charging site.
@@ -846,7 +871,8 @@ func chargingSites(ctx context.Context, a features.Answer[energy.Site], maxAge t
 			Access: string(v.Access), ChargePoints: []ChargePoint{}, SourceFamily: v.Family, AlsoFamilies: alsoFamilies(v.Family, siteFamilies(v)),
 			Summary: ChargingSummary{ChargePoints: sum.ChargePoints, AvailableNow: sum.AvailableNow, MaxPowerKw: sum.MaxPowerKw},
 			Slug:    v.Slug, SourceVersion: v.SourceVersion,
-			Address: ChargingAddress{Street: v.Address.Street, Number: v.Address.HouseNumber, Postcode: v.Address.Postcode, City: v.Address.City},
+			Address:      ChargingAddress{Street: v.Address.Street, Number: v.Address.HouseNumber, Postcode: v.Address.Postcode, City: v.Address.City},
+			FromRegister: fromRegister(v.Family, siteFamilies(v)),
 		}
 		lang := answerLanguage(ctx)
 		for _, p := range v.Points {

@@ -86,6 +86,9 @@ type ContextQuery struct {
 	Rules   []ContextNearRule
 	Limit   int
 	CameraM float64
+	// Street keeps the entries of the street of that name; empty keeps every
+	// one. The cameras name no street and are answered either way.
+	Street string
 }
 
 // ContextEntry is one entry of a kind around a position. Total and Variants

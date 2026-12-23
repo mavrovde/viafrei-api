@@ -26,11 +26,16 @@ func lorryRowOf(table, layer, columns, values string) string {
  values ('` + invented + `', 'p', 'k1', '` + layer + `', st_setsrid(st_makepoint(4.2, 54.2), 4326)::geography, now()` + values + `)`
 }
 
+// lorryTables are the lorry networks' tables, by the kind of their rows. They
+// keep the rows that are closed.
+var lorryTables = map[string]string{access.RowsLorry + "sevas": "lorry_sevas", access.RowsLorry + "ivm": "lorry_ivm", access.RowsLorry + "hb": "lorry_hb",
+	access.RowsLorry + "city": "lorry_city", access.RowsLongLorry: "lorry_long_network"}
+
 // TestASourceNobodyKnowsAnswersByItsRowAlone: for each table a source may
 // write into, a source registered with its facts and one row, while the
 // service runs, is in the answers that read the table at the next read of the
 // register, by the kind of its rows or by its topic; once its facts do not
-// show it, it is in none. A table whose own check names the sources it takes
+// show it, or a lorry network's only row is closed, it is in none. A table whose own check names the sources it takes
 // (viafrei-database) is asked without that check: this is the API's side.
 func TestASourceNobodyKnowsAnswersByItsRowAlone(t *testing.T) {
 	req.Covers(t, "SEC-030")
@@ -155,6 +160,15 @@ func TestASourceNobodyKnowsAnswersByItsRowAlone(t *testing.T) {
 			stateFacts(t, cp, invented, "{display,shown}", "true")
 			plantInvented(t, cp, c.seed, c.was)
 			seen("registered, with its row", true)
+			if table := lorryTables[c.kind]; table != "" {
+				ownerExec(t, cp, `update public.`+table+` set closed_at = now() where source_feed = '`+invented+`'`)
+				seen("its row closed", false)
+				if got := inventedFamilies(t, st, c.kind); slices.Contains(got, invented) {
+					t.Errorf("its row closed: still one of the sources of %s, %v", table, got)
+				}
+				ownerExec(t, cp, `update public.`+table+` set closed_at = null where source_feed = '`+invented+`'`)
+				seen("its row open again", true)
+			}
 			stateFacts(t, cp, invented, "{display,shown}", "false")
 			seen("not shown any more", false)
 		})

@@ -2,6 +2,7 @@ package answers_test
 
 import (
 	"slices"
+	"strconv"
 	"testing"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/answers"
@@ -32,6 +33,15 @@ func TestASetThatIsNotWholeSaysWhatItLacks(t *testing.T) {
 		t.Errorf("not every source states any: %v", got)
 	}
 	everything := []string{"answers", "role warnings", "role sweep", "motorway_operator", "plan plans_only", "planned_for", "police"}
+	// A source with facts of its own may state no answers: it counts in no
+	// share of those that lost theirs.
+	news := slices.Clone(whole)
+	for range len(whole) * 3 {
+		news = append(news, answers.Registered{Source: "new" + strconv.Itoa(len(news))})
+	}
+	if s, _ := answers.NewSet(news); len(s.Lacking(50)) != 0 {
+		t.Errorf("many new sources without answers: %v", s.Lacking(50))
+	}
 	if got := lacking(50, func(answers.Registered) bool { return false }); !slices.Equal(got, everything) {
 		t.Errorf("none states any: %v", got)
 	}
@@ -72,5 +82,29 @@ func TestLostAnswersKeepTheLastOnesOnTheRestrictingSide(t *testing.T) {
 	first, _ := answers.NewSet(answers.Restricted(read, nil))
 	if again.Of("a").Rank != 5 || first.Of("a").Rank != answers.DefaultRank || !first.Of("a").ClosureInText {
 		t.Errorf("again %+v, at a start %+v", again.Of("a"), first.Of("a"))
+	}
+}
+
+// TestNamesAreOfTheSourcesThatMayBeNamed: a source is answered by another's
+// name only while it may be; the name outlives the values, whether it may be
+// used is the last read's.
+func TestNamesAreOfTheSourcesThatMayBeNamed(t *testing.T) {
+	named := []byte(`{"public_name": "known"}`)
+	read := []answers.Registered{{Source: "open", Answers: named, MayBeNamed: true}, {Source: "held", Answers: named},
+		{Source: "own", Answers: []byte(`{"public_name": "own"}`), MayBeNamed: true}, {Source: "silent", MayBeNamed: true}}
+	s, _ := answers.NewSet(read)
+	if got := s.Names(); got != `{"open":"known"}` {
+		t.Errorf("names %s", got)
+	}
+	for i := range read {
+		read[i].Answers = nil
+	}
+	lost, _ := answers.NewSet(answers.Restricted(read, s))
+	if got := lost.Names(); got != `{"open":"known"}` {
+		t.Errorf("lost: names %s", got)
+	}
+	read[0].MayBeNamed = false
+	if closed, _ := answers.NewSet(answers.Restricted(read, s)); closed.Names() != "{}" {
+		t.Errorf("no longer open: names %s", closed.Names())
 	}
 }

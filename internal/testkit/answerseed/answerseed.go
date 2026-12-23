@@ -35,11 +35,11 @@ func Registered() []answers.Registered {
 	out := make([]answers.Registered, 0, len(all))
 	for _, name := range slices.Sorted(maps.Keys(all)) {
 		r := all[name]
-		out = append(out, answers.Registered{Source: name, Answers: r.Answers, MayTranslate: r.MayTranslate, Rows: tableRows[name]})
+		out = append(out, answers.Registered{Source: name, Answers: r.Answers, MayTranslate: r.MayTranslate, Rows: tableRows[name], Older: true, MayBeNamed: true})
 	}
 	for _, name := range slices.Sorted(maps.Keys(tableRows)) {
 		if _, seeded := all[name]; !seeded {
-			out = append(out, answers.Registered{Source: name, MayTranslate: true, Rows: tableRows[name]})
+			out = append(out, answers.Registered{Source: name, MayTranslate: true, Rows: tableRows[name], MayBeNamed: true})
 		}
 	}
 	return out

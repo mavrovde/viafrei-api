@@ -19,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
@@ -203,6 +204,36 @@ func NamedReads() []NamedRead {
 		out = append(out, NamedRead(s))
 	}
 	return out
+}
+
+// takesNames is whether the last parameter of the named statement is the
+// names the sources are answered by (Store.sourceNames), the only jsonb
+// parameter, and how many parameters it has.
+func takesNames(name string) (bool, int) {
+	for _, s := range namedList() {
+		if n := len(s.Types); s.Name == name && n > 0 && s.Types[n-1] == "jsonb" {
+			return true, n
+		}
+	}
+	return false, 0
+}
+
+// WithNames are the arguments of a case of the named statement, with the
+// sources' names behind them where it takes them and the case has none.
+func WithNames(name string, args []any) []any {
+	if takes, n := takesNames(name); takes && len(args) == n-1 {
+		return append(slices.Clone(args), answers.Current().Names())
+	}
+	return args
+}
+
+// withoutNames are the arguments of the named statement as the frozen one it
+// replaced takes them: that one has the names as text of its own.
+func withoutNames(name string, args []any) []any {
+	if takes, n := takesNames(name); takes && len(args) == n {
+		return args[:n-1]
+	}
+	return args
 }
 
 // RunNamed runs sql as a named statement of the store called name, on tx.
@@ -613,7 +644,7 @@ func replay(ctx context.Context, conn *pgx.Conn, c parityCheck, onMiss func(Pari
 	if err != nil {
 		return err
 	}
-	want, frozenErr := textRows(ctx, sp, c.legacy, c.args)
+	want, frozenErr := textRows(ctx, sp, c.legacy, withoutNames(c.name, c.args))
 	if frozenErr != nil {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -867,3 +898,6 @@ func OnStatus(ctx context.Context) context.Context { return onStatus(ctx) }
 
 // CallAt is callAt.
 const CallAt = callAt
+
+// StreetFoldOf is streetFoldOf.
+func StreetFoldOf(expr string) string { return streetFoldOf(expr) }

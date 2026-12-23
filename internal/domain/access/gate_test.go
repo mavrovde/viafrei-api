@@ -457,3 +457,18 @@ func TestWithRowsKeepsTheNamedFirstAndSortsTheOthers(t *testing.T) {
 		t.Errorf("%v, named %v", got, named)
 	}
 }
+
+// TestOpenIsEveryKeyEveryUseNoTermsNoHold: each term that restricts closes it.
+func TestOpenIsEveryKeyEveryUseNoTermsNoHold(t *testing.T) {
+	all := []access.UseClass{"consumer", "non_commercial", "commercial"}
+	if !(access.Terms{Audience: access.AudiencePublic, UseClasses: all}).Open() {
+		t.Error("an open source is not")
+	}
+	for name, v := range map[string]access.Terms{
+		"held": {Audience: access.AudiencePublic, UseClasses: all, HoldReason: "x"}, "own": {Audience: access.AudienceOwn, UseClasses: all},
+		"terms": {Audience: access.AudiencePublic, UseClasses: all, AcceptanceRequired: true}, "use": {Audience: access.AudiencePublic, UseClasses: all[:2]}, "none": {}} {
+		if v.Open() {
+			t.Errorf("%s: open", name)
+		}
+	}
+}

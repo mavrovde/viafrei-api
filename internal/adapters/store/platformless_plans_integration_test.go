@@ -811,7 +811,7 @@ func TestThePlatformlessStatementsSettleAndAnswerAsEitherPlan(t *testing.T) {
 						if _, err := tx.Exec(ctx, "set local plan_cache_mode = "+plan); err != nil {
 							t.Fatal(err)
 						}
-						got := collect(t, ctx, tx, name, args)
+						got := collect(t, ctx, tx, name, store.WithNames(name, args))
 						if plan == "force_custom_plan" {
 							want = got
 						} else if !reflect.DeepEqual(got, want) {
@@ -882,15 +882,17 @@ func forecastCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
 }
 
 // roadContextCases are the plan cases of api_road_context_near: at the seed
-// and away from it, one and all listed, of its source and of none.
+// and away from it, one and all listed, of every street and of one, of its source and of none.
 func roadContextCases(*testing.T, context.Context, *pgx.Conn) [][]any {
 	first := "priority_1"
 	var out [][]any
 	for _, lat := range []float64{54.7, 10} {
 		for _, limit := range []int{5, 1} {
-			for _, f := range [][]string{{"ctx_near"}, {}} {
-				out = append(out, []any{4.7, lat, []string{"detour", "winter_service"}, []float64{1500, 1000}, []int{limit, limit}, time.Now(),
-					[]*string{nil, &first}, []bool{true, true}, []bool{false, false}, []*string{nil, nil}, f})
+			for _, street := range []string{"", "ring"} {
+				for _, f := range [][]string{{"ctx_near"}, {}} {
+					out = append(out, []any{4.7, lat, []string{"detour", "winter_service"}, []float64{1500, 1000}, []int{limit, limit}, time.Now(),
+						[]*string{nil, &first}, []bool{true, true}, []bool{false, false}, []*string{nil, nil}, f, street})
+				}
 			}
 		}
 	}

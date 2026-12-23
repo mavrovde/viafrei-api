@@ -380,6 +380,13 @@ type Registered struct {
 	// Publisher is the publisher's name in the source's own registration; it
 	// stands before the publisher_name of its answers.
 	Publisher string
+	// Older is a source answered by its register row, which configuration
+	// writes, and not by facts of its own: those lost together (Lacking).
+	Older bool
+	// MayBeNamed is whether its rows may be answered under another source's
+	// name (PublicName): it is open to every key and use, and its licence
+	// asks for no credit of its own rows.
+	MayBeNamed bool
 }
 
 // The kinds of rows that let a source be read by an answer its facts do not
@@ -397,6 +404,8 @@ type Set struct {
 	reading map[string][]string
 	copies  Copies
 	parties Parties
+	// names are the sources answered by another name, as Names gives them.
+	names string
 }
 
 // Copies are the sources whose rows repeat another's, as the statements that
@@ -417,6 +426,7 @@ type source struct {
 	facts Facts
 	// stated is the object the facts were read from; nil when none was.
 	stated    []byte
+	older     bool
 	translate bool
 	rows      []string
 }
@@ -425,9 +435,9 @@ type source struct {
 // source.
 func NewSet(registered []Registered) (*Set, map[string][]string) {
 	s := &Set{sources: make(map[string]source, len(registered)), reading: map[string][]string{}}
-	wrong := map[string][]string{}
+	wrong, names := map[string][]string{}, map[string]string{}
 	for _, r := range registered {
-		v := source{facts: Defaults(r.Source), stated: r.Answers, translate: r.MayTranslate, rows: r.Rows}
+		v := source{facts: Defaults(r.Source), stated: r.Answers, older: r.Older, translate: r.MayTranslate, rows: r.Rows}
 		if r.Answers != nil {
 			var bad []string
 			if v.facts, bad = Read(r.Source, r.Answers); len(bad) > 0 {
@@ -438,7 +448,12 @@ func NewSet(registered []Registered) (*Set, map[string][]string) {
 			v.facts.PublisherName = r.Publisher
 		}
 		s.sources[r.Source] = v
+		if r.MayBeNamed && v.facts.PublicName != r.Source {
+			names[r.Source] = v.facts.PublicName
+		}
 	}
+	b, _ := json.Marshal(names) // strings by strings: it cannot fail
+	s.names = string(b)
 	for _, a := range readers {
 		s.reading[a] = s.which(func(v source) bool { return v.readBy(a) })
 	}
@@ -490,15 +505,20 @@ func (v source) readBy(answer string) bool {
 	return events && f.Scope == ScopeNational
 }
 
+// Names are, as a JSON object by source, the names of the sources answered
+// by one that is not their own (PublicName), of those that may be
+// (Registered.MayBeNamed).
+func (s *Set) Names() string { return s.names }
+
 // Lacking are the things no source states though answers rest on them, each
-// by its fact, and "answers" when fewer than minPercent of the sources state
-// any; empty when the set is whole. One that is not whole is of a database
+// by its fact, and "answers" when fewer than minPercent of the older sources
+// (Registered.Older) state any; empty when the set is whole. One that is not whole is of a database
 // whose values were not written, or were lost (Restricted): a plan would pass
 // as a closure, a warning under the wrong name.
 func (s *Set) Lacking(minPercent int) []string {
 	var out []string
-	stated := len(s.which(func(v source) bool { return v.stated != nil }))
-	if stated == 0 || stated*100 < minPercent*len(s.sources) {
+	older := len(s.which(func(v source) bool { return v.older }))
+	if stated := len(s.which(func(v source) bool { return v.older && v.stated != nil })); stated*100 < minPercent*older {
 		out = append(out, "answers")
 	}
 	for _, need := range []struct {

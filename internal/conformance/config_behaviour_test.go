@@ -270,7 +270,7 @@ func behaviours() map[string]behaviour {
 			return fmt.Sprint(health.NewChecker(slowReader{}, expected, c.Health.ReadyTimeout).WithRegister(readNotAnswered{}, c.Health.AnswersWait, time.Now).Check(context.Background()).Ready)
 		}},
 		"health.answers_min_percent": {"100", func(t *testing.T, c *config.Config) string {
-			return fmt.Sprint(answerseed.Set(answers.Registered{Source: "silent"}).Lacking(c.Health.AnswersMinPercent))
+			return fmt.Sprint(answerseed.Set(answers.Registered{Source: "silent", Older: true}).Lacking(c.Health.AnswersMinPercent))
 		}},
 		"health.probe_timeout": {"100ms", probeVerdict},
 		"health.listen_addr": {"localhost:9098", func(t *testing.T, c *config.Config) string {

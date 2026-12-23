@@ -10,6 +10,7 @@ import (
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/testkit/req"
 )
@@ -80,6 +81,30 @@ func TestRoadContextReadsEachKindAndTheCameras(t *testing.T) {
 	q.Limit = 1
 	if got, err = st.RoadContext(bounded(t), q, fams); err != nil || len(got.Rows) != 2 || len(got.Cameras) != 1 || got.CamerasTotal != 2 || got.Rows[1].Total != 2 {
 		t.Errorf("limit %+v %v", got, err)
+	}
+	// One street, however its name is written: its total counts it alone,
+	// and the other kinds hold none of that name.
+	for _, asked := range []string{"Gasse", "GÄSSE", " gasse "} {
+		q := contextQuery(now)
+		q.Street, q.Limit = asked, 1
+		if got, err = st.RoadContext(bounded(t), q, fams); err != nil || len(got.Rows) != 1 || got.Rows[0].ID != "w3" || got.Rows[0].Total != 1 || len(got.Cameras) != 1 {
+			t.Errorf("street %q: %+v %v", asked, got, err)
+		}
+	}
+	q = contextQuery(now)
+	for _, asked := range []string{"Gass", "..", "Ring 1"} {
+		q.Street = asked
+		if got, err = st.RoadContext(bounded(t), q, fams); err != nil || len(got.Rows) != 0 {
+			t.Errorf("street %q: %+v %v", asked, got, err)
+		}
+	}
+	// The statement folds a name as places.StreetFold does.
+	for _, name := range []string{"Königstr.", "Am Straßenbahnhof", "Groß-Gerauer Str", "Café Allée 5", "Str. des 17. Juni"} {
+		var folded string
+		ownerOf(t, cp, `select `+store.StreetFoldOf(`'`+name+`'::text`), &folded)
+		if folded != places.StreetFold(name) {
+			t.Errorf("%s: folded %q, want %q", name, folded, places.StreetFold(name))
+		}
 	}
 	// The cameras' source not checked within three of its cadences.
 	if got, err = st.RoadContext(bounded(t), contextQuery(now.Add(4*time.Hour)), fams); err != nil || len(got.Rows) != 0 || len(got.Cameras) != 0 {

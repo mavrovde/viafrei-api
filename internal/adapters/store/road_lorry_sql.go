@@ -262,7 +262,7 @@ var lorryPlaceSQL = map[string]string{
          ), '[]'::jsonb) as priority,
          '[]'::jsonb as zones,
          array(select u.f from unnest($6::text[]) with ordinality u(f, o)
-              where case when exists (select from lorry_city k where k.source_feed = u.f) then (select true from lorry_city_live r where r.source_feed = u.f and r.layer <> 'zone' and ST_DWithin(r.geom, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography, $5::float8) limit 1) end order by u.o) as covered_feeds,
+              where case when exists (select from lorry_city k where k.source_feed = u.f and k.closed_at is null) then (select true from lorry_city_live r where r.source_feed = u.f and r.layer <> 'zone' and ST_DWithin(r.geom, ST_SetSRID(ST_MakePoint($1::float8, $2::float8), 4326)::geography, $5::float8) limit 1) end order by u.o) as covered_feeds,
          coalesce((select jsonb_agg(jsonb_build_object('source_feed', h.source_feed, 'read_at', h.read_at) order by h.source_feed) from (select r.feed_key source_feed, max(r.finished_at) read_at from feed_runs r where r.feed_key = any($6::text[]) and r.status in ('ok', 'unchanged') and r.finished_at is not null group by r.feed_key) h), '[]'::jsonb) as reads
     from (select (
            with y as materialized (

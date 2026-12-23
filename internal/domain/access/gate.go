@@ -316,6 +316,14 @@ type Source struct {
 	SourceURL *string
 }
 
+// Open is whether every key may read the source for every use, no terms to
+// accept and no hold: only such a source may be answered under another
+// one's name, for a key is then asked for that name alone.
+func (t Terms) Open() bool {
+	return t.HoldReason == "" && !t.AcceptanceRequired && t.Audience == AudiencePublic &&
+		!slices.ContainsFunc([]UseClass{"consumer", "non_commercial", "commercial"}, func(c UseClass) bool { return !slices.Contains(t.UseClasses, c) })
+}
+
 // Answering returns the families of the register that answer for domain:
 // the families that could answer a feature's question, sorted.
 func Answering(register []Terms, domain string) []string {

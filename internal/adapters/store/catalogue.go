@@ -365,19 +365,19 @@ group by q.ref`, "text[]")
 // road's junction points, as SituationsOnRoad places them (lampWarnings),
 // worst first, then by id.
 var roadLampWarnings = named("api_road_lamp_warnings", `
-select q.ref, `+warningFamily("w")+`, w.level::int
+select q.ref, `+warningFamily("w", "$4")+`, w.level::int
 from unnest((select $3::text[])::text[]) q(ref)
 cross join lateral (
   select w.source_id, w.level, w.id from domains.weather_warnings w
   where w.valid_from is not null and w.closed_at is null
     and coalesce(w.closed_reason, '') <> 'withdrawn'
-    and `+warningOfFamilies("w", "$1")+`
+    and `+warningOfFamilies("w", "$1", "$4")+`
     and (w.valid_to is null or w.valid_to > (select $2::timestamptz)) and w.valid_from <= (select $2::timestamptz)
     and w.id in (select o.id from tmc_locations t
                  join domains.weather_warnings o on st_intersects(o.geom, t.geom::geometry(Point,4326))
                    and o.closed_at is null
                  where t.road_number = q.ref and `+motorwayJunctions+`)) w
-order by q.ref, w.level desc, 'dwd:' || w.id`, "text[]", "timestamptz", "text[]")
+order by q.ref, w.level desc, 'dwd:' || w.id`, "text[]", "timestamptz", "text[]", "jsonb")
 
 // landsOf is, for each road of refs with a junction in a Land, the Länder
 // of its junctions, sorted, as roadStates reads them, from the junction
@@ -455,7 +455,7 @@ func (s *Store) roadLampsAt(ctx context.Context, refs []string, fams roads.Famil
 				}
 				// A warning is on a road when its own area holds one of the
 				// road's junction points, as SituationsOnRoad places it.
-				res, _ := run(ctx, tx, roadLampWarnings, fams.Weather, now, refs)
+				res, _ := run(ctx, tx, roadLampWarnings, fams.Weather, now, refs, s.sourceNames())
 				var (
 					ref string
 					w   roads.Warning

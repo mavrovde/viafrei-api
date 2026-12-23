@@ -520,27 +520,28 @@ func TestARowInEitherStoreOfCityRoadworksIsKnown(t *testing.T) {
 // TestAHeldSourceIsNotAnsweredUnderAnothersName: a source whose answers name
 // it as the weather warnings' family is answered as that while it is open to
 // every key and use; held back by its facts, its rule or its register row, no
-// name lets its warning pass. A key that may read the warnings' family is all
-// the statement is asked with.
+// name lets its warning pass from the next read of the register on. A key that
+// may read the warnings' family is all the statement is asked with.
 func TestAHeldSourceIsNotAnsweredUnderAnothersName(t *testing.T) {
 	req.Covers(t, "SEC-030")
 	const source, name = "invented-warnings", "dwd_warnings"
 	st, cp := private(t)
+	st.WithReferenceVersions(0)
 	named := func(path, value string) {
 		t.Helper()
 		stateFacts(t, cp, source, path, value)
-		ownerExec(t, cp, `update public.source_facts set facts = facts || '{"topic": "weather", "answers": {"public_name": "`+name+`"}}'
-   || case when '`+path+`' = '{topic}' then '{"topic": `+value+`}'::jsonb else '{}' end where source_id = '`+source+`'`)
+		ownerExec(t, cp, `update public.source_facts set facts = jsonb_set(jsonb_set(jsonb_set(facts || '{"topic": "weather", "answers": {"public_name": "`+name+`"}}',
+     '{licence,share_alike}', 'false'), '{licence,share_alike_database}', 'false'), '`+path+`', '`+value+`') where source_id = '`+source+`'`)
 	}
 	named("{display,shown}", "true")
-	ownerExec(t, cp, `insert into domains.weather_warnings (source_id, external_id, identifier, warncell_id, version, event, level, headline, official_sha256, area_sha256, valid_from, valid_to, geom)
- values ('`+source+`', 'i:1:1', 'i', '1', 1, 'FROST', 2, 'Invented', repeat('0', 64), repeat('0', 64), now() - interval '1 hour', now() + interval '1 hour',
-   st_multi(st_buffer(st_setsrid(st_makepoint(4.2, 54.2), 4326), 0.1)))`)
+	ownerExec(t, cp, warningOf(source))
 	rows := func(what string, want int) {
 		t.Helper()
-		sc, err := st.WarningsAt(bounded(t), weather.Query{At: geo.Point{Lat: 54.2, Lon: 4.2}, MinLevel: 0, Limit: 5}, []string{name}, time.Now())
-		if err != nil || len(sc.Warnings) != want || want == 1 && sc.Warnings[0].Family != name {
-			t.Errorf("%s: %d warnings, %v, want %d", what, len(sc.Warnings), err, want)
+		if _, err := st.Register(bounded(t)); err != nil {
+			t.Fatal(err)
+		}
+		if got := warningsAsked(t, st, name); len(got) != want || want == 1 && got[0] != name {
+			t.Errorf("%s: warnings of %q, want %d", what, got, want)
 		}
 	}
 	rows("open", 1)
@@ -548,6 +549,15 @@ func TestAHeldSourceIsNotAnsweredUnderAnothersName(t *testing.T) {
 		{"{licence,use_classes}", `["consumer"]`}, {"{notes}", `[{"text": "to be said"}]`}, {"{topic}", `"no such domain"`}} {
 		named(c[0], c[1])
 		rows(c[0]+" "+c[1], 0)
+	}
+	// A share-alike source is answered by its own name alone, to a key that
+	// may read it: its rows carry their own credit.
+	for _, path := range []string{"{licence,share_alike}", "{licence,share_alike_database}"} {
+		named(path, "true")
+		rows(path, 0)
+		if got := warningsAsked(t, st, source); !slices.Equal(got, []string{source}) {
+			t.Errorf("%s: asked by its own name: %q", path, got)
+		}
 	}
 	named("{display,shown}", "true")
 	rows("open again", 1)
@@ -558,4 +568,27 @@ func TestAHeldSourceIsNotAnsweredUnderAnothersName(t *testing.T) {
 		ownerExec(t, cp, `delete from public.contract_source_rules where pattern = '^`+source+`$'`)
 	}
 	rows("without the rule", 1)
+}
+
+// warningOf is a weather warning of source in force at the point
+// warningsAsked asks about, where the fixture has none.
+func warningOf(source string) string {
+	return `insert into domains.weather_warnings (source_id, external_id, identifier, warncell_id, version, event, level, headline, official_sha256, area_sha256, valid_from, valid_to, geom)
+ values ('` + source + `', 'i:1:1', 'i', '1', 1, 'FROST', 2, 'Invented', repeat('0', 64), repeat('0', 64), now() - interval '1 hour', now() + interval '1 hour',
+   st_multi(st_buffer(st_setsrid(st_makepoint(4.2, 54.2), 4326), 0.1)))`
+}
+
+// warningsAsked are the families of the warnings at warningOf's point, asked
+// with the family name alone.
+func warningsAsked(t *testing.T, st *store.Store, name string) []string {
+	t.Helper()
+	sc, err := st.WarningsAt(bounded(t), weather.Query{At: geo.Point{Lat: 54.2, Lon: 4.2}, MinLevel: 0, Limit: 5}, []string{name}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := []string{}
+	for _, w := range sc.Warnings {
+		out = append(out, w.Family)
+	}
+	return out
 }

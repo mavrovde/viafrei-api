@@ -17,8 +17,9 @@ import (
 // RoadContextInput is the input of listRoadContext.
 type RoadContextInput struct {
 	AtPosition
-	Kinds []string `query:"kinds" uniqueItems:"true" enum:"detour,motorway_detour,winter_service,loading_zone,pedestrian_zone_access,traffic_signal,signal_installation,border_crossing" doc:"The kinds to answer, comma-separated; every one when absent. The cameras are answered either way."`
-	Limit int      `query:"limit" minimum:"1" maximum:"20" doc:"Most entries of each kind, and most cameras (1 to 20). Default roads.context_limit, 5. The totals count every one."`
+	Kinds  []string `query:"kinds" uniqueItems:"true" enum:"detour,motorway_detour,winter_service,loading_zone,pedestrian_zone_access,traffic_signal,signal_installation,border_crossing" doc:"The kinds to answer, comma-separated; every one when absent. The cameras are answered either way."`
+	Limit  int      `query:"limit" minimum:"1" maximum:"20" doc:"Most entries of each kind, and most cameras (1 to 20). Default roads.context_limit, 5. The totals count every one."`
+	Street string   `query:"street" minLength:"2" maxLength:"100" example:"Am Markt" doc:"Only the entries of this street, whatever its case and umlauts and with str. for straße: their name, or a part of a crossing's or route's name. The totals then count those. A kind that is not in the answer has no entry of that street from any source held, which is no statement about the street. The cameras are answered either way."`
 }
 
 // RoadContextItem is one entry of the road context around a position.
@@ -104,7 +105,7 @@ func registerRoadContext(api huma.API, s *server, op huma.Operation) {
 			return nil, err
 		}
 		q := roads.ContextQuery{At: in.point, Rules: contextRules(s.cfg.Roads, in.Kinds), Limit: cmp.Or(in.Limit, s.cfg.Roads.ContextLimit),
-			CameraM: float64(s.cfg.Roads.ContextCameraRadiusM)}
+			CameraM: float64(s.cfg.Roads.ContextCameraRadiusM), Street: in.Street}
 		a, err := s.features.RoadContext(ctx, principalFrom(ctx).Key, q)
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)

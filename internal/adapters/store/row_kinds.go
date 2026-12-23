@@ -33,11 +33,11 @@ var rowTables = []rowTable{
 	rowsOfTable("opendata_roadworks", access.RowsCityWorks, firstRowOf("opendata_roadworks", "site_id")),
 	rowsOfTable("domains.road_works", access.RowsCityWorks, `s.source_ref in (select w.source_id from domains.road_works w)`),
 	rowsOfTable("bfrk_stops", access.RowsStopSurvey, `exists (select from bfrk_stops b where b.source_feed = s.source_ref)`),
-	rowsOfTable("lorry_sevas", access.RowsLorry+"sevas", firstRowOf("lorry_sevas", "feature_key")),
-	rowsOfTable("lorry_ivm", access.RowsLorry+"ivm", firstRowOf("lorry_ivm", "feature_key")),
-	rowsOfTable("lorry_hb", access.RowsLorry+"hb", firstRowOf("lorry_hb", "feature_key")),
-	rowsOfTable("lorry_city", access.RowsLorry+"city", firstRowOf("lorry_city", "feature_key")),
-	rowsOfTable("lorry_long_network", access.RowsLongLorry, sourceIn("lorry_long_network")),
+	rowsOfTable("lorry_sevas", access.RowsLorry+"sevas", openRowOf("lorry_sevas")),
+	rowsOfTable("lorry_ivm", access.RowsLorry+"ivm", openRowOf("lorry_ivm")),
+	rowsOfTable("lorry_hb", access.RowsLorry+"hb", openRowOf("lorry_hb")),
+	rowsOfTable("lorry_city", access.RowsLorry+"city", openRowOf("lorry_city")),
+	rowsOfTable("lorry_long_network", access.RowsLongLorry, `s.source_ref in (select r.source_feed from lorry_long_network r where r.closed_at is null)`),
 	newRowTable("road_context_features", []string{access.RowsBorderCrossing, access.RowsMotorwayDetour}, `select c.kind from (select distinct c.source_feed, c.kind from road_context_features c
                  where c.closed_at is null and c.kind in ('`+access.RowsBorderCrossing+`', '`+access.RowsMotorwayDetour+`')) c where c.source_feed = s.source_ref`),
 	rowsOfTable("bw_detours", access.RowsMotorwayDetour, sourceIn("bw_detours")),
@@ -52,6 +52,12 @@ var rowTables = []rowTable{
 
 func firstRowOf(table, key string) string {
 	return `(select r.` + key + ` from ` + table + ` r where r.source_feed = s.source_ref order by r.` + key + ` limit 1) is not null`
+}
+
+// openRowOf is a row of a lorry network that is not closed: closed rows are
+// kept in these tables, and a network that has no other is answered by none.
+func openRowOf(table string) string {
+	return `(select r.feature_key from ` + table + ` r where r.source_feed = s.source_ref and r.closed_at is null order by r.feature_key limit 1) is not null`
 }
 
 func sourceIn(table string) string {

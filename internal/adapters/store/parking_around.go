@@ -62,15 +62,16 @@ limit (select $5::int8)`, "float8", "float8", "float8", "text", "int8", "text", 
 // of ($1, $2), whose period holds the Berlin day of $6 and whose feed was
 // checked within three of its cycles, as today's ROAD_CONTEXT_NEAR over
 // road_context_live.
-var roadContextNear = named("api_parking_road_context", roadContextSQL("", ""), roadContextTypes...)
+var roadContextNear = named("api_parking_road_context", roadContextSQL("", "", ""), roadContextTypes...)
 
 // roadContextTypes are the types of the road context statements' arguments.
 var roadContextTypes = []string{"float8", "float8", "text[]", "float8[]", "int[]", "timestamptz", "text[]", "boolean[]", "boolean[]", "text[]", "text[]"}
 
 // roadContextSQL is the road context read of roadContextNear, with the
 // columns outer at the end of its list, read from the columns inner of a
-// kind (n: its entries, one per name where the rule says so).
-func roadContextSQL(outer, inner string) string {
+// kind (n: its entries, one per name where the rule says so), of the rows w
+// under the further condition where.
+func roadContextSQL(outer, inner, where string) string {
 	return `
 select k.kind, x.source_feed, x.feature_id, x.variant, x.name, x.ref, x.detail_text, x.props,
        st_y(x.at) as lat, st_x(x.at) as lon, x.distance_m, x.last_seen_at, x.total, x.variants, x.parts_in, x.flagged` + outer + `
@@ -94,7 +95,7 @@ select k.kind, x.source_feed, x.feature_id, x.variant, x.name, x.ref, x.detail_t
          and (w.props->>'valid_to' is null or w.props->>'valid_to' >= to_char((select $6::timestamptz) at time zone 'Europe/Berlin', 'YYYY-MM-DD'))
          and exists (select 1 from feed_checks c
                       where c.feed_key = w.source_feed
-                        and (c.checked_at > (select $6::timestamptz) - make_interval(secs => 3 * coalesce(c.cadence_s, 86400)) or (c.paused and c.checked_at is not null)))
+                        and (c.checked_at > (select $6::timestamptz) - make_interval(secs => 3 * coalesce(c.cadence_s, 86400)) or (c.paused and c.checked_at is not null)))` + where + `
     ),
     n as (
       select distinct on (case when k.one_per_name then m.name else m.source_feed || ':' || m.feature_id end)

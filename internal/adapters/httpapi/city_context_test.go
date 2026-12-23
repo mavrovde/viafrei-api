@@ -171,8 +171,8 @@ func TestRoadContextAnswer(t *testing.T) {
 	if c := cams["items"].([]any)[0].(map[string]any); cams["total"] != 6.0 || cams["radiusM"] != 5000.0 || c["label"] != "Willy-Brandt-Straße" || c["sourceFamily"] != "src-cams" {
 		t.Errorf("cameras %v", cams)
 	}
-	do(t, h, http.MethodGet, "/v1/road-context?at=1,2&kinds=detour,loading_zone&limit=2", bearer)
-	if q := f.city.gotContext; q.Limit != 2 || !slices.EqualFunc(q.Rules, []string{"detour", "loading_zone"}, func(r roads.ContextNearRule, k string) bool { return r.Kind == k }) {
+	do(t, h, http.MethodGet, "/v1/road-context?at=1,2&kinds=detour,loading_zone&limit=2&street=Am%20Markt", bearer)
+	if q := f.city.gotContext; q.Limit != 2 || q.Street != "Am Markt" || !slices.EqualFunc(q.Rules, []string{"detour", "loading_zone"}, func(r roads.ContextNearRule, k string) bool { return r.Kind == k }) {
 		t.Errorf("asked %+v", q)
 	}
 	if w := do(t, h, http.MethodGet, "/v1/road-context?at=1,2&kinds=roads", bearer); w.Code != http.StatusBadRequest {

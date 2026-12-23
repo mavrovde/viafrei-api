@@ -69,7 +69,7 @@ with p as materialized (
   join domains.weather_warnings w on w.geom && p.g and st_intersects(w.geom, p.g)
   where w.closed_at is null and w.valid_from is not null
     and w.closed_reason is distinct from 'withdrawn'
-    and `+warningOfFamilies("w", "$1")+`
+    and `+warningOfFamilies("w", "$1", "$6")+`
     and (w.valid_to is null or w.valid_to > (select $2::timestamptz))
     and w.valid_from <= (select $4::timestamptz)
   group by w.id
@@ -80,10 +80,10 @@ with p as materialized (
   order by w.level::int desc, w.valid_from, 'dwd:' || w.id
   limit (select $5::bigint)
 )
-`+warningColumns+`, h.lats, h.lons
+`+warningColumns("$6")+`, h.lats, h.lons
 from top h
 join domains.weather_warnings w on w.id = h.id
-`+warningEnglish+`order by warning_level desc, w.valid_from, warning_id`, "text[]", "timestamptz", "text", "timestamptz", "bigint")
+`+warningEnglish("$6")+`order by warning_level desc, w.valid_from, warning_id`, "text[]", "timestamptz", "text", "timestamptz", "bigint", "jsonb")
 
 // MotorwayWarnings reads, in one snapshot, the warnings of families on the
 // road in force at now or starting by until, worst first, at most limit,
@@ -91,7 +91,7 @@ join domains.weather_warnings w on w.id = h.id
 func (s *Store) MotorwayWarnings(ctx context.Context, road string, families []string, now, until time.Time, limit int) (roads.RoadWarnings, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (roads.RoadWarnings, error) {
 		var out roads.RoadWarnings
-		rows, _ := run(ctx, tx, motorwayWarnings, families, now, road, until, limit)
+		rows, _ := run(ctx, tx, motorwayWarnings, families, now, road, until, limit, s.sourceNames())
 		var err error
 		out.Warnings, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (roads.RoadWarning, error) {
 			var lats, lons []float64

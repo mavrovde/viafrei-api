@@ -1,11 +1,14 @@
 package store
 
 import (
+	"cmp"
 	"context"
+	"slices"
 
 	"github.com/jackc/pgx/v5"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
+	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 )
 
@@ -28,10 +31,29 @@ select c.camera_id, c.source_feed, c.location_label, st_y(c.geom), st_x(c.geom),
 
 // roadContextNamed is roadContextNear with, at the end, the count of the
 // kind's entries by name, and that count by variant: a street or route
-// published in many parts is one of them.
+// published in many parts is one of them. $12 is the street asked
+// (streetAsked): then the entries whose name, or a part of it between slashes,
+// commas, dashes or brackets, is that street, and the counts of those.
 var roadContextNamed = named("api_road_context_near", roadContextSQL(", x.named, x.named_variants", `,
            (select count(*)::int from n) as named,
-           (select jsonb_object_agg(v.variant, v.n) from (select variant, count(*)::int as n from n where variant is not null group by variant) v) as named_variants`), roadContextTypes...)
+           (select jsonb_object_agg(v.variant, v.n) from (select variant, count(*)::int as n from n where variant is not null group by variant) v) as named_variants`, `
+         and ((select $12::text) = '' or exists (select from regexp_split_to_table(w.name, '[/,(]| - ') part where `+streetFoldOf("part")+` = (select $12::text)))`),
+	append(slices.Clone(roadContextTypes), "text")...)
+
+// streetFoldOf is places.StreetFold of the text expr: lower case, no
+// diacritic, "str" at a word's end written out, letters and digits alone.
+func streetFoldOf(expr string) string {
+	return `regexp_replace(regexp_replace(regexp_replace(normalize(replace(lower(` + expr + `), 'ß', 'ss'), NFD), '[\u0300-\u036f]', '', 'g'), 'str(?![[:alnum:]])', 'strasse', 'g'), '[^[:alnum:]]', '', 'g')` //nolint:misspell // the SQL function
+}
+
+// streetAsked is the asked street as streetFoldOf writes one: empty when none
+// is asked, and one no street is written as when it holds no letter.
+func streetAsked(street string) string {
+	if street == "" {
+		return ""
+	}
+	return cmp.Or(places.StreetFold(street), "-")
+}
 
 // contextNearRules are the rules of q as the context statement takes them.
 func contextNearRules(q roads.ContextQuery) []parking.ContextRule {
@@ -55,7 +77,7 @@ func (s *Store) RoadContext(ctx context.Context, q roads.ContextQuery, families 
 		for _, r := range q.Rules {
 			byName[r.Kind] = r.CountNamed
 		}
-		rows, _ := run(ctx, tx, roadContextNamed, contextArgs(q.At, q.Now, contextNearRules(q), families)...)
+		rows, _ := run(ctx, tx, roadContextNamed, append(contextArgs(q.At, q.Now, contextNearRules(q), families), streetAsked(q.Street))...)
 		read, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (parking.ContextRow, error) {
 			var (
 				total    int

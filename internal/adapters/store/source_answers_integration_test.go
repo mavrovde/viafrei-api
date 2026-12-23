@@ -104,7 +104,8 @@ func TestTheRegisterAnswersTheOlderSourcesAsItsValuesState(t *testing.T) {
 
 // TestLostAnswersAreNoOutage: the values taken from the database while the
 // service runs, or before it starts: every read of the register succeeds. The
-// running one keeps what it knew and translates nothing of it; the one that
+// running one keeps what it knew, the names of the warnings among it, and
+// translates nothing of it; the one that
 // starts answers on the restricting side; both say so, and the values
 // written again are taken at the next read. One source's values are not
 // enough.
@@ -125,6 +126,16 @@ func TestLostAnswersAreNoOutage(t *testing.T) {
 	}
 	read(st)
 	const plans, translated = "roadworks_akd", "autobahn"
+	// The warnings' source, and the name a plan has for it.
+	const warns, warnsAs = "dwd-warnungen-gemeinden", "dwd_warnings"
+	ownerExec(t, cp, warningOf(warns))
+	warned := func(what string) {
+		t.Helper()
+		if got := warningsAsked(t, st, warnsAs); !slices.Equal(got, []string{warnsAs}) {
+			t.Errorf("%s: a plan that names %s alone gets the warnings of %q", what, warnsAs, got)
+		}
+	}
+	warned("the values whole")
 	whole := got
 	if !st.AnswersStated() || whole.Of(plans).Plan != answers.PlansOnly {
 		t.Fatal("the values are not whole")
@@ -136,6 +147,7 @@ func TestLostAnswersAreNoOutage(t *testing.T) {
 		if st.AnswersStated() || got.Of(plans).Plan != answers.PlansOnly || got.MayTranslate(plans) || !slices.Equal(got.Reading(answers.ReadRoadStatus)[1:3], whole.Reading(answers.ReadRoadStatus)[1:3]) {
 			t.Errorf("lost while running: stated %t, %+v", st.AnswersStated(), got.Of(plans))
 		}
+		warned("lost while running")
 	}
 	if !strings.Contains(logged.String(), "lost") {
 		t.Errorf("the loss is not logged: %s", logged.String())
@@ -150,6 +162,7 @@ func TestLostAnswersAreNoOutage(t *testing.T) {
 	if !st.AnswersStated() || got.Of(translated).ClosureInText != whole.Of(translated).ClosureInText {
 		t.Error("the values written again are not taken")
 	}
+	warned("the values written again")
 }
 
 // TestATableThatCannotBeReadCostsItsOwnRowsAlone: the service's role loses a

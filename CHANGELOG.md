@@ -10,6 +10,13 @@ Entries above `0.1.0` are written by release-please from the Conventional
 Commit messages merged into `main`; do not edit a released section by hand.
 See [docs/RELEASING.md](docs/RELEASING.md).
 
+## [2.23.1](https://github.com/mavrovde/viafrei-api/compare/v2.23.0...v2.23.1) (2026-12-23)
+
+
+### Fixed
+
+* **translation:** translate new messages before an answer shows them, and ask a refused sentence again with fewer placeholders ([#550](https://github.com/mavrovde/viafrei-api/issues/550)) ([f50a47d](https://github.com/mavrovde/viafrei-api/commit/f50a47daf9a3db4ef9169ede15ebfffc47063cd0))
+
 ## [2.23.0](https://github.com/mavrovde/viafrei-api/compare/v2.22.0...v2.23.0) (2026-12-23)
 
 

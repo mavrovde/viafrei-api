@@ -534,6 +534,15 @@ union all (select '?at=ags:' || g.admin_code || '&radius_m=100000' from public.g
 	if serves("getTrainBoard") {
 		list("train-board", "select distinct station_eva from contract.train_board order by 1 limit 40", "/v1/train-boards/", "?lang=en")
 	}
+	if serves("listCityTraffic") {
+		list("city-traffic", fmt.Sprintf(at, "junction"), "/v1/city-traffic?at=", "")
+	}
+	if serves("listRoadContext") {
+		list("road-context", fmt.Sprintf(at, "junction"), "/v1/road-context?at=", "")
+	}
+	if serves("listCoachDepartures") {
+		list("coaches", fmt.Sprintf(at, "junction"), "/v1/coach-departures?at=", "")
+	}
 	if serves("listParkingBays") {
 		list("parking-bays", fmt.Sprintf(at, "junction"), "/v1/parking-bays?at=", "&radius_m=2000&limit=20")
 	}
@@ -679,7 +688,7 @@ func (r *rig) handler(t *testing.T, cached bool) http.Handler {
 		Config: &cfg, Build: buildinfo.Info{Version: "bench", Commit: "bench"}, ContractVersion: dbcontract.ContractVersion, Now: now, SpotGuard: unlogged,
 		Readiness: health.NewChecker(r.st, expected, cfg.Health.ReadyTimeout).WithUnlogged(unlogged),
 		Auth:      keyAuth{r.key, r.own}, Sources: r.st, Versions: r.st, Statements: r.stats,
-		Features: features.New(features.Repositories{Register: r.st, Charging: r.st, ChargingPlaces: r.st, Parking: r.st, Places: r.st, Resolver: r.st, Roads: r.st, Weather: r.st, Rules: r.st, Transit: r.st, Fuel: r.st, FuelBoards: r.st, Hydrogen: r.st, Speed: r.st, Sharing: r.st, Addresses: r.st, Pois: r.st, Locations: r.st, Disruptions: r.st, Nearby: r.st, Lorry: r.st, Catalogue: r.st, National: r.st, Affected: r.st, Coverage: r.st, States: r.st, TrainBoards: r.st, Bays: r.st, Pages: r.st, Now: r.st, Motorways: r.st, MapLayers: r.st, Spots: r.st, Translations: r.st}, wire.FeatureSettings(&cfg), now).WithRefreshes(r.refresh),
+		Features: features.New(features.Repositories{Register: r.st, CityTraffic: r.st, RoadContext: r.st, Coaches: r.st, Charging: r.st, ChargingPlaces: r.st, Parking: r.st, Places: r.st, Resolver: r.st, Roads: r.st, Weather: r.st, Rules: r.st, Transit: r.st, Fuel: r.st, FuelBoards: r.st, Hydrogen: r.st, Speed: r.st, Sharing: r.st, Addresses: r.st, Pois: r.st, Locations: r.st, Disruptions: r.st, Nearby: r.st, Lorry: r.st, Catalogue: r.st, National: r.st, Affected: r.st, Coverage: r.st, States: r.st, TrainBoards: r.st, Bays: r.st, Pages: r.st, Now: r.st, Motorways: r.st, MapLayers: r.st, Spots: r.st, Translations: r.st}, wire.FeatureSettings(&cfg), now).WithRefreshes(r.refresh),
 	}
 	h, err := httpapi.NewHandler(deps)
 	if err != nil {
@@ -841,6 +850,12 @@ func (r *rig) targetsOf(op string) []string {
 		return r.targets["charging-site"]
 	case "getTrainBoard":
 		return r.targets["train-board"]
+	case "listCityTraffic":
+		return r.targets["city-traffic"]
+	case "listRoadContext":
+		return r.targets["road-context"]
+	case "listCoachDepartures":
+		return r.targets["coaches"]
 	case "listParkingBays":
 		return r.targets["parking-bays"]
 	case "listStateServiceAlerts":

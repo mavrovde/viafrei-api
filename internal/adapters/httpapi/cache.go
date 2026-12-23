@@ -70,6 +70,12 @@ type cacheNote struct {
 	// storage can do: it is never served at or after it, not even stale
 	// (a weather warning starting or ending). Zero when there is none.
 	bound time.Time
+	// again is set when the answer may change with no version it notes: it
+	// is read again after its max-age, and what it says is in shown.
+	again bool
+	// empty is the domain of an answer that lists nothing and so has no
+	// family; "" for any other.
+	empty string
 }
 
 // sightFamily is one family a road lamp read, and the domain of its data.
@@ -155,6 +161,34 @@ func noteShown(ctx context.Context, shown ...string) {
 		n.mu.Lock()
 		n.shown = append(n.shown, shown...)
 		n.mu.Unlock()
+	}
+}
+
+// noteContent records what the answer lists as part of its ETag, and that it
+// is read again after its max-age: it may change with no version it notes,
+// as when a source it states nothing of now says something, or with the
+// clock.
+func noteContent(ctx context.Context, content any) {
+	if n, ok := ctx.Value(cacheNoteKey{}).(*cacheNote); ok {
+		body, _ := json.Marshal(content)
+		sum := sha256.Sum256(body)
+		n.mu.Lock()
+		n.again = true
+		n.shown = append(n.shown, "content "+base64.RawURLEncoding.EncodeToString(sum[:]))
+		n.mu.Unlock()
+	}
+}
+
+// noteEmpty records, of an answer of domain that credits no family because
+// it lists nothing, that no version tells when it changes: it is validated
+// by its content, and read again after cache.empty_max_age (at most its
+// domain's max-age). It records nothing of an answer that credits one.
+func noteEmpty(ctx context.Context, domain string, fams []provenance.Family, content any) {
+	if n, ok := ctx.Value(cacheNoteKey{}).(*cacheNote); ok && len(fams) == 0 {
+		n.mu.Lock()
+		n.empty = domain
+		n.mu.Unlock()
+		noteContent(ctx, content)
 	}
 }
 
@@ -712,7 +746,7 @@ func (s *server) run(ctx huma.Context, next func(huma.Context), key, inm string,
 			return
 		}
 	}
-	if b.status != http.StatusOK || len(note.fams) == 0 {
+	if b.status != http.StatusOK || (len(note.fams) == 0 && note.empty == "") {
 		send(ctx, b.status, b.header, b.body.Bytes())
 		return
 	}
@@ -763,6 +797,9 @@ func (s *server) newEntry(ctx context.Context, key string, note *cacheNote, vs p
 			e.modified = f.DataAsOf
 		}
 	}
+	if note.empty != "" && len(e.families) == 0 {
+		e.maxAge = min(s.cfg.Cache.EmptyMaxAge, maxAge(s.cfg.Cache.MaxAge, note.empty))
+	}
 	slices.SortFunc(e.families, func(a, b familyVersion) int { return strings.Compare(a.family, b.family) })
 	// The confirmations of every family the answer attributes, in the
 	// families' order: a confirmation ends the answer (a family can recover,
@@ -787,6 +824,9 @@ func (s *server) newEntry(ctx context.Context, key string, note *cacheNote, vs p
 	now, at := s.now(), s.at()
 	if !e.until.IsZero() && e.until.Sub(at) < e.maxAge {
 		e.maxAge = max(e.until.Sub(at), 0)
+	}
+	if end := at.Add(e.maxAge); note.again && (e.until.IsZero() || end.Before(e.until)) {
+		e.until = end
 	}
 	h := sha256.New()
 	h.Write([]byte(key))

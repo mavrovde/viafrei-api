@@ -30,7 +30,7 @@ import (
 type everyScope struct{}
 
 func (everyScope) Authenticate(context.Context, string, string) (auth.Principal, error) {
-	return auth.Principal{Key: access.Record{Plan: access.Plan{Scopes: []access.Scope{"places", "energy", "parking", "transit"}}}}, nil
+	return auth.Principal{Key: access.Record{Plan: access.Plan{Scopes: []access.Scope{"places", "energy", "parking", "transit", "roads"}}}}, nil
 }
 
 // askedFeatures records the query each feature operation was asked.
@@ -78,6 +78,21 @@ func featureAsk(target string) func(t *testing.T, c *config.Config) string {
 func (f *askedFeatures) MotorwayConditions(_ context.Context, _ access.Record, q roads.CorridorQuery) (features.Conditions, error) {
 	f.asked = fmt.Sprintf("limit=%d", q.Limit)
 	return features.Conditions{}, roads.ErrUnknownRoad
+}
+
+func (f *askedFeatures) CityTraffic(_ context.Context, _ access.Record, q roads.CityTrafficQuery) (features.CityTrafficAnswer, error) {
+	f.asked = fmt.Sprintf("%d %d %+v", q.RadiusM, q.Limit, q.Set)
+	return features.CityTrafficAnswer{}, nil
+}
+
+func (f *askedFeatures) RoadContext(_ context.Context, _ access.Record, q roads.ContextQuery) (features.RoadContextAnswer, error) {
+	f.asked = fmt.Sprintf("%d %v %+v", q.Limit, q.CameraM, q.Rules)
+	return features.RoadContextAnswer{}, nil
+}
+
+func (f *askedFeatures) CoachDepartures(_ context.Context, _ access.Record, q transit.CoachQuery) (features.CoachesAnswer, error) {
+	f.asked = fmt.Sprintf("%d %d %v %v %v", q.RadiusM, q.Limit, q.Window, q.Late, q.RealtimeFloor)
+	return features.CoachesAnswer{}, nil
 }
 
 func (f *askedFeatures) RoadConditions(_ context.Context, _ access.Record, q roads.AreaQuery) (features.Conditions, error) {

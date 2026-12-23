@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/mavrovde/viafrei-api/internal/app/admission"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 )
 
@@ -25,7 +26,7 @@ func (s *Store) Register(ctx context.Context) ([]access.Terms, error) {
 	if s.reg.ttl <= 0 {
 		return s.readRegister(ctx)
 	}
-	return s.reg.get(ctx, s.nowFn, s.readRegister)
+	return s.reg.get(admission.Own(ctx), s.nowFn, s.readRegister) // others wait for a read in flight
 }
 
 // registerSnapshot is the last register read and when it was read. The

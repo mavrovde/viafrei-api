@@ -1017,6 +1017,121 @@
           }
         }
       },
+      "cityTraffic": {
+        "status": 200,
+        "answer": {
+          "data": {
+            "location": {
+              "lat": 52.52,
+              "lon": 13.405
+            },
+            "radiusM": 2000,
+            "states": [],
+            "counts": [],
+            "countsTotal": 0
+          },
+          "meta": {
+            "requestId": "example-request-0001",
+            "generatedAt": "2026-03-30T00:00:00Z",
+            "language": "en",
+            "asOf": null,
+            "freshness": [],
+            "attribution": [],
+            "notes": {
+              "condition": [],
+              "purpose": []
+            },
+            "notesByFamily": {},
+            "warnings": [
+              {
+                "code": "partial",
+                "detail": "A source family that could answer was withheld under the key's licence terms."
+              }
+            ]
+          },
+          "links": {
+            "self": "https://api.viafrei.de/v1/city-traffic"
+          }
+        }
+      },
+      "roadContext": {
+        "status": 200,
+        "answer": {
+          "data": {
+            "location": {
+              "lat": 52.52,
+              "lon": 13.405
+            },
+            "kinds": [],
+            "cameras": {
+              "radiusM": 5000,
+              "total": 0,
+              "items": []
+            }
+          },
+          "meta": {
+            "requestId": "example-request-0001",
+            "generatedAt": "2026-03-30T00:00:00Z",
+            "language": "en",
+            "asOf": null,
+            "freshness": [],
+            "attribution": [],
+            "notes": {
+              "condition": [],
+              "purpose": []
+            },
+            "notesByFamily": {},
+            "warnings": [
+              {
+                "code": "partial",
+                "detail": "A source family that could answer was withheld under the key's licence terms."
+              }
+            ]
+          },
+          "links": {
+            "self": "https://api.viafrei.de/v1/road-context"
+          }
+        }
+      },
+      "coaches": {
+        "status": 200,
+        "answer": {
+          "data": {
+            "location": {
+              "lat": 52.52,
+              "lon": 13.405
+            },
+            "radiusM": 5000,
+            "window": {
+              "from": "2026-03-30T00:00:00Z",
+              "until": "2026-03-30T06:00:00Z"
+            },
+            "departures": []
+          },
+          "meta": {
+            "requestId": "example-request-0001",
+            "generatedAt": "2026-03-30T00:00:00Z",
+            "language": "en",
+            "asOf": null,
+            "freshness": [],
+            "attribution": [],
+            "notes": {
+              "condition": [],
+              "purpose": []
+            },
+            "notesByFamily": {},
+            "warnings": [
+              {
+                "code": "partial",
+                "detail": "A source family that could answer was withheld under the key's licence terms."
+              }
+            ]
+          },
+          "links": {
+            "self": "https://api.viafrei.de/v1/coach-departures"
+          }
+        }
+      },
       "rules": {
         "status": 200,
         "answer": {

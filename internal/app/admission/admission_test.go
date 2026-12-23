@@ -599,3 +599,210 @@ func TestAFullServiceKeyLeavesTheSiteKeyItsShare(t *testing.T) {
 		t.Fatalf("permits leaked: %+v", snap)
 	}
 }
+
+// Reads Below are admitted in the tier named, or in their caller's own when
+// that is lower, hold at most their number together, whichever keys ask, take
+// no permit out of a key's share, and are never served before another read,
+// however long they waited.
+func TestBelowTakesNoPermitAnotherWaitsFor(t *testing.T) {
+	req.Covers(t, "RATE-009")
+	s := settings(3)
+	s.PerKey, s.AgingAfter = 2, 0
+	c := admission.New(s, time.Now)
+	below := admission.Below(as(admission.Critical, "k"), admission.Standard, 1)
+	if admission.TierOf(below) != admission.Standard || admission.MostOf(below) != 1 || admission.MostOf(as(admission.Critical, "k")) != 0 {
+		t.Errorf("tier %s, most %d", admission.TierOf(below), admission.MostOf(below))
+	}
+	if got := admission.TierOf(admission.Below(as(admission.Bulk, "k"), admission.Standard, 1)); got != admission.Bulk {
+		t.Errorf("a bulk caller was raised to %s", got)
+	}
+	if none := admission.Below(context.Background(), admission.Bulk, 1); admission.TierOf(none) != admission.Critical {
+		t.Error("a read without a caller got a tier")
+	}
+	late := acquire(t, c, below)
+	// The caller's own share is whole.
+	first, second := acquire(t, c, as(admission.Critical, "k")), acquire(t, c, as(admission.Critical, "k"))
+	second()
+	// A permit is free, and another key's late read waits all the same;
+	// then the pool is full and a read of the caller waits behind it.
+	order := make(chan string, 2)
+	wait := func(name string, ctx context.Context) {
+		release, err := c.AcquireRead(ctx)
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			order <- name
+			return
+		}
+		order <- name
+		release(true)
+	}
+	go wait("late", admission.Below(as(admission.Critical, "other"), admission.Standard, 1))
+	waitUntil(t, "the late read waits", func() bool { return c.Snapshot().Late == 1 })
+	third := acquire(t, c, as(admission.Critical, "k2"))
+	go wait("own", as(admission.Critical, "k3"))
+	waitUntil(t, "the own read waits", func() bool { return c.Snapshot().Waiting[admission.Critical] == 1 })
+	late()
+	if a, b := <-order, <-order; a != "own" || b != "late" {
+		t.Errorf("served %s, then %s", a, b)
+	}
+	first()
+	third()
+}
+
+// One key's late reads keep no other key's from their turn, and take neither
+// a place in a tier's queue nor the estimate of its reads.
+func TestLateReadsOfOneKeyStarveNobody(t *testing.T) {
+	req.Covers(t, "RATE-009", "RATE-016")
+	s := settings(4)
+	for i := range s.Tiers {
+		s.Tiers[i].QueueLen, s.Tiers[i].MaxWait = 3, 5*time.Second
+	}
+	c := admission.New(s, time.Now)
+	lateOf := func(key string) context.Context {
+		return admission.Below(as(admission.Critical, key), admission.Standard, 2)
+	}
+	first, second := acquire(t, c, lateOf("busy")), acquire(t, c, lateOf("busy"))
+	order := make(chan string, 8)
+	served := make(chan func(bool), 8)
+	wait := func(name string, ctx context.Context) {
+		release, err := c.AcquireRead(ctx)
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			return
+		}
+		order <- name
+		served <- release
+	}
+	// The busy key fills its own queue: one more is refused, another key's is not.
+	for i := range 3 {
+		go wait("busy", lateOf("busy"))
+		waitUntil(t, "the busy key waits", func() bool { return c.Snapshot().Late == i+1 })
+	}
+	if _, err := c.AcquireRead(lateOf("busy")); !errors.Is(err, admission.ErrOverloaded) {
+		t.Errorf("a full late queue: %v", err)
+	}
+	go wait("quiet", lateOf("quiet"))
+	waitUntil(t, "the quiet key waits", func() bool { return c.Snapshot().Late == 4 })
+	// Ordinary standard reads: the two free permits, then their own queue whole.
+	a, b := acquire(t, c, as(admission.Standard, "x")), acquire(t, c, as(admission.Standard, "y"))
+	for i := range 3 {
+		go wait("ordinary", as(admission.Standard, "z"))
+		waitUntil(t, "an ordinary read waits", func() bool { return c.Snapshot().Waiting[admission.Standard] == i+1 })
+	}
+	if _, err := c.AcquireRead(as(admission.Standard, "z")); !errors.Is(err, admission.ErrOverloaded) {
+		t.Errorf("a full standard queue: %v", err)
+	}
+	// Whichever permit is freed, the ordinary reads go first, then the key
+	// that holds fewest late permits, though it asked last.
+	first()
+	a()
+	b()
+	for range 3 {
+		if got := <-order; got != "ordinary" {
+			t.Errorf("served %s before an ordinary read", got)
+		}
+	}
+	(<-served)(true)
+	if got := <-order; got != "quiet" {
+		t.Errorf("served %s before the key that holds none", got)
+	}
+	second()
+	for range 3 {
+		(<-served)(true)
+	}
+	for range 3 {
+		if got := <-order; got != "busy" {
+			t.Errorf("served %s", got)
+		}
+		(<-served)(true)
+	}
+}
+
+// A late read that waits holds none of its request's bounded permits when it
+// has a bound of its own, and Own admits a read others wait for as the
+// request's: it passes the late ones, in the request's tier, share and bound.
+func TestOwnIsTheReadBeforeBelow(t *testing.T) {
+	req.Covers(t, "RATE-009")
+	s := settings(3)
+	s.PerKey = 3
+	c := admission.New(s, time.Now)
+	ctx := admission.WithBound(as(admission.Critical, "k"), 1)
+	if admission.Own(ctx) != ctx {
+		t.Error("a read not below was changed")
+	}
+	below := admission.WithBound(admission.Below(ctx, admission.Standard, 1), 2)
+	late := acquire(t, c, below)
+	ended := make(chan error, 1)
+	waiting, stop := context.WithCancel(below)
+	go func() { _, err := c.AcquireRead(waiting); ended <- err }()
+	waitUntil(t, "a second late read waits", func() bool { return c.Snapshot().Late == 1 })
+	own := admission.Own(below)
+	if admission.TierOf(own) != admission.Critical || admission.MostOf(own) != 0 {
+		t.Errorf("tier %s, most %d", admission.TierOf(own), admission.MostOf(own))
+	}
+	read := acquire(t, c, own)
+	short, cancel := context.WithTimeout(ctx, 20*time.Millisecond)
+	defer cancel()
+	if _, err := c.AcquireRead(short); err == nil {
+		t.Error("the own read took none of the request's bound")
+	}
+	read()
+	acquire(t, c, ctx)()
+	stop()
+	if err := <-ended; !errors.Is(err, context.Canceled) {
+		t.Errorf("the late read: %v", err)
+	}
+	late()
+}
+
+// A late read's time, answered or cut, moves neither the average the wait
+// estimate uses nor the Retry-After of the other reads.
+func TestLateReadsMoveNoOtherReadsEstimate(t *testing.T) {
+	req.Covers(t, "RATE-011")
+	now := time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC)
+	s := settings(1)
+	s.CutHalfLife = time.Hour
+	s.Tiers[admission.Critical].QueueLen = 0
+	c := admission.New(s, func() time.Time { return now })
+	read := func(ctx context.Context, took time.Duration, answered bool) {
+		t.Helper()
+		release, err := c.AcquireRead(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		now = now.Add(took)
+		release(answered)
+	}
+	retryAfter := func() time.Duration {
+		t.Helper()
+		release, err := c.AcquireRead(as(admission.Critical, "holds"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer release(true)
+		_, err = c.AcquireRead(as(admission.Critical, "k"))
+		refusal, ok := errors.AsType[*admission.Refusal](err)
+		if !ok {
+			t.Fatalf("a full queue: %v", err)
+		}
+		return refusal.RetryAfter
+	}
+	own := as(admission.Critical, "k")
+	late := admission.Below(own, admission.Standard, 1)
+	read(own, 10*time.Millisecond, true)
+	first, before := c.Snapshot().Average, retryAfter()
+	average := c.Snapshot().Average
+	read(late, 5*time.Second, true)
+	read(late, 5*time.Second, false)
+	if got := c.Snapshot().Average; first != 10*time.Millisecond || got != average {
+		t.Errorf("average %s, then %s, after late reads %s", first, average, got)
+	}
+	if got := retryAfter(); got > before {
+		t.Errorf("retry after %s, before the late reads %s", got, before)
+	}
+	// The same reads of the request itself move both.
+	read(own, 5*time.Second, false)
+	if got := retryAfter(); got <= before {
+		t.Errorf("retry after a cut read of its own: %s", got)
+	}
+}

@@ -104,7 +104,9 @@ func registerParkingBays(api huma.API, s *server, op huma.Operation) {
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}
-		return &ParkingBaysOutput{CacheControl: noStore, Body: baysEnvelope(s, ctx, a, q)}, nil
+		body := baysEnvelope(s, ctx, a, q)
+		noteEmpty(ctx, "parking", a.Meta.Families, body.Data)
+		return &ParkingBaysOutput{CacheControl: noStore, Body: body}, nil
 	})
 }
 

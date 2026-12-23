@@ -442,6 +442,13 @@ var noPlatformRead = map[string]string{
 	"api_motorway_places":             "a read the site's pages added in this API (the towns along a motorway at their nearest exit, as the platform's motorway page lists them on its towns card); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestTheTownsAlongAMotorwayAreAtTheirNearestExit)",
 	"api_place_neighbours":            "a read the site's pages added in this API (the towns around a place, as the platform's place page lists them); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestTheTownsAroundAPlaceAreAlongTheirNearestJunctions)",
 	"api_places_motorways":            "a read the site's pages added in this API (the motorways a town is along, each at its nearest junction, as the platform's place page relates them); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestTheTownsAroundAPlaceAreAlongTheirNearestJunctions)",
+	"api_city_states_near":            "a read the site's pages added in this API (the measured state of the city streets around a position); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestCityStatesAreTheNewestListingNearThePosition)",
+	"api_city_counts_near":            "a read the site's pages added in this API (the counting sites around a position); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestCityCountsAreTheNearestSectionsWithEveryDirection)",
+	"api_city_counts_past":            "a read the site's pages added in this API (their counts of the same interval on earlier days); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestCityCountsPastAreTheNewestReadingOfTheSameInterval)",
+	"api_coach_departures":            "a read the site's pages added in this API (the coach departures around a position, over the timetable's own tables); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestCoachDeparturesAreThoseLeavingInTheWindow)",
+	"api_road_context_near":           "the road context the site's pages ask of this API, with its streets and routes counted by name; it replaced no view statement (api_parking_road_context, the read of the same text without that count, has one), and its rows are asserted on their own (TestRoadContextReadsEachKindAndTheCameras)",
+	"api_traffic_cameras_near":        "a read the site's pages added in this API (the public traffic cameras around a position); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestRoadContextReadsEachKindAndTheCameras)",
+	"api_parking_forecast":            "a read the site's pages added in this API (the publisher's forecast of the listed parking sites); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestParkingForecastReadsTheEditionsInForce)",
 	"api_charging_bays":               "a read the site's pages added in this API (the EV bays beside each charging site, as the platform's charging card tallies them); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestTheEVBaysBesideChargersAreTalliedAtTheNearest)",
 	"api_charging_last_bodies":        "a read the site's pages added in this API (when an ended charging source last published, as the platform's ended-source line dates it); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestAnEndedSourceLastPublishedAtItsNewestBody)",
 	"api_fuel_slugs":                  "a read the site's pages added in this API (the page slug of each filling station an answer keeps, as the platform's fuel card links it); it replaced no view statement, so there is none to compare with; its rows are asserted on their own (TestFuelPricesAreTheNewestConfirmation)",
@@ -707,6 +714,16 @@ func textRows(ctx context.Context, tx pgx.Tx, sql string, args []any) ([]string,
 }
 
 func sorted(rows []string) []string { s := slices.Clone(rows); slices.Sort(s); return s }
+
+// RegisterProbe is the register's probe (api_register_probe) as the service's
+// role reads it.
+func RegisterProbe(ctx context.Context, s *Store) (string, error) {
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (string, error) {
+		var probe string
+		err := scanOne(run(ctx, tx, registerProbeRead))(&probe)
+		return probe, err
+	})
+}
 
 // CutRegisterProbe runs the register's probe (api_register_probe) in a read
 // and then waits in that read until ctx ends, as a read the deadline cuts

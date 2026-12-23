@@ -1,0 +1,187 @@
+{
+  "title": "Winter service, detours and cameras around a position",
+  "request": "/v1/road-context?at=48.388,7.521\u0026kinds=detour,winter_service\u0026limit=2",
+  "attribution": "The entries come from the source families of the roads and parking domains the key is entitled to. Every answer lists each source family that contributed in meta.attribution: its publisher, licence, licence URL and the attribution text a client must show wherever it displays the data, with meta.notes carrying any condition or purpose the licence attaches, verbatim. Families withheld by the key's licence terms are named in meta.warnings, never silently dropped.",
+  "key": {
+    "useClass": "commercial",
+    "scopes": [
+      "roads"
+    ],
+    "sources": [
+      "hh_verkehrskameras",
+      "karlsruhe_winterdienst"
+    ]
+  },
+  "status": 200,
+  "response": {
+    "data": {
+      "location": {
+        "lat": 48.388,
+        "lon": 7.521
+      },
+      "kinds": [
+        {
+          "kind": "detour",
+          "radiusM": 1500,
+          "total": 1,
+          "variants": {
+            "motor_vehicles": 1
+          },
+          "items": [
+            {
+              "id": "ex-d1",
+              "sourceFamily": "karlsruhe_winterdienst",
+              "variant": "motor_vehicles",
+              "name": "B 5, Ortsdurchfahrt",
+              "ref": null,
+              "detail": null,
+              "detourState": "dated",
+              "validFrom": "2026-03-01",
+              "validTo": "2026-04-30",
+              "facts": {
+                "extra_km": 9.1,
+                "extra_min": 9,
+                "valid_from": "2026-03-01",
+                "valid_to": "2026-04-30"
+              },
+              "location": {
+                "lat": 48.391,
+                "lon": 7.521
+              },
+              "distanceM": 334,
+              "publishedSeenAt": "2026-03-29T23:00:00Z"
+            }
+          ]
+        },
+        {
+          "kind": "winter_service",
+          "radiusM": 1000,
+          "total": 2,
+          "variants": {
+            "priority_1": 1,
+            "priority_2": 1
+          },
+          "items": [
+            {
+              "id": "ex-w1",
+              "sourceFamily": "karlsruhe_winterdienst",
+              "variant": "priority_1",
+              "name": "Hauptstraße",
+              "ref": null,
+              "detail": null,
+              "detourState": null,
+              "validFrom": null,
+              "validTo": null,
+              "facts": {},
+              "location": {
+                "lat": 48.389,
+                "lon": 7.521
+              },
+              "distanceM": 111,
+              "publishedSeenAt": "2026-03-29T23:00:00Z"
+            },
+            {
+              "id": "ex-w2",
+              "sourceFamily": "karlsruhe_winterdienst",
+              "variant": "priority_2",
+              "name": "Brückenweg",
+              "ref": null,
+              "detail": null,
+              "detourState": null,
+              "validFrom": null,
+              "validTo": null,
+              "facts": {},
+              "location": {
+                "lat": 48.39,
+                "lon": 7.521
+              },
+              "distanceM": 222,
+              "publishedSeenAt": "2026-03-29T23:00:00Z"
+            }
+          ]
+        }
+      ],
+      "cameras": {
+        "radiusM": 5000,
+        "total": 1,
+        "items": [
+          {
+            "id": "ex-1",
+            "label": "Hauptstraße / Brückenweg",
+            "location": {
+              "lat": 48.39,
+              "lon": 7.521
+            },
+            "distanceM": 222,
+            "publishedSeenAt": "2026-03-29T23:00:00Z",
+            "sourceFamily": "hh_verkehrskameras"
+          }
+        ]
+      }
+    },
+    "meta": {
+      "requestId": "example-request-0001",
+      "generatedAt": "2026-03-30T00:00:00Z",
+      "language": "en",
+      "asOf": "2026-03-29T23:59:00Z",
+      "freshness": [
+        {
+          "family": "hh_verkehrskameras",
+          "dataAsOf": "2026-03-29T23:59:00Z",
+          "ageS": 60,
+          "staleAfterS": 10800,
+          "stale": false,
+          "lastCheckedAt": "2026-03-29T23:59:00Z"
+        },
+        {
+          "family": "karlsruhe_winterdienst",
+          "dataAsOf": "2026-03-29T23:59:00Z",
+          "ageS": 60,
+          "staleAfterS": 259200,
+          "stale": false,
+          "lastCheckedAt": "2026-03-29T23:59:00Z"
+        }
+      ],
+      "attribution": [
+        {
+          "family": "hh_verkehrskameras",
+          "domain": "roads",
+          "publisher": "Verkehrskameras",
+          "text": "Synthetic data from family alpha, licence CC BY 4.0.",
+          "licence": "CC BY 4.0",
+          "licenceUrl": "https://licences.example/cc-by-4-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://alpha.example/terms/roads_alpha",
+          "sourceUrl": "https://alpha.example/terms/roads_alpha"
+        },
+        {
+          "family": "karlsruhe_winterdienst",
+          "domain": "roads",
+          "publisher": "karlsruhe_winterdienst",
+          "text": "Synthetic data from family alpha, licence CC BY 4.0.",
+          "licence": "CC BY 4.0",
+          "licenceUrl": "https://licences.example/cc-by-4-0",
+          "shareAlike": false,
+          "shareAlikeOffer": null,
+          "termsUrl": "https://alpha.example/terms/roads_alpha",
+          "sourceUrl": "https://alpha.example/terms/roads_alpha"
+        }
+      ],
+      "notes": {
+        "condition": [],
+        "purpose": []
+      },
+      "notesByFamily": {},
+      "warnings": [
+        {
+          "code": "partial",
+          "detail": "A source family that could answer was withheld under the key's licence terms."
+        }
+      ]
+    },
+    "links": {
+      "self": "https://api.viafrei.de/v1/road-context"
+    }
+  }
+}

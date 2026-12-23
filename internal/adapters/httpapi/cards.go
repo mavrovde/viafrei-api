@@ -38,6 +38,10 @@ type placeCard struct {
 	query func(at string, in *PlaceCardsInput) url.Values
 	// place: only with a place (its path names it).
 	place bool
+	// late: read with the others, but in the tier admission.late_cards_tier
+	// and behind every other waiting read (admission.Below), so it costs no
+	// other card its answer.
+	late bool
 	// parking is a parking list's circle and kind, the query's own: the
 	// cards' lists are read together (features.WithParkingTogether).
 	parking *parking.Query
@@ -97,7 +101,7 @@ var placeCards = []placeCard{
 		return q
 	}},
 	{name: "weather", op: "getWeatherRisk", path: "/v1/weather-risk", query: atQuery()},
-	parkingCard("parking", parking.Query{RadiusM: 5000, Limit: 20}, "include", "nearest_charging"),
+	parkingCard("parking", parking.Query{RadiusM: 5000, Limit: 20}, "include", "nearest_charging,forecast"),
 	parkingCard("lorryParks", parking.Query{RadiusM: 15000, Limit: 3, Kind: "truck"}),
 	parkingCard("restAreas", parking.Query{RadiusM: 15000, Limit: 3, Kind: "rest_area"}),
 	{name: "charging", op: "listChargingOptions", path: "/v1/charging-options", query: atQuery("radius_m", "5000", "limit", "5")},
@@ -105,6 +109,9 @@ var placeCards = []placeCard{
 	{name: "stops", op: "listStopBoards", path: "/v1/stop-boards", query: atQuery("radius_m", "5000", "include", "facilities,sharing,survey")},
 	{name: "speed", op: "listSpeedCameras", path: "/v1/speed-cameras", query: atQuery("radius_m", "5000", "limit", "50")},
 	{name: "bays", op: "listParkingBays", path: "/v1/parking-bays", query: atQuery("kind", "disabled", "radius_m", "1000", "limit", "3")},
+	{name: "cityTraffic", late: true, op: "listCityTraffic", path: "/v1/city-traffic", query: atQuery("radius_m", "2000", "limit", "5")},
+	{name: "roadContext", late: true, op: "listRoadContext", path: "/v1/road-context", query: atQuery("limit", "3")},
+	{name: "coaches", late: true, op: "listCoachDepartures", path: "/v1/coach-departures", query: atQuery("radius_m", "5000", "limit", "5")},
 	{name: "rules", op: "getDrivingRules", path: "/v1/driving-rules", query: func(at string, in *PlaceCardsInput) url.Values {
 		q := url.Values{"topic": {"lez"}, "at": {at}}
 		if in.City != "" {
@@ -154,25 +161,28 @@ func (s *server) cardsWait(ctx context.Context, in *PlaceCardsInput) (until time
 // PlaceCard is one card's answer: the status and the body its own
 // operation answers the same request with.
 type PlaceCard struct {
-	Status int `json:"status" doc:"The status the card's own operation answers with: 200, or the status of its problem."`
+	Status int `json:"status" doc:"The status the card's own operation answers with: 200, or the status of its problem. A 403 (the key's plan, its sources or terms not yet accepted do not give it the card) and a 404 (the operation is switched off here, or it knows no such place) mean that the card is not offered for this request: they never stand for a passing failure, and asking again gives the same until the key, the settings or the data change. A passing failure is a 5xx, 408 or 429."`
 	Answer any `json:"answer" doc:"The body the card's own operation answers with, the same JSON, compacted: its envelope (data, meta with the card's own attribution and freshness, links) on a 200, its problem otherwise."`
 }
 
 // PlaceCardsData are the cards; a card whose operation failed carries its
 // problem, and the others are answered all the same.
 type PlaceCardsData struct {
-	Roads      PlaceCard  `json:"roads" doc:"listRoadConditions at the position, radius_m 5000, limit 20, include lorry, with place set to city when given."`
-	Weather    PlaceCard  `json:"weather" doc:"getWeatherRisk at the position."`
-	Parking    PlaceCard  `json:"parking" doc:"listParkingOptions at the position, radius_m 5000, limit 20, include nearest_charging."`
-	LorryParks PlaceCard  `json:"lorryParks" doc:"listParkingOptions at the position, radius_m 15000, limit 3, kind truck."`
-	RestAreas  PlaceCard  `json:"restAreas" doc:"listParkingOptions at the position, radius_m 15000, limit 3, kind rest_area."`
-	Charging   PlaceCard  `json:"charging" doc:"listChargingOptions at the position, radius_m 5000, limit 5."`
-	Nearby     PlaceCard  `json:"nearby" doc:"listNearby at the position, radius_m 15000, the junctions, the motorways (the three nearest with their catalogue lamp) and the everyday needs."`
-	Stops      PlaceCard  `json:"stops" doc:"listStopBoards at the position, radius_m 5000, include facilities, sharing and survey: each stop's lifts and escalators with their state, as the place page's transit card shows them, and the bike-sharing stations and free-floating vehicles around the position (data.sharing, within transit.sharing_radius_m, at most transit.sharing_limit stations), as its stations card lists them."`
-	Speed      PlaceCard  `json:"speed" doc:"listSpeedCameras at the position, radius_m 5000, limit 50."`
-	Bays       PlaceCard  `json:"bays" doc:"listParkingBays at the position, kind disabled, radius_m 1000, limit 3."`
-	Rules      PlaceCard  `json:"rules" doc:"getDrivingRules, topic lez, at the position, with city when given."`
-	Neighbours *PlaceCard `json:"neighbours,omitempty" doc:"With place: listNeighbouringPlaces of the place."`
+	Roads       PlaceCard  `json:"roads" doc:"listRoadConditions at the position, radius_m 5000, limit 20, include lorry, with place set to city when given."`
+	Weather     PlaceCard  `json:"weather" doc:"getWeatherRisk at the position."`
+	Parking     PlaceCard  `json:"parking" doc:"listParkingOptions at the position, radius_m 5000, limit 20, include nearest_charging and forecast."`
+	LorryParks  PlaceCard  `json:"lorryParks" doc:"listParkingOptions at the position, radius_m 15000, limit 3, kind truck."`
+	RestAreas   PlaceCard  `json:"restAreas" doc:"listParkingOptions at the position, radius_m 15000, limit 3, kind rest_area."`
+	Charging    PlaceCard  `json:"charging" doc:"listChargingOptions at the position, radius_m 5000, limit 5."`
+	Nearby      PlaceCard  `json:"nearby" doc:"listNearby at the position, radius_m 15000, the junctions, the motorways (the three nearest with their catalogue lamp) and the everyday needs."`
+	Stops       PlaceCard  `json:"stops" doc:"listStopBoards at the position, radius_m 5000, include facilities, sharing and survey: each stop's lifts and escalators with their state, as the place page's transit card shows them, and the bike-sharing stations and free-floating vehicles around the position (data.sharing, within transit.sharing_radius_m, at most transit.sharing_limit stations), as its stations card lists them."`
+	Speed       PlaceCard  `json:"speed" doc:"listSpeedCameras at the position, radius_m 5000, limit 50."`
+	Bays        PlaceCard  `json:"bays" doc:"listParkingBays at the position, kind disabled, radius_m 1000, limit 3."`
+	CityTraffic PlaceCard  `json:"cityTraffic" doc:"listCityTraffic at the position, radius_m 2000, limit 5."`
+	RoadContext PlaceCard  `json:"roadContext" doc:"listRoadContext at the position, limit 3."`
+	Coaches     PlaceCard  `json:"coaches" doc:"listCoachDepartures at the position, radius_m 5000, limit 5."`
+	Rules       PlaceCard  `json:"rules" doc:"getDrivingRules, topic lez, at the position, with city when given."`
+	Neighbours  *PlaceCard `json:"neighbours,omitempty" doc:"With place: listNeighbouringPlaces of the place."`
 }
 
 // PlaceCardsMeta is the meta member of listPlaceCards: the request's, and
@@ -229,7 +239,7 @@ func (w *cardWriter) Write(b []byte) (int, error) {
 
 func registerPlaceCards(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "The cards of a place page, in one read"
-	op.Description = "Every card of the site's place page in one request: each card is the answer its own operation gives the query the page asks it with (named on each card), status and body the same JSON, compacted, with its own attribution and freshness. A card that fails carries its problem and the others are answered: the request answers 200 whenever its input is valid. With place, the neighbouring towns card too. The cards' storage reads take their admission permits one by one, at most admission.cards_inflight at once, and read the sources' attribution once for all of them. Cache-Control max-age is the shortest of the answered cards' remaining ones, and at most cache.cards_failed_max_age while a card failed for a passing cause (5xx, 429, 408); a card refused for good (another 4xx) does not shorten it. The ETag stands for every card's own and each failed card's status. An answered card with no validator (an unversioned answer), or every card failing, makes the answer no-store. meta.attribution lists every family the answered cards credit, once, and meta.notesByFamily the licence notes of those families. With time_budget_ms the answer goes out within that time: a card not ready then is a 503 deadline-exhausted, as one the request's own deadline cuts is, and the answer is no-store without an ETag; the parameter changes no card's answer and no kept one. Needs the scope site."
+	op.Description = "Every card of the site's place page in one request: each card is the answer its own operation gives the query the page asks it with (named on each card), status and body the same JSON, compacted, with its own attribution and freshness. A card that fails carries its problem and the others are answered: the request answers 200 whenever its input is valid. With place, the neighbouring towns card too. The cards' storage reads take their admission permits one by one, at most admission.cards_inflight at once (cityTraffic, roadContext and coaches as many apart from the others, behind every other waiting read), and read the sources' attribution once for all of them. Cache-Control max-age is the shortest of the answered cards' remaining ones, and at most cache.cards_failed_max_age while a card failed for a passing cause (5xx, 429, 408); a card refused for good (another 4xx) does not shorten it. The ETag stands for every card's own and each failed card's status. An answered card with no validator (an unversioned answer), or every card failing, makes the answer no-store. meta.attribution lists every family the answered cards credit, once, and meta.notesByFamily the licence notes of those families. With time_budget_ms the answer goes out within that time: a card not ready then is a 503 deadline-exhausted, as one the request's own deadline cuts is. An answer cut so that misses only cityTraffic, roadContext or coaches keeps its ETag, with a max-age of at most cache.cards_failed_max_age; one that misses any other card is no-store without an ETag. The parameter changes no card's answer and no kept one. Needs the scope site."
 	featureResponses(api, &op, featureOffDoc)
 	op.Middlewares = append(op.Middlewares, cardsHeaders)
 	huma.Register(api, op, func(ctx context.Context, in *PlaceCardsInput) (*PlaceCardsOutput, error) {
@@ -269,6 +279,12 @@ func registerPlaceCards(api huma.API, s *server, op huma.Operation) {
 				data.Speed = pc
 			case "bays":
 				data.Bays = pc
+			case "cityTraffic":
+				data.CityTraffic = pc
+			case "roadContext":
+				data.RoadContext = pc
+			case "coaches":
+				data.Coaches = pc
 			case "rules":
 				data.Rules = pc
 			default:
@@ -278,6 +294,7 @@ func registerPlaceCards(api huma.API, s *server, op huma.Operation) {
 		etag, cc := cardsValidator(answers, int(s.cfg.Cache.CardsFailedMaxAge.Seconds()))
 		if short {
 			// Cut to one caller's time: nobody keeps it, nor its validator.
+			// Without a last card alone it is kept as one with a failed card.
 			etag, cc = "", noStore
 		}
 		out := &PlaceCardsOutput{Status: http.StatusOK, ETag: etag, CacheControl: cc, Vary: varyOn}
@@ -358,16 +375,20 @@ func cardsHeaders(ctx huma.Context, next func(huma.Context)) {
 
 type cardHeadersKey struct{}
 
-// readCards asks every card of in at once, through the cards' own
-// operations under this request's key, its admission (at most
-// admission.cards_inflight permits held at once), one shared read of the
-// sources' attribution and one of the three parking lists. The cards share the request's deadline unchanged:
+// readCards asks every card of in at once, the late ones (placeCard.late)
+// below its tier and within a bound of their own, so a late read that waits
+// holds no other card back, through the cards' own operations under this
+// request's key, its admission (at most admission.cards_inflight permits held
+// at once, and as many by the late ones), one shared read of the sources'
+// attribution and one of the three parking lists. The cards share the
+// request's deadline unchanged:
 // admission takes deadline.reserve off it once, for each storage read, as
 // for any request's read, and that is the time left to write the answer.
 // nil is a card not asked.
 //
 // Bounded, it waits for them until the instant given and answers those not
-// ready then as the deadline's own problem; short says that one was not. The
+// ready then as the deadline's own problem; short says that one was not that
+// is not a late one (placeCard.late), which are missing first by design. The
 // reads themselves are never cut to that time: a card's read may be the one
 // identical requests wait for, and what it keeps is kept for all of them, so
 // each goes on to its end within the request's deadline.
@@ -385,6 +406,7 @@ func (s *server) readCards(ctx context.Context, in *PlaceCardsInput, until time.
 		answers[i] = &cardAnswer{status: w.status, header: w.header, body: w.body.Bytes()}
 	}
 	var wg sync.WaitGroup
+	late := admission.WithBound(admission.Below(ctx, admission.TierNamed(s.cfg.Admission.LateCardsTier), s.cfg.Admission.LateCardsInflight), s.cfg.CardsBound())
 	for i, c := range placeCards {
 		if c.place && in.Place == "" {
 			continue
@@ -399,6 +421,10 @@ func (s *server) readCards(ctx context.Context, in *PlaceCardsInput, until time.
 		}
 		path := strings.Replace(c.path, "{placeId}", in.Place, 1)
 		paths[i] = path
+		ctx := ctx
+		if c.late {
+			ctx = late
+		}
 		wg.Go(func() {
 			// A route context of its own: the request's is listPlaceCards'.
 			rctx := context.WithValue(cardContext(ctx, path), chi.RouteCtxKey, chi.NewRouteContext())
@@ -441,7 +467,8 @@ func (s *server) readCards(ctx context.Context, in *PlaceCardsInput, until time.
 		if path != "" && got[i] == nil {
 			w := &cardWriter{header: http.Header{}}
 			writeProblem(w, newProblem(cardContext(ctx, path), SlugDeadlineExhausted, "The card was not ready within time_budget_ms.", 1))
-			got[i], short = &cardAnswer{status: w.status, header: w.header, body: w.body.Bytes()}, true
+			got[i] = &cardAnswer{status: w.status, header: w.header, body: w.body.Bytes()}
+			short = short || !placeCards[i].late
 		}
 	}
 	s.logFailedCards(ctx, got)

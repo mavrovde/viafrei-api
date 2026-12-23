@@ -32,8 +32,9 @@ import (
 // window statements stay, in the tests alone, as the snapshot's parity
 // reference (punctuality_definition_test.go). The sitemaps' catalogue adds
 // two: the fuel pages and the stop pages' stations; the
-// stop lists' stations and facilities (StopFacilities) add the last two.
-const wantOpaque = 126
+// stop lists' stations and facilities (StopFacilities) add two, and the
+// checks of a road's plan sources the last.
+const wantOpaque = 127
 
 func TestEveryOpaqueReadDeclaresTheTypesPostgresInfers(t *testing.T) {
 	// The private copy and its migration are set-up, bounded as set-up is;

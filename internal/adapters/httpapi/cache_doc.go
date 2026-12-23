@@ -26,10 +26,14 @@ func cacheHeaders() map[string]*huma.Param {
 
 // documentCaching adds the validator and freshness headers to the 200 of
 // every data operation, and the 304 it answers a matching If-None-Match
-// with.
+// with. listPlaceCards validates its own answer (cardsValidator) and
+// documents its headers itself, so only its 304 is added.
 func documentCaching(api huma.API) {
 	for _, item := range api.OpenAPI().Paths {
 		op := item.Get
+		if op != nil && op.OperationID == "listPlaceCards" {
+			op.Responses["304"] = notModified()
+		}
 		if op == nil || !cacheable(op) {
 			continue
 		}
@@ -40,10 +44,14 @@ func documentCaching(api huma.API) {
 			maps.Copy(ok.Headers, cacheHeaders())
 			ok.Headers["Age"] = sharedHeader("Age")
 		}
-		op.Responses["304"] = &huma.Response{
-			Description: "Not modified: If-None-Match names the answer's current ETag. Counts against the quota like any answer.",
-			Headers:     cacheHeaders(),
-		}
+		op.Responses["304"] = notModified()
+	}
+}
+
+func notModified() *huma.Response {
+	return &huma.Response{
+		Description: "Not modified: If-None-Match names the answer's current ETag. Counts against the quota like any answer.",
+		Headers:     cacheHeaders(),
 	}
 }
 

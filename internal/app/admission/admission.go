@@ -113,7 +113,15 @@ func (r *Refusal) Unwrap() error { return ErrOverloaded }
 type Caller struct {
 	Tier Tier
 	Key  string
+	// Most is set on the reads others do without (Below): the most permits
+	// all such reads may hold at once, whichever keys ask. They wait in a
+	// queue of their own behind every other read, and no wait promotes them.
+	// 0 is any other read.
+	Most int
 }
+
+// late reports whether c's reads are those others do without (Below).
+func (c Caller) late() bool { return c.Most > 0 }
 
 type callerKey struct{}
 
@@ -124,6 +132,41 @@ type callerKey struct{}
 func WithCaller(ctx context.Context, c Caller) context.Context {
 	return context.WithValue(ctx, callerKey{}, c)
 }
+
+// Below returns ctx whose storage reads are admitted in tier, or in the
+// caller's own when that is lower, and hold at most most permits at once
+// together with every other request's such reads: what an answer can do
+// without waits behind every other read, however long, and leaves the other
+// permits free. Such reads count under a share of their key's own, apart from
+// its other reads, and the key that holds the fewest is served first, so no
+// key keeps another's from their turn. A read without a caller stays one.
+// What others wait for is read under Own.
+func Below(ctx context.Context, tier Tier, most int) context.Context {
+	c, ok := ctx.Value(callerKey{}).(Caller)
+	if !ok {
+		return ctx
+	}
+	below := WithCaller(ctx, Caller{Tier: max(c.Tier, tier), Key: c.Key + "|below", Most: most})
+	return context.WithValue(below, ownKey{}, ctx)
+}
+
+type ownKey struct{}
+
+// Own returns ctx whose storage reads are admitted as they were before Below,
+// under the caller's own tier, share and bound (WithBound), or ctx itself
+// when it is not Below: a read that other reads wait for (one in flight for
+// everybody who asks) must not wait behind them.
+func Own(ctx context.Context) context.Context {
+	before, ok := ctx.Value(ownKey{}).(context.Context)
+	if !ok || !callerFrom(ctx).late() {
+		return ctx
+	}
+	return context.WithValue(WithCaller(ctx, callerFrom(before)), boundKey{}, before.Value(boundKey{}))
+}
+
+// MostOf is the most permits the reads under ctx may hold (Below), 0 for
+// reads held to their key's share alone.
+func MostOf(ctx context.Context) int { return callerFrom(ctx).Most }
 
 func callerFrom(ctx context.Context) Caller {
 	c, _ := ctx.Value(callerKey{}).(Caller)
@@ -327,7 +370,8 @@ type Controller struct {
 	free     int
 	inflight [tierCount]int
 	perKey   map[string]int
-	queues   [tierCount]*list.List
+	queues   [tierCount + 1]*list.List // one a tier, and lateQueue
+	late     int                       // permits the late reads hold (Caller.Most)
 	ewma     time.Duration
 	// cut is the hold time of the newest unanswered read, a read a
 	// deadline cut or whose transaction could not be opened, as of cutAt;
@@ -438,7 +482,7 @@ func (c *Controller) acquire(ctx context.Context, waited time.Duration) (release
 	c.mu.Lock()
 	now := c.now()
 	w.at = now
-	w.cont = TallyOf(ctx).admitted(caller) && c.continuing(caller.Tier) < ts.ContinuingQueueLen
+	w.cont = !caller.late() && TallyOf(ctx).admitted(caller) && c.continuing(caller.Tier) < ts.ContinuingQueueLen
 	ahead := c.ahead(w, now)
 	c.enqueue(w)
 	c.dispatch(now)
@@ -454,8 +498,8 @@ func (c *Controller) acquire(ctx context.Context, waited time.Duration) (release
 	// A continuing read is one of a request already in, which a refusal now
 	// would waste: its own bound, ContinuingQueueLen, was judged above, and
 	// QueueLen bounds the new requests' reads (NFR-CAP-003).
-	if (!w.cont && c.queues[caller.Tier].Len()-c.continuing(caller.Tier) > ts.QueueLen) || budget <= 0 || estimate > budget {
-		c.queues[caller.Tier].Remove(w.elem)
+	if (!w.cont && c.queued(caller) > ts.QueueLen) || budget <= 0 || estimate > budget {
+		c.queues[caller.queue()].Remove(w.elem)
 		r := c.refusal(now)
 		c.mu.Unlock()
 		return nil, r
@@ -477,7 +521,7 @@ func (c *Controller) acquire(ctx context.Context, waited time.Duration) (release
 		// is this request's either way.
 		return c.releaser(ctx, w), nil
 	}
-	c.queues[caller.Tier].Remove(w.elem)
+	c.queues[caller.queue()].Remove(w.elem)
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -510,15 +554,50 @@ func (c *Controller) continuing(t Tier) int {
 	return n
 }
 
-// enqueue puts w last in its tier's queue; before decides the order.
-func (c *Controller) enqueue(w *waiter) { w.elem = c.queues[w.caller.Tier].PushBack(w) }
+// lateQueue is the queue of the late reads (Caller.Most), behind the tiers'.
+const lateQueue = tierCount
+
+// queue is the queue c's reads wait in.
+func (c Caller) queue() Tier {
+	if c.late() {
+		return lateQueue
+	}
+	return c.Tier
+}
+
+// queued counts the waiters QueueLen bounds for a read of caller: the new
+// requests' reads of its tier, or, for a late read, its own key's late ones,
+// so late reads take no place of any other and no key fills another's.
+func (c *Controller) queued(caller Caller) int {
+	if !caller.late() {
+		return c.queues[caller.Tier].Len() - c.continuing(caller.Tier)
+	}
+	n := 0
+	for e := c.queues[lateQueue].Front(); e != nil; e = e.Next() {
+		if e.Value.(*waiter).caller.Key == caller.Key {
+			n++
+		}
+	}
+	return n
+}
+
+// enqueue puts w last in its queue; before decides the order.
+func (c *Controller) enqueue(w *waiter) { w.elem = c.queues[w.caller.queue()].PushBack(w) }
 
 // before reports whether w is served before o when both may take a permit:
+// a late read (Caller.Most) behind every other, and of two the one whose key
+// holds fewer late permits; else
 // the higher effective tier first, then, between two waiters of the same
 // tier that no wait has promoted, a continuing read before a new request's
 // (NFR-CAP-003), then the older. A promoted waiter is never passed by a
 // continuing read (RATE-010), so a lower tier cannot starve.
 func (c *Controller) before(w, o *waiter, now time.Time) bool {
+	if w.caller.late() != o.caller.late() {
+		return o.caller.late()
+	}
+	if hw, ho := c.perKey[w.caller.Key], c.perKey[o.caller.Key]; w.caller.late() && hw != ho {
+		return hw < ho
+	}
 	tw, to := c.effective(w, now), c.effective(o, now)
 	if tw != to {
 		return tw < to
@@ -542,7 +621,7 @@ func (c *Controller) estimate(n int) time.Duration {
 // value from before the storm (#218).
 func (c *Controller) refusal(now time.Time) *Refusal {
 	waiting := 0
-	for i := range c.queues {
+	for i := range tierCount { // a late read keeps no other waiting
 		waiting += c.queues[i].Len()
 	}
 	n := time.Duration(waiting + 1)
@@ -562,7 +641,7 @@ func (c *Controller) cutHold(now time.Time) time.Duration {
 // effective is the tier a waiter counts as: one higher once it has waited
 // longer than the aging threshold (RATE-010).
 func (c *Controller) effective(w *waiter, now time.Time) Tier {
-	if w.caller.Tier > Critical && now.Sub(w.at) >= c.s.AgingAfter {
+	if w.caller.Tier > Critical && !w.caller.late() && now.Sub(w.at) >= c.s.AgingAfter {
 		return w.caller.Tier - 1
 	}
 	return w.caller.Tier
@@ -587,6 +666,9 @@ func (c *Controller) eligible(w *waiter, now time.Time) bool {
 		return false
 	}
 	if w.caller.Key != "" && c.perKey[w.caller.Key] >= c.keyShare(t) {
+		return false
+	}
+	if w.caller.late() && c.late >= w.caller.Most {
 		return false
 	}
 	held := 0
@@ -615,7 +697,10 @@ func (c *Controller) dispatch(now time.Time) {
 		if best == nil {
 			return
 		}
-		c.queues[best.caller.Tier].Remove(best.elem)
+		c.queues[best.caller.queue()].Remove(best.elem)
+		if best.caller.late() {
+			c.late++
+		}
 		c.free--
 		c.inflight[best.caller.Tier]++
 		c.perKey[best.caller.Key]++
@@ -626,7 +711,11 @@ func (c *Controller) dispatch(now time.Time) {
 
 // releaser returns the release of w's permit: the service time updates the
 // request's tally and, for a read storage answered, the moving average, and
-// the permit goes to the next waiter.
+// the permit goes to the next waiter. A late read enters neither the average
+// nor the cut hold time: no other read queues behind a waiting late one. When
+// every permit is taken, another read can still wait for a late one already
+// running; the estimate leaves that out, and Caller.Most bounds how many
+// permits it can be.
 func (c *Controller) releaser(ctx context.Context, w *waiter) func(answered bool) {
 	start := c.now()
 	tally := TallyOf(ctx)
@@ -640,6 +729,7 @@ func (c *Controller) releaser(ctx context.Context, w *waiter) func(answered bool
 			took := now.Sub(start)
 			tally.release(held, took)
 			switch {
+			case w.caller.late():
 			case !answered:
 				c.cut, c.cutAt = max(took, c.cutHold(now)), now
 			case c.ewma == 0:
@@ -649,6 +739,9 @@ func (c *Controller) releaser(ctx context.Context, w *waiter) func(answered bool
 			}
 			c.free++
 			c.inflight[w.caller.Tier]--
+			if w.caller.late() {
+				c.late--
+			}
 			if c.perKey[w.caller.Key]--; c.perKey[w.caller.Key] == 0 {
 				delete(c.perKey, w.caller.Key)
 			}
@@ -662,6 +755,7 @@ type Snapshot struct {
 	Free     int
 	Inflight [tierCount]int
 	Waiting  [tierCount]int
+	Late     int // the waiting late reads (Caller.Most), in no tier's count
 	Average  time.Duration
 }
 
@@ -670,9 +764,10 @@ func (c *Controller) Snapshot() Snapshot {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	s := Snapshot{Free: c.free, Inflight: c.inflight, Average: c.ewma}
-	for i := range c.queues {
+	for i := range tierCount {
 		s.Waiting[i] = c.queues[i].Len()
 	}
+	s.Late = c.queues[lateQueue].Len()
 	return s
 }
 

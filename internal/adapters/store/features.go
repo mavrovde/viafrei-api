@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/mavrovde/viafrei-api/internal/app/admission"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/energy"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
@@ -70,7 +71,12 @@ var provenanceRead = named("api_provenance", provenanceRows("s.source_ref = any(
 //
 // With WithKeeper, a read marked provenance.WithKept comes from the kept read
 // of the families and lang (#402) while it holds one, as of that read.
+//
+// Other answers wait for these reads (a page's cards for the one they share,
+// every request for the status read in flight), so they are admitted as the
+// request's own even for an answer read below it (admission.Own).
 func (s *Store) Provenance(ctx context.Context, families []string, lang string) ([]provenance.Family, error) {
+	ctx = admission.Own(ctx)
 	if r, ok := s.keptProvenance(ctx, families, lang, s.provenanceAt); ok {
 		return r, nil
 	}

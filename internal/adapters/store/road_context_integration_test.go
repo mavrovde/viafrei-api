@@ -1,0 +1,157 @@
+//go:build integration
+
+package store_test
+
+import (
+	"context"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/mavrovde/viafrei-api/internal/adapters/store"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+	"github.com/mavrovde/viafrei-api/internal/testkit/req"
+)
+
+// contextAt is a point in the North Sea no fixture row is near.
+var contextAt = geo.Point{Lat: 54.7, Lon: 4.7}
+
+// contextNearSeed: a street of the winter service in two pieces and two
+// other streets, a detour running now, one not begun and one ended, and the
+// traffic cameras, one closed and one 11 km off.
+var contextNearSeed = []string{
+	`insert into public.feed_catalog (feed_key, provider, display_name, licence_id, cadence_s) select k, 'p', k, (select licence_id from public.feed_catalog limit 1), 3600
+	   from unnest(array['ctx_near', 'hh_verkehrskameras']) k on conflict (feed_key) do update set cadence_s = 3600, closed_at = null`,
+	`insert into control.feed_state (ledger, key, updated_at, last_success_at) select 'feed', k, now(), now() from unnest(array['ctx_near', 'hh_verkehrskameras']) k
+	   on conflict (ledger, key) do update set last_success_at = excluded.last_success_at`,
+	`insert into public.road_context_features (source_feed, source_publisher, feature_id, kind, variant, name, props, geom, anchor, content_hash, first_seen_at, last_seen_at)
+	 select 'ctx_near', 'p', v.id, v.kind, v.variant, v.name, v.props::jsonb, g.g, g.g, v.id, now(), '2026-11-10T04:00:00Z'
+	   from (values ('w1', 'winter_service', 'priority_2', 'Ring', '{}', 0.001), ('w2', 'winter_service', 'priority_1', 'Ring', '{}', 0.004), ('w3', 'winter_service', 'priority_2', 'Gasse', '{}', 0.0005),
+	                ('w4', 'winter_service', 'priority_2', 'Weit', '{}', 0.02), ('d1', 'detour', 'cars', 'B 5', '{"valid_from": "2020-01-01", "valid_to": "2999-12-31", "extra_km": 9.1}', 0.001),
+	                ('d2', 'detour', 'cars', 'B 6', '{"valid_from": "2999-01-01"}', 0.001), ('d3', 'detour', 'cars', 'B 7', '{"valid_to": "2020-01-01"}', 0.001)) v(id, kind, variant, name, props, d)
+	  cross join lateral (select st_setsrid(st_makepoint(4.7, 54.7 + v.d), 4326) g) g`,
+	`insert into public.hh_cameras (camera_id, location_label, geom, first_seen_at, last_seen_at, closed_at, source_feed, source_publisher)
+	 select v.id, v.id, st_setsrid(st_makepoint(4.7, 54.7 + v.d), 4326), now(), '2026-11-10T04:00:00Z', v.closed, 'hh_verkehrskameras', 'p'
+	   from (values ('k1', 0.002, null::timestamptz), ('k2', 0.001, null), ('k3', 0.0001, now()), ('k4', 0.1, null)) v(id, d, closed)`,
+}
+
+func contextQuery(now time.Time) roads.ContextQuery {
+	return roads.ContextQuery{At: contextAt, Now: now, Limit: 5, CameraM: 5000, Rules: roads.ContextNearRules(roads.ContextRadii{WinterService: 1000, LoadingZone: 300, PedestrianZone: 500, TrafficSignal: 500, BorderCrossing: 25000, WorksDetour: 1500, MotorwayDetour: 1500})}
+}
+
+func TestRoadContextReadsEachKindAndTheCameras(t *testing.T) {
+	req.Covers(t, "FR-ROAD-002")
+	st, cp := private(t, contextNearSeed...)
+	now, fams := time.Now(), []string{"ctx_near", "hh_verkehrskameras"}
+	got, err := st.RoadContext(bounded(t), contextQuery(now), fams)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, r := range got.Rows {
+		ids = append(ids, r.Kind+" "+r.ID)
+	}
+	// The kinds in the rules' order; the Ring once, by its first-priority
+	// piece, before the nearer second-priority street; the detours not begun
+	// and ended left out.
+	if !slices.Equal(ids, []string{"detour d1", "winter_service w2", "winter_service w3"}) {
+		t.Fatalf("rows %q", ids)
+	}
+	if d := got.Rows[0]; *d.Fact("valid_to") != "2999-12-31" || d.Facts["extra_km"] != 9.1 || *d.Name != "B 5" || d.Family != "ctx_near" || d.DistanceM < 100 || d.DistanceM > 120 {
+		t.Errorf("detour %+v", d)
+	}
+	if w := got.Rows[1]; w.Total != 2 || w.Variants["priority_1"] != 1 || w.Variants["priority_2"] != 1 || !w.SeenAt.Equal(time.Date(2026, 11, 10, 4, 0, 0, 0, time.UTC)) {
+		t.Errorf("winter %+v", w)
+	}
+	if c := got.Cameras; len(c) != 2 || c[0].ID != "k2" || c[1].ID != "k1" || got.CamerasTotal != 2 || *c[0].Label != "k2" || c[0].DistanceM < 100 || c[0].DistanceM > 120 || c[0].SeenAt.Location() != time.UTC {
+		t.Errorf("cameras %+v of %d", c, got.CamerasTotal)
+	}
+	// Where a kind counts its entries, each part is one.
+	each := contextQuery(now)
+	for i := range each.Rules {
+		each.Rules[i].CountNamed = false
+	}
+	if got, err := st.RoadContext(bounded(t), each, fams); err != nil || got.Rows[1].Total != 3 || got.Rows[1].Variants["priority_2"] != 2 {
+		t.Errorf("each part %+v %v", got, err)
+	}
+	// The limit bounds each list, not its total.
+	q := contextQuery(now)
+	q.Limit = 1
+	if got, err = st.RoadContext(bounded(t), q, fams); err != nil || len(got.Rows) != 2 || len(got.Cameras) != 1 || got.CamerasTotal != 2 || got.Rows[1].Total != 2 {
+		t.Errorf("limit %+v %v", got, err)
+	}
+	// The cameras' source not checked within three of its cadences.
+	if got, err = st.RoadContext(bounded(t), contextQuery(now.Add(4*time.Hour)), fams); err != nil || len(got.Rows) != 0 || len(got.Cameras) != 0 {
+		t.Errorf("stale %+v %v", got, err)
+	}
+	if got, err = st.RoadContext(bounded(t), contextQuery(now), nil); err != nil || len(got.Rows) != 0 || len(got.Cameras) != 0 {
+		t.Errorf("no family %+v %v", got, err)
+	}
+	fst, f := faultyOn(t, cp.ReaderURL)
+	failEach(t, fst, f, "RoadContext", func(ctx context.Context, s *store.Store) error {
+		_, err := s.RoadContext(ctx, contextQuery(now), fams)
+		return err
+	})
+}
+
+// forecastSeed: facility 1 with two editions of the weekday and one Sunday
+// band, a superseded and a deleted band, an edition not yet in force, and a
+// band of another facility.
+var forecastSeed = []string{
+	`insert into public.feed_catalog (feed_key, provider, display_name, licence_id, cadence_s) values ('fc_test', 'p', 'k', (select licence_id from public.feed_catalog limit 1), 86400)
+	   on conflict (feed_key) do update set cadence_s = 86400, closed_at = null`,
+	`insert into control.feed_state (ledger, key, updated_at, last_success_at) values ('feed', 'fc_test', now(), now()) on conflict (ledger, key) do update set last_success_at = excluded.last_success_at`,
+	`insert into public.parking_forecast_profiles (facility_id, facility_name, day_type, band_start, band_end, class, class_raw, valid_from, source_version, attribution_id, raw, first_seen_at, last_seen_at, superseded_at, deleted_at, source_feed)
+	 select f.id, 'x', v.day, v.a, v.b, v.class, v.class, v.since::date, 'v' || v.n, 'fc_test', '{}', now(), now(), v.sup, v.del, 'fc_test'
+	   from (select id, row_number() over (order by id) r from public.parking_facilities order by id limit 2) f
+	   join (values (1, 1, 'weekday', 6, 9, 'green', '2024-12-01', null::timestamptz, null::timestamptz), (2, 1, 'weekday', 20, 6, 'red', '2024-12-01', null, null), (3, 1, 'weekday', 6, 9, 'yellow', '2023-01-01', null, null),
+	                (4, 1, 'sunday', 6, 9, 'red', '2024-12-01', null, null), (5, 1, 'weekday', 9, 20, 'red', '2024-12-01', now(), null), (6, 1, 'weekday', 9, 20, 'red', '2024-12-01', null, now()),
+	                (7, 1, 'weekday', 9, 20, 'red', '2999-01-01', null, null), (8, 2, 'weekday', 6, 9, 'red', '2024-12-01', null, null)) v(n, r, day, a, b, class, since, sup, del) on v.r = f.r`,
+}
+
+func TestParkingForecastReadsTheEditionsInForce(t *testing.T) {
+	req.Covers(t, "FR-PARK-002")
+	st, cp := private(t, forecastSeed...)
+	var id string
+	ownerOf(t, cp, `select 'p:' || facility_id from public.parking_forecast_profiles where source_version = 'v1'`, &id)
+	now := time.Now()
+	ids := []string{id, "x:1", "p:none"}
+	got, err := st.ParkingForecast(bounded(t), ids, "weekday", []string{"fc_test"}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var rows []string
+	for _, r := range got {
+		if r.Site != id || r.Family != "fc_test" {
+			t.Errorf("row %+v", r)
+		}
+		rows = append(rows, r.ValidFrom+" "+r.Class+" "+time.Date(2000, 1, 1, r.FromHour, r.ToHour, 0, 0, time.UTC).Format("15-04"))
+	}
+	if !slices.Equal(rows, []string{"2024-12-01 green 06-09", "2024-12-01 red 20-06", "2023-01-01 yellow 06-09"}) {
+		t.Errorf("rows %q", rows)
+	}
+	for name, ask := range map[string]func() (int, error){
+		"another family": func() (int, error) {
+			r, err := st.ParkingForecast(bounded(t), ids, "weekday", []string{"other"}, now)
+			return len(r), err
+		},
+		"a source not checked for four days": func() (int, error) {
+			r, err := st.ParkingForecast(bounded(t), ids, "weekday", []string{"fc_test"}, now.AddDate(0, 0, 4))
+			return len(r), err
+		},
+		"no site of the platform's table": func() (int, error) {
+			r, err := st.ParkingForecast(bounded(t), []string{"x:1"}, "weekday", []string{"fc_test"}, now)
+			return len(r), err
+		},
+	} {
+		if n, err := ask(); err != nil || n != 0 {
+			t.Errorf("%s: %d rows, %v", name, n, err)
+		}
+	}
+	fst, f := faultyOn(t, cp.ReaderURL)
+	failEnds(t, fst, f, "ParkingForecast", func(ctx context.Context, s *store.Store) error {
+		_, err := s.ParkingForecast(ctx, ids, "weekday", []string{"fc_test"}, now)
+		return err
+	})
+}

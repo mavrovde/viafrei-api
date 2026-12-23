@@ -16,18 +16,18 @@ import (
 // db.provenance_snapshot_ttl is 0s.
 var placePageStatements = []string{
 	"api_area_messages", "api_area_situations", "api_bays_near", "api_charging_bays", "api_charging_feed_register",
-	"api_charging_in_radius", "api_charging_near", "api_feeding_holdings", "api_lamp_warnings_near",
+	"api_charging_in_radius", "api_charging_near", "api_city_counts_near", "api_city_counts_past", "api_city_states_near", "api_coach_departures", "api_feeding_holdings", "api_lamp_warnings_near",
 	"api_location_place", "api_lorry_long_near", "api_lorry_place_city", "api_lorry_place_hb", "api_lorry_place_ivm",
 	"api_lorry_place_sevas", "api_motorway_meets", "api_motorway_summary", "api_motorways", "api_nearby_junctions_gazetteer",
 	"api_nearby_junctions_osm", "api_nearby_motorways", "api_nearby_need_food", "api_nearby_need_garage",
 	"api_nearby_need_groceries", "api_nearby_need_health", "api_nearby_need_lodging", "api_nearby_need_money",
-	"api_nearby_need_police", "api_nearby_need_toilets", "api_parking_circles", "api_parking_near_families", "api_parking_nearby_osm",
+	"api_nearby_need_police", "api_nearby_need_toilets", "api_parking_circles", "api_parking_forecast", "api_parking_lands_address", "api_parking_lands_centroid", "api_parking_near_families", "api_parking_nearby_osm",
 	"api_parking_nearest_charging", "api_parking_osm_near", "api_parking_road_context",
 	"api_place_by_id", "api_place_neighbours", "api_platform_access", "api_provenance", "api_provenance_all",
-	"api_provenance_fresh", "api_provenance_static", "api_provenance_static_probe", "api_register_probe", "api_road", "api_road_coverage",
+	"api_provenance_fresh", "api_provenance_static", "api_provenance_static_probe", "api_register_probe", "api_road", "api_road_context_near", "api_road_coverage",
 	"api_road_forecast_near", "api_road_lamp_messages", "api_road_lamp_warnings", "api_road_sources",
 	"api_road_stations_loaded", "api_rule_topic", "api_schema_facts", "api_sharing_nearest", "api_sharing_stations_near", "api_sharing_vehicles_near", "api_speed_official", "api_speed_official_cells",
-	"api_speed_osm", "api_states_near", "api_stations_by_ids", "api_stop_surveys", "api_stops_facilities", "api_stops_near",
+	"api_speed_osm", "api_states_near", "api_stations_by_ids", "api_stop_surveys", "api_stops_facilities", "api_stops_near", "api_traffic_cameras_near",
 	"api_weather_warnings_here", "api_weather_warnings_page", "api_zone_entries", "api_zones_at",
 }
 

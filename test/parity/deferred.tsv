@@ -126,3 +126,9 @@ C	getChargingSite	extra	data.chargePoints[*].availability.received	true where th
 C	listChargingOptions	extra	data[*].sourceVersion	the publication the site was last read from, as its source states it, null where it states none
 C	getChargingSite	extra	data.sourceVersion	the publication the site was last read from, as its source states it, null where it states none
 C	getPlaceOverview	extra	data.charging.sites[*].sourceVersion	the publication the site was last read from, as its source states it, null where it states none
+C	listChargingOptions	extra	data[*].alsoFamilies	the other sources the site's facts come from (its points' status, its bays), which its attribution already credited without saying which item
+C	getChargingSite	extra	data.alsoFamilies	the other sources the site's facts come from (its points' status, its bays), which its attribution already credited without saying which item
+C	getPlaceOverview	extra	data.charging.sites[*].alsoFamilies	the other sources the site's facts come from (its points' status, its bays), which its attribution already credited without saying which item
+C	listParkingOptions	extra	data[*].occupancy.sourceFamily	the source of the occupancy report, which may be another than the site's; its attribution already credited it
+C	listMotorwayParking	extra	data[*].occupancy.sourceFamily	the source of the occupancy report, which may be another than the site's; its attribution already credited it
+C	getPlaceOverview	extra	data.parking.sites[*].occupancy.sourceFamily	the source of the occupancy report, which may be another than the site's; its attribution already credited it

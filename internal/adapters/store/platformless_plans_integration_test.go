@@ -63,8 +63,13 @@ var platformlessCases = map[string]func(t *testing.T, ctx context.Context, c *pg
          order by 2, 1 limit 3) x
   cross join (values (interval '1 minute'), (interval '3 hours')) w(w)
   union all select '0:none', now(), now() + interval '1 hour', ` + platformlessFamilies),
-	"api_register_probe":          casesOf(`select`),
-	"api_register_differences":    casesOf(`select`),
+	"api_register_probe":       casesOf(`select`),
+	"api_register_differences": casesOf(`select`),
+	"api_register_rows":        casesOf(`select`),
+	"api_source_answers":       casesOf(`select`),
+	// Every family, a few and none.
+	"api_source_legal": casesOf(`select f from (select array_agg(source_ref) f from public.contract_sources union all select '{}'::text[]
+	       union all select array_agg(source_ref) from (select source_ref from public.contract_sources order by source_ref limit 3) x) x`),
 	"api_provenance_static_probe": casesOf(`select`),
 	// Every language the API answers, and one without notes.
 	"api_provenance_static": casesOf(`select l from (values ('de'), ('en'), ('fr')) l(l)`),
@@ -758,6 +763,14 @@ var platformlessNoRows = map[string]string{
 	"api_register_differences":      "no source of the shared fixture states facts of its own; planted ones are read in TestASourceIsReadByItsOwnFacts",
 	"api_state_events_english":      "the shared fixture keeps no English event name",
 	"api_plan_drifted":              "a fresh connection holds no statement whose plan history drifted; a drifted one is read in TestADriftedOpaqueStatementIsPreparedAfreshAndSettlesGeneric",
+}
+
+// The tables that tell the kinds of a source's rows, each asked alone.
+func init() {
+	for _, name := range store.RowKindReads() {
+		platformlessCases[name] = casesOf(`select`)
+		platformlessNoRows[name] = "the shared fixture may hold no row of its table; one is planted in each in TestASourceNobodyKnowsAnswersByItsRowAlone"
+	}
 }
 
 // TestThePlatformlessStatementsSettleAndAnswerAsEitherPlan: every named

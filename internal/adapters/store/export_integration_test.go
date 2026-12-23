@@ -543,6 +543,16 @@ func init() {
 	}
 }
 
+// RowKindReads are the names of the statements that ask one table alone for
+// the kinds of its rows.
+func RowKindReads() []string {
+	out := make([]string, len(rowTables))
+	for i, t := range rowTables {
+		out[i] = t.alone.Name
+	}
+	return out
+}
+
 // NoPlatformRead is why a named statement has no platform statement to
 // compare with; empty when it has one.
 func NoPlatformRead(name string) string { return noPlatformRead[name] }
@@ -969,13 +979,13 @@ func (s *Store) ReadCovered(ctx context.Context) error {
 	return s.covers.refresh(ctx, s.nowFn, s.readCovered)
 }
 
-// AtStatement runs do before every run of the named statement, until the
-// function it returns is called.
-func AtStatement(name string, do func()) func() {
+// OutlastAt holds every run of the named statement until its read's time is
+// up, until the function it returns is called.
+func OutlastAt(name string) func() {
 	before := beside
 	beside = func(ctx context.Context, tx pgx.Tx, s stmt, args []any) {
 		if s.Name == name {
-			do()
+			<-ctx.Done()
 		} else if before != nil {
 			before(ctx, tx, s, args)
 		}

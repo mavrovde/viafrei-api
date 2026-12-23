@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -223,25 +224,23 @@ func TestARegisterReadCutShortFails(t *testing.T) {
 	req.Covers(t, "SEC-030")
 	st, cp := private(t)
 	st.WithRegisterSnapshot(0, 0).WithReferenceVersions(0)
-	cut := func(at string) error {
-		ctx, cancel := context.WithCancel(bounded(t))
-		defer cancel()
-		defer store.AtStatement(at, cancel)()
-		_, err := st.Register(ctx)
-		return err
+	store.UnknownToThePlatform(t)
+	// The read is not the caller's to cancel, so its time itself runs out.
+	cut := func(at string, fails bool) {
+		t.Run(at, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(bounded(t), time.Second)
+			defer cancel()
+			defer store.OutlastAt(at)()
+			if _, err := st.Register(ctx); (err != nil) != fails {
+				t.Errorf("fails %t: %v", fails, err)
+			}
+		})
 	}
-	for _, at := range []string{"api_register_rows", "api_source_answers"} {
-		if err := cut(at); err == nil {
-			t.Errorf("cut at %s: no error", at)
-		}
-	}
+	cut("api_register_rows", true)
+	cut("api_source_answers", true)
 	ownerExec(t, cp, `revoke select on public.lorry_city from api_reader`)
-	if err := cut("api_register_rows_road_events"); err == nil {
-		t.Error("cut at a table read alone: no error")
-	}
-	if err := cut("no such statement"); err != nil {
-		t.Errorf("not cut: %v", err)
-	}
+	cut("api_register_rows_road_events", true)
+	cut("no such statement", false)
 	if err := st.RowKindsAfterTheEnd(bounded(t)); err == nil {
 		t.Error("in a transaction that has ended: no error")
 	}

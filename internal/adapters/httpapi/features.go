@@ -1199,7 +1199,7 @@ func registerParking(api huma.API, s *server, op huma.Operation) {
 		}
 		meta.Query = ParkingQuery{NearQuery: NearQuery{At: position(q.At), RadiusM: q.RadiusM}, ParkingFilterQuery: parkingFilterQuery(q)}
 		meta.Around = parkingAround(a.Around, answerLanguage(ctx))
-		noteForecast(ctx, a.Around, a.At)
+		s.noteForecast(ctx, a.Around, a.At, &meta.DataMeta)
 		if bays != nil {
 			if meta.Around == nil {
 				meta.Around = &ParkingAround{}

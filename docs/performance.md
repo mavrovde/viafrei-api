@@ -111,6 +111,25 @@ driving-rules answer carries a fingerprint of the curated rule rows (every
 topic and every rule), which have no freshness version of their own, so an
 edited rule ends it.
 
+An answer of the place cards' operations that lists nothing (no bay, coach,
+measured street or road context near the position) credits no family, so no
+version tells when it changes. Its validator is its content with the
+register's fingerprint, and it is read again after `cache.empty_max_age`
+(30 s, never above its domain's max-age). Without it, one empty card made
+the whole place-cards answer `no-store`.
+
+A coach departures answer rests on every family of the timetable it was read
+from and on the families that hold predictions, whether or not one is stated,
+so a later cancellation ends it. It, the city traffic and the road context
+also carry their content and are read again after their max-age: a source
+that states nothing now may say something, and a departure enters the window
+with the clock.
+
+A source's own facts (`source_facts`: whether it may be shown, to whom, for
+which uses) are part of the register's fingerprint and of the probe that
+decides whether it is read again, so a source held back ends every answer
+read before, of every operation.
+
 The versions and the register fingerprint are read in one snapshot,
 **before** the operation reads its data, and the answer is tagged with
 them. An answer is therefore never tagged with versions newer than its data:

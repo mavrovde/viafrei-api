@@ -92,8 +92,12 @@ func registerCoaches(api huma.API, s *server, op huma.Operation) {
 				Cancelled: d.Cancelled, Stop: CoachStop{ID: d.StopID, Name: d.Stop, Location: position(d.StopAt), DistanceM: d.DistanceM}, SourceFamily: d.Family}
 			// A departure leaves the list when its coach has left.
 			noteChangesAt(ctx, d.Leaves())
-			noteShown(ctx, "coach "+d.StopID+" "+d.Line()+" "+d.Planned.Format(time.RFC3339))
 		}
+		// A prediction may come for a departure that has none, or cancel it,
+		// and a departure enters the window at its end with the clock.
+		noteRead(ctx, "transit", a.Read)
+		noteContent(ctx, data.Departures)
+		noteEmpty(ctx, "transit", a.Meta.Families, data.Departures)
 		return &CoachesOutput{CacheControl: noStore, Body: CoachesEnvelope{Data: data,
 			Meta: s.dataMeta(ctx, a.Meta.Families, at, a.Meta.Partial, partialDetail), Links: s.selfLink(ctx)}}, nil
 	})

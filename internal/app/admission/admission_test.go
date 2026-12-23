@@ -599,3 +599,29 @@ func TestAFullServiceKeyLeavesTheSiteKeyItsShare(t *testing.T) {
 		t.Fatalf("permits leaked: %+v", snap)
 	}
 }
+
+// Below admits a caller's reads in the tier named, or in its own when that
+// is lower, under a share of their own: one held takes no permit out of the
+// caller's.
+func TestBelowTakesNoPermitOfItsCaller(t *testing.T) {
+	req.Covers(t, "RATE-009")
+	s := settings(3)
+	s.PerKey = 1
+	c := admission.New(s, time.Now)
+	ctx := admission.WithCaller(context.Background(), admission.Caller{Tier: admission.Critical, Key: "k"})
+	below := admission.Below(ctx, admission.Bulk)
+	if got := admission.TierOf(below); got != admission.Bulk {
+		t.Errorf("tier %s", got)
+	}
+	if got := admission.TierOf(admission.Below(below, admission.Standard)); got != admission.Bulk {
+		t.Errorf("a bulk caller was raised to %s", got)
+	}
+	if none := admission.Below(context.Background(), admission.Bulk); admission.TierOf(none) != admission.Critical {
+		t.Error("a read without a caller got a tier")
+	}
+	if keyless := admission.Below(admission.WithCaller(context.Background(), admission.Caller{}), admission.Bulk); admission.TierOf(keyless) != admission.Bulk {
+		t.Error("a caller without a key kept its tier")
+	}
+	defer acquire(t, c, below)()
+	defer acquire(t, c, ctx)()
+}

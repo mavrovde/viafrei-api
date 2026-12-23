@@ -957,10 +957,21 @@ rule and the source's own facts), by key, and keeps its index reads.
 
 | statement | asked by | role | explain | rows | what it reads |
 |-|-|-|-|-|-|
-| api_coach_departures | listCoachDepartures | owner | Hamburg 187 to 255 ms, Frankfurt 288 ms, Karlsruhe 164 ms, Berlin 144 ms, München 172 ms; 18 to 32 ms read again | 5 to 20 | the stops' position index, then a range of seconds a service day of each stop's departures |
-| api_city_states_near | listCityTraffic | owner | Hamburg, 2 km, 96 ms | 5 | the segments' position index, each segment's state by its key |
+| api_coach_departures | listCoachDepartures | owner | 20 km, see below | 5 to 20 | the stops' position index, then a range of seconds a service day of each stop's departures |
+| api_city_states_near | listCityTraffic | owner | Hamburg, 2 km, 96 ms; 3 km with 50 segments 169 ms; Berlin (none measured) 1 ms | 5 to 50 | the segments' position index, each segment's state by its key |
 | api_city_counts_near | listCityTraffic | api_reader | Hamburg 51 ms | 15 | the counting sites' position index, counts and profiles by site |
 | api_city_counts_past | listCityTraffic | owner | Hamburg, 14 sites, 28 days, 19 to 64 ms | 126 | each day's partition by site, measure and interval |
 | api_road_context_near | listRoadContext | api_reader | Karlsruhe 44 ms, Hamburg 33 ms | 5 | the open context rows' position index, once a kind |
 | api_traffic_cameras_near | listRoadContext | api_reader | Hamburg 21 ms | 5 | the open cameras |
 | api_parking_forecast | listParkingOptions include=forecast | api_reader | 20 München sites 6 ms | 200 | the forecast bands of the listed sites |
+
+The coach read at its largest radius, 20 km, was 531 ms on its first run for
+Berlin (92 ms read again, plus 54 ms to plan), so it now cuts the list before
+it looks anything up for its rows: the departures still to leave are ordered
+and limited first, and only those due already are each judged by their
+prediction. The rows are the same as before for Berlin, Hamburg and München,
+at 5 and at 20 departures. After the change (09:35 Berlin time), the first
+run of a window not read before: Berlin 255 ms, München 155 ms, Hamburg
+77 ms, Frankfurt 67 ms, Dresden 97 ms; 19 to 103 ms read again; planning 30
+to 108 ms once a connection. Berlin's own first window could not be made cold
+a second time.

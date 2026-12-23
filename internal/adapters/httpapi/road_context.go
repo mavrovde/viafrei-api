@@ -112,8 +112,10 @@ func registerRoadContext(api huma.API, s *server, op huma.Operation) {
 		// An entry's days are Berlin's: the list may change at midnight.
 		day := a.Meta.At.In(berlin)
 		noteBound(ctx, time.Date(day.Year(), day.Month(), day.Day()+1, 0, 0, 0, 0, berlin))
-		noteShown(ctx, "road context of "+day.Format(time.DateOnly))
-		return &RoadContextOutput{CacheControl: noStore, Body: RoadContextEnvelope{Data: roadContextData(a, q),
+		data := roadContextData(a, q)
+		noteContent(ctx, data)
+		noteEmpty(ctx, "roads", a.Meta.Families, data)
+		return &RoadContextOutput{CacheControl: noStore, Body: RoadContextEnvelope{Data: data,
 			Meta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Links: s.selfLink(ctx)}}, nil
 	})
 }

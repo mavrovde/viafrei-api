@@ -887,14 +887,20 @@ func (s *Service) parking(ctx context.Context, reg []access.Terms, gate access.G
 	}
 	credited = append(slices.Clone(credited), aroundFams...)
 	if q.Forecast && len(sites) > 0 {
-		forecasts, fams, err := s.parkingForecasts(ctx, gate, permitted, sites, now)
-		if err != nil {
-			return Answer[parking.Site]{}, err
-		}
 		if around == nil {
 			around = &parking.Around{}
 		}
-		around.Forecasts, credited = forecasts, append(credited, fams...)
+		forecasts, fams, err := s.parkingForecasts(ctx, gate, permitted, sites, now)
+		switch {
+		case errors.Is(err, ErrGateViolation):
+			return Answer[parking.Site]{}, err
+		case err != nil:
+			// The list stands without what its sites are expected to hold.
+			s.log.WarnContext(ctx, "features: the forecast beside a parking list was not read; the list is answered without it", "error", err)
+			around.ForecastUnread = true
+		default:
+			around.Forecasts, credited = forecasts, append(credited, fams...)
+		}
 	}
 	if q.Road != "" && gate.Permits(CorridorFamily) {
 		// The corridor is a use of the location-code points, whatever it
@@ -1083,8 +1089,14 @@ func (s *Service) parkingAround(ctx context.Context, gate access.Gate, permitted
 
 // parkingForecasts reads the publisher's forecast of each listed site for
 // the hour of now, nil for a site it forecasts nothing of, with the families
-// of those stated.
+// of those stated. The read has half of what is left of the request, so a
+// slow one leaves the list its time.
 func (s *Service) parkingForecasts(ctx context.Context, gate access.Gate, permitted []string, sites []parking.Site, now time.Time) ([]*parking.Forecast, []string, error) {
+	if end, ok := ctx.Deadline(); ok {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, time.Until(end)/2)
+		defer cancel()
+	}
 	ids := make([]string, len(sites))
 	for i, site := range sites {
 		ids[i] = site.ID

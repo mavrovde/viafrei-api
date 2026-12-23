@@ -26,9 +26,11 @@ type CoachQuery struct {
 
 // CoachDeparture is one departure as read.
 type CoachDeparture struct {
-	// Family is the source of the timetable, RealtimeFamily of the
-	// prediction, "" without one.
+	// Family is the source of the stop, RealtimeFamily of the prediction,
+	// "" without one; Timetable are the sources of the trip, its times, its
+	// day, its route and its operator.
 	Family, RealtimeFamily string
+	Timetable              []string
 	StopID                 string
 	Stop                   string
 	StopAt                 geo.Point
@@ -44,6 +46,13 @@ type CoachDeparture struct {
 	ExpectedAt *time.Time
 	SaidAt     *time.Time
 	Cancelled  bool
+}
+
+// CoachRead are the departures of a CoachQuery and the families that hold
+// predictions, whether or not one is for a listed departure.
+type CoachRead struct {
+	Departures []CoachDeparture
+	Predicting []string
 }
 
 // The vehicles of a CoachDeparture.

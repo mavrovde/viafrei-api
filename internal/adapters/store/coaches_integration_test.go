@@ -88,9 +88,9 @@ func TestCoachDeparturesAreThoseLeavingInTheWindow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	at := func(ds []transit.CoachDeparture) []string {
+	at := func(r transit.CoachRead) []string {
 		var out []string
-		for _, d := range ds {
+		for _, d := range r.Departures {
 			out = append(out, d.Planned.Format("02 15:04")+" "+d.StopID)
 		}
 		return out
@@ -98,7 +98,16 @@ func TestCoachDeparturesAreThoseLeavingInTheWindow(t *testing.T) {
 	if want := []string{"10 22:50 zob", "11 00:10 zob", "11 01:00 zob", "11 01:01 near", "11 01:10 zob", "11 01:20 zob", "11 03:00 zob"}; !slices.Equal(at(got), want) {
 		t.Fatalf("departures %q, want %q", at(got), want)
 	}
-	late, t1, cancelled, near, rail, skipped := got[0], got[1], got[2], got[3], got[4], got[5]
+	ds := got.Departures
+	late, t1, cancelled, near, rail, skipped := ds[0], ds[1], ds[2], ds[3], ds[4], ds[5]
+	if !slices.Equal(got.Predicting, []string{"flix-trip-updates"}) || !slices.Equal(rail.Timetable, []string{"flix-stop-times", "flix-trips", "flix-service-dates", "flix-routes", "flix-agencies"}) {
+		t.Errorf("read from %v, predicted by %v", rail.Timetable, got.Predicting)
+	}
+	// the list is cut before a row is looked up, the late one judged apart
+	q.Limit = 2
+	if cut, err := st.CoachDepartures(bounded(t), q, coachFamilies); err != nil || !slices.Equal(at(cut), []string{"10 22:50 zob", "11 00:10 zob"}) || *cut.Departures[1].DelayMin() != 5 {
+		t.Errorf("cut to two: %q %v", at(cut), err)
+	}
 	if !late.Expected().Equal(time.Date(2026, 11, 10, 23, 50, 0, 0, time.UTC)) || *late.DelayMin() != 60 {
 		t.Errorf("late %+v", late)
 	}
@@ -125,15 +134,15 @@ func TestCoachDeparturesAreThoseLeavingInTheWindow(t *testing.T) {
 	// alone, so what left before now is gone
 	q = coachQuery()
 	q.Now = coachNow.Add(2 * time.Minute)
-	if got, err = st.CoachDepartures(bounded(t), q, coachFamilies); err != nil || len(got) != 6 || got[0].RealtimeFamily != "" || got[1].Cancelled {
+	if got, err = st.CoachDepartures(bounded(t), q, coachFamilies); err != nil || len(got.Departures) != 6 || got.Departures[0].RealtimeFamily != "" || got.Departures[1].Cancelled {
 		t.Errorf("without a prediction %+v %v", got, err)
 	}
 	// a key without the predictions' family, and one without the timetable's
-	if got, err = st.CoachDepartures(bounded(t), coachQuery(), without("flix-trip-updates")); err != nil || len(got) != 6 || got[0].RealtimeFamily != "" {
+	if got, err = st.CoachDepartures(bounded(t), coachQuery(), without("flix-trip-updates")); err != nil || len(got.Departures) != 6 || got.Departures[0].RealtimeFamily != "" || len(got.Predicting) != 0 {
 		t.Errorf("timetable alone %+v %v", got, err)
 	}
-	for _, part := range []string{"flix-stops", "flix-stop-times", "flix-trips", "flix-service-dates", "flix-agencies"} {
-		if got, err = st.CoachDepartures(bounded(t), coachQuery(), without(part)); err != nil || len(got) != 0 {
+	for _, part := range []string{"flix-stops", "flix-stop-times", "flix-trips", "flix-service-dates", "flix-agencies", "flix-routes"} {
+		if got, err = st.CoachDepartures(bounded(t), coachQuery(), without(part)); err != nil || len(got.Departures) != 0 {
 			t.Errorf("without %s %+v %v", part, got, err)
 		}
 	}
@@ -164,8 +173,8 @@ func TestCoachDeparturesFollowTheSourcesOwnFacts(t *testing.T) {
 	} {
 		stateFacts(t, cp, c.source, c.path, c.value)
 		got, err := st.CoachDepartures(bounded(t), coachQuery(), coachFamilies)
-		if err != nil || len(got) != c.rows {
-			t.Errorf("%s %s = %s: %d departures, want %d, %v", c.source, c.path, c.value, len(got), c.rows, err)
+		if err != nil || len(got.Departures) != c.rows {
+			t.Errorf("%s %s = %s: %d departures, want %d, %v", c.source, c.path, c.value, len(got.Departures), c.rows, err)
 		}
 	}
 }

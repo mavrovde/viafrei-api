@@ -200,7 +200,9 @@ func registerNearby(api huma.API, s *server, op huma.Operation) {
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}
-		return &NearbyOutput{CacheControl: noStore, Body: nearbyEnvelope(s, ctx, a, q)}, nil
+		body := nearbyEnvelope(s, ctx, a, q)
+		noteEmpty(ctx, "places", a.Meta.Families, body.Data)
+		return &NearbyOutput{CacheControl: noStore, Body: body}, nil
 	})
 }
 

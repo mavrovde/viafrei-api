@@ -715,6 +715,16 @@ func textRows(ctx context.Context, tx pgx.Tx, sql string, args []any) ([]string,
 
 func sorted(rows []string) []string { s := slices.Clone(rows); slices.Sort(s); return s }
 
+// RegisterProbe is the register's probe (api_register_probe) as the service's
+// role reads it.
+func RegisterProbe(ctx context.Context, s *Store) (string, error) {
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (string, error) {
+		var probe string
+		err := scanOne(run(ctx, tx, registerProbeRead))(&probe)
+		return probe, err
+	})
+}
+
 // CutRegisterProbe runs the register's probe (api_register_probe) in a read
 // and then waits in that read until ctx ends, as a read the deadline cuts
 // after its statement started.

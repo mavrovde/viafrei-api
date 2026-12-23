@@ -125,6 +125,22 @@ func WithCaller(ctx context.Context, c Caller) context.Context {
 	return context.WithValue(ctx, callerKey{}, c)
 }
 
+// Below returns ctx whose storage reads are admitted in tier, or in the
+// caller's own when that is lower, and count under a share of their own, not
+// the key's: what an answer can do without waits behind every other read and
+// takes no permit out of its caller's share. A read without a caller stays
+// one.
+func Below(ctx context.Context, tier Tier) context.Context {
+	c, ok := ctx.Value(callerKey{}).(Caller)
+	if !ok {
+		return ctx
+	}
+	if c.Key != "" {
+		c.Key += "|below"
+	}
+	return WithCaller(ctx, Caller{Tier: max(c.Tier, tier), Key: c.Key})
+}
+
 func callerFrom(ctx context.Context) Caller {
 	c, _ := ctx.Value(callerKey{}).(Caller)
 	return c

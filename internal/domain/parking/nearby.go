@@ -379,6 +379,9 @@ type Around struct {
 	// Forecasts is, per listed site, its publisher's forecast (nil for a
 	// site without one); nil when not asked (Query.Forecast).
 	Forecasts []*Forecast
+	// ForecastUnread is set when the forecast was asked and its read failed:
+	// no site's is known, which is not that there is none.
+	ForecastUnread bool
 }
 
 // ShareAlikeBlock is one share-alike family's sites near the position,

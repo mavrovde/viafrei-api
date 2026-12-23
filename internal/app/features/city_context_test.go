@@ -24,7 +24,7 @@ type cityFake struct {
 	counts   roads.CountsRead
 	past     []roads.CountPast
 	near     roads.ContextNear
-	coaches  []transit.CoachDeparture
+	coaches  transit.CoachRead
 	err      map[string]error
 	land     string
 	gotFams  map[string][]string
@@ -74,7 +74,7 @@ func (c *cityFake) RoadContext(_ context.Context, q roads.ContextQuery, fams []s
 	return c.near, c.asked("context", fams)
 }
 
-func (c *cityFake) CoachDepartures(_ context.Context, q transit.CoachQuery, fams []string) ([]transit.CoachDeparture, error) {
+func (c *cityFake) CoachDepartures(_ context.Context, q transit.CoachQuery, fams []string) (transit.CoachRead, error) {
 	c.gotCoach = q
 	return c.coaches, c.asked("coaches", fams)
 }
@@ -88,7 +88,7 @@ func cityRegister() []access.Terms {
 		t.Family, t.Domain = family, domain
 		return t
 	}
-	return []access.Terms{term("state", "roads"), term("sites", "roads"), term("counts", "roads"), term("bays", "parking"), term("flix", "transit"), term("flix-rt", "transit")}
+	return []access.Terms{term("state", "roads"), term("sites", "roads"), term("counts", "roads"), term("bays", "parking"), term("flix", "transit"), term("flix-rt", "transit"), term("flix-times", "transit")}
 }
 
 func cityService(c *cityFake) *features.Service {
@@ -96,7 +96,7 @@ func cityService(c *cityFake) *features.Service {
 		features.Settings{Language: "en", PartDeadline: time.Second}, func() time.Time { return cityClock })
 }
 
-var cityKey = key("commercial", []access.Scope{"roads", "transit"}, "state", "sites", "counts", "bays", "flix", "flix-rt")
+var cityKey = key("commercial", []access.Scope{"roads", "transit"}, "state", "sites", "counts", "bays", "flix", "flix-rt", "flix-times")
 
 var citySettings = roads.CityTrafficSettings{StateMaxAge: 30 * time.Minute, CountMaxAge: 45 * time.Minute, HistoryDays: 14, MinDays: 2, ProfileMonths: 24}
 
@@ -187,14 +187,18 @@ func TestRoadContextCreditsWhatItLists(t *testing.T) {
 
 func TestCoachDeparturesCreditTimetableAndPrediction(t *testing.T) {
 	req.Covers(t, "FR-TRANSIT-004")
-	c := &cityFake{coaches: []transit.CoachDeparture{{Family: "flix"}}}
+	c := &cityFake{coaches: transit.CoachRead{Predicting: []string{"flix-rt"}, Departures: []transit.CoachDeparture{{Family: "flix", Timetable: []string{"flix-times", "flix"}}}}}
 	s := cityService(c)
 	a, err := s.CoachDepartures(context.Background(), cityKey, transit.CoachQuery{Limit: 5})
-	if err != nil || len(a.Departures) != 1 || !slices.Equal(names(a.Meta.Families), []string{"flix"}) || !c.gotCoach.Now.Equal(cityClock) || !slices.Equal(c.gotFams["coaches"], []string{"flix", "flix-rt"}) {
+	if err != nil || len(a.Departures) != 1 || !slices.Equal(names(a.Meta.Families), []string{"flix", "flix-times"}) || !c.gotCoach.Now.Equal(cityClock) || !slices.Equal(c.gotFams["coaches"], []string{"flix", "flix-rt", "flix-times"}) {
 		t.Fatalf("%+v %v %v", a, err, c.gotFams)
 	}
-	c.coaches = append(c.coaches, transit.CoachDeparture{Family: "flix", RealtimeFamily: "flix-rt"})
-	if a, err = s.CoachDepartures(context.Background(), cityKey, transit.CoachQuery{}); err != nil || !slices.Equal(names(a.Meta.Families), []string{"flix", "flix-rt"}) {
+	// the predictions' family is read though none is stated
+	if want := []string{"flix", "flix-rt", "flix-times"}; !slices.Equal(a.Read, want) {
+		t.Errorf("read %v, want %v", a.Read, want)
+	}
+	c.coaches.Departures = append(c.coaches.Departures, transit.CoachDeparture{Family: "flix", RealtimeFamily: "flix-rt"})
+	if a, err = s.CoachDepartures(context.Background(), cityKey, transit.CoachQuery{}); err != nil || !slices.Equal(names(a.Meta.Families), []string{"flix", "flix-rt", "flix-times"}) {
 		t.Fatalf("predicted: %v %v", names(a.Meta.Families), err)
 	}
 	c.err = map[string]error{"coaches": errStore}
@@ -228,8 +232,13 @@ func TestParkingForecastsStandBesideTheirSites(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.forecastErr = errStore
-	if _, err = service(f, nil).Parking(context.Background(), k, parking.Query{Limit: 5, Forecast: true}); !errors.Is(err, errStore) {
-		t.Errorf("store: %v", err)
+	// a forecast not read costs the list nothing, with a deadline or without
+	bounded, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	for _, ctx := range []context.Context{context.Background(), bounded} {
+		if a, err = service(f, nil).Parking(ctx, k, parking.Query{Limit: 5, Forecast: true}); err != nil || len(a.Items) != 2 || !a.Around.ForecastUnread || a.Around.Forecasts != nil || !slices.Equal(names(a.Families), []string{"p1"}) {
+			t.Errorf("store: %v %+v", err, a.Around)
+		}
 	}
 	// a family the key may not read is never answered
 	f.forecastErr = nil

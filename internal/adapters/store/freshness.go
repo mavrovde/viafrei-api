@@ -13,9 +13,10 @@ import (
 
 // referenceVersions reads, in one statement, one row (kind r) carrying the
 // register fingerprint: a digest of every row the licence gate, the
-// attribution and the notes of an answer are read from; one row (kind l)
-// carrying the fingerprint of the road lamp's reference rows: which families
-// cover each state's traffic messages, and each junction's state; and one row
+// attribution and the notes of an answer are read from, and of each source's
+// own facts, which hold its rows back inside a read (openFamilies); one row
+// (kind l) carrying the fingerprint of the road lamp's reference rows: which
+// families cover each state's traffic messages, and each junction's state; and one row
 // (kind u) carrying the fingerprint of the curated rule rows, every topic and
 // every rule. The register and the reference rows are small tables, never an
 // observation, so they are read whole: about 200 ms on prod (2026-11-25), so
@@ -34,7 +35,8 @@ select 'r', '', md5(concat_ws('|',
   (select string_agg(t::text, ',' order by t::text) from (`+sourceNotes+`) t),
   (select string_agg(t::text, ',' order by t::text) from (
      select row(l.licence_code, l.licence_name, l.licence_url, l.licence_category, l.share_alike, l.attribution_required) t from lic l) t),
-  (select string_agg(t::text, ',' order by t::text) from (`+publisherRows+`) t)))
+  (select string_agg(t::text, ',' order by t::text) from (`+publisherRows+`) t),
+  `+factsDigest+`))
 union all
 select 'l', '', md5(concat_ws('|',
   (select string_agg(t::text, ',' order by t::text) from (
@@ -58,15 +60,24 @@ func rowVersions(t string) string {
 	return `(select string_agg(t.ctid::text || ':' || t.xmin::text, ',' order by t.ctid) from ` + t + ` t)`
 }
 
+// factsDigest is a digest of what every source states of itself
+// (source_facts): a source its facts hold back, or let go, changes it, so no
+// answer read before is current after. It reads the facts, not the rows'
+// versions: the service's role may read the columns the table's grant names,
+// never a system column.
+const factsDigest = `(select md5(string_agg(o.source_id || '=' || o.facts::text, ',' order by o.source_id)) from public.source_facts o)`
+
 // registerProbe is a digest of the row versions of every table the source
 // families of the register are read from (sourceCTE: the feed catalogue, the
-// registered sources and the register) and of the definitions of the views
+// registered sources and the register), of the sources' own facts
+// (factsDigest) and of the definitions of the views
 // in between (their rewrite rows: a view replaced has a new one), so a
 // register read that would read the same rows is not run again.
 var registerProbe = `md5(concat_ws('|',
   ` + rowVersions("feed_catalog") + `,
   ` + rowVersions("ingestor.sources") + `,
   ` + rowVersions("source_register") + `,
+  ` + factsDigest + `,
   (select string_agg(c.relname || ':' || r.xmin::text, ',' order by c.relname, r.oid)
      from pg_rewrite r join pg_class c on c.oid = r.ev_class join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'public' and c.relname = any(array['contract_sources', 'registered_sources', 'contract_source_rules', 'contract_source_domains']))))`

@@ -139,8 +139,10 @@ func registerCityTraffic(api huma.API, s *server, op huma.Operation) {
 			return nil, s.featureProblem(ctx, err)
 		}
 		noteBound(ctx, a.ChangesAt)
-		noteShown(ctx, "city traffic until "+a.ChangesAt.Format(time.RFC3339))
-		return &CityTrafficOutput{CacheControl: noStore, Body: CityTrafficEnvelope{Data: cityTrafficData(a, q),
+		data := cityTrafficData(a, q)
+		noteContent(ctx, data)
+		noteEmpty(ctx, "roads", a.Meta.Families, data)
+		return &CityTrafficOutput{CacheControl: noStore, Body: CityTrafficEnvelope{Data: data,
 			Meta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Links: s.selfLink(ctx)}}, nil
 	})
 }

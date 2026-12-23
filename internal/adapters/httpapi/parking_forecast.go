@@ -39,10 +39,23 @@ func siteForecast(a *parking.Around, i int) *ParkingForecast {
 	return out
 }
 
+// forecastUnread is the warning of a list whose forecast could not be read.
+const forecastUnread = "The publishers' forecast could not be read: a null forecast here is not known, not absent."
+
 // noteForecast tells the cache that an answer with a forecast holds until
-// the next full hour: the bands begin and end on one.
-func noteForecast(ctx context.Context, a *parking.Around, at time.Time) {
-	if a == nil || a.Forecasts == nil {
+// the next full hour: the bands begin and end on one. One whose forecast
+// could not be read says so and is read again after
+// cache.cards_failed_max_age.
+func (s *server) noteForecast(ctx context.Context, a *parking.Around, at time.Time, m *DataMeta) {
+	if a == nil {
+		return
+	}
+	if a.ForecastUnread {
+		m.Warnings = append(m.Warnings, DataWarning{Code: "partial", Detail: forecastUnread})
+		noteChangesAt(ctx, at.Add(s.cfg.Cache.CardsFailedMaxAge))
+		noteShown(ctx, "parking forecast unread")
+	}
+	if a.Forecasts == nil {
 		return
 	}
 	hour := at.In(berlin).Truncate(time.Hour)

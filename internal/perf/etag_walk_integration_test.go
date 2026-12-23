@@ -47,13 +47,11 @@ func conditionalOps(t *testing.T) map[string]bool {
 
 // noETagOnFixture are the operations documenting 304 whose every fixture
 // target answers with no ETag by design, each with why: an answer no family
-// contributed to (an empty list) has no version to validate, and a partial
+// contributed to (an empty list) has no version to validate, unless its
+// operation notes it (noteEmpty: the place cards' operations), and a partial
 // answer (a family withheld from the key) is never stored. An entry that
 // answers with an ETag fails the walk, so the list only shrinks.
 var noETagOnFixture = map[string]string{
-	"listCityTraffic":          "the fixture measures no city street: every target answers no state and no count",
-	"listRoadContext":          "the fixture holds no road context near a target: every one answers none",
-	"listCoachDepartures":      "the fixture holds no coach timetable: every target answers none",
 	"getMapMotorways":          "the fixture draws no motorway line: every target answers an empty layer",
 	"getMapRailStations":       "the fixture holds no station the layer draws: every target answers an empty layer",
 	"getMapStreets":            "the fixture holds no street the layer draws: every band's frame answers an empty layer",
@@ -67,7 +65,6 @@ var noETagOnFixture = map[string]string{
 	"listMotorwayAlong":        "the messages and bridges parts' families are withheld from both of the rig's keys: every answer is partial",
 	"listMotorwayCrossings":    "an answering family is withheld from both of the rig's keys: every answer is partial",
 	"listMotorwaySpeedCameras": "an answering family is withheld from both of the rig's keys: every answer is partial",
-	"listParkingBays":          "an answering family is withheld from both of the rig's keys: every answer is partial",
 }
 
 // TestEveryConditionalOperationAnswersNotModified is the ETag walk (#154):

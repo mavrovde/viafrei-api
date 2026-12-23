@@ -36,7 +36,7 @@ func TestAHeldSourceGivesNoRowToAnyRead(t *testing.T) {
 	now := time.Now()
 	coaches := func(ctx context.Context, st *store.Store, _ *pgtest.DB) (int, error) {
 		v, err := st.CoachDepartures(ctx, coachQuery(), coachFamilies)
-		return len(v), err
+		return len(v.Departures), err
 	}
 	parkingContext := []string{"ctx_now"}
 	for name, c := range map[string]struct {
@@ -121,12 +121,13 @@ func TestAHeldSourceGivesNoRowToAnyRead(t *testing.T) {
 		"coach stops":        {coachSeed, "flix-stops", coaches},
 		"coach times":        {coachSeed, "flix-stop-times", coaches},
 		"coach trips":        {coachSeed, "flix-trips", coaches},
+		"coach routes":       {coachSeed, "flix-routes", coaches},
 		"coach operators":    {coachSeed, "flix-agencies", coaches},
 		"coach service days": {coachSeed, "flix-service-dates", coaches},
 		"coach predictions": {coachSeed, "flix-trip-updates", func(ctx context.Context, st *store.Store, _ *pgtest.DB) (int, error) {
 			v, err := st.CoachDepartures(ctx, coachQuery(), coachFamilies)
 			n := 0
-			for _, d := range v {
+			for _, d := range v.Departures {
 				if d.RealtimeFamily != "" {
 					n++
 				}
@@ -151,5 +152,45 @@ func TestAHeldSourceGivesNoRowToAnyRead(t *testing.T) {
 			ownerExec(t, cp, `insert into public.contract_source_rules (priority, pattern, excluded, audience, display_class) values (0, '^`+c.source+`$', false, 'public', 'withhold')`)
 			rows("withheld by its rule", false)
 		})
+	}
+}
+
+// TestASourceHeldByItsFactsEndsTheAnswersBefore: the facts of a source are
+// part of the register's fingerprint and of both of its probes, so an
+// answer read before a source was held back, or let go, is current no more;
+// facts written again unchanged end nothing.
+func TestASourceHeldByItsFactsEndsTheAnswersBefore(t *testing.T) {
+	req.Covers(t, "SEC-030")
+	st, cp := private(t)
+	register := func() string {
+		t.Helper()
+		v, err := st.FreshnessVersions(bounded(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v.Register
+	}
+	probe := func() string {
+		t.Helper()
+		v, err := store.RegisterProbe(bounded(t), st)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return v
+	}
+	const source = "flix-stops"
+	stateFacts(t, cp, source, "{display,shown}", "true")
+	open, openProbe := register(), probe()
+	stateFacts(t, cp, source, "{display,shown}", "true")
+	if register() != open || probe() != openProbe {
+		t.Error("facts written again unchanged moved the register")
+	}
+	stateFacts(t, cp, source, "{display,shown}", "false")
+	if register() == open || probe() == openProbe {
+		t.Error("a source held back left the register as it was")
+	}
+	ownerExec(t, cp, `delete from public.source_facts where source_id = '`+source+`'`)
+	if v := register(); v == open {
+		t.Error("facts taken away left the register as it was")
 	}
 }

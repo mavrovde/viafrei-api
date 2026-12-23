@@ -33,7 +33,12 @@ func TestATimeBudgetChangesNoCard(t *testing.T) {
 		cards: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			asked.Store(r.URL.String(), true)
 			end, _ := r.Context().Deadline()
-			if left := time.Until(end); left != cfg.Deadline.Request {
+			want := cfg.Deadline.Request
+			switch r.URL.Path {
+			case "/v1/city-traffic", "/v1/road-context", "/v1/coach-departures":
+				want -= slow // read when every other card has ended
+			}
+			if left := time.Until(end); left != want {
 				t.Errorf("%s has %s left", r.URL, left)
 			}
 			if strings.HasPrefix(r.URL.Path, "/v1/stop-boards") {

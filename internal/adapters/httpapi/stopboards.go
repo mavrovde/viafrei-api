@@ -184,6 +184,7 @@ func registerStopBoards(api huma.API, s *server, op huma.Operation) {
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}
+		noteEmpty(ctx, "transit", fams, data)
 		return &StopBoardsOutput{CacheControl: noStore, Body: StopBoardsEnvelope{Data: data,
 			Meta: s.dataMeta(ctx, fams, a.At, partial, partialDetail), Links: s.selfLink(ctx)}}, nil
 	})

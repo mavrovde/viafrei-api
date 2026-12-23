@@ -108,7 +108,9 @@ func registerSpeed(api huma.API, s *server, op huma.Operation) {
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
 		}
-		return &SpeedOutput{CacheControl: noStore, Body: speedEnvelope(s, ctx, a, q.Limit)}, nil
+		body := speedEnvelope(s, ctx, a, q.Limit)
+		noteEmpty(ctx, "roads", a.Meta.Families, body.Data)
+		return &SpeedOutput{CacheControl: noStore, Body: body}, nil
 	})
 }
 

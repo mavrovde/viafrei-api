@@ -43,11 +43,10 @@ type WorksParty struct {
 	Kind WorksKind
 }
 
-// worksParty is a name one source publishes in one role.
+// worksParty is a name published in one role.
 type worksParty struct {
-	family string
-	role   WorksRole
-	name   string
+	role WorksRole
+	name string
 }
 
 // worksNamesFile are the names that may be answered. Its head states the
@@ -66,8 +65,7 @@ func mustWorksNames(file string) map[worksParty]WorksKind {
 	return names
 }
 
-// readWorksNames reads the reviewed names: a line each of the source family,
-// the role, the kind and the whole name, between tabs; an empty line and one
+// readWorksNames reads the reviewed names: a line each of the role, the kind and the whole name, between tabs; an empty line and one
 // that starts with # say nothing. An error names the line, never its text.
 func readWorksNames(file string) (map[worksParty]WorksKind, error) {
 	names := map[worksParty]WorksKind{}
@@ -76,15 +74,15 @@ func readWorksNames(file string) (map[worksParty]WorksKind, error) {
 			continue
 		}
 		f := strings.Split(l, "\t")
-		if len(f) != 4 || f[0] == "" || f[3] == "" || f[3] != oneSpaced(f[3]) ||
-			!slices.Contains(WorksRoles, WorksRole(f[1])) || (f[2] != string(WorksPublic) && f[2] != string(WorksCompany)) {
-			return nil, fmt.Errorf("roads: line %d of the works names is not a family, a role, a kind and a name", i+1)
+		if len(f) != 3 || f[2] == "" || f[2] != oneSpaced(f[2]) ||
+			!slices.Contains(WorksRoles, WorksRole(f[0])) || (f[1] != string(WorksPublic) && f[1] != string(WorksCompany)) {
+			return nil, fmt.Errorf("roads: line %d of the works names is not a role, a kind and a name", i+1)
 		}
-		k := worksParty{f[0], WorksRole(f[1]), f[3]}
+		k := worksParty{WorksRole(f[0]), f[2]}
 		if _, ok := names[k]; ok {
 			return nil, fmt.Errorf("roads: line %d of the works names is there twice", i+1)
 		}
-		names[k] = WorksKind(f[2])
+		names[k] = WorksKind(f[1])
 	}
 	return names, nil
 }
@@ -92,22 +90,22 @@ func readWorksNames(file string) (map[worksParty]WorksKind, error) {
 // oneSpaced is s with every run of white space one space and none at its ends.
 func oneSpaced(s string) string { return strings.Join(strings.Fields(s), " ") }
 
-// WorksParties are the parties of a city roadwork of family that may be
+// WorksParties are the parties of a city roadwork that may be
 // answered, of the names it gives by role, in the order of WorksRoles: those
 // whose whole name is on the reviewed list. The others may name a private
 // person; unlisted is how many there are, all that is said of them.
-func WorksParties(family string, names map[string]*string) (parties []WorksParty, unlisted int) {
-	return worksPartiesOf(worksNames, family, names)
+func WorksParties(names map[string]*string) (parties []WorksParty, unlisted int) {
+	return worksPartiesOf(worksNames, names)
 }
 
-func worksPartiesOf(list map[worksParty]WorksKind, family string, names map[string]*string) (parties []WorksParty, unlisted int) {
+func worksPartiesOf(list map[worksParty]WorksKind, names map[string]*string) (parties []WorksParty, unlisted int) {
 	for _, role := range WorksRoles {
 		v := names[string(role)]
 		if v == nil || oneSpaced(*v) == "" {
 			continue
 		}
 		name := oneSpaced(*v)
-		kind, ok := list[worksParty{family, role, name}]
+		kind, ok := list[worksParty{role, name}]
 		if !ok {
 			unlisted++
 			continue

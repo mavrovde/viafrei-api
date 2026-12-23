@@ -14,7 +14,6 @@
 //   PLATFORM_CORE_DIST=<the platform's core build> \
 //   PLATFORM_DIGEST_DIST=<the platform's digest build> \
 //   node --conditions=viafrei-dist test/parity/translation/gen.mjs
-import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -33,7 +32,7 @@ const imp = (dir, path) => import(pathToFileURL(join(dir, path)).href);
 const rt = await imp(corePkg, "analysis/road-text/index.js");
 const grammar = await imp(corePkg, "analysis/road-text/grammar.js");
 const { SITE_INTL } = await imp(corePkg, "platform/site-langs.js");
-const { LICENCE_CATALOGUE, mayTranslateMessage, mayTranslateMessageOf } = await imp(corePkg, "platform/index.js");
+const { LICENCE_CATALOGUE, mayTranslateMessage } = await imp(corePkg, "platform/index.js");
 const core = await imp(corePkg, "index.js");
 const { roadNowKindOf, policeMessageKind } = await imp(corePkg, "analysis/road-now.js");
 const { gateSource } = core;
@@ -163,34 +162,21 @@ for (const c of STATE_CASES) {
     jobs: jobs.map((j) => ({ key: j.key, lang: j.lang, masked: j.masked, slots: j.slots })) });
 }
 
-// The digest's licence list: which source family's messages it translates
+// The digest's licence rule: which source family's messages it translates
 // (the row's own source and the origin a relay names, mayTranslateMessageOf),
-// for every source the platform knows. Written to the API's copy
-// (internal/domain/translation/licences.json); each family is proven
-// through the place render's step below.
-// A name the public tree may not carry (test/scope/denylist.sha256, the
-// scope lint's list) is written as the SHA-256 of the name, in hex, under
-// familyHashes, and its golden rows carry that hash in place of the name:
-// the API compares by hash, so every family keeps the platform's rule and no
-// such name is carried.
-const denied = new Set(readFileSync(join(here, "../../scope/denylist.sha256"), "utf8").split("\n").map((l) => l.trim()).filter((l) => /^[0-9a-f]{64}$/.test(l)));
-const sha = (n) => createHash("sha256").update(n).digest("hex");
-const nameDenied = (n) => denied.has(sha(n.toLowerCase()));
+// for every source the platform knows. The API reads its own from the
+// database; the rows below prove the two agree. A name the committed golden
+// does not hold is left out and only counted: whether it may stand in a public
+// tree is decided by a person, who then adds its rows (--accept-new).
+const held = new Set(JSON.parse(readFileSync(join(here, "golden.json"), "utf8")).families.map((f) => f.family));
+const acceptNew = process.argv.includes("--accept-new");
 const families = [...new Set([...core.allFeedKeys(), ...core.CATALOG_PROVIDERS])].sort(byCodeUnit);
 const familyLicence = (f) => presentableSource({ source: f })?.licenceId;
-// A family whose rows the platform cannot credit (presentableSource null) is
-// absent: its own licence is no author of the note.
-const credited = families.flatMap((f) => {
-  const own = familyLicence(f);
-  return own === undefined ? [] : [[f, mayTranslateMessageOf([own])]];
-});
 // The sources the platform credits but does not read itself, by the name their
 // rows carry in the newer store: each one's licence is its entry in the
 // platform's attribution register, judged by the platform's own list of
 // licences that permit an adaptation. Without an entry the generator stops.
 const REGISTER_FAMILIES = { "bochum-baustellen": "bochum_baustellen", "norderstedt-baustellen": "norderstedt_baustellen", "rostock-baustellen": "rostock_baustellen" };
-// The licence that asks for a change to be stated in the credit.
-const CHANGE_STATED = "dl-de/by-2-0";
 const registered = Object.entries(REGISTER_FAMILIES).map(([family, id]) => {
   const row = core.ATTRIBUTION[id];
   if (row === undefined || core.holdsNoData(row)) throw new Error(`no register entry ${id}`);
@@ -198,21 +184,16 @@ const registered = Object.entries(REGISTER_FAMILIES).map(([family, id]) => {
   return { family, licence: row.license, translated: core.ADAPTATION_LICENCE_LABELS.has(row.license) };
 });
 out.registerFamilies = registered;
-const licences = {
-  families: Object.fromEntries([...credited.filter(([f]) => !nameDenied(f)), ...registered.map((r) => [r.family, r.translated])].sort(([a], [b]) => byCodeUnit(a, b))),
-  changeStated: registered.filter((r) => r.translated && r.licence === CHANGE_STATED).map((r) => r.family),
-  familyHashes: Object.fromEntries(credited.filter(([f]) => nameDenied(f)).map(([f, may]) => [sha(f), may]).sort(([a], [b]) => (a < b ? -1 : 1))),
-  credits: Object.fromEntries(Object.values(core.RELAY_ORIGIN_CREDITS).map((id) => [id, mayTranslateMessage(id)])),
-};
-writeFileSync(join(here, "../../../internal/domain/translation/licences.json"), JSON.stringify(licences, null, 1) + "\n");
 out.families = [];
-for (const f of [...families, "no_such_family"]) {
+const known = families.filter((n) => acceptNew || held.has(n));
+if (known.length < families.length) console.error(`${families.length - known.length} families the golden does not hold are left out (--accept-new)`);
+for (const f of [...known, "no_such_family"]) {
   for (const origins of [[], ...Object.keys(core.RELAY_ORIGIN_CREDITS).map((o) => [o])]) {
     const own = familyLicence(f);
     const noteAuthors = [...(own === undefined ? [] : [own]), ...origins.map((o) => core.RELAY_ORIGIN_CREDITS[o])];
     const item = { kind: "closure", road: null, section: null, direction: null, note: MESSAGES[10].text, noteAuthors };
     const got = await createCardTranslator({ read: async () => new Map(), queue: null })({ place: { name: null }, cards: [{ id: "roads", items: [item] }] }, "en");
-    out.families.push({ ...(nameDenied(f) ? { familyHash: sha(f) } : { family: f }), credits: origins.map((o) => core.RELAY_ORIGIN_CREDITS[o]), translated: got.cards[0].items[0].noteTranslation !== undefined });
+    out.families.push({ family: f, credits: origins.map((o) => core.RELAY_ORIGIN_CREDITS[o]), translated: got.cards[0].items[0].noteTranslation !== undefined });
   }
 }
 

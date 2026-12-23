@@ -50,31 +50,33 @@ where w.closed_at is null and w.valid_from is not null and w.geom is not null
 // only while the English source is among the families ($1), as the
 // warnings at a point read the English texts (warningEnglish).
 var stateEventsEnglish = named("api_state_events_english", `
-select w.event, e.event
+select w.event, e.event, e.family
 from (select w.event, min(w.event_code_ii) as ii
       `+stateWarningsOf+`
       group by w.event) w
-join lateral (select e.event from domains.weather_warnings_en e
-  where e.closed_at is null and e.event_ii = w.ii and coalesce(e.event, '') <> '' order by e.sent_at desc nulls last, e.event limit 1) e on true
-where w.event is not null and '`+englishWarnings+`' = any((select $1::text[])::text[])
+join lateral (select e.event, `+warningFamily("e")+` family from domains.weather_warnings_en e
+  where e.closed_at is null and `+warningOfFamilies("e", "$1")+` and e.event_ii = w.ii and coalesce(e.event, '') <> '' order by e.sent_at desc nulls last, e.event limit 1) e on true
+where w.event is not null
 order by 1`, "text[]", "timestamptz", "text")
 
 // StateEventsEnglish returns the DWD's English name of each event the
-// Land's warnings in force at now name, by its German name, and the family
-// the names come from; none while the English source is not among the
+// Land's warnings in force at now name, by its German name, with the family
+// it comes from; none while the English source is not among the
 // families (features.StateWarnings).
-func (s *Store) StateEventsEnglish(ctx context.Context, land string, families []string, now time.Time) (map[string]string, string, error) {
-	names, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (map[string]string, error) {
+func (s *Store) StateEventsEnglish(ctx context.Context, land string, families []string, now time.Time) (map[string]weather.EventName, error) {
+	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (map[string]weather.EventName, error) {
 		rows, _ := run(ctx, tx, stateEventsEnglish, families, now, land)
-		out := map[string]string{}
-		var de, en string
-		_, err := pgx.ForEachRow(rows, []any{&de, &en}, func() error {
+		out := map[string]weather.EventName{}
+		var (
+			de string
+			en weather.EventName
+		)
+		_, err := pgx.ForEachRow(rows, []any{&de, &en.Name, &en.Family}, func() error {
 			out[de] = en
 			return nil
 		})
 		return out, err
 	})
-	return names, englishWarnings, err
 }
 
 // StateWarnings returns the warnings of the families in force at now in the

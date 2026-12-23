@@ -1814,6 +1814,11 @@
           "sourceFamily": {
             "description": "The source family of the camera; its attribution is in meta.attribution.",
             "type": "string"
+          },
+          "viewOn": {
+            "description": "Where a person views this camera's images: its publisher's page; left out when the source names none.",
+            "format": "uri",
+            "type": "string"
           }
         },
         "required": [
@@ -11232,9 +11237,12 @@
                 "type": "string"
               },
               "viewOn": {
-                "description": "Where a person views the images: the publisher's traffic portal. The list holds locations only, no image.",
+                "description": "Where a person views the images: the traffic portal of the first source of cameras that names one, null when none does; each camera states its own. The list holds locations only, no image.",
                 "format": "uri",
-                "type": "string"
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -18261,7 +18269,7 @@
             "description": "The last report; null when none is published, or while the terms are not accepted.",
             "properties": {
               "free": {
-                "description": "Free spaces; null when not published, never 0 for unknown. Always null in a report of the Toll Collect SID (truckpark_sid_dyn): the source publishes no free-space count, and none is derived from the percentage (the SID's terms: no reliable prediction of free spaces).",
+                "description": "Free spaces; null when not published, never 0 for unknown. Always null in a report of the Toll Collect SID: the source publishes no free-space count, and none is derived from the percentage (the SID's terms: no reliable prediction of free spaces).",
                 "format": "int64",
                 "type": [
                   "integer",
@@ -18655,7 +18663,7 @@
             "description": "The last report; null when none is published, or while the terms are not accepted.",
             "properties": {
               "free": {
-                "description": "Free spaces; null when not published, never 0 for unknown. Always null in a report of the Toll Collect SID (truckpark_sid_dyn): the source publishes no free-space count, and none is derived from the percentage (the SID's terms: no reliable prediction of free spaces).",
+                "description": "Free spaces; null when not published, never 0 for unknown. Always null in a report of the Toll Collect SID: the source publishes no free-space count, and none is derived from the percentage (the SID's terms: no reliable prediction of free spaces).",
                 "format": "int64",
                 "type": [
                   "integer",
@@ -25861,7 +25869,7 @@
             "type": "integer"
           },
           "source": {
-            "description": "The survey's source family (in meta.attribution): bfrk_spnv, bfrk_oepnv, dresden_bf_haltestellen, muenster_bf_haltestellen, vbb_haltestellenzugaenge. Of several surveys listing the stop, a railway station's survey speaks before a stop's, then the city surveys in this order; every survey listing it is credited. Open enumeration.",
+            "description": "The survey's source family (in meta.attribution).",
             "examples": [
               "vbb_haltestellenzugaenge"
             ],

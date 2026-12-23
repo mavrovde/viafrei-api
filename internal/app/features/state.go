@@ -18,10 +18,9 @@ type States interface {
 	// the Land, one per event, worst first, then by event.
 	StateWarnings(ctx context.Context, land string, families []string, now time.Time) ([]weather.StateWarning, error)
 	// StateEventsEnglish returns the issuer's English name of each event
-	// the Land's warnings in force at now name, by its German name, and the
-	// family the names come from; none while that family is not among the
-	// families.
-	StateEventsEnglish(ctx context.Context, land string, families []string, now time.Time) (map[string]string, string, error)
+	// the Land's warnings in force at now name, by its German name, with
+	// the family it comes from; only of the families.
+	StateEventsEnglish(ctx context.Context, land string, families []string, now time.Time) (map[string]weather.EventName, error)
 	// StateAlerts returns the alert rows of the families' messages in force
 	// at now that name a stop in the Land, and the instant they were read
 	// at: now for a live read, a kept read's own instant (#402).
@@ -51,7 +50,7 @@ func (s *Service) StateWarnings(ctx context.Context, key access.Record, land str
 		if s.lang(ctx) != "en" || !slices.ContainsFunc(v, func(w weather.StateWarning) bool { return w.Event != nil }) {
 			return v, contributed, nil
 		}
-		names, family, err := s.repos.States.StateEventsEnglish(ctx, land, permitted, s.now())
+		names, err := s.repos.States.StateEventsEnglish(ctx, land, permitted, s.now())
 		if err != nil {
 			return nil, nil, err
 		}
@@ -60,9 +59,9 @@ func (s *Service) StateWarnings(ctx context.Context, key access.Record, land str
 				continue
 			}
 			if en, ok := names[*w.Event]; ok {
-				v[i].Event = &en
-				v[i].Families = append(slices.Clone(w.Families), family)
-				contributed = append(contributed, family)
+				v[i].Event = &en.Name
+				v[i].Families = append(slices.Clone(w.Families), en.Family)
+				contributed = append(contributed, en.Family)
 			}
 		}
 		return v, contributed, nil

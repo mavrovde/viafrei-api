@@ -7,20 +7,16 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
+
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 )
 
-// The road context along a motorway: Brandenburg's register of the road
-// border crossings and Hamburg's signed motorway detours (signs 460/455),
-// each a family and a kind of the platform's road context.
+// The road context along a motorway: road border crossings and signed motorway
+// detours (signs 460/455), each a kind of the platform's road context.
 const (
-	BorderFamily         = "bb_grenzuebergaenge"
-	BorderKind           = "border_crossing"
-	MotorwayDetourFamily = "hh_bedarfsumleitungen"
-	MotorwayDetourKind   = "motorway_detour"
-	// BWDetourFamily is Baden-Württemberg's register of the standing
-	// signed detours (Bedarfsumleitungen) of its motorways.
-	BWDetourFamily = "bw_bedarfsumleitungen"
+	BorderKind         = "border_crossing"
+	MotorwayDetourKind = "motorway_detour"
 )
 
 // ContextRule is how far from a motorway's line a context feature of one
@@ -44,11 +40,13 @@ var ContextRules = []ContextRule{
 	{Kind: MotorwayDetourKind, RadiusM: 1000, Limit: 20, OnePerName: true},
 }
 
-// DetourFamilies are the families of the detours part the platform names:
-// Hamburg's signed detours and Baden-Württemberg's standing detours. Any
-// other source with rows of the kind is read after them (access.WithRows),
-// as any with border crossings is beside BorderFamily.
-var DetourFamilies = []string{MotorwayDetourFamily, BWDetourFamily}
+// BorderFamilies are the sources of border crossings and DetourFamilies those
+// of signed and of standing detours, as they were last read; a source with
+// rows of the kind is read beside them (access.WithRows).
+func BorderFamilies() []string { return answers.Current().Reading(answers.ReadBorderCrossings) }
+
+// DetourFamilies are BorderFamilies' counterpart for the detours part.
+func DetourFamilies() []string { return answers.Current().Reading(answers.ReadDetours) }
 
 // BorderLands are the Länder with a national border: where a motorway runs
 // through one, the page says its border coverage line.
@@ -82,6 +80,7 @@ type StandingRow struct {
 	FromNo, From, ToNo, To *string
 	Route                  *string
 	VersionDate            string
+	Family                 string
 }
 
 // ContextRead is what the road context along a motorway reads: its rows in
@@ -142,7 +141,7 @@ func ContextAlong(r ContextRead) (Borders, SignedDetours) {
 		if x.Junction == nil {
 			x.Junction = x.ToEnd
 		}
-		d.Standing, d.Credits = append(d.Standing, x), appendOnce(d.Credits, BWDetourFamily)
+		d.Standing, d.Credits = append(d.Standing, x), appendOnce(d.Credits, row.Family)
 	}
 	for _, row := range r.Rows {
 		item := ContextItem{ContextRow: row}

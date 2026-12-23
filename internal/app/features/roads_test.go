@@ -1106,7 +1106,7 @@ func TestMotorwayConditionsCarryTheMotorwayAnswer(t *testing.T) {
 	f := &roadFake{road: roads.Road{Ref: "A8", Class: roads.ClassMotorway}, sits: []roads.Situation{{ID: "a", Family: "r1"}},
 		msgs: []roads.Message{msg(roads.KindJam, "Stau"), msg(roads.KindJam, "Stau")},
 		motorway: roads.MotorwayRead{Tick: now, Events: []roads.MotorwayEventRow{jam}, Lamp: []roads.MotorwayEventRow{jam},
-			Measured: &roads.Measured{Sites: 1}, Plans: []roads.PlanNow{{Family: "roadworks_akd"}}}}
+			Measured: &roads.Measured{Sites: 1, Families: []string{"los_nrw", "los_nrw_sites"}}, Plans: []roads.PlanNow{{Family: "roadworks_akd"}}}}
 	s := roadService(f)
 	f.reg = reg
 	k := key("commercial", roadsScope, "r1", "autobahn", "los_nrw", "los_nrw_sites", "roadworks_akd")
@@ -1125,7 +1125,7 @@ func TestMotorwayConditionsCarryTheMotorwayAnswer(t *testing.T) {
 	if c.Motorway.LampReasonsTotal != total-1 {
 		t.Errorf("reasons %d of %d", c.Motorway.LampReasonsTotal, total)
 	}
-	if q := f.gotMotorway; q.Road != "A8" || q.Limit != 3 || !q.Measured || q.Lanes || !slices.Equal(q.Plans, []string{"roadworks_akd"}) {
+	if q := f.gotMotorway; q.Road != "A8" || q.Limit != 3 || !slices.Equal(q.Measured, []string{"los_nrw", "los_nrw_sites"}) || len(q.Lanes) != 0 || !slices.Equal(q.Plans, []string{"roadworks_akd"}) {
 		t.Errorf("asked %+v", q)
 	}
 	if got := names(c.Families); !slices.Equal(got, []string{"autobahn", "los_nrw", "los_nrw_sites", "r1", "roadworks_akd"}) {

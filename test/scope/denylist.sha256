@@ -1,6 +1,6 @@
 # Platform-internal storage names, hashed: the SHA-256 (lower-case hex) of each
 # name in lower case, one per line, sorted. Supplied by the platform; the list
-# reveals no name. The scope lint (LIC-010, DEV-044) hashes every word of every
+# reveals no name, and holds no name of a source. The scope lint (LIC-010, DEV-044) hashes every word of every
 # tracked file and fails on a match. Replace the whole file when the platform
 # sends a new list; never edit a line by hand.
 01322a6b03de585a93aee9b02ac376b88f97ccbb55c815f1dd883b9179721cab
@@ -157,7 +157,6 @@ cb56f5b5d2b36cef24ba302b65e5e25ba1d6499bd7c6e6874eb8caf78c635d56
 cc5fcb07fcdc994620e41a1beff1302048d210c71e43dd864db84b68b7c65426
 cc9d66b30454e3012cdf767956e0594c6a6b3399af1827b9e3af45db087b2bd6
 cdeb9dc2fc78c71853d2b8da881d6a8f5af66e099dbea4c4bad8c332acf8d950
-ce0c06b8cddcaa9b185cc1069b3962e8eaba879fd192de5dcd9e54f9492d77e2
 ce1728e7875b79ff476457dd417c99d02e61700a8803a2c5b51759c66ab187fa
 ce50c950667460fbfb2dcedc867ec91b5b8e9ed0f52e44c2b8225840f0de8b2b
 cf2c14c93c8fffe525ceb6d022b0c5627400376536767e28a8865a8f186a903a

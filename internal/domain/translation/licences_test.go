@@ -21,7 +21,6 @@ func TestTheLicenceListIsThePlatforms(t *testing.T) {
 	var g struct {
 		Families []struct {
 			Family     string   `json:"family"`
-			FamilyHash string   `json:"familyHash"`
 			Credits    []string `json:"credits"`
 			Translated bool     `json:"translated"`
 		} `json:"families"`
@@ -37,12 +36,7 @@ func TestTheLicenceListIsThePlatforms(t *testing.T) {
 	if len(g.Families) < 500 {
 		t.Fatalf("%d rows", len(g.Families))
 	}
-	// A family whose name the public tree may not carry is a row by the hash
-	// of its name; the database seeds it by that hash.
 	for _, f := range g.Families {
-		if f.FamilyHash != "" {
-			continue
-		}
 		// The platform takes a source it does not credit for no author and
 		// asks the publisher it relays alone. Here its own licence is asked
 		// too: none of these sources relays one.

@@ -40,9 +40,15 @@ type LegalNote struct {
 // person, whose name is not published.
 const privatePerson = "Privatperson"
 
+// privateSource is the neutral id of such a source: a number, no name.
+var privateSource = regexp.MustCompile(`^afir_privat_laden_[0-9]+_(stat|dyn)$`)
+
 // ByPrivatePerson reports whether the publisher of f is a private person: no
 // list of sources names such a one, for its key may carry the name.
 func (l Legal) ByPrivatePerson(f Family) bool {
+	if privateSource.MatchString(f.Source.Family) {
+		return true
+	}
 	if l.PublisherName != nil {
 		return strings.TrimSpace(*l.PublisherName) == privatePerson
 	}

@@ -75,12 +75,13 @@ func TestTheAnswersOfASourceAreReadWhileTheServiceRuns(t *testing.T) {
 	}
 }
 
-// TestTheDatabaseSeedsHowTheOlderSourcesAreAnswered: the register rows of
-// the pinned database answer every older source as the tests' seed does.
-func TestTheDatabaseSeedsHowTheOlderSourcesAreAnswered(t *testing.T) {
+// TestTheRegisterAnswersTheOlderSourcesAsItsValuesState: every older source is
+// answered as the values written into its register row state; with none
+// written the start check says so.
+func TestTheRegisterAnswersTheOlderSourcesAsItsValuesState(t *testing.T) {
 	req.Covers(t, "SEC-030")
 	var got *answers.Set
-	st, _ := private(t)
+	st, cp := private(t)
 	st.WithAnswers(func(s *answers.Set) { got = s })
 	if _, err := st.Register(bounded(t)); err != nil {
 		t.Fatal(err)
@@ -98,5 +99,9 @@ func TestTheDatabaseSeedsHowTheOlderSourcesAreAnswered(t *testing.T) {
 		if !slices.Equal(got.Reading(a), want.Reading(a)) {
 			t.Errorf("%s reads %v, want %v", a, got.Reading(a), want.Reading(a))
 		}
+	}
+	ownerExec(t, cp, `update public.source_register set answers = null`)
+	if err := st.CheckAnswers(bounded(t)); err != store.ErrAnswersMissing { //nolint:errorlint // the very error, for the log line at the start
+		t.Errorf("no source states its answers: %v", err)
 	}
 }

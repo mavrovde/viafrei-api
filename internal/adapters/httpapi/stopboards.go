@@ -69,7 +69,7 @@ type StopBoard struct {
 // StopSurvey is what a step-free survey counted at a stop: a count, never
 // a statement that a lift works.
 type StopSurvey struct {
-	Source    string              `json:"source" example:"vbb_haltestellenzugaenge" doc:"The survey's source family (in meta.attribution): bfrk_spnv, bfrk_oepnv, dresden_bf_haltestellen, muenster_bf_haltestellen, vbb_haltestellenzugaenge. Of several surveys listing the stop, a railway station's survey speaks before a stop's, then the city surveys in this order; every survey listing it is credited. Open enumeration."`
+	Source    string              `json:"source" example:"vbb_haltestellenzugaenge" doc:"The survey's source family (in meta.attribution)."`
 	Validated *bool               `json:"validated" nullable:"true" doc:"Whether the publisher checked the stop's row; null when it states no data status (the city surveys)."`
 	Lifts     int                 `json:"lifts" minimum:"0" doc:"The lifts the survey counted."`
 	Ramps     int                 `json:"ramps" minimum:"0" doc:"The ramps the survey counted."`

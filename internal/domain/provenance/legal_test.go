@@ -22,6 +22,11 @@ func TestAPrivatePublisherIsRecognised(t *testing.T) {
 			t.Errorf("%s: %v", title, got)
 		}
 	}
+	for id, want := range map[string]bool{"afir_privat_laden_3_stat": true, "afir_privat_laden_12_dyn": true, "afir_privat_laden_x_dyn": false, "city": false} {
+		if got := (provenance.Legal{PublisherName: &city}).ByPrivatePerson(provenance.Family{Source: access.Source{Family: id}}); got != want {
+			t.Errorf("%s: %v", id, got)
+		}
+	}
 }
 
 func TestAPublicTitleHoldsNoFileSize(t *testing.T) {

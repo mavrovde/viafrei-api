@@ -43,14 +43,14 @@ func (b *boards) TrainInterchange(_ context.Context, evas []string, from, to, _ 
 
 func boardService(f *fake, b *boards, more ...access.Terms) *features.Service {
 	f.reg = append(append([]access.Terms{}, register...),
-		access.Terms{Family: transit.TrainBoardFamily, Domain: "transit", UseClasses: all, Version: "v1"},
+		access.Terms{Family: "db_timetables", Domain: "transit", UseClasses: all, Version: "v1"},
 		access.Terms{Family: transit.InterchangeFamily, Domain: "transit", UseClasses: all, Version: "v1"})
 	f.reg = append(f.reg, more...)
 	return features.New(features.Repositories{Register: f, TrainBoards: b},
 		features.Settings{Language: "en", PartDeadline: 50 * time.Millisecond}, func() time.Time { return now })
 }
 
-var transitKey = key("commercial", []access.Scope{"transit"}, transit.TrainBoardFamily, transit.InterchangeFamily, "st")
+var transitKey = key("commercial", []access.Scope{"transit"}, "db_timetables", transit.InterchangeFamily, "st")
 
 var boardQ = features.TrainBoardQuery{EVA: "8000105", DurationMin: 60, Limit: 5}
 
@@ -59,7 +59,7 @@ func TestTrainBoardIsServedOnlyWhileFresh(t *testing.T) {
 	s := boardService(f, b)
 	ctx := context.Background()
 	a, err := s.TrainBoard(ctx, transitKey, boardQ)
-	if err != nil || a.Board != nil || a.AsOf != nil || a.Interchange != nil || b.gotEVA != "8000105" || len(b.gotFams) != 1 || b.gotFams[0] != transit.TrainBoardFamily {
+	if err != nil || a.Board != nil || a.AsOf != nil || a.Interchange != nil || b.gotEVA != "8000105" || len(b.gotFams) != 1 || b.gotFams[0] != "db_timetables" {
 		t.Fatalf("none held: %+v %v %+v", a, err, b)
 	}
 	if !slices.Equal(b.gotEVAs, []string{"8000105"}) || !b.gotFrom.Equal(now.Add(-30*time.Minute)) || !b.gotTo.Equal(now.Add(time.Hour)) {
@@ -67,7 +67,7 @@ func TestTrainBoardIsServedOnlyWhileFresh(t *testing.T) {
 	}
 	b.board = &transit.TrainBoard{EVA: "8000105", FetchedAt: now.Add(-transit.TrainBoardFreshFor)}
 	if a, err = s.TrainBoard(features.WithLanguage(ctx, "de"), transitKey, boardQ); err != nil || a.Board == nil || !a.AsOf.Equal(b.board.FetchedAt) || f.gotLang != "de" ||
-		len(a.Meta.Families) != 1 || a.Meta.Families[0].Source.Family != transit.TrainBoardFamily || !a.Meta.Families[0].AnsweredLive {
+		len(a.Meta.Families) != 1 || a.Meta.Families[0].Source.Family != "db_timetables" || !a.Meta.Families[0].AnsweredLive {
 		t.Fatalf("fresh: %+v %v", a, err)
 	}
 	b.board = &transit.TrainBoard{EVA: "8000105", FetchedAt: now.Add(-transit.TrainBoardFreshFor - time.Second)}
@@ -149,7 +149,7 @@ func TestTrainBoardCarriesTheInterchange(t *testing.T) {
 		t.Errorf("a realtime row the key may not read: %v", err)
 	}
 	rt := access.Terms{Family: transit.TripUpdatesFamily, Domain: "transit", UseClasses: all, Version: "v1"}
-	k := key("commercial", []access.Scope{"transit"}, transit.TrainBoardFamily, transit.InterchangeFamily, transit.TripUpdatesFamily, "st")
+	k := key("commercial", []access.Scope{"transit"}, "db_timetables", transit.InterchangeFamily, transit.TripUpdatesFamily, "st")
 	a, err := boardService(&fake{}, b, rt).TrainBoard(context.Background(), k, boardQ)
 	if err != nil || a.Interchange == nil || len(a.Interchange.Departures) != 1 || len(a.Interchange.Lines) != 1 || len(a.Meta.Families) != 2 {
 		t.Fatalf("interchange %+v %v", a, err)

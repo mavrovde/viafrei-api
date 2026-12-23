@@ -47,6 +47,15 @@ const (
 	// of these kinds.
 	RowsBorderCrossing = "border_crossing"
 	RowsMotorwayDetour = "motorway_detour"
+	// RowsWebcam, RowsMeasured, RowsMeasuredLanes and RowsPlatform are traffic
+	// cameras, measured traffic at a cross-section and per lane, and the
+	// platforms of stations.
+	RowsWebcam        = "webcam"
+	RowsMeasured      = "measured_traffic"
+	RowsMeasuredLanes = "measured_lanes"
+	RowsPlatform      = "station_platform"
+	// RowsRoadStation are road-weather stations.
+	RowsRoadStation = "road_weather_station"
 	// RowsLorry, followed by a network's key, are rows of the lorry network
 	// of that key, each a table of its own; RowsLongLorry are roads of the
 	// long-lorry network.

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -53,7 +52,7 @@ func (s *Store) JamHistoryTTL() time.Duration { return s.jamHist.ttl }
 // limit asked.
 func (s *Store) Motorway(ctx context.Context, q roads.MotorwayQuery) (roads.MotorwayRead, error) {
 	limit := q.Limit
-	inputs := []string{q.Road, strings.Join(q.Plans, ","), strconv.FormatBool(q.Measured), strconv.FormatBool(q.Lanes)}
+	inputs := []string{q.Road, strings.Join(q.Plans, ","), strings.Join(q.Measured, ","), strings.Join(q.Lanes, ",")}
 	r, _, err := motorwayKeptRead(ctx, s, "motorway", inputs, q.Now, func(ctx context.Context, at time.Time) (roads.MotorwayRead, error) {
 		q.Now, q.Limit = at, roads.MotorwayLampRows+1
 		return s.motorwayAt(ctx, q)
@@ -111,14 +110,14 @@ func scanMotorwayEvent(r pgx.CollectableRow) (roads.MotorwayEventRow, error) {
 
 // readMeasured reads the measured state when the key may read it.
 func readMeasured(ctx context.Context, tx pgx.Tx, road []string, q roads.MotorwayQuery, out *roads.MotorwayRead) error {
-	if !q.Measured {
+	if len(q.Measured) == 0 {
 		return nil
 	}
-	rows, _ := run(ctx, tx, motorwayLos, road, q.Now.Add(-roads.MotorwayMeasuredFreshMin*time.Minute), q.Lanes)
+	rows, _ := run(ctx, tx, motorwayLos, road, q.Now.Add(-roads.MotorwayMeasuredFreshMin*time.Minute), len(q.Lanes) > 0, slices.Concat(q.Measured, q.Lanes))
 	ms, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (roads.Measured, error) {
 		var v roads.Measured
 		var name string
-		return v, r.Scan(&name, &v.Sites, &v.Standstill, &v.Slow, &v.Heavy, &v.Free, &v.LaneSites, &v.MeasuredAt, &v.SlowNear)
+		return v, r.Scan(&name, &v.Sites, &v.Standstill, &v.Slow, &v.Heavy, &v.Free, &v.LaneSites, &v.MeasuredAt, &v.SlowNear, &v.Families)
 	})
 	for i := range ms[:min(1, len(ms))] {
 		out.Measured = &ms[i]

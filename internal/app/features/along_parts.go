@@ -99,8 +99,8 @@ func (s *Service) MotorwayAlong(ctx context.Context, key access.Record, road str
 	}
 	// The border crossings and the signed detours are one read of the road
 	// context along the line, as the page reads them together.
-	borderFamilies := access.WithRows([]string{roads.BorderFamily}, reg, access.RowsBorderCrossing)
-	detourFamilies := access.WithRows(roads.DetourFamilies, reg, access.RowsMotorwayDetour)
+	borderFamilies := access.WithRows(roads.BorderFamilies(), reg, access.RowsBorderCrossing)
+	detourFamilies := access.WithRows(roads.DetourFamilies(), reg, access.RowsMotorwayDetour)
 	var contextReadable []string
 	for _, f := range slices.Concat(borderFamilies, detourFamilies) {
 		if gate.Permits(f) {
@@ -127,6 +127,7 @@ func (s *Service) MotorwayAlong(ctx context.Context, key access.Record, road str
 	}
 	var lorryFailed []error
 	lorryFamilies := roads.LorryODbLFamilies()
+	webcamFamilies := access.WithRows(roads.WebcamFamilies(), reg, access.RowsWebcam)
 	parts := map[string]alongPart{
 		roads.AlongMessages: {
 			families: slices.DeleteFunc(slices.Clone(roads.MessageFamilies()), func(f string) bool { return slices.Contains(roads.BridgeFamilies(), f) }),
@@ -211,15 +212,15 @@ func (s *Service) MotorwayAlong(ctx context.Context, key access.Record, road str
 			},
 		},
 		roads.AlongWebcams: {
-			families: []string{roads.WebcamsFamily},
+			families: webcamFamilies,
 			read: func(ctx context.Context) (string, []string, error) {
-				read, err := s.repos.Motorways.MotorwayWebcams(ctx, r.Ref)
+				read, err := s.repos.Motorways.MotorwayWebcams(ctx, r.Ref, slices.DeleteFunc(slices.Clone(webcamFamilies), func(f string) bool { return !gate.Permits(f) }))
 				if err != nil {
 					return "", nil, err
 				}
 				w := roads.WebcamsOf(read, now)
 				out.Webcams = &w
-				return w.Outcome, []string{roads.WebcamsFamily}, nil
+				return w.Outcome, w.Families, nil
 			},
 			failed: func(o string) { out.Webcams = &roads.Webcams{Outcome: o, Items: []roads.Webcam{}} },
 		},

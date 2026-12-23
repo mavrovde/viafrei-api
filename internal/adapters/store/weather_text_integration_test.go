@@ -225,9 +225,9 @@ func TestStateEventsEnglishAreTheIssuersOwnByEventCode(t *testing.T) {
 where event = 'STURMBÖEN' and warncell_id in ('809990001', '709990002')`); n != 5 {
 		t.Fatalf("coded %d of 5", n)
 	}
-	got, family, err := st.StateEventsEnglish(bounded(t), "09", fams, at)
-	if err != nil || len(got) != 0 || family != "dwd_warnings_en" {
-		t.Fatalf("no English warning: %v %q %v", got, family, err)
+	got, err := st.StateEventsEnglish(bounded(t), "09", fams, at)
+	if err != nil || len(got) != 0 {
+		t.Fatalf("no English warning: %v %v", got, err)
 	}
 	if n := change(t, `insert into public.weather_warnings_en (source_id, source_feed, identifier, base_identifier, language, event, headline, description,
   content_sha256, sent_at, valid_from, valid_to, warncell_ids, raw)
@@ -236,14 +236,14 @@ values ('dwd_warnings_en', 'dwd_warnings_en', 'test-en-state', 'test-en-state', 
 		t.Fatalf("inserted %d rows", n)
 	}
 	t.Cleanup(func() { change(t, `delete from public.weather_warnings_en where identifier = 'test-en-state'`) })
-	if got, _, err := st.StateEventsEnglish(bounded(t), "09", fams, at); err != nil || len(got) != 1 || got["STURMBÖEN"] != "wind gusts" {
+	if got, err := st.StateEventsEnglish(bounded(t), "09", fams, at); err != nil || len(got) != 1 || got["STURMBÖEN"] != (weather.EventName{Name: "wind gusts", Family: "dwd_warnings_en"}) {
 		t.Errorf("read: %v %v", got, err)
 	}
 	without := slices.DeleteFunc(slices.Clone(fams), func(f string) bool { return f == "dwd_warnings_en" })
-	if got, _, err := st.StateEventsEnglish(bounded(t), "09", without, at); err != nil || len(got) != 0 {
+	if got, err := st.StateEventsEnglish(bounded(t), "09", without, at); err != nil || len(got) != 0 {
 		t.Errorf("not read: %v %v", got, err)
 	}
-	if got, _, err := st.StateEventsEnglish(bounded(t), "08", fams, at); err != nil || len(got) != 0 {
+	if got, err := st.StateEventsEnglish(bounded(t), "08", fams, at); err != nil || len(got) != 0 {
 		t.Errorf("another Land: %v %v", got, err)
 	}
 }

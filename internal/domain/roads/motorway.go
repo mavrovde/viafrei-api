@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/ampel"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 )
 
 // The motorway answer as the platform's motorway traffic tool gives it: the
@@ -40,34 +41,27 @@ var MotorwayKinds = []string{"warning", "roadworks", "closure"}
 // The families the motorway answer reads beside its situations.
 const MotorwayFamily = "autobahn"
 
-// MeasuredFamilies and LaneFamilies are the measured state's families, at
-// the sites and per lane.
-var (
-	MeasuredFamilies = []string{"los_nrw", "los_nrw_sites"}
-	LaneFamilies     = []string{"los_nrw_lanes", "los_nrw_lane_sites"}
-)
-
 // MotorwayQuery asks a motorway's answer as the platform's motorway tool
 // reads it: Limit entries of the road at its newest sweep, at Now.
 type MotorwayQuery struct {
 	Road  string
 	Limit int
 	Now   time.Time
-	// Plans are the plan families the key may read; Measured and Lanes say
-	// it may read the measured state at the sites and per lane.
+	// Plans are the plan families the key may read, Measured and Lanes those
+	// of the measured state at the sites and per lane.
 	Plans           []string
-	Measured, Lanes bool
+	Measured, Lanes []string
 }
 
 // MotorwayQueryOf is the query for road with limit for a key that may read
 // permitted; false when it may not read the road operator's events.
 func MotorwayQueryOf(road string, limit int, now time.Time, permitted []string) (MotorwayQuery, bool) {
-	all := func(fams []string) bool {
-		return !slices.ContainsFunc(fams, func(f string) bool { return !slices.Contains(permitted, f) })
+	readable := func(answer string) []string {
+		return slices.DeleteFunc(slices.Clone(answers.Current().Reading(answer)), func(f string) bool { return !slices.Contains(permitted, f) })
 	}
 	plans := slices.DeleteFunc(PlansOnlyFamilies(), func(f string) bool { return !slices.Contains(permitted, f) })
-	measured := all(MeasuredFamilies)
-	return MotorwayQuery{Road: road, Limit: limit, Now: now, Plans: plans, Measured: measured, Lanes: measured && all(LaneFamilies)},
+	measured, lanes := readable(answers.ReadMeasured), readable(answers.ReadMeasuredLanes)
+	return MotorwayQuery{Road: road, Limit: limit, Now: now, Plans: plans, Measured: measured, Lanes: lanes},
 		slices.Contains(permitted, MotorwayFamily)
 }
 
@@ -111,10 +105,7 @@ func MotorwayAnswerOf(read MotorwayRead, reasons int, now time.Time) MotorwayAns
 		}
 	}
 	if m := read.Measured; m != nil {
-		out.Families = append(out.Families, MeasuredFamilies...)
-		if m.LaneSites > 0 {
-			out.Families = append(out.Families, LaneFamilies...)
-		}
+		out.Families = append(out.Families, m.Families...)
 	}
 	for _, p := range out.Plans {
 		if !slices.Contains(out.Families, p.Family) {
@@ -186,6 +177,8 @@ type Measured struct {
 	Sites, Standstill, Slow, Heavy, Free, LaneSites int
 	MeasuredAt                                      *time.Time
 	SlowNear                                        []string
+	// Families are the sources of the sites counted, their states and lanes.
+	Families []string
 }
 
 // PlanNow is one short-duration works of the plan in force now.

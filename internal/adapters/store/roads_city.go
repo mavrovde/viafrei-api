@@ -126,33 +126,43 @@ where not coalesce(k.excluded, false))`
 // worksListed are the columns of a listed city roadwork (the row s: its
 // family c2, its publisher's key c24) that its own row alone holds, read by
 // its primary key: the names it gives for its parties, by role
-// (roads.WorksRoles), null for a store that publishes none. The organisation
-// column names the client only in Hamburg's store; Karlsruhe's is the
-// publishing authority.
+// (roads.WorksRoles), null for a store that publishes none. $18 to $20 are
+// where the sources state them (answers.Parties): the source, the role and
+// the property. The organisation column names the client only in the table of
+// Hamburg's works; in the other stores it may be the publishing authority.
 const worksListed = `,
-       case when s.c2 = 'hh_bauweiser' then (select jsonb_build_object('client', h.organisation) from hh_roadworks h where h.site_id = s.c24)
-            when s.c2 in ('aachen_baustellen', 'freiburg_baustellen', 'dortmund_baustellen', 'kiel_baustellen', 'karlsruhe_baustellen', 'karlsruhe_veranstaltungen') then (
-         select case p.source_feed
-                  when 'aachen_baustellen' then jsonb_build_object('client', p.props ->> 'bauherr', 'contractor', p.props ->> 'firma')
-                  when 'freiburg_baustellen' then jsonb_build_object('client', p.props ->> 'bauherr')
-                  when 'dortmund_baustellen' then jsonb_build_object('client', p.props ->> 'auftraggeber')
-                  when 'kiel_baustellen' then jsonb_build_object('responsible', p.props ->> 'Verantwortlich')
-                  else jsonb_build_object('requester', p.props ->> 'verursacher') end
-         from opendata_roadworks p where p.source_feed = s.c2 and p.site_id = s.c24) end`
+       coalesce((select jsonb_build_object('client', h.organisation) from hh_roadworks h where h.source_feed = s.c2 and h.site_id = s.c24),
+                (select jsonb_object_agg(k.r, p.props ->> k.p) from unnest($18::text[], $19::text[], $20::text[]) k(f, r, p)
+                   join opendata_roadworks p on p.source_feed = k.f and p.site_id = s.c24 where k.f = s.c2),
+                (select jsonb_object_agg(k.r, case k.p when 'organisation' then w.organisation else w.extras ->> k.p end)
+                   from unnest($18::text[], $19::text[], $20::text[]) k(f, r, p)
+                   join lateral (select w.organisation, w.extras from domains.road_works w
+                                  where w.source_id = k.f and split_part(w.external_id, ':', 1) = s.c24 and w.closed_at is null
+                                  order by w.external_id limit 1) w on true
+                  where k.f = s.c2))`
 
 // rowKinds is, of the family ref, the kinds of rows it has that say which
-// answers read it (access.Terms.Rows).
+// answers read it (access.Terms.Rows). A large table is asked for the family's
+// first row by its key's order, so its index answers: as an exists, a table of
+// one source is scanned whole for every other family (lorry_sevas, 246 MB on
+// prod: past 5 s, 2026-12-23). A small one is read once for all families.
 func rowKinds(ref string) string {
 	return `array(select '` + access.RowsRoadEvents + `' where exists (select from road_events e where e.source_feed = ` + ref + ` and e.deleted_at is null)
-             union all select '` + access.RowsCityWorks + `' where exists (select from opendata_roadworks w where w.source_feed = ` + ref + `)
-                                    or exists (select from domains.road_works w where w.source_id = ` + ref + `)
+             union all select '` + access.RowsCityWorks + `' where (select w.site_id from opendata_roadworks w where w.source_feed = ` + ref + ` order by w.site_id limit 1) is not null
+                                    or ` + ref + ` in (select w.source_id from domains.road_works w)
              union all select '` + access.RowsStopSurvey + `' where exists (select from bfrk_stops b where b.source_feed = ` + ref + `)
-             union all select '` + access.RowsLorry + `sevas' where exists (select from lorry_sevas l where l.source_feed = ` + ref + `)
-             union all select '` + access.RowsLorry + `ivm' where exists (select from lorry_ivm l where l.source_feed = ` + ref + `)
-             union all select '` + access.RowsLorry + `hb' where exists (select from lorry_hb l where l.source_feed = ` + ref + `)
-             union all select '` + access.RowsLorry + `city' where exists (select from lorry_city l where l.source_feed = ` + ref + `)
-             union all select '` + access.RowsLongLorry + `' where exists (select from lorry_long_network l where l.source_feed = ` + ref + `)
+             union all select '` + access.RowsLorry + `sevas' where (select l.feature_key from lorry_sevas l where l.source_feed = ` + ref + ` order by l.feature_key limit 1) is not null
+             union all select '` + access.RowsLorry + `ivm' where (select l.feature_key from lorry_ivm l where l.source_feed = ` + ref + ` order by l.feature_key limit 1) is not null
+             union all select '` + access.RowsLorry + `hb' where (select l.feature_key from lorry_hb l where l.source_feed = ` + ref + ` order by l.feature_key limit 1) is not null
+             union all select '` + access.RowsLorry + `city' where (select l.feature_key from lorry_city l where l.source_feed = ` + ref + ` order by l.feature_key limit 1) is not null
+             union all select '` + access.RowsLongLorry + `' where ` + ref + ` in (select l.source_feed from lorry_long_network l)
              union all select c.kind from (select distinct c.source_feed, c.kind from road_context_features c
                                             where c.closed_at is null and c.kind in ('` + access.RowsBorderCrossing + `', '` + access.RowsMotorwayDetour + `')) c
-                        where c.source_feed = ` + ref + ` order by 1)`
+                        where c.source_feed = ` + ref + `
+             union all select '` + access.RowsMotorwayDetour + `' where ` + ref + ` in (select d.source_feed from bw_detours d)
+             union all select '` + access.RowsWebcam + `' where ` + ref + ` in (select c.source_feed from hh_cameras c)
+             union all select '` + access.RowsMeasured + `' where ` + ref + ` in (select l.source_feed from los_sites l union all select l.source_feed from los_state l)
+             union all select '` + access.RowsMeasuredLanes + `' where ` + ref + ` in (select l.source_feed from los_lane_sites l union all select l.source_feed from los_lane_state l)
+             union all select '` + access.RowsPlatform + `' where ` + ref + ` in (select a.source_feed from station_accessibility a)
+             union all select '` + access.RowsRoadStation + `' where ` + ref + ` in (select s.source_feed from road_weather_stations s) order by 1)`
 }

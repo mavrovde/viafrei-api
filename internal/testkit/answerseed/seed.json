@@ -453,7 +453,11 @@
   "may_translate": true
  },
  "db_timetables": {
-  "answers": {},
+  "answers": {
+   "reads": [
+    "train_board"
+   ]
+  },
   "may_translate": true
  },
  "delfi_siri_et": {
@@ -593,11 +597,19 @@
   "may_translate": false
  },
  "dwd_road_catalogue": {
-  "answers": {},
+  "answers": {
+   "reads": [
+    "road_forecast"
+   ]
+  },
   "may_translate": true
  },
  "dwd_road_forecast": {
-  "answers": {},
+  "answers": {
+   "reads": [
+    "road_forecast"
+   ]
+  },
   "may_translate": true
  },
  "dwd_warnings": {
@@ -730,7 +742,9 @@
   "may_translate": true
  },
  "hh_verkehrskameras": {
-  "answers": {},
+  "answers": {
+   "view_url": "https://geoportal-hamburg.de/verkehrsportal/"
+  },
   "may_translate": true
  },
  "hh_verkehrslage": {

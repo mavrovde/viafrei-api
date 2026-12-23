@@ -1060,7 +1060,7 @@ func (in *ParkingInput) Resolve(ctx huma.Context) []error {
 
 // Occupancy is the last reported occupancy of a parking site.
 type Occupancy struct {
-	Free         *int      `json:"free" nullable:"true" doc:"Free spaces; null when not published, never 0 for unknown. Always null in a report of the Toll Collect SID (truckpark_sid_dyn): the source publishes no free-space count, and none is derived from the percentage (the SID's terms: no reliable prediction of free spaces)."`
+	Free         *int      `json:"free" nullable:"true" doc:"Free spaces; null when not published, never 0 for unknown. Always null in a report of the Toll Collect SID: the source publishes no free-space count, and none is derived from the percentage (the SID's terms: no reliable prediction of free spaces)."`
 	Total        *int      `json:"total" nullable:"true" doc:"Spaces in total as the report itself states them; null when not published. Always null in a report of the Toll Collect SID, which publishes no total: a lorry park's capacity is the site's capacityTruck, static data of the site's own source."`
 	Percent      *float64  `json:"percent" nullable:"true" minimum:"0" doc:"The occupancy in per cent, as the source publishes it (the Toll Collect SID in steps of 5), never computed from free and total; above 100 where a source reports more vehicles than marked spaces. null when the report states none. Part of the report: withheld with it while the terms are not accepted."`
 	State        string    `json:"state" enum:"free,filling,full,closed,unknown,other" doc:"Open enumeration; treat an unknown value as other."`

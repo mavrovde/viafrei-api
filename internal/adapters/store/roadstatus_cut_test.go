@@ -5,7 +5,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
+	"github.com/mavrovde/viafrei-api/internal/testkit/answerseed"
 )
 
 // TestARoadStatusCutKeepsEachClassUpToTheLimit: the cut numbers the rows of
@@ -13,6 +15,8 @@ import (
 // a planned row's class null when SQL's would be) and keeps the last
 // checks of the sources of the rows it keeps.
 func TestARoadStatusCutKeepsEachClassUpToTheLimit(t *testing.T) {
+	was := answers.Use(answerseed.Set())
+	t.Cleanup(func() { answers.Use(was) })
 	now := time.Date(2026, 12, 17, 10, 0, 0, 0, time.UTC)
 	yes, no, blocked, later := true, false, "true", now.Add(time.Hour)
 	live := []roads.RoadStatusLiveRow{

@@ -17,7 +17,7 @@ import (
 
 // answersRead is how every source's rows are answered (answers.Registered):
 // by the answers object its own facts register, else by its register row's,
-// which the database seeds for the sources that register none, else by the
+// written from configuration for a source that registers none, else by the
 // defaults. Whether its text may be translated is taken from the same place.
 // None of it is a term: the licence gate reads neither.
 var answersRead = named("api_source_answers", `
@@ -33,14 +33,16 @@ order by s.source_ref`)
 // AnswersRelease is the release of viafrei-database whose schema keeps the
 // answers of the sources that register none; the service does not start
 // on an older one (CheckAnswers).
-const AnswersRelease = "the release after 0.35.0"
+const AnswersRelease = "0.36.0"
 
-// answersColumns reads nothing: it fails on a database older than
-// AnswersRelease.
-var answersColumns = named("api_answers_columns", `select g.answers, g.may_translate from source_register g limit 0`)
+// answersStated is whether any source states how it is answered; it fails on
+// a database older than AnswersRelease.
+var answersStated = named("api_answers_stated", `select exists (select from source_register g where g.answers is not null and g.may_translate is not null)`)
 
-// ErrAnswersMissing is a database older than AnswersRelease.
-var ErrAnswersMissing = errors.New("store: the source register keeps no answers: this release needs viafrei-database " + AnswersRelease)
+// ErrAnswersMissing is a database older than AnswersRelease, or one whose
+// sources state no answers yet: on the defaults alone no text would be
+// translated and no plan told from a closure.
+var ErrAnswersMissing = errors.New("store: no source states how it is answered: this release needs viafrei-database " + AnswersRelease + " and the answers of its sources, written from configuration")
 
 // WithAnswers makes every read of the register hand how the sources are
 // answered to use (answers.Use in the service). A read that fails hands
@@ -82,16 +84,15 @@ func (s *Store) readAnswers(ctx context.Context, tx pgx.Tx, terms []access.Terms
 	return nil
 }
 
-// CheckAnswers is ErrAnswersMissing on a database older than
-// AnswersRelease, the service's check at its start; nil when the database
-// cannot be asked, which readiness reports.
+// CheckAnswers is ErrAnswersMissing on a database older than AnswersRelease or
+// one whose sources state no answers, the service's check at its start; nil
+// when the database cannot be asked, which readiness reports.
 func (s *Store) CheckAnswers(ctx context.Context) error {
-	_, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (pgconn.CommandTag, error) {
-		rows, _ := run(ctx, tx, answersColumns) // a failed query surfaces through Err
-		rows.Close()
-		return rows.CommandTag(), answersMissing(rows.Err())
+	stated, err := ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) (bool, error) {
+		var v bool
+		return v, answersMissing(runRow(ctx, tx, answersStated).Scan(&v))
 	})
-	if errors.Is(err, ErrAnswersMissing) {
+	if errors.Is(err, ErrAnswersMissing) || err == nil && !stated {
 		return ErrAnswersMissing
 	}
 	return nil

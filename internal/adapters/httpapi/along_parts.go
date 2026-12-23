@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
+
 	"github.com/danielgtaylor/huma/v2"
 
 	"github.com/mavrovde/viafrei-api/internal/app/features"
@@ -28,15 +30,15 @@ type AlongWebcam struct {
 	DistanceM int               `json:"distanceM" doc:"Its distance in metres from the nearest point of the motorway's line, rounded."`
 	Junction  *MotorwayJunction `json:"junction" doc:"The junction nearest it within 15 km, as the platform's motorway page places it; null when none is."`
 
-	SourceFamily string `json:"sourceFamily" doc:"The source family of the camera; its attribution is in meta.attribution."`
+	SourceFamily string  `json:"sourceFamily" doc:"The source family of the camera; its attribution is in meta.attribution."`
+	ViewOn       *string `json:"viewOn,omitempty" format:"uri" doc:"Where a person views this camera's images: its publisher's page; left out when the source names none."`
 }
 
-// AlongWebcams is the webcams part: Hamburg's traffic-view cameras along
-// the motorway.
+// AlongWebcams is the webcams part: traffic cameras along the motorway.
 type AlongWebcams struct {
 	Outcome   string        `json:"outcome" enum:"ok,empty,unavailable,timeout,withheld" doc:"ok: cameras listed; empty: none within 1 km of the line; unavailable: the read failed, or the camera list was not checked within three of its cadences (a paused refresh keeps the cameras it holds); timeout: the read did not finish within the part deadline; withheld: the key may not read the camera list."`
 	CheckedAt *time.Time    `json:"lastChecked" nullable:"true" doc:"When the camera list was last checked (UTC); null unless ok or empty."`
-	ViewOn    string        `json:"viewOn" format:"uri" doc:"Where a person views the images: the publisher's traffic portal. The list holds locations only, no image."`
+	ViewOn    *string       `json:"viewOn" nullable:"true" format:"uri" doc:"Where a person views the images: the traffic portal of the first source of cameras that names one, null when none does; each camera states its own. The list holds locations only, no image."`
 	Items     []AlongWebcam `json:"items" doc:"The open cameras within 1 km of any point of the motorway's line, nearest first, each once; 20 at most."`
 }
 
@@ -241,17 +243,28 @@ type MotorwayAlongOutput struct {
 
 const alongPartialDetail = "A part was withheld under the key's licence terms: its outcome is withheld."
 
+// webcamsViewOn is the page the first source of cameras that names one shows
+// its images on.
+func webcamsViewOn() *string {
+	for _, f := range roads.WebcamFamilies() {
+		if u := answers.Of(f).ViewURL; u != "" {
+			return &u
+		}
+	}
+	return nil
+}
+
 func alongWebcams(w *roads.Webcams) *AlongWebcams {
 	if w == nil {
 		return nil
 	}
-	out := &AlongWebcams{Outcome: w.Outcome, ViewOn: roads.WebcamsViewOn, Items: make([]AlongWebcam, len(w.Items))}
+	out := &AlongWebcams{Outcome: w.Outcome, ViewOn: webcamsViewOn(), Items: make([]AlongWebcam, len(w.Items))}
 	if w.CheckedAt != nil {
 		t := w.CheckedAt.UTC()
 		out.CheckedAt = &t
 	}
 	for i, c := range w.Items {
-		out.Items[i] = AlongWebcam{SourceFamily: roads.WebcamsFamily, ID: c.ID, Label: c.Label, Location: position(c.Location), DistanceM: int(math.Round(c.DistanceM))}
+		out.Items[i] = AlongWebcam{SourceFamily: c.Family, ViewOn: optional(answers.Of(c.Family).ViewURL), ID: c.ID, Label: c.Label, Location: position(c.Location), DistanceM: int(math.Round(c.DistanceM))}
 		if c.Junction != nil {
 			j := motorwayJunction(*c.Junction)
 			out.Items[i].Junction = &j
@@ -330,7 +343,7 @@ func alongSignedDetours(d *roads.SignedDetours) *AlongSignedDetours {
 		_, from := alongPlace(nil, x.FromEnd)
 		_, to := alongPlace(nil, x.ToEnd)
 		_, at := alongPlace(nil, x.Junction)
-		standing[i] = AlongStandingDetour{SourceFamily: roads.BWDetourFamily, UNumber: x.UNumber, Direction: x.Direction, Extra: x.Extra,
+		standing[i] = AlongStandingDetour{SourceFamily: x.Family, UNumber: x.UNumber, Direction: x.Direction, Extra: x.Extra,
 			FromNumber: x.FromNo, From: x.From, ToNumber: x.ToNo, To: x.To, Route: x.Route, VersionDate: x.VersionDate, FromJunction: from, ToJunction: to, Junction: at}
 	}
 	return &AlongSignedDetours{Outcome: d.Outcome, Items: alongContextItems(d.Items), Standing: standing}

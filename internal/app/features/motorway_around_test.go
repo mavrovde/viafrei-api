@@ -264,13 +264,13 @@ func TestMotorwayAroundLayers(t *testing.T) {
 	}}
 	s, _, r := aroundService(f, m)
 	f.reg = append(f.reg,
-		access.Terms{Family: roads.WebcamsFamily, Domain: "roads", UseClasses: all, Version: "v1"},
+		access.Terms{Family: "hh_verkehrskameras", Domain: "roads", UseClasses: all, Version: "v1"},
 		access.Terms{Family: "traffic_sh", Domain: "roads", UseClasses: all, Version: "v1"},
 		access.Terms{Family: "bridges_sh", Domain: "roads", UseClasses: all, Version: "v1"},
 		access.Terms{Family: "rw", Domain: "weather", UseClasses: all, Version: "v1"})
 	interval := 300.0
-	m.webcams = roads.WebcamsRead{Rows: []roads.WebcamRow{{ID: "k1", Label: "Cam", Location: geo.Point{Lat: 50.105, Lon: 9}}},
-		Check: &ampel.Confirmation{At: &read, IntervalS: &interval}}
+	m.webcams = roads.WebcamsRead{Rows: []roads.WebcamRow{{Family: "hh_verkehrskameras", ID: "k1", Label: "Cam", Location: geo.Point{Lat: 50.105, Lon: 9}}},
+		Checks: map[string]*ampel.Confirmation{"hh_verkehrskameras": {At: &read, IntervalS: &interval}}}
 	slip := 4
 	m.roadWeather = roads.RoadWeatherRead{Checked: true, Stations: []weather.RoadStation{{ID: "s1", Name: "Station", Family: "rw", ForecastFamily: "rw",
 		Location: geo.Point{Lat: 50.102, Lon: 9}, Hours: []weather.RoadHour{{ValidAt: now, RunAt: now.Add(-time.Hour), Class: &slip}}}}}
@@ -284,7 +284,7 @@ func TestMotorwayAroundLayers(t *testing.T) {
 	r.sits = []roads.Situation{{Family: roads.MotorwayFamily, Kind: "closure", Headline: "A3 roadClosed"}}
 	f.notes = map[string][]provenance.Note{roads.MotorwayFamily: {{Kind: provenance.TranslatedCredit, Text: "Zeile, bearbeitet"}}}
 	k := aroundKey()
-	k.Plan.Sources = append(k.Plan.Sources, roads.WebcamsFamily, "traffic_sh", "bridges_sh", "rw")
+	k.Plan.Sources = append(k.Plan.Sources, "hh_verkehrskameras", "traffic_sh", "bridges_sh", "rw")
 	ctx := context.Background()
 	at := roads.LatLon{Lat: 50.1, Lon: 9}
 	q := features.AroundQuery{Road: "A3", At: &at, RadiusM: 5000}
@@ -313,7 +313,7 @@ func TestMotorwayAroundLayers(t *testing.T) {
 	if len(a.Account.Sight) != 3 || a.Account.Sight[2].Land != "01" {
 		t.Errorf("sight %+v", a.Account.Sight)
 	}
-	for _, want := range []string{roads.WebcamsFamily, "traffic_sh", "rw"} {
+	for _, want := range []string{"hh_verkehrskameras", "traffic_sh", "rw"} {
 		if !slices.Contains(famNames(a.Meta.Families), want) {
 			t.Errorf("families %v lack %s", famNames(a.Meta.Families), want)
 		}

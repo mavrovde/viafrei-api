@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -52,7 +51,7 @@ var warningColumns = `select 'dwd:' || w.id warning_id, ` + warningFamily("w") +
        coalesce(w.severity, w.level::text), 'Deutscher Wetterdienst', coalesce(w.headline, w.event),
        'de', w.valid_from, w.valid_to, coalesce(w.area_desc, ''), w.warncell_id, w.event, w.identifier, w.published_at,
        w.description, w.instruction, w.urgency, w.certainty, en.en_headline, en.en_description, en.en_instruction,
-       ` + descriptionUnaltered("w") + `, ` + englishUnaltered + `, w.level_source`
+       ` + descriptionUnaltered("w") + `, ` + englishUnaltered + `, w.level_source, coalesce(en.en_family, '')`
 
 // descriptionUnaltered is whether the description of the warning aliased a
 // is, provably, the text the issuer published, as the platform judges it
@@ -78,56 +77,42 @@ const englishUnaltered = `coalesce(coalesce(en.en_sha256, '') <> '' and (coalesc
 // weather_warning_english did), the newest by issue, read only while the
 // English source is among the families ($1). No match is NULLs.
 var warningEnglish = `left join lateral (select e.headline en_headline, e.description en_description, e.instruction en_instruction,
-         e.content_sha256 en_sha256
+         e.content_sha256 en_sha256, ` + warningFamily("e") + ` en_family
     from domains.weather_warnings_en e
-   where '` + englishWarnings + `' = any((select $1::text[])::text[]) and e.closed_at is null
+   where ` + warningOfFamilies("e", "$1") + ` and e.closed_at is null
      and e.sent_at = w.published_at and e.valid_from = w.valid_from and e.valid_to is not distinct from w.valid_to
      and e.warncell_ids ? w.warncell_id and e.event_ii = w.event_code_ii
    order by e.sent_at desc nulls last
    limit 1) en on true
 `
 
-// englishWarnings is the source family of the DWD's English warnings.
-const englishWarnings = "dwd_warnings_en"
+// publicNames is, as one jsonb object, the name an answer calls a source by
+// (the public_name of its answers) where that is not its own, by source: by
+// its registered facts, else by its register row, as answersRead reads them.
+// It depends on nothing around it, so a statement reads it once.
+var publicNames = `(select coalesce(jsonb_object_agg(n.s, n.f), '{}'::jsonb) from (
+    select x.source_id s, ` + factOf("x", "answers") + ` ->> 'public_name' f
+      from public.source_facts x where jsonb_typeof(` + factOf("x", "answers") + ` -> 'public_name') = 'string'
+    union all
+    select l.feed_key, g.answers ->> 'public_name'
+      from source_register g join feed_source_links l on l.source_id = g.source_id
+     where jsonb_typeof(g.answers -> 'public_name') = 'string'
+       and not exists (select from public.source_facts x where x.source_id = l.feed_key and ` + factOf("x", "answers") + ` is not null)) n
+   where n.f <> '')`
 
-// warningSources are the DWD warnings' sources the API names by another
-// family than their id. The warnings are the domain tables': the German ones
-// in domains.weather_warnings, the DWD's own English text in
-// domains.weather_warnings_en, each row owned by its source (source_id). The
-// API names a warning's family as it did when the platform's tables carried
-// it (source_feed): these two by this table, any other source by its id.
-var warningSources = []struct{ source, family string }{
-	{"dwd-warnungen-gemeinden", germanWarnings},
-	{"dwd-cap-en", englishWarnings},
-}
-
-// germanWarnings is the source family of the DWD's German warnings.
-const germanWarnings = "dwd_warnings"
-
-// warningFamily is the family of the warning row aliased a, by its source
-// (warningSources).
+// warningFamily is the family of the warning row aliased a: the name its
+// source (source_id) is answered by (publicNames), else the source's own.
 func warningFamily(a string) string {
-	out := "coalesce(case " + a + ".source_id"
-	for _, m := range warningSources {
-		out += " when '" + m.source + "' then '" + m.family + "'"
-	}
-	return out + " end, " + a + ".source_id)"
+	return "coalesce(" + publicNames + " ->> " + a + ".source_id, " + a + ".source_id)"
 }
 
 // warningOfFamilies is the condition that the warning row aliased a is of a
-// family the text[] parameter p names (warningFamily): a source
-// warningSources names, of its family, or another source, by its id. The
-// sources are one array, read once, so the owner key's index holds it.
+// family the text[] parameter p names (warningFamily). The sources are one
+// array, read once, so the owner key's index holds it.
 func warningOfFamilies(a, p string) string {
-	values := make([]string, len(warningSources))
-	sources := make([]string, len(warningSources))
-	for i, m := range warningSources {
-		values[i] = "('" + m.source + "', '" + m.family + "')"
-		sources[i] = "'" + m.source + "'"
-	}
 	fams := "(select " + p + "::text[])::text[]"
-	return a + ".source_id = any(array(select m.s from (values " + strings.Join(values, ", ") + ") m(s, f) where m.f = any(" + fams + ")" +
-		" union all select f.f from unnest(" + fams + ") f(f) where f.f not in (" + strings.Join(sources, ", ") + ")))"
+	return a + ".source_id = any(array(select m.key from jsonb_each_text(" + publicNames + ") m where m.value = any(" + fams + ")" +
+		" union all select f.f from unnest(" + fams + ") f(f) where not " + publicNames + " ? f.f))"
 }
 
 // warningsPage reads the placed warnings in force at now or starting before
@@ -174,9 +159,9 @@ func scanWarning(r pgx.CollectableRow) (weather.Warning, error) {
 	err := r.Scan(&v.ID, &v.Family, &hazard, &level, &v.LevelName, &v.Issuer, &v.Headline,
 		&v.TextLanguage, &v.From, &until, &v.AreaName, &v.CellID, &v.Event, &v.Identifier, &v.Published,
 		&v.Description, &v.Instruction, &v.Urgency, &v.Certainty, &en.Headline, &en.Description, &en.Instruction,
-		&v.Unaltered, &en.Unaltered, &v.LevelSource)
+		&v.Unaltered, &en.Unaltered, &v.LevelSource, &en.Family)
 	if en.Headline != nil || en.Description != nil || en.Instruction != nil {
-		en.Family, v.English = englishWarnings, &en
+		v.English = &en
 	}
 	v.Hazard, v.From = weather.MapHazard(hazard), v.From.UTC()
 	if v.Published != nil {

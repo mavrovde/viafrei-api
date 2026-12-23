@@ -74,7 +74,7 @@ func TestMotorwayReadsTheToolsStatements(t *testing.T) {
 	st, _ := private(t, motorwaySeed...)
 	now := time.Now()
 	q, ok := roads.MotorwayQueryOf("A99", 10, now, append(every(t), "autobahn", "roadworks_akd", "los_nrw", "los_nrw_sites", "los_nrw_lanes", "los_nrw_lane_sites"))
-	if !ok || !q.Lanes {
+	if !ok || len(q.Lanes) != 2 {
 		t.Fatalf("query %+v %v", q, ok)
 	}
 	r, err := st.Motorway(bounded(t), q)
@@ -88,7 +88,7 @@ func TestMotorwayReadsTheToolsStatements(t *testing.T) {
 	if len(r.Events) != 2 || !r.Events[0].IsJam() || r.Events[1].Segments != 2 || len(r.Lamp) != 2 {
 		t.Fatalf("events %+v", r.Events)
 	}
-	if m := r.Measured; m == nil || m.Sites != 2 || m.Slow != 1 || m.Standstill != 1 || m.LaneSites != 1 || !slices.Equal(m.SlowNear, []string{"Ottobrunn", "Haar"}) {
+	if m := r.Measured; m == nil || m.Sites != 2 || m.Slow != 1 || m.Standstill != 1 || m.LaneSites != 1 || !slices.Equal(m.Families, []string{"los_nrw", "los_nrw_lane_sites", "los_nrw_lanes", "los_nrw_sites"}) || !slices.Equal(m.SlowNear, []string{"Ottobrunn", "Haar"}) {
 		t.Errorf("measured %+v", r.Measured)
 	}
 	if len(r.Plans) != 1 || *r.Plans[0].Cause != "Mäharbeiten" {
@@ -108,11 +108,11 @@ func TestMotorwayReadsTheToolsStatements(t *testing.T) {
 	}
 	// Without the measured state, the lanes, or a plan the key may read;
 	// and a road with no sweep.
-	q.Measured, q.Lanes, q.Plans, q.Limit = true, false, nil, 1
+	q.Lanes, q.Plans, q.Limit = nil, nil, 1
 	if r, err = st.Motorway(bounded(t), q); err != nil || r.Measured == nil || r.Measured.Sites != 1 || r.Plans != nil || len(r.Events) != 1 {
 		t.Errorf("no lanes: %+v %v", r, err)
 	}
-	q.Measured = false
+	q.Measured = nil
 	if r, err = st.Motorway(bounded(t), q); err != nil || r.Measured != nil {
 		t.Errorf("no measured: %+v %v", r.Measured, err)
 	}
@@ -131,7 +131,8 @@ func TestMotorwayReadsTheToolsStatements(t *testing.T) {
 func TestMotorwayFailsOnEachStatement(t *testing.T) {
 	_, pdb := private(t, motorwaySeed[:4]...)
 	q, _ := roads.MotorwayQueryOf("A99", 10, time.Now(), append(every(t), "autobahn", "roadworks_akd", "los_nrw", "los_nrw_sites", "los_nrw_lanes", "los_nrw_lane_sites"))
-	q.Measured, q.Lanes, q.Plans = true, true, []string{"roadworks_akd"}
+	q.Measured, q.Lanes = []string{"los_nrw", "los_nrw_sites"}, []string{"los_nrw_lanes", "los_nrw_lane_sites"}
+	q.Plans = []string{"roadworks_akd"}
 	fst, f := faultyOn(t, pdb.ReaderURL)
 	failEach(t, fst, f, "Motorway", func(ctx context.Context, s *store.Store) error { _, err := s.Motorway(ctx, q); return err })
 }

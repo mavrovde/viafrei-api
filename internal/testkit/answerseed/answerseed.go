@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 )
@@ -34,18 +35,36 @@ func Registered() []answers.Registered {
 	out := make([]answers.Registered, 0, len(all))
 	for _, name := range slices.Sorted(maps.Keys(all)) {
 		r := all[name]
-		out = append(out, answers.Registered{Source: name, Answers: r.Answers, MayTranslate: r.MayTranslate, Rows: lorryRows[name]})
+		out = append(out, answers.Registered{Source: name, Answers: r.Answers, MayTranslate: r.MayTranslate, Rows: tableRows[name]})
+	}
+	for _, name := range slices.Sorted(maps.Keys(tableRows)) {
+		if _, seeded := all[name]; !seeded {
+			out = append(out, answers.Registered{Source: name, MayTranslate: true, Rows: tableRows[name]})
+		}
 	}
 	return out
 }
 
-// lorryRows are the kinds of rows of the lorry sources: a register read finds
-// them in the tables, which a unit test has not.
-var lorryRows = map[string][]string{
+// tableRows are the kinds of rows of the sources no fact names an answer of: a
+// register read finds them in the tables, which a unit test has not.
+var tableRows = map[string][]string{
+	"bb_grenzuebergaenge": {"border_crossing"}, "hh_bedarfsumleitungen": {"motorway_detour"}, "bw_bedarfsumleitungen": {"motorway_detour"},
+	"hh_verkehrskameras": {"webcam"}, "los_nrw": {"measured_traffic"}, "los_nrw_sites": {"measured_traffic"}, "los_nrw_lanes": {"measured_lanes"},
+	"los_nrw_lane_sites": {"measured_lanes"}, "openstation_netex": {"station_platform"}, "dwd_road_catalogue": {"road_weather_station"},
 	"lorry_sevas_nrw": {"lorry:sevas"}, "lorry_ivm_vorrangnetz": {"lorry:ivm"}, "lorry_ivm_beschilderung": {"lorry:ivm"},
 	"lorry_hb_durchfahrtshoehen": {"lorry:hb"}, "lorry_hb_fuehrungshoehen": {"lorry:hb"}, "lorry_koeln_verbindungen": {"lorry:city"},
 	"lorry_koeln_beschraenkungen": {"lorry:city"}, "lorry_dresden_verbotszonen": {"lorry:city"}, "lorry_dresden_vorrangrouten": {"lorry:city"},
 	"lorry_hh_gst_netz": {"lorry:city"}, "lorry_bast_langlkw": {"lorry:long"}, "lorry_hh_langlkw": {"lorry:long"},
+}
+
+// SQL writes the seeded values into the register of a test database, as the
+// configuration's own writer does in production.
+func SQL() string {
+	return `update public.source_register r
+   set answers = v.value -> 'answers', may_translate = (v.value ->> 'may_translate')::boolean
+  from jsonb_each('` + strings.ReplaceAll(string(seedJSON), "'", "''") + `'::jsonb) v
+  join public.contract_sources s on s.source_ref = v.key
+ where r.source_id = s.register_id;`
 }
 
 // Set is the set of the seeded sources and of more.

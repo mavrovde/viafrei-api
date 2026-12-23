@@ -6,6 +6,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
 	"github.com/mavrovde/viafrei-api/internal/domain/now"
 )
@@ -42,7 +43,7 @@ var nowReportsRelation = `with road as (
          case when e.event_type = 'abnormalTraffic' then ` + worksText("dp.p") + ` end as works_text,
          null::text as detour_via,
          null::boolean as detour_vehicles,
-         (case when e.feed_key in ('sperrinfosys_sn') then dp.p ->> 'twinOf' when e.feed_key in ('viz_berlin', 'roadworks_mv_planned', 'ald_14d', 'roadworks_akd', 'roadworks_he_gesammelt', 'traffic_nrw', 'traffic_nrw_einzel', 'traffic_hamburg') then (select o.publication_id from road_event_twins l join (select * from road_events where deleted_at is null) o on o.id = l.origin_id and o.closed_at is null and coalesce(o.confidentiality, 'noRestriction') = 'noRestriction' where l.twin_id = e.id) end) as twin_of,
+         ` + twinOf("dp.p", "$6", "$7") + ` as twin_of,
          null::jsonb as entry_facts
     from (select * from road_events where deleted_at is null) e
    cross join lateral (
@@ -189,7 +190,7 @@ var nowReports = named("api_now_reports", `
 select origin, source, source_id, source_key, event_type, abnormal_traffic_type, title, subtitle, road,
        referent_from, referent_to, extent, lon::float8, lat::float8, since, until, delay_s::int, last_seen_at, jam_record, works_text
 from (`+nowReportsRelation+`
-) r`, "timestamptz", "text[]", "int", "int", "float8")
+) r`, "timestamptz", "text[]", "int", "int", "float8", "text[]", "text[]")
 
 // nowReportPlaces are the nearest named junction of each report's road to
 // its point within $4 metres ($1 longitudes, $2 latitudes, $3 roads, in
@@ -229,7 +230,8 @@ func (s *Store) NowReports(ctx context.Context, families []string, at time.Time)
 // nowReportsAt reads the reports in force at at of the families now.
 func (s *Store) nowReportsAt(ctx context.Context, families []string, at time.Time) ([]now.ReportRow, error) {
 	return ReadValue(ctx, s, func(ctx context.Context, tx pgx.Tx) ([]now.ReportRow, error) {
-		rows, _ := run(ctx, tx, nowReports, at, families, now.ReportsAutobahnFreshS, now.ReportRows, float64(now.ReportsCheckedIntervals))
+		c := answers.Current().Copies()
+		rows, _ := run(ctx, tx, nowReports, at, families, now.ReportsAutobahnFreshS, now.ReportRows, float64(now.ReportsCheckedIntervals), c.Placed, c.Linked)
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (now.ReportRow, error) {
 			var x now.ReportRow
 			err := r.Scan(&x.Origin, &x.Source, &x.SourceID, &x.SourceKey, &x.EventType, &x.AbnormalTrafficType, &x.Title, &x.Subtitle, &x.Road,

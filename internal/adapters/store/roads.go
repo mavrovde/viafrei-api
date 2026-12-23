@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/ampel"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
@@ -928,7 +929,7 @@ func scanCountedTwinned(r pgx.CollectableRow) (counted, error) {
 	s, err := scanSituationWith(r, &c.counts, &also, &place, &names)
 	s.AlsoFrom = also
 	s.CleanCityWork(place)
-	s.Works, s.WorksUnlisted = roads.WorksParties(s.Family, names)
+	s.Works, s.WorksUnlisted = roads.WorksParties(names)
 	c.situation = s
 	return c, err
 }
@@ -1411,7 +1412,8 @@ answering as (
        case when starts_with(e.event_id, 'roadworks:') then e.place_text end x5`, 5, worksListed,
 		`from answering e`, `coalesce(array_position($6::text[], e.severity), 0) desc, e.dist, e.event_id`, `
   limit $14 offset $17`),
-		"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "float8", "float8", "float8", "text[]", "bool", "text[]", "int8", "timestamptz", "timestamptz", "int8")
+		"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "float8", "float8", "float8", "text[]", "bool", "text[]", "int8", "timestamptz", "timestamptz", "int8",
+		"text[]", "text[]", "text[]")
 }
 
 // The lamp's view of the situations by scope (messagesSelect: $1 families,
@@ -1579,7 +1581,8 @@ func (s *Store) SituationsNear(ctx context.Context, q roads.AreaQuery, fams road
 	args := append(filterArgs(q.Filter, fams.Roads, now), q.At.Lat, q.At.Lon, q.RadiusM,
 		codes(classes), other, codes(roads.Classes[:len(roads.Classes)-1]), q.Limit+1)
 	start, end := q.Window(now)
-	args = append(args, start, end, q.Offset)
+	parties := answers.Current().Parties()
+	args = append(args, start, end, q.Offset, parties.Source, parties.Role, parties.Property)
 	return s.read(ctx, situationsNear, args, q.Limit, fams, now, scope{
 		messages: messagesNear,
 		args:     []any{fams.Roads, now, q.At.Lat, q.At.Lon, q.RadiusM},

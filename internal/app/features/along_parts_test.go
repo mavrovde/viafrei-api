@@ -17,13 +17,13 @@ import (
 
 // contextFamilies are the named families of the road context along a
 // motorway, as a read of both parts asks them.
-var contextFamilies = append([]string{roads.BorderFamily}, roads.DetourFamilies...)
+var contextFamilies = []string{"bb_grenzuebergaenge", "bw_bedarfsumleitungen", "hh_bedarfsumleitungen"}
 
 func alongService(r *roadFake, m *motorwaysFake, isTimeout func(error) bool) *features.Service {
 	if r.fake == nil {
 		r.fake = &fake{}
 	}
-	r.reg = append(append([]access.Terms{}, motorwayRegister...), access.Terms{Family: roads.WebcamsFamily, Domain: "roads", UseClasses: all, Version: "v1"})
+	r.reg = append(append([]access.Terms{}, motorwayRegister...), access.Terms{Family: "hh_verkehrskameras", Domain: "roads", UseClasses: all, Version: "v1"})
 	for _, f := range append(append(slices.Clone(roads.MessageFamilies()), contextFamilies...), roads.LorryODbLFamilies()...) {
 		r.reg = append(r.reg, access.Terms{Family: f, Domain: "roads", UseClasses: all, Version: "v1"})
 	}
@@ -38,16 +38,16 @@ func alongService(r *roadFake, m *motorwaysFake, isTimeout func(error) bool) *fe
 func TestTheMotorwayAlongAnswersEachPartWithItsOwnOutcome(t *testing.T) {
 	checked, interval := now.Add(-time.Minute), 300.0
 	r, m := &roadFake{road: roads.Road{Ref: "A1"}}, &motorwaysFake{webcams: roads.WebcamsRead{
-		Rows:  []roads.WebcamRow{{ID: "c1", Label: "A1 Moorfleet", Location: geo.Point{Lat: 53.5, Lon: 10.1}, DistanceM: 12.4}},
-		Check: &ampel.Confirmation{At: &checked, IntervalS: &interval},
-		Exits: []roads.Junction{{ID: "58:1:1", Name: "Moorfleet", Lat: 53.501, Lon: 10.1}},
+		Rows:   []roads.WebcamRow{{Family: "hh_verkehrskameras", ID: "c1", Label: "A1 Moorfleet", Location: geo.Point{Lat: 53.5, Lon: 10.1}, DistanceM: 12.4}},
+		Checks: map[string]*ampel.Confirmation{"hh_verkehrskameras": {At: &checked, IntervalS: &interval}},
+		Exits:  []roads.Junction{{ID: "58:1:1", Name: "Moorfleet", Lat: 53.501, Lon: 10.1}},
 	}}
 	s := alongService(r, m, nil)
 	ctx := context.Background()
-	k := key("commercial", []access.Scope{"roads"}, roads.WebcamsFamily)
+	k := key("commercial", []access.Scope{"roads"}, "hh_verkehrskameras")
 	a, err := s.MotorwayAlong(ctx, k, "A1", features.AlongQuery{Needs: []string{roads.AlongWebcams}})
 	if err != nil || m.gotRoad != "A1" || a.Road != "A1" || a.Webcams == nil || a.Webcams.Outcome != roads.OutcomeOK || a.Webcams.Items[0].Junction.Name != "Moorfleet" ||
-		len(a.Meta.Families) != 1 || a.Meta.Families[0].Source.Family != roads.WebcamsFamily || a.Meta.Partial || len(a.Failed) != 0 {
+		len(a.Meta.Families) != 1 || a.Meta.Families[0].Source.Family != "hh_verkehrskameras" || a.Meta.Partial || len(a.Failed) != 0 {
 		t.Fatalf("ok: %+v %v", a, err)
 	}
 	// none listed: empty, nothing credited
@@ -90,7 +90,7 @@ func TestTheMotorwayAlongAnswersEachPartWithItsOwnOutcome(t *testing.T) {
 
 // The road, the register and the credits each fail the answer.
 func TestTheMotorwayAlongFailsWithItsReads(t *testing.T) {
-	k := key("commercial", []access.Scope{"roads"}, roads.WebcamsFamily)
+	k := key("commercial", []access.Scope{"roads"}, "hh_verkehrskameras")
 	ctx, boom := context.Background(), errors.New("boom")
 	if _, err := alongService(&roadFake{roadErr: roads.ErrUnknownRoad}, &motorwaysFake{}, nil).MotorwayAlong(ctx, k, "A999", features.AlongQuery{}); !errors.Is(err, roads.ErrUnknownRoad) {
 		t.Errorf("unknown road: %v", err)
@@ -125,7 +125,7 @@ func TestTheMotorwayAlongReadsTheMessagesOnce(t *testing.T) {
 	}}
 	s := alongService(r, m, nil)
 	ctx := context.Background()
-	k := key("commercial", []access.Scope{"roads"}, append([]string{roads.WebcamsFamily}, roads.MessageFamilies()...)...)
+	k := key("commercial", []access.Scope{"roads"}, append([]string{"hh_verkehrskameras"}, roads.MessageFamilies()...)...)
 	a, err := s.MotorwayAlong(ctx, k, "A1", features.AlongQuery{Needs: []string{roads.AlongMessages, roads.AlongBridges}})
 	if err != nil || m.messagesHit != 1 || len(m.gotMsgFams) != len(roads.MessageFamilies()) || !m.gotMsgAt.Equal(now) || m.gotMsgRoad != "A1" || a.Webcams != nil {
 		t.Fatalf("read %+v %v hits %d fams %v", a, err, m.messagesHit, m.gotMsgFams)
@@ -163,8 +163,8 @@ func TestTheMotorwayAlongReadsTheRoadContextOnce(t *testing.T) {
 	name, detour := "Pomellen", "U 12"
 	r, m := &roadFake{road: roads.Road{Ref: "A11"}}, &motorwaysFake{context: roads.ContextRead{
 		Rows: []roads.ContextRow{
-			{Kind: roads.BorderKind, Family: roads.BorderFamily, ID: "b1", Name: &name, At: geo.Point{Lat: 53.3, Lon: 14.4}, DistanceM: 40},
-			{Kind: roads.MotorwayDetourKind, Family: roads.MotorwayDetourFamily, ID: "d1", Name: &detour, At: geo.Point{Lat: 53.5, Lon: 10.0}, DistanceM: 300},
+			{Kind: roads.BorderKind, Family: "bb_grenzuebergaenge", ID: "b1", Name: &name, At: geo.Point{Lat: 53.3, Lon: 14.4}, DistanceM: 40},
+			{Kind: roads.MotorwayDetourKind, Family: "hh_bedarfsumleitungen", ID: "d1", Name: &detour, At: geo.Point{Lat: 53.5, Lon: 10.0}, DistanceM: 300},
 		},
 		Lands: []string{"12"},
 		Exits: []roads.Junction{{ID: "j", Name: "Pomellen", Lat: 53.3, Lon: 14.4}},
@@ -182,9 +182,9 @@ func TestTheMotorwayAlongReadsTheRoadContextOnce(t *testing.T) {
 		t.Errorf("parts %+v %+v %+v", a.Borders, a.Detours, a.Meta.Families)
 	}
 	// only the detours readable: the borders withheld, the read of the detours' source alone
-	kd := key("commercial", []access.Scope{"roads"}, roads.MotorwayDetourFamily)
+	kd := key("commercial", []access.Scope{"roads"}, "hh_bedarfsumleitungen")
 	if a, err = s.MotorwayAlong(ctx, kd, "A11", needs); err != nil || a.Borders.Outcome != roads.OutcomeWithheld || a.Borders.Items == nil || !a.Meta.Partial ||
-		!slices.Equal(m.gotCtxFams, []string{roads.MotorwayDetourFamily}) || a.Detours.Outcome != roads.OutcomeOK {
+		!slices.Equal(m.gotCtxFams, []string{"hh_bedarfsumleitungen"}) || a.Detours.Outcome != roads.OutcomeOK {
 		t.Errorf("withheld %+v %v %v", a, err, m.gotCtxFams)
 	}
 	// a failed read fails both parts
@@ -228,7 +228,7 @@ func TestTheMotorwayAlongAnswersTheLorryNetworks(t *testing.T) {
 		t.Errorf("late %+v %v", a.Lorry, err)
 	}
 	m.lorryWait = false
-	if a, err = s.MotorwayAlong(ctx, key("commercial", []access.Scope{"roads"}, roads.WebcamsFamily), "A5", needs); err != nil || a.Lorry.Outcome != roads.OutcomeWithheld || !a.Meta.Partial {
+	if a, err = s.MotorwayAlong(ctx, key("commercial", []access.Scope{"roads"}, "hh_verkehrskameras"), "A5", needs); err != nil || a.Lorry.Outcome != roads.OutcomeWithheld || !a.Meta.Partial {
 		t.Errorf("withheld %+v %v", a.Lorry, err)
 	}
 }
@@ -243,7 +243,7 @@ func TestAnAlongPartThatPanicsPanicsOnTheRequestsGoroutine(t *testing.T) {
 		}
 	}()
 	_, _ = alongService(&roadFake{road: roads.Road{Ref: "A1"}}, m, nil).MotorwayAlong(context.Background(),
-		key("commercial", []access.Scope{"roads"}, roads.WebcamsFamily), "A1", features.AlongQuery{})
+		key("commercial", []access.Scope{"roads"}, "hh_verkehrskameras"), "A1", features.AlongQuery{})
 	t.Fatal("no panic raised")
 }
 
@@ -261,7 +261,7 @@ func TestTheRoadContextAlongReadsEverySourceWithRowsOfItsKind(t *testing.T) {
 	needs := features.AlongQuery{Needs: []string{roads.AlongBorders, roads.AlongDetours}}
 	k := key("commercial", []access.Scope{"roads"}, append(slices.Clone(contextFamilies), "new-crossings", "new-detours", "a-new-detours")...)
 	a, err := s.MotorwayAlong(context.Background(), k, "A11", needs)
-	want := append([]string{roads.BorderFamily, "new-crossings"}, append(slices.Clone(roads.DetourFamilies), "a-new-detours", "new-detours")...)
+	want := append([]string{"bb_grenzuebergaenge", "new-crossings"}, []string{"bw_bedarfsumleitungen", "hh_bedarfsumleitungen", "a-new-detours", "new-detours"}...)
 	if err != nil || !slices.Equal(m.gotCtxFams, want) || a.Borders.Outcome != roads.OutcomeOK || a.Detours.Outcome != roads.OutcomeOK || len(a.Meta.Families) != 2 {
 		t.Errorf("read %v, want %v: %+v %v", m.gotCtxFams, want, a, err)
 	}

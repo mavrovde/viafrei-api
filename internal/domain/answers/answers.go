@@ -14,6 +14,7 @@ package answers
 import (
 	"cmp"
 	"encoding/json"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -76,7 +77,24 @@ const (
 	ReadRoadPages        = "road_pages"
 	ReadNational         = "national"
 	ReadJams             = "jams"
+	ReadBorderCrossings  = "border_crossings"
+	ReadDetours          = "motorway_detours"
+	ReadWebcams          = "webcams"
+	ReadMeasured         = "measured_traffic"
+	ReadMeasuredLanes    = "measured_lanes"
+	ReadPlatforms        = "station_platforms"
+	ReadRoadForecast     = "road_forecast"
+	ReadTrainBoard       = "train_board"
 )
+
+// rowsOf are, by answer, the kind of rows that let it read a source whose
+// facts name none; the forecast's and the train board's tables name no
+// source, so only the facts do.
+var rowsOf = map[string]string{
+	ReadBorderCrossings: access.RowsBorderCrossing, ReadDetours: access.RowsMotorwayDetour, ReadWebcams: access.RowsWebcam,
+	ReadMeasured: access.RowsMeasured, ReadMeasuredLanes: access.RowsMeasuredLanes, ReadPlatforms: access.RowsPlatform,
+	ReadRoadForecast: "", ReadTrainBoard: "",
+}
 
 // DefaultRank is the rank of a source that states none: after every ranked
 // one.
@@ -176,6 +194,8 @@ type Facts struct {
 	// StreetsNamed is a network that names the streets of its routes.
 	StreetsNamed bool
 	// NameIsKey is a list whose rows carry a key in the place of a name.
+	// ViewURL is the publisher's own page on which its images are seen.
+	ViewURL   string
 	NameIsKey bool
 }
 
@@ -256,7 +276,7 @@ var (
 	landKey  = regexp.MustCompile(`^(0[1-9]|1[0-6])$`)
 	roles    = []string{"client", "contractor", "responsible", "requester"}
 	planAsks = []string{PlannedMotorway, PlannedFederal, PlannedState, PlannedLand, PlannedPlace}
-	readers  = []string{ReadRoadStatus, ReadMotorwayMessages, ReadRoadPages, ReadNational, ReadJams}
+	readers  = append([]string{ReadRoadStatus, ReadMotorwayMessages, ReadRoadPages, ReadNational, ReadJams}, slices.Sorted(maps.Keys(rowsOf))...)
 )
 
 // Read is the facts of source from the JSON of its answers object, and the
@@ -334,6 +354,7 @@ func Read(source string, object []byte) (Facts, []string) {
 	take(r, "since_year", &f.SinceYear, 0, func(v int) bool { return v > 1900 })
 	take(r, "streets_named", &f.StreetsNamed, false, nil)
 	take(r, "name_is_key", &f.NameIsKey, false, nil)
+	take(r, "view_url", &f.ViewURL, "", func(v string) bool { return strings.HasPrefix(v, "https://") })
 	for name := range r.fields {
 		if !r.known[name] {
 			r.wrong = append(r.wrong, name)
@@ -374,7 +395,22 @@ type Set struct {
 	sources map[string]source
 	// reading are, by answer, the sources it reads (Reading).
 	reading map[string][]string
+	copies  Copies
+	parties Parties
 }
+
+// Copies are the sources whose rows repeat another's, as the statements that
+// fold them read them. Placed name their original in the row itself, Linked
+// have it looked up by the location register's node; Source[i] is a copy of
+// Of[i], told as By[i] says.
+type Copies struct {
+	Placed, Linked []string
+	Source, Of, By []string
+}
+
+// Parties are where the sources state the parties of their works: Source[i]
+// names the one of role Role[i] in its property Property[i].
+type Parties struct{ Source, Role, Property []string }
 
 // source is one source of a set.
 type source struct {
@@ -404,6 +440,22 @@ func NewSet(registered []Registered) (*Set, map[string][]string) {
 	for _, a := range readers {
 		s.reading[a] = s.which(func(v source) bool { return v.readBy(a) })
 	}
+	s.copies = Copies{Placed: []string{}, Linked: []string{}, Source: []string{}, Of: []string{}, By: []string{}}
+	s.parties = Parties{Source: []string{}, Role: []string{}, Property: []string{}}
+	for _, name := range s.which(func(v source) bool { return v.facts.Copies != nil || v.facts.Parties != nil }) {
+		f := s.sources[name].facts
+		if slices.ContainsFunc(f.Copies, func(c Copy) bool { return c.By == ByPlace }) {
+			s.copies.Placed = append(s.copies.Placed, name)
+		} else if slices.ContainsFunc(f.Copies, func(c Copy) bool { return c.By == ByNode }) {
+			s.copies.Linked = append(s.copies.Linked, name)
+		}
+		for _, c := range f.Copies {
+			s.copies.Source, s.copies.Of, s.copies.By = append(s.copies.Source, name), append(s.copies.Of, c.Source), append(s.copies.By, c.By)
+		}
+		for _, role := range slices.Sorted(maps.Keys(f.Parties)) {
+			s.parties.Source, s.parties.Role, s.parties.Property = append(s.parties.Source, name), append(s.parties.Role, role), append(s.parties.Property, f.Parties[role])
+		}
+	}
 	return s, wrong
 }
 
@@ -411,8 +463,16 @@ func NewSet(registered []Registered) (*Set, map[string][]string) {
 // answer, or name none and its rows are of the kind the answer reads.
 func (v source) readBy(answer string) bool {
 	f := v.facts
+	// The stations and their forecast are two sources of one register row, and
+	// the forecast's table names none: it is the one that has no station.
+	if answer == ReadRoadForecast && slices.Contains(v.rows, access.RowsRoadStation) {
+		return false
+	}
 	if f.Reads != nil {
 		return slices.Contains(f.Reads, answer)
+	}
+	if kind, ok := rowsOf[answer]; ok {
+		return kind != "" && slices.Contains(v.rows, kind)
 	}
 	events := slices.Contains(v.rows, RowsRoadEvents)
 	switch answer {
@@ -427,6 +487,14 @@ func (v source) readBy(answer string) bool {
 	}
 	return events && f.Scope == ScopeNational
 }
+
+// Copies are the sources whose rows repeat another's, and of whom; its
+// slices are the set's: not to be changed.
+func (s *Set) Copies() Copies { return s.copies }
+
+// Parties are where the sources state the parties of their works; its slices
+// are the set's: not to be changed.
+func (s *Set) Parties() Parties { return s.parties }
 
 // Reading are the sources the answer reads (ReadRoadStatus and the answers
 // after it), by rank, then by name. The slice is the set's: not to be
@@ -490,6 +558,15 @@ func Current() *Set { return current.Load() }
 
 // Use makes s the set the process answers by, and returns the one before.
 func Use(s *Set) *Set { return current.Swap(s) }
+
+// First is the first source the answer reads now, empty when there is none:
+// the source of an answer whose table names none.
+func First(answer string) string {
+	for _, f := range Current().Reading(answer) {
+		return f
+	}
+	return ""
+}
 
 // Of is how the source called name is answered now (Current).
 func Of(name string) Facts { return Current().Of(name) }

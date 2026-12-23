@@ -32,7 +32,7 @@ var storedBoardSeed = []string{
 
 func TestStoredTrainBoardReadsTheWorkersRow(t *testing.T) {
 	st, pdb := private(t, storedBoardSeed...)
-	fams := []string{transit.TrainBoardFamily}
+	fams := []string{"db_timetables"}
 	b, err := st.StoredTrainBoard(bounded(t), "8099702", fams)
 	if err != nil || b == nil || !slices.Equal(b.EVAs, []string{"8099701", "8099702"}) || b.Degraded || len(b.Departures) != 3 {
 		t.Fatalf("%+v %v", b, err)
@@ -44,7 +44,7 @@ func TestStoredTrainBoardReadsTheWorkersRow(t *testing.T) {
 	if b, err = st.StoredTrainBoard(bounded(t), "8099703", fams); err != nil || b == nil || !b.Degraded || len(b.Departures) != 0 {
 		t.Errorf("none: %+v %v", b, err)
 	}
-	for _, c := range []struct{ eva, fam string }{{"8099704", transit.TrainBoardFamily}, {"8099701", "other"}} {
+	for _, c := range []struct{ eva, fam string }{{"8099704", "db_timetables"}, {"8099701", "other"}} {
 		if b, err = st.StoredTrainBoard(bounded(t), c.eva, []string{c.fam}); err != nil || b != nil {
 			t.Errorf("%v: %+v %v", c, b, err)
 		}
@@ -118,7 +118,7 @@ func TestTrainInterchangeReadsThePairedStops(t *testing.T) {
 	for _, c := range []struct {
 		eva  string
 		fams []string
-	}{{"8099778", fams}, {"8099777", []string{transit.TrainBoardFamily}}} {
+	}{{"8099778", fams}, {"8099777", []string{"db_timetables"}}} {
 		if r, err = st.TrainInterchange(bounded(t), []string{c.eva}, at, at.Add(time.Minute), at, c.fams); err != nil || r.Stops || r.Plan != nil || r.Lines != nil {
 			t.Errorf("%s: %+v %v", c.eva, r, err)
 		}

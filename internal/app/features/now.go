@@ -124,7 +124,7 @@ func (s *Service) Now(ctx context.Context, key access.Record, topics []now.Topic
 		if topic == now.Jams {
 			permitted, missing := split(append(slices.Clone(now.JamPoliceFamilies()), now.JamMotorwayFamily, now.JamPlacesFamily)...)
 			t.Missing, t.Seen.StaleAfter = append(t.Missing, missing...), now.JamsStaleS*time.Second
-			if !slices.Contains(permitted, now.NationwideJamFamily) || !slices.Contains(permitted, now.JamPlacesFamily) {
+			if !slices.Contains(permitted, now.NationwideJamFamily()) || !slices.Contains(permitted, now.JamPlacesFamily) {
 				t.Outcome = now.OutcomeWithheld
 				continue
 			}

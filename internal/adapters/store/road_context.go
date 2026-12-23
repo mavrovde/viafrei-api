@@ -60,7 +60,11 @@ func contextNearRules(q roads.ContextQuery) []parking.ContextRule {
 	out := make([]parking.ContextRule, len(q.Rules))
 	for i, r := range q.Rules {
 		out[i] = parking.ContextRule{Kind: r.Kind, RadiusM: r.RadiusM, Limit: q.Limit, OnePerName: r.OnePerName}
-		if r.Prefer != "" {
+		if r.Limit > 0 {
+			out[i].Limit = r.Limit
+		}
+		// no variant is "": it comes first nowhere; null is the entries that have none
+		if r.Prefer != "" || r.Nearest {
 			out[i].Prefer = &r.Prefer
 		}
 	}

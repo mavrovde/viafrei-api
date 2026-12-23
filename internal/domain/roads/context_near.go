@@ -1,6 +1,7 @@
 package roads
 
 import (
+	"slices"
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
@@ -33,6 +34,11 @@ type ContextNearRule struct {
 	Prefer     string
 	OnePerName bool
 	CountNamed bool
+	// Nearest lists the entries by their distance alone, no variant first,
+	// not even one without a variant.
+	Nearest bool
+	// Limit is how many entries are listed; 0 the question's own.
+	Limit int
 }
 
 // ContextRadii are the radii of the kinds around a position, in metres
@@ -55,6 +61,16 @@ func ContextNearRules(r ContextRadii) []ContextNearRule {
 		{Kind: ContextBorderCrossing, RadiusM: float64(r.BorderCrossing)},
 	}
 }
+
+// ContextRuled reports whether a rule of ContextNearRules is of kind.
+func ContextRuled(kind string) bool {
+	return slices.ContainsFunc(ContextNearRules(ContextRadii{}), func(r ContextNearRule) bool { return r.Kind == kind })
+}
+
+// ContextOthers asks for the kinds no rule names, which the sources state
+// themselves: at most Limit entries of each, within RadiusM metres where the
+// source states no radius.
+type ContextOthers struct{ RadiusM, Limit int }
 
 // What a detour is: neither says that anybody is sent along it now.
 const (
@@ -86,6 +102,10 @@ type ContextQuery struct {
 	Rules   []ContextNearRule
 	Limit   int
 	CameraM float64
+	Others  ContextOthers
+	// Kinds are the kinds asked by name; none asks for every one. Rules holds
+	// those of them that have a rule.
+	Kinds []string
 	// Street keeps the entries of the street of that name; empty keeps every
 	// one. The cameras name no street and are answered either way.
 	Street string
@@ -118,9 +138,13 @@ func (e ContextEntry) Fact(key string) *string {
 	return &v
 }
 
-// ContextGroup are the entries of one kind.
+// ContextGroup are the entries of one kind: within RadiusM metres, and called
+// Name in Language, both nil when no source of its entries names it.
 type ContextGroup struct {
 	Kind     string
+	RadiusM  int
+	Name     *string
+	Language *string
 	Total    int
 	Variants map[string]int
 	Items    []ContextEntry

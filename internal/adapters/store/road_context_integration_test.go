@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/adapters/store"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
@@ -118,6 +119,73 @@ func TestRoadContextReadsEachKindAndTheCameras(t *testing.T) {
 		_, err := s.RoadContext(ctx, contextQuery(now), fams)
 		return err
 	})
+}
+
+// inventedKindSeed: places of a kind nobody knew when this was built, of two
+// sources, one closed, and one of another such kind.
+var inventedKindSeed = []string{
+	`insert into public.feed_catalog (feed_key, provider, display_name, licence_id, cadence_s) select k, 'p', k, (select licence_id from public.feed_catalog limit 1), 3600
+	   from unnest(array['invented-ranks', 'invented-stands']) k on conflict (feed_key) do update set cadence_s = 3600, closed_at = null`,
+	`insert into control.feed_state (ledger, key, updated_at, last_success_at) select 'feed', k, now(), now() from unnest(array['invented-ranks', 'invented-stands']) k
+	   on conflict (ledger, key) do update set last_success_at = excluded.last_success_at`,
+	`insert into public.road_context_features (source_feed, source_publisher, feature_id, kind, variant, name, detail_text, props, geom, anchor, content_hash, first_seen_at, last_seen_at, closed_at)
+	 select v.f, 'p', v.id, v.kind, v.variant, 'Platz', 'vier Taxis', '{}', g.g, g.g, v.id, now(), now(), v.closed
+	   from (values ('invented-ranks', 'r1', 'invented_rank', 'covered', 0.001, null::timestamptz), ('invented-ranks', 'r2', 'invented_rank', null, 0.002, null), ('invented-ranks', 'r3', 'invented_rank', null, 0.0001, now()),
+	                ('invented-ranks', 'p1', 'invented_pump', null, 0.001, null), ('invented-stands', 's1', 'invented_rank', null, 0.004, null)) v(f, id, kind, variant, d, closed)
+	  cross join lateral (select st_setsrid(st_makepoint(4.7, 54.7 + v.d), 4326) g) g`,
+}
+
+// TestAKindNobodyKnewIsAnsweredFromItsFacts: nothing but the source's facts
+// names the kind. Its rows are read nearest first, with or without a variant,
+// within the radius asked; and once the source is held neither its rows are
+// given nor is it one whose kinds are.
+func TestAKindNobodyKnewIsAnsweredFromItsFacts(t *testing.T) {
+	req.Covers(t, "FR-ROAD-002", "SEC-030")
+	st, cp := private(t, inventedKindSeed...)
+	st.WithReferenceVersions(0)
+	var set *answers.Set
+	st.WithAnswers(func(s *answers.Set) { set = s })
+	const source = "invented-ranks"
+	// ask states one fact of the source, and gives the kinds of the open
+	// source and the rows read.
+	ask := func(path, value string) (kinds, rows []string) {
+		t.Helper()
+		stateFacts(t, cp, source, path, value)
+		ownerExec(t, cp, `update public.source_facts set facts = facts || '{"kinds": [{"kind": "invented_rank", "names": {"de": "Stand"}, "radius_m": 300}, {"kind": "invented_pump", "names": {"de": "Pumpe"}}]}' where source_id = '`+source+`'`)
+		reg, err := st.Register(bounded(t))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range reg {
+			if r.Family == source && r.Open() {
+				for _, k := range set.PlaceKinds(source) {
+					kinds = append(kinds, k.Kind+" "+k.Names["de"])
+				}
+			}
+		}
+		got, err := st.RoadContext(bounded(t), roads.ContextQuery{At: contextAt, Now: time.Now(), Limit: 5, CameraM: 5000,
+			Rules: []roads.ContextNearRule{{Kind: "invented_rank", RadiusM: 300, Limit: 1, Nearest: true}, {Kind: "invented_pump", RadiusM: 500, Nearest: true}}}, []string{source, "invented-stands"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range got.Rows {
+			rows = append(rows, r.ID)
+			if *r.Detail != "vier Taxis" || r.Kind == "invented_rank" && r.Total != 2 {
+				t.Errorf("row %+v", r)
+			}
+		}
+		return kinds, rows
+	}
+	// The nearer one has a variant: it stands first all the same.
+	if kinds, rows := ask("{display,shown}", "true"); !slices.Equal(kinds, []string{"invented_rank Stand", "invented_pump Pumpe"}) || !slices.Equal(rows, []string{"r1", "p1"}) {
+		t.Errorf("open: %q %q", kinds, rows)
+	}
+	for _, held := range [][2]string{{"{display,shown}", "false"}, {"{display,hold_reason}", `"some_reason"`}, {"{display,terms_gate}", `"some-terms-1"`}, {"{display,audience}", `"own"`},
+		{"{display,origin_restriction}", `"some_police"`}, {"{licence,use_classes}", `["consumer"]`}} {
+		if kinds, rows := ask(held[0], held[1]); len(kinds)+len(rows) > 0 {
+			t.Errorf("%s: %q %q", held[0], kinds, rows)
+		}
+	}
 }
 
 // forecastSeed: facility 1 with two editions of the weekday and one Sunday

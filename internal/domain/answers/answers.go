@@ -387,6 +387,58 @@ type Registered struct {
 	// name (PublicName): it is open to every key and use, and its licence
 	// asks for no credit of its own rows.
 	MayBeNamed bool
+	// Kinds are the kinds of places its facts name (PlaceKind), as a JSON
+	// list; nil when they name none.
+	Kinds []byte
+}
+
+// PlaceKind is a kind of place a source has rows of, as its own facts state
+// it: its word, its names by language, and how far from a position it is named.
+type PlaceKind struct {
+	Kind  string
+	Names map[string]string
+	// RadiusM is 0 when the source states none.
+	RadiusM int
+}
+
+// The bounds of a kind's stated radius, in metres: those of the setting that
+// stands in for one (roads.context_other_radius_m).
+const (
+	MinKindRadiusM = 50
+	MaxKindRadiusM = 50000
+)
+
+var kindWord = regexp.MustCompile(`^[a-z][a-z0-9_]{1,62}$`)
+
+// placeKinds reads the kinds a source's facts name, and whether all of it is
+// of its form: a kind without a word or a name is left out, and a radius that
+// is no whole number within the bounds is none.
+func placeKinds(stated []byte) (out []PlaceKind, whole bool) {
+	var list []struct {
+		Kind   string            `json:"kind"`
+		Names  map[string]string `json:"names"`
+		Radius json.RawMessage   `json:"radius_m"`
+	}
+	if len(stated) == 0 {
+		return nil, true
+	}
+	if json.Unmarshal(stated, &list) != nil {
+		return nil, false
+	}
+	whole = true
+	for _, k := range list {
+		maps.DeleteFunc(k.Names, func(_, name string) bool { return strings.TrimSpace(name) == "" })
+		if !kindWord.MatchString(k.Kind) || len(k.Names) == 0 {
+			whole = false
+			continue
+		}
+		v := PlaceKind{Kind: k.Kind, Names: k.Names}
+		if len(k.Radius) > 0 && (json.Unmarshal(k.Radius, &v.RadiusM) != nil || v.RadiusM < MinKindRadiusM || v.RadiusM > MaxKindRadiusM) {
+			v.RadiusM, whole = 0, false
+		}
+		out = append(out, v)
+	}
+	return out, whole
 }
 
 // The kinds of rows that let a source be read by an answer its facts do not
@@ -429,6 +481,7 @@ type source struct {
 	older     bool
 	translate bool
 	rows      []string
+	kinds     []PlaceKind
 }
 
 // NewSet is the set of the registered facts, and what is wrong in them, by
@@ -446,6 +499,10 @@ func NewSet(registered []Registered) (*Set, map[string][]string) {
 		}
 		if r.Publisher != "" {
 			v.facts.PublisherName = r.Publisher
+		}
+		var whole bool
+		if v.kinds, whole = placeKinds(r.Kinds); !whole {
+			wrong[r.Source] = append(wrong[r.Source], "kinds")
 		}
 		s.sources[r.Source] = v
 		if r.MayBeNamed && v.facts.PublicName != r.Source {
@@ -569,6 +626,10 @@ func (s *Set) Parties() Parties { return s.parties }
 // after it), by rank, then by name. The slice is the set's: not to be
 // changed.
 func (s *Set) Reading(answer string) []string { return s.reading[answer] }
+
+// PlaceKinds are the kinds of places the source's own facts name; nil when
+// they name none. The slice is the set's: not to be changed.
+func (s *Set) PlaceKinds(name string) []PlaceKind { return s.sources[name].kinds }
 
 // Of is how the source called name is answered; the defaults for one the
 // database does not state.

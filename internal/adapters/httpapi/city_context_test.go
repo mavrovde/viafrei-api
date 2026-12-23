@@ -70,7 +70,7 @@ func cityFixture() cityAnswers {
 			}}},
 		context: features.RoadContextAnswer{Meta: cityMeta(), CamerasTotal: 6, Cameras: []roads.TrafficCamera{{ID: "18", Family: "src-cams", Label: sp("Willy-Brandt-Straße"), DistanceM: 386, SeenAt: fixedNow}},
 			Groups: []roads.ContextGroup{
-				{Kind: "detour", Total: 3, Variants: map[string]int{"cars": 3}, Items: []roads.ContextEntry{{Kind: "detour", ID: "d1", Family: "src-ctx", Name: sp("B 5"), DistanceM: 10.6, SeenAt: fixedNow,
+				{Kind: "detour", RadiusM: 1500, Total: 3, Variants: map[string]int{"cars": 3}, Items: []roads.ContextEntry{{Kind: "detour", ID: "d1", Family: "src-ctx", Name: sp("B 5"), DistanceM: 10.6, SeenAt: fixedNow,
 					Facts: map[string]any{"valid_from": "2026-03-01", "valid_to": "2026-04-30", "extra_km": 9.1}}}},
 				{Kind: "motorway_detour", Total: 1, Items: []roads.ContextEntry{{Kind: "motorway_detour", ID: "u21", Ref: sp("U 21")}}},
 				{Kind: "winter_service", Total: 1, Items: []roads.ContextEntry{{Kind: "winter_service", ID: "w1", Variant: sp("priority_1")}}},
@@ -175,8 +175,42 @@ func TestRoadContextAnswer(t *testing.T) {
 	if q := f.city.gotContext; q.Limit != 2 || q.Street != "Am Markt" || !slices.EqualFunc(q.Rules, []string{"detour", "loading_zone"}, func(r roads.ContextNearRule, k string) bool { return r.Kind == k }) {
 		t.Errorf("asked %+v", q)
 	}
-	if w := do(t, h, http.MethodGet, "/v1/road-context?at=1,2&kinds=roads", bearer); w.Code != http.StatusBadRequest {
-		t.Errorf("an unknown kind: %d", w.Code)
+}
+
+// A kind is an open word: one no source answers is said in a warning, not
+// refused, whatever it is; the question is bounded in length and count.
+func TestRoadContextTakesAnyKind(t *testing.T) {
+	req.Covers(t, "FR-ROAD-006")
+	f := everyAnswer()
+	f.city = cityFixture()
+	f.city.context.Groups = []roads.ContextGroup{{Kind: "invented_rank", RadiusM: 700, Name: sp("Erfundener Stand"), Language: sp("de"), Total: 1,
+		Items: []roads.ContextEntry{{Kind: "invented_rank", ID: "r1", Family: "src-ctx", Name: sp("Bahnhof"), Detail: sp("4 Plätze"), Variant: sp("covered")}}}}
+	h := featureHandler(t, config.Defaults(), f, nil)
+	var d map[string]any
+	meta := answerOf(t, h, "/v1/road-context?at=1,2&kinds=invented_rank,detour&lang=uk", &d)
+	k := d["kinds"].([]any)[0].(map[string]any)
+	v := k["items"].([]any)[0].(map[string]any)
+	if k["kind"] != "invented_rank" || k["name"] != "Erfundener Stand" || k["nameLanguage"] != "de" || k["radiusM"] != 700.0 || v["detail"] != "4 Plätze" || v["variant"] != "covered" || v["detourState"] != nil {
+		t.Errorf("kind %v", k)
+	}
+	if q := f.city.gotContext; !slices.Equal(q.Kinds, []string{"invented_rank", "detour"}) || len(q.Rules) != 1 || q.Others != (roads.ContextOthers{RadiusM: 500, Limit: 5}) || len(meta["warnings"].([]any)) != 0 {
+		t.Errorf("asked %+v, warned %v", q, meta["warnings"])
+	}
+	f.city.context.Groups, f.city.context.Unknown = nil, []string{"no such", "thing"}
+	meta = answerOf(t, h, "/v1/road-context?at=1,2&kinds=no%20such,thing&limit=2", &d)
+	if w := meta["warnings"].([]any); len(w) != 1 || w[0].(map[string]any)["code"] != "unknown_kind" || !strings.Contains(w[0].(map[string]any)["detail"].(string), "kind no such, thing:") || len(d["kinds"].([]any)) != 0 {
+		t.Errorf("unknown kinds: %v %v", w, d)
+	}
+	if q := f.city.gotContext; len(q.Rules) != 0 || q.Others.Limit != 2 {
+		t.Errorf("asked %+v", q)
+	}
+	words := func(n int) string {
+		return strings.Join(strings.Split("abcdefghijklmnopqrstuvwxyzABCDEFG", "")[:n], ",")
+	}
+	for kinds, want := range map[string]int{strings.Repeat("a", 64): http.StatusBadRequest, strings.Repeat("a", 63): http.StatusOK, words(33): http.StatusBadRequest, words(32): http.StatusOK, "a,a": http.StatusBadRequest} {
+		if w := do(t, h, http.MethodGet, "/v1/road-context?at=1,2&kinds="+kinds, bearer); w.Code != want {
+			t.Errorf("%s: %d, want %d", kinds, w.Code, want)
+		}
 	}
 }
 

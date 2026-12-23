@@ -22,13 +22,14 @@ import (
 // None of it is a term: the licence gate reads neither. The last two are
 // whether the source is an older one, answered by its register row alone, and
 // whether its rows must carry their own credit: share-alike, or restricted by
-// their origin.
+// their origin. The last column are the kinds of places its facts name.
 var answersRead = named("api_source_answers", `
 select s.source_ref, case when own.has then `+factOf("x", "answers")+` else g.answers end,
        coalesce(case when own.has or g.source_id is null then `+factOf("x", "licence,may_translate")+` = 'true' else g.may_translate end, false),
        coalesce(`+factTextOf("publisher")+`, ''), x.source_id is null and g.source_id is not null,
        `+shareAlike("s", "g")+` or `+factShareAlike+`
-         or coalesce((select k.origin_restriction is not null from contract_source_rules k where s.source_ref ~ k.pattern order by k.priority limit 1), false)
+         or coalesce((select k.origin_restriction is not null from contract_source_rules k where s.source_ref ~ k.pattern order by k.priority limit 1), false),
+       `+factOf("x", "kinds")+`
 from contract_sources s
 left join source_register g on g.source_id = s.register_id
 left join public.source_facts x on x.source_id = s.source_ref
@@ -64,7 +65,7 @@ func (s *Store) readAnswers(ctx context.Context, tx pgx.Tx, terms []access.Terms
 	read, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (answers.Registered, error) {
 		var v answers.Registered
 		var ownCredit bool
-		err := r.Scan(&v.Source, &v.Answers, &v.MayTranslate, &v.Publisher, &v.Older, &ownCredit)
+		err := r.Scan(&v.Source, &v.Answers, &v.MayTranslate, &v.Publisher, &v.Older, &ownCredit, &v.Kinds)
 		t, published := of[v.Source]
 		v.Rows, v.MayBeNamed = t.Rows, published && !ownCredit && t.Open()
 		return v, err

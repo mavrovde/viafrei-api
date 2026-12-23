@@ -3,8 +3,11 @@ package httpapi
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"math"
 	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
@@ -17,8 +20,8 @@ import (
 // RoadContextInput is the input of listRoadContext.
 type RoadContextInput struct {
 	AtPosition
-	Kinds  []string `query:"kinds" uniqueItems:"true" enum:"detour,motorway_detour,winter_service,loading_zone,pedestrian_zone_access,traffic_signal,signal_installation,border_crossing" doc:"The kinds to answer, comma-separated; every one when absent. The cameras are answered either way."`
-	Limit  int      `query:"limit" minimum:"1" maximum:"20" doc:"Most entries of each kind, and most cameras (1 to 20). Default roads.context_limit, 5. The totals count every one."`
+	Kinds  []string `query:"kinds" uniqueItems:"true" minLength:"1" maxLength:"63" example:"detour,winter_service" doc:"The kinds to answer, comma-separated, at most 32; every one when absent. An open word: beside detour, motorway_detour, winter_service, loading_zone, pedestrian_zone_access, traffic_signal, signal_installation and border_crossing, a source brings its own kinds with it (taxi ranks, say), and they are answered from the day it is connected, with no new version of this service. So a word no source answers here is no error: it has no entry, and meta.warnings says so (unknown_kind). The cameras are answered either way."`
+	Limit  int      `query:"limit" minimum:"1" maximum:"20" doc:"Most entries of each kind, and most cameras (1 to 20). Default roads.context_limit, 5, and roads.context_other_limit, 5, for a kind a source brings with it. The totals count every one."`
 	Street string   `query:"street" minLength:"2" maxLength:"100" example:"Am Markt" doc:"Only the entries of this street, whatever its case and umlauts and with str. for straße: their name, or a part of a crossing's or route's name. Ask one street at a time: two in one, as in A / B, match no entry of either. The totals then count those. A kind that is not in the answer has no entry of that street from any source held, which is no statement about the street. The cameras are answered either way."`
 }
 
@@ -26,7 +29,7 @@ type RoadContextInput struct {
 type RoadContextItem struct {
 	ID           string         `json:"id"`
 	SourceFamily string         `json:"sourceFamily" doc:"The source family of the entry; its attribution is in meta.attribution."`
-	Variant      *string        `json:"variant" nullable:"true" doc:"The variant of the kind: detour: who it is for (cars, cycles, lorries, motor_vehicles); winter_service: priority_1 or priority_2, the order the streets are cleared in; traffic_signal: acoustic or plain; signal_installation: junction or pedestrian_crossing. Open; null when none."`
+	Variant      *string        `json:"variant" nullable:"true" doc:"The variant of the kind: detour: who it is for (cars, cycles, lorries, motor_vehicles); winter_service: priority_1 or priority_2, the order the streets are cleared in; traffic_signal: acoustic or plain; signal_installation: junction or pedestrian_crossing; any other kind: the source's own word. Open; null when none."`
 	Name         *string        `json:"name" nullable:"true" doc:"The street, crossing or route as published; null when none is."`
 	Ref          *string        `json:"ref" nullable:"true" doc:"The road or route number (U 21, B 113); null when none is published."`
 	Detail       *string        `json:"detail" nullable:"true" doc:"What else the publisher states in words, verbatim in German; null when nothing."`
@@ -41,11 +44,13 @@ type RoadContextItem struct {
 
 // RoadContextKind are the entries of one kind.
 type RoadContextKind struct {
-	Kind     string            `json:"kind" enum:"detour,motorway_detour,winter_service,loading_zone,pedestrian_zone_access,traffic_signal,signal_installation,border_crossing" doc:"Open enumeration; treat an unknown value as other."`
-	RadiusM  int               `json:"radiusM" doc:"The kind's radius around the position (roads.context_*_radius_m)."`
+	Kind     string            `json:"kind" doc:"The kind's word, open: detour, motorway_detour, winter_service, loading_zone, pedestrian_zone_access, traffic_signal, signal_installation, border_crossing, or one a source brings with it. Show one you do not know by its name, its entries by their name and detail."`
+	Name     *string           `json:"name" nullable:"true" doc:"What the kind is called in one entry's words (a taxi rank), as a source of the entries names it: in the language asked, else in German; null when none names it, as for the kinds listed under kind."`
+	Language *string           `json:"nameLanguage" nullable:"true" doc:"The language of name (BCP 47), which may be German where another was asked; null when name is."`
+	RadiusM  int               `json:"radiusM" doc:"The kind's radius around the position (roads.context_*_radius_m); of a kind a source brings with it the largest radius a source states for it, else roads.context_other_radius_m."`
 	Total    int               `json:"total" minimum:"1" doc:"How many there are in that radius, before the limit. detour, motorway_detour and winter_service: the routes or streets by name, each once in however many parts it is published. Every other kind: each entry, so two loading bays of one street are two."`
 	Variants map[string]int    `json:"variants" nullable:"true" doc:"total by variant, a route or street under the variant of its item; null when the kind has none."`
-	Items    []RoadContextItem `json:"items" doc:"The first of them: a kind's leading variant first (motor vehicles, priority 1, acoustic signals, junctions), then nearest first; a street, detour or route named once."`
+	Items    []RoadContextItem `json:"items" doc:"The first of them: a kind's leading variant first (motor vehicles, priority 1, acoustic signals, junctions), then nearest first; a street, detour or route named once. A kind a source brings with it: nearest first."`
 }
 
 // RoadCamera is a public traffic camera.
@@ -68,7 +73,7 @@ type RoadCameras struct {
 // RoadContextData is the data of listRoadContext.
 type RoadContextData struct {
 	Location Position          `json:"location" doc:"The position asked."`
-	Kinds    []RoadContextKind `json:"kinds" doc:"One entry per kind with an entry in its radius, in the order of the parameter kinds' values; a kind not named has none there from any source held, which is no statement that there is none."`
+	Kinds    []RoadContextKind `json:"kinds" doc:"One entry per kind with an entry in its radius, in the order the parameter kinds names them, then the kinds the sources bring with them by their word; a kind not named has none there from any source held, which is no statement that there is none."`
 	Cameras  RoadCameras       `json:"cameras"`
 }
 
@@ -96,16 +101,29 @@ func contextRules(c config.Roads, kinds []string) []roads.ContextNearRule {
 	return slices.DeleteFunc(rules, func(r roads.ContextNearRule) bool { return !slices.Contains(kinds, r.Kind) })
 }
 
+// maxKindsAsked is the most kinds one question names: four times those with a
+// rule in the code.
+const maxKindsAsked = 32
+
+// unknownKindDetail says that kinds asked are of no source. It says the same
+// of a kind a source has that this key may not read: a held source is not
+// told apart from none.
+const unknownKindDetail = "No source answered here has entries of the kind %s: the word is not known, so nothing was looked for. This is no statement that there is none."
+
 func registerRoadContext(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "What stands on the roads around a position"
-	op.Description = "What road authorities publish around a position beside their messages: detours published for works, the standby routes of the motorways, the streets of the winter service, loading bays, the entrances of pedestrian zones, traffic signals, the road border crossings, and where public traffic cameras stand. Each kind has a radius of its own, with its count and its nearest entries. A detour here is a planned route, never one in force: road closures are listRoadConditions' answer. A source is answered while it was checked within three of its cadences. Needs the scope roads."
+	op.Description = "What road authorities publish around a position beside their messages: detours published for works, the standby routes of the motorways, the streets of the winter service, loading bays, the entrances of pedestrian zones, traffic signals, the road border crossings, and where public traffic cameras stand. A source may bring further kinds with it (taxi ranks, bicycle stands), each answered with the name the source gives it. Each kind has a radius of its own, with its count and its nearest entries. A detour here is a planned route, never one in force: road closures are listRoadConditions' answer. A source is answered while it was checked within three of its cadences. Needs the scope roads."
 	featureResponses(api, &op, featureOffDoc)
 	huma.Register(api, op, func(ctx context.Context, in *RoadContextInput) (*RoadContextOutput, error) {
 		if err := s.featuresOff(ctx); err != nil {
 			return nil, err
 		}
+		if len(in.Kinds) > maxKindsAsked {
+			return nil, outOfBounds(ctx, "query.kinds", "expected at most "+strconv.Itoa(maxKindsAsked)+" kinds")
+		}
 		q := roads.ContextQuery{At: in.point, Rules: contextRules(s.cfg.Roads, in.Kinds), Limit: cmp.Or(in.Limit, s.cfg.Roads.ContextLimit),
-			CameraM: float64(s.cfg.Roads.ContextCameraRadiusM), Street: in.Street}
+			CameraM: float64(s.cfg.Roads.ContextCameraRadiusM), Street: in.Street, Kinds: in.Kinds,
+			Others: roads.ContextOthers{RadiusM: s.cfg.Roads.ContextOtherRadiusM, Limit: cmp.Or(in.Limit, s.cfg.Roads.ContextOtherLimit)}}
 		a, err := s.features.RoadContext(ctx, principalFrom(ctx).Key, q)
 		if err != nil {
 			return nil, s.featureProblem(ctx, err)
@@ -116,20 +134,21 @@ func registerRoadContext(api huma.API, s *server, op huma.Operation) {
 		data := roadContextData(a, q)
 		noteContent(ctx, data)
 		noteEmpty(ctx, "roads", a.Meta.Families, data)
-		return &RoadContextOutput{CacheControl: noStore, Body: RoadContextEnvelope{Data: data,
-			Meta: s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail), Links: s.selfLink(ctx)}}, nil
+		meta := s.dataMeta(ctx, a.Meta.Families, a.Meta.At, a.Meta.Partial, partialDetail)
+		if len(a.Unknown) > 0 {
+			w := DataWarning{Code: "unknown_kind", Detail: fmt.Sprintf(unknownKindDetail, strings.Join(a.Unknown, ", "))}
+			meta.Warnings = append(meta.Warnings, w)
+			noteShown(ctx, w.Detail)
+		}
+		return &RoadContextOutput{CacheControl: noStore, Body: RoadContextEnvelope{Data: data, Meta: meta, Links: s.selfLink(ctx)}}, nil
 	})
 }
 
 func roadContextData(a features.RoadContextAnswer, q roads.ContextQuery) RoadContextData {
 	data := RoadContextData{Location: position(q.At), Kinds: make([]RoadContextKind, len(a.Groups)),
 		Cameras: RoadCameras{RadiusM: int(q.CameraM), Total: a.CamerasTotal, Items: make([]RoadCamera, len(a.Cameras))}}
-	radius := map[string]int{}
-	for _, r := range q.Rules {
-		radius[r.Kind] = int(r.RadiusM)
-	}
 	for i, g := range a.Groups {
-		k := RoadContextKind{Kind: g.Kind, RadiusM: radius[g.Kind], Total: g.Total, Variants: g.Variants, Items: make([]RoadContextItem, len(g.Items))}
+		k := RoadContextKind{Kind: g.Kind, Name: g.Name, Language: g.Language, RadiusM: g.RadiusM, Total: g.Total, Variants: g.Variants, Items: make([]RoadContextItem, len(g.Items))}
 		for j, v := range g.Items {
 			k.Items[j] = RoadContextItem{ID: v.ID, SourceFamily: v.Family, Variant: v.Variant, Name: v.Name, Ref: v.Ref, Detail: v.Detail,
 				ValidFrom: v.Fact("valid_from"), ValidTo: v.Fact("valid_to"), Facts: v.Facts, Location: position(v.At),

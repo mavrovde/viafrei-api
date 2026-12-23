@@ -881,17 +881,20 @@ func forecastCases(t *testing.T, ctx context.Context, c *pgx.Conn) [][]any {
 	return out
 }
 
-// roadContextCases are the plan cases of api_road_context_near: at the seed
+// roadContextCases are the plan cases of api_road_context_near, of kinds with
+// a rule and of one no code names: at the seed
 // and away from it, one and all listed, of every street and of one, of its source and of none.
 func roadContextCases(*testing.T, context.Context, *pgx.Conn) [][]any {
-	first := "priority_1"
+	first, none := "priority_1", ""
 	var out [][]any
 	for _, lat := range []float64{54.7, 10} {
 		for _, limit := range []int{5, 1} {
 			for _, street := range []string{"", "ring"} {
 				for _, f := range [][]string{{"ctx_near"}, {}} {
 					out = append(out, []any{4.7, lat, []string{"detour", "winter_service"}, []float64{1500, 1000}, []int{limit, limit}, time.Now(),
-						[]*string{nil, &first}, []bool{true, true}, []bool{false, false}, []*string{nil, nil}, f, street})
+						[]*string{nil, &first}, []bool{true, true}, []bool{false, false}, []*string{nil, nil}, f, street},
+						// a kind nobody knew when this was built, which no variant leads
+						[]any{4.7, lat, []string{"invented_rank"}, []float64{500}, []int{limit}, time.Now(), []*string{&none}, []bool{false}, []bool{false}, []*string{nil}, f, street})
 				}
 			}
 		}

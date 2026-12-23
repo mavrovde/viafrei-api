@@ -41,6 +41,7 @@ var factFields = []factField{
 	{"licence,changes", ""},
 	{"licence,may_translate", ""},
 	{"answers", ""},
+	{"kinds", ""},
 	{"name", ""},
 	{"publisher", ""},
 	{"licence,label", ""},

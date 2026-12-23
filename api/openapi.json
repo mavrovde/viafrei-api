@@ -5935,7 +5935,8 @@
             "enum": [
               "partial",
               "data_stale",
-              "served_stale"
+              "served_stale",
+              "unknown_kind"
             ],
             "type": "string"
           },
@@ -20999,7 +21000,7 @@
             "$ref": "#/components/schemas/RoadCameras"
           },
           "kinds": {
-            "description": "One entry per kind with an entry in its radius, in the order of the parameter kinds' values; a kind not named has none there from any source held, which is no statement that there is none.",
+            "description": "One entry per kind with an entry in its radius, in the order the parameter kinds names them, then the kinds the sources bring with them by their word; a kind not named has none there from any source held, which is no statement that there is none.",
             "items": {
               "$ref": "#/components/schemas/RoadContextKind"
             },
@@ -21118,7 +21119,7 @@
             ]
           },
           "variant": {
-            "description": "The variant of the kind: detour: who it is for (cars, cycles, lorries, motor_vehicles); winter_service: priority_1 or priority_2, the order the streets are cleared in; traffic_signal: acoustic or plain; signal_installation: junction or pedestrian_crossing. Open; null when none.",
+            "description": "The variant of the kind: detour: who it is for (cars, cycles, lorries, motor_vehicles); winter_service: priority_1 or priority_2, the order the streets are cleared in; traffic_signal: acoustic or plain; signal_installation: junction or pedestrian_crossing; any other kind: the source's own word. Open; null when none.",
             "type": [
               "string",
               "null"
@@ -21146,28 +21147,32 @@
         "additionalProperties": false,
         "properties": {
           "items": {
-            "description": "The first of them: a kind's leading variant first (motor vehicles, priority 1, acoustic signals, junctions), then nearest first; a street, detour or route named once.",
+            "description": "The first of them: a kind's leading variant first (motor vehicles, priority 1, acoustic signals, junctions), then nearest first; a street, detour or route named once. A kind a source brings with it: nearest first.",
             "items": {
               "$ref": "#/components/schemas/RoadContextItem"
             },
             "type": "array"
           },
           "kind": {
-            "description": "Open enumeration; treat an unknown value as other.",
-            "enum": [
-              "detour",
-              "motorway_detour",
-              "winter_service",
-              "loading_zone",
-              "pedestrian_zone_access",
-              "traffic_signal",
-              "signal_installation",
-              "border_crossing"
-            ],
+            "description": "The kind's word, open: detour, motorway_detour, winter_service, loading_zone, pedestrian_zone_access, traffic_signal, signal_installation, border_crossing, or one a source brings with it. Show one you do not know by its name, its entries by their name and detail.",
             "type": "string"
           },
+          "name": {
+            "description": "What the kind is called in one entry's words (a taxi rank), as a source of the entries names it: in the language asked, else in German; null when none names it, as for the kinds listed under kind.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "nameLanguage": {
+            "description": "The language of name (BCP 47), which may be German where another was asked; null when name is.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "radiusM": {
-            "description": "The kind's radius around the position (roads.context_*_radius_m).",
+            "description": "The kind's radius around the position (roads.context_*_radius_m); of a kind a source brings with it the largest radius a source states for it, else roads.context_other_radius_m.",
             "format": "int64",
             "type": "integer"
           },
@@ -21191,6 +21196,8 @@
         },
         "required": [
           "kind",
+          "name",
+          "nameLanguage",
           "radiusM",
           "total",
           "variants",
@@ -55746,7 +55753,7 @@
     },
     "/v1/road-context": {
       "get": {
-        "description": "What road authorities publish around a position beside their messages: detours published for works, the standby routes of the motorways, the streets of the winter service, loading bays, the entrances of pedestrian zones, traffic signals, the road border crossings, and where public traffic cameras stand. Each kind has a radius of its own, with its count and its nearest entries. A detour here is a planned route, never one in force: road closures are listRoadConditions' answer. A source is answered while it was checked within three of its cadences. Needs the scope roads.",
+        "description": "What road authorities publish around a position beside their messages: detours published for works, the standby routes of the motorways, the streets of the winter service, loading bays, the entrances of pedestrian zones, traffic signals, the road border crossings, and where public traffic cameras stand. A source may bring further kinds with it (taxi ranks, bicycle stands), each answered with the name the source gives it. Each kind has a radius of its own, with its count and its nearest entries. A detour here is a planned route, never one in force: road closures are listRoadConditions' answer. A source is answered while it was checked within three of its cadences. Needs the scope roads.",
         "operationId": "listRoadContext",
         "parameters": [
           {
@@ -55765,23 +55772,21 @@
             }
           },
           {
-            "description": "The kinds to answer, comma-separated; every one when absent. The cameras are answered either way.",
+            "description": "The kinds to answer, comma-separated, at most 32; every one when absent. An open word: beside detour, motorway_detour, winter_service, loading_zone, pedestrian_zone_access, traffic_signal, signal_installation and border_crossing, a source brings its own kinds with it (taxi ranks, say), and they are answered from the day it is connected, with no new version of this service. So a word no source answers here is no error: it has no entry, and meta.warnings says so (unknown_kind). The cameras are answered either way.",
             "explode": false,
             "in": "query",
             "name": "kinds",
             "schema": {
-              "description": "The kinds to answer, comma-separated; every one when absent. The cameras are answered either way.",
-              "items": {
-                "enum": [
+              "description": "The kinds to answer, comma-separated, at most 32; every one when absent. An open word: beside detour, motorway_detour, winter_service, loading_zone, pedestrian_zone_access, traffic_signal, signal_installation and border_crossing, a source brings its own kinds with it (taxi ranks, say), and they are answered from the day it is connected, with no new version of this service. So a word no source answers here is no error: it has no entry, and meta.warnings says so (unknown_kind). The cameras are answered either way.",
+              "examples": [
+                [
                   "detour",
-                  "motorway_detour",
-                  "winter_service",
-                  "loading_zone",
-                  "pedestrian_zone_access",
-                  "traffic_signal",
-                  "signal_installation",
-                  "border_crossing"
-                ],
+                  "winter_service"
+                ]
+              ],
+              "items": {
+                "maxLength": 63,
+                "minLength": 1,
                 "type": "string"
               },
               "type": "array",
@@ -55789,12 +55794,12 @@
             }
           },
           {
-            "description": "Most entries of each kind, and most cameras (1 to 20). Default roads.context_limit, 5. The totals count every one.",
+            "description": "Most entries of each kind, and most cameras (1 to 20). Default roads.context_limit, 5, and roads.context_other_limit, 5, for a kind a source brings with it. The totals count every one.",
             "explode": false,
             "in": "query",
             "name": "limit",
             "schema": {
-              "description": "Most entries of each kind, and most cameras (1 to 20). Default roads.context_limit, 5. The totals count every one.",
+              "description": "Most entries of each kind, and most cameras (1 to 20). Default roads.context_limit, 5, and roads.context_other_limit, 5, for a kind a source brings with it. The totals count every one.",
               "format": "int64",
               "maximum": 20,
               "minimum": 1,
@@ -55817,14 +55822,34 @@
             }
           },
           {
-            "description": "The language of the answer's texts (de, en): the source notes, rules texts and notices. Default: the instance's language, German.",
+            "description": "The site language of the page asking (de, en, ru, bg, uk, ro, tr, fr, es, nl, pl, it, lt, cs, hu, sk, da, pt, hr, sr, el, lv): the answer's own texts (source notes, rules texts, notices) are German for de and English for every other; the provider message texts are asked in it. Default: the instance's language, German.",
             "example": "en",
             "in": "query",
             "name": "lang",
             "schema": {
               "enum": [
                 "de",
-                "en"
+                "en",
+                "ru",
+                "bg",
+                "uk",
+                "ro",
+                "tr",
+                "fr",
+                "es",
+                "nl",
+                "pl",
+                "it",
+                "lt",
+                "cs",
+                "hu",
+                "sk",
+                "da",
+                "pt",
+                "hr",
+                "sr",
+                "el",
+                "lv"
               ],
               "type": "string"
             }

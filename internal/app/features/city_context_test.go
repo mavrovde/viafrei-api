@@ -32,6 +32,7 @@ type cityFake struct {
 	gotHour  int
 	gotPast  []pastAsk
 	gotNow   time.Time
+	gotNear  roads.ContextQuery
 	gotCoach transit.CoachQuery
 }
 
@@ -70,7 +71,7 @@ func (c *cityFake) LandsAt(_ context.Context, at []geo.Point) ([]string, error) 
 }
 
 func (c *cityFake) RoadContext(_ context.Context, q roads.ContextQuery, fams []string) (roads.ContextNear, error) {
-	c.gotNow = q.Now
+	c.gotNow, c.gotNear = q.Now, q
 	return c.near, c.asked("context", fams)
 }
 

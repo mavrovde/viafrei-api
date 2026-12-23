@@ -66,9 +66,12 @@ func askLanguage(api huma.API) func(huma.Context, func(huma.Context)) {
 // the figures, so the page asking is in the person's own language, and one
 // of the site's languages was refused as no answer language (lang=uk
 // answered 400, api#111).
+//
+// The road context joins too: a source names its kinds of places in the
+// languages it likes (nameLanguage says which one is given).
 var SiteLanguageOperations = []string{
 	"listPlaceCards", "listRoadConditions", "getMotorwayConditions", "listMotorwayAlong", "listStateRoadConditions", "listRoadSituations",
-	"getMotorwayAround", "listParkingOptions", "listMotorwayParking",
+	"getMotorwayAround", "listParkingOptions", "listMotorwayParking", "listRoadContext",
 }
 
 func siteLanguageParam() *huma.Param {

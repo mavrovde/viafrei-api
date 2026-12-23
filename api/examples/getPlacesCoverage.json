@@ -162,7 +162,8 @@
           "ageS": null,
           "staleAfterS": 9007199254740991,
           "stale": false,
-          "lastCheckedAt": null
+          "lastCheckedAt": null,
+          "role": "reference"
         },
         {
           "family": "geonames",
@@ -170,7 +171,8 @@
           "ageS": null,
           "staleAfterS": 9007199254740991,
           "stale": false,
-          "lastCheckedAt": null
+          "lastCheckedAt": null,
+          "role": "reference"
         },
         {
           "family": "osm",
@@ -178,7 +180,8 @@
           "ageS": null,
           "staleAfterS": 9007199254740991,
           "stale": false,
-          "lastCheckedAt": null
+          "lastCheckedAt": null,
+          "role": "reference"
         }
       ],
       "attribution": [

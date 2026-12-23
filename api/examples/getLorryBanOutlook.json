@@ -50,7 +50,8 @@
           "ageS": 0,
           "staleAfterS": 9007199254740991,
           "stale": false,
-          "lastCheckedAt": "2026-10-22T00:00:00Z"
+          "lastCheckedAt": "2026-10-22T00:00:00Z",
+          "role": "reference"
         }
       ],
       "attribution": [

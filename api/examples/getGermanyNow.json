@@ -167,7 +167,8 @@
           "missingSources": [
             "roadworks_bast",
             "ald_14d",
-            "bab_messages"
+            "bab_messages",
+            "roads_alpha"
           ],
           "figures": {
             "items": [
@@ -359,7 +360,8 @@
           "ageS": 60,
           "staleAfterS": 180,
           "stale": false,
-          "lastCheckedAt": "2026-03-29T23:59:00Z"
+          "lastCheckedAt": "2026-03-29T23:59:00Z",
+          "role": "sweep"
         },
         {
           "family": "bast_lcl",
@@ -367,7 +369,8 @@
           "ageS": null,
           "staleAfterS": 9007199254740991,
           "stale": false,
-          "lastCheckedAt": null
+          "lastCheckedAt": null,
+          "role": "reference"
         },
         {
           "family": "bkg_gvisys",
@@ -375,7 +378,8 @@
           "ageS": null,
           "staleAfterS": 9007199254740991,
           "stale": false,
-          "lastCheckedAt": null
+          "lastCheckedAt": null,
+          "role": "reference"
         },
         {
           "family": "db_stada",
@@ -383,7 +387,8 @@
           "ageS": null,
           "staleAfterS": 9007199254740991,
           "stale": false,
-          "lastCheckedAt": null
+          "lastCheckedAt": null,
+          "role": "reference"
         },
         {
           "family": "delfi_static",
@@ -391,7 +396,8 @@
           "ageS": 43200,
           "staleAfterS": 259200,
           "stale": false,
-          "lastCheckedAt": "2026-03-29T12:00:00Z"
+          "lastCheckedAt": "2026-03-29T12:00:00Z",
+          "role": "source"
         },
         {
           "family": "nms_events",
@@ -399,7 +405,8 @@
           "ageS": 60,
           "staleAfterS": 900,
           "stale": false,
-          "lastCheckedAt": "2026-03-29T23:59:00Z"
+          "lastCheckedAt": "2026-03-29T23:59:00Z",
+          "role": "source"
         },
         {
           "family": "tripupdates",
@@ -407,7 +414,8 @@
           "ageS": 60,
           "staleAfterS": 180,
           "stale": false,
-          "lastCheckedAt": "2026-03-29T23:59:00Z"
+          "lastCheckedAt": "2026-03-29T23:59:00Z",
+          "role": "source"
         }
       ],
       "attribution": [
@@ -500,6 +508,9 @@
         "condition": [],
         "purpose": []
       },
+      "lampFamilies": [
+        "autobahn"
+      ],
       "notesByFamily": {},
       "warnings": [
         {

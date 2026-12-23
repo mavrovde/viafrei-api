@@ -27805,7 +27805,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -28153,7 +28154,8 @@
                             "ageS": 43200,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T12:00:00Z"
+                            "lastCheckedAt": "2026-03-29T12:00:00Z",
+                            "role": "source"
                           },
                           {
                             "family": "openstation_siri_fm",
@@ -28161,7 +28163,8 @@
                             "ageS": 450,
                             "staleAfterS": 2700,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:52:30Z"
+                            "lastCheckedAt": "2026-03-29T23:52:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -28537,7 +28540,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -29029,6 +29033,7 @@
                           "sourceEnded": null,
                           "bay": null,
                           "sourceVersion": null,
+                          "fromRegister": false,
                           "terms": {
                             "open247": null,
                             "card": null,
@@ -29130,6 +29135,7 @@
                           "sourceEnded": null,
                           "bay": null,
                           "sourceVersion": null,
+                          "fromRegister": false,
                           "terms": {
                             "open247": null,
                             "card": null,
@@ -29150,7 +29156,8 @@
                             "ageS": 300,
                             "staleAfterS": 1800,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:55:00Z"
+                            "lastCheckedAt": "2026-03-29T23:55:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -29527,6 +29534,7 @@
                         "sourceEnded": null,
                         "bay": null,
                         "sourceVersion": null,
+                        "fromRegister": false,
                         "terms": {
                           "open247": null,
                           "card": null,
@@ -29548,7 +29556,8 @@
                             "ageS": 300,
                             "staleAfterS": 1800,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:55:00Z"
+                            "lastCheckedAt": "2026-03-29T23:55:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -29963,7 +29972,8 @@
                             "ageS": 60,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           },
                           {
                             "family": "hh_verkehrszaehlstellen",
@@ -29971,7 +29981,8 @@
                             "ageS": 60,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           },
                           {
                             "family": "hh_verkehrszaehlung",
@@ -29979,7 +29990,8 @@
                             "ageS": 60,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -30387,7 +30399,8 @@
                             "ageS": 60,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           },
                           {
                             "family": "flix-routes",
@@ -30395,7 +30408,8 @@
                             "ageS": 60,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           },
                           {
                             "family": "flix-service-dates",
@@ -30403,7 +30417,8 @@
                             "ageS": 60,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           },
                           {
                             "family": "flix-stops",
@@ -30411,7 +30426,8 @@
                             "ageS": 60,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           },
                           {
                             "family": "flix-stop-times",
@@ -30419,7 +30435,8 @@
                             "ageS": 60,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           },
                           {
                             "family": "flix-trips",
@@ -30427,7 +30444,8 @@
                             "ageS": 60,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           },
                           {
                             "family": "flix-trip-updates",
@@ -30435,7 +30453,8 @@
                             "ageS": 60,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -30865,7 +30884,8 @@
                             "ageS": 0,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": "2026-10-22T00:00:00Z"
+                            "lastCheckedAt": "2026-10-22T00:00:00Z",
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -31003,7 +31023,8 @@
                             "ageS": 0,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": "2026-10-22T00:00:00Z"
+                            "lastCheckedAt": "2026-10-22T00:00:00Z",
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -31418,7 +31439,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -31736,7 +31758,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -33426,7 +33449,8 @@
                             "ageS": 300,
                             "staleAfterS": 1800,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:55:00Z"
+                            "lastCheckedAt": "2026-03-29T23:55:00Z",
+                            "role": "source"
                           },
                           {
                             "family": "dwd_alpha",
@@ -33434,7 +33458,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           },
                           {
                             "family": "openstation_siri_fm",
@@ -33442,7 +33467,8 @@
                             "ageS": 450,
                             "staleAfterS": 2700,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:52:30Z"
+                            "lastCheckedAt": "2026-03-29T23:52:30Z",
+                            "role": "source"
                           },
                           {
                             "family": "park_alpha",
@@ -33450,7 +33476,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           },
                           {
                             "family": "roads_alpha",
@@ -33458,7 +33485,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           },
                           {
                             "family": "tankerkoenig_gamma",
@@ -33466,7 +33494,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -33922,7 +33951,8 @@
                             "missingSources": [
                               "roadworks_bast",
                               "ald_14d",
-                              "bab_messages"
+                              "bab_messages",
+                              "roads_alpha"
                             ],
                             "figures": {
                               "items": [
@@ -34114,7 +34144,8 @@
                             "ageS": 60,
                             "staleAfterS": 180,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "sweep"
                           },
                           {
                             "family": "bast_lcl",
@@ -34122,7 +34153,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "bkg_gvisys",
@@ -34130,7 +34162,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "db_stada",
@@ -34138,7 +34171,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "delfi_static",
@@ -34146,7 +34180,8 @@
                             "ageS": 43200,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T12:00:00Z"
+                            "lastCheckedAt": "2026-03-29T12:00:00Z",
+                            "role": "source"
                           },
                           {
                             "family": "nms_events",
@@ -34154,7 +34189,8 @@
                             "ageS": 60,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           },
                           {
                             "family": "tripupdates",
@@ -34162,7 +34198,8 @@
                             "ageS": 60,
                             "staleAfterS": 180,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -34255,6 +34292,9 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "lampFamilies": [
+                          "autobahn"
+                        ],
                         "notesByFamily": {},
                         "warnings": [
                           {
@@ -34596,7 +34636,8 @@
                             "ageS": 300,
                             "staleAfterS": 1800,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:55:00Z"
+                            "lastCheckedAt": "2026-03-29T23:55:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -35133,7 +35174,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "geonames",
@@ -35141,7 +35183,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "osm",
@@ -35149,7 +35192,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -35533,7 +35577,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -35865,7 +35910,8 @@
                             "ageS": 0,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": "2026-10-22T00:00:00Z"
+                            "lastCheckedAt": "2026-10-22T00:00:00Z",
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -36179,7 +36225,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -36449,7 +36496,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "delfi_et_ex",
@@ -36457,7 +36505,8 @@
                             "ageS": 60,
                             "staleAfterS": 300000000,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -36766,7 +36815,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -37108,7 +37158,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -37458,7 +37509,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -37846,7 +37898,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           },
                           {
                             "family": "dwd_eta",
@@ -37854,7 +37907,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -38170,7 +38224,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -38256,7 +38311,8 @@
                             "ageS": 60,
                             "staleAfterS": 180,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "sweep"
                           },
                           {
                             "family": "bast_lcl",
@@ -38264,7 +38320,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -38297,6 +38354,9 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "lampFamilies": [
+                          "autobahn"
+                        ],
                         "notesByFamily": {},
                         "warnings": []
                       },
@@ -38719,7 +38779,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -38836,7 +38897,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -38902,7 +38964,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -38985,7 +39048,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -39445,7 +39509,8 @@
                             "ageS": 60,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           },
                           {
                             "family": "bw_bedarfsumleitungen",
@@ -39453,7 +39518,8 @@
                             "ageS": 60,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           },
                           {
                             "family": "hh_bedarfsumleitungen",
@@ -39461,7 +39527,8 @@
                             "ageS": 60,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -39545,7 +39612,9 @@
                                 "state": null,
                                 "lat": 50.840925,
                                 "lon": 12.273215
-                              }
+                              },
+                              "sourceFamily": "hh_verkehrskameras",
+                              "viewOn": "https://geoportal-hamburg.de/verkehrsportal/"
                             },
                             {
                               "id": "ex-cam2",
@@ -39563,7 +39632,9 @@
                                 "state": null,
                                 "lat": 51.703899,
                                 "lon": 10.291756
-                              }
+                              },
+                              "sourceFamily": "hh_verkehrskameras",
+                              "viewOn": "https://geoportal-hamburg.de/verkehrsportal/"
                             }
                           ]
                         }
@@ -39580,7 +39651,8 @@
                             "ageS": 60,
                             "staleAfterS": 10800,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -39774,7 +39846,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "lorry_ivm_vorrangnetz",
@@ -39782,7 +39855,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "lorry_sevas_nrw",
@@ -39790,7 +39864,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -39973,7 +40048,8 @@
                             "ageS": 60,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           },
                           {
                             "family": "traffic_sh",
@@ -39981,7 +40057,8 @@
                             "ageS": 60,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -40785,7 +40862,8 @@
                             "ageS": 60,
                             "staleAfterS": 180,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "sweep"
                           },
                           {
                             "family": "bast_lcl",
@@ -40793,7 +40871,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "bkg_vg250",
@@ -40801,7 +40880,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -40846,6 +40926,9 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "lampFamilies": [
+                          "autobahn"
+                        ],
                         "notesByFamily": {},
                         "warnings": [
                           {
@@ -41128,7 +41211,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "osm",
@@ -41136,7 +41220,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -41590,7 +41675,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "charge_alpha",
@@ -41598,7 +41684,8 @@
                             "ageS": 300,
                             "staleAfterS": 1800,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:55:00Z"
+                            "lastCheckedAt": "2026-03-29T23:55:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -42205,6 +42292,10 @@
                             "jamEnd": null,
                             "town": null,
                             "autobahnList": null,
+                            "scope": "national",
+                            "precedence": 1000,
+                            "motorwayOperator": false,
+                            "plannedOnly": false,
                             "state": null
                           },
                           {
@@ -42243,6 +42334,10 @@
                             "jamEnd": null,
                             "town": null,
                             "autobahnList": null,
+                            "scope": "national",
+                            "precedence": 1000,
+                            "motorwayOperator": false,
+                            "plannedOnly": false,
                             "state": null
                           }
                         ],
@@ -42262,7 +42357,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           },
                           {
                             "family": "roads_alpha",
@@ -42270,7 +42366,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -42463,6 +42560,10 @@
                             "jamEnd": null,
                             "town": null,
                             "autobahnList": null,
+                            "scope": "national",
+                            "precedence": 1000,
+                            "motorwayOperator": false,
+                            "plannedOnly": false,
                             "state": "06"
                           }
                         ],
@@ -42482,7 +42583,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           },
                           {
                             "family": "roads_alpha",
@@ -42490,7 +42592,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -42848,7 +42951,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "dwd_eta",
@@ -42856,7 +42960,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           },
                           {
                             "family": "roads_alpha",
@@ -42864,7 +42969,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -43277,7 +43383,8 @@
                             "ageS": 60,
                             "staleAfterS": 180,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "sweep"
                           },
                           {
                             "family": "bast_lcl",
@@ -43285,7 +43392,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -43318,6 +43426,9 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "lampFamilies": [
+                          "autobahn"
+                        ],
                         "notesByFamily": {},
                         "warnings": [
                           {
@@ -43639,7 +43750,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -44063,7 +44175,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -44521,7 +44634,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "bkg_gvisys",
@@ -44529,7 +44643,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "dwd_eta",
@@ -44537,7 +44652,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           },
                           {
                             "family": "roads_alpha",
@@ -44545,7 +44661,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -44888,7 +45005,11 @@
                             "from": null,
                             "to": null,
                             "since": "2026-03-29T23:00:00Z",
-                            "until": "2026-03-30T02:00:00Z"
+                            "until": "2026-03-30T02:00:00Z",
+                            "publisher": "Autobahn GmbH",
+                            "locatedBy": [
+                              "bast_lcl"
+                            ]
                           }
                         ],
                         "plans": [
@@ -45025,7 +45146,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "roadworks_akd",
@@ -45033,7 +45155,8 @@
                             "ageS": 60,
                             "staleAfterS": 2700,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           },
                           {
                             "family": "routing_bab",
@@ -45041,7 +45164,8 @@
                             "ageS": 60,
                             "staleAfterS": 2700,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -45915,7 +46039,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "dwd_road_catalogue",
@@ -45923,7 +46048,8 @@
                             "ageS": 60,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           },
                           {
                             "family": "dwd_road_forecast",
@@ -45931,7 +46057,8 @@
                             "ageS": 60,
                             "staleAfterS": 2700,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -46257,6 +46384,7 @@
                               "lon": 12.273215
                             },
                             "sourceFamily": "speed_alpha",
+                            "basis": "list",
                             "junction": {
                               "id": "58:1:1001",
                               "number": "1",
@@ -46289,6 +46417,7 @@
                               "lon": 10.291756
                             },
                             "sourceFamily": "osm_speed_cameras",
+                            "basis": "list",
                             "junction": {
                               "id": "58:1:1002",
                               "number": "2",
@@ -46314,7 +46443,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "osm_speed_cameras",
@@ -46322,7 +46452,8 @@
                             "ageS": 43200,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T12:00:00Z"
+                            "lastCheckedAt": "2026-03-29T12:00:00Z",
+                            "role": "source"
                           },
                           {
                             "family": "speed_alpha",
@@ -46330,7 +46461,8 @@
                             "ageS": 43200,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T12:00:00Z"
+                            "lastCheckedAt": "2026-03-29T12:00:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -46837,7 +46969,8 @@
                             "ageS": 60,
                             "staleAfterS": 180,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "sweep"
                           }
                         ],
                         "attribution": [
@@ -46858,6 +46991,9 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "lampFamilies": [
+                          "autobahn"
+                        ],
                         "notesByFamily": {},
                         "warnings": [
                           {
@@ -47298,7 +47434,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "dwd_alpha",
@@ -47306,7 +47443,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           },
                           {
                             "family": "dwd_eta",
@@ -47314,7 +47452,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -47713,7 +47852,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -48074,7 +48214,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -48819,7 +48960,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           },
                           {
                             "family": "frankfurt_behindertenparkplaetze",
@@ -48827,7 +48969,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -49310,7 +49453,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -49796,7 +49940,9 @@
                                     "groups": [],
                                     "restrictions": [],
                                     "priority": [],
-                                    "readDates": []
+                                    "readDates": [],
+                                    "publisher": null,
+                                    "streetsNamed": false
                                   },
                                   {
                                     "network": "ivm",
@@ -49808,7 +49954,9 @@
                                     "groups": [],
                                     "restrictions": [],
                                     "priority": [],
-                                    "readDates": []
+                                    "readDates": [],
+                                    "publisher": null,
+                                    "streetsNamed": false
                                   },
                                   {
                                     "network": "hb",
@@ -49820,7 +49968,9 @@
                                     "groups": [],
                                     "restrictions": [],
                                     "priority": [],
-                                    "readDates": []
+                                    "readDates": [],
+                                    "publisher": null,
+                                    "streetsNamed": false
                                   },
                                   {
                                     "network": "city",
@@ -49832,7 +49982,9 @@
                                     "groups": [],
                                     "restrictions": [],
                                     "priority": [],
-                                    "readDates": []
+                                    "readDates": [],
+                                    "publisher": null,
+                                    "streetsNamed": false
                                   }
                                 ],
                                 "longLorryRoads": [],
@@ -49854,7 +50006,8 @@
                                   "ageS": 150,
                                   "staleAfterS": 900,
                                   "stale": false,
-                                  "lastCheckedAt": "2026-03-29T23:57:30Z"
+                                  "lastCheckedAt": "2026-03-29T23:57:30Z",
+                                  "role": "source"
                                 },
                                 {
                                   "family": "dwd_eta",
@@ -49862,7 +50015,8 @@
                                   "ageS": 150,
                                   "staleAfterS": 900,
                                   "stale": false,
-                                  "lastCheckedAt": "2026-03-29T23:57:30Z"
+                                  "lastCheckedAt": "2026-03-29T23:57:30Z",
+                                  "role": "source"
                                 },
                                 {
                                   "family": "roads_alpha",
@@ -49870,7 +50024,8 @@
                                   "ageS": 150,
                                   "staleAfterS": 900,
                                   "stale": false,
-                                  "lastCheckedAt": "2026-03-29T23:57:30Z"
+                                  "lastCheckedAt": "2026-03-29T23:57:30Z",
+                                  "role": "source"
                                 }
                               ],
                               "attribution": [
@@ -49966,7 +50121,8 @@
                                   "ageS": 150,
                                   "staleAfterS": 900,
                                   "stale": false,
-                                  "lastCheckedAt": "2026-03-29T23:57:30Z"
+                                  "lastCheckedAt": "2026-03-29T23:57:30Z",
+                                  "role": "source"
                                 },
                                 {
                                   "family": "dwd_eta",
@@ -49974,7 +50130,8 @@
                                   "ageS": 150,
                                   "staleAfterS": 900,
                                   "stale": false,
-                                  "lastCheckedAt": "2026-03-29T23:57:30Z"
+                                  "lastCheckedAt": "2026-03-29T23:57:30Z",
+                                  "role": "source"
                                 }
                               ],
                               "attribution": [
@@ -50390,7 +50547,8 @@
                                   "ageS": null,
                                   "staleAfterS": 9007199254740991,
                                   "stale": false,
-                                  "lastCheckedAt": null
+                                  "lastCheckedAt": null,
+                                  "role": "reference"
                                 },
                                 {
                                   "family": "bkg_gvisys",
@@ -50398,7 +50556,8 @@
                                   "ageS": null,
                                   "staleAfterS": 9007199254740991,
                                   "stale": false,
-                                  "lastCheckedAt": null
+                                  "lastCheckedAt": null,
+                                  "role": "reference"
                                 },
                                 {
                                   "family": "geonames",
@@ -50406,7 +50565,8 @@
                                   "ageS": null,
                                   "staleAfterS": 9007199254740991,
                                   "stale": false,
-                                  "lastCheckedAt": null
+                                  "lastCheckedAt": null,
+                                  "role": "reference"
                                 },
                                 {
                                   "family": "osm",
@@ -50414,7 +50574,8 @@
                                   "ageS": null,
                                   "staleAfterS": 9007199254740991,
                                   "stale": false,
-                                  "lastCheckedAt": null
+                                  "lastCheckedAt": null,
+                                  "role": "reference"
                                 },
                                 {
                                   "family": "roads_alpha",
@@ -50422,7 +50583,8 @@
                                   "ageS": 150,
                                   "staleAfterS": 900,
                                   "stale": false,
-                                  "lastCheckedAt": "2026-03-29T23:57:30Z"
+                                  "lastCheckedAt": "2026-03-29T23:57:30Z",
+                                  "role": "source"
                                 }
                               ],
                               "attribution": [
@@ -50560,7 +50722,8 @@
                                   "ageS": 43200,
                                   "staleAfterS": 259200,
                                   "stale": false,
-                                  "lastCheckedAt": "2026-03-29T12:00:00Z"
+                                  "lastCheckedAt": "2026-03-29T12:00:00Z",
+                                  "role": "source"
                                 }
                               ],
                               "attribution": [
@@ -50600,6 +50763,7 @@
                             "data": {
                               "official": [],
                               "officialTotal": 0,
+                              "officialWithoutPoint": 0,
                               "osm": [],
                               "osmTotal": 0
                             },
@@ -50915,7 +51079,8 @@
                                   "ageS": 0,
                                   "staleAfterS": 9007199254740991,
                                   "stale": false,
-                                  "lastCheckedAt": "2026-10-22T00:00:00Z"
+                                  "lastCheckedAt": "2026-10-22T00:00:00Z",
+                                  "role": "reference"
                                 }
                               ],
                               "attribution": [
@@ -50979,7 +51144,8 @@
                                   "ageS": null,
                                   "staleAfterS": 9007199254740991,
                                   "stale": false,
-                                  "lastCheckedAt": null
+                                  "lastCheckedAt": null,
+                                  "role": "reference"
                                 }
                               ],
                               "attribution": [
@@ -51500,7 +51666,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -51799,7 +51966,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -52198,7 +52366,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "geonames",
@@ -52206,7 +52375,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "osm",
@@ -52214,7 +52384,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -52529,7 +52700,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -52934,7 +53106,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "bkg_gvisys",
@@ -52942,7 +53115,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "dwd_eta",
@@ -52950,7 +53124,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           },
                           {
                             "family": "roads_alpha",
@@ -52958,7 +53133,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -53388,7 +53564,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -53837,7 +54014,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -54143,7 +54321,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -55473,6 +55652,10 @@
                             "jamEnd": null,
                             "town": null,
                             "autobahnList": null,
+                            "scope": "national",
+                            "precedence": 1000,
+                            "motorwayOperator": false,
+                            "plannedOnly": false,
                             "state": "10"
                           }
                         ]
@@ -55489,7 +55672,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           },
                           {
                             "family": "roads_alpha",
@@ -55497,7 +55681,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -55869,6 +56054,8 @@
                         "kinds": [
                           {
                             "kind": "detour",
+                            "name": null,
+                            "nameLanguage": null,
                             "radiusM": 1500,
                             "total": 1,
                             "variants": {
@@ -55902,6 +56089,8 @@
                           },
                           {
                             "kind": "winter_service",
+                            "name": null,
+                            "nameLanguage": null,
                             "radiusM": 1000,
                             "total": 2,
                             "variants": {
@@ -55978,7 +56167,8 @@
                             "ageS": 60,
                             "staleAfterS": 10800,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           },
                           {
                             "family": "karlsruhe_winterdienst",
@@ -55986,7 +56176,8 @@
                             "ageS": 60,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -56301,6 +56492,10 @@
                         "jamEnd": null,
                         "town": null,
                         "autobahnList": null,
+                        "scope": "national",
+                        "precedence": 1000,
+                        "motorwayOperator": false,
+                        "plannedOnly": false,
                         "state": null
                       },
                       "meta": {
@@ -56315,7 +56510,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -56723,7 +56919,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "roadworks_bayern",
@@ -56731,7 +56928,8 @@
                             "ageS": 60,
                             "staleAfterS": 2700,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -57075,7 +57273,8 @@
                             "ageS": 30,
                             "staleAfterS": 180,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:30Z"
+                            "lastCheckedAt": "2026-03-29T23:59:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -57359,7 +57558,35 @@
                           "termsUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
                           "sourceUrl": "https://gdz.bkg.bund.de/index.php/default/open-data/geographische-namen-1-250-000-gn250.html",
                           "dataAsOf": null,
-                          "status": "grey"
+                          "status": "grey",
+                          "shown": true,
+                          "sourceName": null,
+                          "publisherName": null,
+                          "databaseName": null,
+                          "licenceTextUrl": "https://licences.example/dl-de-by-2-0",
+                          "licenceUrlKind": "licence_text",
+                          "changesNote": "Daten verändert",
+                          "conditions": [],
+                          "exportUrl": null,
+                          "termsCheckedAt": "2026-09-20",
+                          "creditParts": [],
+                          "usage": {
+                            "scope": "city",
+                            "precedence": 1000,
+                            "role": "reference",
+                            "motorwayOperator": false,
+                            "plannedOnly": false,
+                            "programme": false,
+                            "strategy": false,
+                            "permit": false,
+                            "endIsNextRead": false,
+                            "timeIsPublication": false,
+                            "liveCaveat": false,
+                            "basis": "list",
+                            "mapUse": true,
+                            "modes": []
+                          },
+                          "summaryText": null
                         },
                         {
                           "family": "geonames",
@@ -57372,7 +57599,35 @@
                           "termsUrl": "https://download.geonames.org/export/dump/",
                           "sourceUrl": "https://download.geonames.org/export/dump/",
                           "dataAsOf": null,
-                          "status": "grey"
+                          "status": "grey",
+                          "shown": true,
+                          "sourceName": null,
+                          "publisherName": null,
+                          "databaseName": null,
+                          "licenceTextUrl": "https://licences.example/cc-by-4-0",
+                          "licenceUrlKind": "licence_text",
+                          "changesNote": "bearbeitet",
+                          "conditions": [],
+                          "exportUrl": null,
+                          "termsCheckedAt": "2026-10-08",
+                          "creditParts": [],
+                          "usage": {
+                            "scope": "city",
+                            "precedence": 1000,
+                            "role": "reference",
+                            "motorwayOperator": false,
+                            "plannedOnly": false,
+                            "programme": false,
+                            "strategy": false,
+                            "permit": false,
+                            "endIsNextRead": false,
+                            "timeIsPublication": false,
+                            "liveCaveat": false,
+                            "basis": "list",
+                            "mapUse": true,
+                            "modes": []
+                          },
+                          "summaryText": null
                         },
                         {
                           "family": "osm",
@@ -57385,7 +57640,48 @@
                           "termsUrl": "https://www.openstreetmap.org/copyright",
                           "sourceUrl": "https://www.openstreetmap.org/copyright",
                           "dataAsOf": null,
-                          "status": "grey"
+                          "status": "grey",
+                          "shown": true,
+                          "sourceName": null,
+                          "publisherName": null,
+                          "databaseName": null,
+                          "licenceTextUrl": "https://opendatacommons.org/licenses/odbl/1-0/",
+                          "licenceUrlKind": "licence_text",
+                          "changesNote": null,
+                          "conditions": [
+                            {
+                              "kind": "share_alike",
+                              "text": "Unsere daraus abgeleitete Fassung steht unter derselben Lizenz: ODbL 1.0.",
+                              "textLanguage": "de",
+                              "url": "https://opendatacommons.org/licenses/odbl/1-0/"
+                            },
+                            {
+                              "kind": "share_alike",
+                              "text": "Our version derived from it is available under the same licence: ODbL 1.0.",
+                              "textLanguage": "en",
+                              "url": "https://opendatacommons.org/licenses/odbl/1-0/"
+                            }
+                          ],
+                          "exportUrl": "https://viafrei.de/impressum",
+                          "termsCheckedAt": "2026-10-26",
+                          "creditParts": [],
+                          "usage": {
+                            "scope": "city",
+                            "precedence": 1000,
+                            "role": "reference",
+                            "motorwayOperator": false,
+                            "plannedOnly": false,
+                            "programme": false,
+                            "strategy": false,
+                            "permit": false,
+                            "endIsNextRead": false,
+                            "timeIsPublication": false,
+                            "liveCaveat": false,
+                            "basis": "list",
+                            "mapUse": false,
+                            "modes": []
+                          },
+                          "summaryText": null
                         }
                       ],
                       "meta": {
@@ -57400,7 +57696,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "geonames",
@@ -57408,7 +57705,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "osm",
@@ -57416,7 +57714,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -57719,6 +58018,7 @@
                       "data": {
                         "official": [],
                         "officialTotal": 0,
+                        "officialWithoutPoint": 0,
                         "osm": [
                           {
                             "id": "osm:node800029",
@@ -57738,7 +58038,8 @@
                               "lat": 50.260982,
                               "lon": 6.401139
                             },
-                            "sourceFamily": "osm_speed_cameras"
+                            "sourceFamily": "osm_speed_cameras",
+                            "basis": "list"
                           },
                           {
                             "id": "osm:node800030",
@@ -57758,7 +58059,8 @@
                               "lat": 50.29929,
                               "lon": 6.308556
                             },
-                            "sourceFamily": "osm_speed_cameras"
+                            "sourceFamily": "osm_speed_cameras",
+                            "basis": "list"
                           }
                         ],
                         "osmTotal": 2
@@ -57775,7 +58077,8 @@
                             "ageS": 43200,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T12:00:00Z"
+                            "lastCheckedAt": "2026-03-29T12:00:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -58053,7 +58356,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -58412,7 +58716,8 @@
                             "ageS": 60,
                             "staleAfterS": 180,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "sweep"
                           },
                           {
                             "family": "bkg_gvisys",
@@ -58420,7 +58725,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "destatis_gv_laender",
@@ -58428,7 +58734,8 @@
                             "ageS": 0,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": "2026-11-03T17:01:27Z"
+                            "lastCheckedAt": "2026-11-03T17:01:27Z",
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -58473,6 +58780,9 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "lampFamilies": [
+                          "autobahn"
+                        ],
                         "notesByFamily": {},
                         "warnings": []
                       },
@@ -58987,6 +59297,10 @@
                             "jamEnd": null,
                             "town": null,
                             "autobahnList": null,
+                            "scope": "national",
+                            "precedence": 1000,
+                            "motorwayOperator": false,
+                            "plannedOnly": false,
                             "state": "10"
                           },
                           {
@@ -59025,6 +59339,10 @@
                             "jamEnd": null,
                             "town": null,
                             "autobahnList": null,
+                            "scope": "national",
+                            "precedence": 1000,
+                            "motorwayOperator": false,
+                            "plannedOnly": false,
                             "state": "10"
                           },
                           {
@@ -59063,6 +59381,10 @@
                             "jamEnd": null,
                             "town": null,
                             "autobahnList": null,
+                            "scope": "national",
+                            "precedence": 1000,
+                            "motorwayOperator": false,
+                            "plannedOnly": false,
                             "state": "10"
                           }
                         ],
@@ -59086,7 +59408,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "roads_alpha",
@@ -59094,7 +59417,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -59426,7 +59750,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -59902,7 +60227,8 @@
                             "ageS": 60,
                             "staleAfterS": 180,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:59:00Z"
+                            "lastCheckedAt": "2026-03-29T23:59:00Z",
+                            "role": "sweep"
                           },
                           {
                             "family": "bkg_gvisys",
@@ -59910,7 +60236,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -59943,6 +60270,9 @@
                           "condition": [],
                           "purpose": []
                         },
+                        "lampFamilies": [
+                          "autobahn"
+                        ],
                         "notesByFamily": {},
                         "warnings": [
                           {
@@ -60219,7 +60549,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -60611,7 +60942,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "delfi_static",
@@ -60619,7 +60951,8 @@
                             "ageS": 43200,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T12:00:00Z"
+                            "lastCheckedAt": "2026-03-29T12:00:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -60730,7 +61063,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "delfi_static",
@@ -60738,7 +61072,8 @@
                             "ageS": 43200,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T12:00:00Z"
+                            "lastCheckedAt": "2026-03-29T12:00:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -61234,7 +61569,8 @@
                             "ageS": 43200,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T12:00:00Z"
+                            "lastCheckedAt": "2026-03-29T12:00:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -61555,7 +61891,9 @@
                             "sourceFamily": "openstation_siri_fm",
                             "equipmentNo": null,
                             "stateExplanation": null,
-                            "nameShared": false
+                            "nameShared": false,
+                            "label": null,
+                            "descriptionShown": true
                           },
                           {
                             "id": "equipment:100004",
@@ -61565,7 +61903,9 @@
                             "sourceFamily": "openstation_siri_fm",
                             "equipmentNo": null,
                             "stateExplanation": null,
-                            "nameShared": false
+                            "nameShared": false,
+                            "label": null,
+                            "descriptionShown": true
                           }
                         ],
                         "platforms": null
@@ -61582,7 +61922,8 @@
                             "ageS": 43200,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T12:00:00Z"
+                            "lastCheckedAt": "2026-03-29T12:00:00Z",
+                            "role": "source"
                           },
                           {
                             "family": "openstation_siri_fm",
@@ -61590,7 +61931,8 @@
                             "ageS": 450,
                             "staleAfterS": 2700,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:52:30Z"
+                            "lastCheckedAt": "2026-03-29T23:52:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -61993,7 +62335,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           },
                           {
                             "family": "delfi_static",
@@ -62001,7 +62344,8 @@
                             "ageS": 43200,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T12:00:00Z"
+                            "lastCheckedAt": "2026-03-29T12:00:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -62403,7 +62747,8 @@
                             "ageS": 43200,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T12:00:00Z"
+                            "lastCheckedAt": "2026-03-29T12:00:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -62753,7 +63098,8 @@
                             "ageS": null,
                             "staleAfterS": 9007199254740991,
                             "stale": false,
-                            "lastCheckedAt": null
+                            "lastCheckedAt": null,
+                            "role": "reference"
                           }
                         ],
                         "attribution": [
@@ -63103,7 +63449,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -63170,7 +63517,8 @@
                             "ageS": 43200,
                             "staleAfterS": 259200,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T12:00:00Z"
+                            "lastCheckedAt": "2026-03-29T12:00:00Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -63580,6 +63928,10 @@
                             "jamEnd": null,
                             "town": null,
                             "autobahnList": null,
+                            "scope": "national",
+                            "precedence": 1000,
+                            "motorwayOperator": false,
+                            "plannedOnly": false,
                             "state": "10"
                           }
                         ]
@@ -63596,7 +63948,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [
@@ -63957,7 +64310,8 @@
                             "ageS": 150,
                             "staleAfterS": 900,
                             "stale": false,
-                            "lastCheckedAt": "2026-03-29T23:57:30Z"
+                            "lastCheckedAt": "2026-03-29T23:57:30Z",
+                            "role": "source"
                           }
                         ],
                         "attribution": [

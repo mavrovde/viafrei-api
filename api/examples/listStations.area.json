@@ -61,7 +61,8 @@
           "ageS": null,
           "staleAfterS": 9007199254740991,
           "stale": false,
-          "lastCheckedAt": null
+          "lastCheckedAt": null,
+          "role": "reference"
         },
         {
           "family": "delfi_static",
@@ -69,7 +70,8 @@
           "ageS": 43200,
           "staleAfterS": 259200,
           "stale": false,
-          "lastCheckedAt": "2026-03-29T12:00:00Z"
+          "lastCheckedAt": "2026-03-29T12:00:00Z",
+          "role": "source"
         }
       ],
       "attribution": [

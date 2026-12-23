@@ -224,7 +224,8 @@
           "ageS": 60,
           "staleAfterS": 180,
           "stale": false,
-          "lastCheckedAt": "2026-03-29T23:59:00Z"
+          "lastCheckedAt": "2026-03-29T23:59:00Z",
+          "role": "sweep"
         }
       ],
       "attribution": [
@@ -245,6 +246,9 @@
         "condition": [],
         "purpose": []
       },
+      "lampFamilies": [
+        "autobahn"
+      ],
       "notesByFamily": {},
       "warnings": [
         {

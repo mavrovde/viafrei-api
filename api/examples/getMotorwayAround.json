@@ -439,7 +439,8 @@
           "ageS": 60,
           "staleAfterS": 180,
           "stale": false,
-          "lastCheckedAt": "2026-03-29T23:59:00Z"
+          "lastCheckedAt": "2026-03-29T23:59:00Z",
+          "role": "sweep"
         },
         {
           "family": "bast_lcl",
@@ -447,7 +448,8 @@
           "ageS": null,
           "staleAfterS": 9007199254740991,
           "stale": false,
-          "lastCheckedAt": null
+          "lastCheckedAt": null,
+          "role": "reference"
         },
         {
           "family": "bkg_vg250",
@@ -455,7 +457,8 @@
           "ageS": null,
           "staleAfterS": 9007199254740991,
           "stale": false,
-          "lastCheckedAt": null
+          "lastCheckedAt": null,
+          "role": "reference"
         }
       ],
       "attribution": [
@@ -500,6 +503,9 @@
         "condition": [],
         "purpose": []
       },
+      "lampFamilies": [
+        "autobahn"
+      ],
       "notesByFamily": {},
       "warnings": [
         {

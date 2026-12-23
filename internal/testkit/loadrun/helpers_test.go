@@ -255,7 +255,7 @@ func newWorld(t *testing.T, api http.HandlerFunc, dock func(string) (string, err
 	w.r.docker = w.dock.run
 	w.r.host = w.dock.run
 	w.r.brk = breakerSettings{failures: 5, openFor: 10 * time.Millisecond, probes: 2}
-	w.r.staleFor, w.r.freshFor = 250*time.Millisecond, 10*time.Millisecond
+	w.r.staleFor, w.r.freshFor = 120*time.Millisecond, 10*time.Millisecond
 	w.cached = httptest.NewServer(&staleCache{read: map[string]time.Time{}, fresh: w.r.freshFor, allow: w.r.staleFor, down: w.proxy.cut})
 	t.Cleanup(w.cached.Close)
 	w.r.cached = w.cached.URL

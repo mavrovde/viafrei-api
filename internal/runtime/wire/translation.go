@@ -16,7 +16,7 @@ import (
 // TranslationSettings reads the translation.* settings of the fill.
 func TranslationSettings(cfg *config.Config) translate.Settings {
 	t := cfg.Translation
-	return translate.Settings{MaxPending: t.QueueMax, CoolingMax: t.CoolingMax, TouchedMax: t.TouchedMax, WaitAsks: t.WaitAsks, Workers: t.Workers, PartSlots: t.PartPlaceholders, PartCalls: t.PartCalls, AskTime: t.AskTime,
+	return translate.Settings{MaxPending: t.QueueMax, CoolingMax: t.CoolingMax, TouchedMax: t.TouchedMax, WaitAsks: t.WaitAsks, Workers: t.Workers, AskTime: t.AskTime,
 		FailureCool: t.FailureCool, RefusedCool: t.RefusedCool, RetryCool: t.RetryCool, WaitPoll: t.WaitPoll, TouchFlush: t.TouchFlush, DrainTimeout: t.DrainTimeout, StatsEvery: t.StatsEvery}
 }
 

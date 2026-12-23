@@ -1,6 +1,9 @@
 package translation
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // FuzzLoadTables (TEST-006, TST-016): the road text tables are read by
 // loadTables: any bytes read without a crash, to tables or an error, never
@@ -82,16 +85,10 @@ func FuzzForms(f *testing.F) {
 			return
 		}
 		// no kinds and no pair of languages: nothing is reworded
-		whole := WholePart(text, nil, Model{})
-		for _, parts := range [][]Part{{whole}, PartsOf(whole, 1), PartsOf(whole, 2)} {
-			var asked []string
-			for i := range parts {
-				asked = append(asked, parts[i].Text)
-				parts[i].capital = false
-			}
-			if got, ok := JoinParts(parts, asked); parts != nil && (!ok || got != text) {
-				t.Fatalf("%q: cut %q, joined %v %q", text, asked, ok, got)
-			}
+		p := Group(text, nil, Model{})
+		p.capital = false
+		if got, ok := p.Read(p.Text); text == strings.TrimSpace(text) && (!ok || got != text) {
+			t.Fatalf("%q: asked %q, read back %v %q", text, p.Text, ok, got)
 		}
 	})
 }

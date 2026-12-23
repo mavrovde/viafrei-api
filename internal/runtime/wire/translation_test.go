@@ -16,7 +16,7 @@ import (
 // The fill's settings are the platform's by default.
 func TestTranslationSettingsAreThePlatformsByDefault(t *testing.T) {
 	cfg := config.Defaults()
-	want := translate.Settings{MaxPending: 200, CoolingMax: 20000, TouchedMax: 50000, WaitAsks: 20, Workers: 1, PartSlots: 2, PartCalls: 12, AskTime: 5 * time.Second,
+	want := translate.Settings{MaxPending: 200, CoolingMax: 20000, TouchedMax: 50000, WaitAsks: 20, Workers: 1, AskTime: 5 * time.Second,
 		FailureCool: time.Hour, RefusedCool: 24 * time.Hour, RetryCool: time.Minute, WaitPoll: 400 * time.Millisecond, TouchFlush: time.Minute,
 		DrainTimeout: 5 * time.Second, StatsEvery: 15 * time.Minute}
 	if got := wire.TranslationSettings(cfg); got != want {

@@ -147,7 +147,7 @@ var inventedKindSeed = []string{
 func TestAKindNobodyKnewIsAnsweredFromItsFacts(t *testing.T) {
 	req.Covers(t, "FR-ROAD-002", "SEC-030")
 	st, cp := private(t, inventedKindSeed...)
-	st.WithReferenceVersions(0)
+	st.WithRegisterSnapshot(0, 0).WithReferenceVersions(0)
 	var set *answers.Set
 	st.WithAnswers(func(s *answers.Set) { set = s })
 	const source = "invented-ranks"

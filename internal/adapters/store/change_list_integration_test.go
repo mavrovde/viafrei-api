@@ -291,7 +291,7 @@ func TestTheReferenceFingerprintsAreReadWhenTheirRowsMove(t *testing.T) {
 		t.Fatalf("past the TTL the lamp's reference is %q, still %q (%v)", lamp.LampReference, base.LampReference, err)
 	}
 	// A TTL of zero reads the fingerprints on every versions read.
-	st.WithReferenceVersions(0)
+	st.WithRegisterSnapshot(0, 0).WithReferenceVersions(0)
 	exec(`update gazetteer_places set geom = st_translate(geom::geometry, -0.0001, 0)::geography where id = ` + city)
 	if back, err := read(); err != nil || back.LampReference != base.LampReference {
 		t.Fatalf("with no TTL the lamp's reference is %q, want %q back (%v)", back.LampReference, base.LampReference, err)

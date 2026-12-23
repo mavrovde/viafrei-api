@@ -26,7 +26,7 @@ import (
 func TestTheHoldingsCreditAsTheRowsDo(t *testing.T) {
 	st, pdb := private(t)
 	var logs syncBuffer
-	st.WithReferenceVersions(0).WithLogger(slog.New(slog.NewTextHandler(&logs, nil)))
+	st.WithRegisterSnapshot(0, 0).WithReferenceVersions(0).WithLogger(slog.New(slog.NewTextHandler(&logs, nil)))
 	st.WithFeedingSnapshot(0, time.Hour) // read every time; holdings answer for an hour
 	read := func() []string {
 		t.Helper()

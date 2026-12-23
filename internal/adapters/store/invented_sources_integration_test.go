@@ -147,7 +147,7 @@ func TestASourceNobodyKnowsAnswersByItsRowAlone(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			st, cp := private(t)
-			st.WithReferenceVersions(0)
+			st.WithRegisterSnapshot(0, 0).WithReferenceVersions(0)
 			seen := func(when string, want bool) {
 				t.Helper()
 				families := inventedFamilies(t, st, c.kind)

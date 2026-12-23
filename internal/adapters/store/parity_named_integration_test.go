@@ -468,7 +468,7 @@ func TestEveryStationShapeAnswersAsTheView(t *testing.T) {
 // parity hook).
 func TestEveryStationShapeAnswersAsTheViewOverTheStoredFold(t *testing.T) {
 	st, pdb := private(t)
-	st.WithReferenceVersions(0) // the schema read again on every read
+	st.WithRegisterSnapshot(0, 0).WithReferenceVersions(0) // the schema read again on every read
 	ctx := bounded(t)
 	conn, err := pdb.Owner(ctx)
 	if err != nil {

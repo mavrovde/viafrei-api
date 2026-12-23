@@ -33,6 +33,7 @@ func eventOf(source string) string {
 func TestTheAnswersOfASourceAreReadWhileTheServiceRuns(t *testing.T) {
 	req.Covers(t, "SEC-030")
 	st, cp := private(t)
+	st.WithRegisterSnapshot(0, 0).WithReferenceVersions(0)
 	var (
 		got    *answers.Set
 		logged bytes.Buffer
@@ -112,7 +113,7 @@ func TestTheRegisterAnswersTheOlderSourcesAsItsValuesState(t *testing.T) {
 func TestLostAnswersAreNoOutage(t *testing.T) {
 	req.Covers(t, "SEC-030")
 	st, cp := private(t)
-	st.WithReferenceVersions(0)
+	st.WithRegisterSnapshot(0, 0).WithReferenceVersions(0)
 	var (
 		got    *answers.Set
 		logged bytes.Buffer
@@ -172,7 +173,7 @@ func TestLostAnswersAreNoOutage(t *testing.T) {
 func TestATableThatCannotBeReadCostsItsOwnRowsAlone(t *testing.T) {
 	req.Covers(t, "SEC-030")
 	st, cp := private(t)
-	st.WithReferenceVersions(0)
+	st.WithRegisterSnapshot(0, 0).WithReferenceVersions(0)
 	stateFacts(t, cp, invented, "{display,shown}", "true")
 	ownerExec(t, cp, lorryRowOf("lorry_city", "restriction", ", kind", ", 'ban'"))
 	rows := func(st *store.Store) []string {

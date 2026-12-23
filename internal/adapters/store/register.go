@@ -310,7 +310,7 @@ func sourceCTE(full bool) string {
   select s.source_ref, d.domain, s.licence_code, s.attribution_text, s.terms_url, s.publisher_name,
          coalesce(nullif(s.terms_url, ''), g.source_url) terms_page,
          case when ` + shareAlike("s", "g") + ` or ` + factShareAlike + ` then 'https://viafrei.de/impressum' end share_alike_offer_url,
-         s.acceptance_required or ` + factTextOf("display,terms_gate") + ` is not null acceptance_required,
+         s.acceptance_required or coalesce(k.terms_gate, ` + factTextOf("display,terms_gate") + `) is not null acceptance_required,
          array(select u.u from unnest(case when g.source_id is null then ` + factUses + ` else coalesce(g.use_classes, '{}') end) with ordinality u(u, n)
                 where (x.source_id is null or u.u = any(` + factUses + `))
                   and (u.u = 'consumer' or coalesce(k.display_class, 'open') = 'open' and not ` + factConsumerOnly + `)

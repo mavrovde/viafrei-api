@@ -326,7 +326,7 @@ func TestASourceIsReadByItsOwnFacts(t *testing.T) {
 func TestEveryRestrictingFactHoldsTheSourceUnlessItIsStatedOpen(t *testing.T) {
 	req.Covers(t, "SEC-030")
 	st, cp := private(t)
-	st.WithReferenceVersions(0)
+	st.WithRegisterSnapshot(0, 0).WithReferenceVersions(0)
 	// More values that restrict, beside those the facts never have.
 	also := map[string][]string{
 		"display,shown":              {"false"},
@@ -436,7 +436,7 @@ func TestAnInventedCityIsAnsweredByItsFactsAndOneRow(t *testing.T) {
 	req.Covers(t, "SEC-030", "FR-ROAD-006")
 	const invented = "invented-town-works"
 	st, cp := private(t)
-	st.WithReferenceVersions(0)
+	st.WithRegisterSnapshot(0, 0).WithReferenceVersions(0)
 	stateFacts(t, cp, invented, "{display,shown}", "true")
 	ownerExec(t, cp, `insert into opendata_roadworks (source_feed, source_publisher, site_id, kind, title, closure, props, geom, anchor, content_hash,
     first_seen_at, last_seen_at, starts_at, ends_at, place_text)
@@ -498,7 +498,7 @@ func TestAnInventedCityIsAnsweredByItsFactsAndOneRow(t *testing.T) {
 func TestARowInEitherStoreOfCityRoadworksIsKnown(t *testing.T) {
 	const source = "invented-second-store"
 	st, cp := private(t)
-	st.WithReferenceVersions(0)
+	st.WithRegisterSnapshot(0, 0).WithReferenceVersions(0)
 	stateFacts(t, cp, source, "{display,shown}", "true")
 	works := func() bool {
 		t.Helper()
@@ -526,7 +526,7 @@ func TestAHeldSourceIsNotAnsweredUnderAnothersName(t *testing.T) {
 	req.Covers(t, "SEC-030")
 	const source, name = "invented-warnings", "dwd_warnings"
 	st, cp := private(t)
-	st.WithReferenceVersions(0)
+	st.WithRegisterSnapshot(0, 0).WithReferenceVersions(0)
 	named := func(path, value string) {
 		t.Helper()
 		stateFacts(t, cp, source, path, value)

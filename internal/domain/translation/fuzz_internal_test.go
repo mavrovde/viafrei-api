@@ -55,10 +55,11 @@ func FuzzLoadGlossary(f *testing.F) {
 // translator's answer, untrusted text, back into brackets (Form.Decode):
 // any text is written and read without a crash; a sentence a form fits
 // reads back exactly as the brackets write it, every placeholder with its
-// own number and none added; and the brackets fit every sentence.
+// own number and none added; and the brackets fit every sentence. Cut into
+// parts and joined unanswered, it is the sentence again (Part).
 func FuzzForms(f *testing.F) {
 	for _, s := range []string{"Die Linie [1] endet an [2].", "Linie X77 ab [1].", "Gleis {2} statt [1].", "Linie[1] fährt.",
-		"[1]5 Minuten", "{[1]}", "[ 1 ] und [\u00a02 ]", "X1 X2 {3} [4]", "", "[999] [1000]"} {
+		"[1]5 Minuten", "{[1]}", "[ 1 ] und [\u00a02 ]", "X1 X2 {3} [4]", "", "In [1], [2] (Stand [3], neu) bis [ 4 ]: zu - [5].", "[999] [1000]"} {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, text string) {
@@ -75,6 +76,21 @@ func FuzzForms(f *testing.F) {
 			}
 			if form.Name != "brackets" && !form.Fits(text) && read == text && form.Decode(form.Encode(text)) == brackets {
 				t.Fatalf("%s %q: refused though it holds no token and reads back", form.Name, text)
+			}
+		}
+		if len(placeholder.FindAllString(text, -1)) > MaxSlots {
+			return
+		}
+		// no kinds and no pair of languages: nothing is reworded
+		whole := WholePart(text, nil, Model{})
+		for _, parts := range [][]Part{{whole}, PartsOf(whole, 1), PartsOf(whole, 2)} {
+			var asked []string
+			for i := range parts {
+				asked = append(asked, parts[i].Text)
+				parts[i].capital = false
+			}
+			if got, ok := JoinParts(parts, asked); parts != nil && (!ok || got != text) {
+				t.Fatalf("%q: cut %q, joined %v %q", text, asked, ok, got)
 			}
 		}
 	})

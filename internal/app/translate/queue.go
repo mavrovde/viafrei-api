@@ -16,8 +16,9 @@
 //   - Never a wrong name. A translation is stored only when it comes from
 //     the model version the row names and carries every placeholder of its
 //     masked sentence exactly once; a translation that breaks one is asked
-//     again in the next placeholder form (translation.Forms), and one no
-//     form carries is dropped, counted, and not asked again for
+//     again in the next placeholder form (translation.Forms), then with
+//     fewer placeholders at a time (translation.Part), and one nothing
+//     carries is dropped, counted, and not asked again for
 //     Settings.RefusedCool: the same model answers the same sentence the
 //     same way, so an early second asking is a call for nothing. Any other
 //     failure is not asked again for Settings.FailureCool.
@@ -73,7 +74,11 @@ type Writer interface {
 
 // Settings bound the queue.
 type Settings struct {
-	MaxPending, CoolingMax, TouchedMax, WaitAsks, Workers                               int
+	MaxPending, CoolingMax, TouchedMax, WaitAsks, Workers int
+	// PartSlots is how many placeholders a clause of a sentence no form
+	// carried may hold when it is asked by itself (0: never asked again in
+	// parts), and PartCalls the most calls such a sentence may take.
+	PartSlots, PartCalls                                                                int
 	FailureCool, RefusedCool, RetryCool, WaitPoll, TouchFlush, DrainTimeout, StatsEvery time.Duration
 }
 
@@ -95,11 +100,15 @@ const (
 // asking the shutdown ended. RescuedCurly and RescuedX are the stored
 // sentences a later placeholder form carried after the brackets broke
 // (translation.Forms, #105 E1), and FormCalls the translator calls made in
-// a form after the brackets.
+// a form after the brackets. RescuedTogether and RescuedParts are those no
+// form carried until placeholders that belong together were written as one,
+// or its clauses asked one by one (translation.Part), and PartCalls the
+// calls made for them.
 type Counts struct {
-	Stored, Refused, Failed, Full, Skipped int
-	Shown, Queued, Joined, Held, Stopped   int
-	RescuedCurly, RescuedX, FormCalls      int
+	Stored, Refused, Failed, Full, Skipped   int
+	Shown, Queued, Joined, Held, Stopped     int
+	RescuedCurly, RescuedX, FormCalls        int
+	RescuedTogether, RescuedParts, PartCalls int
 }
 
 // Queue is the background fill.
@@ -297,6 +306,7 @@ func (q *Queue) LogStats() {
 		"full", n.Full-was.Full, "stored", n.Stored-was.Stored, "refused", n.Refused-was.Refused, "failed", n.Failed-was.Failed,
 		"skipped", n.Skipped-was.Skipped, "stopped", n.Stopped-was.Stopped,
 		"rescued_curly", n.RescuedCurly-was.RescuedCurly, "rescued_x", n.RescuedX-was.RescuedX, "form_calls", n.FormCalls-was.FormCalls,
+		"rescued_together", n.RescuedTogether-was.RescuedTogether, "rescued_parts", n.RescuedParts-was.RescuedParts, "part_calls", n.PartCalls-was.PartCalls,
 		"pending_now", pending, "cooling_now", cooling)
 }
 
@@ -433,7 +443,7 @@ func (q *Queue) cool(id string, until time.Time) {
 
 // outcome is ensure's answer: the text (ok), or a retry soon, or a wait
 // for an answer that is coming, or refused (the pinned model's own answer
-// breaks a placeholder in every form), or nothing (none of these).
+// breaks a placeholder in every form and in parts), or nothing (none of these).
 type outcome struct {
 	text               string
 	ok, retry, stopped bool
@@ -469,7 +479,7 @@ func (q *Queue) ensure(job translation.Job, lang string) outcome {
 			got = outcome{text: have, ok: true}
 			return "", false
 		}
-		out, intact, used := q.translate(step, input, job.Slots)
+		out, intact, used := q.translate(step, input, job)
 		q.mu.Lock()
 		q.lastModel = step
 		q.mu.Unlock()
@@ -487,7 +497,8 @@ func (q *Queue) ensure(job translation.Job, lang string) outcome {
 				why = "model"
 			}
 			got = outcome{refused: why == "placeholders"}
-			q.log.Warn("a translation was refused: shown German-only", "kind", "translation_refused", "model", step, "served", out.Model, "why", why)
+			q.log.Warn("a translation was refused: shown German-only", "kind", "translation_refused", "model", step, "served", out.Model, "why", why,
+				"placeholders", job.Slots, "together", translation.WholePart(input, job.Kinds, translation.Models[step]).Slots)
 		default:
 			got, inserted, form = outcome{text: strings.TrimSpace(out.Text), ok: true}, true, used
 			return got.text, true
@@ -509,31 +520,98 @@ func (q *Queue) ensure(job translation.Job, lang string) outcome {
 				n.RescuedCurly++
 			case "x":
 				n.RescuedX++
+			case together:
+				n.RescuedTogether++
+			case clauses:
+				n.RescuedParts++
 			}
 		})
 	}
 	return got
 }
 
-// translate asks the translator for input in step, in each placeholder
-// form that fits it (translation.Forms) until an answer carries every one of
-// its slots placeholders exactly once (#105 E1): the answer, read back into
-// brackets, whether it did, and the name of the form that carried it. Each
-// call in a form after the brackets is counted (FormCalls). A form whose call the translator does not
-// answer, or answers from another model version, ends the asking with that
-// answer; the next form is asked only for a translation that dropped,
-// doubled or broke a placeholder.
-func (q *Queue) translate(step, input string, slots int) (translation.Outcome, bool, string) {
-	var out translation.Outcome
+// The ways after the forms that carried a sentence, named as a form is.
+const (
+	together = "together"
+	clauses  = "clauses"
+)
+
+// translate asks the translator for input in step until an answer carries
+// every placeholder of the job exactly once (#105 E1): in each form (ask),
+// then whole with fewer placeholders (translation.WholePart), then clause by
+// clause (translation.PartsOf), these two within Settings.PartCalls calls.
+// It answers the translation, whether it did, and the name of the form or
+// the way that carried it. A call the translator does not answer, or
+// answers from another model version, ends the asking.
+func (q *Queue) translate(step, input string, job translation.Job) (translation.Outcome, bool, string) {
+	out, intact, form := q.ask(step, input, job.Slots, nil)
+	if intact || !pinned(out, step) || q.set.PartSlots == 0 {
+		return out, intact, form
+	}
+	left := q.set.PartCalls
+	whole := translation.WholePart(input, job.Kinds, translation.Models[step])
+	if whole.Slots < job.Slots {
+		if out, intact = q.askParts(step, []translation.Part{whole}, job.Slots, &left); intact || !pinned(out, step) {
+			return out, intact, together
+		}
+	}
+	if parts := translation.PartsOf(whole, q.set.PartSlots); parts != nil {
+		out, intact = q.askParts(step, parts, job.Slots, &left)
+	}
+	return out, intact, clauses
+}
+
+// pinned tells whether an outcome is a translation by step's pinned model.
+func pinned(out translation.Outcome, step string) bool {
+	return out.OK() && out.Model == translation.ModelVersion(step)
+}
+
+// askParts asks for each part that holds a word and joins the answers, which
+// must carry the sentence's slots placeholders like any other; it ends at
+// the first part no form carries.
+func (q *Queue) askParts(step string, parts []translation.Part, slots int, left *int) (translation.Outcome, bool) {
+	answers := make([]string, len(parts))
+	for i, p := range parts {
+		if !p.Asks() {
+			answers[i] = p.Text
+			continue
+		}
+		got, intact, _ := q.ask(step, p.Text, p.Slots, left)
+		if !intact {
+			return got, false
+		}
+		answers[i] = strings.TrimSpace(got.Text)
+	}
+	text, ok := translation.JoinParts(parts, answers)
+	return translation.Outcome{Model: translation.ModelVersion(step), Text: text}, ok && translation.PlaceholdersIntact(text, slots)
+}
+
+// ask asks the translator for input in step, in each placeholder form that
+// fits it (translation.Forms) until an answer carries every one of its slots
+// placeholders exactly once: the answer, read back into brackets, whether
+// it did, and the name of the form that carried it. A form whose call the
+// translator does not answer, or answers from another model version, ends
+// the asking with that answer; the next form is asked only for a
+// translation that dropped, doubled or broke a placeholder. Each call of a
+// part is counted (PartCalls) and taken off left, the calls the sentence may
+// still make; without left, each call after the brackets (FormCalls).
+func (q *Queue) ask(step, input string, slots int, left *int) (translation.Outcome, bool, string) {
+	out := translation.Outcome{Model: translation.ModelVersion(step)}
 	for i, f := range translation.Forms {
 		if !f.Fits(input) {
 			continue
 		}
-		if i > 0 {
+		switch {
+		case left != nil && *left == 0:
+			return out, false, ""
+		case left != nil:
+			*left--
+			q.count(func(n *Counts) { n.PartCalls++ })
+		case i > 0:
 			q.count(func(n *Counts) { n.FormCalls++ })
 		}
 		out = q.tr.Translate(q.inflight, step, f.Encode(input))
-		if !out.OK() || out.Model != translation.ModelVersion(step) {
+		if !pinned(out, step) {
 			return out, false, ""
 		}
 		out.Text = f.Decode(out.Text)

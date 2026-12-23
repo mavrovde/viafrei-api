@@ -46,6 +46,15 @@ type Masked struct {
 	Slots []Slot
 }
 
+// Kinds are the kinds of the slots, in order.
+func (m Masked) Kinds() []SlotKind {
+	var out []SlotKind
+	for _, s := range m.Slots {
+		out = append(out, s.Kind)
+	}
+	return out
+}
+
 // NameSet is the names a message's row carries, read by exact membership.
 type NameSet map[string]bool
 

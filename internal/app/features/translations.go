@@ -125,7 +125,7 @@ func (s *Service) translate(ctx context.Context, msgs []translation.Message) []*
 			out[i] = &translation.Result{State: translation.Pending, Lang: lang, Terms: terms, LeftOut: outside}
 		default:
 			for _, m := range missing {
-				fill.Enqueue(translation.Job{Key: m.Key, Lang: lang, Text: m.Masked.Text, Slots: len(m.Masked.Slots)})
+				fill.Enqueue(translation.Job{Key: m.Key, Lang: lang, Text: m.Masked.Text, Slots: len(m.Masked.Slots), Kinds: m.Masked.Kinds()})
 			}
 			out[i] = &translation.Result{State: translation.Pending, Lang: lang, Terms: terms, LeftOut: outside}
 		}

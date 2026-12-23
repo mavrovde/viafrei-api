@@ -124,7 +124,8 @@ func TestTheMessagesAreTranslatedFromTheCacheInOneRead(t *testing.T) {
 			t.Errorf("%d is left German: %+v", i, items[i].Translation)
 		}
 	}
-	if len(f.jobs) != 1 || f.jobs[0] != (translation.Job{Key: translation.Key("[1] auf [2]."), Lang: "fr", Text: "[1] auf [2].", Slots: 2}) ||
+	if len(f.jobs) != 1 || !reflect.DeepEqual(f.jobs[0], translation.Job{Key: translation.Key("[1] auf [2]."), Lang: "fr", Text: "[1] auf [2].", Slots: 2,
+		Kinds: []translation.SlotKind{translation.SlotTerm, translation.SlotMeasure}}) ||
 		!slices.Equal(f.touched, []string{hit}) {
 		t.Errorf("fill %+v touched %v", f.jobs, f.touched)
 	}
@@ -322,7 +323,7 @@ func TestAPhraseIsPendingOnceForEveryPlace(t *testing.T) {
 		f := &fillFake{}
 		answer(translating(&cacheFake{}, f))
 		for _, j := range f.jobs {
-			if j != (translation.Job{Key: key, Lang: "en", Text: "Hang abgerutscht"}) {
+			if !reflect.DeepEqual(j, translation.Job{Key: key, Lang: "en", Text: "Hang abgerutscht"}) {
 				t.Errorf("%s: asked %+v", name, j)
 			}
 		}

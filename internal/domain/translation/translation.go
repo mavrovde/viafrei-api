@@ -322,10 +322,12 @@ type Message struct {
 const MaxSlots = 999
 
 // Job is one sentence for the background fill: its key, its language, its
-// masked German (Text) and how many placeholders it carries.
+// masked German (Text), how many placeholders it carries, and what each
+// of them stands for (Masked.Kinds).
 type Job struct {
 	Key, Lang, Text string
 	Slots           int
+	Kinds           []SlotKind
 }
 
 // Reason is why the translator did not answer a sentence.

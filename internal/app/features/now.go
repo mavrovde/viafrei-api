@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/answers"
 	"github.com/mavrovde/viafrei-api/internal/domain/catalogue"
 	"github.com/mavrovde/viafrei-api/internal/domain/now"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
@@ -110,6 +111,12 @@ func (s *Service) Now(ctx context.Context, key access.Record, topics []now.Topic
 		if topic == now.Reports {
 			permitted, missing := split(append(slices.Clone(now.ReportFamilies()), catalogue.ExitRegisterFamily)...)
 			t.Missing, t.Seen.StaleAfter = append(t.Missing, missing...), now.ReportsStaleS*time.Second
+			// A roads source that nothing says the reports read or not, as
+			// after a start with the sources' values lost; the location-code
+			// list is asked by its name and is none.
+			unknown, _ := split(access.Answering(reg, "roads")...)
+			unknown = slices.DeleteFunc(unknown, func(f string) bool { return slices.Contains(permitted, f) })
+			t.Missing = append(t.Missing, missingOf(answers.ReadNational, unknown)...)
 			if slices.Equal(permitted, []string{catalogue.ExitRegisterFamily}) || len(permitted) == 0 {
 				t.Outcome = now.OutcomeWithheld
 				continue

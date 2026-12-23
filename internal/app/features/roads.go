@@ -96,10 +96,10 @@ type Conditions struct {
 	Missing []string
 }
 
-// missingOf are the sources of permitted that a roads answer may lack
-// (Conditions.Missing).
-func missingOf(permitted []string) []string {
-	return slices.DeleteFunc(answers.Current().Unplaced(answers.ReadRoadStatus), func(f string) bool { return !slices.Contains(permitted, f) })
+// missingOf are the sources of permitted that the answer read as answer says
+// may lack (answers.Set.Unplaced).
+func missingOf(answer string, permitted []string) []string {
+	return slices.DeleteFunc(answers.Current().Unplaced(answer), func(f string) bool { return !slices.Contains(permitted, f) })
 }
 
 // sights are the sight of every group the lamp reads (ampelOf's sight):
@@ -127,7 +127,7 @@ func sights(p roads.Page, fams roads.Families, partial, weatherRead, ahead bool,
 		}
 		out = append(out, ampel.SightEntry{Group: roads.GroupRoads, State: s, Family: f})
 	}
-	if partial || len(missingOf(fams.Roads)) > 0 {
+	if partial || len(missingOf(answers.ReadRoadStatus, fams.Roads)) > 0 {
 		out = append(out, ampel.SightEntry{Group: roads.GroupRoads, State: ampel.SightMissing})
 	}
 	if ahead {
@@ -245,7 +245,7 @@ func (s *Service) conditions(ctx context.Context, key access.Record, ahead bool,
 			ChangesAt: p.ChangesAt(at)},
 		Lamp: acc.Lamp, Reason: acc.Reason, Reasons: acc.Reasons, Sight: acc.Sight, Read: fams, Covering: p.Covering,
 		Counts: p.Counts, Elsewhere: p.Elsewhere, Motorways: p.Motorways, Stamps: roads.Stamps(attributed, p.Confirmations), Police: roads.PoliceCountsOf(p.Messages),
-		Missing: missingOf(permitted),
+		Missing: missingOf(answers.ReadRoadStatus, permitted),
 	}, nil
 }
 

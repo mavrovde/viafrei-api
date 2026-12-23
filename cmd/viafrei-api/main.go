@@ -198,6 +198,9 @@ func serve(environ []string, stderr io.Writer) int {
 				return config.ExitCode
 			}
 			svc.WithRefreshes(r)
+			// New messages are translated before an answer shows them, as
+			// the site's key may read them (#105 E1).
+			go svc.KeepEarly(ctx, as, cfg.DB.KeptKeyID)
 		}
 		// The start lap (#365): the instance is ready once the site's slow
 		// questions are kept, or at kept_warm_deadline; /healthz answers

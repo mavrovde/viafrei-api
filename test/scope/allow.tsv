@@ -337,6 +337,7 @@ denylist	internal/adapters/store/gemeinde_ags_integration_test.go	-	owner decisi
 denylist	internal/adapters/store/gemeinde_ags.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
 denylist	internal/adapters/store/spot.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
 denylist	internal/adapters/store/spot_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
+denylist	internal/adapters/store/new_messages_integration_test.go	-	owner decision 2026-11-23: the test of the new messages read plants the platform table it reads and proves its index
 denylist	internal/adapters/store/translations.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
 denylist	internal/adapters/store/translations_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
 denylist	internal/adapters/translatestore/translatestore.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them

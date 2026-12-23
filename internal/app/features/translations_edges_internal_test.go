@@ -49,7 +49,7 @@ func TestATranslatorThatIsDownLeavesEveryMessagePending(t *testing.T) {
 	tr := &downTranslator{}
 	w := &writerFake{}
 	set := translate.Settings{MaxPending: 10, CoolingMax: 10, TouchedMax: 10, WaitAsks: 1, Workers: 2,
-		FailureCool: time.Hour, RetryCool: time.Minute, WaitPoll: time.Millisecond, TouchFlush: time.Hour, DrainTimeout: time.Minute}
+		FailureCool: time.Hour, RetryCool: time.Minute, WaitPoll: time.Millisecond, TouchFlush: time.Hour, DrainTimeout: time.Minute, AskTime: time.Second}
 	q := translate.New(context.Background(), w, tr, set, time.Now, slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)))
 	s := translating(&cacheFake{}, q)
 	fr := WithMessageLanguage(context.Background(), "fr")

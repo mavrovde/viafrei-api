@@ -351,6 +351,10 @@ func describe(fe validator.FieldError) string {
 	}
 }
 
+// lockIdle is how long the database lets the translation writer's
+// transaction idle before it ends it.
+const lockIdle = 10 * time.Second
+
 // crossField checks the rules between keys (CFG-004).
 func crossField(c *Config) Errors {
 	var out Errors
@@ -450,6 +454,11 @@ func crossFieldTiers(c *Config) Errors {
 	// translation writer's.
 	if 2*c.Translation.WriterPoolMax > c.Translation.WriterConnectionShare {
 		out = append(out, fmt.Sprintf("translation.writer_pool_max: %d is more than half of translation.writer_connection_share %d (a rollout runs two pods)", c.Translation.WriterPoolMax, c.Translation.WriterConnectionShare))
+	}
+	// A call to the translator begun just before the ask's end still ends
+	// inside the transaction that holds the row's lock.
+	if held := c.Translation.AskTime + c.Translation.Timeout; held >= lockIdle {
+		out = append(out, fmt.Sprintf("translation.ask_time: %s and one translation.timeout %s are not less than the %s after which the database ends the transaction that holds the row", c.Translation.AskTime, c.Translation.Timeout, lockIdle))
 	}
 	// A shutdown lets a call begun just before it end.
 	if c.Translation.DrainTimeout < c.Translation.Timeout {

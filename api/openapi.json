@@ -345,7 +345,14 @@
             ]
           },
           "name": {
-            "description": "The bridge, in the publisher's words.",
+            "description": "The bridge, in the publisher's words; or, with nameBy viafrei, ViaFrei's own word.",
+            "type": "string"
+          },
+          "nameBy": {
+            "description": "viafrei: the name is ViaFrei's own word for a bridge, for the publisher gives none or its name carried a raw exchange-format code and is left out. Absent for the publisher's own.",
+            "enum": [
+              "viafrei"
+            ],
             "type": "string"
           },
           "sourceFamily": {
@@ -1144,7 +1151,7 @@
             ]
           },
           "detail": {
-            "description": "The publisher's description as published, white space single; null when none.",
+            "description": "The publisher's description as published, white space single; null when none, or when left out: a text that carries a raw exchange-format code and may not be changed is left out as a whole.",
             "type": [
               "string",
               "null"
@@ -2215,11 +2222,18 @@
             "description": "The row's own point (of a folded row's copies, the one nearest the anchor); a jam at its end."
           },
           "name": {
-            "description": "A service area's name, a DWD warning's event; else null.",
+            "description": "A service area's name, a DWD warning's event, a message's title (empty when it has none), a bridge's name; else null.",
             "type": [
               "string",
               "null"
             ]
+          },
+          "nameBy": {
+            "description": "viafrei: a bridge's name is ViaFrei's own word, as listMotorwayAlong says it. Absent for a publisher's.",
+            "enum": [
+              "viafrei"
+            ],
+            "type": "string"
           },
           "side": {
             "description": "null at the anchor.",
@@ -2237,6 +2251,13 @@
             "additionalProperties": false,
             "description": "A closure, roadworks, jam or warning of the road operator: its situation as getMotorwayConditions states it; null for any other row, or when the situation is no longer held.",
             "properties": {
+              "alsoFrom": {
+                "description": "The other source families that state this same situation, listed once: a city's roadworks a road administration publishes too. Name each beside sourceFamily; each one's attribution is in meta.attribution. Absent when one family states it.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "autobahnList": {
                 "description": "For a situation of the Autobahn GmbH (sourceFamily autobahn), the list the Autobahn GmbH published the item in: warning, roadworks, closure (the carriageway's closures, those roadWide.closures counts) or closure_entry_exit (a junction's entry or exit closed). It differs from kind where the publisher marks a warning or roadworks blocked: kind and severity say what the situation is, autobahnList where it was listed. Null for any other publisher. Open enumeration.",
                 "enum": [
@@ -2276,7 +2297,7 @@
                 ]
               },
               "description": {
-                "description": "Plain text, in textLanguage; null when not published.",
+                "description": "Plain text, in textLanguage; null when not published, or when left out: a text that carries a raw exchange-format code and may not be changed is left out as a whole.",
                 "type": [
                   "string",
                   "null"
@@ -2318,7 +2339,7 @@
                 ]
               },
               "headline": {
-                "description": "Plain text, in textLanguage: the publisher's title, or, for a traffic message (stored without one), ViaFrei's own word for its kind (headlineBy). Empty when no title is held and the data terms do not allow ViaFrei a word of its own: a client then shows its own name of kind, never an empty line. Never a record type or another code.",
+                "description": "Plain text, in textLanguage: the publisher's title, or ViaFrei's own word for its kind (headlineBy), for a traffic message (stored without one) and for a title left out because it carries a raw exchange-format code the data terms do not let ViaFrei write out. Empty when no title is held and the data terms do not allow ViaFrei a word of its own: a client then shows its own name of kind, never an empty line. Never a record type or another code.",
                 "type": "string"
               },
               "headlineBy": {
@@ -2467,6 +2488,10 @@
                   "object",
                   "null"
                 ]
+              },
+              "place": {
+                "description": "A city roadwork's place in its publisher's own words, German: a street, a stretch or a whole sentence, with the house number where it is published, up to a word that names a client, a firm or a contact. Present on the conditions near a position, where the publisher states one; show it as published, never translated.",
+                "type": "string"
               },
               "position": {
                 "additionalProperties": false,
@@ -2652,6 +2677,13 @@
               },
               "validity": {
                 "$ref": "#/components/schemas/TimeWindow"
+              },
+              "works": {
+                "description": "Who a city roadwork is done for or by, as its publisher names them: public bodies and companies alone, from a reviewed list. A name not on the list is left out and not marked, so an absent field does not say the publisher names nobody. Present on the conditions near a position.",
+                "items": {
+                  "$ref": "#/components/schemas/WorksParty"
+                },
+                "type": "array"
               }
             },
             "required": [
@@ -15760,7 +15792,7 @@
             ]
           },
           "whatVerbatim": {
-            "description": "The publisher's title exactly as it arrived; empty when it gives none: kind says what the report is.",
+            "description": "The publisher's title exactly as it arrived; empty when it gives none, or when left out (a text that carries a raw exchange-format code and may not be changed is left out as a whole): kind says what the report is.",
             "type": "string"
           },
           "whereRaw": {
@@ -20348,6 +20380,13 @@
       "RoadSituation": {
         "additionalProperties": false,
         "properties": {
+          "alsoFrom": {
+            "description": "The other source families that state this same situation, listed once: a city's roadworks a road administration publishes too. Name each beside sourceFamily; each one's attribution is in meta.attribution. Absent when one family states it.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "autobahnList": {
             "description": "For a situation of the Autobahn GmbH (sourceFamily autobahn), the list the Autobahn GmbH published the item in: warning, roadworks, closure (the carriageway's closures, those roadWide.closures counts) or closure_entry_exit (a junction's entry or exit closed). It differs from kind where the publisher marks a warning or roadworks blocked: kind and severity say what the situation is, autobahnList where it was listed. Null for any other publisher. Open enumeration.",
             "enum": [
@@ -20387,7 +20426,7 @@
             ]
           },
           "description": {
-            "description": "Plain text, in textLanguage; null when not published.",
+            "description": "Plain text, in textLanguage; null when not published, or when left out: a text that carries a raw exchange-format code and may not be changed is left out as a whole.",
             "type": [
               "string",
               "null"
@@ -20429,7 +20468,7 @@
             ]
           },
           "headline": {
-            "description": "Plain text, in textLanguage: the publisher's title, or, for a traffic message (stored without one), ViaFrei's own word for its kind (headlineBy). Empty when no title is held and the data terms do not allow ViaFrei a word of its own: a client then shows its own name of kind, never an empty line. Never a record type or another code.",
+            "description": "Plain text, in textLanguage: the publisher's title, or ViaFrei's own word for its kind (headlineBy), for a traffic message (stored without one) and for a title left out because it carries a raw exchange-format code the data terms do not let ViaFrei write out. Empty when no title is held and the data terms do not allow ViaFrei a word of its own: a client then shows its own name of kind, never an empty line. Never a record type or another code.",
             "type": "string"
           },
           "headlineBy": {
@@ -20578,6 +20617,10 @@
               "object",
               "null"
             ]
+          },
+          "place": {
+            "description": "A city roadwork's place in its publisher's own words, German: a street, a stretch or a whole sentence, with the house number where it is published, up to a word that names a client, a firm or a contact. Present on the conditions near a position, where the publisher states one; show it as published, never translated.",
+            "type": "string"
           },
           "position": {
             "additionalProperties": false,
@@ -20763,6 +20806,13 @@
           },
           "validity": {
             "$ref": "#/components/schemas/TimeWindow"
+          },
+          "works": {
+            "description": "Who a city roadwork is done for or by, as its publisher names them: public bodies and companies alone, from a reviewed list. A name not on the list is left out and not marked, so an absent field does not say the publisher names nobody. Present on the conditions near a position.",
+            "items": {
+              "$ref": "#/components/schemas/WorksParty"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -20813,7 +20863,7 @@
             "type": "boolean"
           },
           "detail": {
-            "description": "The publisher's own description, German; null when none.",
+            "description": "The publisher's own description, German; null when none, or when left out: a text that carries a raw exchange-format code and may not be changed is left out as a whole.",
             "type": [
               "string",
               "null"
@@ -24429,7 +24479,14 @@
         "additionalProperties": false,
         "properties": {
           "headline": {
-            "description": "The jam's headline as the road operator published it, in German.",
+            "description": "The jam's headline as the road operator published it, in German; or, with headlineBy viafrei, ViaFrei's own word.",
+            "type": "string"
+          },
+          "headlineBy": {
+            "description": "viafrei: the headline is ViaFrei's own word for a jam, never the road operator's: its headline carried a raw exchange-format code and is left out. Absent for the operator's own.",
+            "enum": [
+              "viafrei"
+            ],
             "type": "string"
           },
           "kind": {
@@ -25411,6 +25468,48 @@
           "certainty",
           "levelSource",
           "english"
+        ],
+        "type": "object"
+      },
+      "WorksParty": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "description": "public: an authority or another public body; company: a company or a utility. Open enumeration.",
+            "enum": [
+              "public",
+              "company"
+            ],
+            "examples": [
+              "public"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "description": "The name as published; never translated.",
+            "examples": [
+              "Stadt Musterstadt"
+            ],
+            "type": "string"
+          },
+          "role": {
+            "description": "What the publisher names it as: client (who commissions the works), contractor (who carries them out), responsible (who answers for them) or requester (at whose request they are done). Open enumeration.",
+            "enum": [
+              "client",
+              "contractor",
+              "responsible",
+              "requester"
+            ],
+            "examples": [
+              "client"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "name",
+          "kind"
         ],
         "type": "object"
       },
@@ -46790,7 +46889,7 @@
     },
     "/v1/place-cards": {
       "get": {
-        "description": "Every card of the site's place page in one request: each card is the answer its own operation gives the query the page asks it with (named on each card), status and body the same JSON, compacted, with its own attribution and freshness. A card that fails carries its problem and the others are answered: the request answers 200 whenever its input is valid. With place, the neighbouring towns card too. The cards' storage reads take their admission permits one by one, at most admission.cards_inflight at once, and read the sources' attribution once for all of them. Cache-Control max-age is the shortest of the answered cards' remaining ones, and at most cache.cards_failed_max_age while a card failed for a passing cause (5xx, 429, 408); a card refused for good (another 4xx) does not shorten it. The ETag stands for every card's own and each failed card's status. An answered card with no validator (an unversioned answer), or every card failing, makes the answer no-store. meta.attribution lists every family the answered cards credit, once, and meta.notesByFamily the licence notes of those families. Needs the scope site.",
+        "description": "Every card of the site's place page in one request: each card is the answer its own operation gives the query the page asks it with (named on each card), status and body the same JSON, compacted, with its own attribution and freshness. A card that fails carries its problem and the others are answered: the request answers 200 whenever its input is valid. With place, the neighbouring towns card too. The cards' storage reads take their admission permits one by one, at most admission.cards_inflight at once, and read the sources' attribution once for all of them. Cache-Control max-age is the shortest of the answered cards' remaining ones, and at most cache.cards_failed_max_age while a card failed for a passing cause (5xx, 429, 408); a card refused for good (another 4xx) does not shorten it. The ETag stands for every card's own and each failed card's status. An answered card with no validator (an unversioned answer), or every card failing, makes the answer no-store. meta.attribution lists every family the answered cards credit, once, and meta.notesByFamily the licence notes of those families. With time_budget_ms the answer goes out within that time: a card not ready then is a 503 deadline-exhausted, as one the request's own deadline cuts is, and the answer is no-store without an ETag; the parameter changes no card's answer and no kept one. Needs the scope site.",
         "operationId": "listPlaceCards",
         "parameters": [
           {
@@ -46836,6 +46935,22 @@
               "maxLength": 60,
               "minLength": 2,
               "type": "string"
+            }
+          },
+          {
+            "description": "The time the caller has left for the answer, in whole milliseconds, counted from when the service receives the request: the answer goes out within it with the cards that are ready, each other one a 503 deadline-exhausted. From compose.cards_time_min plus deadline.reserve (200 by default) to deadline.request (2000 by default); outside them 400 invalid-parameter. Without it the answer waits for its cards up to deadline.request.",
+            "explode": false,
+            "in": "query",
+            "name": "time_budget_ms",
+            "schema": {
+              "description": "The time the caller has left for the answer, in whole milliseconds, counted from when the service receives the request: the answer goes out within it with the cards that are ready, each other one a 503 deadline-exhausted. From compose.cards_time_min plus deadline.reserve (200 by default) to deadline.request (2000 by default); outside them 400 invalid-parameter. Without it the answer waits for its cards up to deadline.request.",
+              "examples": [
+                1200
+              ],
+              "format": "int64",
+              "maximum": 2000,
+              "minimum": 100,
+              "type": "integer"
             }
           },
           {

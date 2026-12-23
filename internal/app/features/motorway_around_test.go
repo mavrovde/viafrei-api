@@ -16,6 +16,7 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
 	"github.com/mavrovde/viafrei-api/internal/domain/parking"
 	"github.com/mavrovde/viafrei-api/internal/domain/places"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/streets"
 	"github.com/mavrovde/viafrei-api/internal/domain/vg250"
@@ -273,11 +274,15 @@ func TestMotorwayAroundLayers(t *testing.T) {
 	slip := 4
 	m.roadWeather = roads.RoadWeatherRead{Checked: true, Stations: []weather.RoadStation{{ID: "s1", Name: "Station", Family: "rw", ForecastFamily: "rw",
 		Location: geo.Point{Lat: 50.102, Lon: 9}, Hours: []weather.RoadHour{{ValidAt: now, RunAt: now.Add(-time.Hour), Class: &slip}}}}}
-	place := "A3 Alpha"
-	m.messages = roads.MessagesRead{Rows: []roads.MessageRow{{ReportRow: nowRow("traffic_sh", "1", "accident", &lat, &lon), PlaceText: &place}},
+	place, bridge, state := "A3 Alpha", "Brücke roadClosed", "Brücke voll gesperrt"
+	message := nowRow("traffic_sh", "1", "accident", &lat, &lon)
+	message.Title = cpStr("A3 roadClosed")
+	m.messages = roads.MessagesRead{Rows: []roads.MessageRow{{ReportRow: message, PlaceText: &place},
+		{ReportRow: nowRow(roads.BridgeFamily, "2", "roadworks", &lat, &lon), PlaceText: &bridge, DetailText: &state}},
 		Checks: map[string]ampel.Confirmation{"traffic_sh": {At: &read, IntervalS: &interval}}, Lands: []string{"01"}}
 	r.road.States = []string{"01"}
-	r.sits = []roads.Situation{{Family: roads.MotorwayFamily, Kind: "closure"}}
+	r.sits = []roads.Situation{{Family: roads.MotorwayFamily, Kind: "closure", Headline: "A3 roadClosed"}}
+	f.notes = map[string][]provenance.Note{roads.MotorwayFamily: {{Kind: provenance.TranslatedCredit, Text: "Zeile, bearbeitet"}}}
 	k := aroundKey()
 	k.Plan.Sources = append(k.Plan.Sources, roads.WebcamsFamily, "traffic_sh", roads.BridgeFamily, "rw")
 	ctx := context.Background()
@@ -291,8 +296,19 @@ func TestMotorwayAroundLayers(t *testing.T) {
 	if counts[roads.AroundCamera] != 1 || counts[roads.AroundRoadWeather] != 1 || counts[roads.AroundMessage] != 1 || a.Meta.Partial {
 		t.Errorf("counts %v partial %v", counts, a.Meta.Partial)
 	}
-	if v, ok := a.Situations["c1"]; !ok || v.ID != "c1" {
+	if i := slices.IndexFunc(a.Around.Items, func(i roads.AroundItem) bool { return i.Row.Kind == roads.AroundBridge }); i < 0 || *a.Around.Items[i].Row.Name != "Brücke Vollsperrung" {
+		t.Errorf("the bridge's name keeps its code, or no bridge: %d", i)
+	}
+	if i := slices.IndexFunc(a.Around.Items, func(i roads.AroundItem) bool { return i.Row.Kind == roads.AroundMessage }); i < 0 || *a.Around.Items[i].Row.Name != "" || a.Around.Items[i].Row.Signal == nil {
+		t.Errorf("the message's title keeps its code, or its signal is lost: %d", i)
+	}
+	if v, ok := a.Situations["c1"]; !ok || v.ID != "c1" || v.HeadlineBy != roads.HeadlineByViaFrei {
 		t.Errorf("situations %+v", a.Situations)
+	}
+	if !slices.ContainsFunc(a.Meta.Families, func(v provenance.Family) bool {
+		return v.Source.Family == roads.MotorwayFamily && v.Source.AttributionText == "Zeile, bearbeitet"
+	}) {
+		t.Errorf("a heading of ours is not credited as a change: %+v", a.Meta.Families)
 	}
 	if len(a.Account.Sight) != 3 || a.Account.Sight[2].Land != "01" {
 		t.Errorf("sight %+v", a.Account.Sight)

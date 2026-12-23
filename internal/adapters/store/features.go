@@ -730,6 +730,13 @@ func parkingAmenities(q parking.Query) []string {
 // after now of any site within the radius, whether the free_min filter keeps
 // it or not, when one is: the answer may change then.
 func (s *Store) ParkingNear(ctx context.Context, q parking.Query, listed, occupancy []string, now time.Time) (sites []parking.Site, more bool, next *time.Time, err error) {
+	if q.Circle() {
+		as, err := s.ParkingCircles(ctx, []parking.Query{q}, listed, occupancy, now)
+		if err != nil {
+			return nil, false, nil, err
+		}
+		return as[0].Sites, as[0].More, as[0].Next, nil
+	}
 	type answer struct {
 		sites []parking.Site
 		next  *time.Time
@@ -768,24 +775,7 @@ func (s *Store) ParkingNear(ctx context.Context, q parking.Query, listed, occupa
 		}
 		var err error
 		a.sites, err = pgx.CollectRows(rows, func(r pgx.CollectableRow) (parking.Site, error) {
-			var (
-				v           parking.Site
-				kind        string
-				free, total *int
-				percent     *float64
-				state       *string
-				observed    *time.Time
-				family      *string
-				has, lacks  []string
-				stale       *bool
-			)
-			err := r.Scan(&v.ID, &v.Family, &v.Name, &v.Operator, &kind, &v.Location.Lat, &v.Location.Lon, &v.DistanceM,
-				&free, &total, &state, &observed, &family, &has, &lacks, &v.StoredKind, &v.ExternalID, &v.ShareAlike, &stale, &v.Road, &v.CapacityTruck, &percent)
-			v.Kind = parking.MapKind(kind)
-			v.Amenities = parking.StatedOf(has, lacks)
-			if state != nil {
-				v.Occupancy = &parking.Occupancy{Free: free, Total: total, Percent: percent, State: parking.MapState(*state), ObservedAt: observed.UTC(), Family: *family, Stale: *stale}
-			}
+			v, _, err := scanParkingSite(r)
 			return v, err
 		})
 		return a, errors.Join(nextErr, err)
@@ -799,6 +789,34 @@ func (s *Store) ParkingNear(ctx context.Context, q parking.Query, listed, occupa
 		next = &t
 	}
 	return sites, more, next, err
+}
+
+// scanParkingSite reads a site of a parking list from r's columns after the
+// ones read into before; listed is false on a row that holds no site (its id
+// is null).
+func scanParkingSite(r pgx.CollectableRow, before ...any) (v parking.Site, listed bool, err error) {
+	var (
+		id          *string
+		kind        string
+		free, total *int
+		percent     *float64
+		state       *string
+		observed    *time.Time
+		family      *string
+		has, lacks  []string
+		stale       *bool
+	)
+	err = r.Scan(append(before, &id, &v.Family, &v.Name, &v.Operator, &kind, &v.Location.Lat, &v.Location.Lon, &v.DistanceM,
+		&free, &total, &state, &observed, &family, &has, &lacks, &v.StoredKind, &v.ExternalID, &v.ShareAlike, &stale, &v.Road, &v.CapacityTruck, &percent)...)
+	if id == nil {
+		return v, false, err
+	}
+	v.ID, v.Kind = *id, parking.MapKind(kind)
+	v.Amenities = parking.StatedOf(has, lacks)
+	if state != nil {
+		v.Occupancy = &parking.Occupancy{Free: free, Total: total, Percent: percent, State: parking.MapState(*state), ObservedAt: observed.UTC(), Family: *family, Stale: *stale}
+	}
+	return v, true, err
 }
 
 // placeByID is the open place $1 (a gazetteer id, read on the key) of the

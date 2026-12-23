@@ -93,6 +93,11 @@ func TestMotorwayExitListsEachCarriageway(t *testing.T) {
 	if a, _ = s.MotorwayExit(ctx, exitKey(), "A3", "58:1:110"); a.Ways.Pos.Next.ID != "near" || !slices.Contains(famNames(a.Meta.Families), exitPark) {
 		t.Errorf("parking next %+v", a.Ways.Pos.Next)
 	}
+	// A title that carries a raw code is left out (#105 B3): the kind stays.
+	m.exit.Listing[0].Title = cpStr("A3 | roadClosed")
+	if a, _ = s.MotorwayExit(ctx, exitKey(), "A3", "58:1:110"); len(a.Ways.Pos.Events) == 0 || a.Ways.Pos.Events[0].Title != nil || a.Ways.Pos.Events[0].Kind != "closure" {
+		t.Errorf("a code in a title %+v", a.Ways.Pos.Events)
+	}
 	// A quiet road lists nothing and still credits the road operator.
 	m.exit.Live.Summary.Closures = 0
 	m.exit.Listing = nil

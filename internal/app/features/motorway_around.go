@@ -3,6 +3,7 @@ package features
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"strconv"
 	"time"
@@ -234,6 +235,12 @@ func (s *Service) MotorwayAround(ctx context.Context, key access.Record, q Aroun
 	if err != nil {
 		return MotorwayAroundAnswer{}, err
 	}
+	// The situations show the changes a situation's own answer credits.
+	shown := slices.Collect(maps.Values(out.Situations))
+	creditChanges(fams, shown)
+	for _, v := range shown {
+		out.Situations[v.ID] = v
+	}
 	if len(out.VG250) > 0 {
 		fams = append(fams, provenance.Family{Source: vg250Source, NeverStale: true})
 	}
@@ -401,7 +408,7 @@ func (s *Service) aroundLayers(ctx context.Context, reg []access.Terms, gate acc
 		return nil, false, err
 	}
 	m, b := roads.MessagesAlong(read, road, now)
-	in.Rows = append(in.Rows, roads.AroundMessageRows(m, b)...)
+	in.Rows = append(in.Rows, s.aroundMessageRows(m, b)...)
 	return m.Sight, partial, nil
 }
 

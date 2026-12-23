@@ -114,7 +114,7 @@ type NowReport struct {
 	Rank               int           `json:"rank" doc:"Its place in the ranking, 1 first."`
 	Kind               string        `json:"kind" doc:"The situation kind: closure, accident, jam, roadworks, restriction, warning, other. Open enumeration."`
 	What               *string       `json:"what" nullable:"true" doc:"What is happening, in the publisher's words with its internal references taken out; null when the title says nothing beyond the road."`
-	WhatVerbatim       string        `json:"whatVerbatim" doc:"The publisher's title exactly as it arrived; empty when it gives none: kind says what the report is."`
+	WhatVerbatim       string        `json:"whatVerbatim" doc:"The publisher's title exactly as it arrived; empty when it gives none, or when left out (a text that carries a raw exchange-format code and may not be changed is left out as a whole): kind says what the report is."`
 	Road               *string       `json:"road" nullable:"true" example:"A9"`
 	Place              NowPlace      `json:"place"`
 	Direction          *NowDirection `json:"direction" doc:"The direction the publisher states; null when none."`

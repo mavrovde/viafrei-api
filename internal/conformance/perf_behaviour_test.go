@@ -321,6 +321,20 @@ func cardsWithAFailedCard(t *testing.T, c *config.Config) string {
 	return w.Header().Get("Cache-Control")
 }
 
+// cardsWithABudget is the status listPlaceCards answers time_budget_ms ms with.
+func cardsWithABudget(t *testing.T, c *config.Config, ms string) int {
+	t.Helper()
+	h, err := httpapi.NewHandler(httpapi.Deps{Config: c, ContractVersion: "0.1", Auth: cardScopes{}, Features: &cachedFeatures{domain: "energy", sites: 1}, Versions: &countedVersions{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := httptest.NewRecorder()
+	r := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/v1/place-cards?at=1,2&time_budget_ms="+ms, nil)
+	r.Header.Set("Authorization", "Bearer k")
+	h.ServeHTTP(w, r)
+	return w.Code
+}
+
 // fuelBoardCacheControl is the Cache-Control the national fuel board is
 // answered with.
 func fuelBoardCacheControl(t *testing.T, c *config.Config) string {

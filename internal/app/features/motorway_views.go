@@ -96,6 +96,7 @@ func (s *Service) MotorwayTimeline(ctx context.Context, key access.Record, road 
 		rows, err := s.repos.Motorways.Timeline(ctx, r.Ref, from, now)
 		return roads.TimelineOf(r.Ref, rows, now), []string{roads.MotorwayFamily}, err
 	})
+	s.timelineWithoutCodes(&v)
 	return TimelineAnswer{Timeline: v, Meta: meta}, err
 }
 
@@ -126,6 +127,7 @@ func (s *Service) StateTimeline(ctx context.Context, key access.Record, state st
 		read, err := s.repos.Motorways.LandJamHours(ctx, now, LandTownReachM)
 		return roads.LandTimelineOf(state, read, now), []string{roads.MotorwayFamily, places.KreisFamily}, err
 	})
+	s.timelineWithoutCodes(&v)
 	return TimelineAnswer{Timeline: v, Meta: meta}, err
 }
 

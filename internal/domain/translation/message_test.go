@@ -1,10 +1,10 @@
 package translation_test
 
 import (
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 )
@@ -163,35 +163,30 @@ func TestTheRowsNamesAreStillMasked(t *testing.T) {
 }
 
 // TestALongLineIsPlannedInTime: a line of hundreds of words is no place and
-// is found to be none in time that grows with its length (#105: a scan that
-// joins the rest anew at every word is quadratic). The bound is a ratio, so
-// it holds on any machine, with the race detector or without: four times the
-// words take the scan four to seven times as long, one that reads the rest as
-// phrases at every word about thirteen times. The short line counts its
-// fastest of five passes; the long one is read again, three times at most,
-// only while it looks a little too slow: a pause of the machine is in neither.
+// is found to be none in work that grows with its length (#105: a scan that
+// joins the rest anew at every word is quadratic). The work is the bytes it
+// allocates, which no load on the machine changes, against those of the same
+// text planned as one: about the same, and 1.9 to 3.5 times as many with a
+// scan that reads the rest as phrases at every word.
 func TestALongLineIsPlannedInTime(t *testing.T) {
-	const words, most = 200, 9.0
-	pass := func(n int) time.Duration {
-		text := "A3 " + strings.Repeat("Wort ", n) + ", gesperrt, frei"
-		start := time.Now()
-		if p := translation.MessagePlanOf([]string{text}, "en", nil); len(p.Sentences) != 1 {
+	const words, most = 800, 1.4
+	text := "A3 " + strings.Repeat("Wort ", words) + ", gesperrt, frei"
+	allocated := func(plan func() translation.Plan) float64 {
+		var before, after runtime.MemStats
+		plan() // what is built once is built here
+		runtime.ReadMemStats(&before)
+		p := plan()
+		runtime.ReadMemStats(&after)
+		if len(p.Sentences) != 1 {
 			t.Errorf("%d sentences", len(p.Sentences))
 		}
-		return time.Since(start)
+		return float64(after.TotalAlloc - before.TotalAlloc)
 	}
-	short := pass(words)
-	for range 4 {
-		short = min(short, pass(words))
-	}
-	long := pass(4 * words)
-	for i := 1; i < 3 && float64(long) > most*float64(short) && float64(long) < 2*most*float64(short); i++ {
-		long = min(long, pass(4*words))
-	}
-	ratio := float64(long) / float64(short)
-	t.Logf("%d words %v, %d words %v: %.1f times", words, short, 4*words, long, ratio)
-	if ratio > most {
-		t.Errorf("four times the words take %.1f times as long (%v and %v), more than %.0f: the scan is quadratic", ratio, short, long, most)
+	message := allocated(func() translation.Plan { return translation.MessagePlanOf([]string{text}, "en", nil) })
+	whole := allocated(func() translation.Plan { return translation.TextPlanOf(text, "en", nil) })
+	t.Logf("%d words: %.0f bytes as a message, %.0f as one text: %.2f times", words, message, whole, message/whole)
+	if message > most*whole {
+		t.Errorf("a line of %d words allocates %.2f times what it does as one text, more than %.1f: the scan is quadratic", words, message/whole, most)
 	}
 }
 

@@ -690,12 +690,18 @@ type AlongMessage struct {
 }
 
 // Bridge is one bridge's state: its name, closed or restricted, the
-// publisher's words, its point and junction.
+// publisher's words, its point and junction. NameBy is HeadlineByViaFrei for a
+// name of ViaFrei's own (BridgeWord); empty for the publisher's.
 type Bridge struct {
 	Family, Name, State, Text string
+	NameBy                    string
 	At                        *geo.Point
 	Junction                  *Junction
 }
+
+// BridgeWord is ViaFrei's own name of a bridge whose publisher gives none, or
+// one that is left out.
+const BridgeWord = "Brücke"
 
 // Detour is a signed detour a message along the motorway names: its
 // title, place, the roads it runs over, whether it is for some vehicles
@@ -824,16 +830,16 @@ func MessagesAlong(r MessagesRead, road string, at time.Time) (Messages, Bridges
 			if state == ampel.BridgeNone || text == nil {
 				continue
 			}
-			name := e.What
+			name, by := e.What, ""
 			if e.Untitled {
-				name = "Brücke"
+				name, by = BridgeWord, HeadlineByViaFrei
 			}
 			if n := CleanRoadEntryText(e.PlaceText, ""); n != nil {
-				name = *n
+				name, by = *n, ""
 			}
 			credit(&b.Credits, creditsOf(e))
 			p, j := place(e)
-			b.Items = append(b.Items, Bridge{Family: e.Source, Name: name, State: string(state), Text: *text, At: p, Junction: j})
+			b.Items = append(b.Items, Bridge{Family: e.Source, Name: name, NameBy: by, State: string(state), Text: *text, At: p, Junction: j})
 		case e.Source == NRWDetourFamily || e.Detour != nil:
 			if !namesMotorway(road, e) && (e.Detour == nil || e.Detour.Via == nil || !strings.Contains(*e.Detour.Via, road)) {
 				continue

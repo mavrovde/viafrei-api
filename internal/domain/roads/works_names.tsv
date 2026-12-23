@@ -1,0 +1,139 @@
+# The names of parties to city roadworks that may be answered. Every other
+# name a source publishes is left out and only counted in the log.
+#
+# The rule: whole values as published (runs of spaces as one space); public
+# bodies, and companies with a legal form or a well-known utility. Never a
+# value with a first name, one that could be a sole trader or a private
+# person, or one in doubt. Never write a name that was turned down here, in a
+# test, in a commit or in a log.
+#
+# To add one: a line of the source family, the role (client, contractor,
+# responsible, requester), the kind (public, company) and the name, between
+# tabs, in the order of the bytes.
+aachen_baustellen	client	company	Aachen Objekt Blondelstraße 9-21 GmbH
+aachen_baustellen	client	company	Autobahn GmbH
+aachen_baustellen	client	company	BEM GmbH/Regionetz Aachen
+aachen_baustellen	client	company	Deutsche Telekom
+aachen_baustellen	client	company	Deutsche Telekom Tiefbau GmbH
+aachen_baustellen	client	company	Die Autobahn GmbH des Bundes
+aachen_baustellen	client	company	Grundstücksgesellschaft Aachen Zollamtstraße mbH
+aachen_baustellen	client	company	HOCHTIEF Ladepartner GmbH
+aachen_baustellen	client	company	Industria Immobilien GmbH
+aachen_baustellen	client	company	M&L GmbH
+aachen_baustellen	client	company	NetAachen
+aachen_baustellen	client	company	Regionetz Betrieb
+aachen_baustellen	client	company	Regionetz Netzbaumaßnahmen
+aachen_baustellen	client	company	RelAix Networks GmbH
+aachen_baustellen	client	company	RheinNetz GmbH
+aachen_baustellen	client	company	Telkotec GmbH
+aachen_baustellen	client	company	Vodafone NRW GmbH
+aachen_baustellen	client	company	Wertz Autokrane GmbH & Co. Transporte KG
+aachen_baustellen	client	public	Aachener Stadtbetrieb
+aachen_baustellen	client	public	Bezirksregierung Arnsberg Dezernat 63
+aachen_baustellen	client	public	Landesbetrieb Straßenbau NRW
+aachen_baustellen	client	public	RWTH Aachen
+aachen_baustellen	client	public	Sparkasse Aachen
+aachen_baustellen	client	public	Stadt Aachen - E 26 -
+aachen_baustellen	client	public	Stadt Aachen - FB 68/500
+aachen_baustellen	client	public	Stadt Aachen FB 36 Fachbereich Klima und Umwelt
+aachen_baustellen	client	public	Stadt Aachen Fachbereich Bauordnung
+aachen_baustellen	client	public	Stadt Aachen Fachbereich Mobilität und Verkehr FB 68
+aachen_baustellen	contractor	company	A&S Tief- und Strassenbau GmbH
+aachen_baustellen	contractor	company	Aachen Objekt Blondelstraße 9-21 GmbH
+aachen_baustellen	contractor	company	B.A.S. Verkehrstechnik AG Niederlassung Düsseldorf
+aachen_baustellen	contractor	company	BL Baustellenservice GmbH Baustellenabsicherung-Straßenausstattung
+aachen_baustellen	contractor	company	Blandfort Bau GmbH & Co. KG
+aachen_baustellen	contractor	company	Breer International GmbH
+aachen_baustellen	contractor	company	Debuschewitz Verkehrstechnik GmbH & Co. KG
+aachen_baustellen	contractor	company	Dreßen Entsorgungsfachbetrieb GmbH & Co. KG
+aachen_baustellen	contractor	company	Eurovia Bau GmbH NL Köln
+aachen_baustellen	contractor	company	FTTH-Solutions UG
+aachen_baustellen	contractor	company	Feucht & Röntgen GmbH
+aachen_baustellen	contractor	company	GSV mbH & Co. KG
+aachen_baustellen	contractor	company	Gebr. Kutsch GmbH & Co. KG Bauunternehmung
+aachen_baustellen	contractor	company	Gerken GmbH Baustellen-Absperr-Service
+aachen_baustellen	contractor	company	Grundstücksgesellschaft Aachen Zollamtstraße mbH
+aachen_baustellen	contractor	company	HaWak UG
+aachen_baustellen	contractor	company	Kring & Huppertz GmbH Garten - Landschaftsbau
+aachen_baustellen	contractor	company	Liegl GmbH & Co. KG Straßen- & Gartenbau
+aachen_baustellen	contractor	company	Lube & Krings GmbH
+aachen_baustellen	contractor	company	LöKa Verkehrsabsicherungs GmbH
+aachen_baustellen	contractor	company	Lürken und Slomka Bedachungen GmbH Bedachungen
+aachen_baustellen	contractor	company	Lützeler - Prick Bauunternehmung GmbH
+aachen_baustellen	contractor	company	M&L GmbH
+aachen_baustellen	contractor	company	Mommertz Gebäudereinigung GmbH & Co. KG
+aachen_baustellen	contractor	company	Pelzer Bedachungen GmbH
+aachen_baustellen	contractor	company	Philippen Tiefbau GmbH
+aachen_baustellen	contractor	company	Phönix Bauunternehmen GmbH
+aachen_baustellen	contractor	company	Schaaf & Dornhöfer GmbH
+aachen_baustellen	contractor	company	Schwietering Ingenieure GmbH
+aachen_baustellen	contractor	company	Swietelsky-Faber GmbH Kanalsanierung
+aachen_baustellen	contractor	company	Triller GmbH Stahl-Gerüstbau
+aachen_baustellen	contractor	company	Wertz Autokrane GmbH & Co. Transporte KG
+aachen_baustellen	contractor	company	karo-san GmbH
+aachen_baustellen	contractor	public	Aachner Stadtbetrieb GB 5
+dortmund_baustellen	client	company	DEW21
+dortmund_baustellen	client	company	DOKOM21
+dortmund_baustellen	client	company	Deutsche Telekom
+dortmund_baustellen	client	company	Die Autobahn GmbH
+dortmund_baustellen	client	company	Dortmunder Netz
+dortmund_baustellen	client	public	EB70 - Stadtentwässerung
+dortmund_baustellen	client	public	Emschergenossenschaft
+dortmund_baustellen	client	public	StA 65 - Immobilienwirtschaft
+dortmund_baustellen	client	public	StA 66 - Tiefbauamt
+dortmund_baustellen	client	public	StA 66 - Tiefbauamt / Verkehrsbauwerke
+dortmund_baustellen	client	public	StA 66 / 6 Bezirk
+dortmund_baustellen	client	public	Stadt Dortmund
+dortmund_baustellen	client	public	Straßen NRW
+freiburg_baustellen	client	company	Autobahn GmbH
+freiburg_baustellen	client	public	Garten- und Tiefbauamt
+freiburg_baustellen	client	public	Garten- und Tiefbauamt, BadenovaWÄRMEPLUS GmbH, Eigenbetrieb Stadtentwässerung
+freiburg_baustellen	client	public	Garten- und Tiefbauamt, Eigenbetrieb Stadtentwässerung
+freiburg_baustellen	client	public	Regierungspräsidium Freiburg
+hh_bauweiser	client	company	Autobahn GmbH
+hh_bauweiser	client	company	DEGES
+hh_bauweiser	client	company	Deutsche Bahn
+hh_bauweiser	client	company	Deutsche Bahn / Bauwerke
+hh_bauweiser	client	company	Die Autobahn GmbH des Bundes
+hh_bauweiser	client	company	HAMBURG WASSER
+hh_bauweiser	client	company	HafenCity Hamburg GmbH
+hh_bauweiser	client	company	Hamburger Energienetze GmbH
+hh_bauweiser	client	company	Hamburger Energiewerke GmbH
+hh_bauweiser	client	company	Hamburger Hochbahn Aktiengesellschaft
+hh_bauweiser	client	company	Hamburger Wasserwerke GmbH
+hh_bauweiser	client	public	Bezirksamt Bergedorf
+hh_bauweiser	client	public	Bezirksamt Hamburg-Mitte
+hh_bauweiser	client	public	Bezirksamt Harburg
+hh_bauweiser	client	public	Bezirksamt Wandsbek
+hh_bauweiser	client	public	Freie Hansestadt Hamburg Bezirksamt Eimsbüttel
+hh_bauweiser	client	public	Freie und Hansestadt Hamburg Bezirksamt Altona
+hh_bauweiser	client	public	Freie und Hansestadt Hamburg, Bezirksamt Hamburg-Mitte
+hh_bauweiser	client	public	Hamburg Port Authority
+hh_bauweiser	client	public	Hamburg Port Authority Anstalt d.öffentl. Rechts
+hh_bauweiser	client	public	Landesbetrieb Straßen, Brücken und Gewässer
+karlsruhe_baustellen	requester	company	Deutsche Bahn AG
+karlsruhe_baustellen	requester	company	EnBW
+karlsruhe_baustellen	requester	company	KASIG-Kombilösung
+karlsruhe_baustellen	requester	company	Stadtwerke
+karlsruhe_baustellen	requester	company	Stadtwerke Karlsruhe
+karlsruhe_baustellen	requester	company	Stadtwerke Karlsruhe (Rheinstetten)
+karlsruhe_baustellen	requester	company	Verkehrsbetriebe Karlsruhe
+karlsruhe_baustellen	requester	company	star.EW
+karlsruhe_baustellen	requester	public	Fachbereich Bauen und Verkehr
+karlsruhe_baustellen	requester	public	Fachgebiet Baubetriebshof
+karlsruhe_baustellen	requester	public	Fachgebiet Tiefbau
+karlsruhe_baustellen	requester	public	Gartenbauamt
+karlsruhe_baustellen	requester	public	Hochbau und Gebäudewirtschaft
+karlsruhe_baustellen	requester	public	Hochschule Karlsruhe
+karlsruhe_baustellen	requester	public	Land Baden - Württemberg
+karlsruhe_baustellen	requester	public	Ordnungsamt
+karlsruhe_baustellen	requester	public	Stadt Karlsruhe
+karlsruhe_baustellen	requester	public	Stadtbauamt
+karlsruhe_baustellen	requester	public	Tiefbauamt
+karlsruhe_baustellen	requester	public	Tiefbauamt Ettlingen
+karlsruhe_baustellen	requester	public	Vermögen und Bau
+kiel_baustellen	responsible	company	DB Regio AG
+kiel_baustellen	responsible	company	SW Kiel
+kiel_baustellen	responsible	company	Telekom
+kiel_baustellen	responsible	public	LHK
+kiel_baustellen	responsible	public	WSV Bund

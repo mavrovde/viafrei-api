@@ -403,6 +403,9 @@ func behaviours() map[string]behaviour {
 		"compose.along_part_deadline": {"900ms", func(t *testing.T, c *config.Config) string {
 			return wire.FeatureSettings(c).AlongPartDeadline.String()
 		}},
+		"compose.cards_time_min": {"400ms", func(t *testing.T, c *config.Config) string {
+			return fmt.Sprint(cardsWithABudget(t, c, "300"))
+		}},
 		"compose.now_cadence": {"2m", func(t *testing.T, c *config.Config) string {
 			return wire.FeatureSettings(c).NowCadence.String()
 		}},

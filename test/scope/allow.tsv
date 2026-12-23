@@ -65,6 +65,7 @@ denylist	internal/adapters/store/catalogue_exits_integration_test.go	-	owner dec
 denylist	internal/adapters/store/now_reports.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
 denylist	internal/adapters/store/now_reports_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/parking_sid_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+denylist	internal/adapters/store/parking_circles_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/now_jams.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, so this file names them
 denylist	internal/adapters/store/now_jams_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/rewritten_rows_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
@@ -380,3 +381,9 @@ denylist	internal/adapters/store/charging_status_provider_key_integration_test.g
 vocabulary	internal/adapters/store/charging_status_provider_key_integration_test.go	feed	owner decision 2026-11-23: the platform's table and column names this test's rows are planted in carry this word
 denylist	internal/adapters/store/charging_reads_internal_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
 denylist	internal/adapters/store/legacy_b6_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them keeps the frozen read over those tables and names them
+denylist	internal/adapters/store/roads_domain.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this file names those tables
+denylist	internal/adapters/store/road_domain_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+vocabulary	internal/adapters/store/road_domain_integration_test.go	ingest	owner decision 2026-11-23: the value the platform's source catalogue holds, which this test plants, carries this word
+vocabulary	internal/adapters/store/road_domain_integration_test.go	datex	the prefix of a traffic message's id in the API's answers, which this test compares
+denylist	internal/adapters/store/road_works_names_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables
+denylist	internal/adapters/store/road_works_parties_integration_test.go	-	owner decision 2026-11-23: the store's statements read the platform's tables directly, and this test of them names those tables

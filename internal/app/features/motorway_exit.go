@@ -156,6 +156,7 @@ func (s *Service) MotorwayExit(ctx context.Context, key access.Record, road, exi
 	if !ok {
 		return MotorwayExitAnswer{}, roads.ErrUnknownExit
 	}
+	s.exitWithoutCodes(&ways)
 	var ix *roads.Interchange
 	if j := read.Register.Junctions[exit]; roads.IsInterchange(j) {
 		points, err := s.repos.Motorways.MotorwayInterchange(ctx, r.Ref, j.Code)

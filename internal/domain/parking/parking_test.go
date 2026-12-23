@@ -94,3 +94,34 @@ func TestOutsideRegisterLand(t *testing.T) {
 		t.Errorf("P+R NRW's Land %q %v", land, ok)
 	}
 }
+
+// A circle is a position read by distance and kind alone, over every table.
+func TestACircleIsAPositionReadWithoutAFilter(t *testing.T) {
+	for name, c := range map[string]struct {
+		q    parking.Query
+		want bool
+	}{
+		"a circle":     {parking.Query{RadiusM: 5000, Limit: 3}, true},
+		"of a kind":    {parking.Query{RadiusM: 5000, Kind: "truck", Withheld: []string{"x"}}, true},
+		"along a road": {parking.Query{Road: "A1"}, false},
+		"free spaces":  {parking.Query{FreeMin: 1}, false},
+		"an amenity":   {parking.Query{Amenities: []string{"toilet"}}, false},
+		"some tables":  {parking.Query{Tables: parking.TablesOwn}, false},
+	} {
+		if got := c.q.Circle(); got != c.want {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+}
+
+func TestANearListIsCutToItsLimit(t *testing.T) {
+	for _, c := range []struct {
+		have, want int
+		more       bool
+	}{{0, 0, false}, {2, 2, false}, {3, 2, true}} {
+		n := parking.Near{Sites: make([]parking.Site, c.have)}
+		if n.Cut(2); len(n.Sites) != c.want || n.More != c.more {
+			t.Errorf("%d sites: %d, more %v", c.have, len(n.Sites), n.More)
+		}
+	}
+}

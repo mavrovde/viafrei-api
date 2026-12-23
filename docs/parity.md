@@ -357,6 +357,44 @@ nothing, so that family contributed nothing and neither side credits it.
   ab …"): such a site is listed as the roadworks it is in the window, with
   its closure dates in no field of its own. A road's answer reads no city roadworks: the platform
   reads them by a point alone, never by a road number.
+- **A place reads the platform's newer city roadworks too.** Beside the
+  stores above, an answer around a position lists the open works of
+  `domains.road_works` (Bochum, Rostock and Norderstedt today), each credited
+  to its own source, now and over a window ahead. A source switched off in
+  the source catalogue gives none. A work is a closure when its row says so
+  (`closure`, else the restriction `closed`), a lane closed when the publisher
+  restricts the road, and `info` when it states no effect on it. The
+  description leads with the street. The place, title and description of every
+  city roadwork, of the older stores too, end before the first word that labels
+  a client, a firm or a contact, or a telephone number, before they are
+  answered or translated, and hold no e-mail address; a place holds no web
+  address either. Such words may name a
+  private person. A bare name without such a label cannot be told from any other
+  word and stays. A permit of several points is one work,
+  with the strongest restriction of its points; its id is `roadworks:`, the
+  source and the permit. A period stated in days runs to the end of its last
+  Berlin day. A work another listed situation states too is listed once, as
+  the stricter of the two, which names the other source in `alsoFrom`, and
+  the answer credits both. They are one work only on evidence: within 150 m,
+  in overlapping periods, the situation's own words naming the work's street,
+  and either bridge works on one bridge both name, or the same kind of works
+  (a title word both use, not one any works may carry, "Vollsperrung" or
+  "Arbeiten") whose first and last days both agree within a day. Two works that match one
+  situation are both listed beside it. Its description is translated as a
+  traffic message's is, the street kept as a name, though the platform shows
+  the older stores' city roadworks in German alone; where the licence asks
+  that a change be stated, the credit then says so. The lamp does not read them, as it
+  reads no city roadworks.
+- **A city roadwork names its place and its parties.** In an answer around a
+  position (the place's cards too) it carries `place`, its publisher's own
+  words, and `works`, whom it names as client, contractor, responsible or
+  requester. Only whole names from a reviewed list
+  (`internal/domain/roads/works_names.tsv`) are answered: public bodies and
+  companies. Any other may be a private person's; it is left out, and only
+  the number of names left out is logged. The place is
+  the published one, the house number with it, and ends before a word that
+  names a client, a firm or a contact. The names are read for the listed rows
+  alone, by the store's primary key.
 - **Placement credits BKG.** A Land's road conditions credit the family
   that placed its situations in the Land (the read contract's
   `placement_source_ref`, BKG's municipalities), and a station name that
@@ -429,6 +467,13 @@ The 2.5.23 bundle stays pinned as the record of that version. It was
 projected with rules/3, which this harness no longer reads (`Load` refuses
 it, and `lock_test.go` asserts that), so it can be
 compared only by a checkout of its own time.
+
+A raw exchange-format code (`roadClosed`) in a publisher's words never
+reaches an answer, in any language. Where the data terms permit a change it
+reads as its glossary word; where they do not, the text that carries it is
+left out as a whole and never edited, a title then being ViaFrei's own word
+for the kind (`headlineBy` says so) or, where the answer states the kind
+beside it, null. A text without a code stays word for word.
 
 ## What fails
 

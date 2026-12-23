@@ -214,6 +214,7 @@ func (s *Service) nowReports(ctx context.Context, t *NowTile, permitted []string
 		return
 	}
 	top := now.TopReports(rows)
+	s.reportsWithoutCodes(top)
 	var asked []now.Event
 	for _, e := range top {
 		if e.Located() {
@@ -276,6 +277,7 @@ func (s *Service) nowJams(ctx context.Context, t *NowTile, permitted []string) {
 		}
 	}
 	f, seen := now.BuildJams(rows, police, motorway, asked, t.Seen.StaleAfter)
+	s.jamsWithoutCodes(f.Longest)
 	t.Seen, t.Jams, t.Sources = seen, &f, f.Families
 }
 

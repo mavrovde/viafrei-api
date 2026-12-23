@@ -78,7 +78,6 @@ execution explained with `analyze, buffers`. "Before" is the view statement
 it replaced, as `pg_stat_statements` held it on prod the same day (mean per
 call). Times are per execution, after the first.
 
-
 | statement | before (view) | after | plans (generic/custom) | plan of the last execution |
 |-|-|-|-|-|
 | api_weather_warnings_page | 421 ms mean, up to 1.4 s | 1.6-2.5 ms | 5 / 5 | bitmap AND of the open rows' area index (`weather_warnings_live_area_geom`) and the area index |
@@ -116,6 +115,8 @@ call). Times are per execution, after the first.
 | api_charging_near, by id | | 0.8-29 ms; 2026-12-17 one statement with the ring (#337): 2.2-2.9 ms on prod, buffers equal to the statement it replaced | 8 / 5 | the sites' key, in the branch run only when $14 names a site (a one-time filter of the generic plan) |
 | api_charging_in_radius | 24 ms mean | 3-13 ms | 5 / 5 | |
 | api_place_by_id | 162 ms mean, up to 256 ms | 0.1-3.5 ms | 5 / 5 | `gazetteer_places_pkey`: the view's text id matched no index |
+| api_parking_circles | (new 2026-12-22) | 9.3 ms, 2 475 blocks for the place cards' three lists; the six statements it replaces 27 ms, 4 662 blocks | 3 / 5 | every unfiltered position list, one or several circles in one read: the families' rules and the ring of the widest circle once, a report only for the sites listed, the next report once a site; rows and next reports equal in 114 lists at 35 places on prod |
+| api_parking_near_families | (new 2026-12-22) | 3.5 ms, 165 blocks | 3 / 5 | an empty list's coverage: the sites' families alone, where api_parking_near and api_parking_next_near read every report (9 ms, 1 554 blocks) |
 | api_parking_near | 2.6 s mean, up to 7.4 s | 2-97 ms | 5 / 5 | the facilities' location indexes; each facility's newest report is one backward probe of its own table's key, where the view's composed id read every report and sorted them |
 | api_parking_next_near | | 4-52 ms | 5 / 5 | |
 | api_freshness_versions | 612 ms mean, up to 1.6 s | 386 ms-1.3 s | no parameters | the same fingerprint, byte for byte; most of it is the motorway junctions' Land, as before |
@@ -864,3 +865,83 @@ the last column leaves those 7 ms out):
 The effect in production is not measured. What remains is the bundle's own
 work, the stop boards' calls first (one statement already, 27 ms a bundle,
 spread over each call's delay lookups).
+
+### The place cards' parking lists and the keepers' road sources (2026-12-22)
+
+listPlaceCards was 61 % of the storage time of the API's requests on prod, and
+its parking card, lorry parks and rest areas read api_parking_near and
+api_parking_next_near each on their own, with one or two more of both when a
+list was empty (its credits): about five of each a bundle. They are one read
+now (features.WithParkingTogether, api_parking_circles), and an empty list
+that read its whole circle names its credits from that read. Measured on prod
+in one warm session, 15 places: 538 ms for the six statements a place, 167 ms
+for the one.
+
+At dense places (prod, 2026-12-22 evening, the host busy; eight executions each,
+then one EXPLAIN): the cards' three lists p50 54 ms, max 148 ms in Cologne
+(5 409 buffers) and 38 / 112 ms in Berlin (2 587). The largest single list, 50 km
+around Cologne with 50 sites asked: p50 69 ms, max 119 ms, 19 521 buffers; the
+two statements before p50 78 and 39 ms, max 210 and 99 ms, 27 487 buffers
+together. All are under the 200 ms budget.
+
+api_road_sources was read about six times a second, some five of them by the
+keepers (calculated from their rounds), whose reads carry no versions and so
+were never shared. The reads without versions, the keepers' and those of a
+request whose answer is not cached, share one read of a family set within
+db.provenance_status_ttl now, under a key no tagged answer reads.
+
+Tried and not taken: a shorter first window for api_stop_boards_calls, the rest
+read where a stop has too few departures (12 places: 308 ms before, 292 after),
+and one statement that reads the real-time figures of the shown departures
+alone (297 ms). The answer states each line's mode over the whole window, so
+the timetable's part is read either way.
+
+## The newer city roadworks in the list near a point (2026-12-22)
+
+`api_area_situations` reads `domains.road_works` beside the two older city
+stores and lists a work two publishers carry once (`roads_domain.go`). Prod,
+read only, 2026-12-22, about 10:20 Berlin, host load 13.5, under
+`store.ReadSettings`: `PREPARE`, eight `EXECUTE`s at 20 km around eight city
+centres (Bochum, Rostock, Norderstedt, Berlin, München, Köln, Karlsruhe,
+Hamburg) with every family of the register, `pg_prepared_statements`, then
+`EXPLAIN (ANALYZE, BUFFERS)` around Bochum. Main's statement and this one ran
+in turn, twice each. They ran as the owner: the API's role had no grant on the
+table yet; the table's read policy is every role's and keeps every row, so it
+adds no condition to the plan.
+
+| Statement | Time p50/max (ms), two rounds | Plans g/c | Buffers | Rows | Indexes | Where the time goes |
+|-|-|-|-|-|-|-|
+| api_area_situations, main | 99/330, 94/336 | 3/5 | 3 853 | 21 | as in Release A | the traffic situations |
+| api_area_situations | 110/281, 138/364 | 3/5 | 4 953 | 21 | also `road_works_geom`, `feed_catalog_pkey` | the works 15 ms (138 rows read, 59 works after the permits are folded), the comparison with the 314 other situations 27 ms |
+
+The first form of the comparison measured the distance of every pair (18 408,
+51 ms); a bounding-box test before it halved that. The table needs no new
+index: 1 026 rows, 462 of them open.
+
+What it adds within 8 km (6 km for Norderstedt) of the centre, in force at that
+minute: Bochum 57 works, Rostock 119, Norderstedt 48. Of Bochum's works one
+was already listed, as a road administration's message 96 m away: it is
+listed once, with both credited. No open work lay within 500 m of a row of the
+two older city stores.
+
+## A city roadwork's place and parties in the list near a point (2026-12-22)
+
+`api_area_situations` reads, for the rows it lists, the names a city roadwork
+gives for its parties and, when measured, whether it is a no-stopping zone (`worksListed`,
+`roads_city.go`): one look-up by the store's primary key after the order and
+the limit; the place words were in the row already. Prod, read only,
+2026-12-22, evening: `PREPARE`, then `EXPLAIN (ANALYZE, BUFFERS)` of the
+statement before and after in turn, twice each, 5 km around the centre, 21
+rows, every family of the register. The figures are the second round's.
+
+| City | Buffers before | after | Added per looked-up row | Index |
+|-|-|-|-|-|
+| Karlsruhe | 2 534 | 2 618 | 4.0 (21 rows) | `opendata_roadworks_pkey` |
+| Aachen | 2 723 | 2 807 | 4.0 (21 rows) | `opendata_roadworks_pkey` |
+| München | 3 470 | 3 554 | 4.0 (21 rows) | `opendata_roadworks_pkey` |
+| Hamburg | 3 045 | 3 105 | 3.0 (20 rows) | `hh_roadworks_pkey` |
+
+A look-up took 9 to 13 µs. The other cities' rows ask no look-up, and since the
+zone is no longer told, München's ask none either (not measured again). The time of
+the whole statement varied more between two runs of one form than between the
+forms.

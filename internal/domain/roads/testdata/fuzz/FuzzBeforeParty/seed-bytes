@@ -1,0 +1,2 @@
+go test fuzz v1
+string("u\u0308 a@b.de \xff Firma")

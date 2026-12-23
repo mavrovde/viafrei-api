@@ -90,19 +90,23 @@ type fake struct {
 	// as they begin.
 	held func()
 	// gotParking is the last parking query read.
-	gotParking                           parking.Query
-	sites                                []energy.Site
-	inRadius                             int
-	nearCount                            *int
-	inRadiusCalls                        int
-	inRadiusErr                          error
-	gotInRadius                          *energy.Query
-	parks                                []parking.Site
-	shared                               []parking.Site
-	sharedErr                            error
-	lands                                map[geo.Point]string
-	landsErr                             error
-	gotLandsAt                           [][]geo.Point
+	gotParking    parking.Query
+	sites         []energy.Site
+	inRadius      int
+	nearCount     *int
+	inRadiusCalls int
+	inRadiusErr   error
+	gotInRadius   *energy.Query
+	parks         []parking.Site
+	shared        []parking.Site
+	sharedErr     error
+	lands         map[geo.Point]string
+	landsErr      error
+	gotLandsAt    [][]geo.Point
+	// gotCircles are the circles read together, gotFamiliesOf the coverage
+	// reads.
+	gotCircles                           [][]parking.Query
+	gotFamiliesOf                        []parking.Query
 	gotTables                            []parking.Tables
 	place                                places.Place
 	gotFamilies, gotListed, gotOccupancy []string
@@ -237,6 +241,28 @@ func (f *fake) ParkingNear(_ context.Context, q parking.Query, listed, occ []str
 	}
 	f.gotListed, f.gotOccupancy, f.gotNow, f.gotWithheld = listed, occ, at, q.Withheld
 	return slices.Clone(f.parks), false, f.next, f.pkErr
+}
+
+func (f *fake) ParkingCircles(ctx context.Context, qs []parking.Query, listed, occ []string, at time.Time) ([]parking.Near, error) {
+	f.gotCircles = append(f.gotCircles, qs)
+	out := make([]parking.Near, len(qs))
+	for i, q := range qs {
+		sites, more, next, err := f.ParkingNear(ctx, q, listed, occ, at)
+		if err != nil {
+			return nil, err
+		}
+		out[i] = parking.Near{Sites: sites, More: more, Next: next}
+	}
+	return out, nil
+}
+
+func (f *fake) ParkingFamilies(ctx context.Context, q parking.Query, listed []string) ([]string, error) {
+	f.gotFamiliesOf = append(f.gotFamiliesOf, q)
+	var out []string
+	for _, site := range f.parks {
+		out = append(out, site.Family)
+	}
+	return out, f.pkErr
 }
 
 func (f *fake) LandsAt(_ context.Context, at []geo.Point) ([]string, error) {
@@ -562,7 +588,7 @@ func TestParkingListsAKeyWhoseFamiliesAreAllPending(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(f.gotListed, []string{"p2", "p4"}) || len(f.gotOccupancy) != 0 {
+	if !slices.Equal(f.gotListed, []string{"p2", "p4"}) || !slices.Equal(f.gotOccupancy, []string{"p2", "p4"}) || !slices.Equal(f.gotWithheld, []string{"p2", "p4"}) {
 		t.Errorf("listed %v, occupancy from %v", f.gotListed, f.gotOccupancy)
 	}
 	if !a.Partial || len(a.Items) != 0 || len(a.Terms) != 2 || len(a.Families) != 0 {

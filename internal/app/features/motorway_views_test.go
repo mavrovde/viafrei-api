@@ -212,11 +212,14 @@ func TestTheTimelineReadsTodaysLedgerOfTheRoadOperator(t *testing.T) {
 	s := motorwayViews(r, m)
 	ctx := context.Background()
 	start, _ := roads.TimelineBounds(now)
-	m.rows = []roads.TimelineRow{{Start: start, Titles: []string{"A3 | Stau"}, Subtitles: []string{"Köln -> Frankfurt"}}}
+	m.rows = []roads.TimelineRow{{Start: start, Titles: []string{"A3 | queuingTraffic"}, Subtitles: []string{"Köln -> Frankfurt"}}}
 	k := key("commercial", []access.Scope{"roads"}, roads.MotorwayFamily, "r1")
 	a, err := s.MotorwayTimeline(ctx, k, "A3")
 	if err != nil || m.gotRoad != "A3" || !m.gotFrom.Equal(start) || !m.gotUntil.Equal(now) {
 		t.Fatalf("asked %+v: %v", m, err)
+	}
+	if j := a.Hours[0].Items[0]; j.Headline != "Stau" || j.HeadlineBy != roads.HeadlineByViaFrei || *j.Subtitle != "Köln -> Frankfurt" {
+		t.Errorf("a headline with a raw code (#105 B3): %+v", j)
 	}
 	if a.Road != "A3" || !a.Hours[0].Observed || a.Hours[0].Jams != 1 || len(a.Meta.Families) != 1 || a.Meta.Families[0].Source.Family != roads.MotorwayFamily {
 		t.Fatalf("answer %+v", a)
@@ -247,13 +250,13 @@ func TestTheLandTimelineReadsTodaysLedgerPlacedInTheLand(t *testing.T) {
 	ctx := context.Background()
 	start, _ := roads.TimelineBounds(now)
 	m.land = roads.LandJamHours{Swept: []time.Time{start}, Jams: []roads.LandJam{
-		{Start: start, Road: "A9", Title: "A9 | Stau", Land: "16"}, {Start: start, Road: "A8", Title: "A8 | Stau", Land: "09"}}}
+		{Start: start, Road: "A9", Title: "A9 | slowTraffic", Land: "16"}, {Start: start, Road: "A8", Title: "A8 | Stau", Land: "09"}}}
 	k := key("commercial", []access.Scope{"roads", "places"}, roads.MotorwayFamily, places.KreisFamily, "r1")
 	a, err := s.StateTimeline(ctx, k, "16")
 	if err != nil || !m.gotUntil.Equal(now) || m.gotReach != features.LandTownReachM {
 		t.Fatalf("asked %+v: %v", m, err)
 	}
-	if a.Road != "16" || !a.Hours[0].Observed || a.Hours[0].Jams != 1 || a.Hours[0].Items[0].Headline != "A9 | Stau" ||
+	if a.Road != "16" || !a.Hours[0].Observed || a.Hours[0].Jams != 1 || a.Hours[0].Items[0].Headline != "Stau" || a.Hours[0].Items[0].HeadlineBy != roads.HeadlineByViaFrei ||
 		!slices.Equal(names(a.Meta.Families), []string{roads.MotorwayFamily, places.KreisFamily}) {
 		t.Fatalf("answer %+v %v", a, names(a.Meta.Families))
 	}

@@ -129,6 +129,13 @@ func noteWords(at string) string {
 // at at) are read after the limit, for the rows it keeps alone, and the
 // rows keep the read's order.
 func situationSelect(at, extras string, n int, from, order, tail string) string {
+	return situationSelectListed(at, extras, n, "", from, order, tail)
+}
+
+// situationSelectListed is situationSelect with more columns after the
+// extras: listed, each after a comma, over the row s, which are read as the
+// note words are, for the rows the read keeps alone.
+func situationSelectListed(at, extras string, n int, listed, from, order, tail string) string {
 	out := make([]string, n)
 	for i := range out {
 		out[i] = fmt.Sprintf("s.x%d", i+1)
@@ -138,7 +145,7 @@ func situationSelect(at, extras string, n int, from, order, tail string) string 
 		rank, by = `row_number() over (order by `+order+`) rn`, `
   order by `+order
 	}
-	return `select ` + situationColumns + `, ` + strings.Join(out, ", ") + `
+	return `select ` + situationColumns + `, ` + strings.Join(out, ", ") + listed + `
 from (
   select ` + situationInner + `, ` + extras + `, ` + rank + `
   ` + from + by + tail + `) s
@@ -711,10 +718,11 @@ type roadSources struct {
 
 // readSources reads sourcesSelect of families in tx, the confirmations into
 // confirmations (sourcesOf), or answers the read of the same families at the
-// same versions kept within db.provenance_status_ttl (sourcesMemo, memoKey).
+// same versions, or of any other read without versions, kept within
+// db.provenance_status_ttl (sourcesMemo, memoKey).
 func (s *Store) readSources(ctx context.Context, tx pgx.Tx, families []string, confirmations map[string]ampel.Confirmation) ([]provenance.Family, error) {
-	key, keyed := memoKey(ctx, families)
-	if v, ok := s.sourcesMemo.get(key, s.nowFn()); keyed && ok {
+	key := memoKey(ctx, families)
+	if v, ok := s.sourcesMemo.get(key, s.nowFn()); ok {
 		maps.Copy(confirmations, v.confirmations)
 		return slices.Clone(v.families), nil
 	}
@@ -723,7 +731,7 @@ func (s *Store) readSources(ctx context.Context, tx pgx.Tx, families []string, c
 	res, _ := run(ctx, tx, sourcesSelect, families)
 	fams, err := sourcesOf(res, read)
 	maps.Copy(confirmations, read)
-	if err == nil && keyed {
+	if err == nil {
 		s.sourcesMemo.put(key, at, roadSources{families: slices.Clone(fams), confirmations: read})
 	}
 	return fams, err
@@ -872,6 +880,10 @@ type scope struct {
 	// motorways is, for a Land's read, the Land (de: every Land) whose
 	// motorways are counted (stateMotorways); empty for any other scope.
 	motorways string
+	// twinned marks the list near a point, which names the families of the
+	// works each situation stands for (domainTwins) and a city roadwork's
+	// place and parties (worksListed).
+	twinned bool
 }
 
 // coveringSelect reads which of the given families hold a situation that
@@ -898,6 +910,25 @@ type counted struct {
 func scanCounted(r pgx.CollectableRow) (counted, error) {
 	var c counted
 	s, err := scanSituationWith(r, &c.counts)
+	c.situation = s
+	return c, err
+}
+
+// scanCountedTwinned reads a listed situation near a point, the counts by
+// family, the families of the works it stands for (domainTwins) and a city
+// roadwork's place and parties (worksListed). A party's name not on the
+// reviewed list ends here: only their number goes on (roads.WorksParties).
+func scanCountedTwinned(r pgx.CollectableRow) (counted, error) {
+	var (
+		c     counted
+		also  []string
+		place *string
+		names map[string]*string
+	)
+	s, err := scanSituationWith(r, &c.counts, &also, &place, &names)
+	s.AlsoFrom = also
+	s.CleanCityWork(place)
+	s.Works, s.WorksUnlisted = roads.WorksParties(s.Family, names)
 	c.situation = s
 	return c, err
 }
@@ -1035,6 +1066,9 @@ func (s *Store) readList(ctx context.Context, tx pgx.Tx, shapes map[string]roadS
 	scan := scanCounted
 	if sc.byRoad {
 		scan = scanCountedByRoad
+	}
+	if sc.twinned {
+		scan = scanCountedTwinned
 	}
 	rows, err := pgx.CollectRows(res, scan)
 	// Every row carries the counts of the whole filtered set, the families
@@ -1195,12 +1229,7 @@ var (
 	situationsOnRoad        = roadSituations("api_road_situations", "")
 	situationsOnRoadStretch = roadSituations("api_road_situations_stretch", `
     and `+inStretch("e.location", 16), "float8[]", "float8[]", "int4", "int4")
-	situationsNear = areaSituations("api_area_situations", `
-  union all
-  select `+eventRow+`, round(st_distance(e.reach::geography, `+cityPoint+`::geography))::int dist
-  from `+cityWorksNear+` e
-  where `+situationFilter(15)+`
-    and (e.road_class = any($11) or ($12 and not e.road_class = any($13)))`)
+	situationsNear        = areaSituations("api_area_situations", areaCityRows(cityWorksNear, ""), areaCityRows(domainWorksNear, ", e.reach"))
 	situationsInStateList = opaqueNamed("api_state_situations", `
 with answering as (
   select `+eventRowKind(stateKind)+`
@@ -1336,25 +1365,50 @@ b as (`, `
 b as (`)
 }
 
+// areaCityRows are the city roadworks rel (cityWorksNear, domainWorksNear)
+// the list near a point keeps, each with its distance, then the columns more.
+func areaCityRows(rel, more string) string {
+	return `
+  select ` + eventRow + `, round(st_distance(e.reach::geography, ` + cityPoint + `::geography))::int dist` + more + `
+  from ` + rel + ` e
+  where ` + situationFilter(15) + `
+    and (e.road_class = any($11) or ($12 and not e.road_class = any($13)))`
+}
+
 // areaSituations is the statement name of the situations near a point
-// (situationsNear's arguments), the traffic situations and then the rows
-// city adds to them (the city roadworks, cityWorksNear), counted and
-// ordered as one list. The city rows measure to the asked point themselves:
+// (situationsNear's arguments), the traffic situations with the rows of city
+// (cityWorksNear) and those of domain (domainWorksNear), counted and
+// ordered as one list. A work of domain that a situation of the others states
+// too (domainTwins) is listed once, as the stricter of the two, which carries
+// the other's family (x4) so both are credited. A city roadwork carries its
+// place words (x5) and, for the rows listed alone, its parties
+// (worksListed). The city rows measure to the asked point themselves:
 // here, named once, is inlined into the traffic situations' read, whose
 // radius test then takes the situations' location index; named twice it
 // would be materialised and that index lost.
-func areaSituations(name, city string) stmt {
+//
+//nolint:misspell // materialized is the SQL keyword
+func areaSituations(name, city, domain string) stmt {
 	return opaqueNamed(name, `
 with here as (select st_setsrid(st_makepoint($9, $8), 4326)::geography g),
-answering as (
+listed as materialized (
   select `+eventRow+`, round(st_distance(e.location::geography, here.g))::int dist
   from `+motorwayNear(trafficEventsOf("", "$2::timestamptz"), "st_setsrid(st_makepoint($9, $8), 4326)::geography", "$10")+` e, here
   where `+situationFilter(15)+`
     and e.location is not null
     and st_dwithin(e.location::geography, here.g, $10)
-    and (e.road_class = any($11) or ($12 and not e.road_class = any($13)))`+city+`)
-`+situationSelect("$2::timestamptz", `null::float8 x1, e.dist x2,
-       (select jsonb_object_agg(c.source_ref, c.n) from (select source_ref, count(*)::int n from answering group by source_ref) c) x3`, 3,
+    and (e.road_class = any($11) or ($12 and not e.road_class = any($13)))
+  union all`+city+`),
+works as materialized (`+domain+`),
+twins as materialized (`+domainTwins+`),
+answering as (
+  select `+eventRow+`, e.dist from listed e where not exists (select from twins t where t.twin = e.event_id and t.stricter)
+  union all
+  select `+eventRow+`, e.dist from works e where not exists (select from twins t where t.work = e.event_id and not t.stricter))
+`+situationSelectListed("$2::timestamptz", `null::float8 x1, e.dist x2,
+       (select jsonb_object_agg(c.source_ref, c.n) from (select source_ref, count(*)::int n from answering group by source_ref) c) x3,
+       (select array[case when t.stricter then t.twin_family else t.family end] from twins t where e.event_id = case when t.stricter then t.work else t.twin end) x4,
+       case when starts_with(e.event_id, 'roadworks:') then e.place_text end x5`, 5, worksListed,
 		`from answering e`, `coalesce(array_position($6::text[], e.severity), 0) desc, e.dist, e.event_id`, `
   limit $14 offset $17`),
 		"text[]", "timestamptz", "text[]", "bool", "text[]", "text[]", "int8", "float8", "float8", "float8", "text[]", "bool", "text[]", "int8", "timestamptz", "timestamptz", "int8")
@@ -1535,6 +1589,7 @@ func (s *Store) SituationsNear(ctx context.Context, q roads.AreaQuery, fams road
 		warningArgs: []any{q.At.Lat, q.At.Lon, q.RadiusM},
 		states:      statesNear,
 		stateArgs:   []any{q.At.Lat, q.At.Lon, q.RadiusM},
+		twinned:     true,
 	})
 }
 

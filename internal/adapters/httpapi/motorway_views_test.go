@@ -19,7 +19,7 @@ func TestTheTimelineStatesEveryHourOfToday(t *testing.T) {
 	sub := "Köln -> Frankfurt"
 	start := time.Date(2026, 3, 28, 23, 0, 0, 0, time.UTC)
 	f := &fakeFeatures{timeline: features.TimelineAnswer{Timeline: roads.Timeline{Road: "A3", Day: "2026-03-29", Hours: []roads.TimelineHour{
-		{Start: start, Hour: 0, Reached: true, Observed: true, Jams: 2, Items: []roads.TimelineJam{{Headline: "A3 | Stau", Subtitle: &sub}, {Headline: "A3 | Stau 2"}}},
+		{Start: start, Hour: 0, Reached: true, Observed: true, Jams: 2, Items: []roads.TimelineJam{{Headline: "A3 | Stau", Subtitle: &sub}, {Headline: "Stau", HeadlineBy: roads.HeadlineByViaFrei}}},
 		{Start: start.Add(time.Hour), Hour: 1, Reached: true, Items: []roads.TimelineJam{}},
 	}}}}
 	h := featureHandler(t, config.Defaults(), f, nil)
@@ -33,7 +33,7 @@ func TestTheTimelineStatesEveryHourOfToday(t *testing.T) {
 	items := h0["items"].([]any)
 	first := items[0].(map[string]any)
 	if data["road"] != "A3" || data["day"] != "2026-03-29" || h0["jams"] != 2.0 || h0["observed"] != true || h0["start"] != "2026-03-28T23:00:00Z" ||
-		first["kind"] != "jam" || first["subtitle"] != sub || items[1].(map[string]any)["subtitle"] != nil ||
+		first["kind"] != "jam" || first["subtitle"] != sub || first["headlineBy"] != nil || items[1].(map[string]any)["subtitle"] != nil || items[1].(map[string]any)["headlineBy"] != "viafrei" ||
 		h1["observed"] != false || h1["hour"] != 1.0 || len(h1["items"].([]any)) != 0 {
 		t.Errorf("answer %v", data)
 	}

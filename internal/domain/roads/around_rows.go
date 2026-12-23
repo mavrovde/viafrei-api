@@ -185,7 +185,7 @@ func AroundMessageRows(m Messages, b Bridges) []AroundRow {
 		if x.At == nil {
 			continue
 		}
-		row := AroundRow{Kind: AroundBridge, Name: refOf(x.Name), Points: []LatLon{pointOf(*x.At)}, Credits: []string{x.Family}}
+		row := AroundRow{Kind: AroundBridge, Name: refOf(x.Name), NameBy: x.NameBy, Points: []LatLon{pointOf(*x.At)}, Credits: []string{x.Family}}
 		if sig, ok := ampel.BridgeSignal(ampel.BridgeState(x.State)); ok {
 			row.Signal = &sig
 		}

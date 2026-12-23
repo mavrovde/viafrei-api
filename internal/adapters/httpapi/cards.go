@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -14,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humachi"
@@ -22,6 +24,8 @@ import (
 	"github.com/mavrovde/viafrei-api/internal/app/admission"
 	"github.com/mavrovde/viafrei-api/internal/app/features"
 	"github.com/mavrovde/viafrei-api/internal/domain/access"
+	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/parking"
 	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 )
 
@@ -34,6 +38,30 @@ type placeCard struct {
 	query func(at string, in *PlaceCardsInput) url.Values
 	// place: only with a place (its path names it).
 	place bool
+	// parking is a parking list's circle and kind, the query's own: the
+	// cards' lists are read together (features.WithParkingTogether).
+	parking *parking.Query
+}
+
+// parkingCard is a parking list's card: q's radius, limit and kind, and what
+// else its query asks in pairs.
+func parkingCard(name string, q parking.Query, pairs ...string) placeCard {
+	pairs = append(pairs, "radius_m", strconv.Itoa(q.RadiusM), "limit", strconv.Itoa(q.Limit))
+	if q.Kind != "" {
+		pairs = append(pairs, "kind", q.Kind)
+	}
+	return placeCard{name: name, op: "listParkingOptions", path: "/v1/parking-options", query: atQuery(pairs...), parking: &q}
+}
+
+// cardParking are the parking lists the cards ask at a position.
+func cardParking(at geo.Point) []parking.Query {
+	var asks []parking.Query
+	for _, c := range placeCards {
+		if c.parking != nil {
+			asks = append(asks, parking.Query{At: at, RadiusM: c.parking.RadiusM, Limit: c.parking.Limit, Kind: c.parking.Kind})
+		}
+	}
+	return asks
 }
 
 // placeNeeds are the categories of the place page's nearby card: the
@@ -69,9 +97,9 @@ var placeCards = []placeCard{
 		return q
 	}},
 	{name: "weather", op: "getWeatherRisk", path: "/v1/weather-risk", query: atQuery()},
-	{name: "parking", op: "listParkingOptions", path: "/v1/parking-options", query: atQuery("radius_m", "5000", "limit", "20", "include", "nearest_charging")},
-	{name: "lorryParks", op: "listParkingOptions", path: "/v1/parking-options", query: atQuery("radius_m", "15000", "limit", "3", "kind", "truck")},
-	{name: "restAreas", op: "listParkingOptions", path: "/v1/parking-options", query: atQuery("radius_m", "15000", "limit", "3", "kind", "rest_area")},
+	parkingCard("parking", parking.Query{RadiusM: 5000, Limit: 20}, "include", "nearest_charging"),
+	parkingCard("lorryParks", parking.Query{RadiusM: 15000, Limit: 3, Kind: "truck"}),
+	parkingCard("restAreas", parking.Query{RadiusM: 15000, Limit: 3, Kind: "rest_area"}),
 	{name: "charging", op: "listChargingOptions", path: "/v1/charging-options", query: atQuery("radius_m", "5000", "limit", "5")},
 	{name: "nearby", op: "listNearby", path: "/v1/nearby", query: atQuery("radius_m", "15000", "categories", placeNeeds)},
 	{name: "stops", op: "listStopBoards", path: "/v1/stop-boards", query: atQuery("radius_m", "5000", "include", "facilities,sharing,survey")},
@@ -103,6 +131,24 @@ type PlaceCardsInput struct {
 	AtPosition
 	Place string `query:"place" maxLength:"80" pattern:"^[A-Za-z0-9_.-]+$" example:"koeln" doc:"The place whose page it is: its id, as listPlaces answers it, or its place page slug. Adds the neighbouring towns card (listNeighbouringPlaces). Without it, the cards of a position."`
 	City  string `query:"city" minLength:"2" maxLength:"60" example:"Köln" doc:"The town's name: the road card asks listRoadConditions with it as place, and the driving rules card asks getDrivingRules for the low-emission zone (topic lez) with it. A city outside 2 to 60 characters is refused with 400 invalid-parameter for the whole request, so a client leaves such a name out: the refusal answers no card."`
+	// TimeBudgetMs is 0 when not given: the schema refuses a 0 sent.
+	TimeBudgetMs int `query:"time_budget_ms" minimum:"100" maximum:"2000" example:"1200" doc:"The time the caller has left for the answer, in whole milliseconds, counted from when the service receives the request: the answer goes out within it with the cards that are ready, each other one a 503 deadline-exhausted. From compose.cards_time_min plus deadline.reserve (200 by default) to deadline.request (2000 by default); outside them 400 invalid-parameter. Without it the answer waits for its cards up to deadline.request."`
+}
+
+// cardsWait is how long listPlaceCards waits for its cards when the request
+// says what time its caller has left (time_budget_ms): until then counted from
+// the request's start, less deadline.reserve to write the answer. ok is false
+// without the parameter, and p refuses one outside the settings' bounds.
+func (s *server) cardsWait(ctx context.Context, in *PlaceCardsInput) (until time.Time, ok bool, p *Problem) {
+	if in.TimeBudgetMs == 0 {
+		return time.Time{}, false, nil
+	}
+	budget, least, most := time.Duration(in.TimeBudgetMs)*time.Millisecond, s.cfg.Compose.CardsTimeMin+s.cfg.Deadline.Reserve, s.cfg.Deadline.Request
+	if budget < least || budget > most {
+		return time.Time{}, false, outOfBounds(ctx, "query.time_budget_ms", fmt.Sprintf("must be from %d to %d", least.Milliseconds(), most.Milliseconds()))
+	}
+	end, _ := ctx.Deadline() // every request has one (withDeadline)
+	return end.Add(budget - most - s.cfg.Deadline.Reserve), true, nil
 }
 
 // PlaceCard is one card's answer: the status and the body its own
@@ -183,14 +229,18 @@ func (w *cardWriter) Write(b []byte) (int, error) {
 
 func registerPlaceCards(api huma.API, s *server, op huma.Operation) {
 	op.Summary = "The cards of a place page, in one read"
-	op.Description = "Every card of the site's place page in one request: each card is the answer its own operation gives the query the page asks it with (named on each card), status and body the same JSON, compacted, with its own attribution and freshness. A card that fails carries its problem and the others are answered: the request answers 200 whenever its input is valid. With place, the neighbouring towns card too. The cards' storage reads take their admission permits one by one, at most admission.cards_inflight at once, and read the sources' attribution once for all of them. Cache-Control max-age is the shortest of the answered cards' remaining ones, and at most cache.cards_failed_max_age while a card failed for a passing cause (5xx, 429, 408); a card refused for good (another 4xx) does not shorten it. The ETag stands for every card's own and each failed card's status. An answered card with no validator (an unversioned answer), or every card failing, makes the answer no-store. meta.attribution lists every family the answered cards credit, once, and meta.notesByFamily the licence notes of those families. Needs the scope site."
+	op.Description = "Every card of the site's place page in one request: each card is the answer its own operation gives the query the page asks it with (named on each card), status and body the same JSON, compacted, with its own attribution and freshness. A card that fails carries its problem and the others are answered: the request answers 200 whenever its input is valid. With place, the neighbouring towns card too. The cards' storage reads take their admission permits one by one, at most admission.cards_inflight at once, and read the sources' attribution once for all of them. Cache-Control max-age is the shortest of the answered cards' remaining ones, and at most cache.cards_failed_max_age while a card failed for a passing cause (5xx, 429, 408); a card refused for good (another 4xx) does not shorten it. The ETag stands for every card's own and each failed card's status. An answered card with no validator (an unversioned answer), or every card failing, makes the answer no-store. meta.attribution lists every family the answered cards credit, once, and meta.notesByFamily the licence notes of those families. With time_budget_ms the answer goes out within that time: a card not ready then is a 503 deadline-exhausted, as one the request's own deadline cuts is, and the answer is no-store without an ETag; the parameter changes no card's answer and no kept one. Needs the scope site."
 	featureResponses(api, &op, featureOffDoc)
 	op.Middlewares = append(op.Middlewares, cardsHeaders)
 	huma.Register(api, op, func(ctx context.Context, in *PlaceCardsInput) (*PlaceCardsOutput, error) {
 		if err := s.featuresOff(ctx); err != nil {
 			return nil, err
 		}
-		answers := s.readCards(ctx, in)
+		until, bounded, refused := s.cardsWait(ctx, in)
+		if refused != nil {
+			return nil, refused
+		}
+		answers, short := s.readCards(ctx, in, until, bounded)
 		var data PlaceCardsData
 		for i, c := range placeCards {
 			a := answers[i]
@@ -226,6 +276,10 @@ func registerPlaceCards(api huma.API, s *server, op huma.Operation) {
 			}
 		}
 		etag, cc := cardsValidator(answers, int(s.cfg.Cache.CardsFailedMaxAge.Seconds()))
+		if short {
+			// Cut to one caller's time: nobody keeps it, nor its validator.
+			etag, cc = "", noStore
+		}
 		out := &PlaceCardsOutput{Status: http.StatusOK, ETag: etag, CacheControl: cc, Vary: varyOn}
 		if etag != "" && etagMatch(ifNoneMatch(ctx), etag) {
 			out.Status = http.StatusNotModified
@@ -306,15 +360,30 @@ type cardHeadersKey struct{}
 
 // readCards asks every card of in at once, through the cards' own
 // operations under this request's key, its admission (at most
-// admission.cards_inflight permits held at once) and one shared read of the
-// sources' attribution. The cards share the request's deadline unchanged:
+// admission.cards_inflight permits held at once), one shared read of the
+// sources' attribution and one of the three parking lists. The cards share the request's deadline unchanged:
 // admission takes deadline.reserve off it once, for each storage read, as
 // for any request's read, and that is the time left to write the answer.
 // nil is a card not asked.
-func (s *server) readCards(ctx context.Context, in *PlaceCardsInput) []*cardAnswer {
+//
+// Bounded, it waits for them until the instant given and answers those not
+// ready then as the deadline's own problem; short says that one was not. The
+// reads themselves are never cut to that time: a card's read may be the one
+// identical requests wait for, and what it keeps is kept for all of them, so
+// each goes on to its end within the request's deadline.
+func (s *server) readCards(ctx context.Context, in *PlaceCardsInput, until time.Time, bounded bool) (got []*cardAnswer, short bool) {
+	asked := ctx
+	ctx, over := cardsLife(ctx, bounded)
 	ctx = provenance.WithShared(admission.WithBound(ctx, s.cfg.CardsBound()))
+	ctx = features.WithParkingTogether(ctx, cardParking(in.point)...)
 	hdr, _ := ctx.Value(cardHeadersKey{}).(http.Header)
-	answers := make([]*cardAnswer, len(placeCards))
+	answers, paths := make([]*cardAnswer, len(placeCards)), make([]string, len(placeCards))
+	var mu sync.Mutex // guards answers: a card may end after the wait for it
+	answered := func(i int, w *cardWriter) {
+		mu.Lock()
+		defer mu.Unlock()
+		answers[i] = &cardAnswer{status: w.status, header: w.header, body: w.body.Bytes()}
+	}
 	var wg sync.WaitGroup
 	for i, c := range placeCards {
 		if c.place && in.Place == "" {
@@ -329,13 +398,10 @@ func (s *server) readCards(ctx context.Context, in *PlaceCardsInput) []*cardAnsw
 			q.Set(langParameter, l)
 		}
 		path := strings.Replace(c.path, "{placeId}", in.Place, 1)
+		paths[i] = path
 		wg.Go(func() {
 			// A route context of its own: the request's is listPlaceCards'.
-			// Its own path too: a card's links and problems name its
-			// operation's path, as on its own.
-			rc := requestFrom(ctx)
-			rc.path = path
-			rctx := context.WithValue(context.WithValue(ctx, chi.RouteCtxKey, chi.NewRouteContext()), ctxKey{}, rc)
+			rctx := context.WithValue(cardContext(ctx, path), chi.RouteCtxKey, chi.NewRouteContext())
 			r, _ := http.NewRequestWithContext(rctx, http.MethodGet, path+"?"+q.Encode(), nil)
 			r.RequestURI = r.URL.RequestURI()
 			for k, v := range hdr {
@@ -354,17 +420,69 @@ func (s *server) readCards(ctx context.Context, in *PlaceCardsInput) []*cardAnsw
 					s.log.ErrorContext(rctx, "panic", "requestId", RequestIDFrom(rctx), "card", c.name, "panic", v, "stack", string(debug.Stack()))
 					fw := &cardWriter{header: http.Header{}}
 					writeProblem(fw, newProblem(rctx, SlugInternal, "An unexpected fault occurred; quote the request id.", 0))
-					answers[i] = &cardAnswer{status: fw.status, header: fw.header, body: fw.body.Bytes()}
+					answered(i, fw)
 				}
 			}()
 			w := &cardWriter{header: http.Header{}}
 			s.cards.ServeHTTP(w, r)
-			answers[i] = &cardAnswer{status: w.status, header: w.header, body: w.body.Bytes()}
+			answered(i, w)
 		})
 	}
-	wg.Wait()
-	s.logFailedCards(ctx, answers)
-	return answers
+	if bounded {
+		waitUntil(asked, &wg, until, over)
+	} else {
+		wg.Wait()
+		over()
+	}
+	mu.Lock()
+	got = slices.Clone(answers)
+	mu.Unlock()
+	for i, path := range paths {
+		if path != "" && got[i] == nil {
+			w := &cardWriter{header: http.Header{}}
+			writeProblem(w, newProblem(cardContext(ctx, path), SlugDeadlineExhausted, "The card was not ready within time_budget_ms.", 1))
+			got[i], short = &cardAnswer{status: w.status, header: w.header, body: w.body.Bytes()}, true
+		}
+	}
+	s.logFailedCards(ctx, got)
+	return got, short
+}
+
+// cardsLife is the context the cards are read under, and its end: the
+// request's own, or, bounded, one that ends at the request's deadline though
+// the request is answered before.
+func cardsLife(ctx context.Context, bounded bool) (context.Context, context.CancelFunc) {
+	if !bounded {
+		return ctx, func() {}
+	}
+	end, _ := ctx.Deadline()
+	return context.WithDeadline(context.WithoutCancel(ctx), end)
+}
+
+// waitUntil waits for wg until the instant given, or until the request ends;
+// over is called when wg is done, however long after.
+func waitUntil(ctx context.Context, wg *sync.WaitGroup, until time.Time, over func()) {
+	done := make(chan struct{})
+	go func() {
+		defer over()
+		wg.Wait()
+		close(done)
+	}()
+	timer := time.NewTimer(time.Until(until))
+	defer timer.Stop()
+	select {
+	case <-done:
+	case <-timer.C:
+	case <-ctx.Done():
+	}
+}
+
+// cardContext is ctx for the card at path: its links and problems name its
+// operation's path, as on its own.
+func cardContext(ctx context.Context, path string) context.Context {
+	rc := requestFrom(ctx)
+	rc.path = path
+	return context.WithValue(ctx, ctxKey{}, rc)
 }
 
 // logFailedCards logs each card that did not answer 200, with its

@@ -43,22 +43,15 @@ func TestTheStatusMemoAnswersASetWithinItsTTL(t *testing.T) {
 // the family set (in the order asked) at the versions the request's answer
 // is tagged with: another register fingerprint, data version or
 // confirmation version of a family asked is another key, a family not
-// asked is not; a request without versions has no key.
+// asked is not; reads without versions (the keepers') have a key a set of
+// their own, never a tagged request's.
 func TestTheStatusMemoKeysASetByTheVersionsOfTheAnswer(t *testing.T) {
-	if _, ok := memoKey(context.Background(), []string{"a"}); ok {
-		t.Error("a read with no versions is kept")
-	}
 	vs := func(register, data, confirmation string) context.Context {
 		return provenance.WithVersions(context.Background(), provenance.Versions{Register: register,
 			Families: map[string]string{"a": data, "c": "1"}, Confirmations: map[string]string{"a": confirmation, "c": "1"}})
 	}
 	key := func(ctx context.Context, fams ...string) string {
-		t.Helper()
-		k, ok := memoKey(ctx, fams)
-		if !ok {
-			t.Fatal("no key with versions")
-		}
-		return k
+		return memoKey(ctx, fams)
 	}
 	base := key(vs("r", "d", "k"), "a", "b")
 	for name, other := range map[string]string{
@@ -67,10 +60,17 @@ func TestTheStatusMemoKeysASetByTheVersionsOfTheAnswer(t *testing.T) {
 		"another register":     key(vs("r2", "d", "k"), "a", "b"),
 		"another data":         key(vs("r", "d2", "k"), "a", "b"),
 		"another confirmation": key(vs("r", "d", "k2"), "a", "b"),
+		"no versions":          key(context.Background(), "a", "b"),
+		"empty versions":       key(vs("", "", ""), "a", "b"),
 	} {
 		if other == base {
 			t.Errorf("%s shares the key", name)
 		}
+	}
+	keeper := key(context.Background(), "a", "b")
+	if keeper != key(t.Context(), "a", "b") || keeper == key(context.Background(), "ab") || keeper == key(context.Background(), "b", "a") ||
+		keeper == key(vs("", "", ""), "a", "b") {
+		t.Error("the reads without versions do not share one key a set")
 	}
 	same := provenance.WithVersions(context.Background(), provenance.Versions{Register: "r",
 		Families: map[string]string{"a": "d", "c": "2"}, Confirmations: map[string]string{"a": "k", "c": "2"}})

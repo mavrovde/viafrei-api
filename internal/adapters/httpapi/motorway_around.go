@@ -128,7 +128,8 @@ type AroundJam struct {
 type AroundItemOut struct {
 	Kind      string         `json:"kind" enum:"closure,roadworks,jam,warning,parking,charging,service,camera,roadWeather,dwd,message,bridge"`
 	ID        *string        `json:"id" nullable:"true" doc:"The row's key as the motorway page's own reads name it: the situation id of getMotorwayConditions, the site id of listMotorwayParking and listMotorwayCharging; null for a service area and a DWD warning."`
-	Name      *string        `json:"name" nullable:"true" doc:"A service area's name, a DWD warning's event; else null."`
+	Name      *string        `json:"name" nullable:"true" doc:"A service area's name, a DWD warning's event, a message's title (empty when it has none), a bridge's name; else null."`
+	NameBy    *string        `json:"nameBy,omitempty" enum:"viafrei" doc:"viafrei: a bridge's name is ViaFrei's own word, as listMotorwayAlong says it. Absent for a publisher's."`
 	Along     int            `json:"along" doc:"Signed metres along the road from the anchor: positive towards the road's last junction."`
 	DistanceM int            `json:"distanceM" minimum:"0"`
 	Side      *string        `json:"side" nullable:"true" enum:"pos,neg" doc:"null at the anchor."`
@@ -426,7 +427,7 @@ func aroundData(a features.MotorwayAroundAnswer) MotorwayAroundData {
 
 // aroundItem is one row as served.
 func aroundItem(reg roads.Register, i roads.AroundItem) AroundItemOut {
-	out := AroundItemOut{Kind: i.Row.Kind, ID: i.Row.ID, Name: i.Row.Name, Along: whole(i.Along), DistanceM: whole(i.Metres),
+	out := AroundItemOut{Kind: i.Row.Kind, ID: i.Row.ID, Name: i.Row.Name, NameBy: optional(i.Row.NameBy), Along: whole(i.Along), DistanceM: whole(i.Metres),
 		Side: wordOrNil(i.Side), ExitID: exitIDOf(reg, i.Junction), Location: Position{Lat: i.At.Lat, Lon: i.At.Lon}}
 	if i.Jam == nil {
 		return out

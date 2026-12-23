@@ -164,6 +164,7 @@ func (s *Service) conditions(ctx context.Context, key access.Record, ahead bool,
 	if err != nil {
 		return Conditions{}, err
 	}
+	s.countUnlisted(ctx, p.Items)
 	registers := placedFor(gate, p.Items)
 	contributed := make([]string, 0, len(p.Items)+len(p.Warnings))
 	for _, v := range p.Items {
@@ -172,7 +173,12 @@ func (s *Service) conditions(ctx context.Context, key access.Record, ahead bool,
 	for _, w := range p.Warnings {
 		contributed = append(contributed, w.Family)
 	}
-	if err := gate.Check(contributed); err != nil {
+	// The other publishers of a situation listed once are credited with it.
+	var also []string
+	for _, v := range p.Items {
+		also = append(also, v.AlsoFrom...)
+	}
+	if err := gate.Check(append(slices.Clone(contributed), also...)); err != nil {
 		return Conditions{}, err
 	}
 	// The attribution: the families that contributed a situation, or every
@@ -188,6 +194,7 @@ func (s *Service) conditions(ctx context.Context, key access.Record, ahead bool,
 		}
 	}
 	consulted = append(consulted, contributed[len(p.Items):]...)
+	consulted = append(consulted, also...)
 	// The weather families whose warnings the lamp reads, not those of road
 	// weather (a road-weather station's note and credit belong to an
 	// answer that states its readings).
@@ -221,12 +228,26 @@ func (s *Service) conditions(ctx context.Context, key access.Record, ahead bool,
 	}
 	s.translateSituations(ctx, p.Items, place)
 	wordHeadlines(ctx, attributed, p.Items)
+	creditTranslated(attributed, p.Items)
 	return Conditions{
 		Answer: Answer[roads.Situation]{Items: p.Items, HasMore: p.HasMore, Families: attributed, Partial: partial, At: at,
 			ChangesAt: p.ChangesAt(at)},
 		Lamp: acc.Lamp, Reason: acc.Reason, Reasons: acc.Reasons, Sight: acc.Sight, Read: fams, Covering: p.Covering,
 		Counts: p.Counts, Elsewhere: p.Elsewhere, Motorways: p.Motorways, Stamps: roads.Stamps(attributed, p.Confirmations), Police: roads.PoliceCountsOf(p.Messages),
 	}, nil
+}
+
+// countUnlisted logs how many names of the parties to the listed works are
+// not on the reviewed list (roads.WorksParties), and so are not answered:
+// their number alone, never a name.
+func (s *Service) countUnlisted(ctx context.Context, items []roads.Situation) {
+	n := 0
+	for _, v := range items {
+		n += v.WorksUnlisted
+	}
+	if n > 0 {
+		s.log.InfoContext(ctx, "names of parties to city works not on the reviewed list: not answered", "kind", "works_names_unlisted", "count", n)
+	}
 }
 
 // roadFamilies are the families a roads answer reads for key's gate: the
@@ -321,6 +342,7 @@ func (s *Service) MotorwayConditions(ctx context.Context, key access.Record, q r
 		if c.Families, err = s.attributed(ctx, slices.Compact(names)); err != nil {
 			return Conditions{}, err
 		}
+		creditChanges(c.Families, c.Items)
 	}
 	return unregistered(c, q), nil
 }
@@ -442,6 +464,7 @@ func (s *Service) RoadSituation(ctx context.Context, key access.Record, id strin
 	if err := gate.Check([]string{sit.Family}); err != nil {
 		return Answer[roads.Situation]{}, err
 	}
+	s.situationWithoutCodes(ctx, &sit)
 	items := []roads.Situation{sit}
 	fams, err := s.attributed(ctx, append([]string{sit.Family}, placedFor(gate, items)...))
 	if err != nil {

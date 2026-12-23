@@ -133,8 +133,39 @@ func (s *Situation) WordHeadline(lang string) {
 	if !mayWordHeadline(s.Family) {
 		return
 	}
-	w := wordOf(s.Note.EventType, s.Kind)
-	s.Headline, s.HeadlineBy = w[0], HeadlineByViaFrei
+	s.headWith(wordOf(s.Note.EventType, s.Kind), lang)
+}
+
+// kindWords are ViaFrei's own words by a situation's kind, for one whose
+// publisher's title is left out; any other kind has the neutral word.
+var kindWords = map[Kind]headlineWord{
+	KindClosure:     headlineWords["straßensperrung"],
+	KindRoadworks:   worksWord,
+	KindJam:         jamWord,
+	KindAccident:    accidentWord,
+	KindRestriction: headlineWords["roadorcarriagewayorlanemanagement"],
+}
+
+func kindWord(k Kind) headlineWord {
+	if w, ok := kindWords[k]; ok {
+		return w
+	}
+	return neutralWord
+}
+
+// KindHeadline is ViaFrei's own German word for a kind.
+func KindHeadline(k Kind) string { return kindWord(k)[0] }
+
+// HeadByKind heads a situation whose publisher's title is left out (it
+// carried a raw code, #105 B3) with ViaFrei's own word for its kind, in lang
+// beside it as WordHeadline does.
+func (s *Situation) HeadByKind(lang string) { s.headWith(kindWord(s.Kind), lang) }
+
+// HeadedByKind reports whether its headline is HeadByKind's.
+func (s *Situation) HeadedByKind() bool { return s.HeadlineBy == HeadlineByViaFrei && !isMessage(s.ID) }
+
+func (s *Situation) headWith(w headlineWord, lang string) {
+	s.Headline, s.HeadlineBy, s.HeadlineIn = w[0], HeadlineByViaFrei, nil
 	if i := slices.Index(headlineLanguages[:], lang); i > 0 {
 		s.HeadlineIn = &HeadlineIn{Lang: lang, Text: w[i]}
 	}

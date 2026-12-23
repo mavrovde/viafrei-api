@@ -236,9 +236,7 @@ func (s *Service) streetsAt(ctx context.Context, asks []*geo.Point, msgs []trans
 // is never translated.
 func (s *Service) translateSituations(ctx context.Context, items []roads.Situation, place string) {
 	for i := range items {
-		v := &items[i]
-		v.Headline = s.withoutCodes(v.Family, nil, v.Headline)
-		v.Description = s.withoutCodesIn(v.Family, nil, v.Description)
+		s.situationWithoutCodes(ctx, &items[i])
 	}
 	rows, asks := roads.SituationNotes(items, place)
 	msgs := make([]translation.Message, len(items))
@@ -258,7 +256,9 @@ func (s *Service) translateSituations(ctx context.Context, items []roads.Situati
 // ViaFrei's own word for its kind (Situation.WordHeadline), in the message
 // language asked too. That changes the data, so each such family is credited in
 // fams as its licence asks (provenance.Family.Edited); one that cannot be, or
-// is not credited, has no headline.
+// is not credited, has no headline. A situation headed by its kind because its
+// title was left out (Situation.HeadByKind) stays headed, under that credit
+// when the family has one.
 func wordHeadlines(ctx context.Context, fams []provenance.Family, items []roads.Situation) {
 	lang, _ := MessageLanguageOf(ctx)
 	for i := range items {
@@ -267,29 +267,83 @@ func wordHeadlines(ctx context.Context, fams []provenance.Family, items []roads.
 		if v.HeadlineBy == "" {
 			continue
 		}
+		if !creditEdited(fams, v.Family) && !v.HeadedByKind() {
+			v.WithoutHeadline()
+		}
+	}
+}
+
+// creditEdited credits family in fams as its licence asks for data that was
+// changed (provenance.Family.Edited), and reports whether it could.
+func creditEdited(fams []provenance.Family, family string) bool {
+	at := slices.IndexFunc(fams, func(f provenance.Family) bool { return f.Source.Family == family })
+	if at < 0 {
+		return false
+	}
+	f, ok := fams[at].Edited()
+	if ok {
+		fams[at] = f
+	}
+	return ok
+}
+
+// creditChanges credits in fams, a new read of the register, the changes the
+// answered items already show: a headline of ViaFrei's own and a translation.
+func creditChanges(fams []provenance.Family, items []roads.Situation) {
+	for _, v := range items {
+		if v.HeadlineBy == roads.HeadlineByViaFrei {
+			creditEdited(fams, v.Family)
+		}
+	}
+	creditTranslated(fams, items)
+}
+
+// creditTranslated states, in the credit of each family whose licence asks it
+// (translation.StatesChange), that a text of it was translated, where items
+// show one: the family's translated credit replaces its line in fams. A
+// family that holds no such credit answers its text in German alone.
+func creditTranslated(fams []provenance.Family, items []roads.Situation) {
+	for i := range items {
+		v := &items[i]
+		if v.Translation == nil || !translation.StatesChange(v.Family) {
+			continue
+		}
 		at := slices.IndexFunc(fams, func(f provenance.Family) bool { return f.Source.Family == v.Family })
+		holds := false
 		if at >= 0 {
-			if f, ok := fams[at].Edited(); ok {
+			var f provenance.Family
+			if f, holds = fams[at].Translated(); holds && v.Translation.State == translation.Done {
 				fams[at] = f
-				continue
 			}
 		}
-		v.WithoutHeadline()
+		if !holds {
+			v.Translation = nil
+		}
 	}
 }
 
 // withoutCodes is a publisher's answered text with its raw exchange-format
 // codes written as their glossary terms or taken out (roads.WithoutRawCodes,
 // #105 B3); a text with no code is returned byte for byte. The data terms
-// are law: the families whose terms forbid any change to their words (the
+// are law: the words of a family whose terms forbid any change to them (the
 // same authors whose words are never translated, plannable: their licence
-// permits no change, or the settings leave them untranslated) keep their
-// wording word for word, raw codes included.
+// permits no change, or the settings leave them untranslated) are never
+// edited. They stay word for word, and a text of theirs that carries a raw
+// code is left out as a whole: empty (owner decision 2026-12-22).
 func (s *Service) withoutCodes(family string, credits []string, text string) string {
-	if !translation.MayTranslate(family, credits) || slices.Contains(s.set.UntranslatedFamilies, family) {
+	if s.unchangeable(family, credits) {
+		if roads.HasRawCode(text) {
+			return ""
+		}
 		return text
 	}
 	return roads.WithoutRawCodes(text)
+}
+
+// unchangeable reports whether the words of family, relayed from the
+// publishers credits names, may not be changed.
+func (s *Service) unchangeable(family string, credits []string) bool {
+	return !translation.MayTranslate(family, credits) || slices.Contains(s.set.UntranslatedFamilies, family)
 }
 
 // withoutCodesIn is withoutCodes of an optional text: the same pointer when
@@ -309,12 +363,16 @@ func (s *Service) withoutCodesIn(family string, credits []string, text *string) 
 }
 
 // linesWithoutCodes is withoutCodes of each line, a line left empty
-// dropped; the same lines when nothing changes.
+// dropped; the same lines when nothing changes. The lines are one text: when
+// one of a family whose words may not be changed is left out, all are.
 func (s *Service) linesWithoutCodes(family string, lines []string) []string {
 	out := make([]string, 0, len(lines))
 	changed := false
 	for _, l := range lines {
 		t := s.withoutCodes(family, nil, l)
+		if t == "" && l != "" && s.unchangeable(family, nil) {
+			return []string{}
+		}
 		changed = changed || t != l
 		if t != "" {
 			out = append(out, t)
@@ -328,60 +386,91 @@ func (s *Service) linesWithoutCodes(family string, lines []string) []string {
 
 // roadStatusWithoutCodes takes the raw codes out of the publisher's words
 // of a road status (#105 B3): each entry's title, subtitle, description,
-// place, detail, site, section and cause, and each strategy's German words
-// and title (its English ones are the publisher's own English).
+// place, detail, site, section, cause, referents and detour, and each
+// strategy's words. An entry with no title left is said by its status and
+// term, as one published without a title is.
 func (s *Service) roadStatusWithoutCodes(a *roads.RoadStatusAnswer) {
 	for i := range a.Items {
 		v := &a.Items[i]
-		v.Title, v.Subtitle = s.withoutCodesIn(v.Family, nil, v.Title), s.withoutCodesIn(v.Family, nil, v.Subtitle)
 		v.Description = s.linesWithoutCodes(v.Family, v.Description)
-		v.PlaceText, v.DetailText = s.withoutCodesIn(v.Family, nil, v.PlaceText), s.withoutCodesIn(v.Family, nil, v.DetailText)
-		v.SiteName, v.SectionName, v.Cause = s.withoutCodesIn(v.Family, nil, v.SiteName), s.withoutCodesIn(v.Family, nil, v.SectionName), s.withoutCodesIn(v.Family, nil, v.Cause)
+		s.eachWithoutCodes(v.Family, nil, &v.Title, &v.Subtitle, &v.PlaceText, &v.DetailText, &v.SiteName, &v.SectionName, &v.Cause, &v.RefFrom, &v.RefTo, &v.DetourVia)
 	}
 	s.strategiesWithoutCodes(a.Strategies)
 }
 
 // bridgesWithoutCodes takes the raw codes out of the bridge states'
-// publisher words (#105 B3): each bridge's name and text.
+// publisher words (#105 B3): each bridge's name and text; one with no name
+// left has ViaFrei's own word, and says so.
 func (s *Service) bridgesWithoutCodes(b *roads.Bridges) {
 	if b == nil {
 		return
 	}
 	for i := range b.Items {
 		v := &b.Items[i]
-		v.Name, v.Text = s.withoutCodes(v.Family, nil, v.Name), s.withoutCodes(v.Family, nil, v.Text)
+		v.Text = s.withoutCodes(v.Family, nil, v.Text)
+		if v.Name = s.withoutCodes(v.Family, nil, v.Name); v.Name == "" {
+			v.Name, v.NameBy = roads.BridgeWord, roads.HeadlineByViaFrei
+		}
 	}
 }
 
 // plansWithoutCodes takes the raw codes out of a motorway's plans (#105
-// B3): each plan's place words (roads.PlanWhereOf) and each strategy's, as
-// the road status's.
+// B3): each plan's place words (roads.PlanWhereOf), title, measure and works
+// type, and each strategy's, as the road status's.
 func (s *Service) plansWithoutCodes(p *roads.MotorwayPlans) {
 	for i := range p.Plans {
 		v := &p.Plans[i]
-		v.Where = s.withoutCodesIn(v.Family, nil, v.Where)
+		s.eachWithoutCodes(v.Family, nil, &v.Where, &v.Title, &v.What.Measure)
+		if v.Facts != nil {
+			s.eachWithoutCodes(v.Family, nil, &v.Facts.WorksType)
+		}
 	}
 	s.strategiesWithoutCodes(p.Strategies)
 }
 
-// strategiesWithoutCodes takes the raw codes out of each strategy's German
-// words and title (its English ones are the publisher's own English).
+// strategiesWithoutCodes takes the raw codes out of each strategy's words,
+// title and route. Its English ones are the publisher's own English: the
+// glossary's words are German, so one that carries a code is left out.
 func (s *Service) strategiesWithoutCodes(sts []roads.Strategy) {
 	for i := range sts {
 		v := &sts[i]
-		v.Words, v.Title = s.withoutCodesIn(v.Family, nil, v.Words), s.withoutCodesIn(v.Family, nil, v.Title)
+		s.eachWithoutCodes(v.Family, nil, &v.Words, &v.Title, &v.Via)
+		for _, t := range []**string{&v.WordsEn, &v.TitleEn} {
+			if *t != nil && roads.HasRawCodeInEnglish(**t) {
+				*t = nil
+			}
+		}
 	}
 }
 
 // motorwayWithoutCodes takes the raw codes out of the road operator's
-// words of a motorway's entries (#105 B3): title, subtitle and the
-// description's lines shown.
+// words of a motorway's entries (#105 B3): title, subtitle, the
+// description's lines shown and what a jam's detail quotes; and out of the
+// plans' words. An entry with no title left is said by its kind.
 func (s *Service) motorwayWithoutCodes(m *roads.MotorwayAnswer) {
 	for i := range m.Entries {
 		v := &m.Entries[i]
-		v.Title, v.Subtitle = s.withoutCodesIn(roads.MotorwayFamily, nil, v.Title), s.withoutCodesIn(roads.MotorwayFamily, nil, v.Subtitle)
+		s.eachWithoutCodes(roads.MotorwayFamily, nil, &v.Title, &v.Subtitle)
 		v.DescriptionShown = s.linesWithoutCodes(roads.MotorwayFamily, v.DescriptionShown)
+		if j := v.Jam; j != nil {
+			j.End = s.jamEndWithoutCodes(roads.MotorwayFamily, j.End)
+			j.Causes, j.Detours = s.linesWithoutCodes(roads.MotorwayFamily, j.Causes), s.linesWithoutCodes(roads.MotorwayFamily, j.Detours)
+		}
 	}
+	m.Plans = slices.Clone(m.Plans) // the read's own may be kept
+	for i := range m.Plans {
+		v := &m.Plans[i]
+		s.eachWithoutCodes(v.Family, nil, &v.Name, &v.Section, &v.Cause)
+	}
+}
+
+// relayedFrom is the publisher a relay names as v's author; nil when its
+// family is the author.
+func relayedFrom(v roads.AlongMessage) []string {
+	if v.Author == v.Family {
+		return nil
+	}
+	return []string{v.Author}
 }
 
 // translateAlong sets the translation of every message's detail along a
@@ -393,10 +482,7 @@ func (s *Service) translateAlong(ctx context.Context, m *roads.Messages) {
 	}
 	msgs := make([]translation.Message, len(m.Items))
 	for i, v := range m.Items {
-		var credits []string
-		if v.Author != v.Family {
-			credits = []string{v.Author}
-		}
+		credits := relayedFrom(v)
 		m.Items[i].Title = s.withoutCodes(v.Family, credits, v.Title)
 		m.Items[i].Place = s.withoutCodesIn(v.Family, credits, v.Place)
 		m.Items[i].Detail = s.withoutCodesIn(v.Family, credits, v.Detail)
@@ -409,7 +495,8 @@ func (s *Service) translateAlong(ctx context.Context, m *roads.Messages) {
 	}
 	for i := range m.Detours {
 		d := &m.Detours[i]
-		d.Place = s.withoutCodesIn(d.Family, nil, d.Place)
+		d.Title = s.withoutCodes(d.Family, nil, d.Title)
+		s.eachWithoutCodes(d.Family, nil, &d.Place, &d.Via)
 	}
 	asks := make([]*geo.Point, len(m.Items))
 	for i, v := range m.Items {

@@ -12,7 +12,9 @@ import (
 	"time"
 
 	"github.com/mavrovde/viafrei-api/internal/app/translate"
+	"github.com/mavrovde/viafrei-api/internal/domain/access"
 	"github.com/mavrovde/viafrei-api/internal/domain/geo"
+	"github.com/mavrovde/viafrei-api/internal/domain/provenance"
 	"github.com/mavrovde/viafrei-api/internal/domain/roads"
 	"github.com/mavrovde/viafrei-api/internal/domain/translation"
 )
@@ -368,5 +370,76 @@ func TestATranslationHeldFromBeforeIsAnsweredUntilThePhrasesAre(t *testing.T) {
 	before[translation.Key("Hang abgerutscht")] = "slope slipped"
 	if r, _ := ask(); r.State != translation.Done || !strings.HasSuffix(r.Text, ": slope slipped") {
 		t.Errorf("held by phrases too: %+v", r)
+	}
+}
+
+// The works of the newer city store are translated as a traffic message is:
+// the street their description leads with is a name, never translated, and
+// asks no street read; a missing sentence goes to the fill, and a cached one
+// answers with the street as published.
+func TestACityWorkOfTheNewerStoreIsTranslated(t *testing.T) {
+	const place = "Harpener Hellweg zwischen Castroper Hellweg und Geisental"
+	work := func() []roads.Situation {
+		return []roads.Situation{{ID: "roadworks:bochum-baustellen:12/2026", Family: "bochum-baustellen", Headline: "Kanalbau",
+			Description: text(place + " · Aufbau einer Behelfsampel"),
+			Note:        roads.SituationNote{At: &geo.Point{Lat: 51.5, Lon: 7.27}, PlaceWords: text(place)}}}
+	}
+	ctx := WithMessageLanguage(context.Background(), "en")
+	c, f := &cacheFake{}, &fillFake{}
+	items := work()
+	translating(c, f).translateSituations(ctx, items, "Bochum")
+	if len(f.jobs) != 1 || strings.Contains(f.jobs[0].Text, "Hellweg") || strings.Contains(f.jobs[0].Text, "Geisental") ||
+		!strings.Contains(f.jobs[0].Text, "Behelfsampel") || len(c.asked) != 0 || items[0].Translation == nil || items[0].Translation.State != translation.Pending {
+		t.Fatalf("jobs %+v, streets asked %v, translation %+v", f.jobs, c.asked, items[0].Translation)
+	}
+	c = &cacheFake{rows: map[string]string{f.jobs[0].Key: strings.Replace(f.jobs[0].Text, "Aufbau einer Behelfsampel", "temporary traffic lights set up", 1)}}
+	items = work()
+	translating(c, &fillFake{}).translateSituations(ctx, items, "Bochum")
+	if tr := items[0].Translation; tr == nil || tr.State != translation.Done || !tr.Machine || !strings.Contains(tr.Text, "Harpener Hellweg") ||
+		!strings.Contains(tr.Text, "Geisental") || !strings.Contains(tr.Text, "temporary traffic lights set up") {
+		t.Errorf("translation %+v", tr)
+	}
+}
+
+// A translated text of a family under DL-DE BY 2.0 is credited with the line
+// that says it was translated; an untranslated or still pending one keeps the
+// family's own line; without such a line the text stays German. A family
+// whose licence asks nothing keeps its line and its translation.
+func TestATranslatedTextStatesTheChangeInItsCredit(t *testing.T) {
+	const own, changed = "Baustellen: Norderstedt", "Baustellen: Norderstedt, Text maschinell übersetzt"
+	fams := func(notes ...provenance.Note) []provenance.Family {
+		return []provenance.Family{
+			{Source: access.Source{Family: "bochum-baustellen", AttributionText: "Bochum"}},
+			{Source: access.Source{Family: "norderstedt-baustellen", AttributionText: own}, Notes: notes},
+		}
+	}
+	line := provenance.Note{Kind: provenance.TranslatedCredit, Text: changed}
+	for name, c := range map[string]struct {
+		fams  []provenance.Family
+		state translation.State
+		want  string
+		shown bool
+	}{
+		"done":         {fams(line), translation.Done, changed, true},
+		"pending":      {fams(line), translation.Pending, own, true},
+		"no line":      {fams(), translation.Done, own, false},
+		"not credited": {fams()[:1], translation.Done, "", false},
+	} {
+		items := []roads.Situation{
+			{Family: "bochum-baustellen", Translation: &translation.Result{State: translation.Done}},
+			{Family: "norderstedt-baustellen", Translation: &translation.Result{State: c.state}},
+			{Family: "norderstedt-baustellen"},
+		}
+		creditTranslated(c.fams, items)
+		got := ""
+		if len(c.fams) > 1 {
+			got = c.fams[1].Source.AttributionText
+		}
+		if got != c.want || c.fams[0].Source.AttributionText != "Bochum" || items[0].Translation == nil || (items[1].Translation != nil) != c.shown || items[2].Translation != nil {
+			t.Errorf("%s: credit %q, items %+v", name, got, items)
+		}
+	}
+	if len(provenance.Notes(fams(line), provenance.Condition))+len(provenance.Notes(fams(line), provenance.Purpose)) != 0 {
+		t.Error("the translated credit is shown as a note")
 	}
 }

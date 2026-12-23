@@ -37,7 +37,7 @@ func aroundAnswer() features.MotorwayAroundAnswer {
 		Jam: &roads.JamAhead{Sense: roads.SensePos, Where: "ahead", ToEndM: &toEnd, ToEndMin: &toEndMin, LastExit: 1, LastRest: &rest,
 			Weather: &roads.JamWeather{Hazard: "ice", Source: "dwd"}, Dark: true}}
 	plain := roads.AroundItem{Row: roads.AroundRow{Kind: roads.AroundJam, ID: aroundRef("j2")}, Junction: -1, Jam: &roads.JamAhead{LastExit: -1}}
-	park := roads.AroundItem{Row: roads.AroundRow{Kind: roads.AroundParking, ID: aroundRef("p1")}, Junction: -1}
+	park := roads.AroundItem{Row: roads.AroundRow{Kind: roads.AroundParking, ID: aroundRef("p1"), Name: aroundRef("Halt"), NameBy: roads.HeadlineByViaFrei}, Junction: -1}
 	lamp := roads.LampAmber
 	d := "M0 0L1 1"
 	no := "12"
@@ -81,7 +81,7 @@ func TestMotorwayAroundAnswersTheBlock(t *testing.T) {
 	if cc := w.Header().Get("Cache-Control"); !strings.Contains(cc, "no-store") {
 		t.Errorf("cache %q", cc)
 	}
-	for _, want := range []string{`"place":{"name":"Foxtown","picked":false,"outside":false}`, `"onRoad":true`, `"offM":12`, `"entry":null`,
+	for _, want := range []string{`"name":"Halt","nameBy":"viafrei"`, `"place":{"name":"Foxtown","picked":false,"outside":false}`, `"onRoad":true`, `"offM":12`, `"entry":null`,
 		`"near":{"exitId":"58:1:110"}`, `"next":{"exitId":"58:1:120","metres":1000}`, `"piece":{"fromExit":"58:1:100","toExit":"58:1:110"}`,
 		`"other":{"road":"A7","distanceM":3000}`, `"trip":{"direction":"north","endExit":"58:1:120","jams":1,"delayS":600}`,
 		`"reasons":[{"reason":"jam","lamp":"amber","count":1}]`,

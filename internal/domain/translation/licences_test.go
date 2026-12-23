@@ -3,6 +3,7 @@ package translation
 import (
 	"encoding/json"
 	"os"
+	"slices"
 	"testing"
 )
 
@@ -23,6 +24,11 @@ func TestTheLicenceListIsThePlatforms(t *testing.T) {
 			Credits    []string `json:"credits"`
 			Translated bool     `json:"translated"`
 		} `json:"families"`
+		RegisterFamilies []struct {
+			Family     string `json:"family"`
+			Licence    string `json:"licence"`
+			Translated bool   `json:"translated"`
+		} `json:"registerFamilies"`
 	}
 	if err := json.Unmarshal(raw, &g); err != nil {
 		t.Fatal(err)
@@ -47,6 +53,35 @@ func TestTheLicenceListIsThePlatforms(t *testing.T) {
 	}
 	if MayTranslate("nms_events", []string{"no_such_licence"}) {
 		t.Error("a credit the list does not know permits nothing")
+	}
+	// The newer store's sources: as the attribution register's licence says,
+	// each and no other, DL-DE BY 2.0 only with the change stated.
+	var stated []string
+	for _, f := range g.RegisterFamilies {
+		if got := MayTranslate(f.Family, nil); got != f.Translated {
+			t.Errorf("%s: %v, the register %v", f.Family, got, f.Translated)
+		}
+		if StatesChange(f.Family) != (f.Licence == "dl-de/by-2-0") {
+			t.Errorf("%s under %s: states the change %v", f.Family, f.Licence, StatesChange(f.Family))
+		}
+		if StatesChange(f.Family) {
+			stated = append(stated, f.Family)
+		}
+	}
+	known := map[string]bool{}
+	for _, f := range g.Families {
+		known[f.Family] = true
+	}
+	for _, f := range g.RegisterFamilies {
+		known[f.Family] = true
+	}
+	for f := range licences.Families {
+		if !known[f] {
+			t.Errorf("%s is in the list and in no source of it", f)
+		}
+	}
+	if len(g.RegisterFamilies) != 3 || !slices.Equal(stated, licences.ChangeStated) {
+		t.Errorf("%d register families, the change stated for %v, the list %v", len(g.RegisterFamilies), stated, licences.ChangeStated)
 	}
 	// A family held by its hash is found by its name.
 	licences.FamilyHashes[nameHash("hashed_family")] = true

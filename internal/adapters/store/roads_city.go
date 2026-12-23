@@ -11,7 +11,9 @@ package store
 // families' rules (contract_source_rules: excluded, audience, display) are
 // applied as on every situation. Neither store holds a road reference a
 // road's answer could ask by, and the platform reads them by a point alone,
-// so only the list around a position (situationsNear) reads them.
+// so only the list around a position (situationsNear) reads them. The city
+// roadworks the platform keeps in domains.road_works are read beside
+// them by the same rules (domainWorksNear, roads_domain.go).
 
 // cityPoint is the asked position of situationsNear ($9 lon, $8 lat).
 const cityPoint = `st_setsrid(st_makepoint($9, $8), 4326)`
@@ -30,9 +32,15 @@ func cityBox(col string) string {
 // (closure_starts_at, closure_ends_at) is one only while that window
 // overlaps the asked one ($15, $16) and has not ended at $2, the
 // platform's rule.
-const cityClosure = `(w.closure
+var cityClosure = cityClosureOf("w.closure")
+
+// cityClosureOf is cityClosure of a site that says closed (an expression
+// over w) it is one.
+func cityClosureOf(closed string) string {
+	return `(` + closed + `
      and (w.closure_ends_at is null or (w.closure_ends_at > $2 and w.closure_ends_at > $15))
      and (w.closure_starts_at is null or w.closure_starts_at < $16))`
+}
 
 // cityClass is a stored road reference's class, as a traffic message's is
 // read (trafficEvents).
@@ -53,13 +61,7 @@ func cityClass(col string) string {
 // as the start of the day after it); one ended at $2 is not listed. A site
 // that states no start is in force since it was first seen. Each keeps its
 // own family, the one credited for it.
-var cityWorksNear = `(select b.event_id, b.event_kind, b.severity, b.road_ref, b.road_class, b.direction, b.direction_label, b.location, b.valid_from, b.valid_to, b.lanes_closed, b.lanes_total, b.delay_min, b.affected_length_m, b.headline, b.description, b.text_lang, b.source_ref, b.origin_key, b.published_at, b.recorded_at, b.changed_at, b.withdrawn_at, b.record_class, b.subtitle, b.place_text, b.is_blocked, b.traffic_type, b.delay_s, b.reach,
-       array[b.source_ref] source_refs,
-       coalesce(k.display_class, 'open') display_class, coalesce(k.audience, 'public') audience,
-       null::text confidentiality, k.origin_restriction, b.valid_from shown_from, null::text closure_scope, null::text state_code,
-       null::text note_type, null::text referent_from, null::text referent_to, null::float8 note_lon, null::float8 note_lat,
-       null::bigint note_ref
-from (
+var cityWorksNear = citySituations(`
   select hh.event_id, hh.event_kind, hh.severity, hh.road_ref, hh.road_class, hh.direction, hh.direction_label, hh.location, hh.valid_from, hh.valid_to, hh.lanes_closed, hh.lanes_total, hh.delay_min, hh.affected_length_m, hh.headline, hh.description, hh.text_lang, hh.source_ref, hh.origin_key, hh.published_at, hh.recorded_at, hh.changed_at, hh.withdrawn_at, hh.record_class, hh.subtitle, hh.place_text, hh.is_blocked, hh.traffic_type, hh.delay_s, hh.reach from (
     select distinct on (h.title, st_astext(h.geom), h.starts_on, h.ends_on)
            'roadworks:' || h.source_feed || ':' || h.site_id event_id, 'roadworks' event_kind, 'lane_closed' severity,
@@ -75,28 +77,63 @@ from (
     from hh_roadworks h
     where h.closed_at is null and h.released
       and h.source_feed = any($1)
-      and ` + cityBox("h.geom") + `
-      and st_dwithin(h.geom::geography, ` + cityPoint + `::geography, $10)
+      and `+cityBox("h.geom")+`
+      and st_dwithin(h.geom::geography, `+cityPoint+`::geography, $10)
     order by h.title, st_astext(h.geom), h.starts_on, h.ends_on, h.site_id) hh
   union all
   select 'roadworks:' || w.source_feed || ':' || w.site_id,
-         case when ` + cityClosure + ` then 'closure' when w.kind = 'roadworks' then 'roadworks'
+         case when `+cityClosure+` then 'closure' when w.kind = 'roadworks' then 'roadworks'
               when w.kind = 'event' then 'restriction' else 'other' end,
-         case when ` + cityClosure + ` then 'road_closed' when w.kind = 'roadworks' then 'lane_closed'
+         case when `+cityClosure+` then 'road_closed' when w.kind = 'roadworks' then 'lane_closed'
               when w.kind = 'event' then 'minor' else 'other' end,
-         w.road_number, ` + cityClass("w.road_number") + `, 'unknown', null::text, w.anchor,
+         w.road_number, `+cityClass("w.road_number")+`, 'unknown', null::text, w.anchor,
          coalesce(w.starts_at, w.first_seen_at), w.ends_at,
          null::int, null::int, null::int, null::int,
          w.title, w.detail_text, 'de',
          w.source_feed, w.site_id, w.provider_updated_at, w.first_seen_at,
          coalesce(w.provider_updated_at, w.first_seen_at), null::timestamptz,
-         'traffic_message', null::text, w.place_text, ` + cityClosure + `,
+         'traffic_message', null::text, w.place_text, `+cityClosure+`,
          null::text, null::int, w.geom
   from opendata_roadworks w
   where w.closed_at is null and w.answerable and w.affects_traffic
     and w.source_feed = any($1)
     and (w.ends_at is null or w.ends_at > $2)
-    and ` + cityBox("w.geom") + `
-    and st_dwithin(w.geom::geography, ` + cityPoint + `::geography, $10)) b
+    and `+cityBox("w.geom")+`
+    and st_dwithin(w.geom::geography, `+cityPoint+`::geography, $10)`, noNote)
+
+// noNote is no point to read a row's note at (citySituations).
+const noNote = `null::float8 note_lon, null::float8 note_lat`
+
+// citySituations is the city roadworks rows (a select of eventRow's columns
+// to delay_s, then reach) as situations: each under its family's rule, the
+// excluded families' left out. noteAt is the longitude and the latitude (over
+// b) their notes are read at for a translation (roads.NoteTranslated), noNote
+// for rows the cards never translate.
+func citySituations(rows, noteAt string) string {
+	return `(select b.event_id, b.event_kind, b.severity, b.road_ref, b.road_class, b.direction, b.direction_label, b.location, b.valid_from, b.valid_to, b.lanes_closed, b.lanes_total, b.delay_min, b.affected_length_m, b.headline, b.description, b.text_lang, b.source_ref, b.origin_key, b.published_at, b.recorded_at, b.changed_at, b.withdrawn_at, b.record_class, b.subtitle, b.place_text, b.is_blocked, b.traffic_type, b.delay_s, b.reach,
+       array[b.source_ref] source_refs,
+       coalesce(k.display_class, 'open') display_class, coalesce(k.audience, 'public') audience,
+       null::text confidentiality, k.origin_restriction, b.valid_from shown_from, null::text closure_scope, null::text state_code,
+       null::text note_type, null::text referent_from, null::text referent_to, ` + noteAt + `,
+       null::bigint note_ref
+from (` + rows + `) b
 ` + rulesOfFamilies("b.source_ref") + `
 where not coalesce(k.excluded, false))`
+}
+
+// worksListed are the columns of a listed city roadwork (the row s: its
+// family c2, its publisher's key c24) that its own row alone holds, read by
+// its primary key: the names it gives for its parties, by role
+// (roads.WorksRoles), null for a store that publishes none. The organisation
+// column names the client only in Hamburg's store; Karlsruhe's is the
+// publishing authority.
+const worksListed = `,
+       case when s.c2 = 'hh_bauweiser' then (select jsonb_build_object('client', h.organisation) from hh_roadworks h where h.site_id = s.c24)
+            when s.c2 in ('aachen_baustellen', 'freiburg_baustellen', 'dortmund_baustellen', 'kiel_baustellen', 'karlsruhe_baustellen', 'karlsruhe_veranstaltungen') then (
+         select case p.source_feed
+                  when 'aachen_baustellen' then jsonb_build_object('client', p.props ->> 'bauherr', 'contractor', p.props ->> 'firma')
+                  when 'freiburg_baustellen' then jsonb_build_object('client', p.props ->> 'bauherr')
+                  when 'dortmund_baustellen' then jsonb_build_object('client', p.props ->> 'auftraggeber')
+                  when 'kiel_baustellen' then jsonb_build_object('responsible', p.props ->> 'Verantwortlich')
+                  else jsonb_build_object('requester', p.props ->> 'verursacher') end
+         from opendata_roadworks p where p.source_feed = s.c2 and p.site_id = s.c24) end`

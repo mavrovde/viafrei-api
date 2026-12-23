@@ -47,7 +47,7 @@ type AlongMessage struct {
 	CreditedFamilies  []string            `json:"creditedFamilies" doc:"The families credited on it: every folded message's family, the families that carry it, the police office a relay names, and the location register for a message placed by its location codes."`
 	Title             *string             `json:"title" nullable:"true" doc:"Its title in the publisher's words; null when it has only its record type."`
 	Place             *string             `json:"place" nullable:"true" doc:"Where, in the publisher's words, its internal references taken out; null when none."`
-	Detail            *string             `json:"detail" nullable:"true" doc:"The publisher's description as published, white space single; null when none."`
+	Detail            *string             `json:"detail" nullable:"true" doc:"The publisher's description as published, white space single; null when none, or when left out: a text that carries a raw exchange-format code and may not be changed is left out as a whole."`
 	DelaySeconds      *int                `json:"delaySeconds" nullable:"true" doc:"The delay the publisher states, in seconds; null when none."`
 	Since             *time.Time          `json:"since" nullable:"true"`
 	Until             *time.Time          `json:"until" nullable:"true"`
@@ -90,7 +90,8 @@ type AlongMessages struct {
 // AlongBridge is one bridge's state along the motorway.
 type AlongBridge struct {
 	SourceFamily string            `json:"sourceFamily"`
-	Name         string            `json:"name" doc:"The bridge, in the publisher's words."`
+	Name         string            `json:"name" doc:"The bridge, in the publisher's words; or, with nameBy viafrei, ViaFrei's own word."`
+	NameBy       *string           `json:"nameBy,omitempty" enum:"viafrei" doc:"viafrei: the name is ViaFrei's own word for a bridge, for the publisher gives none or its name carried a raw exchange-format code and is left out. Absent for the publisher's own."`
 	State        string            `json:"state" enum:"closed,restricted" doc:"closed: its words close it and lift no closure; restricted: a wind warning, a speed, weight or vehicle limit."`
 	Text         string            `json:"text" doc:"The publisher's state text, its internal references taken out."`
 	Location     *Position         `json:"location" doc:"Its point; null when the publisher sends none."`
@@ -392,7 +393,7 @@ func alongBridges(b *roads.Bridges) *AlongBridges {
 	out := &AlongBridges{Outcome: b.Outcome, Items: make([]AlongBridge, len(b.Items))}
 	for i, x := range b.Items {
 		loc, j := alongPlace(x.At, x.Junction)
-		out.Items[i] = AlongBridge{SourceFamily: x.Family, Name: x.Name, State: x.State, Text: x.Text, Location: loc, Junction: j}
+		out.Items[i] = AlongBridge{SourceFamily: x.Family, Name: x.Name, NameBy: optional(x.NameBy), State: x.State, Text: x.Text, Location: loc, Junction: j}
 	}
 	return out
 }

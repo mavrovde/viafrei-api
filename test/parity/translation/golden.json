@@ -28140,6 +28140,23 @@
    "jobs": []
   }
  ],
+ "registerFamilies": [
+  {
+   "family": "bochum-baustellen",
+   "licence": "CC0 1.0",
+   "translated": true
+  },
+  {
+   "family": "norderstedt-baustellen",
+   "licence": "dl-de/by-2-0",
+   "translated": true
+  },
+  {
+   "family": "rostock-baustellen",
+   "licence": "CC0 1.0",
+   "translated": true
+  }
+ ],
  "families": [
   {
    "family": "aachen_baustellen",

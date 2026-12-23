@@ -584,3 +584,59 @@ func TestRoadAnswersStateTheSourcesStand(t *testing.T) {
 		}
 	}
 }
+
+// A situation two publishers state names the other beside its own family;
+// one that a single family states says nothing of another.
+func TestASituationNamesTheOtherPublishers(t *testing.T) {
+	req.Covers(t, "FR-ROAD-001", "SEC-030")
+	f := everyAnswer()
+	f.conditions.Items = []roads.Situation{closure(), closure()}
+	f.conditions.Items[0].AlsoFrom = []string{"src-beta-roads"}
+	w := do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/motorways/A8/conditions", bearer)
+	data, _ := decode(t, w)["data"].(map[string]any)
+	sits, _ := data["situations"].([]any)
+	if len(sits) != 2 {
+		t.Fatalf("status %d: %s", w.Code, w.Body)
+	}
+	s0, _ := sits[0].(map[string]any)
+	s1, _ := sits[1].(map[string]any)
+	if also, _ := s0["alsoFrom"].([]any); len(also) != 1 || also[0] != "src-beta-roads" || s0["sourceFamily"] != "src-alpha-roads" {
+		t.Errorf("two publishers: %v beside %v", s0["alsoFrom"], s0["sourceFamily"])
+	}
+	if v, has := s1["alsoFrom"]; has {
+		t.Errorf("one publisher: %v", v)
+	}
+}
+
+// A city roadwork answers its place and the parties whose names are
+// reviewed, near a position and in the place's cards; a situation without
+// them has neither field, and a name left out leaves no trace.
+func TestACityRoadworkNamesItsPlaceAndParties(t *testing.T) {
+	req.Covers(t, "FR-ROAD-006", "SEC-030")
+	f := everyAnswer()
+	f.conditions.Road = nil
+	f.conditions.Items = []roads.Situation{closure(), closure()}
+	v := &f.conditions.Items[0]
+	v.PlaceText, v.WorksUnlisted = new("Musterstraße 1-5"), 1
+	v.Works = []roads.WorksParty{{Role: roads.WorksClient, Name: "Stadt Musterstadt", Kind: roads.WorksPublic}, {Role: roads.WorksContractor, Name: "Muster Bau GmbH", Kind: roads.WorksCompany}}
+	w := do(t, featureHandler(t, config.Defaults(), f, nil), http.MethodGet, "/v1/road-conditions?at=48.1,11.6", bearer)
+	data, _ := decode(t, w)["data"].(map[string]any)
+	sits, _ := data["situations"].([]any)
+	if len(sits) != 2 {
+		t.Fatalf("status %d: %s", w.Code, w.Body)
+	}
+	s0, _ := sits[0].(map[string]any)
+	s1, _ := sits[1].(map[string]any)
+	want := []any{
+		map[string]any{"role": "client", "name": "Stadt Musterstadt", "kind": "public"},
+		map[string]any{"role": "contractor", "name": "Muster Bau GmbH", "kind": "company"},
+	}
+	if s0["place"] != "Musterstraße 1-5" || !reflect.DeepEqual(s0["works"], want) {
+		t.Errorf("place %v, works %v", s0["place"], s0["works"])
+	}
+	_, place := s1["place"]
+	_, works := s1["works"]
+	if place || works || strings.Contains(strings.ToLower(w.Body.String()), "unlisted") {
+		t.Errorf("a situation without them: %v", s1)
+	}
+}

@@ -22,6 +22,8 @@ fields	-	-	-	#10
 lang	-	-	-	#10
 query-body	-	-	-	#10
 road-reference	internal/domain/roads	ParseRoad,ParseAnyRoad	FuzzParseRoad	-
+raw-codes	internal/domain/roads	HasRawCode,HasRawCodeInEnglish,WithoutRawCodes	FuzzRawCodes	-
+city-work-text	internal/domain/roads	unnamed,withoutParty	FuzzBeforeParty	-
 accept-terms	internal/domain/access	ParseAcceptance	FuzzParseAcceptance	-
 live-sources	internal/adapters/livesources	Parse,Load	FuzzParse	-
 address	internal/domain/places	ParseAddress	FuzzParseAddress	-

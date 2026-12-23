@@ -28,9 +28,10 @@ const motorwayNotFoundDoc = "The operation is switched off on this instance (fea
 
 // TimelineJam is a jam an hour of the timeline names.
 type TimelineJam struct {
-	Kind     string  `json:"kind" enum:"jam" doc:"What it is: the hourly ledger holds the road operator's jams alone."`
-	Headline string  `json:"headline" doc:"The jam's headline as the road operator published it, in German."`
-	Subtitle *string `json:"subtitle" nullable:"true" doc:"Its second line as published (the carriageway's direction); null when it has none."`
+	Kind       string  `json:"kind" enum:"jam" doc:"What it is: the hourly ledger holds the road operator's jams alone."`
+	Headline   string  `json:"headline" doc:"The jam's headline as the road operator published it, in German; or, with headlineBy viafrei, ViaFrei's own word."`
+	HeadlineBy *string `json:"headlineBy,omitempty" enum:"viafrei" doc:"viafrei: the headline is ViaFrei's own word for a jam, never the road operator's: its headline carried a raw exchange-format code and is left out. Absent for the operator's own."`
+	Subtitle   *string `json:"subtitle" nullable:"true" doc:"Its second line as published (the carriageway's direction); null when it has none."`
 }
 
 // TimelineHour is one hour of today on a motorway.
@@ -87,7 +88,7 @@ func timelineHours(in []roads.TimelineHour) []TimelineHour {
 	for i, h := range in {
 		items := make([]TimelineJam, len(h.Items))
 		for k, j := range h.Items {
-			items[k] = TimelineJam{Kind: string(roads.KindJam), Headline: j.Headline, Subtitle: j.Subtitle}
+			items[k] = TimelineJam{Kind: string(roads.KindJam), Headline: j.Headline, HeadlineBy: optional(j.HeadlineBy), Subtitle: j.Subtitle}
 		}
 		hours[i] = TimelineHour{Hour: h.Hour, Start: h.Start.UTC(), Reached: h.Reached, Observed: h.Observed, Jams: h.Jams, Items: items}
 	}

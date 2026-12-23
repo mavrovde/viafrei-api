@@ -99,10 +99,10 @@ type RoadSituation struct {
 	Lanes                  *Lanes              `json:"lanes" doc:"Closed and total lanes; null when neither is published."`
 	DelayMin               *int                `json:"delayMin" nullable:"true" doc:"The published delay in minutes; null when not published."`
 	LengthM                *int                `json:"lengthM" nullable:"true" doc:"The published length in metres; null when not published."`
-	Headline               string              `json:"headline" doc:"Plain text, in textLanguage: the publisher's title, or, for a traffic message (stored without one), ViaFrei's own word for its kind (headlineBy). Empty when no title is held and the data terms do not allow ViaFrei a word of its own: a client then shows its own name of kind, never an empty line. Never a record type or another code."`
+	Headline               string              `json:"headline" doc:"Plain text, in textLanguage: the publisher's title, or ViaFrei's own word for its kind (headlineBy), for a traffic message (stored without one) and for a title left out because it carries a raw exchange-format code the data terms do not let ViaFrei write out. Empty when no title is held and the data terms do not allow ViaFrei a word of its own: a client then shows its own name of kind, never an empty line. Never a record type or another code."`
 	HeadlineBy             *string             `json:"headlineBy" nullable:"true" enum:"publisher,viafrei" doc:"Who worded headline: publisher, or viafrei for a word of ViaFrei's own fixed table; null when headline is empty. Open enumeration."`
 	HeadlineTranslation    *HeadlineWord       `json:"headlineTranslation,omitempty" doc:"A headline worded by viafrei in the language asked (lang, on the operations that take the site's languages), from the same fixed table: en, ru, bg, uk, ro or tr. Absent for German, for any other language and for a publisher's headline: show headline."`
-	Description            *string             `json:"description" nullable:"true" doc:"Plain text, in textLanguage; null when not published."`
+	Description            *string             `json:"description" nullable:"true" doc:"Plain text, in textLanguage; null when not published, or when left out: a text that carries a raw exchange-format code and may not be changed is left out as a whole."`
 	TextLanguage           string              `json:"textLanguage" doc:"The language of headline and description (BCP 47)."`
 	Subtitle               *string             `json:"subtitle" nullable:"true" doc:"The publisher's second line, in textLanguage (on Autobahn GmbH messages the carriageway's direction); null when not published."`
 	Blocked                bool                `json:"blocked" doc:"Whether the publisher states the carriageway is blocked; false when it does not say."`
@@ -112,12 +112,31 @@ type RoadSituation struct {
 	Position               *RoadPosition       `json:"position" doc:"Where it lies along its road: its chainage on the answers about one road, and the junctions of its motorway it lies between on every answer. Null when it has neither."`
 	DistanceM              *int                `json:"distanceM,omitempty" doc:"Distance from the asked position in metres. Present on the conditions near a position."`
 	SourceFamily           string              `json:"sourceFamily" doc:"The source family of the item; its attribution is in meta.attribution."`
+	AlsoFrom               []string            `json:"alsoFrom,omitempty" doc:"The other source families that state this same situation, listed once: a city's roadworks a road administration publishes too. Name each beside sourceFamily; each one's attribution is in meta.attribution. Absent when one family states it."`
+	Place                  *string             `json:"place,omitempty" doc:"A city roadwork's place in its publisher's own words, German: a street, a stretch or a whole sentence, with the house number where it is published, up to a word that names a client, a firm or a contact. Present on the conditions near a position, where the publisher states one; show it as published, never translated."`
+	Works                  []WorksParty        `json:"works,omitempty" doc:"Who a city roadwork is done for or by, as its publisher names them: public bodies and companies alone, from a reviewed list. A name not on the list is left out and not marked, so an absent field does not say the publisher names nobody. Present on the conditions near a position."`
 	EventKey               *string             `json:"eventKey" nullable:"true" doc:"The platform's own key of the event, stable across ticks: its source, the source record and the publisher's key (source:sourceId#sourceKey), as the platform keys its road events. A client that keeps a permalink to an event hashes it. Null for a situation of no such record (a city's roadworks)."`
 	JamEnd                 *JamEnd             `json:"jamEnd" doc:"For a jam, where it ends as the publisher's description words it: the first place of its line \"zwischen X und Y\", as the platform's motorway page says it; null for any other kind, or when no line says it."`
 	Town                   *SituationTown      `json:"town" doc:"The town of the stretch the situation is placed on, as the platform's motorway page names it in an entry's where line: the town of junctionFrom or junctionTo in the register's order (the earlier one's when it has one), a junction's town being the nearest municipality of 10,000 people or more within 10 km of it (BKG). Null when the situation is placed on no junction, when neither junction has a town, or for a key that may not read the municipalities."`
 	DescriptionTranslation *MessageTranslation `json:"descriptionTranslation,omitempty" doc:"The description in the language asked (lang, on the operations that take the site's languages), present only when a language other than German is asked and the publisher's licence permits a translation: done with the translation, pending while it is made (show the description, in German, meanwhile), none when no translator serves this instance (show the German). Absent: show the description as published."`
 	AutobahnList           *string             `json:"autobahnList" nullable:"true" enum:"warning,roadworks,closure,closure_entry_exit" doc:"For a situation of the Autobahn GmbH (sourceFamily autobahn), the list the Autobahn GmbH published the item in: warning, roadworks, closure (the carriageway's closures, those roadWide.closures counts) or closure_entry_exit (a junction's entry or exit closed). It differs from kind where the publisher marks a warning or roadworks blocked: kind and severity say what the situation is, autobahnList where it was listed. Null for any other publisher. Open enumeration."`
 	State                  *string             `json:"state" nullable:"true" doc:"The two-digit key of the Land the situation lies in: the Land the platform placed it in from its point (the nearest municipality centre, as listStateRoadConditions places them), stored with the situation, or looked up on a Land's answer. Null when it is placed in none."`
+}
+
+// WorksParty is a public body or a company a city roadwork names.
+type WorksParty struct {
+	Role string `json:"role" enum:"client,contractor,responsible,requester" example:"client" doc:"What the publisher names it as: client (who commissions the works), contractor (who carries them out), responsible (who answers for them) or requester (at whose request they are done). Open enumeration."`
+	Name string `json:"name" example:"Stadt Musterstadt" doc:"The name as published; never translated."`
+	Kind string `json:"kind" enum:"public,company" example:"public" doc:"public: an authority or another public body; company: a company or a utility. Open enumeration."`
+}
+
+// worksParties are the parties of a situation as answered; nil for none.
+func worksParties(parties []roads.WorksParty) []WorksParty {
+	var out []WorksParty
+	for _, p := range parties {
+		out = append(out, WorksParty{Role: string(p.Role), Name: p.Name, Kind: string(p.Kind)})
+	}
+	return out
 }
 
 func roadSituation(v roads.Situation) RoadSituation {
@@ -127,7 +146,7 @@ func roadSituation(v roads.Situation) RoadSituation {
 		DelayMin: v.DelayMin, LengthM: v.LengthM, Headline: v.Headline, Description: v.Description,
 		TextLanguage: v.TextLanguage, Subtitle: v.Subtitle, Blocked: v.Blocked, ClosureScope: optional(string(v.ClosureScope)),
 		UpdatedAt: v.UpdatedAt.UTC(), UpdatedAtLocal: local(v.UpdatedAt),
-		DistanceM: v.DistanceM, SourceFamily: v.Family, EventKey: v.EventKey, State: v.State, AutobahnList: v.AutobahnList, DescriptionTranslation: messageTranslation(v.Translation),
+		DistanceM: v.DistanceM, SourceFamily: v.Family, AlsoFrom: v.AlsoFrom, Place: v.PlaceText, Works: worksParties(v.Works), EventKey: v.EventKey, State: v.State, AutobahnList: v.AutobahnList, DescriptionTranslation: messageTranslation(v.Translation),
 	}
 	if v.Headline != "" {
 		by := roads.HeadlineByPublisher

@@ -5,6 +5,7 @@ import (
 	_ "embed"
 	"encoding/hex"
 	"encoding/json"
+	"slices"
 )
 
 // licencesJSON is the platform's licence list for message translation,
@@ -13,7 +14,10 @@ import (
 // whether its licence permits a translation (an adaptation licence, never
 // a Verkehrswarndienst one), and the same for every publisher a relay
 // names. A family whose name the public tree may not carry is held by the
-// SHA-256 of its name (hex) instead, under familyHashes.
+// SHA-256 of its name (hex) instead, under familyHashes. The sources of the
+// newer store, which the platform credits but does not read itself, are judged by
+// their licence in its attribution register; changeStated names those whose
+// licence asks the credit to say that the text was changed.
 //
 //go:embed licences.json
 var licencesJSON []byte
@@ -22,6 +26,7 @@ var licencesJSON []byte
 type licenceList struct {
 	Families     map[string]bool `json:"families"`
 	FamilyHashes map[string]bool `json:"familyHashes"`
+	ChangeStated []string        `json:"changeStated"`
 	Credits      map[string]bool `json:"credits"`
 }
 
@@ -46,6 +51,10 @@ func MayTranslate(family string, credits []string) bool {
 	may, credited := familyLicence(family)
 	return permits(may, credited, credits)
 }
+
+// StatesChange reports whether a translated text of family is answered only
+// with a credit that says the text was changed.
+func StatesChange(family string) bool { return slices.Contains(licences.ChangeStated, family) }
 
 // familyLicence is whether the list credits family, by its name or the
 // SHA-256 of its name, and whether its licence permits a translation.

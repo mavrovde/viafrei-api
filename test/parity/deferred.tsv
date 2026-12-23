@@ -163,3 +163,7 @@ C	listSources	extra	data[*].sourceName	the offer's name alone; a new field of th
 C	listSources	extra	data[*].summaryText	the credit to use where the source's texts are shown summarised or translated; a new field of the list of sources
 C	listSources	extra	data[*].termsCheckedAt	the day its terms were last read; a new field of the list of sources
 C	listSources	extra	data[*].usage	how its rows are answered, by its facts; a new field of the list of sources
+C	listSources	extra	data[truckpark_sid_dyn]	a source whose terms a person must accept is listed with them (conditions) before they are accepted; its data stays behind the acceptance
+C	listSources	extra	meta.attribution[truckpark_sid_dyn]	a source whose terms a person must accept is listed with them (conditions) before they are accepted; its data stays behind the acceptance
+C	listSources	extra	data[truckpark_sid_static]	a source whose terms a person must accept is listed with them (conditions) before they are accepted; its data stays behind the acceptance
+C	listSources	extra	meta.attribution[truckpark_sid_static]	a source whose terms a person must accept is listed with them (conditions) before they are accepted; its data stays behind the acceptance
